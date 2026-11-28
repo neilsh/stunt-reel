@@ -29,37 +29,44 @@ jobs:
     # classifier (ADR 0038), so the workflow holds no path table of its own. The jobs below
     # read the skip condition: this job succeeded and printed docs_only=true. Any other
     # outcome (a failure, a skip on a push or a manual run, or docs_only=false) runs them all.
-    # gate.py loads stunt_reel modules that use PEP 810 lazy imports, so it needs the pinned
-    # Python: an older one hands off through python_pin.guard, or exits 1 naming the version.
-    # mise installs that and nothing else.
+    # `msrv_differs` says whether Cargo.toml's rust-version and mise.toml's rust pin name
+    # different major.minor versions, so `msrv` skips when they agree.
+    # gate.py defers its python_pin.guard handoff and its stunt_reel loads past `scope`, which
+    # reads git and the classifier alone, so the runner's stock python3 runs it: no mise, no
+    # pinned Python install, and no 12-22 s wait before every dependent job starts.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
-    env:
-      MISE_AUTO_INSTALL: "false"
+      msrv_differs: ${{ steps.scope.outputs.msrv_differs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The classifier diffs against origin/<base>, so it needs the base's history.
           fetch-depth: 0
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
-        with:
-          install_args: python
       - name: Classify the changed paths
         id: scope
         env:
           BASE_REF: ${{ github.base_ref }}
-        # Anything but the one expected line fails this job, and a failed scope runs every
-        # job below.
+        # Only the two expected lines reach the output, in that order; anything else fails
+        # this job, and a failed scope runs every job below.
         run: |
-          out=$(mise exec -- python python/scripts/gate.py scope --base "origin/$BASE_REF")
+          out=$(python3 python/scripts/gate.py scope --base "origin/$BASE_REF")
           echo "$out"
+          fail=0
+          while IFS= read -r line; do
+            case "$line" in
+              docs_only=true | docs_only=false | msrv_differs=true | msrv_differs=false)
+                echo "$line" >> "$GITHUB_OUTPUT" ;;
+              *) echo "::error::gate.py scope printed an unexpected line"; fail=1 ;;
+            esac
+          done <<< "$out"
           case "$out" in
-            docs_only=true | docs_only=false) echo "$out" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::gate.py scope printed an unexpected line"; exit 1 ;;
+            docs_only=*msrv_differs=*) ;;
+            *) fail=1 ;;
           esac
+          [ "$fail" -eq 0 ] || exit 1
 
   quality:
     name: Quality gate (ubuntu)
@@ -340,9 +347,12 @@ jobs:
 
   msrv:
     name: MSRV check
-    # Skips under the skip condition only (ADR 0047): no docs path reaches the Rust tree.
+    # Skips when scope succeeded and said the change is docs-only (ADR 0047: no docs path
+    # reaches the Rust tree), or when Cargo.toml's rust-version and mise.toml's rust pin name
+    # the same major.minor (msrv_differs=false): then this job's toolchain is the gate's. A
+    # failed or skipped scope, as on a push to main, runs it, so main keeps the backstop.
     needs: scope
-    if: ${{ !cancelled() && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    if: ${{ !cancelled() && !(needs.scope.result == 'success' && (needs.scope.outputs.docs_only == 'true' || needs.scope.outputs.msrv_differs == 'false')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

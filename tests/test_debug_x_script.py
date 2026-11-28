@@ -15,6 +15,9 @@ from stunt_reel import dataroot, game_builds
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+# The plans under tools/dosbox-x/plans/ are docs-classified, so this module reads a docs path.
+pytestmark = pytest.mark.docs
+
 PLANS = Path(__file__).resolve().parent.parent / "tools/dosbox-x/plans"
 
 
