@@ -6,7 +6,7 @@ A new capture becomes a film's reference only through a reviewed commit of `rese
 To decide whether to promote one, score the candidate and the current reference with the same binary:
 
 ```
-- [ ] 1. mise run capture-digest -- <slug> <run>   (prints sha256 and the [film] entry to paste)
+- [ ] 1. mise run capture-digest -- --dir <run> <slug>   (prints sha256 and the [film] entry to paste)
 - [ ] 2. Copy research/parity/references.toml to build/scratch/references.toml, then paste the entry into the working tree's copy
 - [ ] 3. mise run parity -- --films <film> --no-build   (renders and scores the candidate)
 - [ ] 4. Copy build/scratch/references.toml back over research/parity/references.toml
