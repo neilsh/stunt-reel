@@ -572,3 +572,80 @@ def test_the_budget_skips_when_no_compiler_was_started() -> None:
     assert _compiler_is_unavailable([])
     assert _compiler_is_unavailable([None])
     assert not _compiler_is_unavailable([["kaitai-struct-compiler"]])
+
+
+def _fake_compiler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Report the pinned compiler banner and a scratch compile that writes nothing."""
+    monkeypatch.setattr(
+        fixtures,
+        "compiler_version",
+        lambda: f"kaitai-struct-compiler {kaitai.REQUIRED_KSC_VERSION}",
+    )
+    monkeypatch.setattr(fixtures, "compile_schemas", lambda _schemas, _out: None)
+
+
+def test_a_res_error_outside_the_kaitai_rejections_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A RuntimeError from the parser is not a rejection; the report still names it."""
+    res_bytes = (REPO_ROOT / "tests" / "fixtures" / "synthetic_minimal.res").read_bytes()
+    calls = 0
+
+    def fake_res(_stream: object) -> SimpleNamespace:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            raise RuntimeError("parser bug on a mutated copy")
+        return SimpleNamespace(
+            magic=b"RS",
+            res_index=1,
+            item_count=3,
+            ofs_data=20,
+            offsets=[20, 45, 61, 77],
+            segments=[
+                SimpleNamespace(body=b"TEST\x00PLANE.SOD\x00PROP.SOD\x00\x00"),
+                SimpleNamespace(body=res_bytes[45:61]),
+                SimpleNamespace(body=res_bytes[61:77]),
+            ],
+        )
+
+    _fake_compiler(monkeypatch)
+    monkeypatch.setattr(
+        fixtures, "load_generated_module", lambda _path, _name: SimpleNamespace(Res=fake_res)
+    )
+
+    errors, _details = fixtures._validate_res_with_kaitai(REPO_ROOT, res_bytes)
+
+    assert any("RuntimeError" in error for error in errors), errors
+    assert not any("accepted malformed" in error for error in errors), errors
+
+
+def test_a_res_exception_with_no_message_names_its_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    """RuntimeError() has an empty str(), so its type is the evidence in the error."""
+    _fake_compiler(monkeypatch)
+
+    def raise_empty(_schemas: list[Path], _out: Path) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(fixtures, "compile_schemas", raise_empty)
+
+    errors, _details = fixtures._validate_res_with_kaitai(REPO_ROOT, b"RS")
+
+    assert len(errors) == 1, errors
+    assert "RuntimeError" in errors[0]
+
+
+def test_a_flm_exception_with_no_message_names_its_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The FLM path reports a bare RuntimeError by type as the RES path does."""
+    flm_bytes = (REPO_ROOT / "tests" / "fixtures" / "synthetic_minimal.flm").read_bytes()
+    _fake_compiler(monkeypatch)
+
+    def raise_empty(_schemas: list[Path], _out: Path) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(fixtures, "compile_schemas", raise_empty)
+
+    errors, _details = fixtures._validate_flm_with_kaitai(REPO_ROOT, flm_bytes)
+
+    assert len(errors) == 1, errors
+    assert "RuntimeError" in errors[0]

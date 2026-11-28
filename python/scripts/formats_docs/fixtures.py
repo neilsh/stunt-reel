@@ -93,7 +93,7 @@ def _validate_res_with_kaitai(repo_root: Path, res_bytes: bytes) -> tuple[list[s
             for label, mutated in (("bad magic", bad_magic), ("unaligned ofs[0]", bad_align)):
                 try:
                     res_cls(kaitai_stream_cls(io.BytesIO(bytes(mutated))))
-                except Exception:  # noqa: BLE001, S112 - this copy is expected to be rejected
+                except kaitaistruct_mod.KaitaiStructError, EOFError:
                     continue
                 errors.append(f"Kaitai res.ksy accepted malformed fixture copy: {label}")
 
@@ -102,7 +102,7 @@ def _validate_res_with_kaitai(repo_root: Path, res_bytes: bytes) -> tuple[list[s
                 f"({len(res_bytes)} bytes, offsets {list(parsed.offsets)})"
             )
     except Exception as exc:  # noqa: BLE001 - the failure is reported, never raised
-        errors.append(f"Kaitai RES fixture validation failed: {exc}")
+        errors.append(f"Kaitai RES fixture validation failed: {type(exc).__name__}: {exc}")
     return errors, details
 
 
@@ -168,7 +168,7 @@ def _validate_flm_with_kaitai(repo_root: Path, flm_bytes: bytes) -> tuple[list[s
                 f"({len(flm_bytes)} bytes, {len(views)} slices)"
             )
     except Exception as exc:  # noqa: BLE001 - the failure is reported, never raised
-        errors.append(f"Kaitai FLM fixture validation failed: {exc}")
+        errors.append(f"Kaitai FLM fixture validation failed: {type(exc).__name__}: {exc}")
     return errors, details
 
 
