@@ -92,7 +92,7 @@ pub(crate) struct RenderPipelines {
     /// Base mesh pipeline with zero depth bias and `Greater` depth compare (depth is reversed:
     /// nearer is larger).
     pub(crate) base_pipeline: wgpu::RenderPipeline,
-    /// [`Self::base_pipeline`] for the world's base slices: in the parity look its terrain
+    /// [`Self::base_pipeline`] for the world's base slices: in every look its terrain
     /// takes its depth per fragment from its own plane, so writing depth there turns off early
     /// depth testing for this pipeline alone (ADR 0059).
     pub(crate) terrain_pipeline: wgpu::RenderPipeline,
@@ -277,12 +277,14 @@ impl RenderPipelines {
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
         // The world's base slice draws terrain through entry points that take its depth per
-        // fragment from its own plane in the parity look (`vs_terrain`; ADR 0059); the other
-        // looks draw it as any other base geometry.
-        let (terrain_vertex, terrain_fragment) = match look {
-            Look::Mode13h if plane_format.is_some() => ("vs_terrain", "fs_terrain_plane"),
-            Look::Mode13h => ("vs_terrain", "fs_terrain"),
-            Look::Modern | Look::Diagnostic => (scene_vertex, scene_fragment),
+        // fragment from its own plane, in every look (`vs_terrain`; ADR 0059, #1247).
+        let terrain_fragment = match (look, plane_format.is_some()) {
+            (Look::Mode13h, true) => "fs_terrain_plane",
+            (Look::Mode13h, false) => "fs_terrain",
+            (Look::Modern, true) => "fs_modern_terrain_plane",
+            (Look::Modern, false) => "fs_modern_terrain",
+            (Look::Diagnostic, true) => "fs_diagnostic_terrain_plane",
+            (Look::Diagnostic, false) => "fs_diagnostic_terrain",
         };
         let sky_fragment_entry = match (look, plane_format.is_some()) {
             (Look::Mode13h, true) => "fs_sky_plane",
@@ -402,7 +404,7 @@ impl RenderPipelines {
             device,
             "stunt_mode13h_terrain_pipeline",
             Some(&pipeline_layout),
-            vertex_state(&shader_module, terrain_vertex, &vertex_buffers),
+            vertex_state(&shader_module, "vs_terrain", &vertex_buffers),
             fragment_state(&shader_module, terrain_fragment, &targets),
             model_primitive,
             base_depth_stencil.clone(),
