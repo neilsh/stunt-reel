@@ -38,6 +38,8 @@ pub(super) struct SplitGroup {
 /// A group is kept only when its coarse patch's link record, every finer patch's, and exactly
 /// one `SP_GROUND` node agree: the node's split distance is the record's `c >> 1`, its chain
 /// holds one `SP_GLEAF` per finer patch, and its centre is the coarse polygon's mean corner.
+/// Every member must also have valid anchors throughout, since the world draws no patch with a
+/// sentinel one, and a side that draws nothing would leave a hole.
 /// Any other group, and any group whose node another group also claims, is left out, and its
 /// patches draw as before.
 pub(super) fn verified_groups(
@@ -60,6 +62,16 @@ pub(super) fn verified_groups(
         let Some(fine) = fine_patches(links, &by_record, coarse, first) else {
             continue;
         };
+        let drawn = |area: &MapArea| {
+            area.verts
+                .iter()
+                .all(|&v| anchors.get(v).is_some_and(AnchorPoint::is_valid))
+        };
+        if !areas.get(coarse).is_some_and(drawn)
+            || !fine.iter().all(|&f| areas.get(f).is_some_and(drawn))
+        {
+            continue;
+        }
         let Some(mean) = areas.get(coarse).and_then(|a| mean_corner(anchors, a)) else {
             continue;
         };
@@ -124,14 +136,13 @@ fn fine_patches(
     (!fine.is_empty()).then_some(fine)
 }
 
-/// The mean of `area`'s corners in raw island units, a sentinel height counting as 0.
+/// The mean of `area`'s corners in raw island units.
 fn mean_corner(anchors: &[AnchorPoint], area: &MapArea) -> Option<[i32; 3]> {
     let count = i32::try_from(area.verts.len()).ok()?;
     let mut sum = [0i32; 3];
     for &vertex in &area.verts {
         let point = anchors.get(vertex)?;
-        let y = if point.is_valid() { point.y } else { 0 };
-        for (total, value) in sum.iter_mut().zip([point.x, y, point.z]) {
+        for (total, value) in sum.iter_mut().zip([point.x, point.y, point.z]) {
             *total = total.saturating_add(i32::from(value));
         }
     }
@@ -235,6 +246,18 @@ mod tests {
         assert_eq!(groups.len(), 1);
         assert_eq!((groups[0].coarse, groups[0].fine.as_slice()), (0, &[1][..]));
         assert_eq!((groups[0].centre, groups[0].splitdist), ([5, 0, 5], 200));
+    }
+
+    #[test]
+    fn a_group_with_an_undrawn_member_keeps_every_patch_drawn() {
+        let (mut anchors, areas, mut links) = two_groups();
+        links[2].first_child = None;
+        links[3].parent = None;
+        let nodes = [node(7)];
+        assert_eq!(verified_groups(&anchors, &areas, &links, &nodes).len(), 1);
+        // A sentinel corner of the finer patch leaves nothing to draw inside the split distance.
+        anchors[1].y = i16::MIN;
+        assert!(verified_groups(&anchors, &areas, &links, &nodes).is_empty());
     }
 
     #[test]
