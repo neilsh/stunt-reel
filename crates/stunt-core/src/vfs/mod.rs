@@ -7,7 +7,7 @@ mod all;
 mod res;
 
 pub use all::{all_chunks, chunk_name, parse_all, write_all};
-pub use res::{ResRegions, parse_res, res_regions};
+pub use res::{ResRegions, parse_res, res_archive_stem, res_names, res_regions};
 
 use crate::contracts::vfs::VfsArchive;
 

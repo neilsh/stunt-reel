@@ -95,7 +95,7 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
         [ PROP RESOURCE ARCHIVE ]         [ SCENERY RESOURCE ARCHIVE ]
         ofs[0]..ofs[1] = ASCII Strings    ofs[0] points directly to SOD
         String 0 = Category Menu Title    No ASCII string table on disk
-        String 1..N = Prop Names          Synthetic names: 0000.BIN..
+        String N = name of region N       (item N + 1)          Synthetic names: 0000.BIN..
 ```
 
 #### 1. Prop Resource Archives (`res_index > 0x0F` / `idBase > 0x0F00`)
@@ -103,6 +103,11 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
 - **Name Slice (`data[ofs[0]..ofs[1]]`):** Contains a packed list of null-terminated (`0x00`) ASCII strings.
 - **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles and Vessels"`, `"Aeroplanes"`).
 - **Strings $1 \dots N_{\text{items}}$:** The human-readable catalog names for each individual 3D prop (e.g., `"Bad Guy"`, `"Boom Mike"`, `"Fokker Dr.I"`, `"Control Tower"`, `"Cactus #1"`).
+- **Which string names which region:** string $N$ names payload region $N$, counting the name table itself as region 0, so shape id `(res_index << 8) | item` is named by string `item - 1`.
+  On the unpatched retail `RES` files `ACTORS.RES` has 68 payloads and 68 strings, `STRUCTUR.RES` 153 and 153, and `PLANES.RES` 111 payloads and 56 strings (payloads 56 and up have no string); string 3 of `PLANES.RES` is `Fokker DR.1` and `INTRO.FLM`'s shape `0x7F04` (item 4) draws as a triplane in `--look diagnostic`'s labels.
+  `parse_res` instead gives payload $i$ the string $i$, one string early (payload 0 would take the category title); its entry names are unchanged by this finding, and a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
+  `[Bounded Observation]`: three archives' counts and one shape on one retail build.
+  _Source: [Diagnostic labels](../../work/2026-11/1193_diagnostic-labels/journal.md#2026-11-28-which-string-names-which-prop-region)._
 - **String Table Termination:** The string table ends with an extra null byte (`0x00\0x00`) or is bounded by `ofs[1]`.
 
 #### 2. Scenery Resource Archives (`res_index <= 0x0F` / `idBase <= 0x0F00`)
