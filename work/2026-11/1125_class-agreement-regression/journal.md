@@ -1,9 +1,9 @@
 # Journal: class agreement after #1099 (#1125)
 
-All three entries render on `main` `459f46d2` (`crates` `2904ed01`) with the probe switches in [`switches/DBG_SNAP.diff`](switches/DBG_SNAP.diff), on the RTX 4070 Laptop GPU (driver 621.40) and on the canonical lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`, `mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5`, WSL 2 clone `~/stunt-reel` at the same commit plus the switch).
+The first three entries render on `main` `459f46d2` (`crates` `2904ed01`) with the probe switches in [`switches/DBG_SNAP.diff`](switches/DBG_SNAP.diff), on the RTX 4070 Laptop GPU (driver 621.40) and on the canonical lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`, `mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5`, WSL 2 clone `~/stunt-reel` at the same commit plus the switch).
 Each film renders with `stuntreel --headless` as `render_film` (`parity_pipeline.py`) builds it, over the tick span of the 2026-11-26 batch's render of that film (`.agents/worktrees/agreement`, `crates` `57fa24d`), and is compared on that batch's tick set, so the tick counts equal the issue's table.
 The count per tick is `class_agreement.compare`, the batch's own measure: index-plane pixels that differ between the two classes.
-`mise run parity` could not score the renders: the data root's LAND and BALLOON captures were replaced on 2026-11-28 (hash `bc159031dd44` against `references.toml`'s `5228fd202345` for LAND), so no SSIM was measured here; the batch's SSIM gaps in the issue stand.
+`mise run parity` could not score the renders: the data root's LAND and BALLOON captures were replaced on 2026-11-28 (hash `bc159031dd44` against `references.toml`'s `5228fd202345` for LAND), so those three measured no SSIM, and the batch's SSIM gaps in the issue stand for them; the later entries render on `main` `27fab8c5` and are scored against the captures restored to their pins that day.
 Raw figures: [`agreement-variants.txt`](agreement-variants.txt).
 
 ## 2026-11-28: The rise is the pixel-centre vertex placement
@@ -161,6 +161,6 @@ The bias removes most of the triangle-edge disagreement; what is left is the nex
 **Verdict**: at the ticks read (LAND 525 to 532, BALLOON 809 and 816), LAND's actor-on-one-class pixels and BALLOON's prop-against-terrain pixels are coverage, not depth ties; the coverage that splits the classes after the bias is the shapes' outline quads, and LAND's hot ticks are streaks the capture lacks, which at 529 go when either a line quad's endpoints or its cull apex keep their own projection, and which the apex's own projection removes from every LAND tick over 500.
 `[Hypothesis]`, not traced: the cull test (`is_back_facing`) on three placed points misjudges some polygons' facing, so outlines of faces that should be culled draw.
 `-4,-4` with `DBG_MAJOR=1` and `DBG_QUAD_OWN=apex` is a candidate for the owner's option (b): on one render per class it raises no mean or tick flag against the 2026-11-22 pin (`class_agreement.flags`; the GPU driver differs from the pin's 610.88, so a batch would still need `--accept`, and the SSIM gap was not measured) and keeps lavapipe's SSIM within 0.0011 of `main`; neither #1125 nor ADR 0055 sets a bar for its movement or its score, and it was not swept under the adoption rule.
-Unplacing the whole line quad leaves BALLOON over its pin even with the bias; its SSIM cost is stated above, with no bar from #1125 or ADR 0055 to judge it.
+Unplacing the whole line quad with the bias leaves BALLOON 0.45 pixels a tick over its pin, which raises no ADR 0055 flag; its SSIM change is stated above, with no bar from #1125 or ADR 0055 to judge it.
 
 **Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) sections 3 and 4.
