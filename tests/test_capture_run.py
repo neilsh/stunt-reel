@@ -235,27 +235,63 @@ def test_a_failed_run_keeps_the_old_capture_and_leaves_nothing_beside_it(
 
 
 def test_a_replaced_capture_fails_the_pin_of_the_one_it_replaced(
-    staged_repo: StagedRepo, monkeypatch: pytest.MonkeyPatch
+    staged_repo: StagedRepo, monkeypatch: pytest.MonkeyPatch, rows: Path
 ) -> None:
-    """A pin of the old digest must refuse the new capture, in the process that digested the old."""
+    """A pin of the old digest must refuse the new capture, naming the restore route (#1250)."""
     store = _store("frames")
     assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
     pinned = references.capture_digest(store)
     root = dataroot.data_root()
+    # The run reads its rows from the checkout; parity reads the data root's copy.
+    _row(rows, playone_build="unpatched", makeone_build="unpatched")
+    with rows.open("a", encoding="utf-8") as handle:
+        handle.write(f'sha256 = "{pinned}"\n')
     pointers = root / parity_layout.REFERENCES_FILE
     pointers.parent.mkdir(parents=True, exist_ok=True)
-    pointers.write_text(f'[ctry]\nfilm = "vault-ctry"\nsha256 = "{pinned}"\n', encoding="utf-8")
+    pointers.write_text(rows.read_text(encoding="utf-8"), encoding="utf-8")
     with references.open_reference(root, "ctry") as held:
         assert references.capture_digest(held) == pinned
 
     replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
-    assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+    assert _run(FRAMES, staged_repo, monkeypatch, replacement, "--replace") == 0
 
     with (
-        pytest.raises(references.ReferenceCaptureError, match="was replaced"),
+        pytest.raises(references.ReferenceCaptureError, match="was replaced") as raised,
         references.open_reference(root, "ctry"),
     ):
         pass
+    assert "--out" in str(raised.value)
+    assert "captured_on" in str(raised.value)
+    assert "mise run capture-digest -- --dir" in str(raised.value)
+
+
+def test_a_default_run_refuses_to_replace_the_pinned_capture(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The pinned reference is refused without --replace, which replaces it (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    pinned = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched")
+    with rows.open("a", encoding="utf-8") as handle:
+        handle.write(f'sha256 = "{pinned}"\n')
+
+    refused = Emulator(FRAMES)
+    assert _run(FRAMES, staged_repo, monkeypatch, refused) == 2
+
+    err = capsys.readouterr().err
+    assert "--out <data root>/bench/vault-ctry/recapture" in err
+    assert "--replace" in err
+    assert refused.launches == 0
+    assert references.capture_digest(store) == pinned
+    assert _stage_is_empty()
+
+    replaced = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+    assert _run(FRAMES, staged_repo, monkeypatch, replaced, "--replace") == 0
+    assert references.capture_digest(store) != pinned
 
 
 @BOTH

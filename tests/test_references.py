@@ -93,9 +93,22 @@ def test_a_film_that_is_not_a_slug_is_refused(tmp_path: Path) -> None:
 def test_a_replaced_capture_is_refused(tmp_path: Path) -> None:
     directory = _capture(tmp_path, "ctry")
     _point(tmp_path, "ctry", "0" * 64)
-    with pytest.raises(references.ReferenceCaptureError, match=r"ctry has hash.*repin"):
+    with pytest.raises(references.ReferenceCaptureError, match=r"ctry has hash.*repin") as raised:
         _open(tmp_path, "ctry")
+    assert "--out" in str(raised.value)
+    assert "captured_on" in str(raised.value)
+    assert "mise run capture-digest -- --dir" in str(raised.value)
     assert [p.name for p in directory.parent.iterdir() if p.suffix != ".lock"] == ["frames"]
+
+
+def test_the_capture_pin_is_read_by_slug(tmp_path: Path) -> None:
+    _capture(tmp_path, "ctry")
+    _point(tmp_path, "ctry", "a" * 64)
+    assert references.read_capture_pin(tmp_path, "vault-ctry") == "a" * 64
+    assert references.read_capture_pin(tmp_path, "vault-intro") is None
+    pointers = tmp_path / parity_layout.REFERENCES_FILE
+    pointers.write_text('[ctry]\nfilm = "vault-ctry"\n', encoding="utf-8")
+    assert references.read_capture_pin(tmp_path, "vault-ctry") is None
 
 
 def test_a_missing_file_or_film_is_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
