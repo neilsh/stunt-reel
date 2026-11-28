@@ -250,13 +250,18 @@ mod tests {
 
     #[test]
     fn a_group_with_an_undrawn_member_keeps_every_patch_drawn() {
-        let (mut anchors, areas, mut links) = two_groups();
+        let (mut anchors, mut areas, mut links) = two_groups();
         links[2].first_child = None;
         links[3].parent = None;
+        // The finer patch gets a corner (anchor 4) that the coarse quad does not use, so a
+        // sentinel there leaves the coarse mean corner, and so the centre check, untouched.
+        anchors.push(AnchorPoint { x: 5, y: 0, z: 5 });
+        areas[1].verts = vec![0, 1, 4];
         let nodes = [node(7)];
         assert_eq!(verified_groups(&anchors, &areas, &links, &nodes).len(), 1);
-        // A sentinel corner of the finer patch leaves nothing to draw inside the split distance.
-        anchors[1].y = i16::MIN;
+        // The group then fails only on the finer patch's undrawn corner: the world draws no
+        // patch with a sentinel anchor, so the finer side would leave a hole inside the split.
+        anchors[4].y = i16::MIN;
         assert!(verified_groups(&anchors, &areas, &links, &nodes).is_empty());
     }
 

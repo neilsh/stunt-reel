@@ -31,7 +31,7 @@
   Record 120's octagon has three `-32768` anchors, so `patch_corners` rejects it and the world draws none of it; with the coarse patch gated off inside its 2,499 split distance, nothing drew there.
   The other 11 groups changed no LOCATION frame by more than 0.0001.
 - **Fix** (`2ec81435`): a group verifies only when its coarse patch and every finer patch have valid anchors throughout, as the issue asks for an inconsistent group (it keeps the old draw).
-  Unit test `a_group_with_an_undrawn_member_keeps_every_patch_drawn`.
+  Unit test `a_group_with_an_undrawn_member_keeps_every_patch_drawn` gives the finer patch a sentinel corner the coarse quad does not use, and fails with the anchor check disabled.
 - **Second sweep** ([`sweeps/split-depth-ground.toml`](sweeps/split-depth-ground.toml)): `winner: DBG_GROUND_SPLIT=1 adopts (evidence, film means)`, no frame down by more than 0.005 on any film, worst frame -0.0001.
   Film means, candidate minus baseline, unrounded: ctry +0.0000069, intro +0.0000093, land 0, balloon +0.0000103, traintnl 0, bomb 0, location +0.0000007.
   Scored SSIM to four decimals, both variants: ctry 0.9477, intro 0.9247, land 0.9418, balloon 0.9091, traintnl 0.9221, bomb 0.9216, location 0.9179.
