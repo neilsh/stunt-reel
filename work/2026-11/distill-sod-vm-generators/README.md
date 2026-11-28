@@ -1,7 +1,7 @@
 ---
 title: "Distill research/playone-exe/sod-vm-generators.md"
 started: 2026-11-27
-outcome: ""
+outcome: "The note's dated measurement rounds live in journal.md and the note states what they established; the note stays over the 32 KB research budget because what remains is undated reference, which a split by subject would shrink."
 ---
 # Distill `sod-vm-generators.md`
 
