@@ -14,6 +14,8 @@ Subcommands, each on one video capture directory (``<data root>/captures-video/<
 * ``pairing``: test ADR 0057's pairing rule on the last frame of each slot_clock run, without a render (does a
   key name one picture) and, with ``--render <store>``, against a render store of the film. With ``--stream``,
   the pictures come from the stream and the AVI is not decoded.
+* ``whole [film]``: test whether the stream's per-frame ``A000`` flag predicts that an AVI frame is a
+  whole picture, over a row range. Reads ``stream.mkv`` and the AVI; writes nothing.
 """
 
 from __future__ import annotations
@@ -88,6 +90,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--stream",
         action="store_true",
         help="take the pictures from stream.mkv, not the AVI (the AVI is not decoded)",
+    )
+    whole = commands.add_parser(
+        "whole", help="test the stream's composed flag against whole AVI frames"
+    )
+    add_target(whole, film=False)
+    whole.add_argument("film", nargs="?", help="a references.toml row (or name --dir)")
+    whole.add_argument(
+        "--rows",
+        default=f"{video_check.REFERENCE_ROWS[0]},{video_check.REFERENCE_ROWS[1]}",
+        help="inclusive row range compared (default 0,184)",
     )
     return parser.parse_args(argv)
 
@@ -222,6 +234,45 @@ def run_pairing(directory: Path, render: Path | None, key_row: str, *, stream: b
     return 0
 
 
+def parse_rows(value: str) -> tuple[int, int]:
+    """The inclusive rows named by ``a,b``; ValueError when malformed or reversed."""
+    parts = value.split(",")
+    if len(parts) != 2:
+        raise ValueError(f"--rows is {value!r}, expected a,b")
+    try:
+        low, high = int(parts[0]), int(parts[1])
+    except ValueError:
+        raise ValueError(f"--rows is {value!r}, expected two integers") from None
+    if low > high:
+        raise ValueError(f"--rows is {value!r}, but {low} is above {high}")
+    return low, high
+
+
+def run_whole(directory: Path, rows_text: str) -> int:
+    """Report whether the stream's composed flag predicts a whole AVI frame."""
+    capture = load_video_capture(directory)
+    rows = parse_rows(rows_text)
+    check = video_check.whole_check(directory, capture, rows=rows)
+    report(
+        f"{directory}: {check.frames} rows, {check.in_palette_window} in a palette write's lag "
+        f"window, {check.compared} compared"
+    )
+    report(
+        f"rows {rows[0]}..{rows[1]}: {check.flagged} flagged, {check.whole} whole by offset "
+        f"{check.whole_by_offset}"
+    )
+    report(
+        f"flag whole: {check.flagged_whole}, flag not whole: {check.flagged_not_whole}; "
+        f"unflagged whole: {check.unflagged_whole}, unflagged not whole: "
+        f"{check.unflagged_not_whole}"
+    )
+    report(
+        f"precision P(whole | flag) {check.precision:.4f}, "
+        f"recall P(flag | whole) {check.recall:.4f}"
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one subcommand; 0 done, 1 recordings differ, 2 refused."""
     args = parse_args(argv)
@@ -236,6 +287,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.stream:
                 return run_stream_check(directory, args.film, root, args.search)
             return run_reference_check(directory, args.film, root, args.search)
+        if args.command == "whole":
+            return run_whole(directory, args.rows)
         run_derive(directory)
         return run_pairing(directory, args.render, args.key_row, stream=args.stream)
     except (ValueError, references.ReferenceCaptureError, video_check.VideoCheckError) as err:

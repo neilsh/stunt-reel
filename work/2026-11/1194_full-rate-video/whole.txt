@@ -1,0 +1,101 @@
+# whole-check: does the stream's A000 composed flag predict a whole AVI frame?
+# Branch neilsh/1200-derive-render-ticks, origin/main at f72028ff (the branch's merge base) plus the tree committed as fb9941a4.
+# Local data root E:\git\stunt-reel.data\captures-video\vault-<film>; one recording per film.
+# CTRY capture.avi sha256 e1e8cd339069ee1f53afc17822a2e291e6c7d3e80239016c2efbad79d717827a.
+# Command: mise run video-derive -- whole --dir <dir> --rows <rows>
+# "flagged" is the composed flag (frame not in stream.json's held); "whole" is the AVI frame
+# equal to a non-held stream picture at f-2..f+1, mapped through the working palette at f.
+
+=== ctry rows 0,184 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-ctry: 1907 rows, 191 in a palette write's lag window, 1716 compared
+[video-derive] rows 0..184: 1632 flagged, 577 whole by offset {'0': 564, '1': 13}
+[video-derive] flag whole: 577, flag not whole: 1055; unflagged whole: 0, unflagged not whole: 84
+[video-derive] precision P(whole | flag) 0.3536, recall P(flag | whole) 1.0000
+=== ctry rows 0,178 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-ctry: 1907 rows, 191 in a palette write's lag window, 1716 compared
+[video-derive] rows 0..178: 1632 flagged, 707 whole by offset {'0': 598, '1': 109}
+[video-derive] flag whole: 682, flag not whole: 950; unflagged whole: 25, unflagged not whole: 59
+[video-derive] precision P(whole | flag) 0.4179, recall P(flag | whole) 0.9646
+=== intro rows 0,184 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-intro: 5383 rows, 195 in a palette write's lag window, 5188 compared
+[video-derive] rows 0..184: 5051 flagged, 3280 whole by offset {'0': 3107, '1': 173}
+[video-derive] flag whole: 3232, flag not whole: 1819; unflagged whole: 48, unflagged not whole: 89
+[video-derive] precision P(whole | flag) 0.6399, recall P(flag | whole) 0.9854
+=== intro rows 0,178 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-intro: 5383 rows, 195 in a palette write's lag window, 5188 compared
+[video-derive] rows 0..178: 5051 flagged, 3602 whole by offset {'0': 3169, '1': 433}
+[video-derive] flag whole: 3530, flag not whole: 1521; unflagged whole: 72, unflagged not whole: 65
+[video-derive] precision P(whole | flag) 0.6989, recall P(flag | whole) 0.9800
+=== land rows 0,184 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-land: 1618 rows, 191 in a palette write's lag window, 1427 compared
+[video-derive] rows 0..184: 1392 flagged, 665 whole by offset {'0': 561, '1': 104}
+[video-derive] flag whole: 665, flag not whole: 727; unflagged whole: 0, unflagged not whole: 35
+[video-derive] precision P(whole | flag) 0.4777, recall P(flag | whole) 1.0000
+=== land rows 0,178 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-land: 1618 rows, 191 in a palette write's lag window, 1427 compared
+[video-derive] rows 0..178: 1392 flagged, 979 whole by offset {'0': 600, '1': 379}
+[video-derive] flag whole: 945, flag not whole: 447; unflagged whole: 34, unflagged not whole: 1
+[video-derive] precision P(whole | flag) 0.6789, recall P(flag | whole) 0.9653
+=== balloon rows 0,184 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-balloon: 1695 rows, 3 in a palette write's lag window, 1692 compared
+[video-derive] rows 0..184: 1605 flagged, 767 whole by offset {'0': 735, '1': 32}
+[video-derive] flag whole: 766, flag not whole: 839; unflagged whole: 1, unflagged not whole: 86
+[video-derive] precision P(whole | flag) 0.4773, recall P(flag | whole) 0.9987
+=== balloon rows 0,178 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-balloon: 1695 rows, 3 in a palette write's lag window, 1692 compared
+[video-derive] rows 0..178: 1605 flagged, 1007 whole by offset {'0': 789, '1': 218}
+[video-derive] flag whole: 945, flag not whole: 660; unflagged whole: 62, unflagged not whole: 25
+[video-derive] precision P(whole | flag) 0.5888, recall P(flag | whole) 0.9384
+=== traintnl rows 0,184 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-traintnl: 1768 rows, 3 in a palette write's lag window, 1765 compared
+[video-derive] rows 0..184: 1704 flagged, 829 whole by offset {'0': 696, '1': 133}
+[video-derive] flag whole: 783, flag not whole: 921; unflagged whole: 46, unflagged not whole: 15
+[video-derive] precision P(whole | flag) 0.4595, recall P(flag | whole) 0.9445
+=== traintnl rows 0,178 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-traintnl: 1768 rows, 3 in a palette write's lag window, 1765 compared
+[video-derive] rows 0..178: 1704 flagged, 944 whole by offset {'0': 722, '1': 222}
+[video-derive] flag whole: 892, flag not whole: 812; unflagged whole: 52, unflagged not whole: 9
+[video-derive] precision P(whole | flag) 0.5235, recall P(flag | whole) 0.9449
+=== bomb rows 0,184 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-bomb: 5254 rows, 3 in a palette write's lag window, 5251 compared
+[video-derive] rows 0..184: 5112 flagged, 3338 whole by offset {'0': 2975, '1': 363}
+[video-derive] flag whole: 3256, flag not whole: 1856; unflagged whole: 82, unflagged not whole: 57
+[video-derive] precision P(whole | flag) 0.6369, recall P(flag | whole) 0.9754
+=== bomb rows 0,178 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-bomb: 5254 rows, 3 in a palette write's lag window, 5251 compared
+[video-derive] rows 0..178: 5112 flagged, 3981 whole by offset {'0': 3144, '1': 836, '2': 1}
+[video-derive] flag whole: 3859, flag not whole: 1253; unflagged whole: 122, unflagged not whole: 17
+[video-derive] precision P(whole | flag) 0.7549, recall P(flag | whole) 0.9694
+=== location rows 0,184 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-location: 11616 rows, 307 in a palette write's lag window, 11309 compared
+[video-derive] rows 0..184: 10701 flagged, 4737 whole by offset {'0': 4237, '1': 500}
+[video-derive] flag whole: 4566, flag not whole: 6135; unflagged whole: 171, unflagged not whole: 437
+[video-derive] precision P(whole | flag) 0.4267, recall P(flag | whole) 0.9639
+=== location rows 0,178 ===
+[video-derive] E:\git\stunt-reel.data\captures-video\vault-location: 11616 rows, 307 in a palette write's lag window, 11309 compared
+[video-derive] rows 0..178: 10701 flagged, 6034 whole by offset {'0': 4506, '1': 1526, '2': 2}
+[video-derive] flag whole: 5578, flag not whole: 5123; unflagged whole: 456, unflagged not whole: 152
+[video-derive] precision P(whole | flag) 0.5213, recall P(flag | whole) 0.9244
+
+# Comment 3's 18-frame window (CTRY), per-frame, rows 0..178.
+# From whole_check(directory, capture, rows=(0, 178)).detail, rows 300..317.
+# capture_start_frame 1275; first row is emulated frame 1276, so AVI index i is frame 1276+i.
+# AVI row / emulated frame / composed flag / matched offset (None = not whole)
+300 1576 1 1
+301 1577 1 None
+302 1578 1 None
+303 1579 1 None
+304 1580 1 1
+305 1581 1 None
+306 1582 1 0
+307 1583 1 None
+308 1584 1 None
+309 1585 1 None
+310 1586 1 0
+311 1587 1 None
+312 1588 1 None
+313 1589 1 0
+314 1590 1 None
+315 1591 1 None
+316 1592 0 None
+317 1593 1 None
