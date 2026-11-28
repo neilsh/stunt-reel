@@ -25,9 +25,11 @@ def verify_tier_vocabulary(repo_root: Path) -> VerificationResult:
     if not sec_match:
         errors.append("docs/SPEC.md has no section 2.4 defining the evidentiary tiers")
     else:
-        for tier in EVIDENTIARY_TIERS:
-            if tier not in sec_match.group(0):
-                errors.append(f"docs/SPEC.md section 2.4 does not define tier {tier}")
+        errors.extend(
+            f"docs/SPEC.md section 2.4 does not define tier {tier}"
+            for tier in EVIDENTIARY_TIERS
+            if tier not in sec_match.group(0)
+        )
 
     allowed = {tier.strip("[]") for tier in EVIDENTIARY_TIERS}
     files: set[Path] = set()

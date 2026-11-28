@@ -55,8 +55,10 @@ def scan_files(paths: list[Path]) -> list[tuple[str, Path]]:
         if not path.is_dir():
             files.append((path.name, path))
             continue
-        for found in sorted(p for p in path.rglob("*") if p.is_file()):
-            files.append((found.relative_to(path.parent).as_posix(), found))
+        files.extend(
+            (found.relative_to(path.parent).as_posix(), found)
+            for found in sorted(p for p in path.rglob("*") if p.is_file())
+        )
     return files
 
 

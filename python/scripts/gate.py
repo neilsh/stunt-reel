@@ -629,7 +629,7 @@ def _run_lane(
             return
         try:
             code, output, elapsed = _step(mise, task, timeout)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the failure is reported in the verdict
             # A step that cannot even start must still name the failure in the verdict.
             code, output, elapsed = 1, f"gate could not run the step: {exc!r}", 0.0
         with lock:
