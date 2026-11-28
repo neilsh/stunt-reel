@@ -8,7 +8,9 @@ lands a tick apart, each page keeps the tick its own pass read. No debugger is i
 
 Rasters, palettes, and meta.json become the film's one frame capture, ``captures/<film>/frames/``
 (gitignored, shared through the data root): a successful capture is written beside the old one
-and swapped in (ADR 0028). Making it the reference parity scores against is a reviewed edit of
+and swapped in (ADR 0028). A default run refuses to replace the capture the film's
+``references.toml`` row pins, because that is the reference parity scores against, unless
+``--replace`` says so (#1250). Making it the reference parity scores against is a reviewed edit of
 research/parity/references.toml, not something this script does; until then a replaced
 reference fails its pinned hash. ``--out`` writes anywhere else and replaces nothing.
 """
@@ -57,6 +59,14 @@ def parse_args() -> argparse.Namespace:
             "capture or other files is refused, but rasters and palettes left by a run that died "
             "before meta.json are cleared first; no stored capture is replaced (default: replace the "
             f"film's capture, <data root>/{parity_layout.capture_root().as_posix()}/<film>/frames, by swap)"
+        ),
+    )
+    parser.add_argument(
+        "--replace",
+        action="store_true",
+        help=(
+            "replace the stored capture even when it is the capture the film's "
+            f"{parity_layout.REFERENCES_FILE.as_posix()} row pins (default: refuse, and name --out)"
         ),
     )
     parser.add_argument(
@@ -145,6 +155,7 @@ def run(args: argparse.Namespace, launch: capture_run.Launch = automation.launch
         game_root=args.game_root,
         sound_samples=args.sound_samples,
         archive=args.archive,
+        replace=args.replace,
     )
     return capture_run.execute(job, plan_frames(args), launch=launch)
 

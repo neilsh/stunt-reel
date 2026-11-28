@@ -6,15 +6,15 @@ This directory contains committed, synthetically constructed minimal fixtures us
 
 ## Fixture Inventory
 
-### 1. `synthetic_minimal.res` (72 bytes)
+### 1. `synthetic_minimal.res` (77 bytes)
 A synthetically constructed resource container conforming to `[fmt res]` and the binary offset layout discovered in `RIPRES.C`:
 - **Header**: `RS` magic signature (2 bytes: `0x52, 0x53`) followed by `res_index` (`0x01`) and `item_count` (`0x03`); `item_count` equals `ofs_data / 4 - 2`.
 - **Offset Table**:
   - `ofs[0] = 20` (`0x14`): Offset to the name table.
-  - `ofs[1] = 40` (`0x28`): Offset to `PLANE.SOD` payload (16 bytes).
-  - `ofs[2] = 56` (`0x38`): Offset to `PROP.SOD` payload (16 bytes).
-  - `ofs[3] = 72` (`0x48`): Offset marking end-of-file.
-- **Name Table**: Null-separated ASCII string list (`"PLANE.SOD\0PROP.SOD\0\0"`).
+  - `ofs[1] = 45` (`0x2D`): Offset to `PLANE.SOD` payload (16 bytes).
+  - `ofs[2] = 61` (`0x3D`): Offset to `PROP.SOD` payload (16 bytes).
+  - `ofs[3] = 77` (`0x4D`): Offset marking end-of-file.
+- **Name Table**: Null-separated ASCII string list (`"TEST\0PLANE.SOD\0PROP.SOD\0\0"`), whose string 0 (`TEST`) is the category title, so `PLANE.SOD` and `PROP.SOD` name payloads 0 and 1 (`research/formats/res.md` § 3.1).
 - **Payloads**: Deterministic test bytes verifying container offsets and payload slicing.
 
 ### 2. `synthetic_minimal.flm` (17 bytes)

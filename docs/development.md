@@ -54,7 +54,10 @@ Worktrees an older `init` linked keep their junctions until reaped: `reap` finds
 A film needs an `.ALL` to be captured: one beside its `.FLM`, one rebuilt from the film's committed manifest under `manifests/all/`, or one that `make-all` stored under `captures/<film>/archives/` ([Make a film's archive](howto/make-a-films-archive.md)).
 The demo ships one for `INTRO` and `CTRY` only, and a film whose `references.toml` row pins `makeone = "patch3"` refuses the shipped unpatched one.
 Nothing writes `corpus/`.
-A film has one capture of each kind, and a successful `capture-ref` or `capture-video` replaces the old one by swap; `--out` writes anywhere else, replaces nothing and refuses a directory that already holds files.
+A film has one capture of each kind, and a successful `capture-video` replaces the old one by swap.
+A successful `capture-ref` also replaces the stored frame capture by swap, unless that capture hashes to the film's `references.toml` pin: the default run then exits 2 before launching and names `--out <data root>/bench/<film>/recapture`, and `--replace` overrides it.
+A stored capture that matches no pin is replaced by swap as before.
+`--out` writes anywhere else, replaces nothing and refuses a directory that already holds files.
 `mise run video-derive` writes a video capture's `derived.json` beside its `meta.json` (local only, never archived, so a rule change repins nothing), checks the video against the film's pinned frame capture, compares two recordings and tests ADR 0057's pairing rule on a recording's run-end frames ([`capture-dosbox-automation.md` § 4.6](../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture)); it needs `ffmpeg`; `reference-check --stream` and `pairing --stream` read a recording's `stream.mkv`, and `replay` compares the `stream.json` hashes of two recordings that both have one.
 `mise run stream-encode -- <dir>` turns a `capture-video --stream` directory's `stream.log` into a lossless `stream.mkv` and `stream.json` after a bit-exact round trip; it needs `ffmpeg`.
 `capture-video --stream --stream-segment N` (N frames, at least 100) replays a film too long for one script in segments, one emulator run each, and merges their pictures into the same `stream.log`.
@@ -140,7 +143,7 @@ The gate script, its step list, the pre-commit hook, its lanes and CI are in [qu
 | `deny` | `cargo deny check` — advisories, license allow-list, wildcard bans, and registry sources |
 | `capture-digest` | a capture's `sha256` as `references.toml` pins it, and the entry that would promote it (`mise run capture-digest -- vault-ctry`) |
 | `capture-compare` | two frame captures of one film compared page by page, paired by exact `film_tick`: identical pages, median and p90 differing pixels, equal palettes (`mise run capture-compare -- A B`) |
-| `capture-ref` | the film's frame capture, `<data root>/captures/<film>/frames`, replaced by swap once a capture succeeds; `--out` writes elsewhere and replaces nothing (`--max-frames` defaults to 2,000) |
+| `capture-ref` | the film's frame capture, `<data root>/captures/<film>/frames`, replaced by swap once a capture succeeds, except that a default run exits 2 before launching when the stored capture hashes to the film's `references.toml` pin and names `--out <data root>/bench/<film>/recapture`; `--replace` overrides that, and a capture matching no pin is replaced as before; `--out` writes elsewhere and replaces nothing (`--max-frames` defaults to 2,000) |
 | `stub-sound-samples` | write a copy of a `.ALL` with every sound sample stubbed, as captures play it, and print both hashes (`mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL]`) |
 | `verify-corpus` | `.ksy` catalog check against `corpus/` |
 | `test-corpus` | the Rust tests that read the game files, which `test-rust` skips |

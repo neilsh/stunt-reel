@@ -20,7 +20,7 @@ fn test_synthetic_minimal_res_fixture() {
     assert!(path.exists(), "synthetic_minimal.res must exist");
 
     let data = fs::read(&path).expect("read synthetic_minimal.res");
-    assert_eq!(data.len(), 72, "file size must be 72 bytes");
+    assert_eq!(data.len(), 77, "file size must be 77 bytes");
 
     // Verify 'RS' magic header per [fmt res]
     assert_eq!(&data[0..2], b"RS");
@@ -34,14 +34,14 @@ fn test_synthetic_minimal_res_fixture() {
     // Verify exact 16-byte payloads
     let plane_entry = archive.get("PLANE.SOD").expect("PLANE.SOD must exist");
     assert_eq!(plane_entry.data.len(), 16);
-    assert_eq!(plane_entry.data, &data[40..56]);
-    assert_eq!(plane_entry.source_offset, 40);
+    assert_eq!(plane_entry.data, &data[45..61]);
+    assert_eq!(plane_entry.source_offset, 45);
     assert!(!plane_entry.was_compressed);
 
     let prop_entry = archive.get("PROP.SOD").expect("PROP.SOD must exist");
     assert_eq!(prop_entry.data.len(), 16);
-    assert_eq!(prop_entry.data, &data[56..72]);
-    assert_eq!(prop_entry.source_offset, 56);
+    assert_eq!(prop_entry.data, &data[61..77]);
+    assert_eq!(prop_entry.source_offset, 61);
     assert!(!prop_entry.was_compressed);
 
     // Invariant [I8]: Case-insensitive lookups
