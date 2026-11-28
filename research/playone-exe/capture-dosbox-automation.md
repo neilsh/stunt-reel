@@ -1,5 +1,5 @@
 ---
-summary: "dosbox-automation 0.85.1 as capture emulator: frame-locked capture reading `film_tick` per frame at `DS = 0x0F46`, bit-identical `CTRY.FLM` runs with the demo archive, replays made to differ by sound samples in the archive, torn pages, DAC lag and the Lua instruction budget."
+summary: "dosbox-automation 0.85.1 as capture emulator: frame-locked capture reading `film_tick` per frame at `DS = 0x0F46`, bit-identical `CTRY.FLM` runs with the demo archive, replays made to differ by sound samples in the archive, torn pages, DAC lag, the Lua instruction budget, and the stream's composed flag failing to predict a whole AVI frame."
 sidebar_label: "Capture with dosbox-automation"
 ---
 # `PLAYONE.EXE`: Capture with dosbox-automation (Frame-Locked Video)
@@ -145,7 +145,14 @@ _Source: [torn pages](../../work/2026-11/distill-capture-dosbox-automation/journ
   The whole-film fields beside the log (`video`, `emulator`, `layout`, `film_ticks`) are optional, so version 1 stays.
 * **Derived columns** (`mise run video-derive -- derive <film>`, local `derived.json`, never archived): `render_tick` by ADR 0057 per log row and `palette_step` on each palette write's frame.
   No `finished` column: the frame before a `slot_clock` change is not known to be a whole picture, because a video frame can be torn between the composed buffers (§ 4.5) and the neighbour rule that would spot it fails ([#1200 comment](https://github.com/neilsh/stunt-reel/issues/1200#issuecomment-7228756891)).
-  An emulator-logged `composed` flag, which compares `A000` with both buffers each frame, was not built.
+  The stream logs a per-frame `A000` composed flag (`--stream`'s `p<f>:<flags>`), and the whole check below rejects it as a predictor of a whole AVI frame.
+* **The stream's `A000` composed flag does not predict a whole AVI frame** (`[Bounded Observation]`, one recording per film, seven films; rows 0..184 unless stated): the flag is `f not in held`, and an AVI frame is whole when it equals a non-held stream picture of a frame in `f-2..f+1`.
+  P(whole | flag) is 0.3536 (`CTRY`), 0.6399 (`INTRO`), 0.4777 (`LAND`), 0.4773 (`BALLOON`), 0.4595 (`TRAINTNL`), 0.6369 (`BOMB`) and 0.4267 (`LOCATION`); at rows 0..178 it is 0.4179, 0.6989, 0.6789, 0.5888, 0.5235, 0.7549 and 0.5213.
+  On `CTRY` at rows 0..184, 577 of 1,632 flagged frames are whole (564 at offset 0, 13 at +1) and 1,055 are not.
+  In [Comment 3](https://github.com/neilsh/stunt-reel/issues/1200#issuecomment-7228756891)'s 18-frame window at rows 0..178 (AVI indices 300 to 317, emulated frames 1576 to 1593) 5 are whole and 12 flagged frames are not; Comment 3 reported 8 of 18, comparing the AVI frames with both composed buffers under the logged palette.
+  Taking the AVI index as Comment 3's video frame, Comment 3's own pairing (its video frame 300 is emulated frame 1575, AVI index 299 here) puts its 18 frames at 299..316, where 6 are whole and 11 flagged-not-whole; the one-frame shift does not change the verdict.
+  So on these seven recordings the flag does not predict a whole AVI frame, and `derived.json` gains no `finished` column.
+  _Source: [whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)._
 * **Row *i* of the log is AVI frame *i*** (`[Bounded Observation]`, `CTRY.FLM`): 1,197 of 1,200 `slot_clock` changes coincide with a changed picture at shift 0, and 1,106 to 1,148 at each other shift from -3 to +3.
   The row of `emu_frame` is `emu_frame - capture_start_frame - 1`; `video_index` is one above it.
 * **Two recordings of one film are identical** (`[Bounded Observation]`, `CTRY.FLM` and `LOCATION.FLM`, one pair each, Patch 3, stubbed samples): equal `capture.avi` and `meta.json` bytes.
@@ -191,12 +198,12 @@ _Source: [torn pages](../../work/2026-11/distill-capture-dosbox-automation/journ
 * **`video-derive` reads the stream: `reference-check --stream`, a `replay` hash comparison and `pairing --stream`** (`[Bounded Observation]`, `CTRY.FLM`, two recordings with the stream on): the pinned pages are compared by palette index against the stream picture at `emu_frame + offset`, so 121 of 121 pages equal the picture at offset 0 (rows 0..184, none on a held frame) and the logged working palette equals the page's on 121 of 121; two stream recordings have equal `capture.avi`, `meta.json` and stream payload (`sha256_raw`).
   On the stream's run-end pictures (held frames left out, 1,031 of 1,202 run ends compared against 1,100 on the video), the ADR 0057 key test gives the video's answer: with the last row of a run as the key, 256 of 256 shared `render_tick` keys and 141 of 141 `film_tick` keys name more than one picture, against 296 of 296 and 180 of 180 on the video; with the first row, 164 of 164 and 65 of 65, against 179 of 179 and 78 of 78.
   So tears in the video are not why a run's keys fail to name one picture on `CTRY`.
-  Not measured: the render-SSIM half of the pairing check on the stream, any film but `CTRY`, and a stream's flags-0 frames, which are left out.
+  Not measured: the render-SSIM half of the pairing check on the stream, and any film but `CTRY` in it; a stream's flags-0 frames are still left out of the key test, though the whole check compares the AVI frame at a held row with its non-held neighbours.
   _Source: [step 4, the stream in video-derive](../../work/2026-11/1211_torn-video/journal.md#2026-11-28-step-4-the-stream-in-video-derive)._
 * **ADR 0057's rule on run ends** (`[Bounded Observation]`, last frame of each `slot_clock` run, lavapipe renders): pairing by `render_tick` scores above the tag on `INTRO`, `BOMB`, `TRAINTNL` and `LOCATION` (+0.0054 to +0.0127 mean SSIM) and below it on `CTRY`, `LAND` and `BALLOON` (-0.0005 to -0.0014).
   The best offset is the rule's own on 46% to 75% of compared frames.
   `slot_ticks` varies within a run of one picture in 393 of 578 `CTRY` runs, so the tick a picture gets depends on which row of its run is read, and consecutive run ends share one `render_tick` while showing different pictures (296 of 296 shared keys on `CTRY`).
-  Whether a run end is a whole picture is open.
+  Whether a run end is a whole picture is open; the stream's composed flag does not settle it (§ 4.6, the whole-check bullet).
   _Source: [reference check, replay and pairing](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)._
 
 * **The ZMBV decoder** matched `ffmpeg -pix_fmt bgr0` byte for byte on all 1,907 frames of `vault-ctry/video/001` while it existed in `stunt-score`; #1133 deleted it, and the result is not reproducible from the tree.
@@ -260,6 +267,7 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
 * Matching a page to the render tick it agrees with best: our render agrees too loosely to resolve one tick from the next ([what does not make recaptures differ](../../work/2026-11/305_recapture-noise/journal.md#2026-11-09-what-does-not-make-recaptures-differ)).
 * A palette (DAC lag) difference alone as the cause of a page not equal to a video frame: some palette index shows two video colours on every one of the 466 mismatched `CTRY` and `LOCATION` pages ([reference check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)).
 * The frame before a `slot_clock` change as a finished picture without a check: the neighbour-frame torn test failed on a `CTRY` window ([#1200 comment](https://github.com/neilsh/stunt-reel/issues/1200#issuecomment-7228756891)).
+* The stream's per-frame `A000` composed flag as a predictor of a whole AVI frame: P(whole | flag) is 0.3536 to 0.7549 depending on film and row range across seven recordings ([whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)).
 * A relaunch loop in a `THE.FLM` capture (`--max-frames 1200`) stopped after 20 minutes with no frame and no output, by inference (`[Hypothesis]`: its log is gone, so it is taken to have behaved like the rerun): the same command on 2026-11-20 finished in 1,004 s with 1,192 frames, its 30 window passes each launching a DOSBox with a new `dosbox-<n>.conf`; `capture-ref` printed no per-pass progress line after queueing them, only DOSBox's own launch chatter, and wrote the frames only at the end (§ 4.8) ([THE.FLM's high shadows in the captured pixels](../../work/2026-11/628_high-actor-shadow-pixels/journal.md#2026-11-20-theflms-high-shadows-in-the-captured-pixels)).
 * Fixed strip-boundary rows as where the video tears: none in `CTRY.FLM`, and the emulator draws mode 13h one row at a time ([where tears fall, and debugmsg as a sink](../../work/2026-11/1211_torn-video/journal.md#2026-11-27-where-tears-fall-and-debugmsg-as-a-sink)).
 * `nosound = true` to make `COUNT.FLM` repeat: three variants in four runs ([production harness](../../work/2026-11/distill-capture-dosbox-automation/journal.md#2026-10-30-production-harness)).
@@ -310,4 +318,5 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
     _Source: [a frame's off-model tick changes with the capture's settings](../../work/2026-11/1033_per-frame-time-offsets/journal.md#2026-11-23-a-frames-off-model-tick-changes-with-the-captures-settings)._
 18. Likely answered (`[Supported Inference]`): `vault-location`'s 2 to 3 differing pages per with-sound pair (captured one after the other) came from its sound-range chunks; a stubbed pair agreed on 745 of 745 (§ 4.4).
 19. Is the last frame of a `slot_clock` run a whole picture?
-    An emulator-logged per-frame `composed` flag (`A000` rows 0..191 against the buffers at `PlayoneLayout.composed_pages`) checked on `CTRY` video frames 300 to 317, where 8 are finished and 5 torn, would settle it and give `derived.json` a `finished` column; `TickLog` takes one more optional column without a schema bump.
+    Not settled: the stream's per-frame `A000` composed flag, tested against seven recordings' AVIs, predicts a whole frame at P(whole | flag) 0.3536 to 0.7549 depending on film and row range; that check covers every row and did not separate run ends, so it does not show that the flag marks a run end finished, and `derived.json` has no `finished` column.
+    _Source: [whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)._

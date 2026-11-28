@@ -159,9 +159,11 @@ def rewrite_text(
         if new is not None:
             edits.append((start, end, new))
     if mapping and not is_dated(source_new):
-        for match in _path_regex(tuple(mapping)).finditer(text):
-            if not any(start < match.end() and match.start() < end for start, end in links):
-                edits.append((match.start(), match.end(), mapping[match[0]]))
+        edits.extend(
+            (match.start(), match.end(), mapping[match[0]])
+            for match in _path_regex(tuple(mapping)).finditer(text)
+            if not any(start < match.end() and match.start() < end for start, end in links)
+        )
     return _apply_edits(text, edits)
 
 

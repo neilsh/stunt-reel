@@ -7,6 +7,7 @@ accepted 2026-11-17 for [#659](https://github.com/neilsh/stunt-reel/issues/659),
 [ADR 0038](0038-the-local-gate-runs-what-a-change-touches.md): its Context's "CI's `quality` job
 runs the gate on every pull request" no longer holds for a docs-only pull request, which runs the
 docs half. ADR 0038's rules for `mise run check` are unchanged, a set `CI` included.
+Amended 2026-11-28 for [#1050](https://github.com/neilsh/stunt-reel/issues/1050): `scope` runs on the runner's `python3` with no toolchain install, and also prints `msrv_differs`, by which `msrv` skips while `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin agree (below).
 
 ## Context
 
@@ -31,19 +32,23 @@ filter never starts leaves its check pending, which blocks the merge.
   `scope_for`, with `CI` ignored, is not full and its halves are exactly the docs half; it prints
   `docs_only=false` otherwise, also when git cannot give the paths. `ci.yml` holds no path globs
   of its own.
+  A second line, `msrv_differs=true` or `msrv_differs=false`, says whether `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin name different major.minor versions; a manifest it cannot read, or one that names no version, answers `true` (amended 2026-11-28).
 - **A `scope` job runs it on pull requests only**
-  ([`ci.yml`](../../.github/workflows/ci.yml)), against `origin/<base>`, with mise's pinned Python:
-  `gate.py` loads `stunt_reel` modules that use PEP 810 lazy imports, so it needs that
-  interpreter; an older one hands off through `python_pin.guard`, or exits 1 naming the version.
-  Any output line but those two fails the job. `scope` is not a required check.
-- **One skip condition**: `scope` succeeded and said `docs_only=true`. A failed `scope`, a skipped
-  one (a push to `main`, a manual run) or `docs_only=false` runs every job as before.
+  ([`ci.yml`](../../.github/workflows/ci.yml)), against `origin/<base>`, with the runner's `python3`: no `mise-action` and no pinned Python install (amended 2026-11-28).
+  `gate.py` defers its `python_pin.guard` handoff and its `stunt_reel` loads, which use PEP 810 lazy imports, past `scope`, which needs git, the classifier and `tomllib` for the two manifests; `tests/test_python_pin.py` holds `gate.py` to Python 3.12's grammar, the stock `python3` of the `ubuntu-latest` image on 2026-11-28.
+  Until 2026-11-28 the job installed mise's pinned Python, because `gate.py` loaded those modules first.
+  Each output line must be one of the four, and the output must start with the `docs_only` line and carry the `msrv_differs` line after it, or the job fails.
+  `scope` is not a required check.
+- **One docs-only skip condition**: `scope` succeeded and said `docs_only=true`.
+  A failed `scope` or a skipped one (a push to `main`, a manual run) runs every job as before.
+  `docs_only=false` runs every job but `msrv`, which runs only when `msrv_differs=true` (amended 2026-11-28).
 - **`quality` always runs** (`!cancelled()`), under its own name. Under the skip condition its
   steps leave out the lavapipe install, `rust` from the mise install, the cargo cache and
   `mise run check`, and run `mise run check-docs` instead; the empty-diff check, `uv sync`, the
   Java and Kaitai install and the prek built-ins still run.
 - **`msrv`, `deny` and `windows-smoke` skip** under the skip condition, by their own `if:`, and
   run otherwise unless the run was cancelled. `windows-smoke` still runs on pull requests only.
+  `msrv` also skips when `scope` succeeded and said `msrv_differs=false`, since the gate's Rust half then builds with the declared MSRV's major.minor; a failed or skipped `scope` runs it (amended 2026-11-28).
 - **No workflow-level `paths:` or `paths-ignore:`**, and no job `name:` changes: the ruleset
   matches by those names.
 
@@ -65,8 +70,11 @@ filter never starts leaves its check pending, which blocks the merge.
   pull request or push to `main`. Pushes to `main` and `workflow_dispatch` runs run every job they
   ran before.
 - A change to `ci.yml` or `mise.toml` is an `other` path, so its pull request runs every
-  pull-request job, as before.
-- A future `include_str!` or `include_bytes!` in `crates/` of a `.md` or `.ksy` file outside it
+  pull-request job, as before, but `msrv` while the pins agree (amended 2026-11-28).
+- While `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin agree, as `1.100` and `1.100.0` did on 2026-11-28, a pull request does not run the `msrv` job's `cargo +1.100 check --workspace --all-features --locked`.
+  The gate's Rust half builds every feature with mise's toolchain instead, and a push to `main` or a manual run still runs the job.
+  A pull request that moves either pin apart runs it, since `scope` reads both from the pull request's checkout.
+- A future `include_str!` or `include_bytes!` in `crates/` of a docs-category file outside it (a `.md` or `.ksy` file, a debugger plan or a work folder's data file, amended 2026-11-28)
   would escape the scope, since `classify` would call that path docs. `tests/test_gate_plan.py`
   finds only the reads written as `"../../` and `workspace_root().join("`; such an include would
   need its path in `_RUST_READS`.
@@ -87,11 +95,13 @@ filter never starts leaves its check pending, which blocks the merge.
   - a run cancelled while `scope` was running ended with all four gated checks `cancelled`, not
     skipped.
 - The four gated jobs (`quality`, `msrv`, `deny`, `windows-smoke`) start only after `scope` finishes
-  its full-history checkout, mise Python install and classification: 12 s on #667, 19 s on #668 and
-  22 s on #669. `PR title` does not wait.
+  its full-history checkout and classification; `PR title` does not wait.
+  Until 2026-11-28 `scope` also installed mise's pinned Python and took 12 s on #667, 19 s on #668 and 22 s on #669.
+  Since the 2026-11-28 amendment `scope` installs no toolchain: it took 7 s on the pull request that made that change (#1263), whose `MSRV check` skipped.
 - A docs-only pull request to `main` (#675, the one that wrote these lines) showed the skipped
   `MSRV check`, `Dependency policy` and `Windows smoke` not blocking `main`'s ruleset: with
   `Quality gate (ubuntu)` and `PR title` passed, its merge state read `clean` once the Pages
   `build` check, which the ruleset does not require, finished.
 - `tests/test_ci_scope.py` pins the skip condition, the job names and the absence of path filters
   in `ci.yml`; `tests/test_gate_plan.py` covers `gate.py scope`.
+  Since 2026-11-28 `test_ci_scope.py` also pins `scope`'s two outputs, its `python3` run without mise and the `msrv` skip, and `tests/test_python_pin.py` pins that `scope` skips the guard.

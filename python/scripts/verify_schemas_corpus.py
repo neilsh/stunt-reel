@@ -497,7 +497,7 @@ def sweep(spec: SchemaSpec, parser: Any, corpus_dir: Path, verbose: bool = False
                 result.parsed += 1
                 if verbose:
                     print(f"  ok {rel} {case.label}")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - the failure is recorded in the result
                 result.errors.append(f"{path}: {type(exc).__name__}: {exc}")
     return result
 

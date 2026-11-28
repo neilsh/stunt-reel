@@ -16,7 +16,7 @@ None keeps the hill, `land` 551, the ocean beside far raised terrain and the fil
 
 ## Decision
 
-For terrain patches (scenery class 2) in every look, the viewer looks' (`fs_modern_terrain*`, `fs_diagnostic_terrain*`) through the same `vs_terrain` as the `Mode13h` look's (#1247):
+For terrain patches (scenery class 2) in every look, the viewer looks' fragment stages (`fs_modern_terrain*`, `fs_diagnostic_terrain*`) run through the same `vs_terrain` as the `Mode13h` look's (#1247):
 
 * **The vertex moves only its edges.**
   It keeps `main`'s snapped pixel, and `main`'s rule that a vertex whose ray misses the horizontal plane keeps its own projection and is not snapped; it keeps its own clip `z` and `w`.
@@ -25,10 +25,11 @@ For terrain patches (scenery class 2) in every look, the viewer looks' (`fs_mode
 * **No farther than the ground plane along the same ray.**
   The depth is the nearer of that and the world-height-0 plane's.
 * **Only the world's base draw writes `frag_depth`.**
-  It draws through a pipeline of its own (`terrain_pipeline`, entry points `vs_terrain` and `fs_terrain`), so no decal loses its depth bias ([I5]) and no other draw loses early depth testing.
+  It draws through a pipeline of its own (`terrain_pipeline`, entry points `vs_terrain` and, by look, `fs_terrain`, `fs_modern_terrain` or `fs_diagnostic_terrain`), so no decal loses its depth bias ([I5]).
+  Props still in that draw go through `terrain_pipeline` in every look and so lose early depth testing as well, though their own colour and depth rules are unchanged; a prop the scenery walk moves into its own steps draws through `base_pipeline` ([#1248](https://github.com/neilsh/stunt-reel/issues/1248)).
   The prototype wrote it from `fs_main` and `fs_main_plane` for every fragment, dropping that bias for decals.
 * **A fragment finds its NDC point from an interpolated clip position**, not its framebuffer position, which the prototype used and which is wrong on a letterboxed page.
-* The ocean, props and shapes are untouched, and so is every look's colour.
+* The ocean, props and shapes keep their own vertex, colour and depth rules, and every look keeps its colour formula.
 
 ## Considered options
 

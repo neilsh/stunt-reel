@@ -187,8 +187,9 @@ def hits(
         text_lines = file_lines(repo, path)
         for line in path_lines:
             tier = nearest_tier(text_lines, line.number - 1, tiers)
-            for word in words_in(line.text, words):
-                found.append(Hit(path, line.number, word, line.text, tier))
+            found.extend(
+                Hit(path, line.number, word, line.text, tier) for word in words_in(line.text, words)
+            )
     return found
 
 

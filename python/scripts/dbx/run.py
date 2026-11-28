@@ -307,7 +307,7 @@ def run_plan(
             reason, detail = "refused", str(exc)
         except LinkError as exc:
             reason, detail = "link_lost", str(exc)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the failure is reported as an error record
             reason, detail = "error", repr(exc)
     finally:
         write({

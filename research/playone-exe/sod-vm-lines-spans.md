@@ -271,7 +271,11 @@ _Source: [the register projectors truncate toward the centre](../../work/2026-11
 ## 10. Open questions
 
 * **A raised terrain patch's slide plane** (section 8.14, #1197).
-  Open: a far foot beyond the bound appears to need its own plane on `ctry` (the hill) and the ground's on `land` 199 (the ocean), which a distance bound cannot tell apart; per-fragment depth is untried.
+  The Mode 13h renderer takes each raised terrain fragment's depth from the patch's own plane, no farther than the ground plane's along the pixel's ray, which keeps the hill and removes the ocean strip on the frames scored ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md); [section 8.14](#814-projected-points-are-truncated-toward-the-centre)).
+  Open: `land` 551 was not examined under this rule (section 8.14).
+  The clamp's claim that a raised face does not lose to the ground or ocean at its foot is `[Hypothesis]` beyond the frames scored ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md#consequences)).
+  The prototype's `location` 4104 fell −0.0072, cause unknown ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md#consequences)).
+  The modern and diagnostic looks take the same per-fragment terrain depth ([#1247](https://github.com/neilsh/stunt-reel/issues/1247)).
 
 * **A world prop's decal tie** (section 8.14).
   Open: a slide that keeps a decal on a steep world-prop facet without the corners it shares with untied facets sliding apart, which costs `traintnl` 0.0004 under the shipped rule.
