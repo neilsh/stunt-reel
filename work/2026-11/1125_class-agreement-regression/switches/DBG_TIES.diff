@@ -1,0 +1,144 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index c0bfd02a..60d4368b 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -304,8 +304,113 @@ impl RenderPipelines {
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        let mut dbg_src = include_str!("shaders/mode13h.wgsl").to_owned();
++        if let Ok(m) = std::env::var("DBG_SLIDE_RATIO") {
++            let old = "    if (!(t > 0.0) || t > PLANE_SLIDE_MAX) {\n        return clip;\n    }\n    return camera.rotation_proj";
++            assert!(dbg_src.contains(old));
++            let m: f32 = m.parse().expect("DBG_SLIDE_RATIO");
++            let new = format!(
++                "    if (!(t > 0.0) || length(on_ray * t) > {m:?} * length(eye.xyz)) {{\n        return clip;\n    }}\n    return camera.rotation_proj"
++            );
++            dbg_src = dbg_src.replace(old, &new);
++        }
++        if let Ok(v) = std::env::var("DBG_SNAP") {
++            if v == "off" {
++                for sig in [
++                    "fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {",
++                    "fn snap_edges(clip: vec4<f32>, eye_y: f32) -> vec4<f32> {",
++                ] {
++                    assert!(dbg_src.contains(sig));
++                    dbg_src = dbg_src.replace(sig, &format!("{sig}\n    if (true) {{ return clip; }}"));
++                }
++            } else if let Some((bx, by)) = v.split_once(',') {
++                let bx: f32 = bx.parse().expect("DBG_SNAP bx");
++                let by: f32 = by.parse().expect("DBG_SNAP by");
++                let old = "trunc(offset) + 0.5;";
++                assert_eq!(dbg_src.matches(old).count(), 2);
++                dbg_src = dbg_src.replace(
++                    old,
++                    &format!(
++                        "trunc(offset) + vec2<f32>({:?}, {:?});",
++                        0.5 + bx / 256.0,
++                        0.5 + by / 256.0
++                    ),
++                );
++            }
++        }
++        if matches!(std::env::var("DBG_LINES").ok().as_deref(), Some("noquads" | "none")) {
++            let old = "if (bounds_triangle && !two_sided && !shadow && is_back_facing(first, second, apex)) {";
++            assert!(dbg_src.contains(old));
++            dbg_src = dbg_src.replace(old, "if (true) {");
++        }
++        if std::env::var("DBG_MAJOR").ok().as_deref() == Some("1") {
++            // |dx| == |dy| between pixel centres is x-major, as 0x7511 compares integers.
++            let old = "} else if (abs(along.x) >= abs(along.y)) {";
++            assert!(dbg_src.contains(old));
++            dbg_src = dbg_src.replace(
++                old,
++                "} else if (abs(along.x) - abs(along.y) >= -0.5 * abs(clip.w * other.w)) {",
++            );
++        }
++        if let Some(m) = std::env::var("DBG_SLIDE_MIN").ok().and_then(|v| v.parse::<f32>().ok()) {
++            // Keep a vertex's own projection when its slid point is nearer than m times its distance.
++            let old = "    let t = dot(normal, eye.xyz) / dot(normal, on_ray);\n    if (!(t > 0.0) || t > PLANE_SLIDE_MAX) {";
++            assert_eq!(dbg_src.matches(old).count(), 1);
++            let new = format!(
++                "    let t = dot(normal, eye.xyz) / dot(normal, on_ray);\n    if (!(t > 0.0) || t > PLANE_SLIDE_MAX || length(on_ray * t) < {m:?} * length(eye.xyz)) {{"
++            );
++            dbg_src = dbg_src.replace(old, &new);
++        }
++        if std::env::var("DBG_QUAD_OWN").ok().as_deref() == Some("apex") {
++            let old = "        let apex = playone_vertex(camera.rotation_proj * apex_eye, apex_eye, plane);";
++            assert_eq!(dbg_src.matches(old).count(), 1);
++            dbg_src = dbg_src.replace(old, "        let apex = camera.rotation_proj * apex_eye;");
++        }
++        if std::env::var("DBG_QUAD_OWN").ok().as_deref() == Some("ends") {
++            let old = "        let other = playone_vertex(camera.rotation_proj * other_eye, other_eye, plane);";
++            assert_eq!(dbg_src.matches(old).count(), 1);
++            dbg_src = dbg_src.replace(
++                old,
++                "        out.clip_position = projected;\n        let other = camera.rotation_proj * other_eye;",
++            );
++        }
++        if std::env::var("DBG_QUAD_OWN").ok().as_deref() == Some("1") {
++            // Line quads keep their endpoints' own projections (#1099's placement off for them).
++            for (old, new) in [
++                (
++                    "        let other = playone_vertex(camera.rotation_proj * other_eye, other_eye, plane);",
++                    "        out.clip_position = projected;\n        let other = camera.rotation_proj * other_eye;",
++                ),
++                (
++                    "        let apex = playone_vertex(camera.rotation_proj * apex_eye, apex_eye, plane);",
++                    "        let apex = camera.rotation_proj * apex_eye;",
++                ),
++            ] {
++                assert_eq!(dbg_src.matches(old).count(), 1, "{old}");
++                dbg_src = dbg_src.replace(old, new);
++            }
++        }
++        if let Ok(half) = std::env::var("DBG_DEPTH") {
++            // The shape plane is stored as u16: `hi` writes the depth's high 16 bits, `lo` its low.
++            let pick = if half == "hi" { "(bits >> 16u)" } else { "(bits & 0xFFFFu)" };
++            for (old, new) in [
++                (
++                    "    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);".to_owned(),
++                    format!("    let bits = bitcast<u32>(in.clip_position.z);\n    out.plane = vec2<u32>((in.layer << 8u) | index, {pick});"),
++                ),
++                (
++                    "    out.plane = base.plane;\n    out.depth = terrain_depth(in);".to_owned(),
++                    format!("    out.depth = terrain_depth(in);\n    let bits = bitcast<u32>(out.depth);\n    out.plane = vec2<u32>(base.plane.x, {pick});"),
++                ),
++            ] {
++                assert!(dbg_src.contains(&old), "{old}");
++                dbg_src = dbg_src.replace(&old, &new);
++            }
++        }
++        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("mode13h.wgsl"),
++            source: wgpu::ShaderSource::Wgsl(dbg_src.into()),
++        });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index d1e74bfe..b66147be 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -1035,7 +1035,9 @@ impl SceneRenderer {
+                 let slices = std::slice::from_ref(slice);
+                 rpass.set_pipeline(&pipelines.ground_pipeline);
+                 world.draw_slices(rpass, slices);
+-                if slice.edge_count > 0 {
++                if slice.edge_count > 0
++                    && !matches!(std::env::var("DBG_LINES").ok().as_deref(), Some("noworld" | "none"))
++                {
+                     rpass.set_pipeline(&pipelines.ground_edge_pipeline);
+                     world.draw_edges(rpass, slices);
+                 }
+@@ -1141,7 +1143,7 @@ impl SceneRenderer {
+         rpass.set_pipeline(base);
+         model.draw_slices(rpass, meshes);
+         // Only the world has an outline list.
+-        if world {
++        if world && !matches!(std::env::var("DBG_LINES").ok().as_deref(), Some("noworld" | "none")) {
+             rpass.set_pipeline(&pipelines.edge_pipeline);
+             model.draw_edges(rpass, meshes);
+         }
