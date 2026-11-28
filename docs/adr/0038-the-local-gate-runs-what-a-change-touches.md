@@ -10,6 +10,7 @@ accepted 2026-11-06. Designed in the
 [ADR 0044](0044-commit-messages-carry-no-gate-line.md): a passing run prints no gate line.
 Superseded in part 2026-11-17 by [ADR 0047](0047-ci-scopes-a-docs-only-pull-request.md): CI's
 `quality` job runs the docs half, not the full gate, for a docs-only pull request.
+Amended 2026-11-28 for [#1050](https://github.com/neilsh/stunt-reel/issues/1050): the Rust tools' configs, `prek.toml` and the parity data join a language half, and the debugger plans and a work folder's data files join docs (below).
 
 ## Context
 
@@ -33,10 +34,12 @@ whose rule matches:
 | order | paths | category |
 | --- | --- | --- |
 | 1 | `tests/fixtures/**` | other |
-| 2 | `crates/**`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `research/parity/report-fields.md` | rust |
-| 3 | `*.py`, `pyproject.toml`, `uv.lock` | python |
-| 4 | `*.md`, `*.ksy` | docs |
-| 5 | anything else | other |
+| 2 | `crates/**`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `rustfmt.toml`, `clippy.toml`, `research/parity/report-fields.md` | rust |
+| 3 | `*.py`, `pyproject.toml`, `uv.lock`, `tach.toml`, `prek.toml` | python |
+| 4 | `research/parity/{error-examples,expected,readouts}/**` but `*.md` and `*.ksy`; `research/parity/**/*.toml` | python |
+| 5 | `*.md`, `*.ksy` | docs |
+| 6 | `tools/dosbox-x/plans/**/*.toml`; `work/**/*.{csv,diff,json,patch,png,toml,txt,xz}` but a `Cargo.toml` | docs |
+| 7 | anything else | other |
 
 Fixtures come first because both languages' tests read them; `report-fields.md` is rust because
 `stunt-score`'s `report_doc.rs` test checks the parity report against it (the field tables moved there from `method.md`, amended 2026-11-09). A rust path runs the Rust half; a
@@ -44,6 +47,13 @@ python path the Python half; and every scoped run without the Python half runs t
 `test-py-docs` (`pytest -m docs`: the documentation invariants, the formats catalog, the schema
 contract, and the tests that read one schema or plan), since a Rust or Markdown change can break a cited path. A test joins the docs half by
 taking the `docs` marker.
+
+Amended 2026-11-28: `rustfmt.toml`, `clippy.toml`, `prek.toml` and rows 4 and 6 were other, so a change to one ran the full gate (`tach.toml` is python since [ADR 0050](0050-the-python-packages-module-layers-are-checked-by-tach.md)).
+`rustfmt.toml` and `clippy.toml` configure cargo's format and lint steps, and `prek.toml` is checked by a Python test without the `docs` marker (`tests/test_prek_config.py`).
+The parity data is python, not docs, because tests that read it, such as `test_references.py` (`references.toml`) and `test_bench_errors.py` (`error-examples/`), carry no `docs` marker: the docs half would skip them, while `test-py` runs every test.
+The test that reads a debugger plan, `test_debug_x_script.py`, carries the `docs` marker.
+A work folder's data files are frozen records that no build reads, and the docs half's `test_work_frozen.py` checks their folders; the folder's `.rs`, `.lock`, `.sh` and `Cargo.toml` files stay other, so a repro crate is not split across categories.
+At `f72028f` (2026-11-28), 872 of the 2,237 tracked paths fell under the earlier table's other and 125 fall under this one's.
 
 The full gate runs, and says why, on `--full` (`mise run check -- --full`), when `CI` is set to
 anything but `false` or `0`, for any path in the other category, when nothing changed, and when
