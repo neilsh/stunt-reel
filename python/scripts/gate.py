@@ -253,8 +253,11 @@ _PARITY_DATA = (
 #: The debugger plans ``tests/test_dbx_plan.py`` parses, a docs-marked test.
 _DBX_PLANS = "tools/dosbox-x/plans/"
 #: Work-folder artifacts no build reads; the docs half's work-frozen test checks their folders.
-#: A work folder's own source and lockfiles stay ``other``: they are code, not records.
+#: A work folder's own source and lockfiles stay ``other``: they are code, not records. So does a
+#: manifest, even though ``.toml`` is data here: a repro crate keeps its ``Cargo.toml`` beside its
+#: ``Cargo.lock`` and source.
 _WORK_DATA = frozenset({".csv", ".diff", ".json", ".patch", ".png", ".toml", ".txt", ".xz"})
+_WORK_CODE = frozenset({"Cargo.toml"})
 
 
 def classify(path: str) -> Category:
@@ -280,7 +283,11 @@ def classify(path: str) -> Category:
         return "docs"
     if path.startswith(_DBX_PLANS) and path.endswith(".toml"):
         return "docs"
-    if path.startswith("work/") and Path(path).suffix in _WORK_DATA:
+    if (
+        path.startswith("work/")
+        and Path(path).suffix in _WORK_DATA
+        and Path(path).name not in _WORK_CODE
+    ):
         return "docs"
     return "other"
 

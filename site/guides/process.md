@@ -53,7 +53,7 @@ The project's rule is that a current fact is rewritten in place, and a dated rec
 [ADR 0041](../../docs/adr/0041-dated-records-live-in-work-folders.md), an ADR being a short decision record, records the decision and why: investigations had been appending dated rounds to the notes for their subject, and nothing made a writer replace what a round superseded.
 
 **The quality gate.**
-One command runs the checks, and since [ADR 0038](../../docs/adr/0038-the-local-gate-runs-what-a-change-touches.md) the local run covers what a change touches, with a full option and continuous integration (the automated checks on GitHub) running everything, except that a pull request whose changed files the gate's own classifier counts as documentation runs the documentation checks ([ADR 0047](../../docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)); pushes to the main branch and manual runs stay full.
+One command runs the checks, and since [ADR 0038](../../docs/adr/0038-the-local-gate-runs-what-a-change-touches.md) the local run covers what a change touches, with a full option and continuous integration (the automated checks on GitHub) running everything, except that a pull request whose changed files the gate's own classifier counts as documentation runs the documentation checks ([ADR 0047](../../docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)), and the MSRV check skips while Cargo.toml's rust-version and mise.toml's rust pin name the same major.minor; pushes to the main branch and manual runs stay full.
 [The quality gate page](../../docs/quality-gate.md) lists the steps.
 
 **Unattended queue runs.**

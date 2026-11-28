@@ -203,6 +203,7 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
         ("work/2026-11/1_run/a.sh", "other"),
         ("work/2026-11/1_run/repro/src/main.rs", "other"),
         ("work/2026-11/1_run/repro/Cargo.lock", "other"),
+        ("work/2026-11/1_run/repro/Cargo.toml", "other"),
     ],
 )
 def test_classify(path: str, category: str) -> None:
@@ -531,6 +532,7 @@ def test_docs_step_requires_the_kaitai_compiler() -> None:
         "test_schema_contract.py",
         "test_set_schema.py",
         "test_dbx_plan.py",
+        "test_debug_x_script.py",
         "test_work_frozen.py",
     ],
 )
