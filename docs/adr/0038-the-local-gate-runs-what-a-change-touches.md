@@ -52,8 +52,8 @@ Amended 2026-11-28: `rustfmt.toml`, `clippy.toml`, `prek.toml` and rows 4 and 6 
 `rustfmt.toml` and `clippy.toml` configure cargo's format and lint steps, and `prek.toml` is checked by a Python test without the `docs` marker (`tests/test_prek_config.py`).
 The parity data is python, not docs, because tests that read it, such as `test_references.py` (`references.toml`) and `test_bench_errors.py` (`error-examples/`), carry no `docs` marker: the docs half would skip them, while `test-py` runs every test.
 The test that reads a debugger plan, `test_debug_x_script.py`, carries the `docs` marker.
-A work folder's data files are frozen records that no build reads, and the docs half's `test_work_frozen.py` checks their folders; the folder's `.rs`, `.lock`, `.sh` and `Cargo.toml` files stay other, so a repro crate is not split across categories.
-At `f72028f` (2026-11-28), 872 of the 2,237 tracked paths fell under the earlier table's other and 125 fall under this one's.
+A work folder's data files are frozen records that no build reads, and the docs half's `test_work_frozen.py` checks their folders; the folder's `.rs`, `.lock`, `.sh` and `Cargo.toml` files stay other, so a repro crate's code is not split across categories.
+At `f72028f` (2026-11-28), 872 of the 2,237 tracked paths fell under the pre-#1263 `gate.py`'s other and 125 fall under this one's.
 
 The full gate runs, and says why, on `--full` (`mise run check -- --full`), when `CI` is set to
 anything but `false` or `0`, for any path in the other category, when nothing changed, and when

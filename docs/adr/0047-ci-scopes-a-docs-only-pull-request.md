@@ -35,12 +35,13 @@ filter never starts leaves its check pending, which blocks the merge.
   A second line, `msrv_differs=true` or `msrv_differs=false`, says whether `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin name different major.minor versions; a manifest it cannot read, or one that names no version, answers `true` (amended 2026-11-28).
 - **A `scope` job runs it on pull requests only**
   ([`ci.yml`](../../.github/workflows/ci.yml)), against `origin/<base>`, with the runner's `python3`: no `mise-action` and no pinned Python install (amended 2026-11-28).
-  `gate.py` defers its `python_pin.guard` handoff and its `stunt_reel` loads, which use PEP 810 lazy imports, past `scope`, which needs git, the classifier and `tomllib` for the two manifests; `tests/test_python_pin.py` holds `gate.py` to Python 3.12's grammar.
+  `gate.py` defers its `python_pin.guard` handoff and its `stunt_reel` loads, which use PEP 810 lazy imports, past `scope`, which needs git, the classifier and `tomllib` for the two manifests; `tests/test_python_pin.py` holds `gate.py` to Python 3.12's grammar, the stock `python3` of the `ubuntu-latest` image on 2026-11-28.
   Until 2026-11-28 the job installed mise's pinned Python, because `gate.py` loaded those modules first.
   Each output line must be one of the four, and the output must start with the `docs_only` line and carry the `msrv_differs` line after it, or the job fails.
   `scope` is not a required check.
-- **One docs-only skip condition**: `scope` succeeded and said `docs_only=true`. A failed `scope`, a skipped
-  one (a push to `main`, a manual run) or `docs_only=false` runs every job as before.
+- **One docs-only skip condition**: `scope` succeeded and said `docs_only=true`.
+  A failed `scope` or a skipped one (a push to `main`, a manual run) runs every job as before.
+  `docs_only=false` runs every job but `msrv`, which runs only when `msrv_differs=true` (amended 2026-11-28).
 - **`quality` always runs** (`!cancelled()`), under its own name. Under the skip condition its
   steps leave out the lavapipe install, `rust` from the mise install, the cargo cache and
   `mise run check`, and run `mise run check-docs` instead; the empty-diff check, `uv sync`, the
@@ -94,8 +95,8 @@ filter never starts leaves its check pending, which blocks the merge.
   - a run cancelled while `scope` was running ended with all four gated checks `cancelled`, not
     skipped.
 - The four gated jobs (`quality`, `msrv`, `deny`, `windows-smoke`) start only after `scope` finishes
-  its full-history checkout, mise Python install and classification: 12 s on #667, 19 s on #668 and
-  22 s on #669. `PR title` does not wait.
+  its full-history checkout and classification; `PR title` does not wait.
+  Until 2026-11-28 `scope` also installed mise's pinned Python and took 12 s on #667, 19 s on #668 and 22 s on #669.
   Since the 2026-11-28 amendment `scope` installs no toolchain: it took 7 s on the pull request that made that change (#1263), whose `MSRV check` skipped.
 - A docs-only pull request to `main` (#675, the one that wrote these lines) showed the skipped
   `MSRV check`, `Dependency policy` and `Windows smoke` not blocking `main`'s ruleset: with
