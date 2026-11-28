@@ -63,12 +63,12 @@ def verify_schema_conformance(repo_root: Path) -> VerificationResult:
         else:
             errors.append(f"Could not isolate Section 4 in {rel_path}")
 
-        for ksy_name in KSY_SOURCES.get(rel_path, []):
-            if not re.search(rf"\]\((?:[^)]*/)?{re.escape(ksy_name)}\)", content):
-                errors.append(
-                    f"{rel_path} must link its byte-layout schema {ksy_name} (.ksy is the source "
-                    "of truth for layouts)"
-                )
+        errors.extend(
+            f"{rel_path} must link its byte-layout schema {ksy_name} (.ksy is the source "
+            "of truth for layouts)"
+            for ksy_name in KSY_SOURCES.get(rel_path, [])
+            if not re.search(rf"\]\((?:[^)]*/)?{re.escape(ksy_name)}\)", content)
+        )
 
         details.append(f"Conforms to 5-section format schema: {rel_path}")
 

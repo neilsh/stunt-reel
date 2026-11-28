@@ -93,7 +93,7 @@ def _validate_res_with_kaitai(repo_root: Path, res_bytes: bytes) -> tuple[list[s
             for label, mutated in (("bad magic", bad_magic), ("unaligned ofs[0]", bad_align)):
                 try:
                     res_cls(kaitai_stream_cls(io.BytesIO(bytes(mutated))))
-                except Exception:  # noqa: S112
+                except Exception:  # noqa: BLE001, S112 - this copy is expected to be rejected
                     continue
                 errors.append(f"Kaitai res.ksy accepted malformed fixture copy: {label}")
 
@@ -101,7 +101,7 @@ def _validate_res_with_kaitai(repo_root: Path, res_bytes: bytes) -> tuple[list[s
                 f"synthetic_minimal.res parsed by Kaitai res.ksy "
                 f"({len(res_bytes)} bytes, offsets {list(parsed.offsets)})"
             )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - the failure is reported, never raised
         errors.append(f"Kaitai RES fixture validation failed: {exc}")
     return errors, details
 
@@ -167,7 +167,7 @@ def _validate_flm_with_kaitai(repo_root: Path, flm_bytes: bytes) -> tuple[list[s
                 f"synthetic_minimal.flm parsed by Kaitai flm_slice.ksy "
                 f"({len(flm_bytes)} bytes, {len(views)} slices)"
             )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - the failure is reported, never raised
         errors.append(f"Kaitai FLM fixture validation failed: {exc}")
     return errors, details
 
@@ -307,18 +307,18 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
                 )
             else:
                 for idx, record in enumerate(traj_data):
-                    for req_key in ("tick", "camera", "actors", "audio_cues"):
-                        if req_key not in record:
-                            errors.append(
-                                f"oracle_intro_trajectory.json record {idx} missing key '{req_key}'"
-                            )
+                    errors.extend(
+                        f"oracle_intro_trajectory.json record {idx} missing key '{req_key}'"
+                        for req_key in ("tick", "camera", "actors", "audio_cues")
+                        if req_key not in record
+                    )
 
                     cam = record.get("camera", {})
-                    for cam_key in ("eye", "target", "fov_degrees", "roll_radians"):
-                        if cam_key not in cam:
-                            errors.append(
-                                f"oracle_intro_trajectory.json record {idx} camera missing '{cam_key}'"
-                            )
+                    errors.extend(
+                        f"oracle_intro_trajectory.json record {idx} camera missing '{cam_key}'"
+                        for cam_key in ("eye", "target", "fov_degrees", "roll_radians")
+                        if cam_key not in cam
+                    )
 
                     actors = record.get("actors", [])
                     for actor_idx, actor in enumerate(actors):
@@ -342,15 +342,15 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
         errors.append("tests/fixtures/README.md is missing")
     else:
         readme_text = readme_path.read_text(encoding="utf-8")
-        for fixture_name in (
-            "synthetic_minimal.res",
-            "synthetic_minimal.flm",
-            "synthetic_minimal.sod",
-        ):
-            if fixture_name not in readme_text:
-                errors.append(
-                    f"tests/fixtures/README.md does not document fixture '{fixture_name}'"
-                )
+        errors.extend(
+            f"tests/fixtures/README.md does not document fixture '{fixture_name}'"
+            for fixture_name in (
+                "synthetic_minimal.res",
+                "synthetic_minimal.flm",
+                "synthetic_minimal.sod",
+            )
+            if fixture_name not in readme_text
+        )
         details.append("tests/fixtures/README.md documentation verified")
 
     return VerificationResult(

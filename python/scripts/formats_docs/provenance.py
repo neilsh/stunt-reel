@@ -57,11 +57,11 @@ def verify_provenance_and_attribution(repo_root: Path) -> VerificationResult:
     index_path = repo_root / INDEX_DOC
     if index_path.exists():
         index_content = index_path.read_text(encoding="utf-8")
-        for author in KEY_COMMUNITY_AUTHORS:
-            if author not in index_content:
-                errors.append(
-                    f"Master index {INDEX_DOC} missing historical pioneer citation: '{author}'"
-                )
+        errors.extend(
+            f"Master index {INDEX_DOC} missing historical pioneer citation: '{author}'"
+            for author in KEY_COMMUNITY_AUTHORS
+            if author not in index_content
+        )
 
     return VerificationResult(
         category="Provenance & Attribution",
