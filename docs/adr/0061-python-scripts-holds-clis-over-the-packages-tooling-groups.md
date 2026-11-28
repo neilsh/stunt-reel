@@ -8,7 +8,7 @@ Amends [ADR 0050](0050-the-python-packages-module-layers-are-checked-by-tach.md)
 ## Context
 
 ADR 0050 sorted `python/stunt_reel/` into four groups and left `python/scripts/` as tach's `<root>` module, which may import anything and which tach does not look inside.
-`python/scripts/` holds as much Python as the package, and part of it is library code: scripts with no `main()`, the `dbx/` and `formats_docs/` subpackages, and scripts that other scripts import ([#1051](https://github.com/neilsh/stunt-reel/issues/1051), recounted in the #1171 plan).
+`python/scripts/` holds 88 Python files and 21,810 lines against the package's 83 and 24,095 (`git ls-files` at acceptance), and part of it is library code: scripts with no `main()`, the `dbx/` and `formats_docs/` subpackages, and scripts that other scripts import ([#1051](https://github.com/neilsh/stunt-reel/issues/1051), recounted in the #1171 plan).
 None of that is layer-checked.
 
 ADR 0050's shared group had also become a place for modules with no group of their own: `flm_walk`, `gvpoly_stream`, `kaitai`, `pr_body` and `scene_tree` had no importer in the package, and only `worktree_ensure` imported `uv`.
@@ -54,7 +54,7 @@ A group appears in `tach.toml` once it has a member; the branch group and `dbx` 
 - **No script imports another, except three bare-interpreter libraries.**
   Code that two scripts share lives in the package, under a group.
   The exceptions stay beside the scripts that import them because those scripts run before the package is importable:
-  - `python_pin`: `gate.py` imports it before its interpreter guard runs, under a bare `python` or `python3` with no `PYTHONPATH` (`mise.toml`'s gate tasks, and the scope job in `.github/workflows/ci.yml`), so it must sit in the gate's own folder and parse on interpreters older than 3.15.
+  - `python_pin`: `gate.py` and `worktree_init.py` import it before their interpreter guard runs, under a bare `python` or `python3` with no `PYTHONPATH` (`mise.toml`'s gate tasks and its `init`, `ensure` and `seed` tasks, and the scope job in `.github/workflows/ci.yml`), so it must sit in their own folder and parse on interpreters older than 3.15.
   - `labels` and `gh_api`: `project-sync.yml` runs `project_sync.py` under the runner's `python3` from a sparse checkout of those three files, with no toolchain.
 - **A script that is both a CLI and a library splits.**
   The library half moves to `stunt_reel.<same name>` and joins a group; the CLI half (argument parsing, `print`, `main`) stays in the script, as `game_builds`, `icount` and `cloud_assets` already do.
@@ -71,7 +71,7 @@ A group appears in `tach.toml` once it has a member; the branch group and `dbx` 
 - **Moving a CLI-and-library script whole, leaving a three-line wrapper.** Rejected: argparse and `print` would move into the package and need a `T20` ignore there.
 - **Sorting shared strictly by in-package importer.** Rejected: `process_tree` would move to parity and `scratch` to formats, and the next group to need either would move it back.
 - **Importing the package from `gate.py` after the guard.** Deferred: it would drop `_load_stunt_reel` and `_KEPT`, its mirror of `git_env`'s variable scopes, a gate change that needs its own issue.
-- **An amendments section in ADR 0050.** Rejected: ADRs are immutable ([`work/README.md`](../../work/README.md#the-one-rule)), so this record amends ADR 0050 as ADR 0058 amends ADR 0010, with a line in its Status.
+- **An amendments section in ADR 0050.** Rejected on the owner's decision D6 in the #1171 plan, which chose a new record plus a line in ADR 0050's Status, as ADR 0058 amends ADR 0010, over an in-place section as ADR 0015 has.
 
 ## Consequences
 

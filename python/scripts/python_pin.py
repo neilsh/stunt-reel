@@ -10,9 +10,10 @@ interpreter it found and the version needed. ``gate.py`` takes the same guard, f
 reason (issue #884).
 
 ``stunt_reel/uv.py`` is the same idea for uv. This module sits in ``python/scripts`` because
-``gate.py`` imports it to run the guard, as bare ``python`` with no ``PYTHONPATH``, where the
-scripts' folder is the only one of the repository's on the import path (ADR 0061). It keeps to
-the standard library and away from ``lazy from`` so that an interpreter older than 3.15 parses it.
+``gate.py`` and ``worktree_init.py`` import it to run the guard, as bare ``python`` with no
+``PYTHONPATH``, where the scripts' folder is the only one of the repository's on the import path
+(ADR 0061). It keeps to the standard library and away from ``lazy from`` so that an interpreter
+older than 3.15 parses it.
 """
 
 from __future__ import annotations

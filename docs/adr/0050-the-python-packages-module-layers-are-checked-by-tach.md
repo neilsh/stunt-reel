@@ -7,7 +7,7 @@ accepted 2026-11-18. The admitting record that
 dev dependency, which checks the module layers of [`python/stunt_reel/`](../../python/stunt_reel/)
 in `mise run check-py` ([#700](https://github.com/neilsh/stunt-reel/issues/700)).
 
-amended by [ADR 0061](0061-python-scripts-holds-clis-over-the-packages-tooling-groups.md): the tooling group splits into groups with their own `depends_on`, the package root and the shared rule change, and `python/scripts/` holds CLIs; `tach.toml`, not this record's table, lists each group's members.
+amended 2026-11-28 by [ADR 0061](0061-python-scripts-holds-clis-over-the-packages-tooling-groups.md): the tooling group splits into groups with their own `depends_on`, the package root and the shared rule change, and `python/scripts/` holds CLIs; `tach.toml`, not this record's table, lists each group's members.
 
 ## Context
 
