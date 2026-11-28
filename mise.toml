@@ -305,7 +305,7 @@ run = "uv run python python/scripts/parity_residue.py"
 
 [tasks.parity-probe]
 depends = ["ensure"]
-description = "Diagnostic probes on one capture/render pair (mise run parity-probe -- crop|shift|iou|retime|index|register ... ; index prints where one palette index lies in the capture and in our render; register asks whether a tick offset or a page shift lands our backdrop on the capture's; summary prints the scores a journal entry quotes)"
+description = "Diagnostic probes on one capture/render pair (mise run parity-probe -- crop|shift|iou|retime|index|register|edges ... ; index prints where one palette index lies in the capture and in our render; register asks whether a tick offset or a page shift lands our backdrop on the capture's; edges says which way and how far each layer's mismatched edges sit, per side of the view centre; summary prints the scores a journal entry quotes)"
 run = "uv run python python/scripts/parity_probe.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -382,7 +382,7 @@ description = "Dump the film-level events of one .FLM film (mise run flm-events 
 run = "uv run python python/scripts/flm_events.py"
 
 [tasks.composite-video]
-description = "Compose one labelled video of a reference film's capture and renders, panels in a grid (mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--software-only])"
+description = "Compose one labelled video of a reference film's capture and renders, panels in a grid (mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--software-only] [--as-seen [--video-dir DIR]])"
 depends = ["ensure"]
 run = "uv run python python/scripts/composite_video.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
