@@ -63,12 +63,12 @@ Byte Offset:   0  1  2  3  4  5  6  7    8  9  10
 Raw Record:   [F][O][K][K][E][R][ ][ ]  [S][O][D]  --> "FOKKER.SOD"
 ```
 
-In `.RES` archive name tables (offset `0x0014` in `synthetic_minimal.res`), entry names are serialized as a null-terminated (`\0`) or null-separated continuous ASCII string list:
+In `.RES` archive name tables (offset `0x0014` in `synthetic_minimal.res`), entry names are serialized as a null-terminated (`\0`) or null-separated continuous ASCII string list: string 0 (`TEST`) is the category title, and string $N$ names region $N$.
 
 ```
 +-------------------------------------------------------------------------------+
-| Offset 0x14: "PLANE.SOD\0PROP.SOD\0\0"                                        |
-| Payload offsets: ofs[0]=20, ofs[1]=40 (PLANE), ofs[2]=56 (PROP), ofs[3]=72    |
+| Offset 0x14: "TEST\0PLANE.SOD\0PROP.SOD\0\0"                                  |
+| Payload offsets: ofs[0]=20, ofs[1]=45 (PLANE), ofs[2]=61 (PROP), ofs[3]=77    |
 +-------------------------------------------------------------------------------+
 ```
 

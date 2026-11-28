@@ -21,7 +21,7 @@ The game engine relies on `.RES` packages located in the `res\` directory (`DS:0
 
 **Governing invariants:** [`[I7]`](../../docs/SPEC.md#i7-asset-isolation--small-pure-rust-core-dependencies), [`[I8]`](../../docs/SPEC.md#i8-dos-83-uppercase-path-normalization).
 **Contract and code:** [`contracts/vfs.rs`](../../crates/stunt-core/src/contracts/vfs.rs), [`vfs/res.rs`](../../crates/stunt-core/src/vfs/res.rs), tests in [`crates/stunt-core/tests/`](../../crates/stunt-core/tests/).
-**Fixtures:** `synthetic_minimal.res` (72 bytes), laid out in [`tests/fixtures/README.md`](../../tests/fixtures/README.md).
+**Fixtures:** `synthetic_minimal.res` (77 bytes), laid out in [`tests/fixtures/README.md`](../../tests/fixtures/README.md).
 
 ---
 
@@ -107,7 +107,7 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
   On the unpatched retail `RES` files each named prop archive has one more string than payloads (the regions after the table), which is what string $N$ naming region $N$ predicts: `ACTORS.RES` has 68 regions, 67 payloads and 68 strings, `STRUCTUR.RES` 153, 152 and 153, `LETTERS.RES` 180, 179 and 180, `MARKERS.RES` 98, 97 and 98, `MILITARY.RES` 87, 86 and 87, `MISCELLA.RES` 83, 82 and 83, `PRODTOOL.RES` 164, 163 and 164, `VEHICLES.RES` 116, 115 and 116.
   `PLANES.RES` is the exception, with 111 regions, 110 payloads and 56 strings, so regions 56 and up have no string.
   String 3 of `PLANES.RES` is `Fokker DR.1`, and `INTRO.FLM`'s shape `0x7F04` (item 4, region 3) draws as a triplane.
-  `parse_res` instead gives payload $i$ (region $i + 1$) the string $i$, one string early (payload 0 would take the category title); that mapping is [#1244](https://github.com/neilsh/stunt-reel/issues/1244), and a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
+  `parse_res` names payload $i$ (region $i + 1$) with string $i + 1$, skipping the category title at string 0; a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
   `[Bounded Observation]`: the counts of nine archives and one shape on one retail build.
   _Source: [Diagnostic labels](../../work/2026-11/1193_diagnostic-labels/journal.md#2026-11-28-which-string-names-which-prop-region)._
 - **String Table Termination:** The string table ends with an extra null byte (`0x00\0x00`) or is bounded by `ofs[1]`.

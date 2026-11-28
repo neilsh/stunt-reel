@@ -199,8 +199,9 @@ pub fn res_archive_stem(index: u8) -> Option<&'static str> {
 /// # Parser policy
 /// - Only `ofs[0]` and the offset table are trusted, as checked by [`res_regions`]; `item_count`
 ///   is ignored (`res_index` is not used here).
-/// - Region 0 is the null-separated ASCII name table; entry $i$ is region $i + 1$.
-/// - Names are trimmed and upper-cased. An entry with no name, an empty one, or any non-ASCII
+/// - Region 0 is the null-separated ASCII name table; its string 0 is the category title, so
+///   payload $i$ (region $i + 1$) takes string $i + 1$ (`research/formats/res.md` § 3.1).
+/// - Names are trimmed and upper-cased. A payload with no string, an empty one, or any non-ASCII
 ///   name table gets `format!("{i:04X}.BIN")`.
 ///
 /// # Errors
@@ -226,7 +227,7 @@ pub fn parse_res(data: &[u8]) -> Result<VfsArchive, VfsError> {
     let mut archive = VfsArchive::new(ArchiveFormat::Res);
 
     for (i, &payload) in payloads.iter().enumerate() {
-        let name = if let Some(raw_name) = names.get(i) {
+        let name = if let Some(raw_name) = i.checked_add(1).and_then(|n| names.get(n)) {
             let trimmed = raw_name.trim();
             if trimmed.is_empty() {
                 format!("{i:04X}.BIN")

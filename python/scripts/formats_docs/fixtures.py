@@ -66,24 +66,25 @@ def _validate_res_with_kaitai(repo_root: Path, res_bytes: bytes) -> tuple[list[s
                 )
             if parsed.ofs_data != 20:
                 errors.append(f"Kaitai res.ksy ofs[0] mismatch: expected 20, got {parsed.ofs_data}")
-            if list(parsed.offsets) != [20, 40, 56, 72]:
+            if list(parsed.offsets) != [20, 45, 61, 77]:
                 errors.append(
-                    "Kaitai res.ksy offset table mismatch: expected [20, 40, 56, 72], "
+                    "Kaitai res.ksy offset table mismatch: expected [20, 45, 61, 77], "
                     f"got {list(parsed.offsets)}"
                 )
             segments = [bytes(segment.body) for segment in parsed.segments]
-            if [len(segment) for segment in segments] != [20, 16, 16]:
+            if [len(segment) for segment in segments] != [25, 16, 16]:
                 errors.append(
-                    "Kaitai res.ksy segment lengths mismatch: expected [20, 16, 16], "
+                    "Kaitai res.ksy segment lengths mismatch: expected [25, 16, 16], "
                     f"got {[len(segment) for segment in segments]}"
                 )
-            if not segments or segments[0] != b"PLANE.SOD\x00PROP.SOD\x00\x00":
+            if not segments or segments[0] != b"TEST\x00PLANE.SOD\x00PROP.SOD\x00\x00":
                 errors.append(
                     "Kaitai res.ksy name-table segment mismatch: expected "
-                    f"b'PLANE.SOD\\x00PROP.SOD\\x00\\x00', got {segments[0] if segments else None!r}"
+                    f"b'TEST\\x00PLANE.SOD\\x00PROP.SOD\\x00\\x00', "
+                    f"got {segments[0] if segments else None!r}"
                 )
-            if segments[1:3] != [res_bytes[40:56], res_bytes[56:72]]:
-                errors.append("Kaitai res.ksy payload segments do not match fixture bytes 40..72")
+            if segments[1:3] != [res_bytes[45:61], res_bytes[61:77]]:
+                errors.append("Kaitai res.ksy payload segments do not match fixture bytes 45..77")
 
             bad_magic = bytearray(res_bytes)
             bad_magic[0] = 0x58
@@ -183,9 +184,9 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
         errors.append(f"Synthetic fixture missing: {res_path}")
     else:
         res_bytes = res_path.read_bytes()
-        if len(res_bytes) != 72:
+        if len(res_bytes) != 77:
             errors.append(
-                f"synthetic_minimal.res size mismatch: expected 72 bytes, got {len(res_bytes)}"
+                f"synthetic_minimal.res size mismatch: expected 77 bytes, got {len(res_bytes)}"
             )
 
         # Verify documentation in research/formats/res.md
