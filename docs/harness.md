@@ -134,7 +134,12 @@ Observed on a Debian 12 cloud VM, 2026-11-18 ([`cloud-antigravity.md`](../.agent
 
 ## Codex
 
-Routed by [`harness/models.md`](harness/models.md), with its settings in `~/.codex/config.toml`; what it confines, what shell it gives you and what it asks are not yet observed here.
+Routed by [`harness/models.md`](harness/models.md), with its settings in `~/.codex/config.toml`; what it asks beyond the network retry below is not yet observed here.
+Observed on `local-windows`, 2026-11-28:
+
+* **The shell it gives you:** its session logs show each command run as `powershell.exe -Command "…"`, without `-NoProfile`, so the [Windows PowerShell 5.1](#windows-powershell-51) rules below apply.
+* **What it confines:** in one triage session, `gh repo view` (GraphQL) and then `gh api` (REST) each failed with `connectex: An attempt was made to access a socket in a way forbidden by its access permissions`, and the same `gh api` worked on a retry 9 s later, presumably after network approval.
+  That reads as the sandbox, not the cloud proxy's GraphQL refusal: retry with network approval, since the local `gh` speaks GraphQL.
 
 ## T3 Code
 
@@ -154,6 +159,9 @@ They are the shell of the `local-windows` environment ([`working-in-an-environme
 * **No `utf8NoBOM`.**
   `Set-Content -Encoding utf8NoBOM` fails with "Unable to match the identifier name utf8NoBOM to a valid enumerator name", and one sweep's writes all failed while the sweep kept going, which reads like "nothing to change". 5.1's `Set-Content` and `Out-File` also write CRLF.
   Write UTF-8 without a BOM and with LF through `[IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))`, with `` "`n" `` as the only line break in `$text`, and read one file back before running such a write over many.
+* **Reads garble UTF-8 without a BOM.**
+  5.1's `Get-Content` decodes such a file in the ANSI code page, so `§` reads as `Â§` and `❓` as `â“`; observed under Codex (2026-11-28).
+  Read with `Get-Content -Encoding utf8`, or with the harness's file-read tool.
 * **Commit messages from a file.**
   A here-string piped to `git commit -F -` does not reach git.
   Write the message with `WriteAllText` above and run `git commit -F <file>`.
