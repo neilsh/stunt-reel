@@ -118,4 +118,4 @@ Each recorded frame shows, torn frames included, and each render panel shows the
 `render_tick` comes from `derived.json` when one lies beside `meta.json` (a stale one is refused, not re-derived) and is derived in memory otherwise.
 A recording whose frame count differs from its log's rows is refused.
 The render panels are decoded from 50 Hz `--look` videos that the renderer encodes with x264.
-There is no `--held` mode yet: it waits on a validated `finished` column ([#1200](https://github.com/neilsh/stunt-reel/issues/1200)), which `derived.json` does not carry.
+There is no `--held` mode yet: [#1202](https://github.com/neilsh/stunt-reel/issues/1202) plans it to read `stream.json`'s `held` list with `stream.mkv`; `derived.json` carries no `finished` column ([`capture-dosbox-automation.md` § 4.6](../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture)).

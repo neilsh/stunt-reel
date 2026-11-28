@@ -102,10 +102,11 @@ The rule's gain over the tag holds on run ends for four of seven films and is be
 **Question.** The issue's revised step proposed using the stream's per-frame `A000` composed flag (`f not in stream.json`'s `held`) as the `finished` column.
 Does that flag at a log row predict that the row's AVI frame is one whole composed picture?
 
-**Method.** `main` at `cd8b9a94` plus this branch's `whole_check` (`python/stunt_reel/video_check.py`, `mise run video-derive -- whole`), one recording per film from the local data root (`captures-video/vault-<film>/capture.avi` and `stream.mkv`).
+**Method.** `origin/main` at `f72028ff` (this branch's merge base) plus the tree committed as `fb9941a4` (`python/stunt_reel/video_check.py`, `mise run video-derive -- whole`), one recording per film from the local data root (`captures-video/vault-<film>/capture.avi` and `stream.mkv`).
 `CTRY`'s `capture.avi` sha256 is `e1e8cd339069ee1f53afc17822a2e291e6c7d3e80239016c2efbad79d717827a`, the recording the 2026-11-27 entry measured.
-For each log row *i* at emulated frame *f*, outside the two frames after a palette write (`PALETTE_LAG_FRAMES`), the flag is `f not in held`; the AVI frame's rows are *whole* when they equal a stream picture of a frame in `f-2..f+1` that is not held, mapped through the working palette at *f*, the offsets tried in the order `0, +1, -1, +2`.
+For each log row *i* at emulated frame *f*, outside the palette write's own frame and the two after it (`PALETTE_LAG_FRAMES`), the flag is `f not in held`; the AVI frame's rows are *whole* when they equal a stream picture of a frame in `f-2..f+1` that is not held, mapped through the working palette at *f*, the offsets tried in the order `0, +1, -1, +2`.
 Rows 0..184 and 0..178 were both checked; the raw command output is [`whole.txt`](whole.txt).
+The per-frame window below is `whole_check(directory, capture, rows=(0, 178)).detail` rows 300 to 317.
 
 **Result.** Rows 0..184:
 
@@ -135,8 +136,8 @@ Rows 0..178:
   `CTRY` measures 0.3536 at 0..184 and 0.4179 at 0..178, so the bar fails by a wide margin.
 * No film reaches 0.99 at either row range; the highest is `BOMB` at 0.7549 (rows 0..178).
   The flag is therefore not a predictor of a whole AVI frame on any of the seven recordings.
-* The composed flag is not the same as "a new picture is on screen": the unflagged rows (held frames) include whole frames in every film but `LAND` at 0..184, where a held frame still shows the previous composed picture.
-* Comment 3's 18-frame window (`CTRY`, emulated frames 1576 to 1593, AVI indices 300 to 317; `capture_start_frame` 1275 puts row 0 at frame 1276) at rows 0..178:
+* The composed flag is not the same as "a new picture is on screen": at 0..184 the unflagged rows (held frames) include whole frames in every film but `CTRY` and `LAND`, which have none there (25 and 34 at 0..178).
+* [Comment 3](https://github.com/neilsh/stunt-reel/issues/1200#issuecomment-7228756891)'s 18-frame window at rows 0..178 (AVI indices 300 to 317, emulated frames 1576 to 1593; `capture_start_frame` 1275 puts row 0 at frame 1276):
 
 | AVI row | Emulated frame | Flag | Matched offset |
 |---|---|---|---|
@@ -160,8 +161,10 @@ Rows 0..178:
 | 317 | 1,593 | 1 | none |
 
   Five of the 18 are whole, and 12 flagged frames are not (17 flagged, five whole), so the window has 12 false positives.
-  Comment 3 reported 8 finished of 18 from `A000` against both buffers; this check has one stream picture per frame and accepts a picture from `f-2..f+1`, so the two counts measure different things.
-* The `0..184` offset histogram has only 0 and +1; at `0..178` `BOMB` and `LOCATION` also match two frames back, which is a held frame repeating an older picture.
+  Comment 3 reported 8 finished of 18 by comparing the AVI frames with both composed buffers under the logged palette; this check has one stream picture per frame and accepts a picture from `f-2..f+1`, so the two counts measure different things.
+  The table takes the AVI index as Comment 3's video frame; Comment 3 pairs its video frame 300 with emulated frame 1575, which is AVI index 299 here (`video_index` is one above the row), so Comment 3's 18 frames at 299..316 give 6 whole and 11 flagged-not-whole.
+  The one-frame shift does not change the verdict.
+* The `0..184` offset histogram has only 0 and +1; at `0..178` `BOMB` (1 row) and `LOCATION` (2 rows) also match two frames back.
 
 **Verdict.** Rejected: the stream's composed flag does not predict a whole AVI frame, so `derived.json` gains no `finished` column and `stream.json`'s `held` list stays the signal for a consumer that repeats the last unheld picture.
 The render-SSIM half of the pairing check on the stream, and the other six films' key counts, remain unmeasured for #1200.

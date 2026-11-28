@@ -444,8 +444,9 @@ def whole_check(
 
     A row is *flagged* when ``A000`` equalled a composed buffer at its frame, and *whole* when the
     AVI frame equals a stream picture of a frame within ``f-2..f+1`` that the stream does not mark
-    held. Rows within :data:`PALETTE_LAG_FRAMES` after a palette write are left out, as are rows
-    past either the log or the AVI. The stream is read from *directory* unless one is given.
+    held. The palette write's own row and the :data:`PALETTE_LAG_FRAMES` rows after it are left out,
+    as are rows past either the log or the AVI. The stream is read from *directory* unless one is
+    given.
     """
     low, high = rows
     if not 0 <= low <= high:

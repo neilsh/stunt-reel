@@ -248,6 +248,73 @@ def test_whole_check_refuses_rows_outside_the_stream_and_the_capture(tmp_path: P
             video_check.whole_check(tmp_path, capture, rows=rows)
 
 
+@needs_ffmpeg
+def test_a_tie_between_equal_pictures_takes_the_offsets_in_the_stated_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = pictures(12)
+    data[1] = data[2].copy()  # row 2: 0 and +1 are the same picture
+    data[5] = data[7].copy()  # row 6: +1 and -1 are the same picture
+    data[8] = data[11].copy()  # row 10: -1 and +2 are the same picture
+    recording = write_recording(tmp_path / "rec", data, [2] * 12)
+    palettes = palette()
+    frames = [rgb(data[n], palettes, FIRST + n) for n in range(12)]
+    frames[6] = rgb(data[5], palettes, FIRST + 6)
+    frames[10] = rgb(data[8], palettes, FIRST + 10)
+    check = whole(monkeypatch, recording, capture_with(12, palettes), frames)
+    assert check.detail[2].matched_offset == 0
+    assert check.detail[6].matched_offset == 1
+    assert check.detail[10].matched_offset == -1
+
+
+def test_whole_check_refuses_an_avi_of_the_wrong_width(tmp_path: Path) -> None:
+    capture = replace(
+        capture_with(4, palette()),
+        geometry=Geometry(width=stream.WIDTH - 2, height=stream.HEIGHT),
+    )
+    with pytest.raises(video_check.VideoCheckError, match="pixels wide"):
+        video_check.whole_check(tmp_path, capture)
+
+
+@needs_ffmpeg
+def test_an_avi_longer_than_the_log_is_read_to_the_log_s_end(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = pictures(6)
+    recording = write_recording(tmp_path / "rec", data, [2] * 6)
+    palettes = palette()
+    frames = [rgb(data[n], palettes, FIRST + n) for n in range(6)]
+    check = whole(monkeypatch, recording, capture_with(4, palettes), frames)
+    assert (check.frames, check.compared) == (4, 4)
+    assert [row.index for row in check.detail] == [0, 1, 2, 3]
+
+
+def test_whole_check_refuses_rows_past_a_capture_under_the_stream_height(
+    tmp_path: Path,
+) -> None:
+    capture = replace(
+        capture_with(4, palette()),
+        geometry=Geometry(width=stream.WIDTH, height=180),
+    )
+    with pytest.raises(ValueError, match="capture's 180 rows"):
+        video_check.whole_check(tmp_path, capture, rows=(0, 184))
+
+
+@needs_ffmpeg
+def test_rows_include_the_upper_bound(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    data = pictures(3)
+    recording = write_recording(tmp_path / "rec", data, [2] * 3)
+    palettes = palette()
+    torn = rgb(data[1], palettes, FIRST).copy()
+    torn[9:] = rgb(data[2], palettes, FIRST)[9:]
+    frames = [rgb(data[0], palettes, FIRST), torn]
+    capture = capture_with(2, palettes)
+    inclusive = whole(monkeypatch, recording, capture, frames, rows=(0, 9))
+    exclusive = whole(monkeypatch, recording, capture, frames, rows=(0, 8))
+    assert inclusive.detail[1].matched_offset is None
+    assert exclusive.detail[1].matched_offset == 0
+
+
 def load_video_derive() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "video_derive", Path(__file__).parents[1] / "python" / "scripts" / "video_derive.py"

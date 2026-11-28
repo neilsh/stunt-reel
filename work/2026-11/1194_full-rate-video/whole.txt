@@ -1,5 +1,5 @@
 # whole-check: does the stream's A000 composed flag predict a whole AVI frame?
-# Branch neilsh/1200-derive-render-ticks, main at cd8b9a94 plus this PR's whole_check.
+# Branch neilsh/1200-derive-render-ticks, origin/main at f72028ff (the branch's merge base) plus the tree committed as fb9941a4.
 # Local data root E:\git\stunt-reel.data\captures-video\vault-<film>; one recording per film.
 # CTRY capture.avi sha256 e1e8cd339069ee1f53afc17822a2e291e6c7d3e80239016c2efbad79d717827a.
 # Command: mise run video-derive -- whole --dir <dir> --rows <rows>
@@ -78,7 +78,7 @@
 [video-derive] precision P(whole | flag) 0.5213, recall P(flag | whole) 0.9244
 
 # Comment 3's 18-frame window (CTRY), per-frame, rows 0..178.
-# Command: mise exec -- uv run python build/scratch/ctry_window.py
+# From whole_check(directory, capture, rows=(0, 178)).detail, rows 300..317.
 # capture_start_frame 1275; first row is emulated frame 1276, so AVI index i is frame 1276+i.
 # AVI row / emulated frame / composed flag / matched offset (None = not whole)
 300 1576 1 1
