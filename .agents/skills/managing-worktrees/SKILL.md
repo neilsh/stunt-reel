@@ -27,7 +27,7 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
    It needs no setup ([ADR 0036](../../../docs/adr/0036-worktrees-reach-shared-state-by-configuration.md)).
    Done when the first `mise run` task works.
 5. **Review worktree.**
-   `mise run review-worktree -- <PR number | SHA>` makes it under the primary checkout from anywhere; a relative path nests it in a workspace that reap skips.
+   `mise run review-worktree -- <PR number | SHA>` makes it under the primary checkout from anywhere; never by hand with a relative path, which nests it in a workspace that reap skips.
    Done when the last output line, an absolute path, exists.
 6. **Remove one.**
    A worktree made since ADR 0036 goes with the tool that made it (T3 Code's by its cleanup policy: [`harness-setup.md`](../../../docs/harness-setup.md#t3-code)), except a detached `review-*` worktree: only `mise run reap -- --reviews` lists it, and with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for six hours.

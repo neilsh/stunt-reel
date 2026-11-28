@@ -15,7 +15,8 @@ Then copy in this checklist:
    Never rewrite files under `work/`: retarget only the links there, with `mise run move-docs` for doc moves.
    A `git mv` commit never edits a moved file, so rename detection carries other branches' edits through a merge, but it also changes what the hooks need to pass: every link to an old path (retargeted ADR links included, per [`pr-and-filing.md`](pr-and-filing.md) step 5) and every module declaration outside the moved files, such as `main.rs`.
    A module a moved `mod.rs` declares moves with it in that commit.
-4. A fix to reviewed code adds a test for the case the previous version already handled, and reruns step 3's sweep, so the fix cannot open a new finding, and shows that test fails with the fix reverted.
+4. A fix to reviewed code adds a test for the case the previous version already handled, and reruns step 3's sweep, so the fix cannot open a new finding.
+   Show that test fails with the fix reverted.
    A review finding names one instance of a defect class: for each, `rg` its phrase or pattern across the diff, the PR body, the journal and the work README's `outcome`, fix every sibling, and list the siblings in your report.
    Reread each sentence you reword against its evidence, since a rewording can open a finding of its own.
 5. When the diff changes a path [`AGENTS.md` § Committing](../../../AGENTS.md#committing) rule 5 names, run `mise run claim-words -- [<base>]` before the rule 5 commit: it lists each added line under those paths that holds one of the rule's over-broad words, with the line and its nearest evidence-tier tag, and each hit is a line to narrow or justify against its evidence.

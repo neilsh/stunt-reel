@@ -4,7 +4,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
 
 ## Bringing a PR to mergeable and Merge bar
 
-1. **Rebase** an unpushed branch onto `origin/main` (or onto the stack parent) and resolve conflicts; for a branch already pushed, merge `origin/main` into its head instead, since a force-push may be refused in auto mode and the squash merge keeps `main` linear anyway: a worker does it, since the coordinator reads no diff.
+1. **Merge** `origin/main` (or the stack parent) into the branch and resolve conflicts, since a force-push may be refused in auto mode and the squash merge keeps `main` linear anyway: a worker does it, since the coordinator reads no diff.
    The worker makes a design choice only when it is cheap or one option is clearly better, and records it in the PR body; otherwise it reports, and the coordinator hands the PR to a human (`status:ready-for-human`).
    Then push, with one exception.
    A *rule 5 PR* is one whose diff touches a path [`AGENTS.md` § Committing](../../../AGENTS.md#committing) rule 5 names.
