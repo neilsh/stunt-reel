@@ -22,7 +22,8 @@ A cloud session's proxy refuses GraphQL, so `gh issue`, `gh repo view` and `gh p
 - **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means unblocked, and startable once it also has no open sub-issue: `--jq .sub_issues_summary` total minus completed, or an open issue whose body says `Part of #<n>`).
   `gh issue view <n> --json blockedBy` also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'` (cloud: `gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by --jq '[.[] | select(.state == "open")] | length'`, since that endpoint returns closed blockers too).
 - **Comment on an issue**: `gh issue comment <number> --body "..."` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<number>/comments -F body=@build/scratch/<name>.md`)
-- **Attach an image**: `gh issue edit <n> --body-file body.md --attach './img.png#Alt text'` (also `gh issue create`; `gh` 2.103 or newer).
+- **Attach media**: `gh issue edit <n> --body-file body.md --attach './img.png#Alt text'` (also `gh issue create` and `gh issue comment`; `gh` 2.103 or newer).
+  Media showing a captured frame follows the limits a pull request's images do ([`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images)): one 320x200 screen, or a crop or enlargement of one, beside our render of the same moment, never a video or a run of frames.
   `gh` uploads the file and rewrites each `![alt](./img.png)` in the body to the hosted attachment URL, resolving paths against the body file's directory; an attachment the body does not reference is appended.
   Use this, not the browser.
   Cloud: update the body with `gh api -X PATCH repos/{owner}/{repo}/issues/<n> -F body=@body.md`; `--attach` has no REST form, so an upload needs the local `gh`.
