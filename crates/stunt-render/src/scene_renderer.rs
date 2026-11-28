@@ -475,7 +475,8 @@ impl LitShape {
 #[derive(Debug)]
 struct LabelSource {
     extents: HashMap<u16, ShapeExtent>,
-    /// Each drawn placement's shape and the position of its origin, in world metres.
+    /// The shape and origin, in world metres, of each placement the world mesh holds;
+    /// view-facing props come from the frame instead.
     placements: Vec<(u16, [f32; 3])>,
     /// Rows of the view the candidates are projected into (`crate::labels::view_rows`).
     rows: u32,
@@ -492,7 +493,7 @@ impl LabelSource {
             .world()
             .iter()
             .flat_map(|w| &w.placements.records)
-            .filter(|record| record.drawn)
+            .filter(|record| record.mesh.is_some())
         {
             if let Some(extent) = scene.shape_extent(record.shape) {
                 extents.entry(record.shape).or_insert(extent);

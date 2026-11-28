@@ -1,5 +1,6 @@
 //! The film scene: the timeline bound to its shapes and world, and the frame it draws.
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -518,8 +519,10 @@ impl FilmScene {
             .filter(|record| record.drawn)
             .map(|record| record.shape);
         for shape in placed {
-            if let Some(extent) = self.shapes.get(&shape).and_then(SodModelIr::extent) {
-                self.placed_extents.entry(shape).or_insert(extent);
+            if let Entry::Vacant(slot) = self.placed_extents.entry(shape)
+                && let Some(extent) = self.shapes.get(&shape).and_then(SodModelIr::extent)
+            {
+                slot.insert(extent);
             }
         }
         self.shapes.retain(|id, _| drawn.contains(id));
