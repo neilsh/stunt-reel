@@ -16,7 +16,7 @@ None keeps the hill, `land` 551, the ocean beside far raised terrain and the fil
 
 ## Decision
 
-For terrain patches (scenery class 2) in the `Mode13h` look:
+For terrain patches (scenery class 2) in every look, the viewer looks' (`fs_modern_terrain*`, `fs_diagnostic_terrain*`) through the same `vs_terrain` as the `Mode13h` look's (#1247):
 
 * **The vertex moves only its edges.**
   It keeps `main`'s snapped pixel, and `main`'s rule that a vertex whose ray misses the horizontal plane keeps its own projection and is not snapped; it keeps its own clip `z` and `w`.
@@ -28,7 +28,7 @@ For terrain patches (scenery class 2) in the `Mode13h` look:
   It draws through a pipeline of its own (`terrain_pipeline`, entry points `vs_terrain` and `fs_terrain`), so no decal loses its depth bias ([I5]) and no other draw loses early depth testing.
   The prototype wrote it from `fs_main` and `fs_main_plane` for every fragment, dropping that bias for decals.
 * **A fragment finds its NDC point from an interpolated clip position**, not its framebuffer position, which the prototype used and which is wrong on a letterboxed page.
-* The ocean, props, shapes and the other looks are untouched.
+* The ocean, props and shapes are untouched, and so is every look's colour.
 
 ## Considered options
 
