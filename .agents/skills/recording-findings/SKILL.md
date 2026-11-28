@@ -51,3 +51,5 @@ Done when the note has a current `summary:` and ends with `## Ruled out` and `##
 
 - **No Ruled out section.**
   Baseline plans put leftovers under "Open questions" and never recorded what was rejected, so the next session re-tests it.
+- **A borrowed bar.**
+  A verdict cites only its own issue's bars; with none, state the figure and leave the call to the owner.
