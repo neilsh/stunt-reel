@@ -803,7 +803,9 @@ fn vignette_factor(r: f32) -> f32 {
 }
 
 /// Every pixel of `with` inside `view` (`[x, y, width, height]` in whole pixels) is `without` times the
-/// vignette's factor at its distance from the view's centre, to within a level of rounding;
+/// vignette's factor at its distance from the view's centre, to within `1.5` levels: the stored
+/// `plain` level is up to half a level from the float it was written from, and the vignetted value
+/// rounds again, so exact rounding totals 1.0 and an API's permitted 0.6 per conversion about 1.2;
 /// returns the pixels checked and how many the vignette took at least `30` from in the sum of the three channels.
 fn check_vignette(without: &RenderedPage, with: &RenderedPage, view: [u16; 4]) -> (u32, u32) {
     let [vx, vy, vw, vh] = view.map(f32::from);
@@ -818,7 +820,7 @@ fn check_vignette(without: &RenderedPage, with: &RenderedPage, view: [u16; 4]) -
             let (plain, got) = (pixel(without, x, y), pixel(with, x, y));
             let factor = vignette_factor(r);
             assert!(
-                near(got, plain.map(|c| f32::from(c) * factor), 1.01),
+                near(got, plain.map(|c| f32::from(c) * factor), 1.5),
                 "pixel ({x}, {y}) at r {r}: {plain:?} * {factor} is not {got:?}"
             );
             checked += 1;
