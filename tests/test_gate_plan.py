@@ -177,16 +177,32 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
         ("research/parity/method.md", "docs"),
         ("Cargo.lock", "rust"),
         ("deny.toml", "rust"),
+        ("rustfmt.toml", "rust"),
+        ("clippy.toml", "rust"),
         ("python/scripts/gate.py", "python"),
         ("uv.lock", "python"),
         ("pyproject.toml", "python"),
         ("tach.toml", "python"),
+        ("prek.toml", "python"),
+        ("research/parity/references.toml", "python"),
+        ("research/parity/error-categories.toml", "python"),
+        ("research/parity/expected/gpu.toml", "python"),
+        ("research/parity/readouts/baseline.toml", "python"),
+        ("research/parity/readouts/ctry.json", "python"),
+        ("research/parity/error-examples/ctry-0004.png", "python"),
         ("research/formats/x.ksy", "docs"),
+        ("work/2026-11/1_run/readme.txt", "docs"),
+        ("work/2026-11/1_run/sweeps/a.toml", "docs"),
+        ("work/2026-11/1_run/images/a.png", "docs"),
+        ("tools/dosbox-x/plans/smoke.toml", "docs"),
         ("AGENTS.md", "docs"),
         ("ä/ä.md", "docs"),
         ("mise.toml", "other"),
         (".github/workflows/ci.yml", "other"),
         ("tools/x/Cargo.toml", "other"),
+        ("work/2026-11/1_run/a.sh", "other"),
+        ("work/2026-11/1_run/repro/src/main.rs", "other"),
+        ("work/2026-11/1_run/repro/Cargo.lock", "other"),
     ],
 )
 def test_classify(path: str, category: str) -> None:
@@ -379,9 +395,13 @@ def test_no_changes_names_the_base() -> None:
     ("paths", "expected"),
     [
         (["a.md", "b.ksy"], True),
+        (["a.md", "work/2026-11/1_run/images/a.png"], True),
+        (["a.md", "tools/dosbox-x/plans/smoke.toml"], True),
         (["a.md", "crates/a.rs"], False),
         (["a.md", "a.py"], False),
         (["a.md", "mise.toml"], False),
+        (["a.md", "prek.toml"], False),
+        (["a.md", "research/parity/references.toml"], False),
         (["a.md", ".github/workflows/ci.yml"], False),
         (["a.md", "tests/fixtures/x.json"], False),
         ([], False),
@@ -390,6 +410,53 @@ def test_no_changes_names_the_base() -> None:
 )
 def test_docs_only(paths: list[str] | None, expected: bool) -> None:
     assert gate.docs_only(paths) is expected
+
+
+def _msrv_root(tmp_path: Path, floor: str, pin: str) -> Path:
+    """A checkout whose Cargo.toml floor and mise.toml rust pin are *floor* and *pin*."""
+    (tmp_path / "Cargo.toml").write_text(
+        f'[workspace.package]\nrust-version = "{floor}"\n', encoding="utf-8"
+    )
+    (tmp_path / "mise.toml").write_text(f'[tools]\nrust = "{pin}"\n', encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("floor", "pin", "expected"),
+    [
+        ("1.100", "1.100.0", False),
+        ("1.100.0", "1.100", False),
+        ("1.100", "1.101.0", True),
+        ("2.0", "1.100.0", True),
+    ],
+)
+def test_msrv_differs_compares_the_manifest_floor_and_the_pin(
+    tmp_path: Path, floor: str, pin: str, expected: bool
+) -> None:
+    assert gate.msrv_differs(_msrv_root(tmp_path, floor, pin)) is expected
+
+
+def test_msrv_differs_reads_the_mise_rust_version_table(tmp_path: Path) -> None:
+    """mise.toml names rust as a table, as it does in this repository."""
+    (tmp_path / "Cargo.toml").write_text(
+        '[workspace.package]\nrust-version = "1.100"\n', encoding="utf-8"
+    )
+    (tmp_path / "mise.toml").write_text(
+        '[tools]\nrust = { version = "1.100.0" }\n', encoding="utf-8"
+    )
+
+    assert gate.msrv_differs(tmp_path) is False
+
+
+def test_msrv_differs_when_a_manifest_cannot_be_read(tmp_path: Path) -> None:
+    """Unknown is not equal: the msrv job runs rather than claim a match it cannot check."""
+    (tmp_path / "Cargo.toml").write_text('rust-version = "1.100"\n', encoding="utf-8")
+
+    assert gate.msrv_differs(tmp_path) is True
+
+
+def test_the_repositorys_manifest_floor_matches_the_pin() -> None:
+    assert gate.msrv_differs(ROOT) is False
 
 
 def test_a_step_runs_without_the_callers_git_repository_variables(
@@ -678,6 +745,7 @@ def _run_scope(
     paths: list[str] | Exception,
     *args: str,
     expected_base: str = "origin/main",
+    msrv_differs: bool = False,
 ) -> int:
     """Run ``gate.main(["scope", ...])`` with every step failing the test; return its exit code."""
 
@@ -693,6 +761,7 @@ def _run_scope(
     monkeypatch.setattr(gate, "_step", step)
     monkeypatch.setattr(gate, "changed_paths", changed)
     monkeypatch.setattr(gate, "default_base", lambda _repo: "origin/main")
+    monkeypatch.setattr(gate, "msrv_differs", lambda: msrv_differs)
     return gate.main(["scope", *args])
 
 
@@ -701,7 +770,15 @@ def test_scope_prints_docs_only_for_a_documentation_change(
 ) -> None:
     assert _run_scope(monkeypatch, ["a.md", "b.ksy"]) == 0
 
-    assert capsys.readouterr().out == "docs_only=true\n"
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
+
+
+def test_scope_reports_a_differing_msrv(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run_scope(monkeypatch, ["a.md"], msrv_differs=True) == 0
+
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=true\n"
 
 
 def test_scope_is_false_when_git_cannot_say(
@@ -710,7 +787,7 @@ def test_scope_is_false_when_git_cannot_say(
     assert _run_scope(monkeypatch, gate.ChangedPathsError("no main")) == 0
 
     captured = capsys.readouterr()
-    assert captured.out == "docs_only=false\n"
+    assert captured.out == "docs_only=false\nmsrv_differs=false\n"
     assert "no main" in captured.err
 
 
@@ -721,7 +798,7 @@ def test_scope_ignores_ci_being_set(
 
     assert _run_scope(monkeypatch, ["a.md"]) == 0
 
-    assert capsys.readouterr().out == "docs_only=true\n"
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
 
 
 def test_scope_passes_an_explicit_base(
@@ -729,7 +806,7 @@ def test_scope_passes_an_explicit_base(
 ) -> None:
     assert _run_scope(monkeypatch, ["a.md"], "--base", "main", expected_base="main") == 0
 
-    assert capsys.readouterr().out == "docs_only=true\n"
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
 
 
 def test_scope_counts_both_sides_of_a_rename(tmp_path: Path) -> None:

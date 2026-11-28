@@ -35,7 +35,9 @@ gate. The paths are counted from the merge base with ``origin/main`` when that r
 with ``main``: a local ``main`` is often stale, and counting from it charges the branch with every
 commit that has landed since. ``--base`` names another ref. ``gate.py scope`` prints
 ``docs_only=true`` when the changed paths need only the docs half, else ``docs_only=false``
-(also when git cannot give the paths), and exits 0; CI's ``scope`` job reads it
+(also when git cannot give the paths), and ``msrv_differs=true`` when Cargo.toml's
+``rust-version`` and mise.toml's rust pin name different major.minor versions (else ``false``,
+also when either cannot be read), and exits 0; CI's ``scope`` job reads both
 ([`ci.yml`](../../.github/workflows/ci.yml)).
 
 A Rust test that finds no usable adapter writes a ``[test] Skipping ...`` line straight to stderr,
@@ -46,7 +48,9 @@ past ``cargo test``'s capture of a passing test's output; the gate counts those 
 Three guards stop a run that could not pass. The gate runs as plain ``python`` (ADR 0014), so
 ``python_pin.guard`` first hands it to the interpreter ``mise which python`` names when PATH gives
 one older than ``requires-python``, or exits 1 naming the version it needs: loading a
-``stunt_reel`` module there raises ``SyntaxError`` before any step could run (issue #884). Before
+``stunt_reel`` module there raises ``SyntaxError`` before any step could run (issue #884).
+``scope`` skips the guard and those loads, since it reads git and the classifier alone, so CI's
+``scope`` job runs it on the runner's stock Python without a mise install (ADR 0047). Before
 a Python or docs step, the ``uv`` on PATH must be the version ``mise.toml`` pins: a stale
 standalone uv ahead of mise's otherwise fails only in ``test-py``, after every other step. And
 each step gets ``STEP_TIMEOUT_S`` (``--step-timeout``); a step past it is killed with its child
@@ -64,11 +68,13 @@ import contextlib
 import functools
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
+import tomllib
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -77,7 +83,7 @@ from typing import TYPE_CHECKING, Literal, TextIO
 import python_pin
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
     from types import ModuleType
 
 
@@ -87,11 +93,6 @@ def _guard() -> int | None:
     None to carry on with this interpreter, else the status the command ends with.
     """
     return python_pin.guard(Path(__file__).resolve(), sys.argv[1:])
-
-
-_GUARD_STATUS = _guard()
-if _GUARD_STATUS is not None:
-    sys.exit(_GUARD_STATUS)
 
 
 def _load_stunt_reel(name: str) -> ModuleType:
@@ -110,14 +111,63 @@ def _load_stunt_reel(name: str) -> ModuleType:
     return module
 
 
-_process_tree = _load_stunt_reel("process_tree")
-#: The uv check init and ensure share, loaded the same way for the same reason.
-_uv = _load_stunt_reel("uv")
-uv_pin: Callable[[Path], str] = _uv.uv_pin
-uv_problem: Callable[[str, str | None, str, Sequence[str]], str | None] = _uv.uv_problem
-check_uv: Callable[[Path], str | None] = _uv.check_uv
-#: The exit code a timed-out step reports, defined once in ``process_tree``.
-TIMEOUT_EXIT: int = _process_tree.TIMEOUT_EXIT
+@dataclass(frozen=True)
+class _GateModules:
+    """The ``stunt_reel`` modules that execute a step, loaded on first use."""
+
+    process_tree: ModuleType
+    uv: ModuleType
+    timeout_exit: int
+
+
+@functools.cache
+def _modules() -> _GateModules:
+    """Load the ``stunt_reel`` modules a step needs; ``scope`` never calls this.
+
+    They use Python 3.15's PEP 810 ``lazy from``, and ``process_tree`` uses 3.14 syntax, so only
+    a run that will execute a step loads them.
+    """
+    process_tree = _load_stunt_reel("process_tree")
+    # The uv check init and ensure share, loaded the same way for the same reason.
+    return _GateModules(process_tree, _load_stunt_reel("uv"), process_tree.TIMEOUT_EXIT)
+
+
+def _load_gate_modules() -> None:
+    """Load the modules before the first step, once the guard may have handed the run on."""
+    _modules()
+
+
+def uv_pin(mise_toml: Path) -> str:
+    """The uv version *mise_toml* pins."""
+    pinned: str = _modules().uv.uv_pin(mise_toml)
+    return pinned
+
+
+def uv_problem(pin: str, found: str | None, report: str, on_path: Sequence[str]) -> str | None:
+    """The message naming a uv that is not the pinned one, or None for one that is."""
+    problem: str | None = _modules().uv.uv_problem(pin, found, report, on_path)
+    return problem
+
+
+def _prepare(argv: Sequence[str]) -> int | None:
+    """Guard and load the package for a run that executes steps; ``scope`` needs neither.
+
+    ``scope`` reads git's paths and the classifier only, so it must run on the stock interpreter
+    of a CI runner: no pinned Python install, no ``stunt_reel`` module (ADR 0047). None to carry
+    on, else the status the command ends with.
+    """
+    if list(argv[:1]) == ["scope"]:
+        return None
+    status = _guard()
+    if status is not None:
+        return status
+    _load_gate_modules()
+    return None
+
+
+_PREPARE_STATUS = _prepare(sys.argv[1:])
+if _PREPARE_STATUS is not None:
+    sys.exit(_PREPARE_STATUS)
 
 LOG_PATH = Path("target") / "check.log"
 
@@ -185,11 +235,26 @@ Category = Literal["rust", "python", "docs", "other"]
 
 # The full gate's halves; every other run is a subset of these plus ``docs``.
 _FULL = ("rust", "py")
-_RUST_FILES = frozenset({"Cargo.toml", "Cargo.lock", "deny.toml"})
-_PYTHON_FILES = frozenset({"pyproject.toml", "uv.lock", "tach.toml"})
+#: Files cargo's tools read, not either test half: rustfmt and clippy configs, plus the manifest.
+_RUST_FILES = frozenset({"Cargo.toml", "Cargo.lock", "deny.toml", "rustfmt.toml", "clippy.toml"})
+#: Files Python's tests read: the packaging configs and prek, whose hooks' tests are Python.
+_PYTHON_FILES = frozenset({"pyproject.toml", "uv.lock", "tach.toml", "prek.toml"})
 # Documents a Rust test reads from outside crates/ (report_doc.rs checks the parity report's
 # field tables). tests/test_gate_plan.py finds every such read, so this set cannot fall behind.
 _RUST_READS = frozenset({"research/parity/report-fields.md"})
+#: The parity data files Python's tests read. ``python``, not ``docs``: test_references,
+#: test_expected_file and test_parity_figures carry no ``docs`` marker, so the docs half would
+#: skip them, while ``test-py`` runs every test.
+_PARITY_DATA = (
+    "research/parity/error-examples/",
+    "research/parity/expected/",
+    "research/parity/readouts/",
+)
+#: The debugger plans ``tests/test_dbx_plan.py`` parses, a docs-marked test.
+_DBX_PLANS = "tools/dosbox-x/plans/"
+#: Work-folder artifacts no build reads; the docs half's work-frozen test checks their folders.
+#: A work folder's own source and lockfiles stay ``other``: they are code, not records.
+_WORK_DATA = frozenset({".csv", ".diff", ".json", ".patch", ".png", ".toml", ".txt", ".xz"})
 
 
 def classify(path: str) -> Category:
@@ -197,7 +262,9 @@ def classify(path: str) -> Category:
 
     The first rule that matches wins. Fixtures feed both languages' tests, so they are ``other``
     and run the full gate; a Markdown file under ``crates/`` is Rust, because rustdoc reads it, and so is a document a Rust
-    test reads (``_RUST_READS``).
+    test reads (``_RUST_READS``). Parity data is Python because the tests that read it are, and a
+    frozen work folder's data files are docs because only the docs half's work-frozen test reads
+    the folder.
     """
     if path.startswith("tests/fixtures/"):
         return "other"
@@ -205,7 +272,15 @@ def classify(path: str) -> Category:
         return "rust"
     if path.endswith(".py") or path in _PYTHON_FILES:
         return "python"
+    if (path.startswith(_PARITY_DATA) and not path.endswith((".md", ".ksy"))) or (
+        path.startswith("research/parity/") and path.endswith(".toml")
+    ):
+        return "python"
     if path.endswith((".md", ".ksy")):
+        return "docs"
+    if path.startswith(_DBX_PLANS) and path.endswith(".toml"):
+        return "docs"
+    if path.startswith("work/") and Path(path).suffix in _WORK_DATA:
         return "docs"
     return "other"
 
@@ -263,6 +338,38 @@ def docs_only(paths: list[str] | None) -> bool:
     """Whether *paths* need only the docs half; ``None`` (unreadable) and no paths are not."""
     scope = scope_for(paths, full_flag=False, ci=False)
     return not scope.full and scope.halves == ("docs",)
+
+
+#: What an unreadable manifest looks like: a missing file, a missing table or key, or bad TOML.
+#: Named once because ruff format writes Python 3.14's unparenthesized ``except A, B:`` at py315,
+#: and gate.py must parse before python_pin.guard can hand it on (tests/test_python_pin.py).
+_UNAVAILABLE = (OSError, KeyError, TypeError, ValueError)
+
+
+def _major_minor(version: object) -> tuple[int, int] | None:
+    """The major and minor numbers *version* names, or None when it names none."""
+    match = re.search(r"(\d+)\.(\d+)", str(version))
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def msrv_differs(root: Path = Path()) -> bool:
+    """Whether Cargo.toml's ``rust-version`` differs from mise.toml's rust pin, by minor.
+
+    True when either manifest cannot be read or names no version, so a CI runner that cannot say
+    runs the ``msrv`` job instead of skipping it.
+    """
+    try:
+        cargo = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+        mise = tomllib.loads((root / "mise.toml").read_text(encoding="utf-8"))
+        floor = cargo["workspace"]["package"]["rust-version"]
+        pin = mise["tools"]["rust"]
+    except _UNAVAILABLE:
+        return True
+    pinned = pin.get("version") if isinstance(pin, dict) else pin
+    floor_version, pinned_version = _major_minor(floor), _major_minor(pinned)
+    if floor_version is None or pinned_version is None:
+        return True
+    return floor_version != pinned_version
 
 
 def ci_requested(env: Mapping[str, str]) -> bool:
@@ -422,7 +529,8 @@ def _mise() -> str:
 
 def _check_uv() -> str | None:
     """The shared uv check for this process's PATH, which every step inherits."""
-    return check_uv(Path("mise.toml"))
+    problem: str | None = _modules().uv.check_uv(Path("mise.toml"))
+    return problem
 
 
 # The steps running now, so an interrupted gate can kill them: on POSIX each leads its own
@@ -440,7 +548,7 @@ def cancel_steps() -> None:
     for proc in running:
         # A step that exited between the snapshot and the kill raises; it is gone either way.
         with contextlib.suppress(OSError):
-            _process_tree.kill_tree(proc)
+            _modules().process_tree.kill_tree(proc)
 
 
 def run_bounded(
@@ -452,17 +560,18 @@ def run_bounded(
     line saying so: a grandchild holding the output pipes cannot keep the read waiting.
     ``cancel_steps`` kills it the same way, and it returns the code the kill left.
     """
-    proc = _process_tree.spawn(argv, env=env)
+    modules = _modules()
+    proc = modules.process_tree.spawn(argv, env=env)
     with _ACTIVE_LOCK:
         _ACTIVE.add(proc)
         # cancel_steps sets _CANCEL before it reads _ACTIVE under this lock, so a step that
         # registers after that read sees the flag here and is killed at once.
         cancelled = _CANCEL.is_set()
     if cancelled:
-        _process_tree.kill_tree(proc)
+        modules.process_tree.kill_tree(proc)
     try:
-        code, output = _process_tree.wait(proc, timeout, reap=30.0)
-        if code == TIMEOUT_EXIT:
+        code, output = modules.process_tree.wait(proc, timeout, reap=30.0)
+        if code == modules.timeout_exit:
             note = f"[gate] timed out after {timeout:.0f}s; killed the step and its children"
             return code, f"{output}\n{note}\n"
         return code, output
@@ -554,6 +663,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         except ChangedPathsError as err:
             print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
         print(f"docs_only={'true' if docs_only(changed) else 'false'}")
+        print(f"msrv_differs={'true' if msrv_differs() else 'false'}")
         return 0
     scope_lines: list[str] = []
     if half == "all":

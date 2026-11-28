@@ -1,9 +1,10 @@
-"""CI runs only the docs half for a docs-only pull request, and everything otherwise (ADR 0047).
+"""CI scopes a pull request by the gate's own classifier (ADR 0047).
 
-The `scope` job asks `gate.py scope` whether a pull request's changed paths are all docs. The
-required checks keep their names, every dependent runs unless `scope` succeeded and said
-`docs_only=true`, and no workflow-level path filter can leave a required check pending. The
-workflow is read as text, as `tests/test_prek_hooks.py` reads it: no YAML parser is a dependency.
+The `scope` job asks `gate.py scope` whether a pull request's changed paths are all docs, and
+whether Cargo.toml's MSRV floor differs from mise.toml's rust pin. The required checks keep their
+names, every dependent runs unless `scope` succeeded and its answer skips it, and no
+workflow-level path filter can leave a required check pending. The workflow is read as text, as
+`tests/test_prek_hooks.py` reads it: no YAML parser is a dependency.
 """
 
 from __future__ import annotations
@@ -18,6 +19,12 @@ CI = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"
 #: The skip condition, exactly: `scope` succeeded and said docs_only=true. Matching the whole
 #: text, not its two halves, fails a condition that joins them with `||` or negates one alone.
 _SKIP_CONDITION = "needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true'"
+
+#: The `msrv` job's own skip: a docs-only change, or an MSRV floor mise's pin already names.
+_MSRV_SKIP_CONDITION = (
+    "needs.scope.result == 'success' && "
+    "(needs.scope.outputs.docs_only == 'true' || needs.scope.outputs.msrv_differs == 'false')"
+)
 
 
 def _job(name: str) -> str:
@@ -53,26 +60,38 @@ def test_the_required_check_names_are_unchanged() -> None:
 def test_scope_job_reads_the_pull_request_diff() -> None:
     scope = _job("scope")
     assert _job_if(scope) == "github.event_name == 'pull_request'"
-    for needle in ("fetch-depth: 0", "gate.py scope", "origin/$BASE_REF", "$GITHUB_OUTPUT"):
+    for needle in (
+        "fetch-depth: 0",
+        "python3 python/scripts/gate.py scope",
+        "origin/$BASE_REF",
+        "$GITHUB_OUTPUT",
+        "docs_only: ${{ steps.scope.outputs.docs_only }}",
+        "msrv_differs: ${{ steps.scope.outputs.msrv_differs }}",
+    ):
         assert needle in scope, needle
-    assert re.findall(r"install_args: (.+)", scope) == ["python"]
-    assert 'MISE_AUTO_INSTALL: "false"' in scope
 
 
-def test_scope_fails_on_any_line_but_docs_only() -> None:
-    """Only `docs_only=true|false` reaches the output; anything else fails `scope`, which runs
-    every dependent."""
+def test_the_scope_job_runs_without_a_toolchain_install() -> None:
+    """`scope` reads git and the classifier, so the runner's own python3 runs it (ADR 0047)."""
     scope = _job("scope")
-    guard = re.search(
-        r'case "\$out" in\n\s+docs_only=true \| docs_only=false\) echo "\$out" >> '
-        r'"\$GITHUB_OUTPUT" ;;\n\s+\*\) .*exit 1 ;;\n\s+esac',
-        scope,
-    )
-    assert guard is not None
+    for absent in ("jdx/mise-action@", "install_args:", "MISE_AUTO_INSTALL", "mise exec"):
+        assert absent not in scope, absent
+    assert "python3 python/scripts/gate.py scope" in scope
+
+
+def test_scope_accepts_only_its_two_lines_and_fails_the_job() -> None:
+    """Only `docs_only` and `msrv_differs` lines reach the output; anything else fails `scope`,
+    which runs every dependent."""
+    scope = _job("scope")
+    assert "docs_only=true | docs_only=false | msrv_differs=true | msrv_differs=false)" in scope
+    assert "::error::gate.py scope printed an unexpected line" in scope
+    assert "docs_only=*msrv_differs=*" in scope
+    assert "fail=1" in scope
+    assert "exit 1" in scope
     assert scope.count("$GITHUB_OUTPUT") == 1, "the output is written only inside the guard"
 
 
-def test_every_dependent_runs_unless_scope_succeeded_with_docs_only() -> None:
+def test_every_dependent_runs_unless_scope_succeeded_and_skips_it() -> None:
     for name in ("quality", "msrv", "deny", "windows-smoke"):
         block = _job(name)
         condition = _job_if(block)
@@ -82,9 +101,21 @@ def test_every_dependent_runs_unless_scope_succeeded_with_docs_only() -> None:
         if name == "quality":
             assert condition in {"${{ !cancelled() }}", "!cancelled()"}, name
             continue
+        if name == "msrv":
+            assert condition == f"${{{{ !cancelled() && !({_MSRV_SKIP_CONDITION}) }}}}", name
+            continue
         event = "github.event_name == 'pull_request' && " if name == "windows-smoke" else ""
         assert condition == f"${{{{ !cancelled() && {event}!({_SKIP_CONDITION}) }}}}", name
     assert "needs:" not in _job("windows")
+
+
+def test_msrv_skips_only_when_scope_succeeded_and_the_pins_agree_or_docs_only() -> None:
+    """A failed or skipped `scope` leaves the output empty, so `main`'s push run still checks."""
+    condition = _job_if(_job("msrv"))
+
+    assert "needs.scope.outputs.msrv_differs == 'false'" in condition
+    assert "needs.scope.outputs.docs_only == 'true'" in condition
+    assert condition.startswith("${{ !cancelled() && !(needs.scope.result == 'success'")
 
 
 def test_a_docs_only_quality_run_runs_check_docs_and_skips_the_full_gate() -> None:

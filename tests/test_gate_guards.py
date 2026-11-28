@@ -201,7 +201,7 @@ def test_a_hung_command_times_out_with_a_note() -> None:
         [sys.executable, "-c", "import time; time.sleep(60)"], env=None, timeout=2.0
     )
     assert time.monotonic() - started < 30
-    assert code == gate.TIMEOUT_EXIT
+    assert code == gate._modules().timeout_exit
     assert "timed out after 2s" in output
 
 

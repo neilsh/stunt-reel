@@ -209,22 +209,47 @@ def test_the_entry_point_imports_the_package_after_the_guard() -> None:
     assert "stunt_reel" not in imported, "the package is imported before the guard runs"
 
 
-def _calls(tree: ast.Module, name: str) -> list[int]:
-    """The line number of each call to *name*, in source order."""
-    return [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
-    ]
-
-
-def test_the_gate_runs_the_guard_before_loading_the_package() -> None:
+def test_the_gate_runs_the_guard_before_loading_the_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """``gate.py`` loads no ``stunt_reel`` module until the guard may have handed it on (#884)."""
-    tree = ast.parse((SCRIPTS / "gate.py").read_text(encoding="utf-8"))
-    guard, loads = _calls(tree, "_guard"), _calls(tree, "_load_stunt_reel")
-    assert guard, "the gate never calls the guard"
-    assert loads, "the gate loads no stunt_reel module"
-    assert min(guard) < min(loads), "a stunt_reel module is loaded before the guard can report"
+    calls: list[str] = []
+    monkeypatch.setattr(gate, "_guard", lambda: calls.append("guard"))
+    monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
+
+    assert gate._prepare(["all"]) is None
+    assert calls == ["guard", "load"]
+
+
+def test_a_guard_handoff_stops_before_loading_the_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def hand_off() -> int:
+        calls.append("guard")
+        return 7
+
+    monkeypatch.setattr(gate, "_guard", hand_off)
+    monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
+
+    assert gate._prepare(["all"]) == 7
+    assert calls == ["guard"]
+
+
+def test_scope_skips_the_guard_and_the_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR 0047: ``scope`` runs on CI's stock Python, so it takes neither the guard nor the loads."""
+    calls: list[str] = []
+    monkeypatch.setattr(gate, "_guard", lambda: calls.append("guard"))
+    monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
+
+    assert gate._prepare(["scope"]) is None
+    assert calls == []
+
+
+def test_the_scope_job_interpreter_parses_the_gate() -> None:
+    """The ``scope`` job runs gate.py on ubuntu-latest's stock ``python3``, which is 3.12 today."""
+    ast.parse((SCRIPTS / "gate.py").read_text(encoding="utf-8"), feature_version=(3, 12))
 
 
 def test_an_old_interpreter_runs_the_gate_on_the_pin(
