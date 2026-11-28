@@ -1,0 +1,1317 @@
+# GPU (RTX 4070 Laptop, driver 621.40) and the canonical lavapipe (llvmpipe LLVM 20.1.2, mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, WSL 2)
+# main 27fab8c5 plus switches/DBG_TIES.diff (env unset = main); one `mise run parity` per class per variant, every reference film,
+# lavapipe with --software-only in the WSL clone; the stores (build/parity/ours) of each run compared tick by tick.
+# variant names: off = DBG_SNAP=off; a_b = DBG_SNAP=a,b (vertex at (0.5 + a/256, 0.5 + b/256) in its pixel, y down);
+# major = DBG_MAJOR=1; lines_* = DBG_LINES=noworld|noquads|none; quadown = DBG_QUAD_OWN=1 (line quads keep their own projections), apexown = DBG_QUAD_OWN=apex (only the outline cull apex does); prefixes b11/b44/b10 = DBG_SNAP=-1,-1/-4,-4/-1,0,
+# b44m_* = DBG_SNAP=-4,-4 DBG_MAJOR=1 with the suffix's switch.
+# agreement columns: ticks compared, ticks differing, mean differing index-plane pixels per tick, largest@tick, ticks over 500
+# scores: mean_ssim_scored, mean_iou_scored, mean_index_agreement_scored of each class's report.json
+
+#### compare1.txt
+# scores: mean_ssim_scored, mean_iou_scored, mean_index_agreement_scored, adapter
+== gpu main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9872 idx=0.9606 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9220 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== gpu off
+ctry      ssim=0.9404 iou=0.9956 idx=0.9637 scored=114
+intro     ssim=0.9080 iou=0.9894 idx=0.9419 scored=209
+land      ssim=0.9322 iou=0.9880 idx=0.9548 scored=97
+balloon   ssim=0.9075 iou=0.9503 idx=0.9126 scored=107
+traintnl  ssim=0.9168 iou=0.9717 idx=0.9520 scored=112
+bomb      ssim=0.9072 iou=0.9671 idx=0.9430 scored=316
+location  ssim=0.9016 iou=0.9840 idx=0.9446 scored=732
+== gpu -1_0
+ctry      ssim=0.9478 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9419 iou=0.9872 idx=0.9607 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9221 iou=0.9707 idx=0.9498 scored=316
+location  ssim=0.9180 iou=0.9826 idx=0.9529 scored=732
+== gpu 0_-1
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9250 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9421 iou=0.9873 idx=0.9608 scored=97
+balloon   ssim=0.9090 iou=0.9509 idx=0.9202 scored=107
+traintnl  ssim=0.9224 iou=0.9720 idx=0.9531 scored=112
+bomb      ssim=0.9219 iou=0.9708 idx=0.9498 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9529 scored=732
+== gpu -1_-1
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9249 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9421 iou=0.9873 idx=0.9608 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9226 iou=0.9720 idx=0.9532 scored=112
+bomb      ssim=0.9219 iou=0.9708 idx=0.9498 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9529 scored=732
+== lavapipe main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== lavapipe off
+ctry      ssim=0.9404 iou=0.9956 idx=0.9637 scored=114
+intro     ssim=0.9080 iou=0.9894 idx=0.9419 scored=209
+land      ssim=0.9322 iou=0.9880 idx=0.9548 scored=97
+balloon   ssim=0.9075 iou=0.9503 idx=0.9125 scored=107
+traintnl  ssim=0.9168 iou=0.9717 idx=0.9520 scored=112
+bomb      ssim=0.9072 iou=0.9671 idx=0.9430 scored=316
+location  ssim=0.9017 iou=0.9840 idx=0.9446 scored=732
+== lavapipe -1_0
+ctry      ssim=0.9478 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9417 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9218 iou=0.9707 idx=0.9498 scored=316
+location  ssim=0.9180 iou=0.9826 idx=0.9529 scored=732
+== lavapipe 0_-1
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9419 iou=0.9873 idx=0.9607 scored=97
+balloon   ssim=0.9089 iou=0.9509 idx=0.9202 scored=107
+traintnl  ssim=0.9224 iou=0.9720 idx=0.9531 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9498 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9529 scored=732
+== lavapipe -1_-1
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9250 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9417 iou=0.9873 idx=0.9606 scored=97
+balloon   ssim=0.9093 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9226 iou=0.9720 idx=0.9532 scored=112
+bomb      ssim=0.9223 iou=0.9709 idx=0.9499 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9529 scored=732
+# GPU against lavapipe, per variant
+== main
+ctry      ticks=1320 differing=1289 mean=8.89 max=56@162 hot=0
+intro     ticks=3807 differing=2243 mean=12.35 max=166@1095 hot=0
+land      ticks=1122 differing=1122 mean=50.11 max=715@531 hot=6
+balloon   ticks=1180 differing=1156 mean=54.59 max=298@720 hot=0
+traintnl  ticks=1221 differing=1081 mean=8.39 max=75@929 hot=0
+bomb      ticks=3719 differing=3416 mean=20.89 max=149@3060 hot=0
+location  ticks=8252 differing=7502 mean=7.58 max=110@1169 hot=0
+== off
+ctry      ticks=1320 differing=1218 mean=3.12 max=14@861 hot=0
+intro     ticks=3807 differing=2035 mean=2.09 max=25@3044 hot=0
+land      ticks=1122 differing=1042 mean=5.21 max=31@589 hot=0
+balloon   ticks=1180 differing=1121 mean=4.15 max=17@1163 hot=0
+traintnl  ticks=1221 differing=1147 mean=3.62 max=20@1135 hot=0
+bomb      ticks=3719 differing=3308 mean=8.43 max=77@2272 hot=0
+location  ticks=8252 differing=7494 mean=6.22 max=359@780 hot=0
+== -1_0
+ctry      ticks=1320 differing=1259 mean=5.52 max=48@1326 hot=0
+intro     ticks=3807 differing=2190 mean=7.57 max=159@1095 hot=0
+land      ticks=1122 differing=1096 mean=46.94 max=882@525 hot=7
+balloon   ticks=1180 differing=1147 mean=30.34 max=324@1093 hot=0
+traintnl  ticks=1221 differing=1090 mean=5.40 max=51@345 hot=0
+bomb      ticks=3719 differing=3358 mean=17.05 max=133@2931 hot=0
+location  ticks=8252 differing=6809 mean=4.13 max=85@7710 hot=0
+== 0_-1
+ctry      ticks=1320 differing=1275 mean=5.70 max=44@184 hot=0
+intro     ticks=3807 differing=2150 mean=6.34 max=81@1372 hot=0
+land      ticks=1122 differing=1093 mean=35.81 max=763@531 hot=8
+balloon   ticks=1180 differing=1129 mean=29.88 max=299@812 hot=0
+traintnl  ticks=1221 differing=1048 mean=4.53 max=45@329 hot=0
+bomb      ticks=3719 differing=3535 mean=11.82 max=90@1291 hot=0
+location  ticks=8252 differing=7076 mean=5.23 max=89@7710 hot=0
+== -1_-1
+ctry      ticks=1320 differing=1207 mean=4.55 max=46@1323 hot=0
+intro     ticks=3807 differing=1965 mean=4.10 max=85@1276 hot=0
+land      ticks=1122 differing=1005 mean=34.98 max=867@525 hot=9
+balloon   ticks=1180 differing=912 mean=20.28 max=668@816 hot=1
+traintnl  ticks=1221 differing=1045 mean=3.98 max=40@225 hot=0
+bomb      ticks=3719 differing=2240 mean=12.27 max=149@220 hot=0
+location  ticks=8252 differing=6166 mean=3.13 max=61@2142 hot=0
+# GPU against GPU: main vs each variant
+== off
+ctry      ticks=1320 differing=1320 mean=1436.48 max=2546@472 hot=1320
+intro     ticks=3807 differing=2345 mean=1491.03 max=5911@2738 hot=2310
+land      ticks=1122 differing=1122 mean=2087.73 max=4003@564 hot=1122
+balloon   ticks=1180 differing=1180 mean=2853.96 max=6716@702 hot=1115
+traintnl  ticks=1221 differing=1221 mean=1916.82 max=4266@1228 hot=1221
+bomb      ticks=3719 differing=3719 mean=2301.95 max=7201@2949 hot=3377
+location  ticks=8252 differing=8252 mean=2403.58 max=7543@6512 hot=7888
+== -1_0
+ctry      ticks=1320 differing=1305 mean=11.74 max=92@1062 hot=0
+intro     ticks=3807 differing=2103 mean=10.04 max=89@893 hot=0
+land      ticks=1122 differing=1122 mean=42.10 max=496@525 hot=0
+balloon   ticks=1180 differing=1140 mean=39.04 max=312@720 hot=0
+traintnl  ticks=1221 differing=1218 mean=13.53 max=65@292 hot=0
+bomb      ticks=3719 differing=3625 mean=24.21 max=208@2931 hot=0
+location  ticks=8252 differing=7988 mean=22.83 max=213@2918 hot=0
+== 0_-1
+ctry      ticks=1320 differing=1320 mean=64.11 max=193@1005 hot=0
+intro     ticks=3807 differing=2311 mean=82.71 max=465@3600 hot=0
+land      ticks=1122 differing=1122 mean=72.17 max=602@525 hot=5
+balloon   ticks=1180 differing=1174 mean=82.98 max=311@979 hot=0
+traintnl  ticks=1221 differing=1221 mean=74.87 max=433@993 hot=0
+bomb      ticks=3719 differing=3719 mean=131.84 max=484@2980 hot=0
+location  ticks=8252 differing=8247 mean=98.56 max=639@6332 hot=14
+== -1_-1
+ctry      ticks=1320 differing=1320 mean=55.16 max=194@1005 hot=0
+intro     ticks=3807 differing=2310 mean=43.28 max=272@1068 hot=0
+land      ticks=1122 differing=1122 mean=76.61 max=597@528 hot=2
+balloon   ticks=1180 differing=1162 mean=71.91 max=369@720 hot=0
+traintnl  ticks=1221 differing=1221 mean=58.75 max=435@1007 hot=0
+bomb      ticks=3719 differing=3719 mean=96.77 max=377@2980 hot=0
+location  ticks=8252 differing=8248 mean=72.58 max=619@6332 hot=1
+# lavapipe against lavapipe: main vs each variant
+== off
+ctry      ticks=1320 differing=1320 mean=1436.60 max=2547@472 hot=1320
+intro     ticks=3807 differing=2345 mean=1492.03 max=5909@2738 hot=2311
+land      ticks=1122 differing=1122 mean=2097.96 max=4006@564 hot=1122
+balloon   ticks=1180 differing=1180 mean=2848.17 max=6685@702 hot=1115
+traintnl  ticks=1221 differing=1221 mean=1917.14 max=4270@1228 hot=1221
+bomb      ticks=3719 differing=3719 mean=2308.13 max=7191@2949 hot=3377
+location  ticks=8252 differing=8252 mean=2404.39 max=7542@6512 hot=7887
+== -1_0
+ctry      ticks=1320 differing=1316 mean=13.61 max=92@1062 hot=0
+intro     ticks=3807 differing=2160 mean=11.07 max=173@1118 hot=0
+land      ticks=1122 differing=1122 mean=48.65 max=883@525 hot=9
+balloon   ticks=1180 differing=1147 mean=45.69 max=321@1093 hot=0
+traintnl  ticks=1221 differing=1214 mean=12.86 max=88@929 hot=0
+bomb      ticks=3719 differing=3666 mean=24.59 max=129@2956 hot=0
+location  ticks=8252 differing=8078 mean=23.66 max=213@2918 hot=0
+== 0_-1
+ctry      ticks=1320 differing=1320 mean=61.53 max=189@1005 hot=0
+intro     ticks=3807 differing=2311 mean=79.11 max=452@3595 hot=0
+land      ticks=1122 differing=1122 mean=80.91 max=910@531 hot=13
+balloon   ticks=1180 differing=1174 mean=86.42 max=408@812 hot=0
+traintnl  ticks=1221 differing=1221 mean=71.16 max=432@955 hot=0
+bomb      ticks=3719 differing=3719 mean=128.63 max=481@2980 hot=0
+location  ticks=8252 differing=8247 mean=97.57 max=611@6332 hot=13
+== -1_-1
+ctry      ticks=1320 differing=1320 mean=53.23 max=190@1005 hot=0
+intro     ticks=3807 differing=2310 mean=39.93 max=275@1068 hot=0
+land      ticks=1122 differing=1122 mean=79.21 max=879@525 hot=11
+balloon   ticks=1180 differing=1160 mean=74.41 max=707@816 hot=1
+traintnl  ticks=1221 differing=1220 mean=55.81 max=436@955 hot=0
+bomb      ticks=3719 differing=3719 mean=92.11 max=373@2980 hot=0
+location  ticks=8252 differing=8250 mean=72.02 max=590@6332 hot=1
+
+#### compare2.txt
+# scores: mean_ssim_scored, mean_iou_scored, mean_index_agreement_scored, adapter
+== gpu main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9872 idx=0.9606 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9220 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== gpu -2_-1
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9250 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9872 idx=0.9608 scored=97
+balloon   ssim=0.9093 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9227 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9218 iou=0.9708 idx=0.9498 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9530 scored=732
+== gpu -8_-1
+ctry      ssim=0.9479 iou=0.9954 idx=0.9678 scored=114
+intro     ssim=0.9250 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9423 iou=0.9873 idx=0.9609 scored=97
+balloon   ssim=0.9097 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9229 iou=0.9720 idx=0.9534 scored=112
+bomb      ssim=0.9221 iou=0.9708 idx=0.9499 scored=316
+location  ssim=0.9183 iou=0.9826 idx=0.9531 scored=732
+== gpu -4_-4
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9252 iou=0.9890 idx=0.9510 scored=209
+land      ssim=0.9424 iou=0.9873 idx=0.9610 scored=97
+balloon   ssim=0.9095 iou=0.9510 idx=0.9204 scored=107
+traintnl  ssim=0.9228 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9223 iou=0.9710 idx=0.9499 scored=316
+location  ssim=0.9185 iou=0.9827 idx=0.9531 scored=732
+== gpu -16_-16
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9258 iou=0.9891 idx=0.9514 scored=209
+land      ssim=0.9428 iou=0.9874 idx=0.9612 scored=97
+balloon   ssim=0.9107 iou=0.9513 idx=0.9208 scored=107
+traintnl  ssim=0.9237 iou=0.9721 idx=0.9538 scored=112
+bomb      ssim=0.9232 iou=0.9715 idx=0.9503 scored=316
+location  ssim=0.9190 iou=0.9831 idx=0.9535 scored=732
+== gpu lines_noworld
+ctry      ssim=0.9298 iou=0.9950 idx=0.9582 scored=114
+intro     ssim=0.9192 iou=0.9890 idx=0.9469 scored=209
+land      ssim=0.9327 iou=0.9872 idx=0.9541 scored=97
+balloon   ssim=0.9064 iou=0.9510 idx=0.9189 scored=107
+traintnl  ssim=0.9189 iou=0.9715 idx=0.9515 scored=112
+bomb      ssim=0.9042 iou=0.9688 idx=0.9419 scored=316
+location  ssim=0.9026 iou=0.9824 idx=0.9437 scored=732
+== gpu lines_noquads
+ctry      ssim=0.9384 iou=0.9951 idx=0.9637 scored=114
+intro     ssim=0.9057 iou=0.9879 idx=0.9441 scored=209
+land      ssim=0.9299 iou=0.9869 idx=0.9582 scored=97
+balloon   ssim=0.8924 iou=0.9459 idx=0.9183 scored=107
+traintnl  ssim=0.9113 iou=0.9717 idx=0.9493 scored=112
+bomb      ssim=0.9161 iou=0.9687 idx=0.9480 scored=316
+location  ssim=0.9054 iou=0.9825 idx=0.9482 scored=732
+== gpu lines_none
+ctry      ssim=0.9202 iou=0.9945 idx=0.9541 scored=114
+intro     ssim=0.9000 iou=0.9879 idx=0.9400 scored=209
+land      ssim=0.9194 iou=0.9869 idx=0.9517 scored=97
+balloon   ssim=0.8895 iou=0.9459 idx=0.9169 scored=107
+traintnl  ssim=0.9088 iou=0.9712 idx=0.9481 scored=112
+bomb      ssim=0.8981 iou=0.9667 idx=0.9401 scored=316
+location  ssim=0.8900 iou=0.9823 idx=0.9389 scored=732
+== gpu b11_lines_none
+ctry      ssim=0.9209 iou=0.9946 idx=0.9544 scored=114
+intro     ssim=0.9001 iou=0.9879 idx=0.9400 scored=209
+land      ssim=0.9196 iou=0.9869 idx=0.9518 scored=97
+balloon   ssim=0.8899 iou=0.9460 idx=0.9170 scored=107
+traintnl  ssim=0.9094 iou=0.9712 idx=0.9484 scored=112
+bomb      ssim=0.8986 iou=0.9670 idx=0.9404 scored=316
+location  ssim=0.8903 iou=0.9824 idx=0.9392 scored=732
+== lavapipe main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== lavapipe -2_-1
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9873 idx=0.9606 scored=97
+balloon   ssim=0.9093 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9227 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9219 iou=0.9708 idx=0.9498 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9530 scored=732
+== lavapipe -8_-1
+ctry      ssim=0.9479 iou=0.9954 idx=0.9678 scored=114
+intro     ssim=0.9249 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9419 iou=0.9873 idx=0.9606 scored=97
+balloon   ssim=0.9097 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9229 iou=0.9720 idx=0.9534 scored=112
+bomb      ssim=0.9219 iou=0.9707 idx=0.9498 scored=316
+location  ssim=0.9183 iou=0.9826 idx=0.9531 scored=732
+== lavapipe -4_-4
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9250 iou=0.9890 idx=0.9510 scored=209
+land      ssim=0.9420 iou=0.9874 idx=0.9607 scored=97
+balloon   ssim=0.9095 iou=0.9510 idx=0.9204 scored=107
+traintnl  ssim=0.9228 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9218 iou=0.9708 idx=0.9499 scored=316
+location  ssim=0.9185 iou=0.9827 idx=0.9531 scored=732
+== lavapipe -16_-16
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9257 iou=0.9891 idx=0.9514 scored=209
+land      ssim=0.9424 iou=0.9875 idx=0.9609 scored=97
+balloon   ssim=0.9108 iou=0.9512 idx=0.9208 scored=107
+traintnl  ssim=0.9237 iou=0.9721 idx=0.9538 scored=112
+bomb      ssim=0.9227 iou=0.9714 idx=0.9503 scored=316
+location  ssim=0.9190 iou=0.9831 idx=0.9535 scored=732
+== lavapipe lines_noworld
+ctry      ssim=0.9298 iou=0.9950 idx=0.9582 scored=114
+intro     ssim=0.9192 iou=0.9890 idx=0.9469 scored=209
+land      ssim=0.9326 iou=0.9872 idx=0.9540 scored=97
+balloon   ssim=0.9064 iou=0.9510 idx=0.9188 scored=107
+traintnl  ssim=0.9189 iou=0.9715 idx=0.9515 scored=112
+bomb      ssim=0.9038 iou=0.9687 idx=0.9419 scored=316
+location  ssim=0.9026 iou=0.9824 idx=0.9437 scored=732
+== lavapipe lines_noquads
+ctry      ssim=0.9384 iou=0.9951 idx=0.9637 scored=114
+intro     ssim=0.9057 iou=0.9879 idx=0.9441 scored=209
+land      ssim=0.9299 iou=0.9869 idx=0.9582 scored=97
+balloon   ssim=0.8924 iou=0.9459 idx=0.9182 scored=107
+traintnl  ssim=0.9113 iou=0.9717 idx=0.9493 scored=112
+bomb      ssim=0.9161 iou=0.9687 idx=0.9480 scored=316
+location  ssim=0.9054 iou=0.9825 idx=0.9482 scored=732
+== lavapipe lines_none
+ctry      ssim=0.9202 iou=0.9945 idx=0.9541 scored=114
+intro     ssim=0.9000 iou=0.9879 idx=0.9400 scored=209
+land      ssim=0.9194 iou=0.9869 idx=0.9517 scored=97
+balloon   ssim=0.8895 iou=0.9459 idx=0.9168 scored=107
+traintnl  ssim=0.9088 iou=0.9712 idx=0.9481 scored=112
+bomb      ssim=0.8982 iou=0.9667 idx=0.9401 scored=316
+location  ssim=0.8900 iou=0.9823 idx=0.9389 scored=732
+== lavapipe b11_lines_none
+ctry      ssim=0.9209 iou=0.9946 idx=0.9544 scored=114
+intro     ssim=0.9001 iou=0.9879 idx=0.9400 scored=209
+land      ssim=0.9196 iou=0.9869 idx=0.9518 scored=97
+balloon   ssim=0.8899 iou=0.9460 idx=0.9170 scored=107
+traintnl  ssim=0.9094 iou=0.9712 idx=0.9484 scored=112
+bomb      ssim=0.8986 iou=0.9670 idx=0.9404 scored=316
+location  ssim=0.8903 iou=0.9824 idx=0.9392 scored=732
+# GPU against lavapipe, per variant
+== main
+ctry      ticks=1320 differing=1289 mean=8.89 max=56@162 hot=0
+intro     ticks=3807 differing=2243 mean=12.35 max=166@1095 hot=0
+land      ticks=1122 differing=1122 mean=50.11 max=715@531 hot=6
+balloon   ticks=1180 differing=1156 mean=54.59 max=298@720 hot=0
+traintnl  ticks=1221 differing=1081 mean=8.39 max=75@929 hot=0
+bomb      ticks=3719 differing=3416 mean=20.89 max=149@3060 hot=0
+location  ticks=8252 differing=7502 mean=7.58 max=110@1169 hot=0
+== -2_-1
+ctry      ticks=1320 differing=1186 mean=4.35 max=49@434 hot=0
+intro     ticks=3807 differing=1969 mean=4.31 max=116@894 hot=0
+land      ticks=1122 differing=993 mean=34.36 max=801@526 hot=9
+balloon   ticks=1180 differing=924 mean=20.15 max=644@961 hot=1
+traintnl  ticks=1221 differing=1052 mean=3.63 max=120@291 hot=0
+bomb      ticks=3719 differing=2740 mean=13.92 max=173@220 hot=0
+location  ticks=8252 differing=6361 mean=3.37 max=91@1169 hot=0
+== -8_-1
+ctry      ticks=1320 differing=1199 mean=4.45 max=52@1332 hot=0
+intro     ticks=3807 differing=1901 mean=3.85 max=98@1301 hot=0
+land      ticks=1122 differing=1021 mean=32.91 max=650@532 hot=6
+balloon   ticks=1180 differing=976 mean=20.93 max=713@811 hot=1
+traintnl  ticks=1221 differing=1027 mean=3.51 max=42@290 hot=0
+bomb      ticks=3719 differing=2752 mean=13.72 max=151@220 hot=0
+location  ticks=8252 differing=6526 mean=3.70 max=91@1169 hot=0
+== -4_-4
+ctry      ticks=1320 differing=1173 mean=4.31 max=40@184 hot=0
+intro     ticks=3807 differing=1960 mean=4.38 max=97@2781 hot=0
+land      ticks=1122 differing=984 mean=32.58 max=799@526 hot=7
+balloon   ticks=1180 differing=978 mean=19.95 max=222@976 hot=0
+traintnl  ticks=1221 differing=1029 mean=3.87 max=43@1128 hot=0
+bomb      ticks=3719 differing=2866 mean=14.48 max=167@220 hot=0
+location  ticks=8252 differing=6349 mean=3.35 max=112@3519 hot=0
+== -16_-16
+ctry      ticks=1320 differing=1232 mean=4.88 max=75@1321 hot=0
+intro     ticks=3807 differing=2003 mean=6.06 max=106@2834 hot=0
+land      ticks=1122 differing=1062 mean=42.11 max=770@526 hot=9
+balloon   ticks=1180 differing=1045 mean=22.17 max=191@987 hot=0
+traintnl  ticks=1221 differing=1040 mean=4.59 max=41@1192 hot=0
+bomb      ticks=3719 differing=2965 mean=12.12 max=134@2930 hot=0
+location  ticks=8252 differing=6772 mean=3.98 max=93@1169 hot=0
+== lines_noworld
+ctry      ticks=1320 differing=1299 mean=11.76 max=67@155 hot=0
+intro     ticks=3807 differing=2265 mean=12.43 max=117@1082 hot=0
+land      ticks=1122 differing=1122 mean=50.98 max=714@531 hot=6
+balloon   ticks=1180 differing=1156 mean=54.79 max=298@720 hot=0
+traintnl  ticks=1221 differing=1038 mean=8.62 max=84@929 hot=0
+bomb      ticks=3719 differing=3438 mean=23.02 max=165@220 hot=0
+location  ticks=8252 differing=7426 mean=7.96 max=110@1169 hot=0
+== lines_noquads
+ctry      ticks=1320 differing=1257 mean=5.02 max=55@162 hot=0
+intro     ticks=3807 differing=2122 mean=6.01 max=162@1095 hot=0
+land      ticks=1122 differing=1083 mean=15.25 max=71@543 hot=0
+balloon   ticks=1180 differing=1112 mean=26.78 max=230@720 hot=0
+traintnl  ticks=1221 differing=899 mean=5.71 max=65@929 hot=0
+bomb      ticks=3719 differing=3044 mean=7.03 max=133@3061 hot=0
+location  ticks=8252 differing=7184 mean=4.40 max=69@7036 hot=0
+== lines_none
+ctry      ticks=1320 differing=1281 mean=7.99 max=70@155 hot=0
+intro     ticks=3807 differing=2165 mean=6.09 max=113@1082 hot=0
+land      ticks=1122 differing=1084 mean=16.17 max=72@543 hot=0
+balloon   ticks=1180 differing=1113 mean=27.00 max=230@720 hot=0
+traintnl  ticks=1221 differing=838 mean=6.10 max=74@929 hot=0
+bomb      ticks=3719 differing=3299 mean=7.52 max=138@3060 hot=0
+location  ticks=8252 differing=7176 mean=4.80 max=71@4714 hot=0
+== b11_lines_none
+ctry      ticks=1320 differing=774 mean=1.37 max=23@568 hot=0
+intro     ticks=3807 differing=760 mean=0.85 max=202@1050 hot=0
+land      ticks=1122 differing=422 mean=0.66 max=15@678 hot=0
+balloon   ticks=1180 differing=349 mean=3.05 max=629@816 hot=1
+traintnl  ticks=1221 differing=397 mean=0.92 max=31@1204 hot=0
+bomb      ticks=3719 differing=894 mean=0.54 max=36@3425 hot=0
+location  ticks=8252 differing=3031 mean=0.64 max=43@4939 hot=0
+# GPU against GPU: main vs each variant
+== -2_-1
+ctry      ticks=1320 differing=1320 mean=50.39 max=197@1005 hot=0
+intro     ticks=3807 differing=2310 mean=40.65 max=265@1068 hot=0
+land      ticks=1122 differing=1122 mean=82.19 max=613@528 hot=2
+balloon   ticks=1180 differing=1161 mean=72.81 max=361@719 hot=0
+traintnl  ticks=1221 differing=1221 mean=60.42 max=429@1007 hot=0
+bomb      ticks=3719 differing=3718 mean=80.48 max=353@2980 hot=0
+location  ticks=8252 differing=8248 mean=73.45 max=608@6332 hot=1
+== -8_-1
+ctry      ticks=1320 differing=1320 mean=35.11 max=126@905 hot=0
+intro     ticks=3807 differing=2309 mean=39.82 max=275@1068 hot=0
+land      ticks=1122 differing=1122 mean=89.63 max=594@528 hot=2
+balloon   ticks=1180 differing=1160 mean=109.37 max=482@720 hot=0
+traintnl  ticks=1221 differing=1221 mean=86.77 max=452@974 hot=0
+bomb      ticks=3719 differing=3719 mean=90.02 max=300@2954 hot=0
+location  ticks=8252 differing=8252 mean=95.18 max=645@6332 hot=1
+== -4_-4
+ctry      ticks=1320 differing=1320 mean=84.62 max=337@918 hot=0
+intro     ticks=3807 differing=2311 mean=61.32 max=294@1068 hot=0
+land      ticks=1122 differing=1122 mean=122.48 max=593@528 hot=4
+balloon   ticks=1180 differing=1165 mean=113.00 max=355@719 hot=0
+traintnl  ticks=1221 differing=1221 mean=91.41 max=507@1002 hot=18
+bomb      ticks=3719 differing=3719 mean=133.79 max=503@2930 hot=1
+location  ticks=8252 differing=8252 mean=124.47 max=652@2880 hot=64
+== -16_-16
+ctry      ticks=1320 differing=1320 mean=209.34 max=571@918 hot=1
+intro     ticks=3807 differing=2311 mean=164.66 max=541@3600 hot=11
+land      ticks=1122 differing=1122 mean=334.56 max=871@526 hot=101
+balloon   ticks=1180 differing=1173 mean=330.35 max=645@715 hot=63
+traintnl  ticks=1221 differing=1221 mean=231.70 max=660@1002 hot=66
+bomb      ticks=3719 differing=3719 mean=292.41 max=1023@2968 hot=287
+location  ticks=8252 differing=8252 mean=316.83 max=1110@6506 hot=1299
+== lines_noworld
+ctry      ticks=1320 differing=1320 mean=929.04 max=1673@1052 hot=1222
+intro     ticks=3807 differing=2285 mean=354.97 max=1963@3590 hot=909
+land      ticks=1122 differing=1122 mean=730.18 max=1442@567 hot=777
+balloon   ticks=1180 differing=927 mean=116.04 max=495@1073 hot=0
+traintnl  ticks=1221 differing=1221 mean=563.46 max=1306@389 hot=670
+bomb      ticks=3719 differing=3094 mean=1149.16 max=3988@2965 hot=2688
+location  ticks=8252 differing=7557 mean=928.69 max=3477@2056 hot=5318
+== lines_noquads
+ctry      ticks=1320 differing=1320 mean=493.22 max=1239@523 hot=717
+intro     ticks=3807 differing=2311 mean=713.03 max=2888@3277 hot=1858
+land      ticks=1122 differing=1122 mean=665.02 max=1698@530 hot=830
+balloon   ticks=1180 differing=1180 mean=941.51 max=1513@386 hot=1025
+traintnl  ticks=1221 differing=1221 mean=876.85 max=1938@937 hot=738
+bomb      ticks=3719 differing=3719 mean=478.59 max=1397@2925 hot=1499
+location  ticks=8252 differing=7791 mean=649.43 max=4956@5551 hot=3682
+== lines_none
+ctry      ticks=1320 differing=1320 mean=1417.74 max=2069@440 hot=1320
+intro     ticks=3807 differing=2311 mean=1067.90 max=4043@3234 hot=2133
+land      ticks=1122 differing=1122 mean=1391.88 max=2798@566 hot=1122
+balloon   ticks=1180 differing=1180 mean=1057.48 max=1608@1131 hot=1025
+traintnl  ticks=1221 differing=1221 mean=1439.24 max=2839@927 hot=1221
+bomb      ticks=3719 differing=3719 mean=1625.72 max=5346@2964 hot=2998
+location  ticks=8252 differing=8236 mean=1578.30 max=6493@6507 hot=6906
+== b11_lines_none
+ctry      ticks=1320 differing=1320 mean=1418.87 max=2086@440 hot=1320
+intro     ticks=3807 differing=2311 mean=1083.45 max=4243@3231 hot=2135
+land      ticks=1122 differing=1122 mean=1405.98 max=2822@566 hot=1122
+balloon   ticks=1180 differing=1180 mean=1081.41 max=1652@1131 hot=1025
+traintnl  ticks=1221 differing=1221 mean=1462.28 max=2841@927 hot=1221
+bomb      ticks=3719 differing=3719 mean=1644.55 max=5323@2947 hot=3002
+location  ticks=8252 differing=8252 mean=1594.42 max=6530@6507 hot=6948
+# lavapipe against lavapipe: main vs each variant
+== -2_-1
+ctry      ticks=1320 differing=1320 mean=49.06 max=193@1005 hot=0
+intro     ticks=3807 differing=2310 mean=37.50 max=269@1068 hot=0
+land      ticks=1122 differing=1122 mean=72.19 max=736@530 hot=11
+balloon   ticks=1180 differing=1161 mean=75.14 max=704@961 hot=1
+traintnl  ticks=1221 differing=1221 mean=57.92 max=432@955 hot=0
+bomb      ticks=3719 differing=3718 mean=80.12 max=360@2980 hot=0
+location  ticks=8252 differing=8252 mean=73.08 max=602@6332 hot=1
+== -8_-1
+ctry      ticks=1320 differing=1320 mean=35.41 max=137@905 hot=0
+intro     ticks=3807 differing=2311 mean=37.20 max=275@1068 hot=0
+land      ticks=1122 differing=1122 mean=87.49 max=835@531 hot=13
+balloon   ticks=1180 differing=1157 mean=111.90 max=759@811 hot=1
+traintnl  ticks=1221 differing=1221 mean=84.76 max=456@955 hot=0
+bomb      ticks=3719 differing=3719 mean=84.41 max=332@2955 hot=0
+location  ticks=8252 differing=8252 mean=95.81 max=624@6332 hot=1
+== -4_-4
+ctry      ticks=1320 differing=1320 mean=83.28 max=332@918 hot=0
+intro     ticks=3807 differing=2311 mean=57.92 max=301@1068 hot=0
+land      ticks=1122 differing=1122 mean=131.17 max=922@526 hot=12
+balloon   ticks=1180 differing=1161 mean=114.88 max=344@979 hot=0
+traintnl  ticks=1221 differing=1221 mean=88.67 max=505@1009 hot=10
+bomb      ticks=3719 differing=3719 mean=129.65 max=515@2955 hot=1
+location  ticks=8252 differing=8251 mean=123.99 max=668@2880 hot=64
+== -16_-16
+ctry      ticks=1320 differing=1320 mean=208.09 max=565@918 hot=1
+intro     ticks=3807 differing=2311 mean=161.91 max=515@3596 hot=3
+land      ticks=1122 differing=1122 mean=338.96 max=1317@525 hot=108
+balloon   ticks=1180 differing=1173 mean=331.70 max=593@705 hot=40
+traintnl  ticks=1221 differing=1221 mean=228.94 max=660@992 hot=64
+bomb      ticks=3719 differing=3719 mean=293.71 max=1021@2968 hot=280
+location  ticks=8252 differing=8252 mean=316.53 max=1113@6506 hot=1304
+== lines_noworld
+ctry      ticks=1320 differing=1320 mean=928.14 max=1666@1052 hot=1221
+intro     ticks=3807 differing=2285 mean=355.26 max=1962@3590 hot=909
+land      ticks=1122 differing=1122 mean=730.34 max=1443@567 hot=779
+balloon   ticks=1180 differing=927 mean=116.05 max=499@1083 hot=0
+traintnl  ticks=1221 differing=1221 mean=563.39 max=1307@389 hot=669
+bomb      ticks=3719 differing=3085 mean=1153.35 max=3985@2965 hot=2688
+location  ticks=8252 differing=7557 mean=928.81 max=3476@2056 hot=5318
+== lines_noquads
+ctry      ticks=1320 differing=1320 mean=493.55 max=1240@523 hot=716
+intro     ticks=3807 differing=2311 mean=712.86 max=2887@3277 hot=1857
+land      ticks=1122 differing=1122 mean=678.43 max=1939@530 hot=833
+balloon   ticks=1180 differing=1180 mean=941.24 max=1502@388 hot=1025
+traintnl  ticks=1221 differing=1221 mean=876.86 max=1939@937 hot=741
+bomb      ticks=3719 differing=3719 mean=480.66 max=1400@2925 hot=1501
+location  ticks=8252 differing=7791 mean=649.61 max=4961@5551 hot=3684
+== lines_none
+ctry      ticks=1320 differing=1320 mean=1417.17 max=2073@440 hot=1320
+intro     ticks=3807 differing=2311 mean=1068.02 max=4044@3231 hot=2132
+land      ticks=1122 differing=1122 mean=1405.45 max=2797@566 hot=1122
+balloon   ticks=1180 differing=1180 mean=1057.23 max=1651@1131 hot=1025
+traintnl  ticks=1221 differing=1221 mean=1439.21 max=2846@927 hot=1221
+bomb      ticks=3719 differing=3719 mean=1631.97 max=5350@2964 hot=2999
+location  ticks=8252 differing=8236 mean=1578.60 max=6494@6507 hot=6908
+== b11_lines_none
+ctry      ticks=1320 differing=1320 mean=1418.77 max=2091@440 hot=1320
+intro     ticks=3807 differing=2311 mean=1083.18 max=4243@3231 hot=2134
+land      ticks=1122 differing=1122 mean=1417.28 max=2813@566 hot=1122
+balloon   ticks=1180 differing=1180 mean=1085.26 max=1680@1131 hot=1025
+traintnl  ticks=1221 differing=1221 mean=1462.80 max=2849@927 hot=1221
+bomb      ticks=3719 differing=3719 mean=1648.20 max=5327@2965 hot=3002
+location  ticks=8252 differing=8252 mean=1594.99 max=6533@6507 hot=6951
+
+#### compare3.txt
+# scores: mean_ssim_scored, mean_iou_scored, mean_index_agreement_scored, adapter
+== gpu main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9872 idx=0.9606 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9220 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== gpu major
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9872 idx=0.9605 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9220 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== gpu b11_major
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9249 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9873 idx=0.9607 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9226 iou=0.9720 idx=0.9532 scored=112
+bomb      ssim=0.9219 iou=0.9708 idx=0.9498 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9529 scored=732
+== gpu b44_major
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9252 iou=0.9890 idx=0.9510 scored=209
+land      ssim=0.9422 iou=0.9873 idx=0.9609 scored=97
+balloon   ssim=0.9095 iou=0.9510 idx=0.9204 scored=107
+traintnl  ssim=0.9228 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9223 iou=0.9710 idx=0.9499 scored=316
+location  ssim=0.9185 iou=0.9827 idx=0.9531 scored=732
+== gpu b10_major
+ctry      ssim=0.9478 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9872 idx=0.9606 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9221 iou=0.9707 idx=0.9498 scored=316
+location  ssim=0.9180 iou=0.9826 idx=0.9529 scored=732
+== lavapipe main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== lavapipe major
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9417 iou=0.9873 idx=0.9604 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== lavapipe b11_major
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9249 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9417 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9226 iou=0.9720 idx=0.9532 scored=112
+bomb      ssim=0.9223 iou=0.9709 idx=0.9499 scored=316
+location  ssim=0.9181 iou=0.9826 idx=0.9529 scored=732
+== lavapipe b44_major
+ctry      ssim=0.9479 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9250 iou=0.9890 idx=0.9510 scored=209
+land      ssim=0.9420 iou=0.9874 idx=0.9607 scored=97
+balloon   ssim=0.9095 iou=0.9510 idx=0.9204 scored=107
+traintnl  ssim=0.9228 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9218 iou=0.9708 idx=0.9498 scored=316
+location  ssim=0.9185 iou=0.9827 idx=0.9531 scored=732
+== lavapipe b10_major
+ctry      ssim=0.9478 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9416 iou=0.9873 idx=0.9604 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9218 iou=0.9707 idx=0.9498 scored=316
+location  ssim=0.9180 iou=0.9826 idx=0.9529 scored=732
+# GPU against lavapipe, per variant
+== main
+ctry      ticks=1320 differing=1289 mean=8.89 max=56@162 hot=0
+intro     ticks=3807 differing=2243 mean=12.35 max=166@1095 hot=0
+land      ticks=1122 differing=1122 mean=50.11 max=715@531 hot=6
+balloon   ticks=1180 differing=1156 mean=54.59 max=298@720 hot=0
+traintnl  ticks=1221 differing=1081 mean=8.39 max=75@929 hot=0
+bomb      ticks=3719 differing=3416 mean=20.89 max=149@3060 hot=0
+location  ticks=8252 differing=7502 mean=7.58 max=110@1169 hot=0
+== major
+ctry      ticks=1320 differing=1288 mean=8.22 max=60@1332 hot=0
+intro     ticks=3807 differing=2238 mean=11.23 max=166@1095 hot=0
+land      ticks=1122 differing=1122 mean=54.59 max=929@525 hot=11
+balloon   ticks=1180 differing=1153 mean=53.45 max=255@720 hot=0
+traintnl  ticks=1221 differing=1027 mean=6.88 max=69@929 hot=0
+bomb      ticks=3719 differing=3377 mean=20.29 max=149@3060 hot=0
+location  ticks=8252 differing=7471 mean=6.99 max=107@1169 hot=0
+== b11_major
+ctry      ticks=1320 differing=1139 mean=3.87 max=61@1319 hot=0
+intro     ticks=3807 differing=1586 mean=2.76 max=85@1318 hot=0
+land      ticks=1122 differing=807 mean=39.46 max=975@528 hot=10
+balloon   ticks=1180 differing=848 mean=19.19 max=657@816 hot=1
+traintnl  ticks=1221 differing=922 mean=2.36 max=40@225 hot=0
+bomb      ticks=3719 differing=2051 mean=11.89 max=149@220 hot=0
+location  ticks=8252 differing=5862 mean=2.53 max=61@2142 hot=0
+== b44_major
+ctry      ticks=1320 differing=1104 mean=3.50 max=40@184 hot=0
+intro     ticks=3807 differing=1662 mean=3.01 max=97@2781 hot=0
+land      ticks=1122 differing=799 mean=33.71 max=933@530 hot=10
+balloon   ticks=1180 differing=915 mean=18.92 max=230@976 hot=0
+traintnl  ticks=1221 differing=890 mean=2.23 max=30@238 hot=0
+bomb      ticks=3719 differing=2713 mean=14.76 max=167@220 hot=0
+location  ticks=8252 differing=6046 mean=2.63 max=89@1169 hot=0
+== b10_major
+ctry      ticks=1320 differing=1237 mean=4.81 max=46@1326 hot=0
+intro     ticks=3807 differing=2147 mean=5.98 max=159@1095 hot=0
+land      ticks=1122 differing=1083 mean=47.63 max=986@525 hot=11
+balloon   ticks=1180 differing=1144 mean=29.06 max=322@1093 hot=0
+traintnl  ticks=1221 differing=1024 mean=3.94 max=45@345 hot=0
+bomb      ticks=3719 differing=3288 mean=16.81 max=117@220 hot=0
+location  ticks=8252 differing=6623 mean=3.46 max=85@7710 hot=0
+# GPU against GPU: main vs each variant
+== major
+ctry      ticks=1320 differing=299 mean=0.56 max=21@813 hot=0
+intro     ticks=3807 differing=907 mean=1.00 max=37@894 hot=0
+land      ticks=1122 differing=473 mean=6.51 max=208@525 hot=0
+balloon   ticks=1180 differing=410 mean=2.30 max=55@925 hot=0
+traintnl  ticks=1221 differing=434 mean=1.39 max=39@291 hot=0
+bomb      ticks=3719 differing=1054 mean=0.99 max=38@2206 hot=0
+location  ticks=8252 differing=1207 mean=0.67 max=50@5840 hot=0
+== b11_major
+ctry      ticks=1320 differing=1320 mean=54.77 max=194@1005 hot=0
+intro     ticks=3807 differing=2310 mean=42.66 max=271@1068 hot=0
+land      ticks=1122 differing=1122 mean=77.07 max=643@528 hot=4
+balloon   ticks=1180 differing=1161 mean=71.25 max=299@719 hot=0
+traintnl  ticks=1221 differing=1221 mean=57.34 max=435@1007 hot=0
+bomb      ticks=3719 differing=3719 mean=96.59 max=377@2980 hot=0
+location  ticks=8252 differing=8248 mean=72.08 max=619@6332 hot=1
+== b44_major
+ctry      ticks=1320 differing=1320 mean=84.22 max=337@918 hot=0
+intro     ticks=3807 differing=2311 mean=60.56 max=294@1068 hot=0
+land      ticks=1122 differing=1122 mean=125.55 max=658@528 hot=7
+balloon   ticks=1180 differing=1162 mean=112.50 max=354@719 hot=0
+traintnl  ticks=1221 differing=1221 mean=90.09 max=506@1007 hot=17
+bomb      ticks=3719 differing=3719 mean=133.25 max=499@2980 hot=0
+location  ticks=8252 differing=8252 mean=123.86 max=647@2880 hot=63
+== b10_major
+ctry      ticks=1320 differing=1303 mean=11.43 max=92@1062 hot=0
+intro     ticks=3807 differing=2103 mean=9.46 max=89@893 hot=0
+land      ticks=1122 differing=1122 mean=45.99 max=633@525 hot=2
+balloon   ticks=1180 differing=1142 mean=38.67 max=311@720 hot=0
+traintnl  ticks=1221 differing=1217 mean=12.52 max=59@1217 hot=0
+bomb      ticks=3719 differing=3614 mean=24.03 max=114@2756 hot=0
+location  ticks=8252 differing=7984 mean=22.42 max=210@2918 hot=0
+# lavapipe against lavapipe: main vs each variant
+== major
+ctry      ticks=1320 differing=254 mean=0.44 max=29@487 hot=0
+intro     ticks=3807 differing=834 mean=0.79 max=66@1385 hot=0
+land      ticks=1122 differing=553 mean=6.24 max=341@528 hot=0
+balloon   ticks=1180 differing=357 mean=1.71 max=60@847 hot=0
+traintnl  ticks=1221 differing=138 mean=0.18 max=14@1223 hot=0
+bomb      ticks=3719 differing=644 mean=0.86 max=26@2206 hot=0
+location  ticks=8252 differing=406 mean=0.16 max=30@7766 hot=0
+== b11_major
+ctry      ticks=1320 differing=1320 mean=53.09 max=190@1005 hot=0
+intro     ticks=3807 differing=2310 mean=39.86 max=278@1068 hot=0
+land      ticks=1122 differing=1122 mean=83.48 max=947@525 hot=11
+balloon   ticks=1180 differing=1161 mean=74.41 max=707@816 hot=1
+traintnl  ticks=1221 differing=1220 mean=55.77 max=436@955 hot=0
+bomb      ticks=3719 differing=3719 mean=92.26 max=373@2980 hot=0
+location  ticks=8252 differing=8250 mean=71.99 max=590@6332 hot=1
+== b44_major
+ctry      ticks=1320 differing=1320 mean=83.15 max=332@918 hot=0
+intro     ticks=3807 differing=2311 mean=57.83 max=301@1068 hot=0
+land      ticks=1122 differing=1122 mean=133.53 max=1073@526 hot=16
+balloon   ticks=1180 differing=1161 mean=114.82 max=344@979 hot=0
+traintnl  ticks=1221 differing=1221 mean=88.65 max=505@1009 hot=10
+bomb      ticks=3719 differing=3719 mean=130.48 max=515@2955 hot=1
+location  ticks=8252 differing=8251 mean=123.99 max=668@2880 hot=65
+== b10_major
+ctry      ticks=1320 differing=1315 mean=13.48 max=92@1062 hot=0
+intro     ticks=3807 differing=2159 mean=10.91 max=174@1118 hot=0
+land      ticks=1122 differing=1122 mean=49.95 max=1087@525 hot=11
+balloon   ticks=1180 differing=1149 mean=45.68 max=320@1093 hot=0
+traintnl  ticks=1221 differing=1214 mean=12.89 max=89@929 hot=0
+bomb      ticks=3719 differing=3666 mean=24.70 max=129@2956 hot=0
+location  ticks=8252 differing=8076 mean=23.66 max=213@2918 hot=0
+
+#### compare4.txt
+# scores: mean_ssim_scored, mean_iou_scored, mean_index_agreement_scored, adapter
+== gpu main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9872 idx=0.9606 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9220 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== gpu b44m_noworld
+ctry      ssim=0.9306 iou=0.9951 idx=0.9586 scored=114
+intro     ssim=0.9196 iou=0.9890 idx=0.9471 scored=209
+land      ssim=0.9330 iou=0.9873 idx=0.9544 scored=97
+balloon   ssim=0.9067 iou=0.9510 idx=0.9190 scored=107
+traintnl  ssim=0.9196 iou=0.9716 idx=0.9518 scored=112
+bomb      ssim=0.9045 iou=0.9691 idx=0.9422 scored=316
+location  ssim=0.9031 iou=0.9825 idx=0.9440 scored=732
+== gpu b44m_noquads
+ctry      ssim=0.9386 iou=0.9952 idx=0.9638 scored=114
+intro     ssim=0.9058 iou=0.9879 idx=0.9440 scored=209
+land      ssim=0.9302 iou=0.9870 idx=0.9584 scored=97
+balloon   ssim=0.8928 iou=0.9460 idx=0.9184 scored=107
+traintnl  ssim=0.9121 iou=0.9717 idx=0.9497 scored=112
+bomb      ssim=0.9165 iou=0.9689 idx=0.9482 scored=316
+location  ssim=0.9060 iou=0.9826 idx=0.9485 scored=732
+== lavapipe main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== lavapipe b44m_noworld
+ctry      ssim=0.9306 iou=0.9951 idx=0.9586 scored=114
+intro     ssim=0.9195 iou=0.9890 idx=0.9471 scored=209
+land      ssim=0.9328 iou=0.9873 idx=0.9542 scored=97
+balloon   ssim=0.9068 iou=0.9510 idx=0.9191 scored=107
+traintnl  ssim=0.9196 iou=0.9716 idx=0.9518 scored=112
+bomb      ssim=0.9041 iou=0.9690 idx=0.9421 scored=316
+location  ssim=0.9031 iou=0.9825 idx=0.9440 scored=732
+== lavapipe b44m_noquads
+ctry      ssim=0.9386 iou=0.9952 idx=0.9638 scored=114
+intro     ssim=0.9058 iou=0.9879 idx=0.9440 scored=209
+land      ssim=0.9302 iou=0.9870 idx=0.9584 scored=97
+balloon   ssim=0.8928 iou=0.9460 idx=0.9184 scored=107
+traintnl  ssim=0.9121 iou=0.9717 idx=0.9497 scored=112
+bomb      ssim=0.9165 iou=0.9689 idx=0.9482 scored=316
+location  ssim=0.9060 iou=0.9826 idx=0.9485 scored=732
+# GPU against lavapipe, per variant
+== main
+ctry      ticks=1320 differing=1289 mean=8.89 max=56@162 hot=0
+intro     ticks=3807 differing=2243 mean=12.35 max=166@1095 hot=0
+land      ticks=1122 differing=1122 mean=50.11 max=715@531 hot=6
+balloon   ticks=1180 differing=1156 mean=54.59 max=298@720 hot=0
+traintnl  ticks=1221 differing=1081 mean=8.39 max=75@929 hot=0
+bomb      ticks=3719 differing=3416 mean=20.89 max=149@3060 hot=0
+location  ticks=8252 differing=7502 mean=7.58 max=110@1169 hot=0
+== b44m_noworld
+ctry      ticks=1320 differing=925 mean=2.79 max=40@184 hot=0
+intro     ticks=3807 differing=1586 mean=3.29 max=192@1050 hot=0
+land      ticks=1122 differing=675 mean=33.41 max=935@530 hot=10
+balloon   ticks=1180 differing=902 mean=18.85 max=227@976 hot=0
+traintnl  ticks=1221 differing=729 mean=1.73 max=29@1204 hot=0
+bomb      ticks=3719 differing=2251 mean=16.13 max=183@220 hot=0
+location  ticks=8252 differing=4127 mean=1.60 max=89@1169 hot=0
+== b44m_noquads
+ctry      ticks=1320 differing=1044 mean=2.14 max=26@210 hot=0
+intro     ticks=3807 differing=1120 mean=0.71 max=29@1050 hot=0
+land      ticks=1122 differing=624 mean=1.20 max=49@503 hot=0
+balloon   ticks=1180 differing=524 mean=2.92 max=199@144 hot=0
+traintnl  ticks=1221 differing=698 mean=1.57 max=31@1204 hot=0
+bomb      ticks=3719 differing=2129 mean=1.15 max=37@2486 hot=0
+location  ticks=8252 differing=5676 mean=1.81 max=45@4939 hot=0
+# GPU against GPU: main vs each variant
+== b44m_noworld
+ctry      ticks=1320 differing=1320 mean=956.27 max=1688@1052 hot=1237
+intro     ticks=3807 differing=2311 mean=402.38 max=2047@3590 hot=929
+land      ticks=1122 differing=1122 mean=826.54 max=1588@575 hot=900
+balloon   ticks=1180 differing=1162 mean=225.40 max=682@1083 hot=134
+traintnl  ticks=1221 differing=1221 mean=623.08 max=1326@389 hot=771
+bomb      ticks=3719 differing=3719 mean=1215.55 max=4061@2947 hot=2710
+location  ticks=8252 differing=8252 mean=978.46 max=3603@2877 hot=5479
+== b44m_noquads
+ctry      ticks=1320 differing=1320 mean=553.33 max=1285@505 hot=756
+intro     ticks=3807 differing=2311 mean=748.40 max=3085@3285 hot=1863
+land      ticks=1122 differing=1122 mean=726.71 max=1762@528 hot=936
+balloon   ticks=1180 differing=1180 mean=993.06 max=1605@386 hot=1026
+traintnl  ticks=1221 differing=1221 mean=938.75 max=1986@937 hot=968
+bomb      ticks=3719 differing=3719 mean=578.46 max=1792@2967 hot=1685
+location  ticks=8252 differing=8252 mean=753.18 max=5046@5551 hot=4142
+# lavapipe against lavapipe: main vs each variant
+== b44m_noworld
+ctry      ticks=1320 differing=1320 mean=954.81 max=1688@1052 hot=1236
+intro     ticks=3807 differing=2311 mean=399.99 max=2031@3561 hot=925
+land      ticks=1122 differing=1122 mean=834.66 max=1582@575 hot=898
+balloon   ticks=1180 differing=1161 mean=227.80 max=684@1073 hot=131
+traintnl  ticks=1221 differing=1221 mean=621.73 max=1333@400 hot=766
+bomb      ticks=3719 differing=3719 mean=1216.31 max=4060@2947 hot=2711
+location  ticks=8252 differing=8251 mean=978.48 max=3608@2877 hot=5483
+== b44m_noquads
+ctry      ticks=1320 differing=1320 mean=553.89 max=1288@505 hot=756
+intro     ticks=3807 differing=2311 mean=747.76 max=3081@3285 hot=1862
+land      ticks=1122 differing=1122 mean=738.01 max=1983@530 hot=938
+balloon   ticks=1180 differing=1180 mean=996.18 max=1593@388 hot=1027
+traintnl  ticks=1221 differing=1221 mean=939.56 max=1983@937 hot=971
+bomb      ticks=3719 differing=3719 mean=578.67 max=1797@2967 hot=1685
+location  ticks=8252 differing=8252 mean=753.92 max=5052@5551 hot=4153
+
+#### compare5.txt
+# scores: mean_ssim_scored, mean_iou_scored, mean_index_agreement_scored, adapter
+== gpu main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9872 idx=0.9606 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9220 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== gpu quadown
+ctry      ssim=0.9420 iou=0.9954 idx=0.9654 scored=114
+intro     ssim=0.9093 iou=0.9882 idx=0.9439 scored=209
+land      ssim=0.9333 iou=0.9872 idx=0.9572 scored=97
+balloon   ssim=0.9045 iou=0.9498 idx=0.9180 scored=107
+traintnl  ssim=0.9144 iou=0.9719 idx=0.9494 scored=112
+bomb      ssim=0.9171 iou=0.9692 idx=0.9481 scored=316
+location  ssim=0.9092 iou=0.9825 idx=0.9491 scored=732
+== gpu b44m_quadown
+ctry      ssim=0.9422 iou=0.9955 idx=0.9655 scored=114
+intro     ssim=0.9095 iou=0.9883 idx=0.9440 scored=209
+land      ssim=0.9336 iou=0.9873 idx=0.9574 scored=97
+balloon   ssim=0.9048 iou=0.9498 idx=0.9181 scored=107
+traintnl  ssim=0.9150 iou=0.9719 idx=0.9497 scored=112
+bomb      ssim=0.9175 iou=0.9694 idx=0.9483 scored=316
+location  ssim=0.9098 iou=0.9826 idx=0.9494 scored=732
+== gpu b11m_quadown
+ctry      ssim=0.9422 iou=0.9955 idx=0.9655 scored=114
+intro     ssim=0.9094 iou=0.9883 idx=0.9439 scored=209
+land      ssim=0.9335 iou=0.9872 idx=0.9573 scored=97
+balloon   ssim=0.9047 iou=0.9498 idx=0.9181 scored=107
+traintnl  ssim=0.9149 iou=0.9719 idx=0.9497 scored=112
+bomb      ssim=0.9172 iou=0.9693 idx=0.9482 scored=316
+location  ssim=0.9094 iou=0.9825 idx=0.9492 scored=732
+== lavapipe main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== lavapipe quadown
+ctry      ssim=0.9420 iou=0.9954 idx=0.9654 scored=114
+intro     ssim=0.9092 iou=0.9882 idx=0.9439 scored=209
+land      ssim=0.9333 iou=0.9872 idx=0.9572 scored=97
+balloon   ssim=0.9045 iou=0.9498 idx=0.9180 scored=107
+traintnl  ssim=0.9144 iou=0.9719 idx=0.9494 scored=112
+bomb      ssim=0.9171 iou=0.9692 idx=0.9481 scored=316
+location  ssim=0.9092 iou=0.9825 idx=0.9491 scored=732
+== lavapipe b44m_quadown
+ctry      ssim=0.9421 iou=0.9955 idx=0.9655 scored=114
+intro     ssim=0.9095 iou=0.9883 idx=0.9440 scored=209
+land      ssim=0.9336 iou=0.9873 idx=0.9574 scored=97
+balloon   ssim=0.9047 iou=0.9498 idx=0.9181 scored=107
+traintnl  ssim=0.9150 iou=0.9719 idx=0.9497 scored=112
+bomb      ssim=0.9175 iou=0.9694 idx=0.9483 scored=316
+location  ssim=0.9098 iou=0.9826 idx=0.9494 scored=732
+== lavapipe b11m_quadown
+ctry      ssim=0.9422 iou=0.9955 idx=0.9655 scored=114
+intro     ssim=0.9094 iou=0.9883 idx=0.9439 scored=209
+land      ssim=0.9335 iou=0.9872 idx=0.9573 scored=97
+balloon   ssim=0.9047 iou=0.9498 idx=0.9180 scored=107
+traintnl  ssim=0.9149 iou=0.9719 idx=0.9497 scored=112
+bomb      ssim=0.9172 iou=0.9693 idx=0.9483 scored=316
+location  ssim=0.9094 iou=0.9825 idx=0.9492 scored=732
+# GPU against lavapipe, per variant
+== main
+ctry      ticks=1320 differing=1289 mean=8.89 max=56@162 hot=0
+intro     ticks=3807 differing=2243 mean=12.35 max=166@1095 hot=0
+land      ticks=1122 differing=1122 mean=50.11 max=715@531 hot=6
+balloon   ticks=1180 differing=1156 mean=54.59 max=298@720 hot=0
+traintnl  ticks=1221 differing=1081 mean=8.39 max=75@929 hot=0
+bomb      ticks=3719 differing=3416 mean=20.89 max=149@3060 hot=0
+location  ticks=8252 differing=7502 mean=7.58 max=110@1169 hot=0
+== quadown
+ctry      ticks=1320 differing=1241 mean=4.29 max=44@162 hot=0
+intro     ticks=3807 differing=2206 mean=5.00 max=157@1095 hot=0
+land      ticks=1122 differing=1058 mean=11.44 max=69@543 hot=0
+balloon   ticks=1180 differing=1162 mean=24.89 max=220@719 hot=0
+traintnl  ticks=1221 differing=1015 mean=5.13 max=63@929 hot=0
+bomb      ticks=3719 differing=3034 mean=8.26 max=130@3061 hot=0
+location  ticks=8252 differing=7219 mean=4.14 max=363@780 hot=0
+== b44m_quadown
+ctry      ticks=1320 differing=1070 mean=2.14 max=24@565 hot=0
+intro     ticks=3807 differing=1668 mean=1.14 max=31@3044 hot=0
+land      ticks=1122 differing=732 mean=1.69 max=48@503 hot=0
+balloon   ticks=1180 differing=1002 mean=4.57 max=205@144 hot=0
+traintnl  ticks=1221 differing=974 mean=2.30 max=31@1204 hot=0
+bomb      ticks=3719 differing=2730 mean=3.19 max=66@2258 hot=0
+location  ticks=8252 differing=6106 mean=2.10 max=360@780 hot=0
+== b11m_quadown
+ctry      ticks=1320 differing=1118 mean=2.65 max=22@568 hot=0
+intro     ticks=3807 differing=1576 mean=1.02 max=29@3044 hot=0
+land      ticks=1122 differing=812 mean=1.72 max=19@503 hot=0
+balloon   ticks=1180 differing=980 mean=4.89 max=617@816 hot=1
+traintnl  ticks=1221 differing=982 mean=2.42 max=33@1132 hot=0
+bomb      ticks=3719 differing=2374 mean=4.27 max=65@2258 hot=0
+location  ticks=8252 differing=6031 mean=2.03 max=359@780 hot=0
+# GPU against GPU: main vs each variant
+== quadown
+ctry      ticks=1320 differing=1320 mean=489.91 max=1166@481 hot=674
+intro     ticks=3807 differing=2311 mean=777.22 max=3415@3287 hot=1842
+land      ticks=1122 differing=1122 mean=742.83 max=1927@566 hot=935
+balloon   ticks=1180 differing=1180 mean=1180.76 max=2042@395 hot=1071
+traintnl  ticks=1221 differing=1221 mean=848.92 max=1994@240 hot=639
+bomb      ticks=3719 differing=3719 mean=551.25 max=1796@2954 hot=1620
+location  ticks=8252 differing=7911 mean=613.10 max=4095@6505 hot=3832
+== b44m_quadown
+ctry      ticks=1320 differing=1320 mean=547.90 max=1242@481 hot=723
+intro     ticks=3807 differing=2311 mean=801.86 max=3496@3287 hot=1881
+land      ticks=1122 differing=1122 mean=800.65 max=2022@566 hot=970
+balloon   ticks=1180 differing=1180 mean=1229.91 max=2066@395 hot=1070
+traintnl  ticks=1221 differing=1221 mean=909.21 max=2009@240 hot=767
+bomb      ticks=3719 differing=3719 mean=649.45 max=2179@2969 hot=1899
+location  ticks=8252 differing=8252 mean=715.74 max=4292@6505 hot=4253
+== b11m_quadown
+ctry      ticks=1320 differing=1320 mean=522.93 max=1208@481 hot=706
+intro     ticks=3807 differing=2311 mean=792.11 max=3480@3285 hot=1871
+land      ticks=1122 differing=1122 mean=767.83 max=1958@566 hot=953
+balloon   ticks=1180 differing=1180 mean=1203.91 max=2045@395 hot=1069
+traintnl  ticks=1221 differing=1221 mean=886.69 max=1996@240 hot=738
+bomb      ticks=3719 differing=3719 mean=615.72 max=2048@2969 hot=1816
+location  ticks=8252 differing=8252 mean=671.47 max=4189@6505 hot=4089
+# lavapipe against lavapipe: main vs each variant
+== quadown
+ctry      ticks=1320 differing=1320 mean=489.79 max=1164@481 hot=676
+intro     ticks=3807 differing=2311 mean=777.39 max=3419@3287 hot=1844
+land      ticks=1122 differing=1122 mean=755.94 max=1939@530 hot=938
+balloon   ticks=1180 differing=1180 mean=1178.75 max=2041@395 hot=1071
+traintnl  ticks=1221 differing=1221 mean=849.08 max=1991@240 hot=640
+bomb      ticks=3719 differing=3719 mean=554.28 max=1791@2954 hot=1621
+location  ticks=8252 differing=7911 mean=613.35 max=4094@6505 hot=3829
+== b44m_quadown
+ctry      ticks=1320 differing=1320 mean=548.14 max=1242@481 hot=723
+intro     ticks=3807 differing=2311 mean=801.71 max=3493@3287 hot=1885
+land      ticks=1122 differing=1122 mean=812.16 max=2019@566 hot=976
+balloon   ticks=1180 differing=1180 mean=1231.40 max=2085@395 hot=1071
+traintnl  ticks=1221 differing=1221 mean=910.20 max=2006@240 hot=772
+bomb      ticks=3719 differing=3719 mean=650.56 max=2183@2969 hot=1903
+location  ticks=8252 differing=8252 mean=716.63 max=4292@6505 hot=4257
+== b11m_quadown
+ctry      ticks=1320 differing=1320 mean=522.60 max=1205@481 hot=704
+intro     ticks=3807 differing=2311 mean=791.91 max=3477@3287 hot=1873
+land      ticks=1122 differing=1122 mean=779.15 max=1953@566 hot=961
+balloon   ticks=1180 differing=1180 mean=1206.02 max=2074@395 hot=1069
+traintnl  ticks=1221 differing=1221 mean=887.61 max=1993@240 hot=738
+bomb      ticks=3719 differing=3719 mean=617.86 max=2055@2969 hot=1814
+location  ticks=8252 differing=8252 mean=672.11 max=4188@6505 hot=4091
+
+#### compare6.txt
+# scores: mean_ssim_scored, mean_iou_scored, mean_index_agreement_scored, adapter
+== gpu main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9248 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9420 iou=0.9872 idx=0.9606 scored=97
+balloon   ssim=0.9092 iou=0.9510 idx=0.9203 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9220 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== gpu apexown
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9249 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9412 iou=0.9872 idx=0.9607 scored=97
+balloon   ssim=0.9094 iou=0.9507 idx=0.9204 scored=107
+traintnl  ssim=0.9220 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9224 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== gpu b44m_apexown
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9252 iou=0.9890 idx=0.9510 scored=209
+land      ssim=0.9415 iou=0.9873 idx=0.9610 scored=97
+balloon   ssim=0.9098 iou=0.9508 idx=0.9205 scored=107
+traintnl  ssim=0.9228 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9227 iou=0.9710 idx=0.9500 scored=316
+location  ssim=0.9185 iou=0.9827 idx=0.9531 scored=732
+== lavapipe main
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9247 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9418 iou=0.9873 idx=0.9605 scored=97
+balloon   ssim=0.9091 iou=0.9510 idx=0.9202 scored=107
+traintnl  ssim=0.9221 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9216 iou=0.9707 idx=0.9497 scored=316
+location  ssim=0.9179 iou=0.9826 idx=0.9527 scored=732
+== lavapipe apexown
+ctry      ssim=0.9477 iou=0.9954 idx=0.9677 scored=114
+intro     ssim=0.9249 iou=0.9890 idx=0.9509 scored=209
+land      ssim=0.9412 iou=0.9872 idx=0.9608 scored=97
+balloon   ssim=0.9093 iou=0.9507 idx=0.9203 scored=107
+traintnl  ssim=0.9220 iou=0.9720 idx=0.9529 scored=112
+bomb      ssim=0.9224 iou=0.9708 idx=0.9497 scored=316
+location  ssim=0.9178 iou=0.9826 idx=0.9527 scored=732
+== lavapipe b44m_apexown
+ctry      ssim=0.9478 iou=0.9955 idx=0.9678 scored=114
+intro     ssim=0.9252 iou=0.9890 idx=0.9510 scored=209
+land      ssim=0.9415 iou=0.9873 idx=0.9610 scored=97
+balloon   ssim=0.9097 iou=0.9508 idx=0.9205 scored=107
+traintnl  ssim=0.9228 iou=0.9720 idx=0.9533 scored=112
+bomb      ssim=0.9227 iou=0.9710 idx=0.9500 scored=316
+location  ssim=0.9184 iou=0.9827 idx=0.9531 scored=732
+# GPU against lavapipe, per variant
+== main
+ctry      ticks=1320 differing=1289 mean=8.89 max=56@162 hot=0
+intro     ticks=3807 differing=2243 mean=12.35 max=166@1095 hot=0
+land      ticks=1122 differing=1122 mean=50.11 max=715@531 hot=6
+balloon   ticks=1180 differing=1156 mean=54.59 max=298@720 hot=0
+traintnl  ticks=1221 differing=1081 mean=8.39 max=75@929 hot=0
+bomb      ticks=3719 differing=3416 mean=20.89 max=149@3060 hot=0
+location  ticks=8252 differing=7502 mean=7.58 max=110@1169 hot=0
+== apexown
+ctry      ticks=1320 differing=1287 mean=7.83 max=54@153 hot=0
+intro     ticks=3807 differing=2242 mean=10.70 max=165@1095 hot=0
+land      ticks=1122 differing=1099 mean=18.89 max=78@773 hot=0
+balloon   ticks=1180 differing=1156 mean=38.75 max=298@720 hot=0
+traintnl  ticks=1221 differing=1074 mean=8.07 max=75@929 hot=0
+bomb      ticks=3719 differing=3166 mean=11.33 max=149@3060 hot=0
+location  ticks=8252 differing=7490 mean=6.99 max=363@780 hot=0
+== b44m_apexown
+ctry      ticks=1320 differing=1075 mean=2.43 max=31@503 hot=0
+intro     ticks=3807 differing=1373 mean=1.01 max=62@2748 hot=0
+land      ticks=1122 differing=646 mean=1.48 max=34@503 hot=0
+balloon   ticks=1180 differing=788 mean=3.49 max=201@144 hot=0
+traintnl  ticks=1221 differing=862 mean=1.94 max=30@1204 hot=0
+bomb      ticks=3719 differing=2220 mean=1.23 max=34@2486 hot=0
+location  ticks=8252 differing=5851 mean=1.97 max=360@780 hot=0
+# GPU against GPU: main vs each variant
+== apexown
+ctry      ticks=1320 differing=798 mean=6.48 max=73@393 hot=0
+intro     ticks=3807 differing=1743 mean=10.44 max=161@2963 hot=0
+land      ticks=1122 differing=1063 mean=43.12 max=421@528 hot=0
+balloon   ticks=1180 differing=837 mean=17.18 max=150@974 hot=0
+traintnl  ticks=1221 differing=648 mean=9.14 max=154@722 hot=0
+bomb      ticks=3719 differing=2093 mean=6.58 max=109@1140 hot=0
+location  ticks=8252 differing=2304 mean=6.51 max=159@7827 hot=0
+== b44m_apexown
+ctry      ticks=1320 differing=1320 mean=89.35 max=337@918 hot=0
+intro     ticks=3807 differing=2311 mean=68.82 max=300@1068 hot=0
+land      ticks=1122 differing=1122 mean=145.28 max=559@528 hot=1
+balloon   ticks=1180 differing=1163 mean=113.90 max=354@719 hot=0
+traintnl  ticks=1221 differing=1221 mean=97.94 max=506@1002 hot=16
+bomb      ticks=3719 differing=3719 mean=132.44 max=497@2980 hot=0
+location  ticks=8252 differing=8252 mean=129.28 max=649@2880 hot=62
+# lavapipe against lavapipe: main vs each variant
+== apexown
+ctry      ticks=1320 differing=782 mean=6.56 max=73@393 hot=0
+intro     ticks=3807 differing=1746 mean=10.40 max=161@2963 hot=0
+land      ticks=1122 differing=1063 mean=55.98 max=631@531 hot=8
+balloon   ticks=1180 differing=829 mean=15.87 max=154@976 hot=0
+traintnl  ticks=1221 differing=657 mean=9.19 max=153@722 hot=0
+bomb      ticks=3719 differing=2068 mean=8.94 max=108@1140 hot=0
+location  ticks=8252 differing=2289 mean=6.63 max=359@780 hot=0
+== b44m_apexown
+ctry      ticks=1320 differing=1320 mean=88.49 max=332@918 hot=0
+intro     ticks=3807 differing=2311 mean=66.00 max=307@1068 hot=0
+land      ticks=1122 differing=1122 mean=154.23 max=719@531 hot=11
+balloon   ticks=1180 differing=1161 mean=116.45 max=300@329 hot=0
+traintnl  ticks=1221 differing=1221 mean=96.57 max=510@955 hot=12
+bomb      ticks=3719 differing=3719 mean=131.66 max=515@2955 hot=1
+location  ticks=8252 differing=8252 mean=129.45 max=667@2880 hot=62
+
+#### score deltas against main, per class
+== variants-lav off
+ctry ssim 0.9404 (-0.0073) iou 0.9956 (+0.0001) idx 0.9637 (-0.0040)
+intro ssim 0.9080 (-0.0167) iou 0.9894 (+0.0004) idx 0.9419 (-0.0090)
+land ssim 0.9322 (-0.0096) iou 0.9880 (+0.0007) idx 0.9548 (-0.0057)
+balloon ssim 0.9075 (-0.0016) iou 0.9503 (-0.0007) idx 0.9125 (-0.0077)
+traintnl ssim 0.9168 (-0.0053) iou 0.9717 (-0.0003) idx 0.9520 (-0.0009)
+bomb ssim 0.9072 (-0.0144) iou 0.9671 (-0.0036) idx 0.9430 (-0.0067)
+location ssim 0.9017 (-0.0162) iou 0.9840 (+0.0014) idx 0.9446 (-0.0081)
+== variants-lav b44_major
+ctry ssim 0.9479 (+0.0001) iou 0.9955 (+0.0000) idx 0.9678 (+0.0001)
+intro ssim 0.9250 (+0.0003) iou 0.9890 (+0.0000) idx 0.9510 (+0.0001)
+land ssim 0.9420 (+0.0002) iou 0.9874 (+0.0001) idx 0.9607 (+0.0002)
+balloon ssim 0.9095 (+0.0004) iou 0.9510 (+0.0001) idx 0.9204 (+0.0002)
+traintnl ssim 0.9228 (+0.0007) iou 0.9720 (+0.0000) idx 0.9533 (+0.0004)
+bomb ssim 0.9218 (+0.0002) iou 0.9708 (+0.0001) idx 0.9498 (+0.0002)
+location ssim 0.9185 (+0.0006) iou 0.9827 (+0.0002) idx 0.9531 (+0.0004)
+== variants-lav -16_-16
+ctry ssim 0.9478 (+0.0001) iou 0.9955 (+0.0001) idx 0.9678 (+0.0001)
+intro ssim 0.9257 (+0.0010) iou 0.9891 (+0.0001) idx 0.9514 (+0.0005)
+land ssim 0.9424 (+0.0006) iou 0.9875 (+0.0002) idx 0.9609 (+0.0004)
+balloon ssim 0.9108 (+0.0016) iou 0.9512 (+0.0003) idx 0.9208 (+0.0006)
+traintnl ssim 0.9237 (+0.0016) iou 0.9721 (+0.0001) idx 0.9538 (+0.0009)
+bomb ssim 0.9227 (+0.0011) iou 0.9714 (+0.0007) idx 0.9503 (+0.0006)
+location ssim 0.9190 (+0.0012) iou 0.9831 (+0.0005) idx 0.9535 (+0.0007)
+== variants-lav quadown
+ctry ssim 0.9420 (-0.0058) iou 0.9954 (-0.0000) idx 0.9654 (-0.0023)
+intro ssim 0.9092 (-0.0155) iou 0.9882 (-0.0007) idx 0.9439 (-0.0070)
+land ssim 0.9333 (-0.0085) iou 0.9872 (-0.0000) idx 0.9572 (-0.0033)
+balloon ssim 0.9045 (-0.0046) iou 0.9498 (-0.0012) idx 0.9180 (-0.0022)
+traintnl ssim 0.9144 (-0.0077) iou 0.9719 (-0.0001) idx 0.9494 (-0.0035)
+bomb ssim 0.9171 (-0.0045) iou 0.9692 (-0.0015) idx 0.9481 (-0.0016)
+location ssim 0.9092 (-0.0087) iou 0.9825 (-0.0001) idx 0.9491 (-0.0036)
+== variants-lav b44m_quadown
+ctry ssim 0.9421 (-0.0056) iou 0.9955 (+0.0000) idx 0.9655 (-0.0022)
+intro ssim 0.9095 (-0.0152) iou 0.9883 (-0.0007) idx 0.9440 (-0.0069)
+land ssim 0.9336 (-0.0082) iou 0.9873 (-0.0000) idx 0.9574 (-0.0031)
+balloon ssim 0.9047 (-0.0044) iou 0.9498 (-0.0011) idx 0.9181 (-0.0021)
+traintnl ssim 0.9150 (-0.0071) iou 0.9719 (-0.0001) idx 0.9497 (-0.0032)
+bomb ssim 0.9175 (-0.0041) iou 0.9694 (-0.0013) idx 0.9483 (-0.0013)
+location ssim 0.9098 (-0.0081) iou 0.9826 (+0.0000) idx 0.9494 (-0.0033)
+== variants-lav apexown
+ctry ssim 0.9477 (-0.0001) iou 0.9954 (-0.0000) idx 0.9677 (-0.0000)
+intro ssim 0.9249 (+0.0002) iou 0.9890 (-0.0000) idx 0.9509 (+0.0000)
+land ssim 0.9412 (-0.0006) iou 0.9872 (-0.0001) idx 0.9608 (+0.0003)
+balloon ssim 0.9093 (+0.0002) iou 0.9507 (-0.0002) idx 0.9203 (+0.0001)
+traintnl ssim 0.9220 (-0.0000) iou 0.9720 (-0.0000) idx 0.9529 (-0.0000)
+bomb ssim 0.9224 (+0.0008) iou 0.9708 (+0.0001) idx 0.9497 (+0.0001)
+location ssim 0.9178 (-0.0001) iou 0.9826 (+0.0000) idx 0.9527 (-0.0000)
+== variants-lav b44m_apexown
+ctry ssim 0.9478 (+0.0001) iou 0.9955 (+0.0000) idx 0.9678 (+0.0001)
+intro ssim 0.9252 (+0.0005) iou 0.9890 (+0.0000) idx 0.9510 (+0.0001)
+land ssim 0.9415 (-0.0003) iou 0.9873 (-0.0000) idx 0.9610 (+0.0005)
+balloon ssim 0.9097 (+0.0006) iou 0.9508 (-0.0001) idx 0.9205 (+0.0003)
+traintnl ssim 0.9228 (+0.0007) iou 0.9720 (+0.0000) idx 0.9533 (+0.0004)
+bomb ssim 0.9227 (+0.0011) iou 0.9710 (+0.0003) idx 0.9500 (+0.0003)
+location ssim 0.9184 (+0.0006) iou 0.9827 (+0.0002) idx 0.9531 (+0.0004)
+== variants-gpu off
+ctry ssim 0.9404 (-0.0073) iou 0.9956 (+0.0001) idx 0.9637 (-0.0040)
+intro ssim 0.9080 (-0.0168) iou 0.9894 (+0.0004) idx 0.9419 (-0.0090)
+land ssim 0.9322 (-0.0097) iou 0.9880 (+0.0008) idx 0.9548 (-0.0058)
+balloon ssim 0.9075 (-0.0016) iou 0.9503 (-0.0007) idx 0.9126 (-0.0077)
+traintnl ssim 0.9168 (-0.0053) iou 0.9717 (-0.0003) idx 0.9520 (-0.0009)
+bomb ssim 0.9072 (-0.0148) iou 0.9671 (-0.0037) idx 0.9430 (-0.0067)
+location ssim 0.9016 (-0.0162) iou 0.9840 (+0.0014) idx 0.9446 (-0.0081)
+== variants-gpu b44_major
+ctry ssim 0.9479 (+0.0001) iou 0.9955 (+0.0000) idx 0.9678 (+0.0001)
+intro ssim 0.9252 (+0.0004) iou 0.9890 (+0.0000) idx 0.9510 (+0.0001)
+land ssim 0.9422 (+0.0003) iou 0.9873 (+0.0001) idx 0.9609 (+0.0003)
+balloon ssim 0.9095 (+0.0003) iou 0.9510 (+0.0000) idx 0.9204 (+0.0001)
+traintnl ssim 0.9228 (+0.0007) iou 0.9720 (+0.0000) idx 0.9533 (+0.0004)
+bomb ssim 0.9223 (+0.0003) iou 0.9710 (+0.0002) idx 0.9499 (+0.0002)
+location ssim 0.9185 (+0.0007) iou 0.9827 (+0.0002) idx 0.9531 (+0.0004)
+== variants-gpu apexown
+ctry ssim 0.9477 (-0.0001) iou 0.9954 (-0.0000) idx 0.9677 (-0.0000)
+intro ssim 0.9249 (+0.0001) iou 0.9890 (-0.0000) idx 0.9509 (+0.0000)
+land ssim 0.9412 (-0.0007) iou 0.9872 (-0.0000) idx 0.9607 (+0.0001)
+balloon ssim 0.9094 (+0.0002) iou 0.9507 (-0.0002) idx 0.9204 (+0.0001)
+traintnl ssim 0.9220 (-0.0000) iou 0.9720 (-0.0000) idx 0.9529 (-0.0000)
+bomb ssim 0.9224 (+0.0003) iou 0.9708 (+0.0000) idx 0.9497 (+0.0000)
+location ssim 0.9178 (-0.0001) iou 0.9826 (+0.0000) idx 0.9527 (-0.0000)
+== variants-gpu b44m_apexown
+ctry ssim 0.9478 (+0.0001) iou 0.9955 (+0.0000) idx 0.9678 (+0.0001)
+intro ssim 0.9252 (+0.0004) iou 0.9890 (+0.0000) idx 0.9510 (+0.0001)
+land ssim 0.9415 (-0.0004) iou 0.9873 (+0.0000) idx 0.9610 (+0.0004)
+balloon ssim 0.9098 (+0.0006) iou 0.9508 (-0.0002) idx 0.9205 (+0.0003)
+traintnl ssim 0.9228 (+0.0007) iou 0.9720 (+0.0000) idx 0.9533 (+0.0004)
+bomb ssim 0.9227 (+0.0007) iou 0.9710 (+0.0003) idx 0.9500 (+0.0003)
+location ssim 0.9185 (+0.0006) iou 0.9827 (+0.0002) idx 0.9531 (+0.0004)
+
+#### depth readout (DBG_DEPTH=hi and lo stores), GPU against lavapipe, main placement
+# per differing pixel: 'one side depth 0' = one class drew nothing there or the sky; 'tie<1e-5' / 'near<1e-3' / 'apart>1e-3' = relative gap of the two winning depths
+tick 525: 533 differing pixels; {'one side depth 0': 373, 'apart>1e-3': 141, 'tie<1e-5': 7, 'near<1e-3': 12}
+  ('none', 'actor'): 341 {'one side depth 0': 341}
+  ('actor', 'terrain'): 64 {'apart>1e-3': 64}
+  ('terrain', 'actor'): 44 {'apart>1e-3': 43, 'near<1e-3': 1}
+  ('actor', 'none'): 32 {'one side depth 0': 32}
+  ('actor', 'actor'): 28 {'apart>1e-3': 10, 'tie<1e-5': 7, 'near<1e-3': 11}
+  ('prop', 'actor'): 21 {'apart>1e-3': 21}
+tick 526: 478 differing pixels; {'one side depth 0': 331, 'apart>1e-3': 140, 'tie<1e-5': 5, 'near<1e-3': 2}
+  ('none', 'actor'): 243 {'one side depth 0': 243}
+  ('actor', 'none'): 88 {'one side depth 0': 88}
+  ('terrain', 'actor'): 60 {'apart>1e-3': 60}
+  ('actor', 'terrain'): 58 {'apart>1e-3': 58}
+  ('prop', 'actor'): 17 {'apart>1e-3': 17}
+  ('actor', 'actor'): 8 {'apart>1e-3': 1, 'tie<1e-5': 5, 'near<1e-3': 2}
+tick 527: 554 differing pixels; {'one side depth 0': 248, 'apart>1e-3': 294, 'near<1e-3': 4, 'tie<1e-5': 8}
+  ('none', 'actor'): 211 {'one side depth 0': 211}
+  ('terrain', 'actor'): 156 {'apart>1e-3': 156}
+  ('actor', 'actor'): 94 {'apart>1e-3': 84, 'tie<1e-5': 8, 'near<1e-3': 2}
+  ('actor', 'none'): 37 {'one side depth 0': 37}
+  ('actor', 'terrain'): 35 {'apart>1e-3': 35}
+  ('prop', 'actor'): 17 {'apart>1e-3': 17}
+tick 528: 622 differing pixels; {'one side depth 0': 234, 'apart>1e-3': 329, 'tie<1e-5': 54, 'near<1e-3': 5}
+  ('none', 'actor'): 158 {'one side depth 0': 158}
+  ('terrain', 'actor'): 145 {'apart>1e-3': 145}
+  ('actor', 'terrain'): 106 {'apart>1e-3': 106}
+  ('actor', 'actor'): 91 {'apart>1e-3': 33, 'tie<1e-5': 53, 'near<1e-3': 5}
+  ('actor', 'none'): 76 {'one side depth 0': 76}
+  ('ocean', 'actor'): 17 {'apart>1e-3': 17}
+tick 529: 343 differing pixels; {'apart>1e-3': 153, 'one side depth 0': 174, 'tie<1e-5': 10, 'near<1e-3': 6}
+  ('none', 'actor'): 108 {'one side depth 0': 108}
+  ('terrain', 'actor'): 72 {'apart>1e-3': 72}
+  ('actor', 'none'): 66 {'one side depth 0': 66}
+  ('actor', 'terrain'): 34 {'apart>1e-3': 34}
+  ('actor', 'actor'): 29 {'apart>1e-3': 14, 'tie<1e-5': 9, 'near<1e-3': 6}
+  ('ocean', 'actor'): 11 {'apart>1e-3': 11}
+tick 530: 537 differing pixels; {'one side depth 0': 243, 'apart>1e-3': 280, 'tie<1e-5': 9, 'near<1e-3': 5}
+  ('none', 'actor'): 189 {'one side depth 0': 189}
+  ('terrain', 'actor'): 138 {'apart>1e-3': 138}
+  ('actor', 'actor'): 76 {'apart>1e-3': 63, 'tie<1e-5': 8, 'near<1e-3': 5}
+  ('actor', 'none'): 54 {'one side depth 0': 54}
+  ('actor', 'terrain'): 44 {'apart>1e-3': 44}
+  ('ocean', 'actor'): 18 {'apart>1e-3': 18}
+tick 531: 715 differing pixels; {'one side depth 0': 313, 'apart>1e-3': 385, 'near<1e-3': 7, 'tie<1e-5': 10}
+  ('terrain', 'actor'): 242 {'apart>1e-3': 242}
+  ('none', 'actor'): 181 {'one side depth 0': 181}
+  ('actor', 'none'): 132 {'one side depth 0': 132}
+  ('actor', 'actor'): 104 {'apart>1e-3': 87, 'near<1e-3': 7, 'tie<1e-5': 10}
+  ('prop', 'actor'): 23 {'apart>1e-3': 23}
+  ('ocean', 'actor'): 14 {'apart>1e-3': 14}
+tick 532: 607 differing pixels; {'one side depth 0': 219, 'apart>1e-3': 320, 'tie<1e-5': 63, 'near<1e-3': 5}
+  ('actor', 'actor'): 154 {'apart>1e-3': 86, 'tie<1e-5': 63, 'near<1e-3': 5}
+  ('none', 'actor'): 152 {'one side depth 0': 152}
+  ('terrain', 'actor'): 143 {'apart>1e-3': 143}
+  ('actor', 'none'): 67 {'one side depth 0': 67}
+  ('actor', 'terrain'): 42 {'apart>1e-3': 42}
+  ('ocean', 'actor'): 18 {'apart>1e-3': 18}
+all ticks, every pair:
+  ('none', 'actor'): 1583 {'one side depth 0': 1583}
+  ('terrain', 'actor'): 1000 {'apart>1e-3': 999, 'near<1e-3': 1}
+  ('actor', 'actor'): 584 {'apart>1e-3': 378, 'tie<1e-5': 163, 'near<1e-3': 43}
+  ('actor', 'none'): 552 {'one side depth 0': 552}
+  ('actor', 'terrain'): 397 {'apart>1e-3': 397}
+  ('prop', 'actor'): 119 {'apart>1e-3': 119}
+  ('ocean', 'actor'): 80 {'apart>1e-3': 80}
+  ('actor', 'prop'): 39 {'apart>1e-3': 36, 'tie<1e-5': 3}
+  ('actor', 'ocean'): 29 {'apart>1e-3': 29}
+  ('terrain', 'prop'): 3 {'apart>1e-3': 3}
+  ('prop', 'prop'): 3 {'near<1e-3': 2, 'apart>1e-3': 1}
+tick 720: 298 differing pixels; {'tie<1e-5': 260, 'apart>1e-3': 29, 'near<1e-3': 9}
+  ('actor', 'actor'): 298 {'tie<1e-5': 260, 'apart>1e-3': 29, 'near<1e-3': 9}
+tick 809: 82 differing pixels; {'tie<1e-5': 15, 'apart>1e-3': 66, 'near<1e-3': 1}
+  ('prop', 'terrain'): 38 {'apart>1e-3': 37, 'near<1e-3': 1}
+  ('terrain', 'prop'): 29 {'apart>1e-3': 29}
+  ('actor', 'actor'): 15 {'tie<1e-5': 15}
+tick 816: 187 differing pixels; {'tie<1e-5': 118, 'apart>1e-3': 66, 'near<1e-3': 3}
+  ('actor', 'actor'): 117 {'tie<1e-5': 117}
+  ('prop', 'terrain'): 68 {'apart>1e-3': 65, 'near<1e-3': 3}
+  ('terrain', 'terrain'): 1 {'tie<1e-5': 1}
+  ('terrain', 'prop'): 1 {'apart>1e-3': 1}
+all ticks, every pair:
+  ('actor', 'actor'): 430 {'tie<1e-5': 392, 'apart>1e-3': 29, 'near<1e-3': 9}
+  ('prop', 'terrain'): 106 {'apart>1e-3': 102, 'near<1e-3': 4}
+  ('terrain', 'prop'): 30 {'apart>1e-3': 30}
+  ('terrain', 'terrain'): 1 {'tie<1e-5': 1}
+
+#### layer pairs (GPU, lavapipe) of the differing pixels
+b44_major land 0-1000000000: 37825 pixels; top ticks [(530, 933), (526, 843), (531, 832), (525, 822), (528, 769)]
+   [(('prop', 'actor'), 11475), (('actor', 'actor'), 6359), (('terrain', 'actor'), 6328), (('none', 'actor'), 6098), (('actor', 'terrain'), 1785), (('actor', 'prop'), 1785), (('ocean', 'actor'), 1749), (('actor', 'none'), 967)]
+b44_major balloon 0-1000000000: 22329 pixels; top ticks [(976, 230), (144, 201), (978, 189), (973, 172), (975, 172)]
+   [(('prop', 'terrain'), 9404), (('terrain', 'prop'), 8025), (('actor', 'actor'), 3775), (('prop', 'prop'), 774), (('terrain', 'terrain'), 126), (('terrain', 'actor'), 59), (('actor', 'none'), 57), (('actor', 'terrain'), 44)]
+b44_major bomb 0-1000000000: 54879 pixels; top ticks [(220, 167), (221, 167), (222, 167), (223, 167), (224, 167)]
+   [(('none', 'prop'), 23871), (('prop', 'prop'), 8752), (('prop', 'none'), 8366), (('terrain', 'prop'), 6894), (('prop', 'terrain'), 5454), (('actor', 'actor'), 1179), (('actor', 'prop'), 119), (('prop', 'actor'), 114)]
+b11_lines_none balloon 0-1000000000: 3597 pixels; top ticks [(816, 629), (328, 178), (705, 131), (330, 127), (329, 116)]
+   [(('actor', 'actor'), 3423), (('terrain', 'terrain'), 128), (('prop', 'terrain'), 16), (('terrain', 'none'), 12), (('terrain', 'prop'), 10), (('actor', 'none'), 3), (('terrain', 'ocean'), 2), (('terrain', 'actor'), 2)]
+
+#### lavapipe main against expected/lavapipe.toml (mise run parity log, WSL)
+      lavapipe expected ssim 0.9477209  iou 0.9954375  delta +0.0000000
+      lavapipe expected ssim 0.9247031  iou 0.9889538  delta -0.0000000
+      lavapipe expected ssim 0.9417960  iou 0.9872737  delta +0.0000000
+      lavapipe expected ssim 0.9091162  iou 0.9509600  delta -0.0000001
+      lavapipe expected ssim 0.9220619  iou 0.9719968  delta -0.0000000
+      lavapipe expected ssim 0.9216053  iou 0.9706899  delta +0.0000001
+      lavapipe expected ssim 0.9178692  iou 0.9825757  delta +0.0000000
+
+# LAND 529, GPU, mise run frame: pixels differing from main; actor-layer pixels in rows 40-99, columns 200-319
+min_store_0_0      differ_from_main=    0 actor_px_in_crop=2213
+min_store_1_0.5    differ_from_main=    0 actor_px_in_crop=2213
+off_store_0_0      differ_from_main=    0 actor_px_in_crop=2213
+off_store_1_off    differ_from_main= 3106 actor_px_in_crop=1985
+quad_store_0_0     differ_from_main=    0 actor_px_in_crop=2213
+quad_store_1_apex  differ_from_main=  386 actor_px_in_crop=1948
+quad_store_2_ends  differ_from_main= 1776 actor_px_in_crop=1988
+quad_store_3_1     differ_from_main= 1766 actor_px_in_crop=1989
+ratio_store_0_1e30 differ_from_main=    0 actor_px_in_crop=2213
+ratio_store_1_1.5  differ_from_main=  111 actor_px_in_crop=2212
+# names: quad_store_N_<DBG_QUAD_OWN value>, min_ = DBG_SLIDE_MIN, ratio_ = DBG_SLIDE_RATIO (1e30 = no limit), off_ = DBG_SNAP; built from switches/DBG_TIES.diff
