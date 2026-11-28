@@ -32,13 +32,19 @@ PALETTE_BOUNDS = [
 
 
 class _StubFilmParser:
-    """A two-slice film whose back-pointer at offset 9 matches the slice before it."""
+    """A two-slice film whose back-pointer at offset 9 matches the slice before it.
+
+    A film body starting with 0xFF makes parse_slice raise, standing in for a
+    truncated film the corpus parser rejects.
+    """
 
     def __init__(self, data: bytes, **_options: object) -> None:
         self.data = data
         self._positions = [0, 9]
 
     def parse_slice(self, idx: int) -> Any:
+        if self.data.startswith(b"\xff"):
+            raise ValueError("Unexpected EOF while reading slice")
         if idx >= len(self._positions):
             return None
         return types.SimpleNamespace(start_pos=self._positions[idx])
@@ -56,6 +62,17 @@ def _si_pal() -> bytes:
         colors[idx_lo] = _rgb(hex_lo)
         colors[idx_hi] = _rgb(hex_hi)
     return b"".join(bytes(color) for color in colors)
+
+
+def _all_with_8042() -> bytes:
+    """A readable .ALL whose 0x8042 chunk is the 720-colour palette behind a 0x02D0 prefix."""
+    chunk = b"\xd0\x02" + _si_pal()[:720]
+    return b"\x01\x00" + b"\x42\x80" + (8).to_bytes(4, "little") + chunk
+
+
+def _all_without_8042() -> bytes:
+    """A readable .ALL holding one chunk that is not 0x8042."""
+    return b"\x01\x00" + b"\x34\x12" + (8).to_bytes(4, "little") + b"\x00" * 8
 
 
 def _corpus(tmp_path: Path) -> Path:
@@ -149,6 +166,39 @@ def test_area3_records_a_film_it_cannot_open(
     assert error_type in {"IsADirectoryError", "PermissionError"}
 
 
+def test_area3_records_a_film_its_parser_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A film the corpus parser rejects is named with its type and message, and the run fails."""
+    root = _corpus(tmp_path)
+    films = root / "siarchive" / "Films" / "FLMOnly"
+    films.mkdir(parents=True)
+    (films / "good.FLM").write_bytes(b"FILM\x00\x00\x00\x00\x00\x00\x00\x00\x00\x09\x00")
+    (films / "truncated.FLM").write_bytes(b"FILM\xff")
+    _use_corpus(monkeypatch, root)
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area1_bam_and_fixed_point", _passing_area1
+    )
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area2_sod_vm_opcodes_and_geometry", _passing_area2
+    )
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area4_palette_and_lighting", _passing_area4
+    )
+
+    assert adversarial_formats_challenge.main() == 1
+    output = capsys.readouterr().out
+    assert "Skipped Film" in output
+    assert "ValueError: Unexpected EOF while reading slice" in output
+
+    findings = adversarial_formats_challenge.test_area3_flm_timeline_and_cuts()
+
+    assert findings["back_pointer_fidelity"] == 100.0
+    assert findings["skipped_films"] == [
+        (str(films / "truncated.FLM"), "ValueError", "Unexpected EOF while reading slice")
+    ]
+
+
 def test_area4_records_an_archive_it_cannot_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -179,4 +229,69 @@ def test_area4_records_an_archive_it_cannot_open(
     skipped_path, error_type, _message = findings["skipped_archives"][0]
     assert Path(skipped_path).name == "bad.ALL"
     assert error_type in {"IsADirectoryError", "PermissionError"}
+    assert findings["palette_bounds_passed"]
+
+
+def test_area4_fails_a_readable_archive_beside_an_unreadable_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A readable 0x8042 archive does not pass the run while another .ALL is unreadable."""
+    root = _corpus(tmp_path)
+    archives = root / "siarchive" / "Films" / "MultiFLM" / "one"
+    archives.mkdir(parents=True)
+    (archives / "good.ALL").write_bytes(_all_with_8042())
+    (archives / "bad.ALL").mkdir()
+    _use_corpus(monkeypatch, root)
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area1_bam_and_fixed_point", _passing_area1
+    )
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area2_sod_vm_opcodes_and_geometry", _passing_area2
+    )
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area3_flm_timeline_and_cuts", _passing_area3
+    )
+
+    assert adversarial_formats_challenge.main() == 1
+    output = capsys.readouterr().out
+    assert "Skipped Archive" in output
+    assert "bad.ALL" in output
+
+    findings = adversarial_formats_challenge.test_area4_palette_and_lighting()
+
+    assert findings["files_with_8042"] == 1
+    assert findings["bit_exact_matches"] == 1
+    assert len(findings["skipped_archives"]) == 1, findings["skipped_archives"]
+    assert Path(findings["skipped_archives"][0][0]).name == "bad.ALL"
+
+
+def test_area4_fails_when_no_archive_has_8042(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A readable .ALL without chunk 0x8042 fails the run even when nothing was skipped."""
+    root = _corpus(tmp_path)
+    archives = root / "siarchive" / "Films" / "MultiFLM" / "one"
+    archives.mkdir(parents=True)
+    (archives / "plain.ALL").write_bytes(_all_without_8042())
+    _use_corpus(monkeypatch, root)
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area1_bam_and_fixed_point", _passing_area1
+    )
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area2_sod_vm_opcodes_and_geometry", _passing_area2
+    )
+    monkeypatch.setattr(
+        adversarial_formats_challenge, "test_area3_flm_timeline_and_cuts", _passing_area3
+    )
+
+    assert adversarial_formats_challenge.main() == 1
+    output = capsys.readouterr().out
+    assert "VERDICT: EMPIRICAL CHALLENGE FAILED" in output
+    assert "Skipped Archive" not in output
+
+    findings = adversarial_formats_challenge.test_area4_palette_and_lighting()
+
+    assert findings["files_with_8042"] == 0
+    assert findings["bit_exact_matches"] == 0
+    assert findings["skipped_archives"] == []
     assert findings["palette_bounds_passed"]
