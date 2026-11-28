@@ -480,6 +480,9 @@ struct TerrainVertexOutput {
     @location(10) @interpolate(perspective) eye_pos: vec3<f32>,
     @location(11) @interpolate(flat) normal: vec3<f32>,
     @location(12) @interpolate(flat) decal_tie: u32,
+    // The vertex's scenery class: the base slice holds world props as well as terrain, and the
+    // diagnostic look tints a flat prop by it.
+    @location(13) @interpolate(flat) scenery_class: u32,
 };
 
 // Scenery class of a terrain vertex (contracts/shape/mod.rs SCENERY_TERRAIN).
@@ -532,6 +535,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
     out.decal_tie = in.attr.w;
+    out.scenery_class = in.attr.z;
     return out;
 }
 
@@ -1269,7 +1273,8 @@ fn diagnostic_terrain_input(in: TerrainVertexOutput) -> DiagnosticVertexOutput {
     d.eye_pos = in.eye_pos;
     d.normal = in.normal;
     d.decal_tie = in.decal_tie;
-    d.scenery_class = SCENERY_TERRAIN;
+    d.scenery_class = in.scenery_class;
+    // The world draw is never a shadow (`vs_terrain`'s plane test needs `model.layer.y == 0`).
     d.shadow = 0u;
     d.edge = 0u;
     return d;
