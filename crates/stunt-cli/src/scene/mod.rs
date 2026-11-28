@@ -29,7 +29,7 @@ use stunt_core::contracts::{
 use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS};
 use stunt_core::font::PFont;
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
-use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeSource};
+use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
 use stunt_core::sod::{DecodeMode, SodStop, decode_sod};
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_parity::FilmId;
@@ -211,7 +211,39 @@ fn attach_font(scene: FilmScene, src: &SceneSources<'_>) -> Result<FilmScene, St
     if !scene.timeline().has_credits() {
         return Ok(scene);
     }
-    // A candidate that does not load leaves the next one, the film's, still to try.
+    match search_font(src) {
+        Ok((path, font)) => {
+            println!("[stuntreel] credits font: {}", path.display());
+            Ok(scene.with_font(font))
+        }
+        Err(error) => {
+            eprintln!("[stuntreel warning] film has credits but {error}; pass --font");
+            Ok(scene)
+        }
+    }
+}
+
+/// Gives a scene with no font one for the diagnostic look's object labels, found as
+/// [`attach_font`] finds the credits font. Without one it warns and the labels are not drawn.
+pub(crate) fn attach_label_font(scene: FilmScene, src: &SceneSources<'_>) -> FilmScene {
+    if scene.font().is_some() {
+        return scene;
+    }
+    match search_font(src) {
+        Ok((path, font)) => {
+            println!("[stuntreel] label font: {}", path.display());
+            scene.with_font(font)
+        }
+        Err(error) => {
+            eprintln!("[stuntreel warning] no object labels, {error}; pass --font");
+            scene
+        }
+    }
+}
+
+/// The first `PFONT.BIN` that loads, found as a scenery file from the archive, the game tree
+/// and then the film. A candidate that does not load leaves the next one still to try.
+fn search_font(src: &SceneSources<'_>) -> Result<(PathBuf, PFont), String> {
     let mut error = "no PFONT.BIN was found".to_string();
     let game = src.game.map(game_search_base);
     for base in [src.all, game.as_deref(), src.flm].into_iter().flatten() {
@@ -224,15 +256,11 @@ fn attach_font(scene: FilmScene, src: &SceneSources<'_>) -> Result<FilmScene, St
             }
         };
         match load_font(&path) {
-            Ok(font) => {
-                println!("[stuntreel] credits font: {}", path.display());
-                return Ok(scene.with_font(font));
-            }
+            Ok(font) => return Ok((path, font)),
             Err(e) => error = e,
         }
     }
-    eprintln!("[stuntreel warning] film has credits but {error}; pass --font");
-    Ok(scene)
+    Err(error)
 }
 
 /// Reads and parses a `PFONT.BIN`.
@@ -297,9 +325,14 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
     // The renderer uploads every shape the scene holds, and `--game` decodes all of them
     // (research/makeone-exe/linking.md section 7.1).
     let scene = scene.drawn_only();
-    let archive = match &files {
-        ShapeFiles::Archive(bytes) => Some(bytes.as_slice()),
-        ShapeFiles::Res { .. } => None,
+    // Only the game's `RES` files carry names; a `.ALL` archive's chunks do not, so its labels
+    // read `ARCHIVE #N` alone.
+    let (archive, scene) = match &files {
+        ShapeFiles::Archive(bytes) => (Some(bytes.as_slice()), scene),
+        ShapeFiles::Res { .. } => (
+            None,
+            scene.with_shape_names(ShapeNames::from_regions(&regions)),
+        ),
     };
     Ok((scene, film_identity(flm, archive), world_build))
 }

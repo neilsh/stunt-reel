@@ -111,6 +111,10 @@ struct Options {
     /// With --look modern: darken the view's corners
     #[arg(long)]
     vignette: bool,
+    /// With --look diagnostic: draw no object labels (each shows its name over its archive and
+    /// item number)
+    #[arg(long)]
+    no_labels: bool,
     /// Run offscreen without opening a window
     #[arg(long)]
     headless: bool,
@@ -189,6 +193,8 @@ pub(crate) struct CliConfig {
     pub look: Look,
     /// The finish `--look modern` adds (`--grade`, `--vignette`); both off for any other look.
     pub effects: ModernEffects,
+    /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
+    pub labels: bool,
     pub headless: bool,
     /// Print the resident memory at each stage of a headless render (`--report-memory`).
     pub report_memory: bool,
@@ -228,6 +234,7 @@ impl CliConfig {
             software_only: self.software_only,
             look: self.look,
             effects: self.effects,
+            labels: self.labels,
         }
     }
 
@@ -255,6 +262,7 @@ impl CliConfig {
             look,
             grade,
             vignette,
+            no_labels,
             headless,
             report_memory,
             report_timing,
@@ -353,6 +361,13 @@ impl CliConfig {
             }
         }
 
+        if no_labels && look != LookArg::Diagnostic {
+            return Err(
+                "--no-labels drops the diagnostic look's object labels; add --look diagnostic"
+                    .to_string(),
+            );
+        }
+
         if workers > 1 {
             if out_dir.is_none() {
                 return Err(
@@ -396,6 +411,7 @@ impl CliConfig {
             software_only,
             look: look.into(),
             effects: ModernEffects { grade, vignette },
+            labels: look == LookArg::Diagnostic && !no_labels,
             headless,
             report_memory,
             report_timing,

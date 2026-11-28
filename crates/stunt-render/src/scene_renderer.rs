@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, SCENERY_OCEAN, SCENERY_TERRAIN, SodModelIr, SodVertex,
+    CameraTransform, NodeKind, SCENERY_OCEAN, SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex,
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
@@ -51,6 +51,7 @@ use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, World};
 
 use crate::camera::{CameraController, CameraGpuResources, eye_relative_matrix};
+use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel};
 use crate::outline::{Outlined, outlined};
 use crate::palette::PaletteLut;
@@ -469,6 +470,62 @@ impl LitShape {
     }
 }
 
+/// What the diagnostic labels read of a scene: each shape's extent and where the world places
+/// its shapes, which the world mesh bakes into one.
+#[derive(Debug)]
+struct LabelSource {
+    extents: HashMap<u16, ShapeExtent>,
+    /// Each drawn placement's shape and the position of its origin, in world metres.
+    placements: Vec<(u16, [f32; 3])>,
+}
+
+impl LabelSource {
+    fn new(scene: &FilmScene) -> Self {
+        let mut extents: HashMap<u16, ShapeExtent> = scene
+            .shapes()
+            .filter_map(|(id, ir)| Some((id, ir.extent()?)))
+            .collect();
+        let mut placements = Vec::new();
+        for record in scene
+            .world()
+            .iter()
+            .flat_map(|w| &w.placements.records)
+            .filter(|record| record.drawn)
+        {
+            if let Some(extent) = scene.shape_extent(record.shape) {
+                extents.entry(record.shape).or_insert(extent);
+                placements.push((record.shape, record.position));
+            }
+        }
+        Self {
+            extents,
+            placements,
+        }
+    }
+
+    /// The candidate for `shape` drawn by `matrix` (model to world), anchored at its box's
+    /// centre and sized by its bounding radius, a sphere about the model origin.
+    fn candidate(
+        &self,
+        shape: u16,
+        actor: bool,
+        matrix: &Mat4,
+        eye: Vec3,
+        rotation_proj: &Mat4,
+    ) -> Option<Candidate> {
+        let extent = self.extents.get(&shape)?;
+        let middle = (Vec3::from_array(extent.min) + Vec3::from_array(extent.max)) * 0.5;
+        Candidate::project(
+            shape,
+            actor,
+            matrix.transform_point3(middle),
+            extent.radius,
+            eye,
+            rotation_proj,
+        )
+    }
+}
+
 /// GPU renderer for the scene frames of one [`FilmScene`].
 #[derive(Debug)]
 pub(crate) struct SceneRenderer {
@@ -493,6 +550,10 @@ pub(crate) struct SceneRenderer {
     /// How long [`Self::new`] spent uploading the shapes, and planning the world and copying
     /// its mesh.
     upload_times: UploadTimes,
+    /// What the diagnostic labels read; `None` until [`Self::enable_labels`].
+    labels: Option<LabelSource>,
+    /// The frame's objects that may carry a label; empty without [`Self::labels`].
+    candidates: Vec<Candidate>,
 }
 
 impl SceneRenderer {
@@ -556,11 +617,25 @@ impl SceneRenderer {
             prepared: Vec::new(),
             placements,
             steps: Vec::new(),
+            labels: None,
+            candidates: Vec::new(),
             upload_times: UploadTimes {
                 shapes: shapes_time,
                 world: world_time,
             },
         }
+    }
+
+    /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
+    /// on; the parity look never calls it, so it collects nothing.
+    pub(crate) fn enable_labels(&mut self, scene: &FilmScene) {
+        self.labels = Some(LabelSource::new(scene));
+    }
+
+    /// The label candidates of the frame last prepared: its drawn view-facing props, actors and
+    /// world placements, sphere-culled to the view.
+    pub(crate) fn label_candidates(&self) -> &[Candidate] {
+        &self.candidates
     }
 
     /// How long [`Self::new`] spent uploading the shapes and planning the world.
@@ -594,6 +669,7 @@ impl SceneRenderer {
         self.prepared.clear();
         self.steps.clear();
         self.uniforms.clear();
+        self.candidates.clear();
         let eye = controller.eye_position();
         let mut world_slices = None;
         if frame.world
@@ -656,6 +732,11 @@ impl SceneRenderer {
                 continue;
             }
             let shape_id = prop.shape_id;
+            self.candidates
+                .extend(self.labels.as_ref().and_then(|labels| {
+                    let matrix = Mat4::from_cols_array(&prop.world_matrix);
+                    labels.candidate(shape_id, false, &matrix, eye, &rotation_proj)
+                }));
             let uniform = ModelUniform::new(model_matrix, LAYER_PROP).with_shape(shape_id);
             self.push_draw(
                 |uniform| Target::Shape { shape_id, uniform },
@@ -747,10 +828,30 @@ impl SceneRenderer {
             if actor.shadow_only {
                 continue;
             }
+            self.candidates
+                .extend(self.labels.as_ref().and_then(|labels| {
+                    let matrix = Mat4::from_cols_array(&actor.world_matrix);
+                    labels.candidate(shape_id, true, &matrix, eye, &rotation_proj)
+                }));
             let uniform = ModelUniform::new(eye_relative_matrix(eye, &actor.world_matrix), layer);
             self.push_draw(target, &uniform, (base, decals));
             if let Some(&depth) = actor_depths.get(slot) {
                 actor_draws.push((self.prepared.len() - 1, depth));
+            }
+        }
+
+        if frame.world
+            && let Some(labels) = &self.labels
+        {
+            for &(shape, position) in &labels.placements {
+                let matrix = Mat4::from_translation(Vec3::from_array(position));
+                self.candidates.extend(labels.candidate(
+                    shape,
+                    false,
+                    &matrix,
+                    eye,
+                    &rotation_proj,
+                ));
             }
         }
 

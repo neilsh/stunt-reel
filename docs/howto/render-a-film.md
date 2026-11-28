@@ -67,6 +67,15 @@ The grid is in world x and z: a minor line every 100 m (25% toward `(170, 200, 2
 The world defines no terrain cell size, so the spacings are fixed.
 The entry points are `vs_diagnostic`, `vs_diagnostic_edge`, `fs_diagnostic`, `fs_sky_diagnostic` and their `_plane` variants in the diagnostic section of `mode13h.wgsl`; the plane variants write the Mode 13h index, layer and shape word, so a diagnostic page's planes are a Mode 13h page's.
 
+Labels name the largest objects in view, in white with a black shadow: two lines, the prop's name over `ARCHIVE #N` (`FOKKER DR.1` over `PLANES #3`), where `N` is the prop's region in its archive (`research/formats/res.md` section 3.1).
+`--game` supplies names from the game's prop `RES` files; a run with `--all`, a scenery shape (`SCENERY2 #157`) and a prop with no name string get the one `ARCHIVE #N` line.
+A label takes the film's `PFONT.BIN` (found as the credits font is, or `--font`); with none, `stuntreel` warns and draws no labels.
+At most 12 labels are drawn, one per shape on its largest object, actors first, then the larger objects; an object under 12 pixels across, one whose bounding sphere holds the eye or is taller than the view, and one whose centre is outside the view get none.
+A label sits above its object, else below, else over it, and never overlaps another.
+The size is that of the object's bounding sphere about its origin, so a label can sit high of a shape whose origin is off its middle, and an object hidden behind another is labelled regardless.
+`--no-labels` drops them (any other look refuses it); a labelled page's index, layer and shape planes still equal a Mode 13h render's, and the other looks draw no label.
+The overlay is `labels.wgsl`, drawn after the scene with an empty write mask on the plane target.
+
 ## Sample it at an interval
 
 ```bash

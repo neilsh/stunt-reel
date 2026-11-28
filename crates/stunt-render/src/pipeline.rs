@@ -487,6 +487,53 @@ impl RenderPipelines {
     }
 }
 
+/// The diagnostic look's label overlay: a full-screen triangle that draws the label image
+/// (`@group(1)`, laid out by `label_layout`) over the scene wherever it is opaque.
+///
+/// The pass's plane target, when it has one (`plane_format`), is bound with an empty write
+/// mask, so the overlay leaves the index, layer and shape planes as the scene wrote them. No
+/// depth test or write.
+pub(crate) fn label_pipeline(
+    device: &wgpu::Device,
+    color_format: wgpu::TextureFormat,
+    plane_format: Option<wgpu::TextureFormat>,
+    depth_format: wgpu::TextureFormat,
+    camera_layout: &wgpu::BindGroupLayout,
+    label_layout: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/labels.wgsl"));
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_label_pipeline_layout"),
+        bind_group_layouts: &[Some(camera_layout), Some(label_layout)],
+        immediate_size: 0,
+    });
+    let mut targets = color_targets(color_format, None);
+    let fragment = if let Some(format) = plane_format {
+        targets.push(Some(wgpu::ColorTargetState {
+            format,
+            blend: None,
+            write_mask: wgpu::ColorWrites::empty(),
+        }));
+        "fs_labels_plane"
+    } else {
+        "fs_labels"
+    };
+    create_pipeline(
+        device,
+        "stunt_label_pipeline",
+        Some(&layout),
+        vertex_state(&shader, "vs_labels", &[]),
+        fragment_state(&shader, fragment, &targets),
+        primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        depth_stencil(
+            depth_format,
+            false,
+            wgpu::CompareFunction::Always,
+            wgpu::DepthBiasState::default(),
+        ),
+    )
+}
+
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
 /// carries one. Mode 13h flat rendering writes opaque colours, so neither state blends.
 fn color_targets(

@@ -311,6 +311,36 @@ fn test_the_diagnostic_look_reaches_the_render_options_and_refuses_the_render_st
 }
 
 #[test]
+fn test_labels_are_on_in_the_diagnostic_look_and_no_labels_drops_them() {
+    let labels = |args: &[&str]| parse(args).expect("parses").render_options().labels;
+    assert!(labels(&["--look", "diagnostic", "-o", "s.png", "x.FLM"]));
+    assert!(!labels(&[
+        "--look",
+        "diagnostic",
+        "--no-labels",
+        "-o",
+        "s.png",
+        "x.FLM"
+    ]));
+    assert!(!labels(&["--look", "modern", "x.FLM"]));
+    assert!(!labels(&["x.FLM"]));
+}
+
+#[test]
+fn test_no_labels_is_refused_without_the_diagnostic_look() {
+    for look in [&[][..], &["--look", "mode13h"], &["--look", "modern"]] {
+        let mut args = look.to_vec();
+        args.extend_from_slice(&["--no-labels", "x.FLM"]);
+        let error = parse(&args).expect_err("--no-labels without the diagnostic look");
+        let message = error.to_string();
+        assert!(
+            message.contains("--no-labels") && message.contains("--look diagnostic"),
+            "{message}"
+        );
+    }
+}
+
+#[test]
 fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
     use stunt_render::ModernEffects;
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;

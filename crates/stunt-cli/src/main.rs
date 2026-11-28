@@ -42,7 +42,7 @@ mod workers;
 use std::env;
 
 use config::CliConfig;
-use scene::{SceneSources, build_timed_scene};
+use scene::{SceneSources, attach_label_font, build_timed_scene};
 use winit::event_loop::{ControlFlow, EventLoop};
 
 fn main() {
@@ -111,7 +111,7 @@ fn main() {
         return;
     }
 
-    let (mut scene, film, scene_times) = match build_timed_scene(&SceneSources {
+    let sources = SceneSources {
         flm: config.flm_path.as_deref(),
         all: config.all_path.as_deref(),
         game: config.game_dir.as_deref(),
@@ -119,13 +119,17 @@ fn main() {
         sidata: config.sidata_dir.as_deref(),
         font: config.font_path.as_deref(),
         max_ticks: config.max_ticks,
-    }) {
+    };
+    let (mut scene, film, scene_times) = match build_timed_scene(&sources) {
         Ok(built) => built,
         Err(e) => {
             eprintln!("[stuntreel error] {e}");
             std::process::exit(1);
         }
     };
+    if config.labels {
+        scene = attach_label_font(scene, &sources);
+    }
 
     if config.headless {
         if let Err(e) = headless::run_headless(&config, &mut scene, film, scene_times) {
