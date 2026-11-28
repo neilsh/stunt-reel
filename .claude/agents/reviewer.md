@@ -16,7 +16,8 @@ Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of t
 Never run `git checkout` or `git switch` in the implementer's checkout; if your working directory is not a `review-*` worktree, create one first.
 Diff a re-review as `git diff <last-reviewed SHA>..HEAD`.
 Skip `mise run check` when the diff touches only Markdown and CI is green at HEAD; an unpushed commit has no CI, so run `mise run check-docs` (or `check`).
-Where the diff fixes an earlier finding, probe the new code with the inputs that broke the old one.
+Where the diff fixes an earlier finding, probe the new code with the inputs that broke the old one, and disable the fix once to run its test: the test must fail without it.
+Each verdict in the diff (adopt, ruled out, regression, within) cites only its own issue's, its ADR's or the parity loop rules' bars; a pin is a reference value, not a pass/fail line.
 After a move or split, search for every old path, symbol and section number in prose and comments as well as links.
 
 Post the verdict as a PR comment with `gh pr comment <n> --body-file build/scratch/review-<n>.md` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<n>/comments -F body=@build/scratch/review-<n>.md`).
@@ -31,4 +32,4 @@ When `docs/harness.md` § Policy puts your review a tier above the builder the P
 Alternatives never change the verdict, never appear on the first line, and are never sent to the PR's worker as fix requests.
 The verdict rule, a must-fix `nit` included, is in `.agents/skills/running-unattended/pr-and-filing.md` § Review-comment template.
 Reply with the comment's URL, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.
-When the reviewed commit is not the PR's head (no PR yet, or an unpushed rule 5 fix, rebase or merge), post nothing: use that commit's `git rev-parse --short=7 HEAD` as the SHA, write the comment to `build/scratch/review-<sha7>.md` in your review worktree, and reply with that file's absolute path, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.
+When the reviewed commit is not the PR's head (no PR yet, or an unpushed rule 5 fix or merge), post nothing: use that commit's `git rev-parse --short=7 HEAD` as the SHA, write the comment to `build/scratch/review-<sha7>.md` in your review worktree, and reply with that file's absolute path, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.

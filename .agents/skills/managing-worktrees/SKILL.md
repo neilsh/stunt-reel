@@ -20,13 +20,14 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
 3. **Judge completeness.**
    A capture is complete only once its `meta.json` exists: a new capture is written beside the old and becomes visible when `meta.json` lands ([ADR 0022](../../../docs/adr/0022-captures-are-add-only-beside-a-read-only-corpus.md)).
    A reference must match its pin, so a replaced one fails parity until a reviewed commit repins it.
+   To restore one without a repin, recapture with `capture-ref --out <data root>/bench/<film>/<name>`, set `meta.json`'s `captured_on` to the pinned capture's date, confirm `mise run capture-digest -- --dir <dir> <film>` prints the pin, then swap it in; LOCATION's recapture may not reproduce its pin (#1238).
    Done when you have checked `meta.json` and the pin.
 4. **New worktree.**
    Make it under `.claude/worktrees/` or `.agents/worktrees/` inside the primary checkout.
    It needs no setup ([ADR 0036](../../../docs/adr/0036-worktrees-reach-shared-state-by-configuration.md)).
    Done when the first `mise run` task works.
 5. **Review worktree.**
-   `mise run review-worktree -- <PR number | SHA>` makes it under the primary checkout from anywhere; never by hand with a relative path, which nests it in a workspace that reap then skips.
+   `mise run review-worktree -- <PR number | SHA>` makes it under the primary checkout from anywhere; never by hand with a relative path, which nests it in a workspace that reap skips.
    Done when the last output line, an absolute path, exists.
 6. **Remove one.**
    A worktree made since ADR 0036 goes with the tool that made it (T3 Code's by its cleanup policy: [`harness-setup.md`](../../../docs/harness-setup.md#t3-code)), except a detached `review-*` worktree: only `mise run reap -- --reviews` lists it, and with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for six hours.
@@ -40,7 +41,6 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
 
 | Need | Command or path |
 |---|---|
-| Reference pin | `research/parity/references.toml` |
 | `--film corpus/...` argument | resolves against the data root |
 | Reap dry run, then real | `mise run reap`, `mise run reap -- --yes` |
 | Reap with room on the drive | add `--force` (it waits for under 20 GB free; `--min-free-gb N`) |
@@ -48,10 +48,3 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
 | Squash-merged, cherry-picked, leftovers | `gh` recognises merged PRs; `--cherry`; `--prune` |
 | Work at risk | `--stash-dirty`, `--discard-untracked` |
 | Clear build outputs of a kept checkout | `mise run clean -- --yes` |
-
-## Common mistakes
-
-- **Looking for captures under `corpus/` or in the worktree.**
-  Captures are in the data root.
-- **Calling a capture complete from its frame count.**
-  Completeness is `meta.json`, then the pin.
