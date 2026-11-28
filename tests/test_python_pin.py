@@ -252,6 +252,26 @@ def test_the_scope_job_interpreter_parses_the_gate() -> None:
     ast.parse((SCRIPTS / "gate.py").read_text(encoding="utf-8"), feature_version=(3, 12))
 
 
+def test_gate_runs_no_load_at_import_before_prepare() -> None:
+    """No statement that runs at import loads a ``stunt_reel`` module before ``_prepare`` (#1050).
+
+    An eager load there would break ``scope`` on CI's 3.12, which the ``_prepare`` tests never reach.
+    """
+    loaders = {"_modules", "_load_stunt_reel", "_load_gate_modules"}
+    tree = ast.parse((SCRIPTS / "gate.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and "_prepare" in ast.unparse(node.value):
+            return
+        # A def's body runs later; only its decorators and defaults run at import.
+        runs = [*node.decorator_list, node.args] if isinstance(node, ast.FunctionDef) else [node]
+        for part in runs:
+            for call in (n for n in ast.walk(part) if isinstance(n, ast.Call)):
+                assert not (isinstance(call.func, ast.Name) and call.func.id in loaders), (
+                    f"gate.py line {call.lineno} calls {call.func.id}() before _prepare"
+                )
+    pytest.fail("gate.py has no top-level statement that calls _prepare")
+
+
 def test_an_old_interpreter_runs_the_gate_on_the_pin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
