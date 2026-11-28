@@ -12,7 +12,7 @@ def test_synthetic_res_fixture() -> None:
     res_path = FIXTURES_DIR / "synthetic_minimal.res"
     assert res_path.exists(), "synthetic_minimal.res must exist"
     data = res_path.read_bytes()
-    assert len(data) == 72
+    assert len(data) == 77
     assert data[:2] == b"RS"
 
 

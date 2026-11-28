@@ -14,8 +14,9 @@
 //!   `.ALL` (12 entries) containers, including 0-byte, 1-byte and 64 KiB payloads.
 //! - Invariant `[I8]`: uppercase DOS 8.3 names and case-insensitive lookup, plus negative
 //!   lookups (stems, truncated names, other extensions).
-//! - `.RES` name table handling: trimming, unterminated and null-padded names, fallback to
-//!   `{index:04X}.BIN` for missing, non-ASCII, control-character and blank names.
+//! - `.RES` name table handling: string 0 is the category title, trimming, unterminated and
+//!   null-padded names, fallback to `{index:04X}.BIN` for missing, non-ASCII,
+//!   control-character and blank names.
 //! - `.ALL` payload classification: `FILM` -> `CHOREO.FLM`, leading `0x000C` -> `MODEL_xxxx.SOD`,
 //!   everything else (including payloads too short for a magic) -> `RES_xxxx.BIN`.
 //! - Zero-length payloads, trailing container padding, and empty (no payload slot) archives.
@@ -109,21 +110,28 @@ fn res_with_offsets(offsets: &[u32], total_len: usize) -> Vec<u8> {
 
 /// Build a `.RES` container with a null-separated name table and one payload per name.
 ///
-/// Returns the container bytes and the offset table (`ofs[0]` = name table start,
-/// `ofs[1]` = payload 0 start, `ofs[i + 1]` = payload `i` start).
+/// `names[0]` is the category title, so `names` has one more entry than `payloads`
+/// (`research/formats/res.md` § 3.1). Returns the container bytes and the offset table
+/// (`ofs[0]` = name table start, `ofs[1]` = payload 0 start, `ofs[i + 1]` = payload `i` start).
 fn build_res_container<S: AsRef<str>>(names: &[S], payloads: &[Vec<u8>]) -> (Vec<u8>, Vec<u32>) {
-    // Construct Name Table (null-separated strings)
+    assert_eq!(
+        names.len(),
+        payloads.len() + 1,
+        "one category title plus one name per payload"
+    );
+
+    // Construct Name Table (null-separated strings, title first)
     let mut name_table_bytes = Vec::new();
     for name in names {
         name_table_bytes.extend_from_slice(name.as_ref().as_bytes());
         name_table_bytes.push(0); // null terminator
     }
 
-    // Number of offsets: N = num_entries + 2
+    // Number of offsets: N = payloads + 2
     // ofs[0]: name table start
     // ofs[1]: name table end / payload 0 start
     // ofs[2..N-1]: payload boundaries
-    let n = names.len() + 2;
+    let n = payloads.len() + 2;
     let ofs0 = (4 * (n + 1)) as u32; // 4 + n*4 = 4*(n+1)
 
     let mut offsets = Vec::with_capacity(n);
@@ -210,25 +218,25 @@ fn res_synthetic_minimal_fixture_parses() {
     // Verify PLANE.SOD
     let plane = archive.get("PLANE.SOD").expect("PLANE.SOD must be present");
     assert_eq!(plane.name, "PLANE.SOD");
-    assert_eq!(plane.source_offset, 40);
+    assert_eq!(plane.source_offset, 45);
     assert_eq!(plane.data.len(), 16);
-    assert_eq!(plane.data, &data[40..56]);
+    assert_eq!(plane.data, &data[45..61]);
     assert!(!plane.was_compressed);
 
     // Verify PROP.SOD
     let prop = archive.get("PROP.SOD").expect("PROP.SOD must be present");
     assert_eq!(prop.name, "PROP.SOD");
-    assert_eq!(prop.source_offset, 56);
+    assert_eq!(prop.source_offset, 61);
     assert_eq!(prop.data.len(), 16);
-    assert_eq!(prop.data, &data[56..72]);
+    assert_eq!(prop.data, &data[61..77]);
     assert!(!prop.was_compressed);
 
     // Invariant [I8]: Case-insensitive lookups
     assert!(archive.get("plane.sod").is_some());
     assert!(archive.get("Plane.Sod").is_some());
     assert!(archive.get("PLANE.SOD").is_some());
-    assert_eq!(archive.get_bytes("plane.sod"), Some(&data[40..56]));
-    assert_eq!(archive.get_bytes("prop.sod"), Some(&data[56..72]));
+    assert_eq!(archive.get_bytes("plane.sod"), Some(&data[45..61]));
+    assert_eq!(archive.get_bytes("prop.sod"), Some(&data[61..77]));
     assert_eq!(archive.get("NONEXISTENT.FILE"), None);
 }
 
@@ -238,7 +246,8 @@ fn res_names_are_normalized_to_uppercase() {
     // Header (4 bytes): "RS" + version 1
     // Offset table: ofs[0]=24 (N = 24/4 - 1 = 5 offsets: ofs[0..4])
     // ofs[0]=24, ofs[1]=54, ofs[2]=64, ofs[3]=74, ofs[4]=84
-    // Name table (bytes 24..54, 30 bytes): "foo.sod\0bar.sod\0baz.bin\0\0\0\0\0\0\0"
+    // Name table (bytes 24..54, 30 bytes): "test\0foo.sod\0bar.sod\0baz.bin\0\0"
+    // (string 0 is the category title)
     // Payloads:
     // Payload 0 (FOO.SOD): 54..64 (10 bytes)
     // Payload 1 (BAR.SOD): 64..74 (10 bytes)
@@ -247,7 +256,7 @@ fn res_names_are_normalized_to_uppercase() {
     assert_eq!(data.len(), 24);
 
     // Name table: 24..54 (30 bytes)
-    let names = b"foo.sod\0bar.sod\0baz.bin\0\0\0\0\0\0\0";
+    let names = b"test\0foo.sod\0bar.sod\0baz.bin\0\0";
     data.extend_from_slice(names);
     assert_eq!(data.len(), 54);
 
@@ -339,8 +348,8 @@ fn res_name_table_falls_back_to_index_names() {
     assert!(archive.get("0000.BIN").is_some());
     assert!(archive.get("0001.BIN").is_some());
 
-    // Fewer names than payloads (only 1 name for 2 payloads)
-    let short_names = b"single.sod\0";
+    // Fewer names than payloads (the title and 1 name for 2 payloads)
+    let short_names = b"Title\0single.sod\0";
     let data = build_res_with_name_table(short_names);
     let archive = parse_res(&data).expect("short name table should parse");
     assert_eq!(archive.entries.len(), 2);
@@ -350,10 +359,10 @@ fn res_name_table_falls_back_to_index_names() {
     // Fewer names than payloads, with payload bytes verified: the remainder falls back to
     // {:04X}.BIN
     // N = 4 offsets (ofs[0..3]) -> 2 payloads.
-    // Name table only contains 1 name "FIRST.SOD\0" (10 bytes).
-    // ofs0 = 20, ofs1 = 30 (name table end), ofs2 = 34 (payload 0), ofs3 = 38 (payload 1)
-    let mut data2 = res_header(&[20, 30, 34, 38]);
-    data2.extend_from_slice(b"FIRST.SOD\0");
+    // Name table has the title and 1 name "Title\0FIRST.SOD\0" (16 bytes).
+    // ofs0 = 20, ofs1 = 36 (name table end), ofs2 = 40 (payload 0), ofs3 = 44 (payload 1)
+    let mut data2 = res_header(&[20, 36, 40, 44]);
+    data2.extend_from_slice(b"Title\0FIRST.SOD\0");
     data2.extend_from_slice(&[1, 2, 3, 4]);
     data2.extend_from_slice(&[5, 6, 7, 8]);
 
@@ -373,9 +382,9 @@ fn res_name_table_falls_back_to_index_names() {
 fn res_name_table_trims_and_normalizes_names() {
     // Whitespace in names: names with leading/trailing spaces must be trimmed
     // N = 3 offsets (ofs[0], ofs[1], ofs[2]) -> ofs[0] = 16
-    // Name table: "  TRIMMED.SOD  \0" (16 bytes), payload: 8 bytes
-    let mut data = res_header(&[16, 16 + 16, 16 + 16 + 8]);
-    data.extend_from_slice(b"  TRIMMED.SOD  \0");
+    // Name table: "t\0  TRIMMED.SOD  \0" (18 bytes, title first), payload: 8 bytes
+    let mut data = res_header(&[16, 16 + 18, 16 + 18 + 8]);
+    data.extend_from_slice(b"t\0  TRIMMED.SOD  \0");
     let payload = [0x42u8; 8];
     data.extend_from_slice(&payload);
 
@@ -388,7 +397,7 @@ fn res_name_table_trims_and_normalizes_names() {
     assert_eq!(archive.get_bytes("trimmed.sod"), Some(payload.as_slice()));
 
     // Names with leading/trailing spaces -> trimmed and normalized (two payloads)
-    let padded_names = b"  plane.sod  \0  prop.sod \0";
+    let padded_names = b"Title\0  plane.sod  \0  prop.sod \0";
     let data = build_res_with_name_table(padded_names);
     let archive = parse_res(&data).expect("padded names should parse");
     assert!(archive.get("PLANE.SOD").is_some());
@@ -396,14 +405,14 @@ fn res_name_table_trims_and_normalizes_names() {
     assert!(archive.get("plane.sod").is_some());
 
     // Unterminated name (no trailing null)
-    let unterminated_names = b"plane.sod\0prop.sod";
+    let unterminated_names = b"Title\0plane.sod\0prop.sod";
     let data = build_res_with_name_table(unterminated_names);
     let archive = parse_res(&data).expect("unterminated name should parse");
     assert!(archive.get("PLANE.SOD").is_some());
     assert!(archive.get("PROP.SOD").is_some());
 
     // Consecutive nulls (empty entries)
-    let null_padded = b"\0\0PLANE.SOD\0\0\0PROP.SOD\0\0";
+    let null_padded = b"Title\0\0\0PLANE.SOD\0\0\0PROP.SOD\0\0";
     let data = build_res_with_name_table(null_padded);
     let archive = parse_res(&data).expect("null padded name table should parse");
     assert!(archive.get("PLANE.SOD").is_some());
@@ -411,11 +420,45 @@ fn res_name_table_trims_and_normalizes_names() {
 }
 
 #[test]
+fn res_name_table_string_zero_is_the_category_title() {
+    // Table "Title\0A\0B" over two payloads: A names payload 0, B names payload 1.
+    let data = build_res_with_name_table(b"Title\0A\0B");
+    let archive = parse_res(&data).expect("parse res with a category title");
+
+    assert_eq!(archive.entries.len(), 2);
+    assert_eq!(
+        archive.get_bytes("A"),
+        Some([0x11u8; 8].as_slice()),
+        "payload 0 is named by string 1"
+    );
+    assert_eq!(
+        archive.get_bytes("B"),
+        Some([0x22u8; 8].as_slice()),
+        "payload 1 is named by string 2"
+    );
+    assert!(archive.get("TITLE").is_none(), "string 0 names no payload");
+}
+
+#[test]
+fn res_name_table_shorter_than_payloads_falls_back_for_the_tail() {
+    // "Title\0A" has two strings for two payloads: A names payload 0, payload 1 falls back.
+    let data = build_res_with_name_table(b"Title\0A");
+    let archive = parse_res(&data).expect("parse res with a short name table");
+
+    assert_eq!(archive.get_bytes("A"), Some([0x11u8; 8].as_slice()));
+    assert_eq!(
+        archive.get_bytes("0001.BIN"),
+        Some([0x22u8; 8].as_slice()),
+        "a payload with no string keeps its positional fallback name"
+    );
+}
+
+#[test]
 fn res_multi_entry_roundtrip_16_entries_is_bit_exact() {
     let mut rng = SimpleRng::new(0x1992_1018);
 
-    // 16 entries with widely varying sizes
-    let names = [
+    // 16 entries with widely varying sizes, under a category title
+    let assets = [
         "PLANE.SOD",
         "PROP.SOD",
         "BUILDING.SOD",
@@ -433,12 +476,14 @@ fn res_multi_entry_roundtrip_16_entries_is_bit_exact() {
         "SCENE.FLM",
         "CONFIG.CFG",
     ];
+    let mut names = vec!["Test Props"];
+    names.extend(assets);
 
     let sizes = [
         0, 1, 7, 16, 64, 128, 255, 512, 1024, 2048, 4096, 8192, 12345, 16384, 32768, 65536,
     ];
 
-    let num_entries = names.len();
+    let num_entries = assets.len();
     assert_eq!(num_entries, 16);
     assert_eq!(sizes.len(), 16);
 
@@ -457,7 +502,7 @@ fn res_multi_entry_roundtrip_16_entries_is_bit_exact() {
     assert_eq!(archive_detected.entries.len(), 16);
 
     // Verify 100% bit-exact payload match and metadata across all 16 entries
-    for (i, name) in names.iter().enumerate() {
+    for (i, name) in assets.iter().enumerate() {
         let expected_payload = &payloads[i];
         let expected_offset = offsets[i + 1];
 
@@ -488,7 +533,8 @@ fn res_large_container_roundtrip_50_entries() {
     let mut rng = SimpleRng::new(0x50_50_50_50);
 
     let count = 50;
-    let mut names = Vec::with_capacity(count);
+    let mut names = Vec::with_capacity(count + 1);
+    names.push("Test Assets".to_string());
     let mut payloads = Vec::with_capacity(count);
 
     for i in 0..count {
@@ -502,7 +548,7 @@ fn res_large_container_roundtrip_50_entries() {
     let archive = parse_res(&container).expect("parse_res 50 entries");
     assert_eq!(archive.entries.len(), count);
 
-    for (i, name) in names.iter().enumerate() {
+    for (i, name) in names.iter().skip(1).enumerate() {
         let entry = archive.get(name).expect("entry must exist");
         assert_eq!(&entry.data, &payloads[i]);
         assert_eq!(entry.source_offset, offsets[i + 1]);
@@ -512,11 +558,11 @@ fn res_large_container_roundtrip_50_entries() {
 #[test]
 fn res_trailing_padding_is_ignored() {
     let ofs0: u32 = 16;
-    let ofs1: u32 = 16 + 6; // name table "A.DAT\0"
+    let ofs1: u32 = 16 + 12; // name table "Title\0A.DAT\0"
     let ofs2: u32 = ofs1 + 4; // payload 4 bytes
     let mut data = res_header(&[ofs0, ofs1, ofs2]);
 
-    data.extend_from_slice(b"A.DAT\0");
+    data.extend_from_slice(b"Title\0A.DAT\0");
     data.extend_from_slice(&[0x11, 0x22, 0x33, 0x44]);
 
     // Add 128 bytes of arbitrary trailing padding (e.g. sector alignment on disk)
@@ -534,13 +580,13 @@ fn res_trailing_padding_is_ignored() {
 fn res_zero_length_payloads_are_valid_entries() {
     // Zero-length payload in the middle: 3 payloads of 10 bytes, 0 bytes, 10 bytes
     let ofs0: u32 = 24; // N = 5 offsets
-    let ofs1: u32 = 24 + 18; // name table: "A.DAT\0B.DAT\0C.DAT\0" (18 bytes)
+    let ofs1: u32 = 24 + 24; // name table: "Title\0A.DAT\0B.DAT\0C.DAT\0" (24 bytes)
     let ofs2: u32 = ofs1 + 10; // A.DAT (10 bytes)
     let ofs3: u32 = ofs2; // B.DAT (0 bytes: ofs3 == ofs2)
     let ofs4: u32 = ofs3 + 10; // C.DAT (10 bytes)
     let mut data = res_header(&[ofs0, ofs1, ofs2, ofs3, ofs4]);
 
-    data.extend_from_slice(b"A.DAT\0B.DAT\0C.DAT\0");
+    data.extend_from_slice(b"Title\0A.DAT\0B.DAT\0C.DAT\0");
     let p_a = [0xAAu8; 10];
     let p_c = [0xCCu8; 10];
     data.extend_from_slice(&p_a);
@@ -560,9 +606,9 @@ fn res_zero_length_payloads_are_valid_entries() {
 
     // Every named payload has zero length (3 payloads, all offsets equal)
     let ofs0: u32 = 24; // N = 5 offsets
-    let ofs1: u32 = 24 + 18; // name table: "A.DAT\0B.DAT\0C.DAT\0" (18 bytes)
+    let ofs1: u32 = 24 + 24; // name table: "Title\0A.DAT\0B.DAT\0C.DAT\0" (24 bytes)
     let mut data = res_header(&[ofs0, ofs1, ofs1, ofs1, ofs1]);
-    data.extend_from_slice(b"A.DAT\0B.DAT\0C.DAT\0");
+    data.extend_from_slice(b"Title\0A.DAT\0B.DAT\0C.DAT\0");
 
     let archive = parse_res(&data).expect("parse res with all 0-byte payloads");
     assert_eq!(archive.entries.len(), 3);
@@ -1301,7 +1347,7 @@ fn res_lookup_is_case_insensitive_and_exact_otherwise() {
     // Invariant [I8] Case-Insensitivity Oracle over mixed-case stored names
     let mut rng = SimpleRng::new(0x2026_0417);
 
-    let names = [
+    let assets = [
         "Fokker.Sod",
         "plane.SOD",
         "prOP.soD",
@@ -1313,8 +1359,10 @@ fn res_lookup_is_case_insensitive_and_exact_otherwise() {
         "PILOT.sod",
         "cloud.SOD",
     ];
+    let mut names = vec!["Test Props"];
+    names.extend(assets);
 
-    let payloads: Vec<Vec<u8>> = (0..names.len())
+    let payloads: Vec<Vec<u8>> = (0..assets.len())
         .map(|i| rng.next_bytes(32 + i * 16))
         .collect();
     let (container, _) = build_res_container(&names, &payloads);
@@ -1322,7 +1370,7 @@ fn res_lookup_is_case_insensitive_and_exact_otherwise() {
     let archive = parse_res(&container).expect("parse_res");
 
     // Generate 30 randomized case permutations per entry name
-    for (i, name) in names.iter().enumerate() {
+    for (i, name) in assets.iter().enumerate() {
         let expected_payload = &payloads[i];
 
         for seed in 0..30u64 {
@@ -1365,15 +1413,17 @@ fn res_lookup_is_case_insensitive_and_exact_otherwise() {
     // 100 permutations per name, and stems / other extensions must not match
     let mut rng = SimpleRng::new(0xABCD_1234);
 
-    let names = ["FOKKER.SOD", "TEST.BIN", "CHOREO.FLM"];
+    let assets = ["FOKKER.SOD", "TEST.BIN", "CHOREO.FLM"];
+    let mut names = vec!["Test Props"];
+    names.extend(assets);
     let payloads: Vec<Vec<u8>> = std::iter::repeat_with(|| rng.next_bytes(64))
-        .take(names.len())
+        .take(assets.len())
         .collect();
     let (container, _) = build_res_container(&names, &payloads);
 
     let archive = parse_res(&container).expect("parse_res");
 
-    for (i, name) in names.iter().enumerate() {
+    for (i, name) in assets.iter().enumerate() {
         for seed in 0..100u64 {
             let perm = permute_casing(name, seed.wrapping_mul(0x6A09_E667_F3BC_C908));
             assert!(
@@ -1508,11 +1558,10 @@ fn res_regions_keeps_region_zero() {
 
     assert_eq!(split.index, data[2]);
     assert_eq!(split.regions.len(), entries + 1);
-    // ofs[0] = 20 and ofs[1] = 40: region 0 is the name table.
-    assert_eq!(split.regions[0], &data[20..40]);
-    assert!(split.regions[0].starts_with(b"PLANE.SOD "));
-    assert_eq!(split.regions[1], &data[40..56]);
-    assert_eq!(split.regions[2], &data[56..72]);
+    // ofs[0] = 20 and ofs[1] = 45: region 0 is the name table, its title string first.
+    assert_eq!(split.regions[0], &b"TEST\0PLANE.SOD\0PROP.SOD\0\0"[..]);
+    assert_eq!(split.regions[1], &data[45..61]);
+    assert_eq!(split.regions[2], &data[61..77]);
 }
 
 #[test]
@@ -1580,9 +1629,11 @@ fn parse_all_unchanged_on_fixture() {
 
 // .RES: name strings and diagnostic labels (`research/formats/res.md` § 3.1; #1193)
 
-/// A prop archive at `index` whose name table is `names` and whose payloads are one region each.
-fn prop_archive(index: u8, names: &[&str], payloads: usize) -> Vec<u8> {
-    let bodies: Vec<Vec<u8>> = (0..payloads).map(|i| vec![i as u8; 4]).collect();
+/// A prop archive at `index` whose name table (title first) is `names`, one payload each.
+fn prop_archive(index: u8, names: &[&str]) -> Vec<u8> {
+    let bodies: Vec<Vec<u8>> = (0..names.len().saturating_sub(1))
+        .map(|i| vec![i as u8; 4])
+        .collect();
     let (mut data, _) = build_res_container(names, &bodies);
     if let Some(byte) = data.get_mut(2) {
         *byte = index;
@@ -1597,7 +1648,7 @@ fn res_names_keep_the_category_title_and_number_regions_from_it() {
 
     // String 0 is the category title and string N names region N; region 3 is shape 0x7F04.
     let names = ["Planes", "Hang Glider", "Pitts Special", "Fokker DR.1"];
-    let data = prop_archive(0x7F, &names, names.len());
+    let data = prop_archive(0x7F, &names);
     let regions = res_regions(&data).expect("synthetic prop archive splits");
     assert_eq!(res_names(&regions), names);
 
@@ -1617,7 +1668,7 @@ fn label_lines_name_scenery_by_archive_and_item_only() {
     use stunt_core::vfs::{res_names, res_regions};
 
     // A scenery archive (index 0x03) has no name table: its ids are labelled `SCENERY2 #N` only.
-    let data = prop_archive(0x03, &["unused"], 1);
+    let data = prop_archive(0x03, &["unused"]);
     let regions = res_regions(&data).expect("archive splits");
     assert!(
         ShapeNames::from_regions(std::slice::from_ref(&regions))
