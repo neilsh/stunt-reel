@@ -6,7 +6,7 @@ description: "Use when creating, removing or reaping a stunt-reel worktree, runn
 # Managing worktrees
 
 Game files and captures live outside every checkout, in one shared data root; a worktree only reads them.
-Machine setup is in [`docs/harness-setup.md`](../../../docs/harness-setup.md), writer modes and fixing another worktree's branch in [`docs/harness.md`](../../../docs/harness.md#fixing-a-branch-another-worktree-holds).
+Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer modes: [`docs/harness.md`](../../../docs/harness.md#policy-any-agent); fixing another worktree's branch: [`docs/howto/fix-a-branch-another-worktree-holds.md`](../../../docs/howto/fix-a-branch-another-worktree-holds.md).
 
 ## Steps
 
