@@ -26,19 +26,22 @@ use stunt_core::scene::{FilmScene, SceneFrame};
 
 use crate::camera::{CameraController, CameraGpuResources};
 use crate::palette::PaletteLut;
-use crate::pipeline::RenderPipelines;
+use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
 use crate::scene_renderer::SceneRenderer;
 
 mod adapter;
 mod credits;
+mod labels;
 mod offscreen;
 mod readback;
 mod surface;
 
 pub use adapter::AdapterIdentity;
 
+use crate::labels::view_rows;
 use adapter::{acquire, create_instance, offscreen_adapter, open_device};
 use credits::paint_credits;
+use labels::LabelPass;
 use offscreen::OffscreenTarget;
 use surface::SurfaceTarget;
 
@@ -180,6 +183,11 @@ pub struct RenderOptions {
     pub look: Look,
     /// The finish the modern look adds; ignored by every other look.
     pub effects: ModernEffects,
+    /// Whether the diagnostic look labels each object with its name and archive item.
+    ///
+    /// Needs the scene's font ([`FilmScene::with_font`]) and is ignored by every other look,
+    /// whose pages are byte-identical with it on or off. Off by default.
+    pub labels: bool,
 }
 
 impl Default for RenderOptions {
@@ -189,6 +197,7 @@ impl Default for RenderOptions {
             software_only: false,
             look: Look::Mode13h,
             effects: ModernEffects::default(),
+            labels: false,
         }
     }
 }
@@ -396,6 +405,8 @@ pub struct Renderer {
     destination: Destination,
     /// The scene's credits font; without one, credits are not drawn.
     font: Option<PFont>,
+    /// The diagnostic look's labels, when asked for and the scene has a font.
+    labels: Option<LabelPass>,
 }
 
 impl fmt::Debug for Renderer {
@@ -438,7 +449,20 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             options.look,
         );
-        let scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let rows = view_rows(target.size.height, target.viewport_rows);
+        let labels = LabelPass::open(
+            &device,
+            COLOR_FORMAT,
+            Some(PLANE_FORMAT),
+            &camera_resources,
+            scene,
+            options,
+            rows,
+        );
+        if let Some(labels) = &labels {
+            scene_pass.enable_labels(scene, labels.rows);
+        }
         let destination =
             Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink)));
         Ok(Self {
@@ -452,6 +476,7 @@ impl Renderer {
             clear_palette_index: options.clear_palette_index,
             destination,
             font: scene.font().cloned(),
+            labels,
         })
     }
 
@@ -492,7 +517,19 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             options.look,
         );
-        let scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let labels = LabelPass::open(
+            &device,
+            surface_target.config.format,
+            None,
+            &camera_resources,
+            scene,
+            options,
+            view_rows(1, None),
+        );
+        if let Some(labels) = &labels {
+            scene_pass.enable_labels(scene, labels.rows);
+        }
         Ok(Self {
             adapter: AdapterIdentity::of(&adapter),
             device,
@@ -505,6 +542,7 @@ impl Renderer {
             destination: Destination::Surface(Box::new(surface_target)),
             // Credits are drawn on offscreen pages only; the window shows the scene alone.
             font: None,
+            labels,
         })
     }
 
@@ -606,6 +644,7 @@ impl Renderer {
             clear_palette_index,
             destination,
             font,
+            labels,
         } = self;
         let Destination::Offscreen(target) = destination else {
             return Ok(());
@@ -626,6 +665,9 @@ impl Renderer {
             camera.or(squeezed.as_ref()),
         );
         camera_resources.upload_view(queue, target.view_rect());
+        if let Some(labels) = labels {
+            labels.upload(queue, scene_pass.label_candidates());
+        }
 
         let (r, g, b) = palette_lut.rgb_float(*clear_palette_index);
         let clear_color = wgpu::Color {
@@ -653,7 +695,12 @@ impl Renderer {
             queue,
             clear_color,
             *clear_palette_index,
-            |rpass| scene_pass.draw(rpass, pipelines, camera_resources, palette_lut),
+            |rpass| {
+                scene_pass.draw(rpass, pipelines, camera_resources, palette_lut);
+                if let Some(labels) = labels {
+                    labels.draw(rpass, camera_resources);
+                }
+            },
             credits,
         )
     }
@@ -670,6 +717,7 @@ impl Renderer {
             clear_palette_index,
             destination,
             font: _,
+            labels,
         } = self;
         let Destination::Surface(target) = destination else {
             return;
@@ -775,6 +823,10 @@ impl Renderer {
             camera_resources.upload_view(queue, [vp_x, vp_y, vp_w, vp_h]);
             rpass.set_scissor_rect(sc_x, sc_y, sc_w, sc_h);
             scene_pass.draw(&mut rpass, pipelines, camera_resources, palette_lut);
+            if let Some(labels) = labels {
+                labels.upload(queue, scene_pass.label_candidates());
+                labels.draw(&mut rpass, camera_resources);
+            }
 
             // Letterbox bars, painted black last.
             rpass.set_viewport(0.0, 0.0, win_w, win_h, 0.0, 1.0);

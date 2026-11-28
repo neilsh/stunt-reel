@@ -1577,3 +1577,66 @@ fn parse_all_unchanged_on_fixture() {
     assert_eq!(model.data.len(), 76);
     assert_eq!(all_chunks(&data).unwrap(), vec![(0x0001, &data[8..])]);
 }
+
+// .RES: name strings and diagnostic labels (`research/formats/res.md` § 3.1; #1193)
+
+/// A prop archive at `index` whose name table is `names` and whose payloads are one region each.
+fn prop_archive(index: u8, names: &[&str], payloads: usize) -> Vec<u8> {
+    let bodies: Vec<Vec<u8>> = (0..payloads).map(|i| vec![i as u8; 4]).collect();
+    let (mut data, _) = build_res_container(names, &bodies);
+    if let Some(byte) = data.get_mut(2) {
+        *byte = index;
+    }
+    data
+}
+
+#[test]
+fn res_names_keep_the_category_title_and_number_regions_from_it() {
+    use stunt_core::scene::{ShapeNames, label_lines};
+    use stunt_core::vfs::{res_names, res_regions};
+
+    // String 0 is the category title and string N names region N; region 3 is shape 0x7F04.
+    let names = ["Planes", "Hang Glider", "Pitts Special", "Fokker DR.1"];
+    let data = prop_archive(0x7F, &names, names.len());
+    let regions = res_regions(&data).expect("synthetic prop archive splits");
+    assert_eq!(res_names(&regions), names);
+
+    let shape_names = ShapeNames::from_regions(&[regions]);
+    assert_eq!(shape_names.name(0x7F04), Some("FOKKER DR.1"));
+    assert_eq!(shape_names.name(0x7F02), Some("HANG GLIDER"));
+    assert_eq!(shape_names.name(0x7F01), None, "string 0 is the title");
+    assert_eq!(
+        label_lines(0x7F04, &shape_names),
+        (Some("FOKKER DR.1".to_string()), "PLANES #3".to_string())
+    );
+}
+
+#[test]
+fn label_lines_name_scenery_by_archive_and_item_only() {
+    use stunt_core::scene::{ShapeNames, label_lines};
+    use stunt_core::vfs::{res_names, res_regions};
+
+    // A scenery archive (index 0x03) has no name table: its ids are labelled `SCENERY2 #N` only.
+    let data = prop_archive(0x03, &["unused"], 1);
+    let regions = res_regions(&data).expect("archive splits");
+    assert!(
+        ShapeNames::from_regions(std::slice::from_ref(&regions))
+            .name(0x039E)
+            .is_none()
+    );
+    assert_eq!(res_names(&regions), ["unused"]);
+    assert_eq!(
+        label_lines(0x039E, &ShapeNames::default()),
+        (None, "SCENERY2 #157".to_string())
+    );
+}
+
+#[test]
+fn label_lines_give_an_unlisted_index_its_hex_number() {
+    use stunt_core::scene::{ShapeNames, label_lines};
+
+    assert_eq!(
+        label_lines(0x2C05, &ShapeNames::default()),
+        (None, "RES 0x2C #4".to_string())
+    );
+}

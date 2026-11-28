@@ -17,6 +17,7 @@
 
 mod bank;
 mod film;
+mod labels;
 mod projection;
 mod shadow;
 mod shapes;
@@ -27,6 +28,7 @@ pub use self::film::{
     ActorDraw, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport, SpriteDraw,
     WorldStats,
 };
+pub use self::labels::{ShapeNames, label_lines};
 pub use self::projection::ViewCamera;
 pub use self::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes, decode_res_shapes,

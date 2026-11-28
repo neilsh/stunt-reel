@@ -111,35 +111,10 @@ pub fn res_regions(data: &[u8]) -> Result<ResRegions<'_>, VfsError> {
     Ok(ResRegions { index, regions })
 }
 
-/// Unpacks a `.RES` container archive into an in-memory [`VfsArchive`].
+/// The null-separated ASCII strings of a name table, or none when the table is not ASCII.
 ///
-/// Layout: `research/formats/res.ksy` (`[FMT-RES-HEADER]`).
-///
-/// # Parser policy
-/// - Only `ofs[0]` and the offset table are trusted, as checked by [`res_regions`]; `item_count`
-///   is ignored (`res_index` is not used here).
-/// - Region 0 is the null-separated ASCII name table; entry $i$ is region $i + 1$.
-/// - Names are trimmed and upper-cased. An entry with no name, an empty one, or any non-ASCII
-///   name table gets `format!("{i:04X}.BIN")`.
-///
-/// # Errors
-/// - [`VfsError::UnexpectedEof`] if `data` is shorter than 8 bytes, `ofs[0]` or any table
-///   offset points past the end of `data`, or the offset table is cut short.
-/// - [`VfsError::InvalidMagic`] if `data` does not begin with `b"RS"`.
-/// - [`VfsError::InvalidOffsetTable`] if `ofs[0]` is below 8 or not 4-byte aligned, the
-///   offsets are not non-decreasing, or a payload starts past `u32::MAX`.
-pub fn parse_res(data: &[u8]) -> Result<VfsArchive, VfsError> {
-    let split = res_regions(data)?;
-    // Region 0 is the name table; each later region is one payload. Regions are contiguous
-    // from ofs[0], which the split has already checked.
-    let Some((&name_slice, payloads)) = split.regions.split_first() else {
-        return Ok(VfsArchive::new(ArchiveFormat::Res));
-    };
-    let mut start = offset_add(
-        ByteReader::at(data, 4).read_u32_le()? as usize,
-        name_slice.len(),
-    )?;
-
+/// Region 0 of a prop archive is the table; string `N` names region `N` (`research/formats/res.md` § 3.1).
+fn name_strings(name_slice: &[u8]) -> Vec<String> {
     let mut names = Vec::new();
     let mut current_name = Vec::new();
     let mut has_non_ascii = false;
@@ -173,6 +148,80 @@ pub fn parse_res(data: &[u8]) -> Result<VfsArchive, VfsError> {
     if has_non_ascii {
         names.clear();
     }
+    names
+}
+
+/// The name strings of a split `.RES` container, string 0 (the category title) included.
+///
+/// String `N` names region `N`, so a shape id `(index << 8) | (N + 1)` is named by `names[N]`.
+/// An archive with no name table (a scenery archive) gives an empty list.
+#[must_use]
+pub fn res_names(regions: &ResRegions<'_>) -> Vec<String> {
+    regions
+        .regions
+        .first()
+        .map_or_else(Vec::new, |name_slice| name_strings(name_slice))
+}
+
+/// The retail file stem of a `.RES` index (`research/formats/res.md` § 3.3), or `None` for an index it does not list.
+#[must_use]
+pub fn res_archive_stem(index: u8) -> Option<&'static str> {
+    Some(match index {
+        0x01 => "GAME",
+        0x02 => "SCENERY1",
+        0x03 => "SCENERY2",
+        0x04 => "SCENERY3",
+        0x05 => "SCENERY4",
+        0x06 => "SCENERY5",
+        0x07 => "SCENERY6",
+        0x1F => "FASTSPR",
+        0x3A => "PRODTOOL",
+        0x3B => "ACTORS",
+        0x3C => "LETTERS",
+        0x3D => "MARKERS",
+        0x3E => "MILITARY",
+        0x3F => "MISCELLA",
+        0x40 => "STRUCTUR",
+        0x41 => "VEHICLES",
+        0x7F => "PLANES",
+        0x80 => "SPRITES",
+        0x81 => "ANIMS",
+        0x90 => "SCENES",
+        0xBF => "DIALOG",
+        _ => return None,
+    })
+}
+
+/// Unpacks a `.RES` container archive into an in-memory [`VfsArchive`].
+///
+/// Layout: `research/formats/res.ksy` (`[FMT-RES-HEADER]`).
+///
+/// # Parser policy
+/// - Only `ofs[0]` and the offset table are trusted, as checked by [`res_regions`]; `item_count`
+///   is ignored (`res_index` is not used here).
+/// - Region 0 is the null-separated ASCII name table; entry $i$ is region $i + 1$.
+/// - Names are trimmed and upper-cased. An entry with no name, an empty one, or any non-ASCII
+///   name table gets `format!("{i:04X}.BIN")`.
+///
+/// # Errors
+/// - [`VfsError::UnexpectedEof`] if `data` is shorter than 8 bytes, `ofs[0]` or any table
+///   offset points past the end of `data`, or the offset table is cut short.
+/// - [`VfsError::InvalidMagic`] if `data` does not begin with `b"RS"`.
+/// - [`VfsError::InvalidOffsetTable`] if `ofs[0]` is below 8 or not 4-byte aligned, the
+///   offsets are not non-decreasing, or a payload starts past `u32::MAX`.
+pub fn parse_res(data: &[u8]) -> Result<VfsArchive, VfsError> {
+    let split = res_regions(data)?;
+    // Region 0 is the name table; each later region is one payload. Regions are contiguous
+    // from ofs[0], which the split has already checked.
+    let Some((&name_slice, payloads)) = split.regions.split_first() else {
+        return Ok(VfsArchive::new(ArchiveFormat::Res));
+    };
+    let mut start = offset_add(
+        ByteReader::at(data, 4).read_u32_le()? as usize,
+        name_slice.len(),
+    )?;
+
+    let names = name_strings(name_slice);
 
     let mut archive = VfsArchive::new(ArchiveFormat::Res);
 

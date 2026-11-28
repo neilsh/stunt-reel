@@ -1,8 +1,10 @@
 //! The film scene: the timeline bound to its shapes and world, and the frame it draws.
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
+use super::labels::ShapeNames;
 use crate::anchor::parse_anchor_table;
 use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
 use crate::contracts::{
@@ -206,6 +208,10 @@ pub struct FilmScene {
     origin_shape: Option<u16>,
     /// `PFONT.BIN`, read from the corpus beside the film, for the credits overlay.
     font: Option<PFont>,
+    /// Names of the prop shapes, for the diagnostic look's labels; empty unless given.
+    shape_names: ShapeNames,
+    /// Extents of the world's placed shapes that [`Self::drawn_only`] dropped, for the labels.
+    placed_extents: HashMap<u16, ShapeExtent>,
     /// Frames of the shapes' sprites, by resource id.
     images: HashMap<u16, SpriteImage>,
     /// The actors' shape streams, to decode again under each actor's light.
@@ -230,6 +236,8 @@ impl FilmScene {
             facing: Vec::new(),
             origin_shape: None,
             font: None,
+            shape_names: ShapeNames::default(),
+            placed_extents: HashMap::new(),
             images: HashMap::new(),
             relit: RelitShapes::default(),
             world_build: Duration::ZERO,
@@ -308,6 +316,19 @@ impl FilmScene {
     #[must_use]
     pub fn font(&self) -> Option<&PFont> {
         self.font.as_ref()
+    }
+
+    /// Names the shapes for the diagnostic look's labels; without them labels read `ARCHIVE #N`.
+    #[must_use]
+    pub fn with_shape_names(mut self, names: ShapeNames) -> Self {
+        self.shape_names = names;
+        self
+    }
+
+    /// The shape names given to [`Self::with_shape_names`].
+    #[must_use]
+    pub fn shape_names(&self) -> &ShapeNames {
+        &self.shape_names
     }
 
     /// Builds a scene around one loose model that has no archive.
@@ -463,6 +484,17 @@ impl FilmScene {
         self.shapes.iter().map(|(id, ir)| (*id, ir))
     }
 
+    /// The extent of a shape the scene draws or its world places, for the diagnostic labels.
+    ///
+    /// Survives [`Self::drawn_only`] for the world's placed shapes, whose geometry it drops.
+    #[must_use]
+    pub fn shape_extent(&self, shape_id: u16) -> Option<ShapeExtent> {
+        self.shapes
+            .get(&shape_id)
+            .and_then(SodModelIr::extent)
+            .or_else(|| self.placed_extents.get(&shape_id).copied())
+    }
+
     /// The scene less every shape [`Self::frame`] can never draw. Kept are any slice's actor
     /// shapes, the world's view-facing props whatever their gates, and the origin shape;
     /// the world mesh holds its baked props' own geometry, so their shapes go.
@@ -480,6 +512,19 @@ impl FilmScene {
             .flat_map(|w| &w.view_facing)
             .map(|prop| prop.shape);
         let drawn: HashSet<u16> = actors.chain(props).chain(self.origin_shape).collect();
+        let placed = self
+            .world
+            .iter()
+            .flat_map(|w| &w.placements.records)
+            .filter(|record| record.drawn)
+            .map(|record| record.shape);
+        for shape in placed {
+            if let Entry::Vacant(slot) = self.placed_extents.entry(shape)
+                && let Some(extent) = self.shapes.get(&shape).and_then(SodModelIr::extent)
+            {
+                slot.insert(extent);
+            }
+        }
         self.shapes.retain(|id, _| drawn.contains(id));
         self.index_facing();
         self
