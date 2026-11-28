@@ -14,11 +14,10 @@ use crate::renderer::{MODE13H_HEIGHT, MODE13H_WIDTH};
 
 /// Width of the label image, in view pixels: the Mode 13h raster (a test pins it).
 const VIEW_W: i32 = 320;
-/// Height of the label image, in view pixels.
+/// Height of the Mode 13h raster; the label image has this many rows or fewer ([`view_rows`]).
 const VIEW_H: i32 = 200;
-/// Half the image's size, the scale from normalised device coordinates to view pixels.
+/// Half the image's width, the scale from normalised device coordinates to view pixels.
 const HALF_W: f32 = 160.0;
-const HALF_H: f32 = 100.0;
 
 /// An object smaller than this on screen, in view pixels across, gets no label.
 pub(crate) const MIN_DIAMETER: f32 = 12.0;
@@ -30,6 +29,20 @@ const GLYPH_H: i32 = 8;
 const LINE_PITCH: i32 = GLYPH_H + 1;
 /// Free pixels kept between two labels.
 const MARGIN: i32 = 1;
+
+/// Rows of the label image for a page `page_height` rows tall whose scene fills its top
+/// `viewport_rows` (all of them when `None`): the view's rows in Mode 13h pixels, as
+/// `paint_credits` takes them (`rows * 200 / page_height`), at least one.
+pub(crate) fn view_rows(page_height: u32, viewport_rows: Option<u32>) -> u32 {
+    let page_height = page_height.max(1);
+    let rows = viewport_rows.unwrap_or(page_height).min(page_height);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the quotient is at most 200, whatever the page height"
+    )]
+    let scaled = (u64::from(rows) * 200 / u64::from(page_height)) as u32;
+    scaled.max(1)
+}
 
 /// An object that may be labelled: its bounding sphere projected into the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +61,8 @@ impl Candidate {
     /// Projects the sphere of `radius` metres about `centre` (world metres) through
     /// `rotation_proj`, the camera uniform's eye-relative matrix, seen from `eye`.
     ///
+    /// The view is 320 pixels wide and `rows` tall ([`view_rows`]).
+    ///
     /// `None` when the sphere holds the eye or lies behind it, or its centre is outside the view.
     pub(crate) fn project(
         shape: u16,
@@ -56,6 +71,7 @@ impl Candidate {
         radius: f32,
         eye: Vec3,
         rotation_proj: &Mat4,
+        rows: u32,
     ) -> Option<Self> {
         let relative = centre - eye;
         if relative.length() <= radius {
@@ -65,6 +81,8 @@ impl Candidate {
         if clip.w <= 0.0 {
             return None;
         }
+        #[expect(clippy::cast_precision_loss, reason = "at most 200 rows")]
+        let half_rows = rows as f32 / 2.0;
         let (x, y) = (clip.x / clip.w, clip.y / clip.w);
         if !(-1.0..=1.0).contains(&x) || !(-1.0..=1.0).contains(&y) {
             return None;
@@ -72,10 +90,10 @@ impl Candidate {
         Some(Self {
             shape,
             actor,
-            centre: [(x + 1.0) * HALF_W, (1.0 - y) * HALF_H],
+            centre: [(x + 1.0) * HALF_W, (1.0 - y) * half_rows],
             half: [
-                radius * rotation_proj.x_axis.x.abs() / clip.w * HALF_W,
-                radius * rotation_proj.y_axis.y.abs() / clip.w * HALF_H,
+                radius * row_scale(rotation_proj, 0) / clip.w * HALF_W,
+                radius * row_scale(rotation_proj, 1) / clip.w * half_rows,
             ],
         })
     }
@@ -98,6 +116,15 @@ impl Candidate {
     }
 }
 
+/// The length of row `row` of `m`'s upper-left 3x3: the projection's scale on that screen axis.
+///
+/// `m` is the projection times the camera's rotation, which is orthonormal, so the row's length
+/// does not depend on the heading, unlike the diagonal entry.
+fn row_scale(m: &Mat4, row: usize) -> f32 {
+    let r = m.row(row);
+    Vec3::new(r.x, r.y, r.z).length()
+}
+
 /// A label's place in the view: pixels `x0..x1` by `y0..y1`, and its lines of text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PlacedLabel {
@@ -117,8 +144,8 @@ impl PlacedLabel {
             && other.y0 - MARGIN < self.y1
     }
 
-    fn inside_view(&self) -> bool {
-        self.x0 >= 0 && self.y0 >= 0 && self.x1 <= VIEW_W && self.y1 <= VIEW_H
+    fn inside_view(&self, rows: i32) -> bool {
+        self.x0 >= 0 && self.y0 >= 0 && self.x1 <= VIEW_W && self.y1 <= rows
     }
 }
 
@@ -130,16 +157,20 @@ fn text_bytes(line: &str) -> Vec<u8> {
 }
 
 /// Picks and places the labels of `candidates`: at most [`MAX_LABELS`], one per shape, none whose sphere is
-/// under [`MIN_DIAMETER`] across or taller than the view, each above its sphere, else below it,
+/// under [`MIN_DIAMETER`] across or taller than the view (`rows` tall), each above its sphere, else below it,
 /// else over it, and none overlapping another or leaving the view.
 pub(crate) fn layout(
     candidates: &[Candidate],
     font: &PFont,
     names: &ShapeNames,
+    rows: u32,
 ) -> Vec<PlacedLabel> {
+    let rows = i32::try_from(rows).unwrap_or(VIEW_H).min(VIEW_H);
+    #[expect(clippy::cast_precision_loss, reason = "at most 200 rows")]
+    let view_h = rows as f32;
     let mut ordered: Vec<&Candidate> = candidates
         .iter()
-        .filter(|c| c.diameter() >= MIN_DIAMETER && c.half[1] * 2.0 <= HALF_H * 2.0)
+        .filter(|c| c.diameter() >= MIN_DIAMETER && c.half[1] * 2.0 <= view_h)
         .collect();
     ordered.sort_by(|a, b| a.order(b));
     let mut placed: Vec<PlacedLabel> = Vec::new();
@@ -182,7 +213,7 @@ pub(crate) fn layout(
                     .map(|(text, w)| (text.clone(), x0 + (width - 1 - w) / 2))
                     .collect(),
             };
-            if label.inside_view() && placed.iter().all(|other| !label.overlaps(other)) {
+            if label.inside_view(rows) && placed.iter().all(|other| !label.overlaps(other)) {
                 placed.push(label);
                 named.push(candidate.shape);
                 break;
@@ -192,14 +223,17 @@ pub(crate) fn layout(
     placed
 }
 
-/// The labels as a 320x200 RGBA image of view pixels: white ink with a black shadow one pixel
+/// The labels as a 320-wide, `rows`-tall RGBA image of view pixels: white ink with a black shadow one pixel
 /// to its right, fully transparent elsewhere.
-pub(crate) fn rasterise(labels: &[PlacedLabel], font: &PFont) -> Vec<u8> {
-    let mut pixels = vec![0u8; MODE13H_WIDTH * MODE13H_HEIGHT * 4];
+pub(crate) fn rasterise(labels: &[PlacedLabel], font: &PFont, rows: u32) -> Vec<u8> {
+    let rows = usize::try_from(rows)
+        .unwrap_or(MODE13H_HEIGHT)
+        .min(MODE13H_HEIGHT);
+    let mut pixels = vec![0u8; MODE13H_WIDTH * rows * 4];
     let mut put = |x: i32, y: i32, rgb: u8| {
         if let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
             && x < MODE13H_WIDTH
-            && y < MODE13H_HEIGHT
+            && y < rows
             && let Some(texel) = pixels.get_mut((y * MODE13H_WIDTH + x) * 4..)
             && let Some(texel) = texel.get_mut(..4)
         {
@@ -261,7 +295,7 @@ mod tests {
         ]);
         let eye = Vec3::ZERO;
         let ahead = |z: f32, x: f32, r: f32| {
-            Candidate::project(1, false, Vec3::new(x, 0.0, z), r, eye, &proj)
+            Candidate::project(1, false, Vec3::new(x, 0.0, z), r, eye, &proj, 200)
         };
         let seen = ahead(-10.0, 0.0, 1.0).expect("ahead and in view");
         assert_eq!(seen.centre, [160.0, 100.0]);
@@ -269,6 +303,91 @@ mod tests {
         assert!(ahead(-0.5, 0.0, 1.0).is_none(), "the sphere holds the eye");
         assert!(ahead(10.0, 0.0, 1.0).is_none(), "behind the eye");
         assert!(ahead(-10.0, 30.0, 1.0).is_none(), "centre outside the view");
+    }
+
+    /// The camera looking along `heading` radians of yaw, as a projection times its rotation.
+    fn yawed(heading: f32) -> Mat4 {
+        let proj = Mat4::from_cols_array(&[
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -0.2, 0.0,
+        ]);
+        proj * Mat4::from_rotation_y(-heading)
+    }
+
+    #[test]
+    fn a_spheres_size_does_not_depend_on_the_cameras_heading() {
+        let ahead = Candidate::project(
+            1,
+            false,
+            Vec3::new(0.0, 0.0, -10.0),
+            1.0,
+            Vec3::ZERO,
+            &yawed(0.0),
+            200,
+        )
+        .expect("ahead");
+        for degrees in [45.0f32, 90.0, 180.0, -90.0] {
+            let heading = degrees.to_radians();
+            // The same sphere, ten metres along the heading.
+            let centre = Vec3::new(-10.0 * heading.sin(), 0.0, -10.0 * heading.cos());
+            let seen = Candidate::project(1, false, centre, 1.0, Vec3::ZERO, &yawed(heading), 200)
+                .expect("in view");
+            for axis in 0..2 {
+                assert!(
+                    (seen.half[axis] - ahead.half[axis]).abs() < 1e-3,
+                    "{degrees} degrees: {:?} vs {:?}",
+                    seen.half,
+                    ahead.half
+                );
+                assert!((seen.centre[axis] - ahead.centre[axis]).abs() < 1e-3);
+            }
+        }
+    }
+
+    #[test]
+    fn the_view_rows_are_the_scene_rows_in_mode13h_pixels() {
+        assert_eq!(view_rows(240, None), 200);
+        assert_eq!(view_rows(200, Some(185)), 185);
+        assert_eq!(view_rows(240, Some(185)), 154);
+        assert_eq!(view_rows(240, Some(999)), 200);
+        assert_eq!(view_rows(1, None), 200);
+    }
+
+    #[test]
+    fn labels_stay_inside_a_short_view_and_the_image_has_its_rows() {
+        let names = ShapeNames::default();
+        // A sphere low in a 154-row view: its label cannot go below, so it goes above.
+        let placed = layout(
+            &[at(0x0302, false, 160.0, 140.0, 20.0)],
+            &font(),
+            &names,
+            154,
+        );
+        assert_eq!(placed.len(), 1);
+        assert!(
+            placed[0].inside_view(154) && placed[0].y1 <= 154,
+            "{:?}",
+            placed[0]
+        );
+        // A sphere taller than the short view is dropped; the full view keeps it.
+        let tall = [at(0x0302, false, 160.0, 77.0, 170.0)];
+        assert!(layout(&tall, &font(), &names, 154).is_empty());
+        assert_eq!(layout(&tall, &font(), &names, 200).len(), 1);
+        assert_eq!(rasterise(&placed, &font(), 154).len(), 320 * 154 * 4);
+        let projected = Candidate::project(
+            1,
+            false,
+            Vec3::new(0.0, 0.0, -10.0),
+            1.0,
+            Vec3::ZERO,
+            &yawed(0.0),
+            154,
+        )
+        .expect("ahead");
+        assert!(
+            (projected.centre[1] - 77.0).abs() < 1e-3,
+            "{:?}",
+            projected.centre
+        );
     }
 
     #[test]
@@ -282,6 +401,7 @@ mod tests {
             ],
             &font(),
             &names,
+            200,
         );
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].lines[0].0, "RES 0x00 #1");
@@ -301,10 +421,10 @@ mod tests {
                 )
             })
             .collect();
-        let placed = layout(&candidates, &font(), &names);
+        let placed = layout(&candidates, &font(), &names, 200);
         assert!(!placed.is_empty() && placed.len() <= MAX_LABELS);
         for (n, label) in placed.iter().enumerate() {
-            assert!(label.inside_view(), "{label:?}");
+            assert!(label.inside_view(200), "{label:?}");
             for other in &placed[n + 1..] {
                 assert!(!label.overlaps(other), "{label:?} overlaps {other:?}");
             }
@@ -321,6 +441,7 @@ mod tests {
             ],
             &font(),
             &names,
+            200,
         );
         assert_eq!(placed.len(), 1);
         assert!(placed[0].x0 > 100, "{:?}", placed[0]);
@@ -340,15 +461,20 @@ mod tests {
                 )
             })
             .collect();
-        let first = layout(&candidates, &font(), &names);
+        let first = layout(&candidates, &font(), &names, 200);
         candidates.reverse();
-        assert_eq!(layout(&candidates, &font(), &names), first);
+        assert_eq!(layout(&candidates, &font(), &names, 200), first);
     }
 
     #[test]
     fn a_label_sits_above_its_sphere_with_the_name_over_the_archive() {
         let names = ShapeNames::default();
-        let placed = layout(&[at(0x0302, false, 160.0, 100.0, 40.0)], &font(), &names);
+        let placed = layout(
+            &[at(0x0302, false, 160.0, 100.0, 40.0)],
+            &font(),
+            &names,
+            200,
+        );
         let label = &placed[0];
         assert!(label.y1 <= 100 - 20, "above the sphere: {label:?}");
         assert_eq!(label.lines.len(), 1, "scenery has one line");
@@ -376,7 +502,12 @@ mod tests {
         let data = prop_archive(0x3E, &["Military", "Bad Guy", "Boom Mike"]);
         let regions = stunt_core::vfs::res_regions(&data).expect("archive splits");
         let names = ShapeNames::from_regions(&[regions]);
-        let placed = layout(&[at(0x3E02, false, 160.0, 100.0, 40.0)], &font(), &names);
+        let placed = layout(
+            &[at(0x3E02, false, 160.0, 100.0, 40.0)],
+            &font(),
+            &names,
+            200,
+        );
         let lines: Vec<&str> = placed[0].lines.iter().map(|(t, _)| t.as_str()).collect();
         assert_eq!(lines, ["BAD GUY", "MILITARY #1"]);
         assert_eq!(placed[0].y1 - placed[0].y0, LINE_PITCH + GLYPH_H);
@@ -392,7 +523,7 @@ mod tests {
             y1: 18,
             lines: vec![("I".to_string(), 10)],
         };
-        let pixels = rasterise(&[label], &font);
+        let pixels = rasterise(&[label], &font, 200);
         let alpha = |x: usize, y: usize| pixels[(y * MODE13H_WIDTH + x) * 4 + 3];
         let texels = pixels.as_chunks::<4>().0;
         let ink = texels

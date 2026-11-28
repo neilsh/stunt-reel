@@ -71,7 +71,7 @@ Labels name the largest objects in view, in white with a black shadow: two lines
 `--game` supplies names from the game's prop `RES` files; a run with `--all`, a scenery shape (`SCENERY2 #157`) and a prop with no name string get the one `ARCHIVE #N` line.
 A label takes the film's `PFONT.BIN` (found as the credits font is, or `--font`); with none, `stuntreel` warns and draws no labels.
 At most 12 labels are drawn, one per shape on its largest object, actors first, then the larger objects; an object under 12 pixels across, one whose bounding sphere holds the eye or is taller than the view, and one whose centre is outside the view get none.
-A label sits above its object, else below, else over it, and never overlaps another.
+A label sits above its object, else below, else over it, and never overlaps another; with `--viewport-rows` it is laid out within the view's rows (`rows * 200 / height` Mode 13h rows, as the credits are), so its glyph rows stay whole.
 The size is that of the object's bounding sphere about its origin, so a label can sit high of a shape whose origin is off its middle, and an object hidden behind another is labelled regardless.
 `--no-labels` drops them (any other look refuses it); a labelled page's index, layer and shape planes still equal a Mode 13h render's, and the other looks draw no label.
 The overlay is `labels.wgsl`, drawn after the scene with an empty write mask on the plane target.

@@ -10,7 +10,6 @@ use super::{DEPTH_FORMAT, Look, MODE13H_HEIGHT, MODE13H_WIDTH, RenderOptions};
 use crate::camera::CameraGpuResources;
 use crate::labels::{Candidate, layout, rasterise};
 use crate::pipeline::label_pipeline;
-use crate::scene_renderer::SceneRenderer;
 
 /// The label image's size: the Mode 13h raster.
 #[expect(
@@ -26,6 +25,8 @@ const LABEL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub(super) struct LabelPass {
     font: PFont,
     names: ShapeNames,
+    /// Rows of the label image: the view's, in Mode 13h pixels.
+    pub(super) rows: u32,
     texture: wgpu::Texture,
     bind_group: wgpu::BindGroup,
     pipeline: wgpu::RenderPipeline,
@@ -33,23 +34,23 @@ pub(super) struct LabelPass {
 
 impl LabelPass {
     /// The pass for `scene` when `options` ask for labels in the diagnostic look and the scene
-    /// has a font, which also switches on `scene_pass`'s candidate collection; else `None`, and
-    /// nothing is built or collected.
+    /// has a font, its image `rows` Mode 13h rows tall (`crate::labels::view_rows`); else `None`,
+    /// and nothing is built.
     pub(super) fn open(
         device: &wgpu::Device,
         color_format: wgpu::TextureFormat,
         plane_format: Option<wgpu::TextureFormat>,
         camera_resources: &CameraGpuResources,
-        scene_pass: &mut SceneRenderer,
         scene: &FilmScene,
         options: RenderOptions,
+        rows: u32,
     ) -> Option<Self> {
         if !options.labels || options.look != Look::Diagnostic {
             return None;
         }
         let font = scene.font()?.clone();
-        scene_pass.enable_labels(scene);
         Some(Self::new(
+            rows,
             device,
             color_format,
             plane_format,
@@ -61,6 +62,7 @@ impl LabelPass {
 
     /// A pass drawing into targets of `color_format` and, for an offscreen page, `plane_format`.
     fn new(
+        rows: u32,
         device: &wgpu::Device,
         color_format: wgpu::TextureFormat,
         plane_format: Option<wgpu::TextureFormat>,
@@ -85,7 +87,7 @@ impl LabelPass {
             label: Some("stunt_label_texture"),
             size: wgpu::Extent3d {
                 width: IMAGE_SIZE.0,
-                height: IMAGE_SIZE.1,
+                height: rows,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -116,6 +118,7 @@ impl LabelPass {
         Self {
             font,
             names,
+            rows,
             texture,
             bind_group,
             pipeline,
@@ -124,15 +127,15 @@ impl LabelPass {
 
     /// Lays out the labels of `candidates` and uploads their image for the next draw.
     pub(super) fn upload(&self, queue: &wgpu::Queue, candidates: &[Candidate]) {
-        let placed = layout(candidates, &self.font, &self.names);
-        let pixels = rasterise(&placed, &self.font);
+        let placed = layout(candidates, &self.font, &self.names, self.rows);
+        let pixels = rasterise(&placed, &self.font, self.rows);
         queue.write_texture(
             self.texture.as_image_copy(),
             &pixels,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(IMAGE_SIZE.0 * 4),
-                rows_per_image: Some(IMAGE_SIZE.1),
+                rows_per_image: Some(self.rows),
             },
             self.texture.size(),
         );

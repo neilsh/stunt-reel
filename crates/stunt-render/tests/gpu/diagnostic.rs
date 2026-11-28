@@ -22,7 +22,8 @@ use stunt_core::contracts::{
     VisibilityCondition,
 };
 use stunt_core::font::PFont;
-use stunt_core::scene::FilmScene;
+use stunt_core::scene::{FilmScene, ShapeNames};
+use stunt_core::vfs::res_regions;
 use stunt_core::world::{GROUND_NODE, PropRun};
 use stunt_render::{
     LAYER_FIRST_ACTOR, LAYER_NONE, LAYER_PROP, LAYER_TERRAIN, Look, Offscreen, RenderOptions,
@@ -217,6 +218,11 @@ fn shadow_scene() -> FilmScene {
 
 /// [`shadow_scene`] with the triangle drawn as shape `shape_id`.
 fn triangle_scene(shape_id: u16) -> FilmScene {
+    triangle_scene_from(shape_id, [0.0, 10.0, 10.0])
+}
+
+/// [`triangle_scene`] seen from `eye`, looking at the origin.
+fn triangle_scene_from(shape_id: u16, eye: [f32; 3]) -> FilmScene {
     let at = |x: f32, z: f32| SodVertex {
         normal: [0.0, 1.0, 0.0],
         ..vertex([x, 0.0, z], [0.0, 1.0, 0.0], 45, 0)
@@ -235,7 +241,7 @@ fn triangle_scene(shape_id: u16) -> FilmScene {
         view: false,
         joint_angles_bam: Vec::new(),
     };
-    let film = film_looking_at([0.0, 10.0, 10.0], [0.0, 0.0, 0.0], vec![actor], 0x002D);
+    let film = film_looking_at(eye, [0.0, 0.0, 0.0], vec![actor], 0x002D);
     FilmScene::new(film, HashMap::from([(shape_id, ir)]), None)
 }
 
@@ -387,7 +393,11 @@ fn the_sky_is_one_flat_colour() {
 /// [`triangle_scene`] as a prop of the `MILITARY` archive, item 2, labelled `MILITARY #1`, which
 /// the synthetic font can ink (`I`, `L` and `1`); the font is attached when `font`.
 fn labelled_scene(font: bool) -> FilmScene {
-    let scene = triangle_scene(0x3E02);
+    with_font(triangle_scene(0x3E02), font)
+}
+
+/// `scene` with the synthetic font attached when `font`.
+fn with_font(scene: FilmScene, font: bool) -> FilmScene {
     if !font {
         return scene;
     }
@@ -494,5 +504,89 @@ fn the_other_looks_ignore_the_labels_option() {
             assert_eq!(off.rgba(), on.rgba(), "{look:?} changed");
             assert_same_planes(&off, &on);
         }
+    });
+}
+
+/// A `MILITARY` archive whose strings name its items: `Military`, then `Bad Guy` for item 2.
+fn military_names() -> ShapeNames {
+    let table = b"Military\0Bad Guy\0";
+    let first = 4u32 * 5;
+    let mut data = vec![b'R', b'S', 0x3E, 0];
+    for offset in [first, first + 17, first + 21, first + 25] {
+        data.extend(offset.to_le_bytes());
+    }
+    data.extend(table);
+    data.extend([0u8; 8]);
+    let regions = res_regions(&data).expect("archive splits");
+    ShapeNames::from_regions(&[regions])
+}
+
+#[test]
+fn a_mode13h_page_is_the_same_with_shape_names_and_a_font() {
+    common::gpu_test(|| {
+        let names = military_names();
+        assert_eq!(names.name(0x3E02), Some("BAD GUY"));
+        let plain = labelled_scene(false);
+        let named = labelled_scene(true).with_shape_names(names);
+        let (Some(was), Some(now)) = (
+            shoot_labels(&plain, Look::Mode13h, false),
+            shoot_labels(&named, Look::Mode13h, true),
+        ) else {
+            return;
+        };
+        assert_eq!(was.rgba(), now.rgba());
+        assert_same_planes(&was, &now);
+    });
+}
+
+#[test]
+fn a_label_shows_whichever_way_the_camera_faces() {
+    common::gpu_test(|| {
+        for eye in [[10.0, 3.0, 0.0], [-10.0, 3.0, 0.0], [7.0, 9.0, 7.0]] {
+            let scene = with_font(triangle_scene_from(0x3E02, eye), true);
+            let (Some(bare), Some(labelled)) = (
+                shoot_labels(&scene, Look::Diagnostic, false),
+                shoot_labels(&scene, Look::Diagnostic, true),
+            ) else {
+                return;
+            };
+            let changed = (0..bare.layers().len())
+                .filter(|&n| colour(&bare, n) != colour(&labelled, n))
+                .count();
+            assert!(changed > 10, "{changed} label pixels from {eye:?}");
+            assert_same_planes(&bare, &labelled);
+        }
+    });
+}
+
+#[test]
+fn a_label_stays_in_the_scene_rows_of_a_viewport() {
+    common::gpu_test(|| {
+        let scene = labelled_scene(true);
+        let shoot = |labels: bool| {
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(320, 200).with_viewport_rows(185),
+                RenderOptions {
+                    look: Look::Diagnostic,
+                    labels,
+                    ..RenderOptions::default()
+                },
+            )?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        let (Some(bare), Some(labelled)) = (shoot(false), shoot(true)) else {
+            return;
+        };
+        assert_same_planes(&bare, &labelled);
+        let width = bare.width() as usize;
+        let changed: Vec<usize> = (0..bare.layers().len())
+            .filter(|&n| colour(&bare, n) != colour(&labelled, n))
+            .collect();
+        assert!(changed.len() > 10, "{} label pixels", changed.len());
+        assert!(
+            changed.iter().all(|&n| n / width < 185),
+            "ink below the view"
+        );
     });
 }

@@ -477,10 +477,12 @@ struct LabelSource {
     extents: HashMap<u16, ShapeExtent>,
     /// Each drawn placement's shape and the position of its origin, in world metres.
     placements: Vec<(u16, [f32; 3])>,
+    /// Rows of the view the candidates are projected into (`crate::labels::view_rows`).
+    rows: u32,
 }
 
 impl LabelSource {
-    fn new(scene: &FilmScene) -> Self {
+    fn new(scene: &FilmScene, rows: u32) -> Self {
         let mut extents: HashMap<u16, ShapeExtent> = scene
             .shapes()
             .filter_map(|(id, ir)| Some((id, ir.extent()?)))
@@ -500,6 +502,7 @@ impl LabelSource {
         Self {
             extents,
             placements,
+            rows,
         }
     }
 
@@ -522,6 +525,7 @@ impl LabelSource {
             extent.radius,
             eye,
             rotation_proj,
+            self.rows,
         )
     }
 }
@@ -627,9 +631,9 @@ impl SceneRenderer {
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
-    /// on; the parity look never calls it, so it collects nothing.
-    pub(crate) fn enable_labels(&mut self, scene: &FilmScene) {
-        self.labels = Some(LabelSource::new(scene));
+    /// on, projected into a view `rows` Mode 13h rows tall; the parity look never calls it, so it collects nothing.
+    pub(crate) fn enable_labels(&mut self, scene: &FilmScene, rows: u32) {
+        self.labels = Some(LabelSource::new(scene, rows));
     }
 
     /// The label candidates of the frame last prepared: its drawn view-facing props, actors and

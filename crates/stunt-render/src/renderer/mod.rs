@@ -38,6 +38,7 @@ mod surface;
 
 pub use adapter::AdapterIdentity;
 
+use crate::labels::view_rows;
 use adapter::{acquire, create_instance, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
@@ -449,15 +450,19 @@ impl Renderer {
             options.look,
         );
         let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let rows = view_rows(target.size.height, target.viewport_rows);
         let labels = LabelPass::open(
             &device,
             COLOR_FORMAT,
             Some(PLANE_FORMAT),
             &camera_resources,
-            &mut scene_pass,
             scene,
             options,
+            rows,
         );
+        if let Some(labels) = &labels {
+            scene_pass.enable_labels(scene, labels.rows);
+        }
         let destination =
             Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink)));
         Ok(Self {
@@ -518,10 +523,13 @@ impl Renderer {
             surface_target.config.format,
             None,
             &camera_resources,
-            &mut scene_pass,
             scene,
             options,
+            view_rows(1, None),
         );
+        if let Some(labels) = &labels {
+            scene_pass.enable_labels(scene, labels.rows);
+        }
         Ok(Self {
             adapter: AdapterIdentity::of(&adapter),
             device,

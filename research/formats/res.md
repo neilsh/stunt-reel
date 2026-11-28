@@ -95,7 +95,7 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
         [ PROP RESOURCE ARCHIVE ]         [ SCENERY RESOURCE ARCHIVE ]
         ofs[0]..ofs[1] = ASCII Strings    ofs[0] points directly to SOD
         String 0 = Category Menu Title    No ASCII string table on disk
-        String N = name of region N       (item N + 1)          Synthetic names: 0000.BIN..
+        String N = name of region N          Synthetic names: 0000.BIN..
 ```
 
 #### 1. Prop Resource Archives (`res_index > 0x0F` / `idBase > 0x0F00`)
@@ -103,10 +103,12 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
 - **Name Slice (`data[ofs[0]..ofs[1]]`):** Contains a packed list of null-terminated (`0x00`) ASCII strings.
 - **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles and Vessels"`, `"Aeroplanes"`).
 - **Strings $1 \dots N_{\text{items}}$:** The human-readable catalog names for each individual 3D prop (e.g., `"Bad Guy"`, `"Boom Mike"`, `"Fokker Dr.I"`, `"Control Tower"`, `"Cactus #1"`).
-- **Which string names which region:** string $N$ names payload region $N$, counting the name table itself as region 0, so shape id `(res_index << 8) | item` is named by string `item - 1`.
-  On the unpatched retail `RES` files `ACTORS.RES` has 68 payloads and 68 strings, `STRUCTUR.RES` 153 and 153, and `PLANES.RES` 111 payloads and 56 strings (payloads 56 and up have no string); string 3 of `PLANES.RES` is `Fokker DR.1` and `INTRO.FLM`'s shape `0x7F04` (item 4) draws as a triplane in `--look diagnostic`'s labels.
-  `parse_res` instead gives payload $i$ the string $i$, one string early (payload 0 would take the category title); its entry names are unchanged by this finding, and a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
-  `[Bounded Observation]`: three archives' counts and one shape on one retail build.
+- **Which string names which region:** string $N$ names region $N$, where the regions are the slices between consecutive offsets and the name table is region 0, so shape id `(res_index << 8) | item` is region `item - 1` and is named by string `item - 1`.
+  On the unpatched retail `RES` files each named prop archive has one more string than payloads (the regions after the table), which is what string $N$ naming region $N$ predicts: `ACTORS.RES` has 68 regions, 67 payloads and 68 strings, `STRUCTUR.RES` 153, 152 and 153, `LETTERS.RES` 180, 179 and 180, `MARKERS.RES` 98, 97 and 98, `MILITARY.RES` 87, 86 and 87, `MISCELLA.RES` 83, 82 and 83, `PRODTOOL.RES` 164, 163 and 164, `VEHICLES.RES` 116, 115 and 116.
+  `PLANES.RES` is the exception, with 111 regions, 110 payloads and 56 strings, so regions 56 and up have no string.
+  String 3 of `PLANES.RES` is `Fokker DR.1`, and `INTRO.FLM`'s shape `0x7F04` (item 4, region 3) draws as a triplane.
+  `parse_res` instead gives payload $i$ (region $i + 1$) the string $i$, one string early (payload 0 would take the category title); that mapping is [#1244](https://github.com/neilsh/stunt-reel/issues/1244), and a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
+  `[Bounded Observation]`: the counts of nine archives and one shape on one retail build.
   _Source: [Diagnostic labels](../../work/2026-11/1193_diagnostic-labels/journal.md#2026-11-28-which-string-names-which-prop-region)._
 - **String Table Termination:** The string table ends with an extra null byte (`0x00\0x00`) or is bounded by `ofs[1]`.
 
