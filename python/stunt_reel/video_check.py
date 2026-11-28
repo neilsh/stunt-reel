@@ -1,11 +1,12 @@
-"""Check a video capture against the film's pinned frame capture, and against its own replay.
+"""Check a video capture against the film's pinned frame capture, its own replay, and its stream.
 
 The kept pages of ``captures/<film>/frames`` are what parity scores; the video holds every frame
-PLAYONE drew. :func:`reference_check` maps each page's indices through its own palette and
+PLAYONE drew. :func:`page_matches` maps each page's indices through its own palette and
 searches the video around ``emu_frame - capture_start_frame - 1`` for the frame whose rows match best.
-:func:`replay_report` says whether two recordings of one film are the same. The AVI is decoded by
-``ffmpeg``, whose ZMBV decoder matched the recorder byte for byte (``capture-dosbox-automation.md``
-§ 4.6).
+:func:`replay_report` says whether two recordings of one film are the same.
+:func:`whole_check` tests whether the stream's per-frame ``A000`` flag predicts that an AVI frame is
+one whole composed picture. The AVI is decoded by ``ffmpeg``, whose ZMBV decoder matched the
+recorder byte for byte (``capture-dosbox-automation.md`` § 4.6).
 """
 
 from __future__ import annotations
@@ -358,6 +359,148 @@ def working_palette(palettes: PaletteLog, frame: int) -> np.ndarray:
         if change.frame <= frame:
             table[change.first : change.first + len(change.rgb)] = change.rgb
     return table
+
+
+#: Stream frames a row's AVI frame may equal, as offsets ``f - f'``, ties in this order.
+WHOLE_OFFSETS = (0, 1, -1, 2)
+
+
+@dataclass(frozen=True)
+class WholeRow:
+    """One compared log row: the stream's flag there, and the picture the AVI frame equals."""
+
+    #: Row of the log, and frame of the AVI.
+    index: int
+    emu_frame: int
+    #: True when ``A000`` equalled a composed buffer at the frame (the stream's composed flag).
+    flagged: bool
+    #: ``f - f'`` of the stream picture the AVI frame's rows equal, or None when none does.
+    matched_offset: int | None
+
+
+@dataclass(frozen=True)
+class WholeCheck:
+    """Whether the stream's ``A000`` flag predicts that an AVI frame is a whole picture."""
+
+    rows: tuple[int, int]
+    #: Log rows the AVI holds.
+    frames: int
+    #: Rows left out because the DAC may still show the previous palette there.
+    in_palette_window: int
+    #: Rows compared: those outside the palette lag window.
+    compared: int
+    #: Compared rows whose composed flag is set: the frame is not one the stream holds.
+    flagged: int
+    #: Compared rows that equal a stream picture over ``rows``.
+    whole: int
+    #: The whole rows' matched offsets, as ``str(offset)``.
+    whole_by_offset: dict[str, int]
+    #: The 2x2 table of the stream's flag against the AVI frame being whole.
+    flagged_whole: int
+    flagged_not_whole: int
+    unflagged_whole: int
+    unflagged_not_whole: int
+    #: ``P(whole | flag)`` and ``P(flag | whole)``; 0.0 when the denominator is zero.
+    precision: float
+    recall: float
+    #: Every compared row, in order.
+    detail: tuple[WholeRow, ...]
+
+
+def _whole_offset(
+    stream: StreamRun,
+    capture: VideoCapture,
+    frame: int,
+    shown: np.ndarray,
+    rows: tuple[int, int],
+) -> int | None:
+    """The offset of the first stream picture of *frame* that equals *shown*, or None.
+
+    Candidates are ``frame - offset`` for offset in :data:`WHOLE_OFFSETS`; one the stream marks
+    held (not known whole), or that lies outside it, is skipped. *shown* is mapped through the
+    working palette at *frame*, not at the candidate: a write at a later frame has not reached the
+    DAC at *frame*.
+    """
+    low, high = rows[0], rows[1] + 1
+    palette = working_palette(capture.palettes, frame)
+    for offset in WHOLE_OFFSETS:
+        candidate = frame - offset
+        picture = stream.pictures.get(candidate)
+        if picture is None or candidate in stream.held:
+            continue
+        if np.array_equal(palette[picture[low:high]], shown):
+            return offset
+    return None
+
+
+def whole_check(
+    directory: Path,
+    capture: VideoCapture,
+    *,
+    rows: tuple[int, int] = REFERENCE_ROWS,
+    stream: StreamRun | None = None,
+) -> WholeCheck:
+    """Compare every AVI frame with the stream's pictures on *rows* (inclusive), in one pass.
+
+    A row is *flagged* when ``A000`` equalled a composed buffer at its frame, and *whole* when the
+    AVI frame equals a stream picture of a frame within ``f-2..f+1`` that the stream does not mark
+    held. Rows within :data:`PALETTE_LAG_FRAMES` after a palette write are left out, as are rows
+    past either the log or the AVI. The stream is read from *directory* unless one is given.
+    """
+    low, high = rows
+    if not 0 <= low <= high:
+        raise ValueError(f"rows {low},{high} are not an inclusive range from 0")
+    if high >= tac_stream.HEIGHT:
+        raise ValueError(f"rows {low},{high} reach past the stream's {tac_stream.HEIGHT} rows")
+    if high >= capture.geometry.height:
+        raise ValueError(
+            f"rows {low},{high} reach past the capture's {capture.geometry.height} rows"
+        )
+    width, height = capture.geometry.width, capture.geometry.height
+    if width != tac_stream.WIDTH:
+        raise VideoCheckError(
+            f"{directory}: the AVI is {width} pixels wide; the stream is {tac_stream.WIDTH}"
+        )
+    if stream is None:
+        stream = load_stream(directory)
+    lag = _lag_window(capture)
+    log = capture.log
+    detail: list[WholeRow] = []
+    frames = in_window = 0
+    avi = iter_video_frames(directory / VIDEO_FILE, width, height)
+    try:
+        for index, rgb in enumerate(avi):
+            if index >= len(log.frame):
+                break
+            frames += 1
+            if index in lag:
+                in_window += 1
+                continue
+            frame = log.frame[index]
+            offset = _whole_offset(stream, capture, frame, rgb[low : high + 1], rows)
+            detail.append(WholeRow(index, frame, frame not in stream.held, offset))
+    finally:
+        avi.close()
+    flagged_whole = sum(row.flagged and row.matched_offset is not None for row in detail)
+    whole = sum(row.matched_offset is not None for row in detail)
+    flagged = sum(row.flagged for row in detail)
+    counts = Counter(str(row.matched_offset) for row in detail if row.matched_offset is not None)
+    return WholeCheck(
+        rows=rows,
+        frames=frames,
+        in_palette_window=in_window,
+        compared=len(detail),
+        flagged=flagged,
+        whole=whole,
+        whole_by_offset=dict(sorted(counts.items(), key=lambda item: int(item[0]))),
+        flagged_whole=flagged_whole,
+        flagged_not_whole=flagged - flagged_whole,
+        unflagged_whole=whole - flagged_whole,
+        unflagged_not_whole=len(detail) - flagged - (whole - flagged_whole),
+        precision=flagged_whole / flagged if flagged else 0.0,
+        recall=flagged_whole / whole if whole else 0.0,
+        detail=tuple(detail),
+    )
 
 
 @dataclass(frozen=True)

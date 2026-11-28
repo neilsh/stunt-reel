@@ -96,3 +96,74 @@ Compared counts are frames with all seven render offsets in the store (CTRY 1,09
 The rule's gain over the tag holds on run ends for four of seven films and is below it by at most 0.0014 on three, so it is not refuted; whether run ends are whole pictures is the open part.
 
 **Lives in.** [`capture-dosbox-automation.md` § 4.6](../../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture).
+
+## 2026-11-28: Does the stream's composed flag predict a whole AVI frame?
+
+**Question.** The issue's revised step proposed using the stream's per-frame `A000` composed flag (`f not in stream.json`'s `held`) as the `finished` column.
+Does that flag at a log row predict that the row's AVI frame is one whole composed picture?
+
+**Method.** `main` at `cd8b9a94` plus this branch's `whole_check` (`python/stunt_reel/video_check.py`, `mise run video-derive -- whole`), one recording per film from the local data root (`captures-video/vault-<film>/capture.avi` and `stream.mkv`).
+`CTRY`'s `capture.avi` sha256 is `e1e8cd339069ee1f53afc17822a2e291e6c7d3e80239016c2efbad79d717827a`, the recording the 2026-11-27 entry measured.
+For each log row *i* at emulated frame *f*, outside the two frames after a palette write (`PALETTE_LAG_FRAMES`), the flag is `f not in held`; the AVI frame's rows are *whole* when they equal a stream picture of a frame in `f-2..f+1` that is not held, mapped through the working palette at *f*, the offsets tried in the order `0, +1, -1, +2`.
+Rows 0..184 and 0..178 were both checked; the raw command output is [`whole.txt`](whole.txt).
+
+**Result.** Rows 0..184:
+
+| Film | Compared | Flagged | Whole | Offset 0 | +1 | Flag whole | Flag not whole | Unflagged whole | P(whole \| flag) | P(flag \| whole) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| CTRY | 1,716 | 1,632 | 577 | 564 | 13 | 577 | 1,055 | 0 | 0.3536 | 1.0000 |
+| INTRO | 5,188 | 5,051 | 3,280 | 3,107 | 173 | 3,232 | 1,819 | 48 | 0.6399 | 0.9854 |
+| LAND | 1,427 | 1,392 | 665 | 561 | 104 | 665 | 727 | 0 | 0.4777 | 1.0000 |
+| BALLOON | 1,692 | 1,605 | 767 | 735 | 32 | 766 | 839 | 1 | 0.4773 | 0.9987 |
+| TRAINTNL | 1,765 | 1,704 | 829 | 696 | 133 | 783 | 921 | 46 | 0.4595 | 0.9445 |
+| BOMB | 5,251 | 5,112 | 3,338 | 2,975 | 363 | 3,256 | 1,856 | 82 | 0.6369 | 0.9754 |
+| LOCATION | 11,309 | 10,701 | 4,737 | 4,237 | 500 | 4,566 | 6,135 | 171 | 0.4267 | 0.9639 |
+
+Rows 0..178:
+
+| Film | Compared | Flagged | Whole | Offset 0 | +1 | Other | Flag whole | Flag not whole | Unflagged whole | P(whole \| flag) | P(flag \| whole) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| CTRY | 1,716 | 1,632 | 707 | 598 | 109 | 0 | 682 | 950 | 25 | 0.4179 | 0.9646 |
+| INTRO | 5,188 | 5,051 | 3,602 | 3,169 | 433 | 0 | 3,530 | 1,521 | 72 | 0.6989 | 0.9800 |
+| LAND | 1,427 | 1,392 | 979 | 600 | 379 | 0 | 945 | 447 | 34 | 0.6789 | 0.9653 |
+| BALLOON | 1,692 | 1,605 | 1,007 | 789 | 218 | 0 | 945 | 660 | 62 | 0.5888 | 0.9384 |
+| TRAINTNL | 1,765 | 1,704 | 944 | 722 | 222 | 0 | 892 | 812 | 52 | 0.5235 | 0.9449 |
+| BOMB | 5,251 | 5,112 | 3,981 | 3,144 | 836 | 1 at +2 | 3,859 | 1,253 | 122 | 0.7549 | 0.9694 |
+| LOCATION | 11,309 | 10,701 | 6,034 | 4,506 | 1,526 | 2 at +2 | 5,578 | 5,123 | 456 | 0.5213 | 0.9244 |
+
+* The decided pass bar (D1) was `P(whole | flag) >= 0.99` on `CTRY` at rows 0..184 and no flagged-but-not-whole frame on the 18-frame window below.
+  `CTRY` measures 0.3536 at 0..184 and 0.4179 at 0..178, so the bar fails by a wide margin.
+* No film reaches 0.99 at either row range; the highest is `BOMB` at 0.7549 (rows 0..178).
+  The flag is therefore not a predictor of a whole AVI frame on any of the seven recordings.
+* The composed flag is not the same as "a new picture is on screen": the unflagged rows (held frames) include whole frames in every film but `LAND` at 0..184, where a held frame still shows the previous composed picture.
+* Comment 3's 18-frame window (`CTRY`, emulated frames 1576 to 1593, AVI indices 300 to 317; `capture_start_frame` 1275 puts row 0 at frame 1276) at rows 0..178:
+
+| AVI row | Emulated frame | Flag | Matched offset |
+|---|---|---|---|
+| 300 | 1,576 | 1 | +1 |
+| 301 | 1,577 | 1 | none |
+| 302 | 1,578 | 1 | none |
+| 303 | 1,579 | 1 | none |
+| 304 | 1,580 | 1 | +1 |
+| 305 | 1,581 | 1 | none |
+| 306 | 1,582 | 1 | 0 |
+| 307 | 1,583 | 1 | none |
+| 308 | 1,584 | 1 | none |
+| 309 | 1,585 | 1 | none |
+| 310 | 1,586 | 1 | 0 |
+| 311 | 1,587 | 1 | none |
+| 312 | 1,588 | 1 | none |
+| 313 | 1,589 | 1 | 0 |
+| 314 | 1,590 | 1 | none |
+| 315 | 1,591 | 1 | none |
+| 316 | 1,592 | 0 | none |
+| 317 | 1,593 | 1 | none |
+
+  Five of the 18 are whole, and 12 flagged frames are not (17 flagged, five whole), so the window has 12 false positives.
+  Comment 3 reported 8 finished of 18 from `A000` against both buffers; this check has one stream picture per frame and accepts a picture from `f-2..f+1`, so the two counts measure different things.
+* The `0..184` offset histogram has only 0 and +1; at `0..178` `BOMB` and `LOCATION` also match two frames back, which is a held frame repeating an older picture.
+
+**Verdict.** Rejected: the stream's composed flag does not predict a whole AVI frame, so `derived.json` gains no `finished` column and `stream.json`'s `held` list stays the signal for a consumer that repeats the last unheld picture.
+The render-SSIM half of the pairing check on the stream, and the other six films' key counts, remain unmeasured for #1200.
+
+**Lives in.** [`capture-dosbox-automation.md` § 4.6](../../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture).
