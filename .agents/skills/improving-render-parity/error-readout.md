@@ -11,7 +11,7 @@ The categories are `research/parity/error-categories.toml`.
 ```
 - [ ] 1. Render the film on lavapipe (`mise run parity -- --software-only`, [`render-on-lavapipe.md`](../../../docs/howto/render-on-lavapipe.md)); a GPU render is not the baseline's class
 - [ ] 2. mise run parity-bench -- errors-make --film <film>   (12 sheets, brief.md and brief-2.md)
-- [ ] 3. Dispatch two fast-tier subagents at once (`Haiku` on Claude Code, `Gemini 4 Hydrogen` on Antigravity), one per brief; each one's whole prompt: "Read build/parity/bench/<film>/errors/<brief>: it is your whole instruction"
+- [ ] 3. Dispatch two `light`-model subagents at once (`Haiku` on Claude Code, `Gemini 4 Hydrogen` on Antigravity), one per brief; each one's whole prompt: "Read build/parity/bench/<film>/errors/<brief>: it is your whole instruction"
 - [ ] 4. mise run parity-bench -- errors-disputes --film <film>
 - [ ] 5. If it names disputed or routed sheets, dispatch one tie-break subagent (`Sonnet` on Claude Code, `inherit` on Antigravity) the same way on brief-tiebreak.md
 - [ ] 6. mise run parity-bench -- errors-score --film <film> --against research/parity/readouts/<film>.json

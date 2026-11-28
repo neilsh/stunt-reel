@@ -6,13 +6,13 @@ Verified 2026-11-28 against vendor docs and this host's T3 catalog; refresh on m
 | Harness (effort knob) | `light` | `medium` | `heavy` | `wide` (usable window) |
 | --- | --- | --- | --- | --- |
 | Claude Code (`effort`) | `Haiku` (`medium`) | `Sonnet` (`medium`) | `Opus` (`high`) | `Sonnet`, `Opus` (1M) |
-| Antigravity (`thought_level`) | `Gemini 4 Hydrogen` (`medium`) | `Orchestrator (Neon)` (fixed) | `Gemini 4 Neon` (`high`) | `Hydrogen`, `Neon`, `Orchestrator (Neon)` (512K); Claude `Sonnet`, `Opus` |
+| Antigravity (`thought_level`) | `Gemini 4 Hydrogen` (`medium`) | `Orchestrator (Neon)` (fixed) | `Gemini 4 Neon` (`high`) | `Neon` (512K), `Hydrogen`, `Orchestrator (Neon)`; Claude `Sonnet`, `Opus` |
 | [dsh](deepseek.md) (`reasoning_effort`) | `deepseek-flash` (`high`) | — | — | `deepseek-flash` (1M) |
 | Codex (`reasoningEffort`) | `Luna` (`high`) | `Sol` (`medium`) | `Astra` (`high`) | `Sol` (500K; 1M via `model_context_window`) |
 
 API windows are upper bounds; harnesses may cap or auto-compact earlier.
 Parenthesised efforts are starting points: drop to `low` for purely mechanical edits, and step up for stuck diagnosis (`medium` → `high`; `high` → `xhigh` on Claude, Codex and Antigravity Gemini, `max` on dsh, capped at `high` on Antigravity's Claude models).
-T3's defaults differ (`Sonnet` `high`, `Opus` `medium`, `Luna` `medium`, `Sol` and `Astra` `low`), so pass the effort explicitly.
+T3's defaults differ (`Sonnet` `high`, `Opus` `medium`, `Luna` `medium`, `Sol` and `Astra` `low`), so pass the effort explicitly, except to a fixed budget.
 
 ## Notes
 
