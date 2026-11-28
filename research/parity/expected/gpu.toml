@@ -17,141 +17,141 @@
 # the class agreement batch (`mise run agreement`, ADR 0055), so its `crates` lags between batches.
 
 [ctry]
-ssim = 0.9384875
-iou = 0.9954557
-crates = "3bb9878f8575e7e9a29da1113e2405717bab9ef8"
-sha256 = "dade17cae3d85a23fb829366c1c42813de51d91e9fdd93ffc8470cbc897b4c77"
+ssim = 0.9477126
+iou = 0.9954370
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+sha256 = "06a8478962890b13d68b262e701018de3981cc361ab89d19e67b08c46d401fb1"
 all_sha256 = "cb58d95b72f02819d15c5e6dad0973e72af8026455dbf5e13e41933711bb12ce"
 adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 
 [ctry.loss]
-sky = 0.0069361
-reference_only = 0.0009967
-ocean = 0.0001136
-terrain = 0.0098634
-props = 0.0365261
-actors = 0.0069950
-ocean_render_only = 0.0000183
-terrain_render_only = 0.0000323
-props_and_actors_render_only = 0.0000306
+sky = 0.0068740
+reference_only = 0.0009203
+ocean = 0.0000920
+terrain = 0.0095645
+props = 0.0297050
+actors = 0.0051025
+ocean_render_only = 0.0000102
+terrain_render_only = 0.0000081
+props_and_actors_render_only = 0.0000104
 overlay = 0.0000000
 
 [intro]
-ssim = 0.8832691
-iou = 0.9879165
-crates = "3bb9878f8575e7e9a29da1113e2405717bab9ef8"
-sha256 = "f8c971f3569d424ec44571ea4ec762efd9289d20a6ba2a51f893ca20fcaa148c"
+ssim = 0.9247869
+iou = 0.9889571
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+sha256 = "072edcf3b12aea7c7f1b94b74951700aa87b9115d389e2770f0cb60fa8616c42"
 all_sha256 = "2dc8f628198993c420ba632c8b7c5884015afb5c010aabe58b57a75d3a3428e3"
 adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 
 [intro.loss]
-sky = 0.0069564
-reference_only = 0.0015603
-ocean = 0.0018565
-terrain = 0.0280643
-props = 0.0471080
-actors = 0.0307569
-ocean_render_only = 0.0000973
-terrain_render_only = 0.0000259
-props_and_actors_render_only = 0.0003045
+sky = 0.0055368
+reference_only = 0.0009905
+ocean = 0.0012327
+terrain = 0.0173366
+props = 0.0287620
+actors = 0.0211496
+ocean_render_only = 0.0000750
+terrain_render_only = 0.0000013
+props_and_actors_render_only = 0.0001273
 overlay = 0.0000000
 
 [land]
-ssim = 0.9245423
-iou = 0.9868600
-crates = "3bb9878f8575e7e9a29da1113e2405717bab9ef8"
-sha256 = "bc159031dd44974a3e3e6c250489c8edb8a0cd0138305e86b9f0bcd4536d7469"
+ssim = 0.9419615
+iou = 0.9872329
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+sha256 = "5228fd20234501ef8122980fa46e097734caeb5dc076f4db1b28586b5705ad11"
 all_sha256 = "342003624122671573d562fb814c9bf6d1bf75e3ff8727f26fedabcda45b4218"
 adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 
 [land.loss]
-sky = 0.0033888
-reference_only = 0.0012213
-ocean = 0.0003057
-terrain = 0.0250525
-props = 0.0308344
-actors = 0.0137599
-ocean_render_only = 0.0000077
-terrain_render_only = 0.0002637
-props_and_actors_render_only = 0.0006203
+sky = 0.0025513
+reference_only = 0.0015519
+ocean = 0.0005737
+terrain = 0.0201197
+props = 0.0232767
+actors = 0.0097283
+ocean_render_only = 0.0000000
+terrain_render_only = 0.0000155
+props_and_actors_render_only = 0.0002182
 overlay = 0.0000000
 
 [balloon]
-ssim = 0.9059092
-iou = 0.9504104
-crates = "3bb9878f8575e7e9a29da1113e2405717bab9ef8"
-sha256 = "911e95c499b03d164c27c069480388b05beeee915d7b0918cae968d693195287"
+ssim = 0.9091763
+iou = 0.9509774
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+sha256 = "02f4b6e1f471d8cf8ae89c22afd47bc0be1df0b7d94931ca863b5a0911e1a67c"
 all_sha256 = "e8d852fa8f77ff9b708b8066ddb26457a0498cb94060f1976741355ff510a415"
 adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 
 [balloon.loss]
-sky = 0.0102164
-reference_only = 0.0014575
-ocean = 0.0007191
-terrain = 0.0318607
-props = 0.0032762
-actors = 0.0453177
+sky = 0.0107577
+reference_only = 0.0017156
+ocean = 0.0007062
+terrain = 0.0292361
+props = 0.0016172
+actors = 0.0456506
 ocean_render_only = 0.0000000
-terrain_render_only = 0.0000083
-props_and_actors_render_only = 0.0012350
+terrain_render_only = 0.0000024
+props_and_actors_render_only = 0.0011384
 overlay = 0.0000000
 
 [traintnl]
-ssim = 0.9107161
-iou = 0.9715940
-crates = "3bb9878f8575e7e9a29da1113e2405717bab9ef8"
-sha256 = "78394e1f328680bd509606bb054b5290cb9bac578faf267a5a8a503f00f12e8d"
+ssim = 0.9220615
+iou = 0.9719929
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+sha256 = "e3b55f7055c8ae5eefd16f1df2d6ba6da594a0719942f0fcd1b25a68cf6380f0"
 all_sha256 = "a649413eafced2c711b63e761c40c62d0e2502c5020944a62c32b97b6d27b8c9"
 adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 
 [traintnl.loss]
-sky = 0.0077297
-reference_only = 0.0029009
-ocean = 0.0007930
-terrain = 0.0290501
-props = 0.0265645
-actors = 0.0219099
+sky = 0.0061471
+reference_only = 0.0027940
+ocean = 0.0012466
+terrain = 0.0270071
+props = 0.0241338
+actors = 0.0164858
 ocean_render_only = 0.0000000
-terrain_render_only = 0.0000001
-props_and_actors_render_only = 0.0003337
+terrain_render_only = 0.0000019
+props_and_actors_render_only = 0.0001200
 overlay = 0.0000000
 
 [bomb]
-ssim = 0.8948900
-iou = 0.9659737
-crates = "3bb9878f8575e7e9a29da1113e2405717bab9ef8"
-sha256 = "1fa390a598947c4125cd235e699e9b319ce26be45739f4e097a7ec0dc45d51f3"
+ssim = 0.9220394
+iou = 0.9707612
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+sha256 = "87cdc192774204f14d77e95e39790b698f008ee56b07df322303380ffb3f1ae4"
 all_sha256 = "b1a48485d817a2d72f8f2ebaa8e8c2599d0599bc7426a78ecce6ade45d223945"
 adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 
 [bomb.loss]
-sky = 0.0109522
-reference_only = 0.0019938
-ocean = 0.0011579
-terrain = 0.0178686
-props = 0.0596813
-actors = 0.0131380
+sky = 0.0094600
+reference_only = 0.0014166
+ocean = 0.0011530
+terrain = 0.0142842
+props = 0.0419809
+actors = 0.0094894
 ocean_render_only = 0.0000000
-terrain_render_only = 0.0000019
-props_and_actors_render_only = 0.0003157
+terrain_render_only = 0.0000000
+props_and_actors_render_only = 0.0001750
 overlay = 0.0000000
 
 [location]
-ssim = 0.8727428
-iou = 0.9820003
-crates = "3bb9878f8575e7e9a29da1113e2405717bab9ef8"
-sha256 = "2ea6fe3fc28688b4232003381385bd896ba94205b89987e8b9e4215bff2f8b1c"
+ssim = 0.9178426
+iou = 0.9825722
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+sha256 = "088ab90c2875d992412096e6a86761d6cb626b96942b9e24fb27488fea7a5a6b"
 all_sha256 = "4a427bdda8f019acfc4dea7269745699dae50b006c971486cc7de5fe2b298d63"
 adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 
 [location.loss]
-sky = 0.0055677
-reference_only = 0.0010360
-ocean = 0.0076167
-terrain = 0.0279070
-props = 0.0784413
-actors = 0.0057306
-ocean_render_only = 0.0001074
-terrain_render_only = 0.0000508
-props_and_actors_render_only = 0.0007991
+sky = 0.0056575
+reference_only = 0.0011210
+ocean = 0.0063169
+terrain = 0.0201935
+props = 0.0427315
+actors = 0.0054429
+ocean_render_only = 0.0000947
+terrain_render_only = 0.0000031
+props_and_actors_render_only = 0.0005957
 overlay = 0.0000000

@@ -6,64 +6,67 @@
 # largest's tick; `[<film>.hot]` lists every tick differing by more than 500 pixels.
 
 [measured]
-crates = "4d18e7a6cd58dc00a6a14f65a07df960bdade4cd"
-date = 2026-11-22
+crates = "3b485bdff5358dbc97ba5064894ec0bad8775fab"
+date = 2026-11-28
 gpu_adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
-gpu_driver = "610.88"
+gpu_driver = "621.40"
 lavapipe_adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 lavapipe_driver = "25.2.8-0ubuntu0.24.04.5"
-accepted = "first baseline after #923"
+accepted = "GPU driver 610.88 to 621.40, and #1099's pixel-centre vertices put edges on sample points: the rise is edge-pixel coverage ties (lavapipe-pixel-centres.md sections 1 and 5), every SSIM gap is under 0.0005, and #1241 tracks a placement that brings every film under the old pin"
 
 [ctry]
 ticks = 1320
-differing_ticks = 1219
-mean = 3.09
-largest = 14
-largest_tick = 861
+differing_ticks = 1289
+mean = 8.89
+largest = 56
+largest_tick = 162
 
 [intro]
 ticks = 3807
-differing_ticks = 2074
-mean = 2.25
-largest = 25
-largest_tick = 3044
+differing_ticks = 2243
+mean = 12.35
+largest = 166
+largest_tick = 1095
 
 [land]
-ticks = 1123
-differing_ticks = 1041
-mean = 5.23
-largest = 31
-largest_tick = 589
+ticks = 1122
+differing_ticks = 1122
+mean = 50.11
+largest = 715
+largest_tick = 531
+
+[land.hot]
+"525" = 533
+"527" = 554
+"528" = 622
+"530" = 537
+"531" = 715
+"532" = 607
 
 [balloon]
-ticks = 1179
-differing_ticks = 1114
-mean = 4.12
-largest = 17
-largest_tick = 1163
+ticks = 1180
+differing_ticks = 1156
+mean = 54.59
+largest = 298
+largest_tick = 720
 
 [traintnl]
-ticks = 1222
-differing_ticks = 1158
-mean = 3.84
-largest = 20
-largest_tick = 1135
+ticks = 1221
+differing_ticks = 1081
+mean = 8.39
+largest = 75
+largest_tick = 929
 
 [bomb]
 ticks = 3719
-differing_ticks = 3289
-mean = 8.40
-largest = 77
-largest_tick = 2272
+differing_ticks = 3416
+mean = 20.89
+largest = 149
+largest_tick = 3060
 
 [location]
-ticks = 8251
-differing_ticks = 7548
-mean = 8.60
-largest = 584
-largest_tick = 3824
-
-[location.hot]
-"3824" = 584
-"3828" = 513
-"3830" = 575
+ticks = 8252
+differing_ticks = 7502
+mean = 7.58
+largest = 110
+largest_tick = 1169
