@@ -6,21 +6,25 @@ Verified 2026-11-28 against vendor docs and this host's T3 catalog; refresh on m
 | Harness (effort knob) | `light` | `medium` | `heavy` | `wide` (usable window) |
 | --- | --- | --- | --- | --- |
 | Claude Code (`effort`) | `Haiku` (`medium`) | `Sonnet` (`medium`) | `Opus` (`high`) | `Sonnet`, `Opus` (1M) |
-| Antigravity (`thought_level`) | `Gemini 4 Hydrogen` (`medium`; `flash`) | `Orchestrator (Neon)` (`medium`) | `Orchestrator (Neon)` (`high`) | `Hydrogen`, `Orchestrator (Neon)` (512K); Claude `Sonnet`, `Opus` |
+| Antigravity (`thought_level`) | `Gemini 4 Hydrogen` (`medium`) | `Orchestrator (Neon)` (fixed) | `Gemini 4 Neon` (`high`) | `Neon` (512K), `Hydrogen`, `Orchestrator (Neon)`; Claude `Sonnet`, `Opus` |
 | [dsh](deepseek.md) (`reasoning_effort`) | `deepseek-flash` (`high`) | — | — | `deepseek-flash` (1M) |
 | Codex (`reasoningEffort`) | `Luna` (`high`) | `Sol` (`medium`) | `Astra` (`high`) | `Sol` (500K; 1M via `model_context_window`) |
 
 API windows are upper bounds; harnesses may cap or auto-compact earlier.
 Parenthesised efforts are starting points: drop to `low` for purely mechanical edits, and step up for stuck diagnosis (`medium` → `high`; `high` → `xhigh` on Claude, Codex and Antigravity Gemini, `max` on dsh, capped at `high` on Antigravity's Claude models).
+T3's defaults differ (`Sonnet` `high`, `Opus` `medium`, `Luna` `medium`, `Sol` and `Astra` `low`), so pass the effort explicitly, except to a fixed budget.
 
 ## Notes
 
 * **Claude Code:** `Fable` sits above `Opus` (unrouted).
-  `Haiku` has a 1M window but costs 5× past 100K prompt tokens (input + cache), so it stays off `wide` and stops near 100K.
-* **Antigravity:** `Orchestrator (Neon)` pairs `Gemini 4 Neon` (planning) with `Hydrogen` (default executor) and is preferred over standalone `Neon`.
+  Per million input/output tokens: `Haiku` $0.10/$0.50, `Sonnet` $2/$10, `Opus` $4/$20, `Fable` $8/$40.
+  `Haiku` alone pays five times that once a request's prompt passes 100K tokens, cache reads and writes included, so despite its 1M window it stays off `wide` and stops near 100K.
+* **Antigravity:** The Orchestrator pairs a planner (`Gemini 4 Neon` in the default `Orchestrator (Neon)`; or `Gemini 4 Carbon`, Claude `Opus`, or `Gemini 4 Argon`, marked leaving soon) with an executor (`Hydrogen` by default, or Claude `Sonnet`).
+  Antigravity documents a fixed reasoning budget for it in its CLI; T3 still lists `thought_level` for it, untested.
+  `heavy` takes standalone `Neon`, so its work is not executed by `Hydrogen` and its effort can be set; `Carbon` (paid plans) and `Orchestrator (Carbon)` are unrouted.
   Gemini 4 API context is 1M; Antigravity documents 512K for `Neon` and publishes no caps for `Hydrogen` or its Claude `Sonnet`/`Opus` subset (no `Haiku`/`Fable`).
 * **dsh:** Multi-provider harness configured here for `deepseek-official` / `deepseek-flash` (API also offers `deepseek-v4-pro`); `harness.md` restricts dsh to `light`.
 * **Codex:** `Terra` sits between `Luna` and `Sol` for writing, vision, and computer use; `Astra` (272K default) stays off `wide`, and `model_context_window` lives in `config.toml`.
-  `Sol` and `Astra` default to `low` in T3, so pass `reasoningEffort` explicitly; OpenAI recommends starting `Luna` at `high`.
+  OpenAI recommends starting `Luna` at `high`.
 
-Sources: [Claude](https://platform.claude.com/docs/en/models/overview), [Antigravity](https://antigravity.google/docs/models), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing), [Codex](https://learn.chatgpt.com/docs/models).
+Sources: [Claude models](https://platform.claude.com/docs/en/models/overview) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Antigravity](https://antigravity.google/docs/models), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing), [Codex](https://learn.chatgpt.com/docs/models).

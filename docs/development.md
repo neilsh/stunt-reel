@@ -107,6 +107,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Time a headless render](howto/time-a-headless-render.md): `--report-timing` prints the start-up phases and the loop time
 - [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count
 - [Take a commit from another session's branch](howto/take-a-commit-from-another-session.md)
+- [Fix a branch another worktree holds](howto/fix-a-branch-another-worktree-holds.md): a stack layer or another session's open PR
 
 ---
 
