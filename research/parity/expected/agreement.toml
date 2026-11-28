@@ -12,7 +12,7 @@ gpu_adapter = "NVIDIA GeForce RTX 4070 Laptop GPU"
 gpu_driver = "621.40"
 lavapipe_adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 lavapipe_driver = "25.2.8-0ubuntu0.24.04.5"
-accepted = "GPU driver 610.88 to 621.40, and #1099's pixel-centre vertices put edges on sample points: the rise is edge-pixel coverage ties (lavapipe-pixel-centres.md sections 1 and 5), every SSIM gap is under 0.0005, and #1241 tracks a placement that brings every film under the old pin"
+accepted = "GPU driver 610.88 to 621.40, and #1099's pixel-centre vertices put edges on sample points: the rise is edge-pixel coverage ties (lavapipe-pixel-centres.md sections 1 and 3), every SSIM gap is under 0.0005, and #1241 tracks a placement that brings every film under the old pin"
 
 [ctry]
 ticks = 1320
