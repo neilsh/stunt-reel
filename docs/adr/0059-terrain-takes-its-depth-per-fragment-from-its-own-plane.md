@@ -26,10 +26,10 @@ For terrain patches (scenery class 2) in the `Mode13h` look:
   The depth is the nearer of that and the world-height-0 plane's.
 * **Only the world's base draw writes `frag_depth`.**
   It draws through a pipeline of its own (`terrain_pipeline`, entry points `vs_terrain` and `fs_terrain`), so no decal loses its depth bias ([I5]).
-  Props still in that draw go through `terrain_pipeline` on the Mode 13h look and so lose early depth testing as well, though their pixels are unchanged; a prop the scenery walk moves into its own steps draws through `base_pipeline` ([#1248](https://github.com/neilsh/stunt-reel/issues/1248)).
+  Props still in that draw go through `terrain_pipeline` on the Mode 13h look and so lose early depth testing as well, though their own colour and depth rules are unchanged; a prop the scenery walk moves into its own steps draws through `base_pipeline` ([#1248](https://github.com/neilsh/stunt-reel/issues/1248)).
   The prototype wrote it from `fs_main` and `fs_main_plane` for every fragment, dropping that bias for decals.
 * **A fragment finds its NDC point from an interpolated clip position**, not its framebuffer position, which the prototype used and which is wrong on a letterboxed page.
-* The ocean, props, shapes and the other looks keep their pixels.
+* The ocean, props and shapes keep their own vertex, colour and depth rules, and the other looks are untouched.
 
 ## Considered options
 
