@@ -54,7 +54,9 @@ A group appears in `tach.toml` once it has a member; the branch group and `dbx` 
 - **No script imports another, except three bare-interpreter libraries.**
   Code that two scripts share lives in the package, under a group.
   The exceptions stay beside the scripts that import them because those scripts run before the package is importable:
-  - `python_pin`: `gate.py` and `worktree_init.py` import it before their interpreter guard runs, under a bare `python` or `python3` with no `PYTHONPATH` (`mise.toml`'s gate tasks and its `init`, `ensure` and `seed` tasks, and the scope job in `.github/workflows/ci.yml`), so it must sit in their own folder and parse on interpreters older than 3.15.
+  - `python_pin`: `gate.py` and `worktree_init.py` import it before their interpreter guard runs, so it must sit in their own folder and parse on interpreters older than 3.15.
+    `gate.py` runs under a bare `python` or `python3` with no `PYTHONPATH` (`mise.toml`'s gate tasks and the scope job in `.github/workflows/ci.yml`).
+    `worktree_init.py` runs under a bare `python` in `mise.toml`'s `init`, `ensure` and `seed` tasks, which set `PYTHONPATH` to `python/`; the scripts' own folder is where it finds `python_pin`.
   - `labels` and `gh_api`: `project-sync.yml` runs `project_sync.py` under the runner's `python3` from a sparse checkout of those three files, with no toolchain.
 - **A script that is both a CLI and a library splits.**
   The library half moves to `stunt_reel.<same name>` and joins a group; the CLI half (argument parsing, `print`, `main`) stays in the script, as `game_builds`, `icount` and `cloud_assets` already do.
