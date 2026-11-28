@@ -9,7 +9,9 @@ capture into the directory it is given. Everything around the plan is here, once
   no row, the one fallback of retrying the executable that stalled on the unpatched build, which
   prints the row to commit and never writes it;
 * **staging**, unstaged on every path out of the run;
-* **replacing** the film's one capture of the kind by swap (ADR 0028). Nothing caches a capture's
+* **replacing** the film's one capture of the kind by swap (ADR 0028), except that a default
+  frame run refuses to replace the capture the film's ``references.toml`` row pins unless
+  ``--replace`` says so (#1250). Nothing caches a capture's
   digest (:func:`references.capture_digest` re-reads the files), so the swap leaves no stale pin
   to validate; ``tests/test_capture_run.py`` holds that;
 * **provenance** (when, which checkout; the engine build rides in the capture through the layout
@@ -111,6 +113,8 @@ class Job:
     sound_samples: staging.SoundSamples = "stubbed"
     #: A ``.ALL`` to play instead of the film's own; needs *out*, so no stored capture holds it.
     archive: Path | None = None
+    #: Replace a stored capture even when it is the film's pinned reference capture (#1250).
+    replace: bool = False
 
 
 @dataclass(frozen=True)
@@ -301,6 +305,20 @@ def _archive_for(job: Job, film: Path, slug: str) -> Path | None:
     )
 
 
+def _pinned_replacement(job: Job, slug: str, target: Path) -> str | None:
+    """Why a default run refuses to replace *target*: it holds the film's pinned reference (#1250)."""
+    if job.replace or job.kind != "frames" or capture_store.current(target) is None:
+        return None
+    pinned = references.read_capture_pin(dataroot.REPO_ROOT, slug)
+    if pinned is None or references.capture_digest(target) != pinned:
+        return None
+    beside = references.BENCH_RECAPTURE.format(slug=slug)
+    return (
+        f"{target} holds the reference capture that {parity_layout.REFERENCES_FILE.as_posix()} "
+        f"pins ({pinned[:12]}); capture beside it with --out {beside}, or pass --replace"
+    )
+
+
 def _film_id(film: Path, archive: Path | None) -> FilmId:
     return FilmId(
         name=film.name,
@@ -395,6 +413,9 @@ def execute(job: Job, plan_: Plan, *, launch: Launch = automation.launched) -> i
                 capture_store.check_replaceable(target)
             except ValueError as exc:
                 raise Refused(str(exc)) from exc
+            pinned = _pinned_replacement(job, slug, target)
+            if pinned is not None:
+                raise Refused(pinned)  # noqa: TRY301 - the refusal is this branch's whole point
         builds = _builds_to_try(job, slug)
     except (Refused, *_REFUSALS, OSError) as exc:
         return report_failure(tag, exc)

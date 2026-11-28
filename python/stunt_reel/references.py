@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 __all__ = [
+    "BENCH_RECAPTURE",
     "BUILD_NAMES",
     "MAKEONE_BUILDS",
     "RENDERER_CLASSES",
@@ -60,10 +61,12 @@ __all__ = [
     "capture_digest",
     "open_reference",
     "read_builds",
+    "read_capture_pin",
     "read_pin",
     "read_reference",
     "reference_films",
     "require_builds",
+    "restore_route",
 ]
 
 #: The two game builds a row may name; ``patch3`` is the name :mod:`stunt_reel.tac.playone` gives
@@ -80,6 +83,9 @@ MAKEONE_BUILDS: dict[str, str] = {
 
 #: A pinned archive hash: SHA-256 as ``file_sha256`` writes it.
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+
+#: Where a capture taken beside the film's pinned one is written, for the refusal messages (#1250).
+BENCH_RECAPTURE = "<data root>/bench/{slug}/recapture"
 
 #: The renderer classes a row keys its expected scores by: ``gpu`` for a hardware adapter,
 #: ``lavapipe`` for a CPU one.
@@ -435,6 +441,30 @@ def read_pin(root: Path, slug: str) -> str | None:
     return None
 
 
+def read_capture_pin(root: Path, slug: str) -> str | None:
+    """The capture digest the row for the film in directory *slug* pins, or ``None`` without one."""
+    _, document = _read_document(root)
+    for entry in document.values():
+        if isinstance(entry, dict) and entry.get("film") == slug:
+            value = entry.get("sha256")
+            return value if isinstance(value, str) else None
+    return None
+
+
+def restore_route(slug: str) -> str:
+    """How to restore a capture whose content no longer matches its pin (#1250).
+
+    A recapture with the sound samples stubbed is byte-identical to its pin apart from
+    ``captured_on`` on six of the seven reference films; LOCATION is the exception (#1238).
+    """
+    beside = BENCH_RECAPTURE.format(slug=slug)
+    return (
+        f"recapture it with --out {beside}, set {capture_store.META_FILE}'s captured_on to the "
+        f"pinned capture's date, confirm `mise run capture-digest -- --dir {beside} {slug}` prints "
+        "the pin, then swap it in"
+    )
+
+
 def read_builds(root: Path, slug: str) -> tuple[str, Builds] | None:
     """The row of *root*'s ``references.toml`` for the film in directory *slug*, with its builds.
 
@@ -561,6 +591,6 @@ def open_reference(root: Path, film: str) -> Iterator[Path]:
             raise ReferenceCaptureError(
                 f"the capture of {pointer.film} has hash {found[:12]}, but "
                 f"{parity_layout.REFERENCES_FILE.as_posix()} records {pointer.sha256[:12]}; "
-                "it was replaced, so repin it in a reviewed commit or restore it"
+                f"it was replaced, so {restore_route(pointer.slug)}, or repin it in a reviewed commit"
             )
         yield held

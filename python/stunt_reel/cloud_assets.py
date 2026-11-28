@@ -311,7 +311,7 @@ def _reference_digests(data_root: Path, repo: Path) -> dict[str, str]:
             raise CloudAssetsError(
                 f"{film}: the capture {frames} has hash {digest[:12]}, but "
                 f"{parity_layout.REFERENCES_FILE.as_posix()} records {pointer.sha256[:12]}; "
-                "restore the reference capture before packing"
+                f"{references.restore_route(pointer.slug)}"
             )
         found[film] = digest
     return found

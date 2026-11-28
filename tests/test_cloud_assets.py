@@ -274,8 +274,9 @@ def test_pack_captures_records_each_reference_digest(tmp_path: Path) -> None:
 def test_pack_captures_refuses_a_capture_that_differs_from_its_reference(tmp_path: Path) -> None:
     data_root = _data_root(tmp_path)
     repo = _repo(tmp_path, "0" * 64)
-    with pytest.raises(CloudAssetsError, match="ctry"):
+    with pytest.raises(CloudAssetsError, match="ctry") as raised:
         pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
+    assert "mise run capture-digest -- --dir" in str(raised.value)
     assert not (tmp_path / "out").exists()
 
 
