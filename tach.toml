@@ -1,17 +1,20 @@
 # The module layers of python/stunt_reel, checked by `tach check` in `mise run check-py`
-# (ADR 0050). docs/architecture-python.md routes here; this file is the one statement of them.
+# (ADR 0050, amended by ADR 0061). docs/architecture-python.md routes here; this file is the one
+# statement of which module is in which group.
 #
-# Four groups. `shared` is used by everything; capture builds on shared; parity builds on capture.
-# Tooling (worktrees, work folders, docs, cloud assets) uses the tooling modules it names and
-# shared, and one capture module allowed by name. python/scripts/ sits above them all: a script may import the package,
-# and the package never imports a script.
+# The stack is scripts > tooling > parity > capture > shared. `shared` is used by everything;
+# capture builds on shared; parity builds on capture. The tooling layer holds groups (docs,
+# worktree, formats, github, re, cloud_assets), each its own [[modules]] block: a group uses the
+# modules its `depends_on` names, inside or outside the group, and shared. python/scripts/ sits
+# above them all: a script may import the package, and the package never imports a script.
 #
 # tach's layers are one stack, so tooling sits on top of it and `layers_explicit_depends_on`
 # takes away the free use of lower layers that a layer would otherwise give it: a module must
-# declare each layer it uses, except a `utility` module, which every module may use. Capture and
+# declare each module it uses, except a `utility` module, which every module may use. Capture and
 # parity declare no `depends_on`, so they may use anything their layer lets them; shared is the
-# utility layer. The package itself, `stunt_reel` (its __init__, which imports tac), is capture, so
-# a module added to the package without a group is checked as capture until it joins one;
+# utility layer. A module is shared when it imports nothing outside shared and serves no single
+# group's domain. The package itself, `stunt_reel` (its __init__ imports nothing), is shared, so
+# a module added to the package without a group is checked as shared until it joins one;
 # tests/test_module_layers.py fails until it does.
 
 source_roots = ["python", "python/scripts"]
@@ -28,24 +31,19 @@ root_module = "dependenciesonly"
 path = "<root>"
 layer = "scripts"
 
-# Helpers every group uses: where the data root and the parity artifacts live and what they hold,
-# hashing, git and uv environments, process trees, and the game-format readers.
+# Helpers every group may use: the package root, where the data root and the parity artifacts
+# live and what they hold, hashing, git environments, links, process trees and scratch folders.
 [[modules]]
 paths = [
+    "stunt_reel",
     "stunt_reel.dataroot",
-    "stunt_reel.flm_walk",
     "stunt_reel.git_env",
-    "stunt_reel.gvpoly_stream",
     "stunt_reel.hashing",
-    "stunt_reel.kaitai",
     "stunt_reel.link",
     "stunt_reel.parity_artifacts",
     "stunt_reel.parity_layout",
     "stunt_reel.process_tree",
-    "stunt_reel.pr_body",
-    "stunt_reel.scene_tree",
     "stunt_reel.scratch",
-    "stunt_reel.uv",
 ]
 layer = "shared"
 utility = true
@@ -54,7 +52,6 @@ utility = true
 # reference, built with which game build.
 [[modules]]
 paths = [
-    "stunt_reel",
     "stunt_reel.all_archive",
     "stunt_reel.avi",
     "stunt_reel.capture_run",
@@ -86,7 +83,7 @@ paths = [
 ]
 layer = "parity"
 
-# Repository tooling. Each may use the tooling modules named in `depends_on`, and shared.
+# Tooling: docs. Frontmatter, work folders, research notes, anchors, links and the research site.
 [[modules]]
 paths = [
     "stunt_reel.doc_anchors",
@@ -94,8 +91,17 @@ paths = [
     "stunt_reel.markdown_links",
     "stunt_reel.research_notes",
     "stunt_reel.site_pages",
-    "stunt_reel.target_seed",
     "stunt_reel.work_items",
+]
+layer = "tooling"
+depends_on = ["stunt_reel.frontmatter", "stunt_reel.markdown_links"]
+
+# Tooling: worktree. Provisioning, seeding, cleaning, reviewing and reaping worktrees, and the uv
+# their tasks need.
+[[modules]]
+paths = [
+    "stunt_reel.target_seed",
+    "stunt_reel.uv",
     "stunt_reel.worktree_clean",
     "stunt_reel.worktree_ensure",
     "stunt_reel.worktree_git",
@@ -104,15 +110,31 @@ paths = [
     "stunt_reel.worktree_review",
 ]
 layer = "tooling"
-depends_on = [
-    "stunt_reel.frontmatter",
-    "stunt_reel.markdown_links",
-    "stunt_reel.target_seed",
-    "stunt_reel.worktree_*",
-]
+depends_on = ["stunt_reel.target_seed", "stunt_reel.uv", "stunt_reel.worktree_*"]
 
-# Allowed: the captures archive is pinned to each reference's capture digest, which only
-# `references` computes, and the archive must agree with the rows that `references` reads.
+# Tooling: formats. Verifying the format schemas and docs: `.FLM` inter-slice state and Kaitai
+# schema compilation.
+[[modules]]
+paths = ["stunt_reel.flm_walk", "stunt_reel.kaitai"]
+layer = "tooling"
+depends_on = []
+
+# Tooling: github. Pull requests: a body's link to its issue.
+[[modules]]
+path = "stunt_reel.pr_body"
+layer = "tooling"
+depends_on = []
+
+# Tooling: re. Reverse engineering PLAYONE.EXE: its embedded scene tree and its live display
+# list's `GVPOLY` records.
+[[modules]]
+paths = ["stunt_reel.gvpoly_stream", "stunt_reel.scene_tree"]
+layer = "tooling"
+depends_on = []
+
+# Tooling: cloud_assets. Allowed one capture module: the captures archive is pinned to each
+# reference's capture digest, which only `references` computes, and the archive must agree with
+# the rows that `references` reads.
 [[modules]]
 path = "stunt_reel.cloud_assets"
 layer = "tooling"

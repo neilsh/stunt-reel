@@ -62,7 +62,7 @@ def layer_tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """One disposable checkout for every planted violation in this module.
 
     The module's tests carry ``LAYERS_GROUP`` and the gate runs ``--dist loadgroup``, so one
-    worker runs them in sequence and one copy of ``python/`` serves all six; a test appends its
+    worker runs them in sequence and one copy of ``python/`` serves every case; a test appends its
     plant and restores the file in ``finally``, so the next case starts from the clean tree.
     """
     tree = tmp_path_factory.mktemp("tach-layers")
@@ -93,12 +93,22 @@ def layer_tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
         (
             "stunt_reel/__init__.py",
             "import gate",
-            "Layer 'capture' ('stunt_reel') is lower than layer 'scripts'",
+            "Layer 'shared' ('stunt_reel') is lower than layer 'scripts'",
         ),
         (
             "stunt_reel/capture_store.py",
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from stunt_reel import parity_judge",
             "Layer 'capture' ('stunt_reel.capture_store') is lower than layer 'parity'",
+        ),
+        (
+            "stunt_reel/work_items.py",
+            "from stunt_reel import worktree_git",
+            "Module 'stunt_reel.work_items' cannot depend on 'stunt_reel.worktree_git'",
+        ),
+        (
+            "stunt_reel/scene_tree.py",
+            "from stunt_reel import parity_judge",
+            "Module 'stunt_reel.scene_tree' cannot depend on 'stunt_reel.parity_judge'",
         ),
     ],
     ids=[
@@ -108,6 +118,8 @@ def layer_tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "package-to-script",
         "init-to-script",
         "type-only-import",
+        "docs-to-worktree",
+        "re-to-parity",
     ],
 )
 def test_tach_fails_a_planted_violation(
