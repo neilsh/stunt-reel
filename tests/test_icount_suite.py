@@ -36,7 +36,7 @@ def test_a_large_rise_moved_up() -> None:
     assert icount_suite.verdict(BASE, [1_100_000] * 3, 0.006) == "moved up"
 
 
-def test_the_spike_spread_floors_a_zero_range() -> None:
+def test_the_measured_spread_floors_a_zero_range() -> None:
     same = [1_000_000] * 3
     assert icount_suite.verdict(same, [1_000_100] * 3, 0.026) == "inside the threshold"
     assert icount_suite.verdict(same, [1_001_000] * 3, 0.026) == "moved up"
@@ -73,3 +73,15 @@ def test_run_counts_every_span_and_prints_a_line_each(
     lines = [x for x in capsys.readouterr().out.splitlines() if "outside the allocator" in x]
     assert len(lines) == len(icount_suite.SPANS)
     assert all(x.endswith("moved down") for x in lines)
+
+
+def test_a_span_that_stopped_prints_a_stopped_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(icount_cli, "run", lambda _job, _root: 2)
+    args = icount_suite._parser().parse_args(
+        ["--out", str(tmp_path), "--baseline", "a", "--new", "b"]
+    )
+    assert icount_suite.run(args, tmp_path) == 2
+    lines = [x for x in capsys.readouterr().out.splitlines() if "stopped" in x]
+    assert len(lines) == len(icount_suite.SPANS)

@@ -7,7 +7,7 @@ Usage::
 
 Runs ``mise run icount``'s counting (``python/scripts/icount.py``) on each span of :data:`SPANS`,
 one thread a span so the spans run at once, then prints per span the change outside glibc's
-allocator against the baseline's repeat range and the spike's measured spread, and a verdict
+allocator against the baseline's repeat range and the measured spread, and a verdict
 (``docs/howto/count-a-renders-instructions.md`` § 2). Exit 0 when every run counted and the
 stores match, 1 on a failed run or a store that differs, 2 on a refusal.
 """
@@ -26,13 +26,13 @@ import icount as icount_cli
 
 from stunt_reel import dataroot
 
-#: The suite's multiple of the larger of a span's baseline repeat range and its spike spread.
+#: The suite's multiple of the larger of a span's baseline repeat range and its measured spread.
 THRESHOLD_MULTIPLE = 3.0
 
 
 @dataclass(frozen=True)
 class Span:
-    """One standard span: its film, its ticks and the largest outside-allocator spread of 12 runs on 2026-11-28 and 2026-11-29."""
+    """One standard span: its film, its ticks and the larger of two six-run outside-allocator spreads (research/parity/lavapipe-instruction-counts.md § 7)."""
 
     film: str
     ticks: str
@@ -75,7 +75,7 @@ def report(span: Span, counts: dict[str, list[int]]) -> str:
     return (
         f"{span.film} {span.ticks}: outside the allocator {change:+,.0f} "
         f"({change / median * 100:+.4f}%), baseline range {spread:,} "
-        f"({spread / median * 100:.4f}%), spike spread {span.spread_pct}%: "
+        f"({spread / median * 100:.4f}%), measured spread {span.spread_pct}%: "
         f"{verdict(base, new, span.spread_pct)}"
     )
 
@@ -116,12 +116,18 @@ def run(args: argparse.Namespace, root: Path) -> int:
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         codes = list(pool.map(lambda a: icount_cli.run(a, root), jobs))
     for span, job, code in zip(SPANS, jobs, codes, strict=True):
-        if code == 0 or (code == 1 and (args.out / f"{job.name}.csv").is_file()):
-            counts = _outside(args.out / f"{job.name}.csv")
-            if {"base", "new"} <= counts.keys() and min(map(len, counts.values())) >= args.repeats:
-                print(report(span, counts))
-            else:
-                print(f"{span.film} {span.ticks}: the run stopped before {args.repeats} repeats")
+        csv_path = args.out / f"{job.name}.csv"
+        counts = _outside(csv_path) if csv_path.is_file() else {}
+        if (
+            code in (0, 1)
+            and {"base", "new"} <= counts.keys()
+            and min(map(len, counts.values())) >= args.repeats
+        ):
+            print(report(span, counts))
+        else:
+            print(
+                f"{span.film} {span.ticks}: stopped (exit {code}) before {args.repeats} repeats of each build"
+            )
     return max(codes)
 
 

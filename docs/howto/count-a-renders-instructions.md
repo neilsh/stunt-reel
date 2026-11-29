@@ -39,11 +39,11 @@ Build both binaries first, then:
 mise run icount-suite -- --out work/2026-11/<issue>_<slug> --baseline build/old --new build/new
 ```
 
-It writes each span's CSV and summary into `--out` (`location-3680`, `intro-2500`, `intro-1350`) and prints one line a span: the change outside the allocator, the baseline's repeat range, the span's measured spread, and `moved down`, `moved up` or `inside the threshold`.
+It writes each span's CSV and summary into `--out` (`location-3680`, `intro-2500`, `intro-1350`) and prints one line a span: the change outside the allocator, the baseline's repeat range, the span's measured spread, and `moved down`, `moved up` or `inside the threshold`, or `stopped` for a span that did not count every repeat.
 A span `moved` when the median change passes 3 times the larger of the baseline's repeat range and the span's measured spread ([the note, section 7](../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite)); that rule is the suite's own and `[Hypothesis]` until a real change's counts bear it out.
 Three spans at once took about 8 minutes on a 4-vCPU cloud container (one run, [section 7](../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite)).
-`inside the threshold` is not a finding of no change: the threshold's spreads come from 12 runs of one binary.
-A run that stops early prints that span's line as stopped, and its partial CSV is deleted before that span runs again.
+`inside the threshold` is not a finding of no change: each span's measured spread is the larger of two sets of six runs, each set one binary against itself.
+A span that stops leaves its partial CSV, which is deleted before that span runs again.
 
 ## 3. Reading it
 
