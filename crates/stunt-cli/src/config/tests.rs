@@ -352,14 +352,16 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
         effects(&["--look", "modern", "--grade", "-o", "s.png", "x.FLM"]),
         ModernEffects {
             grade: true,
-            vignette: false
+            vignette: false,
+            detail: false
         }
     );
     assert_eq!(
         effects(&["--look", "modern", "--vignette", "x.FLM"]),
         ModernEffects {
             grade: false,
-            vignette: true
+            vignette: true,
+            detail: false
         }
     );
     assert_eq!(
@@ -374,7 +376,8 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
         ]),
         ModernEffects {
             grade: true,
-            vignette: true
+            vignette: true,
+            detail: false
         }
     );
 }

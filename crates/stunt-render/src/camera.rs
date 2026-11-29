@@ -71,6 +71,10 @@ pub struct ModernUniform {
     /// The eye's world position `x, y, z` (`[I1]` axes), then padding: the diagnostic grid adds
     /// it to an eye-relative position.
     pub eye: [f32; 4],
+    /// The surface detail: 1 when it is on and 0 when it is off, where the shader skips it, then
+    /// the amplitude scale ([`DETAIL_SCALE`](Self::DETAIL_SCALE)), then 1 when the draft facade
+    /// bands are on, then padding.
+    pub detail: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -93,6 +97,9 @@ impl ModernUniform {
     /// Where the vignette is full, a share of the view's half-diagonal from its centre; past
     /// [`VIGNETTE_START`](Self::VIGNETTE_START), which `smoothstep` needs.
     pub const VIGNETTE_END: f32 = 1.0;
+
+    /// The amplitude scale of the surface detail's brightness multipliers, 1 for the base set.
+    pub const DETAIL_SCALE: f32 = 1.0;
 
     /// The angle in degrees from the sun inside which its glow is at full strength. The glow
     /// falls off by `smoothstep` to [`GLOW_OUTER_DEGREES`](Self::GLOW_OUTER_DEGREES), so its
@@ -134,6 +141,7 @@ impl ModernUniform {
             grade: [1.0, 1.0, 0.0, 0.0],
             vignette: [0.0, Self::VIGNETTE_START, Self::VIGNETTE_END, 0.0],
             eye: [0.0; 4],
+            detail: [0.0, Self::DETAIL_SCALE, 0.0, 0.0],
             view: [0.0; 4],
         }
     }
@@ -152,6 +160,18 @@ impl ModernUniform {
         }
         if effects.vignette {
             self.vignette[0] = Self::VIGNETTE;
+        }
+        if effects.detail {
+            self.detail[0] = 1.0;
+            // DRAFT (step 1 of #1191, removed at step 2): `STUNT_DETAIL_DRAFT=<scale>[,bands]`
+            // sets the amplitude scale and the facade bands for the comparison pictures.
+            if let Ok(draft) = std::env::var("STUNT_DETAIL_DRAFT") {
+                let mut parts = draft.split(',');
+                if let Some(scale) = parts.next().and_then(|s| s.parse().ok()) {
+                    self.detail[1] = scale;
+                }
+                self.detail[2] = f32::from(u8::from(parts.next() == Some("bands")));
+            }
         }
         self
     }

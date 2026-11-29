@@ -720,6 +720,10 @@ struct ModernUniform {
     // xyz: the eye's world position in [I1] axes (the diagnostic grid adds it to an eye-relative
     // position); w unused.
     eye: vec4<f32>,
+    // The procedural surface detail (`--detail`, `modern_detail`): x is 1 when it is on and 0
+    // when it is off and skipped; y: the amplitude scale (1 is the base amplitudes); z: 1 when the
+    // facade bands (a draft candidate) are on; w unused.
+    detail: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -894,6 +898,87 @@ fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
     return rgb;
 }
 
+// The optional procedural surface detail (`--detail`), brightness multipliers on the lit base
+// applied before the fog mix so distance fades them. Each pattern fades out where its cells are
+// under about 2 px (from `fwidth` of the eye-relative position, whose derivative is the world's),
+// so far ground and water do not shimmer. Static: the uniform has no time.
+
+// A hash of the integer cell `c` in `0..1`.
+fn detail_hash(c: vec2<i32>) -> f32 {
+    var h = bitcast<u32>(c.x) * 747796405u + bitcast<u32>(c.y) * 2891336453u;
+    h = (h ^ (h >> 16u)) * 2246822519u;
+    h = (h ^ (h >> 13u)) * 3266489917u;
+    h = h ^ (h >> 16u);
+    return f32(h) * (1.0 / 4294967295.0);
+}
+
+// Value noise over `p` in `-1..1`: the cell corners' hashes, smoothly interpolated.
+fn detail_noise(p: vec2<f32>) -> f32 {
+    let i = vec2<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = detail_hash(i);
+    let b = detail_hash(i + vec2<i32>(1, 0));
+    let c = detail_hash(i + vec2<i32>(0, 1));
+    let d = detail_hash(i + vec2<i32>(1, 1));
+    return 2.0 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y) - 1.0;
+}
+
+// How much of a pattern of `cell` metres shows where a pixel spans `footprint` metres: none under
+// 2 px per cell, all from 4.
+fn detail_fade(cell: f32, footprint: f32) -> f32 {
+    return smoothstep(2.0, 4.0, cell / max(footprint, 1e-4));
+}
+
+// `base` with the surface detail of the fragment at world position `world`, `fw` the world
+// position's change over a pixel. `modern.detail.y` scales every amplitude.
+fn modern_detail(base: vec3<f32>, in: ModernVertexOutput, world: vec3<f32>, fw: vec3<f32>) -> vec3<f32> {
+    let scale = modern.detail.y;
+    let has_normal = dot(in.normal, in.normal) > 0.0;
+    let flat_ground = in.layer == 2u
+        || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
+    let ground_fp = max(fw.x, fw.z);
+    var colour = base;
+    if (flat_ground) {
+        // Ground grain: two octaves of value noise, cells of 2 m and 9 m, stronger on green.
+        let green = smoothstep(0.0, 0.08, base.g - max(base.r, base.b));
+        let amp = mix(0.01, 0.05, green) * scale;
+        let grain = 0.5 * detail_noise(world.xz / 2.0) * detail_fade(2.0, ground_fp)
+            + 0.5 * detail_noise(world.xz / 9.0) * detail_fade(9.0, ground_fp);
+        colour = colour * (1.0 + amp * grain);
+    } else if (in.layer == 1u) {
+        // Ocean: two crossing sine sets tilt an up normal. The tilt modulates brightness by up to
+        // 5%; where the tilted normal reflects the view ray into a narrow cone about the sun, a
+        // hash-thinned sparkle adds up to 25% toward white.
+        let dir_a = vec2<f32>(0.8, 0.6);
+        let dir_b = vec2<f32>(-0.5, 0.866);
+        let k_a = 6.2831853 / 6.0;
+        let k_b = 6.2831853 / 15.0;
+        let fade_a = detail_fade(6.0, ground_fp);
+        let fade_b = detail_fade(15.0, ground_fp);
+        let slope = dir_a * (0.14 * cos(k_a * dot(dir_a, world.xz)) * fade_a)
+            + dir_b * (0.09 * cos(k_b * dot(dir_b, world.xz) + 1.7) * fade_b);
+        let tilted = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
+        let lit = clamp((dot(tilted, modern.sun.xyz) - modern.sun.y) / 0.15, -1.0, 1.0);
+        colour = colour * (1.0 + 0.05 * scale * lit);
+        let view = normalize(in.eye_pos);
+        let reflected = reflect(view, tilted);
+        let glint = smoothstep(
+            cos(3.5 * 0.0174533),
+            cos(1.0 * 0.0174533),
+            dot(reflected, modern.sun.xyz),
+        );
+        let thin = step(0.55, detail_hash(vec2<i32>(floor(world.xz / 1.5))));
+        let sparkle = glint * thin * detail_fade(1.5, ground_fp);
+        colour = mix(colour, vec3<f32>(1.0), clamp(0.25 * scale * sparkle, 0.0, 1.0));
+    } else if (modern.detail.z != 0.0 && in.layer == 3u && has_normal && abs(in.normal.y) < 0.2) {
+        // Facade bands (a draft candidate): a 6% darker band every 3 m of world height.
+        let band = step(0.5, fract(world.y / 3.0));
+        colour = colour * (1.0 - 0.06 * scale * band * detail_fade(3.0, fw.y));
+    }
+    return colour;
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -905,6 +990,8 @@ fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
 // zero normal: no light, no fill, their ramp smoothed. Distance then mixes the horizon sky in
 // (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and `modern_finish` ends it.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
+    // Derivatives first, before any branch: they need uniform control flow.
+    let fw = fwidth(in.eye_pos);
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
@@ -922,6 +1009,9 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         );
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+    }
+    if (modern.detail.x != 0.0) {
+        base = modern_detail(base, in, in.eye_pos + modern.eye.xyz, fw);
     }
     let fog = modern_palette(FOG_INDEX);
     let amount = clamp(

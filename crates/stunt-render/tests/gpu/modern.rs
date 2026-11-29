@@ -658,10 +658,12 @@ fn far_geometry_fades_to_the_horizon_sky_colour() {
 const GRADE: ModernEffects = ModernEffects {
     grade: true,
     vignette: false,
+    detail: false,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
     vignette: true,
+    detail: false,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -786,6 +788,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
             draw(ModernEffects {
                 grade: true,
                 vignette: true,
+                detail: false,
             }),
         ) else {
             return;
