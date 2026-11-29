@@ -24,6 +24,7 @@ stuntreel --look modern --detail <film and flags as above>
 ```
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, and fogs distance toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
+The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`), so the ocean, whose vertices the Mode 13h pixel snapping slides kilometres from the position they carry, fogs by its true distance; a pre-shaded polygon, a disc and a facet-less line still take the interpolated position.
 A facet takes `min(SUN * lambert + fill, 1)` per channel of its palette colour at full brightness: the fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky, so a wall turned from the sun keeps about four fifths of its colour where it once fell to half (`ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN` and `FILL_TINT` in `camera.rs`).
 A Gouraud ramp (`GVPOLY`) is smooth: the fragment blends the palette entries either side of its fractional index where Mode 13h steps by whole entries; a flat polygon is one index and stays a single colour, faceted from its neighbours.
 Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so nothing is lit twice, and so do discs and facet-less lines, which have no normal to light; the letterbox and the pixel snapping are the Mode 13h look's.
@@ -43,7 +44,7 @@ The grain is two octaves of hashed value noise over the world's x and z, cells o
 It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position, which the Mode 13h pixel snapping moves off that point; so the grain pattern stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
 It is static: the uniform carries no time.
 The sky, actors and the planes are unchanged, and with it off the page is byte-identical to one rendered without the flag.
-`--detail` adds nothing to the ocean or to walls; the modern ocean's fog is [#1362](https://github.com/neilsh/stunt-reel/issues/1362).
+`--detail` adds nothing to the ocean or to walls.
 It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
 
 ## See what each pixel is
