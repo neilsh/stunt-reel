@@ -1,0 +1,33 @@
+own: 121 pages; tags as before True; pages equal to the 2026-11-24 capture 121 of 121
+padding: 122 pages; tags as before True; pages equal to the 2026-11-24 capture 122 of 122
+own: tag - state tick over all pages {0: 13, 1: 107, 2: 1}
+padding: tag - state tick over all pages {0: 16, 1: 105, 2: 1}
+shared tags 111; pages equal outside the HUD clock and not in page-offsets 59; of them identical in rows 0..184 42
+d = padding - own state tick, on the tags not in page-offsets: {0: 59}
+other: 29 pages; d {0: 29}
+  d against fitted shift: {('+0 decided', 0): 28, ('+0 undecided', 0): 1}
+viewpoint: 23 pages; d {-1: 10, 1: 13}
+  d against fitted shift: {('+0 undecided', 1): 1, ('+1 decided', 1): 7, ('+1 decided near-flat', 1): 2, ('+1 undecided', 1): 1, ('-1 decided', -1): 5, ('-1 decided near-flat', -1): 1, ('-1 undecided', -1): 3, ('-2 undecided', 1): 1, ('unscored', -1): 1, ('unscored', 1): 1}
+   67 hud_eq=1 own 67-0=67 padding 67-1=66 d=-1 (t-1 minus state: own -1, padding +0) fit -1 undecided
+  265 hud_eq=0 own 264-0=264 padding 265-0=265 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided
+  287 hud_eq=0 own 286-0=286 padding 287-0=287 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided
+  309 hud_eq=0 own 309-1=308 padding 308-1=307 d=-1 (t-1 minus state: own +0, padding +1) fit -1 decided
+  320 hud_eq=0 own 319-0=319 padding 320-0=320 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided
+  507 hud_eq=1 own 507-0=507 padding 507-1=506 d=-1 (t-1 minus state: own -1, padding +0) fit -1 undecided
+  551 hud_eq=1 own 551-0=551 padding 551-1=550 d=-1 (t-1 minus state: own -1, padding +0) fit -1 decided
+  804 hud_eq=1 own 803-1=802 padding 804-1=803 d=+1 (t-1 minus state: own +1, padding +0) fit +0 undecided
+  815 hud_eq=0 own 815-1=814 padding 815-0=815 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided
+  903 hud_eq=0 own 902-0=902 padding 903-0=903 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided
+  914 hud_eq=1 own 914-1=913 padding 914-0=914 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided
+  958 hud_eq=0 own 958-0=958 padding 957-0=957 d=-1 (t-1 minus state: own -1, padding +0) fit -1 decided
+  969 hud_eq=1 own 969-1=968 padding 969-0=969 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided
+  980 hud_eq=1 own 980-0=980 padding 980-1=979 d=-1 (t-1 minus state: own -1, padding +0) fit -1 undecided
+  991 hud_eq=1 own 991-1=990 padding 991-0=991 d=+1 (t-1 minus state: own +0, padding -1) fit +1 undecided
+ 1014 hud_eq=1 own 1014-0=1014 padding 1014-1=1013 d=-1 (t-1 minus state: own -1, padding +0) fit -1 decided
+ 1047 hud_eq=1 own 1047-0=1047 padding 1047-1=1046 d=-1 (t-1 minus state: own -1, padding +0) fit -1 decided
+ 1145 hud_eq=1 own 1145-1=1144 padding 1145-0=1145 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided near-flat
+ 1167 hud_eq=1 own 1167-1=1166 padding 1167-0=1167 d=+1 (t-1 minus state: own +0, padding -1) fit -2 undecided
+ 1189 hud_eq=1 own 1189-0=1189 padding 1189-1=1188 d=-1 (t-1 minus state: own -1, padding +0) fit -1 decided near-flat
+ 1212 hud_eq=1 own 1212-1=1211 padding 1212-0=1212 d=+1 (t-1 minus state: own +0, padding -1) fit +1 decided near-flat
+ 1267 hud_eq=1 own 1267-1=1266 padding 1267-0=1267 d=+1 (t-1 minus state: own +0, padding -1) fit unscored
+ 1311 hud_eq=0 own 1311-0=1311 padding 1311-1=1310 d=-1 (t-1 minus state: own -1, padding +0) fit unscored

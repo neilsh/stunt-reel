@@ -1,0 +1,120 @@
+instructions 3900
+far 00F3A (0000:0F3A) call 1DEAh:05B1h
+mem 04F09 (0000:4F09) jmp word [bx+0BFEh]
+mem 0025E (0000:025E) jmp word [bx]
+mem 04FFF (0000:4FFF) call word [bx+0C08h]
+mem 05021 (0000:5021) call word [bx+0C08h]
+mem 010BE (0000:10BE) call word [2252h]
+far 00F69 (0000:0F69) call 0824h:07DCh
+mem 058C4 (0000:58C4) call word [225Ah]
+mem 058CC (0000:58CC) jmp word [225Ah]
+far 01DF0 (0000:1DF0) call 0824h:03F5h
+far 01DF5 (0000:1DF5) call 0824h:361Dh
+mem 01E85 (0000:1E85) jmp word [bx+554h]
+far 01A7D (0000:1A7D) call 0824h:06B0h
+far 01AC4 (0000:1AC4) call 0824h:06B0h
+far 00F70 (0000:0F70) call 0824h:0A05h
+far 012A7 (0000:12A7) call 0824h:04E5h
+far 012B2 (0000:12B2) call 0824h:0681h
+far 012C7 (0000:12C7) call 0824h:04E5h
+far 012D2 (0000:12D2) call 0824h:0681h
+far 01974 (0000:1974) call 0824h:05D2h
+reg 0140F (0000:140F) call ax
+far 04E85 (0000:4E85) call 1DEAh:04FEh
+mem 000D7 (0000:00D7) jmp word [bx+8]
+mem 04829 (0000:4829) jmp word [224Ch]
+mem 05850 (0000:5850) call word [bx+6]
+mem 04912 (0000:4912) jmp word [2258h]
+mem 0595D (0000:595D) call word [bx+2]
+mem 06202 (0000:6202) jmp word [si+8]
+mem 061C0 (0000:61C0) jmp word [2244h]
+far 061DC (0000:61DC) call 0824h:3C78h
+mem 061EB (0000:61EB) call word [225Ah]
+mem 060DA (0000:60DA) jmp word [0D7Ch]
+mem 031C0 (0000:31C0) call word [2242h]
+mem 04930 (0000:4930) call word [224Eh]
+mem 04946 (0000:4946) jmp word [2252h]
+far 00666 (0000:0666) call 0824h:4CE3h
+far 011CF (0000:11CF) call 0824h:3C78h
+mem 057D8 (0000:57D8) call word [bx+6]
+mem 05804 (0000:5804) call word [2256h]
+far 05AB6 (0000:5AB6) call 0824h:3C78h
+far 05ACD (0000:5ACD) call 0824h:3C78h
+mem 05ADD (0000:5ADD) call word [2244h]
+mem 05AF0 (0000:5AF0) call word [2244h]
+mem 05AFF (0000:5AFF) call word [2244h]
+mem 05B0D (0000:5B0D) jmp word [2244h]
+mem 05711 (0000:5711) call word [225Ah]
+far 00621 (0000:0621) call 0824h:4CE3h
+mem 059C1 (0000:59C1) call word [2244h]
+mem 059D4 (0000:59D4) call word [2244h]
+mem 059E6 (0000:59E6) call word [2244h]
+mem 059F8 (0000:59F8) call word [2244h]
+mem 05C3C (0000:5C3C) jmp word [0D7Ch]
+mem 05C1F (0000:5C1F) jmp word [si+8]
+mem 054B2 (0000:54B2) call word [0D7Ch]
+mem 054B8 (0000:54B8) call word [0D7Ah]
+mem 054F7 (0000:54F7) call word [bx+6]
+mem 05506 (0000:5506) call word [bx+4]
+mem 05514 (0000:5514) call word [bx+8]
+mem 05569 (0000:5569) call word [bx+8]
+mem 05575 (0000:5575) call word [bx+0Ah]
+mem 05588 (0000:5588) call word [bx+0Ch]
+mem 05673 (0000:5673) call word [bx]
+mem 0569D (0000:569D) call word [bx]
+mem 05073 (0000:5073) call word [bx+0C12h]
+mem 05089 (0000:5089) call word [bx+0C12h]
+mem 02892 (0000:2892) call word [bx+9FCh]
+mem 028C5 (0000:28C5) call word [bx+0A02h]
+far 0178A (0000:178A) call 0824h:04E5h
+far 017A9 (0000:17A9) call 0824h:04E5h
+far 017B4 (0000:17B4) call 0824h:0681h
+far 017CF (0000:17CF) call 0824h:04E5h
+far 017DD (0000:17DD) call 0824h:060Ah
+far 017F1 (0000:17F1) call 0824h:06B0h
+far 0181C (0000:181C) call 0824h:06B0h
+mem 0247D (0000:247D) jmp word [bx+584h]
+mem 013DE (0000:13DE) jmp word [552h]
+reg 01447 (0000:1447) jmp ax
+mem 013E3 (0000:13E3) jmp word [552h]
+HIT +0E 01370 (0000:1370) mov ax,[si+0Eh]
+HIT direct22DC 0137B (0000:137B) mov [22DCh],ax
+HIT direct22E0 01381 (0000:1381) mov bx,[22E0h]
+HIT +0E 0152F (0000:152F) mov dx,[si+0Eh]
+HIT +0E 01545 (0000:1545) sbb dx,[si+0Eh]
+HIT +0E 0155E (0000:155E) mov [di+0Eh],bp
+HIT +0E 01584 (0000:1584) adc [di+0Eh],dx
+HIT +0E 01684 (0000:1684) sbb dx,[di+0Eh]
+HIT +0E 01859 (0000:1859) mov di,[di+0Eh]
+HIT +0E 0185F (0000:185F) sbb di,[si+0Eh]
+HIT +0E 01A2A (0000:1A2A) mov dx,[si+0Eh]
+HIT +0E 01A66 (0000:1A66) mov di,[si+0Eh]
+HIT +0E 01AAD (0000:1AAD) mov di,[si+0Eh]
+HIT +0E 01AEA (0000:1AEA) mov [bx+0Eh],ch
+HIT +0E 01DCA (0000:1DCA) mov ax,[bx+0Eh]
+HIT +0E 03A88 (0000:3A88) mov ax,[bx+0Eh]
+HIT +0E 03AD8 (0000:3AD8) mov [bx+0Eh],ax
+HIT direct22E0 03AE0 (0000:3AE0) mov [22E0h],ax
+HIT direct22E0 03AF7 (0000:3AF7) mov [22E0h],ax
+HIT direct4896 03B37 (0000:3B37) push word [4896h]
+HIT +0E 03B48 (0000:3B48) xchg ax,[bx+0Eh]
+HIT direct4896 03B5E (0000:3B5E) add [4896h],ax
+HIT direct22E0 03B66 (0000:3B66) mov word [22E0h],0FFFFh
+HIT direct22E0 03BA5 (0000:3BA5) mov word [22E0h],0
+HIT direct4896 03BB4 (0000:3BB4) pop word [4896h]
+HIT +0E 03BD5 (0000:3BD5) mov [bx+0Eh],ax
+HIT direct22E0 03BE7 (0000:3BE7) mov word [22E0h],0FFFFh
+HIT direct22E0 03E76 (0000:3E76) mov bp,[22E0h]
+HIT direct22E0 03F03 (0000:3F03) mul word [22E0h]
+HIT direct22E0 03F07 (0000:3F07) sub dx,[22E0h]
+HIT direct22E0 03F0D (0000:3F0D) mul word [22E0h]
+HIT direct4888 040AF (0000:40AF) cmp word [4888h],8
+HIT imm4888 040BD (0000:40BD) mov bx,4888h
+HIT +0E 040C5 (0000:40C5) mov ax,[bx+0Eh]
+HIT imm4888 040D3 (0000:40D3) mov bx,4888h
+HIT imm4888 040DC (0000:40DC) mov si,4888h
+HIT direct4888 040F4 (0000:40F4) cmp word [4888h],0F800h
+HIT direct4888 04113 (0000:4113) lds cx,[4888h]
+HIT direct4888 0414C (0000:414C) mov [4888h],di
+HIT direct4888 04347 (0000:4347) sub ax,[4888h]
+HIT direct4888 0434F (0000:434F) mov [4888h],di

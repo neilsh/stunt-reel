@@ -1,0 +1,53 @@
+film_tick,kind,hud_equal,own_slot_clock,own_slot_ticks,padding_slot_clock,padding_slot_ticks,own_state,padding_state,d,own_lag_vs_t-1,padding_lag_vs_t-1,fitted_shift
+67,viewpoint,1,67,0,67,1,67,66,-1,-1,0,-1 undecided
+100,other,0,100,1,99,0,99,99,0,0,0,+0 decided
+166,other,0,165,0,166,1,165,165,0,0,0,+0 decided
+210,other,0,210,1,209,0,209,209,0,0,0,+0 decided
+221,other,0,220,0,221,1,220,220,0,0,0,+0 decided
+232,other,0,232,1,231,0,231,231,0,0,0,+0 decided
+243,other,0,243,1,243,1,242,242,0,0,0,+0 decided
+254,other,0,254,1,253,0,253,253,0,0,0,+0 decided
+265,viewpoint,0,264,0,265,0,264,265,1,0,-1,+1 decided
+276,other,1,275,0,275,0,275,275,0,0,0,+0 decided
+287,viewpoint,0,286,0,287,0,286,287,1,0,-1,+1 decided
+298,other,1,297,0,297,0,297,297,0,0,0,+0 decided
+309,viewpoint,0,309,1,308,1,308,307,-1,0,1,-1 decided
+320,viewpoint,0,319,0,320,0,319,320,1,0,-1,+1 decided
+375,other,0,374,0,375,1,374,374,0,0,0,+0 decided
+386,other,1,386,1,386,1,385,385,0,0,0,+0 decided
+463,other,1,463,1,463,1,462,462,0,0,0,+0 decided
+485,other,0,485,1,484,0,484,484,0,0,0,+0 decided
+496,other,0,495,0,496,1,495,495,0,0,0,+0 decided
+507,viewpoint,1,507,0,507,1,507,506,-1,-1,0,-1 undecided
+529,other,0,529,1,529,1,528,528,0,0,0,+0 decided
+540,other,1,540,1,540,1,539,539,0,0,0,+0 decided
+551,viewpoint,1,551,0,551,1,551,550,-1,-1,0,-1 decided
+562,other,1,562,1,562,1,561,561,0,0,0,+0 decided
+573,other,0,573,1,573,1,572,572,0,0,0,+0 decided
+584,other,0,583,0,584,1,583,583,0,0,0,+0 decided
+639,other,0,639,1,638,0,638,638,0,0,0,+0 decided
+661,other,0,660,0,661,1,660,660,0,0,0,+0 decided
+705,other,1,705,1,704,0,704,704,0,0,0,+0 decided
+716,other,1,716,1,715,0,715,715,0,0,0,+0 undecided
+727,other,0,727,1,726,0,726,726,0,0,0,+0 decided
+738,other,0,737,0,738,1,737,737,0,0,0,+0 decided
+760,other,1,759,0,759,0,759,759,0,0,0,+0 decided
+771,other,1,770,0,770,0,770,770,0,0,0,+0 decided
+793,other,1,792,0,792,0,792,792,0,0,0,+0 decided
+804,viewpoint,1,803,1,804,1,802,803,1,1,0,+0 undecided
+815,viewpoint,0,815,1,815,0,814,815,1,0,-1,+1 decided
+837,other,1,837,1,836,0,836,836,0,0,0,+0 decided
+903,viewpoint,0,902,0,903,0,902,903,1,0,-1,+1 decided
+914,viewpoint,1,914,1,914,0,913,914,1,0,-1,+1 decided
+958,viewpoint,0,958,0,957,0,958,957,-1,-1,0,-1 decided
+969,viewpoint,1,969,1,969,0,968,969,1,0,-1,+1 decided
+980,viewpoint,1,980,0,980,1,980,979,-1,-1,0,-1 undecided
+991,viewpoint,1,991,1,991,0,990,991,1,0,-1,+1 undecided
+1014,viewpoint,1,1014,0,1014,1,1014,1013,-1,-1,0,-1 decided
+1047,viewpoint,1,1047,0,1047,1,1047,1046,-1,-1,0,-1 decided
+1145,viewpoint,1,1145,1,1145,0,1144,1145,1,0,-1,+1 decided near-flat
+1167,viewpoint,1,1167,1,1167,0,1166,1167,1,0,-1,-2 undecided
+1189,viewpoint,1,1189,0,1189,1,1189,1188,-1,-1,0,-1 decided near-flat
+1212,viewpoint,1,1212,1,1212,0,1211,1212,1,0,-1,+1 decided near-flat
+1267,viewpoint,1,1267,1,1267,0,1266,1267,1,0,-1,unscored
+1311,viewpoint,0,1311,0,1311,1,1311,1310,-1,-1,0,unscored

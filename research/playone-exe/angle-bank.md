@@ -1,5 +1,5 @@
 ---
-summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A` (`work:0x811E`..`0x8128`) are written once per frame for the whole film from the clock and film variables 10 and 12; only `0x16` is per actor. `BVGT` reads the bank too, and a rotor picks solid or line blades by word `0x12`; across the 31 retail/demo/FreeFlight archives no stock `ROT*` reads `0x10`, `0x12` or `0x16`, and no scenery or view-facing shape runs `ROT*`."
+summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A` (`work:0x811E`..`0x8128`) are written once per frame for the whole film from the clock and film variables 10 and 12; only `0x16` is per actor. `BVGT`, `BVLT`, `SCALEIT` and `OP_ANIMATE` read the bank too, none with word `0x10` in CTRY, and a rotor picks solid or line blades by word `0x12`; across the 31 retail/demo/FreeFlight archives no stock `ROT*` reads `0x10`, `0x12` or `0x16`, and no scenery or view-facing shape runs `ROT*`."
 sidebar_label: "Angle bank & film variables"
 ---
 # `PLAYONE.EXE`: the Angle Bank and Film Variables 10 and 12
@@ -145,6 +145,12 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_
   Community packages outside these 31 archives were not in this run.
 
 _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x12` rotation](../../work/2026-11/681_sod-rot-census/journal.md#2026-11-19-corpus-rot-census-finds-no-scenery-or-view-facing-reader-and-no-0x12-rotation)._
+
+* **Every bank reader is a display-list handler** (`[Established]`, static, unpatched build).
+  Each reads `[reg - 0x7EF2]` (`work:0x810E + operand`): `OP_BVLT`, `OP_BVGT`, `OP_ROTZ`, `OP_ROTX`, `OP_ROTY` and `OP_SCALEIT` (`0xA941`, whose operand word picks the bank word, raised to 2 when below it) on their first operand, `OP_ANIMATE` on its third.
+  No bank-reading opcode takes operand `0x10` in CTRY's three archives (the reference's, and #826's own and padded ones): they hold `ROTZ 0x14` and `BVGT 0x12` only (`[Bounded Observation]`).
+  The view setup `0x11FC` and the slot pass `0x13EA`, followed through their far calls, reach no bank read, so the camera does not read the bank, and word `0x10` does not move CTRY's viewpoint.
+  _Source: [the frame's far, word-table and register calls read no other clock](../../work/2026-11/826_ctry-film-step-clock/journal.md#2026-11-28-the-frames-far-word-table-and-register-calls-read-no-other-clock)._
 
 ---
 

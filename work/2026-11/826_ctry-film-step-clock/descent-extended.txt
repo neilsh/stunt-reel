@@ -1,0 +1,505 @@
+subtypes 0x1954: 3035 31DE 330C 334D 3275
+instructions 15786 by segment {'0000': 7226, '0824': 7893, '1DEA': 620, '20F6': 47} vm handlers 108
+reg 07EE6 (0000:7EE6) jmp ax
+far 0BBEC (0824:39AC) call 0:7FD2h -> image 07FD2
+mem 07FE4 (0000:7FE4) call word [2244h]
+mem 07FF4 (0000:7FF4) call word [2244h]
+far 0B570 (0824:3330) call 0:1B75h -> image 01B75
+far 01D8D (0000:1D8D) call 0824h:0EC0h -> image 09100
+reg 09163 (0824:0F23) call ax
+reg 0917B (0824:0F3B) call ax
+mem 0025E (0000:025E) jmp word [bx]
+far 01D23 (0000:1D23) call 0824h:04E5h -> image 08725
+far 01D31 (0000:1D31) call 0824h:060Ah -> image 0884A
+far 01D44 (0000:1D44) call 0824h:071Dh -> image 0895D
+reg 0B12E (0824:2EEE) jmp ax
+reg 0B13C (0824:2EFC) jmp ax
+far 0B0FF (0824:2EBF) call 0:8010h -> image 08010
+reg 0B107 (0824:2EC7) jmp ax
+mem 08027 (0000:8027) call word [2246h]
+mem 08038 (0000:8038) call word [2246h]
+reg 0B0E7 (0824:2EA7) jmp ax
+reg 0B0BA (0824:2E7A) jmp ax
+reg 0B0AE (0824:2E6E) jmp ax
+reg 0B09A (0824:2E5A) jmp ax
+reg 0B08A (0824:2E4A) jmp ax
+reg 0B07A (0824:2E3A) jmp ax
+reg 0B066 (0824:2E26) jmp ax
+reg 0B051 (0824:2E11) jmp ax
+reg 0B041 (0824:2E01) jmp ax
+reg 0B039 (0824:2DF9) jmp ax
+reg 0B15F (0824:2F1F) jmp ax
+reg 0B16D (0824:2F2D) jmp ax
+reg 0B14A (0824:2F0A) jmp ax
+mem 0989D (0824:165D) call word [8080h]
+reg 098AF (0824:166F) jmp ax
+far 0994D (0824:170D) call 0:77E5h -> image 077E5
+reg 0995A (0824:171A) jmp ax
+reg 098B6 (0824:1676) jmp ax
+mem 097B8 (0824:1578) call word [8080h]
+reg 097CA (0824:158A) jmp ax
+reg 0988D (0824:164D) jmp ax
+reg 097D1 (0824:1591) jmp ax
+far 09798 (0824:1558) call 0:8073h -> image 08073
+reg 097A1 (0824:1561) jmp ax
+mem 0808A (0000:808A) call word [2260h]
+reg 097A8 (0824:1568) jmp ax
+reg 0A998 (0824:2758) jmp ax
+reg 09C00 (0824:19C0) jmp ax
+reg 09C07 (0824:19C7) jmp ax
+reg 0AA75 (0824:2835) jmp ax
+mem 0ACBC (0824:2A7C) call word [8082h]
+reg 0ABB0 (0824:2970) call ax
+mem 0AC27 (0824:29E7) call word [8082h]
+reg 0AD75 (0824:2B35) jmp ax
+reg 0AD86 (0824:2B46) jmp ax
+reg 09C34 (0824:19F4) jmp ax
+reg 09C3B (0824:19FB) jmp ax
+reg 09C1A (0824:19DA) jmp ax
+reg 09C21 (0824:19E1) jmp ax
+reg 0A93B (0824:26FB) jmp ax
+reg 0A8F1 (0824:26B1) jmp ax
+reg 0A450 (0824:2210) jmp ax
+far 0A476 (0824:2236) call 0:7FFBh -> image 07FFB
+reg 0A47D (0824:223D) jmp ax
+mem 08009 (0000:8009) call word [2248h]
+reg 0A403 (0824:21C3) jmp ax
+reg 0A54E (0824:230E) jmp ax
+mem 09A2B (0824:17EB) call word [8080h]
+reg 09A41 (0824:1801) jmp ax
+mem 09A4A (0824:180A) call word [8080h]
+far 09AE5 (0824:18A5) call 0:75DBh -> image 075DB
+reg 09AF2 (0824:18B2) jmp ax
+reg 07739 (0000:7739) jmp ax
+reg 0766F (0000:766F) jmp bx
+reg 0A516 (0824:22D6) jmp ax
+reg 0A4FD (0824:22BD) jmp ax
+reg 0A4DE (0824:229E) jmp ax
+reg 0A4C5 (0824:2285) jmp ax
+far 0A49C (0824:225C) call 0:8040h -> image 08040
+reg 0A4A4 (0824:2264) jmp ax
+mem 08052 (0000:8052) call word [2246h]
+mem 08062 (0000:8062) call word [2246h]
+reg 0A48D (0824:224D) jmp ax
+reg 0A485 (0824:2245) jmp ax
+reg 0A2E4 (0824:20A4) jmp ax
+reg 0A2F2 (0824:20B2) jmp ax
+reg 0A076 (0824:1E36) jmp ax
+reg 0A087 (0824:1E47) jmp ax
+reg 09F98 (0824:1D58) jmp ax
+reg 09FA9 (0824:1D69) jmp ax
+reg 09E70 (0824:1C30) jmp ax
+reg 09E7E (0824:1C3E) jmp ax
+mem 09B87 (0824:1947) call word [8080h]
+reg 09B9B (0824:195B) jmp ax
+reg 09BA5 (0824:1965) jmp ax
+reg 09B6C (0824:192C) jmp ax
+reg 09B76 (0824:1936) jmp ax
+reg 0AE64 (0824:2C24) jmp ax
+reg 09BB1 (0824:1971) jmp ax
+reg 09DFB (0824:1BBB) jmp ax
+reg 09E28 (0824:1BE8) jmp ax
+mem 09CE9 (0824:1AA9) call word [8082h]
+reg 09CEF (0824:1AAF) jmp ax
+reg 0AA36 (0824:27F6) jmp ax
+reg 0AA46 (0824:2806) jmp ax
+reg 0A9DA (0824:279A) jmp ax
+reg 0A9B6 (0824:2776) jmp ax
+reg 0A5C9 (0824:2389) jmp ax
+reg 0A66F (0824:242F) call ax
+mem 09663 (0824:1423) call word [bx+1954h]
+reg 09669 (0824:1429) jmp ax
+reg 09614 (0824:13D4) jmp ax
+reg 095BE (0824:137E) jmp ax
+reg 09565 (0824:1325) jmp ax
+reg 0974F (0824:150F) call ax
+reg 09757 (0824:1517) jmp ax
+reg 09747 (0824:1507) jmp ax
+reg 091A4 (0824:0F64) call ax
+reg 091A9 (0824:0F69) call ax
+reg 091AE (0824:0F6E) jmp ax
+reg 09BC3 (0824:1983) jmp ax
+reg 09BCA (0824:198A) jmp ax
+reg 09BDC (0824:199C) jmp ax
+reg 09BE3 (0824:19A3) jmp ax
+reg 09B3F (0824:18FF) jmp ax
+reg 09B49 (0824:1909) jmp ax
+mem 09963 (0824:1723) call word [8080h]
+reg 09979 (0824:1739) jmp ax
+mem 09982 (0824:1742) call word [8080h]
+reg 09A22 (0824:17E2) jmp ax
+reg 092CA (0824:108A) jmp ax
+reg 094C0 (0824:1280) jmp ax
+reg 094D6 (0824:1296) jmp ax
+reg 093DA (0824:119A) jmp ax
+reg 09761 (0824:1521) jmp ax
+reg 09EBC (0824:1C7C) jmp ax
+reg 0A2CF (0824:208F) jmp ax
+reg 0A053 (0824:1E13) jmp ax
+reg 0A05A (0824:1E1A) jmp ax
+reg 09F27 (0824:1CE7) jmp ax
+mem 09B78 (0824:1938) call word [8080h]
+reg 09B85 (0824:1945) jmp ax
+reg 09B57 (0824:1917) jmp ax
+reg 09C4F (0824:1A0F) jmp ax
+reg 09C45 (0824:1A05) jmp ax
+reg 09694 (0824:1454) jmp ax
+mem 0969F (0824:145F) call word [807Eh]
+reg 096A5 (0824:1465) jmp ax
+reg 096B0 (0824:1470) jmp ax
+reg 09679 (0824:1439) jmp ax
+reg 091EE (0824:0FAE) jmp ax
+reg 091CE (0824:0F8E) jmp ax
+reg 091BE (0824:0F7E) jmp ax
+reg 09CDB (0824:1A9B) jmp ax
+reg 09181 (0824:0F41) jmp ax
+reg 0921F (0824:0FDF) jmp ax
+reg 09250 (0824:1010) jmp ax
+reg 09740 (0824:1500) jmp ax
+reg 09732 (0824:14F2) jmp ax
+reg 09724 (0824:14E4) jmp ax
+reg 0971A (0824:14DA) jmp ax
+reg 09706 (0824:14C6) jmp ax
+reg 096F2 (0824:14B2) jmp ax
+reg 096D8 (0824:1498) jmp ax
+reg 096C4 (0824:1484) jmp ax
+mem 04A4B (0000:4A4B) call word [225Ah]
+mem 031C0 (0000:31C0) call word [2242h]
+mem 04930 (0000:4930) call word [224Eh]
+mem 04946 (0000:4946) jmp word [2252h]
+far 00F3A (0000:0F3A) call 1DEAh:05B1h -> image 1E451
+mem 04F09 (0000:4F09) jmp word [bx+0BFEh]
+mem 04FFF (0000:4FFF) call word [bx+0C08h]
+mem 05021 (0000:5021) call word [bx+0C08h]
+mem 010BE (0000:10BE) call word [2252h]
+far 00F69 (0000:0F69) call 0824h:07DCh -> image 08A1C
+mem 058C4 (0000:58C4) call word [225Ah]
+mem 058CC (0000:58CC) jmp word [225Ah]
+far 01DF0 (0000:1DF0) call 0824h:03F5h -> image 08635
+far 01DF5 (0000:1DF5) call 0824h:361Dh -> image 0B85D
+mem 01E85 (0000:1E85) jmp word [bx+554h]
+far 01A7D (0000:1A7D) call 0824h:06B0h -> image 088F0
+far 00F70 (0000:0F70) call 0824h:0A05h -> image 08C45
+far 012B2 (0000:12B2) call 0824h:0681h -> image 088C1
+far 01974 (0000:1974) call 0824h:05D2h -> image 08812
+reg 0140F (0000:140F) call ax
+far 04E85 (0000:4E85) call 1DEAh:04FEh -> image 1E39E
+mem 000D7 (0000:00D7) jmp word [bx+8]
+mem 04829 (0000:4829) jmp word [224Ch]
+mem 05850 (0000:5850) call word [bx+6]
+mem 04912 (0000:4912) jmp word [2258h]
+mem 0595D (0000:595D) call word [bx+2]
+mem 06202 (0000:6202) jmp word [si+8]
+mem 061C0 (0000:61C0) jmp word [2244h]
+far 061DC (0000:61DC) call 0824h:3C78h -> image 0BEB8
+mem 061EB (0000:61EB) call word [225Ah]
+mem 060DA (0000:60DA) jmp word [0D7Ch]
+far 00666 (0000:0666) call 0824h:4CE3h -> image 0CF23
+mem 057D8 (0000:57D8) call word [bx+6]
+mem 05804 (0000:5804) call word [2256h]
+mem 05ADD (0000:5ADD) call word [2244h]
+mem 05AF0 (0000:5AF0) call word [2244h]
+mem 05AFF (0000:5AFF) call word [2244h]
+mem 05B0D (0000:5B0D) jmp word [2244h]
+mem 05711 (0000:5711) call word [225Ah]
+mem 059C1 (0000:59C1) call word [2244h]
+mem 059D4 (0000:59D4) call word [2244h]
+mem 059E6 (0000:59E6) call word [2244h]
+mem 059F8 (0000:59F8) call word [2244h]
+mem 05C3C (0000:5C3C) jmp word [0D7Ch]
+mem 05C1F (0000:5C1F) jmp word [si+8]
+mem 054B2 (0000:54B2) call word [0D7Ch]
+mem 054B8 (0000:54B8) call word [0D7Ah]
+mem 054F7 (0000:54F7) call word [bx+6]
+mem 05506 (0000:5506) call word [bx+4]
+mem 05514 (0000:5514) call word [bx+8]
+mem 05569 (0000:5569) call word [bx+8]
+mem 05575 (0000:5575) call word [bx+0Ah]
+mem 05588 (0000:5588) call word [bx+0Ch]
+mem 05673 (0000:5673) call word [bx]
+mem 0569D (0000:569D) call word [bx]
+mem 05073 (0000:5073) call word [bx+0C12h]
+mem 05089 (0000:5089) call word [bx+0C12h]
+mem 02892 (0000:2892) call word [bx+9FCh]
+mem 028C5 (0000:28C5) call word [bx+0A02h]
+mem 0247D (0000:247D) jmp word [bx+584h]
+mem 013DE (0000:13DE) jmp word [552h]
+reg 01447 (0000:1447) jmp ax
+mem 013E3 (0000:13E3) jmp word [552h]
+mem 000E2 (0000:00E2) call far [221Ch]
+mem 00339 (0000:0339) call far [221Ch]
+far 050D1 (0000:50D1) call 20F6h:0CFEh -> image 21C5E
+far 050EE (0000:50EE) call 20F6h:0CECh -> image 21C4C
+far 0510E (0000:510E) call 20F6h:0D10h -> image 21C70
+far 050C0 (0000:50C0) call 1DEAh:0271h -> image 1E111
+far 0503F (0000:503F) call 20F6h:0CF2h -> image 21C52
+far 05044 (0000:5044) call 20F6h:0CBCh -> image 21C1C
+far 05027 (0000:5027) call 1DEAh:05EAh -> image 1E48A
+far 1E48B (1DEA:05EB) call 1DEAh:05F2h -> image 1E492
+far 04F6B (0000:4F6B) call 20F6h:0CB6h -> image 21C16
+far 04F47 (0000:4F47) call 1DEAh:06B0h -> image 1E550
+mem 02F3A (0000:2F3A) call word [bx+9FCh]
+mem 02F79 (0000:2F79) call word [bx+0A0Eh]
+mem 02DAA (0000:2DAA) call word [bx+9FCh]
+mem 02DE9 (0000:2DE9) call word [bx+0A08h]
+mem 02E74 (0000:2E74) call word [bx+9FCh]
+mem 02EB3 (0000:2EB3) call word [bx+0A08h]
+mem 02BD9 (0000:2BD9) call word [bx+9FCh]
+mem 02C18 (0000:2C18) call word [bx+0A02h]
+mem 02CA2 (0000:2CA2) call word [bx+9FCh]
+mem 02CE1 (0000:2CE1) call word [bx+0A02h]
+mem 02ADE (0000:2ADE) call word [bx+0A0Eh]
+mem 02B15 (0000:2B15) call word [bx+9FCh]
+mem 029E4 (0000:29E4) call word [bx+0A08h]
+mem 02A16 (0000:2A16) call word [bx+9FCh]
+mem 0292D (0000:292D) call word [bx+0A02h]
+mem 02964 (0000:2964) call word [bx+9FCh]
+mem 024B4 (0000:24B4) jmp word [bx+584h]
+mem 02543 (0000:2543) jmp word [bx+584h]
+mem 02509 (0000:2509) jmp word [bx+584h]
+mem 02526 (0000:2526) jmp word [bx+584h]
+mem 026CB (0000:26CB) jmp word [bx+584h]
+mem 0261D (0000:261D) call word [bx+584h]
+mem 0262C (0000:262C) jmp word [bx+584h]
+mem 024E5 (0000:24E5) call word [bx+584h]
+mem 024F9 (0000:24F9) jmp word [bx+584h]
+mem 02575 (0000:2575) jmp word [bx+584h]
+mem 0249C (0000:249C) jmp word [bx+584h]
+mem 0213D (0000:213D) jmp word [bx+56Ch]
+mem 01EBC (0000:1EBC) jmp word [bx+554h]
+mem 01FE8 (0000:1FE8) call word [bx+554h]
+mem 02007 (0000:2007) jmp word [bx+554h]
+mem 01FB4 (0000:1FB4) call word [bx+554h]
+mem 01FCC (0000:1FCC) jmp word [bx+554h]
+mem 01F7D (0000:1F7D) call word [bx+554h]
+mem 01F95 (0000:1F95) jmp word [bx+554h]
+far 023F6 (0000:23F6) call 0824h:3CE3h -> image 0BF23
+mem 02406 (0000:2406) jmp word [bx+554h]
+far 0BF76 (0824:3D36) call 0:8069h -> image 08069
+mem 0806E (0000:806E) call word [2246h]
+mem 023A8 (0000:23A8) call word [bx+554h]
+mem 023B7 (0000:23B7) jmp word [bx+554h]
+mem 01ED6 (0000:1ED6) call word [bx+554h]
+mem 01EEE (0000:1EEE) jmp word [bx+554h]
+mem 01EA4 (0000:1EA4) jmp word [bx+554h]
+HIT +0E 01370 (0000:1370) mov ax,[si+0Eh]
+HIT direct22DC 0137B (0000:137B) mov [22DCh],ax
+HIT direct22E0 01381 (0000:1381) mov bx,[22E0h]
+HIT +0E 0152F (0000:152F) mov dx,[si+0Eh]
+HIT +0E 01545 (0000:1545) sbb dx,[si+0Eh]
+HIT +0E 0155E (0000:155E) mov [di+0Eh],bp
+HIT +0E 01584 (0000:1584) adc [di+0Eh],dx
+HIT +0E 01684 (0000:1684) sbb dx,[di+0Eh]
+HIT +0E 01859 (0000:1859) mov di,[di+0Eh]
+HIT +0E 0185F (0000:185F) sbb di,[si+0Eh]
+HIT +0E 01A2A (0000:1A2A) mov dx,[si+0Eh]
+HIT +0E 01A66 (0000:1A66) mov di,[si+0Eh]
+HIT +0E 01AAD (0000:1AAD) mov di,[si+0Eh]
+HIT +0E 01AEA (0000:1AEA) mov [bx+0Eh],ch
+HIT +0E 01BB1 (0000:1BB1) mov cl,[di+0Eh]
+HIT +0E 01BB4 (0000:1BB4) sub cl,[bx+0Eh]
+HIT +0E 01DCA (0000:1DCA) mov ax,[bx+0Eh]
+HIT +0E 0202B (0000:202B) cmp dx,[si+0Eh]
+HIT +0E 0206C (0000:206C) mov ax,[si+0Eh]
+HIT +0E 022C5 (0000:22C5) sub cl,[di+0Eh]
+HIT +0E 023AD (0000:23AD) mov bp,[bp+0Eh]
+HIT +0E 023BF (0000:23BF) cmp word [bp+0Eh],0
+HIT +0E 023EE (0000:23EE) lea si,[bp+0Eh]
+HIT +0E 02622 (0000:2622) mov bp,[bp+0Eh]
+HIT +0E 02785 (0000:2785) mov di,[di+0Eh]
+HIT +0E 029B8 (0000:29B8) mov ax,[es:si+0Eh]
+HIT +0E 02B2A (0000:2B2A) cmp word [es:di+0Eh],0
+HIT +0E 02B31 (0000:2B31) cmp word [es:di+0Eh],8
+HIT +0E 02BCE (0000:2BCE) mov di,[es:di+0Eh]
+HIT +0E 02C09 (0000:2C09) cmp word [es:di+0Eh],8
+HIT +0E 02C11 (0000:2C11) mov di,[es:di+0Eh]
+HIT +0E 02CFE (0000:2CFE) cmp word [es:di+0Eh],0
+HIT +0E 02D05 (0000:2D05) cmp word [es:di+0Eh],8
+HIT +0E 02D9F (0000:2D9F) mov di,[es:di+0Eh]
+HIT +0E 02DDA (0000:2DDA) cmp word [es:di+0Eh],8
+HIT +0E 02DE2 (0000:2DE2) mov di,[es:di+0Eh]
+HIT +0E 03A88 (0000:3A88) mov ax,[bx+0Eh]
+HIT +0E 03AD8 (0000:3AD8) mov [bx+0Eh],ax
+HIT direct22E0 03AE0 (0000:3AE0) mov [22E0h],ax
+HIT direct22E0 03AF7 (0000:3AF7) mov [22E0h],ax
+HIT direct4896 03B37 (0000:3B37) push word [4896h]
+HIT +0E 03B48 (0000:3B48) xchg ax,[bx+0Eh]
+HIT direct4896 03B5E (0000:3B5E) add [4896h],ax
+HIT direct22E0 03B66 (0000:3B66) mov word [22E0h],0FFFFh
+HIT direct22E0 03BA5 (0000:3BA5) mov word [22E0h],0
+HIT direct4896 03BB4 (0000:3BB4) pop word [4896h]
+HIT +0E 03BD5 (0000:3BD5) mov [bx+0Eh],ax
+HIT direct22E0 03BE7 (0000:3BE7) mov word [22E0h],0FFFFh
+HIT direct22E0 03E76 (0000:3E76) mov bp,[22E0h]
+HIT direct22E0 03F03 (0000:3F03) mul word [22E0h]
+HIT direct22E0 03F07 (0000:3F07) sub dx,[22E0h]
+HIT direct22E0 03F0D (0000:3F0D) mul word [22E0h]
+HIT direct4888 040AF (0000:40AF) cmp word [4888h],8
+HIT imm4888 040BD (0000:40BD) mov bx,4888h
+HIT +0E 040C5 (0000:40C5) mov ax,[bx+0Eh]
+HIT imm4888 040D3 (0000:40D3) mov bx,4888h
+HIT imm4888 040DC (0000:40DC) mov si,4888h
+HIT direct4888 040F4 (0000:40F4) cmp word [4888h],0F800h
+HIT direct4888 04113 (0000:4113) lds cx,[4888h]
+HIT direct4888 0414C (0000:414C) mov [4888h],di
+HIT direct4888 04347 (0000:4347) sub ax,[4888h]
+HIT direct4888 0434F (0000:434F) mov [4888h],di
+HIT imm4888 049FE (0000:49FE) mov bx,4888h
+HIT imm4888 04A14 (0000:4A14) mov si,4888h
+HIT imm4888 04A2F (0000:4A2F) mov bx,4888h
+HIT direct4896 04A38 (0000:4A38) mov ax,[4896h]
+HIT +0E 086C9 (0824:0489) mov ax,[es:si+0Eh]
+HIT +0E 0880D (0824:05CD) mov [di+0Eh],dx
+HIT +0E 08889 (0824:0649) imul word [bx+0Eh]
+HIT +0E 088E0 (0824:06A0) mov [di+0Eh],ax
+HIT +0E 08949 (0824:0709) imul word [si+0Eh]
+HIT +0E 08A5D (0824:081D) mov ax,[si+0Eh]
+HIT +0E 08A70 (0824:0830) mov ax,[si+0Eh]
+HIT +0E 08A90 (0824:0850) mov ax,[si+0Eh]
+HIT +0E 08C30 (0824:09F0) cmp word [si+0Eh],0
+HIT +0E 0928B (0824:104B) mov ax,[si+0Eh]
+HIT bank810E 09C0F (0824:19CF) cmp [bx-7EF2h],ax
+HIT bank810E 09C29 (0824:19E9) cmp [bx-7EF2h],ax
+HIT +0E 0A69F (0824:245F) add di,[bp+0Eh]
+HIT +0E 0A729 (0824:24E9) add ax,[bp+0Eh]
+HIT +0E 0A76D (0824:252D) mov ax,[bp+0Eh]
+HIT +0E 0A782 (0824:2542) push word [bp+0Eh]
+HIT +0E 0A794 (0824:2554) add ax,[bp+0Eh]
+HIT +0E 0A7C2 (0824:2582) mov ax,[bp+0Eh]
+HIT bank810E 0A80B (0824:25CB) mov bx,[bx-7EF2h]
+HIT bank810E 0A8F7 (0824:26B7) mov bp,[bx-7EF2h]
+HIT bank810E 0A90B (0824:26CB) mov si,[si-7EF2h]
+HIT bank810E 0A941 (0824:2701) mov bx,[bx-7EF2h]
+HIT bank810E 0AA13 (0824:27D3) mul word [di-7EF2h]
+HIT +0E 0ADCA (0824:2B8A) mov ax,[si+0Eh]
+HIT +0E 0AEC7 (0824:2C87) mov [si+0Eh],ax
+HIT +0E 0AF3B (0824:2CFB) mov bx,[si+0Eh]
+HIT +0E 0AF6E (0824:2D2E) mov bx,[si+0Eh]
+HIT +0E 0AFB1 (0824:2D71) mov ax,[si+0Eh]
+HIT +0E 0AFF2 (0824:2DB2) mov ax,[si+0Eh]
+HIT +0E 0B30F (0824:30CF) add dx,[bp+0Eh]
+HIT +0E 0B360 (0824:3120) add dx,[bp+0Eh]
+HIT +0E 0B3AB (0824:316B) mov dx,[bp+0Eh]
+HIT +0E 0B3FC (0824:31BC) mov dx,[bp+0Eh]
+HIT +0E 1E566 (1DEA:06C6) mov si,[bp+0Eh]
+SEG 08635 (0824:03F5) push ds
+SEG 08639 (0824:03F9) mov ds,si
+SEG 08723 (0824:04E3) pop ds
+SEG 08725 (0824:04E5) push ds
+SEG 08729 (0824:04E9) mov ds,ax
+SEG 08810 (0824:05D0) pop ds
+SEG 08812 (0824:05D2) push ds
+SEG 08816 (0824:05D6) mov ds,ax
+SEG 08848 (0824:0608) pop ds
+SEG 0884A (0824:060A) push ds
+SEG 0884E (0824:060E) mov ds,ax
+SEG 088BF (0824:067F) pop ds
+SEG 088C1 (0824:0681) push ds
+SEG 088C5 (0824:0685) mov ds,ax
+SEG 088CA (0824:068A) pop ds
+SEG 088F0 (0824:06B0) push ds
+SEG 088F4 (0824:06B4) mov ds,bp
+SEG 088F9 (0824:06B9) pop ds
+SEG 0895D (0824:071D) push ds
+SEG 08961 (0824:0721) mov ds,bp
+SEG 08966 (0824:0726) pop ds
+SEG 08A1C (0824:07DC) push ds
+SEG 08A21 (0824:07E1) mov ds,bp
+SEG 08AF0 (0824:08B0) mov bp,0D51h
+SEG 08B57 (0824:0917) mov bp,0D51h
+SEG 08BAE (0824:096E) mov bp,0D51h
+SEG 08BFF (0824:09BF) mov bp,0D51h
+SEG 08C43 (0824:0A03) pop ds
+SEG 08C45 (0824:0A05) push ds
+SEG 08C49 (0824:0A09) mov ds,bp
+SEG 08DCA (0824:0B8A) pop ds
+SEG 08DF0 (0824:0BB0) pop ds
+SEG 08E00 (0824:0BC0) pop ds
+SEG 08E89 (0824:0C49) mov ax,0D51h
+SEG 09100 (0824:0EC0) push ds
+SEG 09104 (0824:0EC4) mov ds,di
+SEG 09165 (0824:0F25) pop ds
+SEG 0917D (0824:0F3D) pop ds
+SEG 0A648 (0824:2408) mov ds,ax
+SEG 0B550 (0824:3310) mov bp,0D51h
+SEG 0B5A1 (0824:3361) mov ax,0D51h
+SEG 0B85D (0824:361D) push ds
+SEG 0B861 (0824:3621) mov ds,ax
+SEG 0B87C (0824:363C) pop ds
+SEG 0BCEC (0824:3AAC) push ds
+SEG 0BCEE (0824:3AAE) mov ax,0D51h
+SEG 0BCF3 (0824:3AB3) mov ds,ax
+SEG 0BD97 (0824:3B57) pop ds
+SEG 0BDAD (0824:3B6D) push ds
+SEG 0BDAE (0824:3B6E) mov ax,0D51h
+SEG 0BDB1 (0824:3B71) mov ds,ax
+SEG 0BDC1 (0824:3B81) pop ds
+SEG 0BDD3 (0824:3B93) push ds
+SEG 0BDD5 (0824:3B95) mov ax,0D51h
+SEG 0BDDA (0824:3B9A) mov ds,ax
+SEG 0BE77 (0824:3C37) pop ds
+SEG 0BE85 (0824:3C45) push ds
+SEG 0BE87 (0824:3C47) mov ax,0D51h
+SEG 0BE8A (0824:3C4A) mov ds,ax
+SEG 0BEB2 (0824:3C72) pop ds
+SEG 0BEB8 (0824:3C78) push ds
+SEG 0BEBC (0824:3C7C) mov ds,bp
+SEG 0BECC (0824:3C8C) pop ds
+SEG 0BECF (0824:3C8F) mov bp,0D51h
+SEG 0BF23 (0824:3CE3) push ds
+SEG 0BF27 (0824:3CE7) mov ds,ax
+SEG 0BF7B (0824:3D3B) pop ds
+SEG 0BF80 (0824:3D40) pop ds
+SEG 0CA62 (0824:4822) mov ax,0D51h
+SEG 0CF23 (0824:4CE3) push ds
+SEG 0CF27 (0824:4CE7) mov ds,bp
+SEG 0CF37 (0824:4CF7) pop ds
+SEG 0CF64 (0824:4D24) mov di,0D51h
+SEG 0CFF0 (0824:4DB0) push ds
+SEG 0CFF3 (0824:4DB3) mov ds,ax
+SEG 0CFFC (0824:4DBC) pop ds
+SEG 0D00E (0824:4DCE) push ds
+SEG 0D011 (0824:4DD1) mov ds,ax
+SEG 0D01A (0824:4DDA) pop ds
+SEG 0D146 (0824:4F06) mov bp,0D51h
+SEG 0D261 (0824:5021) push ds
+SEG 0D264 (0824:5024) mov ds,ax
+SEG 0D276 (0824:5036) pop ds
+SEG 0D2A4 (0824:5064) push ds
+SEG 0D2A7 (0824:5067) mov ds,ax
+SEG 0D2B9 (0824:5079) pop ds
+SEG 0D4DF (0824:529F) mov bp,0D51h
+SEG 1E117 (1DEA:0277) push ds
+SEG 1E11A (1DEA:027A) pop ds
+SEG 1E121 (1DEA:0281) pop ds
+SEG 1E3A4 (1DEA:0504) push ds
+SEG 1E3A7 (1DEA:0507) pop ds
+SEG 1E3CB (1DEA:052B) pop ds
+SEG 1E498 (1DEA:05F8) push ds
+SEG 1E49B (1DEA:05FB) pop ds
+SEG 1E4B5 (1DEA:0615) pop ds
+SEG 1E556 (1DEA:06B6) push ds
+SEG 1E559 (1DEA:06B9) pop ds
+SEG 1E569 (1DEA:06C9) mov ds,[bp+10h]
+SEG 1E59F (1DEA:06FF) pop ds
+SEG 1E5DC (1DEA:073C) push ds
+SEG 1E66B (1DEA:07CB) mov ds,dx
+SEG 1E694 (1DEA:07F4) mov ds,dx
+SEG 1E708 (1DEA:0868) pop ds
+SEG 1E740 (1DEA:08A0) push ds
+SEG 1E744 (1DEA:08A4) mov ds,ax
+SEG 1E775 (1DEA:08D5) pop ds
+SEG 1E78D (1DEA:08ED) push ds
+SEG 1E78F (1DEA:08EF) pop ds
+SEG 1E7A8 (1DEA:0908) pop ds
+SEG 1E7B5 (1DEA:0915) pop ds
+SEG 1E85B (1DEA:09BB) pop ds
+SEG 1E872 (1DEA:09D2) pop ds
+SEG 1E879 (1DEA:09D9) push ds
+SEG 1E87E (1DEA:09DE) mov ds,ax
+SEG 1E8A0 (1DEA:0A00) mov ds,ax
+SEG 1E9C2 (1DEA:0B22) pop ds
+SEG 1E9F7 (1DEA:0B57) push ds
+SEG 1EA19 (1DEA:0B79) mov ds,ax
+SEG 1EA5A (1DEA:0BBA) pop ds
+SEG 1EA7C (1DEA:0BDC) pop ds
