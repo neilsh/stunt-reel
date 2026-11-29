@@ -20,14 +20,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from build_pairing import load_image, pair_images
-from dbx.addr import Runtime, vm_paragraph
-from dbx.boot import DOSBOX_X_VERSION, booted
-from dbx.link import LinkError
-from dbx.plan import PlanError, for_patch3, load_plan
-from dbx.run import run_plan
-
 from stunt_reel import dataroot, game_builds
+from stunt_reel.build_pairing import load_image, pair_images
+from stunt_reel.dbx.addr import Runtime, vm_paragraph
+from stunt_reel.dbx.boot import DOSBOX_X_VERSION, booted
+from stunt_reel.dbx.link import LinkError
+from stunt_reel.dbx.plan import PlanError, for_patch3, load_plan
+from stunt_reel.dbx.run import run_plan
 from stunt_reel.tac.emulator import EmulatorUnavailable, GuestTimeout
 from stunt_reel.tac.playone import PATCH3, UNPATCHED
 

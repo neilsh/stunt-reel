@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from dbx.addr import (
+
+import dbx_stubs
+from stunt_reel.dbx.addr import (
     Runtime,
     Unmappable,
     site_matches,
@@ -11,8 +13,6 @@ from dbx.addr import (
     to_patch3_data,
     vm_paragraph,
 )
-
-import dbx_stubs
 
 IMG = dbx_stubs.put(dbx_stubs.image(relocs={0x9102}), 0x9100, bytes.fromhex("1ebfd4158edf"))
 RT = Runtime(IMG, load=0x0824, dgroup_paragraph=0xD51, vm=0x824)

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Literal
 import iced_x86 as ix
 
 if TYPE_CHECKING:
-    from dbx.link import Regs
+    from stunt_reel.dbx.link import Regs
 
 #: How many start points before the stop are tried (the longest real-mode write is six bytes).
 BACK: int = 6

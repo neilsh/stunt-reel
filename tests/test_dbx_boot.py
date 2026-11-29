@@ -5,7 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from dbx.boot import (
+
+from dbx_peer import FakePeer
+from stunt_reel.dbx.boot import (
     DialogSettle,
     bios_keys,
     char_key,
@@ -14,9 +16,7 @@ from dbx.boot import (
     render_conf,
     send_keys,
 )
-from dbx.link import Link, Listener
-
-from dbx_peer import FakePeer
+from stunt_reel.dbx.link import Link, Listener
 from stunt_reel.tac.playone import film_selection_names
 
 ROOT = Path(__file__).resolve().parent.parent
