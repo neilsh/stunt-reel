@@ -342,8 +342,8 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
     A function, lambda or ``__main__`` body runs later, and an ``if TYPE_CHECKING:`` body is for
     the type checker alone. Their ``else`` and ``elif`` branches still run at import, so only the
     guarded body is skipped. A class body and the bodies of the other compound statements run at
-    import, so they are walked too, and so is a generator expression's first iterable, which is
-    built when the generator is; its element and later iterables wait for consumption.
+    import, so they are walked too. A generator expression is walked in full: the scan cannot tell
+    a bare generator from one that ``tuple``, ``list``, ``any`` or ``join`` consumes at once.
     """
     yield node
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -397,9 +397,6 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
                 yield from _import_time_nodes(statement)
     elif isinstance(node, ast.Lambda):
         yield from _import_time_nodes(node.args)
-    elif isinstance(node, ast.GeneratorExp):
-        # A generator body is lazy, but its outermost iterable is built at once.
-        yield from _import_time_nodes(node.generators[0].iter)
     elif not isinstance(node, (ast.Import, ast.ImportFrom)):
         for child in ast.iter_child_nodes(node):
             yield from _import_time_nodes(child)
@@ -542,11 +539,20 @@ def test_the_gate_import_check_rejects_a_main_guard_else() -> None:
     assert f"line {_line_of(source, statement)} calls _modules()" in violations
 
 
-def test_the_gate_import_check_defers_a_generator_element() -> None:
-    """A generator's element runs only when consumed, so it is deferred like a lambda body."""
-    statement = "GEN = (_modules() for _ in range(1))"
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "X = tuple(_modules() for _ in range(1))",
+        "X = list(_modules() for _ in range(1))",
+        "X = any(_modules() for _ in range(1))",
+        "X = ''.join(str(_modules()) for _ in [1])",
+    ],
+)
+def test_the_gate_import_check_rejects_a_consumed_generator(statement: str) -> None:
+    """``tuple``, ``list``, ``any`` and ``join`` run a generator's element at import."""
     source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
-    assert _gate_import_load_violations(source) == []
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls _modules()" in violations
 
 
 def test_the_gate_import_check_rejects_a_generator_iterable() -> None:
