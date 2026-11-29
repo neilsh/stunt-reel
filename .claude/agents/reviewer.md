@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: "Review a PR diff against AGENTS.md and docs/SPEC.md and post the verdict comment. Use for every review by default; the first review of a Sonnet- or dsh-built PR, or a Haiku-built medium one, goes to Opus or Antigravity instead."
+description: "Review a PR diff against AGENTS.md and docs/SPEC.md and post the verdict comment. Use for the first review of every PR and, by default, for re-reviews."
 model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 ---
@@ -12,7 +12,8 @@ When it does, run `mise run claim-words -- <base>` in your review worktree and t
 On a re-review, read only what changed since the last reviewed commit.
 Do not edit the branch.
 
-Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of the primary checkout (in a cloud session, of its one checkout), made with `mise run review-worktree -- <PR number | SHA>` (its last output line is the absolute path; a SHA may be unpushed); leave it in place: settings deny `git worktree remove`, so only `mise run reap -- --reviews`, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for one hour.
+Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of the primary checkout (in a cloud session, of its one checkout), made with `mise run review-worktree -- <PR number | SHA>` (its last output line is the absolute path; a SHA may be unpushed); leave the checkout in place: settings deny `git worktree remove`, so only `mise run reap -- --reviews`, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for one hour.
+At the end of the review, delete that worktree's `target/` with `mise run clean -- --yes` run from it.
 Never run `git checkout` or `git switch` in the implementer's checkout; if your working directory is not a `review-*` worktree, create one first.
 Diff a re-review as `git diff <last-reviewed SHA>..HEAD`.
 Skip `mise run check` when the diff touches only Markdown and CI is green at HEAD; an unpushed commit has no CI, so run `mise run check-docs` (or `check`).

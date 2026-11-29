@@ -31,6 +31,8 @@ Then copy in this checklist:
    On a PR whose diff touches a rule 5 path (step 5), commit but do not push, for a first commit and for every later fix or merge: the coordinator pushes after the fresh review and opens the PR, so also write the PR body (step 6) to `build/scratch/<name>.md` and report the commit SHA, the PR title (the commit subject for a single commit, ending `(#N)`) and the body file's absolute path, since the coordinator opens the PR from another checkout ([`pr-and-filing.md`](pr-and-filing.md) step 1).
    At a run's deadline or disk stop, the `chore: wip` push is the exception: push it unreviewed and open or update the **draft** PR, whose handoff comment starts `unreviewed: rule 5 review pending` ([`loop-and-bounds.md`](loop-and-bounds.md#clock-and-disk-space)).
    Otherwise push before you report.
+9. A denied write or push in your own worktree is a stop: report it.
+   You may repair ACLs on your own worktree only; never change permissions on the primary checkout, its `.git` or shared metadata, and never change sandbox or integrity settings (two dsh workers rewrote ACLs on 2026-11-28, one on the primary `.git`).
 
 ## Child-session brief
 
@@ -53,4 +55,5 @@ A `status:needs-plan` dispatch runs read-only on an available `heavy` model from
 4. If a cloud session lacks a `local-windows` resource needed to plan, post nothing and report the missing resource so the coordinator releases the claim with `env:local-only`.
    If any design/ADR/visual decision, ambiguity or multi-PR split remains, post the comment (`--body-file` locally, or REST in cloud per [`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions)) and swap `status:in-progress` for `status:plan-review`.
    Otherwise have a fresh-context subagent review the tentative plan comment, its labels included, against the codebase first, revise it, post it (`--body-file` or REST), and swap `status:in-progress` for `status:ready-for-agent`.
+   With either swap, comment `Released claim: plan posted.` so the claim check can tell your claim is spent ([`loop-and-bounds.md`](loop-and-bounds.md#implementing-an-issue-and-bounding-rounds) step 1).
 5. Report in about 5 lines: the new state (`status:plan-review`, `status:ready-for-agent`, or missing-resource release), the comment URL, any `area:`/`type:` and model labels applied, and any key open decision.
