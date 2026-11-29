@@ -73,11 +73,13 @@ A root `.ignore` hides `work/` from default ripgrep and Grep tool searches. Sear
 
 ## Images
 
-[`NOTICE.md`](../NOTICE.md#illustrative-comparison-images) sets the limits: one 320x200 screen or a crop of one, nothing extracted from game files, and every image cited by the text that uses it.
+[`NOTICE.md`](../NOTICE.md#illustrative-comparison-images-and-videos) sets the limits: a still is one 320x200 screen or a crop of one, a composite clip holds at most 10 s of captured footage per clip, nothing is extracted from game files, a committed clip is at most 2 MB, and the text that uses an image or clip cites it.
 
-`work/<YYYY-MM>/<folder>/images/<film>-<tick>-<topic>.png`
+`work/<YYYY-MM>/<folder>/images/<film>-<tick>-<topic>.png` for a still, or the same name with a video extension for a clip.
 
 - **`<film>-<tick>`** is the film slug's short name and the 50 Hz film tick, for example `ctry-422`.
 - **`<topic>`** says what the image shows, in a few words.
 
-The work folder dates the set; the journal entry that cites an image names the commit whose tree made each render panel. Panels run left to right: the capture first, then each render in the order the citing entry describes. `NOTICE.md`'s limit of one screen, or a crop or enlargement of one, applies to each panel: an image sets one captured moment beside renders of that same moment, never a run of frames. An image is never replaced: a new render of the same moment takes a new `<topic>`, or a later work item's folder, so a link always shows what its text describes.
+A visible bug the work turns up (a render artefact, say) gets a short clip or still in the folder's `images/`, within [`NOTICE.md`](../NOTICE.md#illustrative-comparison-images-and-videos)'s limits, named for the bug and the short commit it was rendered at, with one line in the folder's README or journal citing it and saying what it shows.
+
+The work folder dates the set; the journal entry that cites an image names the commit whose tree made each render panel. Panels run left to right: the capture first, then each render in the order the citing entry describes. `NOTICE.md`'s limit of one screen, or a crop or enlargement of one, applies to each still panel: an image sets one captured moment beside renders of that same moment, never a run of frames, and a composite clip likewise shows its captured footage only beside our render of the same moments. An image is never replaced: a new render of the same moment takes a new `<topic>`, or a later work item's folder, so a link always shows what its text describes.

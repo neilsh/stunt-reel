@@ -26,7 +26,7 @@ Its PR attaches those pictures under **Evidence** in place of step 3's renders: 
 The sweep pictures the targeted films and each film whose worst frame fell by more than 0.005; a film the change moves that it did not picture still gets step 3's render.
 A change with no target frames keeps the steps above.
 
-`gh` uploads each `--attach` file and rewrites the body's reference to its hosted URL, so this step commits nothing; attached pictures follow the limits of [`NOTICE.md`](../../../NOTICE.md)'s comparison-image rule (single screens or crops of one, never a run of frames or a video).
+`gh` uploads each `--attach` file and rewrites the body's reference to its hosted URL, so this step commits nothing; attached pictures and clips follow the limits of [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images-and-videos) (a still is a single screen or a crop of one, never a run of frames; a composite clip holds at most 10 s of captured footage per clip; a video of our render alone has no length limit; a committed clip is at most 2 MB).
 A change meant to leave every pixel alone shows that instead: the `mise run parity` lines before and after, identical.
 Where the session has no data root, the PR says so under **Evidence** and the reviewer renders the picture.
 **Evidence** names the commit each run used; when the PR head moves after a run, it says what changed since.

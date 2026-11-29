@@ -39,31 +39,44 @@ TRIGGER_KEYS = {"types", "always_run"}
 #: folder is a dated record that changes only for link fixes (AGENTS.md, directive 1.4).
 EXEMPT = "^(tests/fixtures|work)/"
 
-#: The prek built-ins ADR 0026 adopts, each with every key beyond `id`. The whitespace fixers run
-#: with `--check`, so none of them rewrites a file.
-BUILTINS: dict[str, dict[str, Any]] = {
-    # A sweep's figures file may pass 500 KB (ADR 0049); check-toml still parses it.
-    "check-added-large-files": {
+#: The prek built-ins ADR 0026 adopts, in config order, with every key they set. The whitespace
+#: fixers run with `--check`, so none of them rewrites a file. `check-added-large-files` appears
+#: twice: the first exempts a committed clip from its cap, and the second checks the clip at 2 MB.
+BUILTINS: list[dict[str, Any]] = [
+    {
+        "id": "check-added-large-files",
         "args": ["--enforce-all"],
-        "exclude": r"^work/[^/]+/[^/]+/sweeps/[^/]+\.toml$",
+        "exclude": (
+            r"^(work/[^/]+/[^/]+/sweeps/[^/]+\.toml"
+            r"|work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi))$"
+        ),
     },
-    "check-illegal-windows-names": {},
-    "check-case-conflict": {},
-    "check-merge-conflict": {"args": ["--assume-in-merge"]},
-    "check-toml": {},
-    "check-yaml": {},
-    "detect-private-key": {},
-    "check-shebang-scripts-are-executable": {"exclude": r"(\.rs$|^work/)"},
-    "check-executables-have-shebangs": {},
-    "trailing-whitespace": {"args": ["--check", "--markdown-linebreak-ext=md"], "exclude": EXEMPT},
-    "end-of-file-fixer": {"args": ["--check"], "exclude": EXEMPT},
-    "check-symlinks": {},
-    "destroyed-symlinks": {},
-    "check-json": {},
-    "fix-byte-order-marker": {"args": ["--check"], "exclude": EXEMPT},
-    "check-vcs-permalinks": {"exclude": "^work/"},
-    "forbid-new-submodules": {},
-}
+    {
+        "id": "check-added-large-files",
+        "args": ["--enforce-all", "--maxkb=2048"],
+        "files": r"^work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi)$",
+    },
+    {"id": "check-illegal-windows-names"},
+    {"id": "check-case-conflict"},
+    {"id": "check-merge-conflict", "args": ["--assume-in-merge"]},
+    {"id": "check-toml"},
+    {"id": "check-yaml"},
+    {"id": "detect-private-key"},
+    {"id": "check-shebang-scripts-are-executable", "exclude": r"(\.rs$|^work/)"},
+    {"id": "check-executables-have-shebangs"},
+    {
+        "id": "trailing-whitespace",
+        "args": ["--check", "--markdown-linebreak-ext=md"],
+        "exclude": EXEMPT,
+    },
+    {"id": "end-of-file-fixer", "args": ["--check"], "exclude": EXEMPT},
+    {"id": "check-symlinks"},
+    {"id": "destroyed-symlinks"},
+    {"id": "check-json"},
+    {"id": "fix-byte-order-marker", "args": ["--check"], "exclude": EXEMPT},
+    {"id": "check-vcs-permalinks", "exclude": "^work/"},
+    {"id": "forbid-new-submodules"},
+]
 
 
 def _config() -> dict[str, Any]:
@@ -111,11 +124,7 @@ def test_local_hooks_fire_as_the_adr_says() -> None:
 
 
 def test_builtin_hooks_are_the_adr_set() -> None:
-    found = {
-        hook["id"]: {key: value for key, value in hook.items() if key != "id"}
-        for hook in _hooks("builtin")
-    }
-    assert found == BUILTINS
+    assert _hooks("builtin") == BUILTINS
 
 
 def test_only_local_and_builtin_repositories() -> None:
