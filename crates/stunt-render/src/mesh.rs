@@ -958,7 +958,7 @@ impl VisibleWalk<'_> {
                 (self.state_mask & mask) == expected
             }
             VisibilityCondition::LodBranch { near, .. } => {
-                gates.is_none_or(|g| g.holds(visibility)) == near
+                gates.map_or(near, |g| g.holds(visibility))
             }
             VisibilityCondition::BeyondDepth { point, depth } => {
                 gates.is_none_or(|g| g.view_depth_exceeds(point, depth))
@@ -1213,6 +1213,45 @@ mod tests {
         assert_eq!(drawn(-255.0, Some(&camera)), vec![0, 1]);
         assert_eq!(drawn(-256.0, Some(&camera)), vec![0]);
         assert_eq!(drawn(-256.0, None), vec![0, 1]);
+    }
+
+    /// A root over a near and a far `LodBranch` child draws the near child up close and the far
+    /// stand-in at distance, never both.
+    #[test]
+    fn a_lod_branch_draws_its_near_child_close_and_its_far_child_far() {
+        let view_at = |z: f32| CameraTransform {
+            eye: [0.0, 0.0, z],
+            target: [0.0, 0.0, 0.0],
+            ..CameraTransform::default()
+        };
+        let branch = |near| VisibilityCondition::LodBranch {
+            point: [0.0, 0.0, 0.0],
+            ext: 400,
+            splitdist: 100,
+            near,
+        };
+        let drawn = |z: f32| -> Vec<u32> {
+            let mut near = node(1, &[], false);
+            near.visibility = branch(true);
+            let mut far = node(2, &[], false);
+            far.visibility = branch(false);
+            let nodes = [node(0, &[1, 2], false), near, far];
+            let camera = view_at(z);
+            let walk = VisibleWalk {
+                nodes: &nodes,
+                roots: &[NodeId(0)],
+                state_mask: 0,
+                dist_sq: 0.0,
+                eye: Vec3::ZERO,
+                view: Some(&camera),
+                view_proj: None,
+                disc_depth_scale: 1.0,
+                flattened_by: None,
+            };
+            walk.collect().0.iter().map(|m| m.index_offset).collect()
+        };
+        assert_eq!(drawn(10.0), vec![0, 1]);
+        assert_eq!(drawn(100_000.0), vec![0, 2]);
     }
 
     /// The view-projection matrix the vertex shader multiplies by, from the same
