@@ -42,7 +42,7 @@ _Source: [2026-10-31: the metric bench](../../work/2026-11/distill-method/journa
 
 ## 2.2.1 Recapture noise of the reference films
 
-`[Bounded Observation]`, 2026-11-09, one pair per film on the Patch 3 `PLAYONE` from the `MAKEONE` archive its row pins, both captures with the archive's sound range stubbed (ADR 0043), the second started 0.1 s after the first: every film replayed page for page, so these references showed no recapture noise in one pair per film, and no row carries a `noise_sigma`.
+`[Bounded Observation]`, 2026-11-09, one pair per film on the Patch 3 `PLAYONE` from the `MAKEONE` archive its row pins, both captures with the archive's sound range stubbed (ADR 0043), the second started 0.1 s after the first: in that pair every film replayed page for page, so those references showed no recapture noise in one pair per film, and no row carries a `noise_sigma`.
 Identical pages are ticks both captures hold whose index pages match pixel for pixel; palettes matched on every page too.
 
 | Film | Identical / shared ticks |
@@ -56,6 +56,16 @@ Identical pages are ticks both captures hold whose index pages match pixel for p
 | `vault-location` | 745 / 745 |
 
 One pair per film bounds this: a rarer divergence than one pair can show is not ruled out.
+
+`[Bounded Observation]`, 2026-11-28, one recapture per film against its 2026-11-27 pin (the pin is the 2026-11-26/27 recapture of [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)), the same settings: six films replayed their pins page for page, and `vault-location`'s recapture did not.
+`vault-ctry`, `vault-intro`, `vault-land`, `vault-balloon`, `vault-traintnl` and `vault-bomb` were identical on 121 of 121, 347 of 347, 103 of 103, 108 of 108, 112 of 112 and 339 of 339 shared ticks, palettes equal.
+`vault-location`'s recapture B agreed with its pin on pages 1 to 548 of 745 (tags, slot words, `emu_frame` and pixels), then sat 1 to 4 emulated frames later on 59 of the remaining 197 pages, from page 549 (tag 6106, emulated frame 9831 against 9832).
+Paired by tag it shares 695 ticks with the pin, 686 identical, with 50 ticks only in each; paired by render tick (`capture-compare --pair render`, the scorer's rule), 690 shared, 686 identical, 55 only in each.
+Four pages differ at an equal render tick: render ticks 6106 and 7064 differ only in the on-screen clock's last digit (3 and 1 pixels, the recapture's clock 0.02 s later), 7702 in that digit and the helicopter's rotor blades at another angle (1271 pixels), and 7878 in the rotor blades alone (1166 pixels, with the clock and slot words equal; why is not determined).
+`parity-bench` pairs by tag and reports σ 0.00568 over 684 scored ticks, 675 identical: the 675 identical pages add a Δ of exactly 0, so σ is the spread of the other nine tag-paired pages, seven of them another game state under the same tag (the other two are 6106 and 7877, render ticks 6106 and 7878 above).
+No `noise_sigma` is set from it: the median |Δ| is 0, so 0.00568 describes nine pages, not a typical frame.
+A second recapture of the film, C, matched the pin on all 745 pages, so the divergence did not recur in one repeat: its cause is not found, and a divergence of B's kind is not ruled out in other films.
+_Source: [2026-11-28: LOCATION's recapture against its pin](../../work/2026-11/1238_location-recapture/journal.md#2026-11-28-locations-recapture-against-its-pin)._
 _Source: [2026-11-09: the seven reference films recaptured stubbed](../../work/2026-11/305_recapture-noise/journal.md#2026-11-09-the-seven-reference-films-recaptured-stubbed)._
 
 **With sound, before #305.**

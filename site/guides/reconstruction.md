@@ -69,7 +69,7 @@ The [evidence limits note](../../research/parity/evidence-limits.md) is a list o
   The reference scores come from a small set of films and do not speak for other films.
 - **Repeat captures.**
   In early captures of one film on one machine, repeats at the same tick disagreed with each other, for a cause the notes have not identified, so a near-perfect score could not be told from that noise.
-  Later, with the archives' sound samples replaced by stubs, one repeat of each reference film matched page for page, which does not rule out rarer differences.
+  Later, with the archives' sound samples replaced by stubs, one repeat of each reference film matched page for page, but another repeat of one film sampled different moments.
   Captures with other settings, such as sound kept, show another tick on some frames.
 - **Sparse samples.**
   Captures are many ticks apart, so motion between them goes unobserved.

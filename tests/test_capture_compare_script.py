@@ -33,8 +33,12 @@ def _capture(
     archive: str = "a" * 64,
     build: str = "unpatched",
     sound: str | None = None,
+    slots: dict[int, tuple[int, int]] | None = None,
 ) -> Path:
-    """A capture whose page at each tick has its first *pages[tick]* pixels set to 1."""
+    """A capture whose page at each tick has its first *pages[tick]* pixels set to 1.
+
+    *slots* gives a tick's page its `(slot_clock, slot_ticks)` words.
+    """
     frames_dir = directory / "frames"
     frames_dir.mkdir(parents=True)
     frames = []
@@ -45,9 +49,15 @@ def _capture(
         shift = 1 if palette_shift and tick in palette_shift else 0
         colours = [[i % 64, shift, 0] for i in range(256)]
         (directory / palette).write_text(json.dumps(colours), encoding="utf-8")
-        frames.append(
-            {"ordinal": ordinal, "film_tick": tick, "frame_file": frame, "palette_file": palette}
-        )
+        entry: dict[str, Any] = {
+            "ordinal": ordinal,
+            "film_tick": tick,
+            "frame_file": frame,
+            "palette_file": palette,
+        }
+        if slots and tick in slots:
+            entry["slot_clock"], entry["slot_ticks"] = slots[tick]
+        frames.append(entry)
     meta = {
         "schema_version": 1,
         "film": "TOD.FLM",
@@ -197,3 +207,32 @@ def test_no_shift_prints_what_it_printed_before(tmp_path: Path) -> None:
     assert "shift ±" not in capture_compare.report(result)
     with pytest.raises(SystemExit):
         capture_compare.main([str(a), str(b), "--shift", "-1"])
+
+
+def test_pair_render_pairs_pages_of_one_render_tick_under_different_tags(tmp_path: Path) -> None:
+    ticks = list(range(100, 125))
+    # B tags every page one tick later but its slot words name the same render tick (ADR 0057).
+    a = _capture(tmp_path / "a", dict.fromkeys(ticks, 0), slots={t: (t, 1) for t in ticks})
+    b = _capture(
+        tmp_path / "b",
+        dict.fromkeys([t + 1 for t in ticks], 0),
+        slots={t + 1: (t + 1, 2) for t in ticks},
+    )
+    by_tag = capture_compare.compare(a, b)
+    by_render = capture_compare.compare(a, b, pair="render")
+    assert (by_tag.shared, by_tag.identical) == (24, 24)
+    assert (by_render.shared, by_render.identical) == (25, 25)
+    assert "paired by render tick" in capture_compare.report(by_render)
+
+
+def test_pair_render_falls_back_to_the_tag_without_slot_words(tmp_path: Path) -> None:
+    ticks = dict.fromkeys(range(0, 250, 10), 0)
+    a, b = _capture(tmp_path / "a", ticks), _capture(tmp_path / "b", ticks)
+    assert capture_compare.compare(a, b, pair="render").shared == 25
+
+
+def test_main_takes_pair_render(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ticks = dict.fromkeys(range(0, 250, 10), 0)
+    a, b = _capture(tmp_path / "a", ticks), _capture(tmp_path / "b", ticks)
+    assert capture_compare.main([str(a), str(b), "--pair", "render"]) == 0
+    assert "paired by render tick" in capsys.readouterr().out

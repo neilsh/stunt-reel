@@ -142,7 +142,7 @@ The gate script, its step list, the pre-commit hook, its lanes and CI are in [qu
 | `cov-summary` | the Rust table (a row per crate) and the Python table (a row per package) from the files `cov-rust` and `cov-py` wrote, as Markdown (the CI job's summary) |
 | `deny` | `cargo deny check` — advisories, license allow-list, wildcard bans, and registry sources |
 | `capture-digest` | a capture's `sha256` as `references.toml` pins it, and the entry that would promote it (`mise run capture-digest -- vault-ctry`) |
-| `capture-compare` | two frame captures of one film compared page by page, paired by exact `film_tick`: identical pages, median and p90 differing pixels, equal palettes (`mise run capture-compare -- A B`) |
+| `capture-compare` | two frame captures of one film compared page by page, paired by exact `film_tick`, or by render tick with `--pair render`: identical pages, median and p90 differing pixels, equal palettes (`mise run capture-compare -- A B`) |
 | `capture-ref` | the film's frame capture, `<data root>/captures/<film>/frames`, replaced by swap once a capture succeeds, except that a default run exits 2 before launching when the stored capture hashes to the film's `references.toml` pin and names `--out <data root>/bench/<film>/recapture`; `--replace` overrides that, and a capture matching no pin is replaced as before; `--out` writes elsewhere and replaces nothing (`--max-frames` defaults to 2,000) |
 | `stub-sound-samples` | write a copy of a `.ALL` with every sound sample stubbed, as captures play it, and print both hashes (`mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL]`) |
 | `verify-corpus` | `.ksy` catalog check against `corpus/` |

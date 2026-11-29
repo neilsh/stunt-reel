@@ -112,7 +112,7 @@ _Source: [fourth round](../../work/2026-11/distill-capture-dosbox-automation/jou
     `--sound-samples kept` plays the archive as is, and `meta.json` records which was used.
   - The range holds two kinds of chunk: sample-like chunks, whose first byte is `0x00` or `0x02` (the source of those under `0xC4` and `0xC5` is unchecked), and music, chunks that begin `03 'FORM'` under `0xC0` and `0xC1` ([`linking.md`](../makeone-exe/linking.md) § 5).
     The demo's `CTRY.ALL` shortens its samples, keeps music `0xC010` whole; the stub replaces both. `[Bounded Observation]`
-  - Known: with the stub, one pair of captures of each of the seven reference films replayed page for page ([`../parity/metric-bench.md`](../parity/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
+  - Known: with the stub, one pair of captures of each of the seven reference films replayed page for page on 2026-11-09, and on 2026-11-28 six films' recaptures replayed their pins page for page while LOCATION's took 59 of 745 pages 1 to 4 emulated frames later from page 549 (a second recapture matched its pin on all 745) ([`../parity/metric-bench.md`](../parity/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
   - What is not known: what it does with the byte, whether it skips the sample or plays a click.
     A zero-length payload and a minimal well-formed sample were not tried. `[Bounded Observation]`
 * **The mouse cursor is parked** below the 3D view by `dosbox.mouse_move(-2000, 2000)`, lighting no button; captures before 2026-10-31 show it at screen centre. `[Bounded Observation]`
