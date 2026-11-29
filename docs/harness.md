@@ -35,7 +35,7 @@ Nothing here is a fact about Stunt Island.
   * An ADR or research PR (its diff touches `docs/adr/` or `research/`) also gets a first review from Antigravity `Gemini 4 Hydrogen` when its quota allows, by the same instruction and verdict line with `Antigravity` as `<Reviewer>`.
     Hydrogen's quota is shared with re-reviews, so a retro Hydrogen re-review of an already-reviewed PR runs last, after every first review in the queue (the quota ran out after seven retro re-reviews on 2026-11-28).
   * A *`heavy` reviewer* is the `heavy` model of an available harness in [`harness/models.md`](harness/models.md): on Claude Code, a general-purpose subagent with `model: opus` and `Opus` as `<Reviewer>` in the brief (not the `reviewer` agent with a model override, which names `Sonnet`); elsewhere, an Antigravity or Codex worker.
-    Only the refactor commit's review and the subagent-driven-development review below call for one.
+    Only the refactor commit's review below calls for one.
   * A `light` PR's review brief carries the plan comment, since the review checks the diff against an exact plan.
   * Re-reviews prefer Antigravity when Gemini quota allows, otherwise the `reviewer` agent; they cover only what changed since the last reviewed commit, run once after every finding is fixed, and are skipped for a wording-only fix (reply with the new text).
   * On a PR whose diff touches a path rule 5 names, any fix, rebase or merge, wording-only included, is committed locally and re-reviewed at its SHA before the push, and a rebase or merge needs a fresh `clean` comment at the new head; for a conflict only in `research/MAP.md`, that re-review only confirms `mise run knowledge-map -- --check` and a diff showing only `main`'s files ([`pr-and-filing.md`](../.agents/skills/running-unattended/pr-and-filing.md) step 1).
@@ -117,7 +117,7 @@ Observed 2026-11-08.
 Seen once (2026-11-01): every `mise run` Python task failed with a bare `PermissionError` (`WinError 5` on `mkdir`) while PowerShell wrote the same paths.
 The checkout root carried an inheritable `Mandatory Label\Low`, which `.venv` inherited; `icacls .venv` shows it.
 The machine's owner removes it with `icacls <checkout> /setintegritylevel (OI)(CI)M` and recreates `.venv`.
-Removing the label from the T3 worktree root is an owner action, never an agent's: is expected to fix the sandbox-only `test-py` failures workers hit (28 failures and 10 errors, `NtCreateDirectoryObject` `0xC0000022`, on #1275 and #1282), untested, at the cost of a weaker sandbox.
+Removing the label from the T3 worktree root is an owner action, never an agent's; it is expected to fix the sandbox-only `test-py` failures workers hit (28 failures and 10 errors, `NtCreateDirectoryObject` `0xC0000022`, on #1275 and #1282), untested, at the cost of a weaker sandbox.
 Evidence and sources: [the research note](../work/2026-11/windows-sandbox-integrity-label/windows-sandbox-integrity-label-2026-11-01.md).
 
 ## Antigravity
