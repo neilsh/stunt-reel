@@ -15,7 +15,7 @@
     3477
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "8dd83be3858299550ef9ecab8938dd00a7d7b8505a91042b704ee2ce4f2569fd",
+  "render_digest": "4ff217163d519dbc2ba2abe79d7e000eda07ff479e9811399ad4eab0ed2b2b26",
   "categories": [
     {
       "category": "aircraft-parts-missing",
@@ -38,7 +38,7 @@
     {
       "category": "aircraft-misplaced",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
@@ -50,7 +50,7 @@
     {
       "category": "sea-band-wrong",
       "ticks_2plus": [],
-      "mean": 0.3333333333333333,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
@@ -68,16 +68,17 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [
-        2212,
-        2531
+        1904,
+        2531,
+        2850
       ],
-      "mean": 1.0,
+      "mean": 1.0833333333333333,
       "ungraded": 0
     },
     {
@@ -137,20 +138,24 @@
     {
       "category": "object-misaligned",
       "ticks_2plus": [],
-      "mean": 0.75,
+      "mean": 0.3333333333333333,
       "ungraded": 0
     }
   ],
   "other": {
-    "331": "aircraft palette shading differs, shape and position match",
-    "958": "aircraft palette shading differs, shape and position match",
-    "1585": "aircraft palette shading differs, shape and position match",
-    "1904": "aircraft palette shading differs, shape and position match",
-    "3158": "aircraft palette shading differs, shape and position match",
-    "3477": "explosion drawn smaller and dimmer than in capture"
+    "12": "tree shapes differ slightly",
+    "331": "stray dark diagonal line right of the building, absent in capture",
+    "958": "aircraft shading differs",
+    "1277": "aircraft shading differs; top sky band pale grey in render",
+    "1585": "aircraft fuselage and wing shading differ; silhouette and position match",
+    "1904": "aircraft body shading differs; town buildings differ",
+    "2531": "road dashes shifted",
+    "2850": "aircraft body shading differs; houses differ",
+    "3477": "fireball drawn in both, flame shape and brightness differ"
   },
   "missing": 0,
   "unknown": [],
   "disputed": 2,
+  "routed": 2,
   "pairing": "render_tick"
 }

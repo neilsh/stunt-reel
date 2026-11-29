@@ -15,12 +15,12 @@
     980
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "e5a2612382cc2ef78b8716974793d25ab3cef3a81927ae970d3056d07a25349d",
+  "render_digest": "fb65b0c7da35f84505c8a75e56db37cb80ef750578ea776c101317d9d03467f7",
   "categories": [
     {
       "category": "aircraft-parts-missing",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.3333333333333333,
       "ungraded": 0
     },
     {
@@ -38,7 +38,7 @@
     {
       "category": "aircraft-misplaced",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.4166666666666667,
       "ungraded": 0
     },
     {
@@ -56,7 +56,7 @@
     {
       "category": "scenery-missing",
       "ticks_2plus": [],
-      "mean": 0.25,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -68,20 +68,20 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [
-        364,
-        716,
-        892
+        100,
+        276,
+        540,
+        716
       ],
-      "mean": 0.5833333333333334,
+      "mean": 0.75,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [
-        364,
-        980
+        540
       ],
-      "mean": 1.1666666666666667,
+      "mean": 1.0833333333333333,
       "ungraded": 0
     },
     {
@@ -141,15 +141,17 @@
     {
       "category": "object-misaligned",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     }
   ],
   "other": {
-    "892": "stray dark-red jagged line across the pole, render only"
+    "892": "barn roof dark-red sliver",
+    "980": "barn roof dark-red sliver"
   },
   "missing": 0,
   "unknown": [],
-  "disputed": 8,
+  "disputed": 6,
+  "routed": 0,
   "pairing": "render_tick"
 }

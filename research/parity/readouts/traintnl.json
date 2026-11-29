@@ -20,7 +20,7 @@
     {
       "category": "aircraft-parts-missing",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
@@ -38,7 +38,7 @@
     {
       "category": "aircraft-misplaced",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
@@ -68,18 +68,18 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.25,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [
         12,
-        123,
         342,
-        452
+        452,
+        562
       ],
-      "mean": 1.1666666666666667,
+      "mean": 1.25,
       "ungraded": 0
     },
     {
@@ -136,7 +136,7 @@
         683,
         1123
       ],
-      "mean": 0.3333333333333333,
+      "mean": 0.4166666666666667,
       "ungraded": 0
     },
     {
@@ -144,7 +144,7 @@
       "ticks_2plus": [
         232
       ],
-      "mean": 0.25,
+      "mean": 0.5,
       "ungraded": 0
     }
   ],
@@ -152,5 +152,6 @@
   "missing": 0,
   "unknown": [],
   "disputed": 3,
+  "routed": 0,
   "pairing": "render_tick"
 }
