@@ -21,7 +21,7 @@ Five checks, each failure a line naming what it read:
   after any character but a letter or digit, and the one place it is exempt is inside a URL,
   which starts at a word start with a scheme (a letter, then one or more letters, digits,
   ``+`` or ``-``) before ``://``, or with ``file:`` or ``mailto:``, and runs to the next space,
-  bracket, quote, backtick, comma or semicolon*.
+  bracket, quote, backtick, comma, semicolon or pipe*.
   So ``a:/b`` is a drive and fails wherever it stands, ``3:/4`` is not, and a
   ``Co-Authored-By:`` footer holds no path.
   The failure names the line and the path.
@@ -96,13 +96,14 @@ _ROUTE = re.compile(
     r"^Route: built by [^·]+ · (?:model-tier:(?:light|medium|heavy)|no tier) · "
     r"escalated: (?:no|from [^·]+) · refactor: (?:none|small|reviewed)$"
 )
-#: A URL, the only text exempt from the path rule: from a word start (so ``profile:`` is not
-#: ``file:``), a letter and one or more letters, digits, ``+`` or ``-`` before ``://`` (a lone
-#: ``C:/`` is a drive; a dot ends a scheme, so ``Open.C://x`` is not one), or ``file:`` or
-#: ``mailto:``, to the next space, bracket, quote, backtick, comma or semicolon, so a path glued
-#: after ``)`` or a comma is still read.
+#: A URL, the only text exempt from the path rule: from a word start (after no letter, digit or
+#: underscore, so ``profile:`` and ``x_file:`` are not ``file:``), a letter and one or more
+#: letters, digits, ``+`` or ``-`` before ``://`` (a lone ``C:/`` is a drive; a dot ends a
+#: scheme, so ``Open.C://x`` is not one), or ``file:`` or ``mailto:``, to the next space,
+#: bracket, quote, backtick, comma, semicolon or pipe, so a path glued after ``)`` or a comma is
+#: still read; ``*`` and ``.`` do not end a URL.
 _URL = re.compile(
-    r"(?<![A-Za-z0-9+.-])(?:[A-Za-z][A-Za-z0-9+-]+://|(?:file|mailto):)[^\s()\[\]<>{}`\"',;]*"
+    r"(?<![\w+.-])(?:[A-Za-z][A-Za-z0-9+-]+://|(?:file|mailto):)[^\s()\[\]<>{}`\"',;|]*"
 )
 #: A local path: a drive (one letter, either slash), a UNC path (``\\host\`` or ``\\?\``) or a
 #: home path, from a line start or any character but a letter or digit, so ``src/Users/x`` and
