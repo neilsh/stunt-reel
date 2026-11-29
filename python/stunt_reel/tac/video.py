@@ -63,8 +63,6 @@ __all__ = [
 VIDEO_MAX_FRAMES: int = 30000
 #: Seconds a recording may take: the cap's worth of frames plus the encoder's time.
 VIDEO_TIMEOUT_SECONDS: float = 1800.0
-#: Frames the video and the log may differ by (the frame the recording starts on).
-_FRAME_SLACK: int = 1
 _BAND_ENTRIES: int = 256 // luagen.PALETTE_BANDS
 _BAND_BYTES: int = _BAND_ENTRIES * 3
 #: The emulator's exact frame rate as numerator and denominator, which containers round.
@@ -457,7 +455,7 @@ def record_video(
 
     The emulator writes one ``*.avi`` into *recording_dir* (its ``capture_dir``); it is read
     after the runner closes. Its audio is stripped into ``out_dir / capture.avi``, whose frame
-    count must match the log's rows to within one, and ``meta.json`` is written last, recording
+    count must equal the log's rows, and ``meta.json`` is written last, recording
     the AVI's hash, the layout read, the film ticks and *emulator* when given. A failure can
     leave the stripped AVI, and with *stream_to* the moved ``stream.log``, in *out_dir*, and a
     failed run leaves the emulator's debug log in its log directory.
@@ -516,7 +514,7 @@ def record_video(
     except AviError as exc:
         raise VideoCaptureError(f"the recording cannot be used: {exc}") from exc
     rows = len(decoded.log.frame)
-    if abs(video_frames - rows) > _FRAME_SLACK:
+    if video_frames != rows:
         raise VideoCaptureError(
             f"the recording holds {video_frames} video frames but the log has {rows} rows"
         )

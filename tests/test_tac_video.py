@@ -267,9 +267,12 @@ def test_palette_changes_keep_prior_frames_when_filling_a_gap() -> None:
 
 
 @pytest.mark.parametrize("frame_count", [2, 4])
-def test_record_video_accepts_one_frame_of_slack(tmp_path: Path, frame_count: int) -> None:
-    out_dir, capture = _record(tmp_path, output=_output(), video_frames=frame_count)
-    assert load_video_capture(out_dir) == capture
+def test_record_video_refuses_one_frame_either_way(tmp_path: Path, frame_count: int) -> None:
+    message = f"the recording holds {frame_count} video frames but the log has 3 rows"
+
+    with pytest.raises(video.VideoCaptureError, match=message):
+        _record(tmp_path, output=_output(), video_frames=frame_count)
+    assert not (tmp_path / "out" / "meta.json").exists()
 
 
 def test_record_video_refuses_malformed_avi_without_metadata(tmp_path: Path) -> None:
