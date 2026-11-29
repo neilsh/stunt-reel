@@ -130,7 +130,7 @@ mod tests {
         report.looped(Duration::from_secs(12));
         report.streamed(Some(StreamBytes {
             streamed: 2_981_949_800,
-            written: 4_711,
+            written: 2_036_737_252,
         }));
         assert_eq!(
             report.lines(),
@@ -141,7 +141,7 @@ mod tests {
                 "[stuntreel] timing world_upload 700.250 ms",
                 "[stuntreel] timing shape_uploads 40.000 ms",
                 "[stuntreel] timing loop 12000.000 ms",
-                "[stuntreel] stream 2981949800 B streamed, 4711 B written",
+                "[stuntreel] stream 2981949800 B streamed, 2036737252 B written",
             ]
         );
     }

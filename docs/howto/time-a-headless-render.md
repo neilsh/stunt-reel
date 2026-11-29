@@ -26,7 +26,7 @@ One line per phase, on stderr, in this order, then the stream's totals:
 [stuntreel] timing world_upload 700.250 ms
 [stuntreel] timing shape_uploads 40.000 ms
 [stuntreel] timing loop 12000.000 ms
-[stuntreel] stream 2981949800 B streamed, 4711 B written
+[stuntreel] stream 2981949800 B streamed, 2036737252 B written
 ```
 
 Each phase line is `[stuntreel] timing <phase> <milliseconds> ms`, the milliseconds a decimal with three places.
@@ -35,7 +35,8 @@ Each phase line is `[stuntreel] timing <phase> <milliseconds> ms`, the milliseco
 The last line is `[stuntreel] stream <streamed> B streamed, <written> B written`, printed only when the run has a world and printed after the loop it covers.
 `streamed` is every written frame's packed sections summed: the bytes the frame stream carries.
 `written` is the bytes the changed-chunk write copies, so a rebuilt buffer's first frame counts whole and a frame equal to the one before counts nothing.
-Neither total gates anything (the owner's call on #1227): a rise in `written` explains a slower GPU loop, and a slower loop with flat `written` is the case worth a look.
+Neither total gates anything (the owner's call on #1227).
+On one machine only, the RTX 4070 Laptop GPU loop (#1227's figures and this pair), a rise in `written` explains a slower GPU loop, and a slower loop with flat `written` is the case worth a look: other adapters' memory types need not share that cost, so the figure is reported, not read as a bound.
 
 | Phase | What it times |
 |---|---|
