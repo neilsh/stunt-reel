@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from stunt_reel import capture_store, dataroot, parity_artifacts, parity_layout
+from stunt_reel import capture_store, dataroot, parity_artifacts, parity_layout, references
 from stunt_reel.batch_ledger import Record
 from stunt_reel.parity_pipeline import (
     CommandError,
@@ -93,9 +93,20 @@ def skip_stalled_capture(film: BatchFilm) -> Record:
 def run_capture(film: BatchFilm, _root: Path, run: Run, timeout: float) -> Record:
     """Capture the reference frames of the film with ``capture_playone_reference.py``.
 
-    The script writes the capture into the data root, so the survey's output root is unused.
+    The script writes the capture into the data root, so the survey's output root is unused. A
+    film whose stored capture is the one ``references.toml`` pins keeps it: the stage records
+    ``skipped`` and the later stages render and score that capture (#1302).
     """
     started = time.perf_counter()
+    pinned = _stored_pin(film.slug)
+    if pinned is not None:
+        return _record(
+            film,
+            "capture",
+            "skipped",
+            f"stored capture is the {parity_layout.REFERENCES_FILE.as_posix()} pin ({pinned[:12]})",
+            started,
+        )
     command = [sys.executable, str(dataroot.REPO_ROOT / _CAPTURE), "--film", str(film.flm)]
     if film.name is not None:
         command += ["--name", film.name]
@@ -106,6 +117,18 @@ def run_capture(film: BatchFilm, _root: Path, run: Run, timeout: float) -> Recor
     if problem is not None:
         return _record(film, "capture", "error", f"capture invalid: {problem}", started)
     return outcome
+
+
+def _stored_pin(slug: str) -> str | None:
+    """The pin *slug*'s stored capture matches, or ``None`` when it is not the pinned reference.
+
+    An unreadable ``references.toml`` is not the pin: the capture script reads it too and refuses
+    the default run, so the stage records that refusal instead of raising.
+    """
+    try:
+        return references.stored_capture_pin(dataroot.data_root(), slug)
+    except references.ReferenceCaptureError, OSError:
+        return None
 
 
 def _capture_problem(slug: str) -> str | None:

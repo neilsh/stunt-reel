@@ -10,7 +10,7 @@ import json
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +22,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import batch_parity  # noqa: E402
 
-from stunt_reel import batch_ledger, batch_stages, parity_layout  # noqa: E402
+from render_helpers import pin_reference  # noqa: E402
+from stunt_reel import batch_ledger, batch_stages, dataroot, parity_layout  # noqa: E402
 from stunt_reel.batch_films import BatchFilm  # noqa: E402
 from stunt_reel.batch_ledger import STAGES, Record  # noqa: E402
 from stunt_reel.parity_pipeline import Run  # noqa: E402
@@ -273,6 +274,47 @@ def test_a_known_stall_is_recorded_skipped_and_stops_that_film(
         "archive",
         "capture",
     ]
+
+
+@pytest.fixture
+def tmp_data_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """*tmp_path* as this process's data root for one test."""
+    monkeypatch.setenv(dataroot.DATA_ENV, str(tmp_path))
+    dataroot.data_root.cache_clear()
+    yield tmp_path
+    dataroot.data_root.cache_clear()
+
+
+def test_a_pinned_capture_is_skipped_and_the_later_stages_use_it(
+    tmp_data_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reference film keeps its stored pin and renders and scores it instead of stopping (#1302)."""
+    real_capture = batch_stages.run_capture
+    fake = _install(monkeypatch)
+    monkeypatch.setattr(batch_stages, "run_capture", real_capture)
+    pin_reference(tmp_data_root, "ctry", [{"film_tick": 0}, {"film_tick": 10}])
+
+    assert _process([_film("vault-ctry")], tmp_data_root) == 0
+
+    assert fake.calls == [
+        ("vault-ctry", "archive"),
+        ("vault-ctry", "render"),
+        ("vault-ctry", "score"),
+    ]
+    ledger = batch_ledger.read(tmp_data_root / "ledger.jsonl")
+    capture = batch_ledger.latest(ledger, "vault-ctry", "capture")
+    assert capture is not None
+    assert (capture.stage, capture.status) == ("capture", "skipped")
+    assert parity_layout.REFERENCES_FILE.as_posix() in capture.message
+    for stage in ("render", "score"):
+        stage_record = batch_ledger.latest(ledger, "vault-ctry", stage)
+        assert stage_record is not None
+        assert stage_record.status == "ok"
+
+    # A resume takes the skipped record as done: the pinned capture is never recaptured.
+    calls = list(fake.calls)
+    assert _process([_film("vault-ctry")], tmp_data_root) == 0
+    assert fake.calls == calls
 
 
 def test_a_film_that_leaves_the_skip_list_captures_despite_its_skipped_record(
