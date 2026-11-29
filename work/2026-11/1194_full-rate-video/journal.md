@@ -170,3 +170,110 @@ Rows 0..178:
 The render-SSIM half of the pairing check on the stream, and the other six films' key counts, remain unmeasured for #1200.
 
 **Lives in.** [`capture-dosbox-automation.md` § 4.6](../../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture).
+
+## 2026-11-28: The stream render-SSIM pairing on seven full-rate recordings
+
+**Question.** On the stream's pictures (held run-end rows left out), does ADR 0057's `render_tick` key still name more than one picture, and does it score above the slot tag against a full-tick lavapipe render, film by film?
+Issue #1267, the pairing half of the approved plan's step 6 and decision D4 on #1200 ([#1274](https://github.com/neilsh/stunt-reel/pull/1274) did the whole-check half).
+
+**Method.**
+Tree: `main` at `bbab7d2a`, cloned into a WSL 2 Ubuntu 24.04 worktree on the Linux filesystem, release `stuntreel` built there (`cargo build --release -p stunt-cli`), no code change.
+Adapter: every store's `render.json` records `llvmpipe (LLVM 20.1.2, 256 bits)`, class `cpu`, from Ubuntu's `mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5, the adapter `expected/lavapipe.toml` pins ([`render-on-lavapipe.md` § 5](../../../docs/howto/render-on-lavapipe.md#5-render-the-canonical-lavapipe-under-wsl)).
+`ffmpeg` 6.1.1 (apt, Ubuntu 24.04) decodes `stream.mkv`.
+Inputs: the seven recordings of `<data root>/captures-video/vault-<film>/` (`capture.avi`, `meta.json`, `stream.mkv`, `stream.json`), copied from the Windows data root to the WSL one; `CTRY`'s and `LOCATION`'s `capture.avi` equal the hashes of the 2026-11-27 entries above.
+
+| Film | `capture.avi` sha256 (first 12) | `meta.json` sha256 (first 12) | `stream.json` sha256 (first 12) |
+|---|---|---|---|
+| CTRY | `e1e8cd339069` | `6a682bd2c427` | `d40f1c847423` |
+| INTRO | `f1b7291e40e1` | `abedc5144fda` | `6559ea4eb3fa` |
+| LAND | `58bd23555b33` | `7f07fb17d3e2` | `8f5041bff79b` |
+| BALLOON | `498226c178f5` | `163ba49311fb` | `9944d26d10cc` |
+| TRAINTNL | `5ed9bfb6b4ec` | `e1ff8952894b` | `cb0a2aa38006` |
+| BOMB | `f1aa455cd6fb` | `a3c4bf6fe119` | `3734ae4b7db9` |
+| LOCATION | `16f37fb3980c` | `d7612212d8b8` | `fa721d9384b1` |
+
+Per film, the render was the plan's step 6 command, with the film's pinned `.FLM` and `.ALL` and the `SIDATA` resolved by `parity_pipeline.reference_job` and `all_archive.resolve_all` (a one-off script, not committed), and no `--tick-range`, so ticks `0..=total_ticks`; then the pairing, run through `mise exec -- uv run python python/scripts/video_derive.py` (the script `mise run video-derive` runs) with `STUNT_DATA_ROOT` at the WSL data root:
+
+```bash
+stuntreel --headless <flm> --all <all> --sidata <SIDATA> --out-dir <store> \
+  --width 320 --height 200 --viewport-rows 185 --software-only --workers 8
+video_derive.py pairing <film> --stream --render <store>
+```
+
+The store was deleted after each film's pairing.
+Stores held 1,343 ticks (`CTRY`, 0 to 1,342), 3,823 (`INTRO`), 1,137 (`LAND`), 1,193 (`BALLOON`), 1,244 (`TRAINTNL`), 3,731 (`BOMB`) and 8,267 (`LOCATION`), took 2 to 19 s to render on eight workers and were 4 to 45 MB.
+The pairing's other settings are the command's defaults: key row last, SSIM of the luma over rows 0..184 with `bench/ssim.py`'s 11x11 windows at stride 8, no overlay mask, run ends inside a palette write's two-frame lag window left out, and, with `--stream`, run ends on a held frame left out and the AVI not decoded.
+*Control:* each store also went through `pairing <film> --render <store>` without `--stream` (the AVI's pictures), to put the stream beside the video on one render tree, since the 2026-11-27 table used `9efc5dd` and a store of ticks `1..last`.
+
+**Stream, per film.**
+Frames scored are the run ends with all seven render offsets in the store, one to three fewer than the run ends compared.
+
+| Film | Run ends | In lag window | Held, left out | Run ends compared | Frames scored |
+|---|---|---|---|---|---|
+| CTRY | 1,202 | 102 | 69 | 1,031 | 1,030 |
+| INTRO | 3,633 | 67 | 111 | 3,455 | 3,452 |
+| LAND | 990 | 75 | 30 | 885 | 884 |
+| BALLOON | 1,164 | 2 | 64 | 1,098 | 1,097 |
+| TRAINTNL | 1,198 | 2 | 50 | 1,146 | 1,145 |
+| BOMB | 3,607 | 1 | 113 | 3,493 | 3,491 |
+| LOCATION | 7,896 | 119 | 447 | 7,330 | 7,327 |
+
+| Film | `render_tick` keys shared / naming more than one picture | `film_tick` keys shared / naming more than one picture | SSIM `render_tick` | SSIM tag | Difference | Rule higher where ticks differ |
+|---|---|---|---|---|---|---|
+| CTRY | 256 / 256 | 141 / 141 | 0.9517 | 0.9458 | +0.0059 | 369 of 429 |
+| INTRO | 585 / 580 | 460 / 454 | 0.9574 | 0.9454 | +0.0120 | 807 of 2,096 |
+| LAND | 131 / 127 | 146 / 146 | 0.9404 | 0.9301 | +0.0103 | 312 of 375 |
+| BALLOON | 240 / 239 | 159 / 159 | 0.9140 | 0.9062 | +0.0078 | 403 of 511 |
+| TRAINTNL | 262 / 261 | 217 / 217 | 0.9222 | 0.9163 | +0.0059 | 344 of 459 |
+| BOMB | 654 / 644 | 556 / 552 | 0.9302 | 0.9196 | +0.0106 | 1,170 of 1,831 |
+| LOCATION | 1,396 / 1,387 | 1,120 / 1,118 | 0.9215 | 0.8907 | +0.0308 | 3,292 of 3,741 |
+
+Best offset from the rule's own tick, frames at each offset (the SSIM at offset 0 is the `render_tick` column above):
+
+| Film | -3 | -2 | -1 | 0 | +1 | +2 | +3 |
+|---|---|---|---|---|---|---|---|
+| CTRY | 3 | 14 | 77 | 839 | 86 | 10 | 1 |
+| INTRO | 112 | 79 | 100 | 2,764 | 268 | 93 | 36 |
+| LAND | 5 | 25 | 57 | 692 | 63 | 22 | 20 |
+| BALLOON | 4 | 22 | 103 | 678 | 160 | 81 | 49 |
+| TRAINTNL | 101 | 42 | 96 | 663 | 120 | 70 | 53 |
+| BOMB | 149 | 97 | 251 | 2,586 | 233 | 86 | 89 |
+| LOCATION | 83 | 77 | 452 | 6,396 | 197 | 81 | 41 |
+
+* `render_tick` scores above the tag on all seven films, by +0.0059 to +0.0308.
+  The rule scores higher on 38.5% (`INTRO`) to 88.0% (`LOCATION`) of the frames where the two ticks differ.
+* Offset 0 is the best offset on 57.9% (`TRAINTNL`) to 87.3% (`LOCATION`) of the frames scored.
+* `video-derive pairing <film> --stream` with no render prints the same run-end, lag, compared and key counts for all seven films (run on the WSL data root; `--render` adds the render lines).
+  `CTRY`'s counts equal the 2026-11-28 `1211_torn-video` step-4 entry's (1,031 of 1,202 run ends compared, 256 of 256 and 141 of 141 keys).
+
+**Control: the same stores on the AVI's pictures** (no `--stream`; frames scored `CTRY` 1,099, `INTRO` 3,563, `LAND` 914, `BALLOON` 1,161, `TRAINTNL` 1,195, `BOMB` 3,604, `LOCATION` 7,774).
+
+| Film | `render_tick` keys shared / naming more than one picture | `film_tick` keys shared / naming more than one picture | Best offset 0 | -1 | SSIM `render_tick` | SSIM tag | Difference | Rule higher where ticks differ |
+|---|---|---|---|---|---|---|---|---|
+| CTRY | 296 / 296 | 180 / 180 | 541 | 442 | 0.9447 | 0.9461 | -0.0014 | 159 of 441 |
+| INTRO | 635 / 508 | 499 / 347 | 2,664 | 360 | 0.9539 | 0.9454 | +0.0085 | 665 of 2,156 |
+| LAND | 160 / 160 | 167 / 167 | 419 | 359 | 0.9317 | 0.9323 | -0.0006 | 151 of 386 |
+| BALLOON | 285 / 285 | 191 / 191 | 544 | 287 | 0.9057 | 0.9071 | -0.0014 | 261 of 522 |
+| TRAINTNL | 279 / 279 | 229 / 229 | 579 | 229 | 0.9186 | 0.9133 | +0.0053 | 352 of 497 |
+| BOMB | 691 / 611 | 596 / 571 | 2,315 | 639 | 0.9248 | 0.9166 | +0.0082 | 1,079 of 1,917 |
+| LOCATION | 1,663 / 1,646 | 1,263 / 1,242 | 5,149 | 2,219 | 0.9061 | 0.8934 | +0.0127 | 2,310 of 3,923 |
+
+* The control reproduces the 2026-11-27 video table: every key count and compared count equals it to within one frame (`TRAINTNL` 1,195 against 1,194, `BOMB` 3,604 against 3,603), its SSIM figures differ by at most 0.0020 (`CTRY`'s two), and `render_tick` is below the tag on `CTRY`, `LAND` and `BALLOON` and above it on the other four, as there.
+  The tree and the store's ticks changed since that table, which the entry above gives as `9efc5dd`.
+* Stream against the control, per film: the `render_tick` SSIM is higher on the stream on all seven, by +0.0035 (`INTRO`), +0.0036 (`TRAINTNL`), +0.0054 (`BOMB`), +0.0070 (`CTRY`), +0.0082 (`BALLOON`), +0.0087 (`LAND`) and +0.0154 (`LOCATION`); the tag SSIM moves by -0.0027 to +0.0030 (`CTRY` -0.0003, `INTRO` 0.0000, `LAND` -0.0022, `BALLOON` -0.0009, `TRAINTNL` +0.0030, `BOMB` +0.0030, `LOCATION` -0.0027).
+* Offset 0 is the best offset on a larger share of the stream's frames than of the control's on all seven films (`CTRY` 81.5% against 49.2%, `INTRO` 80.1% against 74.8%, `LAND` 78.3% against 45.8%, `BALLOON` 61.8% against 46.9%, `TRAINTNL` 57.9% against 48.5%, `BOMB` 74.1% against 64.2%, `LOCATION` 87.3% against 66.2%).
+* The stream drops the held run ends (3.0% to 5.7% of the run ends: 69, 111, 30, 64, 50, 113 and 447 on the films in the table's order) and the control does not, so the stream and control frame sets differ by those rows as well as by the pictures; this entry does not separate the two.
+
+**`reference-check --stream` on the five films not yet checked** (the pinned pages, rows 0..184, by palette index against the stream picture at `emu_frame + offset`): every page equals the stream picture at offset 0, none on a held frame, and the logged working palette equals the page's: `INTRO` 347 of 347, `LAND` 103 of 103, `BALLOON` 108 of 108, `TRAINTNL` 112 of 112, `BOMB` 339 of 339.
+(`CTRY` 121 of 121 and `LOCATION` 745 of 745 are the earlier entries'.)
+
+**Result, to read against the 2026-11-27 video table.**
+On the stream, `render_tick` scores above the slot tag on all seven films (+0.0059 to +0.0308); on the video it scored above on four, and the control on the same stores gives the same four.
+Shared `render_tick` keys that name more than one picture are 256 of 256 (`CTRY`), 580 of 585 (`INTRO`), 127 of 131 (`LAND`), 239 of 240 (`BALLOON`), 261 of 262 (`TRAINTNL`), 644 of 654 (`BOMB`) and 1,387 of 1,396 (`LOCATION`) on the stream; on the video control they are 296 of 296, 508 of 635, 160 of 160, 285 of 285, 279 of 279, 611 of 691 and 1,646 of 1,663.
+The issue sets no bar, so this entry states the figures and leaves the call to the owner.
+
+**Scope.**
+One recording per film, one run, one render tree (`bbab7d2a`), the WSL lavapipe adapter named above, run ends only (the last frame of each `slot_clock` run, held and lag-window rows left out).
+The one-off script resolving each film's inputs and the commands' raw output were not committed; every figure above is from that output.
+
+**Lives in.** [`capture-dosbox-automation.md` § 4.6](../../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture).
