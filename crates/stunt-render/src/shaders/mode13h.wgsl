@@ -912,7 +912,7 @@ fn detail_hash(c: vec2<i32>) -> f32 {
     return f32(h) * (1.0 / 4294967295.0);
 }
 
-// Value noise over `p` in `-1..1`: the cell corners' hashes, smoothly interpolated.
+// Value noise at `p`, in `-1..1`: the cell corners' hashes, smoothly interpolated.
 fn detail_noise(p: vec2<f32>) -> f32 {
     let i = vec2<i32>(floor(p));
     let f = fract(p);

@@ -147,7 +147,9 @@ impl ModernUniform {
     }
 
     /// This uniform with the `effects` that are on: the grade's constants and flag, the
-    /// vignette's strength. Off leaves the identity grade and a vignette of zero.
+    /// vignette's strength, and the surface detail's flag (with the draft `STUNT_DETAIL_DRAFT`
+    /// environment variable's amplitude and facade bands, read here until step 2 removes it).
+    /// Off leaves the identity grade, a vignette of zero and no detail.
     #[must_use]
     pub fn with_effects(mut self, effects: ModernEffects) -> Self {
         if effects.grade {
