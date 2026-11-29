@@ -13,7 +13,8 @@ Subcommands, each on one video capture directory (``<data root>/captures-video/<
   recorded hashes when both have a ``stream.json``.
 * ``pairing``: test ADR 0057's pairing rule on the last frame of each slot_clock run, without a render (does a
   key name one picture) and, with ``--render <store>``, against a render store of the film. With ``--stream``,
-  the pictures come from the stream and the AVI is not decoded.
+  the pictures come from the stream and the AVI is not decoded; with ``--drop-held``, the AVI's pictures on
+  the stream's unheld run ends.
 * ``whole [film]``: test whether the stream's per-frame ``A000`` flag predicts that an AVI frame is a
   whole picture, over a row range. Reads ``stream.mkv`` and the AVI; writes nothing.
 """
@@ -86,10 +87,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     pairing.add_argument(
         "--render", type=dataroot.data_path_arg, default=None, help="a render store of the film"
     )
-    pairing.add_argument(
+    pictures = pairing.add_mutually_exclusive_group()
+    pictures.add_argument(
         "--stream",
         action="store_true",
         help="take the pictures from stream.mkv, not the AVI (the AVI is not decoded)",
+    )
+    pictures.add_argument(
+        "--drop-held",
+        action="store_true",
+        help="keep the AVI's pictures but leave out the run ends the stream.json holds "
+        "(the frames --stream scores); refused without a stream.json",
     )
     whole = commands.add_parser(
         "whole", help="test the stream's composed flag against whole AVI frames"
@@ -191,8 +199,18 @@ def run_replay(first: Path, second: Path) -> int:
     return 0 if replay.identical else 1
 
 
-def run_pairing(directory: Path, render: Path | None, key_row: str, *, stream: bool) -> int:
-    """Test the pairing rule on *directory*'s run-end frames, pictures from the stream if asked."""
+def run_pairing(
+    directory: Path,
+    render: Path | None,
+    key_row: str,
+    *,
+    stream: bool,
+    held: frozenset[int] | None = None,
+) -> int:
+    """Test the pairing rule on *directory*'s run-end frames, pictures from the stream if asked.
+
+    *held* leaves those frames' run ends out of an AVI pairing (``--drop-held``).
+    """
     capture = load_video_capture(directory)
     derived = read_video_derived(directory)
     store = RenderStore(render) if render is not None else None
@@ -203,6 +221,7 @@ def run_pairing(directory: Path, render: Path | None, key_row: str, *, stream: b
         store=store,
         key_row=key_row,
         stream=video_check.load_stream(directory) if stream else None,
+        held=held,
     )
     report(
         f"{check.runs} runs of one slot_clock, {check.multi_frame_runs} of two or more frames, "
@@ -218,7 +237,7 @@ def run_pairing(directory: Path, render: Path | None, key_row: str, *, stream: b
             f"picture ({groups.conflicting_frames} frames)"
         )
     report(f"render_tick falls between consecutive compared frames: {check.render_tick_falls}")
-    if stream:
+    if stream or held is not None:
         report(f"stream: {check.held_dropped} run-end rows on held frames left out")
     if check.render is not None:
         pairing = check.render
@@ -289,8 +308,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_reference_check(directory, args.film, root, args.search)
         if args.command == "whole":
             return run_whole(directory, args.rows)
+        held = video_check.held_frames(directory) if args.drop_held else None
         run_derive(directory)
-        return run_pairing(directory, args.render, args.key_row, stream=args.stream)
+        return run_pairing(directory, args.render, args.key_row, stream=args.stream, held=held)
     except (ValueError, references.ReferenceCaptureError, video_check.VideoCheckError) as err:
         print(f"video-derive: {err}", file=sys.stderr)
         return 2

@@ -316,6 +316,22 @@ def read_stream_document(directory: Path) -> dict[str, Any] | None:
     return document
 
 
+def held_frames(directory: Path) -> frozenset[int]:
+    """The ``held`` frames of *directory*'s ``stream.json``, without decoding ``stream.mkv``.
+
+    Raises VideoCheckError when the recording has no ``stream.json`` or its ``held`` is unreadable.
+    """
+    document = read_stream_document(directory)
+    if document is None:
+        raise VideoCheckError(
+            f"{directory}: no {tac_stream.JSON_NAME} (encode the log with stream-encode)"
+        )
+    try:
+        return frozenset(int(frame) for frame in document["held"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise VideoCheckError(f"{directory / tac_stream.JSON_NAME}: held: {error}") from error
+
+
 def load_stream(directory: Path) -> StreamRun:
     """The stream of the recording in *directory*: ``stream.mkv`` decoded and checked against
     ``stream.json``.
@@ -720,7 +736,7 @@ class PairingCheck:
     by_film_tick: KeyGroups
     render_tick_falls: int
     render: RenderPairing | None
-    #: Run-end rows left out because their frame is held in the stream; 0 without a stream.
+    #: Run-end rows left out because their frame is held in the stream; 0 when none is left out.
     held_dropped: int = 0
 
 
@@ -798,6 +814,7 @@ def pairing_check(
     rows: tuple[int, int] = REFERENCE_ROWS,
     span: int = PAIRING_SPAN,
     stream: StreamRun | None = None,
+    held: frozenset[int] | None = None,
 ) -> PairingCheck:
     """Test the pairing rule on the run-end frames of *video* (:func:`run_ends`; one pass over the AVI).
 
@@ -809,6 +826,7 @@ def pairing_check(
 
     With a *stream*, the pictures are the stream's instead of the AVI's (the AVI is not read),
     keyed by palette index; a run-end row whose frame the stream holds is left out.
+    Without one, *held* (:func:`held_frames`) leaves out the same rows from the AVI pairing.
     """
     low, high = rows[0], rows[1] + 1
     if key_row not in ("last", "first"):
@@ -817,8 +835,9 @@ def pairing_check(
     ends = run_ends(capture)
     keep = [i for i, done in enumerate(ends) if done and i not in lag]
     held_dropped = 0
-    if stream is not None:
-        unheld = [i for i in keep if capture.log.frame[i] not in stream.held]
+    left_out = stream.held if stream is not None else held
+    if left_out is not None:
+        unheld = [i for i in keep if capture.log.frame[i] not in left_out]
         held_dropped = len(keep) - len(unheld)
         keep = unheld
     #: The row whose words name the picture of the run ending at each kept frame.

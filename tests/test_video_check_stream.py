@@ -300,6 +300,54 @@ def test_pairing_with_a_stream_drops_held_rows_and_keys_by_index_bytes(tmp_path:
     assert check.by_render_tick.conflicting == 0
 
 
+def synthetic_avi_capture(directory: Path) -> VideoCapture:
+    """The with-slots log over the synthetic AVI copied into *directory* (frames 101..112).
+
+    Rows 1, 3, 5, 7 and 9 end a run, and none lies in a palette write's lag window.
+    """
+    shutil.copy(FIXTURES / "synthetic.avi", directory / VIDEO_FILE)
+    capture = load_video_capture(FIXTURES / "with-slots")
+    return replace(
+        capture,
+        geometry=replace(capture.geometry, width=64, height=48),
+        log=replace(
+            capture.log,
+            frame=tuple(range(101, 113)),
+            film_tick=tuple(range(12)),
+            global_tick=tuple(range(12)),
+            slot_clock=tuple(i // 2 for i in range(12)),
+            slot_ticks=(0,) * 12,
+        ),
+        palettes=replace(capture.palettes, changes=()),
+    )
+
+
+@needs_ffmpeg
+def test_pairing_the_avi_leaves_out_the_held_frames_it_is_given(tmp_path: Path) -> None:
+    capture = synthetic_avi_capture(tmp_path)
+    ticks = tuple(range(12))
+    plain = video_check.pairing_check(tmp_path, capture, ticks, rows=(0, 47))
+    assert (plain.compared, plain.held_dropped) == (5, 0)
+    # Row 7 is frame 108; frame 104 is row 3; frame 103 (row 2) is not a run end and costs nothing.
+    left_out = video_check.pairing_check(
+        tmp_path, capture, ticks, rows=(0, 47), held=frozenset({104, 108, 103})
+    )
+    assert (left_out.compared, left_out.held_dropped) == (3, 2)
+    assert left_out.run_ends == plain.run_ends
+    empty = video_check.pairing_check(tmp_path, capture, ticks, rows=(0, 47), held=frozenset())
+    assert empty == plain
+
+
+def test_held_frames_reads_the_stream_json_and_refuses_without_one(tmp_path: Path) -> None:
+    with pytest.raises(VideoCheckError, match=r"no stream\.json"):
+        video_check.held_frames(tmp_path)
+    (tmp_path / stream.JSON_NAME).write_text(json.dumps({"frames": 3}), encoding="utf-8")
+    with pytest.raises(VideoCheckError, match="held"):
+        video_check.held_frames(tmp_path)
+    (tmp_path / stream.JSON_NAME).write_text(json.dumps({"held": [104, 108]}), encoding="utf-8")
+    assert video_check.held_frames(tmp_path) == frozenset({104, 108})
+
+
 def load_video_derive() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "video_derive", Path(__file__).parents[1] / "python" / "scripts" / "video_derive.py"
@@ -332,3 +380,23 @@ def test_replay_prints_the_stream_line_only_when_both_recordings_have_one(
     write_stream_json(second, "bb", 5)
     assert script.run_replay(first, second) == 1
     assert "stream hashes identical: False" in capsys.readouterr().out
+
+
+def test_the_cli_takes_drop_held_only_without_stream(tmp_path: Path) -> None:
+    script = load_video_derive()
+    assert script.parse_args(["pairing", "--dir", str(tmp_path)]).drop_held is False
+    assert script.parse_args(["pairing", "--dir", str(tmp_path), "--drop-held"]).drop_held is True
+    with pytest.raises(SystemExit):
+        script.parse_args(["pairing", "--dir", str(tmp_path), "--stream", "--drop-held"])
+
+
+def test_drop_held_refuses_a_recording_with_no_stream_json(
+    recordings: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = load_video_derive()
+    status = script.main(
+        ["--data-root", str(tmp_path), "pairing", "--dir", str(recordings[0]), "--drop-held"]
+    )
+    assert status == 2
+    assert "no stream.json" in capsys.readouterr().err
+    assert not (recordings[0] / "derived.json").exists()
