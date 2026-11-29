@@ -258,11 +258,11 @@ Best offset from the rule's own tick, frames at each offset (the SSIM at offset 
 | BOMB | 691 / 611 | 596 / 571 | 2,315 | 639 | 0.9248 | 0.9166 | +0.0082 | 1,079 of 1,917 |
 | LOCATION | 1,663 / 1,646 | 1,263 / 1,242 | 5,149 | 2,219 | 0.9061 | 0.8934 | +0.0127 | 2,310 of 3,923 |
 
-* The control reproduces the 2026-11-27 video table: every key count and compared count equals it to within one frame (`TRAINTNL` 1,195 against 1,194, `BOMB` 3,604 against 3,603), its SSIM figures differ by at most 0.0020 (`CTRY`'s two), and `render_tick` is below the tag on `CTRY`, `LAND` and `BALLOON` and above it on the other four, as there.
+* The control reproduces the key, compared and SSIM figures of the 2026-11-27 video table (its best-offset counts moved): every key count and compared count equals it to within one frame (`TRAINTNL` 1,195 against 1,194, `BOMB` 3,604 against 3,603), its SSIM figures differ by at most 0.0020 (`CTRY`'s two), and `render_tick` is below the tag on `CTRY`, `LAND` and `BALLOON` and above it on the other four, as there.
   The tree and the store's ticks changed since that table, which the entry above gives as `9efc5dd`.
 * Stream against the control, per film: the `render_tick` SSIM is higher on the stream on all seven, by +0.0035 (`INTRO`), +0.0036 (`TRAINTNL`), +0.0054 (`BOMB`), +0.0070 (`CTRY`), +0.0082 (`BALLOON`), +0.0087 (`LAND`) and +0.0154 (`LOCATION`); the tag SSIM moves by -0.0027 to +0.0030 (`CTRY` -0.0003, `INTRO` 0.0000, `LAND` -0.0022, `BALLOON` -0.0009, `TRAINTNL` +0.0030, `BOMB` +0.0030, `LOCATION` -0.0027).
 * Offset 0 is the best offset on a larger share of the stream's frames than of the control's on all seven films (`CTRY` 81.5% against 49.2%, `INTRO` 80.1% against 74.8%, `LAND` 78.3% against 45.8%, `BALLOON` 61.8% against 46.9%, `TRAINTNL` 57.9% against 48.5%, `BOMB` 74.1% against 64.2%, `LOCATION` 87.3% against 66.2%).
-* The stream drops the held run ends (3.0% to 5.7% of the run ends: 69, 111, 30, 64, 50, 113 and 447 on the films in the table's order) and the control does not, so the stream and control frame sets differ by those rows as well as by the pictures; this entry does not separate the two.
+* The stream drops the held run ends (3.0% to 5.7% of the run ends: 69, 111, 30, 64, 50, 113 and 447 on the films in the table's order) and the control does not, so the stream and control frame sets differ by those rows as well as by the pictures; this entry does not separate the two ([#1296](https://github.com/neilsh/stunt-reel/issues/1296) does).
 
 **`reference-check --stream` on the five films not yet checked** (the pinned pages, rows 0..184, by palette index against the stream picture at `emu_frame + offset`): every page equals the stream picture at offset 0, none on a held frame, and the logged working palette equals the page's: `INTRO` 347 of 347, `LAND` 103 of 103, `BALLOON` 108 of 108, `TRAINTNL` 112 of 112, `BOMB` 339 of 339.
 (`CTRY` 121 of 121 and `LOCATION` 745 of 745 are the earlier entries'.)
@@ -275,5 +275,85 @@ The issue sets no bar, so this entry states the figures and leaves the call to t
 **Scope.**
 One recording per film, one run, one render tree (`bbab7d2a`), the WSL lavapipe adapter named above, run ends only (the last frame of each `slot_clock` run, held and lag-window rows left out).
 The one-off script resolving each film's inputs and the commands' raw output were not committed; every figure above is from that output.
+
+**Lives in.** [`capture-dosbox-automation.md` § 4.6](../../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture).
+
+## 2026-11-28: The AVI on the stream's unheld run ends, beside the stream and the control
+
+**Question.** On the frames the stream pairing scores (held run ends left out), does the AVI's `render_tick` SSIM equal the stream's, or does the stream still score higher?
+The entry above found the stream's `render_tick` SSIM above the AVI control's on all seven films, but the stream drops the held run ends and the control does not, so it did not say which of the two moved the score.
+Issue #1296, follow-up to #1267; the issue sets no bar.
+
+**Method.**
+Code: `07dcb9f3` (`feat(parity): pair the AVI on the stream's unheld run ends (#1296)`), which adds `video-derive pairing --drop-held`: it keeps the AVI's pictures and leaves out each run-end row whose frame `stream.json` lists in `held` (the rows `--stream` leaves out), reading `stream.json` only and never decoding `stream.mkv`; it is refused with exit 2, before `derived.json` is written, when the recording has no `stream.json`, and cannot be combined with `--stream`.
+Render tree and adapter as the entry above: `bbab7d2a` release `stuntreel` in a WSL 2 Ubuntu 24.04 tree, `VK_DRIVER_FILES` at Ubuntu's `lvp_icd.json` (`mesa-vulkan-drivers` 25.2.8-0ubuntu0.24.04.5), `--software-only`, `ffmpeg` 6.1.1; a one-off render of `CTRY` after the run reads `llvmpipe (LLVM 20.1.2, 256 bits)`, class `cpu`, in `render.json` (the seven stores were deleted after pairing, so their own `render.json` files are not kept).
+Inputs: the seven recordings of the WSL data root the entry above used, unchanged (`capture.avi` first-12 sha256 as in its table; `CTRY` `e1e8cd339069`, `LOCATION` `16f37fb3980c`).
+Per film, one store of ticks `0..=total_ticks` (no `--tick-range`), rendered with the entry above's command (a one-off script resolving the film's `.FLM`, `.ALL` and `SIDATA` as `parity_pipeline.reference_job` and `all_archive.resolve_all` do, not committed), 2.2 to 18.9 s to join on eight workers and 3.8 to 45 MB (`CTRY` 5.8, `INTRO` 15, `LAND` 3.8, `BALLOON` 4.9, `TRAINTNL` 4.4, `BOMB` 13, `LOCATION` 45); then three pairings on that store, run through `mise exec -- uv run python python/scripts/video_derive.py` from the `07dcb9f3` tree with `STUNT_DATA_ROOT` at the WSL data root, and the store deleted:
+
+```bash
+video_derive.py pairing <film> --stream    --render <store>   # the stream's pictures
+video_derive.py pairing <film> --drop-held --render <store>   # the AVI's pictures, the stream's frames
+video_derive.py pairing <film> --render <store>               # the control: the AVI's pictures, held run ends kept
+```
+
+Settings are the command's defaults, as in the entry above.
+The stream rows equal that entry's stream figures (frames scored, key counts, SSIM `render_tick` and tag, best-offset counts), and the control rows equal its control table's.
+Frames scored are equal on the stream and on the AVI-on-the-stream's-frames pairing in all seven films: `CTRY` 1,030, `INTRO` 3,452, `LAND` 884, `BALLOON` 1,097, `TRAINTNL` 1,145, `BOMB` 3,491, `LOCATION` 7,327 (held rows left out: 69, 111, 30, 64, 50, 113, 447); the control scores 1,099, 3,563, 914, 1,161, 1,195, 3,604 and 7,774.
+`E:` free space was 13.8 GB after the run (the stores lived on the WSL filesystem).
+
+**Mean SSIM, `render_tick` pairing** (offset 0): the stream, the AVI's pictures on the stream's frames, and the control.
+
+| Film | Stream | AVI, stream's frames | AVI, control | Stream - AVI, same frames | AVI, same frames - control | Earlier: stream - control |
+|---|---|---|---|---|---|---|
+| CTRY | 0.9517 | 0.9448 | 0.9447 | +0.0069 | +0.0001 | +0.0070 |
+| INTRO | 0.9574 | 0.9551 | 0.9539 | +0.0024 | +0.0012 | +0.0035 |
+| LAND | 0.9404 | 0.9317 | 0.9317 | +0.0088 | -0.0000 | +0.0087 |
+| BALLOON | 0.9140 | 0.9056 | 0.9057 | +0.0084 | -0.0002 | +0.0082 |
+| TRAINTNL | 0.9222 | 0.9186 | 0.9186 | +0.0036 | -0.0000 | +0.0036 |
+| BOMB | 0.9302 | 0.9253 | 0.9248 | +0.0048 | +0.0006 | +0.0054 |
+| LOCATION | 0.9215 | 0.9054 | 0.9061 | +0.0161 | -0.0007 | +0.0154 |
+
+The difference columns are of the unrounded figures.
+
+**Mean SSIM, tag pairing** (`film_tick`), and the `render_tick` figure above minus it:
+
+| Film | Tag: stream | Tag: AVI, stream's frames | Tag: AVI, control | `render_tick` - tag: stream | AVI, stream's frames | AVI, control |
+|---|---|---|---|---|---|---|
+| CTRY | 0.9458 | 0.9465 | 0.9461 | +0.0059 | -0.0017 | -0.0014 |
+| INTRO | 0.9454 | 0.9475 | 0.9454 | +0.0120 | +0.0076 | +0.0085 |
+| LAND | 0.9301 | 0.9325 | 0.9323 | +0.0103 | -0.0008 | -0.0006 |
+| BALLOON | 0.9062 | 0.9071 | 0.9071 | +0.0078 | -0.0015 | -0.0014 |
+| TRAINTNL | 0.9163 | 0.9134 | 0.9133 | +0.0059 | +0.0052 | +0.0053 |
+| BOMB | 0.9196 | 0.9187 | 0.9166 | +0.0106 | +0.0066 | +0.0082 |
+| LOCATION | 0.8907 | 0.8946 | 0.8934 | +0.0308 | +0.0108 | +0.0127 |
+
+**Frames where the rule scores higher than the tag, of the frames where the two ticks differ**, and frames whose best offset is 0 (share of the frames scored):
+
+| Film | Rule higher: stream | AVI, stream's frames | AVI, control | Best offset 0: stream | AVI, stream's frames | AVI, control |
+|---|---|---|---|---|---|---|
+| CTRY | 369 of 429 | 152 of 429 | 159 of 441 | 839 (81.5%) | 497 (48.3%) | 541 (49.2%) |
+| INTRO | 807 of 2,096 | 610 of 2,096 | 665 of 2,156 | 2,764 (80.1%) | 2,574 (74.6%) | 2,664 (74.8%) |
+| LAND | 312 of 375 | 141 of 375 | 151 of 386 | 692 (78.3%) | 393 (44.5%) | 419 (45.8%) |
+| BALLOON | 403 of 511 | 253 of 511 | 261 of 522 | 678 (61.8%) | 508 (46.3%) | 544 (46.9%) |
+| TRAINTNL | 344 of 459 | 326 of 459 | 352 of 497 | 663 (57.9%) | 551 (48.1%) | 579 (48.5%) |
+| BOMB | 1,170 of 1,831 | 996 of 1,831 | 1,079 of 1,917 | 2,586 (74.1%) | 2,221 (63.6%) | 2,315 (64.2%) |
+| LOCATION | 3,292 of 3,741 | 2,137 of 3,741 | 2,310 of 3,923 | 6,396 (87.3%) | 4,732 (64.6%) | 5,149 (66.2%) |
+
+Shared `render_tick` keys that name more than one picture, of the keys shared (the stream, the AVI on the stream's frames, the control): `CTRY` 256 of 256, 256 of 256, 296 of 296; `INTRO` 580 of 585, 458 of 585, 508 of 635; `LAND` 127 of 131, 131 of 131, 160 of 160; `BALLOON` 239 of 240, 240 of 240, 285 of 285; `TRAINTNL` 261 of 262, 262 of 262, 279 of 279; `BOMB` 644 of 654, 574 of 654, 611 of 691; `LOCATION` 1,387 of 1,396, 1,380 of 1,396, 1,646 of 1,663.
+
+* On the same frames the stream's `render_tick` SSIM is above the AVI's on all seven films, by +0.0024 (`INTRO`) to +0.0161 (`LOCATION`), against +0.0035 to +0.0154 for the stream over the control: `CTRY` +0.0069 against +0.0070, `LAND` +0.0088 against +0.0087, `BALLOON` +0.0084 against +0.0082, `TRAINTNL` +0.0036 against +0.0036, `BOMB` +0.0048 against +0.0054, `LOCATION` +0.0161 against +0.0154, `INTRO` +0.0024 against +0.0035.
+* Leaving the held run ends out of the AVI pairing moves its `render_tick` SSIM by -0.0007 to +0.0012 (six of the seven films by 0.0007 or less in magnitude) and its tag SSIM by 0.0000 to +0.0021 (`INTRO` +0.0021, `BOMB` +0.0021, `LOCATION` +0.0012, `CTRY` +0.0004, `LAND` +0.0002, `TRAINTNL` +0.0001, `BALLOON` 0.0000).
+* The AVI on the stream's frames has the control's sign for `render_tick` against the tag: below it on `CTRY`, `LAND` and `BALLOON`, above on the other four; the stream is above it on all seven.
+* Offset 0 is the best offset on 44.5% to 74.6% of the AVI's frames on the stream's frames (the control's: 45.8% to 74.8%) and on 57.9% to 87.3% of the stream's.
+* `INTRO` is the film where dropping the held rows moves the AVI most: +0.0012 of the +0.0035 control gap.
+
+**Verdict.** The issue sets no bar, so this entry states the figures and leaves the call to the owner.
+Dropping the held rows does not account for the stream's higher `render_tick` SSIM on these seven recordings: on the same frames the stream is +0.0024 to +0.0161 above the AVI, against +0.0035 to +0.0154 before, and the AVI's own score moves by -0.0007 to +0.0012 when the rows are left out.
+What differs between the two rows is the picture the pairing reads (the stream's palette-index picture of the frame, mapped through the logged working palette, against the AVI's decoded frame); which property of the AVI's pictures lowers the score is not tested here.
+
+**Scope.**
+One recording per film, one run, one render tree (`bbab7d2a`), the WSL lavapipe adapter named above, run ends only (the last frame of each `slot_clock` run; lag-window rows left out, and held rows in the stream and `--drop-held` rows).
+The first launch of the batch ran twice at once and the two runs overwrote each other's stores; both were killed and every figure above is from the one clean rerun (its stream rows equal the earlier entry's).
+The one-off input-resolving script and the commands' raw output were not committed; every figure above is from that output.
 
 **Lives in.** [`capture-dosbox-automation.md` § 4.6](../../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture).
