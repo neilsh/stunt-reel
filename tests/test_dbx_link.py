@@ -7,9 +7,9 @@ lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 import pytest
-from dbx.link import REGS_EV, Link, LinkError, LinkLost, LinkTimeout, Listener, Regs
 
 from dbx_peer import FakePeer, Reply, Script
+from stunt_reel.dbx.link import REGS_EV, Link, LinkError, LinkLost, LinkTimeout, Listener, Regs
 
 _OPEN: list[Link] = []
 

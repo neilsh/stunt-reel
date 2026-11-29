@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from build_pairing import (
+from stunt_reel.build_pairing import (
     ALIGNED,
     SLOT_BYTES,
     LoadImage,

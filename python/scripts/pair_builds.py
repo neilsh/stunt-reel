@@ -1,7 +1,7 @@
 """Map offsets between two builds of an LZEXE program by pairing their functions.
 
 Unpacks both executables (``unlzexe.py``), pairs their code segments, functions and
-instructions with an iced-x86 decode (``build_pairing.py`` beside this script), and prints what each
+instructions with an iced-x86 decode (the package's ``build_pairing``), and prints what each
 requested data offset or code address became. Defaults to the unpatched and Patch #3
 ``PLAYONE.EXE`` that ``mise run game-builds`` writes under ``<data root>/builds/``; the method and
 the resulting map are in ``research/playone-exe/patch3.md`` section 4 and
@@ -22,7 +22,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from build_pairing import (
+from stunt_reel import dataroot, game_builds
+from stunt_reel.build_pairing import (
     DISPLACEMENT,
     FAR_CALL,
     IMMEDIATE,
@@ -37,8 +38,6 @@ from build_pairing import (
     shift_runs,
     signed,
 )
-
-from stunt_reel import dataroot, game_builds
 
 #: What each kind of direct evidence counts.
 NOUNS: dict[str, str] = {

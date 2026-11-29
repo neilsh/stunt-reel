@@ -25,9 +25,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from dbx.boot import dosbox_x_exe
-
 from stunt_reel.dataroot import corpus_root, data_root
+from stunt_reel.dbx.boot import dosbox_x_exe
 
 REPO = Path(__file__).resolve().parents[2]
 HEADER = 0x54

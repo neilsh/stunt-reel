@@ -8,8 +8,9 @@ order-preserving alignment of the rest by similarity), aligns the instructions i
 pair, and reads off what every aligned operand became: data offsets, segment values and code
 addresses. Method and results: `research/playone-exe/patch3.md` section 4.
 
-It lives in `python/scripts/`, not the shipped `stunt_reel` package, because it needs iced-x86,
-a dev-group dependency (ADR 0010, ADR 0033). `pair_builds.py` and other scripts import it.
+It is repo-internal tooling in `stunt_reel`, because it needs iced-x86, a dev-group dependency
+(ADR 0058), and sits in the package's RE tooling group (ADR 0061). `pair_builds.py` and other
+scripts import it.
 
 Operands are abstracted before comparison: register names, small constants (below `0x100`)
 and small displacements stay in an instruction's shape; addresses, larger constants and branch
@@ -28,7 +29,6 @@ from dataclasses import dataclass, field
 from typing import cast
 lazy from pathlib import Path
 
-import unlzexe
 from iced_x86 import (
     Code,
     Decoder,
@@ -41,6 +41,8 @@ from iced_x86 import (
     OpKind,
     Register,
 )
+
+from stunt_reel import unlzexe
 
 #: An immediate or displacement at or above this, and below its negation, is an address.
 SMALL: int = 0x100

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from build_pairing import MEM, Function, Insn, LoadImage, Pairing, VoteKey
+from stunt_reel.build_pairing import MEM, Function, Insn, LoadImage, Pairing, VoteKey
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence

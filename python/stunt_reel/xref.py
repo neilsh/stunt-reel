@@ -1,8 +1,5 @@
 """Find the instructions that reference a string or data offset in a DOS executable.
 
-Usage: ``mise run re-tool -- xref <exe|img> (--string TEXT | --offset 0xN) [--ds 0xSEG]
-[--context N]``
-
 The input is an MZ file, an LZEXE 0.91 one (unpacked first), or a bare load image (which needs
 ``--ds``). ``--string`` finds the text, case-insensitively, and turns its image offset into an
 offset in each candidate data segment: the ``--ds`` given, else every segment the code loads
@@ -11,23 +8,21 @@ within. ``--offset`` names a data offset directly. Every 16-bit immediate or dis
 to that offset in the code before the data segment is printed with its surrounding
 instructions. Addresses are load-image offsets, as in ``research/``.
 
-Lives in ``python/scripts/`` beside ``build_pairing.py`` because it needs iced-x86 (ADR 0033).
+The command line is ``mise run re-tool -- xref`` (``python/scripts/re_tool.py``). This module is
+repo-internal tooling in ``stunt_reel``: it needs iced-x86, a dev-group dependency (ADR 0058),
+and sits in the package's RE group (ADR 0061).
 """
 
 from __future__ import annotations
 
-import argparse
 import struct
-import sys
 from collections import Counter
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import cast
 
-import unlzexe
 from iced_x86 import Decoder, Formatter, FormatterSyntax, Instruction
 
-from stunt_reel.dataroot import read_data_file_or_report
+from stunt_reel import unlzexe
 
 # How far back an instruction start is searched for, and how far back decodes vote on it.
 MAX_OPERAND_OFFSET = 6
@@ -205,52 +200,3 @@ def report(
                 lines.extend(_format(formatter, i, " ") for i in ref.after)
                 lines.append("")
     return lines
-
-
-def _int(text: str) -> int:
-    return int(text, 0)
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("file", type=Path, help="MZ, LZEXE 0.91 or load-image file")
-    what = parser.add_mutually_exclusive_group(required=True)
-    what.add_argument("--string", help="text to find, case-insensitively")
-    what.add_argument("--offset", type=_int, help="data-segment offset (needs --ds)")
-    parser.add_argument("--ds", type=_int, help="data segment, as a paragraph")
-    parser.add_argument("--context", type=int, default=4, help="instructions shown each side")
-    parser.add_argument("--code-end", type=_int, help="search code below this image offset")
-    args = parser.parse_args(argv)
-    if args.context < 0:
-        parser.error("--context must be zero or more")
-
-    raw = read_data_file_or_report("xref", args.file)
-    if raw is None:
-        return 2
-    image = load(raw)
-    targets: list[tuple[str, int | None, int]] = []
-    if args.offset is not None:
-        if args.ds is None:
-            parser.error("--offset needs --ds")
-        targets.append((f"DS:0x{args.offset:04X}", None, args.offset))
-    else:
-        try:
-            needle = args.string.encode("latin-1").lower()
-        except UnicodeEncodeError:
-            parser.error("--string must be Latin-1 text")
-        haystack = image.data.lower()
-        at = haystack.find(needle)
-        while at != -1:
-            targets.append((repr(args.string), at, 0))
-            at = haystack.find(needle, at + 1)
-        if not targets:
-            print(f"{args.string!r} does not occur in the image")
-            return 1
-        if image.header is None and not image.relocated and args.ds is None:
-            print("note: a bare image has no relocations; only mov-ds loads suggest segments")
-    print("\n".join(report(image, targets, args.ds, args.context, args.code_end)))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

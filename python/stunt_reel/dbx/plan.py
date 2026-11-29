@@ -13,12 +13,12 @@ import tomllib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
-from dbx.addr import CodeSegment, Unmappable, to_patch3, to_patch3_data
+from stunt_reel.dbx.addr import CodeSegment, Unmappable, to_patch3, to_patch3_data
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from build_pairing import Pairing
+    from stunt_reel.build_pairing import Pairing
 
 Kind = Literal["break", "watch", "int"]
 Arm = Literal["dialog"] | int

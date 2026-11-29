@@ -4,8 +4,8 @@
 #
 # The stack is scripts > tooling > parity > capture > shared. `shared` is used by everything;
 # capture builds on shared; parity builds on capture. The tooling layer holds groups (docs,
-# worktree, formats, github, re, cloud_assets), each its own [[modules]] block: a group uses the
-# modules its `depends_on` names, inside or outside the group, and shared. python/scripts/ sits
+# worktree, formats, github, re, cloud_assets, dbx), each its own [[modules]] block: a group uses
+# the modules its `depends_on` names, inside or outside the group, and shared. python/scripts/ sits
 # above them all: a script may import the package, and the package never imports a script.
 #
 # tach's layers are one stack, so tooling sits on top of it and `layers_explicit_depends_on`
@@ -125,12 +125,26 @@ path = "stunt_reel.pr_body"
 layer = "tooling"
 depends_on = []
 
-# Tooling: re. Reverse engineering PLAYONE.EXE: its embedded scene tree and its live display
-# list's `GVPOLY` records.
+# Tooling: re. Reverse engineering PLAYONE.EXE: unpacking its LZEXE loader, finding the code that
+# uses a value, pairing two builds function by function, its embedded scene tree and its live
+# display list's `GVPOLY` records.
 [[modules]]
-paths = ["stunt_reel.gvpoly_stream", "stunt_reel.scene_tree"]
+paths = [
+    "stunt_reel.gvpoly_stream",
+    "stunt_reel.scene_tree",
+    "stunt_reel.unlzexe",
+    "stunt_reel.xref",
+    "stunt_reel.build_pairing",
+]
 layer = "tooling"
-depends_on = []
+depends_on = ["stunt_reel.unlzexe"]
+
+# Tooling: dbx. Allowed the capture modules it needs to boot a game build in the emulator:
+# `game_builds` and `tac`.
+[[modules]]
+path = "stunt_reel.dbx"
+layer = "tooling"
+depends_on = ["stunt_reel.build_pairing", "stunt_reel.game_builds", "stunt_reel.tac"]
 
 # Tooling: cloud_assets. Allowed one capture module: the captures archive is pinned to each
 # reference's capture digest, which only `references` computes, and the archive must agree with

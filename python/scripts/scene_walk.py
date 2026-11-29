@@ -23,10 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-import unlzexe
-import xref
-
-from stunt_reel import link, scene_tree
+from stunt_reel import link, scene_tree, unlzexe, xref
 from stunt_reel.all_archive import ArchiveError, archive_chunks
 from stunt_reel.dataroot import REPO_ROOT, data_path_arg, read_data_file_or_report
 

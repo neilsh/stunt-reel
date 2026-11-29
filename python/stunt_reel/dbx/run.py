@@ -12,18 +12,18 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
-from dbx.addr import SiteMismatch, site_matches
-from dbx.link import LinkError
-from dbx.watch import BACK, resolve_writer
+from stunt_reel.dbx.addr import SiteMismatch, site_matches
+from stunt_reel.dbx.link import LinkError
+from stunt_reel.dbx.watch import BACK, resolve_writer
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from typing import TextIO
 
-    from dbx.addr import Runtime
-    from dbx.link import Link, Regs
-    from dbx.plan import Capture, Plan, Probe
-    from dbx.watch import Candidate, Verdict
+    from stunt_reel.dbx.addr import Runtime
+    from stunt_reel.dbx.link import Link, Regs
+    from stunt_reel.dbx.plan import Capture, Plan, Probe
+    from stunt_reel.dbx.watch import Candidate, Verdict
 
 Reason = Literal["spent", "stop_tick", "timeout", "link_lost", "refused", "error"]
 
