@@ -153,7 +153,8 @@
     | RTX 4070 | head | 113.6 to 115.3 | 342.2 to 342.3 | 256.5 to 258.3 | 268.5 to 270.0 | 342.2 to 342.3 |
 
     The peak is the "renderer opened" reading in every run, and is lower in every pair: by `465.3`, `464.7` and `464.6` MiB on lavapipe and `466.8`, `466.6` and `464.9` MiB on the RTX 4070.
-    Medians: the scene built `208.7` MiB lower on lavapipe (`323.5` to `114.8`), the step to "renderer opened" `256.3` MiB lower (`412.6` to `156.3`), so the fall is about two CPU meshes' worth, the scene's and the renderer's own (a mesh is about `253` MiB, [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md#3-memory-per-worker)); that those two copies are what fell is inferred from the sizes, not isolated by a run that drops one.
+    Medians: the scene built `208.7` MiB lower on lavapipe (`323.5` to `114.8`), the step to "renderer opened" `256.3` MiB lower (`412.6` to `156.3`), so the total fall of `465` MiB is of the order of the scene's and the renderer's two copies of the un-baked part of the mesh, less than two whole meshes (a whole mesh is about `253` MiB, [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md#3-memory-per-worker)); that those two copies are what fell is inferred from the sizes, not isolated by a run that drops one.
+    The baked remainder (ground-split, snapped and `OP_TAP` placements) is still built, so `release_world_mesh` stays and still frees it; the head's scene-built reading, `114.8` MiB, includes it (not isolated by a run).
   - glTF, `LOCATION.FLM` (`builds/patch3/VAULT`), `sha256` equal between base and head:
     tick `120`, `391,800,040` bytes, `5136ab51d7c319c97746c76118192391544392f62ec34d7fb19551dc96bde819`;
     `--animate` ticks `100..=160`, `392,377,100` bytes, `b386e842d8e174e7c7cbeed3f77df401935d28628a1d6c58328c3917c9a6724f`.
