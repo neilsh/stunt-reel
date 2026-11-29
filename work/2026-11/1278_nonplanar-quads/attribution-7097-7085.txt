@@ -1,0 +1,95 @@
+[location 7097 capture index 77]: count=2485, box=(0,6)..(138,53)
+  capture index-77 pixels broken down by (our_layer, our_shape_id, our_idx):
+    count=2251  layer=3  shape_id=1156  our_idx=77
+    count= 176  layer=3  shape_id=1167  our_idx=77
+    count=  23  layer=3  shape_id=1156  our_idx=72
+    count=  13  layer=2  shape_id=None  our_idx=76
+    count=   9  layer=3  shape_id=1156  our_idx=79
+    count=   5  layer=3  shape_id=1595  our_idx=161
+    count=   4  layer=2  shape_id=None  our_idx=162
+    count=   2  layer=3  shape_id=1595  our_idx=162
+    count=   1  layer=16  shape_id=None  our_idx=7
+    count=   1  layer=16  shape_id=None  our_idx=4
+  shape 1167 pixels anywhere in x=0..159, y=0..59 at 7097: 1368
+    bbox=(0,29)..(159,59) our_indices=[(72, 866), (77, 502)]
+    overlap cap==77 & shape==1167: count=176, bbox=(0,34)..(14,53)
+  our index-77 pixels total=6205, broken down by (our_layer, our_shape_id, cap_idx):
+    count=3287  layer=3  shape_id=1167  cap_idx=72
+    count=2251  layer=3  shape_id=1156  cap_idx=77
+    count= 384  layer=3  shape_id=1167  cap_idx=79
+    count= 176  layer=3  shape_id=1167  cap_idx=77
+    count=  70  layer=3  shape_id=1167  cap_idx=76
+    count=  37  layer=3  shape_id=1156  cap_idx=79
+
+[location 7085 shape 1167]: total_px=42508, diff_px=1024, diff_bbox=(1,0)..(319,184)
+  shape 1167 differing pixels at 7085 by (our_idx, cap_idx):
+    count= 428  our_idx= 81  cap_idx= 79  bbox=(51,0)..(127,184)
+    count= 167  our_idx= 72  cap_idx= 81  bbox=(162,50)..(278,97)
+    count= 110  our_idx= 79  cap_idx= 81  bbox=(162,98)..(218,152)
+    count=  64  our_idx= 81  cap_idx=  0  bbox=(1,179)..(27,183)
+    count=  49  our_idx= 82  cap_idx= 80  bbox=(279,65)..(319,81)
+    count=  40  our_idx= 78  cap_idx= 82  bbox=(279,66)..(319,87)
+    count=  35  our_idx= 72  cap_idx= 80  bbox=(254,54)..(277,64)
+    count=  31  our_idx= 79  cap_idx= 76  bbox=(219,153)..(233,184)
+    count=  30  our_idx= 79  cap_idx= 72  bbox=(110,47)..(153,88)
+    count=  28  our_idx= 79  cap_idx= 77  bbox=(78,16)..(109,46)
+    count=  15  our_idx= 79  cap_idx=162  bbox=(60,0)..(67,7)
+    count=  10  our_idx= 78  cap_idx= 81  bbox=(257,67)..(278,97)
+    count=   9  our_idx= 81  cap_idx= 78  bbox=(220,120)..(241,150)
+    count=   5  our_idx= 79  cap_idx=164  bbox=(68,7)..(72,11)
+    count=   2  our_idx= 78  cap_idx= 80  bbox=(280,66)..(282,67)
+    count=   1  our_idx= 72  cap_idx= 79  bbox=(161,96)..(161,96)
+  our index-77 at 7085 by (shape_id, cap_idx): [((1156, 77), 1367)]
+  capture index-77 at 7085 by (shape_id, our_idx): [((1156, 77), 1367), ((1167, 79), 28), ((1156, 72), 18), ((1156, 74), 1)]
+
+[SCENERY.scn placements for [1156, 1167, 1595]]:
+  shape 1156 (0x0484): DOS=[(4608, 0, -4352)]
+  shape 1167 (0x048F): DOS=[(4864, 0, -4864)]
+  shape 1595 (0x063B): DOS=[]
+
+[MODEL_048F (1167) header & polygons]: scale=0.03125, ground_y_raw=1600.0, poly_count=23
+
+  [tick 7085 shape 1167 polygon projection]:
+    off=0x0304 ifvis=0x0200 col= 72 n=4 dev=0.000m (0.00%) rej=-315163.0 fan0=[881.7, 1840.8] fan1=[1840.8, 881.7]
+    off=0x0332 ifvis=0x0201 col= 72 n=6 dev=0.000m (0.00%) rej=-294152.1 fan0=[0.0, 6653.0, 5087.1, 1232.8] fan1=[4182.0, 4796.5, 3215.9, 778.5]
+    off=0x034E ifvis=0x0202 col= 81 n=3 dev=0.000m (0.00%) rej=-272251.3 fan0=[nan] fan1=[]
+      view=[(40.9, -96.99, -6.11), (-22.8, -1.0, -34.81), (-38.69, 35.78, 87.81)]
+      scr =[(nan, nan), (nan, nan), (47.2, -11.8)]
+    off=0x037A ifvis=0x0204 col= 77 n=4 dev=30.331m (29.61%) rej=+58926.5 fan0=[-2220.6, -7248.2] fan1=[-809.4, -8659.4]
+      view=[(1.19, -3.05, 132.81), (-38.69, 35.78, 87.81), (-70.63, 54.25, 149.12), (-78.75, 15.56, 194.12)]
+      scr =[(162.3, 98.4), (47.2, -11.8), (38.7, -0.6), (56.1, 72.0)]
+    off=0x0392 ifvis=0x0205 col= 79 n=4 dev=0.000m (0.00%) rej=-303643.0 fan0=[0.0, nan] fan1=[nan, nan]
+      view=[(-38.69, 35.78, 87.81), (1.19, -3.05, 132.81), (41.07, -41.89, 177.82), (40.9, -96.99, -6.11)]
+      scr =[(47.2, -11.8), (162.3, 98.4), (219.1, 152.8), (nan, nan)]
+    off=0x03A8 ifvis=0x0206 col= 78 n=3 dev=0.000m (0.00%) rej=-1820484.9 fan0=[13338.0] fan1=[]
+    off=0x03BE ifvis=0x0207 col= 81 n=3 dev=0.000m (0.00%) rej=-672279.2 fan0=[8299.8] fan1=[]
+      view=[(1.19, -3.05, 132.81), (105.27, 24.18, 224.78), (41.07, -41.89, 177.82)]
+      scr =[(162.3, 98.4), (279.9, 65.0), (219.1, 152.8)]
+    off=0x03D2 ifvis=0x0208 col= 82 n=3 dev=0.000m (0.00%) rej=-313391.2 fan0=[1513.4] fan1=[]
+    off=0x046C ifvis=0x020F col= 69 n=3 dev=0.000m (0.00%) rej=-119965.1 fan0=[223.7] fan1=[]
+
+  [tick 7097 shape 1167 polygon projection]:
+    off=0x0304 ifvis=0x0200 col= 72 n=4 dev=0.000m (0.00%) rej=-315163.0 fan0=[2080.0, 5362.4] fan1=[5362.4, 2080.0]
+    off=0x0332 ifvis=0x0201 col= 72 n=6 dev=0.000m (0.00%) rej=-294152.1 fan0=[0.0, 29579.8, 13816.6, 2859.2] fan1=[20896.4, 14641.0, 8382.3, 2336.0]
+    off=0x034E ifvis=0x0202 col= 81 n=3 dev=0.000m (0.00%) rej=-384874.7 fan0=[nan] fan1=[]
+      view=[(35.06, -119.05, -73.54), (-23.87, -20.06, -102.23), (-37.94, 17.46, 20.38)]
+      scr =[(nan, nan), (nan, nan), (-316.6, -126.8)]
+    off=0x037A ifvis=0x0204 col= 77 n=4 dev=30.331m (29.61%) rej=-53696.9 fan0=[32325.2, -13911.5] fan1=[25237.3, -6823.6]
+      view=[(-0.01, -23.28, 65.38), (-37.94, 17.46, 20.38), (-68.95, 37.46, 81.69), (-78.95, -0.78, 126.69)]
+      scr =[(160.0, 183.7), (-316.6, -126.8), (-56.1, -24.9), (0.5, 94.1)]
+    off=0x0392 ifvis=0x0205 col= 79 n=4 dev=0.000m (0.00%) rej=-303643.0 fan0=[-0.0, nan] fan1=[nan, nan]
+      view=[(-37.94, 17.46, 20.38), (-0.01, -23.28, 65.38), (37.93, -64.02, 110.39), (35.06, -119.05, -73.54)]
+      scr =[(-316.6, -126.8), (160.0, 183.7), (248.0, 241.0), (nan, nan)]
+    off=0x03A8 ifvis=0x0206 col= 78 n=3 dev=0.000m (0.00%) rej=-1257368.1 fan0=[30339.9] fan1=[]
+    off=0x03BE ifvis=0x0207 col= 81 n=3 dev=0.000m (0.00%) rej=-306253.3 fan0=[17672.8] fan1=[]
+      view=[(-0.01, -23.28, 65.38), (105.28, -1.17, 157.35), (37.93, -64.02, 110.39)]
+      scr =[(160.0, 183.7), (331.3, 94.4), (248.0, 241.0)]
+    off=0x03D2 ifvis=0x0208 col= 82 n=3 dev=0.000m (0.00%) rej=-200767.9 fan0=[2642.8] fan1=[]
+    off=0x046C ifvis=0x020F col= 69 n=3 dev=0.000m (0.00%) rej=-7341.7 fan0=[28.1] fan1=[]
+
+[MODEL_0484 (1156) COLOR 77 polygons at tick 7097]: scale=0.03125, gy=1600.0
+  off=0x0380 ifvis=0x020C n=3 rej=-8728345.2 scr=[(115.1, 62.0), (65.6, 6.5), (138.0, 10.1)]
+  off=0x03A8 ifvis=0x020E n=3 rej=-4079873.8 scr=[(-4.8, 58.1), (-31.1, 50.9), (65.6, 6.5)]
+
+[7085 cap==0 & ours_1167==81]: count=64, bbox=(1,179)..(27,183)
+  capture indices in y=175..184, x=0..35: [(81, 286), (0, 64)]

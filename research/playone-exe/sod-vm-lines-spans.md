@@ -102,10 +102,14 @@ What this does is `[Hypothesis]`: a static reading of the instructions above, no
   A polygon whose points lie on one slanted line is drawn along it by both walks, so it has no facing; whether two walks over different edges of the line round a row a column apart was not worked out.
 * **Two vertices** (section 8.9).
   Both walks follow the same edge, the left walker taking each row's left end and the right walker its right end, so the line draws whatever its vertex order: a two-vertex polygon has no facing test.
-* **Clipping.**
-  `0xC50E` keeps the stream's order and joins the builder at `0xCA5E`, so a clipped polygon is tested the same way.
-  The screen corners it inserts where a polygon leaves one side and enters another run only clockwise (`0xC65A` steps the side index up); for a back face clipped across a corner the result was not worked out.
-  A polygon it finds covering the whole view (`0xC88E`, reached at `0xC5E1` once the vertices' clip flags OR to at least `0x1E`) becomes the four screen corners in clockwise order, so it fills the view whatever its own order.
+* **Clipping (`[Established]`, static).**
+  `0x9D3A` sets outcode bits `0..4` (`z' <= 0`, `x' >= z'`, `x' < -z'`, `y' >= z'`, `y' < -z'`) and projects unflagged vertices as `col = idiv(x' << 8, z') + [41C8h]` (`0x9D69..0x9D77`) and `row = idiv(y' << 8, z') + [41CAh]` (`0x9D7A..0x9D88`).
+  `0xC6AF` skips bit 0 (`shr cl, 2` at `0xC6BF`) and clips against sides `0` left (`x' = -z'`), `1` top (`y' = -z'`), `2` right (`x' = z'`), and `3` bottom (`y' = z'`), choosing the largest `t` from the outside endpoint.
+  `0xC50E` tracks `work:0x812C` (last exit side, initialized `0xFF` at `0xC519`), `work:0x812A` (first entry side when `V_{N-1}` starts outside, `0xC5C8`), and `work:0x812B` (OR of visited outside outcodes, `0xC51E`, `0xC592`).
+  When `V_{N-1}` starts inside, the loop exits via `0xC567 -> 0xC602` (skipping `0xC5EF`); when `V_{N-1}` starts outside, `0xC5EF` closes `work:0x812C` to `work:0x812A` through `0xC65A`, or falls to `0xC5DA` (`work:0x812B >= 0x1E` and `0xC88E` whole-view test at `0xC5E1`) when `work:0x812C < 0`.
+  `0xC65A` steps corners only clockwise (`cl = (cl + 1) & 3` until `cl == ch`, emitting `(col, row) = (-256,-256)` TL for side `0`, `(+256,-256)` TR for `1`, `(+256,+256)` BR for `2`, and `(-256,+256)` BL for `3` relative to `([41C8h], [41CAh])`), so a CCW back face leaving and re-entering two sides emits `(ch - cl) & 3` clockwise corners (`3` when crossing adjacent sides, `2` across opposite sides, `1` across three sides) rather than the corner it passed outside.
+  In `0xCA5D` (`0xCC84..0xCC9A` backward flat, `0xCDE6..0xCDFB` forward flat, `0xCB18..0xCB2C` backward Gouraud, `0xCBD1..0xCBE4` forward Gouraud), horizontal edges (`y_next == y_start`) advance the start vertex, while upward vertices (`y_next < y_start`) are skipped with `(y_start, x_start)` fixed until reaching `y_next >= y_start` (advancing if equal, else stepping a chord to `y_next > y_start`).
+  _Source: [clipper corner insertion and integer span model](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-clipper-corner-insertion-and-integer-span-model)._
 * **Vertex rejection.**
   `0xC9D4` gives up on a polygon with any vertex whose clip-flag byte (register `+0x0A`, `work:0x445A`) is set (`0xC9CB`, carry): `POLYZ` draws nothing, and the Gouraud route of `GVPOLY` and `GVPOLY16` retries it through the flat route (`0x99BB`, `0x9A8A`).
   It is a clip test, not a facing test.
@@ -268,6 +272,9 @@ _Source: [the register projectors truncate toward the centre](../../work/2026-11
 * **A deep anchor's precision loss, as a cause of whole-pixel offsets** (section 8.14, #1168).
   It moves a point by about 1/64 px at most (section 8.14) ([the worst frames lose to the page they are paired with](../../work/2026-11/1168_edge-offsets/journal.md#2026-11-28-the-worst-frames-lose-to-the-page-they-are-paired-with-not-to-edge-placement)).
 
+* **Non-planar 4+ vertex polygon triangulation (`DBG_NONPLANAR_QUAD=1,2`, section 8.12, #1278).**
+  On canonical lavapipe (`--track heuristic --target location:7085-7097`, [`nonplanar-quad.toml`](../../work/2026-11/1278_nonplanar-quads/sweeps/nonplanar-quad.toml)), fanning `195` non-planar stock shapes (`> 1%` off first-3 plane) from vertex `1` raises `location:7097` (+0.0298 to `0.9426`, `location:7085` unchanged at `0.9529`), but misses adoption (`mean 0.9264` vs baseline `0.9264`, target has `2` scored frames below the `3`-frame bar, `intro:1387` `-0.0144` and `intro:2619` `-0.0072` from a `llvmpipe`-only `idx = 109` diagonal actor streak tied to `MODEL_7F19.SOD` `poly 12`), and dropping them (`2`) lowers `mean` to `0.9243` (`land` `0.9418 -> 0.9343`, `188` frames down `> 0.005`, worst `-0.1178`) ([round 1 sweep](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
+
 ## 10. Open questions
 
 * **A raised terrain patch's slide plane** (section 8.14, #1197).
@@ -287,8 +294,11 @@ _Source: [the register projectors truncate toward the centre](../../work/2026-11
   Still open there, by mismatched pixels at each frame's best page: actors straddling the centre, which lie toward it on both sides on `bomb` 2971 in x and y (1,227) and on `intro` 1508 in y (5,481), and toward it on the left in x with the right even on `intro` 1343 (1,686; 189 against 58 left of the centre, 119 against 114 right) and 2696 (2,482; 127 against 20, 68 against 58), which a capture actor narrower than ours would give too; and the clippers' crossings and edge-walk rounding, which `parity_probe.py edges` cannot separate where a layer's shapes merge into one region touching the view's border.
 
 * **Back faces** (section 8.12).
-  Open: how many pixels a back face draws at its apexes and along thin parts; what a back face clipped across a screen corner draws; whether a collinear polygon of three or more points draws with gaps.
+  Open: how many pixels a back face draws at its apexes and along thin parts; whether live traces confirm `0xC65A`'s `(ch - cl) & 3` CW corner insertion on a corner-clipped back face; whether a collinear polygon of three or more points draws with gaps.
   The 13 frames searched, in `intro`, `balloon` and `bomb`, show a thin part drawn by neither test consistently; the apexes and the other four films' frames were not searched pixel by pixel ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)), so telling the tests apart needs a trace or a capture made for it.
+
+* **Non-planar 4+ vertex polygons** (section 8.12, #1278).
+  Open (design decision required before Round 2): `616` polygons across `195` stock shapes (`61` in reference `.ALL`s, Ruled out and [`prop-shape-loss.md` § 2.3](../parity/prop-shape-loss.md#23-in-shape-cover-order-canyon-camera-pairing-and-crossed-quad-triangulation)) deviate more than `1%` off their first-three plane, so choosing how to advance past Round 1 requires deciding whether to carry polygon corner buffers or per-polygon span evaluation into world meshes and actors, fix `mode13h.wgsl`'s per-endpoint outline collapse disagreement and test a narrower diagonal rule, or defer the single-frame `location:7097` mismatch (`0.9128 -> 0.9426`).
 
 * **Polygon outlines** (section 8.11).
   Open: how `0xC9D4` rounds a row's ends, so whether the outline matches the inclusive spans pixel for pixel; whether `PLAYONE` fills terrain through `0x7571` as well, since outlining terrain scored below the base on `LAND` and `BALLOON`; and whether the world's line-list outline drops end pixels a line quad draws.
