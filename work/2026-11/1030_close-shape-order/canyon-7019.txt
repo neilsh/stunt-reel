@@ -1,0 +1,137 @@
+head: e86905ac92dcc3fee3cbfd2993331503501f5a4a
+crates: d81fb59246adaae5f313a1fdae55e9da784f90dc
+flm: <data-root>/corpus/siarchive/Films/OldPLAY/Vault/LOCATION.FLM
+capture: <data-root>/captures/vault-location/frames.read-261a00c7
+all: <data-root>/captures/vault-location/archives/LOCATION.ALL
+
+[capture canyon frames 6700..7450]: count=69
+  tag=6722 render_tick=6722 slot_clock=6722 slot_ticks=1
+  tag=6755 render_tick=6755 slot_clock=6755 slot_ticks=1
+  tag=7008 render_tick=7008 slot_clock=7008 slot_ticks=1
+  tag=7019 render_tick=7020 slot_clock=7019 slot_ticks=0
+  tag=7030 render_tick=7030 slot_clock=7030 slot_ticks=1
+  tag=7085 render_tick=7085 slot_clock=7085 slot_ticks=1
+  tag=7097 render_tick=7097 slot_clock=7097 slot_ticks=1
+  tag=7317 render_tick=7317 slot_clock=7317 slot_ticks=1
+  tag=7382 render_tick=7382 slot_clock=7381 slot_ticks=0
+  tag=7393 render_tick=7393 slot_clock=7393 slot_ticks=1
+
+[LOCATION.FLM slices 6710..7155 (non-10-tick splits & 6980..7050)]
+  slice  786: film_tick=6711..6711 dur= 0 dist=0.00 m gt_50m=False
+  slice  787: film_tick=6711..6730 dur=19 dist=116.14 m gt_50m=True
+  slice  792: film_tick=6770..6771 dur= 1 dist=4.69 m gt_50m=False
+  slice  793: film_tick=6771..6771 dur= 0 dist=0.00 m gt_50m=False
+  slice  794: film_tick=6771..6790 dur=19 dist=112.63 m gt_50m=True
+  slice  805: film_tick=6890..6892 dur= 2 dist=8.21 m gt_50m=False
+  slice  806: film_tick=6892..6892 dur= 0 dist=0.00 m gt_50m=False
+  slice  807: film_tick=6892..6910 dur=18 dist=108.13 m gt_50m=True
+  slice  815: film_tick=6980..6990 dur=10 dist=58.66 m gt_50m=True
+  slice  816: film_tick=6990..7000 dur=10 dist=58.66 m gt_50m=True
+  slice  817: film_tick=7000..7010 dur=10 dist=58.66 m gt_50m=True
+  slice  818: film_tick=7010..7012 dur= 2 dist=11.73 m gt_50m=False
+  slice  819: film_tick=7012..7012 dur= 0 dist=0.00 m gt_50m=False
+  slice  820: film_tick=7012..7030 dur=18 dist=104.88 m gt_50m=True
+  slice  821: film_tick=7030..7040 dur=10 dist=59.36 m gt_50m=True
+  slice  822: film_tick=7040..7050 dur=10 dist=58.66 m gt_50m=True
+  slice  833: film_tick=7150..7154 dur= 4 dist=2822.56 m gt_50m=True
+  slice  834: film_tick=7154..7154 dur= 0 dist=0.00 m gt_50m=False
+
+[LOCATION.FLM film-slots 7005..7033]
+  film_tick=7005: eye=(4822.7998, -91.0368, -5549.7422) dz=+0.0000
+  film_tick=7006: eye=(4822.7998, -91.0368, -5543.8765) dz=+5.8657
+  film_tick=7007: eye=(4822.7998, -91.0368, -5538.0103) dz=+5.8662
+  film_tick=7008: eye=(4822.7998, -91.0368, -5532.1445) dz=+5.8657
+  film_tick=7009: eye=(4822.7998, -91.0368, -5526.2783) dz=+5.8662
+  film_tick=7010: eye=(4822.7998, -91.0368, -5520.4126) dz=+5.8657
+  film_tick=7011: eye=(4822.7998, -91.0368, -5514.5513) dz=+5.8613
+  film_tick=7012: eye=(4822.7998, -91.0368, -5508.6812) dz=+5.8701
+  film_tick=7013: eye=(4822.7998, -91.0368, -5502.8545) dz=+5.8267
+  film_tick=7014: eye=(4822.7998, -91.0368, -5497.0278) dz=+5.8267
+  film_tick=7015: eye=(4822.7998, -91.0368, -5491.2012) dz=+5.8267
+  film_tick=7016: eye=(4822.7998, -91.0368, -5485.3745) dz=+5.8267
+  film_tick=7017: eye=(4822.7998, -91.0368, -5479.5479) dz=+5.8267
+  film_tick=7018: eye=(4822.7998, -91.0368, -5473.7212) dz=+5.8267
+  film_tick=7019: eye=(4822.7998, -91.0368, -5467.8945) dz=+5.8267
+  film_tick=7020: eye=(4822.7998, -91.0368, -5462.0679) dz=+5.8267
+  film_tick=7021: eye=(4822.7998, -91.0368, -5456.2412) dz=+5.8267
+  film_tick=7022: eye=(4822.7998, -91.0368, -5450.4141) dz=+5.8271
+  film_tick=7023: eye=(4822.7998, -91.0368, -5444.5874) dz=+5.8267
+  film_tick=7024: eye=(4822.7998, -91.0368, -5438.7607) dz=+5.8267
+  film_tick=7025: eye=(4822.7998, -91.0368, -5432.9341) dz=+5.8267
+  film_tick=7026: eye=(4822.7998, -91.0368, -5427.1074) dz=+5.8267
+  film_tick=7027: eye=(4822.7998, -91.0368, -5421.2808) dz=+5.8267
+  film_tick=7028: eye=(4822.7998, -91.0368, -5415.4541) dz=+5.8267
+  film_tick=7029: eye=(4822.7998, -91.0368, -5409.6274) dz=+5.8267
+  film_tick=7030: eye=(4822.7998, -91.0368, -5403.8008) dz=+5.8267
+  film_tick=7031: eye=(4822.7998, -91.0368, -5397.8647) dz=+5.9360
+  film_tick=7032: eye=(4822.7998, -91.0368, -5391.9287) dz=+5.9360
+  film_tick=7033: eye=(4822.7998, -91.0368, -5385.9922) dz=+5.9365
+
+[render] adapter={'name': 'NVIDIA GeForce RTX 4070 Laptop GPU', 'class': 'hardware'} ticks_rendered=72
+  render_tick=7012: eye=[-4822.8, 91.03685, -5514.5513] target=[-4822.8, -195.94313, -4556.6147] fov=42.6737 roll=0.283691
+  render_tick=7013: eye=[-4822.8, 91.03685, -5508.681] target=[-4822.8, -195.94319, -4550.7446] fov=42.6737 roll=0.290306
+  render_tick=7019: eye=[-4822.8, 91.03685, -5473.721] target=[-4822.8, -195.94316, -4515.7847] fov=42.6737 roll=0.266018
+  render_tick=7020: eye=[-4822.8, 91.03685, -5467.8945] target=[-4822.8, -195.94316, -4509.958] fov=42.6737 roll=0.261970
+  render_tick=7030: eye=[-4822.8, 91.03685, -5409.6274] target=[-4822.8, -195.9431, -4451.691] fov=42.6737 roll=0.221490
+  render_tick=7097: eye=[-4822.8, 91.03685, -5015.962] target=[-4822.8, -195.94312, -4058.0254] fov=42.6737 roll=6.231222
+
+[tag 7019 vs render_ticks 7012, 7013, 7019, 7020 (320x185 = 59200 px)]
+  rt=7012: view_agree=0.3822 (diff=36573), 1145_px=49701 1145_agree=0.3207 (1145_diff=33761)
+  rt=7013: view_agree=0.4184 (diff=34428), 1145_px=49287 1145_agree=0.3644 (1145_diff=31326)
+  rt=7019: view_agree=0.8622 (diff=8158), 1145_px=47416 1145_agree=0.8524 (1145_diff=6999)
+  rt=7020: view_agree=0.9781 (diff=1299), 1145_px=47226 1145_agree=0.9876 (1145_diff=587)
+  7019@7020 shape 1145 diff breakdown (587 px): within_1px_of_index_edge=587, interior_gt1px_from_edge=0
+wrote work/2026-11/1030_close-shape-order/images/location-7019-camera-progression.png
+
+[canyon scan 6700..7450 (69 captured frames) on main]
+  scored_frames=69 mean_ssim=0.9538 mean_iou=0.9993 mean_index_agreement=0.9726
+  worst shape 1145 mismatch: 717 of 50109 px (agree=0.9857) at tag 6975
+  canyon frames with >=800 diff px on any single shape:
+    tag=6821 rt=6821: ssim=0.9764 idx=0.9831 diff=999 top=[(843, 1162), (57, 1179), (18, 1166), (14, 1183)]
+    tag=7085 rt=7085: ssim=0.9529 idx=0.9718 diff=1667 top=[(1024, 1167), (324, 1150), (38, 1156), (3, 1155)]
+    tag=7097 rt=7097: ssim=0.9128 idx=0.9141 diff=5086 top=[(4206, 1167), (425, 1150), (109, 1156), (24, 1155)]
+
+[key canyon ticks: pre-1031 GPU vs post-1031 GPU vs 1207 canonical lavapipe vs main GPU]
+  tick 6722: pre1031=0.8117 (idx=0.6389) -> post1031=0.9709 (idx=0.9775) -> 1207_lavapipe=0.9690 (idx=0.9808) | main_gpu=0.9691 (idx=0.9808)
+  tick 6755: pre1031=0.7949 (idx=0.6037) -> post1031=0.9579 (idx=0.9758) -> 1207_lavapipe=0.9620 (idx=0.9777) | main_gpu=0.9619 (idx=0.9777)
+  tick 7019: pre1031=0.7622 (idx=0.4244) -> post1031=0.8580 (idx=0.8704) -> 1207_lavapipe=0.9588 (idx=0.9781) | main_gpu=0.9588 (idx=0.9781)
+  tick 7097: pre1031=0.7534 (idx=0.5361) -> post1031=0.9124 (idx=0.9126) -> 1207_lavapipe=0.9128 (idx=0.9143) | main_gpu=0.9128 (idx=0.9141)
+  tick 7317: pre1031=0.6509 (idx=0.6829) -> post1031=0.9152 (idx=0.9507) -> 1207_lavapipe=0.9239 (idx=0.9583) | main_gpu=0.9243 (idx=0.9586)
+  all 21 #989 shape-1145 ticks: 1207_lavapipe SSIM [0.9330..0.9741] idx [0.9652..0.9860]; main_gpu SSIM [0.9330..0.9742] idx [0.9652..0.9860]
+
+[SCENERY.scn paths & PLAYONE LOD gate at rt 7020] lens=8192 0x229C=0x7fff 0x22A4=0xfffd 0x229E=0
+  shape 1145: SP_LEAF DOS=(4864, 0, -5376) I1=(-4864.0, -0.0, -5376.0) leaf_eucl=135.76 m
+    SP_1NODE ni=16843 obj=0 ext=4012 half=2006 splitdist=3584 DOS=(5120, 0, -3584): eucl=1909.36 m view_depth=1830.78 m CX=915 threshold=3583 keeps_subtree=True
+    SP_1NODE ni=17732 obj=1190 ext=777 half=388 splitdist=1500 DOS=(4608, 0, -5120): eucl=418.88 m view_depth=359.39 m CX=179 threshold=1499 keeps_subtree=True
+    SP_1NODE ni=17737 obj=1189 ext=777 half=388 splitdist=1000 DOS=(4608, 0, -5120): eucl=418.88 m view_depth=359.39 m CX=179 threshold=999 keeps_subtree=True
+    SP_1NODE ni=17765 obj=1166 ext=415 half=207 splitdist=375 DOS=(4864, 0, -5376): eucl=135.76 m view_depth=114.15 m CX=57 threshold=374 keeps_subtree=True
+  shape 1167: SP_LEAF DOS=(4864, 0, -4864) I1=(-4864.0, -0.0, -4864.0) leaf_eucl=612.11 m
+    SP_1NODE ni=16843 obj=0 ext=4012 half=2006 splitdist=3584 DOS=(5120, 0, -3584): eucl=1909.36 m view_depth=1830.78 m CX=915 threshold=3583 keeps_subtree=True
+    SP_1NODE ni=17732 obj=1190 ext=777 half=388 splitdist=1500 DOS=(4608, 0, -5120): eucl=418.88 m view_depth=359.39 m CX=179 threshold=1499 keeps_subtree=True
+    SP_1NODE ni=17737 obj=1189 ext=777 half=388 splitdist=1000 DOS=(4608, 0, -5120): eucl=418.88 m view_depth=359.39 m CX=179 threshold=999 keeps_subtree=True
+    SP_1NODE ni=17754 obj=1168 ext=415 half=207 splitdist=375 DOS=(4864, 0, -4864): eucl=612.11 m view_depth=604.62 m CX=302 threshold=374 keeps_subtree=True
+
+[sod-trace summaries: shapes 1145 and 1167]
+  shape 1145: lines=451 opcodes=[('ADDV', 1), ('CLRV', 1), ('COLOR', 51), ('GETV', 44), ('IFVIS', 51), ('INTV', 113), ('IPG', 5), ('PERS', 1), ('POLYZ', 51), ('PUTV', 94), ('REJ', 1), ('RETURN', 25), ('SORT', 12), ('SUBV', 1)]
+    IPG 0004 (count=4): ['0x05FE  IPG        0004 0002', '0x07F4  IPG        0004 0004', '0x087C  IPG        0004 0006', '0x0A04  IPG        0004 0008']
+    BZLT (count=0): []
+  shape 1167: lines=234 opcodes=[('ADDV', 5), ('COLOR', 23), ('GETV', 25), ('IFVIS', 23), ('INTV', 61), ('IPG', 3), ('NEGV', 1), ('PERS', 1), ('POLYZ', 23), ('PUTV', 51), ('REJ', 1), ('RETURN', 11), ('SHRV', 1), ('SORT', 5)]
+    IPG 0004 (count=2): ['0x042E  IPG        0004 0004', '0x050C  IPG        0004 0002']
+    BZLT (count=0): []
+    quad 0x0204 excerpt: ['0x0370  IFVIS      0204 0012', '0x0376  COLOR      004D', '0x037A  POLYZ      0004 18B4 18A8 1950 195C']
+
+[shape 1167 at location 7097 (rt 7097)]
+  shape 1167 differing px: 4206
+  top (cap, ours) pairs: [((72, 77), 3287), ((79, 77), 384), ((81, 72), 353), ((76, 77), 70), ((0, 79), 65), ((81, 78), 39), ((79, 72), 5), ((76, 72), 1)]
+  index 77 (0x4D): cap=2485 (x=[0..138], y=[6..53]), ours=6205, both=2427, only_ours=3778 (x=[0..155], y=[6..179]), only_cap=58
+  only_ours index 77 by shape: [(1156, 37), (1167, 3741)]; shape 1167 bbox x=[0..155], y=[29..179]
+  quad 0x0204 regs=['0x18b4', '0x18a8', '0x1950', '0x195c']
+  quad 0x0204 planarity offsets (m): [0.0, 0.0, 0.0, 30.331]
+  quad 0x0204 REJ dot=-53696.9 (visible=True)
+    0x18B4: world=[-4824.0, 50.0, -4960.0] view=(-0.01,-23.28,+65.38) scr=(160.0,183.7)
+    0x18A8: world=[-4784.0, 100.0, -4992.0] view=(-37.94,+17.46,+20.38) scr=(-316.6,-126.8)
+    0x1950: world=[-4752.0, 100.0, -4928.0] view=(-68.95,+37.46,+81.69) scr=(-56.1,-24.9)
+    0x195C: world=[-4744.0, 50.0, -4896.0] view=(-78.95,-0.78,+126.69) scr=(0.5,94.1)
+  fan (0,1,2) signed area=+32325.2 (CW in screen-Y-down: True); fan (0,2,3) signed area=-13911.5 (CCW culled)
+  PLAYONE view-pyramid clipped verts=5: [(160.0, 183.2), (-96.0, 16.4), (-96.0, -41.0), (-56.1, -25.4), (0.5, 93.6)]
+  PLAYONE span rows y=0..184: count=184, rows with rx>=lx=73 (with rx<0=73), rows with clipped rx>=lx (on x=0..319)=0, sample (lx,rx)={0: (-96.0, -44.0), 72: (-10.68, -9.78), 73: (-9.14, -9.31), 183: (159.73, 159.69)}
