@@ -67,6 +67,7 @@ __all__ = [
     "reference_films",
     "require_builds",
     "restore_route",
+    "stored_capture_pin",
 ]
 
 #: The two game builds a row may name; ``patch3`` is the name :mod:`stunt_reel.tac.playone` gives
@@ -451,6 +452,21 @@ def read_capture_pin(root: Path, slug: str) -> str | None:
         if isinstance(entry, dict) and entry.get("film") == slug:
             return _capture_pin(entry)
     return None
+
+
+def stored_capture_pin(root: Path, slug: str) -> str | None:
+    """The pin *slug*'s stored frame capture matches, or ``None`` when it is not the pinned reference.
+
+    ``None`` when the store holds no complete capture, the film's row pins no capture, or the
+    stored content differs from the pin; only the exact pinned capture is the reference.
+    """
+    target = root / parity_layout.frames_path(slug)
+    if capture_store.current(target) is None:
+        return None
+    pinned = read_capture_pin(root, slug)
+    if pinned is None or capture_digest(target) != pinned:
+        return None
+    return pinned
 
 
 def restore_route(slug: str) -> str:

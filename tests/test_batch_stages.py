@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, override
 
 import pytest
 
-from render_helpers import write_store
-from stunt_reel import batch_stages, dataroot, link, parity_layout, parity_pipeline
+from render_helpers import pin_reference, write_store
+from stunt_reel import batch_stages, dataroot, link, parity_layout, parity_pipeline, references
 from stunt_reel.batch_films import BatchFilm
 
 if TYPE_CHECKING:
@@ -111,6 +111,33 @@ def test_a_capture_without_meta_json_is_not_checked(tmp_path: Path) -> None:
 def test_a_failed_capture_command_keeps_its_exit_error(tmp_path: Path) -> None:
     record = batch_stages.run_capture(_film(tmp_path), tmp_path, FakeRunner(code=1), 900.0)
     assert record.message == "exit 1"
+
+
+def test_a_pinned_reference_capture_is_skipped_without_a_capture_run(tmp_path: Path) -> None:
+    """The survey keeps a film's pinned reference instead of hitting the default run's refusal (#1302)."""
+    film = _film(tmp_path)
+    reference = pin_reference(tmp_path, "ctry", [{"film_tick": 0}, {"film_tick": 10}])
+    runner = FakeRunner()
+    record = batch_stages.run_capture(film, tmp_path, runner, 900.0)
+    pin = references.capture_digest(reference)
+    assert (record.stage, record.status) == ("capture", "skipped")
+    assert pin[:12] in record.message
+    assert parity_layout.REFERENCES_FILE.as_posix() in record.message
+    assert runner.calls == []
+    assert references.capture_digest(reference) == pin, "the pinned capture is left as it was"
+
+
+def test_a_reference_films_capture_that_differs_from_its_pin_is_captured(
+    tmp_path: Path,
+) -> None:
+    """Only the exact pinned content is the reference; another stored capture is replaced as before."""
+    film = _film(tmp_path)
+    reference = pin_reference(tmp_path, "ctry", [{"film_tick": 0}, {"film_tick": 10}])
+    (reference / "later.idx").write_bytes(b"a newer capture")
+    runner = FakeRunner()
+    record = batch_stages.run_capture(film, tmp_path, runner, 900.0)
+    assert (record.stage, record.status) == ("capture", "ok")
+    assert len(runner.calls) == 1
 
 
 def test_archive_is_skipped_when_a_sibling_all_exists(tmp_path: Path) -> None:

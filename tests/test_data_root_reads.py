@@ -23,6 +23,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("batch_stages", "_capture_problem"): "the batch survey runs on the configured root",
     (
         "batch_stages",
+        "_stored_pin",
+    ): "the batch survey's pin check reads the configured root's captures",
+    (
+        "batch_stages",
         "run_render",
     ): "the batch survey runs on the configured root; root is the checkout",
     (

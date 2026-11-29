@@ -305,17 +305,18 @@ def _archive_for(job: Job, film: Path, slug: str) -> Path | None:
     )
 
 
-def _pinned_replacement(job: Job, store: Path, slug: str, target: Path) -> str | None:
-    """Why a default run refuses to replace *target*: it holds *store*'s pinned reference (#1250)."""
-    if job.replace or job.kind != "frames" or capture_store.current(target) is None:
+def _pinned_replacement(job: Job, store: Path, slug: str) -> str | None:
+    """Why a default run refuses to replace the store's capture: it is the pinned reference (#1250)."""
+    if job.replace or job.kind != "frames":
         return None
-    pinned = references.read_capture_pin(store, slug)
-    if pinned is None or references.capture_digest(target) != pinned:
+    pinned = references.stored_capture_pin(store, slug)
+    if pinned is None:
         return None
     beside = references.BENCH_RECAPTURE.format(slug=slug)
     return (
-        f"{target} holds the reference capture that {parity_layout.REFERENCES_FILE.as_posix()} "
-        f"pins ({pinned[:12]}); capture beside it with --out {beside}, or pass --replace"
+        f"{store / parity_layout.frames_path(slug)} holds the reference capture that "
+        f"{parity_layout.REFERENCES_FILE.as_posix()} pins ({pinned[:12]}); capture beside it "
+        f"with --out {beside}, or pass --replace"
     )
 
 
@@ -413,7 +414,7 @@ def execute(job: Job, plan_: Plan, *, launch: Launch = automation.launched) -> i
                 capture_store.check_replaceable(target)
             except ValueError as exc:
                 raise Refused(str(exc)) from exc
-            pinned = _pinned_replacement(job, store, slug, target)
+            pinned = _pinned_replacement(job, store, slug)
             if pinned is not None:
                 raise Refused(pinned)  # noqa: TRY301 - the refusal is this branch's whole point
         builds = _builds_to_try(job, slug)
