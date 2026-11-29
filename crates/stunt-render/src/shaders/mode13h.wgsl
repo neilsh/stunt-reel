@@ -721,8 +721,7 @@ struct ModernUniform {
     // position); w unused.
     eye: vec4<f32>,
     // The procedural surface detail (`--detail`, `modern_detail`): x is 1 when it is on and 0
-    // when it is off and skipped; y: the amplitude scale (1 is the base amplitudes); z: 1 when the
-    // facade bands (a draft candidate) are on; w unused.
+    // when it is off and skipped; y: the amplitude scale (1 is the base amplitude); z, w unused.
     detail: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
@@ -898,10 +897,10 @@ fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
     return rgb;
 }
 
-// The optional procedural surface detail (`--detail`), brightness multipliers on the lit base
-// applied before the fog mix so distance fades them. Each pattern fades out where its cells are
+// The optional procedural surface detail (`--detail`): a brightness multiplier on the lit base,
+// applied before the fog mix so distance fades it. Each octave fades out where its cells are
 // under about 2 px (from `fwidth` of the eye-relative position, whose derivative is the world's),
-// so far ground and water do not shimmer. Static: the uniform has no time.
+// so far ground does not shimmer. Static: the uniform has no time.
 
 // A hash of the integer cell `c` in `0..1`.
 fn detail_hash(c: vec2<i32>) -> f32 {
@@ -930,8 +929,8 @@ fn detail_fade(cell: f32, footprint: f32) -> f32 {
     return smoothstep(2.0, 4.0, cell / max(footprint, 1e-4));
 }
 
-// `base` with the surface detail of the fragment at world position `world`, `fw` the world
-// position's change over a pixel. `modern.detail.y` scales every amplitude.
+// `base` with the ground grain of the fragment at world position `world`, `fw` the world
+// position's change over a pixel. `modern.detail.y` scales the amplitude.
 fn modern_detail(base: vec3<f32>, in: ModernVertexOutput, world: vec3<f32>, fw: vec3<f32>) -> vec3<f32> {
     let scale = modern.detail.y;
     let has_normal = dot(in.normal, in.normal) > 0.0;
@@ -946,35 +945,6 @@ fn modern_detail(base: vec3<f32>, in: ModernVertexOutput, world: vec3<f32>, fw: 
         let grain = 0.5 * detail_noise(world.xz / 2.0) * detail_fade(2.0, ground_fp)
             + 0.5 * detail_noise(world.xz / 9.0) * detail_fade(9.0, ground_fp);
         colour = colour * (1.0 + amp * grain);
-    } else if (in.layer == 1u) {
-        // Ocean: two crossing sine sets tilt an up normal. The tilt modulates brightness by up to
-        // 5%; where the tilted normal reflects the view ray into a narrow cone about the sun, a
-        // hash-thinned sparkle adds up to 25% toward white.
-        let dir_a = vec2<f32>(0.8, 0.6);
-        let dir_b = vec2<f32>(-0.5, 0.866);
-        let k_a = 6.2831853 / 6.0;
-        let k_b = 6.2831853 / 15.0;
-        let fade_a = detail_fade(6.0, ground_fp);
-        let fade_b = detail_fade(15.0, ground_fp);
-        let slope = dir_a * (0.14 * cos(k_a * dot(dir_a, world.xz)) * fade_a)
-            + dir_b * (0.09 * cos(k_b * dot(dir_b, world.xz) + 1.7) * fade_b);
-        let tilted = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
-        let lit = clamp((dot(tilted, modern.sun.xyz) - modern.sun.y) / 0.15, -1.0, 1.0);
-        colour = colour * (1.0 + 0.05 * scale * lit);
-        let view = normalize(in.eye_pos);
-        let reflected = reflect(view, tilted);
-        let glint = smoothstep(
-            cos(3.5 * 0.0174533),
-            cos(1.0 * 0.0174533),
-            dot(reflected, modern.sun.xyz),
-        );
-        let thin = step(0.55, detail_hash(vec2<i32>(floor(world.xz / 1.5))));
-        let sparkle = glint * thin * detail_fade(1.5, ground_fp);
-        colour = mix(colour, vec3<f32>(1.0), clamp(0.25 * scale * sparkle, 0.0, 1.0));
-    } else if (modern.detail.z != 0.0 && in.layer == 3u && has_normal && abs(in.normal.y) < 0.2) {
-        // Facade bands (a draft candidate): a 6% darker band every 3 m of world height.
-        let band = step(0.5, fract(world.y / 3.0));
-        colour = colour * (1.0 - 0.06 * scale * band * detail_fade(3.0, fw.y));
     }
     return colour;
 }

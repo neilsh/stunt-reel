@@ -166,7 +166,7 @@ pub struct ModernEffects {
     pub grade: bool,
     /// A vignette: the view's corners darkened.
     pub vignette: bool,
-    /// Procedural surface detail: grain on the ground, ripples and sparkle on the ocean.
+    /// Procedural surface detail: grain on the ground.
     pub detail: bool,
 }
 

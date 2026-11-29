@@ -9,6 +9,11 @@ outcome: ""
 
 [#1191](https://github.com/neilsh/stunt-reel/issues/1191) asks for procedural surface detail on the modern look; the plan is the issue's `## Tentative plan` comment, approved as written on 2026-11-28.
 This is its step 1: the draft details behind `--detail` and the comparison pictures the owner signs off on.
+
+Owner sign-off on step 1 (2026-11-29): detail 2 (ocean ripples and sparkle) and detail 3 (facade bands) are dropped, and only ground grain (detail 1) stays, its amplitude still to be settled.
+Detail 2 is dropped because the modern look's ocean fragments are fogged in full, so a brightness change on the lit base never shows; the ocean's fog is [#1362](https://github.com/neilsh/stunt-reel/issues/1362).
+Detail 3 is dropped because the bands cannot tell a building from a cliff, a tree or a parked plane.
+Their code and shader paths are removed; the pictures below were rendered while they existed, so columns 2 to 4 of each sheet include them.
 Steps 2 to 4 (settle the constants, tests, docs, and removing `STUNT_DETAIL_DRAFT`) land in the same pull request before it merges.
 
 Two sheets, each stills rendered with `-o --software-only` on lavapipe at 640x400, each row four columns:

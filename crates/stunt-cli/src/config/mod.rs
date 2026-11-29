@@ -111,8 +111,7 @@ struct Options {
     /// With --look modern: darken the view's corners
     #[arg(long)]
     vignette: bool,
-    /// With --look modern: procedural surface detail (grain on the ground, ripples and sparkle on
-    /// the ocean)
+    /// With --look modern: procedural surface detail (grain on the ground)
     #[arg(long)]
     detail: bool,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
