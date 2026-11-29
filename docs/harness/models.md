@@ -2,6 +2,7 @@
 
 Maps vendor models and starting effort levels to `model-tier:` ([`triage-labels.md`](../agents/triage-labels.md#model-roles)) and `model-context:wide`; routing policy is in [`harness.md`](../harness.md#policy-any-agent).
 Verified 2026-11-28 against vendor docs and this host's T3 catalog; refresh on model changes or quarterly, mapping by vendor tier and usable context window, not version number.
+A refresh that changes a tier's model lists marks, in its PR, each `harness.md` bullet whose evidence names a model as retain or retest, and a running trial whose builder changed restarts its count.
 
 | Harness (effort knob) | `light` | `medium` | `heavy` | `wide` (usable window) |
 | --- | --- | --- | --- | --- |

@@ -28,7 +28,10 @@ Five checks, each failure a line naming what it read:
 * **route**: the body carries the ``Route:`` line ``docs/harness.md`` defines, exactly and in
   prose (a fenced line does not count), with the template's ``model-tier``, ``escalated`` and
   ``refactor`` values, so the per-tier rework count can be computed from merged PRs; a missing,
-  prose-variant or out-of-template line fails naming the template.
+  prose-variant or out-of-template line fails naming the template. An escalation carries its
+  reason (``gate``, ``unplanned``, ``context`` or ``review``) and a clause, and a model Neil
+  named is written ``(named)``. ``--hand`` notes a route failure instead of failing it, for a
+  pull request Neil wrote himself.
 
 The **attribution** note is never a failure: the body's last line, ignoring trailing blank lines,
 is :data:`ATTRIBUTION` or :data:`CLOUD_ATTRIBUTION` when a Claude Code session wrote
@@ -43,10 +46,11 @@ on every pull request in CI, on GitHub's merge commit: pins against the pull req
 the runner's UTC day. ``merge_bar`` reads :func:`attribution_failures` from the body it
 fetched, as a note, and checks the body's link itself through :mod:`stunt_reel.pr_body`.
 
-Usage: ``mise run pr-lint -- <pr-body-file> [<base>]``; the base defaults to ``origin/main`` when
-it resolves, else ``main``. Exit status: 1 naming each failure (an attribution note never counts),
-0 clean, 2 for bad arguments, an
-unreadable body file or a working directory outside a git checkout.
+Usage: ``mise run pr-lint -- [--hand] <pr-body-file> [<base>]``; the base defaults to
+``origin/main`` when it resolves, else ``main``, and ``--hand`` notes rather than fails a route
+line, for a pull request Neil wrote himself. Exit status: 1 naming each failure (an attribution
+note never counts), 0 clean, 2 for bad arguments, an unreadable body file or a working directory
+outside a git checkout.
 """
 
 from __future__ import annotations
@@ -88,13 +92,17 @@ _ISO_DATE = re.compile(r"\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b")
 _HEADING_DATE = re.compile(r"^## ([0-9]{4}-[0-9]{2}-[0-9]{2}):")
 #: The ``Route:`` line ``docs/harness.md`` defines, quoted by a failure so it names the template.
 ROUTE_TEMPLATE = (
-    "Route: built by <model> · <tier label or no tier> · escalated: no | from <model> · "
-    "refactor: none | small | reviewed"
+    "Route: built by <model> · <tier label or no tier> · escalated: no | from <model> "
+    "(<reason>: <clause>) · refactor: none | small | reviewed"
 )
-#: A ``Route:`` line exactly as that template gives it, with its enumerable fields.
+#: A ``Route:`` line exactly as that template gives it, with named groups for a later tally: the
+#: model and its ``(named)`` mark, the tier, and the escalation's model, reason and clause.
 _ROUTE = re.compile(
-    r"^Route: built by [^·]+ · (?:model-tier:(?:light|medium|heavy)|no tier) · "
-    r"escalated: (?:no|from [^·]+) · refactor: (?:none|small|reviewed)$"
+    r"^Route: built by (?P<model>[^·]+?)(?P<named> \(named\))? · "
+    r"(?P<tier>model-tier:(?:light|medium|heavy)|no tier) · "
+    r"escalated: (?P<escalated>no|from (?P<from>[^·(]+?) "
+    r"\((?P<reason>gate|unplanned|context|review): (?P<clause>[^·\s][^·]*)\)) · "
+    r"refactor: (?P<refactor>none|small|reviewed)$"
 )
 #: A URL, the only text exempt from the path rule: after no letter, digit, underscore, ``+``,
 #: ``.`` or ``-`` (so ``profile:`` and ``x_file:`` are not ``file:``), a letter and one or more
@@ -159,6 +167,15 @@ def local_path_failures(body: str) -> list[str]:
         for number, line in enumerate(body.splitlines(), start=1)
         for path in _local_paths(line)
     ]
+
+
+def route_match(body: str) -> re.Match[str] | None:
+    """The first prose line matching the ``Route:`` template, with its named fields, else None."""
+    for _, line in _prose_lines(body):
+        match = _ROUTE.match(line)
+        if match is not None:
+            return match
+    return None
 
 
 def route_failures(body: str) -> list[str]:
@@ -347,11 +364,17 @@ def _started_failures(repo: Path, added: Sequence[AddedLine]) -> list[str]:
 
 
 def failures(
-    body: str, *, repo: Path = REPO_ROOT, base: str | None = None, today: date | None = None
+    body: str,
+    *,
+    repo: Path = REPO_ROOT,
+    base: str | None = None,
+    today: date | None = None,
+    route: bool = True,
 ) -> list[str]:
     """Every way the branch and its pull request *body* fail the checks, branch ones first.
 
-    The attribution note is not one; :func:`attribution_failures` has it.
+    The attribution note is not one; :func:`attribution_failures` has it. *route* false leaves
+    the route check out, so ``--hand`` can note it instead.
 
     A git failure is one failure naming it, so a caller such as ``merge_bar`` reports it rather
     than crashing.
@@ -362,7 +385,7 @@ def failures(
             *date_failures(repo, base, today),
             *body_failures(body),
             *local_path_failures(body),
-            *route_failures(body),
+            *(route_failures(body) if route else []),
         ]
     except (OSError, subprocess.CalledProcessError, gate.ChangedPathsError) as error:
         return [f"the branch could not be read: {error}"]
@@ -376,6 +399,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "base",
         nargs="?",
         help="the ref changes are counted from (default: origin/main, else main)",
+    )
+    parser.add_argument(
+        "--hand",
+        action="store_true",
+        help="note a route failure instead of failing, for a pull request Neil wrote himself",
     )
     args = parser.parse_args(argv)
     try:
@@ -394,11 +422,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"pr-lint: the working directory is not in a git checkout: {error}", file=sys.stderr)
         return 2
-    found = failures(body, repo=Path(top.stdout.strip()), base=args.base)
+    found = failures(body, repo=Path(top.stdout.strip()), base=args.base, route=not args.hand)
     for line in found:
         print(line)
     for line in attribution_failures(body):
         print(f"note attribution: {line}")
+    if args.hand:
+        for line in route_failures(body):
+            print(f"note route: {line}")
     print(f"pr-lint: {len(found)} failure(s).", file=sys.stderr)
     return 1 if found else 0
 
