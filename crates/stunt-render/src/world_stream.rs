@@ -110,13 +110,15 @@ impl WorldSource<'_> {
     }
 
     /// The part `start..end` of `whole`'s index run, with its share of `whole`'s outline;
-    /// `None` when the run leaves `whole`, `whole` is an un-baked node's, or an outline edge
-    /// crosses an end.
+    /// `None` when the run leaves `whole`, `whole` is an un-baked node's, or an edge of the run
+    /// the cut finds leaves the piece's vertex window.
     ///
-    /// The bake appends each placement's triangles on fresh vertices, in index order, so no
-    /// edge crosses a placement's span end: a piece's edges are the run of `whole`'s outline
+    /// The cut assumes the bake's fresh-vertex invariant
+    /// ([`MeshSpans`](stunt_core::world::MeshSpans)): each placement's triangles are appended
+    /// on fresh vertices, in index order, so a piece's edges are the run of `whole`'s outline
     /// whose two ends lie in the piece's own vertex window. The pieces' windows are ordered, so
-    /// two binary searches find the run and a check of each edge rejects a shared one.
+    /// two binary searches find the run and a check of each edge rejects a shared edge the run
+    /// holds.
     #[must_use]
     pub(crate) fn cut(&self, whole: GpuMeshSlice, start: u32, end: u32) -> Option<GpuMeshSlice> {
         let whole_end = whole.index_offset.checked_add(whole.index_count)?;
@@ -132,13 +134,15 @@ impl WorldSource<'_> {
         let pairs = outline.as_chunks::<2>().0;
         let rest = self.indices.get(start as usize..end as usize)?;
         let (Some(&first), Some(&last)) = (rest.iter().min(), rest.iter().max()) else {
-            // An empty piece has no edges, at the point its next triangle would begin.
+            // An empty piece has no edges, at the point its next triangle would begin; one at
+            // `whole`'s end reads no index of the next node.
             let next = self
                 .indices
-                .get(start as usize..)
-                .and_then(|rest| rest.iter().take(3).min().copied())
-                .unwrap_or(u32::MAX);
-            let before = pairs.partition_point(|&[p, q]| p.max(q) < next);
+                .get(start as usize..whole_end as usize)
+                .and_then(|rest| rest.iter().take(3).min().copied());
+            let before = next.map_or(pairs.len(), |next| {
+                pairs.partition_point(|&[p, q]| p.max(q) < next)
+            });
             return Some(GpuMeshSlice {
                 index_offset: start,
                 index_count: 0,
