@@ -39,12 +39,11 @@ Each lives in exactly one research note, its offsets in one table and its anchor
    Commit the note with the code that relies on the finding, or by the session's end if no code does yet.
    The commit body and the code link the note or its anchor rather than restating it.
 
-Done when the note has a current `summary:` and ends with `## Ruled out` and `## Open questions`, every offset and anchor it introduces is registered, and it is committed with its code.
-
 ## Quick reference
 
 - **Which note:** `research/MAP.md`, then `research/README.md` § Routing rule.
 - **Work folder:** `mise run work -- new <slug> (--issue N | --problem TEXT)`.
+- **Visible bug:** save a still or clip in `images/`, named for the bug and render commit, cited once ([`work/README.md`](../../../work/README.md#images)).
 - **Check it all:** `mise run verify-docs`, then `mise run check`.
 
 ## Common mistakes

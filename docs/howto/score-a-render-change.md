@@ -158,7 +158,7 @@ Without `--crop` a picture is the whole 320x200 frame.
   A sweep that gives no verdict draws nothing and says so on stderr.
 * **Citing.**
   Commit the pictures with the journal entry, which cites each one and names the commit each render panel came from; a round that is not adopted commits its pictures too.
-  [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images) sets the limits.
+  [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos) sets the limits.
 
 **Figures.**
 `--record <work folder> --topic <words>` writes, once the verdict is in, `<work folder>/sweeps/<topic>.toml`, the topic slugged as in a picture's name ([`parity_figures.py`](../../python/stunt_reel/parity_figures.py) has the layout).

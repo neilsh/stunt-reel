@@ -11,6 +11,8 @@ commit (below). Amended 2026-11-16: the whitespace built-ins replace
 `diff-check`, and six more built-ins join (below).
 Amended 2026-11-18 by [ADR 0049](0049-a-sweeps-figures-file-is-written-with-tomli-w.md):
 `check-added-large-files` skips a sweep's figures file, `work/*/*/sweeps/*.toml`.
+Amended 2026-11-29: `check-added-large-files` skips a committed video under a work folder's
+`images/` (below).
 Supersedes
 the `staged` plan that
 [#32](https://github.com/neilsh/stunt-reel/pull/32) added to
@@ -262,3 +264,9 @@ Considered and left out: `no-commit-to-branch` (CI's push to `main` would fail i
 The commit-message hook, `check-work-frozen` and `test-docs` stay: no built-in checks a
 Conventional Commit subject, a trailer required only when a work `spec.md` or `plan.md` changes,
 or a frozen folder. Tracked in [#462](https://github.com/neilsh/stunt-reel/issues/462).
+
+## Amendment 2026-11-29: a committed video clip is exempt from the large-file check
+
+`check-added-large-files` skips `work/<YYYY-MM>/<folder>/images/*.{mp4,webm,mkv,avi}`, where [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos) allows a committed clip of at most 2 MB, which the built-in's 500 KiB default would refuse.
+Every other file keeps that cap.
+The exclusion gives up the hook's size backstop on clips; the rule's 2 MB limit is left to review, and `.gitattributes` marks those extensions binary so no text conversion touches a clip.

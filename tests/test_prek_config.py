@@ -42,10 +42,14 @@ EXEMPT = "^(tests/fixtures|work)/"
 #: The prek built-ins ADR 0026 adopts, each with every key beyond `id`. The whitespace fixers run
 #: with `--check`, so none of them rewrites a file.
 BUILTINS: dict[str, dict[str, Any]] = {
-    # A sweep's figures file may pass 500 KB (ADR 0049); check-toml still parses it.
+    # A sweep's figures file may pass 500 KB (ADR 0049), and a committed clip follows NOTICE.md's
+    # 2 MB limit; check-toml still parses the figures file.
     "check-added-large-files": {
         "args": ["--enforce-all"],
-        "exclude": r"^work/[^/]+/[^/]+/sweeps/[^/]+\.toml$",
+        "exclude": (
+            r"^(work/[^/]+/[^/]+/sweeps/[^/]+\.toml"
+            r"|work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi))$"
+        ),
     },
     "check-illegal-windows-names": {},
     "check-case-conflict": {},
