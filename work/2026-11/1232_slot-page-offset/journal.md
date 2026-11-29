@@ -1,6 +1,6 @@
 # Journal: the pages ADR 0057 pairs one to three ticks early (#1232)
 
-## 2026-11-29: a page read after its own pass's copy shows the slot clock, and intro's three lie in runs our render dates late
+## 2026-11-29: a page read after its own pass's copy shows the slot clock, and intro's 1343 and 2696 lie in runs our render dates late
 
 **Question.**
 On the five pages #1232 names (`location` 2003 and 2080, `intro` 1343, 1508 and 2696), what makes the page show a later state than ADR 0057's `slot_clock - slot_ticks` names: the moment the words are read, a pass the read does not see, or our render's timeline?
@@ -25,9 +25,12 @@ Static: `mise run re-tool -- disasm 0x4A20 0x4A56`, `disasm 0x31C0 0x31CF` and `
 On all seven films every pinned page's words equal its log row's and its rows 0..184 equal the stream picture at its `emu_frame` (`location` 745 of 745, `intro` 347 of 347, `ctry` 121, `land` 103, `balloon` 108, `traintnl` 112, `bomb` 339; 1,875 in all).
 
 *The per-frame call writes the words before it copies the picture.*
-The per-frame call `0x49F9` runs the slot pass `0x13EA` (`0x1370` stores `0x489A` and `0x22DC`), the render step `0x0EE9` (`0x4A35`), the HUD clock `0x33C3`, the text driver `[0x225A]`, then `0x31C0` (`0x4A4F`), whose first instruction calls `[0x2242]`.
+When `DS:0x488A` is nonzero, the per-frame call `0x49F9` runs the film step `0x3A72`, the slot pass `0x13EA` (`0x1370` stores `0x489A` and `0x22DC`), the render step `0x0EE9` (`0x4A35`), the HUD clock `0x33C3`, the text driver `[0x225A]`, then `0x31C0` (`0x4A4F`), whose first instruction calls `[0x2242]`.
+When `DS:0x488A` is zero, `cmp word [bx+2],0` / `je 4A4Fh` (`0x4A01`, `0x4A05`, `BX = 0x4888`; `mise run re-tool -- disasm 0x49F9 0x4A20`) jumps straight to `call 31C0h`, the swap and copy with no film step, slot pass or render.
+`mise run re-tool -- xref 0x488A` finds it a segment word (`mov es,[488Ah]` at `0x38FC`, `mov ds,[488Ah]` at `0x391F`, `mov ax,[488Ah]` at `0x4067`) that `xchg ax,[488Ah]` with `AX = 0` clears at `0x3950` and `0x3964`, each before a call of `0x81A3`; that it stays nonzero through playback was not read on these recordings, so that branch is not excluded on any frame, and it could also give a row whose words repeat while the picture changes, with the older buffer copied.
+(Addendum in fix round 1 of the review, 2026-11-29.)
 The driver table at `DS:0x2240` is copied from `DS:0x10A4`, whose words read `0x7330`, `0x738C`, `0x7511`, … with `0x7B70` (`set_palette`) at `+0x12`, so `[0x2242]` is `0x738C`, the swap of `[0x22CA]`/`[0x22CC]` and the copy to `A000` (`capture-dosbox-automation.md` § 4.3).
-So within one call the words name its own pass before its picture reaches `A000`: a read that lands between the slot pass and the end of the copy sees the new words over the previous call's picture (ADR 0057's case), and a read that lands after the copy, before the next call's slot pass, sees the words over the picture they name.
+So on the first path, within one call the words name its own pass before its picture reaches `A000`: a read that lands between the slot pass and the end of the copy sees the new words over the previous call's picture (ADR 0057's case), and a read that lands after the copy, before the next call's slot pass, sees the words over the picture they name.
 
 *`location` 2003 and 2080 are reads after the copy.*
 Both pages' rows repeat the previous row's words, (2002, 1) at frames 4079 and 4080 and (2079, 1) at 4186 and 4187, while the picture changed between the two rows: no slot pass ran between the reads, but a copy finished.
@@ -64,8 +67,9 @@ The rule was read from the whole recording's rows before the pinned pages were s
 
 **Verdict.**
 Control, nothing adopted: a pairing change amends ADR 0057, which is the owner's call, so it is proposed in [`proposal.md`](proposal.md).
-`location` 2003 and 2080 show the state of the pass their words name because the read landed after that pass's copy to `A000`, which the words cannot show but the previous frame's words can.
-`intro` 1343, 1508 and 2696 do not differ from their neighbours in what the words record; the later state they match sits in runs where most new pictures match our render one or two ticks later whatever their words, so the offset is between the slot clock and our scene there, which this entry does not locate.
+`location` 2003 and 2080 show the state of the pass their words name, as a read after that pass's copy to `A000` gives, which the words cannot show but the previous frame's words can (the `0x4A05` branch is not excluded, but alone it would show an older state).
+`intro` 1343 and 2696 do not differ from their neighbours in what the words record; the later state they match sits in runs where most new pictures match our render a tick or more later whatever their words, so the offset is between the slot clock and our scene there, which this entry does not locate.
+`intro` 1508 is not in such a run (7 of 12 peaked rows in 1500..1549 best at 0); the words' dating is ruled out for it only because its best state, tick 1509, is one no slot pass had reached when it was read, and its cause is open.
 The issue set no bar for these figures.
 
 **Lives in.**

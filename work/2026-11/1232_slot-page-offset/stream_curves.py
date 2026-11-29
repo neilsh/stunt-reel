@@ -2,7 +2,7 @@
 
 Usage: uv run python stream_curves.py <data root> <film> <render store> [lo-hi ...]
 
-A row is scored when its stream picture differs from the previous row's on rows 0..184 (a run
+A row is scored when its stream picture differs from the previous row's on rows 0..178 (a run
 start, where the frame captures keep their pages), it is not held, and it is not within the
 palette lag window. Each is scored (luma SSIM, the parity windows, rows 0..184) against the
 render at render_tick + d for d in -3..+5, render_tick = slot_clock - slot_ticks + 1 (ADR 0057).

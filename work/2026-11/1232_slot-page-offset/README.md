@@ -2,7 +2,7 @@
 title: "The pages ADR 0057 pairs on location's and intro's worst frames lie one to three ticks early"
 started: 2026-11-29
 issue: 1232
-outcome: "LOCATION 2003 and 2080 are pages read after their own pass's copy, which show the slot clock; INTRO 1343, 1508 and 2696 lie in runs where most pictures match our render later whatever their words. A stale-page pairing is proposed against ADR 0057, not adopted."
+outcome: "LOCATION 2003 and 2080 are pages read after their own pass's copy, which show the slot clock; INTRO 1343 and 2696 lie in runs where most pictures match our render later whatever their words, and INTRO 1508 shows a state no slot pass had reached, cause open. A stale-page pairing is proposed against ADR 0057, not adopted."
 ---
 
 # The pages ADR 0057 pairs on location's and intro's worst frames lie one to three ticks early

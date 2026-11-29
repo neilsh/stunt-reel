@@ -1,7 +1,7 @@
 # Proposal: pair a page read after its own pass's copy at the slot clock (against ADR 0057)
 
 Status: proposed for the owner's decision on [#1232](https://github.com/neilsh/stunt-reel/issues/1232); [ADR 0057](../../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md) is unchanged.
-Evidence: [the journal entry](journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-three-lie-in-runs-our-render-dates-late).
+Evidence: [the journal entry](journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late).
 
 ## What changes
 
@@ -17,6 +17,7 @@ Evidence: [the journal entry](journal.md#2026-11-29-a-page-read-after-its-own-pa
 
 The per-frame call writes the slot words before its picture reaches `A000` (`0x13EA`, then `0x0EE9`, then `0x31C0` calling `[0x2242] = 0x738C`), so a read after the copy and before the next slot pass sees the words over the picture they name, not over the previous one.
 Such a read repeats the previous frame's words.
+That order holds while `DS:0x488A` is nonzero; when it is zero, `je 4A4Fh` at `0x4A05` runs the swap and copy with no slot pass or render, a branch not excluded on the recordings, which could also repeat the words, though it would show an older picture, not the newer state the stale rows match.
 On the full-rate recordings, new pictures on those rows match the state at `slot_clock`: 10 of 11 on `location` and 4 of 5 on `intro` where `slot_ticks` is 1.
 
 ## What it would move
@@ -27,7 +28,9 @@ On the full-rate recordings, new pictures on those rows match the state at `slot
 
 ## What it does not fix
 
-`intro` 1343, 1508 and 2696 are not stale pages; the later state they match lies in runs where most new pictures match our render one or two ticks later whatever their words, so no rule on the words pairs them.
+`intro` 1343, 1508 and 2696 are not stale pages, and no rule on the words pairs them.
+1343 and 2696 lie in runs where most new pictures match our render a tick or more later whatever their words.
+1508 does not (its neighbours mostly match at ADR 0057's tick); it shows tick 1509, a state no slot pass had reached when it was read, cause open.
 
 ## Considered and not proposed
 

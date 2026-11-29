@@ -34,7 +34,7 @@ VM-segment routines that the main program calls by name, such as the matrix and 
 | `DS:0x09DE` | `[Established]` | Six `(day, night)` sky colour pairs, 6-bit DAC units; blended by the night term into `DS:0x09EA` (zenith, horizon) |
 | `DS:0x09F0`, `DS:0x09F6` | `[Established]` | Day and night colours of palette entries 213–214 |
 | `DS:0x2240` | `[Established]` | 17-entry graphics driver vector table, copied from `DS:0x10A4` (`0x738C`, the buffer swap and copy to `A000`, at `+0x02`; `set_palette` at `+0x12`, palette-resource load at `+0x1E`) |
-| `CS:0x31C0` | `[Established]` | End of the per-frame call `0x49F9` (called at `0x4A4F`, after the slot pass `0x13EA` and the render step `0x0EE9`): calls `[0x2242]`, then `0x4916` when `DS:0x227A` is set ([`capture.md`](capture.md) § 4) |
+| `CS:0x31C0` | `[Established]` | End of the per-frame call `0x49F9` (called at `0x4A4F`, after the film step `0x3A72`, the slot pass `0x13EA` and the render step `0x0EE9`, or reached by `je 4A4Fh` at `0x4A05` without them when `DS:0x488A` is zero): calls `[0x2242]`, then `0x4916` when `DS:0x227A` is set ([`capture.md`](capture.md) § 4) |
 | `DS:0x2468` | `[Established]` | Base palette, 6-bit DAC units |
 | `DS:0x2768` | `[Established]` | Working palette sent to the DAC (256 x 3 bytes) |
 | `DS:0x227A` | `[Supported Inference]` | Screen-faded flag; suppresses DAC writes while set |
