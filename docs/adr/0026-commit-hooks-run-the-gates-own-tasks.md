@@ -268,5 +268,5 @@ or a frozen folder. Tracked in [#462](https://github.com/neilsh/stunt-reel/issue
 ## Amendment 2026-11-29: a committed video clip is checked at 2 MB
 
 `check-added-large-files` skips `work/<YYYY-MM>/<folder>/images/*.{mp4,webm,mkv,avi}` at its 500 KiB default, and a second instance of the hook checks those files at `--maxkb=2048`, where [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos) allows a committed clip of at most 2 MB.
-Every other file keeps the 500 KiB cap.
+Every other file keeps the 500 KiB cap, except a sweep's figures file ([ADR 0049](0049-a-sweeps-figures-file-is-written-with-tomli-w.md)).
 `.gitattributes` marks those extensions binary so no text conversion touches a clip.
