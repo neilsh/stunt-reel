@@ -21,18 +21,18 @@
   - *Validation.* The count and the forced-arm check decide alike on 2,334 of the 2,377 rows where both decide, and on 150 of 153 pinned pages.
     Against whole-frame SSIM on the 141 labelled pinned pages whose SSIM differs between the forced arms (next entry), the labelled arm scores higher on 134: 76 of 82 solid pages and 58 of 59 line pages.
   - *Still rows.* Of 787 labelled rows where var 10 moved by under 16 over the tick before the composing clock, 759 are solid.
-    The other 28 lie at 8025..8211, where var 10 moves 14 or 15 a tick, so a pass two ticks after its predecessor draws the line arm and one a tick after draws the solid one.
+    The other 28 lie at film ticks 8026..8211, where var 10 moves 14 or 15 a tick, so a pass two ticks after its predecessor draws the line arm and one a tick after draws the solid one.
     14 are one-pass rows after a row whose `slot_ticks` is 2, so ADR 0057's pass is that row's, two ticks after its own predecessor (`H1b` line); the other 14 are stale rows repeating those rows' words, whose pictures show the same line arm, not the solid arm of the pass their words name (one tick after its predecessor).
     A crop of frame 12524 (tick 8026) beside the forced renders at 8025 and 8026 (not kept) shows line blades with gaps in the capture, unlike the forced-solid bar with red tips.
   - *Moving rows.* 1,597 labelled, 854 solid.
     By the row's class against the row before it (#1232's `page_classes.classify`), its `slot_ticks` and the row before's: extra, 0, 0: 515 line, 54 solid; one, 1, 0: 288 solid, 11 line; one, 0, 1: 234 solid, 68 line; one, 1, 1: 108 solid, 103 line; stale, 0, 0: 163 solid, 3 line; stale, 1, 1: 17 line, 2 solid; seven other cells hold 31 rows.
     The best any rule on these three words can do on them is the majority of each cell, 1,353 of 1,597 (84.7%).
-  - *Agreement on moving rows* (all rows; pinned pages): `W` 1,329 of 1,597 = 83.2% (91 of 110 = 82.7%); `H1` 72.7% (77.3%); `H1s` 72.6% (77.3%); `H1b` 650 of 1,008 with an earlier row at `Cp` = 64.5% (41 of 62 = 66.1%); `H1bs` 64.0% (66.1%); `K` 62.9% (76.4%); `H4` 60.1% (63.6%); constant solid, our render today, 53.5% (46.4%); `H2` and constant line 46.5% (53.6%); `H3` 36.9% (23.6%).
+  - *Agreement on moving rows* (all rows; pinned pages): `W` 1,329 of 1,597 = 83.2% (91 of 110 = 82.7%); `H1` 72.7% (77.3%); `H1s` 72.6% (77.3%); `H1b` 650 of 1,008 with an earlier row at `Cp` = 64.5% (41 of 62 = 66.1%); `H1bs` 64.0% (66.1%); `K` 62.9% (76.4%); `H4` 60.1% (63.6%); constant solid, our render today, 53.5% (46.4%); `H2` 46.5% (53.6%), which on these rows is the constant line arm by definition, since `H2`'s test is what makes a row moving; `H3` 36.9% (23.6%).
     Over all labelled rows, still ones included (all; pinned): `H1` 79.5% (81.0%), `H4` 71.5% (72.5%), constant solid 67.7% (60.8%), `H2` 63.0% (66.0%), `H3` 54.1% (41.8%).
-  - Read with #1232's two moments of a read (`[Hypothesis]`: the passes between two reads are not logged): on an extra row two or more passes ran since the previous read and the last two shared a clock, and the picture is line, as ADR 0057's pass (the one before the last) gives when it was the first pass at its clock; on a one-pass row after a 0-ticks row it is solid, as ADR 0057's pass, the one the row before named with ticks word 0, gives; on a moving stale row it is the arm of the pass its words name on 183 of 189 (163 solid at ticks word 0, 20 line at 1 or 2), though the 14 stale rows at 8025..8211 above show ADR 0057's pass; a one-pass row with `slot_ticks` 0 after one with 1 is solid on 234 of 302, the arm of the pass its words name (a read after that pass's copy), not ADR 0057's, which a tick after its predecessor draws line.
+  - Read with #1232's two moments of a read (`[Hypothesis]`: the passes between two reads are not logged): on an extra row two or more passes ran since the previous read and the last two shared a clock, and the picture is line, as ADR 0057's pass (the one before the last) gives when it was the first pass at its clock; on a one-pass row after a 0-ticks row it is solid, as ADR 0057's pass, the one the row before named with ticks word 0, gives; on a moving stale row it is the arm of the pass its words name on 183 of 189 (163 solid at ticks word 0, 20 line at 1 or 2), though the 14 stale rows at film ticks 8026..8211 above show ADR 0057's pass; a one-pass row with `slot_ticks` 0 after one with 1 is solid on 234 of 302, the arm of the pass its words name (a read after that pass's copy), not ADR 0057's, which a tick after its predecessor draws line.
     A one-pass row with `slot_ticks` 1 after another with 1 is split 108 solid to 103 line: the words do not record whether the read fell before or after the copy, nor how many passes ran at the earlier clock.
 - **Verdict**: control, no renderer change.
-  No film-only rule reproduces the table: `H2` agrees with fewer moving rows than the constant solid we draw, and `H4` needs the emulated frame a page was read at, which no render input holds.
+  No film-only rule reproduces the table. `H2` draws the line arm on every moving row by definition; on the pinned pages it beats the constant solid arm (53.6% against 46.4% of the moving ones, 66.0% against 60.8% of all), and the next entry rejects it by the per-frame guard. `H4` needs the emulated frame a page was read at, which no render input holds.
   Only rules on the page's words do better than the constant arm, `W` (the previous row's words too) best at 83.2% of moving rows, so by decision 1 (option A) the rule and this negative are recorded and the work stops; the next entry measures what they would score.
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.
 
@@ -49,7 +49,8 @@
   | Rule | Needs | Mean | Delta | Pages changed | Rose | Fell by more than 0.025 |
   |---|---|---|---|---|---|---|
   | constant solid (today) | nothing | 0.9178698 | 0 | 0 | 0 | 0 |
-  | constant line | nothing | 0.9185257 | +0.0006559 | 160 | 77 | 43 |
+  | line on the 174 pages with an arm-table row | nothing | 0.9185257 | +0.0006559 | 160 | 77 | 43 |
+  | line on every page | nothing | 0.9185216 (report 0.9185210) | +0.0006518 | 207 | 98 | 43 |
   | `H2` | the film | 0.9191112 | +0.0012414 | 127 | 69 | 35 |
   | `K` | the page's words | 0.9201399 | +0.0022701 | 72 | 54 | 11 |
   | `W` | the page's and the previous emulated frame's words | 0.9207442 | +0.0028745 | 52 | 47 | 0 |
@@ -60,5 +61,5 @@
 - **Verdict**: control; `H2` was not swept.
   Its LOCATION gain, +0.0012414, is below the heuristic film-mean bar (+0.004 on one film), and six of its target pages fall by more than the per-frame guard's 0.025, so the sweep the plan names (`--target location:705-903 --target location:1002-1090`) could only reject it; it also writes word `0x12` for every reader, CTRY's `OP_ANIMATE` candidates included ([`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 5).
   `W` is the measured gain a per-page arm would bring, +0.0028745 on LOCATION with no page falling by more than 0.025, needing the previous emulated frame's words, which the frame capture does not record; `K`, on the words the pinned pages already carry, +0.0022701 with 11 pages falling by more than 0.025.
-  Both are decision 1's option B, filed apart.
+  Both are decision 1's option B, [#1353](https://github.com/neilsh/stunt-reel/issues/1353).
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.

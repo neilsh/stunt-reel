@@ -45,17 +45,17 @@ The rotor now turns by bank `0x14` ([`sod-vm-execution.md`](../playone-exe/sod-v
 The trapezoid persists after #495 (`location` at its expected score).
 
 The capture agrees: rows 100 to 184 hold 63 to 69 index-0 pixels at ticks 826, 848, 859, 870 and 892, and large index-0 and index-23 shapes at 837 (7,454 pixels of index 0, 197 of 23) and 881 (4,785 and 201), whose counts differ from each other and, in the capture-beside-render panels of `mise run frame` at those ticks (journal), whose silhouettes differ from our trapezoid.
-`[Hypothesis]` that they are the solid blades at two angles other than our rest pose.
+`[Bounded Observation]` (#1167) that they are the solid blades: #1167's arm table labels both solid, its pixel count and forced-arm render check agreeing ([`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1).
 Not wrong geometry: with `BVGT` forced to branch, our render draws short lines and no trapezoid.
 
-`[Hypothesis]` that 837 and 881 are frames in which var 10 moved by less than 16 since the previous one.
+So at 837 and 881 word `0x12` was below `0x0FA0` at the composing call, var 10 having moved by less than 16 since the call before ([`angle-bank.md`](../playone-exe/angle-bank.md) § 4's `[Established]` `BVGT` handler); which pass composed each page is `[Hypothesis]`.
 Under DOSBox-X every frame from 836 to 901 took the line arm, but under the capture harness drawn frames there are 0 ticks apart in 81% of the measured frames with var 10 moving and 1 tick in the rest ([`angle-bank.md`](../playone-exe/angle-bank.md) § 2), so most frames see no change of var 10.
 Since #693 our render takes word `0x14` from this frame's var 10 (`PREVIOUS_FRAME_TICKS` = 0), which turned the blades at 881 near the capture's shape.
-Choosing the line arm on spun frames now awaits a non-constant frame-spacing rule for word `0x12`.
+Choosing the line arm on spun frames now awaits a pairing that reads the page's words, [#1353](https://github.com/neilsh/stunt-reel/issues/1353).
 
-`[Bounded Observation]` (#1167, one recording, Windows lavapipe): no film-only spacing rule was found.
+`[Bounded Observation]` (#1167, one recording, Windows lavapipe): the film-only spacing rule tried, word `0x12` one tick back, was not adopted.
 On `location`'s full-rate recording 837 and 881 are solid and 1035 is line, and the arm of each picture follows the slot pass that composed it, which the film tick does not name ([`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1).
-Word `0x12` taken one tick back would raise `location` by +0.0012414 with 35 pinned pages falling by more than 0.025, so our render keeps the solid arm; the page's words would pick it better (+0.0028745 with the previous emulated frame's words), which needs a pairing that reads them.
+Word `0x12` taken one tick back would raise `location` by +0.0012414, under the one-film bar, with six pages in #1167's target ranges falling by more than the 0.025 per-frame guard, so our render keeps the solid arm; the page's words would pick it better (+0.0028745 with the previous emulated frame's words), which needs a pairing that reads them.
 _Source: [what each arm rule would score](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-what-each-arm-rule-would-score-on-locations-pinned-pages)._
 
 _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_rotor-trapezoid/journal.md#2026-11-16-the-trapezoid-is-the-rotors-slow-arm-at-rest); [OP_BVGT reads the angle bank](../../work/2026-11/624_sod-bvgt-angle-bank/journal.md#2026-11-19-op_bvgt-reads-bankwordvar-at-draw-time-and-location-rescores-unchanged)._
