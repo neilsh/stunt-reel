@@ -1,0 +1,2 @@
+adapter,round,variant,loop_ms,frames,bytes,prepare,restage,pack,write,submit,wait,frames_sha256
+gpu,0,log,10718.832,8251,2981949800,4349.995,317.447,59.339,1013.622,1256.897,848.233,bf02a4dbe65e80b731871d3d1edb75d487494a1511d1a17ecea17b5b97deb1a6

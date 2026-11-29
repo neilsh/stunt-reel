@@ -1,9 +1,10 @@
 //! The world stream's GPU buffer: one growable buffer holding the frame's vertex, apex, index
 //! and outline sections, written once a frame.
 //!
-//! [`StreamBuffers::write`] packs a [`WorldStream`]'s four sections back to back and uploads them
-//! with one `write_buffer`; [`StreamBuffers::draw_slices`] and [`StreamBuffers::draw_edges`] then
-//! draw the slices [`WorldStream::restage`] rewrote, as [`GpuModel`](crate::mesh::GpuModel) draws its own.
+//! [`StreamBuffers::write`] packs a [`WorldStream`]'s four sections back to back and uploads the
+//! chunks that differ from the last frame's; [`StreamBuffers::draw_slices`] and
+//! [`StreamBuffers::draw_edges`] then draw the slices [`WorldStream::restage`] rewrote, as
+//! [`GpuModel`](crate::mesh::GpuModel) draws its own.
 
 use std::mem::size_of;
 use std::ops::Range;
@@ -76,6 +77,31 @@ pub(crate) fn grown_capacity(current: u64, needed: u64) -> u64 {
         .next_power_of_two()
 }
 
+/// The chunk a write compares with the bytes the buffer holds, in bytes.
+///
+/// On the RTX 4070 a `write_buffer` call's CPU time grows with its bytes, so a skipped chunk saves
+/// its copy; 4 KiB chunks beat writing every byte and 256 B ones did not beat 4 KiB
+/// (research/parity/lavapipe-render-time.md section 3).
+const WRITE_CHUNK: usize = 4096;
+
+/// The byte ranges of `new` that differ from `old`, in [`WRITE_CHUNK`] steps from the start with
+/// adjacent ones merged; `new` past `old`'s end differs.
+fn dirty_runs(new: &[u8], old: &[u8]) -> Vec<Range<usize>> {
+    let mut runs: Vec<Range<usize>> = Vec::new();
+    for (i, piece) in new.chunks(WRITE_CHUNK).enumerate() {
+        let start = i * WRITE_CHUNK;
+        if old.get(start..start + piece.len()) == Some(piece) {
+            continue;
+        }
+        let end = start + piece.len();
+        match runs.last_mut() {
+            Some(run) if run.end == start => run.end = end,
+            _ => runs.push(start..end),
+        }
+    }
+    runs
+}
+
 /// The GPU copy of a [`WorldStream`], rewritten each frame.
 ///
 /// Two frames in flight need no second buffer: `write_buffer` is ordered on the queue after
@@ -90,11 +116,14 @@ pub(crate) struct StreamBuffers {
     layout: StreamLayout,
     /// The packed sections, kept between frames.
     staging: Vec<u8>,
+    /// The bytes `buffer` holds from its start: the last write's packed sections.
+    resident: Vec<u8>,
 }
 
 impl StreamBuffers {
-    /// Uploads `stream` with one `write_buffer`, growing the buffer first when it does not
-    /// fit; an empty stream writes nothing and draws nothing.
+    /// Uploads `stream`, writing only the chunks that differ from what the buffer holds, or all
+    /// of it into a new buffer when it does not fit; an empty stream writes nothing and draws
+    /// nothing.
     pub(crate) fn write(
         &mut self,
         device: &wgpu::Device,
@@ -107,6 +136,7 @@ impl StreamBuffers {
         }
         let capacity = grown_capacity(self.capacity, self.layout.len);
         if self.buffer.is_none() || capacity != self.capacity {
+            self.resident.clear();
             self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("stunt_world_stream"),
                 size: capacity,
@@ -132,8 +162,14 @@ impl StreamBuffers {
             "the packed sections fill the layout"
         );
         if let Some(buffer) = &self.buffer {
-            queue.write_buffer(buffer, 0, &self.staging);
+            for run in dirty_runs(&self.staging, &self.resident) {
+                let offset = run.start as u64;
+                if let Some(bytes) = self.staging.get(run) {
+                    queue.write_buffer(buffer, offset, bytes);
+                }
+            }
         }
+        std::mem::swap(&mut self.staging, &mut self.resident);
     }
 
     /// Encodes `meshes`' triangles into `rpass`, one `draw_indexed` a slice, the sections bound
@@ -211,6 +247,42 @@ mod tests {
             assert_eq!(start % 4, 0, "an index buffer slice starts on a word");
         }
         assert_eq!(super::layout(&stream(0, 0, 0)), StreamLayout::default());
+    }
+
+    /// [`dirty_runs`] as `(start, end)` pairs.
+    fn runs(new: &[u8], old: &[u8]) -> Vec<(usize, usize)> {
+        dirty_runs(new, old)
+            .into_iter()
+            .map(|r| (r.start, r.end))
+            .collect()
+    }
+
+    #[test]
+    fn dirty_runs_merge_changed_chunks_and_count_the_tail() {
+        let c = WRITE_CHUNK;
+        let old = vec![0u8; 5 * c];
+        assert!(runs(&old, &old).is_empty(), "nothing changed");
+        let mut new = old.clone();
+        new[c + 7] = 1;
+        new[2 * c] = 1;
+        assert_eq!(runs(&new, &old), [(c, 3 * c)], "adjacent chunks merge");
+        new[5 * c - 1] = 1;
+        assert_eq!(
+            runs(&new, &old),
+            [(c, 3 * c), (4 * c, 5 * c)],
+            "a run ends at an unchanged chunk"
+        );
+        let longer = vec![0u8; 6 * c + 8];
+        assert_eq!(
+            runs(&longer, &old),
+            [(5 * c, 6 * c + 8)],
+            "past the old end"
+        );
+        assert!(
+            runs(&old[..c + 4], &old).is_empty(),
+            "a shorter prefix is held"
+        );
+        assert_eq!(runs(&old, &[]), [(0, 5 * c)], "nothing held");
     }
 
     #[test]
