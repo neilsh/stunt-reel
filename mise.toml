@@ -394,7 +394,7 @@ run = "uv run python python/scripts/superset_all.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.capture-compare]
-description = "Compare two frame captures of one film page by page, paired by film_tick: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N])"
+description = "Compare two frame captures of one film page by page, paired by film_tick, or by render tick with --pair render: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render])"
 run = "uv run python python/scripts/capture_compare.py"
 
 [tasks.pad-all]

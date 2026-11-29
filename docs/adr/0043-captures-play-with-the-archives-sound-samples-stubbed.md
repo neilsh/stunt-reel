@@ -63,3 +63,9 @@ not a cleaner copy of the old one.
 - `mise run play`, the light probe and `mise run debug-x` (`dbx/boot.py`) stub as well, with no
   option, so what a person watches or traces matches what a capture records. A trace made before
   this ADR played the sound.
+
+## Note 2026-11-28: the page-for-page expectation held on six films of seven
+
+The consequence above expected a recapture of a reference film to match it page for page.
+On 2026-11-28 six films' recaptures matched their pins page for page, and one recapture of LOCATION took 59 of 745 pages 1 to 4 emulated frames later from page 549; a second recapture of it, on 2026-11-29, matched.
+The decision stands, and `noise_sigma` stays retired: see [`metric-bench.md` § 2.2.1](../../research/parity/metric-bench.md#221-recapture-noise-of-the-reference-films).

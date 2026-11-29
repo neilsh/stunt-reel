@@ -106,6 +106,8 @@ Two consequences for reading a score:
   The trace tests every frame this way and `pick` passes over a torn frame, so the next changed frame (*f* + 1 in practice) takes its place, and a page whose own dump pass marks it unusable (replay jitter can move a tear onto it) is dropped.
   The earlier rule, matching a video frame in *f* - 2 to *f* + 4, needed an AVI per film and decoded ambiguously.
   `meta.json` counts torn frames (`torn_frames`).
+  A replay can also desynchronise part-way through a film: one stubbed LOCATION recapture (2026-11-28) matched its pin on pages 1 to 548 of 745, then took 59 of the remaining 197 pages 1 to 4 emulated frames later, while a second recapture matched the pin on every page (`[Bounded Observation]`; its cause is not found, and the capture keeps no per-page torn flag, so a torn page surviving `pick` is neither shown nor ruled out there).
+  _Source: [2026-11-28: LOCATION's recapture against its pin](../../work/2026-11/1238_location-recapture/journal.md#2026-11-28-locations-recapture-against-its-pin)._
 
 The first plan-run capture of `CTRY.FLM` agreed with the DOSBox-X reference on 0.951 of the first 60,000 page indices over the 37 ticks the two share within one tick (8 exactly), with five frames under 0.90: at the low edge of the 0.95 to 0.99 index equality between that reference's own capture sets (section 3).
 _Source: [2026-10-30: the first plan-run capture of CTRY.FLM](../../work/2026-11/distill-method/journal.md#2026-10-30-the-first-plan-run-capture-of-ctryflm)._
