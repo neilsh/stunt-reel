@@ -30,9 +30,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def polygons(rows: list[dict[str, object]], handlers: set[int]) -> dict[int, list[Polygon]]:
-    """Decoded records by object segment (`ES`), in hit order, duplicates (same address) dropped."""
+def polygons(
+    rows: list[dict[str, object]], handlers: set[int]
+) -> tuple[dict[int, list[Polygon]], int]:
+    """Decoded records by object segment (`ES`), in hit order, duplicates (same address) dropped.
+
+    The second value counts the distinct records whose capture was too short to hold them.
+    """
     by_es: dict[int, dict[int, Polygon]] = defaultdict(dict)
+    skipped: set[tuple[int, int]] = set()
     for row in rows:
         mem = row.get("mem")
         regs = row.get("regs")
@@ -42,9 +48,11 @@ def polygons(rows: list[dict[str, object]], handlers: set[int]) -> dict[int, lis
             continue
         linear = regs["es"] * 16 + regs["si"]
         poly = decode_record(bytes.fromhex(mem[CAPTURE]), linear, int(str(row["cs_ip_image"])))
-        if poly is not None:
+        if poly is None:
+            skipped.add((int(regs["es"]), linear))
+        else:
             by_es[regs["es"]].setdefault(linear, poly)
-    return {es: list(polys.values()) for es, polys in by_es.items()}
+    return {es: list(polys.values()) for es, polys in by_es.items()}, len(skipped)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     rows = [
         json.loads(line) for line in args.jsonl.read_text(encoding="utf-8").splitlines() if line
     ]
-    found = polygons(rows, handlers)
+    found, skipped = polygons(rows, handlers)
     total: Counter[int] = Counter()
     for es, polys in sorted(found.items()):
         bases = Counter(p.base for p in polys)
@@ -64,6 +72,8 @@ def main(argv: list[str] | None = None) -> int:
             + ", ".join(f"{c:#04x} x{n}" for c, n in sorted(bases.items()))
         )
     print("all: " + ", ".join(f"{c:#04x} x{n}" for c, n in sorted(total.items())))
+    if skipped:
+        print(f"skipped {skipped} record(s) too short for the 40-byte {CAPTURE} capture")
     if args.json is not None:
         out = {f"{es:04X}": [asdict(p) for p in polys] for es, polys in found.items()}
         args.json.write_text(json.dumps(out, indent=1), encoding="utf-8")

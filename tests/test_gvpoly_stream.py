@@ -75,6 +75,19 @@ def test_cli_groups_by_es(tmp_path: Path, capsys) -> None:  # type: ignore[no-un
     assert "0xc4 x2" in out
 
 
+def test_cli_reports_records_the_forty_byte_capture_cut_short(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
+    # A ten-vertex record needs 46 bytes; the 40-byte capture holds only its head.
+    big = hit(0x6B71, 0x000E, 0x171C, G168, record(0xC4, list(range(10)), 0x1241)[:40])
+    path = tmp_path / "g.jsonl"
+    path.write_text(json.dumps(big) + "\n", encoding="utf-8")
+
+    assert cli.main([str(path)]) == 0
+
+    out = capsys.readouterr().out
+    assert "skipped 1 record(s)" in out
+    assert "40-byte" in out
+
+
 def test_cli_counts_a_record_hit_twice_once(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
     # The same record is drawn every frame; a second hit at the same ES:SI is not a new polygon.
     again = hit(0x6B71, 0x000E, 0x171C, G168, record(0xC4, [1, 2], 0x1241))
