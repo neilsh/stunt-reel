@@ -133,6 +133,30 @@ def test_a_data_root_without_a_pointer_reads_the_checkouts(
         assert held.parent == directory.parent
 
 
+def test_the_data_roots_pin_wins_over_the_checkouts_for_both_readers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``read_capture_pin`` and ``open_reference`` resolve one pin: the data root's, else the checkout's."""
+    checkout, data = tmp_path / "checkout", tmp_path / "data"
+    directory = _capture(data, "ctry")
+    pin = references.capture_digest(directory)
+    _point(data, "ctry", pin)
+    _point(checkout, "ctry", "b" * 64)
+    monkeypatch.setattr(references, "REPO_ROOT", checkout)
+
+    assert references.read_capture_pin(data, "vault-ctry") == pin
+    with references.open_reference(data, "ctry") as held:
+        assert references.capture_digest(held) == pin
+
+    (data / parity_layout.REFERENCES_FILE).unlink()
+    assert references.read_capture_pin(data, "vault-ctry") == "b" * 64
+    with (
+        pytest.raises(references.ReferenceCaptureError, match="has hash"),
+        references.open_reference(data, "ctry"),
+    ):
+        pass
+
+
 def test_a_capture_replaced_in_place_gets_a_fresh_digest(tmp_path: Path) -> None:
     """The digest is not cached by path, because a new capture replaces the old one there."""
     directory = _capture(tmp_path, "ctry")

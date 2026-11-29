@@ -200,6 +200,12 @@ def _read_document(root: Path) -> tuple[Path, dict[str, object]]:
         raise ReferenceCaptureError(f"{path} is not valid TOML: {err}") from err
 
 
+def _capture_pin(entry: dict[str, object]) -> str | None:
+    """The capture digest *entry* pins, or ``None`` when its ``sha256`` is absent or not a string."""
+    value = entry.get("sha256")
+    return value if isinstance(value, str) else None
+
+
 def _builds(path: Path, name: str, entry: dict[str, object]) -> Builds:
     """The builds row *name* of *path* names; an omitted one is patch3 and an unknown one is an error."""
     found: dict[str, str] = {}
@@ -229,7 +235,7 @@ def reference_films(root: Path) -> tuple[str, ...]:
         for name, entry in document.items()
         if isinstance(entry, dict)
         and isinstance(entry.get("film"), str)
-        and isinstance(entry.get("sha256"), str)
+        and _capture_pin(entry) is not None
     )
 
 
@@ -238,11 +244,8 @@ def read_reference(root: Path, film: str) -> Reference:
     name = film.lower()
     path, document = _read_document(root)
     entry = document.get(name)
-    if (
-        not isinstance(entry, dict)
-        or not isinstance(entry.get("film"), str)
-        or not isinstance(entry.get("sha256"), str)
-    ):
+    capture = _capture_pin(entry) if isinstance(entry, dict) else None
+    if not isinstance(entry, dict) or not isinstance(entry.get("film"), str) or capture is None:
         raise ReferenceCaptureError(f"{path} names no reference capture for {name} (film, sha256)")
     try:
         slug = parity_layout.require_slug(entry["film"])
@@ -259,7 +262,7 @@ def read_reference(root: Path, film: str) -> Reference:
     return Reference(
         name,
         slug,
-        entry["sha256"],
+        capture,
         _builds(path, name, entry),
         _pin(path, name, entry),
         expected=_expected(name, _class_files(path)),
@@ -446,8 +449,7 @@ def read_capture_pin(root: Path, slug: str) -> str | None:
     _, document = _read_document(root)
     for entry in document.values():
         if isinstance(entry, dict) and entry.get("film") == slug:
-            value = entry.get("sha256")
-            return value if isinstance(value, str) else None
+            return _capture_pin(entry)
     return None
 
 

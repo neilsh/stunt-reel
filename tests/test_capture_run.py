@@ -46,11 +46,19 @@ VIDEO_LOG = {
 pytestmark = [pytest.mark.windows, pytest.mark.usefixtures("rows")]
 
 
-def _row(pointers: Path, *, playone_build: str = "patch3", makeone_build: str = "patch3") -> None:
+def _row(
+    pointers: Path,
+    *,
+    playone_build: str = "patch3",
+    makeone_build: str = "patch3",
+    sha256: str | None = None,
+) -> None:
     reason = 'reason = "x"\n' if "unpatched" in (playone_build, makeone_build) else ""
+    pin = f'sha256 = "{sha256}"\n' if sha256 is not None else ""
+    pointers.parent.mkdir(parents=True, exist_ok=True)
     pointers.write_text(
         f'[ctry]\nfilm = "vault-ctry"\nmakeone = "{makeone_build}"\n'
-        f'playone = "{playone_build}"\n{reason}',
+        f'playone = "{playone_build}"\n{reason}{pin}',
         encoding="utf-8",
     )
 
@@ -242,7 +250,7 @@ def test_a_replaced_capture_fails_the_pin_of_the_one_it_replaced(
     assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
     pinned = references.capture_digest(store)
     root = dataroot.data_root()
-    # The run reads its rows from the checkout; parity reads the data root's copy.
+    # Build checks read the checkout's rows; the pin guard and parity read the data root's copy.
     _row(rows, playone_build="unpatched", makeone_build="unpatched")
     with rows.open("a", encoding="utf-8") as handle:
         handle.write(f'sha256 = "{pinned}"\n')
@@ -292,6 +300,52 @@ def test_a_default_run_refuses_to_replace_the_pinned_capture(
     replaced = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
     assert _run(FRAMES, staged_repo, monkeypatch, replaced, "--replace") == 0
     assert references.capture_digest(store) != pinned
+
+
+@pytest.mark.parametrize("pins_the_stored", [True, False])
+def test_the_pin_guard_and_open_reference_read_the_data_roots_rows(
+    pins_the_stored: bool,
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+) -> None:
+    """The data root's references.toml wins, so both agree on whether a run may replace (#1261)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    data = dataroot.data_root()
+    target = _store("frames")
+    pinned = references.capture_digest(target)
+    other = "b" * 64
+    _row(
+        rows,
+        playone_build="unpatched",
+        makeone_build="unpatched",
+        sha256=other if pins_the_stored else pinned,
+    )
+    _row(
+        data / parity_layout.REFERENCES_FILE,
+        playone_build="unpatched",
+        makeone_build="unpatched",
+        sha256=pinned if pins_the_stored else other,
+    )
+    assert references.read_capture_pin(data, "vault-ctry") == (pinned if pins_the_stored else other)
+
+    if pins_the_stored:
+        with references.open_reference(data, "ctry") as held:
+            assert references.capture_digest(held) == pinned
+        refused = Emulator(FRAMES)
+        assert _run(FRAMES, staged_repo, monkeypatch, refused) == 2
+        assert refused.launches == 0
+        assert references.capture_digest(target) == pinned
+    else:
+        with (
+            pytest.raises(references.ReferenceCaptureError, match="has hash"),
+            references.open_reference(data, "ctry"),
+        ):
+            pass
+        replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+        assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+        assert replacement.launches > 0
+        assert references.capture_digest(target) != pinned
 
 
 @BOTH

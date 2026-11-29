@@ -305,11 +305,11 @@ def _archive_for(job: Job, film: Path, slug: str) -> Path | None:
     )
 
 
-def _pinned_replacement(job: Job, slug: str, target: Path) -> str | None:
-    """Why a default run refuses to replace *target*: it holds the film's pinned reference (#1250)."""
+def _pinned_replacement(job: Job, store: Path, slug: str, target: Path) -> str | None:
+    """Why a default run refuses to replace *target*: it holds *store*'s pinned reference (#1250)."""
     if job.replace or job.kind != "frames" or capture_store.current(target) is None:
         return None
-    pinned = references.read_capture_pin(dataroot.REPO_ROOT, slug)
+    pinned = references.read_capture_pin(store, slug)
     if pinned is None or references.capture_digest(target) != pinned:
         return None
     beside = references.BENCH_RECAPTURE.format(slug=slug)
@@ -413,7 +413,7 @@ def execute(job: Job, plan_: Plan, *, launch: Launch = automation.launched) -> i
                 capture_store.check_replaceable(target)
             except ValueError as exc:
                 raise Refused(str(exc)) from exc
-            pinned = _pinned_replacement(job, slug, target)
+            pinned = _pinned_replacement(job, store, slug, target)
             if pinned is not None:
                 raise Refused(pinned)  # noqa: TRY301 - the refusal is this branch's whole point
         builds = _builds_to_try(job, slug)
