@@ -38,6 +38,7 @@ __all__ = [
     "KNOWN_CAPTURE_STALLS",
     "KNOWN_STALL_MESSAGE",
     "MIN_CAPTURE_FRAMES",
+    "RENDER_CAPTURE_FILE",
     "run_archive",
     "run_capture",
     "run_render",
@@ -48,6 +49,8 @@ __all__ = [
 _MAKE_ALL = Path("python/scripts/make_all.py")
 #: MAKEONE runs on the fast "archive" CPU profile, captures on the repeatable one (ADR 0023).
 _CAPTURE = Path("python/scripts/capture_playone_reference.py")
+#: Sidecar in a render tree naming the capture digest its film ticks were taken from.
+RENDER_CAPTURE_FILE = "capture.sha256"
 #: Films the survey skips by default because their capture cannot succeed. Of the four DOSBox-X
 #: stalls (research/parity/batch.md), collage4-exit, collage4-exit2 and flmonly-count capture
 #: whole on dosbox-automation with either PLAYONE build; flmonly-bigman replays a tick apart
@@ -152,6 +155,23 @@ def _capture_problem(slug: str) -> str | None:
     return None
 
 
+def _write_render_capture(render: Path, capture: Path) -> None:
+    """Record *capture*'s digest beside *render*, so scoring can tell the capture changed."""
+    render.mkdir(parents=True, exist_ok=True)
+    (render / RENDER_CAPTURE_FILE).write_text(
+        references.capture_digest(capture) + "\n", encoding="utf-8"
+    )
+
+
+def _recorded_capture(render: Path) -> str | None:
+    """The capture digest *render* recorded, or ``None`` for a render that records none."""
+    try:
+        text = (render / RENDER_CAPTURE_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return text or None
+
+
 def run_render(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
     """Render the film over the captured ticks, using its capture and its archive."""
     started = time.perf_counter()
@@ -161,12 +181,9 @@ def run_render(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
                 return _record(
                     film, "render", "error", "no capture yet; run the capture stage", started
                 )
-            render_film(
-                job,
-                root / parity_layout.batch_film_dir(film.slug) / "render",
-                run=run,
-                timeout=timeout,
-            )
+            render = root / parity_layout.batch_film_dir(film.slug) / "render"
+            render_film(job, render, run=run, timeout=timeout)
+            _write_render_capture(render, job.capture)
     except CommandError as exc:
         return _record(film, "render", "error", _exit_message(exc), started)
     except Exception as exc:  # noqa: BLE001 - a stage never raises; the failure is the record
@@ -175,7 +192,7 @@ def run_render(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
 
 
 def run_score(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
-    """Score the render against the film's capture; the record carries the headline SSIM and IoU."""
+    """Score the render against the capture it recorded; the record carries SSIM and IoU."""
     started = time.perf_counter()
     film_dir = root / parity_layout.batch_film_dir(film.slug)
     try:
@@ -184,9 +201,20 @@ def run_score(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
                 return _record(
                     film, "score", "error", "no capture yet; run the capture stage", started
                 )
-            scored = score_film(
-                job, film_dir / "render", film_dir / "report", run=run, timeout=timeout
-            )
+            render = film_dir / "render"
+            recorded = _recorded_capture(render)
+            if recorded is not None:
+                current = references.capture_digest(job.capture)
+                if recorded != current:
+                    return _record(
+                        film,
+                        "score",
+                        "error",
+                        f"the capture changed since the render ({recorded[:12]} then, "
+                        f"{current[:12]} now); re-render before scoring",
+                        started,
+                    )
+            scored = score_film(job, render, film_dir / "report", run=run, timeout=timeout)
     except CommandError as exc:
         return _record(film, "score", "error", _exit_message(exc), started)
     except Exception as exc:  # noqa: BLE001 - a stage never raises; the failure is the record
