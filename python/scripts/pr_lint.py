@@ -18,10 +18,10 @@ Five checks, each failure a line naming what it read:
   included, since a leak there is still a leak.
   The rule is one sentence: *a local path is a drive path (one letter, then ``:`` and either
   slash), a UNC path, ``/Users/``, ``/c/Users/`` or ``\\Users\\`` that starts at a line start or
-  after any character but a letter or digit, and the one place it is exempt is inside a URL,
-  which starts at a word start with a scheme (a letter, then one or more letters, digits,
-  ``+`` or ``-``) before ``://``, or with ``file:`` or ``mailto:``, and runs to the next space,
-  bracket, quote, backtick, comma, semicolon or pipe*.
+  after no ASCII letter or digit, and the one place it is exempt is inside a URL, which starts
+  after no letter, digit, underscore, ``+``, ``.`` or ``-``, with a scheme (a letter, then one or
+  more letters, digits, ``+`` or ``-``) before ``://``, or with ``file:`` or ``mailto:``, and
+  runs to the next space, bracket, quote, backtick, comma, semicolon or pipe*.
   So ``a:/b`` is a drive and fails wherever it stands, ``3:/4`` is not, and a
   ``Co-Authored-By:`` footer holds no path.
   The failure names the line and the path.
@@ -96,8 +96,8 @@ _ROUTE = re.compile(
     r"^Route: built by [^·]+ · (?:model-tier:(?:light|medium|heavy)|no tier) · "
     r"escalated: (?:no|from [^·]+) · refactor: (?:none|small|reviewed)$"
 )
-#: A URL, the only text exempt from the path rule: from a word start (after no letter, digit or
-#: underscore, so ``profile:`` and ``x_file:`` are not ``file:``), a letter and one or more
+#: A URL, the only text exempt from the path rule: after no letter, digit, underscore, ``+``,
+#: ``.`` or ``-`` (so ``profile:`` and ``x_file:`` are not ``file:``), a letter and one or more
 #: letters, digits, ``+`` or ``-`` before ``://`` (a lone ``C:/`` is a drive; a dot ends a
 #: scheme, so ``Open.C://x`` is not one), or ``file:`` or ``mailto:``, to the next space,
 #: bracket, quote, backtick, comma, semicolon or pipe, so a path glued after ``)`` or a comma is
@@ -106,7 +106,7 @@ _URL = re.compile(
     r"(?<![\w+.-])(?:[A-Za-z][A-Za-z0-9+-]+://|(?:file|mailto):)[^\s()\[\]<>{}`\"',;|]*"
 )
 #: A local path: a drive (one letter, either slash), a UNC path (``\\host\`` or ``\\?\``) or a
-#: home path, from a line start or any character but a letter or digit, so ``src/Users/x`` and
+#: home path, from a line start or after no ASCII letter or digit, so ``src/Users/x`` and
 #: ``git@host:/x`` are not; the lookbehind, not the match's span, decides where one starts.
 _PATH = re.compile(
     r"(?<![A-Za-z0-9])"

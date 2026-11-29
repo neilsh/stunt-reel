@@ -200,6 +200,23 @@ def test_a_local_path_fails_in_every_context(name: str, before: str, after: str,
     assert found[0].endswith(f": {form}"), found
 
 
+@pytest.mark.parametrize("before", ["x-file:", "x+file:", "x.file:"])
+def test_a_url_after_a_plus_dot_or_dash_is_not_a_url(before: str) -> None:
+    """``_URL``'s lookbehind excludes ``+``, ``.`` and ``-``, so the drive after that ``file:``
+    is read as a path, as its comment says (#1334)."""
+    found = pr_lint.local_path_failures(f"{before}C:\\Users\\n")
+    assert len(found) == 1, found
+    assert found[0].endswith("C:\\Users\\n"), found
+
+
+def test_a_non_ascii_letter_before_a_drive_path_is_a_path() -> None:
+    """``_PATH``'s lookbehind checks ASCII letters and digits, so a non-ASCII letter is a
+    boundary and the drive after it still fails, as the docstring says (#1334)."""
+    found = pr_lint.local_path_failures("éC:\\Users\\n")
+    assert len(found) == 1, found
+    assert found[0].endswith("C:\\Users\\n"), found
+
+
 @pytest.mark.parametrize(
     "body",
     [
