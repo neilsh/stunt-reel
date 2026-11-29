@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "also reap a detached review-* worktree nothing under it or in its git dir"
-            f" changed for {REVIEW_QUIET_HOURS} hours"
+            f" changed for {REVIEW_QUIET_HOURS} hour"
         ),
     )
     reap.add_argument(
