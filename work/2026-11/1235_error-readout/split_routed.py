@@ -9,6 +9,8 @@ from stunt_reel.bench.grades import CLEAR, parse_grades
 from stunt_reel.bench.taxonomy import load_categories
 from stunt_reel.bench.workflow import _routing, disputed, merge_grades, routed
 
+#: The commit holding the 2026-11-27 baseline this readout is compared against.
+BASELINE_REF = "17b1d60c"
 FILMS = ["ctry", "intro", "land", "balloon", "traintnl", "bomb", "location"]
 tax = load_categories(Path("research/parity/error-categories.toml"))
 
@@ -19,7 +21,7 @@ def counts(grades, ids):
 
 def old_counts(film):
     text = subprocess.run(
-        ["git", "show", f"HEAD:research/parity/readouts/{film}.json"],
+        ["git", "show", f"{BASELINE_REF}:research/parity/readouts/{film}.json"],
         capture_output=True, text=True, check=True,
     ).stdout
     doc = json.loads(text)

@@ -4,9 +4,11 @@
 
 # The sheets were made and scored at 17b1d60c (the `revision` in each run.json), the commit whose
 # lavapipe render they grade, after the render PRs merged since the 2026-11-27 baseline at 6d511d14.
-# The categories, the sheet layout, the pairing and the graders are the 2026-11-27 baseline's, so
+# The categories, the sheet layout and the pairing are the 2026-11-27 baseline's, so
 # `errors-score --against` that baseline compared each film; no category moved by `min_change`
-# (work/2026-11/1235_error-readout/journal.md). TRAINTNL's render_digest is unchanged.
+# (work/2026-11/1235_error-readout/journal.md). The graders changed: the Sonnet tie-break now
+# also grades routed sheets (#1186), which the 2026-11-27 baseline's did not, so no move is split
+# between the render and the graders. TRAINTNL's render_digest is unchanged.
 commit = "17b1d60cf87cd727f781cde04bf81dc6ac2a98e2"  # run.json revision of the sheets made and graded
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"  # canonical lavapipe, class cpu; see render-on-lavapipe.md
 date = "2026-11-29"
