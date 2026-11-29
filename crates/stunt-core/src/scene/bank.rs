@@ -8,7 +8,8 @@ use crate::sod::AngleBank;
 ///
 /// Under the capture harness consecutive frames are mostly 0 or 1 tick apart
 /// (`[Bounded Observation]`); of 0, 1 and 3, 0 gave the best mean over the reference films, so
-/// word `0x12` is 0 and `0x14` takes this frame's var 10.
+/// word `0x12` is 0 at bank span 0 ([`crate::scene::FilmScene::frame_spanned`] takes it over
+/// the tick before at span 1) and `0x14` takes this frame's var 10.
 pub const PREVIOUS_FRAME_TICKS: f32 = 0.0;
 
 /// The angle bank at film tick `tick` for an actor whose `.FLM` animate value is `animate`.

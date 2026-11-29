@@ -48,14 +48,14 @@ stuntreel --headless <film>.FLM --all <film>.ALL --tick-range 0..=1342 --sidata 
     --out-dir build/parity/ours/ctry --width 320 --height 200 --viewport-rows 185
 ```
 
-`mise run parity` runs this command with the tick range of the capture's ticks, or `--at-ticks` for chosen ticks (`render_film` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)), which resolves the `.ALL` by the row's pinned `all_sha256`.
+`mise run parity` runs this command with the tick range of the capture's ticks, or `--at-ticks` for chosen ticks, plus `--bank-span-ticks` naming the render ticks of the capture's pages that pair at bank span 1, when it has any (`render_film` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)), which resolves the `.ALL` by the row's pinned `all_sha256`.
 
 * `--tick-range A..=B` is 0-based and inclusive; each tick is stored under its own tick (`458..=458` stores tick 458).
   Render the whole captured span (`159..=728` for the `COL3-2.FLM` capture): a tick outside the range counts as missing.
   The earlier `--frames A..B` is an error.
 * `--width 320 --height 200`: the parity command rejects 320x240 input.
   `--viewport-rows 185` because the 3D view fills 185 rows.
-* `--headless --out-dir` writes the render store ([ADR 0027](../adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)): `frames.zst`, `layers.zst`, `palettes.zst` (the distinct palettes in one zstd frame; `frames.zst` and `layers.zst` hold one zstd frame per film second), `shapes.zst` (the shape plane the props-loss split reads, one zstd frame per film second; only the Rust store decodes it, and a render whose `render.json` does not list it scores without the split), `render.json` (written last: film identity, raster geometry, each tick's palette variables, palette index and camera, the chunk table, and each optional plane it holds with that file's SHA-256 and chunk spans) and one `preview/sec_NNNN.png` per film second.
+* `--headless --out-dir` writes the render store ([ADR 0027](../adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)): `frames.zst`, `layers.zst`, `palettes.zst` (the distinct palettes in one zstd frame; `frames.zst` and `layers.zst` hold one zstd frame per film second), `shapes.zst` (the shape plane the props-loss split reads, one zstd frame per film second; only the Rust store decodes it, and a render whose `render.json` does not list it scores without the split), `render.json` (written last: film identity, raster geometry, each tick's palette variables, palette index and camera, and its `bank_span` when not 0, the chunk table, and each optional plane it holds with that file's SHA-256 and chunk spans) and one `preview/sec_NNNN.png` per film second.
   A directory without one, with a `render.json` older than schema 4, or with a listed plane whose file is missing or differs from its listing, is refused: re-render it.
 * `--frame-step N` samples every N ticks, which keeps long films from filling the disk.
 * `--sample-count` or `--video` samples off whole ticks, written as `sample_%04d.png` (1-based); these are not parity inputs.

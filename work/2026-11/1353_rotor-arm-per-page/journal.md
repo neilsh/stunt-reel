@@ -43,3 +43,15 @@
     No other film's capture carries previous-frame words, so every other page takes span 0 and its render is unchanged; the canonical repin below re-scores every film.
 - **Verdict**: adopted under the owner's condition (the 0.025 per-frame guard holds on the recorded words); LOCATION rises by +0.0028714, above the evidence track's film-mean branch (one film rises, none falls).
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1, [`framing-and-actors.md`](../../../research/parity/framing-and-actors.md) § 3.
+
+## 2026-11-29: pictures of LOCATION 903 and 507 before and after
+
+- **Question**: what the rule changes on the page that rises most (903) and the page that falls most (507).
+- **Method**: both renders on commit `555782a3`'s tree (its `crates/` is commit `01c6f8ff`'s), Windows lavapipe as above, `mise run frame -- --film location --ticks 903,507 --software-only`.
+  Before: the store held the old capture (`088ab90c…`, from `<data root>/bench/location/pinned-088ab90c`) with `references.toml` pinned to it, so every page took span 0, today's render on `main`; after: the promoted capture (`ab4f7017…`), each digest checked with `mise run capture-digest`.
+  Each picture's panels run capture, then our render, then the overlay and index-mismatch panels `mise run frame` draws.
+- **Result**:
+  - 903: before, our render draws the solid arm's black trapezoid over the foreground, which the capture lacks ([before](images/location-903-rotor-arm-before-555782a.png)); after, the line arm, and the trapezoid is gone ([after](images/location-903-rotor-arm-after-555782a.png)).
+  - 507: before, the solid arm ([before](images/location-507-rotor-arm-before-555782a.png)); after, the line arm, where #1167's table labels the picture solid ([after](images/location-507-rotor-arm-after-555782a.png)).
+- **Verdict**: control (pictures for the PR).
+- **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1.

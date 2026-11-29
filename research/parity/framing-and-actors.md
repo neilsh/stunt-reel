@@ -36,11 +36,11 @@ The vertical field of view is now `2 * atan(100 / 256)` = 42.67 degrees ([`PLAYO
 
 This is why the eye-height sweeps below found no consistent answer: a height offset was partly compensating for a projection error that changes with pitch, so its best value depended on the shot.
 
-## 3. `location`: the rotor's solid blades on every tick
+## 3. `location`: the rotor's arm, solid on every tick until the page's words chose it
 
 `[Established]` that the black trapezoid over `location`'s foreground at ticks 717 to 903 is the solid-blade arm of shape `0x3E57`'s main rotor in its rest pose, by the shape's stream and a render that takes the other arm; the live bank read behind the `PLAYONE` rule below is `[Bounded Observation]`, one film, run with a `.ALL` that differs from the reference capture's ([#504](https://github.com/neilsh/stunt-reel/issues/504)).
 The rotor's angle (`ROTY` on bank `0x14`) and its arm (`BVGT` on bank `0x12`) both come from the angle bank ([`angle-bank.md`](../playone-exe/angle-bank.md) § 4), whose words our VM read as 0 for both until [#271](https://github.com/neilsh/stunt-reel/issues/271): the angle stayed at 0, the blades pointing at the camera.
-The rotor now turns by bank `0x14` ([`sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) § 8.7), and `BVGT` reads the bank word and records its operand in `DecodeRecord::bank_operands` ([#624](https://github.com/neilsh/stunt-reel/issues/624)), while `PREVIOUS_FRAME_TICKS = 0` keeps word `0x12` at 0 so the solid blades still draw on every tick.
+The rotor now turns by bank `0x14` ([`sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) § 8.7), and `BVGT` reads the bank word and records its operand in `DecodeRecord::bank_operands` ([#624](https://github.com/neilsh/stunt-reel/issues/624)), while `PREVIOUS_FRAME_TICKS = 0` keeps word `0x12` at 0 at bank span 0, so the solid blades draw on every tick of a page without previous-frame words; since #1353 a span-1 page takes word `0x12` over the tick before (below).
 `PLAYONE` spins the rotor and draws line blades whenever var 10 moved by 16 or more since its previous frame.
 The trapezoid persists after #495 (`location` at its expected score).
 
