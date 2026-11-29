@@ -17,7 +17,9 @@ use crate::link::LinkError;
 use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
-use crate::world::{ProbeActor, ScnStop, SlotEntry, TapFailure, World, WorldInputs, build_world};
+use crate::world::{
+    ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs, build_world,
+};
 
 use super::bank::{PREVIOUS_FRAME_TICKS, angle_bank};
 use super::projection::{
@@ -540,6 +542,7 @@ impl FilmScene {
         if let Some(world) = &mut self.world {
             world.ir = SodModelIr::new(&world.ir.name);
             world.prop_runs = Vec::new();
+            world.unbaked = UnbakedProps::default();
         }
     }
 
@@ -857,6 +860,7 @@ mod tests {
             code: BoxCode::Top,
         });
         let world = World {
+            unbaked: UnbakedProps::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 1,
@@ -965,6 +969,7 @@ mod tests {
             Vec::new(),
         );
         let world = World {
+            unbaked: UnbakedProps::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 1,
@@ -1097,6 +1102,10 @@ mod tests {
         mesh.vertices = vec![corner; 3];
         mesh.indices = vec![0, 1, 2];
         let world = World {
+            unbaked: UnbakedProps {
+                meshes: vec![crate::world::SharedMesh::default()],
+                nodes: Vec::new(),
+            },
             ir: mesh,
             terrain_patches: 0,
             props_placed: 1,
@@ -1130,6 +1139,7 @@ mod tests {
         let world = scene.world().expect("the world itself stays");
         assert!(world.ir.vertices.is_empty() && world.ir.indices.is_empty());
         assert_eq!(world.ir.name, "WORLD");
+        assert_eq!(world.unbaked, UnbakedProps::default());
         assert_eq!(scene.frame(0.0), before);
     }
 
@@ -1277,6 +1287,7 @@ mod tests {
             reach: None,
         };
         let world = World {
+            unbaked: UnbakedProps::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 3,
@@ -1344,6 +1355,7 @@ mod tests {
         // Shape 7 is an actor's but missing from the scene, so nothing can draw it.
         let timeline = FilmTimeline::new(vec![slice(0, 1), slice(10, 2), slice(20, 7)], Vec::new());
         let world = World {
+            unbaked: UnbakedProps::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 1,
@@ -1436,6 +1448,7 @@ mod tests {
             reach,
         };
         let world = World {
+            unbaked: UnbakedProps::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 7,

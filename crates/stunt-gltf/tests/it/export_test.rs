@@ -854,6 +854,7 @@ fn view_facing_scene(
     let shapes: HashMap<u16, SodModelIr> =
         shapes.iter().map(|&(id, ir)| (id, ir.clone())).collect();
     let world = World {
+        unbaked: stunt_core::world::UnbakedProps::default(),
         ir: SodModelIr::new("EMPTY"),
         terrain_patches: 0,
         props_placed: props.len(),
