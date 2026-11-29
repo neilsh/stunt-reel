@@ -133,7 +133,7 @@ def _gh(*args: str) -> Any:
     if exe is None:
         raise GhError("gh not found on PATH")
     done = subprocess.run(  # noqa: S603 - gh with fixed arguments
-        [exe, "api", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+        [exe, "api", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False, timeout=60
     )
     if done.returncode != 0:
         raise GhError(done.stderr.strip() or f"gh api exited {done.returncode}")

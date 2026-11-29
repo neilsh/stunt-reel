@@ -36,6 +36,24 @@ DAY = dt.date(2026, 11, 21)
 DRIVERS = ("610.88", "25.2.8-0ubuntu0.24.04.5")
 
 
+def test_the_gh_helper_gives_up_after_a_minute(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A hung ``gh api`` is bounded like the other script helpers' calls."""
+    timeouts: list[float | None] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        timeouts.append(kwargs.get("timeout"))  # type: ignore[arg-type]
+        return subprocess.CompletedProcess(argv, 0, "{}", "")
+
+    monkeypatch.setattr(cli.shutil, "which", lambda _name: "gh")
+    monkeypatch.setattr(cli.subprocess, "run", run)
+
+    assert cli._gh("repos/{owner}/{repo}") == {}
+
+    assert timeouts == [60]
+
+
 def write_arm(
     root: Path,
     adapter: RenderAdapter,
