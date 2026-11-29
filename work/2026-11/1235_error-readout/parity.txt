@@ -1,0 +1,22 @@
+# mise run parity -- --software-only, WSL 2 Ubuntu 24.04, main 17b1d60c, crates 9997409
+# ctry adapter llvmpipe (LLVM 20.1.2, 256 bits)
+# intro adapter llvmpipe (LLVM 20.1.2, 256 bits)
+# land adapter llvmpipe (LLVM 20.1.2, 256 bits)
+# balloon adapter llvmpipe (LLVM 20.1.2, 256 bits)
+# traintnl adapter llvmpipe (LLVM 20.1.2, 256 bits)
+# bomb adapter llvmpipe (LLVM 20.1.2, 256 bits)
+# location adapter llvmpipe (LLVM 20.1.2, 256 bits)
+ctry  ssim 0.9477  iou 0.9954  idx 0.968  scored 114/121
+      lavapipe expected ssim 0.9477278  iou 0.9954375  delta +0.0000000  not comparable: crates/ tree 9997409, measured on 814c8e2: awaiting a repin or catch-up repin of this class
+intro ssim 0.9247  iou 0.9890  idx 0.951  scored 209/347
+      lavapipe expected ssim 0.9247125  iou 0.9889538  delta +0.0000000  not comparable: crates/ tree 9997409, measured on 814c8e2: awaiting a repin or catch-up repin of this class
+land  ssim 0.9418  iou 0.9873  idx 0.961  scored 97/103
+      lavapipe expected ssim 0.9417960  iou 0.9872737  delta +0.0000000  not comparable: crates/ tree 9997409, measured on 814c8e2: awaiting a repin or catch-up repin of this class
+balloon ssim 0.9091  iou 0.9510  idx 0.920  scored 107/108
+      lavapipe expected ssim 0.9091265  iou 0.9509600  delta +0.0000000  not comparable: crates/ tree 9997409, measured on 814c8e2: awaiting a repin or catch-up repin of this class
+traintnl ssim 0.9221  iou 0.9720  idx 0.953  scored 112/112
+      lavapipe expected ssim 0.9220619  iou 0.9719968  delta -0.0000000  not comparable: crates/ tree 9997409, measured on 814c8e2: awaiting a repin or catch-up repin of this class
+bomb  ssim 0.9216  iou 0.9707  idx 0.950  scored 316/339
+      lavapipe expected ssim 0.9216053  iou 0.9706899  delta +0.0000001  not comparable: crates/ tree 9997409, measured on 814c8e2: awaiting a repin or catch-up repin of this class
+location ssim 0.9179  iou 0.9826  idx 0.953  scored 732/745
+      lavapipe expected ssim 0.9178698  iou 0.9825757  delta -0.0000000  not comparable: crates/ tree 9997409, measured on 814c8e2: awaiting a repin or catch-up repin of this class
