@@ -9,8 +9,10 @@
   An uncommitted script computed each page's bank span by the plan's rule (0 when a word is missing, the ticks word exceeds the clock, the words equal the previous frame's, or `slot_clock - slot_ticks == prev_slot_clock`; else 1), predicted the line arm where the span is 1 and #1167's `H2` column says var 10 moved (16 or more over the tick before `slot_clock - slot_ticks`), and compared that with [`arm-gain.csv`](../1167_rotor-arm/arm-gain.csv)'s `W` by `emu_frame`.
   It wrote [`pages.csv`](pages.csv): each page's four words, span, `H2`, `W` and the prediction (with the next entry's two SSIMs).
   A collision is a render tick (`CapturedFrame::render_tick`) that one page needs at span 0 and another at span 1.
-- **Result**: 581 pages take span 0 and 164 span 1; 55 of the span-1 pages are moving.
-  Of the 732 scored pages in `arm-gain.csv`, the prediction equals `W` on all 732, and on all 55 of its line rows.
+- **Result**: 581 pages take span 0 and 164 span 1.
+  `arm-gain.csv` sets `H2` and `W` only on the 174 scored pages with a row in #1167's arm table (ticks 0..1430 and 7560..8266); its other 558 scored pages carry solid in both by default, so the prediction and `W` agree there without testing the rule.
+  On the 174, 55 span-1 pages are moving, and they are `W`'s 55 line rows.
+  Of the 732 scored pages in `arm-gain.csv`, the prediction equals `W` on all 732 (558 of them by that default), and on all 55 of its line rows.
   Collisions: 0.
 - **Verdict**: control; the recorded words reproduce `W` exactly, so the measurement below runs on them without a re-measure.
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1.
@@ -29,7 +31,9 @@
 - **Result**:
   - `mean_ssim_scored`: baseline 0.9178697 (pinned 0.9178698), candidate 0.9207411, +0.0028714 (the report line's delta against the pin, +0.0028713); 732 of 745 scored in both. IoU 0.9826 to 0.9835, index agreement 0.9527 to 0.9541.
   - #1167's estimate for `W` was +0.0028745.
-    64 scored pages change, 50 rise and 14 fall; the 52 pages `W` changed account for the estimate, and 12 more at film ticks 7184..7559 move by 0.00102 or less (together -0.0000031 on the film mean): they lie outside #1167's arm-table windows, so its estimate kept them solid, while the rule draws their line arm, which differs from the solid one on 1 to 7 pixels there.
+    64 scored pages change, 50 rise and 14 fall; the 52 pages `W` changed account for the estimate, and 12 more, at film ticks 7184..7559, move by 0.0011 or less (largest 7449, -0.00102; together -0.0000031 on the film mean).
+    All 12 are span-1 pages with no arm-table row, so `arm-gain.csv` gives them `H2` and `W` solid by default, not by the rule; on each the candidate's SSIM equals `arm-gain.csv`'s forced-line SSIM, so the render draws the line arm there, and #1167's estimate, which kept such pages solid, left them out.
+    #1167 found the forced arms differ on few pixels in 7097..7569 ([its journal](../1167_rotor-arm/journal.md#2026-11-29-the-rotors-arm-follows-the-pass-that-composed-the-picture-which-the-film-tick-does-not-name)).
     3 of `W`'s 55 line pages (760, 805, 870) do not change, the blades out of view.
   - Targets: pooled target dSSIM +0.0214, dIdx +0.0125; worst target frame +0.0000, so no scored target frame falls.
   - Largest rise 903 (+0.1477), largest fall 507 (-0.0210); no scored frame falls by more than 0.025.

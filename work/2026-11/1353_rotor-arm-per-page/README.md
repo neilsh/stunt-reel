@@ -2,7 +2,7 @@
 title: "The rotor's arm per page: take word 0x12's arm from the capture's slot words"
 started: 2026-11-29
 issue: 1353
-outcome: "A page whose slot words, against the previous emulated frame's, are neither stale nor one pass on is drawn with word `0x12` over the tick before (bank span 1), which reproduces #1167's `W` on all 732 scored LOCATION pages and raises LOCATION by +0.0028714 on Windows lavapipe with no scored frame falling by more than 0.025."
+outcome: "A page whose slot words, against the previous emulated frame's, are neither stale nor one pass on is drawn with word `0x12` over the tick before (bank span 1), which reproduces #1167's `W` on the 174 scored LOCATION pages its arm table covers and raises LOCATION by +0.0028714 on Windows lavapipe with no scored frame falling by more than 0.025."
 ---
 
 # The rotor's arm per page: take word 0x12's arm from the capture's slot words
