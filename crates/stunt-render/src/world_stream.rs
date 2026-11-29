@@ -182,16 +182,19 @@ impl WorldStream {
     }
 
     /// Appends `slice`'s vertex window, rebased indices and rebased outline, and returns the
-    /// slice as the stream addresses it. A slice past the end of the source's indices must be
+    /// slice as the stream addresses it. A slice from the first un-baked slice's offset on must be
     /// the whole slice of an un-baked node, whose geometry is its shared mesh where it stands.
     fn append(
         &mut self,
         source: &WorldSource<'_>,
         slice: GpuMeshSlice,
     ) -> Result<GpuMeshSlice, SliceOutsideSource> {
-        if slice.index_offset as usize >= source.indices.len()
-            && let Some(node) = source.unbaked_node(slice)
+        // From the first un-baked slice on, offsets are virtual: a slice there that is not a
+        // whole un-baked one is not the source's, even an empty one the baked arenas would hold.
+        if let Some(&(first, _)) = source.unbaked_slices.slices.first()
+            && slice.index_offset >= first.index_offset
         {
+            let node = source.unbaked_node(slice).ok_or(SliceOutsideSource)?;
             return self.append_unbaked(source, node, slice);
         }
         let indices = window(source.indices, slice.index_offset, slice.index_count)?;
@@ -1010,14 +1013,25 @@ mod tests {
         assert!(!stream.edges.is_empty());
     }
 
-    /// A slice into the un-baked props' range that is not a whole slice of one is not the
-    /// source's, and leaves the lists as they were.
+    /// A slice into the un-baked props' range that is not a whole slice of one, an empty one
+    /// at the first virtual offset included, is not the source's, and leaves the lists as
+    /// they were.
     #[test]
     fn a_part_of_an_unbaked_slice_is_outside_the_source() {
         let (ir, runs, props) = unbaked_world();
         let (_, edges, unbaked_slices) =
             GpuModel::plan_outlined(&ir, &props, crate::outline::outlines, &[]);
         let (whole, _) = unbaked_slices.slices[1];
+        let (first, _) = unbaked_slices.slices[0];
+        // The first virtual slice emptied starts where both baked arenas end, so their
+        // windows would hold it.
+        let empty_first = GpuMeshSlice {
+            index_count: 0,
+            edge_count: 0,
+            ..first
+        };
+        assert_eq!(empty_first.index_offset as usize, ir.indices.len());
+        assert_eq!(empty_first.edge_offset as usize, edges.len());
         let owned = source_of(&ir, edges, runs, props, unbaked_slices);
         let mut stream = WorldStream::default();
         rebuild(&mut stream, &owned.source(), [whole], [], []).expect("a whole slice is held");
@@ -1039,6 +1053,7 @@ mod tests {
                 is_decal: !whole.is_decal,
                 ..whole
             },
+            empty_first,
         ];
         for part in parts {
             let mut lists = [vec![whole], vec![part]];
