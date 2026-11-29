@@ -348,7 +348,8 @@ Shared `render_tick` keys that name more than one picture, of the keys shared (t
 * `INTRO` is the film where dropping the held rows moves the AVI most: +0.0012 of the +0.0035 control gap.
 
 **Verdict.** The issue sets no bar, so this entry states the figures and leaves the call to the owner.
-Dropping the held rows does not account for the stream's higher `render_tick` SSIM on these seven recordings: on the same frames the stream is +0.0024 to +0.0161 above the AVI, against +0.0035 to +0.0154 before, and the AVI's own score moves by -0.0007 to +0.0012 when the rows are left out.
+Dropping the held rows does not account for most of the stream's higher `render_tick` SSIM on these seven recordings: on the same frames the stream is +0.0024 to +0.0161 above the AVI, against +0.0035 to +0.0154 before, and the AVI's own score moves by -0.0007 to +0.0012 when the rows are left out.
+On `INTRO` the rows are about a third of the gap (+0.0012 of +0.0035, the stream staying +0.0024 above); on the other six films the AVI moves by 0.0007 or less, at most about 11% of the control gap (`BOMB` +0.0006 of +0.0054).
 What differs between the two rows is the picture the pairing reads (the stream's palette-index picture of the frame, mapped through the logged working palette, against the AVI's decoded frame); which property of the AVI's pictures lowers the score is not tested here.
 
 **Scope.**
