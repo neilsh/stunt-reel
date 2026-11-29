@@ -253,6 +253,7 @@ pub(crate) fn run_headless(
             "[stuntreel] Headless frame successfully saved to {}",
             output_path.display()
         );
+        timing.streamed(renderer.stream_bytes());
         memory.finish();
         timing.print();
         return Ok(());
@@ -313,6 +314,7 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("finish the last frame: {e}"))?;
     write_landed_pages(&slot, &mut pending, &mut sink)?;
     timing.looped(loop_started.elapsed());
+    timing.streamed(renderer.stream_bytes());
     if !pending.is_empty() {
         return Err("the renderer did not hand back every submitted frame".to_string());
     }

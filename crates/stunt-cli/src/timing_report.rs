@@ -1,12 +1,13 @@
-//! `--report-timing`: how long a headless render's start-up phases and frame loop took.
+//! `--report-timing`: how long a headless render's start-up phases and frame loop took, and the
+//! bytes its world stream carried and copied.
 //!
 //! Reading the clock never changes what the render writes. The output format is a contract
 //! (`docs/howto/time-a-headless-render.md`): one stderr line per phase, in the order of
-//! [`PHASES`], so a runner can parse it.
+//! [`PHASES`], then the stream's totals, so a runner can parse it.
 
 use std::time::Duration;
 
-use stunt_render::UploadTimes;
+use stunt_render::{StreamBytes, UploadTimes};
 
 use crate::scene::SceneTimes;
 
@@ -29,6 +30,7 @@ pub(crate) struct TimingReport {
     renderer_open: Option<Duration>,
     uploads: UploadTimes,
     frame_loop: Option<Duration>,
+    stream: Option<StreamBytes>,
 }
 
 impl TimingReport {
@@ -40,6 +42,7 @@ impl TimingReport {
             renderer_open: None,
             uploads: UploadTimes::default(),
             frame_loop: None,
+            stream: None,
         }
     }
 
@@ -54,7 +57,13 @@ impl TimingReport {
         self.frame_loop = Some(time);
     }
 
-    /// Prints one stderr line per recorded phase.
+    /// Records the bytes the world stream carried and its writes copied over the loop;
+    /// `None` for a run with no world.
+    pub(crate) fn streamed(&mut self, bytes: Option<StreamBytes>) {
+        self.stream = bytes;
+    }
+
+    /// Prints one stderr line per recorded phase, then the world stream's byte totals.
     pub(crate) fn print(&self) {
         for line in self.lines() {
             eprintln!("{line}");
@@ -62,8 +71,9 @@ impl TimingReport {
     }
 
     /// `[stuntreel] timing <phase> <milliseconds> ms` for each phase recorded, in [`PHASES`]
-    /// order; nothing when disabled. A phase never reached (a run that failed first, or the
-    /// loop of a run with no loop) has no line.
+    /// order, then `[stuntreel] stream <n> B streamed, <n> B written` when the run has a world;
+    /// nothing when disabled. A phase never reached (a run that failed first, or the loop of a
+    /// run with no loop) has no line.
     fn lines(&self) -> Vec<String> {
         if !self.enabled {
             return Vec::new();
@@ -76,11 +86,18 @@ impl TimingReport {
             self.renderer_open.map(|_| self.uploads.shapes),
             self.frame_loop,
         ];
-        PHASES
+        let mut lines: Vec<String> = PHASES
             .iter()
             .zip(times)
             .filter_map(|(phase, time)| Some(format!("[stuntreel] timing {phase} {}", ms(time?))))
-            .collect()
+            .collect();
+        if let Some(bytes) = self.stream {
+            lines.push(format!(
+                "[stuntreel] stream {} B streamed, {} B written",
+                bytes.streamed, bytes.written
+            ));
+        }
+        lines
     }
 }
 
@@ -111,6 +128,10 @@ mod tests {
             },
         );
         report.looped(Duration::from_secs(12));
+        report.streamed(Some(StreamBytes {
+            streamed: 2_981_949_800,
+            written: 4_711,
+        }));
         assert_eq!(
             report.lines(),
             [
@@ -120,8 +141,18 @@ mod tests {
                 "[stuntreel] timing world_upload 700.250 ms",
                 "[stuntreel] timing shape_uploads 40.000 ms",
                 "[stuntreel] timing loop 12000.000 ms",
+                "[stuntreel] stream 2981949800 B streamed, 4711 B written",
             ]
         );
+    }
+
+    #[test]
+    fn a_run_with_no_world_prints_no_stream_line() {
+        let mut report = TimingReport::new(true, scene());
+        report.renderer_opened(Duration::ZERO, UploadTimes::default());
+        report.looped(Duration::ZERO);
+        report.streamed(None);
+        assert_eq!(report.lines().len(), 6, "six phases, no stream line");
     }
 
     #[test]

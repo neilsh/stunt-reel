@@ -102,6 +102,27 @@ fn dirty_runs(new: &[u8], old: &[u8]) -> Vec<Range<usize>> {
     runs
 }
 
+/// The bytes the world stream has carried and copied over a run.
+///
+/// A frame streams its packed sections and writes only the chunks that differ from what the
+/// buffer holds, so `written` is at most `streamed`, and it measures the CPU copy the RTX 4070
+/// loop pays for (#1227).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StreamBytes {
+    /// Every written frame's packed sections, summed: the bytes the stream carries.
+    pub streamed: u64,
+    /// The bytes `write_buffer` copies: the changed chunks, or a whole rebuilt buffer.
+    pub written: u64,
+}
+
+impl StreamBytes {
+    /// Adds one frame: `streamed` packed bytes and the `runs` its write copies.
+    fn add_frame(&mut self, streamed: u64, runs: &[Range<usize>]) {
+        self.streamed += streamed;
+        self.written += runs.iter().map(|run| run.len() as u64).sum::<u64>();
+    }
+}
+
 /// The GPU copy of a [`WorldStream`], rewritten each frame.
 ///
 /// Two frames in flight need no second buffer: `write_buffer` is ordered on the queue after
@@ -118,6 +139,8 @@ pub(crate) struct StreamBuffers {
     staging: Vec<u8>,
     /// The bytes `buffer` holds from its start: the last write's packed sections.
     resident: Vec<u8>,
+    /// What this stream's writes have carried and copied so far.
+    bytes: StreamBytes,
 }
 
 impl StreamBuffers {
@@ -161,8 +184,10 @@ impl StreamBuffers {
             self.layout.len,
             "the packed sections fill the layout"
         );
+        let runs = dirty_runs(&self.staging, &self.resident);
+        self.bytes.add_frame(self.layout.len, &runs);
         if let Some(buffer) = &self.buffer {
-            for run in dirty_runs(&self.staging, &self.resident) {
+            for run in runs {
                 let offset = run.start as u64;
                 if let Some(bytes) = self.staging.get(run) {
                     queue.write_buffer(buffer, offset, bytes);
@@ -170,6 +195,11 @@ impl StreamBuffers {
             }
         }
         std::mem::swap(&mut self.staging, &mut self.resident);
+    }
+
+    /// What this stream's writes have carried and copied so far.
+    pub(crate) fn bytes(&self) -> StreamBytes {
+        self.bytes
     }
 
     /// Encodes `meshes`' triangles into `rpass`, one `draw_indexed` a slice, the sections bound
@@ -283,6 +313,32 @@ mod tests {
             "a shorter prefix is held"
         );
         assert_eq!(runs(&old, &[]), [(0, 5 * c)], "nothing held");
+    }
+
+    #[test]
+    fn the_counter_adds_the_streamed_bytes_and_the_chunks_a_write_copies() {
+        let c = WRITE_CHUNK;
+        let held = vec![0u8; 3 * c];
+        let mut frame = held.clone();
+        frame[7] = 1;
+        frame[2 * c + 3] = 1;
+        let mut bytes = StreamBytes::default();
+        bytes.add_frame(frame.len() as u64, &dirty_runs(&frame, &held));
+        assert_eq!(bytes.streamed, frame.len() as u64, "the whole stream");
+        assert_eq!(bytes.written, (2 * c) as u64, "the two changed chunks");
+        bytes.add_frame(frame.len() as u64, &dirty_runs(&held, &held));
+        assert_eq!(bytes.streamed, (2 * frame.len()) as u64);
+        assert_eq!(
+            bytes.written,
+            (2 * c) as u64,
+            "an unchanged frame writes none"
+        );
+        bytes.add_frame(frame.len() as u64, &dirty_runs(&frame, &[]));
+        assert_eq!(
+            bytes.written,
+            (2 * c + frame.len()) as u64,
+            "a rebuilt buffer writes the whole frame"
+        );
     }
 
     #[test]

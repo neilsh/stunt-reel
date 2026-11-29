@@ -28,6 +28,7 @@ use crate::camera::{CameraController, CameraGpuResources};
 use crate::palette::PaletteLut;
 use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
 use crate::scene_renderer::SceneRenderer;
+use crate::stream_buffers::StreamBytes;
 
 mod adapter;
 mod credits;
@@ -552,6 +553,13 @@ impl Renderer {
     #[must_use]
     pub fn upload_times(&self) -> UploadTimes {
         self.scene_pass.upload_times()
+    }
+
+    /// The bytes the world stream has carried and copied over the frames drawn so far; `None`
+    /// without a world.
+    #[must_use]
+    pub fn stream_bytes(&self) -> Option<StreamBytes> {
+        self.scene_pass.stream_bytes()
     }
 
     /// The adapter this renderer draws on, chosen at open.

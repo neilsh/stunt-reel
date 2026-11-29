@@ -57,7 +57,7 @@ use crate::outline::{Outlined, outlined};
 use crate::palette::PaletteLut;
 use crate::pipeline::{LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines};
 use crate::renderer::UploadTimes;
-use crate::stream_buffers::StreamBuffers;
+use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_stream::{StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 
@@ -621,6 +621,12 @@ impl SceneRenderer {
     /// How long [`Self::new`] spent uploading the shapes and planning the world.
     pub(crate) fn upload_times(&self) -> UploadTimes {
         self.upload_times
+    }
+
+    /// The bytes the world stream has carried and copied over the frames prepared so far;
+    /// `None` without a world.
+    pub(crate) fn stream_bytes(&self) -> Option<StreamBytes> {
+        self.world.as_ref().map(|world| world.buffers.bytes())
     }
 
     /// Uploads the camera and per-draw matrices for `frame` and selects visible meshes.

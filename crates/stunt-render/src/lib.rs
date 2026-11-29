@@ -43,4 +43,5 @@ pub use renderer::{
     DEFAULT_PAGE_WIDTH, Look, MODE13H_HEIGHT, MODE13H_WIDTH, ModernEffects, Offscreen, PageSink,
     PageSize, RenderError, RenderOptions, RenderedPage, Renderer, SinkError, UploadTimes,
 };
+pub use stream_buffers::StreamBytes;
 pub use video::{FfmpegVideoWriter, VideoExportError};
