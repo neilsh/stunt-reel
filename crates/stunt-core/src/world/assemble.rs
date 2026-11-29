@@ -90,9 +90,8 @@ pub struct World {
     /// A record of each placement the scenery walk and dedup leave, culled ones included,
     /// in walk order: its node and partition path in the tree and its shape's collision lists.
     pub placements: PlacementRecords,
-    /// The gated props a shared build leaves out of [`Self::ir`] as empty nodes over shared
-    /// meshes; always empty for now, because the world is built with every prop baked until
-    /// the renderer draws these from the table. Emptied with the mesh by
+    /// The gated props left out of [`Self::ir`] as empty nodes over shared meshes; a reader
+    /// of their geometry reads [`Self::baked`]. Emptied with the mesh by
     /// [`crate::scene::FilmScene::release_world_mesh`].
     pub unbaked: UnbakedProps,
 }
@@ -161,6 +160,21 @@ impl World {
     reason = "callers hold the std `HashMap` from `decode_archive_shapes`; a hasher parameter would spread through the crate for no caller"
 )]
 pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) -> Option<World> {
+    build_world_as(inputs, shapes, Bake::Shared)
+}
+
+/// [`build_world`] with the props `bake` keeps out of the mesh; [`Bake::All`] gives the mesh
+/// [`World::baked`] expands to, for comparing the two.
+#[must_use]
+#[expect(
+    clippy::implicit_hasher,
+    reason = "callers hold the std `HashMap` from `decode_archive_shapes`; a hasher parameter would spread through the crate for no caller"
+)]
+pub fn build_world_as(
+    inputs: &WorldInputs<'_>,
+    shapes: &HashMap<u16, SodModelIr>,
+    bake: Bake,
+) -> Option<World> {
     let pts = inputs.anchors;
     let (map_areas, map_links) = inputs
         .map
@@ -249,14 +263,7 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
     let groups = ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
     let (ir, prop_runs, spans, unbaked) = build_world_ir_with(
-        pts,
-        &map_areas,
-        &terrain,
-        &fixed,
-        &models,
-        base_y,
-        &gates,
-        Bake::All,
+        pts, &map_areas, &terrain, &fixed, &models, base_y, &gates, bake,
     );
     // The mesh holds the drawn props that do not face the view, in walk order.
     let mut spans = spans.into_iter();

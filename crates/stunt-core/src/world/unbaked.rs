@@ -1,5 +1,5 @@
-//! Gated props a shared build keeps out of the world mesh: each a node over a shared shape mesh at its
-//! placement, and the expansion back to the mesh the bake would have built.
+//! Gated props a shared build keeps out of the world mesh: each a node over a shared shape
+//! mesh at its placement, and the expansion back to the mesh the bake would have built.
 //!
 //! A `WORLD_GATED` node that draws its shape's mesh whole, from the shape's shared decode and
 //! not ground-snapped, need not hold its own copy of the vertices: they are the shared mesh's,
@@ -523,6 +523,19 @@ mod tests {
             )
         });
         assert_eq!(decals.count(), 1);
+        // Both gates un-bake: a placement behind an `SP_1NODE` chain and one under a
+        // distance cut.
+        let parent_name = |n: &UnbakedNode| {
+            rest.nodes[n.node.0 as usize]
+                .parent
+                .map(|p| rest.nodes[p.0 as usize].name.as_str())
+        };
+        for gate in ["WORLD_LOD", "WORLD_REACH"] {
+            assert!(
+                unbaked.nodes.iter().any(|n| parent_name(n) == Some(gate)),
+                "{gate}"
+            );
+        }
         assert!(rest.vertices.len() < baked.vertices.len());
 
         let (expanded, runs) = unbaked.expand(&rest, &rest_runs);

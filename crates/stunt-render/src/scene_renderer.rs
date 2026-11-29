@@ -90,8 +90,8 @@ impl Drawable<'_> {
 struct StreamedWorld {
     /// Its planned nodes and slices, which the walk culls; no device buffer holds them.
     model: GpuModel,
-    /// The mesh the stream copies slices from, kept here because the CLI frees the scene's
-    /// copy once the renderer is open.
+    /// The mesh the stream copies slices from and the table of props kept out of it, kept
+    /// here because the CLI frees the scene's copy once the renderer is open.
     source: StreamSource,
     stream: WorldStream,
     buffers: StreamBuffers,
@@ -590,17 +590,21 @@ impl SceneRenderer {
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let world = scene.world().map(|w| {
-            let (model, edges) =
-                GpuModel::plan_outlined(&w.ir, outlines_in_world, &placements.marks());
+            let (model, edges, unbaked_slices) =
+                GpuModel::plan_outlined(&w.ir, &w.unbaked, outlines_in_world, &placements.marks());
             StreamedWorld {
                 model,
-                source: StreamSource::new(
-                    w.ir.vertices.clone(),
-                    w.ir.indices.clone(),
-                    edges,
-                    w.prop_runs.clone(),
-                    w.ir.rank_spheres.clone(),
-                ),
+                source: StreamSource {
+                    unbaked: w.unbaked.clone(),
+                    unbaked_slices,
+                    ..StreamSource::new(
+                        w.ir.vertices.clone(),
+                        w.ir.indices.clone(),
+                        edges,
+                        w.prop_runs.clone(),
+                        w.ir.rank_spheres.clone(),
+                    )
+                },
                 stream: WorldStream::default(),
                 buffers: StreamBuffers::default(),
                 reported: false,

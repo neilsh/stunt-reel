@@ -825,7 +825,8 @@ fn a_drawn_only_scene_keeps_the_actor_and_the_view_facing_lod_child() {
     assert_eq!(world.gate_nodes.len(), 1);
     assert_eq!(world.view_facing[0].node, 0);
     let baked = world
-        .ir
+        .baked()
+        .0
         .vertices
         .iter()
         .filter(|v| v.scenery_class == SCENERY_PROP)
@@ -841,7 +842,9 @@ fn a_drawn_only_scene_keeps_the_actor_and_the_view_facing_lod_child() {
     kept.sort_unstable();
     assert_eq!(kept, [ACTOR, TREE]);
     let still_baked = scene.world().map_or(0, |w| {
-        w.ir.vertices
+        w.baked()
+            .0
+            .vertices
             .iter()
             .filter(|v| v.scenery_class == SCENERY_PROP)
             .count()

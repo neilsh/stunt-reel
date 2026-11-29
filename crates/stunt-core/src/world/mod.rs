@@ -32,8 +32,8 @@ mod tap_props;
 mod terrain;
 mod unbaked;
 
-pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world};
-pub use mesh::{GROUND_NODE, PropRun};
+pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world, build_world_as};
+pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
 pub use probe::ProbeActor;
 pub use scenery::{

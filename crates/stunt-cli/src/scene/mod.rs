@@ -486,19 +486,27 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
     match (&report.world, scene.world()) {
         (Some(stats), Some(world)) => {
             let (min, max) = (stats.bounds.min, stats.bounds.max);
+            // The counts of the mesh as baked, so the line reads as it did before the props
+            // were un-baked.
+            let (vertices, indices) = world.unbaked.baked_counts(&world.ir);
             println!(
                 "[stuntreel] world: {} terrain patches, {} static props, {} vertices, {} indices, \
                  bounds X({}..{}) Y({}..{}) Z({}..{})",
                 stats.terrain_patches,
                 stats.props_placed,
-                world.ir.vertices.len(),
-                world.ir.indices.len(),
+                vertices,
+                indices,
                 min[0],
                 max[0],
                 min[1],
                 max[1],
                 min[2],
                 max[2]
+            );
+            println!(
+                "[stuntreel] world props: {} un-baked nodes on {} shared meshes",
+                world.unbaked.nodes.len(),
+                world.unbaked.meshes.len()
             );
         }
         _ => println!("[stuntreel] world: none"),

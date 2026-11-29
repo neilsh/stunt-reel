@@ -96,10 +96,10 @@ pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, first: u32, end: u32, sha
     }
 }
 
-/// Whether [`build_world_ir_with`] bakes every prop into the mesh or keeps out those a
-/// shared mesh can stand for ([`UnbakedProps`]).
+/// Whether the world build ([`super::build_world_as`]) bakes every prop into the mesh or
+/// keeps out those a shared mesh can stand for ([`UnbakedProps`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Bake {
+pub enum Bake {
     /// Every placement's geometry goes into the mesh.
     All,
     /// A `WORLD_GATED` node drawing its shape's mesh whole, from the shared decode and not
@@ -328,6 +328,9 @@ impl Sharing {
 
 /// `mesh` with its vertices in first-use order at their shape-local positions, as
 /// [`push_prop_mesh`] appends the triangles of a placement that keeps them all.
+///
+/// It repeats `push_prop_mesh`'s selection rather than sharing it, because that appends
+/// placed positions; `unbaked`'s identity test guards that the two agree.
 fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
     let mut shared = SharedMesh {
         shape: placed.shape,

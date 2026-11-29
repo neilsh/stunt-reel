@@ -17,7 +17,7 @@ use stunt_core::contracts::{
     CameraTransform, NodeId, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VisibilityCondition,
     arena_index,
 };
-use stunt_core::world::{GROUND_NODE, PropRun};
+use stunt_core::world::{GROUND_NODE, PropRun, UnbakedProps, placed_position};
 
 /// One vertex of the second vertex stream, which follows the first vertex for vertex.
 ///
@@ -72,11 +72,11 @@ pub struct NodeBounds {
 }
 
 impl NodeBounds {
-    /// The box around a slice's vertices, or `None` when there are none.
-    fn around<'a>(vertices: impl Iterator<Item = &'a SodVertex>) -> Option<Self> {
+    /// The box around a slice's vertex positions, or `None` when there are none.
+    fn around(positions: impl Iterator<Item = [f32; 3]>) -> Option<Self> {
         let mut box_: Option<Self> = None;
-        for vertex in vertices {
-            let point = Vec3::from_array(vertex.position);
+        for position in positions {
+            let point = Vec3::from_array(position);
             box_ = Some(match box_ {
                 None => Self {
                     min: point,
@@ -110,13 +110,31 @@ impl NodeBounds {
 /// drawn with its model's one matrix), so the box is around the vertices that are drawn. The
 /// arena numbers a parent before its children (`SodModelIr::allocate_node`), so one pass
 /// backward adds each subtree's box to its parent's.
-fn node_bounds(ir: &SodModelIr) -> Vec<Option<NodeBounds>> {
+///
+/// An `unbaked` node's own box is around its shared mesh's vertices where it places them, so
+/// it is the box its baked slice would have.
+fn node_bounds(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<Option<NodeBounds>> {
     let mut bounds: Vec<Option<NodeBounds>> = vec![None; ir.nodes.len()];
     for mesh in ir.meshes() {
-        let Some(own) = NodeBounds::around(mesh.vertices.iter()) else {
+        let Some(own) = NodeBounds::around(mesh.vertices.iter().map(|v| v.position)) else {
             continue;
         };
         if let Some(slot) = bounds.get_mut(mesh.node.id.0 as usize) {
+            *slot = Some(own.union(*slot));
+        }
+    }
+    for node in &unbaked.nodes {
+        let Some(mesh) = unbaked.meshes.get(node.mesh as usize) else {
+            continue;
+        };
+        let placed = mesh
+            .vertices
+            .iter()
+            .map(|v| placed_position(v.position, node.pos, node.base_y));
+        if let (Some(own), Some(slot)) = (
+            NodeBounds::around(placed),
+            bounds.get_mut(node.node.0 as usize),
+        ) {
             *slot = Some(own.union(*slot));
         }
     }
@@ -127,21 +145,33 @@ fn node_bounds(ir: &SodModelIr) -> Vec<Option<NodeBounds>> {
 }
 
 /// Whether each node's slices or a descendant's hold a disc rim vertex, as [`node_bounds`] boxes
-/// them.
-fn node_discs(ir: &SodModelIr) -> Vec<bool> {
+/// them, an `unbaked` node's being its shared mesh's.
+fn node_discs(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<bool> {
     let mut discs = vec![false; ir.nodes.len()];
-    for mesh in ir.meshes() {
-        if mesh
-            .vertices
-            .iter()
-            .any(|vertex| vertex.flags & VERTEX_FLAG_DISC != 0)
-            && let Some(slot) = discs.get_mut(mesh.node.id.0 as usize)
+    let unbaked_meshes = unbaked.nodes.iter().filter_map(|node| {
+        let mesh = unbaked.meshes.get(node.mesh as usize)?;
+        Some((node.node, mesh.vertices.as_slice()))
+    });
+    for (node, vertices) in ir
+        .meshes()
+        .map(|mesh| (mesh.node.id, mesh.vertices))
+        .chain(unbaked_meshes)
+    {
+        if has_disc(vertices)
+            && let Some(slot) = discs.get_mut(node.0 as usize)
         {
             *slot = true;
         }
     }
     add_subtrees_to_parents(ir, &mut discs, |subtree, parent| subtree || parent);
     discs
+}
+
+/// Whether any of `vertices` is a disc rim vertex ([`VERTEX_FLAG_DISC`]).
+fn has_disc(vertices: &[SodVertex]) -> bool {
+    vertices
+        .iter()
+        .any(|vertex| vertex.flags & VERTEX_FLAG_DISC != 0)
 }
 
 /// Folds each node's per-node value, its own slices' plus its descendants' so far, into its
@@ -249,6 +279,18 @@ pub struct GpuMeshSlice {
 /// cut at ([`GpuModel::plan_outlined`]).
 type Outlines<'a> = (fn(&SodVertex) -> bool, &'a [u32]);
 
+/// Where the world stream finds the un-baked props of a planned world
+/// ([`GpuModel::plan_outlined`]): each shared mesh's outline, and each un-baked node's slice.
+#[derive(Debug, Default)]
+pub(crate) struct UnbakedSlices {
+    /// The outline of each of [`UnbakedProps::meshes`], two indices into its vertices an edge.
+    pub outlines: Vec<Vec<u32>>,
+    /// Each un-baked node's slice, with the node's place in [`UnbakedProps::nodes`], ascending
+    /// by index offset. The slices are numbered past the end of the world's index arena and
+    /// outline list, back to back in node order, so none names a real index or edge.
+    pub slices: Vec<(GpuMeshSlice, u32)>,
+}
+
 /// GPU-resident representation of a transpiled `SodModelIr`.
 #[derive(Debug)]
 pub struct GpuModel {
@@ -294,7 +336,7 @@ impl GpuModel {
 
     /// Uploads `ir` with `apex`, one per vertex, as one buffer set.
     fn upload(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr, apex: &[Apex]) -> Self {
-        let (mut model, _) = Self::plan(ir, None);
+        let (mut model, ..) = Self::plan(ir, None, &UnbakedProps::default());
         model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex));
         model
     }
@@ -302,8 +344,14 @@ impl GpuModel {
     /// Plans the model without creating any buffer: its nodes, each with its slice, its box and
     /// its disc flag. With `outlined` (which vertices' triangles the outline takes, and the
     /// index offsets a slice may be cut at), each slice gets its outline and its marks, and the
-    /// outline list is returned; without, the list is empty.
-    fn plan(ir: &SodModelIr, outlined: Option<Outlines<'_>>) -> (Self, Vec<u32>) {
+    /// outline list is returned; without, the list is empty. Each `unbaked` node gets its
+    /// box and disc flag from its shared mesh and, with `outlined`, a slice of its own
+    /// ([`UnbakedSlices`]).
+    fn plan(
+        ir: &SodModelIr,
+        outlined: Option<Outlines<'_>>,
+        unbaked: &UnbakedProps,
+    ) -> (Self, Vec<u32>, UnbakedSlices) {
         // `meshes()` walks the nodes in arena order and already skips a node whose window is
         // unsafe, so each node takes the next mesh if that mesh is its own.
         let mut meshes = ir.meshes().peekable();
@@ -327,8 +375,12 @@ impl GpuModel {
             None => (Vec::new(), Vec::new()),
         };
         marks.resize_with(slices.len(), Vec::new);
-        let bounds = node_bounds(ir);
-        let discs = node_discs(ir);
+        let unbaked_slices = match outlined {
+            Some((keep, _)) => plan_unbaked(&mut slices, &mut marks, ir, unbaked, keep, &edges),
+            None => UnbakedSlices::default(),
+        };
+        let bounds = node_bounds(ir, unbaked);
+        let discs = node_discs(ir, unbaked);
         let nodes = ir
             .nodes
             .iter()
@@ -357,27 +409,33 @@ impl GpuModel {
             nodes,
             root_nodes: ir.root_nodes.clone(),
             bounds,
-            discs: ir
-                .vertices
-                .iter()
-                .any(|vertex| vertex.flags & VERTEX_FLAG_DISC != 0),
+            discs: has_disc(&ir.vertices)
+                || unbaked.nodes.iter().any(|node| {
+                    unbaked
+                        .meshes
+                        .get(node.mesh as usize)
+                        .is_some_and(|mesh| has_disc(&mesh.vertices))
+                }),
         };
-        (model, edges)
+        (model, edges, unbaked_slices)
     }
 
     /// Plans the static world without a device buffer, for the world stream: the model, with no
-    /// [`Self::buffers`], and its outline list, two indices into `ir.vertices` an edge.
+    /// [`Self::buffers`], its outline list, two indices into `ir.vertices` an edge, and where
+    /// the stream finds the `unbaked` props ([`UnbakedSlices`]).
     ///
     /// Each slice's outline is every edge exactly one of its triangles uses, so it costs eight
-    /// bytes an edge; triangles with a corner `outlined` rejects are left out. `marks` are
-    /// offsets in `ir.indices`, ascending, where [`Self::cut`] may cut a slice; a cut keeps the
-    /// outline whole only where no edge is shared across it.
+    /// bytes an edge; triangles with a corner `outlined` rejects are left out. A shared mesh's
+    /// outline is computed once, for every node drawing it. `marks` are offsets in
+    /// `ir.indices`, ascending, where [`Self::cut`] may cut a slice; a cut keeps the outline
+    /// whole only where no edge is shared across it. An un-baked node has no marks.
     pub(crate) fn plan_outlined(
         ir: &SodModelIr,
+        unbaked: &UnbakedProps,
         outlined: fn(&SodVertex) -> bool,
         marks: &[u32],
-    ) -> (Self, Vec<u32>) {
-        Self::plan(ir, Some((outlined, marks)))
+    ) -> (Self, Vec<u32>, UnbakedSlices) {
+        Self::plan(ir, Some((outlined, marks)), unbaked)
     }
 
     /// Whether any vertex the model can draw may land inside `view_proj`'s view frustum, by
@@ -592,6 +650,65 @@ pub(crate) fn plan_edges(
         slice_marks.push(found_marks);
     }
     (edges, slice_marks)
+}
+
+/// Gives each `unbaked` node a slice past the end of `ir`'s index arena and of `edges`, in
+/// node order, in place of its empty one, and drops its marks; returns those slices with each
+/// shared mesh's outline, the triangles with a corner `keep` rejects left out.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "the virtual offsets count the indices and outline indices the baked world would hold, far below u32::MAX"
+)]
+fn plan_unbaked(
+    slices: &mut [Option<GpuMeshSlice>],
+    marks: &mut [Vec<(u32, u32)>],
+    ir: &SodModelIr,
+    unbaked: &UnbakedProps,
+    keep: fn(&SodVertex) -> bool,
+    edges: &[u32],
+) -> UnbakedSlices {
+    let outlines: Vec<Vec<u32>> = unbaked
+        .meshes
+        .iter()
+        .map(|mesh| {
+            crate::outline::numbered_boundary_edges(&mesh.indices, |i| {
+                mesh.vertices.get(i as usize).is_some_and(keep)
+            })
+            .into_iter()
+            .flat_map(|(edge, _)| edge)
+            .collect()
+        })
+        .collect();
+    let mut index_at = arena_index(ir.indices.len());
+    let mut edge_at = arena_index(edges.len());
+    let mut table = Vec::with_capacity(unbaked.nodes.len());
+    for (k, node) in (0..).zip(&unbaked.nodes) {
+        let n = node.node.0 as usize;
+        let (Some(mesh), Some(outline), Some(Some(slot))) = (
+            unbaked.meshes.get(node.mesh as usize),
+            outlines.get(node.mesh as usize),
+            slices.get_mut(n),
+        ) else {
+            continue;
+        };
+        *slot = GpuMeshSlice {
+            index_offset: index_at,
+            index_count: arena_index(mesh.indices.len()),
+            is_decal: slot.is_decal,
+            edge_offset: edge_at,
+            edge_count: arena_index(outline.len()),
+        };
+        if let Some(marks) = marks.get_mut(n) {
+            marks.clear();
+        }
+        index_at += slot.index_count;
+        edge_at += slot.edge_count;
+        table.push((*slot, k));
+    }
+    UnbakedSlices {
+        outlines,
+        slices: table,
+    }
 }
 
 /// The vertex, apex and index buffers of a [`GpuModel`].
@@ -1453,7 +1570,8 @@ mod tests {
         let mut slices = [Some(slice(0, 3)), Some(slice(3, 3))];
         let (edges, marks) = plan_edges(&mut slices, &ir, |_| true, &[0, 3, 6]);
 
-        let (model, outline) = GpuModel::plan_outlined(&ir, |_| true, &[0, 3, 6]);
+        let (model, outline, _) =
+            GpuModel::plan_outlined(&ir, &UnbakedProps::default(), |_| true, &[0, 3, 6]);
         assert!(model.buffers.is_none());
         assert_eq!(outline, edges);
         assert_eq!(model.nodes.len(), 2);
@@ -1520,7 +1638,7 @@ mod tests {
 
     #[test]
     fn a_node_box_covers_its_descendants_as_drawn() {
-        let bounds = node_bounds(&two_node_ir(10.0));
+        let bounds = node_bounds(&two_node_ir(10.0), &UnbakedProps::default());
         assert_eq!(
             bounds.first().copied().flatten(),
             Some(NodeBounds {
@@ -1548,15 +1666,21 @@ mod tests {
 
     #[test]
     fn a_node_with_discs_marks_its_ancestors_but_not_its_children() {
-        assert_eq!(node_discs(&two_node_ir(10.0)), vec![false, false]);
+        assert_eq!(
+            node_discs(&two_node_ir(10.0), &UnbakedProps::default()),
+            vec![false, false]
+        );
         // The child's vertices are the disc's: the parent holds them in its subtree.
-        assert_eq!(node_discs(&disc_child_ir(10.0)), vec![true, true]);
+        assert_eq!(
+            node_discs(&disc_child_ir(10.0), &UnbakedProps::default()),
+            vec![true, true]
+        );
         // The parent's own vertices are the disc's: its child holds none.
         let mut ir = two_node_ir(10.0);
         for vertex in ir.vertices.iter_mut().take(3) {
             vertex.flags |= VERTEX_FLAG_DISC;
         }
-        assert_eq!(node_discs(&ir), vec![true, false]);
+        assert_eq!(node_discs(&ir, &UnbakedProps::default()), vec![true, false]);
     }
 
     /// #644's world cull drops a baked prop whose box lies outside the view, and its disc rim
