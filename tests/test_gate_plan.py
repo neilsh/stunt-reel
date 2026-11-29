@@ -194,6 +194,10 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
         ("work/2026-11/1_run/readme.txt", "docs"),
         ("work/2026-11/1_run/sweeps/a.toml", "docs"),
         ("work/2026-11/1_run/images/a.png", "docs"),
+        ("work/2026-11/1_run/images/a.mp4", "docs"),
+        ("work/2026-11/1_run/images/a.webm", "docs"),
+        ("work/2026-11/1_run/images/a.mkv", "docs"),
+        ("work/2026-11/1_run/images/a.avi", "docs"),
         ("tools/dosbox-x/plans/smoke.toml", "docs"),
         ("AGENTS.md", "docs"),
         ("ä/ä.md", "docs"),
@@ -397,6 +401,7 @@ def test_no_changes_names_the_base() -> None:
     [
         (["a.md", "b.ksy"], True),
         (["a.md", "work/2026-11/1_run/images/a.png"], True),
+        (["work/2026-11/1_run/images/a.mp4"], True),
         (["a.md", "tools/dosbox-x/plans/smoke.toml"], True),
         (["a.md", "crates/a.rs"], False),
         (["a.md", "a.py"], False),
