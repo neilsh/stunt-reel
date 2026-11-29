@@ -10,9 +10,9 @@ The run is one **coordinator** and its **workers**; the coordinator runs longest
 | Model | Current session's model | By labels, then fit, using [`models.md`](../../../docs/harness/models.md) for available providers ([`SKILL.md`](SKILL.md#concurrency-and-models)) |
 | Does | Builds the queue, claims, dispatches, checks the merge bar, arms, files an issue for a reviewer's out-of-scope finding, appends to `run-state.md`; at a claim release, on a worker's report or a reviewer's finding, moves `model-tier:` up one (a swap) when the worker lacked capability, or adds `model-context:wide` when it ran out of context, and says so in its `Released claim:` comment | Reads the issue or PR and its comments; a planner investigates read-only and posts a `## Tentative plan` comment (updating missing `area:`/`type:` labels and naming and applying the `model-tier:` and any `model-context:` labels, without touching `priority:`), while an implementer or reviewer works in its own worktree and files follow-up issues |
 | Reads | `mise run queue` lines, worker reports, the first line of a review comment, the reviewer's reply (its `alternatives: N` and `apply: M` included), CI state, the lines `mise run pr-threads` prints, a PR's changed file names | The bodies, diffs and code the coordinator does not |
-| Never | Opens a diff, an issue body, a thread's text or a session transcript; writes no code and no PR or doc content; `sleep`s or polls; loads `--help` or the orchestration guide | Arms or merges |
+| Never | Opens a diff, an issue body, a thread's text or a session transcript; writes no code and no PR or doc content, except a fix of at most 10 lines, docs or wording only, to a reviewer's blocking finding, re-reviewed at its SHA (a code fix stays with a worker; 4 such fixes on 2026-11-28, all re-reviews clean); `sleep`s or polls; loads `--help` or the orchestration guide | Arms or merges |
 
-The text the coordinator does write is `run-state.md`, claim and release comments, status notes on a PR, an issue for a reviewer's out-of-scope finding, and a reviewer's comment file posted verbatim with `--body-file`.
+The text the coordinator does write is `run-state.md`, claim and release comments, that small fix, status notes on a PR, an issue for a reviewer's out-of-scope finding, and a reviewer's comment file posted verbatim with `--body-file`.
 When it needs a fact that sits in a body, diff, thread or transcript, a worker or subagent reads it and reports one line.
 Its claim check reads claim comments by first line, not whole comments ([`loop-and-bounds.md`](loop-and-bounds.md#implementing-an-issue-and-bounding-rounds) step 1).
 
@@ -21,13 +21,14 @@ Its claim check reads claim comments by first line, not whole comments ([`loop-a
 `build/scratch/run-state.md`, ignored through `build/` (`git check-ignore -v build/scratch/run-state.md` shows the rule); no tracked file is written there.
 Its per-item and per-PR state is an append-only log: each transition appends one line, and no earlier line is rewritten.
 Append in the same shell call as the command the line records (`gh`, `git`, `mise`), not in a turn of its own.
+The Run header holds one absolute path to the log, in the primary checkout, and every append and read uses it, so a worktree's copy never splits the log (it ended up in two files on 2026-11-28); per-transition lines stay required.
 The Run header, the Queue lines, the Filed list and the Next action are edited in place, outside the log.
 Record only what a fresh container can re-derive from GitHub (branch, PR number, head SHA, label state), plus what the coordinator holds locally: a worker's worktree path, an unpushed rule 5 commit with its reviewed local SHA and PR-body path, an `env:local-only` clearance, and a due time.
 Fields:
 
 | Group | Fields |
 |---|---|
-| Run | start time, environment, deadline and cutoff, "stop after N" limit, PRs armed so far, coordinator number |
+| Run | log path (absolute), start time, environment, deadline and cutoff, "stop after N" limit, PRs armed so far, coordinator number |
 | Queue | the `mise run queue` lines verbatim, when refreshed, items skipped and why |
 | Log | one line per transition, oldest first, in the format below |
 | Filed | issues the run filed, one line each with its labels |

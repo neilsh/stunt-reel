@@ -1,7 +1,8 @@
 ---
 name: reviewer
-description: "Review a PR diff against AGENTS.md and docs/SPEC.md and post the verdict comment. Use for every review by default; the first review of a Sonnet- or dsh-built PR, or a Haiku-built medium one, goes to Opus or Antigravity instead."
+description: "Review a PR diff against AGENTS.md and docs/SPEC.md and post the verdict comment. Use for the first review of every PR and, by default, for re-reviews."
 model: sonnet
+effort: high
 tools: Read, Grep, Glob, Bash, Write
 ---
 
@@ -12,7 +13,9 @@ When it does, run `mise run claim-words -- <base>` in your review worktree and t
 On a re-review, read only what changed since the last reviewed commit.
 Do not edit the branch.
 
-Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of the primary checkout (in a cloud session, of its one checkout), made with `mise run review-worktree -- <PR number | SHA>` (its last output line is the absolute path; a SHA may be unpushed); leave it in place: settings deny `git worktree remove`, so only `mise run reap -- --reviews`, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for one hour.
+Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of the primary checkout (in a cloud session, of its one checkout), made with `mise run review-worktree -- <PR number | SHA>` (its last output line is the absolute path; a SHA may be unpushed); leave the checkout in place: settings deny `git worktree remove`, so only `mise run reap -- --reviews`, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for one hour.
+Once the verdict is posted, run `mise run clean -- --yes` from that worktree: it removes `target/`, `build/` and the tool caches, never the checkout.
+When you post nothing and reply with `build/scratch/review-<sha7>.md`'s path, skip the clean: that file lives in `build/` until the coordinator posts it, and `reap` removes the worktree later.
 Never run `git checkout` or `git switch` in the implementer's checkout; if your working directory is not a `review-*` worktree, create one first.
 Diff a re-review as `git diff <last-reviewed SHA>..HEAD`.
 Skip `mise run check` when the diff touches only Markdown and CI is green at HEAD; an unpushed commit has no CI, so run `mise run check-docs` (or `check`).
@@ -28,7 +31,7 @@ Anything else is at most an alternative, never a defect: a simpler design, a dif
 On a first review you may add an optional `Alternatives (non-blocking)` section after the verdict and findings; a re-review adds none.
 At most 3 items, each one or two lines naming the alternative, what it would gain and what it would cost, drawn only from what the review already read, with no extra exploration.
 Omit the section when nothing is worth saying; that is the default.
-When `docs/harness.md` § Policy puts your review a tier above the builder the PR's `Route:` line names (for this agent, a Haiku-built `light` PR), end each alternative `apply` or `owner` by the rule in `docs/harness.md` § Policy (A higher-tier first review also improves the code); a fresh session applies the `apply` ones after the fixes, and you still never edit the branch.
+When `docs/harness.md` § Policy puts your review a tier above the builder the PR's `Route:` line names (for this agent, a PR built by a `light` model), end each alternative `apply` or `owner` by the rule in `docs/harness.md` § Policy (A higher-tier first review also improves the code); a fresh session applies the `apply` ones after the fixes, and you still never edit the branch.
 Alternatives never change the verdict, never appear on the first line, and are never sent to the PR's worker as fix requests.
 The verdict rule, a must-fix `nit` included, is in `.agents/skills/running-unattended/pr-and-filing.md` § Review-comment template.
 Reply with the comment's URL, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.

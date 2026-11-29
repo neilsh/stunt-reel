@@ -26,16 +26,21 @@ Nothing here is a fact about Stunt Island.
   An issue with an escalated Haiku attempt goes to `Sonnet` on every later claim, whatever its tier says.
   `heavy` work gets no Haiku-first attempt, though its simple bounded steps may use `Haiku` subagents as above, because its hard part is the diagnosis, where a cheaper model's plausible wrong answer costs more than it saves.
 * **A PR body names its route** in one line ([`worker-brief.md`](../.agents/skills/running-unattended/worker-brief.md) step 6), `Route: built by <model> · <tier label or no tier> · escalated: no | from <model> · refactor: none | small | reviewed`, so rework can be counted per tier from merged PRs (`refactor:` records the higher-tier refactor commit below, `small` or second-`reviewed`, and is `none` when there was none): rework rate = (escalated PRs + PRs needing a fix or revert within 14 days of merge) / PRs merged, where the 14 days is this policy's choice of window.
-  Haiku-first on `medium` is a trial: after 10 Haiku-built `medium` PRs, a rework rate over 30% sends `medium` back to `Sonnet`, and a revert for a fault its review should have caught moves the first review of Haiku-built `light` PRs from the `reviewer` agent to Opus, or adds a second, Antigravity review after the Opus one on `medium`.
+  Haiku-first on `medium` is a trial: after 10 Haiku-built `medium` PRs, a rework rate over 30% sends `medium` back to `Sonnet`, and a revert for a fault its review should have caught moves the first review of Haiku-built `light` PRs from the `reviewer` agent to Opus, or adds a second, Antigravity review on `medium`.
+* **Sonnet on a `heavy` build is a trial for the next unattended run:** build one `heavy` issue with a verified plan on `Sonnet` at `high`, `Opus` keeping the plan and the review, and compare review rounds and cost with the `Opus` builds (#1288 on `Opus`: about $10.5 at list price).
 * **Review.**
-  * By default the Sonnet [reviewer agent](../.claude/agents/reviewer.md) takes first reviews and re-reviews.
-  * The first review of a PR built by a `medium` model, by dsh, or by Haiku on a `medium` issue goes to a *`heavy` reviewer*, the `heavy` model of an available harness in [`harness/models.md`](harness/models.md): on Claude Code, a general-purpose subagent with `model: opus` and `Opus` as `<Reviewer>` in the brief (not the `reviewer` agent with a model override, which names `Sonnet`); elsewhere, an Antigravity or Codex worker.
-    On #160 a Sonnet review missed four real bugs that an Opus review then found, among them a preflight that built despite `--no-build`.
-  * A `light` PR built by a `light` model other than dsh gets the `reviewer` agent with the plan comment in its brief, since the review checks the diff against an exact plan, or a `heavy` reviewer when the diff touches `crates/stunt-core/src/contracts/` or a path rule 5 names.
+  * One first review per PR, by the Sonnet [reviewer agent](../.claude/agents/reviewer.md) at `high` effort, whoever built it; it also takes re-reviews by default.
+    This one-reviewer rule is provisional, a hypothesis from one run (2026-11-28): Hydrogen alone caught defects on 5 PRs, Sonnet alone on 5 (two PRs in both counts), and each was falsely clean on 2.
+    Older evidence the other way: on #160 a Sonnet review missed four real bugs that an Opus review then found, among them a preflight that built despite `--no-build`.
+  * An ADR or research PR (its diff touches `docs/adr/` or `research/`) also gets a first review from Antigravity `Gemini 4 Hydrogen` when its quota allows, by the same instruction and verdict line with `Antigravity` as `<Reviewer>`.
+    Hydrogen's quota is shared with re-reviews, so a retro Hydrogen re-review of an already-reviewed PR runs last, after every first review in the queue (the quota ran out after seven retro re-reviews on 2026-11-28).
+  * A *`heavy` reviewer* is the `heavy` model of an available harness in [`harness/models.md`](harness/models.md): on Claude Code, a general-purpose subagent with `model: opus` and `Opus` as `<Reviewer>` in the brief (not the `reviewer` agent with a model override, which names `Sonnet`); elsewhere, an Antigravity or Codex worker.
+    Only the refactor commit's review below calls for one.
+  * A `light` PR's review brief carries the plan comment, since the review checks the diff against an exact plan.
   * Re-reviews prefer Antigravity when Gemini quota allows, otherwise the `reviewer` agent; they cover only what changed since the last reviewed commit, run once after every finding is fixed, and are skipped for a wording-only fix (reply with the new text).
   * On a PR whose diff touches a path rule 5 names, any fix, rebase or merge, wording-only included, is committed locally and re-reviewed at its SHA before the push, and a rebase or merge needs a fresh `clean` comment at the new head; for a conflict only in `research/MAP.md`, that re-review only confirms `mise run knowledge-map -- --check` and a diff showing only `main`'s files ([`pr-and-filing.md`](../.agents/skills/running-unattended/pr-and-filing.md) step 1).
 * **A higher-tier first review also improves the code** (adopted 2026-11-27, so the cheaper builder's work gets the stronger model's refactors as well as its fixes).
-  When the first review runs on a model a tier above the builder's (a `heavy` reviewer's first review of a `medium`- or dsh-built PR, or the `reviewer` agent's of a `light`-model-built `light` one), it marks each item of its `Alternatives` section `apply`, for a refactor or improvement worth its cost on this PR, or `owner`, for one that needs Neil's choice or reaches past the diff.
+  When the first review runs on a model a tier above the builder's (the `reviewer` agent's first review of a PR built by a `light` model, Haiku or dsh, whatever its issue's tier; Hydrogen is `light` too, so its review is never a tier above), it marks each item of its `Alternatives` section `apply`, for a refactor or improvement worth its cost on this PR, or `owner`, for one that needs Neil's choice or reaches past the diff.
   After every finding is fixed, a fresh session on the reviewer's model applies the `apply` items from the review comment as one `refactor:` commit and sets the PR's `Route:` line, which stays `refactor: none` when no item is marked `apply` or every one is dropped; the reviewer itself still never edits the branch, and an item found wrong on contact is dropped with a reply on the PR saying why.
   The commit is *small* when it changes no behaviour (no output, test expectation, public signature, CLI flag or file path), touches neither `crates/stunt-core/src/contracts/` nor a path rule 5 names, and changes at most about 40 lines; renames, dead-code removal and calls to an existing helper usually are.
   The refactor session judges *small* and states the changed-line count in its PR reply.
@@ -52,7 +57,7 @@ Nothing here is a fact about Stunt Island.
 * **Prototypes stop once measured:** no PR polish, review or docs until one is chosen; run parallel prototypes only for decisions that are hard to undo.
   Measuring is optional — compare cost with `ccusage` blocks and sessions joined to roles; the quality guard is that no merged PR needs a fix or revert afterwards.
 * **Subagent-driven development reviews once per PR.**
-  `superpowers:subagent-driven-development` runs one fresh-context review of the finished branch before the PR — the `reviewer` agent, or a `heavy` reviewer for a `medium`- or dsh-built branch; a fix wave goes straight to the gate.
+  `superpowers:subagent-driven-development` runs one fresh-context review of the finished branch before the PR — the `reviewer` agent; a fix wave goes straight to the gate.
   Size each task so its implementer finishes within about 150 turns.
 * **A subagent leaves nothing running when it reports.**
   It runs the gate in the foreground (on Claude Code, with a 600 s timeout) and stops any background job or monitor before its report: on #578 a Haiku implementer's leftover monitors woke it after its report, and it reported three more times.
@@ -112,6 +117,7 @@ Observed 2026-11-08.
 Seen once (2026-11-01): every `mise run` Python task failed with a bare `PermissionError` (`WinError 5` on `mkdir`) while PowerShell wrote the same paths.
 The checkout root carried an inheritable `Mandatory Label\Low`, which `.venv` inherited; `icacls .venv` shows it.
 The machine's owner removes it with `icacls <checkout> /setintegritylevel (OI)(CI)M` and recreates `.venv`.
+Removing the label from the T3 worktree root is an owner action, never an agent's; it is expected to fix the sandbox-only `test-py` failures workers hit (28 failures and 10 errors, `NtCreateDirectoryObject` `0xC0000022`, on #1275 and #1282), untested, at the cost of a weaker sandbox.
 Evidence and sources: [the research note](../work/2026-11/windows-sandbox-integrity-label/windows-sandbox-integrity-label-2026-11-01.md).
 
 ## Antigravity
