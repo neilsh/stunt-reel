@@ -8,11 +8,16 @@ geometry. The panels play on one clock in real time, scaled up without smoothing
 With ``--as-seen`` the capture panel is the film's full-rate video recording instead
 (``captures-video/<slug>``): every frame as the emulator recorded it, torn frames included, at the
 recording's own rate. Each render panel shows the film tick the frame's ``render_tick`` names.
+
+With ``--held`` the capture panel is the recording's ``stream.mkv`` pictures, and over a frame
+``stream.json`` lists as held it repeats the last finished picture, at the recording's own rate;
+the render panels follow that picture's ``render_tick``.
 """
 
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,10 +91,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "at its own rate (--fps is then ignored)",
     )
     parser.add_argument(
+        "--held",
+        action="store_true",
+        help="repeat the last finished picture from the recording's stream.mkv over the frames "
+        "its stream.json lists as held, at the recording's own rate (--fps is then ignored)",
+    )
+    parser.add_argument(
         "--video-dir",
         type=Path,
         default=None,
-        help="with --as-seen, the video capture directory (default: the film's captures-video)",
+        help="with --as-seen or --held, the video capture directory "
+        "(default: the film's captures-video)",
     )
     parser.add_argument("--fps", type=int, default=25, help="output frame rate (default 25)")
     parser.add_argument(
@@ -108,8 +120,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--columns must be at least 1")
     if args.scale < 1 or args.fps < 1:
         parser.error("--scale and --fps must be at least 1")
-    if args.video_dir is not None and not args.as_seen:
-        parser.error("--video-dir needs --as-seen")
+    if args.as_seen and args.held:
+        parser.error("--as-seen and --held are exclusive")
+    if args.video_dir is not None and not (args.as_seen or args.held):
+        parser.error("--video-dir needs --as-seen or --held")
     return args
 
 
@@ -257,10 +271,14 @@ def as_seen_job(root: Path, film: str) -> parity_pipeline.FilmJob:
     )
 
 
-def compose_as_seen(
+def compose_full_rate(
     job: parity_pipeline.FilmJob, video: Path, args: argparse.Namespace, work: Path
-) -> None:
-    """Write ``--out``: each recorded frame beside the renders of the ticks it names."""
+) -> tuple[int, int]:
+    """Write ``--out``: each frame beside the renders of the ticks it names.
+
+    With ``--held`` the capture panel is the stream's last finished picture, repeated over a frame
+    it does not finish. Returns the frames that repeat an earlier picture and the frames written.
+    """
     looks = [view for view in args.views if view != "capture"]
     ticks = {frame.render_tick for frame in video_check.iter_capture_frames(video)}
     renders: dict[str, dict[int, bytes]] = {}
@@ -276,12 +294,18 @@ def compose_as_seen(
     command = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", size,
                "-r", f"{rate[0]}/{rate[1]}", "-i", "-", "-vf", graph, "-c:v", "libx264",
                "-crf", "18", "-pix_fmt", "yuv420p", str(args.out)]  # fmt: skip
+    frames = (
+        video_check.iter_held_frames(video) if args.held else video_check.iter_capture_frames(video)
+    )
+    repeated = total = 0
     with subprocess.Popen(command, stdin=subprocess.PIPE) as process:  # noqa: S603
         stdin = process.stdin
         if stdin is None:
             raise RuntimeError("ffmpeg gave no input stream")
         try:
-            for frame in video_check.iter_capture_frames(video):
+            for frame in frames:
+                repeated += frame.repeated
+                total += 1
                 panels = [
                     frame.rgb
                     if view == "capture"
@@ -292,9 +316,21 @@ def compose_as_seen(
                 ]
                 stdin.write(lay_out(panels, columns).tobytes())
         finally:
+            frames.close()
             stdin.close()
     if process.returncode != 0:
         raise subprocess.CalledProcessError(process.returncode, command)
+    return repeated, total
+
+
+def require_ffmpeg() -> str | None:
+    """An error message when ffmpeg is not on PATH, else None."""
+    if shutil.which("ffmpeg") is None:
+        return (
+            "ffmpeg is not on PATH; composite-video decodes and encodes with it "
+            "(docs/development.md, Prerequisites)"
+        )
+    return None
 
 
 def run(argv: list[str]) -> None:
@@ -305,16 +341,36 @@ def run(argv: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Render each view, then compose them into ``--out``."""
     args = parse_args(argv)
+    missing = require_ffmpeg()
+    if missing is not None:
+        print(f"composite-video: {missing}", file=sys.stderr)
+        return 1
     root = dataroot.data_root_flag(args.data_root)
+    full_job: parity_pipeline.FilmJob | None = None
+    full_video: Path | None = None
+    if args.as_seen or args.held:
+        full_job = as_seen_job(root, args.film)
+        full_video = args.video_dir or root / parity_layout.video_path(full_job.slug)
+        if args.held:
+            try:
+                video_check.read_stream_info(full_video)
+            except video_check.VideoCheckError as error:
+                print(f"composite-video: {error}", file=sys.stderr)
+                return 1
     if any(view != "capture" for view in args.views):
         parity_pipeline.build_release()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    if args.as_seen:
-        job = as_seen_job(root, args.film)
-        video = args.video_dir or root / parity_layout.video_path(job.slug)
+    if full_job is not None and full_video is not None:
         with tempfile.TemporaryDirectory() as scratch:
-            compose_as_seen(job, video, args, Path(scratch))
-        print(f"composite-video: wrote {args.out}")
+            try:
+                repeated, total = compose_full_rate(full_job, full_video, args, Path(scratch))
+            except video_check.VideoCheckError as error:
+                print(f"composite-video: {error}", file=sys.stderr)
+                return 1
+        message = f"composite-video: wrote {args.out}"
+        if args.held:
+            message += f" ({repeated} of {total} frames repeat an earlier picture)"
+        print(message)
         return 0
     with (
         parity_pipeline.reference_job(root, args.film) as job,

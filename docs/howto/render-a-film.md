@@ -110,7 +110,7 @@ A `LOCATION` worker peaked at about 953 MiB (0.93 GiB) on Linux lavapipe before 
 
 ## Compare its looks in one video
 
-`mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--fps N] [--software-only] [--as-seen]` renders a `references.toml` film once per look and lays each panel beside its reference capture in one labelled video, by default two by two for four views and in one row otherwise.
+`mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--fps N] [--software-only] [--as-seen|--held]` renders a `references.toml` film once per look and lays each panel beside its reference capture in one labelled video, by default two by two for four views and in one row otherwise.
 The capture holds each frame until the next, each starting at the render tick the scorer pairs it with (the first from tick 0), so the panels share one real-time clock; CTRY's capture, a frame about every 11 ticks, looks choppier than the renders.
 
 With `--as-seen` (and `--video-dir DIR`, default the film's `captures-video/<slug>`) the capture panel is instead the film's full-rate video recording, at the frame rate its `meta.json` records (PLAYONE's 2190197/31250 Hz when it records none); `--fps` is ignored with `--as-seen`.
@@ -118,4 +118,6 @@ Each recorded frame shows, torn frames included, and each render panel shows the
 `render_tick` comes from `derived.json` when one lies beside `meta.json` (a stale one is refused, not re-derived) and is derived in memory otherwise.
 A recording whose frame count differs from its log's rows is refused.
 The render panels are decoded from 50 Hz `--look` videos that the renderer encodes with x264.
-There is no `--held` mode yet: [#1202](https://github.com/neilsh/stunt-reel/issues/1202) plans it to read `stream.json`'s `held` list with `stream.mkv`; `derived.json` carries no `finished` column ([`capture-dosbox-automation.md` § 4.6](../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture)).
+With `--held`, the capture panel's rows 0..191 show the recording's `stream.mkv` picture through the palette at the displayed frame, and over a frame that `stream.json` lists as held (or that the stream lacks) it repeats the last finished picture, with the render panels at that picture's `render_tick`.
+Before the first finished picture, the AVI frame shows as recorded.
+It needs a recording made with `capture-video --stream` and encoded by `stream-encode`, and it is refused otherwise ([`capture-dosbox-automation.md` § 4.6](../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture)).

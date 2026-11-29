@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -76,8 +77,46 @@ def test_panels_lay_out_in_rows_and_the_last_row_is_padded() -> None:
     assert [grid[0, 0, 0], grid[0, 3, 0], grid[2, 0, 0], grid[2, 3, 0]] == [1, 2, 3, 0]
 
 
-def test_video_dir_needs_as_seen() -> None:
+def test_video_dir_needs_as_seen_or_held() -> None:
     with pytest.raises(SystemExit):
         composite_video.parse_args(["--out", "x.mp4", "--video-dir", "d"])
     args = composite_video.parse_args(["--out", "x.mp4", "--as-seen", "--video-dir", "d"])
     assert args.as_seen
+    held = composite_video.parse_args(["--out", "x.mp4", "--held", "--video-dir", "d"])
+    assert held.held
+
+
+def test_held_and_as_seen_are_exclusive() -> None:
+    with pytest.raises(SystemExit):
+        composite_video.parse_args(["--out", "x.mp4", "--as-seen", "--held"])
+
+
+def test_a_missing_ffmpeg_is_refused_before_building(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def built() -> None:
+        raise AssertionError("build_release ran without ffmpeg")
+
+    monkeypatch.setattr(composite_video.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(composite_video.parity_pipeline, "build_release", built)
+    assert composite_video.main(["--out", str(tmp_path / "x.mp4")]) == 1
+    assert "ffmpeg" in capsys.readouterr().err
+
+
+def test_held_without_a_stream_is_refused_before_building(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def built() -> None:
+        raise AssertionError("build_release ran without a stream")
+
+    monkeypatch.setattr(composite_video.shutil, "which", lambda _name: "ffmpeg")
+    monkeypatch.setattr(composite_video.dataroot, "data_root_flag", lambda _root: tmp_path)
+    monkeypatch.setattr(
+        composite_video, "as_seen_job", lambda _root, _film: SimpleNamespace(slug="ctry")
+    )
+    monkeypatch.setattr(composite_video.parity_pipeline, "build_release", built)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    argv = ["--out", str(tmp_path / "x.mp4"), "--held", "--video-dir", str(empty)]
+    assert composite_video.main(argv) == 1
+    assert "stream.json" in capsys.readouterr().err
