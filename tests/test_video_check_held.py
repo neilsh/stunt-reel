@@ -9,6 +9,7 @@ from __future__ import annotations
 import shutil
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 lazy from collections.abc import Iterator
 
 import numpy as np
@@ -161,6 +162,46 @@ def test_a_recording_without_a_stream_is_refused(tmp_path: Path) -> None:
     (tmp_path / "stream.json").write_text(document, encoding="utf-8")
     with pytest.raises(video_check.VideoCheckError, match=r"stream\.mkv"):
         video_check.read_stream_info(tmp_path)
+
+
+def test_a_stream_document_with_an_unreadable_key_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "stream.mkv").write_bytes(b"")
+    (tmp_path / "stream.json").write_text('{"first_frame": 0, "held": []}', encoding="utf-8")
+    with pytest.raises(video_check.VideoCheckError, match=r"stream\.json"):
+        video_check.read_stream_info(tmp_path)
+
+
+class _BrokenStream:
+    """A stream decoder that fails on its first picture."""
+
+    def __iter__(self) -> Iterator[np.ndarray]:
+        return self
+
+    def __next__(self) -> np.ndarray:
+        raise stream.StreamError("cannot decode the stream")
+
+    def close(self) -> None:
+        """The generator protocol's ``close`` that the real decoder has."""
+
+
+def test_iter_held_frames_turns_a_stream_decode_error_into_a_video_check_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "stream.mkv").write_bytes(b"")
+    (tmp_path / "stream.json").write_text(
+        '{"first_frame": 100, "frames": 1, "held": []}', encoding="utf-8"
+    )
+    avi = avi_frames(1, seed=13)
+    base = SimpleNamespace(palettes=palette())
+
+    def capture_frames(_directory: Path) -> Iterator[video_check.CaptureFrame]:
+        yield frame(0, FIRST, avi[0], 10)
+
+    monkeypatch.setattr(video_check, "iter_capture_frames", capture_frames)
+    monkeypatch.setattr(video_check, "load_video_capture", lambda _directory: base)
+    monkeypatch.setattr(stream, "decode_stream", lambda _path: _BrokenStream())
+    with pytest.raises(video_check.VideoCheckError, match="cannot decode the stream"):
+        list(video_check.iter_held_frames(tmp_path))
 
 
 def write_recording(directory: Path, data: list[np.ndarray], flags: list[int]) -> Path:

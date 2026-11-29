@@ -9,9 +9,10 @@ With ``--as-seen`` the capture panel is the film's full-rate video recording ins
 (``captures-video/<slug>``): every frame as the emulator recorded it, torn frames included, at the
 recording's own rate. Each render panel shows the film tick the frame's ``render_tick`` names.
 
-With ``--held`` the capture panel is the recording's ``stream.mkv`` pictures, and over a frame
-``stream.json`` lists as held it repeats the last finished picture, at the recording's own rate;
-the render panels follow that picture's ``render_tick``.
+With ``--held`` rows 0..191 of the capture panel are the stream's finished picture through the
+palette at the displayed frame; over a frame ``stream.json`` lists as held (or the stream lacks)
+it repeats the last finished picture, and before the first finished picture the AVI frame shows
+as recorded. The render panels follow that picture's ``render_tick``, at the recording's own rate.
 """
 
 from __future__ import annotations
@@ -276,8 +277,9 @@ def compose_full_rate(
 ) -> tuple[int, int]:
     """Write ``--out``: each frame beside the renders of the ticks it names.
 
-    With ``--held`` the capture panel is the stream's last finished picture, repeated over a frame
-    it does not finish. Returns the frames that repeat an earlier picture and the frames written.
+    With ``--held`` rows 0..191 of the capture panel are the stream's finished picture, repeated
+    over a frame it does not finish; before the first finished picture the AVI frame shows.
+    Returns the frames that repeat an earlier picture and the frames written.
     """
     looks = [view for view in args.views if view != "capture"]
     ticks = {frame.render_tick for frame in video_check.iter_capture_frames(video)}

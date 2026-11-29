@@ -120,3 +120,27 @@ def test_held_without_a_stream_is_refused_before_building(
     argv = ["--out", str(tmp_path / "x.mp4"), "--held", "--video-dir", str(empty)]
     assert composite_video.main(argv) == 1
     assert "stream.json" in capsys.readouterr().err
+
+
+def test_a_video_check_error_during_compose_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def failed(*_args: object, **_kwargs: object) -> tuple[int, int]:
+        raise composite_video.video_check.VideoCheckError("compose failed")
+
+    monkeypatch.setattr(composite_video.shutil, "which", lambda _name: "ffmpeg")
+    monkeypatch.setattr(composite_video.dataroot, "data_root_flag", lambda _root: tmp_path)
+    monkeypatch.setattr(
+        composite_video, "as_seen_job", lambda _root, _film: SimpleNamespace(slug="ctry")
+    )
+    monkeypatch.setattr(composite_video.parity_pipeline, "build_release", lambda: None)
+    monkeypatch.setattr(composite_video, "compose_full_rate", failed)
+    video = tmp_path / "video"
+    video.mkdir()
+    (video / "stream.json").write_text(
+        '{"first_frame": 0, "frames": 1, "held": []}', encoding="utf-8"
+    )
+    (video / "stream.mkv").write_bytes(b"")
+    argv = ["--out", str(tmp_path / "x.mp4"), "--held", "--video-dir", str(video)]
+    assert composite_video.main(argv) == 1
+    assert "compose failed" in capsys.readouterr().err
