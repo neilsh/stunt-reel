@@ -7,6 +7,7 @@ searches the video around ``emu_frame - capture_start_frame - 1`` for the frame 
 :func:`whole_check` tests whether the stream's per-frame ``A000`` flag predicts that an AVI frame is
 one whole composed picture. The AVI is decoded by ``ffmpeg``, whose ZMBV decoder matched the
 recorder byte for byte (``capture-dosbox-automation.md`` § 4.6).
+:func:`iter_held_frames` shows the stream's last finished picture over frames ``stream.json`` holds.
 """
 
 from __future__ import annotations
@@ -17,8 +18,8 @@ import shutil
 import statistics
 import subprocess
 from collections import Counter
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -40,7 +41,7 @@ from stunt_reel.parity_artifacts import (
 from stunt_reel.tac import stream as tac_stream
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
+    from collections.abc import Generator, Iterable, Iterator, Sequence
     from pathlib import Path
 
     from stunt_reel.parity_artifacts import PaletteLog
@@ -89,6 +90,9 @@ class CaptureFrame:
     film_tick: int
     #: The film tick the frame's picture is paired with (``derived.json``, ADR 0057).
     render_tick: int
+    #: True when the picture is an earlier frame's, shown again over a frame not known to be whole
+    #: (--held).
+    repeated: bool = False
 
 
 def iter_capture_frames(directory: Path) -> Generator[CaptureFrame]:
@@ -330,6 +334,115 @@ def held_frames(directory: Path) -> frozenset[int]:
         return frozenset(int(frame) for frame in document["held"])
     except (KeyError, TypeError, ValueError) as error:
         raise VideoCheckError(f"{directory / tac_stream.JSON_NAME}: held: {error}") from error
+
+
+def read_stream_info(directory: Path) -> tuple[int, int, frozenset[int]]:
+    """The ``first_frame``, ``frames`` and ``held`` of *directory*'s ``stream.json``, undecoded.
+
+    Raises VideoCheckError when ``stream.json`` or ``stream.mkv`` is missing, or a key is
+    unreadable.
+    """
+    document = read_stream_document(directory)
+    if document is None:
+        raise VideoCheckError(
+            f"{directory}: no {tac_stream.JSON_NAME} (encode the log with stream-encode)"
+        )
+    if not (directory / tac_stream.MKV_NAME).is_file():
+        raise VideoCheckError(
+            f"{directory}: no {tac_stream.MKV_NAME} (encode the log with stream-encode)"
+        )
+    try:
+        first = int(document["first_frame"])
+        frames = int(document["frames"])
+        held = frozenset(int(frame) for frame in document["held"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise VideoCheckError(f"{directory / tac_stream.JSON_NAME}: {error}") from error
+    return first, frames, held
+
+
+#: Rows of an AVI frame a stream picture replaces, from the top.
+PICTURE_ROWS = tac_stream.HEIGHT
+
+
+def hold_finished(
+    frames: Iterable[CaptureFrame],
+    pictures: Iterator[np.ndarray],
+    first_frame: int,
+    count: int,
+    held: frozenset[int],
+    palettes: PaletteLog,
+) -> Generator[CaptureFrame]:
+    """Each frame with the stream's last finished picture over a frame it does not finish.
+
+    The stream holds the emulated frames ``first_frame .. first_frame + count - 1``; one that
+    *held* names is not finished, and a frame outside that range is not finished either. A
+    finished frame shows its own stream picture over rows ``0..191`` through the working palette at
+    that frame; any other shows the last finished picture through the working palette at the frame
+    it is displayed on, with that picture's ``render_tick``. Before the first finished picture the
+    AVI frame is shown as recorded. Pictures are decoded lazily, one per stream frame reached.
+
+    Raises VideoCheckError on an ``emu_frame`` that goes backwards, an AVI that is not 320 wide or
+    is under 192 rows high, and a stream that ends before a frame it holds.
+    """
+    last: tuple[np.ndarray, int] | None = None
+    decoded = -1
+    current: np.ndarray | None = None
+    previous: int | None = None
+    for frame in frames:
+        if previous is not None and frame.emu_frame < previous:
+            raise VideoCheckError(
+                f"the capture's frames go backwards: {frame.emu_frame} follows {previous}"
+            )
+        previous = frame.emu_frame
+        height, width = frame.rgb.shape[:2]
+        if width != tac_stream.WIDTH or height < tac_stream.HEIGHT:
+            raise VideoCheckError(
+                f"the capture's frames are {width}x{height}; --held needs {tac_stream.WIDTH} "
+                f"pixels wide and at least {tac_stream.HEIGHT} rows high"
+            )
+        picture: np.ndarray | None = None
+        if first_frame <= frame.emu_frame < first_frame + count:
+            wanted = frame.emu_frame - first_frame
+            while decoded < wanted:
+                try:
+                    current = next(pictures)
+                except StopIteration:
+                    raise VideoCheckError(
+                        f"the stream ends before the picture of frame {frame.emu_frame}"
+                    ) from None
+                decoded += 1
+            picture = current
+        finished = picture is not None and frame.emu_frame not in held
+        if picture is not None and finished:
+            last = (picture, frame.render_tick)
+        if last is None:
+            yield frame
+            continue
+        shown, render_tick = last
+        rgb = frame.rgb.copy()
+        rgb[:PICTURE_ROWS] = working_palette(palettes, frame.emu_frame)[shown]
+        yield replace(frame, rgb=rgb, render_tick=render_tick, repeated=not finished)
+
+
+def iter_held_frames(directory: Path) -> Generator[CaptureFrame]:
+    """Every frame of *directory* with the stream's last finished picture over a held one.
+
+    Reads ``stream.json`` and ``stream.mkv`` beside the capture. Raises VideoCheckError when
+    either is missing, unreadable, or ends before a frame it holds.
+    """
+    first, count, held = read_stream_info(directory)
+    capture = load_video_capture(directory)
+    frames = iter_capture_frames(directory)
+    pictures = cast(
+        "Generator[np.ndarray]", tac_stream.decode_stream(directory / tac_stream.MKV_NAME)
+    )
+    try:
+        yield from hold_finished(frames, pictures, first, count, held, capture.palettes)
+    except tac_stream.StreamError as error:
+        raise VideoCheckError(str(error)) from error
+    finally:
+        frames.close()
+        pictures.close()
 
 
 def load_stream(directory: Path) -> StreamRun:
