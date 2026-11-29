@@ -409,6 +409,84 @@ def test_a_link_in_inline_code_is_not_a_link(tmp_path: Path) -> None:
     assert result.passed, result.errors
 
 
+def _fixture_repo(tmp_path: Path) -> Path:
+    """A checkout holding the fixtures and the three format docs the consistency pass reads."""
+    repo = tmp_path / "repo"
+    fixtures_dir = repo / "tests" / "fixtures"
+    fixtures_dir.mkdir(parents=True)
+    for name in (
+        "synthetic_minimal.res",
+        "synthetic_minimal.flm",
+        "synthetic_minimal.sod",
+        "oracle_intro_trajectory.json",
+    ):
+        shutil.copy2(REPO_ROOT / "tests" / "fixtures" / name, fixtures_dir / name)
+    (fixtures_dir / "README.md").write_text(
+        "synthetic_minimal.res\nsynthetic_minimal.flm\nsynthetic_minimal.sod\n",
+        encoding="utf-8",
+    )
+    docs = repo / "research" / "formats"
+    docs.mkdir(parents=True)
+    for name in ("res.md", "flm.md", "sod.md"):
+        shutil.copy2(REPO_ROOT / "research" / "formats" / name, docs / name)
+    return repo
+
+
+def test_a_missing_format_doc_is_one_error_not_an_abort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A doc that cannot be read fails its fixture section and lets the others report."""
+    repo = _fixture_repo(tmp_path)
+    (repo / "research" / "formats" / "res.md").unlink()
+    monkeypatch.setattr(fixtures, "_validate_res_with_kaitai", lambda *_args: ([], []))
+    monkeypatch.setattr(fixtures, "_validate_flm_with_kaitai", lambda *_args: ([], []))
+
+    result = fixtures.verify_synthetic_fixtures_consistency(repo)
+
+    assert not result.passed
+    assert any("res.md" in error for error in result.errors), result.errors
+
+
+def test_a_short_fixture_is_not_parsed_after_its_size_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fixture of the wrong size stops at the size check instead of raising from its parser."""
+    repo = _fixture_repo(tmp_path)
+    (repo / "tests" / "fixtures" / "synthetic_minimal.flm").write_bytes(b"FIL")
+    parsed: list[str] = []
+
+    def record_flm(*_args: object) -> tuple[list[str], list[str]]:
+        parsed.append("flm")
+        return [], []
+
+    monkeypatch.setattr(fixtures, "_validate_res_with_kaitai", lambda *_args: ([], []))
+    monkeypatch.setattr(fixtures, "_validate_flm_with_kaitai", record_flm)
+
+    result = fixtures.verify_synthetic_fixtures_consistency(repo)
+
+    assert not result.passed
+    assert any("synthetic_minimal.flm size mismatch" in error for error in result.errors)
+    assert parsed == []
+
+
+def test_a_raising_verification_is_a_failed_result_not_an_abort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each suite runs even when an earlier one raises, so all seven results still print."""
+
+    def boom(_root: Path) -> verify_formats_docs.VerificationResult:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(runner, "verify_file_presence", boom)
+
+    all_passed, results = runner.run_all_verifications(tmp_path)
+
+    assert not all_passed
+    assert len(results) == 7
+    assert not results[0].passed
+    assert any("boom" in error for error in results[0].errors), results[0].errors
+
+
 @pytest.mark.xdist_group(CATALOG_GROUP)
 def test_formats_catalog_synthetic_fixture_consistency(
     synthetic_fixture_result: verify_formats_docs.VerificationResult,

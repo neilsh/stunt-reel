@@ -172,6 +172,16 @@ def _validate_flm_with_kaitai(repo_root: Path, flm_bytes: bytes) -> tuple[list[s
     return errors, details
 
 
+def _read_doc(repo_root: Path, name: str, errors: list[str]) -> str | None:
+    """The doc at ``research/formats/<name>``, or ``None`` after recording why it cannot be read."""
+    path = repo_root / "research" / "formats" / name
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        errors.append(f"{name} cannot be read: {exc}")
+        return None
+
+
 def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult:
     """Validate documented offsets, signatures, and opcodes against synthetic fixtures in tests/fixtures/."""
     errors: list[str] = []
@@ -188,17 +198,20 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
             errors.append(
                 f"synthetic_minimal.res size mismatch: expected 77 bytes, got {len(res_bytes)}"
             )
+        else:
+            # Verify documentation in research/formats/res.md
+            res_doc = _read_doc(repo_root, "res.md", errors)
+            if res_doc is not None:
+                if 'b"RS"' not in res_doc and "0x52, 0x53" not in res_doc:
+                    errors.append("res.md does not document RS magic signature (0x52, 0x53)")
+                if "synthetic_minimal.res" not in res_doc:
+                    errors.append(
+                        "res.md does not cite tests/fixtures/synthetic_minimal.res in section 1"
+                    )
 
-        # Verify documentation in research/formats/res.md
-        res_doc = (repo_root / "research" / "formats" / "res.md").read_text(encoding="utf-8")
-        if 'b"RS"' not in res_doc and "0x52, 0x53" not in res_doc:
-            errors.append("res.md does not document RS magic signature (0x52, 0x53)")
-        if "synthetic_minimal.res" not in res_doc:
-            errors.append("res.md does not cite tests/fixtures/synthetic_minimal.res in section 1")
-
-        res_errors, res_details = _validate_res_with_kaitai(repo_root, res_bytes)
-        errors.extend(res_errors)
-        details.extend(res_details)
+            res_errors, res_details = _validate_res_with_kaitai(repo_root, res_bytes)
+            errors.extend(res_errors)
+            details.extend(res_details)
 
     # 2. synthetic_minimal.flm
     flm_path = fixtures_dir / "synthetic_minimal.flm"
@@ -210,49 +223,55 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
             errors.append(
                 f"synthetic_minimal.flm size mismatch: expected 17 bytes, got {len(flm_bytes)}"
             )
-        if flm_bytes[:4] != b"FILM":
-            errors.append(
-                f"synthetic_minimal.flm magic signature mismatch: expected b'FILM', got {flm_bytes[:4]!r}"
+        else:
+            if flm_bytes[:4] != b"FILM":
+                errors.append(
+                    f"synthetic_minimal.flm magic signature mismatch: expected b'FILM', got {flm_bytes[:4]!r}"
+                )
+
+            # Slice 0 header at 0x0004: prev_slice_len 0x0000, tick_duration 0x01.
+            if struct.unpack_from("<H", flm_bytes, 4)[0] != 0 or flm_bytes[6] != 1:
+                errors.append(
+                    "synthetic_minimal.flm slice 0 header mismatch: expected prev_slice_len 0, "
+                    f"tick_duration 1, got prev_slice_len "
+                    f"{struct.unpack_from('<H', flm_bytes, 4)[0]}, tick_duration {flm_bytes[6]}"
+                )
+
+            slice_0_bytecode = list(flm_bytes[7:13])
+            if slice_0_bytecode != [0x80, 0x90, 0x98, 0x90, 0x98, 0xFF]:
+                errors.append(
+                    f"synthetic_minimal.flm slice 0 bytecode mismatch: {slice_0_bytecode}"
+                )
+
+            # Slice 1 header at 0x000D: 9-byte back-pointer to slice 0.
+            if struct.unpack_from("<H", flm_bytes, 13)[0] != 9 or flm_bytes[15] != 1:
+                errors.append(
+                    "synthetic_minimal.flm slice 1 header mismatch: expected prev_slice_len 9, "
+                    f"tick_duration 1, got prev_slice_len "
+                    f"{struct.unpack_from('<H', flm_bytes, 13)[0]}, tick_duration {flm_bytes[15]}"
+                )
+            if flm_bytes[16] != 0xFF:
+                errors.append(
+                    f"synthetic_minimal.flm slice 1 terminator mismatch: expected 0xFF, got {flm_bytes[16]:#04x}"
+                )
+
+            # Verify documentation in research/formats/flm.md
+            flm_doc = _read_doc(repo_root, "flm.md", errors)
+            if flm_doc is not None:
+                if 'b"FILM"' not in flm_doc and "FILM" not in flm_doc:
+                    errors.append("flm.md does not document FILM magic signature")
+                if "synthetic_minimal.flm" not in flm_doc:
+                    errors.append(
+                        "flm.md does not cite tests/fixtures/synthetic_minimal.flm in section 1"
+                    )
+
+            details.append(
+                f"synthetic_minimal.flm validated against flm.md ({len(flm_bytes)} bytes, 2 slices)"
             )
 
-        # Slice 0 header at 0x0004: prev_slice_len 0x0000, tick_duration 0x01.
-        if struct.unpack_from("<H", flm_bytes, 4)[0] != 0 or flm_bytes[6] != 1:
-            errors.append(
-                "synthetic_minimal.flm slice 0 header mismatch: expected prev_slice_len 0, "
-                f"tick_duration 1, got prev_slice_len "
-                f"{struct.unpack_from('<H', flm_bytes, 4)[0]}, tick_duration {flm_bytes[6]}"
-            )
-
-        slice_0_bytecode = list(flm_bytes[7:13])
-        if slice_0_bytecode != [0x80, 0x90, 0x98, 0x90, 0x98, 0xFF]:
-            errors.append(f"synthetic_minimal.flm slice 0 bytecode mismatch: {slice_0_bytecode}")
-
-        # Slice 1 header at 0x000D: 9-byte back-pointer to slice 0.
-        if struct.unpack_from("<H", flm_bytes, 13)[0] != 9 or flm_bytes[15] != 1:
-            errors.append(
-                "synthetic_minimal.flm slice 1 header mismatch: expected prev_slice_len 9, "
-                f"tick_duration 1, got prev_slice_len "
-                f"{struct.unpack_from('<H', flm_bytes, 13)[0]}, tick_duration {flm_bytes[15]}"
-            )
-        if flm_bytes[16] != 0xFF:
-            errors.append(
-                f"synthetic_minimal.flm slice 1 terminator mismatch: expected 0xFF, got {flm_bytes[16]:#04x}"
-            )
-
-        # Verify documentation in research/formats/flm.md
-        flm_doc = (repo_root / "research" / "formats" / "flm.md").read_text(encoding="utf-8")
-        if 'b"FILM"' not in flm_doc and "FILM" not in flm_doc:
-            errors.append("flm.md does not document FILM magic signature")
-        if "synthetic_minimal.flm" not in flm_doc:
-            errors.append("flm.md does not cite tests/fixtures/synthetic_minimal.flm in section 1")
-
-        details.append(
-            f"synthetic_minimal.flm validated against flm.md ({len(flm_bytes)} bytes, 2 slices)"
-        )
-
-        flm_errors, flm_details = _validate_flm_with_kaitai(repo_root, flm_bytes)
-        errors.extend(flm_errors)
-        details.extend(flm_details)
+            flm_errors, flm_details = _validate_flm_with_kaitai(repo_root, flm_bytes)
+            errors.extend(flm_errors)
+            details.extend(flm_details)
 
     # 3. synthetic_minimal.sod
     sod_path = fixtures_dir / "synthetic_minimal.sod"
@@ -264,35 +283,40 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
             errors.append(
                 f"synthetic_minimal.sod size mismatch: expected 76 bytes, got {len(sod_bytes)}"
             )
+        else:
+            op_id = struct.unpack_from("<H", sod_bytes, 0)[0]
+            if op_id != 0x000C:
+                errors.append(
+                    f"synthetic_minimal.sod OP_ID mismatch: expected 0x000C, got 0x{op_id:04X}"
+                )
 
-        op_id = struct.unpack_from("<H", sod_bytes, 0)[0]
-        if op_id != 0x000C:
-            errors.append(
-                f"synthetic_minimal.sod OP_ID mismatch: expected 0x000C, got 0x{op_id:04X}"
+            bounding_size = struct.unpack_from("<H", sod_bytes, 2)[0]
+            scale = struct.unpack_from("<H", sod_bytes, 6)[0]
+            if bounding_size != 100 or scale != 1:
+                errors.append(
+                    f"synthetic_minimal.sod header fields mismatch: bounding_size={bounding_size}, scale={scale}"
+                )
+
+            # Check OP_VECTORS (0x0075) opcode at offset 10
+            op_vectors = struct.unpack_from("<H", sod_bytes, 10)[0]
+            if op_vectors != 0x0075:
+                errors.append(
+                    f"synthetic_minimal.sod OP_VECTORS opcode mismatch: 0x{op_vectors:04X}"
+                )
+
+            # Verify documentation in research/formats/sod.md
+            sod_doc = _read_doc(repo_root, "sod.md", errors)
+            if sod_doc is not None:
+                if "0x000C" not in sod_doc and "0x000c" not in sod_doc:
+                    errors.append("sod.md does not document OP_ID 0x000C header")
+                if "synthetic_minimal.sod" not in sod_doc:
+                    errors.append(
+                        "sod.md does not cite tests/fixtures/synthetic_minimal.sod in section 1"
+                    )
+
+            details.append(
+                f"synthetic_minimal.sod validated against sod.md ({len(sod_bytes)} bytes, OP_ID 0x000C)"
             )
-
-        bounding_size = struct.unpack_from("<H", sod_bytes, 2)[0]
-        scale = struct.unpack_from("<H", sod_bytes, 6)[0]
-        if bounding_size != 100 or scale != 1:
-            errors.append(
-                f"synthetic_minimal.sod header fields mismatch: bounding_size={bounding_size}, scale={scale}"
-            )
-
-        # Check OP_VECTORS (0x0075) opcode at offset 10
-        op_vectors = struct.unpack_from("<H", sod_bytes, 10)[0]
-        if op_vectors != 0x0075:
-            errors.append(f"synthetic_minimal.sod OP_VECTORS opcode mismatch: 0x{op_vectors:04X}")
-
-        # Verify documentation in research/formats/sod.md
-        sod_doc = (repo_root / "research" / "formats" / "sod.md").read_text(encoding="utf-8")
-        if "0x000C" not in sod_doc and "0x000c" not in sod_doc:
-            errors.append("sod.md does not document OP_ID 0x000C header")
-        if "synthetic_minimal.sod" not in sod_doc:
-            errors.append("sod.md does not cite tests/fixtures/synthetic_minimal.sod in section 1")
-
-        details.append(
-            f"synthetic_minimal.sod validated against sod.md ({len(sod_bytes)} bytes, OP_ID 0x000C)"
-        )
 
     # 4. oracle_intro_trajectory.json
     traj_path = fixtures_dir / "oracle_intro_trajectory.json"
