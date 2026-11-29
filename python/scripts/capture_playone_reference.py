@@ -107,6 +107,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("--max-frames must be at least 1")
     if args.archive is not None and args.out is None:
         parser.error("--archive needs --out: a stored capture plays the film's own archive")
+    if args.replace and args.out is not None:
+        parser.error("--replace cannot be combined with --out: --out replaces nothing")
     if args.out is None and (
         args.max_frames != DEFAULT_MAX_FRAMES or args.stride != FILM_STRIDE_TICKS
     ):

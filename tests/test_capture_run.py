@@ -270,6 +270,7 @@ def test_a_replaced_capture_fails_the_pin_of_the_one_it_replaced(
         pass
     assert "--out" in str(raised.value)
     assert "captured_on" in str(raised.value)
+    assert "checkout" in str(raised.value)
     assert "mise run capture-digest -- --dir" in str(raised.value)
 
 
@@ -300,6 +301,75 @@ def test_a_default_run_refuses_to_replace_the_pinned_capture(
     replaced = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
     assert _run(FRAMES, staged_repo, monkeypatch, replaced, "--replace") == 0
     assert references.capture_digest(store) != pinned
+
+
+def test_a_store_digest_that_differs_from_the_pin_is_replaced_without_replace(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+) -> None:
+    """A row pinning something else does not guard the capture that is stored (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    held = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched", sha256="b" * 64)
+    replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+
+    assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+
+    assert replacement.launches > 0
+    assert references.capture_digest(store) != held
+
+
+def test_out_writes_beside_the_pinned_capture_and_leaves_the_store_alone(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+    tmp_path: Path,
+) -> None:
+    """The refusal protects the store, so --out may capture while the store is pinned (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    pinned = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched", sha256=pinned)
+    out = tmp_path / "out"
+    emulator = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+
+    assert _run(FRAMES, staged_repo, monkeypatch, emulator, out=out) == 0
+
+    assert emulator.launches > 0
+    assert (out / "meta.json").is_file()
+    assert references.capture_digest(store) == pinned
+
+
+def test_a_row_without_a_sha256_lets_a_default_run_replace_the_store(
+    staged_repo: StagedRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    rows: Path,
+) -> None:
+    """A row that names builds only pins no capture, so there is nothing to refuse (#1250)."""
+    assert _run(FRAMES, staged_repo, monkeypatch, Emulator(FRAMES)) == 0
+    store = _store("frames")
+    held = references.capture_digest(store)
+    _row(rows, playone_build="unpatched", makeone_build="unpatched")
+    replacement = Emulator(FRAMES, FakeFilm(moving_frames=300).handler)
+
+    assert _run(FRAMES, staged_repo, monkeypatch, replacement) == 0
+
+    assert replacement.launches > 0
+    assert references.capture_digest(store) != held
+
+
+def test_replace_with_out_is_refused(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """--out replaces nothing, so asking it to replace too is a contradiction."""
+    module = load_script(FRAMES)
+    monkeypatch.setattr(sys, "argv", [f"{FRAMES}.py", "--replace", "--out", str(tmp_path / "out")])
+    with pytest.raises(SystemExit) as stopped:
+        module.parse_args()
+    assert stopped.value.code == 2
+    assert "--replace cannot be combined with --out" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("pins_the_stored", [True, False])
