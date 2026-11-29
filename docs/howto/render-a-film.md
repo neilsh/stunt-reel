@@ -40,10 +40,10 @@ Both are applied to every modern fragment, the sky included, in `modern_finish` 
 `--detail` gives the ground a grain: a brightness multiplier on the lit base, applied before the fog mix, so distance fades it.
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props, and scales by the base colour's greenness (`smoothstep(0.04, 0.12, g - max(r, b))`) and by one minus the fog mix, so grass and fields get it and grey slopes, runways, roads and fogged ground stay clean.
 The grain is two octaves of hashed value noise over the world's x and z, cells of 2 m and 9 m, up to 5% of the colour times `ModernUniform::DETAIL_SCALE` (2.0, so up to 10%); each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
-It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position, which the Mode 13h pixel snapping moves off that point; so the grain stays fixed to the terrain as the camera moves, and the same ground point has the same grain from two camera positions.
+It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position, which the Mode 13h pixel snapping moves off that point; so the grain pattern stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from 65 m and 85 m along one view ray agree within 1.5%.
 It is static: the uniform carries no time.
 The sky, actors and the planes are unchanged, and with it off the page is byte-identical to one rendered without the flag.
-Ocean ripples and sparkle and facade bands were tried and dropped (#1191); the ocean's fog is [#1362](https://github.com/neilsh/stunt-reel/issues/1362).
+`--detail` adds nothing to the ocean or to walls; the modern ocean's fog is [#1362](https://github.com/neilsh/stunt-reel/issues/1362).
 It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
 
 ## See what each pixel is

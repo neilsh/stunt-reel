@@ -1122,7 +1122,7 @@ fn grain_at_centre(scene: &FilmScene) -> Option<f64> {
 }
 
 #[test]
-fn the_grain_at_a_ground_point_is_the_same_from_two_camera_positions() {
+fn the_grain_at_a_ground_point_matches_from_two_camera_positions() {
     common::gpu_test(|| {
         let index = green_index();
         let mut strongest: f64 = 0.0;
@@ -1229,6 +1229,10 @@ fn with_the_grain_off_the_page_is_unchanged() {
             explicit.rgba(),
             "detail: false changes the page"
         );
+        let Some(grained) = shoot_scene(&scene, Look::Modern, DETAIL) else {
+            return;
+        };
+        assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
         assert_eq!(
             finished.rgba(),
             finished_default.rgba(),

@@ -8,9 +8,9 @@ outcome: "`stuntreel --look modern --detail` gives the ground a grain: up to 10%
 # Give the modern look procedural surface detail
 
 [#1191](https://github.com/neilsh/stunt-reel/issues/1191) asks for procedural surface detail on the modern look; the plan is the issue's `## Tentative plan` comment, approved as written on 2026-11-28.
-Step 1 is the draft detail behind `--detail` and the comparison pictures the owner signs off on.
+Step 1 is the draft detail behind `--detail` and the comparison pictures the owner signs off on: the sheets it was signed off from, since replaced by the pictures below, are [CTRY ticks 300, 700, 1100](https://github.com/neilsh/stunt-reel/blob/91343cabb61dbcab1f54dafbfc91fa5b7e50bc47/work/2026-11/1191_modern-detail/images/ctry-300-700-1100-detail-comparison.png) and [LOCATION ticks 6500, 5250, 1400 and LAND tick 0](https://github.com/neilsh/stunt-reel/blob/91343cabb61dbcab1f54dafbfc91fa5b7e50bc47/work/2026-11/1191_modern-detail/images/location-land-6500-5250-1400-0-detail-comparison.png), at commit `91343ca`.
 Step 1 was signed off on 2026-11-29 (grain at the double default, world-anchored; details 2 and 3 dropped).
-Steps 2 to 4 followed in the same pull request: the amplitude fixed at `ModernUniform::DETAIL_SCALE` with the temporary `STUNT_DETAIL_DRAFT` read removed; the GPU tests in `tests/gpu/modern.rs` (planes kept, off is off, the grain changes only the ground and not its mean brightness, the same ground point has the same grain from two camera positions) and the `--detail` cases in `config/tests.rs`; and the `--detail` paragraph of [Render a film](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged).
+Steps 2 to 4 followed in the same pull request: the amplitude fixed at `ModernUniform::DETAIL_SCALE` with the temporary `STUNT_DETAIL_DRAFT` read removed; the GPU tests in `tests/gpu/modern.rs` (planes kept, off is off, the grain changes only the ground and not its mean brightness, the same ground point seen from 65 m and 85 m along one view ray has grain within 1.5%) and the `--detail` cases in `config/tests.rs`; and the `--detail` paragraph of [Render a film](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged).
 
 ## Decisions
 
@@ -43,14 +43,14 @@ f32 precision was not the cause and is unchanged: the point is eye-relative unti
 [`images/land-0-200-detail-swimming-grain-df039dd.mp4`](images/land-0-200-detail-swimming-grain-df039dd.mp4) keeps the bug: `LAND.FLM` ticks 0 to 200, `--look modern --detail`, 480x300 on lavapipe, rendered from the tree of commit `df039dd` (the grain keyed on the interpolated vertex position), where the grain swims over the ground.
 [`images/land-0-200-detail-anchored-grain.mp4`](images/land-0-200-detail-anchored-grain.mp4) is the same clip after the fix, the grain fixed to the ground.
 
-Verification: the GPU test `the_grain_at_a_ground_point_is_the_same_from_two_camera_positions` (`tests/gpu/modern.rs`) moves a camera 20 m along its own viewing ray over a flat green terrain quad, so the ground under the page's centre is the same world point from both positions, and requires the grain (`--detail` on over off, the middle 5x5 pixels) to agree within 1.5% for five view directions.
+Verification: the GPU test `the_grain_at_a_ground_point_matches_from_two_camera_positions` (`tests/gpu/modern.rs`) moves a camera 20 m along its own viewing ray over a flat green terrain quad, so the ground under the page's centre is the same world point from both positions, and requires the grain (`--detail` on over off, the middle 5x5 pixels) to agree within 1.5% for five view directions.
 It failed before the fix (at the straight-ahead direction the grain was 0.9925 from 85 m and 1.0148 from 65 m) and passes after.
 
 ## Pictures
 
-[`images/ctry-land-300-700-1100-0-detail-default.png`](images/ctry-land-300-700-1100-0-detail-default.png) is `CTRY.FLM` ticks 300, 700 and 1100 and `LAND.FLM` tick 0, each `--look modern` (left) and `--look modern --detail` (right) at the new default amplitude, rendered with `-o --software-only` on lavapipe at 640x400 from the tree of the commit that adds the file.
+[`images/ctry-land-300-700-1100-0-detail-default.png`](images/ctry-land-300-700-1100-0-detail-default.png) is `CTRY.FLM` ticks 300, 700 and 1100 and `LAND.FLM` tick 0, each `--look modern` (left) and `--look modern --detail` (right) at the new default amplitude, rendered with `-o --software-only` on lavapipe at 640x400 from the tree of commit `0ade1e8`.
 The grain shows on the grass, is weaker on the dark ground of CTRY tick 1100, and fades out toward the horizon.
 
 The shimmer check is a moving clip of `LAND.FLM` ticks 0 to 200 (121 frames, 480x300, lavapipe), `--look modern` and `--look modern --detail`, rerendered after the anchoring fix.
-The two committed clips under the swimming section are the same ticks with `--detail`; [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images) must allow committed video first (#1365).
+The two committed clips under the swimming section are the same ticks with `--detail`; [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images) are committed under NOTICE.md's video rule (#1365).
 The `--look modern` clip without the detail is only in the data root's `scratch/1191-land-clip/` as `land-0-200-modern.mp4`.

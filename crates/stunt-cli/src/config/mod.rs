@@ -363,9 +363,7 @@ impl CliConfig {
             ("--detail", detail),
         ] {
             if on && look != LookArg::Modern {
-                return Err(format!(
-                    "{flag} finishes the modern look's colours; add --look modern"
-                ));
+                return Err(format!("{flag} needs the modern look; add --look modern"));
             }
         }
 
