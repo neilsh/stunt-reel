@@ -90,8 +90,8 @@ impl Drawable<'_> {
 struct StreamedWorld {
     /// Its planned nodes and slices, which the walk culls; no device buffer holds them.
     model: GpuModel,
-    /// The mesh the stream copies slices from, kept here because the CLI frees the scene's
-    /// copy once the renderer is open.
+    /// The mesh the stream copies slices from and the table of props kept out of it, kept
+    /// here because the CLI frees the scene's copy once the renderer is open.
     source: StreamSource,
     stream: WorldStream,
     buffers: StreamBuffers,
@@ -590,17 +590,10 @@ impl SceneRenderer {
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let world = scene.world().map(|w| {
-            let (model, edges) =
-                GpuModel::plan_outlined(&w.ir, outlines_in_world, &placements.marks());
+            let (model, source) = plan_stream(w, &placements.marks());
             StreamedWorld {
                 model,
-                source: StreamSource::new(
-                    w.ir.vertices.clone(),
-                    w.ir.indices.clone(),
-                    edges,
-                    w.prop_runs.clone(),
-                    w.ir.rank_spheres.clone(),
-                ),
+                source,
                 stream: WorldStream::default(),
                 buffers: StreamBuffers::default(),
                 reported: false,
@@ -1338,6 +1331,25 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
     ir
 }
 
+/// `world` planned for the stream, its slices cut only at `marks`, and the source the stream
+/// copies from, owned.
+fn plan_stream(world: &World, marks: &[u32]) -> (GpuModel, StreamSource) {
+    let (model, edges, unbaked_slices) =
+        GpuModel::plan_outlined(&world.ir, &world.unbaked, outlines_in_world, marks);
+    let source = StreamSource {
+        unbaked: world.unbaked.clone(),
+        unbaked_slices,
+        ..StreamSource::new(
+            world.ir.vertices.clone(),
+            world.ir.indices.clone(),
+            edges,
+            world.prop_runs.clone(),
+            world.ir.rank_spheres.clone(),
+        )
+    };
+    (model, source)
+}
+
 /// Whether a world triangle with the corner `vertex` is outlined: a prop's filled polygon
 /// ([`crate::outline::outlines`]), not terrain or ocean. Outlining terrain and ocean as well
 /// scored lower on `LAND` and `BALLOON` (`work/2026-11/430_world-mesh-slivers/journal.md`).
@@ -1560,5 +1572,162 @@ mod tests {
             (normal - Vec3::Z).length() < 1e-5,
             "the square faces the eye"
         );
+    }
+
+    /// A world built as the renderer's scenes are, its gated prop kept out of the mesh, plans
+    /// and streams bit for bit as the world built from the same inputs with every prop baked:
+    /// the shared mesh keeps each shape-local zero's sign, which the placement's x of -0.0
+    /// keeps apart.
+    #[test]
+    fn the_default_build_streams_bit_for_bit_as_the_baked_build() {
+        use super::{World, WorldPlacements, plan_stream};
+        use crate::mesh::GpuMeshSlice;
+        use crate::world_stream::WorldStream;
+        use std::collections::HashMap;
+        use stunt_core::contracts::SCENERY_PROP;
+        use stunt_core::sod::ShadeLight;
+        use stunt_core::world::{Bake, WorldInputs, build_world, build_world_as};
+
+        const SHAPE: u16 = 0x0105;
+        let vertex = |position| SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: SCENERY_PROP,
+            decal_tie: 0,
+            list_rank: 0,
+        };
+        let mut shape = SodModelIr::new("PROP");
+        shape.vertices = vec![
+            vertex([-0.0, 1.0, 0.0]),
+            vertex([1.0, 1.0, 0.0]),
+            vertex([0.0, 2.0, 1.0]),
+            vertex([-0.0, 2.0, 1.0]),
+        ];
+        shape.indices = vec![0, 1, 2, 0, 2, 3];
+        shape.allocate_node(
+            "PROP",
+            None,
+            Mat4::IDENTITY.to_cols_array(),
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 4,
+                index_offset: 0,
+                index_count: 6,
+                is_decal: false,
+            },
+        );
+        let shapes = HashMap::from([(SHAPE, shape)]);
+        // Word 1: SP_POS raw (0, -20, 30), so the prop stands at x = -0.0, 20 m up.
+        // Word 6: SP_1NODE (stand-in 0x0999, ext 10, splitdist 105), its subtree -> word 11.
+        // Word 11: SP_LEAF of the shape.
+        let words = [
+            0,
+            0,
+            0,
+            -20,
+            30,
+            12,
+            2,
+            0x0999,
+            10,
+            105,
+            22,
+            10,
+            i32::from(SHAPE),
+        ];
+        let scenery: Vec<u8> = words.iter().flat_map(|w: &i32| w.to_le_bytes()).collect();
+        // Beside the prop and 3 km off, across the node's split distance.
+        let eyes = [[0.0, -20.0, 40.0], [0.0, -20.0, 3000.0]];
+        let inputs = WorldInputs {
+            anchors: &[],
+            map: None,
+            scenery: Some(&scenery),
+            view_eyes: &eyes,
+            max_zoom: 1.0,
+            max_lod_shift: 1,
+            min_corner_depth: 0.804,
+            anchored_shapes: &HashMap::new(),
+            light: ShadeLight::default(),
+        };
+        let shared = build_world(&inputs, &shapes).expect("world");
+        let baked = build_world_as(&inputs, &shapes, Bake::All).expect("world");
+        assert!(
+            !shared.unbaked.nodes.is_empty(),
+            "the default build un-bakes the prop"
+        );
+        assert!(baked.unbaked.nodes.is_empty());
+
+        let streamed = |world: &World| {
+            let (model, source) = plan_stream(world, &WorldPlacements::new(world).marks());
+            let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
+            let mut stream = WorldStream::default();
+            stream
+                .restage(&source.source(), &mut [&mut list])
+                .expect("every slice is held");
+            (model, stream, list)
+        };
+        let (model, stream, list) = streamed(&shared);
+        let (baked_model, baked_stream, baked_list) = streamed(&baked);
+        assert_eq!(model.bounds, baked_model.bounds);
+        assert_eq!(model.discs, baked_model.discs);
+        assert_eq!(model.nodes.len(), baked_model.nodes.len());
+        for (node, baked_node) in model.nodes.iter().zip(&baked_model.nodes) {
+            assert_eq!(node.bounds, baked_node.bounds, "{}", node.name);
+            assert_eq!(node.discs, baked_node.discs, "{}", node.name);
+            assert_eq!(node.mesh, baked_node.mesh, "{}", node.name);
+        }
+        assert_eq!(list, baked_list);
+        let vertex_bits = |stream: &WorldStream| {
+            stream
+                .vertices
+                .iter()
+                .map(|v| {
+                    let SodVertex {
+                        position,
+                        normal,
+                        palette_index,
+                        flags,
+                        scenery_class,
+                        decal_tie,
+                        list_rank,
+                    } = *v;
+                    (
+                        position.map(f32::to_bits),
+                        normal.map(f32::to_bits),
+                        palette_index,
+                        flags,
+                        scenery_class,
+                        decal_tie,
+                        list_rank,
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let apex_bits = |stream: &WorldStream| {
+            stream
+                .apex
+                .iter()
+                .map(|v| (v.apex.map(f32::to_bits), v.prop_shape))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(vertex_bits(&stream), vertex_bits(&baked_stream));
+        assert_eq!(apex_bits(&stream), apex_bits(&baked_stream));
+        assert_eq!(stream.indices, baked_stream.indices);
+        assert_eq!(stream.edges, baked_stream.edges);
+        assert!(!stream.edges.is_empty());
+        // The prop reaches both signs of zero on x.
+        for zero in [-0.0f32, 0.0] {
+            assert!(
+                stream
+                    .vertices
+                    .iter()
+                    .any(|v| v.scenery_class == SCENERY_PROP
+                        && v.position[0].to_bits() == zero.to_bits()),
+                "{zero:?}"
+            );
+        }
     }
 }

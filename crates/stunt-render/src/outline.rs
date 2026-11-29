@@ -32,18 +32,25 @@ pub(crate) fn outlines(vertex: &SodVertex) -> bool {
 /// One vertex's entry in the second vertex stream: a point and a radius.
 pub(crate) type Apex = [f32; 4];
 
-/// Each of `ir`'s vertices' apex before outlining: for a list-ranked filled vertex
-/// (`SodVertex::list_rank`), its [`stunt_core::contracts::RankSphere`]'s centre and radius,
-/// which it takes its depth from; for any other vertex, its own position and 0, which culls
-/// no line corner.
+/// Vertex `v`'s apex before outlining, `v` standing at `position`: the centre and radius of
+/// `sphere`, its [`stunt_core::contracts::RankSphere`] if it lies in one, when it is
+/// list-ranked (`SodVertex::list_rank`) and filled, since it takes its depth from there;
+/// otherwise `position` and 0, which culls no line corner.
+pub(crate) fn own_apex(v: &SodVertex, position: [f32; 3], sphere: Option<([f32; 3], f32)>) -> Apex {
+    let [x, y, z] = position;
+    sphere
+        .filter(|_| v.list_rank != 0 && v.flags & VERTEX_FLAG_LINE == 0)
+        .map_or([x, y, z, 0.0], |([cx, cy, cz], radius)| {
+            [cx, cy, cz, radius]
+        })
+}
+
+/// Each of `ir`'s vertices' [`own_apex`].
 pub(crate) fn own_apexes(ir: &SodModelIr) -> Vec<Apex> {
     let mut apex: Vec<Apex> = ir
         .vertices
         .iter()
-        .map(|v| {
-            let [x, y, z] = v.position;
-            [x, y, z, 0.0]
-        })
+        .map(|v| own_apex(v, v.position, None))
         .collect();
     for sphere in &ir.rank_spheres {
         let range = sphere.vertices.start as usize..sphere.vertices.end as usize;
@@ -51,11 +58,8 @@ pub(crate) fn own_apexes(ir: &SodModelIr) -> Vec<Apex> {
         else {
             continue;
         };
-        let [x, y, z] = sphere.centre;
         for (slot, v) in slots.iter_mut().zip(vertices) {
-            if v.list_rank != 0 && v.flags & VERTEX_FLAG_LINE == 0 {
-                *slot = [x, y, z, sphere.radius];
-            }
+            *slot = own_apex(v, v.position, Some((sphere.centre, sphere.radius)));
         }
     }
     apex
@@ -81,11 +85,8 @@ pub(crate) fn own_apexes_of<'a>(
         let sphere = spheres
             .get(next)
             .filter(|s| s.vertices.start as usize <= at)
-            .filter(|_| v.list_rank != 0 && v.flags & VERTEX_FLAG_LINE == 0);
-        match sphere {
-            Some(s) => [s.centre[0], s.centre[1], s.centre[2], s.radius],
-            None => [v.position[0], v.position[1], v.position[2], 0.0],
-        }
+            .map(|s| (s.centre, s.radius));
+        own_apex(v, v.position, sphere)
     })
 }
 

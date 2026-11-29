@@ -1591,3 +1591,134 @@ fn a_far_hill_stays_in_front_of_the_face_behind_it() {
         }
     });
 }
+
+/// A world whose two gated props stand behind an `SP_1NODE` gate, kept out of its mesh and
+/// drawn from one shared, list-ranked quad, between a terrain triangle and a baked prop.
+fn unbaked_props_world() -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let mut ir = SodModelIr::new("WORLD");
+    push_mesh(
+        &mut ir,
+        GROUND_NODE,
+        &[[[-6.0, -4.0, -2.0], [6.0, -4.0, -2.0], [0.0, 4.0, -2.0]]],
+        SCENERY_TERRAIN,
+        false,
+    );
+    // Open while the gate's point lies within a metre or so of the eye along the view axis.
+    let gate = ir.allocate_node(
+        "WORLD_LOD",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::LodBranch {
+            point: [0.0, 0.0, 7.5],
+            ext: 0,
+            splitdist: 0,
+            near: true,
+        },
+        NodeKind::TransformGroup,
+    );
+    let empty = NodeKind::Mesh {
+        vertex_offset: u32::try_from(ir.vertices.len()).unwrap(),
+        vertex_count: 0,
+        index_offset: u32::try_from(ir.indices.len()).unwrap(),
+        index_count: 0,
+        is_decal: false,
+    };
+    let always = VisibilityCondition::Always;
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let nodes = [-1.3, 1.3].map(|x| {
+        let node = ir.allocate_node("WORLD_GATED", Some(gate), identity, always, empty.clone());
+        (node, x)
+    });
+    push_mesh(
+        &mut ir,
+        "WORLD_BASE",
+        &[tri_at(0.0, 1.8, 0.0, 0.5)],
+        SCENERY_PROP,
+        false,
+    );
+    let vertex = |position: [f32; 3], palette_index: u8, list_rank: u32| SodVertex {
+        position,
+        normal: [0.0, 0.0, 1.0],
+        palette_index,
+        flags: 4,
+        scenery_class: SCENERY_PROP,
+        decal_tie: 0,
+        list_rank,
+    };
+    let quad = SharedMesh {
+        shape: 0x31,
+        vertices: vec![
+            vertex([-1.0, -1.0, 0.0], 60, 1),
+            vertex([1.0, -1.0, 0.0], 61, 2),
+            vertex([1.0, 1.0, 0.0], 62, 3),
+            vertex([-1.0, 1.0, 0.0], 63, 0),
+        ],
+        // Clockwise, as the pipeline culls back faces.
+        indices: vec![0, 2, 1, 0, 3, 2],
+        rank_sphere: Some(([0.0, 0.0, 0.0], 1.5)),
+    };
+    let props = UnbakedProps {
+        meshes: vec![quad],
+        nodes: nodes
+            .into_iter()
+            .map(|(node, x)| UnbakedNode {
+                node,
+                mesh: 0,
+                pos: [x, -0.3, 0.0],
+                base_y: 0.1,
+                rank_sphere_at: 0,
+            })
+            .collect(),
+    };
+    let mut world = world_of(ir);
+    world.bounds = props.baked_extent(&world.ir).unwrap();
+    world.unbaked = props;
+    world
+}
+
+/// The renderer draws a world's un-baked props from their shared mesh exactly as it draws
+/// the same world baked: identical planes with their gate open, and again once it closes.
+#[test]
+fn unbaked_props_draw_as_their_baked_world() {
+    common::gpu_test(|| {
+        let unbaked = unbaked_props_world();
+        let (ir, prop_runs) = unbaked.baked();
+        assert!(ir.vertices.len() > unbaked.ir.vertices.len());
+        let baked = World {
+            ir,
+            prop_runs,
+            unbaked: stunt_core::world::UnbakedProps::default(),
+            ..unbaked.clone()
+        };
+        let draws = |world: World| {
+            let scene = FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            // The gate open at 8 m, then closed at 40 m.
+            let drawn = [8.0, 40.0].map(|eye_z| {
+                let mut frame = scene.frame(0.0);
+                frame.view.eye[2] = eye_z;
+                planes(&test.draw(&frame))
+            });
+            Some(drawn)
+        };
+        let Some(from_unbaked) = draws(unbaked) else {
+            return;
+        };
+        let from_baked = draws(baked).expect("adapter");
+        let prop_word = 0x31 + 1;
+        assert!(from_unbaked[0].3.contains(&prop_word), "the gate is open");
+        assert!(
+            !from_unbaked[1].3.contains(&prop_word),
+            "the gate is closed"
+        );
+        for (frame, (got, want)) in from_unbaked.iter().zip(&from_baked).enumerate() {
+            assert!(got == want, "frame {frame} draws differently");
+        }
+    });
+}

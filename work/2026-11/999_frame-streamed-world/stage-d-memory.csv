@@ -1,0 +1,13 @@
+adapter,run,variant,scene_built_mib,renderer_opened_mib,mesh_released_mib,frames_rendered_mib,peak_mib
+lavapipe,0,base,323.6,736.4,440.9,465.7,736.4
+lavapipe,0,stage_c,114.8,271.1,187.1,212.2,271.1
+lavapipe,1,base,323.5,736.1,440.6,466.0,736.1
+lavapipe,1,stage_c,116.1,271.4,187.9,213.1,271.4
+lavapipe,2,base,323.3,735.6,442.2,465.8,735.6
+lavapipe,2,stage_c,113.9,271.0,186.7,212.0,271.0
+gpu,0,base,324.0,809.0,510.8,522.9,809.0
+gpu,0,stage_c,113.6,342.2,256.5,268.5,342.2
+gpu,1,base,323.3,808.9,510.7,522.7,808.9
+gpu,1,stage_c,115.3,342.3,258.3,270.0,342.3
+gpu,2,base,323.1,807.2,510.0,521.9,807.2
+gpu,2,stage_c,115.1,342.3,256.5,270.0,342.3

@@ -124,3 +124,41 @@
 - **Verdict**: the lavapipe loop gate passes (`-0.4%` against a bar of `+2%`), peak memory is lower on both adapters, and the stores are identical, so stage C lands; `[Bounded Observation]`, one machine, one run of each gate, four captures not at their pins.
   The RTX 4070's `+14.5%` does not gate, as the issue sets it; it is reported to the owner; that the per-frame `write_buffer`, which on a discrete GPU crosses the bus each frame, costs it is `[Hypothesis]`, not tested (#1227).
 - **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 1 and [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md) section 3.
+
+## 2026-11-28: stage D, the un-baked static props, loop, memory, stores and glTF
+
+- **Question**: with the static props un-baked onto shared meshes and streamed from them (#1094, PR 2 of its plan, [#1291](https://github.com/neilsh/stunt-reel/pull/1291)), are the stores identical on the seven reference films on both adapters, is peak memory no higher, is the whole `LOCATION` lavapipe loop within `+2%` of its merge base, and does `export-gltf` give the same bytes?
+- **Built**: head is `a6015622` (`perf(render): stream un-baked props from their shared meshes (#1288)`, branch `neilsh/1288-stream-unbaked-props`); base is its merge base with `main`, `1a9126c0` (#1290, the table and its expansion).
+  Both are release binaries from `mise run build-at -- <rev> build/bin/stuntreel-{base,head}.exe`, on the Legion (Ryzen 7 7745HX, RTX 4070 Laptop), mesa-dist-win 25.2.8, as stage C measured.
+  The store check's film linking runs `target/release/stuntreel.exe`, which was a copy of the base binary; it only rebuilds each film's `.ALL`, the same input for both renders.
+- **How**: one task at a time, `--max-load` not needed (the default 10% bar held).
+  Machine load before the stores run, five samples of total CPU `13.1%, 4.8%, 4.7%, 3.6%, 4.5%` (the first as the command started); each timed run's "other load" is in the CSVs.
+  - Stores: `mise exec -- uv run python work/2026-11/999_frame-streamed-world/stage_c_store_check.py build/bin/stuntreel-base.exe build/bin/stuntreel-head.exe --adapter lavapipe --adapter gpu --out work/2026-11/999_frame-streamed-world/stage-d-stores.csv` ([`stage-d-stores.csv`](stage-d-stores.csv); its `stage_c` variant rows are the head binary, the script being reused unchanged).
+  - Memory: `.../stage_c_memory_check.py build/bin/stuntreel-base.exe build/bin/stuntreel-head.exe --adapter lavapipe --adapter gpu --out .../stage-d-memory.csv` (`LOCATION` ticks `12..=120`, `--report-memory`, three runs each, binaries interleaved; [`stage-d-memory.csv`](stage-d-memory.csv), its `stage_c` rows again the head).
+  - Loop, lavapipe then RTX 4070: `mise run ab -- --out work/2026-11/999_frame-streamed-world --name stage-d-loop-<adapter> --adapter <lavapipe|gpu> --variant "base binary=build/bin/stuntreel-base.exe" --variant "unbake binary=build/bin/stuntreel-head.exe" --span 12..=8262 --rounds 4 --order alternate` ([lavapipe](stage-d-loop-lavapipe-summary.md), [RTX 4070](stage-d-loop-gpu-summary.md), CSVs beside them).
+  - glTF: `stuntreel export-gltf --archive <data root>/captures/vault-location/archives/LOCATION.ALL --film <data root>/builds/patch3/VAULT/LOCATION.FLM --sidata <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA --tick 120 --out <file>` and the same with `--animate --tick-range 100..=160`, with each binary, then `sha256sum`.
+  - Node counts: one `--headless` run of each binary on `LOCATION` ticks `12..=13` with `--report-memory`.
+- **Result**:
+  - Stores: identical in all four planes on all seven films on both adapters (14 of 14 pairs); every film rendered against its capture at its `references.toml` pin (the `capture` column reads `pinned` in all 28 rows), so none rendered off its pin.
+  - Lavapipe loop (`llvmpipe (LLVM 21.1.7, 256 bits)`, other load `4%..5%`): base `28709.7, 28100.5, 27954.8, 28011.7` ms, unbake `28030.3, 28248.8, 28309.5, 27829.9`; median `28056.1` to `28139.6` ms (`+0.3%`), unbake faster in 2 of 4 pairs, ranges overlapping (each side's four runs spread `2.7%` and `1.7%`).
+  - RTX 4070 loop (other load `2%..5%`): base `11017.6, 11545.2, 11031.3, 11099.8` ms, unbake `11467.5, 10949.2, 11016.5, 11089`; median `11065.6` to `11052.7` ms (`-0.1%`), unbake faster in 3 of 4 pairs, ranges overlapping.
+    The base medians here are `16.1%` (lavapipe) and `18.8%` (RTX 4070) above stage C's (`24165` and `9312` ms), on a different base commit and run; that is not attributed, and only the same-run pairs compare.
+  - Peak memory, MiB, three runs each:
+
+    | Adapter | Binary | Scene built | Renderer opened | Mesh released | Frames rendered | Peak |
+    |---|---|---|---|---|---|---|
+    | lavapipe | base | 323.3 to 323.6 | 735.6 to 736.4 | 440.6 to 442.2 | 465.7 to 466.0 | 735.6 to 736.4 |
+    | lavapipe | head | 113.9 to 116.1 | 271.0 to 271.4 | 186.7 to 187.9 | 212.0 to 213.1 | 271.0 to 271.4 |
+    | RTX 4070 | base | 323.1 to 324.0 | 807.2 to 809.0 | 510.0 to 510.8 | 521.9 to 522.9 | 807.2 to 809.0 |
+    | RTX 4070 | head | 113.6 to 115.3 | 342.2 to 342.3 | 256.5 to 258.3 | 268.5 to 270.0 | 342.2 to 342.3 |
+
+    The peak is the "renderer opened" reading in every run, and is lower in every pair: by `465.3`, `464.7` and `464.6` MiB on lavapipe and `466.8`, `466.6` and `464.9` MiB on the RTX 4070.
+    Medians: the scene built `208.7` MiB lower on lavapipe (`323.5` to `114.8`), the step to "renderer opened" `256.3` MiB lower (`412.6` to `156.3`), so the total fall of `465` MiB is of the order of the scene's and the renderer's two copies of the un-baked part of the mesh, less than two whole meshes (a whole mesh is about `253` MiB, [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md#3-memory-per-worker)); that those two copies are what fell is inferred from the sizes, not isolated by a run that drops one.
+    The baked remainder (ground-split, snapped and `OP_TAP` placements) is still built, so `release_world_mesh` stays and still frees it; the head's scene-built reading, `114.8` MiB, includes it (not isolated by a run).
+  - glTF, `LOCATION.FLM` (`builds/patch3/VAULT`), `sha256` equal between base and head:
+    tick `120`, `391,800,040` bytes, `5136ab51d7c319c97746c76118192391544392f62ec34d7fb19551dc96bde819`;
+    `--animate` ticks `100..=160`, `392,377,100` bytes, `b386e842d8e174e7c7cbeed3f77df401935d28628a1d6c58328c3917c9a6724f`.
+  - World, one run of the head, `LOCATION` ticks `12..=13`: `world props: 140980 un-baked nodes on 11842 shared meshes`; the `world:` line (`158 terrain patches, 56397 static props, 6732680 vertices, 7534722 indices`) is the same from both binaries.
+- **Verdict**: all four gates pass, so stage D's gates are met and the stop rule did not trigger: stores 14 of 14 identical, peak memory about `465` MiB lower on both adapters, lavapipe loop `+0.3%` against a bar of `+2%`, glTF bytes equal.
+  The RTX 4070's `-0.1%` is reported, not gating; it shows no repeat of stage C's `+14.5%` (#1227) in this pair, and this entry does not say why. `[Bounded Observation]`: one machine, one run of each gate, one film for the loop, memory and glTF, a `4`-round loop whose ranges overlap.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 1 and [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md) section 3; [ADR 0060](../../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md).

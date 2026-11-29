@@ -14,12 +14,12 @@
 
 use std::collections::HashMap;
 
-use glam::{Mat3, Quat, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3};
 use serde_json::Value;
 use stunt_core::anchor::parse_anchor_table;
 use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, ShapeExtent, SodModelIr, SodVertex, TrajectoryRecord,
+    CameraTransform, NodeKind, SCENERY_PROP, ShapeExtent, SodModelIr, SodVertex, TrajectoryRecord,
     VisibilityCondition, get_palette_rgb_float,
 };
 use stunt_core::flm::{
@@ -844,6 +844,138 @@ fn world_is_exported_as_an_identity_node() {
     assert_actors_match(&glb, &scene, 0.0);
 }
 
+/// A world whose gated prop stands behind an `SP_1NODE` gate, kept out of its mesh as a
+/// node over a shared, list-ranked mesh, after a baked base triangle.
+fn unbaked_prop_world() -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let vertex = |position: [f32; 3], list_rank: u32| SodVertex {
+        position,
+        normal: [0.0, 0.0, 1.0],
+        palette_index: 40,
+        flags: 0,
+        scenery_class: SCENERY_PROP,
+        decal_tie: 0,
+        list_rank,
+    };
+    let identity = Mat4::IDENTITY.to_cols_array();
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    ir.vertices = vec![
+        vertex([-5.0, 0.0, -5.0], 0),
+        vertex([5.0, 0.0, -5.0], 0),
+        vertex([0.0, 0.0, 5.0], 0),
+    ];
+    ir.indices = vec![0, 2, 1];
+    let base = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 3,
+            index_offset: 0,
+            index_count: 3,
+            is_decal: false,
+        },
+    );
+    let gate = ir.allocate_node(
+        "WORLD_LOD",
+        Some(base),
+        identity,
+        VisibilityCondition::LodBranch {
+            point: [3.0, 0.0, 0.0],
+            ext: 10,
+            splitdist: 105,
+            near: true,
+        },
+        NodeKind::TransformGroup,
+    );
+    let node = ir.allocate_node(
+        "WORLD_GATED",
+        Some(gate),
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 3,
+            vertex_count: 0,
+            index_offset: 3,
+            index_count: 0,
+            is_decal: false,
+        },
+    );
+    let props = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 7,
+            vertices: vec![
+                vertex([-1.0, 0.0, 0.0], 1),
+                vertex([1.0, 0.0, 0.0], 2),
+                vertex([0.0, 2.0, 0.0], 3),
+            ],
+            indices: vec![0, 2, 1],
+            rank_sphere: Some(([0.0, 1.0, 0.0], 1.5)),
+        }],
+        nodes: vec![UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [3.0, 5.1, 0.0],
+            base_y: 0.1,
+            rank_sphere_at: 0,
+        }],
+    };
+    World {
+        bounds: props.baked_extent(&ir).unwrap(),
+        unbaked: props,
+        ir,
+        terrain_patches: 0,
+        props_placed: 1,
+        scenery_stop: None,
+        terrain: TerrainSurface::default(),
+        tap_failures: Vec::new(),
+        view_facing: Vec::new(),
+        gate_nodes: Vec::new(),
+        prop_runs: Vec::new(),
+        placements: PlacementRecords::default(),
+    }
+}
+
+/// A scene whose world keeps a gated prop out of its mesh exports the same `.glb`, as a frame
+/// and as a film, as the scene whose world holds the mesh expanded (`World::baked`).
+/// `stunt_core`'s `expanding_the_unbaked_props_gives_the_baked_world` proves that expansion is
+/// the mesh the bake builds, which makes this an oracle for the export of the baked world.
+#[test]
+fn a_world_with_unbaked_props_exports_as_its_baked_world() {
+    let unbaked = unbaked_prop_world();
+    let (ir, prop_runs) = unbaked.baked();
+    assert!(ir.vertices.len() > unbaked.ir.vertices.len());
+    let baked = World {
+        ir,
+        prop_runs,
+        unbaked: stunt_core::world::UnbakedProps::default(),
+        ..unbaked.clone()
+    };
+    let eye = [0.0, 3.0, 12.0];
+    let unbaked = scene_of(unbaked, HashMap::new(), eye);
+    let baked = scene_of(baked, HashMap::new(), eye);
+    assert_eq!(
+        export_scene_frame(&unbaked, 0.0).expect("export"),
+        export_scene_frame(&baked, 0.0).expect("export")
+    );
+    let options = || stunt_gltf::FilmExportOptions {
+        first_tick: 0,
+        last_tick: 0,
+        lens_pointer: true,
+    };
+    assert_eq!(
+        stunt_gltf::export_film(&unbaked, options())
+            .expect("export")
+            .bytes,
+        stunt_gltf::export_film(&baked, options())
+            .expect("export")
+            .bytes
+    );
+}
+
 /// A scene whose world holds `props` as its view-facing draws and no baked geometry, with
 /// `shapes` as its shape table; the camera looks along `-Z` at the origin from `eye`.
 fn view_facing_scene(
@@ -879,6 +1011,12 @@ fn view_facing_scene(
         prop_runs: Vec::new(),
         placements: PlacementRecords::default(),
     };
+    scene_of(world, shapes, eye)
+}
+
+/// A scene of `world` with `shapes` as its shape table; the camera looks along `-Z` at the
+/// origin from `eye`.
+fn scene_of(world: World, shapes: HashMap<u16, SodModelIr>, eye: [f32; 3]) -> FilmScene {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {

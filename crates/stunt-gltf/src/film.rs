@@ -162,8 +162,10 @@ pub fn export_film(scene: &FilmScene, options: FilmExportOptions) -> Result<Film
     }
 
     if let Some(world) = scene.world() {
-        let assets = crate::shape::add_shape_assets(&mut out.builder, &world.ir)?;
-        let children = crate::shape::instantiate(&mut out.builder, &world.ir, &assets)?;
+        // The mesh as baked, its un-baked props spliced back in.
+        let (ir, _) = world.baked();
+        let assets = crate::shape::add_shape_assets(&mut out.builder, &ir)?;
+        let children = crate::shape::instantiate(&mut out.builder, &ir, &assets)?;
         roots.push(out.builder.nodes.len());
         out.builder
             .nodes

@@ -2,18 +2,20 @@
 //!
 //! [`WorldStream::restage`] stages, on the CPU, every slice of the lists it is given from a
 //! [`WorldSource`], each slice's vertex window, indices, outline indices and apexes back to back,
-//! and rewrites each slice in place to address the stream. Each streamed vertex's apex is a 20 B
+//! and rewrites each slice in place to address the stream. An un-baked prop's slice is staged
+//! from its shared mesh, placed as the bake would have placed it. Each streamed vertex's apex is a 20 B
 //! [`ApexVertex`], its prop shape word included, so the stream needs no runs table. The scene
 //! renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer holds the
 //! whole world.
 
 use stunt_core::contracts::{RankSphere, SodVertex, arena_index};
-use stunt_core::world::PropRun;
+use stunt_core::world::{PropRun, UnbakedNode, UnbakedProps, placed_position};
 
-use crate::mesh::{ApexVertex, GpuMeshSlice, apex_vertices, shaped};
-use crate::outline::{Apex, own_apexes_of};
+use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, shaped};
+use crate::outline::{Apex, own_apex, own_apexes_of};
 
-/// What a stream copies from: the world's mesh and its outline list.
+/// What a stream copies from: the world's mesh and its outline list, and the props kept out
+/// of that mesh with their shared meshes' outlines.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct WorldSource<'a> {
     /// The model's vertices.
@@ -31,6 +33,10 @@ pub(crate) struct WorldSource<'a> {
     /// The model's prop runs, in vertex order: each streamed vertex takes the shape word of the
     /// run that holds its source vertex.
     pub prop_runs: &'a [PropRun],
+    /// The props kept out of `vertices`, drawn from their shared meshes.
+    pub unbaked: &'a UnbakedProps,
+    /// Their slices and outlines, as the plan numbered them past `indices` and `edges`.
+    pub unbaked_slices: &'a UnbakedSlices,
 }
 
 /// What a [`WorldSource`] borrows, owned, for a renderer that streams the world after the scene
@@ -47,6 +53,10 @@ pub(crate) struct StreamSource {
     pub prop_runs: Vec<PropRun>,
     /// The model's rank spheres, ascending by first vertex.
     pub rank_spheres: Vec<RankSphere>,
+    /// The props kept out of `vertices`.
+    pub unbaked: UnbakedProps,
+    /// Their slices and their shared meshes' outlines.
+    pub unbaked_slices: UnbakedSlices,
 }
 
 impl StreamSource {
@@ -66,6 +76,8 @@ impl StreamSource {
             edges,
             prop_runs,
             rank_spheres,
+            unbaked: UnbakedProps::default(),
+            unbaked_slices: UnbakedSlices::default(),
         }
     }
 
@@ -78,7 +90,23 @@ impl StreamSource {
             indices: &self.indices,
             edges: &self.edges,
             prop_runs: &self.prop_runs,
+            unbaked: &self.unbaked,
+            unbaked_slices: &self.unbaked_slices,
         }
+    }
+}
+
+impl WorldSource<'_> {
+    /// The un-baked node `slice` is the whole slice of, if it is one.
+    fn unbaked_node(&self, slice: GpuMeshSlice) -> Option<&UnbakedNode> {
+        let slices = &self.unbaked_slices.slices;
+        let at = slices
+            .binary_search_by_key(&slice.index_offset, |(planned, _)| planned.index_offset)
+            .ok()?;
+        let &(planned, node) = slices.get(at)?;
+        (planned == slice)
+            .then(|| self.unbaked.nodes.get(node as usize))
+            .flatten()
     }
 }
 
@@ -154,12 +182,21 @@ impl WorldStream {
     }
 
     /// Appends `slice`'s vertex window, rebased indices and rebased outline, and returns the
-    /// slice as the stream addresses it.
+    /// slice as the stream addresses it. A slice from the first un-baked slice's offset on must be
+    /// the whole slice of an un-baked node, whose geometry is its shared mesh where it stands.
     fn append(
         &mut self,
         source: &WorldSource<'_>,
         slice: GpuMeshSlice,
     ) -> Result<GpuMeshSlice, SliceOutsideSource> {
+        // From the first un-baked slice on, offsets are virtual: a slice there that is not a
+        // whole un-baked one is not the source's, even an empty one the baked arenas would hold.
+        if let Some(&(first, _)) = source.unbaked_slices.slices.first()
+            && slice.index_offset >= first.index_offset
+        {
+            let node = source.unbaked_node(slice).ok_or(SliceOutsideSource)?;
+            return self.append_unbaked(source, node, slice);
+        }
         let indices = window(source.indices, slice.index_offset, slice.index_count)?;
         let edges = window(source.edges, slice.edge_offset, slice.edge_count)?;
         // The vertices the slice's triangles name, as one contiguous window: a triangle's
@@ -207,6 +244,50 @@ impl WorldStream {
         }
         Ok(streamed)
     }
+
+    /// Appends un-baked `node`'s shared mesh at its placement, as the bake would have put it
+    /// in the source and [`Self::append`] would copy it: its vertices placed by
+    /// [`placed_position`], their apexes by the one rule ([`own_apex`]) and its shape word.
+    fn append_unbaked(
+        &mut self,
+        source: &WorldSource<'_>,
+        node: &UnbakedNode,
+        slice: GpuMeshSlice,
+    ) -> Result<GpuMeshSlice, SliceOutsideSource> {
+        let mesh = source
+            .unbaked
+            .meshes
+            .get(node.mesh as usize)
+            .ok_or(SliceOutsideSource)?;
+        let outline = source
+            .unbaked_slices
+            .outlines
+            .get(node.mesh as usize)
+            .ok_or(SliceOutsideSource)?;
+        let streamed = GpuMeshSlice {
+            index_offset: arena_index(self.indices.len()),
+            edge_offset: arena_index(self.edges.len()),
+            ..slice
+        };
+        let landed = arena_index(self.vertices.len());
+        self.indices
+            .extend(mesh.indices.iter().map(|&at| at + landed));
+        self.edges.extend(outline.iter().map(|&at| at + landed));
+        let place = |at: [f32; 3]| placed_position(at, node.pos, node.base_y);
+        let sphere = mesh
+            .rank_sphere
+            .map(|(centre, radius)| (place(centre), radius));
+        let prop_shape = u32::from(mesh.shape).saturating_add(1);
+        for v in &mesh.vertices {
+            let position = place(v.position);
+            self.vertices.push(SodVertex { position, ..*v });
+            self.apex.push(ApexVertex {
+                apex: own_apex(v, position, sphere),
+                prop_shape,
+            });
+        }
+        Ok(streamed)
+    }
 }
 
 /// `source[offset..offset + count]`, or an error when it leaves `source`.
@@ -223,6 +304,16 @@ mod tests {
     use super::*;
     use crate::mesh::GpuModel;
     use stunt_core::contracts::{NodeKind, SodModelIr, VisibilityCondition};
+
+    /// No props kept out of a fixture's mesh, and no slices for them.
+    static NO_PROPS: UnbakedProps = UnbakedProps {
+        meshes: Vec::new(),
+        nodes: Vec::new(),
+    };
+    static NO_SLICES: UnbakedSlices = UnbakedSlices {
+        outlines: Vec::new(),
+        slices: Vec::new(),
+    };
 
     /// A model of quads, one mesh node each: every vertex has a position of its own, each
     /// quad on four vertices of its own.
@@ -301,7 +392,7 @@ mod tests {
     /// The planned world of `ir`: its outline list, and each node's slice, as a buffer holding
     /// the whole world would draw them.
     fn planned(ir: &SodModelIr) -> (Vec<u32>, Vec<GpuMeshSlice>) {
-        let (model, edges) = GpuModel::plan_outlined(ir, |_| true, &[]);
+        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true, &[]);
         let slices = model.nodes.iter().filter_map(|node| node.mesh).collect();
         (edges, slices)
     }
@@ -353,6 +444,8 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
         };
         let mut stream = WorldStream::default();
         let (ground, base, decals) = rebuild(
@@ -389,6 +482,8 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
         };
         // The second ground slice only (the first is culled); both base slices, last sibling
         // first; the decal.
@@ -484,6 +579,8 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &runs,
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
         };
         let mut stream = WorldStream::default();
         // Ground 4..8 (no run), then base 12..20, then base 8..12.
@@ -516,6 +613,8 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
         };
         let mut stream = WorldStream::default();
         rebuild(&mut stream, &source, slices.iter().copied(), [], []).expect("held");
@@ -554,6 +653,8 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
         };
         let mut stream = WorldStream::default();
         let past_indices = GpuMeshSlice {
@@ -598,6 +699,8 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
         };
         // The renderer's lists: ground, base, decals, then a walk step's base and decals.
         let mut lists = [
@@ -643,6 +746,8 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
         };
         let past_indices = GpuMeshSlice {
             index_offset: arena_index(ir.indices.len()),
@@ -712,5 +817,255 @@ mod tests {
                 .iter()
                 .any(|v| v.apex[3].to_bits() == 2.0f32.to_bits())
         );
+    }
+
+    /// A vertex at `position` with `flags` and list rank `rank`.
+    fn prop_vertex(position: [f32; 3], flags: u8, rank: u32) -> SodVertex {
+        SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags,
+            scenery_class: stunt_core::contracts::SCENERY_PROP,
+            decal_tie: 0,
+            list_rank: rank,
+        }
+    }
+
+    /// A world whose gated props are kept out of its mesh, and the props: two placements of
+    /// a ranked mesh with a line triangle, back to back, a baked ground quad of the same shape
+    /// with its own rank sphere, then a decal placement of a mesh with a disc rim vertex.
+    /// Each placement's height and the ground height round differently when regrouped.
+    fn unbaked_world() -> (SodModelIr, Vec<PropRun>, UnbakedProps) {
+        use stunt_core::contracts::{VERTEX_FLAG_DISC, VERTEX_FLAG_LINE};
+        use stunt_core::world::SharedMesh;
+
+        let mut fixture = Fixture::new();
+        fixture.quads("WORLD_BASE", 1, false);
+        let ir = &mut fixture.ir;
+        let lod = ir.allocate_node(
+            "WORLD_LOD",
+            None,
+            [0.0; 16],
+            VisibilityCondition::LodDistanceSq(1.0e6),
+            NodeKind::TransformGroup,
+        );
+        let empty = |ir: &SodModelIr, is_decal| NodeKind::Mesh {
+            vertex_offset: arena_index(ir.vertices.len()),
+            vertex_count: 0,
+            index_offset: arena_index(ir.indices.len()),
+            index_count: 0,
+            is_decal,
+        };
+        let always = VisibilityCondition::Always;
+        let kind = empty(ir, false);
+        let first = ir.allocate_node("WORLD_GATED", Some(lod), [0.0; 16], always, kind);
+        let kind = empty(ir, false);
+        let second = ir.allocate_node("WORLD_GATED", Some(lod), [0.0; 16], always, kind);
+        fixture.quads("WORLD_GROUND", 1, false);
+        let ir = &mut fixture.ir;
+        for v in &mut ir.vertices[4..8] {
+            v.list_rank = 1;
+        }
+        ir.rank_spheres.push(RankSphere {
+            vertices: 4..8,
+            centre: [9.0, 9.0, 9.0],
+            radius: 0.5,
+        });
+        let kind = empty(ir, true);
+        let decal = ir.allocate_node("WORLD_GATED", Some(lod), [0.0; 16], always, kind);
+        let runs = vec![PropRun {
+            first: 4,
+            end: 8,
+            shape: 0x21,
+        }];
+
+        let ranked = SharedMesh {
+            shape: 0x21,
+            vertices: vec![
+                prop_vertex([-1.0, 0.5, 0.0], 0, 1),
+                prop_vertex([1.0, 0.5, 0.0], 0, 2),
+                prop_vertex([0.0, 3.0, 0.0], 0, 3),
+                prop_vertex([0.0, 3.0, -1.0], 0, 0),
+                prop_vertex([0.0, 1.0, 0.0], VERTEX_FLAG_LINE, 4),
+                prop_vertex([0.5, 1.0, 0.0], VERTEX_FLAG_LINE, 4),
+                prop_vertex([0.5, 2.0, 0.0], VERTEX_FLAG_LINE, 4),
+            ],
+            indices: vec![0, 1, 2, 0, 2, 3, 4, 5, 6],
+            rank_sphere: Some(([0.0, 2.0, 0.0], 3.0)),
+        };
+        let disc = SharedMesh {
+            shape: 0x22,
+            vertices: vec![
+                prop_vertex([-1.0, 0.0, 0.0], 0, 0),
+                prop_vertex([1.0, 0.0, 0.0], 0, 0),
+                prop_vertex([0.0, 0.0, 1.0], 0, 0),
+                prop_vertex([0.0, 0.0, -1.0], VERTEX_FLAG_DISC, 0),
+            ],
+            indices: vec![0, 1, 2, 1, 0, 3],
+            rank_sphere: None,
+        };
+        let base_y = 0.1;
+        let node = |node, mesh, pos, rank_sphere_at| UnbakedNode {
+            node,
+            mesh,
+            pos,
+            base_y,
+            rank_sphere_at,
+        };
+        let props = UnbakedProps {
+            meshes: vec![ranked, disc],
+            nodes: vec![
+                node(first, 0, [20.0, 5.1, 0.0], 0),
+                node(second, 0, [30.0, 5.1, -2.0], 0),
+                node(decal, 1, [-40.0, 7.3, 4.0], 1),
+            ],
+        };
+        (fixture.ir, runs, props)
+    }
+
+    /// Streams every node's slice of `model`, in node order, from `source`.
+    fn stream_every_node(model: &GpuModel, source: &WorldSource<'_>) -> (WorldStream, Lists) {
+        let mut stream = WorldStream::default();
+        let slices = model.nodes.iter().filter_map(|node| node.mesh);
+        let lists = rebuild(&mut stream, source, slices, [], []).expect("every slice is held");
+        (stream, lists)
+    }
+
+    /// The owned source of `ir`, its outline `edges` and `runs`, with `props` kept out of it.
+    fn source_of(
+        ir: &SodModelIr,
+        edges: Vec<u32>,
+        runs: Vec<PropRun>,
+        props: UnbakedProps,
+        unbaked_slices: UnbakedSlices,
+    ) -> StreamSource {
+        StreamSource {
+            unbaked: props,
+            unbaked_slices,
+            ..StreamSource::new(
+                ir.vertices.clone(),
+                ir.indices.clone(),
+                edges,
+                runs,
+                ir.rank_spheres.clone(),
+            )
+        }
+    }
+
+    /// An un-baked world plans and streams as the world baked from it does: the same boxes,
+    /// disc flags and slice sizes, and byte for byte the same streamed vertices, apexes,
+    /// indices and outline. `stunt_core`'s identity test proves the bake is that world.
+    #[test]
+    fn an_unbaked_world_streams_byte_for_byte_as_its_baked_world() {
+        let keep = crate::outline::outlines;
+        let (ir, runs, props) = unbaked_world();
+        let (peak, pos, base_y) = (3.0f32, 5.1f32, 0.1f32);
+        assert_ne!(
+            peak + pos + base_y,
+            peak + (pos + base_y),
+            "the fixture must tell the two groupings apart"
+        );
+        let (baked, baked_runs) = props.expand(&ir, &runs);
+        assert!(baked.vertices.len() > ir.vertices.len());
+
+        let (model, edges, unbaked_slices) = GpuModel::plan_outlined(&ir, &props, keep, &[]);
+        let (baked_model, baked_edges, none) =
+            GpuModel::plan_outlined(&baked, &NO_PROPS, keep, &[]);
+        assert!(none.slices.is_empty());
+        assert_eq!(unbaked_slices.slices.len(), 3);
+        assert_eq!(model.bounds, baked_model.bounds);
+        assert_eq!(model.discs, baked_model.discs);
+        assert!(model.discs);
+        assert_eq!(model.nodes.len(), baked_model.nodes.len());
+        for (node, baked_node) in model.nodes.iter().zip(&baked_model.nodes) {
+            assert_eq!(node.bounds, baked_node.bounds, "{}", node.name);
+            assert_eq!(node.discs, baked_node.discs, "{}", node.name);
+            let size = |n: &crate::mesh::GpuNode| {
+                n.mesh.map(|m| (m.index_count, m.edge_count, m.is_decal))
+            };
+            assert_eq!(size(node), size(baked_node), "{}", node.name);
+        }
+
+        let owned = source_of(&ir, edges, runs, props, unbaked_slices);
+        let baked_source = source_of(
+            &baked,
+            baked_edges,
+            baked_runs,
+            UnbakedProps::default(),
+            UnbakedSlices::default(),
+        );
+        let (stream, lists) = stream_every_node(&model, &owned.source());
+        let (baked_stream, baked_lists) = stream_every_node(&baked_model, &baked_source.source());
+        assert_eq!(bytes(&stream.vertices), bytes(&baked_stream.vertices));
+        assert_eq!(bytes(&stream.apex), bytes(&baked_stream.apex));
+        assert_eq!(stream.indices, baked_stream.indices);
+        assert_eq!(stream.edges, baked_stream.edges);
+        assert_eq!(lists, baked_lists);
+        // The fixture reaches every branch the bytes depend on.
+        assert!(
+            stream
+                .apex
+                .iter()
+                .any(|v| v.apex[3].to_bits() == 3.0f32.to_bits())
+        );
+        assert!(stream.apex.iter().any(|v| v.prop_shape == 0x23));
+        assert!(!stream.edges.is_empty());
+    }
+
+    /// A slice into the un-baked props' range that is not a whole slice of one, an empty one
+    /// at the first virtual offset included, is not the source's, and leaves the lists as
+    /// they were.
+    #[test]
+    fn a_part_of_an_unbaked_slice_is_outside_the_source() {
+        let (ir, runs, props) = unbaked_world();
+        let (_, edges, unbaked_slices) =
+            GpuModel::plan_outlined(&ir, &props, crate::outline::outlines, &[]);
+        let (whole, _) = unbaked_slices.slices[1];
+        let (first, _) = unbaked_slices.slices[0];
+        // The first virtual slice emptied starts where both baked arenas end, so their
+        // windows would hold it.
+        let empty_first = GpuMeshSlice {
+            index_count: 0,
+            edge_count: 0,
+            ..first
+        };
+        assert_eq!(empty_first.index_offset as usize, ir.indices.len());
+        assert_eq!(empty_first.edge_offset as usize, edges.len());
+        let owned = source_of(&ir, edges, runs, props, unbaked_slices);
+        let mut stream = WorldStream::default();
+        rebuild(&mut stream, &owned.source(), [whole], [], []).expect("a whole slice is held");
+        let parts = [
+            GpuMeshSlice {
+                index_count: whole.index_count - 3,
+                ..whole
+            },
+            GpuMeshSlice {
+                index_offset: whole.index_offset + 3,
+                index_count: whole.index_count - 3,
+                ..whole
+            },
+            GpuMeshSlice {
+                edge_count: whole.edge_count - 2,
+                ..whole
+            },
+            GpuMeshSlice {
+                is_decal: !whole.is_decal,
+                ..whole
+            },
+            empty_first,
+        ];
+        for part in parts {
+            let mut lists = [vec![whole], vec![part]];
+            let before = lists.clone();
+            let mut refs: Vec<&mut Vec<GpuMeshSlice>> = lists.iter_mut().collect();
+            assert_eq!(
+                stream.restage(&owned.source(), &mut refs),
+                Err(SliceOutsideSource),
+                "{part:?}"
+            );
+            assert_eq!(lists, before);
+            assert!(stream.vertices.is_empty() && stream.apex.is_empty());
+        }
     }
 }

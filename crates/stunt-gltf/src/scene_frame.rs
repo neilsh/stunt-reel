@@ -66,8 +66,10 @@ pub fn export_scene_frame(scene: &FilmScene, tick: f32) -> Result<Vec<u8>, GltfE
     if frame.world
         && let Some(world) = scene.world()
     {
-        let assets = add_shape_assets(&mut builder, &world.ir)?;
-        let children = instantiate(&mut builder, &world.ir, &assets)?;
+        // The mesh as baked, its un-baked props spliced back in.
+        let (ir, _) = world.baked();
+        let assets = add_shape_assets(&mut builder, &ir)?;
+        let children = instantiate(&mut builder, &ir, &assets)?;
         roots.push(builder.nodes.len());
         builder
             .nodes

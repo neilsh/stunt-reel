@@ -1,5 +1,5 @@
-//! Gated props a shared build keeps out of the world mesh: each a node over a shared shape mesh at its
-//! placement, and the expansion back to the mesh the bake would have built.
+//! Gated props a shared build keeps out of the world mesh: each a node over a shared shape
+//! mesh at its placement, and the expansion back to the mesh the bake would have built.
 //!
 //! A `WORLD_GATED` node that draws its shape's mesh whole, from the shape's shared decode and
 //! not ground-snapped, need not hold its own copy of the vertices: they are the shared mesh's,
@@ -357,6 +357,18 @@ mod tests {
     /// A placement height at which a 3 m peak lands one ulp apart under the two groupings.
     const ODD_Y: f32 = 5.1;
 
+    /// The placement sums left to right on y, to the bits worked out apart from it, and keeps
+    /// the sign of a zero sum.
+    #[test]
+    fn a_placed_position_is_the_left_to_right_sum() {
+        let placed = placed_position([1.0, 3.0, -0.0], [20.0, ODD_Y, -0.0], BASE_Y);
+        // (3 + 5.1) + 0.1 is 8.200001 in f32; 3 + (5.1 + 0.1) would be 8.2 (0x4103_3333).
+        assert_eq!(
+            placed.map(f32::to_bits),
+            [0x41A8_0000, 0x4103_3334, 0x8000_0000]
+        );
+    }
+
     /// `prop`'s one mesh node marked as a coplanar decal.
     fn decal_prop(mut prop: SodModelIr) -> SodModelIr {
         for node in &mut prop.nodes {
@@ -523,6 +535,19 @@ mod tests {
             )
         });
         assert_eq!(decals.count(), 1);
+        // Both gates un-bake: a placement behind an `SP_1NODE` chain and one under a
+        // distance cut.
+        let parent_name = |n: &UnbakedNode| {
+            rest.nodes[n.node.0 as usize]
+                .parent
+                .map(|p| rest.nodes[p.0 as usize].name.as_str())
+        };
+        for gate in ["WORLD_LOD", "WORLD_REACH"] {
+            assert!(
+                unbaked.nodes.iter().any(|n| parent_name(n) == Some(gate)),
+                "{gate}"
+            );
+        }
         assert!(rest.vertices.len() < baked.vertices.len());
 
         let (expanded, runs) = unbaked.expand(&rest, &rest_runs);

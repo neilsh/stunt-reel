@@ -10,7 +10,9 @@ use std::path::PathBuf;
 use stunt_core::anchor::{AnchorPoint, parse_anchor_table};
 use stunt_core::contracts::{NodeKind, SCENERY_PROP, SodModelIr};
 use stunt_core::sod::{DecodeMode, ShadeLight, decode_sod};
-use stunt_core::world::{GROUND_NODE, ScnStopReason, WorldInputs, build_world};
+use stunt_core::world::{
+    Bake, GROUND_NODE, ScnStopReason, WorldInputs, build_world, build_world_as,
+};
 
 fn fixtures_dir() -> PathBuf {
     crate::test_support::workspace_root()
@@ -658,4 +660,40 @@ fn the_records_order_a_slot_as_the_python_walk_does() {
         after_entry(eye, look_z, [150.0, 0.0, 0.0], 5),
         [0x0C01, 0x0C02]
     );
+}
+
+/// A world built with its gated props kept out of the mesh expands to the world built with
+/// every prop baked: the same mesh and prop runs, bounds and placement records.
+#[test]
+fn a_shared_build_expands_to_the_baked_build() {
+    let shapes = fixture_shapes(0x0105);
+    // Word 1: SP_POS x=10 y=-20 z=30, next -> word 6, so the prop stands 20 m up.
+    // Word 6: SP_1NODE (stand-in 0x0999, ext 10, splitdist 105), its subtree -> word 11.
+    // Word 11: SP_LEAF obj=0x0105.
+    let words = [0, 0, 10, -20, 30, 12, 2, 0x0999, 10, 105, 22, 10, 0x0105];
+    let scenery = words_to_bytes(&words);
+    let anchors = fixture_anchors();
+    // A camera path from beside the prop to 3 km off, across the node's split distance, so
+    // the gate is tested per frame.
+    let eyes = [[-10.0, -20.0, 40.0], [-10.0, -20.0, 3000.0]];
+    let inputs = WorldInputs {
+        anchors: &anchors,
+        map: None,
+        scenery: Some(&scenery),
+        view_eyes: &eyes,
+        max_zoom: 1.0,
+        max_lod_shift: 1,
+        min_corner_depth: 0.804,
+        anchored_shapes: &HashMap::new(),
+        light: ShadeLight::default(),
+    };
+    let baked = build_world_as(&inputs, &shapes, Bake::All).expect("world");
+    let shared = build_world_as(&inputs, &shapes, Bake::Shared).expect("world");
+    assert!(baked.unbaked.nodes.is_empty());
+    assert!(!shared.unbaked.nodes.is_empty(), "the gated prop un-bakes");
+    assert!(shared.ir.vertices.len() < baked.ir.vertices.len());
+    assert_eq!(shared.baked(), (baked.ir.clone(), baked.prop_runs.clone()));
+    assert_eq!(shared.bounds, baked.bounds);
+    assert_eq!(shared.placements, baked.placements);
+    assert_eq!(shared.props_placed, baked.props_placed);
 }
