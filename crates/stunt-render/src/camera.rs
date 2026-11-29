@@ -97,8 +97,8 @@ impl ModernUniform {
     /// [`VIGNETTE_START`](Self::VIGNETTE_START), which `smoothstep` needs.
     pub const VIGNETTE_END: f32 = 1.0;
 
-    /// The amplitude scale of the ground grain, 1 for the base amplitude.
-    pub const DETAIL_SCALE: f32 = 1.0;
+    /// The amplitude scale of the ground grain: 1 is up to 5% of the colour, 2 up to 10%.
+    pub const DETAIL_SCALE: f32 = 2.0;
 
     /// The angle in degrees from the sun inside which its glow is at full strength. The glow
     /// falls off by `smoothstep` to [`GLOW_OUTER_DEGREES`](Self::GLOW_OUTER_DEGREES), so its

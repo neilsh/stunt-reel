@@ -930,8 +930,16 @@ fn detail_fade(cell: f32, footprint: f32) -> f32 {
 }
 
 // `base` with the ground grain of the fragment at world position `world`, `fw` the world
-// position's change over a pixel. `modern.detail.y` scales the amplitude.
-fn modern_detail(base: vec3<f32>, in: ModernVertexOutput, world: vec3<f32>, fw: vec3<f32>) -> vec3<f32> {
+// position's change over a pixel, `clear` the share of the colour the fog leaves (one minus its
+// mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only green ground
+// takes the grain, so grey slopes, runways and roads stay clean.
+fn modern_detail(
+    base: vec3<f32>,
+    in: ModernVertexOutput,
+    world: vec3<f32>,
+    fw: vec3<f32>,
+    clear: f32,
+) -> vec3<f32> {
     let scale = modern.detail.y;
     let has_normal = dot(in.normal, in.normal) > 0.0;
     let flat_ground = in.layer == 2u
@@ -939,9 +947,9 @@ fn modern_detail(base: vec3<f32>, in: ModernVertexOutput, world: vec3<f32>, fw: 
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
     if (flat_ground) {
-        // Ground grain: two octaves of value noise, cells of 2 m and 9 m, stronger on green.
-        let green = smoothstep(0.0, 0.08, base.g - max(base.r, base.b));
-        let amp = mix(0.01, 0.05, green) * scale;
+        // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.
+        let green = smoothstep(0.04, 0.12, base.g - max(base.r, base.b));
+        let amp = 0.05 * green * scale * clear;
         let grain = 0.5 * detail_noise(world.xz / 2.0) * detail_fade(2.0, ground_fp)
             + 0.5 * detail_noise(world.xz / 9.0) * detail_fade(9.0, ground_fp);
         colour = colour * (1.0 + amp * grain);
@@ -980,15 +988,15 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
     }
-    if (modern.detail.x != 0.0) {
-        base = modern_detail(base, in, in.eye_pos + modern.eye.xyz, fw);
-    }
-    let fog = modern_palette(FOG_INDEX);
     let amount = clamp(
         (length(in.eye_pos) - modern.fog.x) / (modern.fog.y - modern.fog.x),
         0.0,
         1.0,
     );
+    if (modern.detail.x != 0.0) {
+        base = modern_detail(base, in, in.eye_pos + modern.eye.xyz, fw, 1.0 - amount);
+    }
+    let fog = modern_palette(FOG_INDEX);
     return vec4<f32>(modern_finish(mix(base, fog, amount), in.clip_position.xy), 1.0);
 }
 
