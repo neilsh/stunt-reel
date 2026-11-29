@@ -208,7 +208,8 @@ impl RenderJournal {
     }
 
     /// Stores the page drawn for film-clock `tick` with `controls` from `camera`; `credits`
-    /// says whether the film shows credits there.
+    /// says whether the film shows credits there, and `bank_span` is the span word `0x12` was
+    /// drawn at ([`RenderTick::bank_span`]).
     ///
     /// The page's picture is not kept: it must be `palette[index]` at every pixel for the
     /// film palette of `controls`, and a page that is not is refused.
@@ -222,6 +223,7 @@ impl RenderJournal {
         controls: PaletteControls,
         camera: ViewCamera,
         credits: bool,
+        bank_span: u32,
         page: PageView<'_>,
     ) -> Result<(), StoreError> {
         let palette = controls.film_palette();
@@ -240,6 +242,7 @@ impl RenderJournal {
             camera: camera_pose(camera),
             palette_index,
             credits,
+            bank_span,
         });
         Ok(())
     }

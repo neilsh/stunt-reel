@@ -169,6 +169,7 @@ pub(super) fn write_render_store(dir: &Path, ticks: &[(u32, u16, Picture)]) {
             },
             palette_index,
             credits: false,
+            bank_span: 0,
         });
     }
     let table = writer.finish().unwrap().expect("at least one tick");

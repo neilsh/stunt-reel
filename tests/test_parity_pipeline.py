@@ -156,6 +156,35 @@ def test_render_film_asks_for_the_captured_tick_range(tmp_path: Path) -> None:
     assert fake.envs == [None]
 
 
+def test_render_film_names_the_ticks_its_capture_needs_at_bank_span_one(tmp_path: Path) -> None:
+    """A capture with a span-1 page asks for its render tick at span 1; one without asks nothing."""
+    root = reference_tree(tmp_path / "plain", [7, 9])
+    fake = FakeRun()
+    with parity_pipeline.reference_job(root, "ctry") as job:
+        parity_pipeline.render_film(job, tmp_path / "plain_out", run=fake)
+    assert "--bank-span-ticks" not in fake.calls[0]
+    root = tmp_path / "spanned"
+    reference_tree(root, [7, 9], films=())
+    vault = root / "corpus" / "stisldem" / "VAULT"
+    (vault / "CTRY.FLM").write_bytes(b"ctry")
+    (vault / "CTRY.ALL").write_bytes(b"")
+    # Two passes since the previous frame's: render tick 9, at bank span 1.
+    extra = {
+        "film_tick": 8,
+        "slot_clock": 8,
+        "slot_ticks": 0,
+        "prev_slot_clock": 7,
+        "prev_slot_ticks": 1,
+    }
+    pin_reference(root, "ctry", [{"film_tick": 7}, extra])
+    with parity_pipeline.reference_job(root, "ctry") as job:
+        parity_pipeline.render_film(job, tmp_path / "spanned_out", run=fake)
+        parity_pipeline.render_film(job, tmp_path / "listed_out", ticks=[9], run=fake)
+    assert _after(fake.calls[1], "--tick-range") == "7..=9"
+    assert _after(fake.calls[1], "--bank-span-ticks") == "9"
+    assert _after(fake.calls[2], "--bank-span-ticks") == "9"
+
+
 def test_render_film_puts_software_only_on_the_command_line(tmp_path: Path) -> None:
     root = reference_tree(tmp_path, [7, 9])
     fake = FakeRun()
@@ -487,6 +516,19 @@ def test_check_render_refuses_another_archive_unless_waived(tmp_path: Path) -> N
         parity_pipeline.check_render(reference, render, [7, 9])
     waived = parity_pipeline.check_render(reference, render, [7, 9], waive_archive=True)
     assert waived.outcome == "archive_waived"
+
+
+def test_check_render_refuses_a_tick_drawn_at_another_bank_span(tmp_path: Path) -> None:
+    reference, render = _render_tree(tmp_path, "CTRY.FLM", 100, [7, 9])
+    parity_pipeline.check_render(reference, render, [7, 9], spans={})
+    with pytest.raises(ValueError, match=r"1 captured tick.*bank span.*first 9"):
+        parity_pipeline.check_render(reference, render, [7, 9], spans={9: 1})
+    document = json.loads((render / "render.json").read_text(encoding="utf-8"))
+    document["ticks"][1]["bank_span"] = 1
+    (render / "render.json").write_text(json.dumps(document), encoding="utf-8")
+    parity_pipeline.check_render(reference, render, [7, 9], spans={9: 1})
+    with pytest.raises(ValueError, match=r"1 captured tick.*bank span.*first 9"):
+        parity_pipeline.check_render(reference, render, [7, 9])
 
 
 def test_check_render_refuses_a_render_without_planes(tmp_path: Path) -> None:

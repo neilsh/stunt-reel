@@ -55,14 +55,16 @@ struct FrameFacts {
     controls: PaletteControls,
     camera: ViewCamera,
     credits: bool,
+    bank_span: u32,
 }
 
 impl FrameFacts {
-    fn of(frame: &SceneFrame) -> Self {
+    fn of(frame: &SceneFrame, bank_span: u32) -> Self {
         Self {
             controls: frame.palette,
             camera: frame.view,
             credits: frame.credits.as_ref().is_some_and(CreditLines::is_drawn),
+            bank_span,
         }
     }
 }
@@ -98,6 +100,7 @@ impl SampleSink {
                                 facts.controls,
                                 facts.camera,
                                 facts.credits,
+                                facts.bank_span,
                                 PageView {
                                     width: page.width(),
                                     rgba: page.rgba(),
@@ -302,11 +305,15 @@ pub(crate) fn run_headless(
     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
     let loop_started = Instant::now();
     for (key, tick) in samples {
-        let frame = scene.frame(capture_tick(tick));
+        let bank_span = match key {
+            SampleKey::Tick(tick) => u32::from(config.bank_span_ticks.binary_search(&tick).is_ok()),
+            SampleKey::Index(_) => 0,
+        };
+        let frame = scene.frame_spanned(capture_tick(tick), bank_span);
         renderer
             .submit(&frame, None)
             .map_err(|e| format!("render {key}: {e}"))?;
-        pending.push_back((key, FrameFacts::of(&frame)));
+        pending.push_back((key, FrameFacts::of(&frame, bank_span)));
         write_landed_pages(&slot, &mut pending, &mut sink)?;
     }
     renderer
@@ -401,6 +408,7 @@ mod tests {
             },
             camera: ViewCamera::default(),
             credits: false,
+            bank_span: 0,
         }
     }
 

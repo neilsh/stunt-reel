@@ -470,3 +470,12 @@ def test_prev_words_writes_a_copy_only_when_every_page_is_derived(tmp_path: Path
     assert script.run_prev_words(video_dir, mismatched, refused) == 2
     assert not refused.exists()
     assert script.run_prev_words(video_dir, reference, out) == 2
+
+    # --replace swaps the derived copy into the store in place of the capture it was read from.
+    store = tmp_path / "store" / "frames"
+    shutil.copytree(mismatched, store)
+    assert script.run_prev_words(video_dir, mismatched, None, store=store) == 2
+    assert read_capture(store).frames[0].prev_slot_clock is None
+    assert script.run_prev_words(video_dir, reference, None, store=store) == 0
+    assert [frame.prev_slot_clock for frame in read_capture(store).frames] == [5, 6]
+    assert sorted(path.name for path in store.parent.iterdir()) == ["frames", "frames.lock"]

@@ -34,6 +34,16 @@ fn test_ticks_parse_sorted_and_need_out_dir() {
 }
 
 #[test]
+fn test_bank_span_ticks_parse_sorted_and_need_out_dir() {
+    let config = parse(&["--bank-span-ticks", "40, 21,40", "--out-dir", "o"]).expect("parses");
+    assert_eq!(config.bank_span_ticks, vec![21, 40]);
+    let config = parse(&["--out-dir", "o"]).expect("parses");
+    assert!(config.bank_span_ticks.is_empty());
+    parse(&["--bank-span-ticks", "21"]).unwrap_err();
+    parse(&["--bank-span-ticks", "2x", "--out-dir", "o"]).unwrap_err();
+}
+
+#[test]
 fn test_tick_range_is_zero_based_and_inclusive() {
     let span = |arg: &str| parse(&["--tick-range", arg]).map(|config| config.tick_span);
     assert_eq!(span("0..=0").expect("one tick"), Some(TickSpan::new(0, 0)));

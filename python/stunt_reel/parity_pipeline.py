@@ -26,7 +26,7 @@ import contextlib
 import os
 import shutil
 import sys
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent import futures
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -348,13 +348,20 @@ def preflight(
 
 
 def check_render(
-    reference: Path, render: Path, ticks: Iterable[int], *, waive_archive: bool = False
+    reference: Path,
+    render: Path,
+    ticks: Iterable[int],
+    *,
+    spans: Mapping[int, int] | None = None,
+    waive_archive: bool = False,
 ) -> FilmCheck:
     """Refuses a render that cannot be scored against ``reference``, else says how it may be.
 
-    Raises ``ValueError`` when the render's film identity conflicts with the capture's
-    (:meth:`FilmId.check`, the rule ``stuntreel parity`` applies: an archive conflict passes
-    only with ``waive_archive``), or when the render holds no planes for a captured tick.
+    *spans* maps a captured tick to the bank span its page pairs at; a tick it leaves out pairs
+    at span 0. Raises ``ValueError`` when the render's film identity conflicts with the
+    capture's (:meth:`FilmId.check`, the rule ``stuntreel parity`` applies: an archive conflict
+    passes only with ``waive_archive``), when the render holds no planes for a captured tick, or
+    when it drew one at another bank span.
     """
     capture = read_capture(reference)
     controls = open_render(render)
@@ -366,19 +373,39 @@ def check_render(
             for name in film.fields
         )
         raise ValueError(f"the render is not of the captured film: {differences}")
-    held = {entry.tick for entry in controls.record.ticks}
+    held = {entry.tick: entry.bank_span for entry in controls.record.ticks}
+    ticks = list(ticks)
     missing = [tick for tick in ticks if tick not in held]
     if missing:
         raise ValueError(
             f"{render} has no render planes for {len(missing)} captured tick(s), first {missing[0]}"
         )
+    spans = spans or {}
+    respan = [tick for tick in ticks if held[tick] != spans.get(tick, 0)]
+    if respan:
+        raise ValueError(
+            f"{render} drew {len(respan)} captured tick(s) at another bank span than their pages "
+            f"pair at, first {respan[0]}; re-render"
+        )
     return film
+
+
+def bank_span_ticks(capture: Path) -> dict[int, int]:
+    """The render ticks of *capture*'s pages that pair at a bank span other than 0, with it."""
+    return {
+        frame.render_tick: frame.bank_span
+        for frame in read_capture(capture).frames
+        if frame.bank_span
+    }
 
 
 def check_film(job: FilmJob, render: Path) -> None:
     """Refuses a render of the job's film that cannot be scored against its capture."""
     check_render(
-        job.capture, render, [frame.render_tick for frame in read_capture(job.capture).frames]
+        job.capture,
+        render,
+        [frame.render_tick for frame in read_capture(job.capture).frames],
+        spans=bank_span_ticks(job.capture),
     )
 
 
@@ -399,7 +426,9 @@ def render_film(
     film plays its archive from :func:`all_archive.resolve_all`, linked with the release binary
     as it is: the caller builds it, or was told not to. ``software_only`` renders on the
     software adapter even beside a GPU. ``workers`` above 1 splits the render across that many
-    ``stuntreel --workers`` child processes, whose store is the one a single process writes.
+    ``stuntreel --workers`` child processes, whose store is the one a single process writes. The
+    render ticks of the capture's pages that pair at bank span 1 are drawn at it
+    (``--bank-span-ticks``), whichever ticks the run renders.
     """
     link_build = all_archive.link_build_in(REPO_ROOT, build=False)
     archive = all_archive.resolve_all(
@@ -428,6 +457,9 @@ def render_film(
         str(out),
         *RENDER_FLAGS,
     ]
+    spanned = sorted(bank_span_ticks(job.capture))
+    if spanned:
+        argv += ["--bank-span-ticks", ",".join(str(tick) for tick in spanned)]
     if software_only:
         argv.append("--software-only")
     if workers > 1:

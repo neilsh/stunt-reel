@@ -298,6 +298,12 @@
       "description": "One rendered tick: its film clock, how it was drawn, and which stored palette it shows.",
       "type": "object",
       "properties": {
+        "bank_span": {
+          "description": "Film ticks back word `0x12` took var 10's change over ([`crate::bank_span`]): 0, the\ndefault and what a render made before the field drew, or 1. Written only when not 0.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
         "camera": {
           "description": "Camera the frame was drawn from.",
           "$ref": "#/$defs/CameraPose"

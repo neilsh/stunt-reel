@@ -24,17 +24,21 @@ pub(super) struct Matching<'a> {
     pub(super) unmatched: usize,
 }
 
-/// Pairs each captured frame with the render at its [`CapturedFrame::render_tick`].
+/// Pairs each captured frame with the render at its [`CapturedFrame::render_tick`], drawn at
+/// its [`CapturedFrame::bank_span`].
 ///
 /// `has_file` says whether a capture file (a frame or palette file name) is present, and
-/// `holds` whether the render holds planes for a tick. A frame missing either is unmatched.
+/// `holds` whether the render holds planes for a tick drawn at a bank span. A frame missing
+/// either is unmatched.
 pub(super) fn pair(
     frames: &[CapturedFrame],
     has_file: impl Fn(&str) -> bool,
-    holds: impl Fn(u32) -> bool,
+    holds: impl Fn(u32, u32) -> bool,
 ) -> Matching<'_> {
     let (matched, unmatched): (Vec<_>, Vec<_>) = frames.iter().partition(|frame| {
-        has_file(&frame.frame_file) && has_file(&frame.palette_file) && holds(frame.render_tick())
+        has_file(&frame.frame_file)
+            && has_file(&frame.palette_file)
+            && holds(frame.render_tick(), frame.bank_span())
     });
     Matching {
         matched,
@@ -109,6 +113,9 @@ mod tests {
         capture: CaptureSet,
         files: BTreeSet<String>,
         render_ticks: BTreeSet<u32>,
+        /// Bank span of each rendered tick not drawn at span 0.
+        #[serde(default)]
+        render_spans: BTreeMap<u32, u32>,
         matched: Vec<u32>,
         unmatched: usize,
     }
@@ -139,7 +146,10 @@ mod tests {
         let matching = pair(
             &fixture.capture.frames,
             |name| fixture.files.contains(name),
-            |tick| fixture.render_ticks.contains(&tick),
+            |tick, span| {
+                fixture.render_ticks.contains(&tick)
+                    && fixture.render_spans.get(&tick).copied().unwrap_or(0) == span
+            },
         );
         let ordinals: Vec<u32> = matching.matched.iter().map(|f| f.ordinal).collect();
         assert_eq!(ordinals, fixture.matched);
@@ -151,7 +161,7 @@ mod tests {
         let frames = [frame(1, 7), frame(2, 12)];
         // Ticks 1 and 2 are the ordinals; only the film clocks may match.
         let held = [1, 2, 12];
-        let matching = pair(&frames, |_| true, |tick| held.contains(&tick));
+        let matching = pair(&frames, |_| true, |tick, _| held.contains(&tick));
         assert_eq!(matching.matched, [&frames[1]]);
         assert_eq!(matching.unmatched, 1);
     }
@@ -167,10 +177,10 @@ mod tests {
         let frames = [drawn_a_pass_earlier, untouched];
         // Tag 12 is held, but the page was drawn at state 10, stored at tick 11.
         let held = [12, 20];
-        let matching = pair(&frames, |_| true, |tick| held.contains(&tick));
+        let matching = pair(&frames, |_| true, |tick, _| held.contains(&tick));
         assert_eq!(matching.matched, [&frames[1]]);
         let held = [11, 20];
-        let matching = pair(&frames, |_| true, |tick| held.contains(&tick));
+        let matching = pair(&frames, |_| true, |tick, _| held.contains(&tick));
         assert_eq!(matching.matched, [&frames[0], &frames[1]]);
     }
 
@@ -178,7 +188,11 @@ mod tests {
     fn a_missing_frame_or_palette_file_or_render_tick_is_unmatched() {
         let frames = [frame(1, 7), frame(2, 8), frame(3, 9), frame(4, 10)];
         let missing = ["tick_0001.idx", "palettes_0002.json"];
-        let matching = pair(&frames, |name| !missing.contains(&name), |tick| tick != 9);
+        let matching = pair(
+            &frames,
+            |name| !missing.contains(&name),
+            |tick, _| tick != 9,
+        );
         assert_eq!(matching.matched, [&frames[3]]);
         assert_eq!(matching.unmatched, 3);
     }

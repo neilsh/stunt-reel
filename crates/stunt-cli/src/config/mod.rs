@@ -55,6 +55,16 @@ struct Options {
         conflicts_with_all = ["tick_span", "sample_count", "video"]
     )]
     ticks: Option<TickList>,
+    /// Draw these 0-based film ticks (comma-separated) with word `0x12` taking var 10's change
+    /// over the tick before (bank span 1), as a capture's page pairs with them; a tick the run
+    /// does not render is ignored
+    #[arg(
+        long = "bank-span-ticks",
+        value_name = "T,T,...",
+        value_parser = parse_tick_list,
+        requires = "out_dir"
+    )]
+    bank_span_ticks: Option<TickList>,
     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn; then the archive's
     /// directory (the film's with --game), its parent and grandparent, then sidata/ or SIDATA/
     /// inside the parent (names match any case)
@@ -180,6 +190,8 @@ pub(crate) struct CliConfig {
     pub tick_span: Option<TickSpan>,
     /// Exact 0-based film ticks from `--at-ticks`, ascending and distinct.
     pub tick_list: Option<TickList>,
+    /// Film ticks drawn at bank span 1 (`--bank-span-ticks`), ascending and distinct.
+    pub bank_span_ticks: TickList,
     /// Directory searched first for `ANCHORPT.DAT`, `MAP.BIN` and `SCENERY.scn`.
     pub sidata_dir: Option<PathBuf>,
     /// `PFONT.BIN` named with `--font`; `None` searches as for the scenery files, from the
@@ -251,6 +263,7 @@ impl CliConfig {
             tick_span,
             frames,
             ticks: tick_list,
+            bank_span_ticks,
             sidata: sidata_dir,
             font: font_path,
             video: video_path,
@@ -408,6 +421,7 @@ impl CliConfig {
             out_dir,
             tick_span,
             tick_list,
+            bank_span_ticks: bank_span_ticks.unwrap_or_default(),
             sidata_dir,
             font_path,
             width,

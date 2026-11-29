@@ -714,7 +714,7 @@ fn a_sprite_whose_frame_is_missing_is_not_drawn() {
 #[test]
 fn bank_words_follow_the_film_clock_and_the_animate_word() {
     let rest = BankVariables::default();
-    let word = |selector, tick, animate| angle_bank(tick, animate, rest, rest).word(selector);
+    let word = |selector, tick, animate| angle_bank(tick, animate, rest, rest, rest).word(selector);
     // `0x10`: tick << 12, one sweep per 16 ticks, from the whole tick.
     assert_eq!(word(0x10, 5.7, 999), 0x5000);
     assert_eq!(word(0x10, 16.0, 999), 0);
@@ -736,7 +736,7 @@ fn bank_words_follow_film_variables_10_and_12() {
         var10: 0x3280,
         var12: 0x4000,
     };
-    let bank = angle_bank(0.0, 0, now, previous);
+    let bank = angle_bank(0.0, 0, now, previous, previous);
     // `0x12`: the change of var 10 since the previous frame, shifted left 8.
     assert_eq!(bank.word(0x12), 0x7F00);
     // `0x14`: the previous frame's var 10, low byte shifted left 8 (angle-bank.md § 3).
@@ -749,12 +749,39 @@ fn bank_words_follow_film_variables_10_and_12() {
         var10: 0x3301,
         ..now
     };
-    assert_eq!(angle_bank(0.0, 0, jump, previous).word(0x12), 0xFF00);
+    assert_eq!(
+        angle_bank(0.0, 0, jump, previous, previous).word(0x12),
+        0xFF00
+    );
     let fall = BankVariables {
         var10: 0x3200,
         ..now
     };
-    assert_eq!(angle_bank(0.0, 0, fall, previous).word(0x12), 0xFF00);
+    assert_eq!(
+        angle_bank(0.0, 0, fall, previous, previous).word(0x12),
+        0xFF00
+    );
+}
+
+#[test]
+fn word_0x12_changes_from_its_own_frame_and_word_0x14_keeps_the_previous_one() {
+    let previous = BankVariables {
+        var10: 0x3201,
+        var12: 7,
+    };
+    let now = BankVariables {
+        var10: 0x3280,
+        var12: 0x4000,
+    };
+    let span_back = BankVariables {
+        var10: 0x3270,
+        var12: 0,
+    };
+    let bank = angle_bank(0.0, 0, now, previous, span_back);
+    // `0x12`: the change since `change_from`, 0x10 here, not since `previous`.
+    assert_eq!(bank.word(0x12), 0x1000);
+    // `0x14` still reads `previous`.
+    assert_eq!(bank.word(0x14), 0x0100);
 }
 
 /// A `SCENERY.scn` of `words`, each a little-endian `i32`.
