@@ -37,6 +37,12 @@ pub struct CapturedFrame {
     /// The ticks word (`DS:0x1C62` on Patch 3) read with `slot_clock`: ticks since the previous slot pass.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot_ticks: Option<u32>,
+    /// `slot_clock` read at the emulated frame before the kept one; absent from older captures.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_slot_clock: Option<u32>,
+    /// `slot_ticks` read with `prev_slot_clock`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_slot_ticks: Option<u32>,
     /// Raster file name: a basename inside the capture directory, optionally under `frames/`.
     pub frame_file: String,
     /// Palette file name: a basename inside the capture directory, optionally under `frames/`.
@@ -164,6 +170,10 @@ struct FrameDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     slot_ticks: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    prev_slot_clock: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prev_slot_ticks: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     frame_file: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     palette_file: Option<String>,
@@ -215,6 +225,8 @@ impl TryFrom<CaptureDocument> for CaptureSet {
                 film_tick,
                 slot_clock: frame.slot_clock,
                 slot_ticks: frame.slot_ticks,
+                prev_slot_clock: frame.prev_slot_clock,
+                prev_slot_ticks: frame.prev_slot_ticks,
                 frame_file: frame
                     .frame_file
                     .unwrap_or_else(|| default_frame_file(ordinal)),
@@ -269,6 +281,8 @@ impl From<CaptureSet> for CaptureDocument {
                     film_tick: Some(frame.film_tick),
                     slot_clock: frame.slot_clock,
                     slot_ticks: frame.slot_ticks,
+                    prev_slot_clock: frame.prev_slot_clock,
+                    prev_slot_ticks: frame.prev_slot_ticks,
                     frame_file: Some(frame.frame_file),
                     palette_file: Some(frame.palette_file),
                 })

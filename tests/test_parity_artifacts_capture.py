@@ -23,6 +23,7 @@ from stunt_reel.parity_artifacts import (
     Geometry,
     read_capture,
     read_capture_palette,
+    set_previous_slot_words,
     write_capture,
 )
 
@@ -184,3 +185,51 @@ def test_the_clock_words_round_trip_and_pair_the_page_with_the_state_before_the_
     # A ticks word above the clock is not a state before the film began: the tag stands.
     assert replace(back, slot_clock=1, slot_ticks=2).render_tick == 9
     assert replace(back, slot_ticks=None).render_tick == 9
+
+
+def test_the_previous_frame_words_round_trip_and_are_omitted_when_absent(tmp_path: Path) -> None:
+    document = write_capture(tmp_path, sample_capture())
+    assert document["frames"][0]["prev_slot_clock"] == 8
+    assert document["frames"][0]["prev_slot_ticks"] == 1
+    assert "prev_slot_clock" not in document["frames"][1]
+    assert "prev_slot_ticks" not in document["frames"][1]
+    back = read_capture(tmp_path)
+    assert (back.frames[0].prev_slot_clock, back.frames[0].prev_slot_ticks) == (8, 1)
+    assert back.frames[1].prev_slot_clock is None
+    assert back.frames[1].prev_slot_ticks is None
+    # The previous words never move the tick the page is scored at.
+    assert back.frames[0].render_tick == 9
+
+
+def test_set_previous_slot_words_keeps_the_diagnostics(tmp_path: Path) -> None:
+    write_capture(
+        tmp_path,
+        sample_capture(),
+        frame_diagnostics=[{"emu_frame": 120}, {"emu_frame": 130}],
+    )
+    before = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+
+    set_previous_slot_words(tmp_path, {1: (4, 2), 2: (5, 0)})
+
+    after = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+    assert (after["frames"][0]["prev_slot_clock"], after["frames"][0]["prev_slot_ticks"]) == (
+        4,
+        2,
+    )
+    assert (after["frames"][1]["prev_slot_clock"], after["frames"][1]["prev_slot_ticks"]) == (
+        5,
+        0,
+    )
+    assert after["frames"][0]["emu_frame"] == 120
+    assert after["frames"][1]["emu_frame"] == 130
+    assert {key: value for key, value in after.items() if key != "frames"} == {
+        key: value for key, value in before.items() if key != "frames"
+    }
+    back = read_capture(tmp_path)
+    assert (back.frames[0].prev_slot_clock, back.frames[0].prev_slot_ticks) == (4, 2)
+    assert (back.frames[1].prev_slot_clock, back.frames[1].prev_slot_ticks) == (5, 0)
+
+    text = (tmp_path / "meta.json").read_text(encoding="utf-8")
+    with pytest.raises(ArtifactError, match="frame 3"):
+        set_previous_slot_words(tmp_path, {3: (1, 1)})
+    assert (tmp_path / "meta.json").read_text(encoding="utf-8") == text

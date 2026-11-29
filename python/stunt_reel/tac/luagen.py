@@ -328,7 +328,8 @@ def window_script(
     least the window's goal, page changed, rows 0..191 equal a composed page, and the working
     palette changed neither at that frame nor the one before (:func:`~stunt_reel.tac.plan.usable`'s
     rule). That frame's page and palette are dumped as ``p<f>`` and ``c<f>``, and the slot pass's
-    clock and ticks word, read in the same step, as ``s<f>`` (``x<clock>:<ticks>``). Every frame read is
+    clock and ticks word, read in the same step, as ``s<f>`` (``x<clock>:<ticks>:<prev clock>:<prev
+    ticks>``, the last two read at frame ``f - 1``). Every frame read is
     logged in ``trace`` as ``frame:film_tick:global_tick:mask``; a page equal to no composed page
     carries :data:`TRACE_TORN` (no band test is run). Each window also reads :data:`WINDOW_LEAD`
     frames before ``start``, and windows must ascend without overlapping, lead frames included.
@@ -371,6 +372,7 @@ def window_script(
         f"  local ppal = {palette_read}\n"
         "  wait_until(c - 1)\n"
         f"  local prev, pal1 = dosbox.mem_read(0xA000, 0, {_PAGE_BYTES}), {palette_read}\n"
+        f"  local psc = dosbox.mem_read_word(DS, 0x{layout.slot_clock:04X}); local pst = dosbox.mem_read_word(DS, 0x{layout.slot_ticks:04X})\n"
         "  local pstep = pal1 ~= ppal\n"
         "  ppal = pal1\n"
         f"  for f = c, c + {WINDOW_SPAN - 1} do\n"
@@ -387,10 +389,10 @@ def window_script(
         "    if t >= goal and changed and comp and not step and not pstep then\n"
         '      out["p" .. f] = "x" .. pg:gsub(".", H)\n'
         '      out["c" .. f] = "x" .. pal:gsub(".", H)\n'
-        '      out["s" .. f] = "x" .. sc .. ":" .. st\n'
+        '      out["s" .. f] = "x" .. sc .. ":" .. st .. ":" .. psc .. ":" .. pst\n'
         "      break\n"
         "    end\n"
-        "    prev, ppal, pstep = pg, pal, step\n"
+        "    prev, ppal, pstep, psc, pst = pg, pal, step, sc, st\n"
         "  end\n"
         "end\n"
         'out.trace = "x" .. table.concat(tr, ",")\n'

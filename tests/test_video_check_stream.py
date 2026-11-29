@@ -27,6 +27,7 @@ from stunt_reel.parity_artifacts import (
     PaletteLog,
     VideoCapture,
     load_video_capture,
+    read_capture,
     write_capture,
 )
 from stunt_reel.tac import stream
@@ -400,3 +401,72 @@ def test_drop_held_refuses_a_recording_with_no_stream_json(
     assert status == 2
     assert "no stream.json" in capsys.readouterr().err
     assert not (recordings[0] / "derived.json").exists()
+
+
+def test_prev_words_writes_a_copy_only_when_every_page_is_derived(tmp_path: Path) -> None:
+    script = load_video_derive()
+    video_dir = FIXTURES / "with-slots"
+    film = load_video_capture(video_dir).film
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    pages = (
+        CapturedFrame(
+            ordinal=1,
+            film_tick=8,
+            frame_file="tick_1.idx",
+            palette_file="p.json",
+            slot_clock=6,
+            slot_ticks=2,
+        ),
+        CapturedFrame(
+            ordinal=2,
+            film_tick=9,
+            frame_file="tick_2.idx",
+            palette_file="p.json",
+            slot_clock=7,
+            slot_ticks=1,
+        ),
+    )
+    write_capture(
+        reference,
+        CaptureSet(1, film, Geometry(width=4, height=2), pages),
+        frame_diagnostics=[{"emu_frame": 103}, {"emu_frame": 104}],
+    )
+    before = (reference / "meta.json").read_bytes()
+
+    assert script.run_prev_words(video_dir, reference, None) == 0
+    assert not (tmp_path / "out").exists()
+
+    out = tmp_path / "out"
+    assert script.run_prev_words(video_dir, reference, out) == 0
+    written = read_capture(out)
+    assert (written.frames[0].prev_slot_clock, written.frames[0].prev_slot_ticks) == (5, 1)
+    assert (written.frames[1].prev_slot_clock, written.frames[1].prev_slot_ticks) == (6, 2)
+    assert (reference / "meta.json").read_bytes() == before
+
+    mismatched = tmp_path / "mismatched"
+    mismatched.mkdir()
+    mismatched_pages = (
+        *pages,
+        CapturedFrame(
+            ordinal=3,
+            film_tick=7,
+            frame_file="tick_3.idx",
+            palette_file="p.json",
+            slot_clock=9,
+            slot_ticks=9,
+        ),
+    )
+    write_capture(
+        mismatched,
+        CaptureSet(1, film, Geometry(width=4, height=2), mismatched_pages),
+        frame_diagnostics=[
+            {"emu_frame": 103},
+            {"emu_frame": 104},
+            {"emu_frame": 102},
+        ],
+    )
+    refused = tmp_path / "refused"
+    assert script.run_prev_words(video_dir, mismatched, refused) == 2
+    assert not refused.exists()
+    assert script.run_prev_words(video_dir, reference, out) == 2

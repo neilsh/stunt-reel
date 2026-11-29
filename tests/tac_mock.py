@@ -60,6 +60,7 @@ class FakeFilm:
         tick_step: int = 2,
         flags: Mapping[int, int] | None = None,
         composed: bool = True,
+        slot_words: bool = False,
     ):
         self.dialog_frames = dialog_frames
         self.moving_frames = moving_frames
@@ -68,6 +69,8 @@ class FakeFilm:
         self.flags = dict(flags or {})
         #: Whether an untorn page equals a composed page (False: the layout's offsets are wrong).
         self.composed = composed
+        #: Whether a window pass logs the slot words, its own and the previous frame's.
+        self.slot_words = slot_words
         self.scripts: list[str] = []
         #: The first frame of the last clock pass; window passes count frames from it.
         self.first: int | None = None
@@ -127,6 +130,8 @@ class FakeFilm:
                 if tick >= goal and changed and composed and not step and not before:
                     out[f"p{frame}"] = "x" + self.page(tick).hex()
                     out[f"c{frame}"] = "x" + (bytes([63, 0, 0]) * 256).hex()
+                    if self.slot_words:
+                        out[f"s{frame}"] = f"x{tick}:1:{self.tick(frame - 1, first)}:1"
                     break
         out["trace"] = "x" + ",".join(entries)
         return out

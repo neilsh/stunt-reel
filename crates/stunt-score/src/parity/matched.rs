@@ -126,6 +126,8 @@ mod tests {
             film_tick,
             slot_clock: None,
             slot_ticks: None,
+            prev_slot_clock: None,
+            prev_slot_ticks: None,
             frame_file: format!("tick_{ordinal:04}.idx"),
             palette_file: format!("palettes_{ordinal:04}.json"),
         }

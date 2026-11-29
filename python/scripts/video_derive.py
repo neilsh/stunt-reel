@@ -17,11 +17,13 @@ Subcommands, each on one video capture directory (``<data root>/captures-video/<
   the stream's unheld run ends.
 * ``whole [film]``: test whether the stream's per-frame ``A000`` flag predicts that an AVI frame is a
   whole picture, over a row range. Reads ``stream.mkv`` and the AVI; writes nothing.
+* ``prev-words <film>``: derive each pinned page's previous-frame slot words (``prev_slot_clock``, ``prev_slot_ticks``) from the video log, checking each page's own words against the log's row at its ``emu_frame``. Prints the counts; with ``--out DIR``, writes a copy of the pinned capture with the words set, refused unless every page got them.
 """
 
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -34,6 +36,7 @@ from stunt_reel.parity_artifacts import (
     derive_video,
     load_video_capture,
     read_video_derived,
+    set_previous_slot_words,
     write_video_derived,
 )
 
@@ -108,6 +111,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--rows",
         default=f"{video_check.REFERENCE_ROWS[0]},{video_check.REFERENCE_ROWS[1]}",
         help="inclusive row range compared (default 0,184)",
+    )
+    prev = commands.add_parser(
+        "prev-words", help="derive the pinned pages' previous-frame slot words"
+    )
+    add_target(prev, film=True)
+    prev.add_argument(
+        "--out",
+        type=dataroot.data_path_arg,
+        default=None,
+        help="write a copy of the pinned capture with the words set; DIR must not exist",
     )
     return parser.parse_args(argv)
 
@@ -197,6 +210,39 @@ def run_replay(first: Path, second: Path) -> int:
     for column, index in replay.differing.items():
         report(f"differs: {column} (first at {index})")
     return 0 if replay.identical else 1
+
+
+def run_prev_words(directory: Path, reference: Path, out: Path | None) -> int:
+    """Report the previous-frame words *directory*'s log gives *reference*'s pages; with *out*,
+    write a copy of *reference* holding them. 0 done, 2 refused."""
+    previous = video_check.previous_slot_words(load_video_capture(directory), reference)
+    report(
+        f"{len(previous.words)} of {previous.pages} pages derived, "
+        f"{len(previous.missing)} without a log row, "
+        f"{len(previous.mismatched)} whose own words differ from the log"
+    )
+    for label, ordinals in (
+        ("without a log row", previous.missing),
+        ("whose own words differ", previous.mismatched),
+    ):
+        if ordinals:
+            report(f"{label}: {', '.join(str(ordinal) for ordinal in ordinals[:10])}")
+    if out is None:
+        return 0
+    if out.exists():
+        print(f"video-derive: {out} already exists", file=sys.stderr)
+        return 2
+    if previous.missing or previous.mismatched:
+        print(
+            f"video-derive: {len(previous.missing)} pages have no log row and "
+            f"{len(previous.mismatched)} differ; refusing to write {out}",
+            file=sys.stderr,
+        )
+        return 2
+    shutil.copytree(reference, out)
+    set_previous_slot_words(out, previous.words)
+    report(f"wrote {out}: capture digest {references.capture_digest(out)}")
+    return 0
 
 
 def run_pairing(
@@ -300,6 +346,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "replay":
             return run_replay(args.first, args.second)
         directory = resolve_dir(args, root)
+        if args.command == "prev-words":
+            with references.open_reference(root, args.film) as pinned:
+                return run_prev_words(directory, pinned, args.out)
         if args.command == "derive":
             return run_derive(directory)
         if args.command == "reference-check":

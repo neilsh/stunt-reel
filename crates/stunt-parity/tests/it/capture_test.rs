@@ -14,6 +14,8 @@ fn capture() -> CaptureSet {
             film_tick: 9,
             slot_clock: Some(9),
             slot_ticks: Some(1),
+            prev_slot_clock: Some(8),
+            prev_slot_ticks: Some(1),
             frame_file: "tick_0001.idx".to_string(),
             palette_file: "palettes_0001.json".to_string(),
         }],
@@ -27,6 +29,7 @@ fn a_current_capture_round_trips_through_the_flat_document() {
     assert_eq!(value["schema_version"], SCHEMA_VERSION);
     assert_eq!(value["width"], 320);
     assert_eq!(value["frames"][0]["ordinal"], 1);
+    assert_eq!(value["frames"][0]["prev_slot_clock"], 8);
     let back: CaptureSet = serde_json::from_str(&text).expect("deserialize");
     assert_eq!(back, capture());
 }
@@ -149,4 +152,29 @@ fn the_clock_words_are_optional_in_the_document() {
     assert_eq!(set.frames[0].slot_clock, None);
     let text = serde_json::to_string(&set).expect("serialize");
     assert!(!text.contains("slot_clock"), "{text}");
+}
+
+#[test]
+fn the_previous_frame_words_are_optional_in_the_document() {
+    let set: CaptureSet = serde_json::from_str(
+        r#"{"film": "CTRY.FLM", "flm_bytes": 1, "frames": [{"film_tick": 9}]}"#,
+    )
+    .expect("older document");
+    assert_eq!(set.frames[0].prev_slot_clock, None);
+    assert_eq!(set.frames[0].prev_slot_ticks, None);
+    let text = serde_json::to_string(&set).expect("serialize");
+    assert!(!text.contains("prev_slot"), "{text}");
+}
+
+#[test]
+fn the_previous_frame_words_do_not_move_the_render_tick() {
+    let frame = |prev_slot_clock, prev_slot_ticks| CapturedFrame {
+        slot_clock: Some(9),
+        slot_ticks: Some(1),
+        prev_slot_clock,
+        prev_slot_ticks,
+        ..capture().frames[0].clone()
+    };
+    assert_eq!(frame(Some(9), Some(1)).render_tick(), 9);
+    assert_eq!(frame(None, None).render_tick(), 9);
 }
