@@ -158,7 +158,7 @@ pub enum Look {
 
 /// The optional finish `--look modern` puts on its colours, each off by default.
 ///
-/// Neither changes any other look, and with both off the page is byte-identical to one rendered
+/// None changes any other look, and with all off the page is byte-identical to one rendered
 /// without them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ModernEffects {
@@ -166,6 +166,8 @@ pub struct ModernEffects {
     pub grade: bool,
     /// A vignette: the view's corners darkened.
     pub vignette: bool,
+    /// Procedural surface detail: grain on the ground.
+    pub detail: bool,
 }
 
 /// What every open renderer does identically for both destinations.

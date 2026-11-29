@@ -71,6 +71,9 @@ pub struct ModernUniform {
     /// The eye's world position `x, y, z` (`[I1]` axes), then padding: the diagnostic grid adds
     /// it to an eye-relative position.
     pub eye: [f32; 4],
+    /// The ground grain: 1 when it is on and 0 when it is off, where the shader skips it, then
+    /// the amplitude scale ([`DETAIL_SCALE`](Self::DETAIL_SCALE)), then padding.
+    pub detail: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -93,6 +96,9 @@ impl ModernUniform {
     /// Where the vignette is full, a share of the view's half-diagonal from its centre; past
     /// [`VIGNETTE_START`](Self::VIGNETTE_START), which `smoothstep` needs.
     pub const VIGNETTE_END: f32 = 1.0;
+
+    /// The amplitude scale of the ground grain: 1 is up to 5% of the colour, 2 up to 10%.
+    pub const DETAIL_SCALE: f32 = 2.0;
 
     /// The angle in degrees from the sun inside which its glow is at full strength. The glow
     /// falls off by `smoothstep` to [`GLOW_OUTER_DEGREES`](Self::GLOW_OUTER_DEGREES), so its
@@ -134,12 +140,14 @@ impl ModernUniform {
             grade: [1.0, 1.0, 0.0, 0.0],
             vignette: [0.0, Self::VIGNETTE_START, Self::VIGNETTE_END, 0.0],
             eye: [0.0; 4],
+            detail: [0.0, Self::DETAIL_SCALE, 0.0, 0.0],
             view: [0.0; 4],
         }
     }
 
     /// This uniform with the `effects` that are on: the grade's constants and flag, the
-    /// vignette's strength. Off leaves the identity grade and a vignette of zero.
+    /// vignette's strength, and the surface detail's flag. Off leaves the identity grade, a
+    /// vignette of zero and no detail.
     #[must_use]
     pub fn with_effects(mut self, effects: ModernEffects) -> Self {
         if effects.grade {
@@ -152,6 +160,9 @@ impl ModernUniform {
         }
         if effects.vignette {
             self.vignette[0] = Self::VIGNETTE;
+        }
+        if effects.detail {
+            self.detail[0] = 1.0;
         }
         self
     }

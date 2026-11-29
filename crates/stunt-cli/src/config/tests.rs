@@ -352,14 +352,16 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
         effects(&["--look", "modern", "--grade", "-o", "s.png", "x.FLM"]),
         ModernEffects {
             grade: true,
-            vignette: false
+            vignette: false,
+            detail: false
         }
     );
     assert_eq!(
         effects(&["--look", "modern", "--vignette", "x.FLM"]),
         ModernEffects {
             grade: false,
-            vignette: true
+            vignette: true,
+            detail: false
         }
     );
     assert_eq!(
@@ -374,15 +376,31 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
         ]),
         ModernEffects {
             grade: true,
-            vignette: true
+            vignette: true,
+            detail: false
         }
     );
 }
 
 #[test]
-fn test_grade_and_vignette_are_refused_without_the_modern_look() {
-    for flag in ["--grade", "--vignette"] {
-        for look in [&[][..], &["--look", "mode13h"]] {
+fn test_detail_is_off_by_default_and_reaches_the_render_options() {
+    use stunt_render::ModernEffects;
+    let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
+    assert_eq!(
+        effects(&["--look", "modern", "--detail", "-o", "s.png", "x.FLM"]),
+        ModernEffects {
+            grade: false,
+            vignette: false,
+            detail: true
+        }
+    );
+    assert!(!effects(&["--look", "modern", "x.FLM"]).detail);
+}
+
+#[test]
+fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
+    for flag in ["--grade", "--vignette", "--detail"] {
+        for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
             let mut args = look.to_vec();
             args.extend_from_slice(&[flag, "x.FLM"]);
             let error = parse(&args).expect_err("an effect without the modern look");

@@ -111,6 +111,9 @@ struct Options {
     /// With --look modern: darken the view's corners
     #[arg(long)]
     vignette: bool,
+    /// With --look modern: procedural surface detail (grain on the ground)
+    #[arg(long)]
+    detail: bool,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -262,6 +265,7 @@ impl CliConfig {
             look,
             grade,
             vignette,
+            detail,
             no_labels,
             headless,
             report_memory,
@@ -353,11 +357,13 @@ impl CliConfig {
             ));
         }
 
-        for (flag, on) in [("--grade", grade), ("--vignette", vignette)] {
+        for (flag, on) in [
+            ("--grade", grade),
+            ("--vignette", vignette),
+            ("--detail", detail),
+        ] {
             if on && look != LookArg::Modern {
-                return Err(format!(
-                    "{flag} finishes the modern look's colours; add --look modern"
-                ));
+                return Err(format!("{flag} needs the modern look; add --look modern"));
             }
         }
 
@@ -410,7 +416,11 @@ impl CliConfig {
             clear_index,
             software_only,
             look: look.into(),
-            effects: ModernEffects { grade, vignette },
+            effects: ModernEffects {
+                grade,
+                vignette,
+                detail,
+            },
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
             report_memory,

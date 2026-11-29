@@ -11,11 +11,18 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky, push_mesh};
+use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, vertex};
+use crate::scene_renderer::world_of;
 
-use stunt_core::contracts::{PaletteControls, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED};
+use std::collections::HashMap;
+
+use stunt_core::contracts::{
+    ActorTransform, NodeKind, PaletteControls, SCENERY_TERRAIN, SodModelIr, SodVertex,
+    VERTEX_FLAG_PRESHADED, VisibilityCondition,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
+use stunt_core::world::GROUND_NODE;
 use stunt_render::{Look, ModernEffects, ModernUniform, Offscreen, RenderOptions, RenderedPage};
 
 /// `SodVertex::flags` of an unshaded face, which the modern look lights by its normal.
@@ -658,10 +665,12 @@ fn far_geometry_fades_to_the_horizon_sky_colour() {
 const GRADE: ModernEffects = ModernEffects {
     grade: true,
     vignette: false,
+    detail: false,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
     vignette: true,
+    detail: false,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -786,6 +795,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
             draw(ModernEffects {
                 grade: true,
                 vignette: true,
+                detail: false,
             }),
         ) else {
             return;
@@ -998,6 +1008,281 @@ fn the_grade_reaches_the_sky_by_its_formula() {
             }
         }
         assert!(changed > w * h / 2, "{changed} of {} pixels changed", w * h);
+    });
+}
+
+/// A palette index (`0..224`) whose entry is the greenest of middling brightness, for ground the
+/// grain takes.
+fn green_index() -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .filter(|&(_, (r, g, b))| {
+            (60..200).contains(&((u32::from(r) + u32::from(g) + u32::from(b)) / 3))
+        })
+        .max_by_key(|&(_, (r, g, b))| i32::from(g) - i32::from(r.max(b)))
+        .map(|(i, _)| i)
+        .expect("a green in the palette")
+}
+
+/// A 600 m wide, 2 km long terrain quad in `index` under a camera at `eye` looking at `target`,
+/// with a 6 m triangle actor 30 m ahead when `actor`.
+fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> FilmScene {
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    let root = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::TransformGroup,
+    );
+    ir.vertices = [
+        [-300.0, -2000.0],
+        [300.0, -2000.0],
+        [300.0, 300.0],
+        [-300.0, 300.0],
+    ]
+    .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, SCENERY_TERRAIN))
+    .to_vec();
+    ir.indices = vec![0, 1, 2, 0, 2, 3];
+    ir.allocate_node(
+        GROUND_NODE,
+        Some(root),
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes = vec![root];
+    let mut shapes = HashMap::new();
+    let mut actors = Vec::new();
+    if actor {
+        let at = |x: f32, y: f32| SodVertex {
+            palette_index: 45,
+            ..vertex([x, y, 0.0], [0.0, 0.0, 1.0], 45, 0)
+        };
+        let mut model = SodModelIr::new("TRIANGLE");
+        model.vertices = vec![at(-3.0, -3.0), at(0.0, 3.0), at(3.0, -3.0)];
+        push_mesh(&mut model, "TRIANGLE", 3, &[0, 1, 2], false);
+        shapes.insert(1, model);
+        actors.push(ActorTransform {
+            actor_id: 0,
+            model_name: "TRIANGLE".to_string(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, 4.0, -30.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        });
+    }
+    FilmScene::new(
+        film_looking_at(eye, target, actors, 0x002D),
+        shapes,
+        Some(world_of(ir)),
+    )
+}
+
+/// The grain at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
+/// green channel with `--detail` on over the same page with it off, or `None` without an adapter.
+fn grain_at_centre(scene: &FilmScene) -> Option<f64> {
+    let page = |detail: bool| {
+        let mut test = common::gpu_or_skip_offscreen(
+            scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    detail,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            },
+        )?;
+        Some(test.draw(&scene.frame(0.0)))
+    };
+    let (off, on) = (page(false)?, page(true)?);
+    let (cx, cy) = (off.width() as usize / 2, off.height() as usize / 2);
+    let mean = |page: &RenderedPage| {
+        let mut sum = 0.0;
+        for y in cy - 2..cy + 3 {
+            for x in cx - 2..cx + 3 {
+                sum += f64::from(pixel(page, x, y)[1]);
+            }
+        }
+        sum / 25.0
+    };
+    Some(mean(&on) / mean(&off))
+}
+
+#[test]
+fn the_grain_at_a_ground_point_matches_from_two_camera_positions() {
+    common::gpu_test(|| {
+        let index = green_index();
+        let mut strongest: f64 = 0.0;
+        // The camera moves 20 m along its own viewing ray, so the ground under the page's centre
+        // is the same world point from both positions.
+        for x in [-30.0f32, -12.0, 0.0, 15.0, 33.0] {
+            let eye = [0.0, 12.0, 0.0];
+            let target = [x, 0.0, -85.0];
+            let norm = ((x * x) + 144.0 + 85.0 * 85.0).sqrt();
+            let step = [x / norm * 20.0, -12.0 / norm * 20.0, -85.0 / norm * 20.0];
+            let moved = |p: [f32; 3]| [p[0] + step[0], p[1] + step[1], p[2] + step[2]];
+            let (Some(near), Some(far)) = (
+                grain_at_centre(&ground_scene(moved(eye), moved(target), index, false)),
+                grain_at_centre(&ground_scene(eye, target, index, false)),
+            ) else {
+                return;
+            };
+            assert!(
+                (near - far).abs() < 0.015,
+                "target x {x}: grain {far:.4} from the far camera and {near:.4} from 20 m nearer"
+            );
+            strongest = strongest.max((far - 1.0).abs()).max((near - 1.0).abs());
+        }
+        assert!(strongest > 0.02, "the grain never showed: {strongest:.4}");
+    });
+}
+
+/// The page of `scene` in `look` with `effects`, or `None` without an adapter.
+fn shoot_scene(scene: &FilmScene, look: Look, effects: ModernEffects) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::default(),
+        RenderOptions {
+            look,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The grain's on switch, nothing else.
+const DETAIL: ModernEffects = ModernEffects {
+    grade: false,
+    vignette: false,
+    detail: true,
+};
+
+/// Ground and an actor under a level camera, over the sky.
+fn ground_and_actor() -> FilmScene {
+    ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], green_index(), true)
+}
+
+#[test]
+fn the_grain_keeps_the_index_layer_and_shape_planes() {
+    common::gpu_test(|| {
+        let scene = ground_and_actor();
+        let (Some(parity), Some(grained)) = (
+            shoot_scene(&scene, Look::Mode13h, ModernEffects::default()),
+            shoot_scene(&scene, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        assert_eq!(parity.indices(), grained.indices(), "index planes differ");
+        assert_eq!(parity.layers(), grained.layers(), "layer planes differ");
+        assert_eq!(parity.shapes(), grained.shapes(), "shape planes differ");
+    });
+}
+
+#[test]
+fn with_the_grain_off_the_page_is_unchanged() {
+    common::gpu_test(|| {
+        let scene = ground_and_actor();
+        let finish = ModernEffects {
+            grade: true,
+            vignette: true,
+            detail: false,
+        };
+        let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
+            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+            shoot_scene(
+                &scene,
+                Look::Modern,
+                ModernEffects {
+                    detail: false,
+                    ..ModernEffects::default()
+                },
+            ),
+            shoot_scene(&scene, Look::Modern, finish),
+            shoot_scene(
+                &scene,
+                Look::Modern,
+                ModernEffects {
+                    grade: true,
+                    vignette: true,
+                    ..ModernEffects::default()
+                },
+            ),
+        ) else {
+            return;
+        };
+        assert_eq!(
+            plain.rgba(),
+            explicit.rgba(),
+            "detail: false changes the page"
+        );
+        let Some(grained) = shoot_scene(&scene, Look::Modern, DETAIL) else {
+            return;
+        };
+        assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
+        assert_eq!(
+            finished.rgba(),
+            finished_default.rgba(),
+            "detail: false changes the finished page"
+        );
+    });
+}
+
+#[test]
+fn the_grain_changes_only_the_ground_and_not_its_mean_brightness() {
+    common::gpu_test(|| {
+        let scene = ground_and_actor();
+        let (Some(off), Some(on)) = (
+            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+            shoot_scene(&scene, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        let (mut ground, mut changed, mut sky, mut actor) = (0.0f64, 0, 0, 0);
+        let (mut mean_off, mut mean_on) = (0.0f64, 0.0f64);
+        for (n, &layer) in off.layers().iter().enumerate() {
+            let (a, b) = (&off.rgba()[n * 4..n * 4 + 3], &on.rgba()[n * 4..n * 4 + 3]);
+            match layer {
+                stunt_render::LAYER_TERRAIN => {
+                    ground += 1.0;
+                    changed += usize::from(a != b);
+                    mean_off += a.iter().map(|&c| f64::from(c)).sum::<f64>();
+                    mean_on += b.iter().map(|&c| f64::from(c)).sum::<f64>();
+                }
+                stunt_render::LAYER_NONE => {
+                    sky += 1;
+                    assert_eq!(a, b, "a sky pixel changed");
+                }
+                l if l >= stunt_render::LAYER_FIRST_ACTOR => {
+                    actor += 1;
+                    assert_eq!(a, b, "an actor pixel changed");
+                }
+                _ => {}
+            }
+        }
+        assert!(ground > 5_000.0, "{ground} ground pixels");
+        assert!(
+            sky > 500 && actor > 50,
+            "{sky} sky and {actor} actor pixels"
+        );
+        assert!(changed > 1_000, "{changed} ground pixels changed");
+        assert!(
+            (mean_on / mean_off - 1.0).abs() < 0.02,
+            "mean ground brightness {mean_off} became {mean_on}"
+        );
     });
 }
 
