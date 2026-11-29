@@ -15,7 +15,7 @@
 - **Verdict**: control; the recorded words reproduce `W` exactly, so the measurement below runs on them without a re-measure.
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1.
 
-## 2026-11-29: LOCATION drawn with the arm its words name rises by +0.0028713
+## 2026-11-29: LOCATION drawn with the arm its words name rises by +0.0028714
 
 - **Question**: with the bank-span rule built (commit `01c6f8ff`), what does LOCATION score against the capture carrying the previous-frame words, and does any scored target frame fall by more than the 0.025 per-frame guard?
 - **Method**: commit `01c6f8ff`, release binary `target/release/stuntreel.exe` sha256 `491a0f61…dc81`, built once and reused (`--no-build`) for the candidate.
