@@ -82,6 +82,14 @@ The coordinator does step 1 and any claim release (`Released claim: <why>.`, swa
    - **Decisions, ambiguity, ADR question, visual call or multi-PR split:** single-pass planner posts the comment with `--body-file` (or REST in cloud per [`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions)) and swaps `status:in-progress` for `status:plan-review`.
    - **Purely mechanical and unambiguous within existing specs and single-PR scope:** have a fresh-context subagent review the tentative plan comment against the codebase first, apply any fix, post the comment with `--body-file` (or REST in cloud per [`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions)), and swap `status:in-progress` for `status:ready-for-agent`.
 
+## A detailed plan before dsh
+
+A `model-tier:medium` issue goes to dsh only when Neil names dsh ([`harness.md`](../../../docs/harness.md#policy-any-agent)).
+Before dispatch, an Opus planner claims it, posts a `## Implementation plan` comment with `--body-file`, and releases the claim, as [Planning an issue](#planning-an-issue-statusneeds-plan) does, unless the issue already holds a plan at this detail.
+A detailed plan names files and functions with line anchors at a stated `origin/main` SHA, the step-by-step approach, the tests to add with what each asserts, checkable acceptance criteria, verification commands, and what is out of scope.
+The coordinator checks it against the issue and dispatches; it goes to `status:plan-review` only when it raises a decision that is the owner's, overriding the planning flow's ambiguity route for this case.
+Light work, Sonnet or Opus medium builders, and heavy work are unchanged.
+
 ## Measuring
 
 Cost comparison is optional: join `ccusage` blocks and sessions to roles.
