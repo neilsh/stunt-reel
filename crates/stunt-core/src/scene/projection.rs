@@ -73,11 +73,12 @@ pub(super) fn mat4_mul(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
 
 /// A camera's LOD-gate words, computed once for every gate tested against it in a frame.
 ///
-/// [`Self::holds`] agrees with [`CameraTransform::lod_keeps_subtree`] and
-/// [`CameraTransform::scale_reach_keeps`] bit for bit: it repeats their operations in their
-/// order on words those methods recompute per call.
+/// [`Self::holds`] and [`Self::view_depth_exceeds`] agree with
+/// [`CameraTransform::lod_keeps_subtree`], [`CameraTransform::scale_reach_keeps`] and
+/// [`CameraTransform::view_depth_exceeds`] bit for bit: they repeat those methods' operations in
+/// their order on words those methods recompute per call.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct GateView {
+pub struct GateView {
     eye: [f32; 3],
     forward: [f32; 3],
     /// The length of `forward`, `<= 0.0` for a camera with no view direction.
@@ -91,7 +92,8 @@ pub(super) struct GateView {
 
 impl GateView {
     /// The gate words of `camera`.
-    pub(super) fn new(camera: &CameraTransform) -> Self {
+    #[must_use]
+    pub fn new(camera: &CameraTransform) -> Self {
         let (mantissa, shift) = camera.lod_lens_words();
         let forward = [
             camera.target[0] - camera.eye[0],
@@ -111,8 +113,10 @@ impl GateView {
     }
 
     /// Whether the camera draws what stands behind `gate`: a `LodBranch` or `ScaleReach` holds
-    /// as the world's gate nodes do in the renderer; any other condition holds.
-    pub(super) fn holds(&self, gate: &VisibilityCondition) -> bool {
+    /// as the world's gate nodes do in the renderer; any other condition holds. Test a
+    /// `BeyondDepth` gate with [`Self::view_depth_exceeds`] instead.
+    #[must_use]
+    pub fn holds(&self, gate: &VisibilityCondition) -> bool {
         match *gate {
             VisibilityCondition::LodBranch {
                 point,
@@ -127,6 +131,14 @@ impl GateView {
         }
     }
 
+    /// `point`'s distance along the view axis; the caller has ruled out `len <= 0.0`.
+    fn along(&self, point: [f32; 3]) -> f32 {
+        ((point[0] - self.eye[0]) * self.forward[0]
+            + (point[1] - self.eye[1]) * self.forward[1]
+            + (point[2] - self.eye[2]) * self.forward[2])
+            / self.len
+    }
+
     /// [`CameraTransform::lod_keeps_subtree`] on the stored words.
     #[expect(
         clippy::arithmetic_side_effects,
@@ -136,11 +148,7 @@ impl GateView {
         if self.len <= 0.0 {
             return true;
         }
-        let depth = ((point[0] - self.eye[0]) * self.forward[0]
-            + (point[1] - self.eye[1]) * self.forward[1]
-            + (point[2] - self.eye[2]) * self.forward[2])
-            / self.len;
-        let depth = (depth / self.depth_scale).floor();
+        let depth = (self.along(point) / self.depth_scale).floor();
         let half = i64::from(ext >> 1);
         let split = i64::from(splitdist);
         let threshold = if split < half {
@@ -149,6 +157,15 @@ impl GateView {
             half + (((split - half) * i64::from(self.mantissa)) >> 16)
         };
         depth <= threshold as f32
+    }
+
+    /// [`CameraTransform::view_depth_exceeds`] on the stored words.
+    #[must_use]
+    pub fn view_depth_exceeds(&self, point: [f32; 3], depth: f32) -> bool {
+        if self.len <= 0.0 {
+            return true;
+        }
+        self.along(point) / self.depth_scale > depth
     }
 
     /// [`CameraTransform::scale_reach_keeps`] on the stored words.
@@ -379,19 +396,48 @@ mod tests {
         assert!(max_magnification(&cameras) >= mixed - 1e-4);
     }
 
-    /// The hoisted gate words give the verdicts of the camera's own tests, on an unzoomed and
-    /// a zoomed lens, a camera with no view direction, and points either side of each cut.
+    /// The hoisted gate words give the verdicts of the camera's own three gate tests, on a
+    /// spread of eyes, lenses and points either side of each cut.
     #[test]
     fn a_gate_view_agrees_with_the_camera_gate_tests() {
+        let eyes = [[0.0, 0.0, 0.0], [10.5, -3.25, 800.0], [-9000.0, 40.0, 17.0]];
+        let targets = [
+            [0.0, 0.0, 100.0],
+            [10.5, -3.25, 800.0],
+            [300.0, 50.0, -20.0],
+        ];
+        let lenses = [0u16, 1, 4096, 20480, 44236, 65535];
+        let coords = [
+            -70_000.0f32,
+            -8192.0,
+            -1200.0,
+            -1.0,
+            0.0,
+            0.5,
+            199.0,
+            200.0,
+            204.0,
+            1198.0,
+            1200.0,
+            8191.9,
+            8192.0,
+            16_383.0,
+            16_384.0,
+            30_000.0,
+            70_000.0,
+        ];
         let mut cameras = Vec::new();
-        for lens in [DEFAULT_CAMERA_LENS, 20480, u16::MAX, 0] {
-            cameras.push(CameraTransform {
-                eye: [3.0, 12.0, -40.0],
-                target: [-7.5, 2.0, 60.0],
-                lens,
-                ..CameraTransform::default()
-            });
+        for (eye, target) in eyes.iter().zip(&targets).chain([(&eyes[0], &targets[1])]) {
+            for lens in lenses {
+                cameras.push(CameraTransform {
+                    eye: *eye,
+                    target: *target,
+                    lens,
+                    ..CameraTransform::default()
+                });
+            }
         }
+        // A camera with no view direction keeps every depth gate.
         cameras.push(CameraTransform {
             eye: [1.0, 2.0, 3.0],
             target: [1.0, 2.0, 3.0],
@@ -400,38 +446,56 @@ mod tests {
         let mut checked = 0u32;
         for camera in &cameras {
             let view = GateView::new(camera);
-            for i in -40i16..=40 {
-                let point = [
-                    f32::from(i) * 37.5,
-                    f32::from(i) * 3.0 - 20.0,
-                    f32::from(i) * 211.0 + 0.25,
-                ];
-                for (ext, splitdist) in [(400, 600), (400, 100), (0, 0), (65535, 1), (30, 30)] {
-                    let tested = camera.lod_keeps_subtree(point, ext, splitdist);
-                    for near in [true, false] {
-                        let gate = VisibilityCondition::LodBranch {
-                            point,
-                            ext,
-                            splitdist,
-                            near,
-                        };
-                        assert_eq!(view.holds(&gate), tested == near, "{point:?} {camera:?}");
+            for &x in &coords {
+                for &z in &coords {
+                    let point = [x, x * 0.5 - z, z];
+                    for (ext, splitdist) in
+                        [(400, 600), (400, 100), (0, 0), (65535, 65535), (30, 30)]
+                    {
+                        let tested = camera.lod_keeps_subtree(point, ext, splitdist);
+                        assert_eq!(
+                            view.lod_keeps_subtree(point, ext, splitdist),
+                            tested,
+                            "{point:?} {ext} {splitdist} {camera:?}"
+                        );
+                        for near in [true, false] {
+                            let gate = VisibilityCondition::LodBranch {
+                                point,
+                                ext,
+                                splitdist,
+                                near,
+                            };
+                            assert_eq!(view.holds(&gate), tested == near, "{point:?} {camera:?}");
+                            checked += 1;
+                        }
+                    }
+                    for depth in [-50.0f32, 0.0, 50.0, 100.0, 800.0] {
+                        assert_eq!(
+                            view.view_depth_exceeds(point, depth),
+                            camera.view_depth_exceeds(point, depth),
+                            "{point:?} {depth} {camera:?}"
+                        );
                         checked += 1;
                     }
-                }
-                for scale_index in 0..=24 {
-                    let gate = VisibilityCondition::ScaleReach { point, scale_index };
-                    assert_eq!(
-                        view.holds(&gate),
-                        camera.scale_reach_keeps(point, scale_index),
-                        "{point:?} {scale_index} {camera:?}"
-                    );
-                    checked += 1;
+                    for scale_index in [0u8, 7, 8, 9, 14, 20] {
+                        let gate = VisibilityCondition::ScaleReach { point, scale_index };
+                        assert_eq!(
+                            view.scale_reach_keeps(point, scale_index),
+                            camera.scale_reach_keeps(point, scale_index),
+                            "{point:?} {scale_index} {camera:?}"
+                        );
+                        assert_eq!(
+                            view.holds(&gate),
+                            camera.scale_reach_keeps(point, scale_index),
+                            "{point:?} {scale_index} {camera:?}"
+                        );
+                        checked += 1;
+                    }
                 }
             }
             assert!(view.holds(&VisibilityCondition::Always));
         }
-        assert!(checked > 10_000, "{checked}");
+        assert!(checked > 50_000, "{checked}");
     }
 
     #[test]
