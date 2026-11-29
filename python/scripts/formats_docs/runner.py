@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+lazy from collections.abc import Callable
 
 from formats_docs.fixtures import verify_synthetic_fixtures_consistency
 from formats_docs.isolation import verify_asset_isolation
@@ -20,6 +21,20 @@ def _default_repo_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
+def _isolated(verify: Callable[[Path], VerificationResult], repo_root: Path) -> VerificationResult:
+    """*verify*'s result, or a failed one naming the exception that escaped it."""
+    try:
+        return verify(repo_root)
+    except Exception as exc:  # noqa: BLE001 - one suite's failure is a result, not an abort
+        label = (verify.__doc__ or verify.__name__).splitlines()[0]
+        return VerificationResult(
+            category=label,
+            passed=False,
+            errors=[f"{verify.__name__} raised {type(exc).__name__}: {exc}"],
+            details=[],
+        )
+
+
 def run_all_verifications(
     repo_root: Path | None = None,
 ) -> tuple[bool, list[VerificationResult]]:
@@ -27,15 +42,16 @@ def run_all_verifications(
     if repo_root is None:
         repo_root = _default_repo_root()
 
-    results: list[VerificationResult] = [
-        verify_file_presence(repo_root),
-        verify_schema_conformance(repo_root),
-        verify_tier_vocabulary(repo_root),
-        verify_provenance_and_attribution(repo_root),
-        verify_asset_isolation(repo_root),
-        verify_link_integrity(repo_root),
-        verify_synthetic_fixtures_consistency(repo_root),
+    verifications: list[Callable[[Path], VerificationResult]] = [
+        verify_file_presence,
+        verify_schema_conformance,
+        verify_tier_vocabulary,
+        verify_provenance_and_attribution,
+        verify_asset_isolation,
+        verify_link_integrity,
+        verify_synthetic_fixtures_consistency,
     ]
+    results = [_isolated(verify, repo_root) for verify in verifications]
 
     all_passed = all(r.passed for r in results)
     return all_passed, results

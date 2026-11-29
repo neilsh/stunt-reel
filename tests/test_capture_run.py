@@ -24,6 +24,7 @@ from archive_helpers import archive_of, build_all
 from pytest_helpers import build_avi
 from stunt_reel import capture_run, capture_store, dataroot, parity_layout, references
 from stunt_reel.all_archive import ArchiveMeta, publish_archive, stub_sound_samples
+from stunt_reel.parity_artifacts import FilmId
 from stunt_reel.tac import automation, makeone, plan, playone, staging
 from stunt_reel.tac.emulator import EmulatorUnavailable, GuestTimeout, LaunchFailed
 from tac_mock import FAKE_ALL, FakeFilm, StagedRepo, load_script, makeone_launcher
@@ -444,6 +445,53 @@ def test_out_writes_there_and_replaces_nothing(
 
     assert (out / "meta.json").is_file()
     assert not _store(_kind(script)).exists()
+
+
+@pytest.mark.parametrize("preexisting", [False, True])
+def test_a_failed_explicit_out_is_discarded_and_can_be_retried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, preexisting: bool
+) -> None:
+    """A failed run leaves no captured file and keeps a directory the user made before it."""
+    out = tmp_path / "out"
+    if preexisting:
+        out.mkdir()
+    job = capture_run.Job(
+        tag="capture-video",
+        task="capture-video",
+        kind="video",
+        film=tmp_path / "CTRY.FLM",
+        out=out,
+    )
+    base = capture_run.Attempt(
+        job=job,
+        slug="vault-ctry",
+        film_id=FilmId(),
+        target=tmp_path / "store",
+        out=out,
+        provenance={},
+    )
+    monkeypatch.setattr(capture_run, "_run_play", lambda attempt, _film, _build, run: run(attempt))
+
+    def fail(attempt: capture_run.Attempt) -> str:
+        attempt.out.mkdir(parents=True, exist_ok=True)
+        (attempt.out / "capture.avi").write_bytes(b"partial")
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        capture_run._attempt(base, base.job.film, "patch3", fail, base.target)
+    assert out.exists() is preexisting
+    if preexisting:
+        assert not any(out.iterdir())
+    assert not list(tmp_path.glob("out.partial-*"))
+
+    def succeed(attempt: capture_run.Attempt) -> str:
+        attempt.out.mkdir(parents=True, exist_ok=True)
+        (attempt.out / "capture.avi").write_bytes(b"kept")
+        (attempt.out / "meta.json").write_text("{}", encoding="utf-8")
+        return f"wrote {attempt.out}"
+
+    assert "wrote" in capture_run._attempt(base, base.job.film, "patch3", succeed, base.target)
+    assert (out / "capture.avi").read_bytes() == b"kept"
 
 
 @BOTH

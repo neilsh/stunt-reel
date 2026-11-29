@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import struct
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from pytest_helpers import build_avi
+from stunt_reel import avi as avi_module
 from stunt_reel.avi import AviError, video_only
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 VIDEO = [b"\x01\x02\x03", b"\x04\x05", b"\x06\x07\x08\x09"]
 AUDIO = [b"a" * 10, b"b" * 7, b"c" * 4]
@@ -42,6 +40,91 @@ def _idx(avi: bytes) -> list[tuple[bytes, int, int, int]]:
     at = avi.index(b"idx1")
     (size,) = struct.unpack_from("<I", avi, at + 4)
     return [struct.unpack_from("<4sIII", avi, p) for p in range(at + 8, at + 8 + size, 16)]
+
+
+def _legacy_video_only(data: bytes) -> bytes:
+    """The whole-file implementation the streaming version must reproduce byte for byte."""
+    (riff,) = struct.unpack_from("<I", data, 4)
+    riff_end = 8 + riff + (riff & 1)
+    hdrl: tuple[int, int] | None = None
+    movi: tuple[int, int] | None = None
+    index: tuple[int, int] | None = None
+    for ckid, start, size in avi_module._chunks(data, 12, riff_end, "RIFF"):
+        form = data[start : start + 4]
+        if ckid == b"LIST" and form == b"hdrl":
+            hdrl = (start + 4, start + size)
+        elif ckid == b"LIST" and form == b"movi":
+            movi = (start, start + size)
+        elif ckid == b"idx1":
+            index = (start, start + size)
+    assert hdrl is not None
+    assert movi is not None
+    assert index is not None
+    avih = next((c for c in avi_module._chunks(data, *hdrl, "hdrl") if c[0] == b"avih"), None)
+    assert avih is not None
+    strl = avi_module._video_strl(data, *hdrl)
+    flags = {offset: flag for _ckid, flag, offset, _size in avi_module._chunks_idx(data, *index)}
+    movi_fourcc = movi[0]
+    chunks = avi_module._chunks(data, movi[0] + 4, movi[1], "movi")
+    first_relative = (chunks[0][1] - 8 - movi_fourcc) if chunks else 0
+    base = movi_fourcc if first_relative in flags or not flags else 0
+    kept: list[bytes] = []
+    table: list[bytes] = []
+    cursor = 4
+    for ckid, start, size in chunks:
+        if ckid not in avi_module._VIDEO_IDS:
+            continue
+        payload = data[start : start + size]
+        kept.append(avi_module._chunk(ckid, payload))
+        table.append(struct.pack("<4sIII", ckid, flags.get(start - 8 - base, 0), cursor, size))
+        cursor += 8 + size + (size & 1)
+    avih_payload = bytearray(data[avih[1] : avih[1] + avih[2]])
+    struct.pack_into("<I", avih_payload, avi_module._AVIH_STREAMS, 1)
+    struct.pack_into("<I", avih_payload, avi_module._AVIH_TOTAL_FRAMES, len(kept))
+    hdrl_out = avi_module._list(b"hdrl", avi_module._chunk(b"avih", bytes(avih_payload)) + strl)
+    movi_out = avi_module._list(b"movi", b"".join(kept))
+    idx_out = avi_module._chunk(b"idx1", b"".join(table))
+    body = b"AVI " + hdrl_out + movi_out + idx_out
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def test_video_only_writes_the_old_bytes_and_its_own_riff_size(tmp_path: Path) -> None:
+    """The RIFF size is the file length minus 8, and the result is a valid input again."""
+    blob = build_avi(VIDEO, AUDIO)
+    src, dst, again = tmp_path / "in.avi", tmp_path / "out.avi", tmp_path / "again.avi"
+    src.write_bytes(blob)
+
+    count = video_only(src, dst)
+    out = dst.read_bytes()
+
+    assert out == _legacy_video_only(blob)
+    assert struct.unpack_from("<I", out, 4)[0] == len(out) - 8
+    assert video_only(dst, again) == count
+    assert again.read_bytes() == out
+
+
+def test_video_only_streams_through_a_part_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A long render is copied chunk by chunk into ``<dst>.part`` and swapped in at the end."""
+    src, dst = tmp_path / "in.avi", tmp_path / "out.avi"
+    src.write_bytes(build_avi(VIDEO, AUDIO))
+    part = tmp_path / "out.avi.part"
+    part.write_bytes(b"stale")
+    read_bytes = Path.read_bytes
+
+    def refuse(_self: Path) -> bytes:
+        raise AssertionError("video_only read the whole file")
+
+    monkeypatch.setattr(Path, "read_bytes", refuse)
+    try:
+        count = video_only(src, dst)
+    finally:
+        monkeypatch.setattr(Path, "read_bytes", read_bytes)
+
+    assert count == 3
+    assert not part.exists()
+    assert _movi(dst.read_bytes()) == [(b"00dc", payload) for payload in VIDEO]
 
 
 def test_video_only_keeps_video_chunks_in_order(tmp_path: Path) -> None:

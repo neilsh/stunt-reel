@@ -51,6 +51,7 @@ lazy from collections.abc import Sequence
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+lazy import parity_frame
 lazy from numpy.typing import NDArray
 
 from stunt_reel import dataroot, parity_layout, parity_pipeline, references
@@ -326,7 +327,9 @@ def _regions(
 ) -> tuple[list[list[int]], list[list[int]]]:
     """Capture ordinal `ordinal` and our film tick `tick` over `box`, both in the capture's palette."""
     store = RenderStore(ours)
-    width = store.record.geometry.width
+    geometry = store.record.geometry
+    parity_frame.check_crop(box, scale, width=geometry.width, height=geometry.height)
+    width = geometry.width
     matched = Reference(reference, store).match(ordinal, tick)
     palette = matched.capture_palette()
     theirs = render_region(matched.capture_indices(), palette, box, scale, width)
@@ -471,9 +474,14 @@ def make_strip(
     write_png(out, picture.shape[1], [row.tobytes() for row in picture])
 
 
-def cmd_crop(args: argparse.Namespace) -> None:
+def cmd_crop(args: argparse.Namespace) -> int:
     box = (args.x0, args.y0, args.x1, args.y1)
-    make_crop(args.reference, args.ours, args.ordinal, args.tick, box, args.scale, args.out)
+    try:
+        make_crop(args.reference, args.ours, args.ordinal, args.tick, box, args.scale, args.out)
+    except ValueError as err:
+        print(f"parity_probe: {err}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def shifted_pixels(pixels: list[int], dx: int, dy: int, width: int, rows: int) -> list[int]:

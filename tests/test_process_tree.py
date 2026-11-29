@@ -196,6 +196,19 @@ def test_a_finished_command_keeps_its_exit_code_and_output() -> None:
     assert "out" in output
 
 
+def test_run_status_tells_a_timeout_from_a_commands_own_124() -> None:
+    """A command may exit 124 itself; only a killed tree sets the timeout flag."""
+    code, _output, timed_out = process_tree.run_status(
+        [sys.executable, "-c", "import sys; sys.exit(124)"], 600.0
+    )
+    assert (code, timed_out) == (124, False)
+
+    code, _output, timed_out = process_tree.run_status(
+        [sys.executable, "-c", "import time; time.sleep(60)"], 0.5
+    )
+    assert (code, timed_out) == (124, True)
+
+
 def test_timeout_kills_the_grandchild_too() -> None:
     """A surviving grandchild holds the pipe, so the read would wait out its sleep.
 

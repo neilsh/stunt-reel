@@ -87,12 +87,12 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 
-def _guard() -> int | None:
+def _guard(argv: Sequence[str] | None = None) -> int | None:
     """Hand the gate to mise's Python when this one is below ``requires-python``.
 
     None to carry on with this interpreter, else the status the command ends with.
     """
-    return python_pin.guard(Path(__file__).resolve(), sys.argv[1:])
+    return python_pin.guard(Path(__file__).resolve(), list(sys.argv[1:] if argv is None else argv))
 
 
 def _load_stunt_reel(name: str) -> ModuleType:
@@ -179,16 +179,12 @@ def _prepare(argv: Sequence[str]) -> int | None:
     """
     if _is_scope_argv(argv):
         return None
-    status = _guard()
+    status = _guard(argv)
     if status is not None:
         return status
     _load_gate_modules()
     return None
 
-
-_PREPARE_STATUS = _prepare(sys.argv[1:])
-if _PREPARE_STATUS is not None:
-    sys.exit(_PREPARE_STATUS)
 
 LOG_PATH = Path("target") / "check.log"
 
@@ -662,6 +658,10 @@ def _run_lane(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    prepared = _prepare(arguments)
+    if prepared is not None:
+        return prepared
     # `_is_scope_argv` matches flags by exact name, so a prefix must not parse here as the flag.
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument(

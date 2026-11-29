@@ -290,6 +290,18 @@ def test_render_asks_the_binary_for_the_captured_ticks_into_the_batch_directory(
     assert command[-6:] == list(parity_pipeline.RENDER_FLAGS)
 
 
+def test_render_records_the_capture_it_used(tmp_path: Path) -> None:
+    """The score stage compares this digest with the capture it would score against."""
+    film = _render_film(tmp_path, [7, 9])
+    assert batch_stages.run_render(film, tmp_path, FakeRunner(), 600.0).status == "ok"
+
+    render = tmp_path / parity_layout.batch_film_dir(film.slug) / "render"
+    capture = tmp_path / parity_layout.frames_path(film.slug)
+    recorded = (render / batch_stages.RENDER_CAPTURE_FILE).read_text(encoding="utf-8")
+
+    assert recorded.strip() == references.capture_digest(capture)
+
+
 def test_score_without_a_complete_capture_does_not_run_the_command(tmp_path: Path) -> None:
     film = _film(tmp_path)
     (tmp_path / parity_layout.frames_path(film.slug)).mkdir(parents=True)
@@ -349,10 +361,43 @@ def test_score_record_carries_ssim_and_iou(tmp_path: Path) -> None:
     assert record.iou == 0.9
     ((command, _timeout),) = runner.calls
     capture = tmp_path / parity_layout.frames_path(film.slug)
-    assert command[command.index("--reference") + 1] == str(capture)
+    reference = Path(command[command.index("--reference") + 1])
+    assert reference.parent == capture.parent
+    assert reference.name.startswith("frames.read-")
+    assert not reference.exists()
     film_dir = tmp_path / parity_layout.batch_film_dir(film.slug)
     assert command[command.index("--test") + 1] == str(film_dir / "render")
     assert command[command.index("--output") + 1] == str(film_dir / "report")
+
+
+def test_score_accepts_the_capture_the_render_recorded(tmp_path: Path) -> None:
+    film = _render_film(tmp_path, [7, 9])
+    _write_render(tmp_path, film, [7, 9])
+    render = tmp_path / parity_layout.batch_film_dir(film.slug) / "render"
+    capture = tmp_path / parity_layout.frames_path(film.slug)
+    (render / batch_stages.RENDER_CAPTURE_FILE).write_text(
+        references.capture_digest(capture), encoding="utf-8"
+    )
+
+    record = batch_stages.run_score(film, tmp_path, ReportWriter(), 600.0)
+
+    assert (record.stage, record.status) == ("score", "ok")
+
+
+def test_score_refuses_a_capture_that_changed_since_the_render(tmp_path: Path) -> None:
+    """A capture-ref swap between the render and score stages is not mixed into one score."""
+    film = _render_film(tmp_path, [7, 9])
+    _write_render(tmp_path, film, [7, 9])
+    render = tmp_path / parity_layout.batch_film_dir(film.slug) / "render"
+    (render / batch_stages.RENDER_CAPTURE_FILE).write_text("0" * 64 + "\n", encoding="utf-8")
+    runner = ReportWriter()
+
+    record = batch_stages.run_score(film, tmp_path, runner, 600.0)
+
+    assert (record.stage, record.status) == ("score", "error")
+    assert "capture changed since the render" in record.message
+    assert "re-render" in record.message
+    assert runner.calls == []
 
 
 def test_score_refuses_a_render_that_misses_a_captured_tick(tmp_path: Path) -> None:

@@ -13,6 +13,7 @@ import contextlib
 import hashlib
 import json
 import re
+import sys
 import threading
 import time
 import zlib
@@ -113,6 +114,22 @@ def test_a_failing_command_raises_with_its_exit_and_the_tail() -> None:
     assert (raised.value.code, raised.value.tail) == (3, "one\ntwo")
 
 
+def test_run_command_keeps_a_commands_own_exit_124() -> None:
+    """124 is an exit code of its own; only a killed tree is a timeout."""
+    code, tail = parity_pipeline.run_command(
+        [sys.executable, "-c", "import sys; sys.exit(124)"], timeout=None
+    )
+    assert (code, tail) == (124, "")
+
+
+def test_run_command_reports_a_real_timeout_with_its_limit() -> None:
+    code, tail = parity_pipeline.run_command(
+        [sys.executable, "-c", "import time; time.sleep(60)"], timeout=0.2
+    )
+    assert code == 124
+    assert tail == "timeout after 0.2s"
+
+
 def test_render_film_asks_for_the_captured_tick_range(tmp_path: Path) -> None:
     root = reference_tree(tmp_path, [7, 9])
     vault = root / "corpus" / "stisldem" / "VAULT"
@@ -204,7 +221,7 @@ def test_render_film_passes_the_environment_and_timeout_to_the_adapter(tmp_path:
     assert (fake.envs, fake.timeouts) == ([{"DBG_X": "1"}], [60.0])
 
 
-def test_a_film_scored_against_its_current_capture_uses_that_capture(tmp_path: Path) -> None:
+def test_a_film_scored_against_its_current_capture_uses_a_snapshot(tmp_path: Path) -> None:
     film = BatchFilm(
         slug="vault-ctry",
         name=None,
@@ -212,11 +229,17 @@ def test_a_film_scored_against_its_current_capture_uses_that_capture(tmp_path: P
         sha256="0" * 64,
         has_sibling_all=True,
     )
-    assert parity_pipeline.current_job(film, tmp_path) is None
+    with parity_pipeline.current_job(film, tmp_path) as missing:
+        assert missing is None
     capture = pin_reference(tmp_path, "ctry", [{"film_tick": 3}])
-    job = parity_pipeline.current_job(film, tmp_path)
-    assert job is not None
-    assert (job.name, job.capture, job.flm, job.root) == ("vault-ctry", capture, film.flm, tmp_path)
+    with parity_pipeline.current_job(film, tmp_path) as job:
+        assert job is not None
+        assert (job.name, job.flm, job.root) == ("vault-ctry", film.flm, tmp_path)
+        assert job.capture.parent == capture.parent
+        assert job.capture.name.startswith("frames.read-")
+        assert (job.capture / "meta.json").is_file()
+        held = job.capture
+    assert not held.exists()
 
 
 def test_score_film_runs_parity_and_reads_the_report(tmp_path: Path) -> None:

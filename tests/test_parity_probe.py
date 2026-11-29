@@ -51,6 +51,37 @@ def _report(per_frame: tuple[parity_artifacts.FrameReport, ...]) -> parity_artif
     )
 
 
+def test_crop_outside_the_raster_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A crop box is checked before it indexes the raster, as ``parity_frame`` checks its own."""
+    monkeypatch.setattr(
+        parity_probe,
+        "RenderStore",
+        lambda _: SimpleNamespace(
+            record=SimpleNamespace(geometry=Geometry(width=320, height=200, viewport_rows=185))
+        ),
+    )
+    out = tmp_path / "crop.png"
+    args = argparse.Namespace(
+        x0=0,
+        y0=0,
+        x1=321,
+        y1=200,
+        scale=1,
+        reference=tmp_path,
+        ours=tmp_path,
+        ordinal=0,
+        tick=0,
+        out=out,
+    )
+
+    assert parity_probe.cmd_crop(args) == 2
+
+    assert "outside the 320x200 raster" in capsys.readouterr().err
+    assert not out.exists()
+
+
 def test_summary_prints_the_headline_the_worst_frames_and_the_journal_scores(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

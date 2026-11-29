@@ -469,9 +469,10 @@ def _attempt(
     job = base.job
     explicit = job.out is not None
     out = _resolve(job.out) if job.out is not None else capture_store.stage(target)
+    if explicit and _taken(job.kind, out):
+        raise Refused(f"{out} already exists; a capture is never written over")
+    existed = out.exists()
     try:
-        if explicit and _taken(job.kind, out):
-            raise Refused(f"{out} already exists; a capture is never written over")
         attempt = replace(base, out=out)
         if job.kind == "archive":
             summary = _run_archive(attempt, build, plan_)
@@ -483,10 +484,31 @@ def _attempt(
             except ValueError as exc:
                 raise Refused(str(exc)) from exc
             summary = f"{summary}\n[{job.tag}] replaced the capture in {target}"
+    except BaseException:
+        if explicit:
+            _discard_incomplete(out, existed=existed)
+        raise
+    else:
         return summary
     finally:
         if not explicit:
             capture_store.discard(out)
+
+
+def _discard_incomplete(out: Path, *, existed: bool) -> None:
+    """Remove a failed explicit out's files, keeping a directory the user made before the run."""
+    if (out / capture_store.META_FILE).exists():
+        return
+    if not existed:
+        capture_store.discard(out)
+        return
+    if not out.is_dir():
+        return
+    for child in out.iterdir():
+        if child.is_dir():
+            capture_store.discard(child)
+        else:
+            child.unlink(missing_ok=True)
 
 
 def _taken(kind: Kind, out: Path) -> bool:

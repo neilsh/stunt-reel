@@ -157,12 +157,19 @@ def reference_job(root: Path, name: str) -> Iterator[FilmJob]:
         )
 
 
-def current_job(film: BatchFilm, root: Path) -> FilmJob | None:
-    """The job for *film* against its current capture, or ``None`` when it has none yet."""
+@contextlib.contextmanager
+def current_job(film: BatchFilm, root: Path) -> Iterator[FilmJob | None]:
+    """The job for *film* against a snapshot of its current capture, or ``None`` when it has none.
+
+    The snapshot lasts as long as the block, so a concurrent ``capture-ref`` swap cannot change
+    the frames this job renders and scores (ADR 0031).
+    """
     capture = capture_store.current(root / parity_layout.frames_path(film.slug))
     if capture is None:
-        return None
-    return FilmJob(film.slug, film.slug, film.flm, capture, root)
+        yield None
+        return
+    with capture_store.snapshot(capture) as held:
+        yield FilmJob(film.slug, film.slug, film.flm, held, root)
 
 
 @dataclass(frozen=True)
@@ -248,9 +255,9 @@ def run_command(
     plain ``subprocess.run`` timeout kills only the direct child, which leaks the emulator it
     started; the code is :data:`~stunt_reel.process_tree.TIMEOUT_EXIT`.
     """
-    code, output = process_tree.run(argv, timeout, cwd=REPO_ROOT, env=env)
-    if code == process_tree.TIMEOUT_EXIT:
-        return code, f"timeout after {timeout:g}s"
+    code, output, timed_out = process_tree.run_status(argv, timeout, cwd=REPO_ROOT, env=env)
+    if timed_out:
+        return code, f"timeout after {timeout:g}s" if timeout is not None else "timeout"
     return code, output[-_TAIL_CHARS:]
 
 

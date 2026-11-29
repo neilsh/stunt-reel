@@ -20,7 +20,7 @@ import json
 import shutil
 import zipfile
 from dataclasses import asdict, dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
 
 from stunt_reel import dataroot
@@ -96,9 +96,13 @@ def _sha256(path: Path) -> str:
 
 
 def _dos_name(name: str) -> str:
-    """A zip member name as an upper-case relative DOS path ([I8]); refuses one that escapes."""
-    pure = PurePosixPath(name.replace("\\", "/"))
-    if pure.is_absolute() or ".." in pure.parts or not pure.parts:
+    """A zip member name as an upper-case relative DOS path ([I8]); refuses one that escapes.
+
+    A drive, a rooted path or any ``:`` is refused before the parts are joined, so ``C:/X`` and
+    ``C:X`` never become paths outside the tree.
+    """
+    pure = PureWindowsPath(name)
+    if pure.drive or pure.root or ":" in name or ".." in pure.parts or not pure.parts:
         raise BuildError(f"archive member {name!r} is not a relative path inside the tree")
     return "/".join(part.upper() for part in pure.parts)
 
