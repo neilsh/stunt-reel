@@ -164,7 +164,18 @@ def test_a_tree_without_stunt_exe_is_refused(tmp_path: Path) -> None:
         game_builds.apply_patch3(game, _patches(tmp_path))
 
 
-@pytest.mark.parametrize("name", ["../EVIL.EXE", "/ABS.EXE", "RES/../../UP.EXE"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "../EVIL.EXE",
+        "/ABS.EXE",
+        "RES/../../UP.EXE",
+        "C:/X.EXE",
+        "C:X.EXE",
+        "C:\\X.EXE",
+        "RES/A:B",
+    ],
+)
 def test_an_archive_member_outside_the_tree_is_refused(tmp_path: Path, name: str) -> None:
     patches = _patches(tmp_path)
     _zip(patches / "p3-si3.exe", {name: b"x"})
