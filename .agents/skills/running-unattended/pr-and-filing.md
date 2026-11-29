@@ -17,7 +17,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
    A work spec or plan (`spec.md`, `plan.md`, `spec-<topic>.md` or `plan-<topic>.md`) is different: its fresh review reads the uncommitted diff, in the implementer's own worktree, by a subagent the implementer dispatches there; the commit carries the `Fresh-review:` trailer ([`development.md`](../../../docs/development.md#commit-messages)), and rule 5 does not hold it back from a push.
    Before pushing any PR, run `mise run pr-lint -- build/scratch/<name>.md` in the implementer's checkout on the PR's body file and fix every failure it names: a changed `research/parity/expected/<class>.toml` whose `crates` pin is not `git rev-parse HEAD:crates` (or a `crates/` with uncommitted changes), a `YYYY-MM-DD` it adds under `work/`, `research/` or `docs/` that is later than the local day, a journal heading before its issue folder's `started` date, or a body with no `Fixes`, `Closes` or `Part of #N` line; a missing attribution line is only a `note attribution:` line, since the footer records who wrote the PR.
    The lint reads the working tree, not the PR, so the coordinator does not run it: `mise run merge-bar` reports the body's `Fixes`, `Closes` or `Part of` line as its own `body` condition and the attribution line as a note; CI runs the pin and date checks on every pull request (`pytest -m docs`), on GitHub's merge commit: pins against the PR head's `crates` tree, dates against the runner's UTC day.
-2. **Fresh-context review:** dispatch the Sonnet [`reviewer`](../../../.claude/agents/reviewer.md) agent at `high` effort for the first review of every PR, and by default for re-reviews.
+2. **Fresh-context review:** dispatch the `Opus` [`reviewer`](../../../.claude/agents/reviewer.md) agent at `medium` effort for the first review of every PR, and by default for re-reviews.
    An ADR or research PR (diff under `docs/adr/` or `research/`) also gets a first review from Antigravity `Gemini 4 Hydrogen` when its quota allows, with `Antigravity` as `<Reviewer>`; retro Hydrogen re-reviews run last, never before first reviews.
    The one-reviewer rule is provisional ([`harness.md`](../../../docs/harness.md#policy-any-agent)).
    A `light` PR's brief carries the issue's plan comment.
@@ -41,7 +41,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
 
    **Review-comment template.**
    The comment's first line is exactly `<Reviewer> review at <head SHA>: <verdict>`, then your findings or verification summary:
-   - `<Reviewer>` is the reviewer's own name, with no `:` in it: `Sonnet`, `Opus`, `Antigravity`, `Codex`, or the worker's agent name.
+   - `<Reviewer>` is the reviewer's own name, with no `:` in it: `Opus`, `Sonnet`, `Antigravity`, `Codex`, or the worker's agent name.
    - `<head SHA>` is the 7-character short SHA printed by `gh pr view <n> --json headRefOid --jq '.headRefOid[0:7]'` (cloud: `gh api repos/{owner}/{repo}/pulls/<n> --jq '.head.sha[0:7]'`), read when you start reviewing and again before you post; confirm local `HEAD` matches it and review the diff of that commit against `origin/main` (or the stack parent).
      If it changed, review the new head.
      When the reviewed commit is not the PR's head (no PR yet, or an unpushed rule 5 fix or merge), there is no head to match: it is the reviewed commit's `git rev-parse --short=7 HEAD`.
@@ -50,12 +50,12 @@ Part of the [`running-unattended`](SKILL.md) skill.
    - **Alternatives (optional):** a first review may append `Alternatives (non-blocking)` after the verdict and findings: at most 3 items, each one or two lines naming the alternative, what it would gain and what it would cost, drawn only from what the review already read; omit it when nothing is worth saying, the default. A finding is a defect against a documented rule (`AGENTS.md`, `docs/SPEC.md` or the issue's acceptance criteria); anything else is at most an alternative, never a defect. A review a tier above the builder ends each item `apply` or `owner`. Alternatives never change the verdict, never appear on the first line, and are never sent to the PR's worker as fix requests.
 
    ```
-   Sonnet review at 0123456: needs changes
+   Opus review at 0123456: needs changes
    - crates/x/src/y.rs:42 — doc says "all", but the test covers one case — test both variants (blocking).
    ```
 
    ```
-   Sonnet review at 0123456: clean
+   Opus review at 0123456: clean
    No findings. Checked diff against origin/main and `mise run check` (4/4); could not verify capture offsets (no data root).
    Alternatives (non-blocking)
    - Call the existing `read_at` helper instead of the new loop — removes 20 lines and their bounds checks — loses the batching the loop adds — owner.
@@ -64,7 +64,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
    A reviewer that cannot post (the reviewed commit is not the PR's head: no PR yet, or an unpushed rule 5 fix or merge) replies with the absolute path of its `build/scratch/review-<sha7>.md`.
    For a `needs changes` verdict, give that path to the worker that makes the fixes, which reads the file itself; the coordinator opens it only for its first line.
    Push the commit as reviewed (step 1), with no amend and no rebase (if one is needed, review again), open the PR if it is the first push, then post the file unchanged with `gh pr comment <n> --body-file <path>` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<n>/comments -F body=@<path>`): the pushed head is the reviewed SHA, so the comment's first line stays true.
-   A re-review covers only what changed since the last reviewed commit, runs once after every finding is fixed, and prefers Antigravity when Gemini quota allows, otherwise the Sonnet [`reviewer`](../../../.claude/agents/reviewer.md) agent; a wording-only fix gets no re-review, so reply to the finding with the new text, except on a rule 5 PR, where it is re-reviewed like any other fix, and except the coordinator's own small fix ([`coordinator.md`](coordinator.md#roles)), which is re-reviewed at its SHA and, on a rule 5 PR, stays unpushed until then.
+   A re-review covers only what changed since the last reviewed commit, runs once after every finding is fixed, and prefers Antigravity when Gemini quota allows, otherwise the `Opus` [`reviewer`](../../../.claude/agents/reviewer.md) agent; a wording-only fix gets no re-review, so reply to the finding with the new text, except on a rule 5 PR, where it is re-reviewed like any other fix, and except the coordinator's own small fix ([`coordinator.md`](coordinator.md#roles)), which is re-reviewed at its SHA and, on a rule 5 PR, stays unpushed until then.
    A fix to any other PR is pushed first and its re-review posts a comment at the new head; the merge bar reads only comments at the current head.
    When a fix round is already running, add the reviewer's nits to it; file a follow-up issue only when no round is open (on 2026-11-28 three nits became follow-up issues instead).
 3. **Triage threads:** CodeRabbit no longer reviews automatically, so do not wait for it.

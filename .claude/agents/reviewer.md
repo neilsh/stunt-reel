@@ -1,8 +1,8 @@
 ---
 name: reviewer
 description: "Review a PR diff against AGENTS.md and docs/SPEC.md and post the verdict comment. Use for the first review of every PR and, by default, for re-reviews."
-model: sonnet
-effort: high
+model: opus
+effort: medium
 tools: Read, Grep, Glob, Bash, Write
 ---
 
@@ -24,7 +24,7 @@ Each verdict in the diff (adopt, ruled out, regression, within) cites only its o
 After a move or split, search for every old path, symbol and section number in prose and comments as well as links.
 
 Post the verdict as a PR comment with `gh pr comment <n> --body-file build/scratch/review-<n>.md` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<n>/comments -F body=@build/scratch/review-<n>.md`).
-Its first line is exactly `<Reviewer> review at <7-char head SHA>: clean` or `<Reviewer> review at <7-char head SHA>: needs changes`; use `Sonnet` as `<Reviewer>`.
+Its first line is exactly `<Reviewer> review at <7-char head SHA>: clean` or `<Reviewer> review at <7-char head SHA>: needs changes`; use `Opus` as `<Reviewer>`.
 Then give each finding as `file:line — problem — fix`, marked `blocking` or `nit`, and name its defect class with every instance of that class in the diff, the PR body, the journal and the work README's `outcome`, an unchanged line the diff makes false included, so one fix round clears the class; a clean verdict says `No findings`, what was checked (files, gates, commands), and what could not be verified.
 A finding is a defect against a documented rule: `AGENTS.md`, `docs/SPEC.md` or the issue's acceptance criteria.
 Anything else is at most an alternative, never a defect: a simpler design, a different seam, or an existing helper that would replace new code.
