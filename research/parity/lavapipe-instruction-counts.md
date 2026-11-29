@@ -5,9 +5,9 @@ sidebar_label: "Instruction counts on lavapipe"
 # Parity: Instruction Counts of a Lavapipe Render
 
 * **Scope**: whether a Valgrind instruction count of a short headless render on lavapipe can gate a perf change without a quiet machine, beside the wall-time runs of `mise run ab` ([`time-a-headless-render.md`](../../docs/howto/time-a-headless-render.md) § 3), whose noise is in [`lavapipe-render-time.md` § 3](lavapipe-render-time.md#3-where-loop-time-goes) and [`lavapipe-ab-pair-count.md`](lavapipe-ab-pair-count.md).
-* **Sources**: `#1122`'s runs in a Claude cloud session (Intel Xeon @ 2.10 GHz, 4 vCPUs, `avx2` and `avx512f`), Valgrind 3.22.0, Ubuntu 24.04's `mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5` with `LP_NUM_THREADS=1`, release builds of `70b0f76`, of PR #951 (`7728e1e3`) and of its parent; section 6 adds `#1154`'s runs of `70b0f76` on the owner's laptop under WSL 2.
-  * **Evidence tier**: `[Bounded Observation]` throughout: 3 repeats a span, one loaded run, one day; one machine but for section 6's second.
-* **Spans**: `B30` and `B60` are the first 30 and 60 ticks of Span B (`LOCATION 3680..=3709`, `3680..=3739`), `C30` and `C60` those of Span C (`INTRO 2500..=2529`, `2500..=2559`), rendered with `mise run ab`'s film, `.ALL`, `--sidata` and render flags.
+* **Sources**: `#1122`'s runs in a Claude cloud session (Intel Xeon @ 2.10 GHz, 4 vCPUs, `avx2` and `avx512f`), Valgrind 3.22.0, Ubuntu 24.04's `mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5` with `LP_NUM_THREADS=1`, release builds of `70b0f76`, of PR #951 (`7728e1e3`) and of its parent; section 7 adds `#1332`'s runs of one release build of `e8e4284` on a cloud container of the same kind; section 6 adds `#1154`'s runs of `70b0f76` on the owner's laptop under WSL 2.
+  * **Evidence tier**: `[Bounded Observation]` throughout: 3 repeats a span, one loaded run, one day; one machine but for section 6's second; section 7's runs are a second day.
+* **Spans**: `B30` and `B60` are the first 30 and 60 ticks of Span B (`LOCATION 3680..=3709`, `3680..=3739`), `C30` and `C60` those of Span C (`INTRO 2500..=2529`, `2500..=2559`); section 7 adds `INTRO 1350..=1379`, all rendered with `mise run ab`'s film, `.ALL`, `--sidata` and render flags.
 
 ## 1. Setup
 
@@ -75,6 +75,24 @@ Outside glibc's `malloc.c` and `memmove` the laptop's median is `0.0013%` below 
 The stores matched the cloud's.
 So the two machines' medians differed by less than either machine's own repeat range, though outside the allocator their three-repeat ranges just miss each other; a gate still compares two builds on one machine, with that machine's repeats.
 _Source: [WSL counts and perf runs](../../work/2026-11/1154_wsl-lavapipe-counts/journal.md#2026-11-27-perf-stat-and-valgrind-counts-on-wsl-2-against-the-clouds)._
+
+## 7. The standard suite
+
+`mise run icount-suite` counts three 30-tick spans on a baseline and a new binary at once ([how-to § 2](../../docs/howto/count-a-renders-instructions.md#2-the-standard-suite)): `LOCATION 3680..=3709` (Span B's first 30 ticks), `INTRO 2500..=2529` (Span C's) and `INTRO 1350..=1379`, the montage, where `flm-events` lists 42 slot creates.
+Across the seven films' `view_obj` ops (`0x90`..`0x97`) no 30-tick window holds more than 2 switches, but `LOCATION 1777..=1780` with 4, so no span was chosen for cuts; the per-film counts are in `view-ops.txt` of the work folder (`mise run flm-events`, 2026-11-29).
+`[Bounded Observation]`: two sets of six counted runs each, on one release build of `e8e4284` in a 4-vCPU cloud container, the three spans at once, each set two labels of that one binary with three repeats each, stores identical in each.
+Set 1 is the spike run (its CSVs are in the work folder's `spike/`, the spans taking about 8 minutes together); set 2 is the suite's first run (CSVs in the work folder, `location-3680.csv` and the others; no timing taken).
+
+| Span | Whole run, set 1 | Outside the allocator, set 1 | Outside the allocator, set 2 |
+|---|---|---|---|
+| `LOCATION 3680..=3709` | `20.73 G`, `0.016%` | `19.49 G`, `0.006%` | `0.0035%` |
+| `INTRO 2500..=2529` | `11.15 G`, `0.057%` | `10.35 G`, `0.026%` | `0.0246%` |
+| `INTRO 1350..=1379` | `9.93 G`, `0.035%` | `9.22 G`, `0.010%` | `0.0268%` |
+
+Each spread is the largest minus the smallest of six runs over the smallest.
+The suite's verdict calls a span `moved` when the median change outside the allocator passes 3 times the larger of the baseline's repeat range and the span's measured spread, the larger of its two outside-allocator spreads above (`0.006%`, `0.026%`, `0.027%`); the 3 is the suite's own choice, not yet tested on a real change.
+`LOCATION`'s count here (`20.7 G`) is not section 2's (`28.2 G`): the tree and build differ, and the gap was not traced.
+_Source: [the suite's runs, their provenance and the flm-events read](../../work/2026-11/1332_icount-suite/README.md#provenance)._
 
 ## Ruled out
 

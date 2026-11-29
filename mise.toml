@@ -275,6 +275,12 @@ description = "Count a headless lavapipe render's instructions under Cachegrind 
 run = "uv run python python/scripts/icount.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.icount-suite]
+depends = ["ensure"]
+description = "Count the three standard spans (LOCATION 3680..=3709, INTRO 2500..=2529, INTRO 1350..=1379) on a baseline and a new binary in parallel and print each span's change outside glibc's allocator against its repeat range and measured spread, with a verdict; the standard cloud check for a CPU-side perf change (mise run icount-suite -- --out WORK_FOLDER --baseline PATH --new PATH [--repeats N] [--jobs N])"
+run = "uv run python python/scripts/icount_suite.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.judge]
 description = "Judge a candidate's parity reports against a baseline's by the adoption rule, printing the sweep's table and winner line, or judge a sweep's recorded figures again and compare its winner line (mise run judge -- <baseline report dir> <candidate report dir> [--target film:lo-hi ...] [--track evidence|heuristic] [--data-root DIR] | --recheck <work folder>/sweeps/<topic>.toml)"
 run = "uv run python python/scripts/parity_judge.py"

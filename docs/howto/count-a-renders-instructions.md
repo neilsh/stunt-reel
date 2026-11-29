@@ -30,12 +30,27 @@ mise run icount -- --out work/2026-11/<issue>_<slug> --name span-b \
   1 when a run fails or a store differs from the baseline's, 2 on a refusal.
   A store mismatch still writes the summary; a failed run stops with only the CSV of the runs before it, which you delete before running again.
 
-## 2. Reading it
+## 2. The standard suite
+
+A CPU-side perf change in a cloud session runs the suite: `mise run icount-suite` counts three 30-tick spans, `LOCATION 3680..=3709` (overhead world draws), `INTRO 2500..=2529` (forest and actor shadows) and `INTRO 1350..=1379` (the montage's actor churn), on a baseline and a new binary, three repeats each, the spans at once.
+Build both binaries first, then:
+
+```bash
+mise run icount-suite -- --out work/2026-11/<issue>_<slug> --baseline build/old --new build/new
+```
+
+It writes each span's CSV and summary into `--out` (`location-3680`, `intro-2500`, `intro-1350`) and prints one line a span: the change outside the allocator, the baseline's repeat range, the span's measured spread, and `moved down`, `moved up` or `inside the threshold`, or `stopped` for a span that did not count every repeat.
+A span `moved` when the median change passes 3 times the larger of the baseline's repeat range and the span's measured spread ([the note, section 7](../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite)); that rule is the suite's own and `[Hypothesis]` until a real change's counts bear it out.
+Three spans at once took about 8 minutes on a 4-vCPU cloud container (one run, [section 7](../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite)).
+`inside the threshold` is not a finding of no change: each span's measured spread is the larger of two sets of six runs, each set one binary against itself.
+A span that stops after counting some runs leaves its partial CSV, which you delete before that span runs again (`mise run icount` refuses to overwrite it).
+
+## 3. Reading it
 
 Read the change outside the allocator against the range of the same span's baseline repeats: one span's range does not bound another's, and a difference of two spans' counts adds both spans' noise.
 A zero range prints "no range"; add repeats or a second span before reading a multiple into it.
 
-## 3. When a count may stand in for `mise run ab`
+## 4. When a count may stand in for `mise run ab`
 
 A count may gate a CPU-side change in the instructions of our Rust code, such as a loop, a walk or an allocation removed.
 Wall time is still needed for a change in memory traffic, cache use or parallelism, for anything on the GPU, and for the final confirmation of a perf ticket ([section 5 of the note](../../research/parity/lavapipe-instruction-counts.md#5-verdict)).
