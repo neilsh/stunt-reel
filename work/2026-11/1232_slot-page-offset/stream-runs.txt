@@ -1,0 +1,44 @@
+== location: page position in its stream run (frames after run start, first row has page's words): [((0, True), 713), ((1, False), 32)]
+-- location tag 2003 emu_frame 4080 words (2002,1) stream equal rows0..184: True; run 4080..4081 (2 frames); held in run: []
+   frame 4077 tick 2001 slot (2000,1) state 1999   
+   frame 4078 tick 2002 slot (2001,1) state 2000   
+   frame 4079 tick 2002 slot (2002,1) state 2001 prev  
+   frame 4080 tick 2003 slot (2002,1) state 2001 PAGE  <page
+   frame 4081 tick 2004 slot (2003,1) state 2002 PAGE  
+   frame 4082 tick 2005 slot (2004,1) state 2003 next  
+   frame 4083 tick 2005 slot (2005,1) state 2004   
+   frame 4084 tick 2006 slot (2005,1) state 2004   
+-- location tag 2080 emu_frame 4187 words (2079,1) stream equal rows0..184: True; run 4187..4187 (1 frames); held in run: []
+   frame 4184 tick 2077 slot (2077,1) state 2076   
+   frame 4185 tick 2078 slot (2078,1) state 2077   
+   frame 4186 tick 2079 slot (2079,1) state 2078 prev  
+   frame 4187 tick 2080 slot (2079,1) state 2078 PAGE  <page
+   frame 4188 tick 2080 slot (2080,1) state 2079 next held 
+   frame 4189 tick 2081 slot (2080,0) state 2080 next  
+   frame 4190 tick 2082 slot (2081,1) state 2080   
+   frame 4191 tick 2082 slot (2082,1) state 2081   
+== intro: page position in its stream run (frames after run start, first row has page's words): [((0, True), 340), ((1, False), 7)]
+-- intro tag 1343 emu_frame 3153 words (1342,1) stream equal rows0..184: True; run 3153..3153 (1 frames); held in run: []
+   frame 3150 tick 1341 slot (1340,1) state 1339   
+   frame 3151 tick 1341 slot (1341,1) state 1340   
+   frame 3152 tick 1342 slot (1341,0) state 1341 prev  
+   frame 3153 tick 1343 slot (1342,1) state 1341 PAGE  <page
+   frame 3154 tick 1343 slot (1343,1) state 1342 next  
+   frame 3155 tick 1344 slot (1344,1) state 1343   
+   frame 3156 tick 1345 slot (1345,1) state 1344   
+-- intro tag 1508 emu_frame 3384 words (1507,0) stream equal rows0..184: True; run 3384..3384 (1 frames); held in run: []
+   frame 3381 tick 1505 slot (1505,0) state 1505   
+   frame 3382 tick 1506 slot (1506,1) state 1505   
+   frame 3383 tick 1507 slot (1506,0) state 1506 prev  
+   frame 3384 tick 1508 slot (1507,0) state 1507 PAGE  <page
+   frame 3385 tick 1508 slot (1508,1) state 1507 next  
+   frame 3386 tick 1509 slot (1508,0) state 1508   
+   frame 3387 tick 1510 slot (1510,1) state 1509   
+-- intro tag 2696 emu_frame 5050 words (2696,1) stream equal rows0..184: True; run 5050..5050 (1 frames); held in run: []
+   frame 5047 tick 2694 slot (2694,1) state 2693   
+   frame 5048 tick 2695 slot (2694,0) state 2694   
+   frame 5049 tick 2695 slot (2695,1) state 2694 prev  
+   frame 5050 tick 2696 slot (2696,1) state 2695 PAGE  <page
+   frame 5051 tick 2697 slot (2696,0) state 2696 next  
+   frame 5052 tick 2698 slot (2698,1) state 2697   
+   frame 5053 tick 2698 slot (2698,0) state 2698   

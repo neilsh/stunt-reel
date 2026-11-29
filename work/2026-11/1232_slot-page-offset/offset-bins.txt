@@ -1,0 +1,18 @@
+intro: peaked non-stale rows by best offset {'0': 1083, '+': 147, '-': 21}
+  ticks 1300..1349: +34 0:7 -2
+  ticks 1450..1499: +4 0:2 -0
+  ticks 2600..2649: +4 0:1 -0
+  ticks 2650..2699: +26 0:4 -5
+  ticks 2700..2749: +27 0:15 -0
+  ticks 2750..2799: +22 0:19 -0
+  ticks 1300..1349, slot_ticks 0: best offset [(0, 2), (1, 8), (3, 1), (4, 1)]
+  ticks 1300..1349, slot_ticks 1: best offset [(-1, 2), (0, 5), (1, 17), (2, 6), (4, 1)]
+  ticks 2650..2799, slot_ticks 0: best offset [(-3, 1), (-2, 1), (0, 20), (1, 24), (2, 8)]
+  ticks 2650..2799, slot_ticks 1: best offset [(-3, 1), (-2, 1), (-1, 1), (0, 18), (1, 28), (2, 14), (3, 1)]
+  ticks 1500..1549, slot_ticks 0: best offset [(-1, 2), (0, 4), (1, 1), (2, 1)]
+  ticks 1500..1549, slot_ticks 1: best offset [(0, 3), (1, 1)]
+location: peaked non-stale rows by best offset {'-': 269, '0': 5682, '+': 68}
+  ticks 650..699: +2 0:0 -1
+  ticks 1950..2099, slot_ticks 0: best offset [(0, 24)]
+  ticks 1950..2099, slot_ticks 1: best offset [(0, 98)]
+  ticks 1950..2099, slot_ticks 2: best offset [(0, 3)]

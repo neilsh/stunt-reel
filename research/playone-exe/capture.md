@@ -1,5 +1,5 @@
 ---
-summary: "Historical DOSBox-X debugger capture harness: link framing, crash constraints, BDA key injection, the `film_tick` tagging protocol, the one-tick page lag and an inferred 185-row 3D viewport."
+summary: "Historical DOSBox-X debugger capture harness: link framing, crash constraints, BDA key injection, the `film_tick` tagging protocol, the one-tick page lag, the slot words that date a page (one read after its own pass's copy shows the slot clock) and an inferred 185-row 3D viewport."
 sidebar_label: "Debugger capture harness"
 ---
 # `PLAYONE.EXE`: Debugger Capture Harness (DOSBox-X)
@@ -145,6 +145,19 @@ The two tick words are the exception, read once per recorded frame because parit
   The cause of the ticks word's values is `[Hypothesis]`: passes run per emulated frame, 70 of which fall in 50 ticks, so two passes in one tick give 0 and a tick no pass fell in gives 2 or more.
   A capture without the words (any made before 2026-11-27) is scored at its tag, which is the `t - 1` bullet below.
   _Source: [pair a page by the slot clock minus the ticks word](../../work/2026-11/1163_pair-by-slot-clock/journal.md#2026-11-27-pair-a-page-by-the-slot-clock-minus-the-ticks-word)._
+* **A page read after its own pass's copy shows the slot clock (`[Established]` for the two paths of `0x49F9`, read statically; `[Bounded Observation]` for the pages, one full-rate recording each of LOCATION and INTRO, one Windows lavapipe render, 2026-11-29, [#1232](https://github.com/neilsh/stunt-reel/issues/1232)).**
+  When `DS:0x488A` is nonzero, the per-frame call `0x49F9` runs the film step `0x3A72`, the slot pass `0x13EA`, which writes the words, the render step `0x0EE9`, then `0x31C0`, which calls `[0x2242]`, the driver entry `0x738C` that swaps the composed buffers and copies one to `A000` ([`capture-dosbox-automation.md` § 4.3](capture-dosbox-automation.md#43-the-render-path-and-segments)).
+  When it is zero, `cmp word [bx+2],0` / `je 4A4Fh` (`0x4A01`, `0x4A05`, `BX = 0x4888`) jumps straight to `call 31C0h`: the swap and copy with no film step, slot pass or render.
+  `0x488A` is a segment word (`mov es,[488Ah]` at `0x38FC`, `mov ds,[488Ah]` at `0x391F`) that `0x3950` and `0x3964` clear beside a call of `0x81A3`; that it stays nonzero through playback is `[Supported Inference]`, not read on these recordings, so this branch is not excluded on any frame.
+  So, on the first path, the words name a pass before its picture is on screen, and a read between the copy and the next call's slot pass sees the words over the picture they name, `[Supported Inference]` from that order.
+  Such a read repeats the previous frame's words while the picture has changed (a stale row); the `0x4A05` branch could also give one, copying the other buffer with no new words, though the stale rows below match a newer state (`slot_clock`), not an older one.
+  On the recordings' new pictures (rows 0..178 changed, held and palette-lag frames left out), stale rows with `slot_ticks` 1 match the render best at `slot_clock` on 10 of LOCATION's 11 and 4 of INTRO's 5, against `slot_clock - slot_ticks` on most other rows (LOCATION 4,708 of 5,136 where one pass ran between the reads).
+  LOCATION's pages 2003 and 2080, which score 0.6911 and 0.6954 as paired and 0.8890 and 0.8902 a tick later, are two of the 11; LOCATION's 1321, 2003 and 2080 are the three of the seven films' 1,875 pinned pages that are stale with a nonzero ticks word, which the frame's own words cannot show.
+  INTRO's 1343, 1508 and 2696 are not stale.
+  1343 and 2696 lie in ticks 1300..1349 and 2650..2799, where most new pictures with a peaked score curve match our render a tick or more later at either ticks word (0 or 1), so the offset there lies between the slot clock and our scene ([`film-segments.md` § 2.3](../parity/film-segments.md#23-montage-frames)), not in which pass the words name.
+  1508 does not: in ticks 1500..1549 7 of 12 such pictures match best at ADR 0057's tick; the words' dating is ruled out for it on one ground, that its best state, tick 1509, is one no slot pass had reached when it was read, so it is late against our render at that frame, cause open.
+  A pairing that uses the previous frame's words is proposed against ADR 0057 in [#1232](https://github.com/neilsh/stunt-reel/issues/1232), not adopted.
+  _Source: [a page read after its own pass's copy shows the slot clock](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)._
 * **The captured page lags the film clock by one tick (`[Bounded Observation]`).**
   The page captured for clock `t` matches the scene at `t - 1` on most pages; the bullet above dates the others.
   The cause is open; two readings stand, neither read in code nor isolated by a run: `[Hypothesis]` the frame step reads the film clock for its draw before the 50 Hz interrupt increments it once more ([`memory.md` § 3.2](memory.md#32-tick-counter-evidence)), so the trap reads a clock one tick ahead of the page it shows; `[Hypothesis]` the debugger's late, wall-paced tags ([`dosbox-x-legacy.md` § 5](dosbox-x-legacy.md#5-measured-behaviour)), though the late tags measured there were 7 to 10 ticks, not one.
@@ -172,3 +185,22 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
 
 See [`capture-speed.md`](capture-speed.md): the per-frame cost is wall-paced (0.25 s per frame, 4 s of boot), no DOSBox-X setting, `turbo` or frame sampling cut it, eight captures at once keep the tick spread within 0 to 2 ticks on an idle machine, and `nosound` freezes the film clock.
 A different emulator, dosbox-automation, was evaluated for deterministic video capture: [`capture-dosbox-automation.md`](capture-dosbox-automation.md).
+
+## Ruled out
+
+- **A second slot pass after the words are read, as the cause of LOCATION 2003's and 2080's later state.**
+  Their rows repeat the previous frame's words, so no slot pass ran between the two reads; they match the named pass's own state, as a copy after its words were written gives, and not an older one, as the `0x4A05` branch's copy alone would (that branch is not excluded on these frames; section 4; [journal](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)).
+- **The slot words' dating as the cause of INTRO 1343's and 2696's later state.**
+  Their neighbours in the same runs match a later render tick at either ticks word (section 4; [journal](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)).
+- **The slot words' dating as the cause of INTRO 1508's later state.**
+  Its best state, tick 1509, is one no slot pass had reached when it was read; its neighbours mostly match at ADR 0057's tick (section 4; [journal](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)).
+- **Pairing every page by the previous frame's slot clock.**
+  It scores below ADR 0057's rule on both recordings, losing where two passes ran between the reads (section 4; [journal](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)).
+
+## Open questions
+
+1. Whether the stale-page pairing proposed on [#1232](https://github.com/neilsh/stunt-reel/issues/1232) amends ADR 0057 (the owner's call).
+2. What puts INTRO's scene a tick or more ahead of our render at ticks 1300..1349 and 2650..2799 ([`film-segments.md`](../parity/film-segments.md) § 2.3 and § 2.1), and at INTRO 1508, where its neighbours do not share the offset.
+3. Whether `DS:0x488A` is ever zero during playback, sending a frame down the `0x4A05` branch.
+4. Whether a read after the copy can follow another such read, which the words cannot tell from ADR 0057's case.
+5. The cause of the one-tick page lag before the slot words (section 4).
