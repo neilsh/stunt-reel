@@ -20,7 +20,7 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
 3. **Judge completeness.**
    A capture is complete only once its `meta.json` exists: a new capture is written beside the old and becomes visible when `meta.json` lands ([ADR 0022](../../../docs/adr/0022-captures-are-add-only-beside-a-read-only-corpus.md)).
    A reference must match its pin, so a replaced one fails parity until a reviewed commit repins it.
-   To restore one without a repin, recapture with `capture-ref --out <data root>/bench/<film>/<name>`, set `meta.json`'s `captured_on` to the pinned capture's date, confirm `mise run capture-digest -- --dir <dir> <film>` prints the pin, then swap it in; LOCATION's recapture may not reproduce its pin (#1238).
+   To restore one without a repin, recapture with `capture-ref --out <data root>/bench/<film>/<name>`, set `meta.json`'s `captured_on` and `checkout` to the pinned capture's, confirm `mise run capture-digest -- --dir <dir>` prints the pin, then swap it in; LOCATION's recapture may not reproduce its pin (#1238).
    Done when you have checked `meta.json` and the pin.
 4. **New worktree.**
    Make it under `.claude/worktrees/` or `.agents/worktrees/` inside the primary checkout.

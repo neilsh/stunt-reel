@@ -97,6 +97,7 @@ def test_a_replaced_capture_is_refused(tmp_path: Path) -> None:
         _open(tmp_path, "ctry")
     assert "--out" in str(raised.value)
     assert "captured_on" in str(raised.value)
+    assert "checkout" in str(raised.value)
     assert "mise run capture-digest -- --dir" in str(raised.value)
     assert [p.name for p in directory.parent.iterdir() if p.suffix != ".lock"] == ["frames"]
 

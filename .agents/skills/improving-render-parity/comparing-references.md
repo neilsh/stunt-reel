@@ -6,7 +6,7 @@ A new capture becomes a film's reference only through a reviewed commit of `rese
 To decide whether to promote one, score the candidate and the current reference with the same binary:
 
 ```
-- [ ] 1. mise run capture-digest -- --dir <run> <slug>   (prints sha256 and the [film] entry to paste)
+- [ ] 1. mise run capture-digest -- --dir <run>   (prints sha256 and the [film] entry to paste)
 - [ ] 2. Copy research/parity/references.toml to build/scratch/references.toml, then paste the entry into the working tree's copy
 - [ ] 3. mise run parity -- --films <film> --no-build   (renders and scores the candidate)
 - [ ] 4. Copy build/scratch/references.toml back over research/parity/references.toml
@@ -28,9 +28,11 @@ The capture tools refuse a build the film's row does not name, and an archive th
 - [ ] 1. In references.toml, set the row's makeone and playone to the new build (drop reason if it no longer applies)
 - [ ] 2. mise run make-all -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build>
 - [ ] 3. Set the row's all_sha256 to the one make-all wrote in manifests/all/<slug>.toml
-- [ ] 4. mise run capture-ref -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build>
+- [ ] 4. mise run capture-ref -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build> --replace
 - [ ] 5. Score it as a candidate: the checklist above from step 1, then re-measure the expected tables
 ```
+
+Step 4 needs `--replace`, or `--out <data root>/bench/<film slug>/recapture` to keep the old pinned capture beside the new one before swapping it in, because the row still pins the capture the default run would replace.
 
 `CTRY` and `INTRO` are rebuilt from `corpus/stuntisl/VAULT`, whose films are byte-identical to the demo's and have no sibling `.ALL`.
 From `corpus/stisldem/VAULT` the demo's own `.ALL` is played instead.

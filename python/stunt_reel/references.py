@@ -457,13 +457,14 @@ def restore_route(slug: str) -> str:
     """How to restore a capture whose content no longer matches its pin (#1250).
 
     A recapture with the sound samples stubbed is byte-identical to its pin apart from
-    ``captured_on`` on six of the seven reference films; LOCATION is the exception (#1238).
+    ``captured_on`` and, under another checkout name, ``checkout``, on six of the seven
+    reference films; LOCATION is the exception (#1238).
     """
     beside = BENCH_RECAPTURE.format(slug=slug)
     return (
-        f"recapture it with --out {beside}, set {capture_store.META_FILE}'s captured_on to the "
-        f"pinned capture's date, confirm `mise run capture-digest -- --dir {beside} {slug}` prints "
-        "the pin, then swap it in"
+        f"recapture it with --out {beside}, set {capture_store.META_FILE}'s captured_on and "
+        f"checkout to the pinned capture's, confirm `mise run capture-digest -- --dir {beside}` "
+        "prints the pin, then swap it in"
     )
 
 
