@@ -1,5 +1,5 @@
 ---
-summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A` (`work:0x811E`..`0x8128`) are written once per frame for the whole film from the clock and film variables 10 and 12; only `0x16` is per actor. `BVGT`, `BVLT`, `SCALEIT` and `OP_ANIMATE` read the bank too, no candidate of them naming word `0x10` in CTRY, and a rotor picks solid or line blades by word `0x12`; across the 31 retail/demo/FreeFlight archives no stock `ROT*` reads `0x10`, `0x12` or `0x16`, and no scenery or view-facing shape runs `ROT*`."
+summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A` (`work:0x811E`..`0x8128`) are written once per frame for the whole film from the clock and film variables 10 and 12; only `0x16` is per actor. `BVGT`, `BVLT`, `SCALEIT` and `OP_ANIMATE` read the bank too, no candidate of them naming word `0x10` in CTRY, and a rotor picks solid or line blades by word `0x12`, which on LOCATION's recording follows the slot pass that composed each picture: the row's words against the previous emulated frame's pick the arm on 83% of the pictures where var 10 moves, and the film-only rule tried (word `0x12` one tick back) on fewer of them than the constant solid arm we draw; across the 31 retail/demo/FreeFlight archives no stock `ROT*` reads `0x10`, `0x12` or `0x16`, and no scenery or view-facing shape runs `ROT*`."
 sidebar_label: "Angle bank & film variables"
 ---
 # `PLAYONE.EXE`: the Angle Bank and Film Variables 10 and 12
@@ -39,6 +39,7 @@ The only call of `0x1D96` is `0x1DD6`, the first thing `0x1DD5` does, and `0x1DD
 `0x1D9B` (`[bx+0x96]`) and `0x1DA9` (`[bx+0x92]`) are the only instructions that name them by offset (`mise run re-tool -- xref` on `0x92`, `0x96`, `0x47DC`, `0x47E0`, `0x491A`, `0x491E`).
 Every other access is generic over all 16 variables: `var_set` keys (`0x3D54`), `before` records (`0x3D2A`), the per-frame interpolation `0x136F` and the film-start reset ([`palette-fade.md`](palette-fade.md) § 2).
 So per tick, var 10 and var 12 are their `var_set` keys interpolated linearly by the film clock, as vars 13 to 15 are; no code adds a rate or a per-actor term.
+The interpolation is `0x136F`'s `live = start + ((end - start) * (DS:0x22E0 >> 1)) >> 15` ([`palette-fade.md` § 2](palette-fade.md#2-film-variables)), a key applies at its slice's end ([`palette-fade.md` § 5](palette-fade.md#5-corpus-cross-check)), and at speed `0x100` `DS:0x22E0` is the same for the same integer film tick ([`film-load.md` § 4](film-load.md#4-the-film-clocks-start)), so var 10 is a function of the integer tick, as `FilmTimeline::sample` computes it.
 
 _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-10-12/journal.md#2026-11-13-the-bank-writer-read-and-broken-on)._
 
@@ -73,7 +74,7 @@ _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-1
   The bank a sample reads may not be the one the page at that frame was drawn with: `vault-location`'s page at tick 881 shows what #504 read as the solid arm (`[Hypothesis]`), while the bank at that frame holds a frame drawn at clock 881 with word `0x12` = `0x1C00`, the line arm; the frame before it, drawn at clock 880, had `0x12` = 0.
 * The renderer fills the bank this way per actor and tick ([`angle_bank`](../../crates/stunt-core/src/scene/bank.rs)), taking `p10` as var 10 [`PREVIOUS_FRAME_TICKS`](../../crates/stunt-core/src/scene/bank.rs) = 0 ticks earlier, so word `0x12` is 0 and `0x14` takes this frame's var 10.
   Of 0, 1 and 3, 0 gave the best mean over the reference films; 1 scored above 0 on `intro` alone, the film with the larger share of 1-tick frames above.
-  A frame the original drew 1 tick after the one before has its propeller phase off by var 10's rate in a tick, and once `BVGT` reads the bank (#624) a constant 0 would always draw a rotor's solid arm, while the measured mix says the original sometimes draws the line arm.
+  A frame the original drew 1 tick after the one before has its propeller phase off by var 10's rate in a tick, and since `BVGT` reads the bank (#624) the constant 0 draws a rotor's solid arm on every tick, while the capture draws the line arm on 771 of 2,384 labelled pictures of LOCATION's recording; which arm a picture shows follows the slot pass that composed it, which the film tick does not name (section 4).
 * `[Supported Inference]` that var 10's low byte is a propeller phase in 1/256 turns: [`sod-vm-execution.md`](sod-vm-execution.md) § 8.7 has stock propellers turning by `ROTZ` on operand `0x14`, and `(p10 & 0xFF) << 8` sweeps the 16-bit angle once every 256 units of var 10.
 
 _Source: [drawn frames are mostly 0 or 1 tick apart under the capture profile](../../work/2026-11/693_frame-spacing/journal.md#2026-11-18-drawn-frames-are-mostly-0-or-1-tick-apart-under-the-capture-profile), [`PREVIOUS_FRAME_TICKS` swept at 3, 0 and 1](../../work/2026-11/693_frame-spacing/journal.md#2026-11-18-previous_frame_ticks-swept-at-3-0-and-1)._
@@ -113,9 +114,38 @@ _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-1
 * **Live, `LOCATION.FLM`.**
   On Patch #3 under DOSBox-X at 8000 cycles, 30 stops at the bank writer over ticks 836 to 901 had frames 2 or 3 ticks apart and word `0x12` between `0x1D00` and `0x9000`, so every frame took the line arm.
 
-How our render differs is in [`framing-and-actors.md`](../parity/framing-and-actors.md) § 3.
-
 _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_rotor-trapezoid/journal.md#2026-11-16-the-trapezoid-is-the-rotors-slow-arm-at-rest)._
+
+### 4.1 The Arm the Reference Recording Draws
+
+`[Bounded Observation]`: one film, `LOCATION`, one full-rate recording under the `capture` profile (the one [`capture.md` § 4](capture.md#4-observed-results) reads for #1232), labelled against forced-arm renders on Windows lavapipe, not the canonical adapter ([#1167](https://github.com/neilsh/stunt-reel/issues/1167)).
+
+* **Where the arm shows.**
+  Rendered with `BVGT 0x12` forced each way, the arms differ on a pinned page at ticks 12..705, 793..1409 and 7580..8263, and on 1 to 7 pixels elsewhere.
+  In 711..906, the near view of #504's trapezoid, 106 of 196 ticks draw no blade under either arm (the blades out of view).
+* **The table.**
+  Each non-held picture of the recording in ticks 0..1430 and 7560..8266 is labelled by its index-0 and index-23 pixel count where the two forced renders differ, checked against which forced render it matches; a picture where the two disagree, or with no blade pixels the count can tell apart, is unclear.
+
+  | Ticks | Pictures | Solid | Line | Unclear | Unobservable |
+  |---|---|---|---|---|---|
+  | 0..709 | 958 | 709 | 141 | 108 | 0 |
+  | 710..906 | 271 | 69 | 26 | 176 | 0 |
+  | 907..1430 | 696 | 276 | 311 | 91 | 18 |
+  | 7560..8266 | 978 | 559 | 293 | 122 | 4 |
+
+  The count and the forced-render check decide alike on 2,334 of the 2,377 pictures where both decide (150 of 153 pinned pages), and on 134 of the 141 labelled pinned pages whose whole-frame SSIM differs between the forced arms the labelled arm scores higher.
+* **The rule.**
+  The arm follows the bank word of section 1 for the slot pass that composed the picture: of 787 labelled pictures where var 10 moved by under 16 over the tick before that pass's clock, 759 are solid, and the other 28, where var 10 moves 14 or 15 a tick, fit ADR 0057's pass falling two ticks after its predecessor.
+  Where var 10 moves faster (1,597 labelled, 854 solid), the arm turns on which pass composed the picture and how far it fell from the pass before it, which no word of the film names: [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)'s pass gives the arm on rows where two or more passes ran since the previous read, the last two at one clock (515 line of 569 with both rows' ticks words 0) and on one-pass rows after a 0-ticks row (288 solid of 299), the pass a row's words name gives it on stale rows (183 of 189) and on most one-pass rows with ticks word 0 after one with 1 (234 of 302), and one-pass rows with ticks word 1 after another with 1 split 108 solid to 103 line.
+  So a rule on the row's class against the previous emulated frame's words (solid on a one-pass or stale row, line otherwise) agrees on 83.2% of the moving pictures (82.7% of the 110 pinned pages among them), and no rule on the row's class and the two ticks words can pass 84.7% of them; the page's own ticks word alone (solid at 1 or more) agrees on 62.9% (76.4%).
+  Candidates that take the film tick alone do worse than that: word `0x12` taken one tick back 46.5% (53.6% on the pinned pages), a 70.086 Hz pass cadence from the film's start frame, which needs the emulated frame, 60.1% (63.6%), against 53.5% (46.4%) for the constant solid arm our render draws.
+  That the read falling before or after a pass's copy to `A000` ([`capture.md` § 4](capture.md#4-observed-results)) decides between the two passes is `[Hypothesis]`: the passes between two reads are not logged.
+* **What a per-page arm would score.**
+  Each pinned page taking the arm the previous-frame rule names raises `LOCATION`'s `mean_ssim_scored` by +0.0028745 with no page falling by more than 0.025; the page's own ticks word, +0.0022701 with 11 pages falling by more; word `0x12` one tick back, +0.0012414 with 35; each page's labelled arm, +0.0034669 (Windows lavapipe, from per-page SSIM under each forced arm).
+
+_Source: [the rotor's arm follows the pass that composed the picture](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-the-rotors-arm-follows-the-pass-that-composed-the-picture-which-the-film-tick-does-not-name), [what each arm rule would score](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-what-each-arm-rule-would-score-on-locations-pinned-pages)._
+
+How our render differs is in [`framing-and-actors.md`](../parity/framing-and-actors.md) § 3.
 
 ---
 
@@ -162,10 +192,14 @@ _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x
 * **`0x8122` as `(var 10 & 0xFF) << 8` of the current frame** ([`sod-vm-execution.md`](sod-vm-execution.md) § 8.7 before this note): it is the previous call's var 10; at tick 1342 var 10 is 12928 (`0x3280`) and the word is `0x0100`, from 12801 (`0x3201`) one frame earlier.
 * **Any `ROT*` reading `0x12`, `0x16` or `0x10`, or any scenery or view-facing shape executing `ROT*`, in the 31 retail, demo and FreeFlight archives** (`[Bounded Observation]`, section 5): all `54` `ROT*` models are aircraft (`0x7Fxx`, `0x3E57`) or military vehicles (`0x3E39`), none has `HEADER_FACES_VIEW`, and none of `SCENERY1`..`SCENERY6.RES` or `SCENERY.scn` runs `ROT*`.
   [Journal](../../work/2026-11/681_sod-rot-census/journal.md#2026-11-19-corpus-rot-census-finds-no-scenery-or-view-facing-reader-and-no-0x12-rotation).
+* **A film-only rule for LOCATION's rotor arm** (section 4.1, [#1167](https://github.com/neilsh/stunt-reel/issues/1167)): word `0x12` taken from var 10 one tick back agrees with 46.5% of the labelled pictures where var 10 moves, against 53.5% for today's constant solid arm, and on `LOCATION`'s pinned pages it gains +0.0012414 with 35 pages falling by more than 0.025, six of them in #1167's target ranges, so it was not swept. [Journal](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-what-each-arm-rule-would-score-on-locations-pinned-pages).
+* **The ticks word alone as the change of var 10 the picture's arm reads** (`v10(slot_clock) - v10(slot_clock - slot_ticks)`, section 4.1): 36.9% of moving pictures. [Journal](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-the-rotors-arm-follows-the-pass-that-composed-the-picture-which-the-film-tick-does-not-name).
+* **ADR 0057's pass alone** (the previous non-held picture's `slot_clock - slot_ticks` as the earlier pass, 72.7%; the ticks word of the latest earlier row at that clock, 64.5%), **or a one-pass-per-emulated-frame cadence** (60.1%), as the arm rule: each falls short of the row-class rule's 83.2% (section 4.1). [Journal](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-the-rotors-arm-follows-the-pass-that-composed-the-picture-which-the-film-tick-does-not-name).
 
 ## Open questions
 
 1. The watch on `work:0x811E..0x8129` never named the `0x811E` store at `0x1DD0`, though the break stops show the word following the clock; why the watch misses it is not known.
 2. Why `0x136F` writes var 10 in the `DS:0x4888` struct during playback while the `DS:0x474A` copy stays still, given [`palette-fade.md`](palette-fade.md) § 3.2's copy from `0x47C8` to `0x4906`.
-3. Which drawn frame a captured page shows, relative to the bank a sample at the same emulated frame reads (section 2, tick 881).
-   Reading the bank and the composed-page words at more than one point per emulated frame, or a DOSBox-X break at the end of the `A000` copy, would tell.
+3. Which slot pass composed a page, when the words do not say (section 4.1: one-pass rows with ticks word 1 after another with 1 split 108 to 103; section 2, tick 881).
+   Logging bank word `0x12` (`work:0x8120`) and `p10` (`DS:0x1C42` on Patch #3) with the slot words in the video log, or a DOSBox-X break at the end of the `A000` copy, would tell.
+4. Whether a page's render should take its arm from the capture's words (section 4.1's per-page gain), which amends ADR 0057's pairing and the render store's key: filed apart from #1167 as its decision 1, option B.
