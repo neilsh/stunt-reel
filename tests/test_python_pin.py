@@ -405,8 +405,8 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
 def _gate_import_load_violations(source: str) -> list[str]:
     """The import-time loads *source* runs that would break ``scope`` on a stock interpreter.
 
-    Every top-level statement is scanned. The guard is in ``main`` now, so a module-level load
-    still runs before ``_prepare`` and breaks CI's 3.12 interpreter.
+    Every top-level statement runs at import, before ``main`` reaches ``_prepare``, so a
+    module-level load breaks CI's 3.12 interpreter.
     """
     violations: list[str] = []
     for node in _import_time_nodes(ast.parse(source)):
@@ -571,7 +571,7 @@ def test_the_gate_import_check_rejects_a_generator_iterable() -> None:
 
 
 def test_the_gate_main_guards_before_loading() -> None:
-    """The guard moved into ``main``: importing the gate no longer reruns it on the importer's argv."""
+    """``main`` calls ``_prepare`` before a load, so the guard precedes the package."""
     source = (SCRIPTS / "gate.py").read_text(encoding="utf-8")
     assert _main_prepares(source)
     assert not _main_prepares(source.replace("    prepared = _prepare(arguments)\n", "", 1))
