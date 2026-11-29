@@ -14,10 +14,15 @@ Five checks, each failure a line naming what it read:
   history or a distillation, whose moved-in entries are older by design.
 * **body**: the body has a ``Fixes``, ``Closes`` or ``Part of #N`` line, as the merge bar also
   requires; both read the one pattern in :mod:`stunt_reel.pr_body`.
-* **path**: the body names no local path — a Windows drive path, a UNC path, ``/Users/``,
-  ``/c/Users/`` or ``\\Users\\`` — anywhere in the body, inline code and fenced blocks included,
-  since a leak there is still a leak; a URL (``https://``, ``file:``) and a ``Co-Authored-By:``
-  footer are not paths, and the failure names the line and the path.
+* **path**: the body names no local path, anywhere in it, inline code and fenced blocks
+  included, since a leak there is still a leak.
+  The rule is one sentence: *a local path is a drive path (one letter, then ``:`` and either
+  slash), a UNC path, ``/Users/``, ``/c/Users/`` or ``\\Users\\`` that starts at a line start or
+  after any character but a letter or digit, and the one place it is exempt is inside a URL,
+  a scheme of two or more letters before ``://``, or ``file:`` or ``mailto:``*.
+  So ``a:/b`` is a drive and fails wherever it stands, ``3:/4`` is not, and a
+  ``Co-Authored-By:`` footer holds no path.
+  The failure names the line and the path.
 * **route**: the body carries the ``Route:`` line ``docs/harness.md`` defines, exactly and in
   prose (a fenced line does not count), with the template's ``model-tier``, ``escalated`` and
   ``refactor`` values, so the per-tier rework count can be computed from merged PRs; a missing,
@@ -89,12 +94,20 @@ _ROUTE = re.compile(
     r"^Route: built by [^·]+ · (?:model-tier:(?:light|medium|heavy)|no tier) · "
     r"escalated: (?:no|from [^·]+) · refactor: (?:none|small|reviewed)$"
 )
-#: A URL, whose path-looking text is not a local path.
-_URL = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*:(?://|/)\S*")
-#: A local path: a Windows drive, a UNC path, or a macOS home path in either separator.
-_PATH = re.compile(r"[A-Za-z]:[\\/]\S*|\\\\\S+|(?:/c/Users/|/Users/|\\Users\\)\S*")
-#: The punctuation a failure drops from the end of the path it names.
-_TRAILING = ".,;:)]}\"'"
+#: A URL, the only text exempt from the path rule: a scheme of two or more letters before
+#: ``://`` (a lone ``C:/`` is a drive; a dot ends a scheme, so ``Open.C://x`` is not one), or
+#: ``file:`` or ``mailto:``, to the next space.
+_URL = re.compile(r"(?:[A-Za-z][A-Za-z0-9+-]+://|(?:file|mailto):)\S*")
+#: A local path: a drive (one letter, either slash), a UNC path (``\\host\`` or ``\\?\``) or a
+#: home path, from a line start or any character but a letter or digit, so ``src/Users/x`` and
+#: ``git@host:/x`` are not; the lookbehind, not the match's span, decides where one starts.
+_PATH = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"(?:[A-Za-z]:[\\/]|\\\\(?:\?|[\w.$-]+)\\|/c/Users/|/Users/|\\Users\\)"
+    r"\S*"
+)
+#: The punctuation or Markdown a failure drops from the end of the path it names.
+_TRAILING = ".,;:)]}>|*_`\"'"
 #: A fenced code block's opening or closing line.
 _FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
 
@@ -211,15 +224,9 @@ def _closing_run(line: str, start: int, run: int) -> int | None:
 
 
 def _local_paths(line: str) -> list[str]:
-    """Each local path in *line*, ignoring a URL and starting at a non-word character."""
+    """Each local path in *line* outside a URL, as the module docstring's rule reads it."""
     masked = _URL.sub(lambda match: " " * len(match.group(0)), line)
-    paths: list[str] = []
-    for match in _PATH.finditer(masked):
-        before = masked[match.start() - 1] if match.start() else ""
-        if before and (before.isalnum() or before == "_"):
-            continue
-        paths.append(match.group(0).rstrip(_TRAILING))
-    return paths
+    return [match.group(0).rstrip(_TRAILING) for match in _PATH.finditer(masked)]
 
 
 def pin_failures(

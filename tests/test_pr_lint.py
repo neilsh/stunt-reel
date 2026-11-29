@@ -143,39 +143,105 @@ def test_a_body_with_any_link_passes(line: str) -> None:
 
 # --- local paths ---
 
+#: Every form of a local path the rule in ``pr_lint``'s docstring lists, as a body could write it.
+PATH_FORMS = [
+    r"C:\x",
+    r"C:/x",
+    r"c:/x",
+    r"E:/x",
+    "C://x",
+    r"C:\Users\Steam\x",
+    "C:/Users/Steam/x",
+    r"\\?\C:\x",
+    "/Users/n/x",
+    "/c/Users/n/x",
+    r"\Users\n",
+    r"\\server\Users\n",
+]
+#: What can stand either side of a path: ``(name, before, after)``; the path is at a line start
+#: when *before* is empty, and after a character that is neither a letter nor a digit otherwise.
+BOUNDARIES = [
+    ("line start", "", ""),
+    ("space", "see ", " now"),
+    ("double quote", '"', '"'),
+    ("single quote", "'", "'"),
+    ("backtick", "`", "`"),
+    ("double backtick", "``", "``"),
+    ("paren", "(", ")"),
+    ("bracket", "[", "]"),
+    ("angle", "<", ">"),
+    ("star", "**", "**"),
+    ("underscore", "_", "_"),
+    ("equals", "p=", ""),
+    ("colon", "path:", ""),
+    ("comma", "a,", ", b"),
+    ("pipe", "a|", "|"),
+    ("greater-than", "a>", ""),
+    ("period", "Open.", "."),
+    ("crlf", "A line.\r\n", "\r\n"),
+    ("fenced block", "```\n", "\n```"),
+]
 
-def test_a_windows_path_in_the_body_fails() -> None:
-    found = pr_lint.local_path_failures("See C:\\Users\\neil\\proj for the file.")
-    assert len(found) == 1
-    assert "line 1" in found[0]
-    assert "C:\\Users\\neil\\proj" in found[0]
 
-
-def test_a_users_path_in_the_body_fails() -> None:
-    found = pr_lint.local_path_failures("Open /Users/neil/proj/README.md.")
-    assert len(found) == 1
-    assert "line 1" in found[0]
-    assert "/Users/neil/proj/README.md" in found[0]
+@pytest.mark.parametrize("form", PATH_FORMS)
+@pytest.mark.parametrize(("name", "before", "after"), BOUNDARIES)
+def test_a_local_path_fails_in_every_context(name: str, before: str, after: str, form: str) -> None:
+    found = pr_lint.local_path_failures(f"{before}{form}{after}")
+    assert len(found) == 1, (name, found)
+    assert found[0].endswith(f": {form}"), found
 
 
 @pytest.mark.parametrize(
     "body",
     [
+        # A URL: a scheme of two or more letters before ``://``, or file: or mailto:.
+        "https://x/C:/y",
         "See https://example.com/C:/Users/neil.",
-        "A file: URL, file:///C:/Users/neil.",
-        "A file: URL, file:/C:/Users/neil.",
+        "See <https://example.com/C:/Users/neil>.",
+        "See [x](https://example.com/Users/neil).",
+        "http://a:/b",
         "An ssh: URL, ssh://host:/x.",
-        "A footer, Co-Authored-By: Neil <https://example.com/C:/Users/neil>.",
+        "svn+ssh://h/C:/z",
+        "x-y://h/C:/z",
+        "file:///C:/x",
+        "file:/C:/Users/neil",
+        "file:C:/x",
+        "mailto:/x",
+        "mailto:neil@example.com",
+        # Text that is not a drive or a home path.
+        "A ratio of 3:/4.",
+        "At 12:/30.",
+        "Lines 1:\\2.",
+        "git@host:/x",
+        "src/Users/x and a/c/Users/x",
+        r"A pattern \\d+ and a regex \\w+\\s* or \\n.",
+        # The footer lines hold no path.
+        "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+        "Co-Authored-By: Neil <https://example.com/C:/Users/neil>",
+        pr_lint.ATTRIBUTION,
+        pr_lint.CLOUD_ATTRIBUTION,
     ],
 )
-def test_a_url_or_a_footer_is_not_a_local_path(body: str) -> None:
+def test_a_url_a_footer_or_a_non_path_is_not_a_local_path(body: str) -> None:
     assert pr_lint.local_path_failures(body) == []
+
+
+@pytest.mark.parametrize("body", ["see a:/b only if x", "a ratio a:/b", "key a:\\b"])
+def test_a_one_letter_prose_drive_fails_closed(body: str) -> None:
+    """``a:/b`` is a drive wherever it stands: the rule has no prose exemption, and a leak
+    outweighs the rare false failure."""
+    assert len(pr_lint.local_path_failures(body)) == 1
+
+
+def test_a_path_next_to_a_url_still_fails() -> None:
+    found = pr_lint.local_path_failures("See https://example.com/x and C:\\Users\\neil.")
+    assert len(found) == 1
+    assert found[0].endswith("C:\\Users\\neil")
 
 
 def test_a_path_inside_an_inline_code_span_still_fails() -> None:
     assert len(pr_lint.local_path_failures("Run `C:\\Users\\neil\\proj` now.")) == 1
-    assert len(pr_lint.local_path_failures("See `/Users/neil/proj`.")) == 1
-    assert len(pr_lint.local_path_failures("Use ``C:\\Users\\neil\\proj``.")) == 1
+    assert len(pr_lint.local_path_failures("Use ``C:/Users/neil/proj``.")) == 1
 
 
 def test_a_path_inside_a_fenced_block_still_fails() -> None:
@@ -192,33 +258,17 @@ def test_a_path_after_a_fenced_block_is_still_a_local_path() -> None:
     assert "C:\\Users\\neil\\proj" in found[0]
 
 
-@pytest.mark.parametrize(
-    "body",
-    [
-        "See **C:\\x\\y**.",
-        "See <C:\\x\\y>.",
-        "The path:C:\\x.",
-        "Set p=C:\\x\\y.",
-        "Open \\\\server\\Users\\neil.",
-    ],
-)
-def test_a_path_after_a_non_word_character_fails(body: str) -> None:
-    assert len(pr_lint.local_path_failures(body)) == 1
-
-
 def test_two_paths_on_a_line_are_both_named() -> None:
     found = pr_lint.local_path_failures("paths:C:\\x, D:\\y")
-    assert len(found) == 2
+    assert [line.rsplit(": ", 1)[1] for line in found] == ["C:\\x", "D:\\y"]
 
 
-def test_the_reported_path_strips_trailing_punctuation() -> None:
-    found = pr_lint.local_path_failures("See C:\\x\\y.")
-    assert len(found) == 1
-    assert found[0].endswith("C:\\x\\y")
-
-
-def test_a_crlf_body_is_read() -> None:
-    assert len(pr_lint.local_path_failures("A line.\r\nSee C:\\x\\y.\r\n")) == 1
+def test_the_failure_names_the_line_and_the_path_without_its_markup() -> None:
+    found = pr_lint.local_path_failures("A line.\nSee `C:\\x\\y`, **/Users/n/x**.\n")
+    assert found == [
+        "body: line 2 leaks a local path: C:\\x\\y",
+        "body: line 2 leaks a local path: /Users/n/x",
+    ]
 
 
 # --- route ---
