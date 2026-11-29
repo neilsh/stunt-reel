@@ -2,7 +2,7 @@
 title: "Stream the world's visible slices each frame and un-bake its static props onto shared shapes"
 started: 2026-11-23
 issue: 999
-outcome: ""
+outcome: "Landed in four stages (#1091, #1092, #1093, #1094): the static world is streamed each frame, not uploaded, and the props that share a mesh are no longer baked into the world's CPU mesh (ADR 0060). Stage D against its merge base on Windows: stores identical on all seven films on lavapipe and the RTX 4070, peak memory about 465 MiB lower on both (LOCATION ticks 12-120), whole LOCATION lavapipe loop +0.3% (bar +2%), RTX 4070 -0.1%, export-gltf bytes equal; [Bounded Observation], one machine."
 ---
 
 # Stream the world's visible slices each frame and un-bake its static props onto shared shapes
@@ -22,9 +22,11 @@ The owner ruled on 2026-11-22 that architecture alone justifies replacing the ba
 - **Stage C, #1093 (2026-11-28).** The stream is the only world path: the baked upload, its switch and buffer splitting are deleted, and the ADR is [`docs/adr/0060`](../../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md).
   Whole `LOCATION` lavapipe loop `-0.4%` (faster in 3 of 4), RTX 4070 `+14.5%` (reported, not gating; #1227), peak memory lower on both, stores identical on all seven films on both ([`journal.md`](journal.md#2026-11-28-stage-c-the-stream-as-the-only-world-path-loop-memory-and-stores)).
   `marks`, `cut` and `cut_out` stay, since the cut points' outline offsets only the plan computes (#1228).
-- **Not started.** The un-baking (stage D, #1094), against the issue's gates.
+- **Stage D, #1094 (2026-11-28).** The static props are un-baked onto shared meshes: [#1290](https://github.com/neilsh/stunt-reel/pull/1290) adds the table and its expansion, [#1291](https://github.com/neilsh/stunt-reel/pull/1291) streams from it and flips the default.
+  Against #1291's merge base on Windows: stores identical on all seven films on lavapipe and the RTX 4070, peak memory `464.6` to `466.8` MiB lower on both adapters, whole `LOCATION` lavapipe loop `+0.3%` (bar `+2%`), RTX 4070 `-0.1%` (reported, not gating), `export-gltf` bytes equal at tick `120` and over ticks `100..=160` ([`journal.md`](journal.md#2026-11-28-stage-d-the-un-baked-static-props-loop-memory-stores-and-gltf)).
   `#1001` was not timed and the note draws no conclusion from it: the owner holds it on `#1004`'s A/A result.
 
 ## Next
 
-Stage D (#1094) un-bakes the static props onto shared shapes, planned from stage C's figures in a new session.
+Nothing in this folder: stage D was the last stage.
+`marks`, `cut` and `cut_out` stay until #1228, and the RTX 4070's stage C slowdown is tracked in #1227.

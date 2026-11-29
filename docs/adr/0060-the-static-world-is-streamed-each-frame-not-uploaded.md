@@ -3,7 +3,7 @@
 ## Status
 
 accepted 2026-11-26 for [#999](https://github.com/neilsh/stunt-reel/issues/999): the owner accepted the design note ([`design.md`](../../work/2026-11/999_frame-streamed-world/design.md)) and settled its open calls ([comment](https://github.com/neilsh/stunt-reel/issues/999#issuecomment-7184561095)), on the condition that the ADR enters `docs/adr/` only once stage C passes its gates; stage C ([#1093](https://github.com/neilsh/stunt-reel/issues/1093)) passed them and was implemented on 2026-11-28.
-Stage D, un-baking the static props onto shared shapes ([#1094](https://github.com/neilsh/stunt-reel/issues/1094)), is not yet implemented.
+Stage D, un-baking the static props onto shared shapes ([#1094](https://github.com/neilsh/stunt-reel/issues/1094)), passed its gates ([journal](../../work/2026-11/999_frame-streamed-world/journal.md#2026-11-28-stage-d-the-un-baked-static-props-loop-memory-stores-and-gltf)) and was implemented on 2026-11-28 by [#1290](https://github.com/neilsh/stunt-reel/pull/1290) and [#1291](https://github.com/neilsh/stunt-reel/pull/1291).
 It leaves ADRs [0035](0035-ground-lying-props-are-terrain-decals.md), [0045](0045-flat-ground-is-painted-in-walk-order.md) and [0046](0046-coplanar-decals-are-drawn-in-an-ordered-pass.md) standing: the draw order, the passes and the pipelines are theirs.
 The draft it was made from is [`adr-draft.md`](../../work/2026-11/999_frame-streamed-world/adr-draft.md).
 
@@ -40,7 +40,8 @@ Instanced draws per shape cannot keep the stores byte-identical: the bake rounds
 * Peak memory on `LOCATION` ticks 12-120 fell `285.6` to `287.4` MiB on lavapipe and `16.3` to `17.3` MiB on the RTX 4070; the stores were identical on all seven films on both.
 * Removed: the world's device buffers and staging copies, the per-worker world upload, buffer splitting, and the `STUNT_WORLD_STREAM` switch.
   `marks`, `cut` and `cut_out` stay: a sprite's props are cut out of a shared slice at their placement's span ends, and the outline offset at each end is computed only by the plan.
-* Until stage D the renderer keeps a CPU copy of the mesh for the stream after the scene frees its own, and on the RTX 4070 the resident set after the renderer opens rose about `277` MiB, which that copy is inferred, not measured, to account for.
+* Stage C kept a CPU copy of the mesh for the stream after the scene freed its own, and on the RTX 4070 the resident set after the renderer opened rose about `277` MiB, which that copy was inferred, not measured, to account for.
+  Stage D has no baked mesh to copy: `[Bounded Observation]`, stage D against its merge base, one run of each gate on one machine ([journal](../../work/2026-11/999_frame-streamed-world/journal.md#2026-11-28-stage-d-the-un-baked-static-props-loop-memory-stores-and-gltf)), peak memory on `LOCATION` ticks 12-120 fell `464.6` to `465.3` MiB on lavapipe and `464.9` to `466.8` MiB on the RTX 4070, about two meshes' worth (inferred from sizes, not isolated), the whole loop moved `+0.3%` on lavapipe and `-0.1%` on the RTX 4070, and the stores and the `export-gltf` bytes were identical.
 * Each frame copies its visible world on the CPU and writes it to the device: on the seven films' captured ranges at `320 x 200`, up to about `4.61` MiB a frame at today's vertex and apex sizes (`stream_buffers.rs`); a frame that needs more grows the buffer.
 
 ## Considered Options
