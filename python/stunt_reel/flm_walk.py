@@ -6,9 +6,9 @@ depend on the slot flags bound by the most recent `create` for that slot, so no
 stateless schema can walk the chain. `research/formats/flm_slice.ksy` parses one
 slice given the three slot masks; `walk_film` supplies them.
 
-The rules mirror `FlmPlayer::decode_slice` in `crates/stunt-core/src/flm/player/mod.rs`,
-which stays authoritative for engine behaviour; this walker only produces slice
-bounds and masks.
+The rules follow `FlmPlayer::decode_slice` in `crates/stunt-core/src/flm/player/mod.rs`,
+which stays authoritative for engine behaviour, except that this walker raises on a
+back-pointer mismatch where the player warns; it produces only slice bounds and masks.
 """
 
 from __future__ import annotations
@@ -82,14 +82,15 @@ def walk_film(data: bytes) -> list[SliceView]:
         prev_slice_len = int.from_bytes(data[pos : pos + 2], "little")
         tick_duration = data[header_start + 2]
         pos += SLICE_HEADER_SIZE
-        if tick_duration == 0xFF:
-            # The epilogue marker ends the stream and any trailing bytes are filler
-            # (flm.md §2.2 rule 2); `FlmPlayer::decode_slice` returns here too.
-            return views
         if previous_start is not None and prev_slice_len != header_start - previous_start:
             raise FlmWalkError(
                 f"slice {index} prev_slice_len {prev_slice_len} != {header_start - previous_start}"
             )
+        if tick_duration == 0xFF:
+            # The epilogue marker ends the stream and any trailing bytes are filler
+            # (flm.md §2.2 rule 2). Unlike `FlmPlayer::decode_slice`, which warns,
+            # the back-pointer check above raises on a mismatch.
+            return views
         if pos == size:
             # Header-only trailer: a `tick_duration` other than 0xFF is not
             # validated (it is 0x00 in MAMMOTH.FLM and MAMMOTH2.FLM).

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from stunt_reel.flm_walk import SliceView, walk_film
+import pytest
+
+from stunt_reel.flm_walk import FlmWalkError, SliceView, walk_film
 
 
 def _header(prev_slice_len: int, tick_duration: int) -> bytes:
@@ -29,6 +31,15 @@ def test_a_plausible_slice_in_the_filler_is_ignored() -> None:
     filler = _header(len(SLICE), 10) + b"\x98\xff"
 
     assert walk_film(b"FILM" + SLICE + epilogue + filler) == [SliceView(0, 4, 9, 0, 0, 0)]
+
+
+def test_a_mismatched_epilogue_back_pointer_raises() -> None:
+    # The epilogue's back-pointer is checked like any slice's, even though its
+    # duration marks the end of the stream.
+    data = b"FILM" + SLICE + _header(99, 0xFF)
+
+    with pytest.raises(FlmWalkError, match="prev_slice_len 99 != 5"):
+        walk_film(data)
 
 
 def test_a_header_only_trailer_still_ends_the_stream() -> None:
