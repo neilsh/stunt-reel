@@ -450,9 +450,14 @@ def test_a_missing_format_doc_is_one_error_not_an_abort(
 def test_a_short_fixture_is_not_parsed_after_its_size_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A fixture of the wrong size stops at the size check instead of raising from its parser."""
+    """A wrong-sized fixture skips its parser, while its doc is still checked."""
     repo = _fixture_repo(tmp_path)
     (repo / "tests" / "fixtures" / "synthetic_minimal.flm").write_bytes(b"FIL")
+    flm_doc = repo / "research" / "formats" / "flm.md"
+    flm_doc.write_text(
+        flm_doc.read_text(encoding="utf-8").replace("synthetic_minimal.flm", "synthetic_other.flm"),
+        encoding="utf-8",
+    )
     parsed: list[str] = []
 
     def record_flm(*_args: object) -> tuple[list[str], list[str]]:
@@ -466,6 +471,7 @@ def test_a_short_fixture_is_not_parsed_after_its_size_error(
 
     assert not result.passed
     assert any("synthetic_minimal.flm size mismatch" in error for error in result.errors)
+    assert any("flm.md does not cite" in error for error in result.errors), result.errors
     assert parsed == []
 
 

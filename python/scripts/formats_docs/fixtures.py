@@ -199,19 +199,19 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
                 f"synthetic_minimal.res size mismatch: expected 77 bytes, got {len(res_bytes)}"
             )
         else:
-            # Verify documentation in research/formats/res.md
-            res_doc = _read_doc(repo_root, "res.md", errors)
-            if res_doc is not None:
-                if 'b"RS"' not in res_doc and "0x52, 0x53" not in res_doc:
-                    errors.append("res.md does not document RS magic signature (0x52, 0x53)")
-                if "synthetic_minimal.res" not in res_doc:
-                    errors.append(
-                        "res.md does not cite tests/fixtures/synthetic_minimal.res in section 1"
-                    )
-
             res_errors, res_details = _validate_res_with_kaitai(repo_root, res_bytes)
             errors.extend(res_errors)
             details.extend(res_details)
+
+        # Verify documentation in research/formats/res.md
+        res_doc = _read_doc(repo_root, "res.md", errors)
+        if res_doc is not None:
+            if 'b"RS"' not in res_doc and "0x52, 0x53" not in res_doc:
+                errors.append("res.md does not document RS magic signature (0x52, 0x53)")
+            if "synthetic_minimal.res" not in res_doc:
+                errors.append(
+                    "res.md does not cite tests/fixtures/synthetic_minimal.res in section 1"
+                )
 
     # 2. synthetic_minimal.flm
     flm_path = fixtures_dir / "synthetic_minimal.flm"
@@ -255,16 +255,6 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
                     f"synthetic_minimal.flm slice 1 terminator mismatch: expected 0xFF, got {flm_bytes[16]:#04x}"
                 )
 
-            # Verify documentation in research/formats/flm.md
-            flm_doc = _read_doc(repo_root, "flm.md", errors)
-            if flm_doc is not None:
-                if 'b"FILM"' not in flm_doc and "FILM" not in flm_doc:
-                    errors.append("flm.md does not document FILM magic signature")
-                if "synthetic_minimal.flm" not in flm_doc:
-                    errors.append(
-                        "flm.md does not cite tests/fixtures/synthetic_minimal.flm in section 1"
-                    )
-
             details.append(
                 f"synthetic_minimal.flm validated against flm.md ({len(flm_bytes)} bytes, 2 slices)"
             )
@@ -272,6 +262,16 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
             flm_errors, flm_details = _validate_flm_with_kaitai(repo_root, flm_bytes)
             errors.extend(flm_errors)
             details.extend(flm_details)
+
+        # Verify documentation in research/formats/flm.md
+        flm_doc = _read_doc(repo_root, "flm.md", errors)
+        if flm_doc is not None:
+            if 'b"FILM"' not in flm_doc and "FILM" not in flm_doc:
+                errors.append("flm.md does not document FILM magic signature")
+            if "synthetic_minimal.flm" not in flm_doc:
+                errors.append(
+                    "flm.md does not cite tests/fixtures/synthetic_minimal.flm in section 1"
+                )
 
     # 3. synthetic_minimal.sod
     sod_path = fixtures_dir / "synthetic_minimal.sod"
@@ -304,19 +304,19 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
                     f"synthetic_minimal.sod OP_VECTORS opcode mismatch: 0x{op_vectors:04X}"
                 )
 
-            # Verify documentation in research/formats/sod.md
-            sod_doc = _read_doc(repo_root, "sod.md", errors)
-            if sod_doc is not None:
-                if "0x000C" not in sod_doc and "0x000c" not in sod_doc:
-                    errors.append("sod.md does not document OP_ID 0x000C header")
-                if "synthetic_minimal.sod" not in sod_doc:
-                    errors.append(
-                        "sod.md does not cite tests/fixtures/synthetic_minimal.sod in section 1"
-                    )
-
             details.append(
                 f"synthetic_minimal.sod validated against sod.md ({len(sod_bytes)} bytes, OP_ID 0x000C)"
             )
+
+        # Verify documentation in research/formats/sod.md
+        sod_doc = _read_doc(repo_root, "sod.md", errors)
+        if sod_doc is not None:
+            if "0x000C" not in sod_doc and "0x000c" not in sod_doc:
+                errors.append("sod.md does not document OP_ID 0x000C header")
+            if "synthetic_minimal.sod" not in sod_doc:
+                errors.append(
+                    "sod.md does not cite tests/fixtures/synthetic_minimal.sod in section 1"
+                )
 
     # 4. oracle_intro_trajectory.json
     traj_path = fixtures_dir / "oracle_intro_trajectory.json"
