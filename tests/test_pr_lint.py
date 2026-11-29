@@ -24,6 +24,8 @@ WORK = "work/2026-11"
 EXPECTED = f"{RESEARCH}/parity/expected"
 FOLDER = f"{WORK}/910_pr-lint"
 ISSUE = 910
+#: A body's ``Route:`` line, exactly the template ``docs/harness.md`` gives.
+ROUTE = "Route: built by dsh deepseek-flash · model-tier:medium · escalated: no · refactor: none"
 
 
 class Repo:
@@ -74,8 +76,8 @@ def repo(tmp_path: Path) -> Repo:
 
 
 def _body(*lines: str) -> str:
-    """A PR body of *lines*, then a link to the issue and the attribution line last."""
-    return "\n".join([*lines, "", f"Part of #{ISSUE}", "", pr_lint.ATTRIBUTION]) + "\n"
+    """A PR body of *lines*, then its route, a link to the issue and the attribution line last."""
+    return "\n".join([*lines, "", ROUTE, "", f"Part of #{ISSUE}", "", pr_lint.ATTRIBUTION]) + "\n"
 
 
 def _readme(started: str, *, issue: int | None = ISSUE) -> str:
@@ -137,6 +139,218 @@ def test_a_body_without_a_link_names_the_body_check() -> None:
 @pytest.mark.parametrize("line", ["Fixes #910", "Closes #910", "Part of #910"])
 def test_a_body_with_any_link_passes(line: str) -> None:
     assert pr_lint.body_failures(f"Adds the task.\n\n{line}\n\n{pr_lint.ATTRIBUTION}\n") == []
+
+
+# --- local paths ---
+
+#: Every form of a local path the rule in ``pr_lint``'s docstring lists, as a body could write it.
+PATH_FORMS = [
+    r"C:\x",
+    r"C:/x",
+    r"c:/x",
+    r"E:/x",
+    "C://x",
+    r"C:\Users\Steam\x",
+    "C:/Users/Steam/x",
+    r"\\?\C:\x",
+    "/Users/n/x",
+    "/c/Users/n/x",
+    r"\Users\n",
+    r"\\server\Users\n",
+]
+#: What can stand either side of a path: ``(name, before, after)``; the path is at a line start
+#: when *before* is empty, and after a character that is neither a letter nor a digit otherwise.
+BOUNDARIES = [
+    ("line start", "", ""),
+    ("space", "see ", " now"),
+    ("double quote", '"', '"'),
+    ("single quote", "'", "'"),
+    ("backtick", "`", "`"),
+    ("double backtick", "``", "``"),
+    ("paren", "(", ")"),
+    ("bracket", "[", "]"),
+    ("angle", "<", ">"),
+    ("star", "**", "**"),
+    ("underscore", "_", "_"),
+    ("equals", "p=", ""),
+    ("colon", "path:", ""),
+    ("word ending in file:", "profile:", ""),
+    ("word ending in file: again", "Makefile:", ""),
+    ("word ending in mailto:", "xmailto:", ""),
+    ("word with an underscore before file:", "x_file:", ""),
+    ("non-ASCII letter before file:", "éfile:", ""),
+    ("url then bracket", "[x](https://x)", ""),
+    ("url then comma", "https://x,", ""),
+    ("url then pipe", "https://x|", ""),
+    ("url then quote", '"https://x"', ""),
+    ("comma", "a,", ", b"),
+    ("pipe", "a|", "|"),
+    ("greater-than", "a>", ""),
+    ("period", "Open.", "."),
+    ("crlf", "A line.\r\n", "\r\n"),
+    ("fenced block", "```\n", "\n```"),
+]
+
+
+@pytest.mark.parametrize("form", PATH_FORMS)
+@pytest.mark.parametrize(("name", "before", "after"), BOUNDARIES)
+def test_a_local_path_fails_in_every_context(name: str, before: str, after: str, form: str) -> None:
+    found = pr_lint.local_path_failures(f"{before}{form}{after}")
+    assert len(found) == 1, (name, found)
+    assert found[0].endswith(f": {form}"), found
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # A URL: a scheme of two or more letters before ``://``, or file: or mailto:.
+        "https://x/C:/y",
+        "See https://example.com/C:/Users/neil.",
+        "See <https://example.com/C:/Users/neil>.",
+        "See [x](https://example.com/Users/neil).",
+        "http://a:/b",
+        "An ssh: URL, ssh://host:/x.",
+        "svn+ssh://h/C:/z",
+        "x-y://h/C:/z",
+        "file:///C:/x",
+        "file:/C:/Users/neil",
+        "file:C:/x",
+        "mailto:/x",
+        "mailto:neil@example.com",
+        # Text that is not a drive or a home path.
+        "A ratio of 3:/4.",
+        "At 12:/30.",
+        "Lines 1:\\2.",
+        "git@host:/x",
+        "src/Users/x and a/c/Users/x",
+        r"A pattern \\d+ and a regex \\w+\\s* or \\n.",
+        # The footer lines hold no path.
+        "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+        "Co-Authored-By: Neil <https://example.com/C:/Users/neil>",
+        pr_lint.ATTRIBUTION,
+        pr_lint.CLOUD_ATTRIBUTION,
+    ],
+)
+def test_a_url_a_footer_or_a_non_path_is_not_a_local_path(body: str) -> None:
+    assert pr_lint.local_path_failures(body) == []
+
+
+@pytest.mark.parametrize("body", ["see a:/b only if x", "a ratio a:/b", "key a:\\b"])
+def test_a_one_letter_prose_drive_fails_closed(body: str) -> None:
+    """``a:/b`` is a drive wherever it stands: the rule has no prose exemption, and a leak
+    outweighs the rare false failure."""
+    assert len(pr_lint.local_path_failures(body)) == 1
+
+
+def test_a_path_next_to_a_url_still_fails() -> None:
+    found = pr_lint.local_path_failures("See https://example.com/x and C:\\Users\\neil.")
+    assert len(found) == 1
+    assert found[0].endswith("C:\\Users\\neil")
+
+
+def test_a_path_inside_an_inline_code_span_still_fails() -> None:
+    assert len(pr_lint.local_path_failures("Run `C:\\Users\\neil\\proj` now.")) == 1
+    assert len(pr_lint.local_path_failures("Use ``C:/Users/neil/proj``.")) == 1
+
+
+def test_a_path_inside_a_fenced_block_still_fails() -> None:
+    body = (
+        "Example:\n\n```powershell\ncd C:\\Users\\neil\\proj\nls /Users/neil/proj\n```\n\nDone.\n"
+    )
+    assert len(pr_lint.local_path_failures(body)) == 2
+
+
+def test_a_path_after_a_fenced_block_is_still_a_local_path() -> None:
+    body = "```\ncode\n```\n\nThen C:\\Users\\neil\\proj.\n"
+    found = pr_lint.local_path_failures(body)
+    assert len(found) == 1
+    assert "C:\\Users\\neil\\proj" in found[0]
+
+
+def test_two_paths_on_a_line_are_both_named() -> None:
+    found = pr_lint.local_path_failures("paths:C:\\x, D:\\y")
+    assert [line.rsplit(": ", 1)[1] for line in found] == ["C:\\x", "D:\\y"]
+
+
+def test_the_failure_names_the_line_and_the_path_without_its_markup() -> None:
+    found = pr_lint.local_path_failures("A line.\nSee `C:\\x\\y`, **/Users/n/x**.\n")
+    assert found == [
+        "body: line 2 leaks a local path: C:\\x\\y",
+        "body: line 2 leaks a local path: /Users/n/x",
+    ]
+
+
+# --- route ---
+
+
+def test_a_body_without_a_route_line_fails() -> None:
+    found = pr_lint.route_failures("Adds the task.\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+def test_a_correct_route_line_passes() -> None:
+    assert pr_lint.route_failures(f"{ROUTE}\n") == []
+    assert pr_lint.route_failures(_body("Adds the task.")) == []
+
+
+def test_a_route_line_with_an_escalation_passes() -> None:
+    line = "Route: built by dsh · model-tier:heavy · escalated: from Haiku · refactor: small"
+    assert pr_lint.route_failures(line + "\n") == []
+
+
+def test_a_route_line_with_no_tier_passes() -> None:
+    line = "Route: built by dsh · no tier · escalated: no · refactor: none"
+    assert pr_lint.route_failures(line + "\n") == []
+
+
+def test_a_prose_variant_route_line_fails() -> None:
+    variant = "Route: built by dsh; no escalation; refactor none"
+    found = pr_lint.route_failures(variant + "\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Route: built by dsh · model-tier:medium · escalated: maybe · refactor: none",
+        "Route: built by dsh · model-tier:medium · escalated: no · refactor: banana",
+        "Route: built by dsh · model-tier:banana · escalated: no · refactor: none",
+        "Route: built by dsh · model-tier:medium · escalated: no · refactor: none junk",
+    ],
+)
+def test_a_route_line_with_a_value_outside_the_template_fails(line: str) -> None:
+    found = pr_lint.route_failures(line + "\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+def test_the_template_pasted_back_fails() -> None:
+    assert len(pr_lint.route_failures(pr_lint.ROUTE_TEMPLATE + "\n")) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"```\n{ROUTE}\n```\n",
+        f"~~~\n{ROUTE}\n~~~\n",
+        f"```text\n{ROUTE}\n```\n",
+        f"````\n```\n{ROUTE}\n```\n````\n",
+        f"```\n~~~\n{ROUTE}\n```\n",
+    ],
+)
+def test_a_route_line_inside_a_fenced_block_fails(body: str) -> None:
+    found = pr_lint.route_failures(body)
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+def test_failures_names_a_body_path_and_a_missing_route(repo: Repo) -> None:
+    found = pr_lint.failures("See C:\\Users\\neil.\n\nPart of #910\n", repo=repo.root, today=TODAY)
+    assert len(found) == 2
+    assert any("C:\\Users\\neil" in line for line in found)
+    assert any(pr_lint.ROUTE_TEMPLATE in line for line in found)
 
 
 # --- pins ---
@@ -261,7 +475,7 @@ def test_mise_defines_the_pr_lint_task() -> None:
 
 def test_a_missing_attribution_is_a_note_not_a_failure(repo: Repo, tmp_path: Path) -> None:
     """A dsh, Antigravity or human PR has no Claude footer; the CLI exits 0 and prints a note."""
-    body_text = f"Adds the task.\n\nPart of #{ISSUE}\n"
+    body_text = f"Adds the task.\n\n{ROUTE}\n\nPart of #{ISSUE}\n"
     assert pr_lint.failures(body_text, repo=repo.root, base="main", today=TODAY) == []
     body = tmp_path / "body.md"
     body.write_text(body_text, encoding="utf-8")
@@ -275,7 +489,7 @@ def test_the_cli_exits_1_for_another_failure_and_still_notes_attribution(
     repo: Repo, tmp_path: Path
 ) -> None:
     body = tmp_path / "body.md"
-    body.write_text("Adds the task.\n", encoding="utf-8")
+    body.write_text(f"Adds the task.\n\n{ROUTE}\n", encoding="utf-8")
     done = _run(repo, str(body))
     assert done.returncode == 1
     assert "body: no `Fixes`" in done.stdout
@@ -285,7 +499,7 @@ def test_the_cli_exits_1_for_another_failure_and_still_notes_attribution(
 
 def test_the_cli_fails_a_body_without_a_link(repo: Repo, tmp_path: Path) -> None:
     body = tmp_path / "body.md"
-    body.write_text(f"Adds the task.\n\n{pr_lint.ATTRIBUTION}\n", encoding="utf-8")
+    body.write_text(f"Adds the task.\n\n{ROUTE}\n\n{pr_lint.ATTRIBUTION}\n", encoding="utf-8")
     done = _run(repo, str(body))
     assert done.returncode == 1
     assert "body: no `Fixes`, `Closes` or `Part of #N` line" in done.stdout
