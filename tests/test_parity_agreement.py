@@ -43,11 +43,13 @@ def test_the_gh_helper_gives_up_after_a_minute(
     timeouts: list[float | None] = []
 
     def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        timeouts.append(kwargs.get("timeout"))  # type: ignore[arg-type]
+        timeout = kwargs.get("timeout")
+        assert isinstance(timeout, (int, float))
+        timeouts.append(float(timeout))
         return subprocess.CompletedProcess(argv, 0, "{}", "")
 
-    monkeypatch.setattr(cli.shutil, "which", lambda _name: "gh")
-    monkeypatch.setattr(cli.subprocess, "run", run)
+    monkeypatch.setattr(shutil, "which", lambda _name: "gh")
+    monkeypatch.setattr(subprocess, "run", run)
 
     assert cli._gh("repos/{owner}/{repo}") == {}
 
