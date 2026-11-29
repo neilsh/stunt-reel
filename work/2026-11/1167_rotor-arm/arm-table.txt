@@ -1,0 +1,33 @@
+H4 offset 4; rows 2903
+[all]
+  ticks 0-709: 958 rows, labels {'solid': 709, 'line': 141, 'unclear': 108}, count {'solid': 722, 'line': 142, 'unclear': 94}, template {'solid': 719, 'line': 221, 'unclear': 18}
+  ticks 710-906: 271 rows, labels {'unclear': 176, 'solid': 69, 'line': 26}, count {'unclear': 176, 'solid': 69, 'line': 26}, template {'unclear': 195, 'solid': 74, 'line': 2}
+  ticks 907-1430: 696 rows, labels {'unclear': 91, 'line': 311, 'solid': 276, 'unobservable': 18}, count {'unclear': 90, 'line': 311, 'solid': 277, 'unobservable': 18}, template {'line': 399, 'solid': 277, 'unclear': 2, 'unobservable': 18}
+  ticks 7560-8266: 978 rows, labels {'unclear': 122, 'unobservable': 4, 'solid': 559, 'line': 293}, count {'unclear': 94, 'unobservable': 4, 'solid': 576, 'line': 304}, template {'line': 357, 'unclear': 42, 'unobservable': 4, 'solid': 575}
+  count vs template where both decide: 2334 of 2377
+  labelled 2384 (solid 1613)
+  H1    1894/2383 = 0.795  (solid 1171/1612, line 723/771)
+  H1s   1878/2383 = 0.788  (solid 1166/1612, line 712/771)
+  H1b   1226/1584 = 0.774  (solid 1001/1345, line 225/239)
+  H1bs  1214/1616 = 0.751  (solid 1003/1377, line 211/239)
+  H2    1502/2384 = 0.630  (solid 759/1613, line 743/771)
+  H3    1290/2384 = 0.541  (solid 1150/1613, line 140/771)
+  H4    1704/2384 = 0.715  (solid 1092/1613, line 612/771)
+  solid 1613/2384 = 0.677  (solid 1613/1613, line 0/771)
+  line  771/2384 = 0.323  (solid 0/1613, line 771/771)
+[kept]
+  ticks 0-709: 58 rows, labels {'solid': 41, 'line': 9, 'unclear': 8}, count {'solid': 43, 'line': 9, 'unclear': 6}, template {'solid': 42, 'line': 16}
+  ticks 710-906: 18 rows, labels {'unclear': 13, 'line': 1, 'solid': 4}, count {'unclear': 13, 'line': 1, 'solid': 4}, template {'unclear': 14, 'solid': 4}
+  ticks 907-1430: 47 rows, labels {'solid': 18, 'line': 23, 'unclear': 5, 'unobservable': 1}, count {'solid': 18, 'line': 23, 'unclear': 5, 'unobservable': 1}, template {'solid': 18, 'line': 28, 'unobservable': 1}
+  ticks 7560-8266: 64 rows, labels {'unclear': 7, 'solid': 30, 'line': 27}, count {'unclear': 6, 'solid': 31, 'line': 27}, template {'unclear': 3, 'solid': 32, 'line': 29}
+  count vs template where both decide: 150 of 153
+  labelled 153 (solid 93)
+  H1    124/153 = 0.810  (solid 66/93, line 58/60)
+  H1s   126/153 = 0.824  (solid 70/93, line 56/60)
+  H1b   66/87 = 0.759  (solid 52/71, line 14/16)
+  H1bs  66/87 = 0.759  (solid 52/71, line 14/16)
+  H2    101/153 = 0.660  (solid 42/93, line 59/60)
+  H3    64/153 = 0.418  (solid 53/93, line 11/60)
+  H4    111/153 = 0.725  (solid 59/93, line 52/60)
+  solid 93/153 = 0.608  (solid 93/93, line 0/60)
+  line  60/153 = 0.392  (solid 0/93, line 60/60)
