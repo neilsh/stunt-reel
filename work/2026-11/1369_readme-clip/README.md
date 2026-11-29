@@ -2,7 +2,7 @@
 title: "README shows a short composite clip of a CTRY flyover"
 started: 2026-11-29
 issue: 1369
-outcome: "The root README.md shows a 10 s composite clip of the CTRY flyover (capture, Mode 13h, modern and diagnostic panels) as a poster linked to the committed mp4; GitHub offers no upload of a user-attachments video through gh or the REST API, so the owner may swap in an inline URL by hand."
+outcome: "The root README.md shows a 10 s composite clip of the CTRY flyover (capture, Mode 13h, modern and diagnostic panels) as a poster linked to the committed mp4; gh can upload a video to user-attachments only by posting it in an issue or PR body or comment (`--attach`), so the owner may swap in an inline URL later."
 ---
 
 # README shows a short composite clip of a CTRY flyover
@@ -17,13 +17,12 @@ They hold only what the screen showed, nothing extracted from game files, and fo
 ## Files
 
 Both were rendered from the tree of `main` at `5644e220` (which holds #1355's modern surface detail), with `mise run composite-video -- --film ctry --views capture,mode13h,modern,diagnostic --columns 2`.
-That renders the whole film (27.9 s); the clip is its 9.0 s to 19.0 s, cut and re-encoded with `ffmpeg` (`-ss 9 -t 10`, libx264 `-crf 24`), so it holds 10 s of captured footage.
+That renders the whole film (27.9 s); the clip is its 12.0 s to 22.0 s, cut, scaled to 1280x800 and re-encoded with `ffmpeg` (`-ss 12 -t 10`, libx264 `-crf 26`), so it holds 10 s of captured footage.
+It runs from the aircraft over open ground, past hills and a post, to a barn and trees.
 
-- [`ctry-readme-flyover.mp4`](images/ctry-readme-flyover.mp4): 1920x1200, 10 s, 1.5 MB.
+- [`ctry-readme-scenery.mp4`](images/ctry-readme-scenery.mp4): 1280x800, 10 s, 1.5 MB.
   Panels, left to right and top to bottom: capture, Classic (Mode 13h), Modern, Diagnostic.
-- [`ctry-540-readme-flyover.png`](images/ctry-540-readme-flyover.png): the poster, one frame of the clip at film tick 540 (the capture's own clock reads 00:10.80), scaled to 1280x800, 301 KiB.
-
-In the Mode 13h panel the ground below the horizon is one flat blue, where the capture shows green ground and hills (the README's status table notes that terrain colours do not match yet).
+- [`ctry-925-readme-scenery.png`](images/ctry-925-readme-scenery.png): the poster, one frame of the clip at film tick 925 (the capture's own clock reads 00:18.50), scaled to 960x600, 426 KiB.
 
 ## Inline player
 
