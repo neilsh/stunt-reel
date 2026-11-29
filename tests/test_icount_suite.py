@@ -24,8 +24,8 @@ if TYPE_CHECKING:
 BASE = [1_000_000, 1_000_100, 1_000_050]
 
 
-def test_a_change_inside_the_noise_is_within_noise() -> None:
-    assert icount_suite.verdict(BASE, [1_000_080] * 3, 0.006) == "within noise"
+def test_a_change_inside_the_noise_is_inside_the_threshold() -> None:
+    assert icount_suite.verdict(BASE, [1_000_080] * 3, 0.006) == "inside the threshold"
 
 
 def test_a_large_drop_moved_down() -> None:
@@ -38,7 +38,7 @@ def test_a_large_rise_moved_up() -> None:
 
 def test_the_spike_spread_floors_a_zero_range() -> None:
     same = [1_000_000] * 3
-    assert icount_suite.verdict(same, [1_000_100] * 3, 0.026) == "within noise"
+    assert icount_suite.verdict(same, [1_000_100] * 3, 0.026) == "inside the threshold"
     assert icount_suite.verdict(same, [1_001_000] * 3, 0.026) == "moved up"
 
 

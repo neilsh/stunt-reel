@@ -78,8 +78,8 @@ _Source: [WSL counts and perf runs](../../work/2026-11/1154_wsl-lavapipe-counts/
 
 ## 7. The standard suite
 
-`mise run icount-suite` counts three 30-tick spans on a baseline and a new binary at once ([how-to § 2](../../docs/howto/count-a-renders-instructions.md#2-the-standard-suite)): `LOCATION 3680..=3709` (Span B's first 30 ticks), `INTRO 2500..=2529` (Span C's) and `INTRO 1350..=1379`, the montage, where about 42 slots are created in each 30 ticks.
-No film's `view_obj` ops switch the camera more than 2 times in a 30-tick window, bar `LOCATION 1777..=1780` (4), so no span was chosen for cuts.
+`mise run icount-suite` counts three 30-tick spans on a baseline and a new binary at once ([how-to § 2](../../docs/howto/count-a-renders-instructions.md#2-the-standard-suite)): `LOCATION 3680..=3709` (Span B's first 30 ticks), `INTRO 2500..=2529` (Span C's) and `INTRO 1350..=1379`, the montage, where slots are created at up to 44 a 30 ticks (`mise run flm-events`, creates counted per 30-tick bucket).
+On a read of the seven reference films' `view_obj` ops (`mise run flm-events`), no 30-tick window holds more than 2 switches but `LOCATION 1777..=1780` with 4, so no span was chosen for cuts.
 `[Bounded Observation]`: on a cloud container (4 vCPUs) of `e8e4284`'s tree, two sets of six counted runs each (two labels of one binary, three repeats each, the spans at once, stores identical), all three spans together taking about 8 minutes.
 
 | Span | Whole run, set 1 | Outside the allocator, set 1 | Outside the allocator, set 2 |

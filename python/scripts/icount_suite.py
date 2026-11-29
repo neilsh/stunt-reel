@@ -8,7 +8,7 @@ Usage::
 Runs ``mise run icount``'s counting (``python/scripts/icount.py``) on each span of :data:`SPANS`,
 one thread a span so the spans run at once, then prints per span the change outside glibc's
 allocator against the baseline's repeat range and the spike's measured spread, and a verdict
-(``docs/howto/count-a-renders-instructions.md`` § 4). Exit 0 when every run counted and the
+(``docs/howto/count-a-renders-instructions.md`` § 2). Exit 0 when every run counted and the
 stores match, 1 on a failed run or a store that differs, 2 on a refusal.
 """
 
@@ -47,14 +47,14 @@ SPANS = (
 
 
 def verdict(base: list[int], new: list[int], spread_pct: float) -> str:
-    """``moved`` or ``within noise``: the median change against the larger noise estimate."""
+    """``moved`` or ``inside the threshold``: the median change against the larger noise estimate."""
     base_median = statistics.median(base)
     floor = base_median * spread_pct / 100
     limit = THRESHOLD_MULTIPLE * max(max(base) - min(base), floor)
     change = statistics.median(new) - base_median
     if abs(change) > limit:
         return "moved " + ("down" if change < 0 else "up")
-    return "within noise"
+    return "inside the threshold"
 
 
 def _outside(csv_path: Path) -> dict[str, list[int]]:
@@ -118,8 +118,10 @@ def run(args: argparse.Namespace, root: Path) -> int:
     for span, job, code in zip(SPANS, jobs, codes, strict=True):
         if code == 0 or (code == 1 and (args.out / f"{job.name}.csv").is_file()):
             counts = _outside(args.out / f"{job.name}.csv")
-            if {"base", "new"} <= counts.keys():
+            if {"base", "new"} <= counts.keys() and min(map(len, counts.values())) >= args.repeats:
                 print(report(span, counts))
+            else:
+                print(f"{span.film} {span.ticks}: the run stopped before {args.repeats} repeats")
     return max(codes)
 
 
