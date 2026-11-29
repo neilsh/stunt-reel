@@ -30,6 +30,41 @@ import gate  # noqa: E402
 pytestmark = pytest.mark.windows
 
 
+def test_importing_the_gate_does_not_run_the_guard(tmp_path: Path) -> None:
+    """An importer on an old interpreter must not hand the gate its own argv at import."""
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {str(Path(gate.__file__).parent)!r})\n"
+        "import python_pin\n"
+        "def guard(*_args):\n"
+        "    raise AssertionError('the guard ran at import')\n"
+        "python_pin.guard = guard\n"
+        "import gate\n",
+        encoding="utf-8",
+    )
+
+    done = subprocess.run(  # noqa: S603 - a fixed child of this test's interpreter
+        [sys.executable, str(probe)], capture_output=True, text=True, check=False
+    )
+
+    assert done.returncode == 0, done.stderr
+
+
+def test_main_runs_scope_without_the_guard(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``scope`` prints its two flags on CI's stock interpreter, so main skips the guard."""
+    monkeypatch.setattr(gate, "_guard", lambda *_argv: pytest.fail("the guard ran for scope"))
+    monkeypatch.setattr(gate, "default_base", lambda _cwd: "main")
+    monkeypatch.setattr(gate, "changed_paths", lambda _cwd, _base: [])
+    monkeypatch.setattr(gate, "msrv_differs", lambda: False)
+
+    assert gate.main(["scope"]) == 0
+
+    assert capsys.readouterr().out.splitlines() == ["docs_only=false", "msrv_differs=false"]
+
+
 def test_the_uv_pin_is_read_from_mise_toml() -> None:
     pin = gate.uv_pin(ROOT / "mise.toml")
     assert pin.count(".") == 2, pin

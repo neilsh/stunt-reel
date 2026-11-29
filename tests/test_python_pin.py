@@ -215,7 +215,7 @@ def test_the_gate_runs_the_guard_before_loading_the_package(
 ) -> None:
     """``gate.py`` loads no ``stunt_reel`` module until the guard may have handed it on (#884)."""
     calls: list[str] = []
-    monkeypatch.setattr(gate, "_guard", lambda: calls.append("guard"))
+    monkeypatch.setattr(gate, "_guard", lambda *_argv: calls.append("guard"))
     monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
 
     assert gate._prepare(["all"]) is None
@@ -227,7 +227,7 @@ def test_a_guard_handoff_stops_before_loading_the_package(
 ) -> None:
     calls: list[str] = []
 
-    def hand_off() -> int:
+    def hand_off(_argv: list[str]) -> int:
         calls.append("guard")
         return 7
 
@@ -258,7 +258,7 @@ def test_scope_skips_the_guard_and_the_package(
     Flags may come before the half, so ``_prepare`` finds the positional past them.
     """
     calls: list[str] = []
-    monkeypatch.setattr(gate, "_guard", lambda: calls.append("guard"))
+    monkeypatch.setattr(gate, "_guard", lambda *_argv: calls.append("guard"))
     monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
 
     assert gate._prepare(argv) is None
@@ -271,7 +271,7 @@ def test_a_flag_value_naming_scope_is_not_the_scope_half(
 ) -> None:
     """``--base scope all`` counts from the ref ``scope``: the half is ``all``, so the guard runs."""
     calls: list[str] = []
-    monkeypatch.setattr(gate, "_guard", lambda: calls.append("guard"))
+    monkeypatch.setattr(gate, "_guard", lambda *_argv: calls.append("guard"))
     monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
 
     assert gate._prepare(argv) is None
@@ -405,18 +405,15 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
 def _gate_import_load_violations(source: str) -> list[str]:
     """The import-time loads *source* runs that would break ``scope`` on a stock interpreter.
 
-    Every top-level statement is scanned, those after ``_prepare`` included: for ``scope``
-    ``_prepare`` returns None and the interpreter runs the rest of the module (#1271).
+    Every top-level statement is scanned. The guard is in ``main`` now, so a module-level load
+    still runs before ``_prepare`` and breaks CI's 3.12 interpreter.
     """
     violations: list[str] = []
-    prepared = False
     for node in _import_time_nodes(ast.parse(source)):
         if isinstance(node, ast.Call):
             loader = _called_loader(node)
             if loader is not None:
                 violations.append(f"line {node.lineno} calls {loader}()")
-            elif _is_named(node.func, "_prepare"):
-                prepared = True
         elif isinstance(node, ast.Import):
             violations.extend(
                 f"line {node.lineno} imports {alias.name}"
@@ -426,9 +423,19 @@ def _gate_import_load_violations(source: str) -> list[str]:
         elif isinstance(node, ast.ImportFrom) and node.module is not None:
             if node.module.split(".")[0] == "stunt_reel":
                 violations.append(f"line {node.lineno} imports from {node.module}")
-    if not prepared:
-        violations.append("no top-level _prepare(...) call")
     return violations
+
+
+def _main_prepares(source: str) -> bool:
+    """Whether ``main`` calls ``_prepare``, the guard an old interpreter needs before a load."""
+    tree = ast.parse(source)
+    main = next(
+        (node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main"),
+        None,
+    )
+    return main is not None and any(
+        isinstance(node, ast.Call) and _is_named(node.func, "_prepare") for node in ast.walk(main)
+    )
 
 
 def _mutated_gate(before: str, added: str) -> str:
@@ -464,10 +471,10 @@ def test_gate_runs_no_load_at_import() -> None:
     assert _gate_import_load_violations(source) == []
 
 
-def test_the_gate_import_check_rejects_a_load_after_prepare() -> None:
-    """``scope`` runs past ``_prepare``, so a load there still breaks CI's 3.12 (#1271)."""
+def test_the_gate_import_check_rejects_a_load_after_a_module_statement() -> None:
+    """Every top-level statement runs at import, so a load there breaks CI's 3.12 (#1271)."""
     statement = "TIMEOUT_EXIT = _modules().timeout_exit"
-    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    source = _mutated_gate('LOG_PATH = Path("target") / "check.log"\n', f"{statement}\n")
     violations = _gate_import_load_violations(source)
     assert f"line {_line_of(source, statement)} calls _modules()" in violations
 
@@ -481,7 +488,7 @@ def test_the_gate_import_check_rejects_a_load_after_prepare() -> None:
 )
 def test_the_gate_import_check_rejects_a_module_level_uv_call(statement: str, loader: str) -> None:
     """``uv_pin`` and ``uv_problem`` call ``_modules``, so a module-level call loads the package."""
-    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    source = _mutated_gate('LOG_PATH = Path("target") / "check.log"\n', f"{statement}\n")
     violations = _gate_import_load_violations(source)
     assert f"line {_line_of(source, statement)} calls {loader}()" in violations
 
@@ -550,7 +557,7 @@ def test_the_gate_import_check_rejects_a_main_guard_else() -> None:
 )
 def test_the_gate_import_check_rejects_a_consumed_generator(statement: str) -> None:
     """``tuple``, ``list``, ``any`` and ``join`` run a generator's element at import."""
-    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    source = _mutated_gate('LOG_PATH = Path("target") / "check.log"\n', f"{statement}\n")
     violations = _gate_import_load_violations(source)
     assert f"line {_line_of(source, statement)} calls _modules()" in violations
 
@@ -558,18 +565,16 @@ def test_the_gate_import_check_rejects_a_consumed_generator(statement: str) -> N
 def test_the_gate_import_check_rejects_a_generator_iterable() -> None:
     """The outermost iterable is built with the generator, so a load there runs at import."""
     statement = "GEN = (value for value in _modules())"
-    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    source = _mutated_gate('LOG_PATH = Path("target") / "check.log"\n', f"{statement}\n")
     violations = _gate_import_load_violations(source)
     assert f"line {_line_of(source, statement)} calls _modules()" in violations
 
 
-def test_the_gate_import_check_requires_prepare() -> None:
-    """The checker only trusts a gate that still calls ``_prepare`` at import."""
+def test_the_gate_main_guards_before_loading() -> None:
+    """The guard moved into ``main``: importing the gate no longer reruns it on the importer's argv."""
     source = (SCRIPTS / "gate.py").read_text(encoding="utf-8")
-    marker = "_PREPARE_STATUS = _prepare(sys.argv[1:])\n"
-    assert marker in source
-    violations = _gate_import_load_violations(source.replace(marker, "", 1))
-    assert "no top-level _prepare(...) call" in violations
+    assert _main_prepares(source)
+    assert not _main_prepares(source.replace("    prepared = _prepare(arguments)\n", "", 1))
 
 
 def test_an_old_interpreter_runs_the_gate_on_the_pin(
