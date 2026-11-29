@@ -7,7 +7,7 @@ outcome: "mise run icount-suite counts three standard spans on two builds in par
 
 # CPU-side perf changes have no standard multi-span instruction-count check
 
-The spike's 6-run set is the first table of [`lavapipe-instruction-counts.md` § 7](../../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite); this folder's CSVs and summaries are the second.
+Both six-run sets are in [`lavapipe-instruction-counts.md` § 7](../../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite)'s table: the spike's in `spike/`, the suite's own in this folder's CSVs and summaries.
 The suite ran base and new as one binary, so each span's change is noise only.
 
 ## Provenance

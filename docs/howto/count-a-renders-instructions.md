@@ -43,7 +43,7 @@ It writes each span's CSV and summary into `--out` (`location-3680`, `intro-2500
 A span `moved` when the median change passes 3 times the larger of the baseline's repeat range and the span's measured spread ([the note, section 7](../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite)); that rule is the suite's own and `[Hypothesis]` until a real change's counts bear it out.
 Three spans at once took about 8 minutes on a 4-vCPU cloud container (one run, [section 7](../../research/parity/lavapipe-instruction-counts.md#7-the-standard-suite)).
 `inside the threshold` is not a finding of no change: each span's measured spread is the larger of two sets of six runs, each set one binary against itself.
-A span that stops leaves its partial CSV, which is deleted before that span runs again.
+A span that stops after counting some runs leaves its partial CSV and summary, which you delete before that span runs again (`mise run icount` refuses to overwrite them).
 
 ## 3. Reading it
 
