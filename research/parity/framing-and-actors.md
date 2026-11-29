@@ -45,13 +45,18 @@ The rotor now turns by bank `0x14` ([`sod-vm-execution.md`](../playone-exe/sod-v
 The trapezoid persists after #495 (`location` at its expected score).
 
 The capture agrees: rows 100 to 184 hold 63 to 69 index-0 pixels at ticks 826, 848, 859, 870 and 892, and large index-0 and index-23 shapes at 837 (7,454 pixels of index 0, 197 of 23) and 881 (4,785 and 201), whose counts differ from each other and, in the capture-beside-render panels of `mise run frame` at those ticks (journal), whose silhouettes differ from our trapezoid.
-`[Hypothesis]` that they are the solid blades at two angles other than our rest pose.
+`[Bounded Observation]` (#1167) that they are the solid blades: #1167's arm table labels both solid, its pixel count and forced-arm render check agreeing ([`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1).
 Not wrong geometry: with `BVGT` forced to branch, our render draws short lines and no trapezoid.
 
-`[Hypothesis]` that 837 and 881 are frames in which var 10 moved by less than 16 since the previous one.
+So at 837 and 881 word `0x12` was below `0x0FA0` at the composing call, var 10 having moved by less than 16 since the call before ([`angle-bank.md`](../playone-exe/angle-bank.md) § 4's `[Established]` `BVGT` handler); which pass composed each page is `[Hypothesis]`.
 Under DOSBox-X every frame from 836 to 901 took the line arm, but under the capture harness drawn frames there are 0 ticks apart in 81% of the measured frames with var 10 moving and 1 tick in the rest ([`angle-bank.md`](../playone-exe/angle-bank.md) § 2), so most frames see no change of var 10.
 Since #693 our render takes word `0x14` from this frame's var 10 (`PREVIOUS_FRAME_TICKS` = 0), which turned the blades at 881 near the capture's shape.
-Choosing the line arm on spun frames now awaits a non-constant frame-spacing rule for word `0x12`.
+Choosing the line arm on spun frames now awaits a pairing that reads the page's words, [#1353](https://github.com/neilsh/stunt-reel/issues/1353).
+
+`[Bounded Observation]` (#1167, one recording, Windows lavapipe): the film-only spacing rule tried, word `0x12` one tick back, was not adopted.
+On `location`'s full-rate recording 837 and 881 are solid and 1035 is line, and the arm of each picture follows the slot pass that composed it, which the film tick does not name ([`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1).
+Word `0x12` taken one tick back would raise `location` by +0.0012414, under the one-film bar, with six pages in #1167's target ranges falling by more than the 0.025 per-frame guard, so our render keeps the solid arm; the page's words would pick it better (+0.0028745 with the previous emulated frame's words), which needs a pairing that reads them.
+_Source: [what each arm rule would score](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-what-each-arm-rule-would-score-on-locations-pinned-pages)._
 
 _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_rotor-trapezoid/journal.md#2026-11-16-the-trapezoid-is-the-rotors-slow-arm-at-rest); [OP_BVGT reads the angle bank](../../work/2026-11/624_sod-bvgt-angle-bank/journal.md#2026-11-19-op_bvgt-reads-bankwordvar-at-draw-time-and-location-rescores-unchanged)._
 
@@ -172,7 +177,7 @@ _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../work/2
    First, the projection centre: our 185-row viewport centres it at row 92.5, while the horizon fit gives 91.9 and `0x41CA` reads 92; row 92's centre is our 92.5, so the centre alone moves nothing vertically, and moving our axis half a column right, to column 160's centre, lowered six films ([`sod-vm-lines-spans.md` § 8.14](../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)).
    Second, the finite ground: at a 500 m eye height our sea edge sits about 5 px below PLAYONE's horizon, which is at infinity.
    That accounts for about half of the INTRO slot 4 offset.
-4. Whether `PLAYONE` under dosbox-automation draws some `location` frames less than 16 var-10 units after the previous one, which § 3 hypothesises for ticks 837 and 881; a bank read in the capture harness would show it. ([#624](https://github.com/neilsh/stunt-reel/issues/624))
+4. Closed 2026-11-29: under the capture profile `PLAYONE` draws the solid arm on 1,613 of 2,384 labelled `location` pictures, 837 and 881 among them; see § 3 and [`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1. ([#1167](https://github.com/neilsh/stunt-reel/issues/1167))
 5. Whether drawing polygon vertices on the pixels `PLAYONE` truncates them to ([`sod-vm-lines-spans.md` § 8.14](../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), drawn since #1064) removes § 4's one-row backdrop shift: `parity_probe.py register` was not rerun on #990's ticks; on `land` 540, since #1064, every world layer still sits a row low (§ 4).
 6. Why LAND's capture cuts at tick 419, one tick before our render (§ 4), when BOMB's cuts one captured frame after ours at 3302 ([`attribution.md`](attribution.md#open-questions) open question 7).
 7. Per-word slot-angle interpolation, as `0x3E6C` does ([#1072](https://github.com/neilsh/stunt-reel/issues/1072), `[Bounded Observation]` for the angles, `[Hypothesis]` for the score): the census puts the view direction at most 2.69 degrees off on three balloon and three traintnl slice pairs (three captured ticks each) and at most 0.38 elsewhere, but the gate's count is not zero and no render of the change exists, so it is neither adopted nor ruled out; see [`timeline-and-ticks.md` § 3.2](../formats/concepts/timeline-and-ticks.md#a-slot-moving-far-within-one-slice-is-not-a-cut). _Source: [The slot-angle census for per-word interpolation](../../work/2026-11/1072_slot-angle-interpolation/journal.md#2026-11-26-the-slot-angle-census-for-per-word-interpolation)._

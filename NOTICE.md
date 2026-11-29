@@ -32,24 +32,33 @@ They hold no game bytes.
 Scores and metrics measured against a capture (SSIM, IoU, index agreement, per film or per frame), such as the figures file a sweep writes into a work folder, are this project's own measurements, not game-derived content, and may be committed.
 An image of a captured frame follows the limits below.
 
-## Illustrative comparison images
+## Illustrative comparison images and videos
 
 Research notes may commit a few still images that set a frame captured from the game's own replay beside this project's render of the same moment, where a finding is easier to show than describe.
-The captured frames are game-derived and are not relicensed by this project.
+The captured frames and footage are game-derived and are not relicensed by this project.
 Every such image:
 
-- is a single 320x200 screen, or a crop or enlargement of one, never a run of frames or a video;
+- is a single 320x200 screen, or a crop or enlargement of one, never a run of frames;
 - holds nothing extracted from game files (no shapes, textures, artwork or sound), only what the screen showed;
 - shows a captured frame only inside a comparison, beside this project's render of the same moment, never on its own;
 - may be a comparison sheet: one captured screen, or crops or enlargements of it, beside one or more of our renders of the same moment, with optional difference images; the 320x200 limit above applies to the captured content, not to the sheet;
 - lives under `research/` or `work/` and is cited by a note or index, so each one has a stated purpose.
   New images go in `work/<YYYY-MM>/<folder>/images/`, where `<folder>` is the work folder of the investigation that produced them ([`work/README.md`](work/README.md#images)).
 
+A composite video with a capture panel holds at most 10 s of captured footage per clip.
+Its capture shows only inside a comparison, beside this project's render of the same moments.
+It holds nothing extracted from game files, only what the screen showed.
+Each clip has a stated purpose, cited by a note, journal entry or pull request, as an image does.
+A video of our render alone has no length limit; only the storage rule below applies.
+
+Attach videos to a pull request or issue; GitHub hosts them.
+Commit only clips of at most 2 MB each, in `work/<YYYY-MM>/<folder>/images/`, cited like an image.
+
 The project's research site, which GitHub Pages builds from this repository, may serve a committed image that a published page cites, under the same rules.
 It serves no image the repository could not hold.
 
-A pull request that changes rendered output attaches comparison images of the same kind to its description, under the same first two limits; GitHub hosts them, and they are not committed.
-A pull request made where `gh` cannot attach files, as in a cloud session, commits them instead, as comparison sheets in its issue's work folder, each cited by a journal entry there and under every limit above.
+A pull request that changes rendered output attaches comparison images, and may attach videos, of the kinds above to its description, under their content limits (a still's single screen, a composite clip's 10 s of captured footage, captured content only beside our render, nothing extracted from game files); GitHub hosts them, and they are not committed.
+A pull request made where `gh` cannot attach files, as in a cloud session, commits them instead, as comparison sheets or clips in its issue's work folder, each cited by a journal entry there and under every limit above.
 All other captures stay in the external data root.
 
 ## Third-party material and credits
@@ -62,7 +71,7 @@ Key credits:
 - **Ángel Eduardo** — Stunt Island Extractor (2004–2005).
 - **Doug Armknecht** — Stunt Island Central developer archive.
 - **Alberto Marnetto** — `si-tools` and the `si-8x` patch (MIT), consulted and not vendored.
-- **Fabrice Bellard** — LZEXE; `python/scripts/unlzexe.py` is a minimal Python unpacker written for analysis, not a copy of LZEXE.
+- **Fabrice Bellard** — LZEXE; `python/stunt_reel/unlzexe.py` is a minimal Python unpacker written for analysis, not a copy of LZEXE, and `python/scripts/unlzexe.py` is its CLI.
 - **Adrian Stephens** — original Assembly Line engine developer.
 - **Neil Halelamien** — original `.SET` format notes (2004).
 

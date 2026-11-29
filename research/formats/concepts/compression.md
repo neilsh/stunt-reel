@@ -94,7 +94,7 @@ Retail `PLAYONE.EXE` is packed with Fabrice Bellard's **LZEXE 0.91**:
 - **Packed Size:** $102{,}703\text{ bytes}$
 - **Unpacked Image Size:** $200{,}524\text{ bytes}$ of load image, or $201{,}548\text{ bytes}$ as an MZ-wrapped file with the 1,024-byte header [`unlzexe.py`](../../../python/scripts/unlzexe.py) writes
 - **Bitstream:** plain LZSS, no Huffman stage — a 16-bit little-endian flag word read LSB-first; `1` is a literal; `0`+`0` is a 2-bit length plus an 8-bit span; `0`+`1` is a 13-bit span plus a 3-bit length, with an extended length byte where `0` ends the stream and `1` skips a segment.
-  [`unlzexe.py`](../../../python/scripts/unlzexe.py) implements exactly this and reproduces `build/re/playone.img` (`[Established]`)
+  [`python/stunt_reel/unlzexe.py`](../../../python/stunt_reel/unlzexe.py) implements exactly this and reproduces `build/re/playone.img` (`[Established]`)
 - **Loader layout:** the eight-word info block sits at `(CS + header_paragraphs) × 16`, and the relocations at `loader + 0x158`.
   A file whose entry was moved off the loader, like `corpus/stuntisl/STUNT.EXE` (138,318 bytes, a crack's stub at the entry), keeps the plain 0.91 loader; [`unlzexe.py`](../../../python/scripts/unlzexe.py) finds it by its code at `CS:000E` and unpacks it to the same image as `corpus/siarchive/Films/OldPLAY/STUNT.EXE` (`[Established]`; [`stunt-exe/sets.md` § 5](../../stunt-exe/sets.md#5-the-retail-install-and-typesetexe))
 - **Header Structure:** Standard MS-DOS `MZ` signature (`0x4D, 0x5A`) followed by a 28-byte MZ header and a small real-mode decompression stub located at segment `0x0000:0x0020`.

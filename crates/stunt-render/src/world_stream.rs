@@ -108,6 +108,67 @@ impl WorldSource<'_> {
             .then(|| self.unbaked.nodes.get(node as usize))
             .flatten()
     }
+
+    /// The part `start..end` of `whole`'s index run, with its share of `whole`'s outline;
+    /// `None` when the run leaves `whole`, `whole` is an un-baked node's, or an edge of the run
+    /// the cut finds leaves the piece's vertex window.
+    ///
+    /// The cut assumes the bake's fresh-vertex invariant
+    /// ([`MeshSpans`](stunt_core::world::MeshSpans)): each placement's triangles are appended
+    /// on fresh vertices, in index order, so a piece's edges are the run of `whole`'s outline
+    /// whose two ends lie in the piece's own vertex window. The pieces' windows are ordered, so
+    /// two binary searches find the run and a check of each edge rejects a shared edge the run
+    /// holds.
+    #[must_use]
+    pub(crate) fn cut(&self, whole: GpuMeshSlice, start: u32, end: u32) -> Option<GpuMeshSlice> {
+        let whole_end = whole.index_offset.checked_add(whole.index_count)?;
+        if start < whole.index_offset || end > whole_end || start > end {
+            return None;
+        }
+        if self.unbaked_node(whole).is_some() {
+            return None;
+        }
+        let outline = self.edges.get(
+            whole.edge_offset as usize..whole.edge_offset.checked_add(whole.edge_count)? as usize,
+        )?;
+        let pairs = outline.as_chunks::<2>().0;
+        let rest = self.indices.get(start as usize..end as usize)?;
+        let (Some(&first), Some(&last)) = (rest.iter().min(), rest.iter().max()) else {
+            // An empty piece has no edges, at the point its next triangle would begin; one at
+            // `whole`'s end reads no index of the next node.
+            let next = self
+                .indices
+                .get(start as usize..whole_end as usize)
+                .and_then(|rest| rest.iter().take(3).min().copied());
+            let before = next.map_or(pairs.len(), |next| {
+                pairs.partition_point(|&[p, q]| p.max(q) < next)
+            });
+            return Some(GpuMeshSlice {
+                index_offset: start,
+                index_count: 0,
+                edge_offset: whole.edge_offset.checked_add(arena_index(2 * before))?,
+                edge_count: 0,
+                ..whole
+            });
+        };
+        let after = last.checked_add(1)?;
+        let from = pairs.partition_point(|&[p, q]| p.max(q) < first);
+        let to = pairs.partition_point(|&[p, q]| p.min(q) < after);
+        let run = pairs.get(from..to)?;
+        if run
+            .iter()
+            .any(|&[p, q]| !(first..after).contains(&p) || !(first..after).contains(&q))
+        {
+            return None;
+        }
+        Some(GpuMeshSlice {
+            index_offset: start,
+            index_count: end - start,
+            edge_offset: whole.edge_offset.checked_add(arena_index(2 * from))?,
+            edge_count: arena_index(2 * run.len()),
+            ..whole
+        })
+    }
 }
 
 /// A slice that does not belong to the [`WorldSource`] it was streamed from: its indices,
@@ -392,7 +453,7 @@ mod tests {
     /// The planned world of `ir`: its outline list, and each node's slice, as a buffer holding
     /// the whole world would draw them.
     fn planned(ir: &SodModelIr) -> (Vec<u32>, Vec<GpuMeshSlice>) {
-        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true, &[]);
+        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true);
         let slices = model.nodes.iter().filter_map(|node| node.mesh).collect();
         (edges, slices)
     }
@@ -969,9 +1030,8 @@ mod tests {
         let (baked, baked_runs) = props.expand(&ir, &runs);
         assert!(baked.vertices.len() > ir.vertices.len());
 
-        let (model, edges, unbaked_slices) = GpuModel::plan_outlined(&ir, &props, keep, &[]);
-        let (baked_model, baked_edges, none) =
-            GpuModel::plan_outlined(&baked, &NO_PROPS, keep, &[]);
+        let (model, edges, unbaked_slices) = GpuModel::plan_outlined(&ir, &props, keep);
+        let (baked_model, baked_edges, none) = GpuModel::plan_outlined(&baked, &NO_PROPS, keep);
         assert!(none.slices.is_empty());
         assert_eq!(unbaked_slices.slices.len(), 3);
         assert_eq!(model.bounds, baked_model.bounds);
@@ -1020,7 +1080,7 @@ mod tests {
     fn a_part_of_an_unbaked_slice_is_outside_the_source() {
         let (ir, runs, props) = unbaked_world();
         let (_, edges, unbaked_slices) =
-            GpuModel::plan_outlined(&ir, &props, crate::outline::outlines, &[]);
+            GpuModel::plan_outlined(&ir, &props, crate::outline::outlines);
         let (whole, _) = unbaked_slices.slices[1];
         let (first, _) = unbaked_slices.slices[0];
         // The first virtual slice emptied starts where both baked arenas end, so their
@@ -1033,8 +1093,18 @@ mod tests {
         assert_eq!(empty_first.index_offset as usize, ir.indices.len());
         assert_eq!(empty_first.edge_offset as usize, edges.len());
         let owned = source_of(&ir, edges, runs, props, unbaked_slices);
+        let source = owned.source();
+        assert_eq!(
+            source.cut(
+                whole,
+                whole.index_offset,
+                whole.index_offset + whole.index_count
+            ),
+            None,
+            "an un-baked slice is not cut"
+        );
         let mut stream = WorldStream::default();
-        rebuild(&mut stream, &owned.source(), [whole], [], []).expect("a whole slice is held");
+        rebuild(&mut stream, &source, [whole], [], []).expect("a whole slice is held");
         let parts = [
             GpuMeshSlice {
                 index_count: whole.index_count - 3,
@@ -1067,5 +1137,58 @@ mod tests {
             assert_eq!(lists, before);
             assert!(stream.vertices.is_empty() && stream.apex.is_empty());
         }
+    }
+
+    /// A `WORLD_BASE` slice of a terrain quad and two prop quads, each on four vertices of
+    /// its own: a piece's outline is the run of the whole slice's outline in its vertex window.
+    #[test]
+    fn a_cut_at_span_ends_keeps_the_pieces_outline_run() {
+        use stunt_core::contracts::{SCENERY_PROP, SCENERY_TERRAIN};
+
+        let mut fixture = Fixture::new();
+        fixture.quads("WORLD_BASE", 3, false);
+        for vertex in &mut fixture.ir.vertices[..4] {
+            vertex.scenery_class = SCENERY_TERRAIN;
+        }
+        for vertex in &mut fixture.ir.vertices[4..] {
+            vertex.scenery_class = SCENERY_PROP;
+        }
+        let ir = &fixture.ir;
+        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true);
+        let node = model.nodes.first().expect("a node");
+        let whole = node.mesh.expect("a mesh");
+        assert_eq!((whole.index_offset, whole.index_count), (0, 18));
+        let source = WorldSource {
+            vertices: &ir.vertices,
+            apex: None,
+            rank_spheres: &[],
+            indices: &ir.indices,
+            edges: &edges,
+            prop_runs: &[],
+            unbaked: &NO_PROPS,
+            unbaked_slices: &NO_SLICES,
+        };
+        // Terrain is vertices 0..4, the first prop 4..8, the second 8..12.
+        let piece = |start, end| {
+            source.cut(whole, start, end).map(|slice| {
+                (
+                    slice.index_offset,
+                    slice.index_count,
+                    slice.edge_offset,
+                    slice.edge_count,
+                )
+            })
+        };
+        assert_eq!(piece(0, 6), Some((0, 6, 0, 8)));
+        assert_eq!(piece(6, 12), Some((6, 6, 8, 8)));
+        assert_eq!(piece(12, 18), Some((12, 6, 16, 8)));
+        assert_eq!(
+            piece(6, 6),
+            Some((6, 0, 8, 0)),
+            "an empty piece has no edges"
+        );
+        assert_eq!(piece(0, 19), None, "the run leaves the slice");
+        assert_eq!(piece(2, 9), None, "an edge crosses the piece's window");
+        assert_eq!(piece(12, 6), None, "the run is reversed");
     }
 }

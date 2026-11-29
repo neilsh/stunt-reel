@@ -1,0 +1,259 @@
+diff --git a/crates/stunt-cli/src/headless.rs b/crates/stunt-cli/src/headless.rs
+index b92f2829..08127619 100644
+--- a/crates/stunt-cli/src/headless.rs
++++ b/crates/stunt-cli/src/headless.rs
+@@ -312,6 +312,7 @@ pub(crate) fn run_headless(
+         .finish()
+         .map_err(|e| format!("finish the last frame: {e}"))?;
+     write_landed_pages(&slot, &mut pending, &mut sink)?;
++    stunt_render::probe::report();
+     timing.looped(loop_started.elapsed());
+     if !pending.is_empty() {
+         return Err("the renderer did not hand back every submitted frame".to_string());
+diff --git a/crates/stunt-render/src/lib.rs b/crates/stunt-render/src/lib.rs
+index 809df153..1bfdc476 100644
+--- a/crates/stunt-render/src/lib.rs
++++ b/crates/stunt-render/src/lib.rs
+@@ -23,6 +23,7 @@ mod mesh;
+ mod outline;
+ mod palette;
+ mod pipeline;
++pub mod probe;
+ mod scene_renderer;
+ mod sky;
+ mod stream_buffers;
+diff --git a/crates/stunt-render/src/probe.rs b/crates/stunt-render/src/probe.rs
+new file mode 100644
+index 00000000..efa845d9
+--- /dev/null
++++ b/crates/stunt-render/src/probe.rs
+@@ -0,0 +1,80 @@
++//! Probe (#1227): cumulative wall times of the world stream's per-frame steps.
++#![allow(missing_docs, clippy::print_stderr)]
++
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU64, Ordering};
++use std::time::Instant;
++
++pub(crate) static PREPARE: AtomicU64 = AtomicU64::new(0);
++pub(crate) static RESTAGE: AtomicU64 = AtomicU64::new(0);
++pub(crate) static PACK: AtomicU64 = AtomicU64::new(0);
++pub(crate) static WRITE: AtomicU64 = AtomicU64::new(0);
++pub(crate) static SUBMIT: AtomicU64 = AtomicU64::new(0);
++pub(crate) static WAIT: AtomicU64 = AtomicU64::new(0);
++pub(crate) static BYTES: AtomicU64 = AtomicU64::new(0);
++pub(crate) static FRAMES: AtomicU64 = AtomicU64::new(0);
++
++pub(crate) fn add(counter: &AtomicU64, since: Instant) {
++    counter.fetch_add(since.elapsed().as_nanos() as u64, Ordering::Relaxed);
++}
++
++/// `DBG_PROBE_1227_TWICE=<step>`: the step (`write` or `pack`) done twice a frame.
++pub(crate) fn twice(step: &str) -> bool {
++    static FLAG: OnceLock<String> = OnceLock::new();
++    FLAG.get_or_init(|| std::env::var("DBG_PROBE_1227_TWICE").unwrap_or_default()) == step
++}
++
++/// Prints the totals in ms to stderr.
++pub fn report() {
++    let ms = |c: &AtomicU64| c.load(Ordering::Relaxed) as f64 / 1e6;
++    eprintln!(
++        "[probe1227] frames {} bytes {} prepare {:.3} restage {:.3} pack {:.3} write {:.3} submit {:.3} wait {:.3} ms",
++        FRAMES.load(Ordering::Relaxed),
++        BYTES.load(Ordering::Relaxed),
++        ms(&PREPARE),
++        ms(&RESTAGE),
++        ms(&PACK),
++        ms(&WRITE),
++        ms(&SUBMIT),
++        ms(&WAIT),
++    );
++}
++
++/// `DBG_PROBE_1227_LOG=<path>`: one line a frame, `bytes write_ns same changed_4k_bytes`, where
++/// `same` is 1 when the packed stream equals the last frame's and `changed_4k_bytes` the bytes of
++/// the 4 KiB chunks that differ from it at the same offset.
++pub(crate) fn log_frame(staging: &[u8], last: &mut Vec<u8>, write_ns: u128) {
++    use std::io::Write as _;
++    static LOG: OnceLock<Option<std::sync::Mutex<std::fs::File>>> = OnceLock::new();
++    let Some(file) = LOG.get_or_init(|| {
++        std::env::var_os("DBG_PROBE_1227_LOG")
++            .and_then(|p| std::fs::File::create(p).ok())
++            .map(std::sync::Mutex::new)
++    }) else {
++        return;
++    };
++    let same = u8::from(staging == last.as_slice());
++    let changed: usize = staging
++        .chunks(4096)
++        .enumerate()
++        .filter(|(i, chunk)| last.get(i * 4096..i * 4096 + chunk.len()) != Some(*chunk))
++        .map(|(_, chunk)| chunk.len())
++        .sum();
++    last.clear();
++    last.extend_from_slice(staging);
++    if let Ok(mut f) = file.lock() {
++        let _ = writeln!(f, "{} {} {} {}", staging.len(), write_ns, same, changed);
++    }
++}
++
++/// `DBG_PROBE_1227_DIFF=<bytes>`: write only the chunks of that size that changed; 0 or unset
++/// writes the whole stream.
++pub(crate) fn diff_chunk() -> usize {
++    static CHUNK: OnceLock<usize> = OnceLock::new();
++    *CHUNK.get_or_init(|| {
++        std::env::var("DBG_PROBE_1227_DIFF")
++            .ok()
++            .and_then(|v| v.parse().ok())
++            .unwrap_or(0)
++    })
++}
+diff --git a/crates/stunt-render/src/renderer/offscreen.rs b/crates/stunt-render/src/renderer/offscreen.rs
+index 69142a0c..75733fe3 100644
+--- a/crates/stunt-render/src/renderer/offscreen.rs
++++ b/crates/stunt-render/src/renderer/offscreen.rs
+@@ -245,14 +245,18 @@ impl OffscreenTarget {
+             );
+         }
+ 
++        let submit = std::time::Instant::now();
+         let submission = queue.submit(Some(encoder.finish()));
++        crate::probe::add(&crate::probe::SUBMIT, submit);
+         self.in_flight.push_back(InFlight {
+             readback,
+             submission,
+             overlay,
+         });
+         if self.in_flight.len() == FRAMES_IN_FLIGHT {
++            let wait = std::time::Instant::now();
+             self.read_back_oldest(device)?;
++            crate::probe::add(&crate::probe::WAIT, wait);
+         }
+         Ok(())
+     }
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index a79d7316..8e76fd03 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -656,6 +656,8 @@ impl SceneRenderer {
+         frame: &SceneFrame,
+         camera: Option<&CameraController>,
+     ) {
++        let prepare_started = std::time::Instant::now();
++        crate::probe::FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+         let mut authored = CameraController::default();
+         authored.set_authored_transform(frame.view);
+         let controller = camera.unwrap_or(&authored);
+@@ -884,6 +886,7 @@ impl SceneRenderer {
+         self.place_sprites(placed, world_slices, &actor_draws);
+         self.stream_world(device, queue);
+         self.uniforms.upload(device, queue, &self.model_layout);
++        crate::probe::add(&crate::probe::PREPARE, prepare_started);
+     }
+ 
+     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
+@@ -910,7 +913,10 @@ impl SceneRenderer {
+             lists.extend([&mut step.props.base, &mut step.props.decals]);
+         }
+         let source = streamed.source.source();
+-        if streamed.stream.restage(&source, &mut lists).is_ok() {
++        let restage = std::time::Instant::now();
++        let restaged = streamed.stream.restage(&source, &mut lists).is_ok();
++        crate::probe::add(&crate::probe::RESTAGE, restage);
++        if restaged {
+             streamed.buffers.write(device, queue, &streamed.stream);
+             return;
+         }
+diff --git a/crates/stunt-render/src/stream_buffers.rs b/crates/stunt-render/src/stream_buffers.rs
+index b0cb1737..5171dec0 100644
+--- a/crates/stunt-render/src/stream_buffers.rs
++++ b/crates/stunt-render/src/stream_buffers.rs
+@@ -76,6 +76,24 @@ pub(crate) fn grown_capacity(current: u64, needed: u64) -> u64 {
+         .next_power_of_two()
+ }
+ 
++/// The byte ranges of `new` that differ from `old`, in `chunk`-byte steps from the start with
++/// adjacent ones merged; `new` past `old`'s end differs.
++fn dirty_runs(new: &[u8], old: &[u8], chunk: usize) -> Vec<Range<usize>> {
++    let mut runs: Vec<Range<usize>> = Vec::new();
++    for (i, piece) in new.chunks(chunk).enumerate() {
++        let start = i * chunk;
++        if old.get(start..start + piece.len()) == Some(piece) {
++            continue;
++        }
++        let end = start + piece.len();
++        match runs.last_mut() {
++            Some(run) if run.end == start => run.end = end,
++            _ => runs.push(start..end),
++        }
++    }
++    runs
++}
++
+ /// The GPU copy of a [`WorldStream`], rewritten each frame.
+ ///
+ /// Two frames in flight need no second buffer: `write_buffer` is ordered on the queue after
+@@ -90,6 +108,7 @@ pub(crate) struct StreamBuffers {
+     layout: StreamLayout,
+     /// The packed sections, kept between frames.
+     staging: Vec<u8>,
++    last: Vec<u8>,
+ }
+ 
+ impl StreamBuffers {
+@@ -106,7 +125,8 @@ impl StreamBuffers {
+             return;
+         }
+         let capacity = grown_capacity(self.capacity, self.layout.len);
+-        if self.buffer.is_none() || capacity != self.capacity {
++        let recreated = self.buffer.is_none() || capacity != self.capacity;
++        if recreated {
+             self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                 label: Some("stunt_world_stream"),
+                 size: capacity,
+@@ -117,6 +137,8 @@ impl StreamBuffers {
+             }));
+             self.capacity = capacity;
+         }
++        let pack = std::time::Instant::now();
++        for _ in 0..if crate::probe::twice("pack") { 2 } else { 1 } {
+         self.staging.clear();
+         self.staging
+             .extend_from_slice(bytemuck::cast_slice(&stream.vertices));
+@@ -126,14 +148,35 @@ impl StreamBuffers {
+             .extend_from_slice(bytemuck::cast_slice(&stream.indices));
+         self.staging
+             .extend_from_slice(bytemuck::cast_slice(&stream.edges));
++        }
+         debug_assert_eq!(
+             self.staging.len() as u64,
+             self.layout.len,
+             "the packed sections fill the layout"
+         );
++        crate::probe::add(&crate::probe::PACK, pack);
++        crate::probe::BYTES.fetch_add(self.layout.len, std::sync::atomic::Ordering::Relaxed);
++        let write = std::time::Instant::now();
++        let chunk = crate::probe::diff_chunk();
+         if let Some(buffer) = &self.buffer {
+-            queue.write_buffer(buffer, 0, &self.staging);
++            if chunk == 0 || recreated {
++                queue.write_buffer(buffer, 0, &self.staging);
++            } else {
++                for run in dirty_runs(&self.staging, &self.last, chunk) {
++                    queue.write_buffer(buffer, run.start as u64, &self.staging[run]);
++                }
++            }
++            if crate::probe::twice("write") {
++                queue.write_buffer(buffer, 0, &self.staging);
++            }
+         }
++        std::mem::swap(&mut self.staging, &mut self.last);
++        crate::probe::add(&crate::probe::WRITE, write);
++    }
++
++    /// The packed bytes of the last write, as the buffer holds them.
++    pub(crate) fn resident(&self) -> &[u8] {
++        &self.last
+     }
+ 
+     /// Encodes `meshes`' triangles into `rpass`, one `draw_indexed` a slice, the sections bound

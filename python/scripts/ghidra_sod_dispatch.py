@@ -39,9 +39,7 @@ import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-import unlzexe
-
-from stunt_reel import dataroot, game_builds
+from stunt_reel import dataroot, game_builds, unlzexe
 
 REPO = Path(__file__).resolve().parents[2]
 #: The opcode table the handlers are named from.
@@ -61,7 +59,7 @@ NAMING_ASSUMPTION = (
 #: One dispatch slot: the six-byte self-patch and the near jump after it.
 SLOT_BYTES = 9
 SLOT_PREFIX = bytes.fromhex("26c744fe")
-#: Fewer consecutive slots than this is not the VM's run (`python/scripts/dbx/addr.py`).
+#: Fewer consecutive slots than this is not the VM's run (`python/stunt_reel/dbx/addr.py`).
 MIN_SLOTS = 100
 #: A name table row: `| **N** | 0xNNNN | N*9 | OP_NAME | ...`.
 NAME_ROW = re.compile(r"^\| \*\*(\d+)\*\* \| `(0x[0-9A-F]{4})` \| \d+ \| `(OP_[A-Z0-9]+)`")

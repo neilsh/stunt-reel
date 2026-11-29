@@ -185,35 +185,17 @@ impl WorldPlacements {
         }
     }
 
-    /// Where the world's base and decal slices may be cut, ascending: their ends and every
-    /// placement's span ends in them.
-    fn marks(&self) -> Vec<u32> {
-        let nodes = [self.base, self.decal].into_iter().flatten();
-        let mut marks: Vec<u32> = nodes
-            .flat_map(|(_, run)| [run.start, run.end])
-            .chain(
-                self.spans
-                    .iter()
-                    .flatten()
-                    .flat_map(|s| [s.base.start, s.base.end, s.decal.start, s.decal.end]),
-            )
-            .collect();
-        marks.sort_unstable();
-        marks.dedup();
-        marks
-    }
-
     /// The world draw's base or decal slices (`decals`), each with its node, less the props
     /// `rank` puts after a sprite, which go to `steps` by rank (rank 1 to the first); `None`
-    /// when `cut` (a node, then the start and end of the run of indices to keep) cannot cut a
-    /// slice there.
+    /// when `cut` (the slice, then the start and end of the run of indices to keep) cannot cut
+    /// a slice there.
     fn split(
         &self,
         slices: Vec<(NodeId, GpuMeshSlice)>,
         rank: &[usize],
         decals: bool,
         steps: &mut [Vec<GpuMeshSlice>],
-        cut: impl Fn(NodeId, u32, u32) -> Option<GpuMeshSlice>,
+        cut: impl Fn(GpuMeshSlice, u32, u32) -> Option<GpuMeshSlice>,
     ) -> Option<Vec<GpuMeshSlice>> {
         let batch = if decals { self.decal } else { self.base };
         let mut kept = Vec::with_capacity(slices.len());
@@ -225,7 +207,7 @@ impl WorldPlacements {
                     (rank > 0 && !span.is_empty()).then_some((span, rank))
                 });
                 kept.extend(cut_out(slice, moved, steps, |start, end| {
-                    cut(node, start, end)
+                    cut(slice, start, end)
                 })?);
                 continue;
             }
@@ -590,7 +572,7 @@ impl SceneRenderer {
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let world = scene.world().map(|w| {
-            let (model, source) = plan_stream(w, &placements.marks());
+            let (model, source) = plan_stream(w);
             StreamedWorld {
                 model,
                 source,
@@ -957,10 +939,10 @@ impl SceneRenderer {
             }
         }
         let cut = world.zip(self.world.as_ref()).and_then(
-            |((at, tagged), StreamedWorld { model, .. })| {
+            |((at, tagged), StreamedWorld { source, .. })| {
                 let mut base_steps = vec![Vec::new(); placed.len()];
                 let mut decal_steps = vec![Vec::new(); placed.len()];
-                let cut = |node, start, end| model.cut(node, start, end);
+                let cut = |whole, start, end| source.source().cut(whole, start, end);
                 let base =
                     self.placements
                         .split(tagged.base, &rank, false, &mut base_steps, cut)?;
@@ -1324,11 +1306,10 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
     ir
 }
 
-/// `world` planned for the stream, its slices cut only at `marks`, and the source the stream
-/// copies from, owned.
-fn plan_stream(world: &World, marks: &[u32]) -> (GpuModel, StreamSource) {
+/// `world` planned for the stream, and the source the stream copies from, owned.
+fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
     let (model, edges, unbaked_slices) =
-        GpuModel::plan_outlined(&world.ir, &world.unbaked, outlines_in_world, marks);
+        GpuModel::plan_outlined(&world.ir, &world.unbaked, outlines_in_world);
     let source = StreamSource {
         unbaked: world.unbaked.clone(),
         unbaked_slices,
@@ -1573,7 +1554,7 @@ mod tests {
     /// keeps apart.
     #[test]
     fn the_default_build_streams_bit_for_bit_as_the_baked_build() {
-        use super::{World, WorldPlacements, plan_stream};
+        use super::{World, plan_stream};
         use crate::mesh::GpuMeshSlice;
         use crate::world_stream::WorldStream;
         use std::collections::HashMap;
@@ -1654,7 +1635,7 @@ mod tests {
         assert!(baked.unbaked.nodes.is_empty());
 
         let streamed = |world: &World| {
-            let (model, source) = plan_stream(world, &WorldPlacements::new(world).marks());
+            let (model, source) = plan_stream(world);
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
@@ -1722,5 +1703,193 @@ mod tests {
                 "{zero:?}"
             );
         }
+    }
+
+    /// Two props placed by `SP_LEAF` under no `SP_1NODE` bake into one `WORLD_BASE` slice; a
+    /// sprite drawn between them cuts that shared slice into pieces whose streamed outlines
+    /// are the whole slice's outline, in order.
+    #[test]
+    fn a_sprite_between_two_baked_props_cuts_their_shared_slice() {
+        use super::{WorldPlacements, plan_stream};
+        use crate::mesh::GpuMeshSlice;
+        use crate::outline::numbered_boundary_edges;
+        use crate::world_stream::WorldStream;
+        use std::collections::HashMap;
+        use stunt_core::contracts::SCENERY_PROP;
+        use stunt_core::sod::ShadeLight;
+        use stunt_core::world::{WorldInputs, build_world};
+
+        const SHAPE: u16 = 0x0105;
+        let vertex = |position| SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: SCENERY_PROP,
+            decal_tie: 0,
+            list_rank: 0,
+        };
+        let mut shape = SodModelIr::new("PROP");
+        shape.vertices = vec![
+            vertex([-0.0, 1.0, 0.0]),
+            vertex([1.0, 1.0, 0.0]),
+            vertex([0.0, 2.0, 1.0]),
+            vertex([-0.0, 2.0, 1.0]),
+        ];
+        shape.indices = vec![0, 1, 2, 0, 2, 3];
+        shape.allocate_node(
+            "PROP",
+            None,
+            Mat4::IDENTITY.to_cols_array(),
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 4,
+                index_offset: 0,
+                index_count: 6,
+                is_decal: false,
+            },
+        );
+        let shapes = HashMap::from([(SHAPE, shape)]);
+        // SP_XPLANE's two children: each an SP_POS -> SP_LEAF placement. No SP_1NODE, so
+        // both bake.
+        let ptr = |word: usize| i32::try_from(word * 2).expect("small");
+        let words = [
+            0,
+            6,
+            ptr(5),
+            ptr(12),
+            0,
+            0,
+            0,
+            -20,
+            30,
+            ptr(10),
+            10,
+            i32::from(SHAPE),
+            0,
+            -10,
+            -20,
+            30,
+            ptr(17),
+            10,
+            i32::from(SHAPE),
+        ];
+        let scenery: Vec<u8> = words.iter().flat_map(|w: &i32| w.to_le_bytes()).collect();
+        let inputs = WorldInputs {
+            anchors: &[],
+            map: None,
+            scenery: Some(&scenery),
+            view_eyes: &[[0.0, -20.0, 40.0]],
+            max_zoom: 1.0,
+            max_lod_shift: 1,
+            min_corner_depth: 0.804,
+            anchored_shapes: &HashMap::new(),
+            light: ShadeLight::default(),
+        };
+        let world = build_world(&inputs, &shapes).expect("world");
+        assert!(world.unbaked.nodes.is_empty(), "both props bake");
+        assert_eq!(world.placements.records.len(), 2, "both props are placed");
+        let spans: Vec<MeshSpans> = world
+            .placements
+            .records
+            .iter()
+            .map(|record| record.mesh.expect("a baked prop's spans"))
+            .collect();
+        assert!(spans.iter().all(|span| !span.base.is_empty()));
+        assert!(
+            spans[0].base.end <= spans[1].base.start,
+            "props share a slice in order"
+        );
+
+        let placements = WorldPlacements::new(&world);
+        let (model, source) = plan_stream(&world);
+        let cut_source = source.source();
+        let (base_node, whole) = model
+            .nodes
+            .iter()
+            .find(|node| node.name == "WORLD_BASE")
+            .and_then(|node| node.mesh.map(|mesh| (node.id, mesh)))
+            .expect("a base slice");
+        assert!(whole.index_count > 0);
+
+        // The sprite draws between the two: the second prop's span moves to its step.
+        let ranked = 1;
+        let mut rank = vec![0usize; placements.spans.len()];
+        rank[ranked] = 1;
+        let mut steps = vec![Vec::new()];
+        let kept = placements
+            .split(
+                vec![(base_node, whole)],
+                &rank,
+                false,
+                &mut steps,
+                |whole, start, end| cut_source.cut(whole, start, end),
+            )
+            .expect("the plan cuts every span end");
+        assert!(!kept.is_empty(), "the world keeps a piece before the prop");
+        assert_eq!(steps[0].len(), 1);
+        let moved = steps[0][0];
+        assert_eq!(
+            (moved.index_offset, moved.index_count),
+            (
+                spans[ranked].base.start,
+                spans[ranked].base.end - spans[ranked].base.start
+            )
+        );
+
+        // Restaged in the world's own order, the kept pieces then the step's moved one, the
+        // outlines are the whole slice's.
+        let mut list = kept;
+        list.extend(steps[0].iter().copied());
+        let mut stream = WorldStream::default();
+        stream
+            .restage(&cut_source, &mut [&mut list])
+            .expect("every piece is the source's");
+
+        let at = |vertices: &[SodVertex], pairs: &[[u32; 2]]| -> Vec<([u32; 3], [u32; 3])> {
+            pairs
+                .iter()
+                .map(|&[p, q]| {
+                    (
+                        vertices[p as usize].position.map(f32::to_bits),
+                        vertices[q as usize].position.map(f32::to_bits),
+                    )
+                })
+                .collect()
+        };
+        let run = |slice: GpuMeshSlice| -> Vec<[u32; 2]> {
+            stream.edges
+                [slice.edge_offset as usize..(slice.edge_offset + slice.edge_count) as usize]
+                .as_chunks::<2>()
+                .0
+                .to_vec()
+        };
+        let moved_edges: Vec<[u32; 2]> = numbered_boundary_edges(
+            &cut_source.indices
+                [moved.index_offset as usize..(moved.index_offset + moved.index_count) as usize],
+            |_| true,
+        )
+        .into_iter()
+        .map(|(edges, _)| edges)
+        .collect();
+        let moved_streamed = *list.last().expect("the step's moved piece");
+        assert_eq!(
+            at(&stream.vertices, &run(moved_streamed)),
+            at(cut_source.vertices, &moved_edges),
+            "the moved piece's outline is its triangles' boundary edges"
+        );
+
+        let whole_edges: Vec<[u32; 2]> = cut_source.edges
+            [whole.edge_offset as usize..(whole.edge_offset + whole.edge_count) as usize]
+            .as_chunks::<2>()
+            .0
+            .to_vec();
+        let streamed: Vec<[u32; 2]> = list.iter().flat_map(|&slice| run(slice)).collect();
+        assert_eq!(
+            at(&stream.vertices, &streamed),
+            at(cut_source.vertices, &whole_edges),
+            "kept plus moved outlines are the whole slice's, in order"
+        );
     }
 }

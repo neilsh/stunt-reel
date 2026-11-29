@@ -1,0 +1,39 @@
+labelled rows: moving 1597, still 787 (still: {'solid': 759, 'line': 28})
+moving rows by (class, slot_ticks, previous row's slot_ticks): labels
+  ('extra', '0', '0'): {'line': 515, 'solid': 54}
+  ('one', '0', '1'): {'line': 68, 'solid': 234}
+  ('one', '1', '0'): {'solid': 288, 'line': 11}
+  ('one', '1', '1'): {'line': 103, 'solid': 108}
+  ('stale', '0', '0'): {'solid': 163, 'line': 3}
+  ('stale', '1', '1'): {'line': 17, 'solid': 2}
+  ('extra', '0', '1'): {'line': 16}
+  ('one', '2', '1'): {'line': 3, 'solid': 1}
+  ('stale', '2', '2'): {'line': 3, 'solid': 1}
+  ('one', '1', '2'): {'line': 3}
+  ('extra', '1', '0'): {'solid': 1, 'line': 1}
+  ('extra', '1', '1'): {'solid': 1}
+  ('extra', '0', '2'): {'solid': 1}
+[all] moving labelled 1597 (solid 854)
+  H1    1161/1597 = 0.727
+  H1s   1159/1597 = 0.726
+  H1b   650/1008 = 0.645
+  H1bs  645/1008 = 0.640
+  H2    743/1597 = 0.465
+  H3    589/1597 = 0.369
+  H4    960/1597 = 0.601
+  W     1329/1597 = 0.832
+  K     1004/1597 = 0.629
+  solid 854/1597 = 0.535
+  line  743/1597 = 0.465
+[kept] moving labelled 110 (solid 51)
+  H1    85/110 = 0.773
+  H1s   85/110 = 0.773
+  H1b   41/62 = 0.661
+  H1bs  41/62 = 0.661
+  H2    59/110 = 0.536
+  H3    26/110 = 0.236
+  H4    70/110 = 0.636
+  W     91/110 = 0.827
+  K     84/110 = 0.764
+  solid 51/110 = 0.464
+  line  59/110 = 0.536

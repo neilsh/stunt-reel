@@ -5,11 +5,11 @@ from __future__ import annotations
 import importlib.util
 import struct
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from stunt_reel import dataroot
+from stunt_reel import dataroot, unlzexe
 
 SCRIPT = Path(__file__).resolve().parents[1] / "python" / "scripts" / "unlzexe.py"
 IMAGE = b"HELLO"
@@ -17,7 +17,7 @@ RELOCS = [5, 0x10003]
 ENTRY = {"ip": 0x0010, "cs": 0x0000, "sp": 0x0200, "ss": 0x0001}
 
 
-def _load() -> Any:
+def _cli() -> Any:
     spec = importlib.util.spec_from_file_location("unlzexe_script", SCRIPT)
     assert spec is not None
     assert spec.loader is not None
@@ -90,7 +90,7 @@ def _packed(stub: bytes = b"", push_ax: bool = False) -> bytes:
 
 
 def test_unpacks_image_entry_and_relocations() -> None:
-    image, meta = _load().unpack(_packed())
+    image, meta = unlzexe.unpack(_packed())
     assert bytes(image) == IMAGE
     assert meta["entry"] == ENTRY
     assert meta["relocs"] == RELOCS
@@ -99,7 +99,7 @@ def test_unpacks_image_entry_and_relocations() -> None:
 
 def test_unpacks_the_push_ax_loader_build() -> None:
     """Patch #3 `PLAYONE.EXE` and `MAKEONE.EXE`: the same loader with a `push ax` ahead of its code."""
-    image, meta = _load().unpack(_packed(push_ax=True))
+    image, meta = unlzexe.unpack(_packed(push_ax=True))
     assert bytes(image) == IMAGE
     assert meta["entry"] == ENTRY
     assert meta["relocs"] == RELOCS
@@ -108,18 +108,18 @@ def test_unpacks_the_push_ax_loader_build() -> None:
 def test_unpacks_the_program_under_an_entry_stub() -> None:
     """corpus/stuntisl/STUNT.EXE: a resident stub took the entry; the loader is unchanged."""
     stub = bytes.fromhex("e99f01") + b"\x90" * 0x40
-    image, meta = _load().unpack(_packed(stub))
+    image, meta = unlzexe.unpack(_packed(stub))
     assert bytes(image) == IMAGE
     assert meta["entry"] == ENTRY
     assert meta["relocs"] == RELOCS
-    assert meta["stub"]["ip"] == 0
+    assert cast("dict[str, int]", meta["stub"])["ip"] == 0
 
 
 def test_refuses_a_file_without_the_loader() -> None:
     packed = bytearray(_packed())
     packed[packed.find(b"\x06\x0e\x1f") : packed.find(b"\x06\x0e\x1f") + 3] = b"\0\0\0"
     with pytest.raises(ValueError, match=r"no LZEXE 0\.91 loader"):
-        _load().unpack(bytes(packed))
+        unlzexe.unpack(bytes(packed))
 
 
 def test_with_no_paths_unpacks_the_data_roots_playone(
@@ -130,5 +130,5 @@ def test_with_no_paths_unpacks_the_data_roots_playone(
     exe.write_bytes(_packed())
     monkeypatch.setenv(dataroot.DATA_ENV, str(tmp_path))
     dataroot.data_root.cache_clear()
-    assert _load().main(["unlzexe"]) == 0
+    assert _cli().main(["unlzexe"]) == 0
     assert (tmp_path / "build" / "re" / "playone.img").read_bytes() == IMAGE

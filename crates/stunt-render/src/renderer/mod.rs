@@ -389,8 +389,8 @@ pub enum RenderError {
 pub struct UploadTimes {
     /// Every shape and sprite image of the scene.
     pub shapes: Duration,
-    /// Planning the world (its nodes, slices, outline and placement marks) and copying its mesh
-    /// for the per-frame stream; nothing of it is uploaded. Zero without a world.
+    /// Planning the world (its nodes, slices and outline) and copying its mesh for the per-frame
+    /// stream; nothing of it is uploaded. Zero without a world.
     pub world: Duration,
 }
 
