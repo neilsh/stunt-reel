@@ -36,7 +36,7 @@ The last line is `[stuntreel] stream <streamed> B streamed, <written> B written`
 `streamed` is every written frame's packed sections summed: the bytes the frame stream carries.
 `written` is the bytes the changed-chunk write copies, so a rebuilt buffer's first frame counts whole and a frame equal to the one before counts nothing.
 Neither total gates anything (the owner's call on #1227).
-On one machine only, the RTX 4070 Laptop GPU loop (#1227's figures and this pair), a rise in `written` explains a slower GPU loop, and a slower loop with flat `written` is the case worth a look: other adapters' memory types need not share that cost, so the figure is reported, not read as a bound.
+On the RTX 4070 Laptop GPU loop, the one machine #1227 measured, a rise in `written` explains a slower GPU loop, and a slower loop with flat `written` is the case worth a look: other adapters' memory types need not share that cost, so the figure is reported, not read as a bound.
 
 | Phase | What it times |
 |---|---|
