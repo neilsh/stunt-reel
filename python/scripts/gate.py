@@ -273,7 +273,22 @@ _DBX_PLANS = "tools/dosbox-x/plans/"
 #: A work folder's own source and lockfiles stay ``other``: they are code, not records. So does a
 #: manifest, even though ``.toml`` is data here: a repro crate keeps its ``Cargo.toml`` beside its
 #: ``Cargo.lock`` and source.
-_WORK_DATA = frozenset({".csv", ".diff", ".json", ".patch", ".png", ".toml", ".txt", ".xz"})
+_WORK_DATA = frozenset(
+    {
+        ".avi",
+        ".csv",
+        ".diff",
+        ".json",
+        ".mkv",
+        ".mp4",
+        ".patch",
+        ".png",
+        ".toml",
+        ".txt",
+        ".webm",
+        ".xz",
+    }
+)
 _WORK_CODE = frozenset({"Cargo.toml"})
 
 
