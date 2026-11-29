@@ -53,10 +53,6 @@ pub(crate) struct GpuNode {
     /// ([`VERTEX_FLAG_DISC`]), which the vertex shader moves off its position under a lens other
     /// than the default (`squeeze_disc`), so [`Self::bounds`] no longer bounds where it draws.
     pub(crate) discs: bool,
-    /// The offsets in the model's index arena [`GpuModel::cut`] may cut this node's slice at,
-    /// ascending, each with where its outline is cut in the model's outline list; empty unless
-    /// the plan was asked for them ([`GpuModel::plan_outlined`]).
-    pub(crate) marks: Vec<(u32, u32)>,
 }
 
 /// An axis-aligned box in a model's space, the unit of the view-frustum cull.
@@ -272,10 +268,6 @@ pub(crate) struct GpuMeshSlice {
     pub(crate) edge_count: u32,
 }
 
-/// Which vertices' triangles a model's outline takes, and the index offsets a slice may be
-/// cut at ([`GpuModel::plan_outlined`]).
-type Outlines<'a> = (fn(&SodVertex) -> bool, &'a [u32]);
-
 /// Base and decal slices with the nodes that own them.
 #[derive(Debug, Default)]
 pub(crate) struct TaggedSlices {
@@ -356,14 +348,13 @@ impl GpuModel {
     }
 
     /// Plans the model without creating any buffer: its nodes, each with its slice, its box and
-    /// its disc flag. With `outlined` (which vertices' triangles the outline takes, and the
-    /// index offsets a slice may be cut at), each slice gets its outline and its marks, and the
-    /// outline list is returned; without, the list is empty. Each `unbaked` node gets its
-    /// box and disc flag from its shared mesh and, with `outlined`, a slice of its own
-    /// ([`UnbakedSlices`]).
+    /// its disc flag. With `outlined` (which vertices' triangles the outline takes), each slice
+    /// gets its outline, and the outline list is returned; without, the list is empty. Each
+    /// `unbaked` node gets its box and disc flag from its shared mesh and, with `outlined`, a
+    /// slice of its own ([`UnbakedSlices`]).
     fn plan(
         ir: &SodModelIr,
-        outlined: Option<Outlines<'_>>,
+        outlined: Option<fn(&SodVertex) -> bool>,
         unbaked: &UnbakedProps,
     ) -> (Self, Vec<u32>, UnbakedSlices) {
         // `meshes()` walks the nodes in arena order and already skips a node whose window is
@@ -384,13 +375,12 @@ impl GpuModel {
                 })
             })
             .collect();
-        let (edges, mut marks) = match outlined {
-            Some((keep, marks)) => plan_edges(&mut slices, ir, keep, marks),
-            None => (Vec::new(), Vec::new()),
+        let edges = match outlined {
+            Some(keep) => plan_edges(&mut slices, ir, keep),
+            None => Vec::new(),
         };
-        marks.resize_with(slices.len(), Vec::new);
         let unbaked_slices = match outlined {
-            Some((keep, _)) => plan_unbaked(&mut slices, &mut marks, ir, unbaked, keep, &edges),
+            Some(keep) => plan_unbaked(&mut slices, ir, unbaked, keep, &edges),
             None => UnbakedSlices::default(),
         };
         let bounds = node_bounds(ir, unbaked);
@@ -398,9 +388,9 @@ impl GpuModel {
         let nodes = ir
             .nodes
             .iter()
-            .zip(slices.into_iter().zip(marks))
+            .zip(slices)
             .enumerate()
-            .map(|(n, (node, (mesh, marks)))| GpuNode {
+            .map(|(n, (node, mesh))| GpuNode {
                 id: node.id,
                 name: node.name.clone(),
                 children: node.children.clone(),
@@ -408,7 +398,6 @@ impl GpuModel {
                 mesh,
                 bounds: bounds.get(n).copied().flatten(),
                 discs: discs.get(n).copied().unwrap_or(false),
-                marks,
             })
             .collect();
 
@@ -437,16 +426,14 @@ impl GpuModel {
     ///
     /// Each slice's outline is every edge exactly one of its triangles uses, so it costs eight
     /// bytes an edge; triangles with a corner `outlined` rejects are left out. A shared mesh's
-    /// outline is computed once, for every node drawing it. `marks` are offsets in
-    /// `ir.indices`, ascending, where [`Self::cut`] may cut a slice; a cut keeps the outline
-    /// whole only where no edge is shared across it. An un-baked node has no marks.
+    /// outline is computed once, for every node drawing it. An un-baked node streams its own
+    /// slice from its shared mesh.
     pub(crate) fn plan_outlined(
         ir: &SodModelIr,
         unbaked: &UnbakedProps,
         outlined: fn(&SodVertex) -> bool,
-        marks: &[u32],
     ) -> (Self, Vec<u32>, UnbakedSlices) {
-        Self::plan(ir, Some((outlined, marks)), unbaked)
+        Self::plan(ir, Some(outlined), unbaked)
     }
 
     /// Whether any vertex the model can draw may land inside `view_proj`'s view frustum, by
@@ -576,30 +563,6 @@ impl GpuModel {
         .collect_world()
     }
 
-    /// The part `start..end` of the index arena of node `node`'s one slice, with its share
-    /// of the slice's outline; `None` unless both ends are among the node's marks
-    /// ([`Self::plan_outlined`]) and `start <= end`.
-    #[must_use]
-    pub(crate) fn cut(&self, node: NodeId, start: u32, end: u32) -> Option<GpuMeshSlice> {
-        let node = self.nodes.get(node.0 as usize)?;
-        let whole = node.mesh.as_ref()?;
-        let edge_at = |at: u32| {
-            let found = node.marks.binary_search_by_key(&at, |&(index, _)| index);
-            found
-                .ok()
-                .and_then(|i| node.marks.get(i))
-                .map(|&(_, edge)| edge)
-        };
-        let (from, to) = (edge_at(start)?, edge_at(end)?);
-        (start <= end).then_some(GpuMeshSlice {
-            index_offset: start,
-            index_count: end - start,
-            edge_offset: from,
-            edge_count: to.checked_sub(from)?,
-            ..*whole
-        })
-    }
-
     /// Encodes `meshes` into `rpass`; nothing for a model without buffers.
     ///
     /// The pipeline and bind groups must already be set.
@@ -620,18 +583,14 @@ impl GpuModel {
     }
 }
 
-/// Fills in each slice's outline and returns the model's outline list, then each slice's
-/// `marks` (offsets in `ir.indices`, ascending) that lie within it, each with its edge offset.
+/// Fills in each slice's outline and returns the model's outline list.
 pub(crate) fn plan_edges(
     slices: &mut [Option<GpuMeshSlice>],
     ir: &SodModelIr,
     keep: fn(&SodVertex) -> bool,
-    marks: &[u32],
-) -> (Vec<u32>, Vec<Vec<(u32, u32)>>) {
+) -> Vec<u32> {
     let mut edges = Vec::new();
-    let mut slice_marks = Vec::with_capacity(slices.len());
     for slice in slices.iter_mut() {
-        let mut found_marks = Vec::new();
         let start = slice.map_or(0, |s| s.index_offset as usize);
         let triangles = slice.and_then(|s| ir.indices.get(start..start + s.index_count as usize));
         if let (Some(slice), Some(triangles)) = (slice.as_mut(), triangles) {
@@ -640,31 +599,21 @@ pub(crate) fn plan_edges(
             });
             slice.edge_offset = arena_index(edges.len());
             slice.edge_count = arena_index(2 * found.len());
-            // Edges come in first-use order, so the ones before a mark are a prefix.
-            let end = slice.index_offset + slice.index_count;
-            let first = marks.partition_point(|&m| m < slice.index_offset);
-            for &mark in marks.iter().skip(first).take_while(|&&m| m <= end) {
-                let triangle = ((mark - slice.index_offset) / 3) as usize;
-                let before = found.partition_point(|&(_, number)| number < triangle);
-                found_marks.push((mark, slice.edge_offset + arena_index(2 * before)));
-            }
             edges.extend(found.into_iter().flat_map(|(edge, _)| edge));
         }
-        slice_marks.push(found_marks);
     }
-    (edges, slice_marks)
+    edges
 }
 
 /// Gives each `unbaked` node a slice past the end of `ir`'s index arena and of `edges`, in
-/// node order, in place of its empty one, and drops its marks; returns those slices with each
-/// shared mesh's outline, the triangles with a corner `keep` rejects left out.
+/// node order, in place of its empty one; returns those slices with each shared mesh's
+/// outline, the triangles with a corner `keep` rejects left out.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the virtual offsets count the indices and outline indices the baked world would hold, far below u32::MAX"
 )]
 fn plan_unbaked(
     slices: &mut [Option<GpuMeshSlice>],
-    marks: &mut [Vec<(u32, u32)>],
     ir: &SodModelIr,
     unbaked: &UnbakedProps,
     keep: fn(&SodVertex) -> bool,
@@ -701,9 +650,6 @@ fn plan_unbaked(
             edge_offset: edge_at,
             edge_count: arena_index(outline.len()),
         };
-        if let Some(marks) = marks.get_mut(n) {
-            marks.clear();
-        }
         index_at += slot.index_count;
         edge_at += slot.edge_count;
         table.push((*slot, k));
@@ -1023,26 +969,29 @@ mod tests {
     fn a_slice_is_outlined_without_its_diagonal() {
         let ir = quad_ir();
         let mut slices = [Some(slice(0, 6)), None];
-        let edges = plan_edges(&mut slices, &ir, |_| true, &[]).0;
+        let edges = plan_edges(&mut slices, &ir, |_| true);
         assert_eq!(edges, vec![0, 1, 1, 2, 2, 3, 3, 0]);
         let planned = slices[0].expect("a mesh");
         assert_eq!((planned.edge_offset, planned.edge_count), (0, 8));
         assert_eq!(slices[1], None);
         // Rejecting every vertex leaves no outline.
-        let edges = plan_edges(&mut slices, &ir, |_| false, &[]).0;
+        let edges = plan_edges(&mut slices, &ir, |_| false);
         assert!(edges.is_empty());
         assert_eq!(slices[0].map(|s| s.edge_count), Some(0));
     }
 
-    /// Two quads on their own vertices: a mark between them cuts the outline between them
-    /// too, and each end of the slice is a mark of its own.
+    /// Two quads on their own vertices: each slice's outline is its own, and one slice's
+    /// outline starts where the one before it ends.
     #[test]
-    fn a_mark_cuts_the_outline_where_it_cuts_the_triangles() {
+    fn each_slice_is_outlined_after_the_one_before_it() {
         let ir = numbered_ir(8, &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-        let mut slices = [Some(slice(0, 12))];
-        let (edges, marks) = plan_edges(&mut slices, &ir, |_| true, &[0, 6, 12, 18]);
+        let mut slices = [Some(slice(0, 6)), Some(slice(6, 6))];
+        let edges = plan_edges(&mut slices, &ir, |_| true);
         assert_eq!(edges.len(), 16, "four edges a quad");
-        assert_eq!(marks, vec![vec![(0, 0), (6, 8), (12, 16)]]);
+        assert_eq!(
+            slices.map(|slice| slice.map(|s| (s.edge_offset, s.edge_count))),
+            [Some((0, 8)), Some((8, 8))]
+        );
     }
 
     /// A model of `n` vertices, each with its number as palette index, over `indices`.
@@ -1069,7 +1018,7 @@ mod tests {
         // by one triangle only.
         let ir = numbered_ir(4, &[0, 1, 2, 0, 2, 3]);
         let mut slices = [Some(slice(0, 6))];
-        let edges = plan_edges(&mut slices, &ir, |v| v.palette_index != 1, &[]).0;
+        let edges = plan_edges(&mut slices, &ir, |v| v.palette_index != 1);
         let pairs: std::collections::BTreeSet<(u32, u32)> = edges
             .as_chunks::<2>()
             .0
@@ -1144,7 +1093,6 @@ mod tests {
             }),
             bounds: None,
             discs: false,
-            marks: Vec::new(),
         }
     }
 
@@ -1426,21 +1374,19 @@ mod tests {
     }
 
     /// Planning the world gives each node its own slice of the absolute index arena, the
-    /// outline list and marks `plan_edges` gives for those slices, and no buffer.
+    /// outline list `plan_edges` gives for those slices, and no buffer.
     #[test]
     fn plan_outlined_gives_the_slices_and_outline_without_buffers() {
         let ir = two_node_ir(0.0);
         let mut slices = [Some(slice(0, 3)), Some(slice(3, 3))];
-        let (edges, marks) = plan_edges(&mut slices, &ir, |_| true, &[0, 3, 6]);
+        let edges = plan_edges(&mut slices, &ir, |_| true);
 
-        let (model, outline, _) =
-            GpuModel::plan_outlined(&ir, &UnbakedProps::default(), |_| true, &[0, 3, 6]);
+        let (model, outline, _) = GpuModel::plan_outlined(&ir, &UnbakedProps::default(), |_| true);
         assert!(model.buffers.is_none());
         assert_eq!(outline, edges);
         assert_eq!(model.nodes.len(), 2);
-        for (node, (slice, marks)) in model.nodes.iter().zip(slices.iter().zip(&marks)) {
+        for (node, slice) in model.nodes.iter().zip(&slices) {
             assert_eq!(&node.mesh, slice);
-            assert_eq!(&node.marks, marks);
         }
         // The child's indices address the whole vertex buffer: it draws vertices 3 to 5.
         let child = model.nodes[1].mesh.expect("a mesh");
