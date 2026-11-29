@@ -56,6 +56,7 @@ Identical pages are ticks both captures hold whose index pages match pixel for p
 | `vault-location` | 745 / 745 |
 
 One pair per film bounds this: a rarer divergence than one pair can show is not ruled out.
+_Source: [2026-11-09: the seven reference films recaptured stubbed](../../work/2026-11/305_recapture-noise/journal.md#2026-11-09-the-seven-reference-films-recaptured-stubbed)._
 
 `[Bounded Observation]`, 2026-11-28, one recapture per film against its 2026-11-27 pin (the pin is the 2026-11-26/27 recapture of [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)), the same settings: six films replayed their pins page for page, and `vault-location`'s recapture did not.
 `vault-ctry`, `vault-intro`, `vault-land`, `vault-balloon`, `vault-traintnl` and `vault-bomb` were identical on 121 of 121, 347 of 347, 103 of 103, 108 of 108, 112 of 112 and 339 of 339 shared ticks, palettes equal.
@@ -66,7 +67,6 @@ Four pages differ at an equal render tick: render ticks 6106 and 7064 differ onl
 No `noise_sigma` is set from it: the median |Δ| is 0, so 0.00568 describes nine pages, not a typical frame.
 A second recapture of the film, C, matched the pin on all 745 pages, so the divergence did not recur in one repeat: its cause is not found, and a divergence of B's kind is not ruled out in other films.
 _Source: [2026-11-28: LOCATION's recapture against its pin](../../work/2026-11/1238_location-recapture/journal.md#2026-11-28-locations-recapture-against-its-pin)._
-_Source: [2026-11-09: the seven reference films recaptured stubbed](../../work/2026-11/305_recapture-noise/journal.md#2026-11-09-the-seven-reference-films-recaptured-stubbed)._
 
 **With sound, before #305.**
 `[Bounded Observation]`, 2026-11-08, renders and scores at `ff576ba`, one recapture per film on the Patch 3 `PLAYONE` from the Patch 3 `MAKEONE` archive its `references.toml` row pins. σ is the bench's whole-frame `ssim` σ of section 2.2 over the scored ticks the reference and the recapture both hold; identical pages are paired ticks whose index pages match pixel for pixel.
