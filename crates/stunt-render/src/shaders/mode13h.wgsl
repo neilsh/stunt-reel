@@ -961,7 +961,9 @@ fn modern_detail(
 // snapped to Mode 13h pixels but the `eye_pos` they carry is exact, so the interpolated `eye_pos`
 // lies in the facet's plane but off the point the pixel shows, by a distance that grows with the
 // facet's size and changes as the camera moves: a pattern keyed on it swims. A facet with no
-// normal, or a view rectangle not yet written, keeps the interpolated `eye_pos`.
+// normal, or a view rectangle not yet written, keeps the interpolated `eye_pos`. The fog reads it
+// too: a slid vertex's clip position (`playone_vertex`) and its `eye_pos` disagree, by kilometres on
+// the 32 km ocean quad, whose triangles the near plane clips.
 fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
     if (dot(in.normal, in.normal) == 0.0 || modern.view.z <= 0.0 || modern.view.w <= 0.0) {
         return in.eye_pos;
@@ -989,9 +991,11 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
 // per channel, with `n` flipped toward the eye so either winding is lit on the side it shows.
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
-// its parity colour. A pre-shaded polygon, a disc and a line with no facet (a ZLINETO) have a
-// zero normal: no light, no fill, their ramp smoothed. Distance then mixes the horizon sky in
-// (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and `modern_finish` ends it.
+// its parity colour. A pre-shaded polygon, a disc, a shadow and a line with no facet (a ZLINETO)
+// have a zero normal: no light, no fill, their ramp smoothed. Distance, measured to the point the pixel
+// shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
+// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
+// `modern_finish` ends it.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
@@ -1015,7 +1019,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
     }
     let amount = clamp(
-        (length(in.eye_pos) - modern.fog.x) / (modern.fog.y - modern.fog.x),
+        (length(surface) - modern.fog.x) / (modern.fog.y - modern.fog.x),
         0.0,
         1.0,
     );

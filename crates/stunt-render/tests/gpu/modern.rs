@@ -5,7 +5,7 @@
 //! colour, and changes no index or layer of the page, only its colour. Its sky is a smooth
 //! gradient that is the horizon colour at and below the horizon, the zenith colour straight up,
 //! never steps by more than one palette entry, glows softly round the sun, and leaves the parity
-//! sky's index plane alone.
+//! sky's index plane alone. It also pins the ocean's fog against a small quad in the same plane.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -17,8 +17,8 @@ use crate::scene_renderer::world_of;
 use std::collections::HashMap;
 
 use stunt_core::contracts::{
-    ActorTransform, NodeKind, PaletteControls, SCENERY_TERRAIN, SodModelIr, SodVertex,
-    VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    ActorTransform, NodeKind, PaletteControls, SCENERY_OCEAN, SCENERY_TERRAIN, SodModelIr,
+    SodVertex, VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
@@ -31,6 +31,8 @@ const UNSHADED: u8 = 4;
 const FOG_INDEX: u8 = 238;
 /// The index the probe facet is drawn in.
 const FACET_INDEX: u8 = 40;
+/// The ocean's palette index (`OCEAN_COLOR` in stunt-core world/mesh.rs).
+const OCEAN: u8 = 208;
 
 /// A square facing the camera at `+z`, of half-width `s`, in palette index `index`.
 fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
@@ -1025,9 +1027,9 @@ fn green_index() -> u8 {
         .expect("a green in the palette")
 }
 
-/// A 600 m wide, 2 km long terrain quad in `index` under a camera at `eye` looking at `target`,
-/// with a 6 m triangle actor 30 m ahead when `actor`.
-fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> FilmScene {
+/// A flat world of one ground quad at height 0 over `corners` (`[x, z]`), in palette `index` and
+/// scenery `class`.
+fn flat_world(corners: [[f32; 2]; 4], index: u8, class: u8) -> SodModelIr {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let root = ir.allocate_node(
         "WORLD_BASE",
@@ -1036,14 +1038,9 @@ fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> Film
         VisibilityCondition::Always,
         NodeKind::TransformGroup,
     );
-    ir.vertices = [
-        [-300.0, -2000.0],
-        [300.0, -2000.0],
-        [300.0, 300.0],
-        [-300.0, 300.0],
-    ]
-    .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, SCENERY_TERRAIN))
-    .to_vec();
+    ir.vertices = corners
+        .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, class))
+        .to_vec();
     ir.indices = vec![0, 1, 2, 0, 2, 3];
     ir.allocate_node(
         GROUND_NODE,
@@ -1059,6 +1056,22 @@ fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> Film
         },
     );
     ir.root_nodes = vec![root];
+    ir
+}
+
+/// A 600 m wide, 2 km long terrain quad in `index` under a camera at `eye` looking at `target`,
+/// with a 6 m triangle actor 30 m ahead when `actor`.
+fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> FilmScene {
+    let ir = flat_world(
+        [
+            [-300.0, -2000.0],
+            [300.0, -2000.0],
+            [300.0, 300.0],
+            [-300.0, 300.0],
+        ],
+        index,
+        SCENERY_TERRAIN,
+    );
     let mut shapes = HashMap::new();
     let mut actors = Vec::new();
     if actor {
@@ -1298,4 +1311,96 @@ impl Scaled for SodModelIr {
         }
         self
     }
+}
+
+/// An ocean quad of half-width `half_width` under a level camera 22 m up (as on `LOCATION` tick
+/// 6500), no actors.
+fn ocean_scene(half_width: f32) -> FilmScene {
+    let h = half_width;
+    let ir = flat_world([[-h, -h], [h, -h], [h, h], [-h, h]], OCEAN, SCENERY_OCEAN);
+    FilmScene::new(
+        film_looking_at([0.0, 22.0, 0.0], [0.0, 22.0, -1000.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world_of(ir)),
+    )
+}
+
+/// The channel-sum distance between two colours.
+fn distance(a: [u8; 3], b: [u8; 3]) -> i32 {
+    a.iter()
+        .zip(b)
+        .map(|(&p, q)| (i32::from(p) - i32::from(q)).abs())
+        .sum()
+}
+
+#[test]
+fn the_oceans_fog_at_a_pixel_matches_a_small_quad_in_its_plane() {
+    common::gpu_test(|| {
+        let (Some(big), Some(small)) = (
+            shoot_scene(
+                &ocean_scene(32_000.0),
+                Look::Modern,
+                ModernEffects::default(),
+            ),
+            shoot_scene(&ocean_scene(300.0), Look::Modern, ModernEffects::default()),
+        ) else {
+            return;
+        };
+        let Some(fog) = palette_colour(FOG_INDEX, 0x002D) else {
+            return;
+        };
+        let (w, h) = (big.width() as usize, big.height() as usize);
+        let x = w / 2;
+        let mut visible = false;
+        for y in 3 * h / 4..h {
+            let (b, s) = (pixel(&big, x, y), pixel(&small, x, y));
+            assert!(
+                b.iter().zip(s).all(|(&p, q)| p.abs_diff(q) <= 2),
+                "row {y}: the 32 km ocean is {b:?}, the 300 m one {s:?}, fog {fog:?}"
+            );
+            visible |= distance(b, fog) > 30;
+        }
+        assert!(visible, "no near ocean row differs from the fog {fog:?}");
+    });
+}
+
+#[test]
+fn the_ocean_fades_into_the_fog_toward_the_horizon() {
+    common::gpu_test(|| {
+        let Some(page) = shoot_scene(
+            &ocean_scene(32_000.0),
+            Look::Modern,
+            ModernEffects::default(),
+        ) else {
+            return;
+        };
+        let Some(fog) = palette_colour(FOG_INDEX, 0x002D) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let x = w / 2;
+        let near = pixel(&page, x, 3 * h / 4);
+        assert!(
+            distance(near, fog) > 30,
+            "the near ocean {near:?} is the fog {fog:?}"
+        );
+        let between = |p: [u8; 3]| {
+            (0..3).all(|c| {
+                let (lo, hi) = (near[c].min(fog[c]), near[c].max(fog[c]));
+                p[c] + 2 >= lo && p[c] <= hi + 2
+            })
+        };
+        let partial = (h / 2 + 1..3 * h / 4).any(|y| {
+            let p = pixel(&page, x, y);
+            between(p) && distance(p, near) > 6 && distance(p, fog) > 6
+        });
+        assert!(
+            partial,
+            "no row between the horizon and row {} is a partial fog between {near:?} and {fog:?}: {:?}",
+            3 * h / 4,
+            (h / 2..3 * h / 4)
+                .map(|y| pixel(&page, x, y))
+                .collect::<Vec<_>>()
+        );
+    });
 }
