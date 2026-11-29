@@ -10,7 +10,7 @@ outcome: "`stuntreel --look modern --detail` gives the ground a grain: up to 10%
 [#1191](https://github.com/neilsh/stunt-reel/issues/1191) asks for procedural surface detail on the modern look; the plan is the issue's `## Tentative plan` comment, approved as written on 2026-11-28.
 Step 1 is the draft detail behind `--detail` and the comparison pictures the owner signs off on: the sheets it was signed off from, since replaced by the pictures below, are [CTRY ticks 300, 700, 1100](https://github.com/neilsh/stunt-reel/blob/91343cabb61dbcab1f54dafbfc91fa5b7e50bc47/work/2026-11/1191_modern-detail/images/ctry-300-700-1100-detail-comparison.png) and [LOCATION ticks 6500, 5250, 1400 and LAND tick 0](https://github.com/neilsh/stunt-reel/blob/91343cabb61dbcab1f54dafbfc91fa5b7e50bc47/work/2026-11/1191_modern-detail/images/location-land-6500-5250-1400-0-detail-comparison.png), at commit `91343ca`.
 Step 1 was signed off on 2026-11-29 (grain at the double default, world-anchored; details 2 and 3 dropped).
-Steps 2 to 4 followed in the same pull request: the amplitude fixed at `ModernUniform::DETAIL_SCALE` with the temporary `STUNT_DETAIL_DRAFT` read removed; the GPU tests in `tests/gpu/modern.rs` (planes kept, off is off, the grain changes only the ground and not its mean brightness, the same ground point seen from 65 m and 85 m along one view ray has grain within 1.5%) and the `--detail` cases in `config/tests.rs`; and the `--detail` paragraph of [Render a film](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged).
+Steps 2 to 4 followed in the same pull request: the amplitude fixed at `ModernUniform::DETAIL_SCALE` with the temporary `STUNT_DETAIL_DRAFT` read removed; the GPU tests in `tests/gpu/modern.rs` (planes kept, off is off, the grain changes only the ground and not its mean brightness, the same ground point seen from two camera positions 20 m apart along one view ray has grain within 1.5%) and the `--detail` cases in `config/tests.rs`; and the `--detail` paragraph of [Render a film](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged).
 
 ## Decisions
 
@@ -52,5 +52,5 @@ It failed before the fix (at the straight-ahead direction the grain was 0.9925 f
 The grain shows on the grass, is weaker on the dark ground of CTRY tick 1100, and fades out toward the horizon.
 
 The shimmer check is a moving clip of `LAND.FLM` ticks 0 to 200 (121 frames, 480x300, lavapipe), `--look modern` and `--look modern --detail`, rerendered after the anchoring fix.
-The two committed clips under the swimming section are the same ticks with `--detail`; [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images) are committed under NOTICE.md's video rule (#1365).
+The two committed clips under the swimming section are the same ticks with `--detail`, committed under [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images)'s video rule (#1365).
 The `--look modern` clip without the detail is only in the data root's `scratch/1191-land-clip/` as `land-0-200-modern.mp4`.

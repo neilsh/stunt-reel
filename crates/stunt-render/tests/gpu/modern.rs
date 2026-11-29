@@ -1142,7 +1142,7 @@ fn the_grain_at_a_ground_point_matches_from_two_camera_positions() {
             };
             assert!(
                 (near - far).abs() < 0.015,
-                "target x {x}: grain {far:.4} from 85 m and {near:.4} from 65 m"
+                "target x {x}: grain {far:.4} from the far camera and {near:.4} from 20 m nearer"
             );
             strongest = strongest.max((far - 1.0).abs()).max((near - 1.0).abs());
         }
