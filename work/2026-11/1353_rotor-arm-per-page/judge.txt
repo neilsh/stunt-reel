@@ -1,0 +1,9 @@
+targets: --target location:705-903 --target location:1002-1090
+      run  ctry SSIM  ctry IoU  intro SSIM  intro IoU  land SSIM  land IoU  balloon SSIM  balloon IoU  traintnl SSIM  traintnl IoU  bomb SSIM  bomb IoU  location SSIM  location IoU  mean SSIM  target dSSIM  target dIdx  worst target  worst frame  down>0.005
+candidate          -         -           -          -          -         -             -            -              -             -          -         -         0.9207        0.9835          -       +0.0214      +0.0125       +0.0000      -0.0210           4
+ baseline          -         -           -          -          -         -             -            -              -             -          -         -         0.9179        0.9826          -             -            -             -            -           -
+winner: no verdict (baseline film ctry failed)
+[judge] run=candidate: 4 frame(s) down >0.005: location:507 -0.0210, location:452 -0.0151, location:551 -0.0116, location:496 -0.0078
+[judge] run=candidate: frames outside the target moved >0.005: location 41
+[judge] location index agreement: baseline 0.9527, candidate 0.9541; frames candidate better/equal/worse 49/679/4
+[judge] location loss by class, candidate - baseline (parentheses: candidate - lavapipe pin): sky -0.0004 (-0.0004), reference_only -0.0001 (-0.0001), ocean -0.0001 (-0.0001), terrain -0.0007 (-0.0007), actors -0.0012 (-0.0012), props_and_actors_render_only -0.0004 (-0.0004)

@@ -71,7 +71,7 @@ background = [[163, 164], [208, 208], [227, 235], [238, 238]]
 
 [location]
 film = "vault-location"
-sha256 = "088ab90c2875d992412096e6a86761d6cb626b96942b9e24fb27488fea7a5a6b"
+sha256 = "ab4f7017ab1c147ed10082b4eeeb99c04dff823a55c481283be9d6858864ce09"
 all_sha256 = "4a427bdda8f019acfc4dea7269745699dae50b006c971486cc7de5fe2b298d63"
 makeone = "patch3"
 playone = "patch3"
