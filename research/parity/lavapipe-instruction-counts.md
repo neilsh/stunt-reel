@@ -76,6 +76,23 @@ The stores matched the cloud's.
 So the two machines' medians differed by less than either machine's own repeat range, though outside the allocator their three-repeat ranges just miss each other; a gate still compares two builds on one machine, with that machine's repeats.
 _Source: [WSL counts and perf runs](../../work/2026-11/1154_wsl-lavapipe-counts/journal.md#2026-11-27-perf-stat-and-valgrind-counts-on-wsl-2-against-the-clouds)._
 
+## 7. The standard suite
+
+`mise run icount-suite` counts three 30-tick spans on a baseline and a new binary at once ([how-to § 2](../../docs/howto/count-a-renders-instructions.md#2-the-standard-suite)): `LOCATION 3680..=3709` (Span B's first 30 ticks), `INTRO 2500..=2529` (Span C's) and `INTRO 1350..=1379`, the montage, where about 42 slots are created in each 30 ticks.
+No film's `view_obj` ops switch the camera more than 2 times in a 30-tick window, bar `LOCATION 1777..=1780` (4), so no span was chosen for cuts.
+`[Bounded Observation]`: on a cloud container (4 vCPUs) of `e8e4284`'s tree, two sets of six counted runs each (two labels of one binary, three repeats each, the spans at once, stores identical), all three spans together taking about 8 minutes.
+
+| Span | Whole run, set 1 | Outside the allocator, set 1 | Outside the allocator, set 2 |
+|---|---|---|---|
+| `LOCATION 3680..=3709` | `20.73 G`, `0.016%` | `19.49 G`, `0.006%` | `0.0035%` |
+| `INTRO 2500..=2529` | `11.15 G`, `0.057%` | `10.35 G`, `0.026%` | `0.0246%` |
+| `INTRO 1350..=1379` | `9.93 G`, `0.035%` | `9.22 G`, `0.010%` | `0.0268%` |
+
+Each figure is the largest minus the smallest of six runs over the smallest.
+The suite's verdict calls a span `moved` when the median change outside the allocator passes 3 times the larger of the baseline's repeat range and the largest spread above (`0.006%`, `0.026%`, `0.027%`); the 3 is the suite's own choice, not yet tested on a real change.
+`LOCATION`'s count here (`20.7 G`) is not section 2's (`28.2 G`): the tree and build differ, and the gap was not traced.
+_Source: [the suite's first runs](../../work/2026-11/1332_icount-suite/README.md)._
+
 ## Ruled out
 
 * **Pinning Rust's hash seed from the environment**: `std`'s `RandomState` has no such switch; the count moved `0.0017%` outside the allocator without it, so it is not needed; [journal](../../work/2026-11/1122_instruction-count-gate/journal.md#2026-11-27-instruction-counts-of-lavapipe-renders-in-a-cloud-session).
