@@ -51,7 +51,7 @@ REVIEW_PREFIX = "review-"
 #: Hours a review worktree must be untouched before reap calls its review finished. A review runs
 #: as a subagent in the coordinator's terminal, so Orca holds no terminal or agent at the path;
 #: the only sign of a live review is a change under the checkout or in its admin git dir.
-REVIEW_QUIET_HOURS = 6
+REVIEW_QUIET_HOURS = 1
 #: :data:`REVIEW_QUIET_HOURS` in seconds.
 REVIEW_QUIET_SECONDS = REVIEW_QUIET_HOURS * 60 * 60
 

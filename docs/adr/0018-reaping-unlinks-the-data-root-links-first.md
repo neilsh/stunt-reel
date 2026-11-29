@@ -19,6 +19,9 @@ amended 2026-11-26 (issue #1112): Orca not running no longer keeps an idle revie
 review is a subagent Orca does not see; Orca is consulted when it can be read, and one whose path holds
 `orca/workspaces` is still left alone while it cannot.
 
+amended 2026-11-28 (issue #1298): the `--reviews` quiet window is one hour, not the six hours above
+and below, since a review lasts 5-30 minutes and 36 idle review checkouts held the disk under its bar.
+
 accepted; `mise run reap` is the only supported way to remove a linked worktree.
 
 ## Context
