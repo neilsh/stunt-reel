@@ -8,6 +8,8 @@ Only relative link paths changed.
 `[Bounded Observation]` for the measurement, on the GPU over every reference film.
 Drawing each vertex at that pixel raised all seven films by 0.005 to 0.011 SSIM when each vertex slid to the pixel along the horizontal world plane through it, so that the ground and the ocean stayed coplanar, and a vertex whose ray missed that plane kept its own projection.
 
+From [with an unsnapped fallback](../1027_projection-truncation/journal.md#2026-11-24-the-projector-rounding-with-an-unsnapped-fallback).
+
 **Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 8.14, which states the shipped rule and its score.
 
 ## 2026-11-27: the slide planes tried for raised terrain
@@ -19,9 +21,13 @@ Sliding every raised patch in its own plane keeps the hill and `land` 551 but dr
 Sliding a raised patch's ground-plane corners horizontally while that changes their distance from the eye by at most 5% or 20% (own plane otherwise) removes the strip where it holds and keeps the hill, but gains about what that slide does and leaves a row of ocean at a far foot on `land` 199 (Ruled out).
 The same depth per fragment without the clamp loses the strip as the plain raised slide does (`land` and `balloon` match it).
 
+From [#1197's journal](../1197_ctry-hill-flicker/journal.md): its entries of 2026-11-27 and 2026-11-28.
+
 **Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 8.14, the terrain limit, and Ruled out.
 
 ## 2026-11-28: the ruled-out entries in full
+
+The entries as they stood on 2026-11-28, from rounds of 2026-11-11 to 2026-11-28; each cites the work-folder entry it came from.
 
 * **Conservative rasterization for the world mesh's slivers** (section 8.11).
   It likely over-covers, taking every pixel a triangle touches (inferred): with the world drawn that way `CTRY` fell 0.006 and `LOCATION` 0.0023 (`INTRO` and `BOMB` rose), and every film fell with the per-frame shapes drawn that way too ([world-mesh slivers](../430_world-mesh-slivers/journal.md#2026-11-12-world-mesh-slivers-by-conservative-rasterization-and-by-a-line-list-outline)).
