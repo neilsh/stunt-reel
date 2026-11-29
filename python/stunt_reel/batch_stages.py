@@ -156,14 +156,17 @@ def run_render(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
     """Render the film over the captured ticks, using its capture and its archive."""
     started = time.perf_counter()
     try:
-        job = current_job(film, dataroot.data_root())
-        if job is None:
-            return _record(
-                film, "render", "error", "no capture yet; run the capture stage", started
+        with current_job(film, dataroot.data_root()) as job:
+            if job is None:
+                return _record(
+                    film, "render", "error", "no capture yet; run the capture stage", started
+                )
+            render_film(
+                job,
+                root / parity_layout.batch_film_dir(film.slug) / "render",
+                run=run,
+                timeout=timeout,
             )
-        render_film(
-            job, root / parity_layout.batch_film_dir(film.slug) / "render", run=run, timeout=timeout
-        )
     except CommandError as exc:
         return _record(film, "render", "error", _exit_message(exc), started)
     except Exception as exc:  # noqa: BLE001 - a stage never raises; the failure is the record
@@ -176,10 +179,14 @@ def run_score(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
     started = time.perf_counter()
     film_dir = root / parity_layout.batch_film_dir(film.slug)
     try:
-        job = current_job(film, dataroot.data_root())
-        if job is None:
-            return _record(film, "score", "error", "no capture yet; run the capture stage", started)
-        scored = score_film(job, film_dir / "render", film_dir / "report", run=run, timeout=timeout)
+        with current_job(film, dataroot.data_root()) as job:
+            if job is None:
+                return _record(
+                    film, "score", "error", "no capture yet; run the capture stage", started
+                )
+            scored = score_film(
+                job, film_dir / "render", film_dir / "report", run=run, timeout=timeout
+            )
     except CommandError as exc:
         return _record(film, "score", "error", _exit_message(exc), started)
     except Exception as exc:  # noqa: BLE001 - a stage never raises; the failure is the record

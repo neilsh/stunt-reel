@@ -349,7 +349,10 @@ def test_score_record_carries_ssim_and_iou(tmp_path: Path) -> None:
     assert record.iou == 0.9
     ((command, _timeout),) = runner.calls
     capture = tmp_path / parity_layout.frames_path(film.slug)
-    assert command[command.index("--reference") + 1] == str(capture)
+    reference = Path(command[command.index("--reference") + 1])
+    assert reference.parent == capture.parent
+    assert reference.name.startswith("frames.read-")
+    assert not reference.exists()
     film_dir = tmp_path / parity_layout.batch_film_dir(film.slug)
     assert command[command.index("--test") + 1] == str(film_dir / "render")
     assert command[command.index("--output") + 1] == str(film_dir / "report")

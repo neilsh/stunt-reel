@@ -157,12 +157,19 @@ def reference_job(root: Path, name: str) -> Iterator[FilmJob]:
         )
 
 
-def current_job(film: BatchFilm, root: Path) -> FilmJob | None:
-    """The job for *film* against its current capture, or ``None`` when it has none yet."""
+@contextlib.contextmanager
+def current_job(film: BatchFilm, root: Path) -> Iterator[FilmJob | None]:
+    """The job for *film* against a snapshot of its current capture, or ``None`` when it has none.
+
+    The snapshot lasts as long as the block, so a concurrent ``capture-ref`` swap cannot change
+    the frames this job renders and scores (ADR 0031).
+    """
     capture = capture_store.current(root / parity_layout.frames_path(film.slug))
     if capture is None:
-        return None
-    return FilmJob(film.slug, film.slug, film.flm, capture, root)
+        yield None
+        return
+    with capture_store.snapshot(capture) as held:
+        yield FilmJob(film.slug, film.slug, film.flm, held, root)
 
 
 @dataclass(frozen=True)
