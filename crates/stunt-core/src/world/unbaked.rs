@@ -1,0 +1,546 @@
+//! Gated props kept out of the world mesh: each a node over a shared shape mesh at its
+//! placement, and the expansion back to the mesh the bake would have built.
+//!
+//! A `WORLD_GATED` node that draws its shape's mesh whole, from the shape's shared decode and
+//! not ground-snapped, need not hold its own copy of the vertices: they are the shared mesh's,
+//! moved by [`placed_position`]. Such a node stays in the world's IR with an empty window at
+//! the offsets its geometry would have had, and [`UnbakedProps`] names its mesh and placement
+//! (`docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md`).
+
+use std::collections::HashMap;
+
+use crate::contracts::{
+    NodeId, NodeKind, RankSphere, ShapeExtent, SodModelIr, SodVertex, arena_index,
+};
+
+use super::mesh::PropRun;
+
+/// Where a shape-local point `local` lies when its shape stands at `pos` on ground height
+/// `base_y`: the bake's own addition, so a replay of it is bit-identical to the baked vertex.
+///
+/// Callers must not reassociate the sum: the stores depend on this order.
+#[must_use]
+pub fn placed_position(local: [f32; 3], pos: [f32; 3], base_y: f32) -> [f32; 3] {
+    [
+        local[0] + pos[0],
+        local[1] + pos[1] + base_y,
+        local[2] + pos[2],
+    ]
+}
+
+/// A shape mesh as a gated placement draws it whole.
+///
+/// It holds the used vertices in first-use order (shape-local positions, scenery class
+/// `SCENERY_PROP`), indices into them, and the shape's rank sphere, if it has one, in shape
+/// space.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SharedMesh {
+    /// Resource ID of the shape.
+    pub shape: u16,
+    /// The vertices the mesh's triangles use, in the order they first use them.
+    pub vertices: Vec<SodVertex>,
+    /// The mesh's triangles, as indices into [`Self::vertices`].
+    pub indices: Vec<u32>,
+    /// The shape's rank sphere as `(centre, radius)`, when it is drawn in list order.
+    pub rank_sphere: Option<([f32; 3], f32)>,
+}
+
+/// One node of the world's IR whose geometry is a [`SharedMesh`] at a placement.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UnbakedNode {
+    /// The node, whose mesh window is empty and sits where the geometry would be.
+    pub node: NodeId,
+    /// Its mesh, as an index into [`UnbakedProps::meshes`].
+    pub mesh: u32,
+    /// Where the shape's origin stands, before the ground height.
+    pub pos: [f32; 3],
+    /// The ground height the bake lifts the shape by.
+    pub base_y: f32,
+    /// Where its placed rank sphere goes among the IR's `rank_spheres`, counted before any
+    /// other node's here is inserted; meaningful only when the mesh has a sphere.
+    pub rank_sphere_at: u32,
+}
+
+/// The gated props a world keeps out of its mesh, and the meshes they share.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UnbakedProps {
+    /// The shared meshes, each drawn by one or more of [`Self::nodes`].
+    pub meshes: Vec<SharedMesh>,
+    /// The nodes, in ascending node order.
+    pub nodes: Vec<UnbakedNode>,
+}
+
+/// One node's geometry as the bake would splice it into the arenas.
+struct Splice<'a> {
+    node: &'a UnbakedNode,
+    mesh: &'a SharedMesh,
+    /// The node's window offsets in the remainder.
+    vertex_at: u32,
+    index_at: u32,
+    /// The node's first vertex and index in the expanded arenas.
+    vertex_start: u32,
+    index_start: u32,
+}
+
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+impl UnbakedProps {
+    /// The vertices and indices the expanded mesh holds: `ir`'s plus every node's mesh.
+    #[must_use]
+    pub fn baked_counts(&self, ir: &SodModelIr) -> (usize, usize) {
+        self.nodes
+            .iter()
+            .filter_map(|node| self.meshes.get(node.mesh as usize))
+            .fold((ir.vertices.len(), ir.indices.len()), |(v, i), mesh| {
+                (v + mesh.vertices.len(), i + mesh.indices.len())
+            })
+    }
+
+    /// The extent of every vertex of the expanded mesh, without expanding it; `None` when it
+    /// has none.
+    #[must_use]
+    pub fn baked_extent(&self, ir: &SodModelIr) -> Option<ShapeExtent> {
+        let placed = self.nodes.iter().flat_map(|node| {
+            self.meshes
+                .get(node.mesh as usize)
+                .map_or(&[][..], |mesh| mesh.vertices.as_slice())
+                .iter()
+                .map(|v| placed_position(v.position, node.pos, node.base_y))
+        });
+        extent_of(ir.vertices.iter().map(|v| v.position).chain(placed))
+    }
+
+    /// `ir` and its `prop_runs` with every node's geometry spliced back in: the mesh and runs
+    /// the bake builds when it keeps no node out.
+    #[must_use]
+    pub fn expand(&self, ir: &SodModelIr, prop_runs: &[PropRun]) -> (SodModelIr, Vec<PropRun>) {
+        let splices = self.splices(ir);
+        // Remainder vertex `x` moves past every node spliced at or before it; so does
+        // remainder index position `x`.
+        let vertex_starts: Vec<u32> = splices.iter().map(|s| s.vertex_at).collect();
+        let index_starts: Vec<u32> = splices.iter().map(|s| s.index_at).collect();
+        let vertex_added = running_totals(&splices, |s| s.mesh.vertices.len());
+        let index_added = running_totals(&splices, |s| s.mesh.indices.len());
+        let shift = |starts: &[u32], added: &[u32], x: u32| {
+            x + added
+                .get(starts.partition_point(|&at| at <= x))
+                .copied()
+                .unwrap_or(0)
+        };
+        let shift_vertex = |x: u32| shift(&vertex_starts, &vertex_added, x);
+        let shift_index = |x: u32| shift(&index_starts, &index_added, x);
+
+        let mut out = ir.clone();
+        let (vertex_total, index_total) = self.baked_counts(ir);
+        out.vertices = Vec::with_capacity(vertex_total);
+        out.indices = Vec::with_capacity(index_total);
+        out.rank_spheres = Vec::new();
+        let (mut vertex_cursor, mut index_cursor) = (0usize, 0usize);
+        for s in &splices {
+            let (vertex_at, index_at) = (s.vertex_at as usize, s.index_at as usize);
+            out.vertices
+                .extend_from_slice(ir.vertices.get(vertex_cursor..vertex_at).unwrap_or(&[]));
+            out.indices.extend(
+                ir.indices
+                    .get(index_cursor..index_at)
+                    .unwrap_or(&[])
+                    .iter()
+                    .map(|&i| shift_vertex(i)),
+            );
+            (vertex_cursor, index_cursor) = (vertex_at, index_at);
+            out.vertices
+                .extend(s.mesh.vertices.iter().map(|v| SodVertex {
+                    position: placed_position(v.position, s.node.pos, s.node.base_y),
+                    ..*v
+                }));
+            out.indices
+                .extend(s.mesh.indices.iter().map(|&i| i + s.vertex_start));
+        }
+        out.vertices
+            .extend_from_slice(ir.vertices.get(vertex_cursor..).unwrap_or(&[]));
+        out.indices.extend(
+            ir.indices
+                .get(index_cursor..)
+                .unwrap_or(&[])
+                .iter()
+                .map(|&i| shift_vertex(i)),
+        );
+
+        let by_node: HashMap<u32, usize> = (0..)
+            .zip(&splices)
+            .map(|(k, s)| (s.node.node.0, k))
+            .collect();
+        for node in &mut out.nodes {
+            let NodeKind::Mesh {
+                vertex_offset,
+                vertex_count,
+                index_offset,
+                index_count,
+                ..
+            } = &mut node.kind
+            else {
+                continue;
+            };
+            if let Some(s) = by_node.get(&node.id.0).and_then(|&k| splices.get(k)) {
+                *vertex_offset = s.vertex_start;
+                *vertex_count = arena_index(s.mesh.vertices.len());
+                *index_offset = s.index_start;
+                *index_count = arena_index(s.mesh.indices.len());
+            } else {
+                *vertex_offset = shift_vertex(*vertex_offset);
+                *index_offset = shift_index(*index_offset);
+            }
+        }
+
+        let placed_sphere = |s: &Splice<'_>| {
+            s.mesh.rank_sphere.map(|(centre, radius)| {
+                let start = s.vertex_start;
+                (
+                    s.node.rank_sphere_at,
+                    RankSphere {
+                        vertices: start..start + arena_index(s.mesh.vertices.len()),
+                        centre: placed_position(centre, s.node.pos, s.node.base_y),
+                        radius,
+                    },
+                )
+            })
+        };
+        let mut placed_spheres = splices.iter().filter_map(placed_sphere).peekable();
+        for (at, sphere) in (0..).zip(&ir.rank_spheres) {
+            while let Some((_, placed)) = placed_spheres.next_if(|(want, _)| *want <= at) {
+                out.rank_spheres.push(placed);
+            }
+            let start = shift_vertex(sphere.vertices.start);
+            out.rank_spheres.push(RankSphere {
+                vertices: start..start + arena_index(sphere.vertices.len()),
+                ..sphere.clone()
+            });
+        }
+        out.rank_spheres
+            .extend(placed_spheres.map(|(_, placed)| placed));
+
+        (out, expand_runs(prop_runs, &splices, shift_vertex))
+    }
+
+    /// Each node with the window it has in `ir` and the one it gets once expanded, in arena
+    /// order (node order breaks ties, which is the bake's push order).
+    fn splices<'a>(&'a self, ir: &SodModelIr) -> Vec<Splice<'a>> {
+        let mut splices: Vec<Splice<'a>> = self
+            .nodes
+            .iter()
+            .filter_map(|node| {
+                let mesh = self.meshes.get(node.mesh as usize)?;
+                let NodeKind::Mesh {
+                    vertex_offset,
+                    index_offset,
+                    ..
+                } = ir.nodes.get(node.node.0 as usize)?.kind
+                else {
+                    return None;
+                };
+                Some(Splice {
+                    node,
+                    mesh,
+                    vertex_at: vertex_offset,
+                    index_at: index_offset,
+                    vertex_start: 0,
+                    index_start: 0,
+                })
+            })
+            .collect();
+        splices.sort_by_key(|s| (s.vertex_at, s.index_at, s.node.node.0));
+        let (mut vertices, mut indices) = (0, 0);
+        for s in &mut splices {
+            s.vertex_start = s.vertex_at + vertices;
+            s.index_start = s.index_at + indices;
+            vertices += arena_index(s.mesh.vertices.len());
+            indices += arena_index(s.mesh.indices.len());
+        }
+        splices
+    }
+}
+
+/// `0`, then the sum of `len` over the first one, two, … of `splices`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn running_totals(splices: &[Splice<'_>], len: impl Fn(&Splice<'_>) -> usize) -> Vec<u32> {
+    let mut totals = vec![0];
+    let mut total = 0;
+    for s in splices {
+        total += arena_index(len(s));
+        totals.push(total);
+    }
+    totals
+}
+
+/// The bake's prop runs: `runs` cut where a node was spliced in, moved by `shift_vertex`, and
+/// one run per node over its spliced vertices, adjacent runs of one shape merged.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn expand_runs(
+    runs: &[PropRun],
+    splices: &[Splice<'_>],
+    shift_vertex: impl Fn(u32) -> u32,
+) -> Vec<PropRun> {
+    let mut pieces: Vec<PropRun> = Vec::new();
+    for run in runs {
+        let mut first = run.first;
+        let cuts = splices
+            .iter()
+            .map(|s| s.vertex_at)
+            .filter(|&at| run.first < at && at < run.end);
+        for end in cuts.chain([run.end]) {
+            if end > first {
+                let start = shift_vertex(first);
+                pieces.push(PropRun {
+                    first: start,
+                    end: start + (end - first),
+                    shape: run.shape,
+                });
+            }
+            first = end;
+        }
+    }
+    pieces.extend(splices.iter().map(|s| PropRun {
+        first: s.vertex_start,
+        end: s.vertex_start + arena_index(s.mesh.vertices.len()),
+        shape: s.mesh.shape,
+    }));
+    pieces.sort_by_key(|run| run.first);
+    let mut merged: Vec<PropRun> = Vec::with_capacity(pieces.len());
+    for run in pieces {
+        super::mesh::record_prop_run(&mut merged, run.first, run.end, run.shape);
+    }
+    merged
+}
+
+/// The extent of `positions` as [`SodModelIr::extent`] folds its vertices.
+fn extent_of(positions: impl Iterator<Item = [f32; 3]>) -> Option<ShapeExtent> {
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    let mut radius = 0.0f32;
+    let mut any = false;
+    for position in positions {
+        any = true;
+        for ((lo, hi), p) in min.iter_mut().zip(&mut max).zip(position) {
+            *lo = lo.min(p);
+            *hi = hi.max(p);
+        }
+        let [x, y, z] = position;
+        radius = radius.max((x * x + y * y + z * z).sqrt());
+    }
+    any.then_some(ShapeExtent { min, max, radius })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::super::mesh::{Bake, PropModels, build_world_ir_with};
+    use super::super::placed::MeshSpans;
+    use super::super::scenery::{LodGate, Placement};
+    use super::super::terrain::TerrainSurface;
+    use super::super::test_support::{sloped_terrain, square_prop};
+    use super::*;
+    use crate::contracts::{VERTEX_FLAG_LINE, VisibilityCondition};
+
+    /// The ground height of the fixture world: with [`ODD_Y`] it rounds differently when the
+    /// sum is reassociated.
+    const BASE_Y: f32 = 0.1;
+    /// A placement height at which a 3 m peak lands one ulp apart under the two groupings.
+    const ODD_Y: f32 = 5.1;
+
+    /// `prop`'s one mesh node marked as a coplanar decal.
+    fn decal_prop(mut prop: SodModelIr) -> SodModelIr {
+        for node in &mut prop.nodes {
+            if let NodeKind::Mesh { is_decal, .. } = &mut node.kind {
+                *is_decal = true;
+            }
+        }
+        prop
+    }
+
+    /// A two-mesh shape: a standing triangle, then a flat square at local height 0.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "a handful of fixture indices"
+    )]
+    fn tower_on_a_tile() -> SodModelIr {
+        let mut ir = square_prop(None);
+        let start = arena_index(ir.vertices.len());
+        let mut peak = ir.vertices[0];
+        for (k, position) in [[-1.0, 0.5, 0.0], [1.0, 0.5, 0.0], [0.0, 6.0, 0.0]]
+            .into_iter()
+            .enumerate()
+        {
+            peak.position = position;
+            peak.list_rank = arena_index(k);
+            ir.vertices.push(peak);
+        }
+        let index_offset = arena_index(ir.indices.len());
+        ir.indices.extend([start, start + 1, start + 2]);
+        ir.allocate_node(
+            "TOWER",
+            None,
+            super::super::mesh::IDENTITY_MATRIX,
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: start,
+                vertex_count: 3,
+                index_offset,
+                index_count: 3,
+                is_decal: false,
+            },
+        );
+        // The tower first, as the bake walks the shape's nodes.
+        ir.nodes.swap(0, 1);
+        for (k, node) in (0..).zip(&mut ir.nodes) {
+            node.id = NodeId(k);
+        }
+        ir.root_nodes = vec![NodeId(0), NodeId(1)];
+        ir
+    }
+
+    /// Builds the fixture world both ways.
+    fn fixture(bake: Bake) -> (SodModelIr, Vec<PropRun>, Vec<MeshSpans>, UnbakedProps) {
+        let mut ranked = square_prop(Some(4.0));
+        for (rank, v) in (1..).zip(&mut ranked.vertices) {
+            v.list_rank = rank;
+        }
+        ranked.rank_spheres.push(RankSphere {
+            vertices: 0..5,
+            centre: [0.0, 2.0, 0.0],
+            radius: 3.0,
+        });
+        let mut lines = square_prop(Some(2.0));
+        for v in &mut lines.vertices {
+            v.flags = VERTEX_FLAG_LINE;
+        }
+        let shapes = HashMap::from([
+            (0x10, square_prop(Some(3.0))),
+            (0x11, ranked),
+            (0x12, lines),
+            (0x13, decal_prop(square_prop(Some(3.0)))),
+            (0x14, tower_on_a_tile()),
+            (0x15, square_prop(Some(3.0))),
+            (0x16, square_prop(None)),
+        ]);
+        let gate = LodGate {
+            raw: [-250, -5, 0],
+            ext: 10,
+            splitdist: 105,
+            near: true,
+        };
+        let chains = [Vec::new(), vec![gate]];
+        let lod = |shape, position| Placement::bare(shape, position, 1);
+        let reach = |shape, position| Placement {
+            reach: Some(3),
+            ..Placement::bare(shape, position, 0)
+        };
+        let instances = [
+            // Two placements of one shape back to back, then the same shape on the ground,
+            // whose flat triangles stay baked as ground nodes.
+            lod(0x10, [200.0, 5.0, 0.0]),
+            lod(0x10, [220.0, 5.0, 0.0]),
+            reach(0x10, [240.0, 0.0, 0.0]),
+            // Un-baked between two baked runs of its shape, which the remainder merges.
+            lod(0x10, [250.0, 5.0, 0.0]),
+            reach(0x10, [270.0, 0.0, 0.0]),
+            // Ranked: drawn whole, then on the ground with its sphere baked after it.
+            reach(0x11, [260.0, 5.0, 0.0]),
+            reach(0x11, [280.0, 0.0, 0.0]),
+            Placement::bare(0x11, [300.0, 5.0, 0.0], 0),
+            Placement::bare(0x10, [200.0, 5.0, 30.0], 0),
+            lod(0x12, [320.0, 5.0, 0.0]),
+            lod(0x13, [340.0, 5.0, 0.0]),
+            // Its tower un-bakes, its tile stays baked in a run of the same shape.
+            lod(0x14, [360.0, 0.0, 0.0]),
+            // Decoded at its placement (`OP_TAP`).
+            lod(0x15, [380.0, 5.0, 0.0]),
+            // Snapped to the sloped terrain.
+            lod(0x16, [60.0, 10.604, 20.0]),
+            lod(0x10, [400.0, ODD_Y, 0.0]),
+        ];
+        let own = HashMap::from([(12, Some(square_prop(Some(3.0))))]);
+        let models = PropModels {
+            shapes: &shapes,
+            own,
+            chains: &chains,
+        };
+        let (pts, areas) = sloped_terrain();
+        let surface = TerrainSurface::new(&pts, &areas, BASE_Y);
+        build_world_ir_with(
+            &pts,
+            &areas,
+            &surface,
+            &instances,
+            &models,
+            BASE_Y,
+            &[],
+            bake,
+        )
+    }
+
+    /// Expanding the props a shared build keeps out gives back the baked build exactly: its
+    /// IR, prop runs, extent and placement spans.
+    #[test]
+    fn expanding_the_unbaked_props_gives_the_baked_world() {
+        let (peak, pos) = (3.0f32, ODD_Y);
+        assert_ne!(
+            peak + pos + BASE_Y,
+            peak + (pos + BASE_Y),
+            "the fixture must tell the two groupings apart"
+        );
+        let (baked, baked_runs, baked_spans, none) = fixture(Bake::All);
+        assert_eq!(none, UnbakedProps::default());
+        let (rest, rest_runs, rest_spans, unbaked) = fixture(Bake::Shared);
+
+        // Three of shape 0x10 (and the odd one), the whole ranked one, the lines, the decal
+        // and the tower: on five shared meshes.
+        assert_eq!(unbaked.nodes.len(), 8, "{:?}", unbaked.nodes);
+        assert_eq!(unbaked.meshes.len(), 5);
+        let decals = unbaked.nodes.iter().filter(|n| {
+            matches!(
+                rest.nodes[n.node.0 as usize].kind,
+                NodeKind::Mesh { is_decal: true, .. }
+            )
+        });
+        assert_eq!(decals.count(), 1);
+        assert!(rest.vertices.len() < baked.vertices.len());
+
+        let (expanded, runs) = unbaked.expand(&rest, &rest_runs);
+        assert_eq!(expanded, baked);
+        assert_eq!(runs, baked_runs);
+        assert_eq!(rest_spans, baked_spans);
+        assert_eq!(
+            unbaked.baked_counts(&rest),
+            (baked.vertices.len(), baked.indices.len())
+        );
+        assert_eq!(unbaked.baked_extent(&rest), baked.extent());
+        for name in ["WORLD_BASE", "WORLD_DECAL"] {
+            let kind = |ir: &SodModelIr| {
+                ir.nodes
+                    .iter()
+                    .find(|n| n.name == name)
+                    .map(|n| n.kind.clone())
+            };
+            assert_eq!(kind(&rest), kind(&baked), "{name}");
+        }
+    }
+
+    /// A world with nothing kept out expands to itself.
+    #[test]
+    fn expanding_no_props_changes_nothing() {
+        let (baked, runs, ..) = fixture(Bake::All);
+        assert_eq!(
+            UnbakedProps::default().expand(&baked, &runs),
+            (baked.clone(), runs)
+        );
+    }
+}

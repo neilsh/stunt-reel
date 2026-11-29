@@ -503,6 +503,7 @@ fn world_is_drawn_when_present() {
             vertex.scenery_class = SCENERY_TERRAIN;
         }
         let world = World {
+            unbaked: stunt_core::world::UnbakedProps::default(),
             ir,
             terrain_patches: 0,
             props_placed: 0,
@@ -555,6 +556,7 @@ fn upload_times_charge_the_world_only_when_there_is_one() {
 /// A world holding `ir` alone.
 pub(crate) fn world_of(ir: SodModelIr) -> World {
     World {
+        unbaked: stunt_core::world::UnbakedProps::default(),
         ir,
         terrain_patches: 0,
         props_placed: 0,

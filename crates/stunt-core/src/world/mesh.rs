@@ -16,6 +16,7 @@ use super::terrain::{
     Patches, TerrainSurface, ground_decal_vertices, lies_on_ground_plane, prop_overlay_vertices,
     push_terrain, terrain_overlays,
 };
+use super::unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
 
 /// Column-major identity `local_matrix` for every world node (the world is drawn untransformed).
 pub(super) const IDENTITY_MATRIX: [f32; 16] = [
@@ -85,7 +86,7 @@ pub struct PropRun {
 /// Appends vertices `first..end` of shape `shape` to `runs`, which are in vertex order,
 /// extending the last run when it ends at `first` with the same shape; an empty range adds
 /// nothing.
-fn record_prop_run(runs: &mut Vec<PropRun>, first: u32, end: u32, shape: u16) {
+pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, first: u32, end: u32, shape: u16) {
     if end <= first {
         return;
     }
@@ -95,18 +96,19 @@ fn record_prop_run(runs: &mut Vec<PropRun>, first: u32, end: u32, shape: u16) {
     }
 }
 
-/// Builds the consolidated static world scenery and terrain intermediate representation.
-///
-/// The root `WORLD_BASE` holds raised terrain and props; under it come the [`GROUND_NODE`]
-/// nodes of the ocean and the flat terrain, the props' coplanar decals in `WORLD_DECAL`
-/// (`[I5]`), then each prop's own flat-ground and gated nodes in placement order. Every
-/// vertex is tagged with its scenery class, and the runs of prop vertices come back with the
-/// shape of each, in vertex order ([`PropRun`]), then where it put each of `instances`
-/// ([`MeshSpans`], in their order).
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX; the decal counts are growth since the base counts"
-)]
+/// Whether [`build_world_ir_with`] bakes every prop into the mesh or keeps out those a
+/// shared mesh can stand for ([`UnbakedProps`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Bake {
+    /// Every placement's geometry goes into the mesh.
+    All,
+    /// A `WORLD_GATED` node drawing its shape's mesh whole, from the shared decode and not
+    /// ground-snapped, gets an empty window and an [`UnbakedNode`] instead.
+    Shared,
+}
+
+/// [`build_world_ir_with`] baking every prop.
+#[cfg(test)]
 pub(super) fn build_world_ir(
     anchors: &[AnchorPoint],
     map_areas: &[MapArea],
@@ -116,6 +118,45 @@ pub(super) fn build_world_ir(
     base_y: f32,
     gates: &[Option<VisibilityCondition>],
 ) -> (SodModelIr, Vec<PropRun>, Vec<MeshSpans>) {
+    let (ir, runs, spans, _) = build_world_ir_with(
+        anchors,
+        map_areas,
+        surface,
+        instances,
+        ir_models,
+        base_y,
+        gates,
+        Bake::All,
+    );
+    (ir, runs, spans)
+}
+
+/// Builds the consolidated static world scenery and terrain intermediate representation.
+///
+/// The root `WORLD_BASE` holds raised terrain and props; under it come the [`GROUND_NODE`]
+/// nodes of the ocean and the flat terrain, the props' coplanar decals in `WORLD_DECAL`
+/// (`[I5]`), then each prop's own flat-ground and gated nodes in placement order. Every
+/// vertex is tagged with its scenery class, and the runs of prop vertices come back with the
+/// shape of each, in vertex order ([`PropRun`]), then where it put each of `instances`
+/// ([`MeshSpans`], in their order), and under [`Bake::Shared`] the props it kept out.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX; the decal counts are growth since the base counts"
+)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the world build's inputs; `build_world_ir` is the short form"
+)]
+pub(super) fn build_world_ir_with(
+    anchors: &[AnchorPoint],
+    map_areas: &[MapArea],
+    surface: &TerrainSurface,
+    instances: &[Placement],
+    ir_models: &PropModels<'_>,
+    base_y: f32,
+    gates: &[Option<VisibilityCondition>],
+    bake: Bake,
+) -> (SodModelIr, Vec<PropRun>, Vec<MeshSpans>, UnbakedProps) {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let mut prop_runs = Vec::new();
     let overlays = terrain_overlays(anchors, map_areas);
@@ -233,6 +274,7 @@ pub(super) fn build_world_ir(
             },
         );
     }
+    let mut sharing = (bake == Bake::Shared).then(Sharing::default);
     let node_runs = push_gated_props(
         &mut ir,
         &mut prop_runs,
@@ -241,6 +283,7 @@ pub(super) fn build_world_ir(
         &grounded,
         ir_models,
         base_y,
+        sharing.as_mut(),
     );
     let spans = base_runs
         .into_iter()
@@ -248,7 +291,69 @@ pub(super) fn build_world_ir(
         .zip(node_runs)
         .map(|((base, decal), nodes)| MeshSpans { base, decal, nodes })
         .collect();
-    (ir, prop_runs, spans)
+    (ir, prop_runs, spans, sharing.map_or_default(|s| s.props))
+}
+
+/// The props a [`Bake::Shared`] build keeps out, and its shared meshes by shape and mesh.
+#[derive(Default)]
+struct Sharing {
+    props: UnbakedProps,
+    /// [`UnbakedProps::meshes`] by shape and the mesh's ordinal among the shape's meshes.
+    by_mesh: HashMap<(u16, usize), u32>,
+}
+
+impl Sharing {
+    /// The shared mesh standing for `mesh`, ordinal `ordinal` of shape `placed.shape`, when the
+    /// placement draws every triangle of it off the ground plane, else `None`.
+    fn share(&mut self, mesh: &ShapeMesh<'_>, ordinal: usize, placed: Placed<'_>) -> Option<u32> {
+        let mut triangles = mesh.indices.as_chunks::<3>().0.iter().peekable();
+        triangles.peek()?;
+        let whole = triangles.all(|tri| {
+            prop_triangle(mesh, placed, tri).is_some_and(|corners| !lies_flat(&corners, placed))
+        });
+        if !whole {
+            return None;
+        }
+        let meshes = &mut self.props.meshes;
+        let index = *self
+            .by_mesh
+            .entry((placed.shape, ordinal))
+            .or_insert_with(|| {
+                meshes.push(shared_mesh(mesh, placed));
+                arena_index(meshes.len().saturating_sub(1))
+            });
+        Some(index)
+    }
+}
+
+/// `mesh` with its vertices in first-use order at their shape-local positions, as
+/// [`push_prop_mesh`] appends the triangles of a placement that keeps them all.
+fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
+    let mut shared = SharedMesh {
+        shape: placed.shape,
+        rank_sphere: placed.rank_sphere.map(|s| (s.centre, s.radius)),
+        ..SharedMesh::default()
+    };
+    let mut remap: Vec<Option<u32>> = vec![None; mesh.vertices.len()];
+    for tri in mesh.indices.as_chunks::<3>().0 {
+        let Some(corners) = prop_triangle(mesh, placed, tri) else {
+            continue;
+        };
+        for (local, v, _) in corners {
+            let Some(slot) = remap.get_mut(local) else {
+                continue;
+            };
+            let index = *slot.get_or_insert_with(|| {
+                shared.vertices.push(SodVertex {
+                    scenery_class: SCENERY_PROP,
+                    ..*v
+                });
+                arena_index(shared.vertices.len().saturating_sub(1))
+            });
+            shared.indices.push(index);
+        }
+    }
+    shared
 }
 
 /// Appends the geometry `push` adds as a mesh node named `name` under `parent`, or nothing
@@ -381,11 +486,16 @@ fn push_props(
 /// against the eye like an actor's. A placement behind `SP_1NODE` gates hangs every node
 /// under the groups [`lod_parent`] makes for its chain, and one the distance cut may drop
 /// (`Placement::reach`) under a group of its own below them with a
-/// [`VisibilityCondition::ScaleReach`] at its position; either counts as gated. Returns the
-/// run of nodes each placement adds, in their order.
+/// [`VisibilityCondition::ScaleReach`] at its position; either counts as gated. With
+/// `sharing`, a gated node its shape's shared mesh can stand for is kept out of the mesh
+/// ([`Sharing::share`]). Returns the run of nodes each placement adds, in their order.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the gated half of `build_world_ir_with`, which hands it its own inputs"
 )]
 fn push_gated_props(
     ir: &mut SodModelIr,
@@ -395,6 +505,7 @@ fn push_gated_props(
     grounded: &[Option<Vec<[f32; 3]>>],
     ir_models: &PropModels<'_>,
     base_y: f32,
+    mut sharing: Option<&mut Sharing>,
 ) -> Vec<ArenaSpan> {
     let mut runs_of = vec![ArenaSpan::default(); instances.len()];
     let root = parent;
@@ -438,7 +549,8 @@ fn push_gated_props(
             rank_sphere: model.rank_spheres.first(),
         };
         let first_node = arena_index(ir.nodes.len());
-        for mesh in model.meshes() {
+        let shared_decode = !ir_models.own.contains_key(&index) && ground.is_none();
+        for (ordinal, mesh) in model.meshes().enumerate() {
             if mesh.indices.is_empty() {
                 continue;
             }
@@ -489,6 +601,32 @@ fn push_gated_props(
                 continue;
             }
             let is_decal = ground.is_some() || mesh.is_decal();
+            if shared_decode
+                && let Some(sharing) = sharing.as_deref_mut()
+                && let Some(shared) = sharing.share(&mesh, ordinal, placed)
+            {
+                let node = ir.allocate_node(
+                    "WORLD_GATED",
+                    Some(parent),
+                    IDENTITY_MATRIX,
+                    visibility,
+                    NodeKind::Mesh {
+                        vertex_offset: arena_index(ir.vertices.len()),
+                        vertex_count: 0,
+                        index_offset: arena_index(ir.indices.len()),
+                        index_count: 0,
+                        is_decal,
+                    },
+                );
+                sharing.props.nodes.push(UnbakedNode {
+                    node,
+                    mesh: shared,
+                    pos,
+                    base_y,
+                    rank_sphere_at: arena_index(ir.rank_spheres.len()),
+                });
+                continue;
+            }
             push_mesh_node(ir, "WORLD_GATED", parent, visibility, is_decal, |ir| {
                 push_prop_mesh(ir, prop_runs, &mesh, placed, false);
             });
@@ -563,12 +701,28 @@ impl Placed<'_> {
         self.ground
             .and_then(|snapped| snapped.get(index))
             .copied()
-            .unwrap_or([
-                v.position[0] + self.pos[0],
-                v.position[1] + self.pos[1] + self.base_y,
-                v.position[2] + self.pos[2],
-            ])
+            .unwrap_or_else(|| placed_position(v.position, self.pos, self.base_y))
     }
+}
+
+/// Triangle `tri` of `mesh` at its placement: each corner's vertex number in the mesh, its
+/// vertex and its world position; `None` when a corner lies outside the mesh.
+fn prop_triangle<'a>(
+    mesh: &ShapeMesh<'a>,
+    placed: Placed<'_>,
+    tri: &[u32; 3],
+) -> Option<[(usize, &'a SodVertex, [f32; 3]); 3]> {
+    let [a, b, c] = tri.map(|index| {
+        let local = index.checked_sub(mesh.vertex_offset)? as usize;
+        let v = mesh.vertices.get(local)?;
+        Some((local, v, placed.position(v, index as usize)))
+    });
+    Some([a?, b?, c?])
+}
+
+/// Whether a placed triangle lies on the ground plane ([`lies_on_ground_plane`]).
+fn lies_flat(corners: &[(usize, &SodVertex, [f32; 3]); 3], placed: Placed<'_>) -> bool {
+    lies_on_ground_plane(corners.iter().map(|&(_, _, p)| p[1] - placed.base_y))
 }
 
 /// Appends the triangles of one prop mesh at its placement that lie on the ground plane
@@ -594,20 +748,13 @@ fn push_prop_mesh(
     let mut runs: Vec<(bool, Range<u32>)> = Vec::new();
     let mut remap: Vec<Option<u32>> = vec![None; mesh.vertices.len()];
     for tri in mesh.indices.as_chunks::<3>().0 {
-        let corners = tri.map(|index| {
-            let local = index.checked_sub(mesh.vertex_offset)? as usize;
-            let v = mesh.vertices.get(local)?;
-            Some((local, v, placed.position(v, index as usize)))
-        });
-        let [Some(a), Some(b), Some(c)] = corners else {
+        let Some(corners) = prop_triangle(mesh, placed, tri) else {
             continue;
         };
-        let corners = [a, b, c];
-        let flat = lies_on_ground_plane(corners.iter().map(|&(_, _, p)| p[1] - placed.base_y));
-        if flat != on_ground {
+        if lies_flat(&corners, placed) != on_ground {
             continue;
         }
-        let is_line = a.1.flags & VERTEX_FLAG_LINE != 0;
+        let is_line = corners[0].1.flags & VERTEX_FLAG_LINE != 0;
         let start = arena_index(ir.indices.len());
         if runs.last().is_none_or(|&(line, _)| line != is_line) {
             runs.push((is_line, start..start));
@@ -642,14 +789,9 @@ fn push_prop_mesh(
     if let Some(sphere) = placed.rank_sphere
         && end_vertex > first_vertex
     {
-        let c = sphere.centre;
         ir.rank_spheres.push(RankSphere {
             vertices: first_vertex..end_vertex,
-            centre: [
-                c[0] + placed.pos[0],
-                c[1] + placed.pos[1] + placed.base_y,
-                c[2] + placed.pos[2],
-            ],
+            centre: placed_position(sphere.centre, placed.pos, placed.base_y),
             radius: sphere.radius,
         });
     }

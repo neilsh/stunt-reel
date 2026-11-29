@@ -366,6 +366,7 @@ fn view_facing_props_share_one_turning_track() {
     let ir = model("synthetic_minimal.sod");
     let shapes: HashMap<u16, SodModelIr> = [(1, ir)].into_iter().collect();
     let world = World {
+        unbaked: stunt_core::world::UnbakedProps::default(),
         ir: SodModelIr::new("EMPTY"),
         terrain_patches: 0,
         props_placed: 2,

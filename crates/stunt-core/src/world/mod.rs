@@ -30,6 +30,7 @@ mod scenery;
 mod slot_order;
 mod tap_props;
 mod terrain;
+mod unbaked;
 
 pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world};
 pub use mesh::{GROUND_NODE, PropRun};
@@ -41,6 +42,7 @@ pub use scenery::{
 pub use slot_order::SlotEntry;
 pub use tap_props::{TapFailure, TapFailureReason};
 pub use terrain::{GroundPlane, TerrainSurface};
+pub use unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
 
 #[cfg(test)]
 mod test_support;

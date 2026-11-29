@@ -9,13 +9,14 @@ use crate::sod::{ShadeLight, faces_view};
 
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
-use super::mesh::{PropModels, PropRun, build_world_ir, lod_condition};
+use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
 use super::placed::PlacementRecords;
 use super::scenery::{
     LodGate, Placement, ScnStop, place_props, reaches_a_pixel, scale_reach_may_drop,
 };
 use super::tap_props::{TapFailure, anchored_models};
 use super::terrain::{GroundPlane, TerrainSurface};
+use super::unbaked::UnbakedProps;
 
 /// Byte inputs for [`build_world`]; the caller supplies whatever it found on disk.
 #[derive(Clone, Copy, Debug)]
@@ -63,7 +64,7 @@ pub struct World {
     /// Placements the world holds: distinct `(shape, position)` pairs that are not sub-pixel,
     /// [`Self::view_facing`] included.
     pub props_placed: usize,
-    /// Extent of every vertex in [`Self::ir`] as built.
+    /// Extent of every vertex of the mesh as baked ([`Self::baked`]).
     pub bounds: ShapeExtent,
     /// Why the `SCENERY.scn` walk ended before it reached the end of the tree, if it did.
     /// `None` for a tree that was walked in full or when no scenery was supplied; a stop
@@ -88,6 +89,9 @@ pub struct World {
     /// A record of each placement the scenery walk and dedup leave, culled ones included,
     /// in walk order: its node and partition path in the tree and its shape's collision lists.
     pub placements: PlacementRecords,
+    /// The gated props [`Self::ir`] keeps out as empty nodes over shared meshes; emptied with
+    /// the mesh by [`crate::scene::FilmScene::release_world_mesh`].
+    pub unbaked: UnbakedProps,
 }
 
 /// A prop drawn turned with the camera's heading rather than baked into the world mesh.
@@ -133,6 +137,13 @@ impl World {
         self.terrain
             .plane_near(x, z, y)
             .unwrap_or(GroundPlane::LEVEL_ZERO)
+    }
+
+    /// [`Self::ir`] and [`Self::prop_runs`] with [`Self::unbaked`] spliced back in: the mesh
+    /// as the bake builds it with every prop's geometry in it.
+    #[must_use]
+    pub fn baked(&self) -> (SodModelIr, Vec<PropRun>) {
+        self.unbaked.expand(&self.ir, &self.prop_runs)
     }
 }
 
@@ -234,8 +245,16 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
     let terrain = TerrainSurface::new(pts, &map_areas, base_y);
     let groups = ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
-    let (ir, prop_runs, spans) =
-        build_world_ir(pts, &map_areas, &terrain, &fixed, &models, base_y, &gates);
+    let (ir, prop_runs, spans, unbaked) = build_world_ir_with(
+        pts,
+        &map_areas,
+        &terrain,
+        &fixed,
+        &models,
+        base_y,
+        &gates,
+        Bake::All,
+    );
     // The mesh holds the drawn props that do not face the view, in walk order.
     let mut spans = spans.into_iter();
     let mesh: Vec<_> = placements
@@ -256,7 +275,7 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
         &mesh,
     );
     // `build_world_ir` always emits the ocean quad, so the extent exists.
-    let bounds = ir.extent()?;
+    let bounds = unbaked.baked_extent(&ir)?;
     Some(World {
         ir,
         terrain_patches: map_areas.len(),
@@ -269,6 +288,7 @@ pub fn build_world(inputs: &WorldInputs<'_>, shapes: &HashMap<u16, SodModelIr>) 
         gate_nodes,
         prop_runs,
         placements: records,
+        unbaked,
     })
 }
 
