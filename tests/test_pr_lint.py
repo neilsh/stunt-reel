@@ -163,24 +163,26 @@ def test_a_users_path_in_the_body_fails() -> None:
     [
         "See https://example.com/C:/Users/neil.",
         "A file: URL, file:///C:/Users/neil.",
-        "A footer, Co-Authored-By: Neil <neil@example.com>.",
+        "A file: URL, file:/C:/Users/neil.",
+        "An ssh: URL, ssh://host:/x.",
+        "A footer, Co-Authored-By: Neil <https://example.com/C:/Users/neil>.",
     ],
 )
 def test_a_url_or_a_footer_is_not_a_local_path(body: str) -> None:
     assert pr_lint.local_path_failures(body) == []
 
 
-def test_a_path_inside_an_inline_code_span_is_not_a_local_path() -> None:
-    assert pr_lint.local_path_failures("Run `C:\\Users\\neil\\proj` now.") == []
-    assert pr_lint.local_path_failures("See `/Users/neil/proj`.") == []
-    assert pr_lint.local_path_failures("Use ``C:\\Users\\neil\\proj``.") == []
+def test_a_path_inside_an_inline_code_span_still_fails() -> None:
+    assert len(pr_lint.local_path_failures("Run `C:\\Users\\neil\\proj` now.")) == 1
+    assert len(pr_lint.local_path_failures("See `/Users/neil/proj`.")) == 1
+    assert len(pr_lint.local_path_failures("Use ``C:\\Users\\neil\\proj``.")) == 1
 
 
-def test_a_path_inside_a_fenced_block_is_not_a_local_path() -> None:
+def test_a_path_inside_a_fenced_block_still_fails() -> None:
     body = (
         "Example:\n\n```powershell\ncd C:\\Users\\neil\\proj\nls /Users/neil/proj\n```\n\nDone.\n"
     )
-    assert pr_lint.local_path_failures(body) == []
+    assert len(pr_lint.local_path_failures(body)) == 2
 
 
 def test_a_path_after_a_fenced_block_is_still_a_local_path() -> None:
@@ -188,6 +190,35 @@ def test_a_path_after_a_fenced_block_is_still_a_local_path() -> None:
     found = pr_lint.local_path_failures(body)
     assert len(found) == 1
     assert "C:\\Users\\neil\\proj" in found[0]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "See **C:\\x\\y**.",
+        "See <C:\\x\\y>.",
+        "The path:C:\\x.",
+        "Set p=C:\\x\\y.",
+        "Open \\\\server\\Users\\neil.",
+    ],
+)
+def test_a_path_after_a_non_word_character_fails(body: str) -> None:
+    assert len(pr_lint.local_path_failures(body)) == 1
+
+
+def test_two_paths_on_a_line_are_both_named() -> None:
+    found = pr_lint.local_path_failures("paths:C:\\x, D:\\y")
+    assert len(found) == 2
+
+
+def test_the_reported_path_strips_trailing_punctuation() -> None:
+    found = pr_lint.local_path_failures("See C:\\x\\y.")
+    assert len(found) == 1
+    assert found[0].endswith("C:\\x\\y")
+
+
+def test_a_crlf_body_is_read() -> None:
+    assert len(pr_lint.local_path_failures("A line.\r\nSee C:\\x\\y.\r\n")) == 1
 
 
 # --- route ---
@@ -204,9 +235,54 @@ def test_a_correct_route_line_passes() -> None:
     assert pr_lint.route_failures(_body("Adds the task.")) == []
 
 
+def test_a_route_line_with_an_escalation_passes() -> None:
+    line = "Route: built by dsh · model-tier:heavy · escalated: from Haiku · refactor: small"
+    assert pr_lint.route_failures(line + "\n") == []
+
+
+def test_a_route_line_with_no_tier_passes() -> None:
+    line = "Route: built by dsh · no tier · escalated: no · refactor: none"
+    assert pr_lint.route_failures(line + "\n") == []
+
+
 def test_a_prose_variant_route_line_fails() -> None:
     variant = "Route: built by dsh; no escalation; refactor none"
     found = pr_lint.route_failures(variant + "\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Route: built by dsh · model-tier:medium · escalated: maybe · refactor: none",
+        "Route: built by dsh · model-tier:medium · escalated: no · refactor: banana",
+        "Route: built by dsh · model-tier:banana · escalated: no · refactor: none",
+        "Route: built by dsh · model-tier:medium · escalated: no · refactor: none junk",
+    ],
+)
+def test_a_route_line_with_a_value_outside_the_template_fails(line: str) -> None:
+    found = pr_lint.route_failures(line + "\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+def test_the_template_pasted_back_fails() -> None:
+    assert len(pr_lint.route_failures(pr_lint.ROUTE_TEMPLATE + "\n")) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"```\n{ROUTE}\n```\n",
+        f"~~~\n{ROUTE}\n~~~\n",
+        f"```text\n{ROUTE}\n```\n",
+        f"````\n```\n{ROUTE}\n```\n````\n",
+        f"```\n~~~\n{ROUTE}\n```\n",
+    ],
+)
+def test_a_route_line_inside_a_fenced_block_fails(body: str) -> None:
+    found = pr_lint.route_failures(body)
     assert len(found) == 1
     assert pr_lint.ROUTE_TEMPLATE in found[0]
 

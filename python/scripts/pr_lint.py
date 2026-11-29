@@ -14,12 +14,14 @@ Five checks, each failure a line naming what it read:
   history or a distillation, whose moved-in entries are older by design.
 * **body**: the body has a ``Fixes``, ``Closes`` or ``Part of #N`` line, as the merge bar also
   requires; both read the one pattern in :mod:`stunt_reel.pr_body`.
-* **path**: the body names no local path — a Windows drive path, ``/Users/``, ``/c/Users/`` or
-  ``\\Users\\`` — outside fenced code blocks and inline code spans, where the repository's PR
-  bodies quote code and shell snippets; the failure names the line and the path.
-* **route**: the body carries the ``Route:`` line ``docs/harness.md`` defines, exactly, so the
-  per-tier rework count can be computed from merged PRs; a missing or prose-variant line fails
-  naming the template.
+* **path**: the body names no local path — a Windows drive path, a UNC path, ``/Users/``,
+  ``/c/Users/`` or ``\\Users\\`` — anywhere in the body, inline code and fenced blocks included,
+  since a leak there is still a leak; a URL (``https://``, ``file:``) and a ``Co-Authored-By:``
+  footer are not paths, and the failure names the line and the path.
+* **route**: the body carries the ``Route:`` line ``docs/harness.md`` defines, exactly and in
+  prose (a fenced line does not count), with the template's ``model-tier``, ``escalated`` and
+  ``refactor`` values, so the per-tier rework count can be computed from merged PRs; a missing,
+  prose-variant or out-of-template line fails naming the template.
 
 The **attribution** note is never a failure: the body's last line, ignoring trailing blank lines,
 is :data:`ATTRIBUTION` or :data:`CLOUD_ATTRIBUTION` when a Claude Code session wrote
@@ -82,12 +84,17 @@ ROUTE_TEMPLATE = (
     "Route: built by <model> · <tier label or no tier> · escalated: no | from <model> · "
     "refactor: none | small | reviewed"
 )
-#: A ``Route:`` line exactly as that template gives it; ``.+`` holds each field.
-_ROUTE = re.compile(r"^Route: built by .+ · .+ · escalated: .+ · refactor: .+$", re.MULTILINE)
-#: A local path: a Windows drive, or a macOS home path, in either separator.
-_PATH = re.compile(r"[A-Za-z]:[\\/]\S*|(?:/c/Users/|/Users/|\\Users\\)\S*")
-#: The characters a local path may follow; a URL's scheme letter is not one.
-_PATH_BOUNDARY = set(" \t\n([\"'`")
+#: A ``Route:`` line exactly as that template gives it, with its enumerable fields.
+_ROUTE = re.compile(
+    r"^Route: built by [^·]+ · (?:model-tier:(?:light|medium|heavy)|no tier) · "
+    r"escalated: (?:no|from [^·]+) · refactor: (?:none|small|reviewed)$"
+)
+#: A URL, whose path-looking text is not a local path.
+_URL = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*:(?://|/)\S*")
+#: A local path: a Windows drive, a UNC path, or a macOS home path in either separator.
+_PATH = re.compile(r"[A-Za-z]:[\\/]\S*|\\\\\S+|(?:/c/Users/|/Users/|\\Users\\)\S*")
+#: The punctuation a failure drops from the end of the path it names.
+_TRAILING = ".,;:)]}\"'"
 #: A fenced code block's opening or closing line.
 _FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
 
@@ -126,19 +133,20 @@ def attribution_failures(body: str) -> list[str]:
 
 
 def local_path_failures(body: str) -> list[str]:
-    """Each local path the body names outside code, naming its line and text."""
+    """Each local path the body names, anywhere, naming its line and text."""
     return [
         f"body: line {number} leaks a local path: {path}"
-        for number, line in _prose_lines(body)
+        for number, line in enumerate(body.splitlines(), start=1)
         for path in _local_paths(line)
     ]
 
 
 def route_failures(body: str) -> list[str]:
-    """The failure when no body line is exactly the ``Route:`` template, else none."""
-    if _ROUTE.search(body):
+    """The failure when no prose line is exactly the ``Route:`` template, else none."""
+    prose = _prose_lines(body)
+    if any(_ROUTE.match(line) for _, line in prose):
         return []
-    named = [line for line in body.splitlines() if line.startswith("Route:")]
+    named = [line for _, line in prose if line.startswith("Route:")]
     if not named:
         return [f"body: no `Route:` line; it must be exactly `{ROUTE_TEMPLATE}`"]
     return [f"body: the `Route:` line is not the template `{ROUTE_TEMPLATE}`: {named[0]!r}"]
@@ -203,12 +211,14 @@ def _closing_run(line: str, start: int, run: int) -> int | None:
 
 
 def _local_paths(line: str) -> list[str]:
-    """Each local path in *line* that starts at a boundary, so a URL's scheme is not one."""
+    """Each local path in *line*, ignoring a URL and starting at a non-word character."""
+    masked = _URL.sub(lambda match: " " * len(match.group(0)), line)
     paths: list[str] = []
-    for match in _PATH.finditer(line):
-        before = line[match.start() - 1] if match.start() else ""
-        if not before or before in _PATH_BOUNDARY:
-            paths.append(match.group(0))
+    for match in _PATH.finditer(masked):
+        before = masked[match.start() - 1] if match.start() else ""
+        if before and (before.isalnum() or before == "_"):
+            continue
+        paths.append(match.group(0).rstrip(_TRAILING))
     return paths
 
 
