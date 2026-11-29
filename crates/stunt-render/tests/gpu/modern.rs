@@ -11,11 +11,18 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky, push_mesh};
+use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, vertex};
+use crate::scene_renderer::world_of;
 
-use stunt_core::contracts::{PaletteControls, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED};
+use std::collections::HashMap;
+
+use stunt_core::contracts::{
+    NodeKind, PaletteControls, SCENERY_TERRAIN, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED,
+    VisibilityCondition,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
+use stunt_core::world::GROUND_NODE;
 use stunt_render::{Look, ModernEffects, ModernUniform, Offscreen, RenderOptions, RenderedPage};
 
 /// `SodVertex::flags` of an unshaded face, which the modern look lights by its normal.
@@ -1001,6 +1008,121 @@ fn the_grade_reaches_the_sky_by_its_formula() {
             }
         }
         assert!(changed > w * h / 2, "{changed} of {} pixels changed", w * h);
+    });
+}
+
+/// A palette index (`0..224`) whose entry is the greenest of middling brightness, for ground the
+/// grain takes.
+fn green_index() -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .filter(|&(_, (r, g, b))| {
+            (60..200).contains(&((u32::from(r) + u32::from(g) + u32::from(b)) / 3))
+        })
+        .max_by_key(|&(_, (r, g, b))| i32::from(g) - i32::from(r.max(b)))
+        .map(|(i, _)| i)
+        .expect("a green in the palette")
+}
+
+/// A 600 m wide, 2 km long terrain quad in `index` under a camera at `eye` looking at `target`.
+fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8) -> FilmScene {
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    let root = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::TransformGroup,
+    );
+    ir.vertices = [
+        [-300.0, -2000.0],
+        [300.0, -2000.0],
+        [300.0, 300.0],
+        [-300.0, 300.0],
+    ]
+    .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, SCENERY_TERRAIN))
+    .to_vec();
+    ir.indices = vec![0, 1, 2, 0, 2, 3];
+    ir.allocate_node(
+        GROUND_NODE,
+        Some(root),
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes = vec![root];
+    FilmScene::new(
+        film_looking_at(eye, target, Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world_of(ir)),
+    )
+}
+
+/// The grain at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
+/// green channel with `--detail` on over the same page with it off, or `None` without an adapter.
+fn grain_at_centre(scene: &FilmScene) -> Option<f64> {
+    let page = |detail: bool| {
+        let mut test = common::gpu_or_skip_offscreen(
+            scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    detail,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            },
+        )?;
+        Some(test.draw(&scene.frame(0.0)))
+    };
+    let (off, on) = (page(false)?, page(true)?);
+    let (cx, cy) = (off.width() as usize / 2, off.height() as usize / 2);
+    let mean = |page: &RenderedPage| {
+        let mut sum = 0.0;
+        for y in cy - 2..cy + 3 {
+            for x in cx - 2..cx + 3 {
+                sum += f64::from(pixel(page, x, y)[1]);
+            }
+        }
+        sum / 25.0
+    };
+    Some(mean(&on) / mean(&off))
+}
+
+#[test]
+fn the_grain_at_a_ground_point_is_the_same_from_two_camera_positions() {
+    common::gpu_test(|| {
+        let index = green_index();
+        let mut strongest: f64 = 0.0;
+        // The camera moves 20 m along its own viewing ray, so the ground under the page's centre
+        // is the same world point from both positions.
+        for x in [-30.0f32, -12.0, 0.0, 15.0, 33.0] {
+            let eye = [0.0, 12.0, 0.0];
+            let target = [x, 0.0, -85.0];
+            let norm = ((x * x) + 144.0 + 85.0 * 85.0).sqrt();
+            let step = [x / norm * 20.0, -12.0 / norm * 20.0, -85.0 / norm * 20.0];
+            let moved = |p: [f32; 3]| [p[0] + step[0], p[1] + step[1], p[2] + step[2]];
+            let (Some(near), Some(far)) = (
+                grain_at_centre(&ground_scene(moved(eye), moved(target), index)),
+                grain_at_centre(&ground_scene(eye, target, index)),
+            ) else {
+                return;
+            };
+            assert!(
+                (near - far).abs() < 0.015,
+                "target x {x}: grain {far:.4} from 85 m and {near:.4} from 65 m"
+            );
+            strongest = strongest.max((far - 1.0).abs()).max((near - 1.0).abs());
+        }
+        assert!(strongest > 0.02, "the grain never showed: {strongest:.4}");
     });
 }
 

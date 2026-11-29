@@ -30,13 +30,23 @@ At double amplitude the grey mountain face at the top left of `CTRY.FLM` tick 70
 Two causes: the grain had a 1% floor on any colour, so grey ground took it, and it was applied to the lit base before the fog mix without regard to the fog, so far fogged ground took it too.
 Now the amplitude is 5% times a greenness ramp (`smoothstep(0.04, 0.12, g - max(r, b))`) with no floor, times one minus the fog mix, so grey slopes, runways and roads and fogged ground stay clean.
 
-[`images/ctry-700-mountain-face-detail-crop.png`](images/ctry-700-mountain-face-detail-crop.png) is the top-left 320x160 of the tick-700 render at 2x, before the fix and after, both at double amplitude: the face is clean after, the grass keeps its grain.
+[`images/ctry-700-mountain-face-detail-crop.png`](images/ctry-700-mountain-face-detail-crop.png) is the top-left 320x160 of the tick-700 render at 2x: `--look modern`, `--detail` at double amplitude before the fix, and after it and the world anchoring below: the face is clean after, the grass keeps its grain.
+
+## The grain swam
+
+In the first LAND 0 to 200 clip the grain moved independently of the ground.
+The noise was keyed on `eye_pos + modern.eye`, a world position, but `eye_pos` is interpolated from the facet's vertices' exact positions while the vertices are snapped to Mode 13h pixels: the interpolated point lies in the facet's plane but off the point the pixel shows, by a distance that grows with the facet's size and changes as the camera moves.
+`modern_surface_point` in `mode13h.wgsl` now intersects the fragment's pixel ray (`pixel_ray` of its place in the view rectangle) with the facet's plane (its normal through `eye_pos`), and the grain and its fade key on that point; a facet with no normal keeps the interpolated `eye_pos`.
+f32 precision was not the cause and is unchanged: the point is eye-relative until the eye is added, and the eye is a metres-scale f32.
+
+Verification: the GPU test `the_grain_at_a_ground_point_is_the_same_from_two_camera_positions` (`tests/gpu/modern.rs`) moves a camera 20 m along its own viewing ray over a flat green terrain quad, so the ground under the page's centre is the same world point from both positions, and requires the grain (`--detail` on over off, the middle 5x5 pixels) to agree within 1.5% for five view directions.
+It failed before the fix (at the straight-ahead direction the grain was 0.9925 from 85 m and 1.0148 from 65 m) and passes after.
 
 ## Pictures
 
 [`images/ctry-land-300-700-1100-0-detail-default.png`](images/ctry-land-300-700-1100-0-detail-default.png) is `CTRY.FLM` ticks 300, 700 and 1100 and `LAND.FLM` tick 0, each `--look modern` (left) and `--look modern --detail` (right) at the new default amplitude, rendered with `-o --software-only` on lavapipe at 640x400 from the tree of the commit that adds the file.
 The grain shows on the grass, is weaker on the dark ground of CTRY tick 1100, and fades out toward the horizon.
 
-The shimmer check is a moving clip of `LAND.FLM` ticks 0 to 200 (121 frames, 480x300, lavapipe), `--look modern` and `--look modern --detail`.
+The shimmer check is a moving clip of `LAND.FLM` ticks 0 to 200 (121 frames, 480x300, lavapipe), `--look modern` and `--look modern --detail`, rerendered after the anchoring fix.
 It is not committed: [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images) allows no video in the repository.
 It sits in the data root's `scratch/1191-land-clip/` as `land-0-200-modern.mp4` and `land-0-200-modern-detail.mp4`.

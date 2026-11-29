@@ -957,6 +957,31 @@ fn modern_detail(
     return colour;
 }
 
+// The eye-relative point the fragment's pixel centre sees on the facet's plane. The vertices are
+// snapped to Mode 13h pixels but the `eye_pos` they carry is exact, so the interpolated `eye_pos`
+// lies in the facet's plane but off the point the pixel shows, by a distance that grows with the
+// facet's size and changes as the camera moves: a pattern keyed on it swims. A facet with no
+// normal, or a view rectangle not yet written, keeps the interpolated `eye_pos`.
+fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
+    if (dot(in.normal, in.normal) == 0.0 || modern.view.z <= 0.0 || modern.view.w <= 0.0) {
+        return in.eye_pos;
+    }
+    let ndc = vec2<f32>(
+        2.0 * (in.clip_position.x - modern.view.x) / modern.view.z - 1.0,
+        1.0 - 2.0 * (in.clip_position.y - modern.view.y) / modern.view.w,
+    );
+    let ray = pixel_ray(ndc);
+    let along = dot(in.normal, ray);
+    if (abs(along) < 1e-6) {
+        return in.eye_pos;
+    }
+    let t = dot(in.normal, in.eye_pos) / along;
+    if (!(t > 0.0)) {
+        return in.eye_pos;
+    }
+    return ray * t;
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -969,7 +994,8 @@ fn modern_detail(
 // (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and `modern_finish` ends it.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
-    let fw = fwidth(in.eye_pos);
+    let surface = modern_surface_point(in);
+    let fw = fwidth(surface);
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
@@ -994,7 +1020,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         1.0,
     );
     if (modern.detail.x != 0.0) {
-        base = modern_detail(base, in, in.eye_pos + modern.eye.xyz, fw, 1.0 - amount);
+        base = modern_detail(base, in, surface + modern.eye.xyz, fw, 1.0 - amount);
     }
     let fog = modern_palette(FOG_INDEX);
     return vec4<f32>(modern_finish(mix(base, fog, amount), in.clip_position.xy), 1.0);
