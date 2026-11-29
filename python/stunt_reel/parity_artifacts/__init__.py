@@ -53,6 +53,7 @@ from stunt_reel.parity_artifacts.capture import (
     read_capture,
     read_capture_palette,
     render_tick,
+    set_previous_slot_words,
     write_capture,
 )
 from stunt_reel.parity_artifacts.capture import (
@@ -221,6 +222,7 @@ __all__ = [
     "read_report",
     "read_video_derived",
     "render_tick",
+    "set_previous_slot_words",
     "tick_range_for_captured_ticks",
     "write_capture",
     "write_render",

@@ -239,6 +239,78 @@ def _twelve_row_capture(rows: int = 12) -> VideoCapture:
     )
 
 
+def test_previous_slot_words_come_from_the_log_row_before_the_page(tmp_path: Path) -> None:
+    capture = _twelve_row_capture()
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    pages = [
+        (105, 14, (2, 0)),
+        (101, 10, (0, 0)),
+        (108, 17, (9, 9)),
+        (107, 99, (3, 0)),
+        (110, 19, None),
+    ]
+    frames = tuple(
+        CapturedFrame(
+            ordinal=index + 1,
+            film_tick=film_tick,
+            frame_file=f"tick_{index + 1}.idx",
+            palette_file="p.json",
+            slot_clock=None if words is None else words[0],
+            slot_ticks=None if words is None else words[1],
+        )
+        for index, (_, film_tick, words) in enumerate(pages)
+    )
+    write_capture(
+        reference,
+        CaptureSet(1, capture.film, Geometry(width=4, height=2), frames),
+        frame_diagnostics=[{"emu_frame": emu_frame} for emu_frame, _, _ in pages],
+    )
+
+    previous = video_check.previous_slot_words(capture, reference)
+
+    assert previous.words == {1: (1, 0)}
+    assert previous.missing == (2,)
+    assert previous.mismatched == (3, 4, 5)
+    assert previous.pages == 5
+
+
+def test_previous_slot_words_refuse_a_log_without_columns_or_a_frame_without_emu_frame(
+    tmp_path: Path,
+) -> None:
+    capture = _twelve_row_capture()
+    page = (
+        CapturedFrame(
+            ordinal=1,
+            film_tick=14,
+            frame_file="tick_1.idx",
+            palette_file="p.json",
+            slot_clock=2,
+            slot_ticks=0,
+        ),
+    )
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    write_capture(
+        reference,
+        CaptureSet(1, capture.film, Geometry(width=4, height=2), page),
+        frame_diagnostics=[{"emu_frame": 105}],
+    )
+    no_slots = replace(capture, log=replace(capture.log, slot_clock=None, slot_ticks=None))
+    with pytest.raises(video_check.VideoCheckError, match="slot_clock"):
+        video_check.previous_slot_words(no_slots, reference)
+
+    no_emu = tmp_path / "no-emu"
+    no_emu.mkdir()
+    write_capture(
+        no_emu,
+        CaptureSet(1, capture.film, Geometry(width=4, height=2), page),
+        frame_diagnostics=[{"global_tick": 1}],
+    )
+    with pytest.raises(video_check.VideoCheckError, match="no emu_frame"):
+        video_check.previous_slot_words(capture, no_emu)
+
+
 @needs_ffmpeg
 def test_every_frame_comes_with_its_clocks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     shutil.copy(SYNTHETIC_AVI, tmp_path / VIDEO_FILE)

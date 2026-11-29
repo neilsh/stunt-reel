@@ -643,11 +643,21 @@ def test_a_window_pass_that_diverges_reports_no_done_line(
 def test_decode_dumps_reads_the_slot_words_a_window_pass_logs() -> None:
     trace = plan.decode_trace("x5:100:1", FIRST)
     page, palette = "x" + "00" * plan.FRAME_BYTES, "x" + "00" * plan.PALETTE_BYTES
-    output = {f"p{FIRST}": page, f"c{FIRST}": palette, f"s{FIRST}": "x9:1"}
-    assert plan.decode_dumps(output, [FIRST], 0, trace)[FIRST].slot_words == (9, 1)
-    # A dump pass that does not log them leaves the words unset.
+    output = {f"p{FIRST}": page, f"c{FIRST}": palette, f"s{FIRST}": "x9:1:8:1"}
+    dump = plan.decode_dumps(output, [FIRST], 0, trace)[FIRST]
+    assert dump.slot_words == (9, 1)
+    assert dump.prev_slot_words == (8, 1)
+    # A dump pass that logs only the page's own words leaves the previous ones unset.
+    output[f"s{FIRST}"] = "x9:1"
+    dump = plan.decode_dumps(output, [FIRST], 0, trace)[FIRST]
+    assert dump.slot_words == (9, 1)
+    assert dump.prev_slot_words is None
+    # A dump pass that does not log them leaves both unset.
     del output[f"s{FIRST}"]
-    assert plan.decode_dumps(output, [FIRST], 0, trace)[FIRST].slot_words is None
-    output[f"s{FIRST}"] = "x9"
-    with pytest.raises(plan.PlanError, match="<clock>:<ticks>"):
-        plan.decode_dumps(output, [FIRST], 0, trace)
+    dump = plan.decode_dumps(output, [FIRST], 0, trace)[FIRST]
+    assert dump.slot_words is None
+    assert dump.prev_slot_words is None
+    for malformed in ("x9", "x9:1:8"):
+        output[f"s{FIRST}"] = malformed
+        with pytest.raises(plan.PlanError, match="<clock>:<ticks>"):
+            plan.decode_dumps(output, [FIRST], 0, trace)

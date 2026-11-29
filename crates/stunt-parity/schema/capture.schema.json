@@ -93,6 +93,22 @@
             "null"
           ]
         },
+        "prev_slot_clock": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "prev_slot_ticks": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "slot_clock": {
           "type": [
             "integer",

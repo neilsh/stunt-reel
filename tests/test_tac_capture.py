@@ -92,6 +92,21 @@ def test_capture_tags_frames_with_film_and_global_ticks(staged_repo: StagedRepo)
     assert on_disk == meta
 
 
+def test_capture_records_the_previous_frames_slot_words(staged_repo: StagedRepo) -> None:
+    """Every kept page carries its own slot words and those of the frame before it."""
+    film = _film(slot_words=True)
+    meta = _capture(staged_repo, film)
+    first = film.first
+    assert first is not None
+
+    assert [frame["slot_clock"] for frame in meta["frames"]] == [1, 21, 41]
+    for frame in meta["frames"]:
+        assert frame["slot_clock"] == frame["film_tick"]
+        assert frame["slot_ticks"] == 1
+        assert frame["prev_slot_clock"] == film.tick(frame["emu_frame"] - 1, first)
+        assert frame["prev_slot_ticks"] == 1
+
+
 def test_capture_artifacts_keep_their_contract(staged_repo: StagedRepo) -> None:
     """Frame bytes, palette JSON and meta key order are the capture contract."""
     film = _film()

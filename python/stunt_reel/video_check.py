@@ -259,6 +259,62 @@ def page_matches(
     return matches, skipped
 
 
+@dataclass(frozen=True)
+class PreviousWords:
+    """The previous emulated frame's slot words of each kept page, taken from a video log."""
+
+    #: Capture ordinal to ``(prev_slot_clock, prev_slot_ticks)``.
+    words: dict[int, tuple[int, int]]
+    #: Ordinals whose ``emu_frame``, or ``emu_frame - 1``, has no row in the log.
+    missing: tuple[int, ...]
+    #: Ordinals whose own ``film_tick``, ``slot_clock`` or ``slot_ticks`` is absent or differs from
+    #: the log's row at their ``emu_frame``: the two runs did not read the same words there.
+    mismatched: tuple[int, ...]
+
+    @property
+    def pages(self) -> int:
+        """Pages considered."""
+        return len(self.words) + len(self.missing) + len(self.mismatched)
+
+
+def previous_slot_words(capture: VideoCapture, reference: Path) -> PreviousWords:
+    """The words the log *capture* read one emulated frame before each kept page of *reference*.
+
+    Raises VideoCheckError when the log has no slot columns.
+    """
+    log = capture.log
+    if log.slot_clock is None or log.slot_ticks is None:
+        raise VideoCheckError(
+            "the log has no slot_clock and slot_ticks columns; the previous words cannot be derived"
+        )
+    kept = read_capture(reference)
+    meta = json.loads((reference / CAPTURE_META).read_text(encoding="utf-8"))
+    row = {frame: index for index, frame in enumerate(log.frame)}
+    words: dict[int, tuple[int, int]] = {}
+    missing: list[int] = []
+    mismatched: list[int] = []
+    for frame in kept.frames:
+        entry = meta["frames"][frame.ordinal - 1]
+        if "emu_frame" not in entry:
+            raise VideoCheckError(f"{reference}: frame {frame.ordinal} has no emu_frame")
+        emu_frame = entry["emu_frame"]
+        index = row.get(emu_frame)
+        before = row.get(emu_frame - 1)
+        if index is None or before is None:
+            missing.append(frame.ordinal)
+        elif (
+            frame.slot_clock is None
+            or frame.slot_ticks is None
+            or frame.film_tick != log.film_tick[index]
+            or frame.slot_clock != log.slot_clock[index]
+            or frame.slot_ticks != log.slot_ticks[index]
+        ):
+            mismatched.append(frame.ordinal)
+        else:
+            words[frame.ordinal] = (log.slot_clock[before], log.slot_ticks[before])
+    return PreviousWords(words=words, missing=tuple(missing), mismatched=tuple(mismatched))
+
+
 def summarise(
     matches: list[PageMatch],
     skipped: int,
