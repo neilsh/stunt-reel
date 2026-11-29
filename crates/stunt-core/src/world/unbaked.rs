@@ -1,4 +1,4 @@
-//! Gated props kept out of the world mesh: each a node over a shared shape mesh at its
+//! Gated props a shared build keeps out of the world mesh: each a node over a shared shape mesh at its
 //! placement, and the expansion back to the mesh the bake would have built.
 //!
 //! A `WORLD_GATED` node that draws its shape's mesh whole, from the shape's shared decode and
@@ -18,7 +18,8 @@ use super::mesh::PropRun;
 /// Where a shape-local point `local` lies when its shape stands at `pos` on ground height
 /// `base_y`: the bake's own addition, so a replay of it is bit-identical to the baked vertex.
 ///
-/// Callers must not reassociate the sum: the stores depend on this order.
+/// The sum runs left to right, `(local + pos) + base_y` on y; the baked vertices are this sum,
+/// and a regrouped one rounds differently in `f32`.
 #[must_use]
 pub fn placed_position(local: [f32; 3], pos: [f32; 3], base_y: f32) -> [f32; 3] {
     [
@@ -61,7 +62,7 @@ pub struct UnbakedNode {
     pub rank_sphere_at: u32,
 }
 
-/// The gated props a world keeps out of its mesh, and the meshes they share.
+/// The gated props a shared build keeps out of its mesh, and the meshes they share.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UnbakedProps {
     /// The shared meshes, each drawn by one or more of [`Self::nodes`].
@@ -366,16 +367,15 @@ mod tests {
         prop
     }
 
-    /// A two-mesh shape: a standing triangle, then a flat square at local height 0.
+    /// `ir` with a standing triangle mesh node appended, its peak at local `(peak_x, 6, 0)`.
     #[expect(
         clippy::arithmetic_side_effects,
         reason = "a handful of fixture indices"
     )]
-    fn tower_on_a_tile() -> SodModelIr {
-        let mut ir = square_prop(None);
+    fn with_tower(mut ir: SodModelIr, peak_x: f32) -> SodModelIr {
         let start = arena_index(ir.vertices.len());
         let mut peak = ir.vertices[0];
-        for (k, position) in [[-1.0, 0.5, 0.0], [1.0, 0.5, 0.0], [0.0, 6.0, 0.0]]
+        for (k, position) in [[-1.0, 0.5, 0.0], [1.0, 0.5, 0.0], [peak_x, 6.0, 0.0]]
             .into_iter()
             .enumerate()
         {
@@ -398,6 +398,12 @@ mod tests {
                 is_decal: false,
             },
         );
+        ir
+    }
+
+    /// A two-mesh shape: a standing triangle, then a flat square at local height 0.
+    fn tower_on_a_tile() -> SodModelIr {
+        let mut ir = with_tower(square_prop(None), 0.0);
         // The tower first, as the bake walks the shape's nodes.
         ir.nodes.swap(0, 1);
         for (k, node) in (0..).zip(&mut ir.nodes) {
@@ -430,6 +436,8 @@ mod tests {
             (0x14, tower_on_a_tile()),
             (0x15, square_prop(Some(3.0))),
             (0x16, square_prop(None)),
+            // Two standing meshes, each its own shared mesh.
+            (0x17, with_tower(tower_on_a_tile(), 2.0)),
         ]);
         let gate = LodGate {
             raw: [-250, -5, 0],
@@ -466,6 +474,9 @@ mod tests {
             // Snapped to the sloped terrain.
             lod(0x16, [60.0, 10.604, 20.0]),
             lod(0x10, [400.0, ODD_Y, 0.0]),
+            lod(0x17, [420.0, 0.0, 0.0]),
+            // Beyond the ocean, so the expanded extent depends on the placed vertices.
+            lod(0x10, [40_000.0, 5.0, 0.0]),
         ];
         let own = HashMap::from([(12, Some(square_prop(Some(3.0))))]);
         let models = PropModels {
@@ -501,10 +512,10 @@ mod tests {
         assert_eq!(none, UnbakedProps::default());
         let (rest, rest_runs, rest_spans, unbaked) = fixture(Bake::Shared);
 
-        // Three of shape 0x10 (and the odd one), the whole ranked one, the lines, the decal
-        // and the tower: on five shared meshes.
-        assert_eq!(unbaked.nodes.len(), 8, "{:?}", unbaked.nodes);
-        assert_eq!(unbaked.meshes.len(), 5);
+        // Three of shape 0x10 (and the odd and the far one), the whole ranked one, the lines,
+        // the decal, the tower and the two towers: on seven shared meshes.
+        assert_eq!(unbaked.nodes.len(), 11, "{:?}", unbaked.nodes);
+        assert_eq!(unbaked.meshes.len(), 7);
         let decals = unbaked.nodes.iter().filter(|n| {
             matches!(
                 rest.nodes[n.node.0 as usize].kind,

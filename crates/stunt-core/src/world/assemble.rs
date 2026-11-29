@@ -55,7 +55,8 @@ pub struct WorldInputs<'a> {
 #[derive(Clone, Debug)]
 pub struct World {
     /// Ocean, terrain, and props other than [`Self::view_facing`] as one identity-transformed
-    /// model (`WORLD_BASE` with an optional `WORLD_DECAL` child); empty once
+    /// model (`WORLD_BASE` with an optional `WORLD_DECAL` child), less the geometry of the
+    /// nodes in [`Self::unbaked`]; empty once
     /// [`crate::scene::FilmScene::release_world_mesh`] has freed it.
     pub ir: SodModelIr,
     /// Terrain patches parsed from `MAP.BIN` whose vertices all index the anchor table, less
@@ -89,8 +90,10 @@ pub struct World {
     /// A record of each placement the scenery walk and dedup leave, culled ones included,
     /// in walk order: its node and partition path in the tree and its shape's collision lists.
     pub placements: PlacementRecords,
-    /// The gated props [`Self::ir`] keeps out as empty nodes over shared meshes; emptied with
-    /// the mesh by [`crate::scene::FilmScene::release_world_mesh`].
+    /// The gated props a shared build leaves out of [`Self::ir`] as empty nodes over shared
+    /// meshes; always empty for now, because the world is built with every prop baked until
+    /// the renderer draws these from the table. Emptied with the mesh by
+    /// [`crate::scene::FilmScene::release_world_mesh`].
     pub unbaked: UnbakedProps,
 }
 
