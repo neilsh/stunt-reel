@@ -97,6 +97,7 @@ def test_a_gate_past_its_split_distance_is_flagged_as_maybe_far() -> None:
     far = scene_walk.walk_lines(walked, 0, depth=lambda _x, _y, _z: 600.0)
     assert far[1].endswith("ext 296 splitdist 250, taken as near")
     assert "warning: SP_1NODE 0x0040 may be far, not near" in far[2]
+    assert "past twice splitdist 500 (default lens)" in far[2]
     near = scene_walk.walk_lines(walked, 0, depth=lambda _x, _y, _z: 400.0)
     assert not any("may be far" in line for line in near)
 

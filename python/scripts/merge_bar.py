@@ -47,8 +47,9 @@ FAILED = frozenset({"FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACT
 FAILED_STATES = frozenset({"FAILURE", "ERROR"})
 #: Status-context states that are not yet decided.
 PENDING_STATES = frozenset({"PENDING", "EXPECTED"})
-#: A review comment's first line: ``<reviewer> review at <sha>: <verdict>``.
-_REVIEW_LINE = re.compile(r"^[^:]+ review at ([0-9a-f]+): (.*)$")
+#: A review comment's first line: ``<reviewer> review at <sha>: <verdict>``. The SHA is one
+#: the template writes, 7 to 64 lowercase hex digits, so a shorter word cannot name the head.
+_REVIEW_LINE = re.compile(r"^[^:]+ review at ([0-9a-f]{7,64}): (.*)$")
 #: A path under one of these prefixes, or equal to one of these files, is human-gated.
 GATED_PREFIXES = ("docs/adr/",)
 GATED_FILES = frozenset({"crates/stunt-core/Cargo.toml", "research/parity/references.toml"})

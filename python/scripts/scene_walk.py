@@ -164,7 +164,9 @@ def walk_lines(
     """The leaf, the planes, the gates and the draw order around the slot.
 
     With *depth* (``scene_tree.view_depth`` of the frame's eye and target), a gate the walk
-    took as near is flagged when its position lies past its full-detail split distance.
+    took as near is flagged when its position is past twice its ``splitdist``: the default
+    lens's full-detail true-depth gate (``research/playone-exe/lod.md`` section 2.2). A zoomed
+    lens keeps a deeper gate near, so this can warn on a gate the lens itself keeps.
     """
     names = {
         scene_tree.SP_XPLANE: "SP_XPLANE",
@@ -191,7 +193,7 @@ def walk_lines(
             if gate_depth > 2 * splitdist:
                 lines.append(
                     f"    warning: SP_1NODE 0x{node:04X} may be far, not near: depth "
-                    f"{gate_depth:.0f} m is past its full-detail split distance {splitdist}"
+                    f"{gate_depth:.0f} m is past twice splitdist {2 * splitdist} (default lens)"
                 )
     index = result.slot_index
     if index is not None:
