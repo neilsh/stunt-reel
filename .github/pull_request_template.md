@@ -2,6 +2,8 @@
 
 Closes #
 
+Route: built by <model> · <tier label or no tier> · escalated: no · refactor: none
+
 ## Why
 
 ## Evidence

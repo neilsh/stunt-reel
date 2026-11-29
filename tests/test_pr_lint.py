@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -311,9 +312,84 @@ def test_a_correct_route_line_passes() -> None:
     assert pr_lint.route_failures(_body("Adds the task.")) == []
 
 
-def test_a_route_line_with_an_escalation_passes() -> None:
-    line = "Route: built by dsh · model-tier:heavy · escalated: from Haiku · refactor: small"
+def test_a_route_line_with_an_escalation_reason_passes() -> None:
+    line = (
+        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
+        "(unplanned: the plan names no test for a yawed camera) · refactor: none"
+    )
     assert pr_lint.route_failures(line + "\n") == []
+
+
+def test_a_route_line_with_an_escalation_and_no_reason_fails() -> None:
+    line = "Route: built by dsh · model-tier:heavy · escalated: from Haiku · refactor: small"
+    found = pr_lint.route_failures(line + "\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        (
+            "Route: built by dsh · model-tier:medium · escalated: from Haiku (tired: x) "
+            "· refactor: none"
+        ),
+        "Route: built by dsh · model-tier:medium · escalated: from Haiku (gate: ) · refactor: none",
+    ],
+)
+def test_an_unknown_reason_or_an_empty_clause_fails(line: str) -> None:
+    found = pr_lint.route_failures(line + "\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+def test_a_named_model_parses_as_its_own_group() -> None:
+    line = (
+        "Route: built by dsh (deepseek-flash, high) (named) · model-tier:medium · "
+        "escalated: no · refactor: none"
+    )
+    match = pr_lint.route_match(line + "\n")
+    assert match is not None
+    assert match.group("model") == "dsh (deepseek-flash, high)"
+    assert match.group("named") == " (named)"
+
+    plain = "Route: built by dsh · model-tier:medium · escalated: no · refactor: none"
+    match = pr_lint.route_match(plain + "\n")
+    assert match is not None
+    assert match.group("model") == "dsh"
+    assert match.group("named") is None
+
+
+def test_the_parsed_fields_name_the_tier_the_reason_and_the_refactor() -> None:
+    line = (
+        "Route: built by Opus · model-tier:heavy · escalated: from Haiku "
+        "(context: it reached the context limit) · refactor: reviewed"
+    )
+    match = pr_lint.route_match(line + "\n")
+    assert match is not None
+    assert match.group("tier") == "model-tier:heavy"
+    assert match.group("from") == "Haiku"
+    assert match.group("reason") == "context"
+    assert match.group("clause") == "it reached the context limit"
+    assert match.group("refactor") == "reviewed"
+
+
+#: The route template in ``docs/harness.md``'s policy bullet, in backticks.
+_TEMPLATE = re.compile(r"`(Route: built by <model> [^`]+)`")
+
+
+def test_the_harness_route_template_matches_the_lint_template() -> None:
+    """The failure quotes the policy's template, so the two cannot drift (#1295)."""
+    text = (REPO_ROOT / "docs" / "harness.md").read_text(encoding="utf-8")
+    assert [match.group(1) for match in _TEMPLATE.finditer(text)] == [pr_lint.ROUTE_TEMPLATE]
+
+
+def test_the_pr_template_route_line_passes_once_filled_in() -> None:
+    """The pull request template's line is the shape a body copies, so it fills to a pass."""
+    text = (REPO_ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
+    line = next(line for line in text.splitlines() if line.startswith("Route:"))
+    filled = line.replace("<model>", "dsh").replace("<tier label or no tier>", "model-tier:medium")
+    assert pr_lint.route_failures(filled + "\n") == []
 
 
 def test_a_route_line_with_no_tier_passes() -> None:
@@ -511,6 +587,37 @@ def test_the_cli_exits_1_for_another_failure_and_still_notes_attribution(
     assert done.returncode == 1
     assert "body: no `Fixes`" in done.stdout
     assert "note attribution:" in done.stdout
+    assert "1 failure(s)" in done.stderr
+
+
+def test_hand_notes_a_missing_route_and_exits_0(repo: Repo, tmp_path: Path) -> None:
+    """A route line on Neil's own PR is a note, never a failure (#1295)."""
+    body = tmp_path / "body.md"
+    body.write_text(
+        f"Adds the task.\n\nPart of #{ISSUE}\n\n{pr_lint.ATTRIBUTION}\n", encoding="utf-8"
+    )
+    done = _run(repo, "--hand", str(body))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "note route:" in done.stdout
+    assert "0 failure(s)" in done.stderr
+
+
+def test_without_hand_a_missing_route_fails(repo: Repo, tmp_path: Path) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(
+        f"Adds the task.\n\nPart of #{ISSUE}\n\n{pr_lint.ATTRIBUTION}\n", encoding="utf-8"
+    )
+    done = _run(repo, str(body))
+    assert done.returncode == 1
+    assert "no `Route:` line" in done.stdout
+
+
+def test_hand_still_fails_a_body_without_a_link(repo: Repo, tmp_path: Path) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(f"Adds the task.\n\n{pr_lint.ATTRIBUTION}\n", encoding="utf-8")
+    done = _run(repo, "--hand", str(body))
+    assert done.returncode == 1
+    assert "note route:" in done.stdout
     assert "1 failure(s)" in done.stderr
 
 
