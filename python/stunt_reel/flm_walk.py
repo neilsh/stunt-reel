@@ -74,21 +74,25 @@ def walk_film(data: bytes) -> list[SliceView]:
     views: list[SliceView] = []
     while True:
         if pos == size:
-            # The stream ended on a 0xFF terminator, so every slice is complete;
-            # `FlmParser::parse_slice` stops here too (`has_more()` is false).
+            # The stream ended on a 0xFF terminator, so every slice is complete.
             return views
         header_start = pos
         if size - pos < SLICE_HEADER_SIZE:
             raise FlmWalkError(f"truncated slice header at {pos}")
         prev_slice_len = int.from_bytes(data[pos : pos + 2], "little")
+        tick_duration = data[header_start + 2]
         pos += SLICE_HEADER_SIZE
+        if tick_duration == 0xFF:
+            # The epilogue marker ends the stream and any trailing bytes are filler
+            # (flm.md §2.2 rule 2); `FlmPlayer::decode_slice` returns here too.
+            return views
         if previous_start is not None and prev_slice_len != header_start - previous_start:
             raise FlmWalkError(
                 f"slice {index} prev_slice_len {prev_slice_len} != {header_start - previous_start}"
             )
         if pos == size:
-            # Header-only trailer: `tick_duration` is not validated (it is 0x00
-            # in MAMMOTH.FLM and MAMMOTH2.FLM) and the group is not a slice.
+            # Header-only trailer: a `tick_duration` other than 0xFF is not
+            # validated (it is 0x00 in MAMMOTH.FLM and MAMMOTH2.FLM).
             return views
         # Masks are recorded here, at header time: the schema sizes the first
         # opcode of the slice with them, and `create` mutates them from there.
