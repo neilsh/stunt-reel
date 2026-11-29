@@ -1,0 +1,107 @@
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 10400c30..36f8bcf4 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -238,6 +238,62 @@ pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+ }
+ 
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum NonPlanarMode {
++    Default,
++    Vertex1Fan,
++    Drop,
++}
++
++fn nonplanar_quad_mode() -> NonPlanarMode {
++    match std::env::var("DBG_NONPLANAR_QUAD").ok().as_deref() {
++        Some("1") => NonPlanarMode::Vertex1Fan,
++        Some("2") => NonPlanarMode::Drop,
++        _ => NonPlanarMode::Default,
++    }
++}
++
++/// Returns `true` when a 4+ vertex polygon's vertices deviate from the plane of its
++/// first three vertices by more than 1% of its longest edge.
++fn is_nonplanar_polygon(vertices: &[[f32; 3]]) -> bool {
++    let [v0, v1, v2, rest @ ..] = vertices else {
++        return false;
++    };
++    if rest.is_empty() {
++        return false;
++    }
++    let mut longest_edge = 0.0f32;
++    for pair in vertices.windows(2) {
++        if let &[a, b] = pair {
++            longest_edge = longest_edge.max(distance(a, b));
++        }
++    }
++    if let Some(&last) = rest.last() {
++        longest_edge = longest_edge.max(distance(last, *v0));
++    }
++    if longest_edge <= 1e-6 {
++        return false;
++    }
++    let e1 = [v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]];
++    let e2 = [v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]];
++    let cross = [
++        e1[1] * e2[2] - e1[2] * e2[1],
++        e1[2] * e2[0] - e1[0] * e2[2],
++        e1[0] * e2[1] - e1[1] * e2[0],
++    ];
++    let n_len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
++    if n_len <= 1e-6 {
++        return false;
++    }
++    let u = [cross[0] / n_len, cross[1] / n_len, cross[2] / n_len];
++    let max_dev = rest.iter().fold(0.0f32, |acc, v| {
++        let d = [v[0] - v0[0], v[1] - v0[1], v[2] - v0[2]];
++        let dev = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]).abs();
++        acc.max(dev)
++    });
++    max_dev > 0.01 * longest_edge
++}
++
+ /// Tessellates and welds a slice of polygons into the model's consolidated buffers,
+ /// allocating a child [`NodeKind::Mesh`] node under `parent_id`.
+ fn process_polygon_batch(
+@@ -252,6 +308,7 @@ fn process_polygon_batch(
+     let vertex_offset = arena_index(ir.vertices.len());
+     let index_offset = arena_index(ir.indices.len());
+ 
++    let mode = nonplanar_quad_mode();
+     for &Tessellated { poly, tie, rank } in polys {
+         if poly.flags & VERTEX_FLAG_LINE != 0 {
+             push_line(ir, poly, weld_map);
+@@ -261,6 +318,10 @@ fn process_polygon_batch(
+         if num_v < 3 {
+             continue;
+         }
++        let nonplanar = is_nonplanar_polygon(&poly.vertices);
++        if nonplanar && mode == NonPlanarMode::Drop {
++            continue;
++        }
+ 
+         let disc_centre = (poly.flags & VERTEX_FLAG_DISC != 0).then(|| polygon_centroid(poly));
+         let mut poly_indices = Vec::with_capacity(num_v);
+@@ -296,7 +357,19 @@ fn process_polygon_batch(
+         }
+ 
+         // Convex polygon fan triangulation: (0, 1, 2), (0, 2, 3), ...
+-        if let Some((&root_idx, rest)) = poly_indices.split_first() {
++        // Sweep variant 1 fans non-planar 4+ vertex polygons from vertex 1 instead.
++        if nonplanar && mode == NonPlanarMode::Vertex1Fan {
++            if let [first, root, rest @ ..] = poly_indices.as_slice() {
++                for pair in rest.windows(2) {
++                    if let &[b, c] = pair {
++                        ir.indices.extend([*root, b, c]);
++                    }
++                }
++                if let Some(&last) = rest.last() {
++                    ir.indices.extend([*root, last, *first]);
++                }
++            }
++        } else if let Some((&root_idx, rest)) = poly_indices.split_first() {
+             for (&b, &c) in rest.iter().zip(rest.iter().skip(1)) {
+                 ir.indices.extend([root_idx, b, c]);
+             }

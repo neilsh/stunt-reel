@@ -1,0 +1,112 @@
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 10400c30..1236f7ca 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -99,6 +99,10 @@ pub(crate) fn build_tied_sod_model_ir(
+         return ir;
+     }
+ 
++    if let Ok(path) = std::env::var("DBG_NONPLANAR_CENSUS") {
++        log_nonplanar_census(&path, name, polygons);
++    }
++
+     // Base geometry (is_decal: false) comes first, then decals (is_decal: true) per Invariant [I5].
+     // Base batches group every polygon of one visibility: the depth test orders them. Decal
+     // batches are runs of consecutive polygons of one visibility, so the nodes in arena order
+@@ -238,6 +242,96 @@ pub(crate) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+ }
+ 
++fn polygon_nonplanar_metrics(vertices: &[[f32; 3]]) -> (f32, f32, bool) {
++    let n = vertices.len();
++    if n < 4 {
++        return (0.0, 0.0, false);
++    }
++    let mut longest_edge = 0.0f32;
++    for i in 0..n {
++        longest_edge = longest_edge.max(distance(vertices[i], vertices[(i + 1) % n]));
++    }
++    let v0 = vertices[0];
++    let v1 = vertices[1];
++    let v2 = vertices[2];
++    let e1 = [v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]];
++    let e2 = [v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]];
++    let cross = [
++        e1[1] * e2[2] - e1[2] * e2[1],
++        e1[2] * e2[0] - e1[0] * e2[2],
++        e1[0] * e2[1] - e1[1] * e2[0],
++    ];
++    let n_len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
++    if n_len <= 1e-6 {
++        return (longest_edge, 0.0, true);
++    }
++    let u = [cross[0] / n_len, cross[1] / n_len, cross[2] / n_len];
++    let mut max_dev = 0.0f32;
++    for &v in &vertices[3..] {
++        let d = [v[0] - v0[0], v[1] - v0[1], v[2] - v0[2]];
++        let dev = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]).abs();
++        max_dev = max_dev.max(dev);
++    }
++    (longest_edge, max_dev, false)
++}
++
++fn log_nonplanar_census(path: &str, name: &str, polygons: &[RawPolygon]) {
++    use std::fmt::Write as _;
++    use std::io::Write as _;
++
++    let mut out = String::new();
++    let mut filled_3 = 0usize;
++    let mut filled_4plus = 0usize;
++    let mut lines = 0usize;
++    let mut collinear_4plus = 0usize;
++    let mut nonplanar_gt_1pct = 0usize;
++
++    for (poly_idx, poly) in polygons.iter().enumerate() {
++        if poly.flags & VERTEX_FLAG_LINE != 0 {
++            lines += 1;
++            continue;
++        }
++        let nv = poly.vertices.len();
++        if nv < 3 {
++            continue;
++        }
++        if nv == 3 {
++            filled_3 += 1;
++            continue;
++        }
++        filled_4plus += 1;
++        let (longest, max_dev, collinear) = polygon_nonplanar_metrics(&poly.vertices);
++        let ratio = if longest > 1e-6 { max_dev / longest } else { 0.0 };
++        if collinear {
++            collinear_4plus += 1;
++        }
++        if ratio > 0.01 {
++            nonplanar_gt_1pct += 1;
++        }
++        if collinear || ratio > 0.001 {
++            let verts_s = poly
++                .vertices
++                .iter()
++                .map(|v| format!("{:.4},{:.4},{:.4}", v[0], v[1], v[2]))
++                .collect::<Vec<_>>()
++                .join(";");
++            let _ = writeln!(
++                out,
++                "POLY\t{name}\t{poly_idx}\t{nv}\t{longest:.6}\t{max_dev:.6}\t{ratio:.6}\t{collinear}\t{}\t{}\t{}\t{:?}\t{verts_s}",
++                poly.palette_index, poly.is_decal, poly.flags, poly.visibility
++            );
++        }
++    }
++    let _ = writeln!(
++        out,
++        "SHAPE\t{name}\t{}\t{filled_3}\t{filled_4plus}\t{lines}\t{collinear_4plus}\t{nonplanar_gt_1pct}",
++        polygons.len()
++    );
++    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
++        let _ = f.write_all(out.as_bytes());
++    }
++}
++
+ /// Tessellates and welds a slice of polygons into the model's consolidated buffers,
+ /// allocating a child [`NodeKind::Mesh`] node under `parent_id`.
+ fn process_polygon_batch(
