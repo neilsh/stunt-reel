@@ -13,6 +13,7 @@ import os
 import re
 import sys
 from pathlib import Path
+lazy from collections.abc import Iterator
 
 import gate
 import pytest
@@ -237,39 +238,261 @@ def test_a_guard_handoff_stops_before_loading_the_package(
     assert calls == ["guard"]
 
 
-def test_scope_skips_the_guard_and_the_package(monkeypatch: pytest.MonkeyPatch) -> None:
-    """ADR 0047: ``scope`` runs on CI's stock Python, so it takes neither the guard nor the loads."""
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["scope"],
+        ["--base", "main", "scope"],
+        ["--base=main", "scope"],
+        ["--tail", "5", "scope"],
+        ["--step-timeout=60", "scope"],
+        ["--full", "scope"],
+        ["--", "scope"],
+    ],
+)
+def test_scope_skips_the_guard_and_the_package(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0047: ``scope`` runs on CI's stock Python, so it takes neither the guard nor the loads.
+
+    Flags may come before the half, so ``_prepare`` finds the positional past them.
+    """
     calls: list[str] = []
     monkeypatch.setattr(gate, "_guard", lambda: calls.append("guard"))
     monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
 
-    assert gate._prepare(["scope"]) is None
+    assert gate._prepare(argv) is None
     assert calls == []
 
 
-def test_the_scope_job_interpreter_parses_the_gate() -> None:
-    """The ``scope`` job runs gate.py on ubuntu-latest's stock ``python3``, which is 3.12 today."""
-    ast.parse((SCRIPTS / "gate.py").read_text(encoding="utf-8"), feature_version=(3, 12))
+@pytest.mark.parametrize("argv", [["--base", "scope", "all"], ["--base=scope", "all"]])
+def test_a_flag_value_naming_scope_is_not_the_scope_half(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``--base scope all`` counts from the ref ``scope``: the half is ``all``, so the guard runs."""
+    calls: list[str] = []
+    monkeypatch.setattr(gate, "_guard", lambda: calls.append("guard"))
+    monkeypatch.setattr(gate, "_load_gate_modules", lambda: calls.append("load"))
+
+    assert gate._prepare(argv) is None
+    assert calls == ["guard", "load"]
 
 
-def test_gate_runs_no_load_at_import_before_prepare() -> None:
-    """No statement that runs at import loads a ``stunt_reel`` module before ``_prepare`` (#1050).
+#: Calling one at import loads a ``stunt_reel`` module, which breaks ``scope`` on CI's 3.12.
+_IMPORT_LOADERS = frozenset(
+    {"_modules", "_load_stunt_reel", "_load_gate_modules", "uv_pin", "uv_problem"}
+)
 
-    An eager load there would break ``scope`` on CI's 3.12, which the ``_prepare`` tests never reach.
+
+def _called_loader(call: ast.Call) -> str | None:
+    """The loader *call* invokes, by its last dotted name, or None for another call."""
+    func = call.func
+    if isinstance(func, ast.Name):
+        name = func.id
+    elif isinstance(func, ast.Attribute):
+        name = func.attr
+    else:
+        return None
+    return name if name in _IMPORT_LOADERS else None
+
+
+def _is_named(node: ast.expr, name: str) -> bool:
+    """Whether *node* is the bare name *name* or an attribute that ends with it."""
+    return (isinstance(node, ast.Name) and node.id == name) or (
+        isinstance(node, ast.Attribute) and node.attr == name
+    )
+
+
+def _is_main_guard(test: ast.expr) -> bool:
+    """Whether *test* is ``__name__ == "__main__"``, in either order."""
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
+        return False
+    if not isinstance(test.ops[0], ast.Eq):
+        return False
+    left, right = test.left, test.comparators[0]
+    left_name = isinstance(left, ast.Name) and left.id == "__name__"
+    right_main = isinstance(right, ast.Constant) and right.value == "__main__"
+    left_main = isinstance(left, ast.Constant) and left.value == "__main__"
+    right_name = isinstance(right, ast.Name) and right.id == "__name__"
+    return (left_name and right_main) or (left_main and right_name)
+
+
+def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """Yield *node* and the sub-nodes that run when the module is imported.
+
+    A function, lambda or ``__main__`` body runs later, and an ``if TYPE_CHECKING:`` body is for
+    the type checker alone. A class body and the bodies of the other compound statements run at
+    import, so they are walked too.
     """
-    loaders = {"_modules", "_load_stunt_reel", "_load_gate_modules"}
-    tree = ast.parse((SCRIPTS / "gate.py").read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and "_prepare" in ast.unparse(node.value):
-            return
-        # A def's body runs later; only its decorators and defaults run at import.
-        runs = [*node.decorator_list, node.args] if isinstance(node, ast.FunctionDef) else [node]
-        for part in runs:
-            for call in (n for n in ast.walk(part) if isinstance(n, ast.Call)):
-                assert not (isinstance(call.func, ast.Name) and call.func.id in loaders), (
-                    f"gate.py line {call.lineno} calls {call.func.id}() before _prepare"
-                )
-    pytest.fail("gate.py has no top-level statement that calls _prepare")
+    yield node
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        for part in (*node.decorator_list, node.args, node.returns, *node.type_params):
+            if part is not None:
+                yield from _import_time_nodes(part)
+    elif isinstance(node, ast.ClassDef):
+        for header in (*node.decorator_list, *node.bases, *node.keywords, *node.type_params):
+            yield from _import_time_nodes(header)
+        for statement in node.body:
+            yield from _import_time_nodes(statement)
+    elif isinstance(node, ast.If):
+        yield from _import_time_nodes(node.test)
+        if not (_is_named(node.test, "TYPE_CHECKING") or _is_main_guard(node.test)):
+            for statement in (*node.body, *node.orelse):
+                yield from _import_time_nodes(statement)
+    elif isinstance(node, (ast.For, ast.AsyncFor)):
+        yield from _import_time_nodes(node.target)
+        yield from _import_time_nodes(node.iter)
+        for statement in (*node.body, *node.orelse):
+            yield from _import_time_nodes(statement)
+    elif isinstance(node, ast.While):
+        yield from _import_time_nodes(node.test)
+        for statement in (*node.body, *node.orelse):
+            yield from _import_time_nodes(statement)
+    elif isinstance(node, (ast.With, ast.AsyncWith)):
+        for item in node.items:
+            yield from _import_time_nodes(item.context_expr)
+            if item.optional_vars is not None:
+                yield from _import_time_nodes(item.optional_vars)
+        for statement in node.body:
+            yield from _import_time_nodes(statement)
+    elif isinstance(node, (ast.Try, ast.TryStar)):
+        for statement in node.body:
+            yield from _import_time_nodes(statement)
+        for handler in node.handlers:
+            if handler.type is not None:
+                yield from _import_time_nodes(handler.type)
+            for statement in handler.body:
+                yield from _import_time_nodes(statement)
+        for statement in (*node.orelse, *node.finalbody):
+            yield from _import_time_nodes(statement)
+    elif isinstance(node, ast.Match):
+        yield from _import_time_nodes(node.subject)
+        for case in node.cases:
+            yield from _import_time_nodes(case.pattern)
+            if case.guard is not None:
+                yield from _import_time_nodes(case.guard)
+            for statement in case.body:
+                yield from _import_time_nodes(statement)
+    elif isinstance(node, ast.Lambda):
+        yield from _import_time_nodes(node.args)
+    elif not isinstance(node, (ast.Import, ast.ImportFrom)):
+        for child in ast.iter_child_nodes(node):
+            yield from _import_time_nodes(child)
+
+
+def _gate_import_load_violations(source: str) -> list[str]:
+    """The import-time loads *source* runs that would break ``scope`` on a stock interpreter.
+
+    Every top-level statement is scanned, those after ``_prepare`` included: for ``scope``
+    ``_prepare`` returns None and the interpreter runs the rest of the module (#1271).
+    """
+    violations: list[str] = []
+    prepared = False
+    for node in _import_time_nodes(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            loader = _called_loader(node)
+            if loader is not None:
+                violations.append(f"line {node.lineno} calls {loader}()")
+            elif _is_named(node.func, "_prepare"):
+                prepared = True
+        elif isinstance(node, ast.Import):
+            violations.extend(
+                f"line {node.lineno} imports {alias.name}"
+                for alias in node.names
+                if alias.name.split(".")[0] == "stunt_reel"
+            )
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            if node.module.split(".")[0] == "stunt_reel":
+                violations.append(f"line {node.lineno} imports from {node.module}")
+    if not prepared:
+        violations.append("no top-level _prepare(...) call")
+    return violations
+
+
+def _mutated_gate(before: str, added: str) -> str:
+    """``gate.py``'s source with *added* inserted directly after *before*."""
+    source = (SCRIPTS / "gate.py").read_text(encoding="utf-8")
+    assert before in source
+    return source.replace(before, f"{before}{added}", 1)
+
+
+def _line_of(source: str, statement: str) -> int:
+    """The 1-based line *statement* sits on in *source*."""
+    return source.splitlines().index(statement) + 1
+
+
+def test_the_scope_job_interpreter_parses_the_gate() -> None:
+    """The ``scope`` job runs gate.py on ubuntu-latest's stock ``python3``, which is 3.12 today.
+
+    ``gate.py`` imports ``python_pin`` before ``_prepare``, so that file must parse there too.
+    """
+    for name in ("gate.py", "python_pin.py"):
+        source = (SCRIPTS / name).read_text(encoding="utf-8")
+        ast.parse(source, filename=name, feature_version=(3, 12))
+
+
+def test_gate_runs_no_load_at_import() -> None:
+    """No statement that runs at import loads a ``stunt_reel`` module (#1050, #1271).
+
+    Every top-level statement is scanned, not only those before ``_prepare``: ``scope`` runs the
+    whole module on CI's 3.12 after ``_prepare`` returns None. A function body and the
+    ``if __name__ == "__main__":`` body run later, and ``if TYPE_CHECKING:`` is for the checker.
+    """
+    source = (SCRIPTS / "gate.py").read_text(encoding="utf-8")
+    assert _gate_import_load_violations(source) == []
+
+
+def test_the_gate_import_check_rejects_a_load_after_prepare() -> None:
+    """``scope`` runs past ``_prepare``, so a load there still breaks CI's 3.12 (#1271)."""
+    statement = "TIMEOUT_EXIT = _modules().timeout_exit"
+    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls _modules()" in violations
+
+
+@pytest.mark.parametrize(
+    ("statement", "loader"),
+    [
+        ("PROBLEM = uv_pin('mise.toml')", "uv_pin"),
+        ("PROBLEM = uv_problem('1', None, '', [])", "uv_problem"),
+    ],
+)
+def test_the_gate_import_check_rejects_a_module_level_uv_call(statement: str, loader: str) -> None:
+    """``uv_pin`` and ``uv_problem`` call ``_modules``, so a module-level call loads the package."""
+    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls {loader}()" in violations
+
+
+@pytest.mark.parametrize(
+    ("statement", "message"),
+    [
+        ("import stunt_reel", "imports stunt_reel"),
+        ("from stunt_reel import uv", "imports from stunt_reel"),
+    ],
+)
+def test_the_gate_import_check_rejects_a_top_level_package_import(
+    statement: str, message: str
+) -> None:
+    """An import of the package loads it at import time, before the guard can hand the run on."""
+    source = _mutated_gate("import python_pin\n", f"{statement}\n")
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} {message}" in violations
+
+
+def test_the_gate_import_check_allows_a_type_checking_import() -> None:
+    """An import under ``if TYPE_CHECKING:`` never runs, so it cannot break ``scope``."""
+    source = _mutated_gate("if TYPE_CHECKING:\n", "    import stunt_reel\n")
+    assert _gate_import_load_violations(source) == []
+
+
+def test_the_gate_import_check_requires_prepare() -> None:
+    """The checker only trusts a gate that still calls ``_prepare`` at import."""
+    source = (SCRIPTS / "gate.py").read_text(encoding="utf-8")
+    marker = "_PREPARE_STATUS = _prepare(sys.argv[1:])\n"
+    assert marker in source
+    violations = _gate_import_load_violations(source.replace(marker, "", 1))
+    assert "no top-level _prepare(...) call" in violations
 
 
 def test_an_old_interpreter_runs_the_gate_on_the_pin(

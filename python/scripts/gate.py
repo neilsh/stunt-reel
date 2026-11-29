@@ -149,14 +149,35 @@ def uv_problem(pin: str, found: str | None, report: str, on_path: Sequence[str])
     return problem
 
 
+_SCOPE_FLAGS = frozenset({"-h", "--help", "--full"})
+_SCOPE_VALUE_FLAGS = frozenset({"--base", "--tail", "--step-timeout"})
+
+
+def _is_scope_argv(argv: Sequence[str]) -> bool:
+    """Whether *argv* makes ``scope`` the half, past the flags that may precede it."""
+    arguments = iter(argv)
+    for argument in arguments:
+        if argument == "--":
+            return next(arguments, None) == "scope"
+        if argument in _SCOPE_VALUE_FLAGS:
+            next(arguments, None)
+            continue
+        if argument in _SCOPE_FLAGS or any(
+            argument.startswith(f"{flag}=") for flag in _SCOPE_VALUE_FLAGS
+        ):
+            continue
+        return argument == "scope"
+    return False
+
+
 def _prepare(argv: Sequence[str]) -> int | None:
     """Guard and load the package for a run that executes steps; ``scope`` needs neither.
 
     ``scope`` reads git's paths and the classifier only, so it must run on the stock interpreter
-    of a CI runner: no pinned Python install, no ``stunt_reel`` module (ADR 0047). None to carry
-    on, else the status the command ends with.
+    of a CI runner: no pinned Python install, no ``stunt_reel`` module (ADR 0047). Flags may come
+    before the half. None to carry on, else the status the command ends with.
     """
-    if list(argv[:1]) == ["scope"]:
+    if _is_scope_argv(argv):
         return None
     status = _guard()
     if status is not None:
@@ -645,7 +666,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "half",
         choices=("all", "rust", "py", "docs", "scope"),
-        help="which half of the gate, or scope to print whether the change is docs-only",
+        help="which half of the gate, or scope to print docs_only and msrv_differs",
     )
     parser.add_argument("--tail", type=int, default=40, help="lines shown of a failing step")
     parser.add_argument("--full", action="store_true", help="run every half whatever changed")
