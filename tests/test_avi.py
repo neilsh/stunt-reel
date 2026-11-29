@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import struct
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from pytest_helpers import build_avi
 from stunt_reel.avi import AviError, video_only
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 VIDEO = [b"\x01\x02\x03", b"\x04\x05", b"\x06\x07\x08\x09"]
 AUDIO = [b"a" * 10, b"b" * 7, b"c" * 4]
@@ -42,6 +39,30 @@ def _idx(avi: bytes) -> list[tuple[bytes, int, int, int]]:
     at = avi.index(b"idx1")
     (size,) = struct.unpack_from("<I", avi, at + 4)
     return [struct.unpack_from("<4sIII", avi, p) for p in range(at + 8, at + 8 + size, 16)]
+
+
+def test_video_only_streams_through_a_part_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A long render is copied chunk by chunk into ``<dst>.part`` and swapped in at the end."""
+    src, dst = tmp_path / "in.avi", tmp_path / "out.avi"
+    src.write_bytes(build_avi(VIDEO, AUDIO))
+    part = tmp_path / "out.avi.part"
+    part.write_bytes(b"stale")
+    read_bytes = Path.read_bytes
+
+    def refuse(_self: Path) -> bytes:
+        raise AssertionError("video_only read the whole file")
+
+    monkeypatch.setattr(Path, "read_bytes", refuse)
+    try:
+        count = video_only(src, dst)
+    finally:
+        monkeypatch.setattr(Path, "read_bytes", read_bytes)
+
+    assert count == 3
+    assert not part.exists()
+    assert _movi(dst.read_bytes()) == [(b"00dc", payload) for payload in VIDEO]
 
 
 def test_video_only_keeps_video_chunks_in_order(tmp_path: Path) -> None:
