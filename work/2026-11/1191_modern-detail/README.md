@@ -52,5 +52,5 @@ It failed before the fix (at the straight-ahead direction the grain was 0.9925 f
 The grain shows on the grass, is weaker on the dark ground of CTRY tick 1100, and fades out toward the horizon.
 
 The shimmer check is a moving clip of `LAND.FLM` ticks 0 to 200 (121 frames, 480x300, lavapipe), `--look modern` and `--look modern --detail`, rerendered after the anchoring fix.
-The two committed clips under the swimming section are the same ticks with `--detail`, committed under [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images)'s video rule (#1365).
+The two committed clips under the swimming section are the same ticks with `--detail`, committed under [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images-and-videos)'s video rule (#1365).
 The `--look modern` clip without the detail is only in the data root's `scratch/1191-land-clip/` as `land-0-200-modern.mp4`.
