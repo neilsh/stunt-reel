@@ -447,11 +447,14 @@ def test_out_writes_there_and_replaces_nothing(
     assert not _store(_kind(script)).exists()
 
 
+@pytest.mark.parametrize("preexisting", [False, True])
 def test_a_failed_explicit_out_is_discarded_and_can_be_retried(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, preexisting: bool
 ) -> None:
-    """A failed run never leaves ``capture.avi`` behind to make the retry refuse."""
+    """A failed run leaves no captured file and keeps a directory the user made before it."""
     out = tmp_path / "out"
+    if preexisting:
+        out.mkdir()
     job = capture_run.Job(
         tag="capture-video",
         task="capture-video",
@@ -476,7 +479,9 @@ def test_a_failed_explicit_out_is_discarded_and_can_be_retried(
 
     with pytest.raises(RuntimeError, match="boom"):
         capture_run._attempt(base, base.job.film, "patch3", fail, base.target)
-    assert not out.exists()
+    assert out.exists() is preexisting
+    if preexisting:
+        assert not any(out.iterdir())
     assert not list(tmp_path.glob("out.partial-*"))
 
     def succeed(attempt: capture_run.Attempt) -> str:
