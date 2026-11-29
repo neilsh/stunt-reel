@@ -1,3 +1,4 @@
+# render: RTX 4070 release build (target/release/stuntreel.exe) per journal.md Method; header added by hand, not printed by attr_7097_7085.py
 [location 7097 capture index 77]: count=2485, box=(0,6)..(138,53)
   capture index-77 pixels broken down by (our_layer, our_shape_id, our_idx):
     count=2251  layer=3  shape_id=1156  our_idx=77
