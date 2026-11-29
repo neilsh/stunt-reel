@@ -265,7 +265,9 @@ class SlotWalk:
     order: tuple[DrawStep, ...]
     leaf: int | None  # the SP_LEAF the entry reached; ``None`` when a node dropped it
     planes: tuple[PlaneStep, ...]
-    gates: tuple[tuple[int, int, int, int, int], ...]  # SP_1NODE passed: node, obj, x, y, z
+    gates: tuple[
+        tuple[int, int, int, int, int, int, int], ...
+    ]  # node, obj, ext, splitdist, x, y, z
 
     @property
     def slot_index(self) -> int | None:
@@ -344,17 +346,18 @@ def walk_slot(
     (``PlaneStep.coord``).
 
     Assumes what section 4 assumes: the slot recorded no collision-box bucket (its word
-    ``+0x1C`` is 0), every ``SP_1NODE`` is near so the list goes on to ``next`` (``gates`` lists
-    them with their positions so a caller can check each against its distance gate), and no leaf's
-    object is culled. A node that drops the list (``SP_GROUND``, ``SP_GLEAF``, ``SP_LIST``) leaves
-    ``leaf`` as ``None``. A cycle raises ``ValueError`` after ``max_steps`` node visits.
+    ``+0x1C`` is 0), every ``SP_1NODE`` is near so the list goes on to ``next`` (``gates`` gives
+    each one's node, obj, ext, splitdist and position so a caller can check it against its
+    distance gate), and no leaf's object is culled. A node that drops the list (``SP_GROUND``,
+    ``SP_GLEAF``, ``SP_LIST``) leaves ``leaf`` as ``None``. A cycle raises ``ValueError`` after
+    ``max_steps`` node visits.
     """
     eye_hi = tuple(math.floor(c) for c in eye)
     eye_neg = tuple(math.floor(-c) for c in eye)  # the high word of the negated 32-bit eye
     depth = view_depth(eye, target)
     order: list[DrawStep] = []
     planes: list[PlaneStep] = []
-    gates: list[tuple[int, int, int, int, int]] = []
+    gates: list[tuple[int, int, int, int, int, int, int]] = []
     reached: list[int] = []
     steps = 0
 
@@ -377,7 +380,17 @@ def walk_slot(
                 node = _word(seg, node + 6)
             elif kind == SP_1NODE:
                 if entry:
-                    gates.append((node, _word(seg, node + 2), x, y, z))
+                    gates.append(
+                        (
+                            node,
+                            _word(seg, node + 2),
+                            _word(seg, node + 4),
+                            _word(seg, node + 6),
+                            x,
+                            y,
+                            z,
+                        )
+                    )
                 node = _word(seg, node + 8)
             elif kind == SP_2NODE:
                 walk(_word(seg, node + 2), (x, y, z), False)

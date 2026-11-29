@@ -402,10 +402,16 @@ def test_slot_on_the_greater_side_reaches_the_second_child_of_the_two_node() -> 
     assert [(p.kind, p.side, p.why) for p in result.planes] == [
         (scene_tree.SP_XPLANE, "greater", "whole")
     ]
-    # The SP_1NODE it passes is taken as near and reported with its position.
-    assert result.gates == ((0x40, 0x0D00, 10, 0, 20),)
+    # The SP_1NODE it passes is taken as near and reported with its gate fields and position.
+    assert result.gates == ((0x40, 0x0D00, 0, 0, 10, 0, 20),)
     # The slot (depth 0) is shallower than the leaf's object at z = 20, so it follows it.
     assert _objects(result) == ["0x0D01", "0x0D02", "slot", "0x0C02", "0x0C01"]
+
+
+def test_a_gate_carries_its_extent_and_split_distance() -> None:
+    seg = _segment({0x00: [2, 0x0D00, 296, 250, 0x10], 0x10: [10, 0x0A01]})
+    result = scene_tree.walk_slot(seg, (0, 0, 0), LOOK_Z, scene_tree.SlotEntry(0, 0, 0, 1))
+    assert result.gates == ((0x00, 0x0D00, 296, 250, 0, 0, 0),)
 
 
 def test_cut_slot_goes_to_the_eye_side_not_its_centre_side() -> None:

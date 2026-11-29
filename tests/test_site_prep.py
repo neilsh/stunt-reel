@@ -136,6 +136,20 @@ def test_cli_reports_the_counts(repo: Path, capsys: pytest.CaptureFixture[str]) 
     assert capsys.readouterr().out == "wrote 5 pages and 1 images to site/\n"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[section]\nsource = "a"\ndest = "a"\nlabel = "A"\n',
+        "section = [1]\n",
+        'section = "a"\n',
+    ],
+    ids=["table-not-array", "array-of-ints", "string"],
+)
+def test_load_sections_refuses_a_section_that_is_not_an_array_of_tables(text: str) -> None:
+    with pytest.raises(ValueError, match="section"):
+        load_sections(text)
+
+
 def test_load_sections_names_the_file_for_bad_toml() -> None:
     with pytest.raises(ValueError, match=r"site/published\.toml"):
         load_sections("[[section")

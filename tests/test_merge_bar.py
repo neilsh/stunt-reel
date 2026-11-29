@@ -599,6 +599,27 @@ def test_a_clean_comment_at_the_head_stands_over_a_later_older_one() -> None:
     assert _reasons(pull) == []
 
 
+def test_a_full_length_comment_sha_at_the_full_head_is_clean() -> None:
+    pull = _pull(comments=[("OWNER", f"Sonnet reviewer review at {HEAD}: clean")])
+    assert merge_bar.review_verdict(pull) == (HEAD, "clean")
+    assert _reasons(pull) == []
+
+
+def test_a_seven_digit_comment_sha_at_the_head_is_clean() -> None:
+    assert merge_bar.review_verdict(_pull()) == (HEAD[:7], "clean")
+
+
+def test_a_comment_sha_shorter_than_seven_digits_does_not_name_the_head() -> None:
+    pull = _pull(comments=[("OWNER", f"Sonnet reviewer review at {HEAD[:6]}: clean")])
+    assert merge_bar.review_verdict(pull) is None
+    assert _reasons(pull) == [f"no clean review comment at {HEAD[:7]}"]
+
+
+def test_a_comment_at_another_sha_is_stale() -> None:
+    pull = _pull(comments=[("OWNER", f"Sonnet reviewer review at {'0' * 40}: clean")])
+    assert _reasons(pull) == [f"no clean review comment at {HEAD[:7]}"]
+
+
 def test_without_a_comment_at_the_head_the_newest_older_one_is_reported() -> None:
     pull = _pull(
         comments=[("OWNER", "a review at 1111111: clean"), ("OWNER", "a review at 2222222: clean")]

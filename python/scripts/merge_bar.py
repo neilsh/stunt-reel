@@ -47,8 +47,9 @@ FAILED = frozenset({"FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACT
 FAILED_STATES = frozenset({"FAILURE", "ERROR"})
 #: Status-context states that are not yet decided.
 PENDING_STATES = frozenset({"PENDING", "EXPECTED"})
-#: A review comment's first line: ``<reviewer> review at <sha>: <verdict>``.
-_REVIEW_LINE = re.compile(r"^[^:]+ review at ([0-9a-f]+): (.*)$")
+#: A review comment's first line: ``<reviewer> review at <sha>: <verdict>``. The SHA is one
+#: the template writes, 7 to 64 lowercase hex digits, so a shorter word cannot name the head.
+_REVIEW_LINE = re.compile(r"^[^:]+ review at ([0-9a-f]{7,64}): (.*)$")
 #: A path under one of these prefixes, or equal to one of these files, is human-gated.
 GATED_PREFIXES = ("docs/adr/",)
 GATED_FILES = frozenset({"crates/stunt-core/Cargo.toml", "research/parity/references.toml"})
@@ -215,7 +216,6 @@ def review_verdict(pull: Pull) -> tuple[str, str] | None:
     step 5 command this replaces, whatever later comments say of older SHAs. With none at the
     head it is the newest at any other SHA, so the caller can say the review is stale.
     """
-    head = pull.head[:7]
     newest: tuple[str, str] | None = None
     at_head: tuple[str, str] | None = None
     for association, body in pull.comments:
@@ -225,7 +225,7 @@ def review_verdict(pull: Pull) -> tuple[str, str] | None:
         match = _REVIEW_LINE.match(line)
         if match:
             newest = (match.group(1), match.group(2))
-            if match.group(1) == head:
+            if pull.head.startswith(match.group(1)):
                 at_head = newest
     return at_head or newest
 
@@ -278,15 +278,16 @@ def evaluate(
     record(not failed, "ci", detail, f"CI failed: {_list(failed)}")
 
     verdict = review_verdict(pull)
+    at_head = verdict is not None and pull.head.startswith(verdict[0])
     if verdict is None:
         review = f"no review comment by {'/'.join(TRUSTED)}"
-    elif verdict[0] != head:
+    elif not at_head:
         review = f"newest review comment is at {verdict[0]}, not {head}"
     else:
         review = f"comment at {head} says {verdict[1]}"
     clean = (
-        verdict is not None
-        and verdict[0] == head
+        at_head
+        and verdict is not None
         and (verdict[1] == "clean" or verdict[1].endswith(": clean"))
     )
     record(clean, "review", review, f"no clean review comment at {head}")

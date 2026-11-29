@@ -271,15 +271,23 @@ class Section:
 
 def load_sections(text: str) -> list[Section]:
     """The ``[[section]]`` entries of ``published.toml`` *text*. Raises ValueError, naming the
-    file or section, for invalid TOML, a missing or non-string key, a present ``group`` or
-    ``title`` that is not a non-empty string, an absolute path, a backslash or a ``..`` in a
-    path."""
+    file or section, for invalid TOML, a ``section`` that is not an array of tables, a missing
+    or non-string key, a present ``group`` or ``title`` that is not a non-empty string, an
+    absolute path, a backslash or a ``..`` in a path."""
     try:
         entries = tomllib.loads(text).get("section", [])
     except tomllib.TOMLDecodeError as err:
         raise ValueError(f"site/published.toml: {err}") from err
+    if not isinstance(entries, list):
+        raise ValueError(  # noqa: TRY004 - published.toml errors are ValueError by contract
+            "site/published.toml: section must be an array of tables ([[section]])"
+        )
     sections = []
     for number, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict):
+            raise ValueError(  # noqa: TRY004 - published.toml errors are ValueError by contract
+                f"section {number}: expected a table, not {entry!r}"
+            )
         for key in ("source", "dest", "label"):
             if not isinstance(entry.get(key), str) or not entry[key]:
                 raise ValueError(f"section {number}: {key!r} is missing or not a string")

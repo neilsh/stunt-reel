@@ -156,8 +156,18 @@ def _step_line(step: scene_tree.DrawStep) -> str:
     return f"object 0x{step.obj:04X} at {where}, {tail}"
 
 
-def walk_lines(result: scene_tree.SlotWalk, context: int) -> list[str]:
-    """The leaf, the planes, the gates and the draw order around the slot."""
+def walk_lines(
+    result: scene_tree.SlotWalk,
+    context: int,
+    depth: Callable[[float, float, float], float] | None = None,
+) -> list[str]:
+    """The leaf, the planes, the gates and the draw order around the slot.
+
+    With *depth* (``scene_tree.view_depth`` of the frame's eye and target), a gate the walk
+    took as near is flagged when its position is past twice its ``splitdist``: the default
+    lens's full-detail true-depth gate (``research/playone-exe/lod.md`` section 2.2). A zoomed
+    lens keeps a deeper gate near, so this can warn on a gate the lens itself keeps.
+    """
     names = {
         scene_tree.SP_XPLANE: "SP_XPLANE",
         scene_tree.SP_ZPLANE: "SP_ZPLANE",
@@ -173,10 +183,18 @@ def walk_lines(result: scene_tree.SlotWalk, context: int) -> list[str]:
         lines.append(
             f"  {names[plane.kind]} 0x{plane.node:04X}{at}: {plane.side} side ({plane.why})"
         )
-    for node, obj, x, y, z in result.gates:
+    for node, obj, ext, splitdist, x, y, z in result.gates:
         lines.append(
-            f"  SP_1NODE 0x{node:04X}: object 0x{obj:04X} at ({x}, {y}, {z}), taken as near"
+            f"  SP_1NODE 0x{node:04X}: object 0x{obj:04X} at ({x}, {y}, {z}), "
+            f"ext {ext} splitdist {splitdist}, taken as near"
         )
+        if depth is not None:
+            gate_depth = depth(x, y, z)
+            if gate_depth > 2 * splitdist:
+                lines.append(
+                    f"    warning: SP_1NODE 0x{node:04X} may be far, not near: depth "
+                    f"{gate_depth:.0f} m is past twice splitdist {2 * splitdist} (default lens)"
+                )
     index = result.slot_index
     if index is not None:
         lines.append(f"draw order, {len(result.order)} steps; the slot is step {index}:")
@@ -242,7 +260,9 @@ def run(args: argparse.Namespace, sample: Sampler = sample_with_binary) -> int:
     except ValueError as exc:
         print(f"[scene-walk] {exc}", file=sys.stderr)
         return 1
-    print("\n".join(walk_lines(walked, args.context)))
+    print(
+        "\n".join(walk_lines(walked, args.context, scene_tree.view_depth(frame.eye, frame.target)))
+    )
     return 0
 
 

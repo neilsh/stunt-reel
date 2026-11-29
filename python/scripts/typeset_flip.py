@@ -64,20 +64,30 @@ def prop_records(data: bytes) -> dict[int, int]:
 
 
 def parse_offsets(spec: str) -> list[int]:
-    """``0x18,0x22-0x24`` → ``[0x18, 0x22, 0x23, 0x24]``."""
+    """``0x18,0x22-0x24`` → ``[0x18, 0x22, 0x23, 0x24]``; an offset must lie inside the record."""
     out: list[int] = []
     for part in filter(None, spec.split(",")):
         lo, _, hi = part.partition("-")
-        out.extend(range(int(lo, 0), int(hi or lo, 0) + 1))
+        for offset in range(int(lo, 0), int(hi or lo, 0) + 1):
+            if not 0 <= offset < PROP_SIZE:
+                raise ValueError(
+                    f"offset 0x{offset:X} is not inside one {PROP_SIZE}-byte prop record"
+                )
+            out.append(offset)
     return out
 
 
 def parse_bits(spec: str) -> list[tuple[int, int]]:
-    """``0x02:0,0x34:7`` → ``[(0x02, 0), (0x34, 7)]``."""
-    return [
-        (int(off, 0), int(bit, 0))
-        for off, _, bit in (p.partition(":") for p in filter(None, spec.split(",")))
-    ]
+    """``0x02:0,0x34:7`` → ``[(0x02, 0), (0x34, 7)]``; a bit is 0..7 of an offset inside the record."""
+    out: list[tuple[int, int]] = []
+    for off, _, bit in (p.partition(":") for p in filter(None, spec.split(","))):
+        offset, number = int(off, 0), int(bit, 0)
+        if not 0 <= offset < PROP_SIZE:
+            raise ValueError(f"offset 0x{offset:X} is not inside one {PROP_SIZE}-byte prop record")
+        if not 0 <= number < 8:
+            raise ValueError(f"bit {number} of offset 0x{offset:02X} is not 0..7")
+        out.append((offset, number))
+    return out
 
 
 def variants(
@@ -200,12 +210,17 @@ def main(argv: list[str] | None = None) -> int:
 
     data = args.set.read_bytes()
     slots = [int(s, 0) for s in args.slots.split(",")]
+    try:
+        offsets, bits = parse_offsets(args.offsets), parse_bits(args.bits)
+    except ValueError as error:
+        print(f"typeset-flip: {error}", file=sys.stderr)
+        return 2
     found = prop_records(data)
     missing = [s for s in slots if s not in found]
     if missing:
         print(f"slots {missing} are not stored; stored: {sorted(found)}", file=sys.stderr)
         return 2
-    vs = variants(data, slots, parse_offsets(args.offsets), parse_bits(args.bits))
+    vs = variants(data, slots, offsets, bits)
     stage = args.out / "stage"
     resolved_stage = stage.resolve()
     if resolved_stage != args.out.resolve() / "stage":
