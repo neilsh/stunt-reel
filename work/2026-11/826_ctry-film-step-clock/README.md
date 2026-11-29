@@ -2,7 +2,7 @@
 title: "research: date CTRY's padded-archive viewpoint pages by the film step's clock"
 started: 2026-11-28
 issue: 826
-outcome: "Varying lag, not carried view state: the slot words a capture logs carry the film step's own clock reading (DOSBox-X, 817 of 817 frames), and dated by them #348's own and padded CTRY captures are a tick apart on all 23 viewpoint pages and at the same tick at all 88 other shared tags; paired by those words the arms' curves fit shift 0 wherever the fit decides. The tag pairing t - 1 put one page of each viewpoint pair a tick off; the render_tick pairing follows the words. The frame's far, word-table and register calls read no other clock as far as resolved, and nothing in CTRY reads bank word 0x10. Recorded in film-load.md § 5."
+outcome: "The slot words part CTRY's viewpoint pages by one tick: in DOSBox-X's runs the slot clock a capture logs was the film step's own reading (817 of 817 frames), and dated by the slot words #348's own and padded captures are a tick apart on all 23 viewpoint pages and at the same tick at all 88 other shared tags; paired by those words the arms' curves fit shift 0 on every page the fit decides, and 804 and 1167 keep a residual the tick does not account for. The tag pairing t - 1 put one page of each viewpoint pair a tick off; the render_tick pairing follows the words. Over the calls resolved the frame reads no other clock, and no bank-reading candidate in CTRY's archives names word 0x10. Recorded in film-load.md § 5."
 ---
 
 # research: date CTRY's padded-archive viewpoint pages by the film step's clock

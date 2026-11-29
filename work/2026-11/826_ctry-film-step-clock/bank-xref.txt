@@ -1,0 +1,71 @@
+0x810E: 7 reference(s) below image 0xFFFF
+    09C07  jmp ax
+    09C09  es lodsw
+    09C0B  mov bx,ax
+    09C0D  es lodsw
+  > 09C0F  cmp [bx-7EF2h],ax
+    09C13  ja short 9C1Ch
+    09C15  add si,[es:si]
+    09C18  es lodsw
+    09C1A  jmp ax
+
+    09C21  jmp ax
+    09C23  es lodsw
+    09C25  mov bx,ax
+    09C27  es lodsw
+  > 09C29  cmp [bx-7EF2h],ax
+    09C2D  jb short 9C36h
+    09C2F  add si,[es:si]
+    09C32  es lodsw
+    09C34  jmp ax
+
+    0A803  pop ax
+    0A804  ret 1Ah
+    0A807  es lodsw
+    0A809  mov bx,ax
+  > 0A80B  mov bx,[bx-7EF2h]
+    0A80F  test bx,bx
+    0A811  jne short 0A816h
+    0A813  jmp 0A939h
+    0A816  shr bx,4
+
+    0A8EF  es lodsw
+    0A8F1  jmp ax
+    0A8F3  es lodsw
+    0A8F5  mov bx,ax
+  > 0A8F7  mov bp,[bx-7EF2h]
+    0A8FB  test bp,bp
+    0A8FD  je short 0A939h
+    0A8FF  push si
+    0A900  xor bx,bx
+
+    0A904  jmp short 0A917h
+    0A906  es lodsw
+    0A908  push si
+    0A909  mov si,ax
+  > 0A90B  mov si,[si-7EF2h]
+    0A90F  test si,si
+    0A911  je short 0A938h
+    0A913  xor bx,bx
+    0A915  xor bp,bp
+
+    0A939  es lodsw
+    0A93B  jmp ax
+    0A93D  es lodsw
+    0A93F  mov bx,ax
+  > 0A941  mov bx,[bx-7EF2h]
+    0A945  cmp bx,2
+    0A948  jae short 0A94Dh
+    0A94A  mov bx,2
+    0A94D  mov dx,1
+
+    0AA0B  es lodsw
+    0AA0D  mov di,ax
+    0AA0F  es lodsw
+    0AA11  mov cx,ax
+  > 0AA13  mul word [di-7EF2h]
+    0AA17  mov bp,dx
+    0AA19  shl bp,1
+    0AA1B  mov ax,[es:bp+si]
+    0AA1E  shl cx,1
+
