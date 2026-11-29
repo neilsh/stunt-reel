@@ -469,9 +469,9 @@ def _attempt(
     job = base.job
     explicit = job.out is not None
     out = _resolve(job.out) if job.out is not None else capture_store.stage(target)
+    if explicit and _taken(job.kind, out):
+        raise Refused(f"{out} already exists; a capture is never written over")
     try:
-        if explicit and _taken(job.kind, out):
-            raise Refused(f"{out} already exists; a capture is never written over")
         attempt = replace(base, out=out)
         if job.kind == "archive":
             summary = _run_archive(attempt, build, plan_)
@@ -483,6 +483,11 @@ def _attempt(
             except ValueError as exc:
                 raise Refused(str(exc)) from exc
             summary = f"{summary}\n[{job.tag}] replaced the capture in {target}"
+    except BaseException:
+        if explicit and not (out / capture_store.META_FILE).exists():
+            capture_store.discard(out)
+        raise
+    else:
         return summary
     finally:
         if not explicit:
