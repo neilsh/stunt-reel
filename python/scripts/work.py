@@ -135,6 +135,7 @@ def _new(
         folder_name(issue, slug)
         if issue is None:
             title = title or slug
+            readme_text(title, today, "")  # a title create_folder would refuse must not file gh
             issue = _file_issue(slug, title, problem or "", run)
         else:
             _refuse_a_second_folder(root, issue)

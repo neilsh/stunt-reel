@@ -346,6 +346,17 @@ def test_new_refuses_a_title_that_cannot_be_one_frontmatter_line(
     assert list(tmp_path.iterdir()) == []
 
 
+def test_new_refuses_a_bad_title_before_filing_the_issue(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = FakeRunner({})
+    argv = ["new", "docs-streamline", "--title", "two\nlines", "--problem", PROBLEM]
+    assert _main(tmp_path, *argv, run=run) == 1
+    assert run.calls == []
+    assert list(tmp_path.iterdir()) == []
+    assert "not one non-blank line" in capsys.readouterr().err
+
+
 def test_list_maps_issue_states(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _issue_folder(tmp_path, "2026-11", 307, "docs-streamline")
     _issue_folder(tmp_path, "2026-11", 300, "shipped", outcome="Merged as #310")

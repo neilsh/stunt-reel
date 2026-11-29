@@ -1,7 +1,7 @@
 """Technical Reference Catalog Verification Script for Stunt Island.
 
 Programmatically validates:
-1. File Presence: All 13 core, concept, and auxiliary format documents exist.
+1. File Presence: Every required core, concept, and auxiliary format document exists.
 2. Schema Conformance: 5-section uniform structure across specs and concepts (invariants,
    Seam contracts and fixtures are linked from section 1, not restated), links to the .ksy
    schema that owns each byte layout,

@@ -85,9 +85,20 @@ def test_run_walks_the_chosen_slot_through_the_tree(
     assert "slot  4 shape 0x0107 at (150.00, 0.00, 0.00) extent 17" in out
     assert "the entry reaches leaf 0x005C" in out
     assert "SP_XPLANE 0x000A at 100: greater side (whole)" in out
-    assert "SP_1NODE 0x0040: object 0x0D00 at (10, 0, 20), taken as near" in out
+    assert "SP_1NODE 0x0040: object 0x0D00 at (10, 0, 20), ext 0 splitdist 0, taken as near" in out
+    assert "warning: SP_1NODE 0x0040 may be far, not near" in out
     assert "draw order, 5 steps; the slot is step 2:" in out
     assert "    2> slot at (150, 0, 0), leaf 0x005C" in out
+
+
+def test_a_gate_past_its_split_distance_is_flagged_as_maybe_far() -> None:
+    gate = (0x40, 0x0D00, 296, 250, 10, 0, 20)
+    walked = scene_tree.SlotWalk(order=(), leaf=None, planes=(), gates=(gate,))
+    far = scene_walk.walk_lines(walked, 0, depth=lambda _x, _y, _z: 600.0)
+    assert far[1].endswith("ext 296 splitdist 250, taken as near")
+    assert "warning: SP_1NODE 0x0040 may be far, not near" in far[2]
+    near = scene_walk.walk_lines(walked, 0, depth=lambda _x, _y, _z: 400.0)
+    assert not any("may be far" in line for line in near)
 
 
 def test_run_without_a_slot_lists_the_frame_only(

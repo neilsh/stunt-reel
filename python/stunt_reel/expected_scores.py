@@ -160,12 +160,18 @@ def write_render_tree(render: Path, tree: str | None) -> None:
 
 
 def read_render_tree(render: Path) -> str | None:
-    """The tree :func:`write_render_tree` recorded in *render*; ``None`` if absent or unreadable."""
+    """The tree :func:`write_render_tree` recorded in *render*; ``None`` if absent or unreadable.
+
+    A tree is a whole git object name: 40 lowercase hex digits, or 64 for a SHA-256 repository,
+    as :class:`stunt_reel.references.Reference` accepts one.
+    """
     try:
         text = (render / RENDER_TREE_FILE).read_text(encoding="ascii").strip()
     except OSError, ValueError:
         return None
-    return text if len(text) == 40 and all(c in "0123456789abcdef" for c in text) else None
+    if len(text) not in (40, 64):
+        return None
+    return text if all(c in "0123456789abcdef" for c in text) else None
 
 
 def renderer_changes(old: str, new: str, repo: Path = REPO_ROOT) -> list[str] | None:

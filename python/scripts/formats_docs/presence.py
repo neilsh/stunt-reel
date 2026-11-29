@@ -8,7 +8,7 @@ from formats_docs.catalog import REQUIRED_DOCS, VerificationResult
 
 
 def verify_file_presence(repo_root: Path) -> VerificationResult:
-    """Validate that all 13 required catalog documentation files exist."""
+    """Validate that every required catalog documentation file exists."""
     errors: list[str] = []
     details: list[str] = []
 

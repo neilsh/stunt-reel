@@ -28,6 +28,22 @@ def test_parse_offsets_and_bits() -> None:
     assert tf.parse_bits("") == []
 
 
+@pytest.mark.parametrize("spec", ["0x40", "0x18-0x40"], ids=["past", "range-past"])
+def test_parse_offsets_refuses_a_byte_outside_the_record(spec: str) -> None:
+    with pytest.raises(ValueError, match="64-byte"):
+        tf.parse_offsets(spec)
+
+
+@pytest.mark.parametrize(
+    ("spec", "message"),
+    [("0x02:8", "bit 8"), ("0x40:0", "offset 0x40")],
+    ids=["bit-past-seven", "offset-past-the-record"],
+)
+def test_parse_bits_refuses_a_bit_or_offset_outside_the_record(spec: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        tf.parse_bits(spec)
+
+
 def test_variants_flip_each_bit_and_fill_once() -> None:
     data = _set([0, 3])
     vs = tf.variants(data, [3], [0x18], [(0x18, 0), (0x34, 7)])
@@ -148,3 +164,21 @@ def test_main_rejects_unstored_slot(
 ) -> None:
     assert _main(tmp_path, monkeypatch, None, "--slots", "5") == 2
     assert "not stored" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("flag", "value", "message"),
+    [("--offsets", "0x40", "offset 0x40"), ("--bits", "0x02:8", "bit 8")],
+    ids=["offset", "bit"],
+)
+def test_main_rejects_a_flip_outside_the_record(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    flag: str,
+    value: str,
+    message: str,
+) -> None:
+    assert _main(tmp_path, monkeypatch, None, flag, value) == 2
+    assert message in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
