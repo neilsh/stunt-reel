@@ -991,8 +991,8 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
 // per channel, with `n` flipped toward the eye so either winding is lit on the side it shows.
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
-// its parity colour. A pre-shaded polygon, a disc and a line with no facet (a ZLINETO) have a
-// zero normal: no light, no fill, their ramp smoothed. Distance, measured to the point the pixel
+// its parity colour. A pre-shaded polygon, a disc, a shadow and a line with no facet (a ZLINETO)
+// have a zero normal: no light, no fill, their ramp smoothed. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
 // `modern_finish` ends it.
