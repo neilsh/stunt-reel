@@ -16,7 +16,7 @@ T3's defaults differ (`Sonnet` `high`, `Opus` `medium`, `Luna` `medium`, `Sol` a
 
 ## Notes
 
-* **Claude Code:** `medium` and `heavy` are both `Opus`, told apart by effort; `Fable`, above `Opus`, and `Sonnet` are unrouted.
+* **Claude Code:** `medium` and `heavy` are both `Opus`, told apart by effort; `Fable`, above `Opus`, is unrouted, and `Sonnet` has no tier: its one route is the parity error readout's tie-break ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md) step 5).
   Per million input/output tokens: `Haiku` $0.10/$0.50, `Sonnet` $2/$10, `Opus` $4/$20, `Fable` $8/$40.
   `Haiku` alone pays five times that once a request's prompt passes 100K tokens, cache reads and writes included, so despite its 1M window it stays off `wide` and stops near 100K.
 * **Antigravity:** The Orchestrator pairs a planner (`Gemini 4 Neon` in the default `Orchestrator (Neon)`; or `Gemini 4 Carbon`, Claude `Opus`, or `Gemini 4 Argon`, marked leaving soon) with an executor (`Hydrogen` by default, or Claude `Sonnet`).
