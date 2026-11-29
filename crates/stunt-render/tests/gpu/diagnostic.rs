@@ -590,3 +590,47 @@ fn a_label_stays_in_the_scene_rows_of_a_viewport() {
         );
     });
 }
+
+/// A 600 m wide, 2 km long flat world prop quad (class prop, no decal tie) under the camera of
+/// [`terrain_scene`], with shape word 5.
+fn flat_prop_scene() -> FilmScene {
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    ir.vertices = [
+        [-300.0, -2000.0],
+        [300.0, -2000.0],
+        [300.0, -1.0],
+        [-300.0, -1.0],
+    ]
+    .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], 40, SCENERY_PROP))
+    .to_vec();
+    push_mesh(&mut ir, "WORLD_PROP", 4, &[0, 1, 2, 0, 2, 3], false);
+    let mut world = world_of(ir);
+    world.prop_runs = vec![PropRun {
+        first: 0,
+        end: 4,
+        shape: 4,
+    }];
+    let film = film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -80.0], Vec::new(), 0x002D);
+    FilmScene::new(film, HashMap::new(), Some(world))
+}
+
+#[test]
+fn a_flat_world_prop_keeps_its_terrain_grey_tint_and_grid() {
+    common::gpu_test(|| {
+        let Some(page) = diagnostic(&flat_prop_scene()) else {
+            return;
+        };
+        let prop = shape_pixels(&page, 5);
+        assert!(prop.len() > 10_000, "{} prop pixels", prop.len());
+        // The tint mixes the hue 65% toward grey, so almost no pixel is the plain hue.
+        let plain = prop
+            .iter()
+            .filter(|&&n| facing(colour(&page, n), 5).is_some())
+            .count();
+        assert!(
+            plain * 4 < prop.len(),
+            "{plain} of {} prop pixels are the unmixed hue",
+            prop.len()
+        );
+    });
+}

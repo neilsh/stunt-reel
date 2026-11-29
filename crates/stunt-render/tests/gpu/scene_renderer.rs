@@ -20,7 +20,9 @@ use stunt_core::scene::{FilmScene, ViewCamera};
 use stunt_core::world::{
     FacingProp, GROUND_NODE, GateNode, PlacementRecords, PropRun, TerrainSurface, World,
 };
-use stunt_render::{CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Offscreen, RenderOptions};
+use stunt_render::{
+    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen, RenderOptions,
+};
 
 const SHAPE_ID: u16 = 7;
 const CLEAR_INDEX: u8 = 180;
@@ -1511,14 +1513,15 @@ fn the_stream_buffer_grows_and_the_world_can_leave_the_view() {
 }
 
 /// A steep hill whose foot stands on the ground 5 km off and 6 m below the eye is drawn in front
-/// of the face 300 m behind it, as `CTRY`'s capture keeps the hill of #1197 (ADR 0059).
+/// of the face 300 m behind it, as `CTRY`'s capture keeps the hill of #1197 (ADR 0059), in every
+/// look: the viewer looks keep terrain's true projection (#1247).
 #[test]
 fn a_far_hill_stays_in_front_of_the_face_behind_it() {
     use crate::draw_order::{film_looking_at, vertex};
     const HILL: u8 = 192;
     const FACE: u8 = 164;
     common::gpu_test(|| {
-        let hill_pixels = |eye_y: f32, with_face: bool| {
+        let hill_pixels = |look: Look, eye_y: f32, with_face: bool| {
             let mut ir = SodModelIr::new("WORLD_SCENERY");
             let face_normal = [0.0, 0.0, 1.0];
             let hill_normal = [0.0, 0.707, 0.707];
@@ -1556,7 +1559,15 @@ fn a_far_hill_stays_in_front_of_the_face_behind_it() {
             let film =
                 film_looking_at([0.0, eye_y, 0.0], [0.0, eye_y, -1000.0], Vec::new(), 0x002D);
             let scene = FilmScene::new(film, HashMap::new(), Some(world_of(ir)));
-            let mut test = common::gpu_or_skip_software(&scene)?;
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions {
+                    software_only: true,
+                    look,
+                    ..RenderOptions::default()
+                },
+            )?;
             let page = test.draw(&scene.frame(0.0));
             Some(
                 page.indices()
@@ -1565,16 +1576,18 @@ fn a_far_hill_stays_in_front_of_the_face_behind_it() {
                     .sum::<usize>(),
             )
         };
-        let Some(alone) = hill_pixels(6.0, false) else {
-            return;
-        };
-        assert!(alone > 20, "the hill alone covers {alone} pixels");
-        for eye_y in [5.95, 6.0, 6.05] {
-            let drawn = hill_pixels(eye_y, true).expect("adapter");
-            assert!(
-                drawn * 2 >= alone,
-                "the hill covers {drawn} pixels at eye height {eye_y} in front of the face, {alone} alone"
-            );
+        for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
+            let Some(alone) = hill_pixels(look, 6.0, false) else {
+                return;
+            };
+            assert!(alone > 20, "{look:?}: the hill alone covers {alone} pixels");
+            for eye_y in [5.95, 6.0, 6.05] {
+                let drawn = hill_pixels(look, eye_y, true).expect("adapter");
+                assert!(
+                    drawn * 2 >= alone,
+                    "{look:?}: the hill covers {drawn} pixels at eye height {eye_y} in front of the face, {alone} alone"
+                );
+            }
         }
     });
 }

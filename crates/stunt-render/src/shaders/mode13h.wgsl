@@ -451,7 +451,9 @@ fn main_plane(in: VertexOutput) -> PlaneOutput {
 }
 
 // Terrain in the world's base slice takes its depth per fragment from its own patch's plane
-// (docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md). Its vertices move
+// (docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md), in the modern and
+// diagnostic looks too, through `fs_modern_terrain` and `fs_diagnostic_terrain`, so their
+// terrain covers what the parity look's does (#1247). Its vertices move
 // only their edges, to the pixel `playone_vertex` picks, because a far patch just below the eye
 // slid in the horizontal plane meets it along a grazing ray kilometres off, and a hill's foot
 // flickered behind the mountain behind it (#1197).
@@ -472,6 +474,17 @@ struct TerrainVertexOutput {
     // The clip position's `x`, `y` and `w`, so a fragment finds its own NDC point whatever the
     // viewport's place on the page (a letterboxed view does not start at the page's top row).
     @location(9) @interpolate(perspective) clip_xyw: vec3<f32>,
+    // What the viewer looks' terrain fragments read (`modern_terrain_input`,
+    // `diagnostic_terrain_input`): the vertex's eye-relative position, its lighting normal and its
+    // decal tie, class and shadow flag. The parity fragments ignore them.
+    @location(10) @interpolate(perspective) eye_pos: vec3<f32>,
+    @location(11) @interpolate(flat) normal: vec3<f32>,
+    @location(12) @interpolate(flat) decal_tie: u32,
+    // The vertex's scenery class: the base slice holds world props as well as terrain, and the
+    // diagnostic look tints a flat prop by it.
+    @location(13) @interpolate(flat) scenery_class: u32,
+    // Nonzero for a shadow draw (`ModelUniform` `layer.y`).
+    @location(14) @interpolate(flat) shadow: u32,
 };
 
 // Scenery class of a terrain vertex (contracts/shape/mod.rs SCENERY_TERRAIN).
@@ -521,6 +534,11 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
         out.clip_position = snap_edges(camera.rotation_proj * eye_pos, eye_pos.y);
     }
     out.clip_xyw = out.clip_position.xyw;
+    out.eye_pos = eye_pos.xyz;
+    out.normal = modern_normal(in);
+    out.decal_tie = in.attr.w;
+    out.scenery_class = in.attr.z;
+    out.shadow = model.layer.y;
     return out;
 }
 
@@ -987,7 +1005,7 @@ fn fs_sky_modern_plane(in: SkyVertexOutput) -> PlaneOutput {
 // The diagnostic look (`--look diagnostic`): each object in a colour of its own, outlined, over a
 // world-space ground grid, drawn through entry points of its own beside the parity and modern
 // ones, which keep their code. Viewer-only: never scored or stored (docs/SPEC.md [I3]). It reuses
-// `modern_vertex`, so the snapping and culling are the parity look's, and its plane variants write
+// `modern_vertex`, so the snapping and culling are the parity look's and its plane variants write
 // the true index and shape word as `fs_modern_plane` does. It has no lighting, fog, grade or
 // vignette. The colour key is docs/howto/render-a-film.md "See what each pixel is".
 
@@ -1226,6 +1244,80 @@ fn parity_input_diagnostic(in: DiagnosticVertexOutput) -> VertexOutput {
     v.w = in.w;
     v.shape = in.shape;
     return v;
+}
+
+// `fs_modern` and `fs_diagnostic` and their plane variants for terrain, which takes its depth
+// from its own plane as `fs_terrain` does (the `vs_terrain` vertex stage serves every look).
+fn modern_terrain_input(in: TerrainVertexOutput) -> ModernVertexOutput {
+    var m: ModernVertexOutput;
+    m.clip_position = in.clip_position;
+    m.palette_index = in.palette_index;
+    m.light_level = in.light_level;
+    m.layer = in.layer;
+    m.shade = in.shade;
+    m.shade_w = in.shade_w;
+    m.w = in.w;
+    m.shape = in.shape;
+    m.eye_pos = in.eye_pos;
+    m.normal = in.normal;
+    return m;
+}
+
+fn diagnostic_terrain_input(in: TerrainVertexOutput) -> DiagnosticVertexOutput {
+    var d: DiagnosticVertexOutput;
+    d.clip_position = in.clip_position;
+    d.palette_index = in.palette_index;
+    d.light_level = in.light_level;
+    d.layer = in.layer;
+    d.shade = in.shade;
+    d.shade_w = in.shade_w;
+    d.w = in.w;
+    d.shape = in.shape;
+    d.eye_pos = in.eye_pos;
+    d.normal = in.normal;
+    d.decal_tie = in.decal_tie;
+    d.scenery_class = in.scenery_class;
+    d.shadow = in.shadow;
+    d.edge = 0u;
+    return d;
+}
+
+@fragment
+fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {
+    let m = modern_terrain_input(in);
+    var out: TerrainOutput;
+    out.color = modern_colour(m, modern_shade(m));
+    out.depth = terrain_depth(in);
+    return out;
+}
+
+@fragment
+fn fs_modern_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
+    let m = modern_terrain_input(in);
+    var out: TerrainPlaneOutput;
+    let index = fragment_index(terrain_input(in));
+    out.color = modern_colour(m, modern_shade(m));
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    out.depth = terrain_depth(in);
+    return out;
+}
+
+@fragment
+fn fs_diagnostic_terrain(in: TerrainVertexOutput) -> TerrainOutput {
+    var out: TerrainOutput;
+    out.color = vec4<f32>(diagnostic_colour(diagnostic_terrain_input(in)), 1.0);
+    out.depth = terrain_depth(in);
+    return out;
+}
+
+@fragment
+fn fs_diagnostic_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
+    var out: TerrainPlaneOutput;
+    let index = fragment_index(terrain_input(in));
+    out.color = vec4<f32>(diagnostic_colour(diagnostic_terrain_input(in)), 1.0);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    out.depth = terrain_depth(in);
+    return out;
 }
 
 @fragment
