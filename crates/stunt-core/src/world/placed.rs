@@ -56,6 +56,10 @@ impl ArenaSpan {
 
 /// Where one placement's geometry lies in the world mesh, for a renderer that draws a
 /// placement apart from the rest.
+///
+/// The bake appends each placement's triangles on fresh vertices, in index order, so no
+/// triangle shares a vertex with another placement's: the outline of a run of the mesh cut at
+/// a span end is the run's own, and a renderer can recover it from the run's vertices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MeshSpans {
     /// Its triangles in the `WORLD_BASE` node's mesh, as a run of the model's indices.
