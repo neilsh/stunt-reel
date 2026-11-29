@@ -44,7 +44,7 @@ f32 precision was not the cause and is unchanged: the point is eye-relative unti
 [`images/land-0-200-detail-anchored-grain.mp4`](images/land-0-200-detail-anchored-grain.mp4) is the same clip after the fix, the grain fixed to the ground.
 
 Verification: the GPU test `the_grain_at_a_ground_point_matches_from_two_camera_positions` (`tests/gpu/modern.rs`) moves a camera 20 m along its own viewing ray over a flat green terrain quad, so the ground under the page's centre is the same world point from both positions, and requires the grain (`--detail` on over off, the middle 5x5 pixels) to agree within 1.5% for five view directions.
-It failed before the fix (at the straight-ahead direction the grain was 0.9925 from 85 m and 1.0148 from 65 m) and passes after.
+It failed before the fix (at the straight-ahead direction the grain was 0.9925 from about 86 m and 1.0148 from about 66 m) and passes after.
 
 ## Pictures
 
