@@ -36,9 +36,9 @@ with ``main``: a local ``main`` is often stale, and counting from it charges the
 commit that has landed since. ``--base`` names another ref. ``gate.py scope`` prints
 ``docs_only=true`` when the changed paths need only the docs half, else ``docs_only=false``
 (also when git cannot give the paths), and ``msrv_differs=true`` when Cargo.toml's
-``rust-version`` and mise.toml's rust pin name different major.minor versions (else ``false``,
-also when either cannot be read), and exits 0; CI's ``scope`` job reads both
-([`ci.yml`](../../.github/workflows/ci.yml)).
+``rust-version`` and mise.toml's rust pin name different major.minor versions, or when either
+manifest cannot be read or names no version (else ``false``), and exits 0; CI's ``scope`` job
+reads both ([`ci.yml`](../../.github/workflows/ci.yml)).
 
 A Rust test that finds no usable adapter writes a ``[test] Skipping ...`` line straight to stderr,
 past ``cargo test``'s capture of a passing test's output; the gate counts those lines in
@@ -271,7 +271,7 @@ _PARITY_DATA = (
     "research/parity/expected/",
     "research/parity/readouts/",
 )
-#: The debugger plans ``tests/test_dbx_plan.py`` parses, a docs-marked test.
+#: The debugger plans ``tests/test_debug_x_script.py`` reads, a docs-marked test.
 _DBX_PLANS = "tools/dosbox-x/plans/"
 #: Work-folder artifacts no build reads; the docs half's work-frozen test checks their folders.
 #: A work folder's own source and lockfiles stay ``other``: they are code, not records. So does a
