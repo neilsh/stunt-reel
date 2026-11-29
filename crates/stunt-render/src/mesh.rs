@@ -17,6 +17,7 @@ use stunt_core::contracts::{
     CameraTransform, NodeId, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VisibilityCondition,
     arena_index,
 };
+use stunt_core::scene::GateView;
 use stunt_core::world::{GROUND_NODE, PropRun, UnbakedProps, placed_position};
 
 /// One vertex of the second vertex stream, which follows the first vertex for vertex.
@@ -28,47 +29,43 @@ use stunt_core::world::{GROUND_NODE, PropRun, UnbakedProps, placed_position};
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct ApexVertex {
-    pub apex: Apex,
-    pub prop_shape: u32,
+    pub(crate) apex: Apex,
+    pub(crate) prop_shape: u32,
 }
 
 /// Cached node data inside GPU model representation.
 #[derive(Debug, Clone)]
-pub struct GpuNode {
+pub(crate) struct GpuNode {
     /// Arena identifier matching the source `SodNode`.
-    pub id: NodeId,
+    pub(crate) id: NodeId,
     /// Authoring or procedural node name.
-    pub name: String,
-    /// Parent node, or `None` for a scene root.
-    pub parent: Option<NodeId>,
+    pub(crate) name: String,
     /// Child nodes in draw order.
-    pub children: Vec<NodeId>,
-    /// Local transform relative to the parent node.
-    pub local_matrix: Mat4,
+    pub(crate) children: Vec<NodeId>,
     /// Dynamic visibility gate evaluated at presentation time.
-    pub visibility: VisibilityCondition,
+    pub(crate) visibility: VisibilityCondition,
     /// The node's geometry; `None` for a pure transform group.
-    pub mesh: Option<GpuMeshSlice>,
+    pub(crate) mesh: Option<GpuMeshSlice>,
     /// Box around this node's slices and every descendant's, in the model's space; `None` when
     /// neither holds a vertex.
-    pub bounds: Option<NodeBounds>,
+    pub(crate) bounds: Option<NodeBounds>,
     /// Whether this node's slices or a descendant's hold a disc's rim vertex
     /// ([`VERTEX_FLAG_DISC`]), which the vertex shader moves off its position under a lens other
     /// than the default (`squeeze_disc`), so [`Self::bounds`] no longer bounds where it draws.
-    pub discs: bool,
+    pub(crate) discs: bool,
     /// The offsets in the model's index arena [`GpuModel::cut`] may cut this node's slice at,
     /// ascending, each with where its outline is cut in the model's outline list; empty unless
     /// the plan was asked for them ([`GpuModel::plan_outlined`]).
-    pub marks: Vec<(u32, u32)>,
+    pub(crate) marks: Vec<(u32, u32)>,
 }
 
 /// An axis-aligned box in a model's space, the unit of the view-frustum cull.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NodeBounds {
+pub(crate) struct NodeBounds {
     /// Corner holding the smallest value on every axis.
-    pub min: Vec3,
+    pub(crate) min: Vec3,
     /// Corner holding the largest value on every axis.
-    pub max: Vec3,
+    pub(crate) max: Vec3,
 }
 
 impl NodeBounds {
@@ -262,65 +259,82 @@ fn squeezes_discs(discs: bool, disc_depth_scale: f32) -> bool {
 /// Polygonal geometry slice of a model's index buffer, whose indices address its whole vertex
 /// buffer, or of the world stream's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GpuMeshSlice {
+pub(crate) struct GpuMeshSlice {
     /// First index of the slice within the consolidated index buffer.
-    pub index_offset: u32,
+    pub(crate) index_offset: u32,
     /// Number of indices in the slice (three per triangle).
-    pub index_count: u32,
+    pub(crate) index_count: u32,
     /// Whether the slice is a coplanar decal drawn through the depth-bias pipeline `[I5]`.
-    pub is_decal: bool,
+    pub(crate) is_decal: bool,
     /// First index of the slice's outline in its model's outline list.
-    pub edge_offset: u32,
+    pub(crate) edge_offset: u32,
     /// Number of outline indices of the slice (two per edge); zero when it has no outline.
-    pub edge_count: u32,
+    pub(crate) edge_count: u32,
 }
 
 /// Which vertices' triangles a model's outline takes, and the index offsets a slice may be
 /// cut at ([`GpuModel::plan_outlined`]).
 type Outlines<'a> = (fn(&SodVertex) -> bool, &'a [u32]);
 
+/// Base and decal slices with the nodes that own them.
+#[derive(Debug, Default)]
+pub(crate) struct TaggedSlices {
+    /// Base slices, last sibling first.
+    pub(crate) base: Vec<(NodeId, GpuMeshSlice)>,
+    /// Decal slices, in draw order.
+    pub(crate) decals: Vec<(NodeId, GpuMeshSlice)>,
+}
+
+/// One world visibility walk's slices: its ground in draw order, then the base and decal slices
+/// of the other nodes, each with its node.
+#[derive(Debug, Default)]
+pub(crate) struct WorldSlices {
+    /// Ground slices, in draw order.
+    pub(crate) ground: Vec<GpuMeshSlice>,
+    /// Base and decal slices of the other nodes.
+    pub(crate) tagged: TaggedSlices,
+}
+
 /// Where the world stream finds the un-baked props of a planned world
 /// ([`GpuModel::plan_outlined`]): each shared mesh's outline, and each un-baked node's slice.
 #[derive(Debug, Default)]
 pub(crate) struct UnbakedSlices {
     /// The outline of each of [`UnbakedProps::meshes`], two indices into its vertices an edge.
-    pub outlines: Vec<Vec<u32>>,
+    pub(crate) outlines: Vec<Vec<u32>>,
     /// Each un-baked node's slice, with the node's place in [`UnbakedProps::nodes`], ascending
     /// by index offset. The slices are numbered past the end of the world's index arena and
     /// outline list, back to back in node order, so none names a real index or edge.
-    pub slices: Vec<(GpuMeshSlice, u32)>,
+    pub(crate) slices: Vec<(GpuMeshSlice, u32)>,
 }
 
 /// GPU-resident representation of a transpiled `SodModelIr`.
 #[derive(Debug)]
-pub struct GpuModel {
-    /// Model name identifier.
-    pub name: String,
+pub(crate) struct GpuModel {
     /// The model's buffers; `None` for the world, which is planned ([`Self::plan_outlined`])
     /// and drawn from the world stream.
-    pub buffers: Option<GpuBuffers>,
+    pub(crate) buffers: Option<GpuBuffers>,
     /// Total vertex count of the source model.
-    pub vertex_count: u32,
+    pub(crate) vertex_count: u32,
     /// Total index count of the source model.
-    pub index_count: u32,
+    pub(crate) index_count: u32,
     /// Flat arena of scene nodes per `[I2]`.
-    pub nodes: Vec<GpuNode>,
+    pub(crate) nodes: Vec<GpuNode>,
     /// Root node IDs.
-    pub root_nodes: Vec<NodeId>,
+    pub(crate) root_nodes: Vec<NodeId>,
     /// Box around every vertex the model can draw, in its own space: the union of its roots'
     /// [`GpuNode::bounds`], or `None` when it has no mesh. [`Self::rewrite_vertices`] leaves it,
     /// and every node's box, as uploaded.
-    pub bounds: Option<NodeBounds>,
+    pub(crate) bounds: Option<NodeBounds>,
     /// Whether any vertex is a disc's rim vertex ([`VERTEX_FLAG_DISC`]), which the vertex shader
     /// moves off its position under a lens other than the default (`squeeze_disc`).
-    pub discs: bool,
+    pub(crate) discs: bool,
 }
 
 impl GpuModel {
     /// Uploads a `SodModelIr` into GPU buffers.
     ///
     /// Each vertex's apex ([`Outlined`]) is its own position, so no line corner is culled.
-    pub fn from_ir(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr) -> Self {
+    pub(crate) fn from_ir(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr) -> Self {
         Self::upload(device, queue, ir, &own_apexes(ir))
     }
 
@@ -389,9 +403,7 @@ impl GpuModel {
             .map(|(n, (node, (mesh, marks)))| GpuNode {
                 id: node.id,
                 name: node.name.clone(),
-                parent: node.parent,
                 children: node.children.clone(),
-                local_matrix: Mat4::from_cols_array(&node.local_matrix),
                 visibility: node.visibility,
                 mesh,
                 bounds: bounds.get(n).copied().flatten(),
@@ -402,7 +414,6 @@ impl GpuModel {
 
         let bounds = model_bounds(&ir.root_nodes, &bounds);
         let model = Self {
-            name: ir.name.clone(),
             buffers: None,
             vertex_count: arena_index(ir.vertices.len()),
             index_count: arena_index(ir.indices.len()),
@@ -485,7 +496,7 @@ impl GpuModel {
     /// Base slices come last sibling first, decal slices in the nodes' own order: the base
     /// pipeline's `Greater` keeps the first draw of an exact depth tie and the decal pipeline's
     /// `GreaterEqual` the last, so both let `PLAYONE`'s later sibling win the tie.
-    pub fn collect_visible_meshes(
+    pub(crate) fn collect_visible_meshes(
         &self,
         state_mask: u16,
         distance_to_cam: f32,
@@ -510,7 +521,7 @@ impl GpuModel {
     /// shadow matrix is `shadow`: each facing gate tests its face flattened by `shadow`, as
     /// `PLAYONE`'s `REJ` reads the vertex registers the flattening matrix produced
     /// ([`faces_flattened`]).
-    pub fn collect_shadow_meshes(
+    pub(crate) fn collect_shadow_meshes(
         &self,
         state_mask: u16,
         distance_to_cam: f32,
@@ -544,21 +555,13 @@ impl GpuModel {
     /// is not 1, as [`Self::in_frustum`] keeps a model with them.
     ///
     /// Each base and decal slice comes with its node, so a caller can draw some apart.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the three slice lists of one walk, the last two with their nodes"
-    )]
-    pub fn collect_world_meshes(
+    pub(crate) fn collect_world_meshes(
         &self,
         eye: Vec3,
         view: Option<&CameraTransform>,
         view_proj: Mat4,
         disc_depth_scale: f32,
-    ) -> (
-        Vec<GpuMeshSlice>,
-        Vec<(NodeId, GpuMeshSlice)>,
-        Vec<(NodeId, GpuMeshSlice)>,
-    ) {
+    ) -> WorldSlices {
         VisibleWalk {
             nodes: &self.nodes,
             roots: &self.root_nodes,
@@ -577,7 +580,7 @@ impl GpuModel {
     /// of the slice's outline; `None` unless both ends are among the node's marks
     /// ([`Self::plan_outlined`]) and `start <= end`.
     #[must_use]
-    pub fn cut(&self, node: NodeId, start: u32, end: u32) -> Option<GpuMeshSlice> {
+    pub(crate) fn cut(&self, node: NodeId, start: u32, end: u32) -> Option<GpuMeshSlice> {
         let node = self.nodes.get(node.0 as usize)?;
         let whole = node.mesh.as_ref()?;
         let edge_at = |at: u32| {
@@ -600,7 +603,7 @@ impl GpuModel {
     /// Encodes `meshes` into `rpass`; nothing for a model without buffers.
     ///
     /// The pipeline and bind groups must already be set.
-    pub fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
+    pub(crate) fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
         let Some(buffers) = self.buffers.as_ref().filter(|_| !meshes.is_empty()) else {
             return;
         };
@@ -713,14 +716,14 @@ fn plan_unbaked(
 
 /// The vertex, apex and index buffers of a [`GpuModel`].
 #[derive(Debug)]
-pub struct GpuBuffers {
+pub(crate) struct GpuBuffers {
     /// The vertices.
-    pub vertices: wgpu::Buffer,
+    pub(crate) vertices: wgpu::Buffer,
     /// The second vertex stream ([`ApexVertex`]: each vertex's apex and prop shape word), in
     /// `vertices`' order.
-    pub apex: wgpu::Buffer,
+    pub(crate) apex: wgpu::Buffer,
     /// The 32-bit indices.
-    pub indices: wgpu::Buffer,
+    pub(crate) indices: wgpu::Buffer,
 }
 
 impl GpuBuffers {
@@ -863,69 +866,56 @@ fn faces_flattened(shadow: &Mat4, point: Vec3, normal: Vec3) -> bool {
 impl VisibleWalk<'_> {
     /// The visible base slices, last sibling first, and decal slices, in draw order.
     fn collect(&self) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
-        let (_, base, decals) = self.split(|_| false);
+        let WorldSlices { tagged, .. } = self.split(|_| false);
         let untag = |tagged: Vec<(NodeId, GpuMeshSlice)>| tagged.into_iter().map(|(_, m)| m);
-        (untag(base).collect(), untag(decals).collect())
+        (untag(tagged.base).collect(), untag(tagged.decals).collect())
     }
 
     /// The visible ground slices in draw order, then [`Self::collect`]'s base and decal
     /// slices of the other nodes, each with its node.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the three slice lists of one walk, the last two with their nodes"
-    )]
-    fn collect_world(
-        &self,
-    ) -> (
-        Vec<GpuMeshSlice>,
-        Vec<(NodeId, GpuMeshSlice)>,
-        Vec<(NodeId, GpuMeshSlice)>,
-    ) {
+    fn collect_world(&self) -> WorldSlices {
         self.split(|node| node.name == GROUND_NODE)
     }
 
     /// The visible slices of the nodes `is_ground` picks, in draw order, then the others'
     /// base slices, last sibling first, and decal slices, in draw order, each with its node.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the three slice lists of one walk, the last two with their nodes"
-    )]
-    fn split(
-        &self,
-        is_ground: impl Fn(&GpuNode) -> bool,
-    ) -> (
-        Vec<GpuMeshSlice>,
-        Vec<(NodeId, GpuMeshSlice)>,
-        Vec<(NodeId, GpuMeshSlice)>,
-    ) {
-        let mut ground_meshes = Vec::new();
-        let mut base_meshes = Vec::new();
-        let mut decal_meshes = Vec::new();
-        self.walk(false, |node, mesh| {
+    fn split(&self, is_ground: impl Fn(&GpuNode) -> bool) -> WorldSlices {
+        let mut ground = Vec::new();
+        let mut base = Vec::new();
+        let mut decals = Vec::new();
+        let gates = self.view.map(GateView::new);
+        self.walk(false, gates.as_ref(), |node, mesh| {
             if !is_ground(node) && !mesh.is_decal {
-                base_meshes.push((node.id, mesh));
+                base.push((node.id, mesh));
             }
         });
-        self.walk(true, |node, mesh| {
+        self.walk(true, gates.as_ref(), |node, mesh| {
             if is_ground(node) {
-                ground_meshes.push(mesh);
+                ground.push(mesh);
             } else if mesh.is_decal {
-                decal_meshes.push((node.id, mesh));
+                decals.push((node.id, mesh));
             }
         });
-        (ground_meshes, base_meshes, decal_meshes)
+        WorldSlices {
+            ground,
+            tagged: TaggedSlices { base, decals },
+        }
     }
 
     /// Calls `emit` with each slice of every visible node and the node, depth first:
     /// siblings in draw order when `forward`, last sibling first otherwise.
-    fn walk(&self, forward: bool, mut emit: impl FnMut(&GpuNode, GpuMeshSlice)) {
+    fn walk(
+        &self,
+        forward: bool,
+        gates: Option<&GateView>,
+        mut emit: impl FnMut(&GpuNode, GpuMeshSlice),
+    ) {
         let mut stack: Vec<NodeId> = Vec::new();
         if forward {
             stack.extend(self.roots.iter().rev());
         } else {
             stack.extend(self.roots);
         }
-        let gates = self.view.map(FrameGates::new);
         while let Some(node_id) = stack.pop() {
             let Some(node) = self.nodes.get(node_id.0 as usize) else {
                 continue;
@@ -938,7 +928,7 @@ impl VisibleWalk<'_> {
             {
                 continue;
             }
-            if !self.is_visible(&node.visibility, gates.as_ref()) {
+            if !self.is_visible(&node.visibility, gates) {
                 continue;
             }
             if let Some(mesh) = node.mesh {
@@ -952,7 +942,7 @@ impl VisibleWalk<'_> {
         }
     }
 
-    fn is_visible(&self, visibility: &VisibilityCondition, gates: Option<&FrameGates>) -> bool {
+    fn is_visible(&self, visibility: &VisibilityCondition, gates: Option<&GateView>) -> bool {
         match *visibility {
             // An angle cone is not tested here, so it defaults to visible.
             VisibilityCondition::Always | VisibilityCondition::AngleCone { .. } => true,
@@ -967,184 +957,20 @@ impl VisibleWalk<'_> {
             VisibilityCondition::ActorState { mask, expected } => {
                 (self.state_mask & mask) == expected
             }
-            VisibilityCondition::LodBranch {
-                point,
-                ext,
-                splitdist,
-                near,
-            } => gates.is_none_or(|g| g.lod_keeps_subtree(point, ext, splitdist)) == near,
+            VisibilityCondition::LodBranch { near, .. } => {
+                gates.map_or(near, |g| g.holds(visibility))
+            }
             VisibilityCondition::BeyondDepth { point, depth } => {
                 gates.is_none_or(|g| g.view_depth_exceeds(point, depth))
             }
-            VisibilityCondition::ScaleReach { point, scale_index } => {
-                gates.is_none_or(|g| g.scale_reach_keeps(point, scale_index))
-            }
+            VisibilityCondition::ScaleReach { .. } => gates.is_none_or(|g| g.holds(visibility)),
         }
-    }
-}
-
-/// A camera's LOD-gate constants, computed once per walk for every node's gate.
-///
-/// Each method agrees with its [`CameraTransform`] namesake bit for bit: it repeats the
-/// namesake's operations in its order on words the namesake recomputes per call.
-#[derive(Clone, Copy)]
-struct FrameGates {
-    eye: [f32; 3],
-    forward: [f32; 3],
-    /// The length of `forward`, `<= 0.0` for a camera with no view direction.
-    len: f32,
-    /// The lens words of [`CameraTransform::lod_lens_words`].
-    mantissa: u16,
-    shift: u8,
-    /// `2 << shift`, the divisor of the zoomed depth.
-    depth_scale: f32,
-}
-
-impl FrameGates {
-    fn new(camera: &CameraTransform) -> Self {
-        let (mantissa, shift) = camera.lod_lens_words();
-        let forward = [
-            camera.target[0] - camera.eye[0],
-            camera.target[1] - camera.eye[1],
-            camera.target[2] - camera.eye[2],
-        ];
-        let len =
-            (forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]).sqrt();
-        Self {
-            eye: camera.eye,
-            forward,
-            len,
-            mantissa,
-            shift,
-            depth_scale: f32::from(2u16 << shift),
-        }
-    }
-
-    /// `point`'s distance along the view axis; the caller has ruled out `len <= 0.0`.
-    fn along(&self, point: [f32; 3]) -> f32 {
-        ((point[0] - self.eye[0]) * self.forward[0]
-            + (point[1] - self.eye[1]) * self.forward[1]
-            + (point[2] - self.eye[2]) * self.forward[2])
-            / self.len
-    }
-
-    /// [`CameraTransform::lod_keeps_subtree`].
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "ext and splitdist are 16-bit words and the mantissa a u16, so the i64 maths cannot overflow"
-    )]
-    fn lod_keeps_subtree(&self, point: [f32; 3], ext: i32, splitdist: i32) -> bool {
-        if self.len <= 0.0 {
-            return true;
-        }
-        let depth = (self.along(point) / self.depth_scale).floor();
-        let half = i64::from(ext >> 1);
-        let split = i64::from(splitdist);
-        let threshold = if split < half {
-            split
-        } else {
-            half + (((split - half) * i64::from(self.mantissa)) >> 16)
-        };
-        depth <= threshold as f32
-    }
-
-    /// [`CameraTransform::view_depth_exceeds`].
-    fn view_depth_exceeds(&self, point: [f32; 3], depth: f32) -> bool {
-        if self.len <= 0.0 {
-            return true;
-        }
-        self.along(point) / self.depth_scale > depth
-    }
-
-    /// [`CameraTransform::scale_reach_keeps`].
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "the coordinate is clamped to 0..=65535 first, PLAYONE's 16-bit high word"
-    )]
-    fn scale_reach_keeps(&self, point: [f32; 3], scale_index: u8) -> bool {
-        let largest = point
-            .iter()
-            .zip(&self.eye)
-            .map(|(p, e)| (p - e).abs())
-            .fold(0.0f32, f32::max);
-        let high = largest.clamp(0.0, 65535.0) as u16;
-        let s = 17u32.saturating_sub(high.leading_zeros());
-        let gap = (u32::from(scale_index).saturating_add(s)).saturating_sub(16);
-        gap <= u32::from(self.shift).saturating_add(7)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn frame_gates_equal_the_camera_methods_over_a_spread_of_cameras() {
-        let eyes = [[0.0, 0.0, 0.0], [10.5, -3.25, 800.0], [-9000.0, 40.0, 17.0]];
-        let targets = [
-            [0.0, 0.0, 100.0],
-            [10.5, -3.25, 800.0],
-            [300.0, 50.0, -20.0],
-        ];
-        let lenses = [0u16, 1, 4096, 20480, 44236, 65535];
-        let coords = [
-            -70_000.0f32,
-            -8192.0,
-            -1200.0,
-            -1.0,
-            0.0,
-            0.5,
-            199.0,
-            200.0,
-            204.0,
-            1198.0,
-            1200.0,
-            8191.9,
-            8192.0,
-            16_383.0,
-            16_384.0,
-            30_000.0,
-            70_000.0,
-        ];
-        let mut checked = 0u32;
-        for (eye, target) in eyes.iter().zip(&targets).chain([(&eyes[0], &targets[1])]) {
-            for lens in lenses {
-                let camera = CameraTransform {
-                    eye: *eye,
-                    target: *target,
-                    lens,
-                    ..CameraTransform::default()
-                };
-                let gates = FrameGates::new(&camera);
-                for &x in &coords {
-                    for &z in &coords {
-                        let point = [x, x * 0.5 - z, z];
-                        for (ext, split) in [(400, 600), (400, 100), (0, 0), (65535, 65535)] {
-                            assert_eq!(
-                                gates.lod_keeps_subtree(point, ext, split),
-                                camera.lod_keeps_subtree(point, ext, split)
-                            );
-                        }
-                        for depth in [-50.0f32, 0.0, 50.0, 100.0, 800.0] {
-                            assert_eq!(
-                                gates.view_depth_exceeds(point, depth),
-                                camera.view_depth_exceeds(point, depth)
-                            );
-                        }
-                        for scale in [0u8, 7, 8, 9, 14, 20] {
-                            assert_eq!(
-                                gates.scale_reach_keeps(point, scale),
-                                camera.scale_reach_keeps(point, scale)
-                            );
-                        }
-                        checked += 1;
-                    }
-                }
-            }
-        }
-        assert!(checked > 5000);
-    }
 
     #[test]
     fn a_flattened_face_faces_the_eye_by_its_vertical_normal() {
@@ -1305,14 +1131,12 @@ mod tests {
         assert_eq!(words(3..5), whole[3..5]);
     }
 
-    /// A node `id` under `parent` holding one slice tagged by `index_offset`.
-    fn node(id: u32, parent: Option<u32>, children: &[u32], is_decal: bool) -> GpuNode {
+    /// A node `id` holding one slice tagged by `index_offset`.
+    fn node(id: u32, children: &[u32], is_decal: bool) -> GpuNode {
         GpuNode {
             id: NodeId(id),
             name: format!("N{id}"),
-            parent: parent.map(NodeId),
             children: children.iter().copied().map(NodeId).collect(),
-            local_matrix: Mat4::IDENTITY,
             visibility: VisibilityCondition::Always,
             mesh: Some(GpuMeshSlice {
                 is_decal,
@@ -1328,12 +1152,12 @@ mod tests {
     fn base_slices_come_last_sibling_first_and_decals_in_draw_order() {
         // Root 0 draws base 1 then base 2, then group 3 with decals 4 then 5.
         let nodes = [
-            node(0, None, &[1, 2, 3], false),
-            node(1, Some(0), &[], false),
-            node(2, Some(0), &[], false),
-            node(3, Some(0), &[4, 5], false),
-            node(4, Some(3), &[], true),
-            node(5, Some(3), &[], true),
+            node(0, &[1, 2, 3], false),
+            node(1, &[], false),
+            node(2, &[], false),
+            node(3, &[4, 5], false),
+            node(4, &[], true),
+            node(5, &[], true),
         ];
         let walk = VisibleWalk {
             nodes: &nodes,
@@ -1366,13 +1190,13 @@ mod tests {
             ..CameraTransform::default()
         };
         let drawn = |z: f32, view: Option<&CameraTransform>| -> Vec<u32> {
-            let mut gated = node(1, Some(0), &[], false);
+            let mut gated = node(1, &[], false);
             // `scale_index` 14 is cut at 256 m at the default lens.
             gated.visibility = VisibilityCondition::ScaleReach {
                 point: [0.0, 0.0, z],
                 scale_index: 14,
             };
-            let nodes = [node(0, None, &[1], false), gated];
+            let nodes = [node(0, &[1], false), gated];
             let walk = VisibleWalk {
                 nodes: &nodes,
                 roots: &[NodeId(0)],
@@ -1389,6 +1213,45 @@ mod tests {
         assert_eq!(drawn(-255.0, Some(&camera)), vec![0, 1]);
         assert_eq!(drawn(-256.0, Some(&camera)), vec![0]);
         assert_eq!(drawn(-256.0, None), vec![0, 1]);
+    }
+
+    /// A root over a near and a far `LodBranch` child draws the near child up close and the far
+    /// stand-in at distance, never both.
+    #[test]
+    fn a_lod_branch_draws_its_near_child_close_and_its_far_child_far() {
+        let view_at = |z: f32| CameraTransform {
+            eye: [0.0, 0.0, z],
+            target: [0.0, 0.0, 0.0],
+            ..CameraTransform::default()
+        };
+        let branch = |near| VisibilityCondition::LodBranch {
+            point: [0.0, 0.0, 0.0],
+            ext: 400,
+            splitdist: 100,
+            near,
+        };
+        let drawn = |z: f32| -> Vec<u32> {
+            let mut near = node(1, &[], false);
+            near.visibility = branch(true);
+            let mut far = node(2, &[], false);
+            far.visibility = branch(false);
+            let nodes = [node(0, &[1, 2], false), near, far];
+            let camera = view_at(z);
+            let walk = VisibleWalk {
+                nodes: &nodes,
+                roots: &[NodeId(0)],
+                state_mask: 0,
+                dist_sq: 0.0,
+                eye: Vec3::ZERO,
+                view: Some(&camera),
+                view_proj: None,
+                disc_depth_scale: 1.0,
+                flattened_by: None,
+            };
+            walk.collect().0.iter().map(|m| m.index_offset).collect()
+        };
+        assert_eq!(drawn(10.0), vec![0, 1]);
+        assert_eq!(drawn(100_000.0), vec![0, 2]);
     }
 
     /// The view-projection matrix the vertex shader multiplies by, from the same
@@ -1466,9 +1329,9 @@ mod tests {
     #[test]
     fn a_node_culled_with_its_subtree() {
         let view_proj = test_view_proj();
-        let mut root = node(0, None, &[1], false);
+        let mut root = node(0, &[1], false);
         root.bounds = Some(boxed([0.0, 0.0, 10.0], 1.0));
-        let mut child = node(1, Some(0), &[], false);
+        let mut child = node(1, &[], false);
         child.bounds = Some(boxed([0.0, 0.0, -10.0], 1.0));
         let nodes = [root.clone(), child];
         let walk = VisibleWalk {
@@ -1593,7 +1456,6 @@ mod tests {
     /// A meshless model holding only its box and whether it has discs.
     fn boxed_model(bounds: Option<NodeBounds>, discs: bool) -> GpuModel {
         GpuModel {
-            name: "BOX".to_string(),
             buffers: None,
             vertex_count: 0,
             index_count: 0,
@@ -1690,7 +1552,7 @@ mod tests {
     fn the_world_walk_keeps_a_disc_node_beside_the_view_under_a_zoomed_lens() {
         let beside = Some(boxed([20.0, 0.0, -10.0], 1.0));
         let walk = |discs: bool, scale: f32| {
-            let mut root = node(0, None, &[], false);
+            let mut root = node(0, &[], false);
             root.bounds = beside;
             root.discs = discs;
             let nodes = [root];
@@ -1722,10 +1584,10 @@ mod tests {
     /// parent's discs.
     #[test]
     fn a_plain_child_of_a_disc_node_is_still_culled_by_its_own_box() {
-        let mut root = node(0, None, &[1], false);
+        let mut root = node(0, &[1], false);
         root.bounds = Some(boxed([0.0, 0.0, -10.0], 30.0));
         root.discs = true;
-        let mut child = node(1, Some(0), &[], false);
+        let mut child = node(1, &[], false);
         child.bounds = Some(boxed([20.0, 0.0, -10.0], 1.0));
         let nodes = [root, child];
         let order: Vec<u32> = VisibleWalk {

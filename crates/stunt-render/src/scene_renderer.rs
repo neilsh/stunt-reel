@@ -52,7 +52,7 @@ use stunt_core::world::{ArenaSpan, MeshSpans, World};
 
 use crate::camera::{CameraController, CameraGpuResources, eye_relative_matrix};
 use crate::labels::Candidate;
-use crate::mesh::{GpuMeshSlice, GpuModel};
+use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
 use crate::outline::{Outlined, outlined};
 use crate::palette::PaletteLut;
 use crate::pipeline::{LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines};
@@ -677,7 +677,7 @@ impl SceneRenderer {
             // space by, in the shader's order: the cull sees what the draw would.
             let world_matrix = eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array());
             let view_proj = rotation_proj * Mat4::from_cols_array(&world_matrix);
-            let (ground, base, decals) = {
+            let WorldSlices { ground, tagged } = {
                 let lod_view = CameraTransform {
                     eye: frame.view.eye,
                     target: frame.view.target,
@@ -691,6 +691,7 @@ impl SceneRenderer {
                     camera_uniform.disc_depth_scale,
                 )
             };
+            let TaggedSlices { base, decals } = tagged;
             let uniform = self.uniforms.push(&ModelUniform::new(world_matrix, 0));
             let untag =
                 |tagged: &[(NodeId, GpuMeshSlice)]| tagged.iter().map(|&(_, m)| m).collect();
@@ -701,7 +702,7 @@ impl SceneRenderer {
                 decals: untag(&decals),
                 shadow: false,
             });
-            world_slices = Some((self.prepared.len() - 1, base, decals));
+            world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
         }
 
         for prop in &frame.view_facing {
@@ -937,18 +938,10 @@ impl SceneRenderer {
     /// them. That keeps the walk's order when the sprites' sets of props after them nest, as
     /// they do for sprites of one slot; for sprites of different slots it approximates it. When there is
     /// no world draw or its slices cannot be cut, the sprites are drawn as unplaced ones.
-    #[expect(
-        clippy::type_complexity,
-        reason = "the world draw's index and its two tagged slice lists, as prepare collects them"
-    )]
     fn place_sprites(
         &mut self,
         mut placed: Vec<(&[u32], f32, f32, PreparedDraw)>,
-        world: Option<(
-            usize,
-            Vec<(NodeId, GpuMeshSlice)>,
-            Vec<(NodeId, GpuMeshSlice)>,
-        )>,
+        world: Option<(usize, TaggedSlices)>,
         actors: &[(usize, f32)],
     ) {
         if placed.is_empty() {
@@ -964,16 +957,16 @@ impl SceneRenderer {
             }
         }
         let cut = world.zip(self.world.as_ref()).and_then(
-            |((at, base, decals), StreamedWorld { model, .. })| {
+            |((at, tagged), StreamedWorld { model, .. })| {
                 let mut base_steps = vec![Vec::new(); placed.len()];
                 let mut decal_steps = vec![Vec::new(); placed.len()];
                 let cut = |node, start, end| model.cut(node, start, end);
-                let base = self
-                    .placements
-                    .split(base, &rank, false, &mut base_steps, cut)?;
-                let decals = self
-                    .placements
-                    .split(decals, &rank, true, &mut decal_steps, cut)?;
+                let base =
+                    self.placements
+                        .split(tagged.base, &rank, false, &mut base_steps, cut)?;
+                let decals =
+                    self.placements
+                        .split(tagged.decals, &rank, true, &mut decal_steps, cut)?;
                 Some((at, base, decals, base_steps.into_iter().zip(decal_steps)))
             },
         );
