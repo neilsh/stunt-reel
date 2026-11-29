@@ -2,14 +2,15 @@
 title: "Give the modern look procedural surface detail"
 started: 2026-11-29
 issue: 1191
-outcome: ""
+outcome: "`stuntreel --look modern --detail` gives the ground a grain: up to 10% brightness noise (cells of 2 m and 9 m) on green terrain and flat props, anchored to the ground point each pixel shows and faded by distance and fog, off by default and refused without `--look modern`; ocean ripples and facade bands were tried and dropped."
 ---
 
 # Give the modern look procedural surface detail
 
 [#1191](https://github.com/neilsh/stunt-reel/issues/1191) asks for procedural surface detail on the modern look; the plan is the issue's `## Tentative plan` comment, approved as written on 2026-11-28.
 Step 1 is the draft detail behind `--detail` and the comparison pictures the owner signs off on.
-Steps 2 to 4 (settle the constants, tests, docs, and removing `STUNT_DETAIL_DRAFT`) land in the same pull request before it merges.
+Step 1 was signed off on 2026-11-29 (grain at the double default, world-anchored; details 2 and 3 dropped).
+Steps 2 to 4 followed in the same pull request: the amplitude fixed at `ModernUniform::DETAIL_SCALE` with the temporary `STUNT_DETAIL_DRAFT` read removed; the GPU tests in `tests/gpu/modern.rs` (planes kept, off is off, the grain changes only the ground and not its mean brightness, the same ground point has the same grain from two camera positions) and the `--detail` cases in `config/tests.rs`; and the `--detail` paragraph of [Render a film](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged).
 
 ## Decisions
 
@@ -39,6 +40,9 @@ The noise was keyed on `eye_pos + modern.eye`, a world position, but `eye_pos` i
 `modern_surface_point` in `mode13h.wgsl` now intersects the fragment's pixel ray (`pixel_ray` of its place in the view rectangle) with the facet's plane (its normal through `eye_pos`), and the grain and its fade key on that point; a facet with no normal keeps the interpolated `eye_pos`.
 f32 precision was not the cause and is unchanged: the point is eye-relative until the eye is added, and the eye is a metres-scale f32.
 
+[`images/land-0-200-detail-swimming-grain-df039dd.mp4`](images/land-0-200-detail-swimming-grain-df039dd.mp4) keeps the bug: `LAND.FLM` ticks 0 to 200, `--look modern --detail`, 480x300 on lavapipe, rendered from the tree of commit `df039dd` (the grain keyed on the interpolated vertex position), where the grain swims over the ground.
+[`images/land-0-200-detail-anchored-grain.mp4`](images/land-0-200-detail-anchored-grain.mp4) is the same clip after the fix, the grain fixed to the ground.
+
 Verification: the GPU test `the_grain_at_a_ground_point_is_the_same_from_two_camera_positions` (`tests/gpu/modern.rs`) moves a camera 20 m along its own viewing ray over a flat green terrain quad, so the ground under the page's centre is the same world point from both positions, and requires the grain (`--detail` on over off, the middle 5x5 pixels) to agree within 1.5% for five view directions.
 It failed before the fix (at the straight-ahead direction the grain was 0.9925 from 85 m and 1.0148 from 65 m) and passes after.
 
@@ -48,5 +52,5 @@ It failed before the fix (at the straight-ahead direction the grain was 0.9925 f
 The grain shows on the grass, is weaker on the dark ground of CTRY tick 1100, and fades out toward the horizon.
 
 The shimmer check is a moving clip of `LAND.FLM` ticks 0 to 200 (121 frames, 480x300, lavapipe), `--look modern` and `--look modern --detail`, rerendered after the anchoring fix.
-It is not committed: [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images) allows no video in the repository.
-It sits in the data root's `scratch/1191-land-clip/` as `land-0-200-modern.mp4` and `land-0-200-modern-detail.mp4`.
+The two committed clips under the swimming section are the same ticks with `--detail`; [`NOTICE.md`](../../../NOTICE.md#illustrative-comparison-images) must allow committed video first (#1365).
+The `--look modern` clip without the detail is only in the data root's `scratch/1191-land-clip/` as `land-0-200-modern.mp4`.

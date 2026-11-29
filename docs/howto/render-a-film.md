@@ -20,6 +20,7 @@ stuntreel --look modern <film and flags as above>
 stuntreel --look modern --headless <film and flags as above> --video film.mp4
 stuntreel --look modern --headless <film and flags as above> -o still.png
 stuntreel --look modern --grade --vignette <film and flags as above>
+stuntreel --look modern --detail <film and flags as above>
 ```
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, and fogs distance toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
@@ -32,9 +33,17 @@ The gradient follows the view's elevation, so it matches the bands on the view's
 The sun is a soft glow toward its colour (index 239) rather than the hard disc: strongest, 0.9 of the way to the sun colour, within 1 degree of the sun and gone beyond 5, and it tints only the sky above the horizon (`ModernUniform::GLOW_INNER_DEGREES`, `GLOW_OUTER_DEGREES`, `GLOW`).
 The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern section of `mode13h.wgsl`; the plane still holds the Mode 13h sky's index, so picking and the layer plane are unchanged.
 Two finishes sit on top, each its own flag, off by default and refused without `--look modern`; with both off the page is byte-identical to one rendered without them.
+`--detail`, a third flag with the same rules, is not a finish but a surface detail, described below.
 `--grade` raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
 `--vignette` darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the 4:3 window area, the top `--viewport-rows` rows, or the whole page headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
 Both are applied to every modern fragment, the sky included, in `modern_finish` in the modern section of `mode13h.wgsl`; the letterbox bars are neither graded nor vignetted, and the planes are unchanged.
+`--detail` gives the ground a grain: a brightness multiplier on the lit base, applied before the fog mix, so distance fades it.
+It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props, and scales by the base colour's greenness (`smoothstep(0.04, 0.12, g - max(r, b))`) and by one minus the fog mix, so grass and fields get it and grey slopes, runways, roads and fogged ground stay clean.
+The grain is two octaves of hashed value noise over the world's x and z, cells of 2 m and 9 m, up to 5% of the colour times `ModernUniform::DETAIL_SCALE` (2.0, so up to 10%); each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
+It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position, which the Mode 13h pixel snapping moves off that point; so the grain stays fixed to the terrain as the camera moves, and the same ground point has the same grain from two camera positions.
+It is static: the uniform carries no time.
+The sky, actors and the planes are unchanged, and with it off the page is byte-identical to one rendered without the flag.
+Ocean ripples and sparkle and facade bands were tried and dropped (#1191); the ocean's fog is [#1362](https://github.com/neilsh/stunt-reel/issues/1362).
 It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
 
 ## See what each pixel is

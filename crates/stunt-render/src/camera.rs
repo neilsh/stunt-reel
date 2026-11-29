@@ -71,7 +71,7 @@ pub struct ModernUniform {
     /// The eye's world position `x, y, z` (`[I1]` axes), then padding: the diagnostic grid adds
     /// it to an eye-relative position.
     pub eye: [f32; 4],
-    /// The surface detail: 1 when it is on and 0 when it is off, where the shader skips it, then
+    /// The ground grain: 1 when it is on and 0 when it is off, where the shader skips it, then
     /// the amplitude scale ([`DETAIL_SCALE`](Self::DETAIL_SCALE)), then padding.
     pub detail: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
@@ -146,9 +146,8 @@ impl ModernUniform {
     }
 
     /// This uniform with the `effects` that are on: the grade's constants and flag, the
-    /// vignette's strength, and the surface detail's flag (with the draft `STUNT_DETAIL_DRAFT`
-    /// environment variable's amplitude, read here until step 2 removes it).
-    /// Off leaves the identity grade, a vignette of zero and no detail.
+    /// vignette's strength, and the surface detail's flag. Off leaves the identity grade, a
+    /// vignette of zero and no detail.
     #[must_use]
     pub fn with_effects(mut self, effects: ModernEffects) -> Self {
         if effects.grade {
@@ -164,14 +163,6 @@ impl ModernUniform {
         }
         if effects.detail {
             self.detail[0] = 1.0;
-            // DRAFT (step 1 of #1191, removed at step 2): `STUNT_DETAIL_DRAFT=<scale>`
-            // sets the amplitude scale for the comparison pictures.
-            if let Some(scale) = std::env::var("STUNT_DETAIL_DRAFT")
-                .ok()
-                .and_then(|draft| draft.parse().ok())
-            {
-                self.detail[1] = scale;
-            }
         }
         self
     }
