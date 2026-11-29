@@ -2,12 +2,12 @@
 title: "README shows a short composite clip of a CTRY flyover"
 started: 2026-11-29
 issue: 1369
-outcome: "The root README.md shows a 10 s composite clip of the CTRY flyover (capture, Mode 13h, modern and diagnostic panels) as a poster linked to the committed mp4; gh can upload a video to user-attachments only by posting it in an issue or PR body or comment (`--attach`), so the owner may swap in an inline URL later."
+outcome: "The root README.md shows a 10 s composite clip of the CTRY flyover (capture, Mode 13h, modern and diagnostic panels) as an inline player from a user-attachments URL, uploaded with `gh issue comment 1369 --attach`; the committed mp4 and poster are its source."
 ---
 
 # README shows a short composite clip of a CTRY flyover
 
-Issue #1369: the root [`README.md`](../../../README.md) shows no picture of what the project does, so it carries a poster still linked to a short clip of the `CTRY.FLM` flyover.
+Issue #1369: the root [`README.md`](../../../README.md) shows no picture of what the project does, so it carries a short clip of the `CTRY.FLM` flyover.
 
 ## Purpose
 
@@ -27,5 +27,5 @@ It runs from the aircraft over open ground, past hills and a post, to a barn and
 ## Inline player
 
 A committed mp4 plays only as a link in a GitHub README; GitHub plays a video inline only from a `user-attachments` URL.
-`gh` and the REST API offer no upload for one: the PR body records what was tried.
-The owner may drag the clip into a GitHub edit of `README.md` to get an inline URL and swap it in.
+`gh` 2.103 uploads one with `--attach` on an issue or PR comment, body or edit; it takes no alt text for a video.
+The clip was posted to issue #1369 that way, and `README.md` plays the URL it got, linking the committed mp4 and poster beside it.

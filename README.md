@@ -13,9 +13,9 @@ Format analysis, documentation, and modern reconstruction for *Stunt Island* (19
 No game assets or executables are distributed.
 You need your own lawfully obtained copy of the files you want to analyse or play — see [Legal & assets](#legal--assets).
 
-[![The CTRY.FLM flyover: the original player's capture, the Mode 13h and modern renders, and the diagnostic view](work/2026-11/1369_readme-clip/images/ctry-925-readme-scenery.png)](work/2026-11/1369_readme-clip/images/ctry-readme-scenery.mp4)
+https://github.com/user-attachments/assets/2e3a54e6-750a-46b0-a64d-4bf6ae093d83
 
-*`CTRY.FLM` flyover, 10 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders (click for the clip).*
+*`CTRY.FLM` flyover, 10 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders ([clip](work/2026-11/1369_readme-clip/images/ctry-readme-scenery.mp4), [still](work/2026-11/1369_readme-clip/images/ctry-925-readme-scenery.png)).*
 
 ---
 
