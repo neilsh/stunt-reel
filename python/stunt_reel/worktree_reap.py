@@ -338,11 +338,20 @@ def _changed(path: Path, *, untracked: bool) -> list[str]:
     return [line for line in lines if not line.startswith("??")]
 
 
-def _reparse_points(root: Path) -> list[Path] | None:
-    """Every link under *root*, never descending into one; ``None`` if a directory cannot be read.
+class _UnreadableError(OSError):
+    """A directory the link walk could not list; :attr:`path` is the one a refusal names."""
 
-    ``None`` must refuse the removal: an empty list is the proof that no link remains, and a
-    directory skipped after a transient ``OSError`` would make that proof false.
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"cannot scan {path} for links")
+        self.path = path
+
+
+def _reparse_points(root: Path) -> list[Path]:
+    """Every link under *root*, never descending into one.
+
+    Raises :class:`_UnreadableError` naming the directory that could not be listed, which the caller
+    must refuse on: an empty list is the proof that no link remains, and a directory skipped
+    after a transient ``OSError`` would make that proof false.
     """
     found: list[Path] = []
     stack = [root]
@@ -356,8 +365,8 @@ def _reparse_points(root: Path) -> list[Path] | None:
                         found.append(path)
                     elif entry.is_dir(follow_symlinks=False):
                         stack.append(path)
-        except OSError:
-            return None
+        except OSError as err:
+            raise _UnreadableError(current) from err
     return found
 
 
@@ -407,20 +416,18 @@ def _changed_paths(worktree: Path) -> frozenset[str] | None:
     return frozenset(paths)
 
 
-def _links_a_stash_would_follow(root: Path, changed: frozenset[str]) -> list[Path] | None:
-    """Links whose path, or a path beneath it, git status reports changed; ``None`` if unreadable.
+def _links_a_stash_would_follow(root: Path, changed: frozenset[str]) -> list[Path]:
+    """Links whose path, or a path beneath it, git status reports changed.
 
-    git stash push restores a changed tracked path by writing it out, and a link at that
-    path or above it sends the write through the link: on Windows a junction at a tracked
-    symlink's path loses the target's contents, and one over a tracked directory receives
-    the tracked files (issue #557). A link git checked out clean, such as a tracked
-    symlink, is in no changed path and stays for git to remove as a leaf (issue #541).
+    Raises :class:`_UnreadableError` naming the directory that stopped the walk. git stash push
+    restores a changed tracked path by writing it out, and a link at that path or above it
+    sends the write through the link: on Windows a junction at a tracked symlink's path loses
+    the target's contents, and one over a tracked directory receives the tracked files
+    (issue #557). A link git checked out clean, such as a tracked symlink, is in no changed
+    path and stays for git to remove as a leaf (issue #541).
     """
-    links = _reparse_points(root)
-    if links is None:
-        return None
     following: list[Path] = []
-    for link in links:
+    for link in _reparse_points(root):
         relative = os.path.normcase(link.relative_to(root).as_posix())
         beneath = relative + os.sep
         if any(path == relative or path.startswith(beneath) for path in changed):
@@ -428,13 +435,15 @@ def _links_a_stash_would_follow(root: Path, changed: frozenset[str]) -> list[Pat
     return following
 
 
-def _links_reap_may_unlink(root: Path, tracked: frozenset[str]) -> list[Path] | None:
-    """Links under *root* that *tracked* does not name, or ``None`` if *root* cannot be read."""
-    links = _reparse_points(root)
-    if links is None:
-        return None
+def _links_reap_may_unlink(root: Path, tracked: frozenset[str]) -> list[Path]:
+    """Links under *root* that *tracked* does not name.
+
+    Raises :class:`_UnreadableError` naming the directory that stopped the walk.
+    """
     return [
-        path for path in links if os.path.normcase(path.relative_to(root).as_posix()) not in tracked
+        path
+        for path in _reparse_points(root)
+        if os.path.normcase(path.relative_to(root).as_posix()) not in tracked
     ]
 
 
@@ -449,18 +458,14 @@ def _unlink_links(links: list[Path]) -> list[str]:
     return failures
 
 
-def _unlink_reparse_points(
-    root: Path, *, tracked: frozenset[str] = frozenset()
-) -> list[str] | None:
-    """Unlink every link under *root* that *tracked* does not name; ``None`` if unreadable.
+def _unlink_reparse_points(root: Path, *, tracked: frozenset[str] = frozenset()) -> list[str]:
+    """Unlink every link under *root* that *tracked* does not name.
 
-    Returns the links that refused, an empty list when all went, and ``None`` when *root* or a
-    directory in it could not be read, so the caller refuses rather than proving a partial walk.
+    Returns the links that refused, and an empty list when all went. Raises
+    :class:`_UnreadableError` naming the directory that stopped the walk, so the caller refuses
+    rather than proving a partial walk.
     """
-    links = _links_reap_may_unlink(root, tracked)
-    if links is None:
-        return None
-    return _unlink_links(links)
+    return _unlink_links(_links_reap_may_unlink(root, tracked))
 
 
 def _in_orca_base(path: Path) -> bool:
@@ -651,9 +656,10 @@ def _candidates(
             if review_why is not None:
                 skipped.append(f"{worktree.path.name}: {review_why}")
                 continue
-            links = _reparse_points(worktree.path)
-            if links is None:
-                skipped.append(f"{worktree.path.name}: cannot scan for links")
+            try:
+                links = _reparse_points(worktree.path)
+            except _UnreadableError as err:
+                skipped.append(f"{worktree.path.name}: {err}; left alone")
                 continue
             candidates.append(
                 _Candidate(
@@ -702,9 +708,10 @@ def _candidates(
                     continue
         dirty = _changed(worktree.path, untracked=False)
         untracked = _changed(worktree.path, untracked=True)
-        links = _reparse_points(worktree.path)
-        if links is None:
-            skipped.append(f"{label}: cannot scan for links")
+        try:
+            links = _reparse_points(worktree.path)
+        except _UnreadableError as err:
+            skipped.append(f"{label}: {err}; left alone")
             continue
         if selector is not None:
             reasons = _blocked(
@@ -835,9 +842,10 @@ def _reap_one(
         changed = _changed_paths(path)
         if changed is None:
             return f"{label}: cannot list the changed paths; left alone"
-        links = _links_a_stash_would_follow(path, changed)
-        if links is None:
-            return f"{label}: cannot scan for links; left alone"
+        try:
+            links = _links_a_stash_would_follow(path, changed)
+        except _UnreadableError as err:
+            return f"{label}: {err}; left alone"
         failures = _unlink_links(links)
         if failures:
             return f"{label}: cannot unlink: {'; '.join(failures)}"
@@ -849,14 +857,16 @@ def _reap_one(
     tracked = _tracked_symlinks(path)
     if tracked is None:
         return f"{label}: cannot list tracked symlinks; left alone"
-    unlink_failures = _unlink_reparse_points(path, tracked=tracked)
-    if unlink_failures is None:
-        return f"{label}: cannot scan for links; left alone"
+    try:
+        unlink_failures = _unlink_reparse_points(path, tracked=tracked)
+    except _UnreadableError as err:
+        return f"{label}: {err}; left alone"
     if unlink_failures:
         return f"{label}: cannot unlink: {'; '.join(unlink_failures)}"
-    remaining = _links_reap_may_unlink(path, tracked)
-    if remaining is None:
-        return f"{label}: cannot scan for links; left alone"
+    try:
+        remaining = _links_reap_may_unlink(path, tracked)
+    except _UnreadableError as err:
+        return f"{label}: {err}; left alone"
     if remaining:
         return f"{label}: links remain: {', '.join(str(item) for item in remaining)}"
     if _changed(path, untracked=False):
@@ -909,10 +919,11 @@ def _prune_leftovers(entries: list[_Worktree], *, confirmed: bool) -> tuple[int,
             print(f"  leftover {relative}/{child.name:<38}{size / 1_048_576:9.1f} MiB")
             if not confirmed:
                 continue
-            failures = _unlink_reparse_points(child)
-            remaining = _reparse_points(child)
-            if failures is None or remaining is None:
-                print(f"  ! {child.name}: cannot scan for links; left alone")
+            try:
+                failures = _unlink_reparse_points(child)
+                remaining = _reparse_points(child)
+            except _UnreadableError as err:
+                print(f"  ! {child.name}: {err}; left alone")
                 continue
             if failures or remaining:
                 print(f"  ! {child.name}: links remain; left alone")
@@ -946,9 +957,10 @@ def _prune_branches(
 ) -> tuple[int, int]:
     """Delete branches no worktree holds; return removed and kept counts.
 
-    A branch is deleted by its expected head, not by name: a branch that moves between the
-    classification and the delete is kept (the failure that ``branch -D`` cannot prevent).
-    A failed ``git cherry`` also keeps it, because unknown is not zero unmerged patches.
+    A merged branch is deleted by ``git branch -d``, which refuses an unmerged tip; a
+    patch-equivalent one by its expected head (``update-ref -d <ref> <head>``), so a branch that
+    moves between the classification and the delete is kept. A failed ``git cherry`` also keeps
+    it, because unknown is not zero unmerged patches.
     """
     held = {entry.branch for entry in entries if entry.branch}
     result = _git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads")

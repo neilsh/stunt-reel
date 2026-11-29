@@ -137,7 +137,19 @@ def test_walker_refuses_when_a_directory_cannot_be_listed(
 
     monkeypatch.setattr(os, "scandir", scandir)
 
-    assert worktree_reap._reparse_points(root) is None
+    with pytest.raises(worktree_reap._UnreadableError) as raised:
+        worktree_reap._reparse_points(root)
+
+    assert raised.value.path == unreadable
+
+
+def _refuse_scan(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
+    """Make the link walk stop at *path*, as a directory it cannot list does."""
+
+    def scan(_root: Path) -> list[Path]:
+        raise worktree_reap._UnreadableError(path)
+
+    monkeypatch.setattr(worktree_reap, "_reparse_points", scan)
 
 
 def test_unlinking_keeps_the_target_and_clears_every_link(tmp_path: Path) -> None:
@@ -588,6 +600,7 @@ def test_reap_one_refuses_when_the_links_cannot_be_scanned(
     repo = _init_repo(tmp_path)
     worktree = tmp_path / "wt"
     _run_git(repo, "worktree", "add", "-q", str(worktree), "-b", "wt-test")
+    unreadable = worktree / "nested"
     candidate = worktree_reap._Candidate(
         worktree=worktree_git._Worktree(path=worktree, head=_head(worktree), branch="wt-test"),
         merged=True,
@@ -596,14 +609,54 @@ def test_reap_one_refuses_when_the_links_cannot_be_scanned(
         links=[],
         size=0,
     )
-    monkeypatch.setattr(worktree_reap, "_reparse_points", lambda _root: None)
+    _refuse_scan(monkeypatch, unreadable)
 
     error = worktree_reap._reap_one(repo, candidate, stash_dirty=False, discard_untracked=False)
 
     assert error is not None
-    assert "cannot scan for links" in error
+    assert f"cannot scan {unreadable} for links" in error
     assert worktree.is_dir()
     assert "wt-test" in _run_git(repo, "branch", "--format=%(refname:short)").split()
+
+
+def test_reap_one_refuses_when_the_proof_rescan_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second walk is ADR 0018's proof: a partial one must refuse ``worktree remove``."""
+    repo = _init_repo(tmp_path)
+    worktree = tmp_path / "wt"
+    _run_git(repo, "worktree", "add", "-q", str(worktree), "-b", "wt-test")
+    nested = worktree / "nested"
+    nested.mkdir()
+    scans = 0
+    real_scandir = os.scandir
+
+    def scandir(path: str | Path) -> object:
+        nonlocal scans
+        if Path(path) == nested:
+            scans += 1
+            if scans == 2:
+                raise PermissionError(5, "Access is denied")
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    candidate = worktree_reap._Candidate(
+        worktree=worktree_git._Worktree(path=worktree, head=_head(worktree), branch="wt-test"),
+        merged=True,
+        dirty=[],
+        untracked=[],
+        links=[],
+        size=0,
+    )
+
+    error = worktree_reap._reap_one(repo, candidate, stash_dirty=False, discard_untracked=False)
+
+    assert scans == 2
+    assert error is not None
+    assert f"cannot scan {nested} for links" in error
+    assert worktree.is_dir()
+    assert "wt-test" in _run_git(repo, "branch", "--format=%(refname:short)").split()
+    assert worktree in [entry.path for entry in worktree_git._worktrees(repo)]
 
 
 def test_reap_one_discards_the_worktrees_cached_environment(
@@ -699,6 +752,26 @@ def test_candidates_keep_a_branch_when_git_cherry_fails(
     assert any("cannot tell which patches are in main" in line for line in skipped)
 
 
+def test_candidates_skip_a_worktree_when_the_link_scan_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unreadable walk is a skip that names the directory, never a candidate."""
+    repo = _init_repo(tmp_path)
+    pool = repo / ".agents" / "worktrees"
+    pool.mkdir(parents=True)
+    _run_git(repo, "worktree", "add", "-q", str(pool / "merged"), "-b", "merged")
+    _merge_into_main(repo, pool / "merged", "m.txt")
+    unreadable = pool / "merged" / "nested"
+    _refuse_scan(monkeypatch, unreadable)
+
+    candidates, skipped = worktree_reap._candidates(
+        repo, worktree_git._worktrees(repo), include_cherry=False
+    )
+
+    assert candidates == []
+    assert skipped == [f"merged: cannot scan {unreadable} for links; left alone"]
+
+
 def test_prune_branches_deletes_a_cherry_branch_by_expected_head(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -748,6 +821,56 @@ def test_prune_branches_keeps_a_branch_when_git_cherry_fails(
 
     assert (removed, kept) == (0, 1)
     assert not any(call[:1] == ("update-ref",) for call in calls)
+
+
+def test_prune_branches_keeps_a_cherry_branch_that_moved_before_the_delete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#1300: the delete names the classified head, so a branch that moved after it is kept."""
+    repo = _init_repo(tmp_path)
+    _run_git(repo, "branch", "work")
+    _run_git(repo, "switch", "-q", "work")
+    _commit(repo, "w.txt")
+    _run_git(repo, "switch", "-q", "main")
+    old_tip = _run_git(repo, "rev-parse", "refs/heads/work").strip()
+
+    def move_then_report_zero(_repo: Path, branch: str) -> int:
+        tree = _run_git(repo, "rev-parse", f"{branch}^{{tree}}").strip()
+        moved = _run_git(repo, "commit-tree", tree, "-p", old_tip, "-m", "moved").strip()
+        _run_git(repo, "update-ref", f"refs/heads/{branch}", moved, old_tip)
+        return 0
+
+    monkeypatch.setattr(worktree_reap, "_unmerged_patch_count", move_then_report_zero)
+
+    removed, kept = worktree_reap._prune_branches(
+        repo, worktree_git._worktrees(repo), include_cherry=True, confirmed=True
+    )
+
+    moved_tip = _run_git(repo, "rev-parse", "refs/heads/work").strip()
+    out = capsys.readouterr().out
+    assert (removed, kept) == (0, 0)
+    assert moved_tip != old_tip
+    assert _run_git(repo, "rev-parse", "refs/heads/work").strip() == moved_tip
+    assert "branch   work" in out
+    assert "! work:" in out
+
+
+def test_prune_leftovers_keeps_a_leftover_when_the_link_scan_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An unreadable walk keeps the leftover and names the directory (#1301)."""
+    repo = _init_repo(tmp_path)
+    leftover = repo / ".agents" / "worktrees" / "leftover"
+    unreadable = leftover / "nested"
+    unreadable.mkdir(parents=True)
+    _refuse_scan(monkeypatch, unreadable)
+
+    removed, freed = worktree_reap._prune_leftovers(worktree_git._worktrees(repo), confirmed=True)
+
+    assert (removed, freed) == (0, 0)
+    assert leftover.is_dir()
+    out = capsys.readouterr().out
+    assert f"! leftover: cannot scan {unreadable} for links; left alone" in out
 
 
 def test_a_fresh_worktree_is_skipped_and_a_fast_forwarded_branch_is_reaped(
@@ -1592,7 +1715,7 @@ class _FakeOrca:
         row = next(row for row in self.rows if f"id:{row['worktreeId']}" == args[3])
         path = Path(str(row["path"]))
         links = worktree_reap._reparse_points(path)
-        self.links_at_rm.append(links if links is not None else [])
+        self.links_at_rm.append(links)
         if _run_git(path, "status", "--porcelain", "--untracked-files=no").strip():
             return subprocess.CompletedProcess(args, 1, "", "Failed to delete worktree: D skills")
         _run_git(self.repo, "worktree", "remove", "--force", str(path))
@@ -2074,6 +2197,22 @@ def test_a_review_worktree_is_skipped_without_the_reviews_flag(tmp_path: Path) -
     assert candidates == []
     assert skipped == ["review-1: review worktree; reap reaps one only with --reviews"]
     assert worktree.exists()
+
+
+def test_a_review_worktree_is_skipped_when_the_link_scan_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unreadable walk keeps an idle review worktree and names the directory (#1301)."""
+    repo, worktree = _review_worktree(tmp_path)
+    _age_review(worktree)
+    unreadable = worktree / "nested"
+    _refuse_scan(monkeypatch, unreadable)
+
+    candidates, skipped = _classify_reviews(repo)
+
+    assert candidates == []
+    assert skipped == [f"review-1: cannot scan {unreadable} for links; left alone"]
+    assert worktree.is_dir()
 
 
 def test_a_review_worktree_changed_recently_is_skipped(tmp_path: Path) -> None:
