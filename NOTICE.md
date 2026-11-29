@@ -62,7 +62,7 @@ Key credits:
 - **Ángel Eduardo** — Stunt Island Extractor (2004–2005).
 - **Doug Armknecht** — Stunt Island Central developer archive.
 - **Alberto Marnetto** — `si-tools` and the `si-8x` patch (MIT), consulted and not vendored.
-- **Fabrice Bellard** — LZEXE; `python/scripts/unlzexe.py` is a minimal Python unpacker written for analysis, not a copy of LZEXE.
+- **Fabrice Bellard** — LZEXE; `python/stunt_reel/unlzexe.py` is a minimal Python unpacker written for analysis, not a copy of LZEXE, and `python/scripts/unlzexe.py` is its CLI.
 - **Adrian Stephens** — original Assembly Line engine developer.
 - **Neil Halelamien** — original `.SET` format notes (2004).
 

@@ -3,6 +3,6 @@
 `link` speaks the TCP protocol, `boot` stages and starts a film, `addr` translates image offsets
 for either build, `watch` names the instruction behind a memory-breakpoint stop, `plan` parses
 plans and `run` drives the hit loop. The package is repo-internal tooling in `stunt_reel`: it
-decodes with iced-x86 and reuses `build_pairing`, both dev-group dependencies (ADR 0058), and
-forms the `dbx` tooling group (ADR 0061).
+decodes with iced-x86, a dev-group dependency (ADR 0058), reuses the package's `build_pairing`,
+and forms the `dbx` tooling group (ADR 0061).
 """

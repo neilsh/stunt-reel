@@ -30,10 +30,10 @@ addresses, so they carry across the two emulators.
 
 The controller speaks the link directly, not through `dosbox-x-mcp-server`: the link is the
 same in every harness, a `mise run` task is pre-approved, and the plan file records exactly what
-was asked. It lives in `stunt_reel/dbx/`, in the package's RE tooling group beside
-`build_pairing.py` ([ADR 0061](0061-python-scripts-holds-clis-over-the-packages-tooling-groups.md)), whose pairing maps plan
-offsets onto Patch #3 and whose iced-x86 decoder names a watch stop's writer
-([ADR 0033](0033-build-pairing-decodes-with-iced-x86.md)).
+was asked. It lives in `stunt_reel/dbx/` and forms its own `dbx` tooling group
+([ADR 0061](0061-python-scripts-holds-clis-over-the-packages-tooling-groups.md)), which uses
+`build_pairing.py`, whose pairing maps plan offsets onto Patch #3 and whose iced-x86 decoder
+names a watch stop's writer ([ADR 0033](0033-build-pairing-decodes-with-iced-x86.md)).
 
 ## Considered Options
 
