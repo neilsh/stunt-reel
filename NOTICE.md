@@ -57,7 +57,7 @@ Commit only clips of at most 2 MB each, in `work/<YYYY-MM>/<folder>/images/`, ci
 The project's research site, which GitHub Pages builds from this repository, may serve a committed image that a published page cites, under the same rules.
 It serves no image the repository could not hold.
 
-A pull request that changes rendered output attaches comparison images and videos of the kinds above to its description, under the limits above; GitHub hosts them, and they are not committed.
+A pull request that changes rendered output attaches comparison images, and may attach videos, of the kinds above to its description, under their content limits (a still's single screen, a composite clip's 10 s of captured footage, captured content only beside our render, nothing extracted from game files); GitHub hosts them, and they are not committed.
 A pull request made where `gh` cannot attach files, as in a cloud session, commits them instead, as comparison sheets or clips in its issue's work folder, each cited by a journal entry there and under every limit above.
 All other captures stay in the external data root.
 
