@@ -13,10 +13,10 @@
 # A row may set `noise_sigma`, a film's recapture noise of the whole-frame SSIM, which `stuntreel
 # parity --noise-sigma` takes and drift is judged against. None does: every reference is captured
 # with its archive's sound range stubbed (ADR 0043), and two such captures of each film agreed
-# page for page on 2026-11-09 and, bar one LOCATION recapture that sampled some different
-# moments, on 2026-11-28 (research/parity/metric-bench.md section 2.2.1), so drift is any delta
-# above the tables' precision and the verdict counts only a delta of exactly 0 as within noise
-# (#305).
+# page for page on 2026-11-09 and, bar one LOCATION recapture that took some pages 1 to 4
+# emulated frames later, on 2026-11-28 (research/parity/metric-bench.md section 2.2.1), so
+# drift is any delta above the tables' precision and the verdict counts only a delta of
+# exactly 0 as within noise (#305).
 
 [ctry]
 film = "vault-ctry"
