@@ -662,7 +662,8 @@ def _run_lane(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    # `_is_scope_argv` matches flags by exact name, so a prefix must not parse here as the flag.
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument(
         "half",
         choices=("all", "rust", "py", "docs", "scope"),

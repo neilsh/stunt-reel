@@ -278,6 +278,25 @@ def test_a_flag_value_naming_scope_is_not_the_scope_half(
     assert calls == ["guard", "load"]
 
 
+@pytest.mark.parametrize(
+    "argv", [["--b", "main", "scope"], ["--ta", "5", "scope"], ["--st", "60", "scope"]]
+)
+def test_an_abbreviated_flag_is_rejected_not_read_as_the_scope_half(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``_is_scope_argv`` matches exact names, so the parser must not accept a prefix as that flag.
+
+    Abbreviation off, ``--b main scope`` reaches neither the scope return nor a step: it fails the
+    parse, after the guard, instead of running a spelling the scope check cannot see.
+    """
+    monkeypatch.setattr(gate, "_mise", lambda: pytest.fail("an abbreviated flag ran a step"))
+
+    assert gate._is_scope_argv(argv) is False
+    with pytest.raises(SystemExit) as raised:
+        gate.main(argv)
+    assert raised.value.code == 2
+
+
 #: Calling one at import loads a ``stunt_reel`` module, which breaks ``scope`` on CI's 3.12.
 _IMPORT_LOADERS = frozenset(
     {"_modules", "_load_stunt_reel", "_load_gate_modules", "uv_pin", "uv_problem"}
@@ -321,8 +340,10 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
     """Yield *node* and the sub-nodes that run when the module is imported.
 
     A function, lambda or ``__main__`` body runs later, and an ``if TYPE_CHECKING:`` body is for
-    the type checker alone. A class body and the bodies of the other compound statements run at
-    import, so they are walked too.
+    the type checker alone. Their ``else`` and ``elif`` branches still run at import, so only the
+    guarded body is skipped. A class body and the bodies of the other compound statements run at
+    import, so they are walked too, and so is a generator expression's first iterable, which is
+    built when the generator is; its element and later iterables wait for consumption.
     """
     yield node
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -336,9 +357,10 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
             yield from _import_time_nodes(statement)
     elif isinstance(node, ast.If):
         yield from _import_time_nodes(node.test)
-        if not (_is_named(node.test, "TYPE_CHECKING") or _is_main_guard(node.test)):
-            for statement in (*node.body, *node.orelse):
-                yield from _import_time_nodes(statement)
+        guarded = _is_named(node.test, "TYPE_CHECKING") or _is_main_guard(node.test)
+        statements = node.orelse if guarded else (*node.body, *node.orelse)
+        for statement in statements:
+            yield from _import_time_nodes(statement)
     elif isinstance(node, (ast.For, ast.AsyncFor)):
         yield from _import_time_nodes(node.target)
         yield from _import_time_nodes(node.iter)
@@ -375,6 +397,9 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
                 yield from _import_time_nodes(statement)
     elif isinstance(node, ast.Lambda):
         yield from _import_time_nodes(node.args)
+    elif isinstance(node, ast.GeneratorExp):
+        # A generator body is lazy, but its outermost iterable is built at once.
+        yield from _import_time_nodes(node.generators[0].iter)
     elif not isinstance(node, (ast.Import, ast.ImportFrom)):
         for child in ast.iter_child_nodes(node):
             yield from _import_time_nodes(child)
@@ -484,6 +509,52 @@ def test_the_gate_import_check_allows_a_type_checking_import() -> None:
     """An import under ``if TYPE_CHECKING:`` never runs, so it cannot break ``scope``."""
     source = _mutated_gate("if TYPE_CHECKING:\n", "    import stunt_reel\n")
     assert _gate_import_load_violations(source) == []
+
+
+def test_the_gate_import_check_rejects_a_type_checking_else() -> None:
+    """``TYPE_CHECKING`` is false at runtime, so the ``else`` of its guard runs at import."""
+    statement = "    _modules()"
+    source = _mutated_gate("    from types import ModuleType\n", f"else:\n{statement}\n")
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls _modules()" in violations
+
+
+def test_the_gate_import_check_rejects_a_type_checking_elif() -> None:
+    """An ``elif`` is a nested ``if`` in ``orelse``; its test runs when ``TYPE_CHECKING`` is false."""
+    statement = "elif _modules():"
+    source = _mutated_gate("    from types import ModuleType\n", f"{statement}\n    pass\n")
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls _modules()" in violations
+
+
+def test_the_gate_import_check_allows_the_main_guard_body() -> None:
+    """``if __name__ == "__main__":`` runs only as a script, after ``scope`` has returned."""
+    statement = "    TIMEOUT_EXIT = _modules().timeout_exit"
+    source = _mutated_gate('if __name__ == "__main__":\n', f"{statement}\n")
+    assert _gate_import_load_violations(source) == []
+
+
+def test_the_gate_import_check_rejects_a_main_guard_else() -> None:
+    """The guard is false when the gate is imported, so its ``else`` runs at import."""
+    statement = "    TIMEOUT_EXIT = _modules().timeout_exit"
+    source = _mutated_gate("    sys.exit(main())\n", f"else:\n{statement}\n")
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls _modules()" in violations
+
+
+def test_the_gate_import_check_defers_a_generator_element() -> None:
+    """A generator's element runs only when consumed, so it is deferred like a lambda body."""
+    statement = "GEN = (_modules() for _ in range(1))"
+    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    assert _gate_import_load_violations(source) == []
+
+
+def test_the_gate_import_check_rejects_a_generator_iterable() -> None:
+    """The outermost iterable is built with the generator, so a load there runs at import."""
+    statement = "GEN = (value for value in _modules())"
+    source = _mutated_gate("_PREPARE_STATUS = _prepare(sys.argv[1:])\n", f"{statement}\n")
+    violations = _gate_import_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls _modules()" in violations
 
 
 def test_the_gate_import_check_requires_prepare() -> None:
