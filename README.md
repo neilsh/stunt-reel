@@ -15,7 +15,7 @@ You need your own lawfully obtained copy of the files you want to analyse or pla
 
 https://github.com/user-attachments/assets/2e3a54e6-750a-46b0-a64d-4bf6ae093d83
 
-*`CTRY.FLM` flyover, 10 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders ([clip](work/2026-11/1369_readme-clip/images/ctry-readme-scenery.mp4), [still](work/2026-11/1369_readme-clip/images/ctry-925-readme-scenery.png)).*
+*`CTRY.FLM` flyover, 10 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders ([clip](work/2026-11/1369_readme-clip/images/ctry-600-1100-readme-scenery.mp4), [still](work/2026-11/1369_readme-clip/images/ctry-925-readme-scenery.png)).*
 
 ---
 
