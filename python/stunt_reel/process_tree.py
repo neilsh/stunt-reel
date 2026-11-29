@@ -29,9 +29,11 @@ __all__ = [
     "kill_tree",
     "process_names",
     "run",
+    "run_status",
     "spawn",
     "stuntreel_running",
     "wait",
+    "wait_status",
 ]
 
 #: The exit code reported for a command killed on its timeout, as coreutils ``timeout`` does.
@@ -110,14 +112,29 @@ def wait(
     output the child had written. An interrupt ends the tree too before it propagates: the child's
     own group never sees Ctrl+C.
     """
+    code, output, _timed_out = wait_status(proc, timeout, reap=reap)
+    return code, output
+
+
+def wait_status(
+    proc: subprocess.Popen[str],
+    timeout: float | None,
+    *,
+    reap: float = REAP_SECONDS,
+) -> tuple[int, str, bool]:
+    """Wait for *proc*; returns ``(exit code, combined output, timed out)``.
+
+    The flag distinguishes the tree kill from a command that chose to exit :data:`TIMEOUT_EXIT`
+    itself.
+    """
     try:
         output, _ = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        return TIMEOUT_EXIT, end(proc, reap)
+        return TIMEOUT_EXIT, end(proc, reap), True
     except BaseException:
         end(proc, reap)
         raise
-    return proc.returncode, output or ""
+    return proc.returncode, output or "", False
 
 
 def run(
@@ -128,8 +145,20 @@ def run(
     env: Mapping[str, str] | None = None,
 ) -> tuple[int, str]:
     """Run *argv* to completion or *timeout*; returns ``(exit code, combined output)``."""
+    code, output, _timed_out = run_status(argv, timeout, cwd=cwd, env=env)
+    return code, output
+
+
+def run_status(
+    argv: Sequence[str],
+    timeout: float | None,
+    *,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> tuple[int, str, bool]:
+    """Run *argv* to completion or *timeout*; returns ``(exit code, output, timed out)``."""
     with spawn(argv, cwd=cwd, env=env) as proc:
-        return wait(proc, timeout)
+        return wait_status(proc, timeout)
 
 
 def _listing(argv: Sequence[str]) -> list[str]:

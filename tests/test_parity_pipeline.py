@@ -13,6 +13,7 @@ import contextlib
 import hashlib
 import json
 import re
+import sys
 import threading
 import time
 import zlib
@@ -111,6 +112,22 @@ def test_a_failing_command_raises_with_its_exit_and_the_tail() -> None:
     with pytest.raises(parity_pipeline.CommandError, match=r"cargo exited 3: one\ntwo") as raised:
         parity_pipeline.build_release(run=failing)
     assert (raised.value.code, raised.value.tail) == (3, "one\ntwo")
+
+
+def test_run_command_keeps_a_commands_own_exit_124() -> None:
+    """124 is an exit code of its own; only a killed tree is a timeout."""
+    code, tail = parity_pipeline.run_command(
+        [sys.executable, "-c", "import sys; sys.exit(124)"], timeout=None
+    )
+    assert (code, tail) == (124, "")
+
+
+def test_run_command_reports_a_real_timeout_with_its_limit() -> None:
+    code, tail = parity_pipeline.run_command(
+        [sys.executable, "-c", "import time; time.sleep(60)"], timeout=0.2
+    )
+    assert code == 124
+    assert tail == "timeout after 0.2s"
 
 
 def test_render_film_asks_for_the_captured_tick_range(tmp_path: Path) -> None:

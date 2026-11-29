@@ -248,9 +248,9 @@ def run_command(
     plain ``subprocess.run`` timeout kills only the direct child, which leaks the emulator it
     started; the code is :data:`~stunt_reel.process_tree.TIMEOUT_EXIT`.
     """
-    code, output = process_tree.run(argv, timeout, cwd=REPO_ROOT, env=env)
-    if code == process_tree.TIMEOUT_EXIT:
-        return code, f"timeout after {timeout:g}s"
+    code, output, timed_out = process_tree.run_status(argv, timeout, cwd=REPO_ROOT, env=env)
+    if timed_out:
+        return code, f"timeout after {timeout:g}s" if timeout is not None else "timeout"
     return code, output[-_TAIL_CHARS:]
 
 
