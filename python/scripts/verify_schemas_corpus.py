@@ -297,7 +297,7 @@ PROBES: dict[str, Callable[[Any, int], list[str]]] = {
 # - ``all``: ``BRIEFING.ALL`` declares a final chunk at 367223 in a 364544-byte
 #   file; the trailing chunks are audio IDs 0xCA91..0xCA93, so the copy is
 #   truncated by 2679 bytes.
-# - ``flm_slice``: the walker reproduces ``FlmParser::parse_slice``, so a
+# - ``flm_slice``: the walker reproduces ``FlmPlayer::decode_slice``, so a
 #   rejection means the film breaks the opcode grammar that 561 other films
 #   satisfy. ``CORSAIR``, ``JASON``, and ``PITTS`` carry class-3 tags (``0xF0``,
 #   ``0xCC``, ``0xFD``) that no documented opcode defines; ``MOVIE``, ``ROD``,
