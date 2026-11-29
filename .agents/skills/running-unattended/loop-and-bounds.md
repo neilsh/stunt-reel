@@ -53,7 +53,7 @@ The coordinator edits no PR, and sends every fix, text or code, back to a worker
 The worker does steps 2 to 4, filing its follow-up issues; the coordinator does steps 1, 5 and 6 and step 4's claim release and label swap, from the worker's report.
 
 1. **Claim it** before any branch commit ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions), "Claim an issue"): re-read its labels, swap `status:ready-for-agent` for `status:in-progress`, comment `Claimed by branch <branch>.`, and re-read the claim comments to verify yours is earliest, by first line, not whole comments (cloud: `gh api 'repos/{owner}/{repo}/issues/<n>/comments?per_page=100' --jq '.[] | select(.body | test("^(Claimed by (branch|planner)|Released claim:|Lost claim to|## Tentative plan)")) | [.created_at, (.body | split("\n")[0])] | @tsv'`).
-   A claim older than the newest `## Tentative plan` or `Released claim:` comment is spent: ignore it (stale planner claims on #1171, #1200 and #1050).
+   A claim older than the newest `## Tentative plan` or `Released claim:` comment is spent: ignore it ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions), "Claim an issue").
 2. **Branch** from an up-to-date `origin/main` (`git fetch origin`, then `git switch -c <branch> origin/main`).
 3. **3-round cap:** Spend at most **3 hypothesis rounds** (or 3 failures for the same gate/CI/approach reason) on an issue.
    Do not chain a new heuristic onto a failed sweep ([`improving-render-parity`](../improving-render-parity/SKILL.md)).
