@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail a branch and its pull request body on the PR defects reviewers check by hand.
 
-Three checks, each failure a line naming what it read:
+Five checks, each failure a line naming what it read:
 
 * **pin**: every ``crates = "`` pin in a ``research/parity/expected/<class>.toml`` the branch
   changes equals ``git rev-parse HEAD:crates``, and ``crates/`` is clean, as the merge bar asks.
@@ -14,6 +14,12 @@ Three checks, each failure a line naming what it read:
   history or a distillation, whose moved-in entries are older by design.
 * **body**: the body has a ``Fixes``, ``Closes`` or ``Part of #N`` line, as the merge bar also
   requires; both read the one pattern in :mod:`stunt_reel.pr_body`.
+* **path**: the body names no local path — a Windows drive path, ``/Users/``, ``/c/Users/`` or
+  ``\\Users\\`` — outside fenced code blocks and inline code spans, where the repository's PR
+  bodies quote code and shell snippets; the failure names the line and the path.
+* **route**: the body carries the ``Route:`` line ``docs/harness.md`` defines, exactly, so the
+  per-tier rework count can be computed from merged PRs; a missing or prose-variant line fails
+  naming the template.
 
 The **attribution** note is never a failure: the body's last line, ignoring trailing blank lines,
 is :data:`ATTRIBUTION` or :data:`CLOUD_ATTRIBUTION` when a Claude Code session wrote
@@ -71,6 +77,19 @@ _DATED = re.compile(r"^(?:work|research|docs)/")
 _ISO_DATE = re.compile(r"\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b")
 #: A journal entry's heading, ``## YYYY-MM-DD: <title>``.
 _HEADING_DATE = re.compile(r"^## ([0-9]{4}-[0-9]{2}-[0-9]{2}):")
+#: The ``Route:`` line ``docs/harness.md`` defines, quoted by a failure so it names the template.
+ROUTE_TEMPLATE = (
+    "Route: built by <model> · <tier label or no tier> · escalated: no | from <model> · "
+    "refactor: none | small | reviewed"
+)
+#: A ``Route:`` line exactly as that template gives it; ``.+`` holds each field.
+_ROUTE = re.compile(r"^Route: built by .+ · .+ · escalated: .+ · refactor: .+$", re.MULTILINE)
+#: A local path: a Windows drive, or a macOS home path, in either separator.
+_PATH = re.compile(r"[A-Za-z]:[\\/]\S*|(?:/c/Users/|/Users/|\\Users\\)\S*")
+#: The characters a local path may follow; a URL's scheme letter is not one.
+_PATH_BOUNDARY = set(" \t\n([\"'`")
+#: A fenced code block's opening or closing line.
+_FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
 
 
 def _local_today() -> date:
@@ -104,6 +123,93 @@ def attribution_failures(body: str) -> list[str]:
     if lines[-1] not in (ATTRIBUTION, CLOUD_ATTRIBUTION):
         return [f"the last line is {lines[-1]!r}, not an attribution line"]
     return []
+
+
+def local_path_failures(body: str) -> list[str]:
+    """Each local path the body names outside code, naming its line and text."""
+    return [
+        f"body: line {number} leaks a local path: {path}"
+        for number, line in _prose_lines(body)
+        for path in _local_paths(line)
+    ]
+
+
+def route_failures(body: str) -> list[str]:
+    """The failure when no body line is exactly the ``Route:`` template, else none."""
+    if _ROUTE.search(body):
+        return []
+    named = [line for line in body.splitlines() if line.startswith("Route:")]
+    if not named:
+        return [f"body: no `Route:` line; it must be exactly `{ROUTE_TEMPLATE}`"]
+    return [f"body: the `Route:` line is not the template `{ROUTE_TEMPLATE}`: {named[0]!r}"]
+
+
+def _prose_lines(body: str) -> list[tuple[int, str]]:
+    """Each body line outside a fenced block, its inline code spans blanked to spaces."""
+    lines: list[tuple[int, str]] = []
+    fence: tuple[str, int] | None = None
+    for number, line in enumerate(body.splitlines(), start=1):
+        marker = _FENCE.match(line)
+        if fence is not None:
+            if marker is not None and _closes_fence(marker, fence):
+                fence = None
+            continue
+        if marker is not None:
+            fence = (marker.group(1)[0], len(marker.group(1)))
+            continue
+        lines.append((number, _blank_code_spans(line)))
+    return lines
+
+
+def _closes_fence(marker: re.Match[str], fence: tuple[str, int]) -> bool:
+    """Whether *marker* closes *fence*: the same character, at least as long, nothing after."""
+    return (
+        marker.group(1)[0] == fence[0]
+        and len(marker.group(1)) >= fence[1]
+        and not marker.group(2).strip()
+    )
+
+
+def _blank_code_spans(line: str) -> str:
+    """*line* with each inline code span replaced by spaces, so a path in one is not read."""
+    chars = list(line)
+    index = 0
+    while index < len(line):
+        if line[index] != "`":
+            index += 1
+            continue
+        run = 1
+        while index + run < len(line) and line[index + run] == "`":
+            run += 1
+        closing = _closing_run(line, index + run, run)
+        if closing is None:
+            index += run
+            continue
+        chars[index : closing + run] = " " * (closing + run - index)
+        index = closing + run
+    return "".join(chars)
+
+
+def _closing_run(line: str, start: int, run: int) -> int | None:
+    """The index of a run of exactly *run* backticks at or after *start*, else None."""
+    needle = "`" * run
+    position = start
+    while (found := line.find(needle, position)) >= 0:
+        after = found + run
+        if (found == 0 or line[found - 1] != "`") and (after == len(line) or line[after] != "`"):
+            return found
+        position = found + 1
+    return None
+
+
+def _local_paths(line: str) -> list[str]:
+    """Each local path in *line* that starts at a boundary, so a URL's scheme is not one."""
+    paths: list[str] = []
+    for match in _PATH.finditer(line):
+        before = line[match.start() - 1] if match.start() else ""
+        if not before or before in _PATH_BOUNDARY:
+            paths.append(match.group(0))
+    return paths
 
 
 def pin_failures(
@@ -219,7 +325,7 @@ def _started_failures(repo: Path, added: Sequence[AddedLine]) -> list[str]:
 def failures(
     body: str, *, repo: Path = REPO_ROOT, base: str | None = None, today: date | None = None
 ) -> list[str]:
-    """Every way the branch and its pull request *body* fail the three checks, branch ones first.
+    """Every way the branch and its pull request *body* fail the checks, branch ones first.
 
     The attribution note is not one; :func:`attribution_failures` has it.
 
@@ -231,6 +337,8 @@ def failures(
             *pin_failures(repo, base),
             *date_failures(repo, base, today),
             *body_failures(body),
+            *local_path_failures(body),
+            *route_failures(body),
         ]
     except (OSError, subprocess.CalledProcessError, gate.ChangedPathsError) as error:
         return [f"the branch could not be read: {error}"]

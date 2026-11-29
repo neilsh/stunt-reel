@@ -24,6 +24,8 @@ WORK = "work/2026-11"
 EXPECTED = f"{RESEARCH}/parity/expected"
 FOLDER = f"{WORK}/910_pr-lint"
 ISSUE = 910
+#: A body's ``Route:`` line, exactly the template ``docs/harness.md`` gives.
+ROUTE = "Route: built by dsh deepseek-flash · model-tier:medium · escalated: no · refactor: none"
 
 
 class Repo:
@@ -74,8 +76,8 @@ def repo(tmp_path: Path) -> Repo:
 
 
 def _body(*lines: str) -> str:
-    """A PR body of *lines*, then a link to the issue and the attribution line last."""
-    return "\n".join([*lines, "", f"Part of #{ISSUE}", "", pr_lint.ATTRIBUTION]) + "\n"
+    """A PR body of *lines*, then its route, a link to the issue and the attribution line last."""
+    return "\n".join([*lines, "", ROUTE, "", f"Part of #{ISSUE}", "", pr_lint.ATTRIBUTION]) + "\n"
 
 
 def _readme(started: str, *, issue: int | None = ISSUE) -> str:
@@ -137,6 +139,83 @@ def test_a_body_without_a_link_names_the_body_check() -> None:
 @pytest.mark.parametrize("line", ["Fixes #910", "Closes #910", "Part of #910"])
 def test_a_body_with_any_link_passes(line: str) -> None:
     assert pr_lint.body_failures(f"Adds the task.\n\n{line}\n\n{pr_lint.ATTRIBUTION}\n") == []
+
+
+# --- local paths ---
+
+
+def test_a_windows_path_in_the_body_fails() -> None:
+    found = pr_lint.local_path_failures("See C:\\Users\\neil\\proj for the file.")
+    assert len(found) == 1
+    assert "line 1" in found[0]
+    assert "C:\\Users\\neil\\proj" in found[0]
+
+
+def test_a_users_path_in_the_body_fails() -> None:
+    found = pr_lint.local_path_failures("Open /Users/neil/proj/README.md.")
+    assert len(found) == 1
+    assert "line 1" in found[0]
+    assert "/Users/neil/proj/README.md" in found[0]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "See https://example.com/C:/Users/neil.",
+        "A file: URL, file:///C:/Users/neil.",
+        "A footer, Co-Authored-By: Neil <neil@example.com>.",
+    ],
+)
+def test_a_url_or_a_footer_is_not_a_local_path(body: str) -> None:
+    assert pr_lint.local_path_failures(body) == []
+
+
+def test_a_path_inside_an_inline_code_span_is_not_a_local_path() -> None:
+    assert pr_lint.local_path_failures("Run `C:\\Users\\neil\\proj` now.") == []
+    assert pr_lint.local_path_failures("See `/Users/neil/proj`.") == []
+    assert pr_lint.local_path_failures("Use ``C:\\Users\\neil\\proj``.") == []
+
+
+def test_a_path_inside_a_fenced_block_is_not_a_local_path() -> None:
+    body = (
+        "Example:\n\n```powershell\ncd C:\\Users\\neil\\proj\nls /Users/neil/proj\n```\n\nDone.\n"
+    )
+    assert pr_lint.local_path_failures(body) == []
+
+
+def test_a_path_after_a_fenced_block_is_still_a_local_path() -> None:
+    body = "```\ncode\n```\n\nThen C:\\Users\\neil\\proj.\n"
+    found = pr_lint.local_path_failures(body)
+    assert len(found) == 1
+    assert "C:\\Users\\neil\\proj" in found[0]
+
+
+# --- route ---
+
+
+def test_a_body_without_a_route_line_fails() -> None:
+    found = pr_lint.route_failures("Adds the task.\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+def test_a_correct_route_line_passes() -> None:
+    assert pr_lint.route_failures(f"{ROUTE}\n") == []
+    assert pr_lint.route_failures(_body("Adds the task.")) == []
+
+
+def test_a_prose_variant_route_line_fails() -> None:
+    variant = "Route: built by dsh; no escalation; refactor none"
+    found = pr_lint.route_failures(variant + "\n")
+    assert len(found) == 1
+    assert pr_lint.ROUTE_TEMPLATE in found[0]
+
+
+def test_failures_names_a_body_path_and_a_missing_route(repo: Repo) -> None:
+    found = pr_lint.failures("See C:\\Users\\neil.\n\nPart of #910\n", repo=repo.root, today=TODAY)
+    assert len(found) == 2
+    assert any("C:\\Users\\neil" in line for line in found)
+    assert any(pr_lint.ROUTE_TEMPLATE in line for line in found)
 
 
 # --- pins ---
@@ -261,7 +340,7 @@ def test_mise_defines_the_pr_lint_task() -> None:
 
 def test_a_missing_attribution_is_a_note_not_a_failure(repo: Repo, tmp_path: Path) -> None:
     """A dsh, Antigravity or human PR has no Claude footer; the CLI exits 0 and prints a note."""
-    body_text = f"Adds the task.\n\nPart of #{ISSUE}\n"
+    body_text = f"Adds the task.\n\n{ROUTE}\n\nPart of #{ISSUE}\n"
     assert pr_lint.failures(body_text, repo=repo.root, base="main", today=TODAY) == []
     body = tmp_path / "body.md"
     body.write_text(body_text, encoding="utf-8")
@@ -275,7 +354,7 @@ def test_the_cli_exits_1_for_another_failure_and_still_notes_attribution(
     repo: Repo, tmp_path: Path
 ) -> None:
     body = tmp_path / "body.md"
-    body.write_text("Adds the task.\n", encoding="utf-8")
+    body.write_text(f"Adds the task.\n\n{ROUTE}\n", encoding="utf-8")
     done = _run(repo, str(body))
     assert done.returncode == 1
     assert "body: no `Fixes`" in done.stdout
@@ -285,7 +364,7 @@ def test_the_cli_exits_1_for_another_failure_and_still_notes_attribution(
 
 def test_the_cli_fails_a_body_without_a_link(repo: Repo, tmp_path: Path) -> None:
     body = tmp_path / "body.md"
-    body.write_text(f"Adds the task.\n\n{pr_lint.ATTRIBUTION}\n", encoding="utf-8")
+    body.write_text(f"Adds the task.\n\n{ROUTE}\n\n{pr_lint.ATTRIBUTION}\n", encoding="utf-8")
     done = _run(repo, str(body))
     assert done.returncode == 1
     assert "body: no `Fixes`, `Closes` or `Part of #N` line" in done.stdout
