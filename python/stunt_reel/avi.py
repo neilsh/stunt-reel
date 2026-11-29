@@ -173,7 +173,7 @@ def video_only(src: Path, dst: Path) -> int:
         try:
             with part.open("wb") as out:
                 out.write(b"RIFF\0\0\0\0AVI ")
-                body_start = out.tell()
+                body_start = 8
                 out.write(hdrl_out)
                 movi_at = out.tell()
                 out.write(b"LIST\0\0\0\0movi")
