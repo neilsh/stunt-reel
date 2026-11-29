@@ -406,7 +406,7 @@ mod tests {
             [10.5, -3.25, 800.0],
             [300.0, 50.0, -20.0],
         ];
-        let lenses = [0u16, 1, 4096, 20480, 44236, 65535];
+        let lenses = [0u16, 1, 4096, 12288, 20480, 44236, 65535];
         let coords = [
             -70_000.0f32,
             -8192.0,
@@ -477,7 +477,7 @@ mod tests {
                         );
                         checked += 1;
                     }
-                    for scale_index in [0u8, 7, 8, 9, 14, 20] {
+                    for scale_index in 0..=24 {
                         let gate = VisibilityCondition::ScaleReach { point, scale_index };
                         assert_eq!(
                             view.scale_reach_keeps(point, scale_index),
