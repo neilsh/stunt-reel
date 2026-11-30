@@ -105,7 +105,7 @@ mod tests {
         let mut covered = 0;
         for y in 0..200 {
             for x in 0..320 {
-                let at = (y * 320 + x) as usize;
+                let at = usize::try_from(y * 320 + x).expect("on the page");
                 if mode.layers()[at] != LAYER_OVERLAY {
                     continue;
                 }
@@ -114,7 +114,7 @@ mod tests {
                 assert!((2..=3).contains(&rows.len()), "({x}, {y}): rows {rows:?}");
                 for py in rows {
                     for px in cols.clone() {
-                        let on = (py * 640 + px) as usize;
+                        let on = usize::try_from(py * 640 + px).expect("on the page");
                         assert_eq!(large.layers()[on], LAYER_OVERLAY, "({px}, {py})");
                         assert_eq!(large.indices()[on], mode.indices()[at], "({px}, {py})");
                         covered += 1;
