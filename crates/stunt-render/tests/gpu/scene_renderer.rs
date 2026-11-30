@@ -887,17 +887,19 @@ fn a_ground_polygon_under_a_low_eye_keeps_its_index() {
 }
 
 /// Where `playone_vertex` (`mode13h.wgsl`) draws a vertex that projects to NDC `ndc` in front of
-/// the eye: the centre of the Mode 13h pixel its offset from the projection centre truncates
-/// to, as `PLAYONE`'s projectors do (`sod-vm-lines-spans.md` section 8.14), as an NDC point.
+/// the eye: `VERTEX_BIAS` (1/64 pixel) up and left of the centre of the Mode 13h pixel its
+/// offset from the projection centre truncates to, as `PLAYONE`'s projectors do
+/// (`sod-vm-lines-spans.md` section 8.14), as an NDC point.
 /// `half_pixel` is the camera uniform's `line_half_ndc`, so the Mode 13h grid is
 /// `0.5 / half_pixel` pixels from the centre to each edge, whatever the page's size.
 fn playone_pixel_ndc(ndc: [f32; 2], half_pixel: [f32; 2]) -> [f32; 2] {
     let half = [0.5 / half_pixel[0], 0.5 / half_pixel[1]];
     // Pixels from the view's top left: x grows with NDC x, y against NDC y.
     let offset = [ndc[0] * half[0], -ndc[1] * half[1]];
+    let centre = 0.5 - 1.0 / 64.0;
     let pixel = [
-        half[0].floor() + offset[0].trunc() + 0.5,
-        half[1].floor() + offset[1].trunc() + 0.5,
+        half[0].floor() + offset[0].trunc() + centre,
+        half[1].floor() + offset[1].trunc() + centre,
     ];
     [
         (pixel[0] - half[0]) / half[0],
