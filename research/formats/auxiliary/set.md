@@ -1,5 +1,5 @@
 ---
-summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); `TYPESET.EXE` operators and printed prop fields; 129 sets close."
+summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); printed prop fields; 129 sets close."
 sidebar_label: ".SET scenery & world layout"
 ---
 # Specification: .SET Scenery & World Layout Format
@@ -144,7 +144,7 @@ A field named *unknown* has no reading yet.
 | `+0x18` | 2 | `u16` (LE) | `unknown_18` | Unknown; never nonzero; flipped, no printed change | 0 in 2,032 | `[Bounded Observation]` |
 | `+0x1A` | 2 | `i16` (LE) | `watch_object` | Slot the prop watches (printed Watch Object − 1); the watch switch is § 3.2's bit 1 | −1 in 306, all with watch off; positive values name a slot present in the same set in 126 of 130, never the prop's own | `[Supported Inference]` |
 | `+0x1C` | 2 | `i16` (LE) | `method_object` | Slot a Seek, Spot, Follow or Attach prop acts on (printed Method Object − 1) | −1 in 27; positive values name a slot present in the same set in 313 of 319, never the prop's own | `[Supported Inference]` |
-| `+0x1E` | 2 | `u16` (LE) | `speed` | Face, Free and Seek props: speed, about 12.01 per printed unit (§ 3.5's `change speed` scale). Spot, Follow and Attach: printed Distance × 51.2 | varies | `[Supported Inference]` |
+| `+0x1E` | 2 | `u16` (LE) | `speed` | Face, Free and Seek props: speed, about 12.01 per printed unit ([`set-events.md`](set-events.md#1-file-layout-the-event-table-at-0x54) `change speed` scale). Spot, Follow and Attach: printed Distance × 51.2 | varies | `[Supported Inference]` |
 | `+0x20` | 2 | `u16` (LE) | `zoom` | Camera zoom × 8192, so `0x2000` is 1.0; printed for slots 0–7 only | `0x2000` in 1,390 of 1,390 in slots 8–39; 0.20 to 7.99 | `[Bounded Observation]` |
 | `+0x22` | 2 | `i16` (LE) | `roll_anim` | Printed Roll Anim, in degrees per second | `+0x22`–`+0x27` nonzero in 103 (50 in slots 0–7) | `[Bounded Observation]` |
 | `+0x24` | 2 | `i16` (LE) | `pitch_anim` | Printed Pitch Anim | see `+0x22` | `[Bounded Observation]` |
@@ -155,7 +155,7 @@ A field named *unknown* has no reading yet.
 | `+0x2E` | 2 | `i16` (LE) | `heading_yaw_anim` | Printed Heading Yaw Anim on the Free props, Offset Yaw Anim on the Spot prop, negated | see `+0x2C` | `[Bounded Observation]` |
 | `+0x30` | 1 | `u8` | `method` | Prop method: `0` Face, `1` Free, `2` Seek, `3` Spot, `4` Follow, `5` Attach, the handbook's order (*handbook* p.68) | 0–5 in 2,032 | `[Supported Inference]` |
 | `+0x31` | 1 | `u8` | `method_high` | High byte of the method word `TYPESET` reads at `+0x30`; every nonzero value tried changes the prop's printed lines or its method name, except `0x40` on the Spot prop | 0 in 2,032 | `[Bounded Observation]` |
-| `+0x32` | 2 | `i16` (LE) | `acceleration` | Printed Acceleration on the Free props, Distance Anim on the Spot prop, as about 0.2601 × the word (`0x4000` prints 4261, § 3.5's `change acceleration` scale) | `+0x32`–`+0x33` 0 in 2,009 | `[Bounded Observation]` |
+| `+0x32` | 2 | `i16` (LE) | `acceleration` | Printed Acceleration on the Free props, Distance Anim on the Spot prop, as about 0.2601 × the word (`0x4000` prints 4261, the `change acceleration` scale in [`set-events.md`](set-events.md#1-file-layout-the-event-table-at-0x54)) | `+0x32`–`+0x33` 0 in 2,009 | `[Bounded Observation]` |
 | `+0x34` | 1 | `u8` | `display_flags` | Bitfield; bit 6 set hides the prop (see § 3.4) | `0x00`, `0x40`, `0x80` or `0xC0` in 2,029 of 2,032 | `[Bounded Observation]` |
 | `+0x35`–`+0x3D` | 9 | `u8[9]` | `unknown_35` | Unknown; not padding; flipped, no printed change | nonzero in 607 | `[Bounded Observation]` |
 | `+0x3E`–`+0x3F` | 2 | `u8[2]` | `next_slot_flags` | Copy of the next slot's `+0x02`–`+0x03` | equal in 1,725 of 1,725 where that slot is present | `[Supported Inference]` |
@@ -217,100 +217,12 @@ The hidden and locked bits this section used to place at bits 2 and 3 are set in
 
 ### 3.5 File Layout: the Event Table at `0x54`
 
-The event table comes first, immediately after the 84-byte header, and every event record is the same size:
-
-$$\text{size} = \texttt{0x54} + 67 \times \text{events} + 64 \times \text{props}$$
-
-[`set.ksy`](set.ksy) is the executable definition, including the header field names, the 67-byte record and its eight 7-byte THEN slots; this section does not repeat them.
-
-For `BOMBING.SET` the event table is `0x54`–`0x96` and the props begin at `0x97`, which is exactly the offset the 2004 notes found by deleting a prop. `[Supported Inference]`
-
-**Verification.**
-Every set with a printed dump reproduces its own size from its printed counts: BOMBING 8/1 → 663, BOMBING2 7/1 → 599, DRIVING 15/8 → 1580, FIND&HIT 4/2 → 474, FIND&HT2 4/2 → 474, REALISM 39/10 → 3250.
-It closes on all 129 sets available locally — 93 under `corpus/` (35 loose, 30 `Maverick`, 21 `Christmas_2025`, 6 `MIC-SETS`, 1 `ClawIsle`) and 36 under `corpus/stuntisl/SETS/` — with no exception, and `0x54 + 67 × num_events` lands on the prop table for each.
-Reproduce it with `mise run verify-corpus -- --schema set` and `mise run verify-corpus -- --corpus corpus/stuntisl/SETS --schema set`; `tests/test_set_schema.py` covers the same shape offline.
-The sweep stays out of `mise run check`, which is corpus-free by design.
-
-**How this was established.**
-`TYPESET.EXE` prints a set, so flipping one byte and re-printing maps a byte to the field it feeds ([§ 6 of the STUNT.EXE note](../../stunt-exe/sets.md)).
-Every offset of `BOMBING.SET` was flipped and re-printed.
-
-**Event fields, by flip.**
-Each row is a single-byte flip that changes exactly one printed value; the field names are the ones in [`set.ksy`](set.ksy):
-
-| Field | Flip changes |
-|---|---|
-| `if_type` | the whole `Event#1` block disappears, or its IF clause changes form |
-| `if_object_1` | `If Any Weapon` → `If Any Object` |
-| `if_object_2` | `hits …(12)` → `(11)` |
-| `if_operand` | the time or count operand when the condition takes one |
-| `and_1_type` | `And nothing` → `And it's before 0 seconds` |
-| `action_type` (slot 1) | `Then explode` → `Then fade to` |
-| `target` (slot 1) | `explode …(11)` → `(12)` |
-| `action_type` (slot 2) | `And play` → `And cut to` |
-| `sound_routing` (slot 2) | appends `, tape only` |
-| `action_type` (slots 3–8) | each turns one `And do nothing` into `And award $0` |
-
-The slot operand columns were read by writing a value into each byte under a known action type.
-
-The `wait` operand (`operand` in a THEN slot) is in 50 Hz ticks, not seconds: 256 reads back as `5.12 seconds`, which is 256/50, and 5 reads back as `0.1 seconds`.
-So the authored timebase in the file is the same 50 Hz clock as `[I4]`.
-
-**The `change` operand is scaled by the property.**
-Writing `0x4000` — a quarter turn in BAM — into a `change` action's 16-bit operand prints differently for each property in that slot's `secondary_operand` byte:
-
-| Property | Printed for `0x4000` |
-|---|---|
-| `roll` | `90` |
-| `yaw anim` | `-4500` |
-| `zoom` | `2.5` |
-| `speed` | `1364` |
-| `acceleration` | `4261` |
-
-So the operand is a signed 16-bit whose unit belongs to the property, not to the record:
-
-- **Angles** (`roll`, `pitch`, `yaw` and the heading pair) are BAM at 65536 per turn, printed as degrees: `0x4000` is 90°.
-- **Anim properties** are that same BAM value read as a per-tick rate and printed in degrees per second at 50 Hz with the sign flipped: `printed = -angle × 50`.
-  This holds on 11 of 11 samples from `0x0000` to `0xFFFE`; the single boundary case, `0x8000`, prints `-9000` rather than `+9000` because −180° is normalised to +180° before the sign flip.
-- **Scalar properties** carry their own scale, of which only `zoom` is pinned here (`0x4000` → 2.5).
-  Enumerating the rest is property work, not event work.
-
-An 11-byte clause header plus eight 7-byte slots is 67 bytes, the record size, and the last slot ends where the prop table starts.
-The second AND qualifier's type printed no change when flipped, so `and_2_type` is inferred from the record's spacing rather than observed. `[Supported Inference]`
-
-Reading the record as a 55-byte base plus 67 per further event, or as 12-byte blocks, or as a table after the props, is withdrawn: the prop-count arithmetic fits those splits equally, and only the flips distinguish them.
+The event table follows the 84-byte header: `67 × num_events` bytes of events from `0x54`, so the props start at `0x54 + 67 × num_events`, 64 bytes each.
+The size law, its closure on all 129 sets, the byte-flip evidence for each event field and the `change` operand scales are in [`set-events.md`](set-events.md#1-file-layout-the-event-table-at-0x54).
 
 ### 3.6 Event Operators
 
-`TYPESET.EXE` is the tool that prints a set (`SETINFO.BAT` runs `TYPESET %1.SET > %1.TXT`), so these are the operator names the retail build itself emits.
-It renders each rule through printf templates, which makes each operand's width part of the evidence: `\\1O` is an object index, `\\1b` a byte, `\\1w` a word, `\\3t` a time, `\\1m` miles per hour.
-`[Established]` as vocabulary; the numeric encodings are in the tables below.
-
-**IF** — `\\1O hits \\2O`, `\\1O crashes`, `\\1p seconds have elapsed`, `weapon count = \\1w`, `never`.
-
-**AND** — `it's before \\1p seconds`, `it's after \\1p seconds`, `event #\\1w has happened`, `event #\\1w hasnt happened`, `flag #\\1b = \\2b`, `flag #\\1b <> \\2b`, `plane's speed < \\1m mph`, `plane's speed > \\1m mph`.
-
-**THEN** — `do nothing`, `award $\\3w`, `play \\s`, `cut to \\1o`, `set time to \\3t`, `finish - \\r`, `change \\1o's \\2v to \\x`, `wait \\3p seconds`, `start recording`, `stop recording`, `stop \\1o`, `kill \\1o`, `explode \\1o`, `fade to \\3w%`, `set flag #\\2b to \\3b`, `modify flag #\\2b by \\3b`, `stop recording if autoediting`.
-
-**The `change` property set (`\\2v`)** — shape, WE position, altitude, SN position, roll, pitch, yaw, roll anim, pitch anim, yaw anim, heading pitch, heading yaw, heading pitch anim, heading yaw anim, speed, acceleration, zoom, watch obj, method, method obj, visibility, collideability, auto zoom, distance.
-
-The four `EVT_*` codes this section previously listed are withdrawn: no source in the corpus reproduces them, and the templates above are the vocabulary the binary actually uses.
-
-### Encoding
-
-The numeric values were read off `BOMBING.SET` by writing each value into one type byte and re-printing (§ 3.5).
-`[Supported Inference]` for each table, since every entry was observed rather than inferred.
-
-**IF condition type** (`if_type`): `0` —, `1` hits, `2` crashes, `3` seconds elapsed, `4` weapon count, `5` nothing, `6` it's before, `7` it's after.
-
-**AND qualifier type** (`and_1_type`, `and_2_type`): `0` nothing, `1` it's before, `2` it's after, `3` event happened, `4` event hasn't happened, `5` flag =, `6` flag <>, `7` speed <, `8` speed >.
-Values above `8` fall through into the action table below, which is how the two tables sit next to each other in the image.
-
-**THEN action type** (`action_type`, in every slot): `0` do nothing, `1` award $, `2` play sound, `3` cut to, `4` set time, `5` finish, `6` change, `7` wait, `8` start recording, `9` stop recording, `10` stop, `11` kill, `12` explode, `13` fade, `14` set flag, `15` modify flag, `16` stop recording if autoediting.
-Values `17` and above print the `change` property names (shape, WE position, altitude, …), again an out-of-range read into the adjacent table rather than a valid action.
-
-The handbook enumerates the authoring actions this table encodes: `CutTo`, `Change` (with roughly twenty sub-parameters — shape, position, altitude, roll/pitch/yaw, speed, acceleration, zoom, watch target, visibility, collideability, autozoom), `Explode`, `Kill`, `Fade`, `Finish`, `Set Flag`, `Set Time`, `Start Rec`, `Stop Rec`, `Start Sound`, `Wait` and `Award $` (*handbook* pp.92–95), behind the triggers `Collision`, `Crash`, `Time` (maximum 655 seconds), `Weapon Count` and the `Never` placeholder (pp.89–90).
-A `change` action carries its property in `secondary_operand` and its new value in the 16-bit `operand` (§ 3.5), so the record carries the sub-parameter directly.
+The IF, AND and THEN vocabulary `TYPESET.EXE` prints, the `change` property set and the numeric type encodings are in [`set-events.md`](set-events.md#2-event-operators) and [`set-events.md`](set-events.md#3-encoding).
 
 ### 3.7 Editor-to-World Coordinate Conversion (`[I1]`)
 
@@ -338,9 +250,9 @@ $$Z_{\text{world}} = \frac{Z_{\text{editor}} - 100000}{10.0} \quad (\text{meters
 | :--- | :--- | :--- | :--- |
 | `[BK-SET-01]` | Vehicle Tuning Bytes (`reserved_settings`) | Precise aerodynamic scalar mappings governing flight control sensitivity and elevator response in Set Designer. | `[Unknown]` |
 | `[BK-SET-02]` | Unknown Prop Bytes | Narrowed: `TYPESET` flips on four props named the bytes it prints as the anims and as Acceleration or Distance Anim, the method word's high byte, and Locked; Placed was flipped on one prop (§ 3.1). Still unknown, and printing nothing when flipped: `+0x18`–`+0x19`, `+0x35`–`+0x3D`, bit 0 of `+0x02`, and bits 1, 3 and 4 of `+0x03`. Naming them needs the game's own reads, in `STUNT.EXE` or `PLAYONE.EXE`, not the printer. | `[Bounded Observation]` |
-| `[BK-SET-03]` | `change` Operand Scales | The 16-bit `change` operand is BAM for angles and ×50 for anim properties (§ 3.5); only `zoom` is pinned among the scalar properties, and `speed`'s 1364 for `0x4000` matches the prop record's 12.01 per printed unit (§ 3.1), while `zoom`'s 2.5 differs from the record's 8192 per unit. | `[Bounded Observation]` |
+| `[BK-SET-03]` | `change` Operand Scales | The 16-bit `change` operand is BAM for angles and ×50 for anim properties ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)); only `zoom` is pinned among the scalar properties, and `speed`'s 1364 for `0x4000` matches the prop record's 12.01 per printed unit (§ 3.1), while `zoom`'s 2.5 differs from the record's 8192 per unit. | `[Bounded Observation]` |
 | `[BK-SET-04]` | Prop Record Field Map | Closed: the leading word is the 0-based prop slot, stored only for occupied slots, and the trailing word copies the next slot's flags, on all 129 sets and 2,032 records; the printed dumps name most other fields, and every byte is named or marked unknown with a count (§ 3.1). The unknown bytes are `[BK-SET-02]`. | `[Supported Inference]` |
-| `[BK-SET-05]` | Event Action-Code Catalogue | Map the handbook's THEN actions (*handbook* pp.92–95) onto `action_type` values. Progress: `num_events` at `0x53` enumerates a set's rules, § 3.6 fixes codes `0`–`16`, and the record is 67 bytes; open is whether every handbook action has exactly one code. | `[Hypothesis]` |
+| `[BK-SET-05]` | Event Action-Code Catalogue | Map the handbook's THEN actions (*handbook* pp.92–95) onto `action_type` values. Progress: `num_events` at `0x53` enumerates a set's rules, [`set-events.md` § 3](set-events.md#3-encoding) fixes codes `0`–`16`, and the record is 67 bytes; open is whether every handbook action has exactly one code. | `[Hypothesis]` |
 
 ---
 
@@ -373,4 +285,4 @@ The technical specifications for the `.SET` format are synthesized from the foll
 The backlog in § 4 is this note's open work, in its order there; `[BK-SET-04]` is closed.
 `[BK-SET-02]`'s remaining bytes print nothing under `TYPESET`, so naming them needs the game's own reads of the prop record.
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
-§ 3.5's sign flip for anim properties was measured on `yaw anim`; the prop records print roll and pitch anims unnegated (§ 3.1), so whether a `change roll anim` or `change pitch anim` operand prints negated is open.
+The anim sign flip's open question is in [`set-events.md` § Open questions](set-events.md#open-questions).
