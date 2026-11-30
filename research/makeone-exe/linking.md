@@ -91,7 +91,7 @@ If that holds, the scenery subset can be predicted only by reproducing the origi
 Actor shapes and sounds can probably be read from the film statically; that is untested.
 
 The question matters only for an archive `PLAYONE` must accept.
-Our renderer does not need the selection: renders from every stock shape match renders from the film's own archive within noise, and the archive's one render effect is the prop filter of [`superset.md`](superset.md) section 1.
+Our renderer does not need the selection: renders from every stock shape match renders from the film's own archive within noise on CTRY and INTRO, and the archive's one render effect is the prop filter of [`superset.md`](superset.md) section 1.
 `stuntreel --game` reads the shapes from `RES\` with no archive ([`superset.md`](superset.md) section 2).
 
 ## 5. The Sound Setting
@@ -117,7 +117,7 @@ Our own runs are byte-stable ([`driving.md`](driving.md) § 5) because the emula
 `[Bounded Observation]`.
 The largest archives are `FLAGDAY1.ALL` (4,276,872 bytes, 1,066 chunks) and `ID5.ALL` (4,260,719 bytes); the most chunks are 1,151 (`SIDEM1S.ALL`, `SIDEM1D.ALL`).
 `CTRY.ALL` is 135 chunks.
-Whether `PLAYONE` plays an archive padded with chunks the film never asks for is untested; lookups are by id, so the extra chunks should only cost memory and load time.
+`PLAYONE` plays an archive padded with chunks the film never asks for, but enough padding changes some pages ([`superset.md`](superset.md) section 3).
 
 ## 7. A Superset Renders Like a Film's Own Archive
 
@@ -142,11 +142,14 @@ The superset, rendering straight from `RES\`, and `PLAYONE`'s behaviour on a sup
 1. Is the selection the set of resources loaded during playback?
    Comparing the scenery ids of `CTRY.ALL` and `INTRO.ALL` with the shapes our renderer draws, or finding where `MAKEONE` marks a resource as used, would settle it.
    [`superset.md`](superset.md) section 1 is a first step: the superset adds 1 and 11 props that the archives leave out, consistent with level-of-detail selection.
-   Our renders do not depend on the answer: they match the film's own archive within noise without it ([`superset.md`](superset.md) sections 1 and 2).
+   Our renders do not depend on the answer: they match the film's own archive within noise on CTRY and INTRO without it ([`superset.md`](superset.md) sections 1 and 2).
 2. Can a film's actor shapes, sounds and the fixed items (palettes, `FASTSPR`, `GAME` sprites) be listed from the `.FLM` alone?
 3. Which sound setting matches each music extension (`.ESS`, `.XMA`, `.XMM`, `.XMP`, `.XMI`), and does the setting change which ids are included or only their source?
    `BALLOON`'s archive from our fixed emulator profile has no music chunk at all.
 4. Patch #3 changes five files of `RES\`: `SPRITES.RES` (it drops item `0x54`, 9,398 bytes, so the unpatched `0x55` is Patch #3's `0x54`; the other 83 items are unchanged), `COMMNSND.SMP`, `SNDFX2.SMP`, `MUSIC1.ESS` and `MUSIC2.ESS`.
-   No shape file changes, and the two builds' `make-all` archives of `CTRY.FLM` differ only in sound chunk `0xC56A` ([`superset.md`](superset.md) section 3).
+   No shape file changes, and the two builds' `make-all` archives of `CTRY.FLM` differ only in sound chunk `0xC56A`.
+   _Source: [2026-11-09: the superset with palettes on CTRY and TOD](../../work/2026-11/301_superset-palettes-playone/journal.md#2026-11-09-the-superset-with-palettes-on-ctry-and-tod)._
    Open: what the changed sound files and the dropped item hold, and whether the selection differs for any film.
 5. Do the 205 archives with add-on chunks rebuild once their add-on `.RES` files are found?
+
+_Found 2026-11-03; see the [parity log](../../work/2026-10/parity-log/log.md)._

@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use crate::vfs::{ResRegions, VfsError, all_chunks, write_all};
 
 /// `res_index` values below this hold shapes; `SPRITES.RES` (`0x80`) and the sound files sit
-/// at or above it (`research/makeone-exe/superset.md` § 1).
+/// at or above it (`research/makeone-exe/linking.md` § 1).
 pub const SHAPE_INDEX_LIMIT: u8 = 0x80;
 
 /// A film's committed manifest (`manifests/all/<slug>.toml`): enough to rebuild its `.ALL`.

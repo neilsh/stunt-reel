@@ -207,7 +207,7 @@ A Lua script read `DS:0x22B8`, `0x2272`, `0x4896`, `0x22BA` and `0x7FEC` on ever
   The arms that draw the own archive's pages ([`superset.md`](../makeone-exe/superset.md) § 3) start on interrupt 904, the 300-chunk arm though its flag is set a frame later; each arm that draws differently starts 3 to 24 interrupts later, and #348's padding and its `0xFF` refill, which draw alike, start on the same one.
   So the timer tick is the quantum of the start.
 * **The start accounts for the last page's frame.**
-  Each arm's last page is as many frames later as its start, converted at 70.087 / 50 frames per tick, to within one frame (3 ticks, 4.2 frames, against 5; 24 ticks, 33.6, against 34), and each equals the last-page frame of § 7.2's captures.
+  Each arm's last page is as many frames later as its start, converted at 70.087 / 50 frames per tick, to within one frame (3 ticks, 4.2 frames, against 5; 24 ticks, 33.6, against 34), and each equals the last-page frame of [`superset.md`](../makeone-exe/superset.md) § 3's captures.
   On all 23 of CTRY's padded-archive viewpoint pages the two arms' scenes are a tick apart at one tag by their slot words (section 5); whether a start whole ticks later sets each frame's lag is open question 1.
 
 _Source: [archives that draw alike start the film clock on the same timer interrupt](../../work/2026-11/722_playone-start-timer-tick/journal.md#2026-11-18-archives-that-draw-alike-start-the-film-clock-on-the-same-timer-interrupt)._

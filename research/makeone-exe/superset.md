@@ -1,5 +1,5 @@
 ---
-summary: "A superset of every stock shape renders like a film's own archive in our renderer; on PLAYONE some pages differ, as with inert padding, once the film runs a whole film tick late."
+summary: "A superset of every stock shape renders CTRY and INTRO like their own archives in our renderer; on PLAYONE some CTRY and TOD pages differ, as with inert padding, once the film runs a film tick late."
 sidebar_label: "Supersets and padded archives"
 ---
 # `MAKEONE.EXE` Archives: Supersets and Padded Archives
@@ -230,4 +230,5 @@ _Source: [archives that draw alike start the film clock on the same timer interr
    Narrowed by [#482](https://github.com/neilsh/stunt-reel/issues/482): no single property decides it and content does not count; pages changed when the film's frames fell later, which more chunks, more bytes or other ids bring about once they add enough; [#611](https://github.com/neilsh/stunt-reel/issues/611) found the smallest arms tried that do it on CTRY, 368 one-byte chunks and 137,500 bytes in 63 chunks, each a whole film tick late, and pages that differ at the same tick on the same frame.
    [#609](https://github.com/neilsh/stunt-reel/issues/609) read the loader: every chunk is preloaded, at a per-chunk cost, and the film clock starts on the first timer tick after the load ([`film-load.md`](../playone-exe/film-load.md)).
    Open there: whether that tick is the quantum, what is stepped per drawn frame, and why the 63-chunk 4 MB arm starts later; a live log of the global tick `DS:0x22B8` and the emulator frame at the film clock's start would test the load-time inference.
-_Found 2026-11-03; see the [parity log](../../work/2026-10/parity-log/log.md)._
+
+_Found 2026-11-06; see the [parity log](../../work/2026-10/parity-log/log.md)._

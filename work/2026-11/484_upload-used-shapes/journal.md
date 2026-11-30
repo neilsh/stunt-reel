@@ -13,4 +13,4 @@
 
   Whole films, interleaved rounds, before / after / archive: CTRY 8.35 / 4.78 / 4.35, 5.17 / 4.20 / 4.60, 10.62 / 9.20 / 8.13, 9.34 / 8.69 / 4.50 s; INTRO 23.65 / 16.21 / 21.84, 14.11 / 13.46 / 13.79, 17.06 / 18.17 / 17.54 s. One binary's runs of one film vary by up to 2.2 times under the shared load, so these runs do not resolve a per-frame difference. The fastest runs are CTRY 5.17 / 4.20 / 4.35 s and INTRO 14.11 / 13.46 / 13.79 s.
 - **Verdict**: adopted for output equality and the one-tick saving. A one-tick render includes drawing one frame, so it is not startup alone. CTRY's before and after ranges do not overlap; INTRO's do (1.53–3.08 against 1.13–1.84 s), though its median falls. The shared machine's noise hides any per-frame effect. The drop also runs on the archive path, where its output is unmeasured here.
-- **Lives in**: [`research/makeone-exe/linking.md` § 7.1](../../../research/makeone-exe/linking.md#71-rendering-straight-from-res) and its open question 7.
+- **Lives in**: [`research/makeone-exe/linking.md` § 7.1](../../../research/makeone-exe/superset.md#2-rendering-straight-from-res) and its open question 7.
