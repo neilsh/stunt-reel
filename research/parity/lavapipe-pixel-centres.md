@@ -74,7 +74,9 @@ _Source: [the seven-film adoption sweep](../../work/2026-11/1241_tie-free-placem
 
 ## Open questions
 
-1. The owner's call under ADR 0055: pin the higher disagreement with `mise run agreement -- pin --accept "<reason>"` on a fresh batch, or land section 4's placement (or a part of it) although its sweep does not adopt it, a class-agreement change whose fidelity change falls under the adoption rule's bars; turning the placement off is section 2's cost.
+1. The owner's call under ADR 0055, between two options; turning the placement off is section 2's cost.
+   (a) Land section 4's placement as a class-agreement change although its sweep does not adopt it: reapply it, repin `expected/lavapipe.toml`, and the next agreement batch measures it; its SSIM change of -0.0003 to +0.0011 per film stays inside the adoption rule's ±0.002 bars.
+   (b) Keep the higher disagreement that `expected/agreement.toml` already pins and accepts (`crates` `3b485bd`, #1243); its `accepted` reason names #1241 as tracking a placement that brings every film under the old pin, so it is restated at the next batch that repins.
 2. Why the outline cull on three placed points draws LAND's streaks, and whether the cull should test the polygon's own placed vertices.
 3. Whether a larger up-and-left bias is a fidelity lever: `(-16, -16)/256` raised every film's lavapipe SSIM by 0.0001 to 0.0016 while moving each class's render 162 to 339 pixels a tick, on one render per class (section 3's first source).
 4. Whether whole line quads on their own projections (`DBG_QUAD_OWN=1` with the bias and x-major diagonals) are worth their lavapipe SSIM change of -0.0041 to -0.0152 per film: they raise no agreement flag, and BALLOON is at 4.57 pixels a tick against its 4.12 pin (section 4).

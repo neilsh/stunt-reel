@@ -15,4 +15,6 @@ So the branch reverts the change, keeping it as [`switches/placement.diff`](swit
 
 The placement moves lavapipe's render 66.0 to 154.2 pixels a tick and brings the GPU-minus-lavapipe SSIM gap within 0.00008 on every film ([`movement.txt`](movement.txt)); the stills of each film's most-moved captured tick are in [`images/`](images/).
 
-Left for the owner: land the placement anyway as a class-agreement change (drop the revert commit, then repin `lavapipe.toml` on the canonical lavapipe), or pin the higher disagreement with `mise run agreement -- pin --accept "<reason>"` ([`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) Open question 1).
+Left for the owner, two options ([`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) Open question 1):
+(a) land the placement as a class-agreement change: drop the revert commit `0be2dee6` and repin `lavapipe.toml` on the canonical lavapipe, and the next agreement batch measures it; its SSIM change stays inside the adoption rule's ±0.002 bars;
+(b) keep the higher disagreement `expected/agreement.toml` already pins and accepts (#1243), whose `accepted` reason names #1241 and is restated at the next batch that repins.
