@@ -257,6 +257,21 @@ def test_pair_render_falls_back_to_the_tag_when_ticks_exceed_the_clock(tmp_path:
     assert capture_compare.compare(a, b, pair="render").shared == 25
 
 
+def test_pair_render_labels_unpaired_and_shift_lines_as_render_ticks(tmp_path: Path) -> None:
+    a = _capture(tmp_path / "a", {1: 0, 2: 0})
+    b = _capture(tmp_path / "b", {1: 0, 2: 0})
+    assert "unpaired: 2 shared render ticks" in capture_compare.report(
+        capture_compare.compare(a, b, pair="render")
+    )
+    ticks = dict.fromkeys(range(0, 250, 10), 0)
+    c = _capture(tmp_path / "c", ticks)
+    # D drops A's first two ticks and adds neighbours of them, so ticks sit only on each side.
+    d = _capture(tmp_path / "d", {**{t: 0 for t in ticks if t > 10}, 1: 0, 11: 0})
+    shifted = capture_compare.report(capture_compare.compare(c, d, shift=2, pair="render"))
+    assert "render ticks only in A:" in shifted
+    assert "film ticks only in A:" in capture_compare.report(capture_compare.compare(c, d, shift=2))
+
+
 def test_main_takes_pair_render(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ticks = dict.fromkeys(range(0, 250, 10), 0)
     a, b = _capture(tmp_path / "a", ticks), _capture(tmp_path / "b", ticks)
