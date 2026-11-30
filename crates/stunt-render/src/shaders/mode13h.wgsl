@@ -389,8 +389,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
 }
 
 // How far outside the view an outline line is clipped, as a multiple of `w`: 1.1 puts the
-// planes a tenth of the view past each side, 16 columns of a 320-column view and 9 rows of a
-// 185-row one, at any page size, beyond any pixel a one-pixel line draws on screen. Lavapipe does not clip a
+// planes a twentieth of the view's width or height past each side (a tenth of its
+// half-extent) at any page size, 16 columns of a 320-column view and 9 rows of a 185-row one,
+// beyond any pixel a one-pixel line draws on screen. Lavapipe does not clip a
 // line against the view's sides (Mesa's `bypass_clip_points_lines`), so a line cut beside
 // the eye by the near plane reached its rasteriser tens of thousands of pixels off the page
 // and was drawn as a wedge; it does clip against these user planes (research/parity/lavapipe-line-clip.md).
@@ -1299,8 +1300,9 @@ fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
     if (in.edge != 0u) {
         return DIAG_EDGE * object;
     }
-    // Raw page pixels scale with the page: a 640-wide view draws each Mode 13h pixel as 2x2,
-    // so the hatch and the stripes divide by the page's scale (`1` at 320 wide or narrower).
+    // Raw page pixels scale with the page: a 640-wide view draws each base-page (320-wide)
+    // pixel as 2x2, so the hatch and the stripes divide by the page's scale (`1` at 320 wide
+    // or narrower).
     let s = max(modern.view.z / 320.0, 1.0);
     let pixel = vec2<u32>(in.clip_position.xy / s);
     if (in.shadow != 0u) {

@@ -78,7 +78,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn credits_at_a_whole_multiple_of_the_mode13h_page_cover_that_many_times_the_pixels() {
+    fn on_a_640x480_page_each_mode13h_credits_pixel_covers_2_columns_and_2_or_3_rows() {
         use stunt_core::contracts::PaletteControls;
         use stunt_core::credits::CreditLines;
         use stunt_core::font::PFont;
@@ -89,7 +89,7 @@ mod tests {
         .expect("synthetic font");
         let lines = CreditLines::new("I", "");
         let palette = PaletteControls::default().film_palette();
-        let overlay = |width: u32, height: u32| {
+        let painted = |width: u32, height: u32, rows: u32| {
             let mut page = RenderedPage::new(
                 PageSize::new(width, height),
                 vec![9; (width * height * 4) as usize],
@@ -97,16 +97,41 @@ mod tests {
                 &vec![0; (width * height) as usize],
             )
             .expect("page");
-            paint_credits(&mut page, &font, &lines, Some(185), &palette);
-            page.layers()
-                .iter()
-                .filter(|&&layer| layer == LAYER_OVERLAY)
-                .count()
+            paint_credits(&mut page, &font, &lines, Some(rows), &palette);
+            page
         };
-        // 400 is 2 x 200 rows and 640 is 2 x 320 columns: every Mode 13h pixel doubles each way.
-        let (small, large) = (overlay(320, 200), overlay(640, 400));
-        assert!(small > 0, "the credits paint nothing");
-        assert_eq!(large, 4 * small);
+        // PLAYONE's 185-row view on each page: 185 * 480 / 200 = 444.
+        let (mode, large) = (painted(320, 200, 185), painted(640, 480, 444));
+        let mut covered = 0;
+        for y in 0..200 {
+            for x in 0..320 {
+                let at = (y * 320 + x) as usize;
+                if mode.layers()[at] != LAYER_OVERLAY {
+                    continue;
+                }
+                let (cols, rows) = (scaled_span(x, 320, 640), scaled_span(y, 200, 480));
+                assert_eq!(cols.len(), 2, "({x}, {y}): columns {cols:?}");
+                assert!((2..=3).contains(&rows.len()), "({x}, {y}): rows {rows:?}");
+                for py in rows {
+                    for px in cols.clone() {
+                        let on = (py * 640 + px) as usize;
+                        assert_eq!(large.layers()[on], LAYER_OVERLAY, "({px}, {py})");
+                        assert_eq!(large.indices()[on], mode.indices()[at], "({px}, {py})");
+                        covered += 1;
+                    }
+                }
+            }
+        }
+        assert!(covered > 0, "the credits paint nothing");
+        let overlay = large
+            .layers()
+            .iter()
+            .filter(|&&layer| layer == LAYER_OVERLAY)
+            .count();
+        assert_eq!(
+            overlay, covered,
+            "the 640x480 credits paint outside their spans"
+        );
     }
 
     #[test]

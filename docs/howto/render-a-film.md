@@ -95,10 +95,10 @@ stuntreel --look modern --headless <film and flags as above> --width 1280 --heig
 
 `--width` and `--height` set a headless render's page: 640x480 is 2× the 320x240 page and 1280x960 is 4×.
 Both are 4:3, which the projection assumes; a page of another shape stretches the scene ([#1385](https://github.com/neilsh/stunt-reel/issues/1385)).
-`--viewport-rows` counts page rows, so the base page's 185 rows of 200 are `185 * height / 200`: 444 at 640x480 and 888 at 1280x960.
+`--viewport-rows` counts page rows, so PLAYONE's view, 185 of its 200 rows, is `185 * height / 200` page rows: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
 
-Some parts stay at the base raster and look blocky at 2× and 4×:
+Some parts do not gain detail at 2× and 4×:
 
 - The Mode 13h sun disc and sky band edges are drawn on the 320x200 raster, as the original's are; the modern sky is smooth at any size.
 - The diagnostic labels are the game font on a 320x200 image stretched over the view, so they read the same at any size.
