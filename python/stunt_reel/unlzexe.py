@@ -113,6 +113,8 @@ def _decompress(d: bytes, start: int) -> bytearray:
                 if length == 1:
                     continue
                 length += 1
+        if -span > len(o):
+            raise ValueError("LZEXE back-reference before the start of the output")
         for _ in range(length):
             o.append(o[len(o) + span])
     return o
@@ -120,17 +122,21 @@ def _decompress(d: bytes, start: int) -> bytearray:
 
 def unpack(d: bytes) -> tuple[bytearray, dict[str, object]]:
     """Return the unpacked image and its metadata."""
-    h = struct.unpack_from("<14H", d, 0)
-    hdr_par, header_ip, cs = h[4], h[10], h[11]
-    if d[0x1C:0x20] != b"LZ91":
-        raise ValueError("not an LZEXE 0.91 executable")
-    loader = _find_loader(d, hdr_par, cs)
-    ip, entry_cs, sp, ss = struct.unpack_from("<4H", d, loader)
-    image = _decompress(d, hdr_par * 16)
+    try:
+        h = struct.unpack_from("<14H", d, 0)
+        hdr_par, header_ip, cs = h[4], h[10], h[11]
+        if d[0x1C:0x20] != b"LZ91":
+            raise ValueError("not an LZEXE 0.91 executable")
+        loader = _find_loader(d, hdr_par, cs)
+        ip, entry_cs, sp, ss = struct.unpack_from("<4H", d, loader)
+        image = _decompress(d, hdr_par * 16)
+        relocs = _relocations(d, loader)
+    except (IndexError, struct.error) as error:
+        raise ValueError("truncated LZEXE 0.91 executable") from error
     meta: dict[str, object] = {
         "entry": {"ip": ip, "cs": entry_cs, "sp": sp, "ss": ss},
         "size": len(image),
-        "relocs": _relocations(d, loader),
+        "relocs": relocs,
     }
     if loader != (hdr_par + cs) * 16:
         meta["stub"] = {"ip": header_ip, "cs": cs}

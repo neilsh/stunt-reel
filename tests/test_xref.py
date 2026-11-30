@@ -33,6 +33,25 @@ def test_load_reads_the_image_and_its_relocated_segments() -> None:
     assert dict(image.relocated) == {1: 1}
 
 
+def test_a_short_mz_header_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"truncated MZ executable"):
+        xref.load(b"MZ" + b"\0" * 10)
+
+
+def test_an_mz_header_claiming_more_pages_than_the_file_has_is_refused() -> None:
+    raw = bytearray(_mz(IMAGE))
+    struct.pack_into("<H", raw, 4, 3)  # pages
+    with pytest.raises(ValueError, match=r"truncated MZ executable"):
+        xref.load(bytes(raw))
+
+
+def test_an_mz_relocation_table_past_the_end_is_refused() -> None:
+    raw = bytearray(_mz(IMAGE))
+    struct.pack_into("<H", raw, 6, 100)  # relocation count
+    with pytest.raises(ValueError, match=r"truncated MZ executable"):
+        xref.load(bytes(raw))
+
+
 def test_a_string_resolves_to_its_segment_and_the_instruction_using_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

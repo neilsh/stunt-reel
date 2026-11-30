@@ -64,9 +64,9 @@ def _relocation_table(relocs: list[int]) -> bytes:
     return bytes(out)
 
 
-def _packed(stub: bytes = b"", push_ax: bool = False) -> bytes:
+def _packed(stub: bytes = b"", push_ax: bool = False, stream: bytes | None = None) -> bytes:
     """Header, stream, loader paragraph-aligned after it, then an optional stub."""
-    stream = _stream(IMAGE)
+    stream = _stream(IMAGE) if stream is None else stream
     stream += b"\0" * (-len(stream) % 16)
     loader = bytearray(0x158)
     struct.pack_into("<4H", loader, 0, ENTRY["ip"], ENTRY["cs"], ENTRY["sp"], ENTRY["ss"])
@@ -113,6 +113,23 @@ def test_unpacks_the_program_under_an_entry_stub() -> None:
     assert meta["entry"] == ENTRY
     assert meta["relocs"] == RELOCS
     assert cast("dict[str, int]", meta["stub"])["ip"] == 0
+
+
+def test_a_back_reference_before_the_start_of_the_output_is_refused() -> None:
+    """A short match with span byte 0 points 256 bytes before an empty output."""
+    with pytest.raises(ValueError, match=r"back-reference before the start of the output"):
+        unlzexe.unpack(_packed(stream=b"\0\0\0"))
+
+
+def test_a_file_truncated_in_the_relocation_stream_is_refused() -> None:
+    """The last six bytes cut the relocation stream after its first span byte."""
+    with pytest.raises(ValueError, match=r"truncated LZEXE 0\.91 executable"):
+        unlzexe.unpack(_packed()[:-6])
+
+
+def test_a_header_shorter_than_28_bytes_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"truncated LZEXE 0\.91 executable"):
+        unlzexe.unpack(_packed()[:20])
 
 
 def test_refuses_a_file_without_the_loader() -> None:
