@@ -45,6 +45,10 @@ TYPE_TRACKING = "type:tracking"
 
 #: Beside the state label, on an issue or a pull request.
 LOCAL_ONLY = "env:local-only"
+#: Needs a Claude Code cloud session (``CLAUDE_CODE_REMOTE=true``).
+CLAUDE_CODE_CLOUD = "env:claude-code-cloud"
+#: Needs an Antigravity cloud VM (``/home/antigravity``).
+ANTIGRAVITY_CLOUD = "env:google-antigravity-cloud"
 
 #: Exactly one per planned issue, set once a plan exists; advisory routing, never a model name.
 MODEL_TIER_LIGHT = "model-tier:light"
@@ -162,6 +166,16 @@ CATALOG: tuple[LabelSpec, ...] = (
         LOCAL_ONLY,
         ENV_COLOR,
         "Needs a local-windows resource: DOSBox-X, play, GPU timing/agreement, wrangler login, or local data",
+    ),
+    LabelSpec(
+        CLAUDE_CODE_CLOUD,
+        ENV_COLOR,
+        "Needs a Claude Code cloud session (CLAUDE_CODE_REMOTE=true); the queue skips it elsewhere",
+    ),
+    LabelSpec(
+        ANTIGRAVITY_CLOUD,
+        ENV_COLOR,
+        "Needs an Antigravity cloud VM (/home/antigravity); the queue skips it elsewhere",
     ),
     LabelSpec(
         MODEL_TIER_LIGHT,

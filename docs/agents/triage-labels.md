@@ -75,10 +75,13 @@ The [Issue Radar](https://github.com/users/neilsh/projects/1) files a `type:trac
 
 An environment label says where an issue can run.
 It goes beside the state label, so an issue can be `status:ready-for-agent` and `env:local-only`.
+`mise run queue` skips `env:local-only` in either cloud, and each cloud label in every environment but its own.
 
 | Label | Meaning |
 | --- | --- |
 | `env:local-only` | Needs a resource a cloud session lacks, so a `local-windows` session does it ([`working-in-an-environment`](../../.agents/skills/working-in-an-environment/SKILL.md)): DOSBox-X or `play` (a cloud session runs dosbox-automation's `capture-ref` and `make-all`: [cloud-sessions.md](../cloud-sessions.md#running-the-emulator)), GPU timing, a GPU render such as the class agreement batch ([`run-the-agreement-batch.md`](../howto/run-the-agreement-batch.md)), the owner's `wrangler login` for archive uploads ([ADR 0039](../adr/0039-cloud-sessions-fetch-pinned-game-archives.md)), or a data-root file the cloud archives do not hold. Rendering, scoring and pixel-level work such as a `background` band are not one, and no rendering PR waits for the GPU: fidelity is judged and pinned on the canonical lavapipe ([ADR 0055](../adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md)). It goes on a PR as well as an issue. The brief names the resource |
+| `env:claude-code-cloud` | Needs a Claude Code cloud session (`CLAUDE_CODE_REMOTE=true`; [cloud-sessions.md](../cloud-sessions.md)). `mise run queue` skips it everywhere else: a local run and an Antigravity VM. It goes on a PR as well as an issue |
+| `env:google-antigravity-cloud` | Needs an Antigravity cloud VM (`/home/antigravity`). `mise run queue` skips it everywhere else: a local run and a Claude Code cloud session. It goes on a PR as well as an issue |
 
 An asset missing from the data root itself still makes an issue `status:ready-for-human`.
 A `local-windows` session that finds the resource unavailable (a lapsed login, no GPU adapter) releases its claim ([issue-tracker.md](issue-tracker.md#conventions)) with `Released claim: <resource> unavailable (<error>).`, relabels the issue `status:ready-for-human`, and names the one command a person must run.

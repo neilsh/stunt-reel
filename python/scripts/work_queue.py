@@ -4,11 +4,13 @@
 Each line names the item and either ``ready`` or why it is skipped, for the reasons that need no
 judgement:
 
-- a PR labelled ``status:ready-for-human``, or ``env:local-only`` in a cloud session; one stacked on another
-  open PR, which waits for its base to merge; or one whose auto-merge is armed and whose checks are pending. An armed PR with a
+- a PR labelled ``status:ready-for-human``, or an environment label this session is not in (below); one stacked
+  on another open PR, which waits for its base to merge; or one whose auto-merge is armed and whose checks are pending. An armed PR with a
   failed check, a conflict, or passed checks yet still open is ``ready``, since it needs work;
-- an issue labelled ``status:in-progress``, or ``env:local-only`` in a cloud session
-  (``CLAUDE_CODE_REMOTE=true`` or ``/home/antigravity``; ``docs/agents/triage-labels.md``);
+- an issue labelled ``status:in-progress``, or an environment label this session is not in
+  (``docs/agents/triage-labels.md``): ``env:local-only`` in any cloud session, ``env:claude-code-cloud``
+  outside Claude Code cloud (``CLAUDE_CODE_REMOTE=true``), ``env:google-antigravity-cloud`` outside an
+  Antigravity VM (``/home/antigravity``);
 - an issue with an open blocker or open sub-issue (``docs/agents/issue-tracker.md``, "Count open
   blockers"): a native dependency, a ``Blocked by: #<n>`` line naming an open issue, or an open
   issue whose body starts a line with ``Part of #<n>``;
@@ -151,12 +153,32 @@ def stack_order(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(prs, key=lambda pr: (depth(pr), pr["number"]))
 
 
+def env_skips(names: list[str], *, claude_cloud: bool, antigravity: bool) -> list[str]:
+    """The ``env:`` labels in *names* that this session is not in, so it skips the item.
+
+    ``env:local-only`` skips in either cloud; each cloud label skips outside its own environment.
+    """
+    skips = []
+    if (claude_cloud or antigravity) and labels.LOCAL_ONLY in names:
+        skips.append(labels.LOCAL_ONLY)
+    if labels.CLAUDE_CODE_CLOUD in names and not claude_cloud:
+        skips.append(labels.CLAUDE_CODE_CLOUD)
+    if labels.ANTIGRAVITY_CLOUD in names and not antigravity:
+        skips.append(labels.ANTIGRAVITY_CLOUD)
+    return skips
+
+
 def pr_items(
-    prs: list[dict[str, Any]], checks: dict[int, str], *, cloud: bool = False
+    prs: list[dict[str, Any]],
+    checks: dict[int, str],
+    *,
+    claude_cloud: bool = False,
+    antigravity: bool = False,
 ) -> list[Item]:
     """A line per open REST PR, in stack order.
 
-    *checks* is each armed PR's :func:`armed_state`; *cloud* skips ``env:local-only`` PRs.
+    *checks* is each armed PR's :func:`armed_state`; *claude_cloud* and *antigravity* name the
+    session's environment for :func:`env_skips`.
     """
     heads = {pr["head"]["ref"]: pr["number"] for pr in prs}
     armed_notes = {
@@ -169,8 +191,7 @@ def pr_items(
         item = Item("PR", pr["number"], pr["title"], _labels(pr))
         if labels.READY_FOR_HUMAN in item.labels:
             item.skip.append(labels.READY_FOR_HUMAN)
-        if cloud and labels.LOCAL_ONLY in item.labels:
-            item.skip.append(labels.LOCAL_ONLY)
+        item.skip += env_skips(item.labels, claude_cloud=claude_cloud, antigravity=antigravity)
         if pr["base"]["ref"] in heads:
             item.skip.append(f"base #{heads[pr['base']['ref']]} open")
         if pr.get("auto_merge"):
@@ -188,7 +209,11 @@ def pr_items(
 
 
 def issue_items(
-    open_issues: list[dict[str, Any]], prs: list[dict[str, Any]], *, cloud: bool
+    open_issues: list[dict[str, Any]],
+    prs: list[dict[str, Any]],
+    *,
+    claude_cloud: bool = False,
+    antigravity: bool = False,
 ) -> list[Item]:
     """A line per open ``status:ready-for-agent`` or ``status:needs-plan`` issue, in priority order."""
     claimed: dict[int, int] = {}
@@ -216,8 +241,7 @@ def issue_items(
         item = Item(kind, issue["number"], issue["title"], names)
         if labels.IN_PROGRESS in names:
             item.skip.append(labels.IN_PROGRESS)
-        if cloud and labels.LOCAL_ONLY in names:
-            item.skip.append(labels.LOCAL_ONLY)
+        item.skip += env_skips(names, claude_cloud=claude_cloud, antigravity=antigravity)
         native = (issue.get("issue_dependencies_summary") or {}).get("blocked_by", 0)
         blockers = native or len(blocked_by_line(issue.get("body")) & open_numbers)
         if blockers:
@@ -285,9 +309,19 @@ def fetch() -> tuple[list[dict[str, Any]], dict[int, str], list[dict[str, Any]]]
 ANTIGRAVITY_HOME = Path("/home/antigravity")
 
 
+def is_claude_code_cloud() -> bool:
+    """True in a Claude Code cloud session (``CLAUDE_CODE_REMOTE=true``)."""
+    return os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true"
+
+
+def is_antigravity_cloud() -> bool:
+    """True on an Antigravity cloud VM (``/home/antigravity`` exists)."""
+    return ANTIGRAVITY_HOME.is_dir()
+
+
 def is_cloud_session() -> bool:
     """True on Claude Code cloud or Antigravity cloud VMs."""
-    return os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true" or ANTIGRAVITY_HOME.is_dir()
+    return is_claude_code_cloud() or is_antigravity_cloud()
 
 
 #: GiB in a byte count, so free space and the thresholds read in GB as ``loop-and-bounds.md`` does.
@@ -359,8 +393,10 @@ def main() -> int:
     except GhError as err:
         print(f"queue: {err}", file=sys.stderr)
         return 2
-    cloud = is_cloud_session()
-    for item in pr_items(prs, checks, cloud=cloud) + issue_items(issues, prs, cloud=cloud):
+    claude_cloud, antigravity = is_claude_code_cloud(), is_antigravity_cloud()
+    cloud = claude_cloud or antigravity
+    env = {"claude_cloud": claude_cloud, "antigravity": antigravity}
+    for item in pr_items(prs, checks, **env) + issue_items(issues, prs, **env):
         print(item.line())
     batch = agreement_line()
     if batch is not None:
