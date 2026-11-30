@@ -1,5 +1,5 @@
 ---
-summary: "Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1227 with each one's measured cut, where the loop's time goes, and what was deferred or ruled out."
+summary: "Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1227 with what each one measured, where the loop's time goes, and what was deferred or ruled out."
 ---
 # Parity: Render Time on Lavapipe
 
@@ -109,7 +109,7 @@ Against a 4-worker chunk estimated as a quarter of the loop plus startup (not me
 _Source: [per-worker startup](../../work/2026-11/distill-lavapipe-render-time/journal.md#2026-11-22-where-per-worker-startup-goes-920), [the #919 and #915 probes and startup](../../work/2026-11/distill-lavapipe-render-time/journal.md#2026-11-21-the-919-and-915-probes-and-one-time-startup)._
 
 **Timing noise.**
-`[Bounded Observation]`, Windows `mesa-dist-win 25.2.8`, Span B, one release binary as both variants of `mise run ab`: other processes' load slowed the lavapipe loop (8 spinning processes `19.3%`, 16 `75.2%`), and seven runs on a quiet machine still spread `9.6%` unexplained, so `mise run ab` records other load per run, waits for the machine to be at most `10%` busy and runs an untimed warm-up round; the figures and what was ruled out are in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md).
+`[Bounded Observation]`, Windows `mesa-dist-win 25.2.8`, Span B, one release binary as both variants of `mise run ab` or run back to back: other processes' load slowed the lavapipe loop (8 spinning processes `19.3%`, 16 `75.2%`), and seven runs on a quiet machine still spread `9.6%` unexplained, so `mise run ab` records other load per run, waits for the machine to be at most `10%` busy and runs an untimed warm-up round; the figures and what was ruled out are in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md).
 
 ## 4. Deferred and pending
 

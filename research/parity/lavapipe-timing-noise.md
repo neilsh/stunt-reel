@@ -1,10 +1,10 @@
 ---
-summary: "Run-to-run spread of one binary as both variants of mise run ab on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine."
+summary: "Run-to-run spread of one binary as both variants of mise run ab or run back to back on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine."
 sidebar_label: "Timing noise of mise run ab"
 ---
 # Parity: Timing Noise of `mise run ab` on Lavapipe
 
-* **Scope**: how far one binary's Span B loop time on lavapipe, Mesa's software Vulkan driver, spreads against itself when `mise run ab` times it as both variants, what other processes' load does to it, and what `mise run ab` does about it; split from [`lavapipe-render-time.md`](lavapipe-render-time.md), which holds which renderer changes cut render time.
+* **Scope**: how far one binary's Span B loop time on lavapipe, Mesa's software Vulkan driver, spreads against itself when `mise run ab` times it as both variants or it is run back to back, what other processes' load does to it, and what `mise run ab` does about it; split from [`lavapipe-render-time.md`](lavapipe-render-time.md), which holds which renderer changes cut render time.
 * **Sources**: `#1004` and `#1018`, each from one Windows machine on `mesa-dist-win 25.2.8`, Span B (`LOCATION 3680..=3979`, 300 ticks, defined in [`lavapipe-render-time.md`](lavapipe-render-time.md)); the pairs the spread needs are in [`lavapipe-ab-pair-count.md`](lavapipe-ab-pair-count.md).
   * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for the tree, machine and run it names.
 
