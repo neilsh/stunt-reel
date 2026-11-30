@@ -1080,7 +1080,7 @@ fn a_gouraud_ground_polygon_under_a_low_eye_keeps_its_gradient() {
 }
 
 // The world's flat ground: `GROUND_NODE` slices drawn first, in walk order, each over what is
-// there, as `PLAYONE` paints them with no depth buffer (research/playone-exe/world-scene-residuals.md
+// there, as `PLAYONE` paints them with no depth buffer (research/playone-exe/world-scene-ground-pass.md
 // section 6.6).
 
 const FIRST: u8 = 40;

@@ -62,7 +62,7 @@ pub(super) const UP: [f32; 3] = [0.0, 1.0, 0.0];
 /// `PLAYONE` has no depth buffer and paints the ground in walk order, the later over the
 /// earlier; a renderer draws these nodes' slices first, in a forward walk, each over whatever
 /// is already there. This order follows `PLAYONE`'s only in part: its tree interleaves
-/// patches and props (`research/playone-exe/world-scene-residuals.md` section 6.6).
+/// patches and props (`research/playone-exe/world-scene-ground-pass.md` section 6.6).
 pub const GROUND_NODE: &str = "WORLD_GROUND";
 
 /// The name of a node holding the raised terrain of a coarse or finer ground patch, which its
@@ -1166,7 +1166,7 @@ mod tests {
     }
 
     /// Off the terrain, 75 m up, a flat prop lying on an earlier flat prop (the castle's green
-    /// strip on its moat, `world-scene-residuals.md` section 6.9) is a decal of it: the earlier
+    /// strip on its moat, `world-scene-ground-pass.md` section 6.9) is a decal of it: the earlier
     /// one stays in the base batch, the later one is drawn after it in the decal batch.
     #[test]
     fn a_flat_prop_on_an_earlier_flat_prop_is_a_decal() {
