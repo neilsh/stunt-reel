@@ -68,8 +68,8 @@ struct Facet {
     max: [f32; 3],
     has_vertex: bool,
     /// Off the grid [`PlaneIndex`] buckets: a normal that is not near unit length (a line, a
-    /// degenerate polygon, a non-finite value), which [`coplanar`] may accept against any
-    /// facet, so every pair with it is tested.
+    /// degenerate polygon, a non-finite value) or a plane offset beyond 1e9, which
+    /// [`coplanar`] may accept against any facet, so every pair with it is tested.
     loose: bool,
 }
 
