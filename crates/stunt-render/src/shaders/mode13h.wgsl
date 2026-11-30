@@ -330,15 +330,20 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         collapsed = true;
     } else if ((in.attr.y & FLAG_LINE) != 0u) {
         let other_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
-        let other = playone_vertex(camera.rotation_proj * other_eye, other_eye, plane);
+        let other_projected = camera.rotation_proj * other_eye;
+        let other = playone_vertex(other_projected, other_eye, plane);
         // An outline corner culls with the triangle its edge bounds, which winds from the
         // edge's first endpoint to its second and on to the apex; a two-sided polygon's and a
-        // shadow's stay.
-        let apex_eye = model.model_matrix * vec4<f32>(in.apex.xyz, 1.0);
-        let apex = playone_vertex(camera.rotation_proj * apex_eye, apex_eye, plane);
+        // shadow's stay. The test takes the three points' own projections, the polygon's true
+        // facing, as PLAYONE's facing flags test unplaced points (REJ 0x9567,
+        // research/playone-exe/sod-vm-execution.md section 8.6): placed on their pixels, a
+        // polygon facing away can flatten into a sliver whose outline draws, and a thin one
+        // facing the eye can turn away and lose its outline
+        // (research/parity/lavapipe-pixel-centres.md section 4).
+        let apex = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.apex.xyz, 1.0));
         let at_end = (in.attr.y & FLAG_LINE_END) != 0u;
-        let first = select(out.clip_position, other, at_end);
-        let second = select(other, out.clip_position, at_end);
+        let first = select(projected, other_projected, at_end);
+        let second = select(other_projected, projected, at_end);
         // A corner whose apex is its own position (a ZLINETO's) bounds no triangle; it is
         // tested by position, since a determinant with two equal rows can round off zero.
         let bounds_triangle = any(in.apex.xyz != in.position);
