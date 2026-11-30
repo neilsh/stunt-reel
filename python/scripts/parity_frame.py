@@ -97,7 +97,11 @@ def describe_missing(tick: int, nearest: tuple[int | None, int | None], *, rende
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--film", required=True, choices=references.reference_films(REPO_ROOT))
+    parser.add_argument(
+        "--film",
+        required=True,
+        choices=references.reference_films(dataroot.data_root()),
+    )
     parser.add_argument("--ticks", required=True, help="comma list of 0-based film ticks")
     parser.add_argument("--crop", default=None, help="x0,y0,x1,y1 (default: the whole viewport)")
     parser.add_argument("--scale", type=int, default=1)

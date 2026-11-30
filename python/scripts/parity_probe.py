@@ -1113,7 +1113,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     index = sub.add_parser("index", help=cmd_index.__doc__)
     index.set_defaults(func=cmd_index)
-    index.add_argument("--film", required=True, choices=references.reference_films(REPO_ROOT))
+    index.add_argument(
+        "--film",
+        required=True,
+        choices=references.reference_films(dataroot.data_root()),
+    )
     index.add_argument("--ticks", required=True, help="comma list of 0-based film ticks")
     index.add_argument("--index", required=True, help="a palette index, or a range such as 236-239")
     index.add_argument(
