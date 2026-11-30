@@ -193,8 +193,8 @@ See [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames)
 
 ## 4. Open Questions & Analysis Backlog
 
-1. **`[BK-TIME-01]` Opcode Class `0xF0` in Film File Tails** (`[Bounded Observation]`): Observed in corrupted trailing bytes of `CORSAIR.FLM`.
-   Unclear whether this represents an unmapped extended opcode or an uninitialized write buffer artifact.
+1. **`[BK-TIME-01]` Opcode Class `0xF0` in Film File Tails** (`[Bounded Observation]`): Resolved: not an opcode.
+   `CORSAIR.FLM`'s `0xF0` lies in filler after the film's `0xFF` epilogue, which `flm_walk` and `FlmPlayer` do not read ([`flm.md` § 2.3](../flm.md#23-padded-and-truncated-corpus-films)).
 2. **`[BK-TIME-02]` Variable Table Register Depth** (`[Supported Inference]`): Slices update `nextvar[0..15]` registers via opcodes `0x80`–`0x8F`.
    Whether more than 16 registers exist in `PLAYONE.EXE`'s runtime state table remains under investigation.
 3. **`[BK-TIME-03]` Propeller Subobject Blur Transition Threshold** (`[Established]`): Confirmed from Adrian Stephens' 1997 notes that parameter `9` controls propeller angular velocity, triggering visual substitution of 3D blades with a semi-transparent disc when speed exceeds threshold.

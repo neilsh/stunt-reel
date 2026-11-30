@@ -298,10 +298,9 @@ PROBES: dict[str, Callable[[Any, int], list[str]]] = {
 #   file; the trailing chunks are audio IDs 0xCA91..0xCA93, so the copy is
 #   truncated by 2679 bytes.
 # - ``flm_slice``: the walker reproduces ``FlmPlayer::decode_slice``, so a
-#   rejection means the film breaks the opcode grammar that 561 other films
-#   satisfy. ``CORSAIR``, ``JASON``, and ``PITTS`` carry class-3 tags (``0xF0``,
-#   ``0xCC``, ``0xFD``) that no documented opcode defines; ``MOVIE``, ``ROD``,
-#   ``SR71FLM``, and ``TUTORIAL`` run out of bytes inside an opcode payload.
+#   rejection means the film breaks the opcode grammar the other films satisfy.
+#   ``SR71FLM`` is truncated on disk, inside an ``interp`` payload
+#   (``flm.md`` section 2.3).
 # - ``spr``: the SpriteMaker samples are ``PCX2SPR`` output, which puts the pixels
 #   at byte 4 (``MACLOGO`` and ``DSTAR`` match their ``.PCX`` sources there byte for
 #   byte), where the game reads an encoding word (``spr.md`` section 2.3).
@@ -341,39 +340,9 @@ KNOWN_ANOMALIES: dict[tuple[str, str, str], str] = {
     ): "patch 22 underruns the 3-vertex minimum",
     (
         "flm_slice",
-        "siarchive/Films/FLMOnly/CORSAIR.FLM",
-        "slice walk failed: unsupported opcode 0xf0 at 17119",
-    ): "class-3 opcode outside the documented grammar",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/JASON.FLM",
-        "slice walk failed: unsupported opcode 0xcc at 91738",
-    ): "class-3 opcode outside the documented grammar",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/MOVIE.FLM",
-        "slice walk failed: truncated opcode 0x1a at 15743",
-    ): "stream truncated mid-opcode",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/PITTS.FLM",
-        "slice walk failed: unsupported opcode 0xfd at 37540",
-    ): "class-3 opcode outside the documented grammar",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/ROD.FLM",
-        "slice walk failed: truncated opcode 0x1a at 12287",
-    ): "stream truncated mid-opcode",
-    (
-        "flm_slice",
         "siarchive/Films/FLMOnly/SR71FLM.FLM",
         "slice walk failed: truncated opcode 0x41 at 79100",
-    ): "stream truncated mid-opcode",
-    (
-        "flm_slice",
-        "siarchive/Films/FLMOnly/TUTORIAL.FLM",
-        "slice walk failed: truncated opcode 0x1a at 24063",
-    ): "stream truncated mid-opcode",
+    ): "truncated on disk inside an interp payload",
 }
 
 

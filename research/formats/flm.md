@@ -1,5 +1,5 @@
 ---
-summary: "`.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header (back-pointer, 50 Hz `tick_duration`), end-of-film epilogue, and opcodes create, interp, var_set, view_obj, credits, sound."
+summary: "`.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header (back-pointer, 50 Hz `tick_duration`), end-of-film epilogue (`PLAYONE` ends on any duration byte from `0x80`), filler after it in 11 `FLMOnly` films, the truncated `SR71FLM.FLM` without one, and opcodes create, interp, var_set, view_obj, credits, sound."
 sidebar_label: ".FLM choreography & trajectory"
 ---
 # Technical Reference Specification: Stunt Island `.FLM` Choreography & Trajectory Format
@@ -54,7 +54,7 @@ A `.FLM` file consists of a 4-byte ASCII signature followed by a contiguous sequ
 
 A Kaitai schema covers one slice, not the stream: [`flm_slice.ksy`](flm_slice.ksy) parses a single slice given the three slot masks, threading `create`-driven flag changes through a recursive opcode chain.
 Slice-to-slice state cannot cross a Kaitai `repeat`, so [`python/stunt_reel/flm_walk.py`](../../python/stunt_reel/flm_walk.py) walks the slice chain and supplies those masks.
-Corpus measurements: 627,696 slices across 561 of 568 films, 2,278,626 `interp` opcodes that depend on a `create` earlier in the same slice, and 109,185 `create` opcodes that flip a slot's `SIF_MOVES`/`SIF_ROTATES`/`SIF_ANIMATES` bit.
+Corpus measurements, taken before the walker stopped at the epilogue (§ 2.3 has the films that added): 627,696 slices across 561 of 568 films, 2,278,626 `interp` opcodes that depend on a `create` earlier in the same slice, and 109,185 `create` opcodes that flip a slot's `SIF_MOVES`/`SIF_ROTATES`/`SIF_ANIMATES` bit.
 
 ### 2.1 The Solved 3-Byte Slice Header (Format Breakthrough)
 
@@ -86,7 +86,7 @@ $$\text{prev\_slice\_len} = \text{prev\_slice\_len\_lo} \mid (\text{prev\_slice\
 The timestamp of slice $i$ is therefore $\sum_{k \le i}\text{tick\_duration}_k$, and the renderer interpolates from the previous pose to the current one across that interval.
 Slice 0 carries duration 0 and establishes the initial pose at tick 0.
 
-Measured over all 561 walkable retail films (627,696 slices, 4,843,398 ticks):
+Measured over all 561 retail films that walked before the walker's epilogue rule (§ 2.2, #1303) (627,696 slices, 4,843,398 ticks):
 
 | Property | Value |
 | :--- | :--- |
@@ -106,7 +106,7 @@ A consumer that emits one record per slice (rather than expanding by `tick_durat
 ### 2.2 End-of-Film Epilogue (`[Established]`)
 
 The final slice is followed by a 3-byte epilogue: the last slice's `prev_slice_len` plus an end-of-stream marker.
-In 554 of 561 walkable corpus films the marker is `0xFF`; `MAMMOTH.FLM` and `MAMMOTH2.FLM` use `0x00`, and five films append filler after the marker.
+In 554 of 561 walkable corpus films the marker is `0xFF`; `MAMMOTH.FLM` and `MAMMOTH2.FLM` use `0x00`, and five films append filler after the marker; with the walker's rule (2), 11 `FLMOnly` films walk to a `0xFF` epilogue with filler after it (§ 2.3).
 The `prev_slice_len` field equals the preceding slice's length in all 556 epilogue-bearing films.
 
 The epilogue is not a slice: it has no opcode payload and no terminator of its own.
@@ -118,6 +118,35 @@ Detection rule:
 3. The back-pointer chain should be validated, but a mismatch is a warning rather than a fatal error.
 
 `python/stunt_reel/flm_walk.py` and the Rust player's slice walk (`FlmPlayer::decode_slice` in `crates/stunt-core/src/flm/player/mod.rs`) both implement (1) and (2); the Rust rule was added after it misread `CTRY.FLM`'s epilogue as a 141st slice.
+The adversarial suite (`python/scripts/adversarial_formats_challenge.py`) applies both before each call to the community `FilmParser`, which has neither rule and reads the bytes after an epilogue as a slice.
+
+`PLAYONE.EXE`'s film step reads each next duration byte with `lodsb; cbw` (`0x3B03`, `0x3B8D`) and ends the film on a negative one, so in the original any byte from `0x80` to `0xFF` is the marker (`[Established]`, static): both branch to `0x3BCA`, which stores `0xFF` to `DS:0x2280` and sets the film struct's `+0x0E` to the running tick `+0x16` plus the last duration `+0x18`.
+`DS:0x2280` is then the film's end flag (`[Supported Inference]`: the step loop tests it at `0x3FA6`; [`memory-map.md`](../playone-exe/memory-map.md#1-dgroup-memory-reference-table)).
+The measurements above found no authored duration above `0x7F` and only `0xFF` and `0x00` markers, so the two rules agree on the `0xFF`-marked films; how `PLAYONE` treats the `0x00` marker of `MAMMOTH.FLM` and `MAMMOTH2.FLM` was not read.
+_Source: [five films are padded after their epilogue and SR71FLM is truncated](../../work/2026-11/1276_adversarial-unparseable/journal.md#2026-11-29-five-films-are-padded-after-their-epilogue-and-sr71flm-is-truncated)._
+
+The counts above predate the walker's rule (2) (#1303); the films they leave out are in § 2.3.
+
+### 2.3 Padded and Truncated Corpus Films
+
+`[Bounded Observation]`: of the 579 files named `*.FLM` under the corpus, `flm_walk` rejects only `Films/FLMOnly/SR71FLM.FLM`, which is truncated on disk.
+Eleven `FLMOnly` films walk to a `0xFF` epilogue whose back-pointer matches the last slice and carry bytes after it; with `SR71FLM` they are exactly the 12 of the 143 `FLMOnly` films whose size is a multiple of 128 bytes.
+The six films the adversarial suite once reported as unparseable:
+
+| Film | Size (bytes) | Slices | Epilogue at | After the epilogue |
+|---|---|---|---|---|
+| `JASON.FLM` | 91,776 | 1,065 | `0x1661C` | 97 bytes, none `0x1A` |
+| `MOVIE.FLM` | 15,744 | 59 | `0x3D18` | 101 bytes, all `0x1A` |
+| `PITTS.FLM` | 37,632 | 768 | `0x9289` | 116 bytes, none `0x1A` |
+| `ROD.FLM` | 12,288 | 62 | `0x2FF2` | 11 bytes, all `0x1A` |
+| `TUTORIAL.FLM` | 24,064 | 136 | `0x5DEC` | 17 bytes, all `0x1A` |
+| `SR71FLM.FLM` | 79,104 | 1,264 complete | none | none: cut 3 bytes into an 18-byte `interp` payload at `0x134FC` |
+
+`SR71FLM` lacks at least 19 bytes: the rest of that payload, the slice's terminator and an epilogue.
+`FLMOnly/SR71.FLM` is a different film, not a complete copy.
+That the 128-byte sizes come from a transfer or archiver that pads a file to 128-byte records (XMODEM and CP/M pad with `0x1A`) is `[Hypothesis]`: it does not explain `SR71FLM`'s cut or the non-`0x1A` filler of `JASON`, `PITTS` and `CORSAIR`.
+The suite's `EXPECTED_TRUNCATIONS` names `SR71FLM.FLM`, and `verify_schemas_corpus.py` pins its walk failure.
+_Source: [five films are padded after their epilogue and SR71FLM is truncated](../../work/2026-11/1276_adversarial-unparseable/journal.md#2026-11-29-five-films-are-padded-after-their-epilogue-and-sr71flm-is-truncated)._
 
 ---
 
@@ -218,16 +247,17 @@ The following backlog documents open questions and investigations regarding `.FL
 
 | ID | Topic / Investigation Area | Current Evidence & Finding | Evidentiary Tier | Recommended Handling in Engine |
 | :--- | :--- | :--- | :---: | :--- |
-| **Q-FLM-01** | Opcode Class `0xF0` | Observed exclusively in corrupted tail of `CORSAIR.FLM`. Unclear whether this represents a valid extended opcode or EOF garbage. | `[Bounded Observation]` | Terminate parsing cleanly when `0xF0` is encountered at slice boundary. |
+| **Q-FLM-01** | Opcode Class `0xF0` | Resolved: not an opcode. `CORSAIR.FLM`'s `0xF0` (`0x42DF`), like `JASON.FLM`'s `0xCC` and `PITTS.FLM`'s `0xFD`, lies in filler after the film's `0xFF` epilogue (§ 2.3), which `flm_walk` and `FlmPlayer` do not read. | `[Bounded Observation]` | Stop at the epilogue (§ 2.2); `flm_walk` defines no class-3 opcode other than `0xFF`. |
 | **Q-FLM-02** | `arg1` Audio Bitmask Semantics | Values cluster around 12, 143, 128. High bit `0x80` appears to govern looped vs one-shot playback, with remaining bits controlling attenuation/stereo pan. | `[Supported Inference]` | Extract volume and pan; treat bit `0x80` as loop flag. |
 | **Q-FLM-03** | `before` Opcode Delta Table | Confirmed across 7,933 occurrences (27-film sample) to mirror prior variable states for reverse playback in the Editing Room: 7,931 (99.97%) are immediately followed by a `var_set` of the same index, and 98.46% carry the slot's previously known value. | `[Established]` | Ignored during forward playback; essential for backward scrubbing. |
-| **Q-FLM-04** | Interpolation on Non-Existent Slots | Observed in `CORSAIR.FLM` (slot #56 updated before `create`). | `[Bounded Observation]` | Engine ignores update or creates stub slot without throwing fatal error. |
+| **Q-FLM-04** | Interpolation on Non-Existent Slots | `CORSAIR.FLM`'s case (slot 56, `0x78` at `0x42DE`) is filler after its epilogue (§ 2.3), as are the uncreated slots `FilmParser` reports in `JASON.FLM` and `PITTS.FLM`; the rest of the corpus was not checked for a case inside a film. | `[Bounded Observation]` | Engine ignores update or creates stub slot without throwing fatal error. |
 | **Q-FLM-05** | Slerp Antipodal Quaternions | When $\mathbf{q}_t \cdot \mathbf{q}_{t+1} < 0.0$, slerp traverses the long path on $S^3$. | `[Established]` | Negate target quaternion prior to spherical interpolation. |
 | **Q-FLM-06** | Real-Mode Dynamic Buffer Allocation for Variable Slice Rates | In low-memory real-mode conditions, `PLAYONE.EXE` may have dynamically throttled slice ingestion buffers when `tick_duration` dropped to 1 tick. | `[Hypothesis]` | Modern stream parser processes variable slice durations with zero buffer reallocation. |
-| **Q-FLM-07** | Kaitai encodability | `interp` widths depend on slot flags mutated by `create`, with 2,278,626 intra-slice dependencies and 109,185 slot flag changes across the 561 walkable films; the state cannot cross a Kaitai `repeat`. | `[Established]` | [`flm_slice.ksy`](flm_slice.ksy) plus `stunt_reel.flm_walk` masks; seven films outside the grammar are pinned as corpus anomalies. |
+| **Q-FLM-07** | Kaitai encodability | `interp` widths depend on slot flags mutated by `create`, with 2,278,626 intra-slice dependencies and 109,185 slot flag changes across the 561 films that walked before #1303; the state cannot cross a Kaitai `repeat`. | `[Established]` | [`flm_slice.ksy`](flm_slice.ksy) plus `stunt_reel.flm_walk` masks; `SR71FLM.FLM`, truncated on disk (§ 2.3), is the one film pinned as a corpus anomaly. |
 | **Q-FLM-08** | Raw rotation handedness | Resolved: `PLAYONE.EXE`'s actor and camera matrix builder `0824:04E5` composes the slot words as $R_y(-w_2) R_x(w_1) R_z(w_0)$ on column vectors, and `quat_from_euler(w2, -w1, w0)` is that same rotation (up to its 12-bit angle lookup and Q15 rounding), so the pitch negation compensates `quat_from_euler`'s sign and is not a handedness difference ([`coordinates-and-units.md` § 3.4](concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)). | `[Established]` | Keep the pitch negation and the `q_z180` map; `test_dos_rotation_matches_playone_actor_matrix_builder` pins the builder. |
 | **Q-FLM-09** | End-of-film palette fade | Resolved: the fade is authored. `CTRY.FLM` ramps film variable 14 (palette brightness) from 32768 to 0 with `var_set` keys between ticks 993 and 1333, and `PLAYONE.EXE` interpolates it per frame into the palette for entries 0–239; cursor and button-bar entries 240–255 are never rebuilt. Predicted brightness matches the measured fade level to 0.006 mean absolute error. See [`research/playone-exe/palette-fade.md`](../playone-exe/palette-fade.md). | `[Established]` | Applied: `TrajectoryRecord.palette` carries vars 13–15 and the renderer rebuilds its palette from them each frame (`PaletteControls::film_palette`). |
 | **Q-FLM-10** | Film opcodes versus Editing Room handbook | "Prop slots 1 through 8 are slots that record film" and "8 possible camera shots: one from the stunt aircraft (prop slot 1), one from the spotter plane (prop slot 2), and six from other positions ... (prop slots 3 through 8)" (*handbook* pp.62, 78), which matches `view_obj` `0x90`–`0x97` = `c & 0x0F` (0–7) from bytes alone and names what slots 1 and 2 are, which the bytes cannot. | `[Supported Inference]` | `view_obj` selects the active recording slot. The "16 flags, 16 slots" reading does not follow: the handbook's flags are -128 to 127, a signed byte, while film variables are 16-bit, so mapping flags onto `nextvar[0..15]` stays `[Hypothesis]`. |
+| **Q-FLM-11** | A film truncated mid-slice | How `PLAYONE.EXE` plays `SR71FLM.FLM`, whose last slice is cut (§ 2.3), is not observed: its loader `0x3834` checks the magic but does not compare the stream with the file size, and what its step reads past the end is unread. | `[Unknown]` | `flm_walk` rejects the film; `FlmPlayer` stops at the cut slice and keeps the error as `last_error`; the adversarial suite counts it as its one expected truncation. |
 
 ---
 
@@ -256,3 +286,16 @@ Documentation of the `.FLM` format represents the culmination of deep community 
 - `Developer/FreeFlight/src/sifilm.h` (C++ opcode and struct definitions)
 
 ---
+
+## Ruled out
+
+- **`JASON`, `MOVIE`, `PITTS`, `ROD` and `TUTORIAL` truncated on disk.**
+  Each ends in a `0xFF` epilogue with filler after it; of the six films the adversarial suite once reported, only `SR71FLM` is cut (§ 2.3).
+  _Source: [five films are padded after their epilogue and SR71FLM is truncated](../../work/2026-11/1276_adversarial-unparseable/journal.md#2026-11-29-five-films-are-padded-after-their-epilogue-and-sr71flm-is-truncated)._
+- **Class-3 opcodes `0xF0`, `0xCC` and `0xFD`, and `CORSAIR.FLM` interpolating slot 56 before creating it.**
+  Each lies in filler after its film's epilogue (Q-FLM-01, Q-FLM-04).
+  _Source: [five films are padded after their epilogue and SR71FLM is truncated](../../work/2026-11/1276_adversarial-unparseable/journal.md#2026-11-29-five-films-are-padded-after-their-epilogue-and-sr71flm-is-truncated)._
+
+## Open questions
+
+The backlog is § 4; Q-FLM-11 asks how `PLAYONE.EXE` plays the truncated `SR71FLM.FLM`.
