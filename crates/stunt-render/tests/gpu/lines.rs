@@ -19,7 +19,7 @@ use stunt_core::sod::{
     OP_ID, OP_LINECOL, OP_MOVETO, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
 use stunt_core::world::GROUND_NODE;
-use stunt_render::{LAYER_NONE, Offscreen, PageSize, RenderOptions};
+use stunt_render::{CameraController, LAYER_NONE, Offscreen, PageSize, RenderOptions};
 
 const LINE_INDEX: u8 = 33;
 
@@ -138,6 +138,93 @@ fn a_steep_line_covers_one_pixel_per_row_near_and_far() {
     });
 }
 
+/// Mode 13h pixels from the view's top left to the projection centre, as `playone_vertex`
+/// (`mode13h.wgsl`) counts them on the 185-row view: `floor(0.5 / line_half_ndc)`.
+const CENTRE_PIXEL: [i32; 2] = [160, 92];
+
+/// Where the point in the plane z = 0 lies that `camera_at(distance)` projects `offset`
+/// (pixels right and down from the projection centre, on the 185-row view).
+fn at_offset(distance: f32, offset: [f32; 2]) -> [f32; 3] {
+    let scene = FilmScene::with_single_model(
+        common::still_timeline(camera_at(distance)),
+        SodModelIr::new("NONE"),
+    );
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(scene.frame(0.0).view);
+    controller.projection_y_scale = 200.0 / 185.0;
+    let view_proj = controller.world_view_proj();
+    // Pixels right and down per metre along x and y: half the view is 160 columns, 92.5 rows.
+    let ndc = |p: glam::Vec3| {
+        let clip = view_proj * p.extend(1.0);
+        glam::Vec2::new(clip.x / clip.w, clip.y / clip.w)
+    };
+    let right = (ndc(glam::Vec3::X) - ndc(glam::Vec3::ZERO)).x * 160.0;
+    let down = -(ndc(glam::Vec3::Y) - ndc(glam::Vec3::ZERO)).y * 92.5;
+    [offset[0] / right, offset[1] / down, 0.0]
+}
+
+/// The pixel, as (column, row), `playone_vertex` puts a vertex projecting to `offset` on: its
+/// offset from the projection centre truncated toward the centre.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a test offset is a few hundred pixels at most"
+)]
+fn placed_pixel(offset: [f32; 2]) -> (i32, i32) {
+    (
+        CENTRE_PIXEL[0] + offset[0].trunc() as i32,
+        CENTRE_PIXEL[1] + offset[1].trunc() as i32,
+    )
+}
+
+/// Draws the triangle whose corners project to `offsets` (pixels right and down of the
+/// projection centre, all truncating to one row) facing the eye (wound 2, 1, 0, corner 2 its
+/// top) and facing away, and checks the first draws its placed row from corner 0's column to
+/// corner 1's and the second draws nothing.
+fn a_flat_triangle_draws_its_row_only_facing_the_eye(offsets: [[f32; 2]; 3]) {
+    const DISTANCE: f32 = 1000.0;
+    let corners = offsets.map(|offset| at_offset(DISTANCE, offset));
+    let (left, row) = placed_pixel(offsets[0]);
+    let (right, _) = placed_pixel(offsets[1]);
+    let row = usize::try_from(row).expect("on the page");
+    let span =
+        usize::try_from(left).expect("on the page")..=usize::try_from(right).expect("on the page");
+    for (indices, want) in [
+        ([2, 1, 0], span.map(|column| (column, row)).collect()),
+        ([0, 1, 2], Pixels::new()),
+    ] {
+        let Some(pixels) = covered(triangle(corners, indices), DISTANCE) else {
+            return;
+        };
+        let got: Pixels = pixels.into_iter().collect();
+        assert_eq!(got, want, "{indices:?}");
+    }
+}
+
+/// A polygon facing away, a sliver 0.9 pixels high whose corners all truncate to one pixel
+/// row, draws nothing. Placed on their pixels its corners lie on one line, so an outline cull
+/// on placed points finds no facing and keeps every edge, drawing a streak its fill does not,
+/// as `LAND` 529 did; the cull tests the corners' own projections, the polygon's true facing
+/// (#1241).
+#[test]
+fn a_sliver_facing_away_that_placement_flattens_draws_no_outline() {
+    common::gpu_test(|| {
+        // The top corner's own projection lies above the row's centre, the other two below.
+        a_flat_triangle_draws_its_row_only_facing_the_eye([[-20.3, 0.6], [20.3, 0.6], [0.3, -0.3]]);
+    });
+}
+
+/// A thin polygon facing away draws nothing when placement moves its long edge past its apex:
+/// the edge's corners lie 0.9 pixels below the row's centre and are placed on it, while the
+/// apex lies 0.6 below, between the two. A cull on the placed edge and the apex's own
+/// projection reverses that edge's facing, so facing away the edge's outline draws, and facing
+/// the eye it is culled, which lost rows along `LAND` 34's runway (#1241).
+#[test]
+fn a_thin_polygon_facing_away_draws_no_outline_when_placement_crosses_its_apex() {
+    common::gpu_test(|| {
+        a_flat_triangle_draws_its_row_only_facing_the_eye([[-20.7, 0.9], [20.7, 0.9], [0.3, 0.6]]);
+    });
+}
+
 /// A shape of one flat triangle 40 m across in the z = 0 plane, wound clockwise as seen from
 /// +z (front-facing toward the test camera) when `front`, else anticlockwise.
 fn triangle_shape(front: bool) -> SodModelIr {
@@ -205,15 +292,16 @@ fn only_a_front_facing_polygon_draws_its_outline() {
 }
 
 /// A polygon whose corners all truncate to the pixel under the projection centre draws that one
-/// pixel whichever way it winds, as `PLAYONE`'s spans draw a polygon on one row (#1027).
+/// pixel when it faces the eye (#1027) and nothing when it faces away: the outline culls by the
+/// corners' own projections, not by the placed points, which have no facing (#1241).
 #[test]
-fn a_polygon_within_one_pixel_draws_it_either_way() {
+fn a_polygon_within_one_pixel_draws_it_only_facing_the_eye() {
     common::gpu_test(|| {
-        for front in [true, false] {
+        for (front, want) in [(true, vec![(160, 92)]), (false, vec![])] {
             let Some(pixels) = covered(triangle_shape(front), 5000.0) else {
                 return;
             };
-            assert_eq!(pixels, vec![(160, 92)], "front {front}");
+            assert_eq!(pixels, want, "front {front}");
         }
     });
 }

@@ -1,0 +1,36 @@
+# #1241: how far the placement moves lavapipe's render, and the GPU-minus-lavapipe SSIM gap.
+# Lavapipe: WSL Ubuntu 24.04, llvmpipe (LLVM 20.1.2, 256 bits), the clone at 636b5a87 (crates 2ddca346)
+# with the uncommitted DBG_TIES switch: `DBG_TIES=0 mise run parity -- --software-only` (main's
+# placement; its scores equal expected/lavapipe.toml's pins on crates 56467c88) and
+# `mise run parity -- --software-only` (the placement), then `mise run parity-residue` over the two
+# build/parity/ours trees: index-plane pixels differing per tick.
+
+film       ticks  differing  mean/tick      max      at
+balloon     1180       1161      115.9      300     329
+bomb        3719       3719      131.7      515    2955
+ctry        1320       1320       88.2      332     918
+intro       3807       2311       66.0      307    1068
+land        1122       1122      154.2      719     531
+location    8252       8252      129.3      667    2880
+traintnl    1221       1221       96.6      510     955
+
+# The three captured ticks moving most per film (tick:differing pixels), the ticks pictured in images/*-most-moved.png.
+balloon 947:242 980:218 144:212
+bomb 2949:434 2971:429 2961:428
+ctry 958:259 408:171 452:168
+intro 1068:307 2410:261 1134:239
+land 529:561 496:321 463:305
+location 2884:603 2894:559 2905:555
+traintnl 1002:503 991:502 980:498
+
+# Each film's mean_ssim_scored from its report.json. Lavapipe as above ("main" is DBG_TIES=0,
+# "head" the placement); GPU: NVIDIA GeForce RTX 4070 Laptop GPU, driver 621.40, `mise run parity`
+# on main 834b50c0 and on 636b5a87. gap = GPU minus lavapipe.
+film      lvp main   lvp head   d lvp     gpu main   gpu head   d gpu     gap main  gap head
+ctry      0.9477278 0.9477941 +0.00007  0.9477196 0.9477902 +0.00007  -0.00001 -0.00000
+intro     0.9247125 0.9252154 +0.00050  0.9247963 0.9252124 +0.00042  +0.00008 -0.00000
+land      0.9417960 0.9415148 -0.00028  0.9419615 0.9415265 -0.00043  +0.00017 +0.00001
+balloon   0.9091265 0.9096886 +0.00056  0.9091864 0.9097640 +0.00058  +0.00006 +0.00008
+traintnl  0.9220619 0.9227776 +0.00072  0.9220615 0.9227772 +0.00072  -0.00000 -0.00000
+bomb      0.9216053 0.9227183 +0.00111  0.9220394 0.9227230 +0.00068  +0.00043 +0.00000
+location  0.9207413 0.9213242 +0.00058  0.9207152 0.9213277 +0.00061  -0.00003 +0.00000

@@ -115,7 +115,8 @@ What this does is `[Hypothesis]`: a static reading of the instructions above, no
   It is a clip test, not a facing test.
 
 The renderer culls whole triangles by their clip-space winding (`FrontFace::Cw`, [`attribution.md` § 6](../parity/attribution.md#6-back-faces)), the same side.
-It culls a per-frame back face's outline with its triangles when the triangle covers a pixel or more (section 8.11) and draws none of its rows.
+It culls a per-frame back face's outline with its triangles when the triangle, on its corners' own projections rather than the pixel centres they are drawn at, covers a pixel or more (section 8.11), and draws none of its rows ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)).
+So a back-facing polygon of a pixel or more whose placed points lie on one row draws no row, unlike the zero-area reading above: LAND 529's capture has no row for such slivers ([`lavapipe-pixel-centres.md` § 4](../parity/lavapipe-pixel-centres.md#4-a-placement-the-classes-agree-on)).
 _Source: [the polygon span builder read for a facing test](../../work/2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)._
 
 ### 8.13 The Clip Volume Has No Near Plane
