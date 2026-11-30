@@ -41,8 +41,8 @@
   - The three new tests pass on the same lavapipe (`STUNT_REQUIRE_GPU=1`).
 - **Verdict**: rejected by the adoption rule's heuristic track: no film mean reaches its bar, and the target branch has one scored target frame of the three it needs.
   The rule reverts a rejected change, so the branch reverts `636b5a87`; the change is kept as [`switches/placement.diff`](switches/placement.diff).
-  Whether to land it anyway, for class agreement rather than fidelity, is the owner's call (Open question 1).
-- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 4 and Open questions 1 and 4.
+  Whether to land it anyway, for class agreement rather than fidelity, is the owner's call (the note's Open question 1 then; settled 2026-11-29, two entries below).
+- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 4 and Open questions.
 
 ## 2026-11-29: what the placement's three rules each do, by spike
 
@@ -55,7 +55,7 @@
   - Lavapipe SSIM, variants 0 / 1 / 6 / 7: CTRY 0.9477 / 0.9477 / 0.9478 / 0.9479, INTRO 0.9247 / 0.9249 / 0.9250 / 0.9253, LAND 0.9418 / 0.9412 / 0.9425 / 0.9428, BALLOON 0.9091 / 0.9093 / 0.9093 / 0.9097, TRAINTNL 0.9221 / 0.9220 / 0.9221 / 0.9228, BOMB 0.9216 / 0.9224 / 0.9224 / 0.9227, LOCATION 0.9207 / 0.9207 / 0.9208 / 0.9214; frames falling by more than 0.005: 16 (LAND 12 to 188 and 639, -0.0082 at most), 0, and 6 (BOMB 3312 and 3455 to 3477, LOCATION 3697 and 6458); each `none adopts`.
     On the GPU the same judgement gives the same verdicts, with 16, 0 and 5 frames falling by more than 0.005 (BOMB 3312 not among them).
   - GPU against lavapipe, mean differing index-plane pixels per tick, variants 0 / 1 / 6 / 7: CTRY 8.9 / 7.8 / 8.9 / 3.4, INTRO 12.3 / 10.7 / 10.7 / 1.0, LAND 50.1 / 18.9 / 19.1 / 1.5, BALLOON 54.6 / 38.7 / 38.8 / 3.5, TRAINTNL 8.4 / 8.1 / 8.2 / 2.0, BOMB 20.9 / 11.3 / 11.4 / 1.3, LOCATION 7.6 / 7.0 / 7.0 / 2.0; LAND's ticks over 500 pixels, 6 on `main`, are none on 1, 6 and 7.
-- **Verdict**: the cull apex on its own projection causes the placement's 16 LAND falls, at the bottom row of LAND 34's runway; the bias causes the other six and INTRO 1068's lost horizon row, the bottom rows of decals and terrain a uniform shift up and left leaves out; the slide's miss test is ruled out as INTRO's cause.
+- **Verdict**: the cull apex on its own projection causes the placement's 16 LAND falls, at the bottom row of LAND 34's runway; the bias with the x-major diagonals causes the other six, not split between the two, which fit the bottom rows of decals and terrain a uniform shift up and left leaves out, and the bias's direction INTRO 1068's lost horizon row (variant 4 keeps it); the slide's miss test is ruled out as INTRO's cause.
   The cull on all three own projections (6) keeps LAND 529's gain and LAND's agreement with no frame falling by 0.005.
   The owner chose it over the placement (2026-11-29): it is built and swept in the next entry; the bias stays out.
 - **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 4 and Ruled out.
