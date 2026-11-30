@@ -72,7 +72,7 @@ An agent can also work in a cloud session, which starts without the game archive
 
 ## Read next
 
-- [Development guide](../../docs/development.md) — setup, tasks and commit conventions
+- [Development guide](../../docs/development.md) — setup, project layout and commit conventions; its [task map](../../docs/tasks.md) lists the common tasks
 - [Agents and harnesses](../../docs/harness.md) — the policy for agents and the notes on each harness
 - [System specification](../../docs/SPEC.md) — the goals and invariants the work is checked against
 - [ADR 0041: dated records live in work folders](../../docs/adr/0041-dated-records-live-in-work-folders.md) — why dated records are kept apart from current facts

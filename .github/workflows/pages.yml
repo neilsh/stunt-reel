@@ -9,6 +9,7 @@ on:
       - "docs/phased-delivery.md"
       - "docs/ARCHITECTURE.md"
       - "docs/development.md"
+      - "docs/tasks.md"
       - "docs/harness.md"
       - "docs/harness/**"
       - "docs/howto/**"
