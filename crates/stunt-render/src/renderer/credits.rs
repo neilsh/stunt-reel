@@ -78,6 +78,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn credits_at_a_whole_multiple_of_the_mode13h_page_cover_that_many_times_the_pixels() {
+        use stunt_core::contracts::PaletteControls;
+        use stunt_core::credits::CreditLines;
+        use stunt_core::font::PFont;
+
+        let font = PFont::parse(include_bytes!(
+            "../../../../tests/fixtures/synthetic_pfont.bin"
+        ))
+        .expect("synthetic font");
+        let lines = CreditLines::new("I", "");
+        let palette = PaletteControls::default().film_palette();
+        let overlay = |width: u32, height: u32| {
+            let mut page = RenderedPage::new(
+                PageSize::new(width, height),
+                vec![9; (width * height * 4) as usize],
+                &vec![0; (width * height) as usize],
+                &vec![0; (width * height) as usize],
+            )
+            .expect("page");
+            paint_credits(&mut page, &font, &lines, Some(185), &palette);
+            page.layers()
+                .iter()
+                .filter(|&&layer| layer == LAYER_OVERLAY)
+                .count()
+        };
+        // 400 is 2 x 200 rows and 640 is 2 x 320 columns: every Mode 13h pixel doubles each way.
+        let (small, large) = (overlay(320, 200), overlay(640, 400));
+        assert!(small > 0, "the credits paint nothing");
+        assert_eq!(large, 4 * small);
+    }
+
+    #[test]
     fn credits_paint_index_layer_and_colour_in_mode13h_pixels() {
         use stunt_core::contracts::PaletteControls;
         use stunt_core::credits::CreditLines;
