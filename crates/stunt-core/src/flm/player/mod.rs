@@ -467,27 +467,13 @@ impl<'a> FlmPlayer<'a> {
                         // `max_obj` bounds the original engine's slot scan, not this one.
                         self.read_u8()?;
                     } else if c == 0x9C {
-                        let sample_id = self.read_u8()?;
-                        let param = self.read_u16_le()?;
-
-                        let sample_name = match sample_id {
-                            0 | 1 => "ENGINE.VOC".to_string(),
-                            2 => "WIND.VOC".to_string(),
-                            3 => "FLYBY.VOC".to_string(),
-                            other => format!("SOUND_{other:02X}.VOC"),
-                        };
-
-                        let volume = if param != 0 && (param >> 8) != 0 {
-                            f32::from(param >> 8) / 255.0
-                        } else {
-                            0.8
-                        };
-
-                        let pan = if param != 0 && (param & 0xFF) != 0 {
-                            (f32::from(param & 0xFF) - 128.0) / 128.0
-                        } else {
-                            0.0
-                        };
+                        // `arg1` volume/pan byte, then `arg2` sample resource id (flm.md § 3.6).
+                        let arg1 = self.read_u8()?;
+                        let arg2 = self.read_u16_le()?;
+                        let sample_name = format!("SND_{arg2:04X}.VOC");
+                        let volume = f32::from(arg1 & 0x7F) / 127.0;
+                        // No pan rule is known (Q-FLM-02): every cue plays centred.
+                        let pan = 0.0;
 
                         sound_cues.push(AudioCue {
                             tick: self.current_tick,

@@ -102,10 +102,10 @@ pub(crate) fn build_synthetic_intro_flm(ticks: usize) -> Vec<u8> {
             slice_body.push(SIF_EXISTS | SIF_DRAW | SIF_MOVES | SIF_ROTATES);
             slice_body.extend_from_slice(&1u16.to_le_bytes()); // shape_id 1 (FOKKER)
 
-            // Audio Cue: sample_id 1 ("ENGINE.VOC"), param 0
+            // Audio Cue: full volume `0x7F`, sample 0xC001 ("SND_C001.VOC")
             slice_body.push(0x9C);
-            slice_body.push(1);
-            slice_body.extend_from_slice(&0u16.to_le_bytes());
+            slice_body.push(0x7F);
+            slice_body.extend_from_slice(&0xC001u16.to_le_bytes());
 
             // Initial INTERP slot 0 (Camera at [0.0, 10.0, 50.0])
             push_interp(&mut slice_body, 0x40, [0.0, 10.0, 50.0], 0);
@@ -163,15 +163,15 @@ pub(crate) fn build_synthetic_intro_flm(ticks: usize) -> Vec<u8> {
             };
 
             if t == 200 {
-                // Audio Cue: sample_id 2 ("WIND.VOC")
+                // Audio Cue: full volume `0x7F`, sample 0xC002 ("SND_C002.VOC")
                 slice_body.push(0x9C);
-                slice_body.push(2);
-                slice_body.extend_from_slice(&0u16.to_le_bytes());
+                slice_body.push(0x7F);
+                slice_body.extend_from_slice(&0xC002u16.to_le_bytes());
             } else if t == 400 {
-                // Audio Cue: sample_id 3 ("FLYBY.VOC")
+                // Audio Cue: full volume `0x7F`, sample 0xC003 ("SND_C003.VOC")
                 slice_body.push(0x9C);
-                slice_body.push(3);
-                slice_body.extend_from_slice(&0u16.to_le_bytes());
+                slice_body.push(0x7F);
+                slice_body.extend_from_slice(&0xC003u16.to_le_bytes());
             }
 
             // Camera INTERP slot 0

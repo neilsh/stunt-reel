@@ -321,7 +321,7 @@ impl ActorTransform {
 pub struct AudioCue {
     /// Authored film tick timestamp when this cue triggers.
     pub tick: u32,
-    /// Sound effect asset identifier or filename (e.g. `"ENGINE.VOC"`).
+    /// Sound effect asset identifier or filename (e.g. `"SND_C302.VOC"`).
     pub sample_name: String,
     /// Playback volume factor `[0.0, 1.0]`.
     pub volume: f32,

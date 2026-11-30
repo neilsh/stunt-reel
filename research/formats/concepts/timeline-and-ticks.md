@@ -170,8 +170,7 @@ Opcode `0x9C` payload consists of 3 bytes: `[arg1: u8, arg2_lo: u8, arg2_hi: u8]
    - Falls in range `0xC000`–`0xCFFF`.
    - Resolves to audio asset in `.ALL` (e.g. `0xC52C` $\implies$ `"SND_C52C.VOC"`).
 2. **Volume Factor:** `volume = (arg1 & 0x7F) / 127.0`.
-3. **Stereo Panning:** Derived from MSB or channel nibbles:
-   $$\text{pan} = \begin{cases} +1.0 & \text{if } (\text{arg1} \ \& \ 0x80) \ne 0 \text{ (Right)} \\ -1.0 & \text{otherwise (Left)} \end{cases}$$
+3. **Stereo Panning:** No rule is known: bit 7 appears to be the loop flag, and which other bits of `arg1`, if any, carry pan is open ([`flm.md` § 4](../flm.md#4-open-questions--analysis-backlog), Q-FLM-02), so `pan = 0.0` (centre).
 
 ### 3.4 Fast-Cut Montages (`INTRO.FLM`)
 
