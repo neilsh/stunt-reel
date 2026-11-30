@@ -11,7 +11,7 @@ Amended 2026-11-21 for [#922](https://github.com/neilsh/stunt-reel/issues/922): 
 
 The renderer stored standard depth (near plane 0, far plane 1) in `Depth24Plus`, with a DirectX perspective from 0.5 m to 25 km.
 Its clip z came from the projection's third row, `A·z + B`, a sum whose rounding the vertex stage could do differently on each backend.
-After eye-relative transforms (#636), lavapipe and the RTX 4070 still drew different pixels at near-coplanar ties ([`lavapipe.md`](../../research/parity/lavapipe.md) section 5).
+After eye-relative transforms (#636), lavapipe and the RTX 4070 still drew different pixels at near-coplanar ties ([`lavapipe-depth-ties.md`](../../research/parity/lavapipe-depth-ties.md)).
 Under a reversed, infinite perspective clip z is the constant `near`, so depth is `near / w` and rounds only through `w` and the division.
 
 The world's polygon outlines are line lists, drawn in the ground, base and decal passes.

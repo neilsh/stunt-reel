@@ -25,7 +25,7 @@ In claude.ai, the cloud environment for this repo is `stunt-reel-cloud`:
 
 The setup script is the claude.ai field; the *cloud setup* is [`.claude/cloud-setup.sh`](../.claude/cloud-setup.sh), the checkout's script that does the work.
 The field holds only a bootstrap, so a change to the setup is reviewed and versioned with the repo, and no copy here can drift from it.
-The cloud setup installs mise at a pinned, checksum-checked release, then from the checkout's `mise.lock` the tools the gate needs, dosbox-automation's Linux build and the Python environment, then lavapipe as CI does ([ADR 0006](adr/0006-ci-renders-on-lavapipe.md)), at the versions both pin (`LAVAPIPE_VERSION` and `LAVAPIPE_LLVM_VERSION`); a cloud session and local-windows under WSL drew the same pixels on that package ([`lavapipe.md` § 6](../research/parity/lavapipe.md#6-one-build-on-two-machines)), and CI's runners have not been compared.
+The cloud setup installs mise at a pinned, checksum-checked release, then from the checkout's `mise.lock` the tools the gate needs, dosbox-automation's Linux build and the Python environment, then lavapipe as CI does ([ADR 0006](adr/0006-ci-renders-on-lavapipe.md)), at the versions both pin (`LAVAPIPE_VERSION` and `LAVAPIPE_LLVM_VERSION`); a cloud session and local-windows under WSL drew the same pixels on that package ([`lavapipe-builds.md`](../research/parity/lavapipe-builds.md#one-build-on-two-machines)), and CI's runners have not been compared.
 It also installs kache for the Rust build ([The Rust build cache](cloud-rust-build-cache.md)).
 It fetches no game archives: the setup script runs before the environment variables are set, so the hook fetches them.
 Each step skips work already done, and under `--cloud` it needs root on every run: to replace `/usr/local/bin/mise` or install system apt packages, and to install kache and write `/etc/kache` (cloud sessions run as root).
@@ -179,7 +179,7 @@ Each worktree builds its own `target/`: about six Rust-building subagents plus a
 ## Antigravity cloud
 
 An Antigravity VM runs `.claude/cloud-setup.sh --antigravity` via [`.agents/environment.json`](../.agents/environment.json), putting `mise`, `RUSTUP_HOME` and lavapipe in `~/.local` and env in `~/.bashrc`.
-Its lavapipe is Debian bookworm-backports' LLVM 15 build, not the canonical Ubuntu package: that package's driver and LLVM library need glibc 2.38, past the VM's 2.36 ([`lavapipe.md` § Ruled out](../research/parity/lavapipe.md#ruled-out)), so a check that needs `expected.lavapipe` stays on the Claude cloud or local-windows (WSL) until #806 changes the image or ships a bookworm build.
+Its lavapipe is Debian bookworm-backports' LLVM 15 build, not the canonical Ubuntu package: that package's driver and LLVM library need glibc 2.38, past the VM's 2.36 ([`lavapipe-builds.md` § Ruled out](../research/parity/lavapipe-builds.md#ruled-out)), so a check that needs `expected.lavapipe` stays on the Claude cloud or local-windows (WSL) until #806 changes the image or ships a bookworm build.
 `/home/antigravity/env-setup.sh` fetches archives via `gdrive` and runs `game-builds` and `superset-all` ([`cloud-antigravity.md`](../.agents/skills/working-in-an-environment/cloud-antigravity.md), [`harness/antigravity.md`](harness/antigravity.md)).
 
 ## Rotating the token
