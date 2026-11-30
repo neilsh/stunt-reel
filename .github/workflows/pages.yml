@@ -6,6 +6,7 @@ on:
       - "research/**"
       - "GLOSSARY.md"
       - "docs/SPEC.md"
+      - "docs/phased-delivery.md"
       - "docs/ARCHITECTURE.md"
       - "docs/development.md"
       - "docs/harness.md"

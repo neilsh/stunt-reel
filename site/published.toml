@@ -19,6 +19,12 @@ label = "Spec"
 group = "Project docs"
 
 [[section]]
+source = "docs/phased-delivery.md"
+dest = "docs/phased-delivery.md"
+label = "Phased delivery"
+group = "Project docs"
+
+[[section]]
 source = "docs/ARCHITECTURE.md"
 dest = "docs/architecture.md"
 label = "Architecture"
