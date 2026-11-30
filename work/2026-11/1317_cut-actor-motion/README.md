@@ -2,7 +2,7 @@
 title: "A camera cut holds every actor still for the whole slice"
 started: 2026-11-29
 issue: 1317
-outcome: ""
+outcome: "Findings recorded in #1420 (Part of #1317, merged 2026-11-30): a cut holds no slot in PLAYONE, and no cut our player flags in the corpus spans a tick. The fix on `proto/1317-cut-holds-actors` at `5e4881c5` was not merged, because the adoption rule cannot adopt it."
 ---
 
 # A camera cut holds every actor still for the whole slice

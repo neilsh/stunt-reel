@@ -2,7 +2,7 @@
 title: "Each render-time measurement writes its own interleaved A/B timing runner"
 started: 2026-11-23
 issue: 1004
-outcome: ""
+outcome: "Landed as `mise run ab` in #1016 (Part of #1004). The owner's A/A check missed its first condition (median loop change -9.4% against a ±1% bar) and was not re-run, per the owner's ruling, so #1001 does not time with the tool until the owner has seen the figures."
 ---
 
 # Each render-time measurement writes its own interleaved A/B timing runner
