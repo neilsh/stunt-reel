@@ -1,5 +1,5 @@
 ---
-summary: "[I4] playback timing: 50 Hz PIT divisor 0x5D38, slice ticks as cumulative `tick_duration`, lerp and slerp sub-tick interpolation, shorter-arc roll, cut suppression on a `view_obj` switch only (`PLAYONE` interpolates a slot across any distance, `0x3E6C`), and 0x9C audio cues."
+summary: "[I4] playback timing: 50 Hz PIT divisor 0x5D38, slice ticks as cumulative `tick_duration`, lerp and slerp sub-tick interpolation, shorter-arc roll, cut suppression on a `view_obj` switch only (`PLAYONE` interpolates a slot across any distance and whatever the view, `0x3E6C`; every corpus cut is on a zero-duration slice), and 0x9C audio cues."
 sidebar_label: "Timeline, ticks & interpolation"
 ---
 # Stunt Island Technical Reference: Timeline Mechanics, Simulation Ticks & Kinematic Interpolation
@@ -150,6 +150,18 @@ _Source: [The slot-angle census for per-word interpolation](../../../work/2026-1
 When `cut_from_previous == true`:
 $$\alpha_{\text{eff}} = 0.0$$
 The presentation engine holds the camera transform at $\mathbf{P}_t, \mathbf{q}_t$ for the entire duration of interval $[T_t, T_{t+1})$, cutting instantaneously to $\mathbf{P}_{t+1}, \mathbf{q}_{t+1}$ only when tick $t+1$ arrives.
+Our player holds every actor with it (`eff_alpha` in `interpolate_trajectory`), which `PLAYONE` does not (below).
+
+#### Every Slot Moves Through a Cut Slice
+`[Established]`, static read: the per-frame slot pass `0x136F`, its slot update `0x1423`, the interpolation `0x3E63..0x3F16` and the film step that sets its fraction `DS:0x22E0` (`0x3A72..0x3BED`, with the writers `0x3AE0`, `0x3AF7`, `0x3B66`, `0x3BA5` and `0x3BE7`) read neither `view_obj` (`DS:0x4764`, its snapshot `DS:0x48A2`) nor the view slot pointer `DS:0x22DE`, whose one reader is the scene walk's compare at `0x1E26`.
+So `PLAYONE` moves every slot's position, rotation and joints across a slice by that one fraction, whether or not the view switches.
+A change that moves our actors through a cut slice, keeping the camera, the `view` flag and a slot that one record alone holds until the cut tick, waits on [#1317](https://github.com/neilsh/stunt-reel/issues/1317).
+Which slot `PLAYONE` takes as the camera through a cut slice (the snapshot `view_obj`, copied at `0x39DE`) is unread.
+_Source: [the slot interpolation reads no view](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-the-slot-interpolation-reads-no-view)._
+
+`[Bounded Observation]`, a census of the 529 distinct corpus films: all 14,274 cuts, in 478 films, sit on a zero-duration slice, which shares its tick with the slice before it, so neither our camera hold nor our actor hold acts on any tick of a corpus film.
+A corpus cut lands on its tick because the film puts the switch in a zero-duration slice.
+_Source: [every corpus cut is on a zero-duration slice](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-every-corpus-cut-is-on-a-zero-duration-slice)._
 
 ### 3.3 Audio Cue Event Synchronization
 
@@ -204,6 +216,10 @@ See [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames)
 5. **`[BK-TIME-05]` Montage Scene Clock** (`[Bounded Observation]`): `[Superseded]` 2026-11-05: no tick-skipping rule is needed to explain this montage; single-tick skipping is not excluded by these captures.
    The montage's scene clock does not run behind the film clock (§ 3.4, refuted; [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames)).
 
+6. **`[BK-TIME-06]` Actors Through a Cut Slice** (`[Established]` for `PLAYONE`, § 3.2): our player holds every actor with the camera through a cut slice and `PLAYONE` does not; no corpus film has such a slice, so the sweep could not adopt the change, and adopting it waits on [#1317](https://github.com/neilsh/stunt-reel/issues/1317).
+7. **`[BK-TIME-07]` INTRO's Montage Cuts** (`[Bounded Observation]`): our player flags one `view_obj` switch in ticks 1261 to 1485 (tick 1290) and 10 in the whole film, where § 3.4 and [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames) say the montage switches almost every slice; why they disagree was not read.
+   _Source: [every corpus cut is on a zero-duration slice](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-every-corpus-cut-is-on-a-zero-duration-slice)._
+
 ---
 
 ## 5. Attribution & Provenance
@@ -216,3 +232,13 @@ See [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames)
 - **Stunt Reel contributors (2026):** Discovery of the 3-byte slice header back-pointer resolution, director cut suppression rules, and Seam 2 contracts (`crates/stunt-core/src/contracts/trajectory.rs`).
 
 ---
+
+## Ruled out
+
+- **That the cut hold #1317 reports costs the reference films' parity.**
+  Every corpus cut is on a zero-duration slice, and a sweep that moved the actors through cut slices changed no reference film's score.
+  _Source: [actors interpolate through a cut slice](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-actors-interpolate-through-a-cut-slice)._
+
+## Open questions
+
+The backlog is § 4; `[BK-TIME-06]` and `[BK-TIME-07]` are open.

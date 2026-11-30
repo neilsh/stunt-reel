@@ -1,0 +1,15 @@
+---
+title: "A camera cut holds every actor still for the whole slice"
+started: 2026-11-29
+issue: 1317
+outcome: ""
+---
+
+# A camera cut holds every actor still for the whole slice
+
+## Handoff
+
+- The static read is done: `PLAYONE`'s slot pass and the interpolation `0x3E6C` read no view, so a cut holds no slot ([journal](journal.md#2026-11-29-the-slot-interpolation-reads-no-view)).
+- The fix (actors by the raw fraction; the camera, the `view` flag and one-sided membership held until the cut tick) and its tests are on `proto/1317-cut-holds-actors` at `5e4881c5`, without the `[I4]`, `G04` and `flm.md` § 3.5 wording, which would change with it.
+- The sweep could not adopt it: every cut in the 529 distinct corpus films is on a zero-duration slice, so no tick of any corpus film changes ([journal](journal.md#2026-11-29-every-corpus-cut-is-on-a-zero-duration-slice)).
+  Whether to merge a change no corpus film exercises is the owner's call.
