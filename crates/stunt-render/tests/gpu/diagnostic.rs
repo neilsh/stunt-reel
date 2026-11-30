@@ -263,7 +263,11 @@ fn triangle_scene_from(shape_id: u16, eye: [f32; 3]) -> FilmScene {
 fn a_shadow_hatch_keeps_its_period_in_page_pixels_at_any_size() {
     common::gpu_test(|| {
         let scene = shadow_scene();
-        for (scale, target) in [(1, Offscreen::default()), (2, Offscreen::new(640, 480))] {
+        for (scale, target) in [
+            (1, Offscreen::default()),
+            (2, Offscreen::new(640, 480)),
+            (4, Offscreen::new(1280, 960)),
+        ] {
             let Some(page) = diagnostic_at(&scene, target) else {
                 return;
             };
