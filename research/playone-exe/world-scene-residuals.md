@@ -1,5 +1,5 @@
 ---
-summary: "`PLAYONE`'s ground renderer residuals: scenery tiles lie on the terrain plane and tie it in depth, flat props are snapped onto it and drawn in the decal pass, a later patch lies over an earlier one on the same plane; the sub-pixel prop cull drops no drawn prop on the references, and the renderer drops far scenery per frame by distance against its `scale_index`, following `PLAYONE`'s cull `0x1B28` (`[Supported Inference]` for the distance in metres); the walk-order ground pass is in `world-scene-ground-pass.md`."
+summary: "Scenery tiles tie the terrain plane and are drawn as ground decals, later patches overlay earlier ones, and `PLAYONE`'s `0x1B28` distance cut, which the renderer applies per frame."
 ---
 # `PLAYONE.EXE`: Ground Renderer Residuals
 

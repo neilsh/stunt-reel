@@ -1,5 +1,5 @@
 ---
-summary: "`PLAYONE`'s flat ground is painted in walk order: ocean-coloured tiles over land, the `TRAINTNL` rail stand-in, `LOCATION`'s infield and castle moat, and what the ground pass and the flat-prop decal rule take."
+summary: "Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, and the `TRAINTNL`, infield and castle-moat cases they fix."
 sidebar_label: "Ground pass residuals"
 ---
 # `PLAYONE.EXE`: The Ground Pass and Flat-Ground Painting Order
@@ -7,7 +7,7 @@ sidebar_label: "Ground pass residuals"
 Part of [`world-scene-residuals.md`](world-scene-residuals.md), which holds sections 6 to 6.5 (tile depth, ground-lying props, the decal pass, patch overlays).
 These sections keep their numbers so that `section 6.x` references resolve.
 
-## 6. Cases of flat ground painted in walk order
+## 6. The ground pass and the cases it settles
 
 ### 6.6 Ocean-coloured tile polygons over land
 

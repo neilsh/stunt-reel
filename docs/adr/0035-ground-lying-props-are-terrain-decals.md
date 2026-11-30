@@ -25,9 +25,9 @@ inside its plan box) is a decal of that prop, snapped onto it and routed as abov
 after it as `PLAYONE`'s walk paints it. `LOCATION`'s castle green strip on its moat, 75 m up,
 was an exact tie the depth compare settled differently on the GPU and lavapipe
 ([`world-scene-ground-pass.md` section 6.9](../../research/playone-exe/world-scene-ground-pass.md#69-locations-castle-moat-and-the-green-strip-on-it)).
-It is the prop counterpart of that note's section 6.5 patch overlays. It takes the earlier prop in
+It is the prop counterpart of [`world-scene-residuals.md` section 6.5](../../research/playone-exe/world-scene-residuals.md#65-a-later-leaf-lies-over-an-earlier-one-on-the-same-plane)'s patch overlays. It takes the earlier prop in
 our placement order as the one painted first, which holds where the two leaves part at an
-`SP_2NODE`, not an eye-dependent `SP_XPLANE` or `SP_ZPLANE` order (that note's open question 7).
+`SP_2NODE`, not an eye-dependent `SP_XPLANE` or `SP_ZPLANE` order (`world-scene-ground-pass.md` open question 4).
 
 ## Context
 
