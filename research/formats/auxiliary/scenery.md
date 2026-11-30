@@ -72,6 +72,10 @@ FreeFlight starts the walk at word 1 (`simap_render_node(1, &center_pt, &eye_pt)
 | `SP_LIST` | `20` | `LIST_TYPE` | `child_nodes[]: u32` | Array of child node indices terminated by `0`. Iteratively evaluates each child `node_idx / 2` with accumulated $\mathbf{cp}$. | `[Established]` |
 | `SP_POSXZ` | `22` | `POSXZ_TYPE` | `x, z: i16`, `next: u32` | 2D horizontal relative translation ($Y$ unchanged). Accumulates $x, z$ into $\mathbf{cp}$ and advances to `next/2`. Nothing samples the terrain (section 3.3). | `[Established]` |
 
+`SP_LIST` has no `next`: the Rust walker resumes at the word after its `0` terminator, and the Python walker in `scene_tree.py` stops at the terminator.
+In the retail `SCENERY.scn`, that word is an `SP_POSXZ` for 101 of the 102 reachable lists and an `SP_LEAF` for one, and the continuation adds placements that ending at the terminator does not: 21,948 `SP_LEAF` and 24,572 `SP_1NODE` occurrences, before the level-of-detail and shape-archive filters (`[Bounded Observation]`, one file).
+_Source: [census of SCENERY.scn for continuation after the terminator](../../../work/2026-11/1318_sp-list-terminator/journal.md#2026-11-29-sceneryscn-census-for-continuation-after-the-terminator)._
+
 ### 3.2 Fast Approximate Distance Algorithm
 
 FreeFlight culls `SP_1NODE` and `SP_GROUND` with an integer distance that avoids square roots and overestimates by at most $\frac{9}{8}$ plus one bit:
@@ -132,6 +136,7 @@ _Source: [2026-11-11: how PLAYONE gives an SP_POSXZ prop its height](../../../wo
 ### 4.2 Open questions
 
 1. **The per-shot detail scale `0x229C`** (`[BK-MAP-04]`).
+2. **Continuation after an `SP_LIST` terminator** (#1318): the census counts placements before the level-of-detail and shape-archive filters. The walker's output, with both applied, is open.
 
 ---
 
