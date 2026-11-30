@@ -6,7 +6,7 @@ searches the video around ``emu_frame - capture_start_frame - 1`` for the frame 
 :func:`replay_report` says whether two recordings of one film are the same.
 :func:`whole_check` tests whether the stream's per-frame ``A000`` flag predicts that an AVI frame is
 one whole composed picture. The AVI is decoded by ``ffmpeg``, whose ZMBV decoder matched the
-recorder byte for byte (``capture-dosbox-automation.md`` § 4.6).
+recorder byte for byte (``research/playone-exe/video-capture.md``).
 :func:`iter_held_frames` shows the stream's last finished picture over frames ``stream.json`` holds.
 """
 
