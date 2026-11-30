@@ -7,7 +7,7 @@ import types
 from pathlib import Path
 from typing import Any
 
-lazy import pytest
+import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -32,22 +32,45 @@ PALETTE_BOUNDS = [
 
 
 class _StubFilmParser:
-    """A two-slice film whose back-pointer at offset 9 matches the slice before it.
+    """The corpus parser's slice read, cut down: a 3-byte header, then opcodes up to 0xFF.
 
-    A film body starting with 0xFF makes parse_slice raise, standing in for a
-    truncated film the corpus parser rejects.
+    0x98 carries no payload and any other opcode one byte; a read past the end
+    raises, as the corpus parser's does. Like it, the stub knows no epilogue.
     """
 
     def __init__(self, data: bytes, **_options: object) -> None:
         self.data = data
-        self._positions = [0, 9]
+        self.pos = 0
 
-    def parse_slice(self, idx: int) -> Any:
-        if self.data.startswith(b"\xff"):
-            raise ValueError("Unexpected EOF while reading slice")
-        if idx >= len(self._positions):
+    def _take(self, count: int) -> None:
+        if self.pos + count > len(self.data):
+            raise ValueError(f"Unexpected EOF while reading byte at offset 0x{self.pos:04X}")
+        self.pos += count
+
+    def parse_slice(self, _idx: int) -> Any:
+        if self.pos >= len(self.data):
             return None
-        return types.SimpleNamespace(start_pos=self._positions[idx])
+        start = self.pos
+        self._take(3)
+        while self.pos < len(self.data):
+            tag = self.data[self.pos]
+            self.pos += 1
+            if tag == 0xFF:
+                break
+            if tag != 0x98:
+                self._take(1)
+        return types.SimpleNamespace(start_pos=start)
+
+
+def _header(prev_slice_len: int, tick_duration: int) -> bytes:
+    """A 3-byte slice header: the back-pointer and the 50 Hz duration."""
+    return prev_slice_len.to_bytes(2, "little") + bytes([tick_duration])
+
+
+# One slice, then the end-of-film epilogue: its back-pointer and the 0xFF marker.
+GOOD_FILM = b"FILM" + _header(0, 10) + b"\x98\xff" + _header(5, 0xFF)
+# A slice cut off inside an opcode's payload, with no terminator or epilogue.
+TRUNCATED_FILM = b"FILM" + _header(0, 10) + b"\x1a"
 
 
 def _rgb(hex_color: str) -> tuple[int, int, int]:
@@ -117,6 +140,8 @@ def _passing_area3() -> dict[str, Any]:
         "back_pointer_fidelity": 100.0,
         "mismatch_details": [],
         "skipped_films": [],
+        "expected_truncations": [],
+        "films_parsed": 1,
     }
 
 
@@ -139,7 +164,7 @@ def test_area3_records_a_film_it_cannot_open(
     root = _corpus(tmp_path)
     films = root / "siarchive" / "Films" / "FLMOnly"
     films.mkdir(parents=True)
-    (films / "good.FLM").write_bytes(b"FILM\x00\x00\x00\x00\x00\x00\x00\x00\x00\x09\x00")
+    (films / "good.FLM").write_bytes(GOOD_FILM)
     (films / "bad.FLM").mkdir()
     _use_corpus(monkeypatch, root)
     monkeypatch.setattr(
@@ -173,8 +198,8 @@ def test_area3_records_a_film_its_parser_cannot_read(
     root = _corpus(tmp_path)
     films = root / "siarchive" / "Films" / "FLMOnly"
     films.mkdir(parents=True)
-    (films / "good.FLM").write_bytes(b"FILM\x00\x00\x00\x00\x00\x00\x00\x00\x00\x09\x00")
-    (films / "truncated.FLM").write_bytes(b"FILM\xff")
+    (films / "good.FLM").write_bytes(GOOD_FILM)
+    (films / "truncated.FLM").write_bytes(TRUNCATED_FILM)
     _use_corpus(monkeypatch, root)
     monkeypatch.setattr(
         adversarial_formats_challenge, "test_area1_bam_and_fixed_point", _passing_area1
@@ -189,14 +214,130 @@ def test_area3_records_a_film_its_parser_cannot_read(
     assert adversarial_formats_challenge.main() == 1
     output = capsys.readouterr().out
     assert "Skipped Film" in output
-    assert "ValueError: Unexpected EOF while reading slice" in output
+    assert "ValueError: Unexpected EOF while reading byte at offset 0x0004" in output
 
     findings = adversarial_formats_challenge.test_area3_flm_timeline_and_cuts()
 
     assert findings["back_pointer_fidelity"] == 100.0
     assert findings["skipped_films"] == [
-        (str(films / "truncated.FLM"), "ValueError", "Unexpected EOF while reading slice")
+        (
+            str(films / "truncated.FLM"),
+            "ValueError",
+            "Unexpected EOF while reading byte at offset 0x0004",
+        )
     ]
+
+
+def _films_only(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
+    """Run area 3 on *root* and pass every other area."""
+    _use_corpus(monkeypatch, root)
+    for name, result in (
+        ("test_area1_bam_and_fixed_point", _passing_area1),
+        ("test_area2_sod_vm_opcodes_and_geometry", _passing_area2),
+        ("test_area4_palette_and_lighting", _passing_area4),
+    ):
+        monkeypatch.setattr(adversarial_formats_challenge, name, result)
+
+
+def _archives_only(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
+    """Run area 4 on *root* and pass every other area."""
+    _use_corpus(monkeypatch, root)
+    for name, result in (
+        ("test_area1_bam_and_fixed_point", _passing_area1),
+        ("test_area2_sod_vm_opcodes_and_geometry", _passing_area2),
+        ("test_area3_flm_timeline_and_cuts", _passing_area3),
+    ):
+        monkeypatch.setattr(adversarial_formats_challenge, name, result)
+
+
+def test_area3_stops_at_the_epilogue_before_its_filler(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Bytes after the 0xFF epilogue are filler, not a slice the parser runs out of bytes in."""
+    root = _corpus(tmp_path)
+    films = root / "siarchive" / "Films" / "FLMOnly"
+    films.mkdir(parents=True)
+    (films / "padded.FLM").write_bytes(GOOD_FILM + b"\x1a")
+    _films_only(monkeypatch, root)
+
+    assert adversarial_formats_challenge.main() == 0
+    output = capsys.readouterr().out
+    assert "Total Authentic Corpus Slices Analyzed: 1 (1 film parsed, 0 skipped)" in output
+
+    findings = adversarial_formats_challenge.test_area3_flm_timeline_and_cuts()
+
+    assert findings["skipped_films"] == []
+    assert findings["total_slices_verified"] == 1
+
+
+def test_area3_passes_an_expected_truncation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A film in the expected-truncation set is named as one and does not fail the run."""
+    root = _corpus(tmp_path)
+    films = root / "siarchive" / "Films" / "FLMOnly"
+    films.mkdir(parents=True)
+    (films / "good.FLM").write_bytes(GOOD_FILM)
+    (films / "SR71FLM.FLM").write_bytes(TRUNCATED_FILM)
+    _films_only(monkeypatch, root)
+
+    assert adversarial_formats_challenge.main() == 0
+    output = capsys.readouterr().out
+    assert "Expected truncation: " in output
+    assert "SR71FLM.FLM" in output
+    assert "Skipped Film" not in output
+    assert "(1 film parsed, 1 skipped, 1 of them an expected truncation)" in output
+
+    findings = adversarial_formats_challenge.test_area3_flm_timeline_and_cuts()
+
+    assert findings["skipped_films"] == []
+    assert [Path(path).name for path, *_ in findings["expected_truncations"]] == ["SR71FLM.FLM"]
+
+
+def test_area3_fails_a_film_without_the_magic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A .FLM whose first four bytes are not FILM is named and fails the run."""
+    root = _corpus(tmp_path)
+    films = root / "siarchive" / "Films" / "FLMOnly"
+    films.mkdir(parents=True)
+    (films / "good.FLM").write_bytes(GOOD_FILM)
+    (films / "nomagic.FLM").write_bytes(b"FIL")
+    _films_only(monkeypatch, root)
+
+    assert adversarial_formats_challenge.main() == 1
+    output = capsys.readouterr().out
+    assert "Skipped Film" in output
+    assert "nomagic.FLM" in output
+    assert "(1 film parsed, 1 skipped)" in output
+
+
+@pytest.mark.parametrize(
+    ("data", "reason"),
+    [
+        (b"\x01", "1 bytes, shorter than the 2-byte item count"),
+        (b"\x02\x00\x42\x80", "4 bytes, shorter than the 14-byte header of 2 items"),
+    ],
+)
+def test_area4_fails_an_archive_shorter_than_its_header(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    data: bytes,
+    reason: str,
+) -> None:
+    """A .ALL too short for its count or its directory is named and fails the run."""
+    root = _corpus(tmp_path)
+    archives = root / "siarchive" / "Films" / "MultiFLM" / "one"
+    archives.mkdir(parents=True)
+    (archives / "good.ALL").write_bytes(_all_with_8042())
+    (archives / "short.ALL").write_bytes(data)
+    _archives_only(monkeypatch, root)
+
+    assert adversarial_formats_challenge.main() == 1
+    output = capsys.readouterr().out
+    assert "Skipped Archive" in output
+    assert f"short.ALL (ShortArchive: {reason})" in output
 
 
 def test_area4_records_an_archive_it_cannot_open(

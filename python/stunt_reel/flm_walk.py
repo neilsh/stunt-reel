@@ -160,7 +160,8 @@ def walk_film(data: bytes) -> list[SliceView]:
                 raise FlmWalkError(f"unsupported opcode {tag:#04x} at {offset}")
         if not terminated:
             # The stream ran out on an opcode boundary without a 0xFF
-            # terminator (AFS, BATHROOM, BATTLE, COLLISN, and UFO end in filler).
+            # terminator; the corpus films with filler stop at their epilogue
+            # instead (flm.md section 2.3).
             # Only payload-aligned EOF reaches here, so the complete slices are
             # yielded and the truncated final group is dropped.
             return views

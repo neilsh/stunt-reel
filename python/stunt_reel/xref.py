@@ -57,11 +57,19 @@ def load(raw: bytes) -> Image:
         relocs = cast("list[int]", meta["relocs"])
         data, header = bytes(image), None
     else:
+        if len(raw) < 0x1C:
+            raise ValueError(f"truncated MZ executable: {len(raw)} bytes, needs 28")
         last, pages, count, paragraphs = struct.unpack_from("<4H", raw, 2)
         table = struct.unpack_from("<H", raw, 0x18)[0]
         header = paragraphs * 16
         size = pages * 512 - ((512 - last) if last else 0) - header
+        if size < 0 or header + size > len(raw):
+            raise ValueError("truncated MZ executable: header and image run past the end")
         data = raw[header : header + size]
+        if table + 4 * count > len(raw):
+            raise ValueError(
+                f"truncated MZ executable: relocation table of {count} entries runs past the end"
+            )
         relocs = []
         for i in range(count):
             off, seg = struct.unpack_from("<2H", raw, table + 4 * i)

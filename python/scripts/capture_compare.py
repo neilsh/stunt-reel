@@ -6,7 +6,8 @@ on an exact `film_tick`: pairing by nearest tick measures the film's motion, not
 Fewer than `MIN_PAIRS` shared ticks is reported as unpaired, with no statistics.
 
 With ``--pair render``, pages pair by the render tick their slot words name (ADR 0057, the
-scorer's pairing) instead of by `film_tick`; a page without the words pairs by its tag.
+scorer's pairing) instead of by `film_tick`; a page without both words, or whose ticks word exceeds its
+clock, pairs by its tag.
 Two captures whose picks sit a tick apart then pair the pages that show one game state.
 
 Prints each capture's archive hash, `PLAYONE` build and sound samples, warning when they differ,
@@ -202,6 +203,7 @@ def compare(a: Path, b: Path, *, shift: int = 0, pair: str = "tag") -> Compariso
     capture_a, capture_b = read_capture(a), read_capture(b)
     pages_a, pages_b = _by_tick(capture_a, pair), _by_tick(capture_b, pair)
     shared = sorted(pages_a.keys() & pages_b.keys())
+    pair_unit = "render" if pair == "render" else "film"
     differing: list[int] = []
     palettes_equal = 0
     for tick in shared:
@@ -209,7 +211,7 @@ def compare(a: Path, b: Path, *, shift: int = 0, pair: str = "tag") -> Compariso
         raster_a, raster_b = (a / frame_a).read_bytes(), (b / frame_b).read_bytes()
         if len(raster_a) != len(raster_b):
             raise ValueError(
-                f"film tick {tick}: pages of {len(raster_a)} and {len(raster_b)} bytes"
+                f"{pair_unit} tick {tick}: pages of {len(raster_a)} and {len(raster_b)} bytes"
             )
         differing.append(sum(x != y for x, y in zip(raster_a, raster_b, strict=True)))
         if read_capture_palette(a / palette_a) == read_capture_palette(b / palette_b):
@@ -232,7 +234,7 @@ def _ticks(ticks: Sequence[int]) -> str:
     return ", ".join(map(str, ticks)) or "none"
 
 
-def _shift_lines(shift: Shift) -> list[str]:
+def _shift_lines(shift: Shift, unit: str) -> list[str]:
     looked = shift.differing + len(shift.only_a)
     matched = shift.differing_matched + shift.only_a_matched
     lines = [
@@ -244,7 +246,7 @@ def _shift_lines(shift: Shift) -> list[str]:
         ),
         "offsets (B tick minus A tick): "
         + (", ".join(f"{d:+d}: {count}" for d, count in shift.offsets.items()) or "none"),
-        f"film ticks only in A: {_ticks(shift.only_a)}; only in B: {_ticks(shift.only_b)}",
+        f"{unit} ticks only in A: {_ticks(shift.only_a)}; only in B: {_ticks(shift.only_b)}",
     ]
     for page in shift.unmatched:
         if page.box is None:
@@ -280,13 +282,17 @@ def report(result: Comparison) -> str:
             f"settings differ: {', '.join(differ)}; "
             "the counts below include their effect, not recapture noise alone"
         )
+    unit = "render" if result.pair == "render" else "film"
     if not result.paired:
-        lines.append(f"unpaired: {result.shared} shared film ticks, fewer than {MIN_PAIRS}")
+        lines.append(f"unpaired: {result.shared} shared {unit} ticks, fewer than {MIN_PAIRS}")
         return "\n".join(lines)
     if result.pair == "render":
-        lines.append("paired by render tick (slot words; the tag where a page has none)")
+        lines.append(
+            "paired by render tick (slot words; the tag where a page lacks a word "
+            "or its ticks word exceeds its clock)"
+        )
     lines += [
-        f"shared film ticks: {result.shared}",
+        f"shared {unit} ticks: {result.shared}",
         f"identical pages: {result.identical} of {result.shared}",
         (
             f"differing pixels: median {nearest_rank(result.differing, 0.5)}, "
@@ -295,7 +301,7 @@ def report(result: Comparison) -> str:
         f"palettes equal: {result.palettes_equal} of {result.shared}",
     ]
     if result.shift is not None:
-        lines += _shift_lines(result.shift)
+        lines += _shift_lines(result.shift, unit)
     return "\n".join(lines)
 
 

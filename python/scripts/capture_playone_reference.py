@@ -66,7 +66,8 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help=(
             "replace the stored capture even when it is the capture the film's "
-            f"{parity_layout.REFERENCES_FILE.as_posix()} row pins (default: refuse, and name --out)"
+            f"{parity_layout.REFERENCES_FILE.as_posix()} row pins; cannot be combined "
+            "with --out (default: refuse, and name --out)"
         ),
     )
     parser.add_argument(
