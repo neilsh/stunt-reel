@@ -487,4 +487,7 @@ fn test_viewport_rows_must_fit_the_height() {
     parse(&["--viewport-rows", "120", "--height", "120", "--headless"])
         .expect("rows fit the requested height");
     parse(&["--viewport-rows", "121", "--height", "120", "--headless"]).unwrap_err();
+    // A tall page's 4:3 frame is 240 rows of its 400.
+    parse(&["--viewport-rows", "240", "--height", "400", "--headless"]).expect("fits the frame");
+    parse(&["--viewport-rows", "241", "--height", "400", "--headless"]).unwrap_err();
 }

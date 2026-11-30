@@ -11,8 +11,8 @@ use stunt_core::contracts::{
 };
 use stunt_core::scene::{FilmScene, ViewCamera};
 use stunt_render::{
-    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Offscreen, PageSink, PageSize, RenderError,
-    RenderOptions, RenderedPage, SinkError,
+    CameraController, DEFAULT_CLEAR_PALETTE_INDEX, LAYER_FIRST_ACTOR, LAYER_NONE, Offscreen,
+    PageSink, PageSize, RenderError, RenderOptions, RenderedPage, SinkError,
 };
 
 /// A camera 5 m in front of the origin, looking down -Z.
@@ -710,5 +710,114 @@ fn terrain_in_front_of_a_ground_decal_still_hides_it() {
         let page = test.draw(&scene.frame(0.0));
         assert!(pixels_of(&page, TERRAIN) > 500, "the wall is missing");
         assert_eq!(pixels_of(&page, TILE), 0, "the tile shows through the wall");
+    });
+}
+
+/// A quad that covers the whole view at the origin, so the scene's own pixels mark the view.
+fn view_filling_quad() -> SodModelIr {
+    // Clockwise from the viewer, like the SOD models.
+    model(
+        vec![
+            vertex(-10.0, -10.0, 40, 0),
+            vertex(10.0, -10.0, 40, 0),
+            vertex(10.0, 10.0, 40, 0),
+            vertex(-10.0, 10.0, 40, 0),
+        ],
+        vec![0, 2, 1, 0, 3, 2],
+        false,
+    )
+}
+
+/// Whether the scene (the quad's palette index on its actor layer) covers page pixel `(x, y)`.
+fn covers_scene(page: &RenderedPage, x: u32, y: u32) -> bool {
+    let at = usize::try_from(y * page.width() + x).unwrap();
+    page.indices().get(at) == Some(&40) && page.layers().get(at) == Some(&LAYER_FIRST_ACTOR)
+}
+
+/// The page pixels of `[x, y, width, height]`: indices, layers and RGBA, row by row.
+fn crop(page: &RenderedPage, [x, y, width, height]: [u32; 4]) -> (Vec<u8>, Vec<u32>, Vec<u8>) {
+    let (mut indices, mut layers, mut rgba) = (Vec::new(), Vec::new(), Vec::new());
+    for row in y..y + height {
+        let start = usize::try_from(row * page.width() + x).unwrap();
+        let end = start + usize::try_from(width).unwrap();
+        indices.extend_from_slice(&page.indices()[start..end]);
+        layers.extend_from_slice(&page.layers()[start..end]);
+        rgba.extend_from_slice(&page.rgba()[start * 4..end * 4]);
+    }
+    (indices, layers, rgba)
+}
+
+#[test]
+fn a_wide_or_tall_page_draws_the_four_by_three_page_between_clear_bars() {
+    common::gpu_test(|| {
+        // A quad inside the view, so the frame holds both scene and sky.
+        let quad = model(
+            vec![
+                vertex(-1.0, -1.0, 40, 0),
+                vertex(1.0, -1.0, 40, 0),
+                vertex(1.0, 1.0, 40, 0),
+                vertex(-1.0, 1.0, 40, 0),
+            ],
+            vec![0, 2, 1, 0, 3, 2],
+            false,
+        );
+        let scene = scene_with_model(quad);
+        let Some(mut test) = common::gpu_or_skip(&scene) else {
+            return;
+        };
+        let four_by_three = test.draw(&scene.frame(0.0));
+        let whole = crop(&four_by_three, [0, 0, 320, 240]);
+        assert!(whole.1.contains(&LAYER_FIRST_ACTOR), "the quad is drawn");
+        // 400x240 pillarboxes 40 columns a side; 320x400 letterboxes 80 rows above and below.
+        for (size, frame, bars) in [
+            (
+                PageSize::new(400, 240),
+                [40, 0, 320, 240],
+                [[0, 0, 40, 240], [360, 0, 40, 240]],
+            ),
+            (
+                PageSize::new(320, 400),
+                [0, 80, 320, 240],
+                [[0, 0, 320, 80], [0, 320, 320, 80]],
+            ),
+        ] {
+            let mut test = common::gpu_or_skip_with(&scene, size).expect("adapter");
+            let page = test.draw(&scene.frame(0.0));
+            assert!(
+                crop(&page, frame) == whole,
+                "{size:?}: the frame is not the 4:3 page"
+            );
+            for bar in bars {
+                let (indices, layers, _) = crop(&page, bar);
+                assert!(
+                    indices
+                        .iter()
+                        .all(|&index| index == DEFAULT_CLEAR_PALETTE_INDEX),
+                    "{size:?}: bar {bar:?} is not the clear index"
+                );
+                assert!(
+                    layers.iter().all(|&layer| layer == LAYER_NONE),
+                    "{size:?}: bar {bar:?} holds the scene"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn a_four_by_three_page_is_the_whole_view() {
+    common::gpu_test(|| {
+        let scene = scene_with_model(view_filling_quad());
+        let Some(mut test) = common::gpu_or_skip(&scene) else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        assert_eq!(page.size(), PageSize::new(320, 240));
+        for (x, y) in [(1, 1), (318, 1), (1, 238), (318, 238), (160, 120)] {
+            assert!(
+                covers_scene(&page, x, y),
+                "pixel ({x}, {y}) is not the scene"
+            );
+        }
     });
 }

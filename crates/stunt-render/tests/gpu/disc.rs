@@ -10,7 +10,7 @@ use crate::common;
 use stunt_core::contracts::{CameraTransform, DecodeMode, SodModelIr};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_COLOR, OP_ID, OP_PERFDISK, OP_RETURN, OP_VECTORS, decode_sod};
-use stunt_render::{LAYER_NONE, Offscreen, PageSize, RenderOptions};
+use stunt_render::{LAYER_NONE, Offscreen, RenderOptions};
 
 const DISC_INDEX: u8 = 45;
 
@@ -44,10 +44,7 @@ fn covered(radius: u16, distance: f32) -> Option<Vec<(usize, usize)>> {
         ..Default::default()
     };
     let scene = FilmScene::with_single_model(common::still_timeline(camera), disc_shape(radius));
-    let target = Offscreen {
-        size: PageSize::new(320, 200),
-        viewport_rows: Some(185),
-    };
+    let target = Offscreen::new(320, 200).with_viewport_rows(185);
     let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
     let page = test.draw(&scene.frame(0.0));
     let width = page.width() as usize;

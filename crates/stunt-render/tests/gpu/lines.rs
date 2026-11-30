@@ -19,7 +19,7 @@ use stunt_core::sod::{
     OP_ID, OP_LINECOL, OP_MOVETO, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
 use stunt_core::world::GROUND_NODE;
-use stunt_render::{CameraController, LAYER_NONE, Offscreen, PageSize, RenderOptions};
+use stunt_render::{CameraController, LAYER_NONE, Offscreen, RenderOptions};
 
 const LINE_INDEX: u8 = 33;
 
@@ -63,10 +63,7 @@ fn camera_at(distance: f32) -> CameraTransform {
 
 /// [`covered`] for a whole scene.
 fn covered_by(scene: &FilmScene) -> Option<Vec<(usize, usize)>> {
-    let target = Offscreen {
-        size: PageSize::new(320, 200),
-        viewport_rows: Some(185),
-    };
+    let target = Offscreen::new(320, 200).with_viewport_rows(185);
     let mut test = common::gpu_or_skip_offscreen(scene, target, RenderOptions::default())?;
     let page = test.draw(&scene.frame(0.0));
     let width = page.width() as usize;
