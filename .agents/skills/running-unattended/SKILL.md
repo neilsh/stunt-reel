@@ -7,7 +7,7 @@ description: "Use when running unattended or overnight to drain open PRs, status
 
 Drains open PRs, `status:ready-for-agent` and `status:needs-plan` issues in priority queue order without blocking on a human, with about two workers at once.
 A **coordinator** dispatches workers, tracks state, checks the merge bar and arms merges; **workers** plan, implement and review.
-A single-PR item finishes implementation, review and thread triage during the run ([`AGENTS.md` § Working economically](../../../AGENTS.md#working-economically) rule 3 does not apply; the coordinator restarts at about 100k tokens, [`coordinator.md`](coordinator.md)).
+A single-PR item finishes implementation, review and thread triage during the run ([`AGENTS.md` § Working economically](../../../AGENTS.md#working-economically) rule 3 does not apply; the coordinator restarts past about 120k tokens, [`coordinator.md`](coordinator.md)).
 A `status:needs-plan` item posts a tentative plan (`status:plan-review` or `status:ready-for-agent`) without coding; an item needing a multi-PR spec or human decision records its handoff, swaps to `status:ready-for-human` or `status:plan-review`, and moves on.
 
 It runs in either environment of [`working-in-an-environment`](../working-in-an-environment/SKILL.md): read that skill and your environment's file before step 1.
@@ -15,7 +15,7 @@ Orca, T3, dsh, Antigravity, Codex, PowerShell and disk checks are `local-windows
 
 ## Concurrency and models
 
-- **Coordinator:** the current session's model; reads no diffs or issue bodies, keeps `build/scratch/run-state.md`, restarts instead of compacting, checks CodeRabbit once, and dispatches per [`coordinator.md`](coordinator.md) (T3 Code below).
+- **Coordinator:** the current session's model; reads no diffs or issue bodies, keeps `build/scratch/run-state.md`, restarts past about 120k tokens, checks CodeRabbit once, and dispatches per [`coordinator.md`](coordinator.md) (T3 Code below).
 - **Workers by labels, then fit:** route model and effort via [`harness.md`](../../../docs/harness.md#policy-any-agent) and [`models.md`](../../../docs/harness/models.md) among available providers (Claude-only in Claude Code; `orchestrator_capabilities` in T3; configured Orca agents), stepping up on evidence.
   Without a single tier: dsh first (if available) for clear specs, `medium` otherwise, `heavy` for research, design, diagnosis and planning (prefix-cache hit rate is not the test).
   A `model-tier:medium` issue routed to dsh first gets a [detailed plan](loop-and-bounds.md#a-detailed-plan-before-dsh) the coordinator checks.
