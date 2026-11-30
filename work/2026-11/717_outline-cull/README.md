@@ -2,7 +2,7 @@
 title: "Per-frame shapes draw back-facing polygons' outlines: the renderer change, scored on lavapipe"
 started: 2026-11-20
 issue: 717
-outcome: "Landed in #730 (Fixes #717): each outline corner takes its triangle's apex, so back-facing polygons' outlines are hidden as PLAYONE culls them; the cull is adopted on the evidence track and the GPU pins are repinned."
+outcome: "Landed in #730 (Fixes #717): each outline corner takes its triangle's apex and collapses when that triangle is back-facing, except two-sided polygons, `ZLINETO` corners, triangles under one pixel² and shadows; that PLAYONE culls the outline with the polygon stays `[Hypothesis]`."
 ---
 
 # Per-frame shapes draw back-facing polygons' outlines: the renderer change, scored on lavapipe
