@@ -480,7 +480,7 @@ def restore_route(slug: str) -> str:
     return (
         f"recapture it with --out {beside}, set {capture_store.META_FILE}'s captured_on and "
         f"checkout to the pinned capture's, confirm `mise run capture-digest -- --dir {beside}` "
-        "prints the pin, then swap it in"
+        f"prints the pin, then swap it in with `mise run capture-swap -- {slug} {beside}`"
     )
 
 

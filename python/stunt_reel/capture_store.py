@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
 __all__ = [
@@ -87,13 +87,18 @@ def stage(directory: Path) -> Path:
     return staged
 
 
-def publish(staged: Path, directory: Path) -> Path:
+def publish(
+    staged: Path, directory: Path, *, keep_as: Callable[[Path], Path] | None = None
+) -> Path:
     """Swap the complete capture *staged* into *directory*, replacing any capture there.
 
     A ``ValueError`` when *staged* has no ``meta.json`` (an incomplete capture never replaces a
     complete one) or *directory* fails :func:`check_replaceable`. Swaps of one capture
     serialise under a lock beside it; a failed second rename restores the old capture. Removing
     the old one is best effort, after the lock: a locked file leaves an ignored ``.old-*`` sibling.
+
+    *keep_as*, when given, is called under the lock with the replaced capture and returns where
+    to move it instead of removing it; that path must not exist, else nothing is swapped.
     """
     if current(staged) is None:
         raise ValueError(f"{staged} has no {META_FILE}; an incomplete capture is never published")
@@ -101,7 +106,15 @@ def publish(staged: Path, directory: Path) -> Path:
         check_replaceable(directory)
         old = None
         if directory.exists():
-            old = directory.with_name(f"{directory.name}.old-{uuid.uuid4().hex[:8]}")
+            if keep_as is None:
+                old = directory.with_name(f"{directory.name}.old-{uuid.uuid4().hex[:8]}")
+            else:
+                old = keep_as(directory)
+                if old.exists():
+                    raise ValueError(
+                        f"{old} already exists; a replaced capture is never written over"
+                    )
+                old.parent.mkdir(parents=True, exist_ok=True)
             directory.rename(old)
         try:
             staged.rename(directory)
@@ -109,7 +122,7 @@ def publish(staged: Path, directory: Path) -> Path:
             if old is not None:
                 old.rename(directory)
             raise
-    if old is not None:
+    if old is not None and keep_as is None:
         shutil.rmtree(old, ignore_errors=True)
     return directory
 

@@ -28,6 +28,7 @@ __all__ = [
     "archive_path",
     "batch_film_dir",
     "batch_root",
+    "bench_path",
     "capture_root",
     "film_slug",
     "frames_path",
@@ -65,6 +66,8 @@ _SCRATCH = Path("build/scratch")
 _CAPTURE = Path("captures")
 #: Video captures live apart from ``_CAPTURE``, whose cloud archive a fetch replaces whole (ADR 0028).
 _VIDEO_CAPTURE = Path("captures-video")
+#: Captures set aside by a swap or a recapture, not read by parity (#1389).
+_BENCH = Path("bench")
 #: Where a checkout linked the captures in before ADR 0036; ``reap`` still recognises the link.
 LEGACY_CAPTURE_LINK = _PARITY / "captures"
 _RENDER = _PARITY / "ours"
@@ -151,6 +154,11 @@ def frames_path(slug: str) -> Path:
 def video_root() -> Path:
     """The directory holding every film's video capture, relative to the data root (ADR 0028)."""
     return _VIDEO_CAPTURE
+
+
+def bench_path(slug: str) -> Path:
+    """The directory of the film *slug*'s captures set aside by a swap, ``bench/<slug>`` (#1389)."""
+    return _BENCH / slug
 
 
 def video_path(slug: str) -> Path:

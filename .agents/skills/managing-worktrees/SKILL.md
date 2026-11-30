@@ -15,13 +15,13 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
    Done when you have its absolute path.
 2. **Find a capture.**
    A film's frame capture and archive are `<data root>/captures/<film slug>/frames` and `.../archives`, and its video capture is `<data root>/captures-video/<film slug>/` ([ADR 0024](../../../docs/adr/0024-captures-are-filed-by-film-then-kind.md), [ADR 0028](../../../docs/adr/0028-a-film-has-one-capture-of-each-kind.md)).
-   The film slug for a parity reference is pinned with its content hash in [`research/parity/references.toml`](../../../research/parity/references.toml) (`CTRY.FLM` is `vault-ctry`).
+   A parity reference's slug and content hash are pinned in [`research/parity/references.toml`](../../../research/parity/references.toml) (`CTRY.FLM` is `vault-ctry`).
    Done when you name the directory.
 3. **Judge completeness.**
    A capture is complete only once its `meta.json` exists: a new capture is written beside the old and becomes visible when `meta.json` lands ([ADR 0022](../../../docs/adr/0022-captures-are-add-only-beside-a-read-only-corpus.md)).
    A reference must match its pin, so a replaced one fails parity until a reviewed commit repins it.
-   To restore one without a repin, recapture with `capture-ref --out <data root>/bench/<film>/<name>`, set `meta.json`'s `captured_on` and `checkout` to the pinned capture's, confirm `mise run capture-digest -- --dir <dir>` prints the pin, then swap it in; LOCATION's recapture may not reproduce its pin (#1238).
-   Done when you have checked `meta.json` and the pin.
+   To restore one without a repin, recapture with `capture-ref --out <data root>/bench/<film>/<name>`, set `meta.json`'s `captured_on` and `checkout` to the pinned capture's, confirm `mise run capture-digest -- --dir <dir>` prints the pin, then `mise run capture-swap -- <film> <dir>`; LOCATION's recapture may not reproduce its pin (#1238).
+   Done when `capture-digest -- --dir <dir>` prints the pin after `capture-swap`.
 4. **New worktree.**
    Make it under `.claude/worktrees/` or `.agents/worktrees/` inside the primary checkout.
    It needs no setup ([ADR 0036](../../../docs/adr/0036-worktrees-reach-shared-state-by-configuration.md)).
