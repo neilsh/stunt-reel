@@ -73,3 +73,4 @@ _Source: [whole-film video](../../work/2026-11/distill-capture-dosbox-automation
    _Source: [whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)._
 2. Which property of the AVI's pictures scores the `render_tick` pairing below the stream's (above)?
    Not mainly the held run ends; nothing else was tested.
+   _Source: [the AVI on the stream's unheld run ends](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-the-avi-on-the-streams-unheld-run-ends-beside-the-stream-and-the-control)._

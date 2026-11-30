@@ -219,4 +219,3 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
     A page captured without samples does not show its labelled tick measurably more often on LOCATION (one capture per setting: an off-lag best render offset on 168 of 732 frames stubbed and 172 of 733 with sound on Patch 3, 161 of 732 and 162 of 732 unpatched).
     _Source: [sound playback](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
 18. Likely answered (`[Supported Inference]`): `vault-location`'s 2 to 3 differing pages per with-sound pair came from its sound-range chunks; a stubbed pair agreed on 745 of 745.
-    _Source: [the AVI on the stream's unheld run ends](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-the-avi-on-the-streams-unheld-run-ends-beside-the-stream-and-the-control)._
