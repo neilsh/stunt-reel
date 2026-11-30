@@ -1171,12 +1171,9 @@ fn frame_without_actors_still_has_a_camera() {
     assert_eq!(summarize(&bytes).unwrap().meshes, 0);
 }
 
-/// A screen line on a decal lies in the decal's plane, so the exporter lifts its endpoints
-/// with the decal's filled triangle: both stay in front of the base facet (`[I5]`, #1323).
-#[test]
-fn a_line_on_a_decal_is_lifted_with_it() {
-    let identity = Mat4::IDENTITY.to_cols_array();
-    let vertex = |position: [f32; 3], flags: u8| SodVertex {
+/// A vertex for the decal-line fixtures: `flags` picks decal or line.
+fn flagged_vertex(position: [f32; 3], flags: u8) -> SodVertex {
+    SodVertex {
         position,
         normal: [0.0, 0.0, 1.0],
         palette_index: 40,
@@ -1184,65 +1181,133 @@ fn a_line_on_a_decal_is_lifted_with_it() {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
-    };
-    // A facet in z = 0 facing +z (vertices 0 to 2), a decal triangle on it (3 to 5), and a
-    // line from vertex 6 to vertex 7 on the decal (its third corner is 8).
-    let mut ir = SodModelIr::new("LINE_ON_DECAL");
-    ir.vertices = vec![
-        vertex([0.0, 0.0, 0.0], 0),
-        vertex([0.0, 1.0, 0.0], 0),
-        vertex([1.0, 0.0, 0.0], 0),
-        vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
-        vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
-        vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
-        vertex([0.2, 0.2, 0.0], VERTEX_FLAG_LINE),
-        vertex([0.7, 0.2, 0.0], VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_END),
-        vertex([0.2, 0.3, 0.0], VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE),
-    ];
-    ir.indices = vec![0, 1, 2, 3, 4, 5, 6, 7, 8];
-    ir.allocate_node(
-        "BASE",
-        None,
-        identity,
-        VisibilityCondition::Always,
-        NodeKind::Mesh {
-            vertex_offset: 0,
-            vertex_count: 3,
-            index_offset: 0,
-            index_count: 3,
-            is_decal: false,
-        },
-    );
-    ir.allocate_node(
-        "DECAL",
-        None,
-        identity,
-        VisibilityCondition::Always,
-        NodeKind::Mesh {
-            vertex_offset: 3,
-            vertex_count: 6,
-            index_offset: 3,
-            index_count: 6,
-            is_decal: true,
-        },
-    );
+    }
+}
 
-    let glb = parse_glb(&export_shape(&ir).expect("export"));
-    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
-    let z = |i: usize| positions[i * 3 + 2];
-    for i in 3..=5 {
-        assert!(
-            (z(i) - EPSILON_DISPLACEMENT).abs() < 1e-6,
-            "decal vertex {i}"
+/// A model of `vertices` indexed in order, one mesh node per `(first, count, is_decal)` run.
+fn meshes_ir(vertices: Vec<SodVertex>, meshes: &[(u32, u32, bool)]) -> SodModelIr {
+    let mut ir = SodModelIr::new("DECAL_LINES");
+    ir.indices = (0..u32::try_from(vertices.len()).unwrap()).collect();
+    ir.vertices = vertices;
+    for (k, &(first, count, is_decal)) in meshes.iter().enumerate() {
+        ir.allocate_node(
+            format!("MESH{k}"),
+            None,
+            Mat4::IDENTITY.to_cols_array(),
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: first,
+                vertex_count: count,
+                index_offset: first,
+                index_count: count,
+                is_decal,
+            },
         );
     }
-    for i in [6, 7] {
+    ir
+}
+
+/// The three vertices of a line quad from `a` to `b` (third corner `side`).
+fn line_quad(a: [f32; 3], b: [f32; 3], side: [f32; 3]) -> [SodVertex; 3] {
+    [
+        flagged_vertex(a, VERTEX_FLAG_LINE),
+        flagged_vertex(b, VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_END),
+        flagged_vertex(side, VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE),
+    ]
+}
+
+/// Exported positions of `ir`'s vertices.
+fn exported_positions(ir: &SodModelIr) -> Vec<[f32; 3]> {
+    let glb = parse_glb(&export_shape(ir).expect("export"));
+    glb.floats(glb.primitive_accessor(0, "POSITION"))
+        .as_chunks::<3>()
+        .0
+        .to_vec()
+}
+
+/// Asserts each of `indices` exported at `expected` of its decoded position.
+fn assert_lifted(
+    positions: &[[f32; 3]],
+    indices: &[usize],
+    expected: impl Fn([f32; 3]) -> [f32; 3],
+    vertices: &[SodVertex],
+    what: &str,
+) {
+    for &i in indices {
+        let (Some(&got), Some(v)) = (positions.get(i), vertices.get(i)) else {
+            panic!("{what} {i} is not exported");
+        };
+        let want = expected(v.position);
         assert!(
-            (z(i) - EPSILON_DISPLACEMENT).abs() < 1e-6,
-            "line endpoint {i} sits with its decal: z = {}",
-            z(i)
+            got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-6),
+            "{what} {i}: {got:?}, want {want:?}"
         );
     }
+}
+
+/// A screen line on a decal triangle is lifted along that triangle's front, as far as the
+/// triangle: both stay in front of the base facet (`[I5]`, #1323).
+#[test]
+fn a_line_on_a_decal_is_lifted_with_it() {
+    // A facet in z = 0 facing +z (vertices 0 to 2), a decal triangle on it (3 to 5), and a
+    // line from vertex 6 to vertex 7 on the decal.
+    let mut vertices = vec![
+        flagged_vertex([0.0, 0.0, 0.0], 0),
+        flagged_vertex([0.0, 1.0, 0.0], 0),
+        flagged_vertex([1.0, 0.0, 0.0], 0),
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+    ];
+    vertices.extend(line_quad([0.2, 0.2, 0.0], [0.7, 0.2, 0.0], [0.2, 0.3, 0.0]));
+    let ir = meshes_ir(vertices.clone(), &[(0, 3, false), (3, 6, true)]);
+    let up = |p: [f32; 3]| [p[0], p[1], p[2] + EPSILON_DISPLACEMENT];
+    let positions = exported_positions(&ir);
+    assert_lifted(&positions, &[3, 4, 5], up, &vertices, "decal vertex");
+    assert_lifted(&positions, &[6, 7], up, &vertices, "line endpoint");
+}
+
+/// One decal slice can hold decals in two planes (a run of decal polygons of one
+/// visibility); a line on the second is lifted along that decal's front, not the first's.
+#[test]
+fn a_line_is_lifted_along_the_decal_whose_plane_holds_it() {
+    // Decal A in z = 0 facing +z (0 to 2), decal B in x = 0 facing +x (3 to 5), and a line
+    // on B (6 to 8), all in one decal slice.
+    let mut vertices = vec![
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.0, 0.1, 0.1], DECAL_FLAG_BIT),
+        flagged_vertex([0.0, 0.1, 0.9], DECAL_FLAG_BIT),
+        flagged_vertex([0.0, 0.9, 0.1], DECAL_FLAG_BIT),
+    ];
+    vertices.extend(line_quad([0.0, 0.2, 0.2], [0.0, 0.2, 0.7], [0.0, 0.3, 0.2]));
+    let ir = meshes_ir(vertices.clone(), &[(0, 9, true)]);
+    let out = |p: [f32; 3]| [p[0] + EPSILON_DISPLACEMENT, p[1], p[2]];
+    let positions = exported_positions(&ir);
+    assert_lifted(&positions, &[3, 4, 5], out, &vertices, "decal B vertex");
+    assert_lifted(&positions, &[6, 7], out, &vertices, "line endpoint");
+}
+
+/// A line decal whose visibility differs from its decal's lands in a slice of its own,
+/// with no filled triangle; it is lifted along the front of the decal in the earlier slice.
+#[test]
+fn a_line_alone_in_its_slice_is_lifted_with_its_decal() {
+    let mut vertices = vec![
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+    ];
+    vertices.extend(line_quad([0.2, 0.2, 0.0], [0.7, 0.2, 0.0], [0.2, 0.3, 0.0]));
+    let ir = meshes_ir(vertices.clone(), &[(0, 3, true), (3, 3, true)]);
+    let up = |p: [f32; 3]| [p[0], p[1], p[2] + EPSILON_DISPLACEMENT];
+    assert_lifted(
+        &exported_positions(&ir),
+        &[3, 4],
+        up,
+        &vertices,
+        "line endpoint",
+    );
 }
 
 /// A `ZLINETO` line (raw points 0 to 1) and a triangle (points 0, 1, 2) at scale 1.0.
