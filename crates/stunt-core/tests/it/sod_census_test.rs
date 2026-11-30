@@ -1,5 +1,5 @@
-//! Census decode: opcodes outside the execution table are stepped over by their
-//! `CENSUS_SKIPS` width and recorded on the shape's decode record, while strict and lenient
+//! Census decode: opcodes the VM does not handle are stepped over by their
+//! `OP_SPECS` width and recorded on the shape's decode record, while strict and lenient
 //! decodes still stop on them.
 //!
 //! The masked stream is synthesized inline rather than committed under `tests/fixtures/`:

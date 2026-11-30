@@ -11,12 +11,14 @@ use crate::contracts::shape::{
     VERTEX_FLAG_LINE_SIDE, VisibilityCondition,
 };
 use crate::sod::DECAL_FLAG_BIT;
-use crate::sod::vm::compute_polygon_normal;
+use crate::sod::bank::AngleBank;
+use crate::sod::light::ShadeLight;
+use crate::sod::vm::{Policy, compute_polygon_normal, run_vm};
 use crate::sod::{
-    CENSUS_SKIPS, DecodeMode, OP_ADDV, OP_BLOCK, OP_CLRV, OP_COLOR, OP_DOT, OP_GETV, OP_ID,
-    OP_INTV, OP_IPG, OP_LINECOL, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_POLYZ, OP_PUTV, OP_RETURN,
-    OP_SHLV, OP_SHRV, OP_SORT, OP_SPHERE, OP_SUBV, OP_TAP, OP_VECTORS, OP_ZLINETO, SodError,
-    SodStop, SodStopReason, decode_sod, faces_view,
+    DecodeMode, OP_ADDV, OP_BLOCK, OP_CLRV, OP_COLOR, OP_DOT, OP_GETV, OP_ID, OP_INTV, OP_IPG,
+    OP_LINECOL, OP_MOVETO, OP_NEGV, OP_PERFDISK, OP_POLYZ, OP_PUTV, OP_RETURN, OP_SHLV, OP_SHRV,
+    OP_SORT, OP_SPECS, OP_SPHERE, OP_SUBV, OP_TAP, OP_VECTORS, OP_ZLINETO, Operands, SodError,
+    SodStop, SodStopReason, decode_sod, faces_view, op_spec,
 };
 
 /// Decodes `data` strictly with no anchor table.
@@ -762,28 +764,99 @@ fn test_zero_length_line_emits_nothing_and_dot_emits_octahedron() {
 }
 
 #[test]
-fn test_census_skip_table_never_shadows_a_real_handler() {
-    // Implementing an opcode means deleting its CENSUS_SKIPS entry: a strict decode must
-    // still reject every opcode the table lists.
-    for skip in CENSUS_SKIPS {
+fn test_op_specs_list_each_opcode_once_and_handled_exactly_where_dispatch_is() {
+    let opcodes: Vec<u16> = OP_SPECS.iter().map(|spec| spec.opcode).collect();
+    assert!(
+        opcodes.is_sorted_by(|a, b| a < b),
+        "OP_SPECS is in strictly ascending opcode order, so each opcode appears once"
+    );
+    let mut mnemonics: Vec<&str> = OP_SPECS.iter().map(|spec| spec.mnemonic).collect();
+    mnemonics.sort_unstable();
+    mnemonics.dedup();
+    assert_eq!(mnemonics.len(), OP_SPECS.len(), "mnemonics are unique");
+    // Dispatch pins the handled entries below; nothing pins the unhandled ones, so the total
+    // does. Implementing an opcode keeps it.
+    assert_eq!(
+        OP_SPECS.len(),
+        75,
+        "an entry was added or removed; update this count with it"
+    );
+    for spec in OP_SPECS.iter().filter(|spec| !spec.handled) {
         assert_eq!(
-            skip.opcode % 9,
+            spec.opcode % 9,
             0,
             "{} is not a dispatched opcode",
-            skip.mnemonic
+            spec.mnemonic
         );
+        assert_ne!(
+            spec.operands,
+            Operands::Handler,
+            "OP_{} has no handler to read it",
+            spec.mnemonic
+        );
+    }
+    // `dispatch` handles an opcode exactly when a strict decode does not reject it as
+    // unknown; every such opcode needs a handled entry, and no other opcode has one.
+    for opcode in 0..=0x0FFFu16 {
         let mut bytes = make_sod_header(0, 0, 0, 0);
-        bytes.extend_from_slice(&skip.opcode.to_le_bytes());
+        bytes.extend_from_slice(&opcode.to_le_bytes());
         bytes.extend_from_slice(&[0u8; 16]);
         bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+        let dispatched = decode(&bytes, "COVERAGE").map(|_| ())
+            != Err(SodError::InvalidOpcode { opcode, offset: 10 });
         assert_eq!(
-            decode(&bytes, "SHADOW").map(|_| ()),
-            Err(SodError::InvalidOpcode {
-                opcode: skip.opcode,
-                offset: 10,
-            }),
-            "OP_{} has a handler; delete its CENSUS_SKIPS entry",
-            skip.mnemonic
+            op_spec(opcode).is_some_and(|spec| spec.handled),
+            dispatched,
+            "0x{opcode:04X}: dispatch {} it, OP_SPECS disagrees",
+            if dispatched { "handles" } else { "rejects" },
+        );
+    }
+}
+
+#[test]
+fn test_op_specs_widths_are_what_the_walk_consumes() {
+    // Each fixed-width opcode, run (or, unhandled, stepped over by a census walk) before a
+    // RETURN: it consumes exactly its table width, and the RETURN follows it.
+    for spec in OP_SPECS {
+        let (operands, consumed) = match spec.operands {
+            Operands::Words(n) => (vec![0u16; usize::from(n)], usize::from(n)),
+            Operands::Counted { fixed, count_word } => {
+                let mut words = vec![0u16; usize::from(fixed)];
+                words[usize::from(count_word)] = 2;
+                words.extend([0, 0]);
+                let consumed = words.len();
+                (words, consumed)
+            }
+            Operands::Handler => continue,
+        };
+        let mut bytes = make_sod_header(0, 0, 0, 0);
+        bytes.extend_from_slice(&spec.opcode.to_le_bytes());
+        for word in &operands {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+        let mut steps = Vec::new();
+        run_vm(
+            &bytes,
+            Policy::Census,
+            None,
+            ShadeLight::WORLD_0X2D,
+            AngleBank::REST,
+            Some(&mut steps),
+        )
+        .unwrap_or_else(|e| panic!("OP_{}: {e}", spec.mnemonic));
+        let walked: Vec<(usize, u16, usize)> = steps
+            .iter()
+            .map(|step| (step.offset, step.opcode, step.operands.len()))
+            .collect();
+        assert_eq!(
+            walked,
+            [
+                (10, spec.opcode, consumed),
+                (12 + 2 * consumed, OP_RETURN, 0)
+            ],
+            "OP_{} consumes a width other than its OP_SPECS entry",
+            spec.mnemonic
         );
     }
 }
@@ -1499,12 +1572,12 @@ fn test_census_decode_keeps_no_sprites() {
     use crate::sod::OP_ANIMATE;
     let mut bytes = make_sod_header(100, 0, 0, 0);
     push_words(&mut bytes, &[OP_ANIMATE, 0, 1, 0x16, 1, 0x1F01, OP_RETURN]);
-    let run = crate::sod::vm::run_vm(
+    let run = run_vm(
         &bytes,
-        crate::sod::vm::Policy::Census,
+        Policy::Census,
         None,
-        crate::sod::ShadeLight::default(),
-        crate::sod::AngleBank::REST,
+        ShadeLight::default(),
+        AngleBank::REST,
         None,
     )
     .expect("census run");
@@ -1607,7 +1680,7 @@ fn test_perfdisk_without_a_plane_or_radius_draws_nothing() {
 }
 
 /// Decodes `data` strictly under the world light with its parts posed by `bank`.
-fn decode_posed(data: &[u8], bank: crate::sod::AngleBank) -> SodModelIr {
+fn decode_posed(data: &[u8], bank: AngleBank) -> SodModelIr {
     use crate::sod::{ShadeLight, decode_sod_posed};
     decode_sod_posed(
         data,
@@ -1625,10 +1698,10 @@ fn decode_posed(data: &[u8], bank: crate::sod::AngleBank) -> SodModelIr {
     clippy::arithmetic_side_effects,
     reason = "test operands lie in 0x10..=0x1A"
 )]
-fn bank_with(operand: u16, word: u16) -> crate::sod::AngleBank {
+fn bank_with(operand: u16, word: u16) -> AngleBank {
     let mut words = [0u16; 6];
     words[usize::from((operand - 0x10) / 2)] = word;
-    crate::sod::AngleBank::new(words)
+    AngleBank::new(words)
 }
 
 /// `VECTORS` of `points` into registers from `first`, then `POLYZ` over the three of them.
@@ -1744,7 +1817,7 @@ fn test_nested_rotations_post_multiply() {
     let mut words = [0u16; 6];
     words[2] = 0x4000; // operand 0x14
     words[4] = 0x4000; // operand 0x18
-    let ir = decode_posed(&bytes, crate::sod::AngleBank::new(words));
+    let ir = decode_posed(&bytes, AngleBank::new(words));
     // Rx takes raw (0,100,0) to (0,0,100), which Rz leaves; the reverse order would give
     // raw (-100,0,0).
     assert!(positions_mm(&ir).contains(&[0, 0, 100_000]));
