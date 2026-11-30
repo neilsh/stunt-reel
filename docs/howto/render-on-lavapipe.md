@@ -107,4 +107,13 @@ MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 -u root -- bash /mnt/<drive>/<path-to>/sc
 ```
 
 A `bash -c '...'` string breaks instead: Git Bash converts path-like text inside it (and expands `$PATH` when it is double-quoted) before WSL sees it.
+To render a branch that is not on origin, fetch it from the Windows primary checkout, which `origin` of the WSL clone names when it was cloned from `/mnt/<drive>/<path-to>/stunt-reel`, and check it out detached:
+
+```bash
+cd ~/stunt-reel && git fetch origin <branch> && git switch --detach FETCH_HEAD
+```
+
+A linked worktree's branch is visible there, since refs are shared; the worktree's own path is not a fetch source, because its `.git` file holds a Windows path that WSL cannot follow.
+A `git bundle` of the branch made on Windows failed to unbundle there with "lacks prerequisite commits", since the WSL clone lacked the branch's base.
+On 2026-11-30 one `mise run parity` under WSL at its default job count failed on several films and passed at `--jobs 2`; the cause was not investigated.
 `wsl --unregister Ubuntu-24.04` removes the distro and everything in it.

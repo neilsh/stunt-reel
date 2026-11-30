@@ -61,11 +61,13 @@ For example:
 
 An item's current state is its newest line, read alongside `mise run queue`.
 
-## Restart instead of compacting
+## Restart at a break
 
-Check the context size after each append: the harness's context indicator or `/context` where there is one, else an estimate from the turn count.
-Once it passes about 100k tokens, stop dispatching, update the Run header and Next action, and hand off; never compact.
-A harness compaction means that point passed unnoticed: hand off at the next append.
+Check the context size after each append: the harness's context readout where there is one, else the turn count (measured 2026-11-30: a 57k base and about 0.6k per turn).
+Once it passes about 120k tokens, stop dispatching at the next natural break between items, update the Run header and Next action, and hand off; at 200k hand off without waiting for a break.
+A restart costs about a 57k cache write plus about 5 rebuild turns, so it pays after 10–25 turns at high context (coordinator 8 ran 112 of 173 turns above 100k).
+A harness auto-compaction is acceptable.
+After Shutdown, an owner follow-up (grill, retro, merge) starts a new thread that reads `run-state.md`, not the coordinator thread.
 In a cloud session a successor's new container cannot see the predecessor's worktrees, subagents or unpushed commits, so wait until no worker is in flight, or until every in-flight item has a pushed branch (a rule 5 item only after its review and push), before handing off.
 Release any other item (`Released claim: <why>.`, swap `status:in-progress` back to its prior state (`status:ready-for-agent` or `status:needs-plan`)) and list it under **Needs you**; an item left `status:in-progress` with no remote branch is a dropped claim ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions)).
 A successor rebuilds current state from the log: for each item, read its newest line, then check it against `mise run queue` and, for a PR, one `mise run merge-bar -- <n> --issue <N>` run before acting.

@@ -9,7 +9,7 @@ A misregistration shows as paired magenta and green fringes in the overlay: a wh
 The categories are `research/parity/error-categories.toml`.
 
 ```
-- [ ] 1. Render the film on lavapipe (`mise run parity -- --software-only`, [`render-on-lavapipe.md`](../../../docs/howto/render-on-lavapipe.md)); a GPU render is not the baseline's class
+- [ ] 1. Render the film on lavapipe (`mise run parity -- --films <film> --software-only`, or `mise run batch-parity -- --only <film>` for a batch film run from WSL, since batch-parity has no software-only flag; [`render-on-lavapipe.md`](../../../docs/howto/render-on-lavapipe.md)); a GPU render is not the baseline's class, and `errors-make` and `errors-score` read this render, failing with "has no render.json" when it is missing
 - [ ] 2. mise run parity-bench -- errors-make --film <film>   (12 sheets, brief.md and brief-2.md)
 - [ ] 3. Dispatch two `light`-model subagents at once (`Haiku` on Claude Code, `Gemini 4 Hydrogen` on Antigravity), one per brief; each one's whole prompt: "Read build/parity/bench/<film>/errors/<brief>: it is your whole instruction"
 - [ ] 4. mise run parity-bench -- errors-disputes --film <film>
