@@ -143,10 +143,10 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
   _Source: [the slot reads and the HUD clock come from different readings](../../work/2026-11/distill-film-load/journal.md#2026-11-24-the-slot-reads-and-the-hud-clock-come-from-different-readings)._
 * **The gap varies per frame (`[Bounded Observation]`, DOSBox-X's debugger, unpatched build, the own and #348's padded `CTRY.ALL`, sound stubbed, one run each, 2026-11-24).**
   The HUD's tick less the film step's was 2, 3 or 4 on every drawn frame of the own run (396) and on 414 of the padded run's 418 (1 to 5 across it).
-  The camera's 24-byte record at `0x1251` (eye and angles) was equal in both runs at all 195 film-step ticks both drew, about half of each run's frames.
+  The camera's 24-byte record at `0x1251` (eye and angles) was equal in both runs at all 195 film-step ticks both drew.
   These frames are DOSBox-X's, drawn 2 to 5 ticks apart, and do not pair with the captures' pages ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 2 has the captures' HUD 0 to 3 ticks behind the live tick).
   _Source: [the gap varies per frame, and the camera's record carried no state](../../work/2026-11/distill-film-load/journal.md#2026-11-24-the-gap-varies-per-frame-and-the-cameras-record-carried-no-state)._
-* **Score curves first fit 12 of the 23 viewpoint pages a tick apart (`[Bounded Observation]`, fresh unpatched captures of the own and the padded archive, sound stubbed, one each, 2026-11-24).**
+* **Score curves first fit 12 of the 23 viewpoint pages a tick apart (`[Bounded Observation]`, fresh unpatched captures of the own and the padded archive, sound stubbed, one each, which reproduce #348's 111 ticks and 52 differing pages, 2026-11-24).**
   Scored against one render of the own archive relabelled to offsets -3 to +2, 28 of the 29 other differing pages fit shift 0, and 12 viewpoint pages fit one tick on peaked curves (padded later on 7, earlier on 5); 3 (1145, 1189, 1212) fit one tick on near-flat curves, where a level offset from the archive conflict the scoring waived can pass for a shift; 6 were undecided and 2 unscored.
   The fits are relative; the slot words below date each page, and agree with every shift the fit decided.
   _Source: [score curves first fit 12 of 23 viewpoint pages a tick apart](../../work/2026-11/distill-film-load/journal.md#2026-11-24-score-curves-first-fit-12-of-23-viewpoint-pages-a-tick-apart)._
