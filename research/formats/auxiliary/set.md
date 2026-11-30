@@ -1,5 +1,5 @@
 ---
-summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); `TYPESET.EXE` operators and printed prop fields; 129 sets close."
+summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); printed prop fields; 129 sets close."
 sidebar_label: ".SET scenery & world layout"
 ---
 # Specification: .SET Scenery & World Layout Format
@@ -217,7 +217,7 @@ The hidden and locked bits this section used to place at bits 2 and 3 are set in
 
 ### 3.5 File Layout: the Event Table at `0x54`
 
-The event table follows the 84-byte header: `0x54 + 67 × num_events` bytes of events, then 64 bytes per prop.
+The event table follows the 84-byte header: `67 × num_events` bytes of events from `0x54`, so the props start at `0x54 + 67 × num_events`, 64 bytes each.
 The size law, its closure on all 129 sets, the byte-flip evidence for each event field and the `change` operand scales are in [`set-events.md`](set-events.md#1-file-layout-the-event-table-at-0x54).
 
 ### 3.6 Event Operators
@@ -250,9 +250,9 @@ $$Z_{\text{world}} = \frac{Z_{\text{editor}} - 100000}{10.0} \quad (\text{meters
 | :--- | :--- | :--- | :--- |
 | `[BK-SET-01]` | Vehicle Tuning Bytes (`reserved_settings`) | Precise aerodynamic scalar mappings governing flight control sensitivity and elevator response in Set Designer. | `[Unknown]` |
 | `[BK-SET-02]` | Unknown Prop Bytes | Narrowed: `TYPESET` flips on four props named the bytes it prints as the anims and as Acceleration or Distance Anim, the method word's high byte, and Locked; Placed was flipped on one prop (§ 3.1). Still unknown, and printing nothing when flipped: `+0x18`–`+0x19`, `+0x35`–`+0x3D`, bit 0 of `+0x02`, and bits 1, 3 and 4 of `+0x03`. Naming them needs the game's own reads, in `STUNT.EXE` or `PLAYONE.EXE`, not the printer. | `[Bounded Observation]` |
-| `[BK-SET-03]` | `change` Operand Scales | The 16-bit `change` operand is BAM for angles and ×50 for anim properties (§ 3.5); only `zoom` is pinned among the scalar properties, and `speed`'s 1364 for `0x4000` matches the prop record's 12.01 per printed unit (§ 3.1), while `zoom`'s 2.5 differs from the record's 8192 per unit. | `[Bounded Observation]` |
+| `[BK-SET-03]` | `change` Operand Scales | The 16-bit `change` operand is BAM for angles and ×50 for anim properties ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)); only `zoom` is pinned among the scalar properties, and `speed`'s 1364 for `0x4000` matches the prop record's 12.01 per printed unit (§ 3.1), while `zoom`'s 2.5 differs from the record's 8192 per unit. | `[Bounded Observation]` |
 | `[BK-SET-04]` | Prop Record Field Map | Closed: the leading word is the 0-based prop slot, stored only for occupied slots, and the trailing word copies the next slot's flags, on all 129 sets and 2,032 records; the printed dumps name most other fields, and every byte is named or marked unknown with a count (§ 3.1). The unknown bytes are `[BK-SET-02]`. | `[Supported Inference]` |
-| `[BK-SET-05]` | Event Action-Code Catalogue | Map the handbook's THEN actions (*handbook* pp.92–95) onto `action_type` values. Progress: `num_events` at `0x53` enumerates a set's rules, § 3.6 fixes codes `0`–`16`, and the record is 67 bytes; open is whether every handbook action has exactly one code. | `[Hypothesis]` |
+| `[BK-SET-05]` | Event Action-Code Catalogue | Map the handbook's THEN actions (*handbook* pp.92–95) onto `action_type` values. Progress: `num_events` at `0x53` enumerates a set's rules, [`set-events.md` § 3](set-events.md#3-encoding) fixes codes `0`–`16`, and the record is 67 bytes; open is whether every handbook action has exactly one code. | `[Hypothesis]` |
 
 ---
 
@@ -285,4 +285,4 @@ The technical specifications for the `.SET` format are synthesized from the foll
 The backlog in § 4 is this note's open work, in its order there; `[BK-SET-04]` is closed.
 `[BK-SET-02]`'s remaining bytes print nothing under `TYPESET`, so naming them needs the game's own reads of the prop record.
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
-§ 3.5's sign flip for anim properties was measured on `yaw anim`; the prop records print roll and pitch anims unnegated (§ 3.1), so whether a `change roll anim` or `change pitch anim` operand prints negated is open.
+The anim sign flip's open question is in [`set-events.md` § Open questions](set-events.md#open-questions).

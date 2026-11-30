@@ -57,7 +57,7 @@ The editor renders each rule through printf-like templates, so the specifier typ
 
 **The `change` property list** (`0x19772` onward) gives the `\\2v` domain: shape, WE position, altitude, SN position, roll, pitch, roll anim, pitch anim, yaw anim, heading pitch, heading yaw, heading pitch anim, heading yaw anim, speed, acceleration, zoom, watch obj, method, method obj, visibility, collideability, autozoom.
 
-This is the authoritative operator list for [`set.md` § 3.6](../formats/auxiliary/set.md).
+This is the authoritative operator list for [`set-events.md` § 2](../formats/auxiliary/set-events.md#2-event-operators).
 It matches the handbook's wording and adds the operand widths.
 
 ## 4. What this buys the event-table work

@@ -70,7 +70,6 @@ So the operand is a signed 16-bit whose unit belongs to the property, not to the
 An 11-byte clause header plus eight 7-byte slots is 67 bytes, the record size, and the last slot ends where the prop table starts.
 The second AND qualifier's type printed no change when flipped, so `and_2_type` is inferred from the record's spacing rather than observed. `[Supported Inference]`
 
-Reading the record as a 55-byte base plus 67 per further event, or as 12-byte blocks, or as a table after the props, is withdrawn: the prop-count arithmetic fits those splits equally, and only the flips distinguish them.
 
 ## 2. Event Operators
 
@@ -86,7 +85,6 @@ It renders each rule through printf templates, which makes each operand's width 
 
 **The `change` property set (`\\2v`)** — shape, WE position, altitude, SN position, roll, pitch, yaw, roll anim, pitch anim, yaw anim, heading pitch, heading yaw, heading pitch anim, heading yaw anim, speed, acceleration, zoom, watch obj, method, method obj, visibility, collideability, auto zoom, distance.
 
-The four `EVT_*` codes this section previously listed are withdrawn: no source in the corpus reproduces them, and the templates above are the vocabulary the binary actually uses.
 
 ## 3. Encoding
 
@@ -103,3 +101,13 @@ Values `17` and above print the `change` property names (shape, WE position, alt
 
 The handbook enumerates the authoring actions this table encodes: `CutTo`, `Change` (with roughly twenty sub-parameters — shape, position, altitude, roll/pitch/yaw, speed, acceleration, zoom, watch target, visibility, collideability, autozoom), `Explode`, `Kill`, `Fade`, `Finish`, `Set Flag`, `Set Time`, `Start Rec`, `Stop Rec`, `Start Sound`, `Wait` and `Award $` (*handbook* pp.92–95), behind the triggers `Collision`, `Crash`, `Time` (maximum 655 seconds), `Weapon Count` and the `Never` placeholder (pp.89–90).
 A `change` action carries its property in `secondary_operand` and its new value in the 16-bit `operand` (§ 1), so the record carries the sub-parameter directly.
+
+## Ruled out
+
+- *The record as a 55-byte base plus 67 per further event, as 12-byte blocks, or as a table after the props*: the prop-count arithmetic fits those splits equally, and only the flips distinguish them.
+- *The four `EVT_*` codes an earlier version of this section listed*: no source in the corpus reproduces them, and the templates in § 2 are the vocabulary the binary actually uses.
+
+## Open questions
+
+- The sign flip for anim properties in § 1 was measured on `yaw anim`; the prop records print roll and pitch anims unnegated ([`set.md` § 3.1](set.md#31-prop-record-table-exact-64-byte-stride-0x40)), so whether a `change roll anim` or `change pitch anim` operand prints negated is open.
+- `[BK-SET-03]`, the `change` operand scales of the scalar properties, and `[BK-SET-05]`, the handbook-action to `action_type` catalogue, are tracked in the backlog of [`set.md` § 4](set.md#4-open-questions--analysis-backlog).
