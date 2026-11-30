@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
+
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 SCRIPTS_DIR = ROOT / "python" / "scripts"
@@ -590,7 +592,7 @@ def test_changed_paths_lists_committed_staged_unstaged_and_untracked(tmp_path: P
     _git(repo, "add", "staged.py")
     (repo / "base.md").write_text("edited", encoding="utf-8")
 
-    assert sorted(gate.changed_paths(repo)) == [
+    assert sorted(changed_paths(repo)) == [
         "base.md",
         "committed.md",
         "staged.py",
@@ -602,7 +604,7 @@ def test_changed_paths_lists_only_an_untracked_file(tmp_path: Path) -> None:
     repo = _feature_repo(tmp_path)
     _write(repo, "new.md")
 
-    assert gate.changed_paths(repo) == ["new.md"]
+    assert changed_paths(repo) == ["new.md"]
 
 
 def test_changed_paths_lists_both_sides_of_a_rename(tmp_path: Path) -> None:
@@ -610,7 +612,7 @@ def test_changed_paths_lists_both_sides_of_a_rename(tmp_path: Path) -> None:
     _git(repo, "mv", "base.md", "base.py")
     _git(repo, "commit", "-qm", "rename")
 
-    assert sorted(gate.changed_paths(repo)) == ["base.md", "base.py"]
+    assert sorted(changed_paths(repo)) == ["base.md", "base.py"]
 
 
 def test_changed_paths_keeps_a_non_ascii_name(tmp_path: Path) -> None:
@@ -619,14 +621,14 @@ def test_changed_paths_keeps_a_non_ascii_name(tmp_path: Path) -> None:
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "umlaut")
 
-    assert gate.changed_paths(repo) == ["notes/ä.md"]
+    assert changed_paths(repo) == ["notes/ä.md"]
 
 
 def test_changed_paths_without_main_raises(tmp_path: Path) -> None:
     repo = _feature_repo(tmp_path, trunk="trunk")
 
-    with pytest.raises(gate.ChangedPathsError):
-        gate.changed_paths(repo)
+    with pytest.raises(ChangedPathsError):
+        changed_paths(repo)
 
 
 def _stale_main_clone(tmp_path: Path) -> Path:
@@ -649,22 +651,22 @@ def _stale_main_clone(tmp_path: Path) -> Path:
 def test_changed_paths_counts_from_origin_main_past_a_stale_local_main(tmp_path: Path) -> None:
     clone = _stale_main_clone(tmp_path)
 
-    assert gate.default_base(clone) == "origin/main"
-    assert gate.changed_paths(clone) == ["ours.md"]
+    assert default_base(clone) == "origin/main"
+    assert changed_paths(clone) == ["ours.md"]
 
 
 def test_an_explicit_base_overrides_origin_main(tmp_path: Path) -> None:
     clone = _stale_main_clone(tmp_path)
 
-    assert gate.changed_paths(clone, "main") == ["landed.md", "ours.md"]
+    assert changed_paths(clone, "main") == ["landed.md", "ours.md"]
 
 
 def test_without_origin_main_the_base_falls_back_to_main(tmp_path: Path) -> None:
     repo = _feature_repo(tmp_path)
     _write(repo, "ours.md")
 
-    assert gate.default_base(repo) == "main"
-    assert gate.changed_paths(repo) == ["ours.md"]
+    assert default_base(repo) == "main"
+    assert changed_paths(repo) == ["ours.md"]
 
 
 def _run_main(
@@ -692,8 +694,8 @@ def _run_main(
     monkeypatch.setattr(gate, "_mise", lambda: "mise")
     monkeypatch.setattr(gate, "_check_uv", lambda: None)
     monkeypatch.setattr(gate, "_step", step)
-    monkeypatch.setattr(gate, "changed_paths", changed)
-    monkeypatch.setattr(gate, "default_base", lambda _repo: "origin/main")
+    monkeypatch.setattr(gate._changed(), "changed_paths", changed)
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _repo: "origin/main")
     assert gate.main(["all", *args]) == 0
     return ran, (tmp_path / "check.log").read_text(encoding="utf-8")
 
@@ -714,7 +716,7 @@ def test_a_documentation_change_runs_only_the_docs_half(
 def test_unknown_changed_paths_run_the_full_gate(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    ran, _ = _run_main(monkeypatch, tmp_path, gate.ChangedPathsError("no main"))
+    ran, _ = _run_main(monkeypatch, tmp_path, gate._changed().ChangedPathsError("no main"))
 
     out = capsys.readouterr().out
     assert sorted(ran) == sorted(gate._plan("all"))
@@ -766,8 +768,8 @@ def _run_scope(
         return paths
 
     monkeypatch.setattr(gate, "_step", step)
-    monkeypatch.setattr(gate, "changed_paths", changed)
-    monkeypatch.setattr(gate, "default_base", lambda _repo: "origin/main")
+    monkeypatch.setattr(gate._changed(), "changed_paths", changed)
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _repo: "origin/main")
     monkeypatch.setattr(gate, "msrv_differs", lambda: msrv_differs)
     return gate.main(["scope", *args])
 
@@ -791,7 +793,7 @@ def test_scope_reports_a_differing_msrv(
 def test_scope_is_false_when_git_cannot_say(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert _run_scope(monkeypatch, gate.ChangedPathsError("no main")) == 0
+    assert _run_scope(monkeypatch, gate._changed().ChangedPathsError("no main")) == 0
 
     captured = capsys.readouterr()
     assert captured.out == "docs_only=false\nmsrv_differs=false\n"
@@ -826,8 +828,8 @@ def test_scope_counts_both_sides_of_a_rename(tmp_path: Path) -> None:
     _git(repo, "mv", "a.py", "a.md")
     _git(repo, "commit", "-qm", "rename")
 
-    assert sorted(gate.changed_paths(repo)) == ["a.md", "a.py"]
-    assert gate.docs_only(gate.changed_paths(repo)) is False
+    assert sorted(changed_paths(repo)) == ["a.md", "a.py"]
+    assert gate.docs_only(changed_paths(repo)) is False
 
 
 def test_changed_paths_ignores_git_variables_naming_another_checkout(
@@ -840,7 +842,7 @@ def test_changed_paths_ignores_git_variables_naming_another_checkout(
     monkeypatch.setenv("GIT_DIR", str(other / ".git"))
     monkeypatch.setenv("GIT_WORK_TREE", str(other))
 
-    assert gate.changed_paths(repo) == ["ours.rs"]
+    assert changed_paths(repo) == ["ours.rs"]
 
 
 def test_changed_paths_ignores_a_common_dir_naming_another_checkout(
@@ -852,4 +854,4 @@ def test_changed_paths_ignores_a_common_dir_naming_another_checkout(
     _write(other, "theirs.md")
     monkeypatch.setenv("GIT_COMMON_DIR", str(other / ".git"))
 
-    assert gate.changed_paths(repo) == ["ours.rs"]
+    assert changed_paths(repo) == ["ours.rs"]

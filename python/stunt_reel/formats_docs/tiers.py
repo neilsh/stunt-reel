@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 lazy from pathlib import Path
 
-from formats_docs.catalog import (
+from stunt_reel.formats_docs.catalog import (
     EVIDENTIARY_TIERS,
     TIER_LIKE_REGEX,
     TIER_SCAN_GLOBS,

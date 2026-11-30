@@ -38,6 +38,8 @@ pub(super) struct OffscreenTarget {
     padded_row_bytes: u32,
     plane_padded_row_bytes: u32,
     pub(super) viewport_rows: Option<u32>,
+    /// [`Offscreen::frame`].
+    pub(super) frame: [u32; 4],
     sink: Box<dyn PageSink>,
 }
 
@@ -129,16 +131,18 @@ impl OffscreenTarget {
             padded_row_bytes,
             plane_padded_row_bytes,
             viewport_rows: target.viewport_rows,
+            frame: target.frame(),
             sink,
         }
     }
 
-    /// The rectangle the scene is drawn into, `[x, y, width, height]` in target pixels: the top
-    /// `viewport_rows` rows, or the whole target. The viewport is set to it, and the modern
+    /// The rectangle the scene is drawn into, `[x, y, width, height]` in target pixels: the
+    /// frame, or its top `viewport_rows` rows when set. The viewport is set to it, and the modern
     /// vignette centres on it (`CameraGpuResources::upload_view`).
     pub(super) fn view_rect(&self) -> [f32; 4] {
-        let rows = self.viewport_rows.unwrap_or(self.size.height);
-        [0.0, 0.0, self.size.width as f32, rows as f32]
+        let [x, y, width, height] = self.frame;
+        let rows = self.viewport_rows.map_or(height, |rows| rows.min(height));
+        [x as f32, y as f32, width as f32, rows as f32]
     }
 
     /// Clears both targets, runs the draw inside the pass, copies the page into a readback buffer
@@ -201,10 +205,8 @@ impl OffscreenTarget {
                 multiview_mask: None,
             });
 
-            if self.viewport_rows.is_some() {
-                let [x, y, width, height] = self.view_rect();
-                rpass.set_viewport(x, y, width, height, 0.0, 1.0);
-            }
+            let [x, y, width, height] = self.view_rect();
+            rpass.set_viewport(x, y, width, height, 0.0, 1.0);
             draw(&mut rpass);
         }
 

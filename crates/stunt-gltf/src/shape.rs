@@ -18,7 +18,9 @@
 //! `[I5]`: decal slices own their vertices (a fresh weld map per batch) and lie in their
 //! base's plane. glTF has no depth bias or draw order, so the exporter alone lifts each decal
 //! vertex [`EPSILON_DISPLACEMENT`] along its triangle's front normal (the side that winds
-//! clockwise, opposite the edge cross product).
+//! clockwise, opposite the edge cross product). A decal slice's screen line is lifted along
+//! the front of a decal triangle whose plane holds it, found among all the model's decal
+//! slices, since one slice can hold decals in several planes (#1323).
 
 use serde_json::{Value, json};
 use stunt_core::contracts::{
@@ -244,45 +246,103 @@ fn exported_normals(model: &SodModelIr) -> Vec<[f32; 3]> {
     out
 }
 
-/// Each vertex's exported position: a vertex of a decal slice's filled triangle lifted
-/// [`EPSILON_DISPLACEMENT`] toward the front of the first such triangle that uses it, every
-/// other vertex as decoded (`[I5]`).
+/// Each vertex's exported position, every vertex as decoded except (`[I5]`, #1323):
+/// - a vertex of a decal slice's filled triangle, lifted [`EPSILON_DISPLACEMENT`] toward the
+///   front of the first such triangle that uses it;
+/// - an endpoint of a decal slice's screen line, lifted toward the front of the first decal
+///   triangle in the model whose plane holds both endpoints and whose bounds meet the line's.
+///   A line with no such triangle is not lifted.
 fn lifted_positions(model: &SodModelIr) -> Vec<[f32; 3]> {
     let mut out: Vec<[f32; 3]> = model.vertices.iter().map(|v| v.position).collect();
     let mut done = vec![false; out.len()];
+    let mut decals: Vec<([u32; 3], [f32; 3])> = Vec::new();
+    let mut lines: Vec<u32> = Vec::new();
     for mesh in model.meshes().filter(ShapeMesh::is_decal) {
-        let (triangles, _) = split_lines(mesh.indices, &model.vertices);
+        let (triangles, mesh_lines) = split_lines(mesh.indices, &model.vertices);
         for tri in triangles.as_chunks::<3>().0 {
-            let [Some(a), Some(b), Some(c)] =
-                tri.map(|i| model.vertices.get(i as usize).map(|v| v.position))
-            else {
+            let Some(n) = unit_front(tri, &model.vertices) else {
                 continue;
             };
-            let (u, w) = (sub(b, a), sub(c, a));
-            // Front = -(u x w) = w x u.
-            let n = [
-                w[1] * u[2] - w[2] * u[1],
-                w[2] * u[0] - w[0] * u[2],
-                w[0] * u[1] - w[1] * u[0],
-            ];
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            if len < 1e-12 {
-                continue;
-            }
-            for &i in tri {
-                let i = i as usize;
-                if let (Some(p), Some(seen)) = (out.get_mut(i), done.get_mut(i))
-                    && !*seen
-                {
-                    *seen = true;
-                    for (c, nc) in p.iter_mut().zip(n) {
-                        *c += EPSILON_DISPLACEMENT * nc / len;
-                    }
-                }
-            }
+            lift(&mut out, &mut done, tri, n);
+            decals.push((*tri, n));
+        }
+        lines.extend(mesh_lines);
+    }
+    let position = |i: u32| model.vertices.get(i as usize).map(|v| v.position);
+    for seg in lines.as_chunks::<2>().0 {
+        let [Some(a), Some(b)] = seg.map(position) else {
+            continue;
+        };
+        let (line_lo, line_hi) = bounds(&[a, b]);
+        let front = decals.iter().find_map(|(tri, n)| {
+            let [Some(p), Some(q), Some(r)] = tri.map(position) else {
+                return None;
+            };
+            let on_plane = |v: [f32; 3]| dot(*n, sub(v, p)).abs() <= LINE_PLANE_TOL;
+            let (lo, hi) = bounds(&[p, q, r]);
+            let meets = line_lo.iter().zip(line_hi).zip(lo.iter().zip(hi)).all(
+                |((&l_lo, l_hi), (&t_lo, t_hi))| {
+                    l_hi >= t_lo - LINE_PLANE_TOL && l_lo <= t_hi + LINE_PLANE_TOL
+                },
+            );
+            (on_plane(a) && on_plane(b) && meets).then_some(*n)
+        });
+        if let Some(n) = front {
+            lift(&mut out, &mut done, seg, n);
         }
     }
     out
+}
+
+/// How far, in metres, a line endpoint may sit off a decal triangle's plane and outside its
+/// bounds and still lie on it: the tessellator's decal `plane_tol` (`sod/decal.rs`).
+const LINE_PLANE_TOL: f32 = 1e-4;
+
+/// The per-axis minimum and maximum of `points`.
+fn bounds(points: &[[f32; 3]]) -> ([f32; 3], [f32; 3]) {
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    for p in points {
+        for ((l, h), &c) in lo.iter_mut().zip(hi.iter_mut()).zip(p) {
+            *l = l.min(c);
+            *h = h.max(c);
+        }
+    }
+    (lo, hi)
+}
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// Moves each of `indices`' vertices not yet `done` [`EPSILON_DISPLACEMENT`] along `front`.
+fn lift(out: &mut [[f32; 3]], done: &mut [bool], indices: &[u32], front: [f32; 3]) {
+    for &i in indices {
+        let i = i as usize;
+        if let (Some(p), Some(seen)) = (out.get_mut(i), done.get_mut(i))
+            && !*seen
+        {
+            *seen = true;
+            for (c, nc) in p.iter_mut().zip(front) {
+                *c += EPSILON_DISPLACEMENT * nc;
+            }
+        }
+    }
+}
+
+/// The unit front normal of a triangle (`-(u x w) = w x u`), or `None` if it has no area.
+fn unit_front(tri: &[u32; 3], vertices: &[SodVertex]) -> Option<[f32; 3]> {
+    let position = |i: u32| vertices.get(i as usize).map(|v| v.position);
+    let [i, j, k] = *tri;
+    let (a, b, c) = (position(i)?, position(j)?, position(k)?);
+    let (u, w) = (sub(b, a), sub(c, a));
+    let n = [
+        w[1] * u[2] - w[2] * u[1],
+        w[2] * u[0] - w[0] * u[2],
+        w[0] * u[1] - w[1] * u[0],
+    ];
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    (len >= 1e-12).then(|| n.map(|c| c / len))
 }
 
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {

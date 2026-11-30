@@ -13,10 +13,10 @@ from __future__ import annotations
 import os
 import subprocess
 
-import gate
 import pr_lint
 import pytest
 
+from stunt_reel.changed_paths import ChangedPathsError
 from stunt_reel.dataroot import REPO_ROOT
 
 pytestmark = pytest.mark.docs
@@ -43,6 +43,6 @@ def test_this_branchs_expected_pins_and_dates_pass_pr_lint() -> None:
             *pr_lint.pin_failures(REPO_ROOT, tree=_pull_request_head_crates()),
             *pr_lint.date_failures(REPO_ROOT),
         ]
-    except gate.ChangedPathsError as error:
+    except ChangedPathsError as error:
         pytest.skip(f"git cannot give the branch's changes: {error}")
     assert found == [], "\n".join(found)

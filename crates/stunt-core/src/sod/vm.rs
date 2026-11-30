@@ -65,6 +65,12 @@ pub const OP_SPHERE: u16 = 0x00FC;
 pub const OP_PERFDISK: u16 = 0x010E;
 /// Branches (SORT pushes, `GOTO`, `GOSUB`) one walk may take before it is malformed.
 const MAX_BRANCHES: usize = 4096;
+/// Polygons one walk may emit per byte of its stream before it is malformed. The highest
+/// ratio counted among corpus models walked in Lenient and Census mode is 1.03 (`E3TEASER.ALL`
+/// `MODEL_5B0B`: 25,427 polygons from 24,688 bytes), so 16 is the smallest power of two
+/// with an 8x margin; `sod_budget_corpus_test` checks no corpus model spends it. A looping
+/// stream otherwise emits geometry without bound.
+pub(super) const POLYGONS_PER_BYTE: usize = 16;
 /// Set the active polygon fill palette index (`color: u16`, `0..=255`).
 pub const OP_COLOR: u16 = 0x0129;
 /// Batch-upload shading normal vectors (`count, ...triplets`).
@@ -821,8 +827,11 @@ struct Vm<'a> {
     relpos: [f32; 3],
     centre_stack: Vec<[f32; 3]>,
     // Branches taken (SORT pushes, GOTO, GOSUB); every target lies ahead except a GOTO or
-    // GOSUB's, so this budget is what ends a malformed loop.
+    // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon
+    // budget ends one that does).
     subs_run: usize,
+    // Polygons the walk may hold: `POLYGONS_PER_BYTE` per byte of stream.
+    polygon_budget: usize,
     flow: Flow,
 }
 
@@ -903,6 +912,7 @@ impl<'a> Vm<'a> {
             relpos: [0.0f32; 3],
             centre_stack: Vec::new(),
             subs_run: 0usize,
+            polygon_budget: data.len().saturating_mul(POLYGONS_PER_BYTE),
             flow: Flow::default(),
         })
     }
@@ -1007,6 +1017,11 @@ impl<'a> Vm<'a> {
             for polygon in self.polygons.iter_mut().skip(first_new) {
                 polygon.flags |= VERTEX_FLAG_PRESHADED;
             }
+        }
+        // One instruction emits at most 64 polygons (`OP_PERFDISK`), so the overshoot is bounded.
+        if self.polygons.len() > self.polygon_budget {
+            self.polygons.truncate(self.polygon_budget);
+            self.flow.malformed = Some(SodStopReason::MalformedBranch);
         }
         Ok(())
     }
@@ -1448,8 +1463,12 @@ impl<'a> Vm<'a> {
             self.current_visibility = gate;
             self.visibility_scope_end = scope_end;
         } else {
-            // Clamped beyond EOF
-            self.flow.halt = true;
+            // The section runs past EOF: a truncated stream, which fails in every mode
+            // (`decode_sod`'s contract), not a stop the caller could mistake for a whole shape.
+            return Err(SodError::UnexpectedEof {
+                expected: size_at.saturating_add(size),
+                actual: total_len,
+            });
         }
         Ok(())
     }
@@ -1881,27 +1900,27 @@ impl<'a> Vm<'a> {
     }
 
     /// An opcode the VM has no handler for: the policy fails, stops or steps over it.
-    #[expect(
-        clippy::expect_used,
-        reason = "a steppable opcode always has a census width"
-    )]
     fn unknown_opcode(&mut self, op_offset: usize, opcode: u16) -> Result<(), SodError> {
-        let skip = census_skip(opcode);
+        let width = census_skip(opcode).and_then(|spec| match spec.operands {
+            Operands::Words(fixed) => Some((fixed, None)),
+            Operands::Counted { fixed, count_word } => Some((fixed, Some(count_word))),
+            Operands::Handler => None,
+        });
         match blocked(
             self.policy,
             op_offset,
             opcode,
             SodStopReason::UnknownOpcode,
-            skip.is_some(),
+            width.is_some(),
         ) {
             Blockage::Fail(error) => return Err(error),
             Blockage::Stop(stop) => self.flow.stop = Some(stop),
             Blockage::StepOver(stop) => {
-                let skip = skip.expect("a steppable opcode has a census width");
-                let mut words = usize::from(skip.fixed_words);
-                for i in 0..skip.fixed_words {
+                let (fixed, count_word) = width.unwrap_or_default();
+                let mut words = usize::from(fixed);
+                for i in 0..fixed {
                     let word = self.r.read_u16_le()?;
-                    if skip.count_word == Some(i) {
+                    if count_word == Some(i) {
                         words = words.checked_add(usize::from(word)).ok_or_else(|| {
                             SodError::MalformedOpcode {
                                 opcode,
@@ -1911,7 +1930,7 @@ impl<'a> Vm<'a> {
                         })?;
                     }
                 }
-                for _ in usize::from(skip.fixed_words)..words {
+                for _ in usize::from(fixed)..words {
                     self.r.read_u16_le()?;
                 }
                 self.stepped_over.push(stop);
@@ -1995,119 +2014,154 @@ pub fn trace_sod(data: &[u8], anchors: Option<&[AnchorPoint]>, light: ShadeLight
     SodTrace { steps, stop, error }
 }
 
-/// The mnemonic of `opcode` without the `OP_` prefix: the VM's own name for an opcode it
-/// runs, the [`CENSUS_SKIPS`] name for one it steps over, else `None`.
+/// The mnemonic of `opcode` without the `OP_` prefix, from [`OP_SPECS`]; `None` for an
+/// opcode the table does not list.
 #[must_use]
 pub fn opcode_mnemonic(opcode: u16) -> Option<&'static str> {
-    Some(match opcode {
-        OP_CLRV => "CLRV",
-        OP_GETV => "GETV",
-        OP_ID => "ID",
-        OP_PUTV => "PUTV",
-        OP_INTV => "INTV",
-        OP_ADDV => "ADDV",
-        OP_SUBV => "SUBV",
-        OP_NEGV => "NEGV",
-        OP_SHLV => "SHLV",
-        OP_SHRV => "SHRV",
-        OP_VEC => "VEC",
-        OP_IPG => "IPG",
-        OP_VECTORS => "VECTORS",
-        OP_PERS => "PERS",
-        OP_MOVETO => "MOVETO",
-        OP_LINECOL => "LINECOL",
-        OP_ZLINETO => "ZLINETO",
-        OP_POLYZ => "POLYZ",
-        OP_SPHERE => "SPHERE",
-        OP_PERFDISK => "PERFDISK",
-        OP_COLOR => "COLOR",
-        OP_SHADES => "SHADES",
-        OP_SHADE1 => "SHADE1",
-        OP_SHADE2 => "SHADE2",
-        OP_SHADE216 => "SHADE216",
-        OP_GVPOLY => "GVPOLY",
-        OP_IFVIS => "IFVIS",
-        OP_SORT => "SORT",
-        OP_RETURN => "RETURN",
-        OP_PUSHCENTRE => "PUSHCENTRE",
-        OP_POPCENTRE => "POPCENTRE",
-        OP_MOVECENTRE => "MOVECENTRE",
-        OP_PUSHRELMAT => "PUSHRELMAT",
-        OP_POPRELMAT => "POPRELMAT",
-        OP_ANIMATE => "ANIMATE",
-        OP_ROTY => "ROTY",
-        OP_ROTX => "ROTX",
-        OP_ROTZ => "ROTZ",
-        OP_BVGT => "BVGT",
-        OP_GOTO => "GOTO",
-        OP_GOSUB => "GOSUB",
-        OP_REJ => "REJ",
-        OP_REJ2D => "REJ2D",
-        OP_REJVEC => "REJVEC",
-        OP_BVIS => "BVIS",
-        OP_BZLT => "BZLT",
-        OP_TAP => "TAP",
-        OP_SHADE16 => "SHADE16",
-        OP_GVPOLY16 => "GVPOLY16",
-        OP_DOT => "DOT",
-        OP_BLOCK => "BLOCK",
-        _ => return census_skip(opcode).map(|skip| skip.mnemonic),
-    })
+    op_spec(opcode).map(|spec| spec.mnemonic)
 }
 
 fn add3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
-/// Operand layout the census walk assumes when stepping over an unimplemented opcode.
+/// How an opcode's operand words follow it in the stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CensusSkip {
-    /// The opcode word.
-    pub opcode: u16,
-    /// Mnemonic from `formats/sod.md` § 3.2, without the `OP_` prefix.
-    pub mnemonic: &'static str,
-    /// Operand words that always follow the opcode.
-    pub fixed_words: u16,
-    /// Index, among the fixed words, of a count of further words that follow them.
-    pub count_word: Option<u16>,
+pub enum Operands {
+    /// Always this many words.
+    Words(u16),
+    /// `fixed` words, the one at index `count_word` counting further words after them.
+    Counted {
+        /// Words that always follow the opcode.
+        fixed: u16,
+        /// Index, among the fixed words, of the count.
+        count_word: u16,
+    },
+    /// Read by the VM's handler: the width depends on the stream, or the instruction moves
+    /// execution.
+    Handler,
 }
 
-const fn skip(opcode: u16, mnemonic: &'static str, fixed_words: u16) -> CensusSkip {
-    CensusSkip {
+/// One opcode's name and operand layout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpSpec {
+    /// The opcode word.
+    pub opcode: u16,
+    /// Mnemonic without the `OP_` prefix.
+    pub mnemonic: &'static str,
+    /// The operand words that follow the opcode.
+    pub operands: Operands,
+    /// Whether the VM has a handler; a census decode steps over the others by their width.
+    pub handled: bool,
+}
+
+const fn run(opcode: u16, mnemonic: &'static str, operands: Operands) -> OpSpec {
+    OpSpec {
         opcode,
         mnemonic,
-        fixed_words,
-        count_word: None,
+        operands,
+        handled: true,
     }
 }
 
-/// Operand widths for opcodes the VM does not implement, used only by a census decode.
+const fn skip(opcode: u16, mnemonic: &'static str, words: u16) -> OpSpec {
+    OpSpec {
+        opcode,
+        mnemonic,
+        operands: Operands::Words(words),
+        handled: false,
+    }
+}
+
+const HANDLER: Operands = Operands::Handler;
+const fn words(n: u16) -> Operands {
+    Operands::Words(n)
+}
+
+/// Every opcode the VM runs or a census decode steps over: its name, operand words and
+/// whether the VM handles it, in opcode order.
 ///
-/// Widths come from the operand column of `research/formats/sod-opcodes.md` § 1, which follows
-/// the community `SOD.H`, except `BLOKADD2D`, `CIRCLE`, `CIRCLESL` and the 2D register ops,
-/// read from their Patch #3 handlers (the numbering `SOD.H` uses; `patch3.md` § 4.1). A wrong
-/// entry desynchronises the walk. Opcodes given as `...`, unknown or dispatched to `int3`
-/// (`LETTER`, `HUGETAP`) are left out, and the walk ends on them.
+/// A handled entry's width is what `dispatch` reads; `vm_tests` checks each against a trace
+/// and fails when `dispatch` runs an opcode without a handled entry here, or has no handler
+/// for one that has.
 ///
-/// The table holds only unimplemented opcodes: implementing an opcode in the VM loop means
-/// deleting its entry here. `vm_tests` fails while an entry shadows a real handler.
-pub const CENSUS_SKIPS: &[CensusSkip] = &[
+/// Unhandled widths come from the operand column of `research/formats/sod-opcodes.md` § 1,
+/// which follows the community `SOD.H`, except `BLOKADD2D`, `CIRCLE`, `CIRCLESL` and the 2D
+/// register ops, read from their Patch #3 handlers (the numbering `SOD.H` uses; `patch3.md`
+/// § 4.1). A wrong entry desynchronises the census walk. Opcodes given as `...`, unknown or
+/// dispatched to `int3` (`LETTER`, `HUGETAP`) are left out, and the walk ends on them.
+/// Implementing an opcode means making its entry a handled one.
+pub const OP_SPECS: &[OpSpec] = &[
+    run(OP_CLRV, "CLRV", words(0)),
+    run(OP_GETV, "GETV", words(1)),
+    run(OP_ID, "ID", words(0)),
+    run(OP_PUTV, "PUTV", words(1)),
+    run(OP_INTV, "INTV", words(1)),
+    run(OP_ADDV, "ADDV", words(1)),
+    run(OP_SUBV, "SUBV", words(1)),
+    run(OP_NEGV, "NEGV", words(0)),
+    run(OP_SHLV, "SHLV", words(1)),
+    run(OP_SHRV, "SHRV", words(1)),
+    run(OP_VEC, "VEC", words(3)),
     skip(0x0051, "BLOKADD", 3),
     skip(0x005A, "BLOKNEG", 3),
+    run(OP_IPG, "IPG", HANDLER),
+    run(OP_VECTORS, "VECTORS", HANDLER),
+    run(OP_PUSHCENTRE, "PUSHCENTRE", words(0)),
+    run(OP_POPCENTRE, "POPCENTRE", words(0)),
+    run(OP_MOVECENTRE, "MOVECENTRE", words(1)),
+    run(OP_PERS, "PERS", words(2)),
+    run(OP_MOVETO, "MOVETO", words(1)),
     skip(0x00AB, "LINETO", 1),
+    run(OP_LINECOL, "LINECOL", words(1)),
+    run(OP_ZLINETO, "ZLINETO", words(1)),
     skip(0x00C6, "HUGELINETO", 1),
     skip(0x00CF, "VLINETO", 1),
     skip(0x00D8, "VOTEVIS", 1),
     skip(0x00E1, "VOTEHID", 1),
-    CensusSkip {
+    OpSpec {
         opcode: 0x00EA,
         mnemonic: "POLY",
-        fixed_words: 1,
-        count_word: Some(0),
+        operands: Operands::Counted {
+            fixed: 1,
+            count_word: 0,
+        },
+        handled: false,
     },
+    run(OP_POLYZ, "POLYZ", HANDLER),
+    run(OP_SPHERE, "SPHERE", words(2)),
     skip(0x0105, "DISC", 2),
+    run(OP_PERFDISK, "PERFDISK", words(3)),
+    run(OP_COLOR, "COLOR", words(1)),
+    run(OP_SHADE1, "SHADE1", words(2)),
+    run(OP_SHADE2, "SHADE2", words(2)),
+    run(OP_SHADES, "SHADES", HANDLER),
+    run(OP_GVPOLY, "GVPOLY", HANDLER),
+    run(OP_IFVIS, "IFVIS", HANDLER),
+    run(OP_BVIS, "BVIS", HANDLER),
+    run(OP_SORT, "SORT", HANDLER),
+    run(OP_RETURN, "RETURN", HANDLER),
+    run(OP_GOTO, "GOTO", HANDLER),
+    run(OP_GOSUB, "GOSUB", HANDLER),
+    run(OP_REJVEC, "REJVEC", HANDLER),
+    run(OP_REJ, "REJ", HANDLER),
+    run(OP_REJ2D, "REJ2D", HANDLER),
+    run(OP_ROTY, "ROTY", words(1)),
+    run(OP_PUSHRELMAT, "PUSHRELMAT", words(0)),
+    run(OP_POPRELMAT, "POPRELMAT", words(0)),
+    run(OP_ANIMATE, "ANIMATE", HANDLER),
+    run(OP_TAP, "TAP", HANDLER),
+    run(OP_SHADE16, "SHADE16", words(2)),
+    run(OP_GVPOLY16, "GVPOLY16", HANDLER),
+    run(OP_SHADE216, "SHADE216", words(2)),
+    run(OP_DOT, "DOT", words(1)),
+    run(OP_BLOCK, "BLOCK", words(2)),
+    run(OP_ROTX, "ROTX", words(1)),
+    run(OP_ROTZ, "ROTZ", words(1)),
     skip(0x02F4, "BVLT", 3),
+    run(OP_BVGT, "BVGT", HANDLER),
     skip(0x0306, "WIDELINE", 3),
+    run(OP_BZLT, "BZLT", HANDLER),
     skip(0x0321, "SCALEIT", 1),
     skip(0x032A, "SPRITE", 2),
     skip(0x0360, "CLR2D", 0),
@@ -2123,8 +2177,15 @@ pub const CENSUS_SKIPS: &[CensusSkip] = &[
     skip(0x03BA, "CIRCLESL", 3),
 ];
 
-/// The [`CENSUS_SKIPS`] entry for `opcode`, if any.
+/// The [`OP_SPECS`] entry for `opcode`, if any.
 #[must_use]
-pub fn census_skip(opcode: u16) -> Option<CensusSkip> {
-    CENSUS_SKIPS.iter().copied().find(|s| s.opcode == opcode)
+pub fn op_spec(opcode: u16) -> Option<&'static OpSpec> {
+    OP_SPECS.iter().find(|spec| spec.opcode == opcode)
+}
+
+/// The [`OP_SPECS`] entry for `opcode` when the VM does not handle it, so a census decode
+/// steps over it.
+#[must_use]
+pub fn census_skip(opcode: u16) -> Option<&'static OpSpec> {
+    op_spec(opcode).filter(|spec| !spec.handled)
 }

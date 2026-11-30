@@ -15,10 +15,10 @@ import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import gate
 import pytest
 
 from git_helpers import run_git
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 from stunt_reel.doc_anchors import ANCHORS, BY_ID, CITATION_REGEX
 from stunt_reel.markdown_links import (
     HEADING_REGEX,
@@ -176,8 +176,8 @@ def _pre_commit_mode() -> bool:
 def _changed_work_notes(root: Path) -> set[str] | None:
     """The dated work notes the branch changes over its base, as repo-relative POSIX paths."""
     try:
-        changed = gate.changed_paths(root, gate.default_base(root))
-    except OSError, subprocess.CalledProcessError, gate.ChangedPathsError:
+        changed = changed_paths(root, default_base(root))
+    except OSError, subprocess.CalledProcessError, ChangedPathsError:
         return None
     return {"/".join(path.split("/")[:3]) for path in changed if is_dated(path)}
 
@@ -795,7 +795,7 @@ def test_fast_scan_falls_back_when_git_cannot_find_changes(
     def fail(*_args: object) -> str:
         raise OSError("git unavailable")
 
-    monkeypatch.setattr(gate, "default_base", fail)
+    monkeypatch.setattr(sys.modules[__name__], "default_base", fail)
     assert note in _link_sources(tmp_path, changed_work_only=True)
     assert _broken_links(tmp_path, changed_work_only=True)
 
@@ -805,8 +805,10 @@ def test_fast_scan_includes_siblings_of_any_changed_work_file(
 ) -> None:
     """Changes to any file in a work folder select its Markdown siblings."""
     note = _write(tmp_path / "work" / "2026-11" / "x" / "journal.md", "[bad](missing.md)\n")
-    monkeypatch.setattr(gate, "default_base", lambda _root: "main")
-    monkeypatch.setattr(gate, "changed_paths", lambda _root, _base: ["work/2026-11/x/data.csv"])
+    monkeypatch.setattr(sys.modules[__name__], "default_base", lambda _root: "main")
+    monkeypatch.setattr(
+        sys.modules[__name__], "changed_paths", lambda _root, _base: ["work/2026-11/x/data.csv"]
+    )
     assert note in _link_sources(tmp_path, changed_work_only=True)
     assert _broken_links(tmp_path, changed_work_only=True)
 

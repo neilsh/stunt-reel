@@ -401,7 +401,7 @@ fn draw_shapes(
                 None => renderer.insert(
                     Renderer::offscreen(
                         &scene,
-                        Offscreen::new(tile, tile),
+                        Offscreen::new(tile, tile).edge_to_edge(),
                         Box::new(sink.clone()),
                         RenderOptions::default(),
                     )

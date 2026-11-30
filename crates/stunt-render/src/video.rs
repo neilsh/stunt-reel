@@ -4,9 +4,40 @@
 //! - `[I4]` Discrete simulation ticks (50 Hz) temporal authoring.
 //! - `[I6]` 4:3 physical display aspect ratio presentation.
 
-use std::io::Write as _;
+use std::io::{ErrorKind, Read as _, Write as _};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdin, Command, Stdio};
+use std::thread::JoinHandle;
+
+/// Bytes of `ffmpeg`'s stderr kept for [`VideoExportError::EncoderFailed`]; older output is dropped.
+const STDERR_TAIL_BYTES: usize = 16 * 1024;
+
+/// Reads `stderr` until EOF on a thread, so the encoder never blocks on a full pipe.
+///
+/// The thread returns the last [`STDERR_TAIL_BYTES`] bytes.
+fn drain_stderr(mut stderr: ChildStderr) -> JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut tail = Vec::new();
+        let mut buf = [0u8; 4096];
+        loop {
+            match stderr.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    if let Some(chunk) = buf.get(..n) {
+                        tail.extend_from_slice(chunk);
+                    }
+                    if tail.len() > STDERR_TAIL_BYTES {
+                        let excess = tail.len() - STDERR_TAIL_BYTES;
+                        tail.drain(..excess);
+                    }
+                }
+                Err(err) if err.kind() == ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
+        tail
+    })
+}
 
 /// Errors occurring during video container export via ffmpeg.
 #[derive(Debug, thiserror::Error)]
@@ -27,7 +58,7 @@ pub enum VideoExportError {
     EncoderFailed {
         /// Process exit code, if available.
         exit_code: Option<i32>,
-        /// Captured standard error output.
+        /// The last 16 KiB of `ffmpeg`'s standard error.
         stderr: String,
     },
 }
@@ -37,6 +68,7 @@ pub enum VideoExportError {
 pub struct FfmpegVideoWriter {
     child: Child,
     stdin: Option<ChildStdin>,
+    stderr_tail: Option<JoinHandle<Vec<u8>>>,
     width: u32,
     height: u32,
     fps: f32,
@@ -129,22 +161,29 @@ impl FfmpegVideoWriter {
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|err| {
-            if err.kind() == std::io::ErrorKind::NotFound {
+        let child = cmd.spawn().map_err(|err| {
+            if err.kind() == ErrorKind::NotFound {
                 VideoExportError::FfmpegNotFound
             } else {
                 VideoExportError::SpawnFailed(err)
             }
         })?;
 
+        Ok(Self::from_child(child, width, height, fps))
+    }
+
+    /// Wraps a spawned child whose stdin and stderr are piped.
+    fn from_child(mut child: Child, width: u32, height: u32, fps: f32) -> Self {
         let stdin = child.stdin.take();
-        Ok(Self {
+        let stderr_tail = child.stderr.take().map(drain_stderr);
+        Self {
             child,
             stdin,
+            stderr_tail,
             width,
             height,
             fps,
-        })
+        }
     }
 
     /// Alias for [`open`][Self::open].
@@ -181,7 +220,7 @@ impl FfmpegVideoWriter {
     pub fn write_frame(&mut self, rgba_bytes: &[u8]) -> Result<(), VideoExportError> {
         let Some(stdin) = &mut self.stdin else {
             return Err(VideoExportError::IoError(std::io::Error::new(
-                std::io::ErrorKind::BrokenPipe,
+                ErrorKind::BrokenPipe,
                 "ffmpeg stdin stream is not open",
             )));
         };
@@ -199,17 +238,103 @@ impl FfmpegVideoWriter {
     /// - [`VideoExportError::EncoderFailed`] if `ffmpeg` exits with a non-zero status.
     pub fn finish(mut self) -> Result<(), VideoExportError> {
         drop(self.stdin.take());
-        let output = self
-            .child
-            .wait_with_output()
-            .map_err(VideoExportError::IoError)?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let status = self.child.wait().map_err(VideoExportError::IoError)?;
+        let tail = self
+            .stderr_tail
+            .take()
+            .and_then(|handle| handle.join().ok())
+            .unwrap_or_default();
+        if !status.success() {
             return Err(VideoExportError::EncoderFailed {
-                exit_code: output.status.code(),
-                stderr,
+                exit_code: status.code(),
+                stderr: String::from_utf8_lossy(&tail).to_string(),
             });
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Stderr bytes the stand-in encoder writes before reading stdin; well past a pipe buffer.
+    const STUB_STDERR_BYTES: usize = 256 * 1024;
+
+    /// Frames written to the stand-in encoder: 1 MiB of 64x64 RGBA, more than a stdin pipe buffer
+    /// holds, so `write_frame` blocks unless the child keeps reading stdin.
+    const STUB_FRAMES: usize = 64;
+
+    /// Stand-in encoder body, run as a child process by [`finish_with_stub`].
+    ///
+    /// It returns at once unless `STUNT_VIDEO_STUB` is set. When set, it floods stderr before it
+    /// reads stdin, so a writer that never drains stderr deadlocks here.
+    #[test]
+    fn stderr_stub_child() {
+        let Ok(mode) = std::env::var("STUNT_VIDEO_STUB") else {
+            return;
+        };
+        let mut stderr = std::io::stderr();
+        let chunk = [b'.'; 1024];
+        for _ in 0..STUB_STDERR_BYTES / chunk.len() {
+            stderr.write_all(&chunk).expect("stub stderr write");
+        }
+        let mut sink = Vec::new();
+        std::io::stdin()
+            .read_to_end(&mut sink)
+            .expect("stub stdin read");
+        if mode == "fail" {
+            stderr
+                .write_all(b"ENCODER_TAIL_MARKER\n")
+                .expect("stub stderr write");
+            panic!("stand-in encoder failure");
+        }
+    }
+
+    /// Writes [`STUB_FRAMES`] frames and finishes against the stand-in child in `mode`.
+    ///
+    /// Runs on a thread so a regression that deadlocks fails the test instead of hanging it.
+    fn finish_with_stub(
+        mode: &'static str,
+    ) -> Result<Result<(), VideoExportError>, mpsc::RecvTimeoutError> {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut cmd = Command::new(std::env::current_exe().expect("test binary path"));
+            cmd.arg("stderr_stub_child")
+                .env("STUNT_VIDEO_STUB", mode)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped());
+            let child = cmd.spawn().expect("spawn stand-in encoder");
+            let mut writer = FfmpegVideoWriter::from_child(child, 64, 64, 50.0);
+            let frame = vec![0u8; 64 * 64 * 4];
+            let result = (0..STUB_FRAMES)
+                .try_for_each(|_| writer.write_frame(&frame))
+                .and_then(|()| writer.finish());
+            drop(tx.send(result));
+        });
+        rx.recv_timeout(Duration::from_secs(60))
+    }
+
+    #[test]
+    fn write_and_finish_complete_when_stderr_exceeds_pipe_buffer() {
+        finish_with_stub("ok")
+            .expect("writer blocked: stand-in stderr not drained")
+            .expect("clean encoder exit finishes Ok");
+    }
+
+    #[test]
+    fn encoder_failed_carries_stderr_tail() {
+        match finish_with_stub("fail").expect("writer blocked: stand-in stderr not drained") {
+            Err(VideoExportError::EncoderFailed { exit_code, stderr }) => {
+                // libtest exits 101 when the stand-in test panics.
+                assert_eq!(exit_code, Some(101));
+                assert!(stderr.contains("ENCODER_TAIL_MARKER"), "tail: {stderr:?}");
+                assert!(stderr.len() <= STDERR_TAIL_BYTES, "tail is bounded");
+            }
+            other => panic!("expected EncoderFailed, got {other:?}"),
+        }
     }
 }

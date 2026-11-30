@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 lazy from pathlib import Path
 
-from formats_docs.catalog import (
+from stunt_reel.formats_docs.catalog import (
     CATALOG_REQUIRED_TIERS,
     CONCEPT_DOC_SECTIONS,
     CONCEPT_DOCS,

@@ -437,3 +437,57 @@ fn test_the_render_store_still_refuses_the_modern_look_with_effects() {
     .expect_err("modern look with a render store");
     assert!(error.to_string().contains("--look modern"), "{error}");
 }
+
+#[test]
+fn test_output_png_is_refused_with_out_dir_or_video() {
+    let Err(err) = parse(&["-o", "f.png", "--out-dir", "o"]) else {
+        panic!("-o with --out-dir must be rejected");
+    };
+    assert!(err.to_string().contains("-o writes one PNG"), "{err}");
+    assert!(err.to_string().contains("--out-dir"), "{err}");
+    let Err(err) = parse(&["-o", "f.png", "--video", "v.mp4"]) else {
+        panic!("-o with --video must be rejected");
+    };
+    assert!(err.to_string().contains("--video"), "{err}");
+    parse(&["-o", "f.png", "--headless"]).expect("-o alone is a still");
+}
+
+#[test]
+fn test_sod_is_refused_with_all_or_game() {
+    let Err(err) = parse(&["--sod", "m.sod", "--all", "film.all"]) else {
+        panic!("--sod with --all must be rejected");
+    };
+    assert!(err.to_string().contains("--sod"), "{err}");
+    assert!(err.to_string().contains("--all"), "{err}");
+    let Err(err) = parse(&["--sod", "m.sod", "--game", "game"]) else {
+        panic!("--sod with --game must be rejected");
+    };
+    assert!(err.to_string().contains("--game"), "{err}");
+    parse(&["--sod", "m.sod", "--headless"]).expect("--sod alone is a loose model");
+}
+
+#[test]
+fn test_fps_has_a_ceiling_of_1000() {
+    let Err(err) = parse(&["--fps", "1e9", "--out-dir", "o", "--video", "v.mp4"]) else {
+        panic!("--fps above the bound must be rejected");
+    };
+    assert!(err.to_string().contains("1000 fps"), "{err}");
+    parse(&["--fps", "1000", "--video", "v.mp4"]).expect("the bound itself is allowed");
+}
+
+#[test]
+fn test_viewport_rows_must_fit_the_height() {
+    let Err(err) = parse(&["--viewport-rows", "241", "--headless"]) else {
+        panic!("rows above the height must be rejected");
+    };
+    assert!(err.to_string().contains("--viewport-rows 241"), "{err}");
+    assert!(err.to_string().contains("1..=240"), "{err}");
+    parse(&["--viewport-rows", "0", "--headless"]).unwrap_err();
+    parse(&["--viewport-rows", "240", "--headless"]).expect("the full height is allowed");
+    parse(&["--viewport-rows", "120", "--height", "120", "--headless"])
+        .expect("rows fit the requested height");
+    parse(&["--viewport-rows", "121", "--height", "120", "--headless"]).unwrap_err();
+    // A tall page's 4:3 frame is 240 rows of its 400.
+    parse(&["--viewport-rows", "240", "--height", "400", "--headless"]).expect("fits the frame");
+    parse(&["--viewport-rows", "241", "--height", "400", "--headless"]).unwrap_err();
+}

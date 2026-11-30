@@ -24,10 +24,10 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-import gate
-from added_lines import AddedLine, file_lines
-from added_lines import added_lines as added_lines_in
-from formats_docs.catalog import EVIDENTIARY_TIERS
+from stunt_reel.added_lines import AddedLine, file_lines
+from stunt_reel.added_lines import added_lines as added_lines_in
+from stunt_reel.changed_paths import ChangedPathsError
+from stunt_reel.formats_docs.catalog import EVIDENTIARY_TIERS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -210,7 +210,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         OSError,
         UnicodeDecodeError,
         subprocess.CalledProcessError,
-        gate.ChangedPathsError,
+        ChangedPathsError,
         Rule5Error,
     ) as error:
         print(f"claim-words: {error}", file=sys.stderr)

@@ -1,0 +1,96 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling rand_core v0.10.1
+   Compiling autocfg v1.5.1
+   Compiling cfg-if v1.0.5
+   Compiling getrandom v0.4.3
+   Compiling zmij v1.0.23
+   Compiling thiserror v2.0.21
+   Compiling serde_core v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling cpufeatures v0.3.1
+   Compiling regex-syntax v0.8.11
+   Compiling memchr v2.8.3
+   Compiling bitflags v2.13.2
+   Compiling itoa v1.0.18
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling rand_xorshift v0.5.0
+   Compiling chacha20 v0.10.2
+   Compiling num-traits v0.2.19
+   Compiling rand v0.10.3
+   Compiling syn v3.0.9
+   Compiling proptest v1.12.0
+   Compiling thiserror-impl v2.0.21
+   Compiling stunt-core v0.1.0 (E:\t3\worktrees\stunt-reel\t3-78fb2039-0fbec7dd6aa4b5bd\crates\stunt-core)
+warning: unnecessary qualification
+   --> crates\stunt-core\src\sod\decal_tests.rs:848:28
+    |
+848 | ...   let flags = |ps: &[crate::sod::vm::RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
+    |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: requested on the command line with `-W unused-qualifications`
+help: remove the unnecessary path segments
+    |
+848 -         let flags = |ps: &[crate::sod::vm::RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
+848 +         let flags = |ps: &[RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
+    |
+
+warning: non-binding let on a type that has a destructor
+   --> crates\stunt-core\src\sod\decal_tests.rs:867:17
+    |
+867 |                 let _ = decal_ties(&polys, 1e-4, 1e-4);
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: requested on the command line with `-W let-underscore-drop`
+help: consider binding to an unused variable to avoid immediately dropping the value
+    |
+867 |                 let _unused = decal_ties(&polys, 1e-4, 1e-4);
+    |                      ++++++
+help: consider immediately dropping the value
+    |
+867 -                 let _ = decal_ties(&polys, 1e-4, 1e-4);
+867 +                 drop(decal_ties(&polys, 1e-4, 1e-4));
+    |
+
+warning: non-binding let on a type that has a destructor
+   --> crates\stunt-core\src\sod\decal_tests.rs:873:17
+    |
+873 |                 let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: consider binding to an unused variable to avoid immediately dropping the value
+    |
+873 |                 let _unused = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+    |                      ++++++
+help: consider immediately dropping the value
+    |
+873 -                 let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+873 +                 drop(decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light));
+    |
+
+warning: `stunt-core` (lib test) generated 3 warnings (run `cargo fix --lib -p stunt-core --tests` to apply 3 suggestions)
+    Finished `release` profile [optimized] target(s) in 13.14s
+     Running unittests src\lib.rs (target\release\build\stunt-core/4b16dcdf0793d847\out\stunt_core-4b16dcdf0793d847.exe)
+
+running 1 test
+RANK 0,24688,25427,1.746,230.146,62.211,296.329,98.7
+RANK 1,23074,455,0.136,0.746,0.217,3.007,32.0
+RANK 2,22126,277,0.083,0.460,0.123,1.316,44.3
+RANK 3,21448,341,0.103,0.565,0.174,1.766,41.9
+RANK 4,19358,247,0.072,0.410,0.109,1.016,51.0
+RANK 5,18794,384,0.123,0.620,0.180,2.607,30.7
+RANK 6,18534,241,0.069,0.384,0.123,0.946,53.7
+RANK 7,17308,4017,0.365,19.867,5.909,26.922,95.7
+IDENTITY checked=3432 mismatches=0 decals=90347 unique_shapes=3432
+test sod::decal_tests::corpus_probe_identity_and_timing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 277 filtered out; finished in 9.71s
+
+     Running tests\it\main.rs (target\release\build\stunt-core/56fbe2d22a63303d\out\it-56fbe2d22a63303d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 218 filtered out; finished in 0.00s
+

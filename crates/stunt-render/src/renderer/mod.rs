@@ -33,6 +33,7 @@ use crate::stream_buffers::StreamBytes;
 mod adapter;
 mod credits;
 mod labels;
+mod letterbox;
 mod offscreen;
 mod readback;
 mod surface;
@@ -100,23 +101,51 @@ impl Default for PageSize {
     }
 }
 
-/// An offscreen destination: the page size plus how many target rows the 3D scene fills.
+/// An offscreen destination: the page size, the frame the 3D scene is drawn into and how many
+/// of the frame's rows it fills.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Offscreen {
     /// Fixed page size; `Renderer::resize` is a no-op offscreen.
     pub size: PageSize,
-    /// When set, the scene is drawn into the top this-many rows only, with the vertical focal
-    /// scale kept, as PLAYONE.EXE does above its button bar. None fills the target.
+    /// When set, the scene is drawn into the frame's top this-many rows only, with the vertical
+    /// focal scale kept, as PLAYONE.EXE does above its button bar. None fills the frame.
     pub viewport_rows: Option<u32>,
+    /// Draws into the whole page whatever its aspect, for a caller whose camera sets its own
+    /// aspect; otherwise the scene keeps the `[I6]` 4:3 frame ([`Offscreen::frame`]).
+    pub edge_to_edge: bool,
 }
 
 impl Offscreen {
-    /// An offscreen target of width x height pixels filling the whole target.
+    /// An offscreen target of width x height pixels, drawn into its 4:3 frame.
     #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             size: PageSize::new(width, height),
             viewport_rows: None,
+            edge_to_edge: false,
+        }
+    }
+
+    /// Draws the scene over the whole page, not its 4:3 frame.
+    #[must_use]
+    pub fn edge_to_edge(self) -> Self {
+        Self {
+            edge_to_edge: true,
+            ..self
+        }
+    }
+
+    /// The rectangle the scene is drawn into, `[x, y, width, height]` in page pixels: the whole
+    /// page when [`Offscreen::edge_to_edge`], 4:3, or 16:10 like the 320x200 Mode 13h raster
+    /// (which a 4:3 display stretches by 1.2 per `[I6]`); else the largest centred 4:3
+    /// rectangle, the rest left at the clear colour.
+    #[must_use]
+    pub fn frame(&self) -> [u32; 4] {
+        let PageSize { width, height } = self.size;
+        if self.edge_to_edge {
+            [0, 0, width, height]
+        } else {
+            letterbox::page_frame(width, height)
         }
     }
 
@@ -453,7 +482,7 @@ impl Renderer {
             options.look,
         );
         let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
-        let rows = view_rows(target.size.height, target.viewport_rows);
+        let rows = view_rows(target.frame()[3], target.viewport_rows);
         let labels = LabelPass::open(
             &device,
             COLOR_FORMAT,
@@ -661,10 +690,10 @@ impl Renderer {
         };
 
         palette_lut.set_controls(queue, frame.palette);
-        let squeezed = target.viewport_rows.map(|rows| {
+        let squeezed = target.viewport_rows.map(|_| {
             let mut controller = CameraController::default();
             controller.set_authored_transform(frame.view);
-            controller.projection_y_scale = target.size.height as f32 / rows.max(1) as f32;
+            controller.projection_y_scale = target.frame[3] as f32 / target.view_rect()[3].max(1.0);
             controller
         });
         scene_pass.prepare(
@@ -686,6 +715,7 @@ impl Renderer {
             b: f64::from(b),
             a: 1.0,
         };
+        let frame_rect = target.frame;
         let viewport_rows = target.viewport_rows;
         // The credits are painted when the page is read back, after this frame is gone, so the
         // overlay owns what it draws.
@@ -697,7 +727,7 @@ impl Renderer {
                     let lines = lines.clone();
                     let palette = frame.palette.film_palette();
                     Box::new(move |page| {
-                        paint_credits(page, &font, &lines, viewport_rows, &palette);
+                        paint_credits(page, &font, &lines, frame_rect, viewport_rows, &palette);
                     })
                 });
         target.submit(
@@ -756,45 +786,13 @@ impl Renderer {
         });
 
         // 4:3 letterbox per [I6]: the scene fills the largest centred 4:3 rectangle.
-        let win_w = target.config.width as f32;
-        let win_h = target.config.height as f32;
-        let cur_aspect = win_w / win_h.max(1.0);
-        let aspect = crate::camera::ASPECT_4_3;
-
-        let (vp_x, vp_y, vp_w, vp_h) = if cur_aspect > aspect {
-            // Pillarbox: bars on left and right.
-            let vp_h = win_h;
-            let vp_w = win_h * aspect;
-            let vp_x = (win_w - vp_w) / 2.0;
-            (vp_x, 0.0, vp_w, vp_h)
-        } else {
-            // Letterbox: bars on top and bottom.
-            let vp_w = win_w;
-            let vp_h = win_w / aspect;
-            let vp_y = (win_h - vp_h) / 2.0;
-            (0.0, vp_y, vp_w, vp_h)
-        };
-
         let width = target.config.width;
         let height = target.config.height;
-        let sc_x = viewport_px(vp_x.max(0.0));
-        let sc_y = viewport_px(vp_y.max(0.0));
-        let sc_w = viewport_px(vp_w).clamp(1, width.saturating_sub(sc_x).max(1));
-        let sc_h = viewport_px(vp_h).clamp(1, height.saturating_sub(sc_y).max(1));
-
-        let right_edge = viewport_px((vp_x + vp_w).min(win_w));
-        let bottom_edge = viewport_px((vp_y + vp_h).min(win_h));
-        let bars: [(u32, u32, u32, u32); 2] = if cur_aspect > aspect {
-            [
-                (0, 0, sc_x, height),
-                (right_edge, 0, width.saturating_sub(right_edge), height),
-            ]
-        } else {
-            [
-                (0, 0, width, sc_y),
-                (0, bottom_edge, width, height.saturating_sub(bottom_edge)),
-            ]
-        };
+        let frame = letterbox::four_by_three(width, height);
+        let [sc_x, sc_y, sc_w, sc_h] = frame;
+        let bars = letterbox::bars(width, height, frame);
+        let (win_w, win_h) = (width as f32, height as f32);
+        let (vp_x, vp_y, vp_w, vp_h) = (sc_x as f32, sc_y as f32, sc_w as f32, sc_h as f32);
 
         let (cr, cg, cb) = palette_lut.rgb_float(*clear_palette_index);
         let clear_color = wgpu::Color {
@@ -841,7 +839,7 @@ impl Renderer {
             // Letterbox bars, painted black last.
             rpass.set_viewport(0.0, 0.0, win_w, win_h, 0.0, 1.0);
             rpass.set_pipeline(&pipelines.bar_pipeline);
-            for (bar_x, bar_y, bar_w, bar_h) in bars {
+            for [bar_x, bar_y, bar_w, bar_h] in bars {
                 if bar_w == 0 || bar_h == 0 {
                     continue;
                 }
@@ -859,16 +857,6 @@ impl Renderer {
 enum Destination {
     Offscreen(Box<OffscreenTarget>),
     Surface(Box<SurfaceTarget>),
-}
-
-/// A viewport edge or size in window pixels as the `u32` a scissor rect takes.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "edges lie inside the window; `as` saturates, so a negative or NaN edge is 0"
-)]
-fn viewport_px(v: f32) -> u32 {
-    v as u32
 }
 
 /// The depth attachment of one page or surface configuration.

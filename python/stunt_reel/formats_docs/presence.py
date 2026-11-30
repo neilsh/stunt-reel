@@ -4,7 +4,7 @@ from __future__ import annotations
 
 lazy from pathlib import Path
 
-from formats_docs.catalog import REQUIRED_DOCS, VerificationResult
+from stunt_reel.formats_docs.catalog import REQUIRED_DOCS, VerificationResult
 
 
 def verify_file_presence(repo_root: Path) -> VerificationResult:

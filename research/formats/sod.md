@@ -120,6 +120,10 @@ _Source: [the collision records' fields](../../work/2026-11/727_placement-record
 The Rust probe over these lists is `PlacementRecords::shadow_top` in [`world/probe.rs`](../../crates/stunt-core/src/world/probe.rs); it leaves out the `+1` of an extent and a cube's half-size, the `SIF_MOVES` gate, the object node's range test, the nested lists of a slot with a list of its own and the probe's own tree walk (`0x584`): its order versus the records' eye-based pruning and dedup.
 _Source: [the box-top rule](../../work/2026-11/727_placement-record/journal.md#2026-11-20-the-box-top-rule-read-statically-and-the-probe-over-the-reference-films)._
 
+Where `PLAYONE` sweeps from the slot's position at the previous drawn frame (slot `+0x24`, [`film-load.md` § 5](../playone-exe/film-load.md#5-what-a-drawn-frame-steps)), the film scene takes the actor's position one film tick earlier (`SHADOW_PROBE_PREVIOUS_TICKS` in [`scene/film.rs`](../../crates/stunt-core/src/scene/film.rs)), apart from the angle bank's 0-tick `PREVIOUS_FRAME_TICKS`.
+`[Bounded Observation]`, one sweep on the default adapter: a lookback of 0, 1 or 2 ticks scores the same on each of the seven reference films, SSIM and IoU to four decimals, so those films do not choose it.
+_Source: [a one-tick shadow-probe lookback](../../work/2026-11/1321_shadow-probe-lookback/journal.md#2026-11-30-a-one-tick-shadow-probe-lookback-against-0-and-2-over-the-reference-films)._
+
 The Rust decode is `decode_collision` in [`sod/collision.rs`](../../crates/stunt-core/src/sod/collision.rs), which every `decode_sod` runs into the decode record's `collision`; the world keeps each placed shape's lists in its placement records ([`world/placed.rs`](../../crates/stunt-core/src/world/placed.rs)).
 
 ---

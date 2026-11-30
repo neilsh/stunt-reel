@@ -378,17 +378,28 @@ fn gvpoly_takes_its_ramp_word_and_its_winding_normal() {
     assert_eq!(ir.vertices[0].palette_index, 55);
 }
 
-/// `OP_IFVIS` with a section length past EOF clamps instead of failing.
+/// `OP_IFVIS` with a section length past EOF is a truncation: it fails in Strict mode with
+/// `UnexpectedEof` instead of decoding as a complete, stop-less shape.
 #[test]
-fn ifvis_section_past_eof_clamps_safely() {
+fn ifvis_section_past_eof_is_a_truncation() {
     let mut bytes = make_sod_header(50, 0, 0, 0);
+    let header_len = bytes.len();
     // Section length 5000 extends far past EOF
     bytes.extend_from_slice(&OP_IFVIS.to_le_bytes());
     bytes.extend_from_slice(&1u16.to_le_bytes());
     bytes.extend_from_slice(&5000u16.to_le_bytes());
 
-    let ir = decode(&bytes, "CLAMP_MODEL", None).expect("graceful clamping");
-    assert_eq!(ir.name, "CLAMP_MODEL");
+    // The size word sits after the opcode and its operand, so the section ends 5000 bytes past it.
+    let size_at = header_len + 4;
+    for mode in [DecodeMode::Strict, DecodeMode::Lenient, DecodeMode::Census] {
+        let err = decode_sod(&bytes, "TRUNCATED_MODEL", None, mode)
+            .expect_err("a section past EOF fails in every mode");
+        assert!(matches!(
+            err,
+            SodError::UnexpectedEof { expected, actual }
+                if expected == size_at + 5000 && actual == bytes.len()
+        ));
+    }
 }
 
 // =============================================================================

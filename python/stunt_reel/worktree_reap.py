@@ -994,6 +994,7 @@ def _prune_branches(
             removed += 1
         else:
             print(f"  ! {branch}: {delete.stderr.strip()}")
+            kept += 1
     return removed, kept
 
 

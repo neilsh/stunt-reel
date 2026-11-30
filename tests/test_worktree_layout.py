@@ -24,9 +24,19 @@ pytestmark = pytest.mark.windows
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "python" / "scripts"
 
-#: The doc checker matches ``corpus/`` in the text of other pages, and move-docs skips the
-#: tracked ``corpus/`` files; neither reads a corpus file.
-_NOT_READERS = frozenset({"verify_formats_docs.py", "move_docs.py"})
+#: Paths under ``python/``, so a later file of the same base name elsewhere is still scanned.
+#: The doc checker matches ``corpus/`` in the text of other pages, and move-docs skips the tracked
+#: ``corpus/`` files; neither reads a corpus file. formats_docs' catalog names the tracked
+#: ``corpus/README.md``, read against the checkout root, and provenance names ``corpus/siarchive``
+#: only as text it matches.
+_NOT_READERS = frozenset(
+    {
+        "scripts/verify_formats_docs.py",
+        "scripts/move_docs.py",
+        "stunt_reel/formats_docs/catalog.py",
+        "stunt_reel/formats_docs/provenance.py",
+    }
+)
 #: Calls whose arguments are read against the data root rather than the working directory.
 _RESOLVERS = frozenset({"resolve_data_path", "data_path_arg", "corpus_root", "corpus_of"})
 
@@ -164,7 +174,8 @@ def _unresolved_corpus_literals(path: Path) -> list[str]:
 PYTHON_FILES = sorted(
     path
     for path in (*SCRIPTS.glob("*.py"), *(REPO_ROOT / "python" / "stunt_reel").rglob("*.py"))
-    if path.name != "dataroot.py" and path.name not in _NOT_READERS
+    if path.name != "dataroot.py"
+    and path.relative_to(REPO_ROOT / "python").as_posix() not in _NOT_READERS
 )
 
 
@@ -377,7 +388,13 @@ def test_cargo_home_renders_in_a_checkout_whose_path_has_an_ampersand(
 
 def test_no_reference_capture_is_opened_under_the_checkout() -> None:
     """A capture and its pin live in the data root; a ``REPO_ROOT`` argument reads the wrong file."""
-    readers = {"open_reference", "reference_job", "read_capture_pin", "read_reference"}
+    readers = {
+        "open_reference",
+        "reference_job",
+        "read_capture_pin",
+        "read_reference",
+        "stored_capture_pin",
+    }
     offenders = [
         f"{path.relative_to(REPO_ROOT).as_posix()}:{node.lineno}"
         for path in PYTHON_FILES

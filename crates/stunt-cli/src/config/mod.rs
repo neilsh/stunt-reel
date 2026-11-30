@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
-use stunt_render::{Look, ModernEffects, RenderOptions};
+use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions};
 
 use crate::{export, film_slots, link, shape_views, sod_census, sod_trace};
 
@@ -199,7 +199,7 @@ pub(crate) struct CliConfig {
     pub font_path: Option<PathBuf>,
     pub width: u32,
     pub height: u32,
-    /// Draw the scene into the top this-many rows of the target only (`--viewport-rows`).
+    /// Draw the scene into the top this-many rows of the 4:3 frame only (`--viewport-rows`).
     pub viewport_rows: Option<u32>,
     pub clear_index: u8,
     /// Render on the software adapter even when a GPU is available (`--software-only`).
@@ -320,6 +320,46 @@ impl CliConfig {
                 "--viewport-rows applies to offscreen renders only; add --headless, -o, --out-dir or --video"
                     .to_string(),
             );
+        }
+        let frame_height = Offscreen::new(width, height).frame()[3];
+        if let Some(rows) = viewport_rows
+            && !(1..=frame_height).contains(&rows)
+        {
+            return Err(format!(
+                "--viewport-rows {rows} is outside 1..={frame_height}, the height of the page's 4:3 frame"
+            ));
+        }
+
+        if output_png.is_some() {
+            for (set, flag) in [
+                (out_dir.is_some(), "--out-dir"),
+                (video_path.is_some(), "--video"),
+            ] {
+                if set {
+                    return Err(format!(
+                        "-o writes one PNG and cannot be combined with {flag}; drop -o or {flag}"
+                    ));
+                }
+            }
+        }
+
+        if sod_path.is_some() {
+            for (set, flag) in [
+                (all_path.is_some(), "--all"),
+                (game_dir.is_some(), "--game"),
+            ] {
+                if set {
+                    return Err(format!(
+                        "--sod binds a loose model, which a run with {flag} never loads; drop --sod or {flag}"
+                    ));
+                }
+            }
+        }
+
+        if fps > MAX_FPS {
+            return Err(format!(
+                "--fps {fps} is above the {MAX_FPS} fps bound (20 samples per 50 Hz tick); use {MAX_FPS} or less"
+            ));
         }
 
         if report_memory && !headless {
@@ -532,6 +572,9 @@ fn parse_positive_usize(text: &str) -> Result<usize, String> {
         Err(e) => Err(e.to_string()),
     }
 }
+
+/// The highest `--fps`: 20 samples per 50 Hz tick, above any display rate.
+const MAX_FPS: f32 = 1000.0;
 
 fn parse_fps(text: &str) -> Result<f32, String> {
     let rate = text.parse::<f32>().map_err(|e| e.to_string())?;

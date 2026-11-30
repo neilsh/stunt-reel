@@ -15,12 +15,12 @@
     980
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "fb65b0c7da35f84505c8a75e56db37cb80ef750578ea776c101317d9d03467f7",
+  "render_digest": "aafe04841c8cbff7128314bc1473d6a5096abc7a6a74503df9a75e157aa990f9",
   "categories": [
     {
       "category": "aircraft-parts-missing",
       "ticks_2plus": [],
-      "mean": 0.3333333333333333,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -38,7 +38,7 @@
     {
       "category": "aircraft-misplaced",
       "ticks_2plus": [],
-      "mean": 0.4166666666666667,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
@@ -50,7 +50,7 @@
     {
       "category": "sea-band-wrong",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
@@ -68,20 +68,22 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [
-        100,
-        276,
-        540,
-        716
+        716,
+        892,
+        980
       ],
-      "mean": 0.75,
+      "mean": 0.6666666666666666,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [
-        540
+        364,
+        452,
+        804,
+        980
       ],
-      "mean": 1.0833333333333333,
+      "mean": 1.3333333333333333,
       "ungraded": 0
     },
     {
@@ -146,12 +148,11 @@
     }
   ],
   "other": {
-    "892": "barn roof dark-red sliver",
-    "980": "barn roof dark-red sliver"
+    "980": "pink arch's right flank drawn dark maroon in render"
   },
   "missing": 0,
   "unknown": [],
-  "disputed": 6,
+  "disputed": 7,
   "routed": 0,
   "pairing": "render_tick"
 }

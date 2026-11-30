@@ -330,15 +330,20 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         collapsed = true;
     } else if ((in.attr.y & FLAG_LINE) != 0u) {
         let other_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
-        let other = playone_vertex(camera.rotation_proj * other_eye, other_eye, plane);
+        let other_projected = camera.rotation_proj * other_eye;
+        let other = playone_vertex(other_projected, other_eye, plane);
         // An outline corner culls with the triangle its edge bounds, which winds from the
         // edge's first endpoint to its second and on to the apex; a two-sided polygon's and a
-        // shadow's stay.
-        let apex_eye = model.model_matrix * vec4<f32>(in.apex.xyz, 1.0);
-        let apex = playone_vertex(camera.rotation_proj * apex_eye, apex_eye, plane);
+        // shadow's stay. The test takes the three points' own projections, the polygon's true
+        // facing, as PLAYONE's facing flags test unplaced points (REJ 0x9567,
+        // research/playone-exe/sod-vm-execution.md section 8.6): placed on their pixels, a
+        // polygon facing away can flatten into a sliver whose outline draws, and a thin one
+        // facing the eye can turn away and lose its outline
+        // (research/parity/lavapipe-pixel-centres.md section 4).
+        let apex = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.apex.xyz, 1.0));
         let at_end = (in.attr.y & FLAG_LINE_END) != 0u;
-        let first = select(out.clip_position, other, at_end);
-        let second = select(other, out.clip_position, at_end);
+        let first = select(projected, other_projected, at_end);
+        let second = select(other_projected, projected, at_end);
         // A corner whose apex is its own position (a ZLINETO's) bounds no triangle; it is
         // tested by position, since a determinant with two equal rows can round off zero.
         let bounds_triangle = any(in.apex.xyz != in.position);
@@ -384,8 +389,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
 }
 
 // How far outside the view an outline line is clipped, as a multiple of `w`: 1.1 puts the
-// planes 16 columns past the sides of a 320-column view and 9 rows past the top and bottom of
-// a 185-row one, beyond any pixel a one-pixel line draws on screen. Lavapipe does not clip a
+// planes a twentieth of the view's width or height past each side (a tenth of its
+// half-extent) at any page size, 16 columns of a 320-column view and 9 rows of a 185-row one,
+// beyond any pixel a one-pixel line draws on screen. Lavapipe does not clip a
 // line against the view's sides (Mesa's `bypass_clip_points_lines`), so a line cut beside
 // the eye by the near plane reached its rasteriser tens of thousands of pixels off the page
 // and was drawn as a wedge; it does clip against these user planes (research/parity/lavapipe-line-clip.md).
@@ -1277,14 +1283,28 @@ fn diagnostic_shade(in: DiagnosticVertexOutput) -> f32 {
 }
 
 fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
+    // The gridded layers key the grid and `facing` on the point the pixel shows, not the
+    // interpolated `eye_pos` (`modern_surface_point`); the other layers keep `eye_pos`.
+    let gridded = in.layer == LAYER_OCEAN || in.layer == LAYER_TERRAIN
+        || (in.layer == LAYER_PROP && in.scenery_class == SCENERY_PROP
+            && abs(in.normal.y) > 0.95 && in.decal_tie == 0u);
+    let surface = modern_surface_point(modern_diagnostic_input(in));
+    var seen = in.eye_pos;
+    if (gridded) {
+        seen = surface;
+    }
     // Derivatives first, before any branch (uniform control flow).
-    let world = in.eye_pos.xz + modern.eye.xz;
+    let world = seen.xz + modern.eye.xz;
     let fw = fwidth(world);
     let object = diagnostic_object(in);
     if (in.edge != 0u) {
         return DIAG_EDGE * object;
     }
-    let pixel = vec2<u32>(in.clip_position.xy);
+    // Raw page pixels scale with the page: a 640-wide view draws each base-page (320-wide)
+    // pixel as 2x2, so the hatch and the stripes divide by the page's scale (`1` at 320 wide
+    // or narrower).
+    let s = max(modern.view.z / 320.0, 1.0);
+    let pixel = vec2<u32>(in.clip_position.xy / s);
     if (in.shadow != 0u) {
         var shadow = DIAG_SHADOW * object;
         if (pixel.x % 6u == 0u || pixel.y % 6u == 0u) {
@@ -1297,17 +1317,16 @@ fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
     }
     var facing: f32;
     if (dot(in.normal, in.normal) > 0.0) {
-        facing = 0.55 + 0.45 * abs(dot(in.normal, normalize(-in.eye_pos)));
+        facing = 0.55 + 0.45 * abs(dot(in.normal, normalize(-seen)));
     } else {
         let luma = dot(modern_palette(i32(round(diagnostic_shade(in)))), vec3<f32>(0.299, 0.587, 0.114));
         facing = min(0.45 + 0.75 * luma, 1.2);
     }
     var rgb = object * facing;
-    if (in.layer == LAYER_OCEAN || in.layer == LAYER_TERRAIN) {
-        rgb = diagnostic_grid(rgb, world, fw);
-    } else if (in.layer == LAYER_PROP && in.scenery_class == SCENERY_PROP
-        && abs(in.normal.y) > 0.95 && in.decal_tie == 0u) {
+    if (in.layer == LAYER_PROP && gridded) {
         rgb = mix(rgb, DIAG_TERRAIN * facing, DIAG_FLAT_PROP_GREY);
+    }
+    if (gridded) {
         rgb = diagnostic_grid(rgb, world, fw);
     }
     if (in.decal_tie != 0u && ((pixel.x + pixel.y) / 4u) % 2u == 0u) {
@@ -1328,6 +1347,22 @@ fn fs_diagnostic_plane(in: DiagnosticVertexOutput) -> PlaneOutput {
     out.color = vec4<f32>(diagnostic_colour(in), 1.0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     return out;
+}
+
+// The `ModernVertexOutput` `modern_surface_point` reads, rebuilt from `in`.
+fn modern_diagnostic_input(in: DiagnosticVertexOutput) -> ModernVertexOutput {
+    var m: ModernVertexOutput;
+    m.clip_position = in.clip_position;
+    m.palette_index = in.palette_index;
+    m.light_level = in.light_level;
+    m.layer = in.layer;
+    m.shade = in.shade;
+    m.shade_w = in.shade_w;
+    m.w = in.w;
+    m.shape = in.shape;
+    m.eye_pos = in.eye_pos;
+    m.normal = in.normal;
+    return m;
 }
 
 // The `VertexOutput` the parity index code reads, rebuilt from `in`.

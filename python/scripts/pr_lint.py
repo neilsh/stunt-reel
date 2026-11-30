@@ -63,9 +63,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import gate
-from added_lines import AddedLine, added_lines, file_lines
-
+from stunt_reel.added_lines import AddedLine, added_lines, file_lines
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.expected_scores import clean_crates_tree, dirty_crates_paths
 from stunt_reel.pr_body import issue_links
@@ -260,7 +259,7 @@ def pin_failures(
 
     *tree* defaults to ``HEAD:crates`` with ``crates/`` clean; CI passes the pull request head's.
     """
-    changed = [path for path in gate.changed_paths(repo, base) if _EXPECTED.match(path)]
+    changed = [path for path in changed_paths(repo, base) if _EXPECTED.match(path)]
     pins = [
         (path, number, match.group(1))
         for path in changed
@@ -326,7 +325,7 @@ def _journal_heading_dates(
     """Every heading date of a changed journal, added or not, as ``(path, number, date)``."""
     added_sites = {(line.path, line.number) for line in added}
     found: set[tuple[str, int, date]] = set()
-    for path in gate.changed_paths(repo, base):
+    for path in changed_paths(repo, base):
         if not _JOURNAL.match(path):
             continue
         for number, text in enumerate(file_lines(repo, path), start=1):
@@ -387,7 +386,7 @@ def failures(
             *local_path_failures(body),
             *(route_failures(body) if route else []),
         ]
-    except (OSError, subprocess.CalledProcessError, gate.ChangedPathsError) as error:
+    except (OSError, subprocess.CalledProcessError, ChangedPathsError) as error:
         return [f"the branch could not be read: {error}"]
 
 

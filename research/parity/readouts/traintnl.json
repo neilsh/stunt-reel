@@ -15,12 +15,12 @@
     1233
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "613ec8552fa45ad9b6ce9f93871c5a6c1316e4f78ec6f3a63acc1e0d9fff2958",
+  "render_digest": "1df6593d425860742b93059c4798880791345c0ce2c869998268d7e8e591b1c4",
   "categories": [
     {
       "category": "aircraft-parts-missing",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -68,13 +68,14 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [],
-      "mean": 0.25,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [
         12,
+        123,
         342,
         452,
         562
@@ -136,22 +137,23 @@
         683,
         1123
       ],
-      "mean": 0.4166666666666667,
+      "mean": 0.3333333333333333,
       "ungraded": 0
     },
     {
       "category": "object-misaligned",
       "ticks_2plus": [
-        232
+        232,
+        1013
       ],
-      "mean": 0.5,
+      "mean": 0.75,
       "ungraded": 0
     }
   ],
   "other": {},
   "missing": 0,
   "unknown": [],
-  "disputed": 3,
+  "disputed": 5,
   "routed": 0,
   "pairing": "render_tick"
 }

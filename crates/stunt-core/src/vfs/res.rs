@@ -113,6 +113,7 @@ pub fn res_regions(data: &[u8]) -> Result<ResRegions<'_>, VfsError> {
 
 /// The null-separated ASCII strings of a name table, or none when the table is not ASCII.
 ///
+/// Every NUL-terminated string is one entry, empty ones included, so each keeps its position.
 /// Region 0 of a prop archive is the table; string `N` names region `N` (`research/formats/res.md` § 3.1).
 fn name_strings(name_slice: &[u8]) -> Vec<String> {
     let mut names = Vec::new();
@@ -121,15 +122,13 @@ fn name_strings(name_slice: &[u8]) -> Vec<String> {
 
     for &b in name_slice {
         if b == 0 {
-            if !current_name.is_empty() {
-                if let Ok(s) = std::str::from_utf8(&current_name) {
-                    names.push(s.to_string());
-                } else {
-                    has_non_ascii = true;
-                    break;
-                }
-                current_name.clear();
+            if let Ok(s) = std::str::from_utf8(&current_name) {
+                names.push(s.to_string());
+            } else {
+                has_non_ascii = true;
+                break;
             }
+            current_name.clear();
         } else if b.is_ascii_graphic() || b == b' ' {
             current_name.push(b);
         } else {

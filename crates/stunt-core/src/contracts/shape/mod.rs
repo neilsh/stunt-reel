@@ -268,7 +268,7 @@ pub enum SodStopReason {
     /// `OP_TAP` was reached without a usable anchor table.
     MissingAnchors,
     /// A branch (`GOTO`, `GOSUB`, `BVGT`) targets outside the stream, or the walk exceeded
-    /// its branch budget.
+    /// its branch budget or its polygon budget.
     MalformedBranch,
     /// A polygon opcode (`POLYZ`, `GVPOLY`) with fewer than two vertices.
     MalformedPolygon,
@@ -279,7 +279,9 @@ impl fmt::Display for SodStopReason {
         match self {
             Self::UnknownOpcode => f.write_str("unknown opcode"),
             Self::MissingAnchors => f.write_str("missing anchor table"),
-            Self::MalformedBranch => f.write_str("branch outside the stream"),
+            Self::MalformedBranch => {
+                f.write_str("branch target outside the stream or work budget spent")
+            }
             Self::MalformedPolygon => f.write_str("polygon with fewer than two vertices"),
         }
     }

@@ -240,6 +240,10 @@ run = "uv run python python/scripts/stream_encode.py"
 description = "Derive a video capture's render_tick and palette_step columns into derived.json beside its meta.json (local only), check it against the pinned frames, compare two recordings, test the pairing rule on run-end frames, or derive a pinned capture's previous-frame slot words (mise run video-derive -- derive ctry | reference-check ctry | replay A B | pairing --dir D [--render STORE] [--stream | --drop-held] | whole --dir D [--rows 0,184] | prev-words ctry [--out DIR | --replace])"
 run = "uv run python python/scripts/video_derive.py"
 
+[tasks.capture-swap]
+description = "Swap a finished --out capture into a film's store capture, keeping the replaced one at <data root>/bench/<film>/pinned-<digest8> (mise run capture-swap -- vault-ctry <run dir>)"
+run = "uv run python python/scripts/capture_swap.py"
+
 [tasks.capture-digest]
 description = "Print a capture's content hash and the references.toml entry that would promote it (mise run capture-digest -- vault-ctry)"
 run = "uv run python python/scripts/capture_digest.py"

@@ -15,7 +15,7 @@
     3477
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "9c37b409fb9171ffbef3dfee036f010cd2737711789c3be0a89b66c066d9cb33",
+  "render_digest": "ddc4afc6daf107d7a152ee771688f5aa581f62c803ccc49a00789119464e8d81",
   "categories": [
     {
       "category": "aircraft-parts-missing",
@@ -38,7 +38,7 @@
     {
       "category": "aircraft-misplaced",
       "ticks_2plus": [],
-      "mean": 0.4166666666666667,
+      "mean": 0.25,
       "ungraded": 0
     },
     {
@@ -68,13 +68,14 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [],
-      "mean": 0.3333333333333333,
+      "mean": 0.25,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [
         1178,
+        2069,
         2949
       ],
       "mean": 1.0833333333333333,
@@ -89,7 +90,7 @@
     {
       "category": "shadow-shape-wrong",
       "ticks_2plus": [],
-      "mean": 0.16666666666666666,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
@@ -133,7 +134,7 @@
       "ticks_2plus": [
         3301
       ],
-      "mean": 0.3333333333333333,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -147,17 +148,12 @@
     }
   ],
   "other": {
-    "1002": "fuselage shading differs from the capture",
-    "1178": "fuselage shading pattern differs slightly",
-    "2245": "fuselage shading differs from the capture",
-    "2421": "fuselage shading pattern differs slightly",
-    "2597": "fuselage shading differs; stray dark wire in the render sky",
-    "2773": "stray black specks in the render near the aircraft and on the sand",
-    "3125": "propeller blade angles differ from capture"
+    "2069": "tree stipple differs",
+    "3125": "propeller blades at different spin angle"
   },
   "missing": 0,
   "unknown": [],
-  "disputed": 3,
+  "disputed": 4,
   "routed": 2,
   "pairing": "render_tick"
 }

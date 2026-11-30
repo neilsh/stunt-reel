@@ -25,7 +25,7 @@ Each lives in exactly one research note, its offsets in one table and its anchor
    Add every new `PLAYONE.EXE` offset to [`research/playone-exe/memory-map.md`](../../../research/playone-exe/memory-map.md), and register every new `# [MEM-*]` or `# [FMT-*]` anchor in [`doc_anchors.py`](../../../python/stunt_reel/doc_anchors.py).
    Done when every offset has a row and every new anchor a registry entry.
 3. **Tier.**
-   Tag the finding with its evidentiary tier; the ladder is `EVIDENTIARY_TIERS` in [`formats_docs/catalog.py`](../../../python/scripts/formats_docs/catalog.py).
+   Tag the finding with its evidentiary tier; the ladder is `EVIDENTIARY_TIERS` in [`formats_docs/catalog.py`](../../../python/stunt_reel/formats_docs/catalog.py).
    Each step up cites the linear address or the note that proves it.
    Per [`docs/SPEC.md` § 2.4](../../../docs/SPEC.md#24-evidentiary-tiers--contract-anchor-system), a claim observed in one film or fixture supports at most `[Bounded Observation]` unless it meets § 2.4's `[Established]` bar, and `[Supported Inference]` needs the cross-file parity support § 2.4 names.
    Keep tiers out of headings.
