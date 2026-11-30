@@ -1,5 +1,5 @@
 //! The `[I6]` 4:3 frame: the largest centred 4:3 rectangle of a page or window, and the bars
-//! that fill the rest with the clear colour.
+//! that make up the rest of it; the caller chooses what fills them.
 
 use std::cmp::Ordering;
 

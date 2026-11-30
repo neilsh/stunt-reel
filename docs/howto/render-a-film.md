@@ -81,7 +81,7 @@ Labels name the largest objects in view, in white with a black shadow: two lines
 `--game` supplies names from the game's prop `RES` files; a run with `--all`, a scenery shape (`SCENERY2 #157`) and a prop with no name string get the one `ARCHIVE #N` line.
 A label takes the film's `PFONT.BIN` (found as the credits font is, or `--font`); with none, `stuntreel` warns and draws no labels.
 At most 12 labels are drawn, one per shape on its largest object, actors first, then the larger objects; an object under 12 pixels across, one whose bounding sphere holds the eye or is taller than the view, and one whose centre is outside the view get none.
-A label sits above its object, else below, else over it, and never overlaps another; with `--viewport-rows` it is laid out within the view's rows (`rows * 200 / height` Mode 13h rows, as the credits are), so its glyph rows stay whole.
+A label sits above its object, else below, else over it, and never overlaps another; with `--viewport-rows` it is laid out within the view's rows (`rows * 200 / <frame height>` Mode 13h rows, as the credits are), so its glyph rows stay whole.
 The size is that of the object's bounding sphere about its origin, so a label can sit high of a shape whose origin is off its middle, and an object hidden behind another is labelled regardless.
 `--no-labels` drops them (any other look refuses it); a labelled page's index, layer and shape planes still equal a Mode 13h render's, and the other looks draw no label.
 The overlay is `labels.wgsl`, drawn after the scene with an empty write mask on the plane target.
@@ -94,10 +94,10 @@ stuntreel --look modern --headless <film and flags as above> --width 1280 --heig
 ```
 
 `--width` and `--height` set a headless render's page: 640x480 is 2× the 320x240 page and 1280x960 is 4×.
-A page of another shape draws the scene into its largest centred 4:3 frame and leaves bars of the clear colour, as the window does: 1920x1080 draws a 1440x1080 frame between 240-column bars.
+A page of another shape draws the scene into its largest centred 4:3 frame and leaves its bars at the clear colour (the window paints its bars black): 1920x1080 draws a 1440x1080 frame between 240-column bars.
 A 16:10 page, such as 320x200 or 640x400, is the Mode 13h raster that a 4:3 display stretches by 1.2 (`[I6]`), so it fills the page, as the parity loop's 320x200 renders do.
 The credits and labels stay inside the frame.
-`--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * height / 200` page rows: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
+`--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
 
 Some parts do not gain detail at 2× and 4×:
