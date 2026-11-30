@@ -17,6 +17,7 @@ CALLERS = (
     SCRIPTS / "parity_run.py",
     SCRIPTS / "parity_sweep.py",
     SCRIPTS / "parity_probe.py",
+    STUNTS / "parity_probe.py",
     STUNTS / "parity_pipeline.py",
     STUNTS / "dataroot.py",
     STUNTS / "all_archive.py",

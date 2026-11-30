@@ -50,7 +50,6 @@ from __future__ import annotations
 import argparse
 import itertools
 import os
-import re
 import shutil
 import sys
 import time
@@ -58,11 +57,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import parity_probe
 import tomli_w
-from cli import add_parity_options, parity_options, resolve_jobs
 
-from stunt_reel import parity_layout, references, work_items
+from stunt_reel import parity_layout, parity_probe, references, work_items
 from stunt_reel.class_agreement import (
     AGREEMENT_FILE,
     HOT_SHARE_LIMIT,
@@ -77,6 +74,7 @@ from stunt_reel.parity_artifacts import (
     read_capture,
     read_report,
 )
+from stunt_reel.parity_cli import add_parity_options, parity_options, parse_var, resolve_jobs
 from stunt_reel.parity_figures import HEADER, figures_document
 from stunt_reel.parity_judge import (
     BASELINE,
@@ -121,7 +119,6 @@ from stunt_reel.parity_pipeline import (
     run_matrix,
 )
 
-VAR_NAME = re.compile(r"DBG_[A-Z0-9_]+")
 #: Padding around the actor's silhouette in the winner's crop, in pixels.
 CROP_PAD = 25
 
@@ -133,17 +130,6 @@ class SweepPlan:
     variant: Variant
     workdir: Path
     env: dict[str, str]
-
-
-def parse_var(spec: str) -> tuple[str, list[str]]:
-    """Splits ``DBG_NAME=a,b,c`` into the name and its values (kept as given)."""
-    name, sep, raw = spec.partition("=")
-    if not sep or not VAR_NAME.fullmatch(name):
-        raise ValueError(f"--var must look like DBG_NAME=v1,v2, got {spec!r}")
-    values = raw.split(",")
-    if any(not v.strip() for v in values):
-        raise ValueError(f"--var {name} has an empty value in {raw!r}")
-    return name, [v.strip() for v in values]
 
 
 def expand_variants(names: list[str], value_lists: list[list[str]]) -> list[tuple[str, ...]]:

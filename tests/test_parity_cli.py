@@ -15,17 +15,22 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import cli  # noqa: E402
 import parity_run  # noqa: E402
 import parity_sweep  # noqa: E402
-from cli import ParityOptions, UsageError, add_parity_options, parity_options  # noqa: E402
 
 from archive_helpers import build_all  # noqa: E402
 from render_helpers import reference_tree  # noqa: E402
-from stunt_reel import dataroot, parity_layout, parity_pipeline, references  # noqa: E402
+from stunt_reel import (  # noqa: E402
+    dataroot,
+    parity_cli,
+    parity_layout,
+    parity_pipeline,
+    references,
+)
 from stunt_reel.all_archive import ArchiveMeta, publish_archive  # noqa: E402
 from stunt_reel.expected_scores import read_render_tree  # noqa: E402
 from stunt_reel.parity_artifacts import Report, write_report  # noqa: E402
+from stunt_reel.parity_cli import ParityOptions, UsageError, add_parity_options, parity_options  # noqa: E402
 
 pytestmark = pytest.mark.windows
 
@@ -196,15 +201,15 @@ def test_the_bench_data_root_flag_moves_the_data_root(tmp_path: Path) -> None:
 
 def test_jobs_defaults_to_eight_capped_by_cores_and_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(os, "cpu_count", lambda: 16)
-    assert cli.resolve_jobs(None, 24) == 8
-    assert cli.resolve_jobs(None, 2) == 2
+    assert parity_cli.resolve_jobs(None, 24) == 8
+    assert parity_cli.resolve_jobs(None, 2) == 2
     monkeypatch.setattr(os, "cpu_count", lambda: None)
-    assert cli.resolve_jobs(None, 24) == 1
+    assert parity_cli.resolve_jobs(None, 24) == 1
 
 
 def test_jobs_above_pairs_is_clamped() -> None:
-    assert cli.resolve_jobs(32, 3) == 3
-    assert cli.resolve_jobs(1, 3) == 1
+    assert parity_cli.resolve_jobs(32, 3) == 3
+    assert parity_cli.resolve_jobs(1, 3) == 1
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "two"])
