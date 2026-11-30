@@ -3,8 +3,8 @@
 # Refresh the seven together, per batch of render PRs, and edit this file with them.
 
 # The sheets were made and scored at d1e73e5d (the `revision` in each run.json), the commit whose
-# lavapipe render they grade, after the render PRs merged since the 2026-11-29 baseline at 17b1d60c
-# (#1398, #1402, #1406, #1418, #1422). The categories, the sheet layout, the pairing and the graders
+# lavapipe render they grade, after the 20 `crates/` commits since the 2026-11-29 baseline
+# (`git log 17b1d60c..d1e73e5d -- crates/`). The categories, the sheet layout, the pairing and the graders
 # are the 2026-11-29 baseline's, so `errors-score --against` that baseline compared each film; no
 # category moved by `min_change` (the per-film lines are in the commit that wrote this). Every film's
 # render_digest changed.
