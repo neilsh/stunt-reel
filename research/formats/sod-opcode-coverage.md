@@ -136,7 +136,8 @@ The film counts in § 1 and § 2 come from the census before #222 and have no re
 
 * **Followed branches.**
   The walk follows `SORTON` subtrees, `GOTO` and `GOSUB` (each `RETURN` resumes the pending branch) and `BVGT` with its animation variable at zero, so the other arm of each `BVGT` is not walked.
-  A branch outside the stream, or more than 4,096 branches, stops the walk (`SodStopReason::MalformedBranch`); none does in the corpus.
+  A branch outside the stream, more than 4,096 branches, or more than 16 polygons per stream byte stops the walk (`SodStopReason::MalformedBranch`).
+  No corpus model stops so in Lenient or Census mode (`sod_budget_corpus_test`, run by `mise run test-corpus`); the highest ratio, counted once with a temporary print over the 3,853 distinct models, is 1.03 polygons per byte (`E3TEASER.ALL` `MODEL_5B0B`).
 * **Assumed operand widths.**
   Skips use the widths in [`sod-opcodes.md` § 1](sod-opcodes.md#1-the-authoritative-107-opcode-reference-table--fmt-sod-opcodes) (`CENSUS_SKIPS` in `vm.rs`), which come from `SOD.H`, not the binary (`OP_ANIMATE` and `OP_TAP` excepted).
   A wrong width desynchronises the walk and can invent or hide later opcodes.

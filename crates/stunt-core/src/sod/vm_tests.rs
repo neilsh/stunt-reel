@@ -2048,9 +2048,16 @@ fn test_polygon_budget_stops_a_looping_stream_in_every_mode() {
     let budget = data.len() * POLYGONS_PER_BYTE;
 
     let strict = decode_sod(&data, "LOOP", None, DecodeMode::Strict);
+    // `MAX_BRANCHES` would fail on the `OP_GOTO`; the polygon budget fails on a sphere.
     assert!(
-        matches!(strict, Err(SodError::MalformedOpcode { .. })),
-        "strict fails on the budget, got {strict:?}"
+        matches!(
+            strict,
+            Err(SodError::MalformedOpcode {
+                opcode: OP_SPHERE,
+                ..
+            })
+        ),
+        "strict fails on the polygon budget, got {strict:?}"
     );
     for policy in [Policy::Lenient, Policy::Census] {
         let run = run_vm(
