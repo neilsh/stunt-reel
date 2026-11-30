@@ -2,7 +2,7 @@
 title: "Keep far props the inclusive span filler still paints instead of culling them under half a pixel"
 started: 2026-11-18
 issue: 777
-outcome: ""
+outcome: "Closed with #810, a null result: the half-pixel cull drops no placement on six reference films, and removing the size test from the cull moves no reference film, so the change was not adopted (PLAYONE's scale_index cut later landed separately in #902 under #811)."
 ---
 
 # Keep far props the inclusive span filler still paints instead of culling them under half a pixel

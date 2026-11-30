@@ -2,7 +2,7 @@
 title: "Class agreement at 57fa24d: GPU and lavapipe disagree on 2-13x more pixels per tick than at the 3bb9878 pin"
 started: 2026-11-28
 issue: 1125
-outcome: ""
+outcome: "Closed as completed on 2026-11-28: #1231 traced the rise to the pixel-centre vertex placement from #1099, and #1243 pinned the higher GPU-against-lavapipe disagreement on crates 3b485bd under ADR 0055; a placement the classes agree on was left to #1241."
 ---
 
 # Class agreement at 57fa24d: GPU and lavapipe disagree on 2-13x more pixels per tick than at the 3bb9878 pin

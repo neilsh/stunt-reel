@@ -2,7 +2,7 @@
 title: "parity: count the zenith sky the balloon cuts off by overlap with the previous frame (from #718)"
 started: 2026-11-20
 issue: 745
-outcome: ""
+outcome: "Landed in #836 (Part of #745): the zenith sky the balloon cuts off is counted by overlap with the previous captured frame (Rule G, method.md section 2.0); the lavapipe repin was left to #830's catch-up."
 ---
 
 # parity: count the zenith sky the balloon cuts off by overlap with the previous frame (from #718)
