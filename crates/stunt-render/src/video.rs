@@ -58,7 +58,7 @@ pub enum VideoExportError {
     EncoderFailed {
         /// Process exit code, if available.
         exit_code: Option<i32>,
-        /// Captured standard error output.
+        /// The last 16 KiB of `ffmpeg`'s standard error.
         stderr: String,
     },
 }
@@ -263,6 +263,10 @@ mod tests {
     /// Stderr bytes the stand-in encoder writes before reading stdin; well past a pipe buffer.
     const STUB_STDERR_BYTES: usize = 256 * 1024;
 
+    /// Frames written to the stand-in encoder: 1 MiB of 64x64 RGBA, more than a stdin pipe buffer
+    /// holds, so `write_frame` blocks unless the child keeps reading stdin.
+    const STUB_FRAMES: usize = 64;
+
     /// Stand-in encoder body, run as a child process by [`finish_with_stub`].
     ///
     /// It returns at once unless `STUNT_VIDEO_STUB` is set. When set, it floods stderr before it
@@ -289,7 +293,7 @@ mod tests {
         }
     }
 
-    /// Writes four frames and finishes against the stand-in child in `mode`.
+    /// Writes [`STUB_FRAMES`] frames and finishes against the stand-in child in `mode`.
     ///
     /// Runs on a thread so a regression that deadlocks fails the test instead of hanging it.
     fn finish_with_stub(
@@ -306,7 +310,7 @@ mod tests {
             let child = cmd.spawn().expect("spawn stand-in encoder");
             let mut writer = FfmpegVideoWriter::from_child(child, 64, 64, 50.0);
             let frame = vec![0u8; 64 * 64 * 4];
-            let result = (0..4)
+            let result = (0..STUB_FRAMES)
                 .try_for_each(|_| writer.write_frame(&frame))
                 .and_then(|()| writer.finish());
             drop(tx.send(result));
