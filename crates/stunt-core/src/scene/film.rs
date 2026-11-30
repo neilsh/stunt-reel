@@ -32,6 +32,14 @@ use super::shapes::{
 };
 use super::sprite::sprite_gate_open;
 
+/// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
+/// probe sweeps from (slot `+0x24..+0x2F`, `research/playone-exe/film-load.md` section 5).
+///
+/// One tick, the spacing of a frame that draws a new tick under the capture harness
+/// (`research/playone-exe/angle-bank.md` section 2); a frame redrawing the same tick has no
+/// motion to sweep. Separate from [`PREVIOUS_FRAME_TICKS`], whose 0 suits the angle bank only.
+const SHADOW_PROBE_PREVIOUS_TICKS: f32 = 1.0;
+
 /// Raw bytes of the files that make up one film scene; the caller locates and reads them.
 #[derive(Clone, Copy, Debug)]
 pub struct SceneInputs<'a> {
@@ -585,7 +593,7 @@ impl FilmScene {
         let change_from = self.bank_ticks_back(tick, bank_span, previous);
         let previous_actors = self
             .timeline
-            .sample((tick - PREVIOUS_FRAME_TICKS).max(0.0))
+            .sample((tick - SHADOW_PROBE_PREVIOUS_TICKS).max(0.0))
             .map(|record| record.actors);
         let mut actors: Vec<ActorDraw> = record
             .actors
@@ -828,11 +836,10 @@ mod tests {
     use crate::sod::DecodeMode;
     use crate::world::PlacementRecords;
 
-    /// A shadowed actor over a placed object's code-8 collision box casts its shadow at the
-    /// box top; one beside the box keeps the ground (`research/playone-exe/sod-vm-frame.md`
-    /// section 9.1).
-    #[test]
-    fn a_shadow_over_a_code_8_box_lies_at_its_top() {
+    /// A scene whose one shadowed actor, extent 2 m, stands at `y = 6.5` and `z = 5` and at
+    /// `x` from each `(tick, x)` key, over one placed object at the origin with one code-8 box
+    /// spanning `[I1]` `x` -10 to 0, `y` 2 to 6 (top 6) and `z` 0 to 10.
+    fn code_8_box_scene(keys: &[(u32, f32)]) -> FilmScene {
         use crate::contracts::{
             ActorTransform, BoxCode, CollisionBox, CollisionList, CollisionRecord, ShapeCollision,
             TrajectoryRecord,
@@ -851,9 +858,15 @@ mod tests {
             .flat_map(|w| w.to_le_bytes())
             .collect();
         let tree = decode_sod(&bytes, "TREE", None, DecodeMode::Strict).expect("decode");
-        let slice = |x: f32| {
+        let mut before = 0;
+        let slices = keys.iter().map(|&(tick, x)| {
+            let tick_duration = tick
+                .checked_sub(before)
+                .and_then(|d| u8::try_from(d).ok())
+                .expect("keys in order, each a short slice");
+            before = tick;
             let record = TrajectoryRecord {
-                tick: 0,
+                tick,
                 camera: CameraTransform::default(),
                 actors: vec![ActorTransform {
                     actor_id: 0,
@@ -870,15 +883,13 @@ mod tests {
                 palette: PaletteControls::default(),
                 bank: BankVariables::default(),
             };
-            FilmTimeline::new(
-                vec![SliceKeyframe {
-                    record,
-                    tick: 0,
-                    tick_duration: 1,
-                }],
-                Vec::new(),
-            )
-        };
+            SliceKeyframe {
+                record,
+                tick,
+                tick_duration,
+            }
+        });
+        let timeline = FilmTimeline::new(slices.collect(), Vec::new());
         // DOS x and z 0 to 10 and y -6 to -2: `[I1]` x -10 to 0 and y 2 to 6, top 6.
         let top = CollisionRecord::Box(CollisionBox {
             min: [0, -6, 0],
@@ -925,21 +936,54 @@ mod tests {
             gate_nodes: Vec::new(),
             prop_runs: Vec::new(),
         };
-        let shadow_y = |x: f32| {
-            let scene = FilmScene::new(
-                slice(x),
-                HashMap::from([(9, tree.clone())]),
-                Some(world.clone()),
-            );
-            let frame = scene.frame(0.0);
-            let [drawn] = frame.actors.as_slice() else {
-                panic!("one actor draw");
-            };
-            drawn.shadow_matrix.expect("the actor casts a shadow")[13]
+        FilmScene::new(timeline, HashMap::from([(9, tree)]), Some(world))
+    }
+
+    /// The `y` of the one actor's shadow in `scene` at `tick`.
+    fn shadow_y(scene: &FilmScene, tick: f32) -> f32 {
+        let frame = scene.frame(tick);
+        let [drawn] = frame.actors.as_slice() else {
+            panic!("one actor draw");
         };
+        drawn.shadow_matrix.expect("the actor casts a shadow")[13]
+    }
+
+    /// A shadowed actor over a placed object's code-8 collision box casts its shadow at the
+    /// box top; one beside the box keeps the ground (`research/playone-exe/sod-vm-frame.md`
+    /// section 9.1).
+    #[test]
+    fn a_shadow_over_a_code_8_box_lies_at_its_top() {
         let lift = crate::sod::EPSILON_DISPLACEMENT;
-        assert!((shadow_y(-5.0) - (6.0 + lift)).abs() < 1e-5, "over the box");
-        assert!((shadow_y(-30.0) - lift).abs() < 1e-5, "beside the box");
+        let over = code_8_box_scene(&[(0, -5.0)]);
+        assert!(
+            (shadow_y(&over, 0.0) - (6.0 + lift)).abs() < 1e-5,
+            "over the box"
+        );
+        let beside = code_8_box_scene(&[(0, -30.0)]);
+        assert!(
+            (shadow_y(&beside, 0.0) - lift).abs() < 1e-5,
+            "beside the box"
+        );
+    }
+
+    /// An actor that crosses the whole box between two drawn frames, from beyond its `-x`
+    /// face to beyond its `+x` face, overlaps it on the crossing frame: the probe sweeps from
+    /// where the actor stood at the previous drawn frame
+    /// (`research/playone-exe/film-load.md` section 5).
+    #[test]
+    fn a_shadow_crossing_a_code_8_box_between_frames_lies_at_its_top() {
+        let lift = crate::sod::EPSILON_DISPLACEMENT;
+        let scene = code_8_box_scene(&[(0, -30.0), (1, 20.0), (2, 70.0)]);
+        assert!(
+            (shadow_y(&scene, 0.0) - lift).abs() < 1e-5,
+            "before the box"
+        );
+        let crossing = shadow_y(&scene, 1.0);
+        assert!(
+            (crossing - (6.0 + lift)).abs() < 1e-5,
+            "on the crossing frame: {crossing}"
+        );
+        assert!((shadow_y(&scene, 2.0) - lift).abs() < 1e-5, "past the box");
     }
 
     /// A view-facing actor drops its own rotation for the camera's heading, while its
