@@ -10,7 +10,7 @@ outcome: "Go: the decal pass is 99% of decode on the two large shapes timed, and
 ## Verdict
 
 Go.
-On the two corpus shapes with thousands of polygons, the coplanar-decal pass (`identify_coplanar_decals` + `decal_ties`) is about 99% of decode time.
+On the two timed shapes with thousands of polygons (ranks 0 and 7; the 4841-polygon shape at rank 288 was not timed), the coplanar-decal pass (`identify_coplanar_decals` + `decal_ties`) is about 99% of decode time.
 A plane-indexed prototype cuts decode time about 19x on the largest shape and about 3x on a 4017-polygon shape, with identical flags and ties.
 The prototype does not land here: it is on branch `neilsh/1326-decal-index-prototype` at `ecb8c74a`, and [#1419](https://github.com/neilsh/stunt-reel/issues/1419) lands it behind the `type:perf` A/B gate, with the bounds bucketing noted below.
 
@@ -25,7 +25,7 @@ Does recomputing each polygon's normal and bounds per pair in the coplanar-decal
 - Corpus: 3432 unique binary shapes from 290 `.ALL` archives under the data root (`MODEL_xxxx.SOD` chunks, payload from 0x000C).
   The `corpus/siarchive` SOD files are text and unusable.
 - Probe: [corpus-probe.rs.txt](corpus-probe.rs.txt), appended to `crates/stunt-core/src/sod/decal_tests.rs` with a temporary `pub(crate) mod all;` in `vfs/mod.rs`, neither committed.
-  For each of the `PROBE_N` largest shapes it keeps the best of 3 repeats of each phase (VM, identify, ties) and, separately, the best of 3 full decodes.
+  For each of the `PROBE_N` largest shapes by byte size, which does not track polygon count, it keeps the best of 3 repeats of each phase (VM, identify, ties) and, separately, the best of 3 full decodes.
   So the decal share, (identify + ties) / decode, compares minima from different repeats and can exceed 100%.
 - Baseline: the probe run on base commit `b96b3e6` with [baseline-shim.rs.txt](baseline-shim.rs.txt) prepended, which points the probe's all-pairs reference at the code under test.
   Raw output: [baseline-rerun.txt](baseline-rerun.txt).
