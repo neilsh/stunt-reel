@@ -79,8 +79,8 @@ Terms are those of [`GLOSSARY.md`](../../GLOSSARY.md).
 * **Lavapipe and GPU (`[Bounded Observation]`, 2026-11-07, `aa76d1e`).**
   The same commit scored CTRY and INTRO 0.23 lower on Mesa lavapipe than on the RTX 4070 machine, with identical IoU and scored counts: lavapipe wrote other palette indices inside the same silhouettes, from its software clipper interpolating the `linear` shade varying to NaN on near ground polygons (`[Supported Inference]`).
   With the guard in `fragment_index`, lavapipe scores less than the 0.002 adoption margin from those GPU figures.
-  On `crates` `52d84e6` (2026-11-15, `[Bounded Observation]`) the guard leaves the RTX 4070's index planes byte-identical (20,621 ticks), and local lavapipe (mesa-dist-win 25.2.8) scores within the margin of the GPU on all seven reference films; the backends still differ by 23 to 147 index-plane pixels per tick on average, the largest region `lavapipe.md` section 5 names being 5,626 prop-layer pixels at LOCATION 2859, Gouraud polygons the clipper breaks drawn flat among them.
-  By #265's criterion, mesa-dist-win 25.2.8 rows stand in for GPU rows on those films; CI's lavapipe is not yet compared ([`lavapipe.md`](lavapipe.md) sections 4 and 5, [#265](https://github.com/neilsh/stunt-reel/issues/265)).
+  On `crates` `52d84e6` (2026-11-15, `[Bounded Observation]`) the guard leaves the RTX 4070's index planes byte-identical (20,621 ticks), and local lavapipe (mesa-dist-win 25.2.8) scores within the margin of the GPU on all seven reference films; the backends still differ by 23 to 147 index-plane pixels per tick on average, the largest region [`lavapipe-depth-ties.md`](lavapipe-depth-ties.md) names being 5,626 prop-layer pixels at LOCATION 2859, Gouraud polygons the clipper breaks drawn flat among them.
+  By #265's criterion, mesa-dist-win 25.2.8 rows stand in for GPU rows on those films; CI's lavapipe is not yet compared ([`lavapipe.md`](lavapipe.md) section 4 and [`lavapipe-depth-ties.md`](lavapipe-depth-ties.md), [#265](https://github.com/neilsh/stunt-reel/issues/265)).
   Mechanism, evidence and candidate fixes: [`lavapipe.md`](lavapipe.md).
   _Source: [2026-11-07](../../work/2026-11/distill-method/journal.md#2026-11-07-recapture-noise-the-build-floor-and-lavapipe); [2026-11-15](../../work/2026-11/265_lavapipe-parity/journal.md#2026-11-15-lavapipe-beside-the-gpu-on-one-crates-tree)._
 * **One captured palette is not like the others (`[Bounded Observation]`).**
@@ -122,6 +122,6 @@ _Source: [2026-10-30: the first plan-run capture of CTRY.FLM](../../work/2026-11
 
 ## Open questions
 
-1. The remaining lavapipe questions: [`lavapipe.md`](lavapipe.md) Open questions ([#265](https://github.com/neilsh/stunt-reel/issues/265)).
+1. The remaining lavapipe questions: [`lavapipe.md`](lavapipe.md), [`lavapipe-depth-ties.md`](lavapipe-depth-ties.md#open-questions) and [`lavapipe-builds.md`](lavapipe-builds.md#open-questions) Open questions ([#265](https://github.com/neilsh/stunt-reel/issues/265)).
 2. What the ~0.7 GiB of private bytes above a GPU render's working set holds, and why the 2026-11-16 pair read 942 MB working set and 1,443 MB private where #706's pair reads about 598 MiB and 1,289-1,303 MiB ([#707](https://github.com/neilsh/stunt-reel/issues/707)).
    _Source: [the GPU's memory and byte-identity after freeing the world mesh](../../work/2026-11/707_gpu-free-world-mesh/journal.md#2026-11-20-the-gpus-memory-and-byte-identity-after-freeing-the-world-mesh)._

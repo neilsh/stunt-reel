@@ -82,7 +82,7 @@ The first is the likely case here, since #455's cloud rows come from Ubuntu's Me
 
 ## 5. Render the canonical lavapipe under WSL
 
-The lavapipe `expected/lavapipe.toml` is pinned on is Ubuntu 24.04's `mesa-vulkan-drivers` at the version `.claude/cloud-setup.sh` and CI pin, which draws the same pixels under WSL 2 on this machine as in the cloud ([`lavapipe.md` § 6](../../research/parity/lavapipe.md#6-one-build-on-two-machines)); mesa-dist-win does not, so its runs judge verdicts between local runs but never repin `lavapipe`.
+The lavapipe `expected/lavapipe.toml` is pinned on is Ubuntu 24.04's `mesa-vulkan-drivers` at the version `.claude/cloud-setup.sh` and CI pin, which draws the same pixels under WSL 2 on this machine as in the cloud ([`lavapipe-builds.md`](../../research/parity/lavapipe-builds.md#one-build-on-two-machines)); mesa-dist-win does not, so its runs judge verdicts between local runs but never repin `lavapipe`.
 Install the distro without the first-launch user prompt, and work in it as root:
 
 ```powershell

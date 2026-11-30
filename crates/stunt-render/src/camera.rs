@@ -258,7 +258,7 @@ impl Default for CameraUniform {
 /// The camera uniform's `rotation_proj` then takes the result to clip space. The only
 /// world-scale arithmetic left on the GPU is a world vertex's `position - eye`, whose identity
 /// matrix rounds it once in any evaluation order; every other step works on values on the
-/// scale of the vertex's distance from the eye (`research/parity/lavapipe.md` section 5).
+/// scale of the vertex's distance from the eye (`research/parity/lavapipe-depth-ties.md`).
 #[must_use]
 pub fn eye_relative_matrix(eye: Vec3, model: &[f32; 16]) -> [f32; 16] {
     let model = DMat4::from_cols_array(&model.map(f64::from));

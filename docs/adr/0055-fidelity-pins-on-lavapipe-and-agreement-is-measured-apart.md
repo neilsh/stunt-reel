@@ -12,7 +12,7 @@ A rendering PR that changed depth testing or bias, the vertex transform, project
 Each PR repinned only its own class, so `gpu.toml` and `lavapipe.toml` each lagged behind the other's PRs, and the lavapipe catch-ups (#830) needed the pinned llvmpipe.
 Parity work queued behind one machine, and its question (does our render match the capture?) was tangled with a second one (do lavapipe and the GPU draw the same pixels?).
 
-The spike of 2026-11-21 ([`lavapipe.md` § 6](../../research/parity/lavapipe.md#6-one-build-on-two-machines)) found one lavapipe build, Ubuntu 24.04's `mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5`, whose index planes matched on every tick of all seven reference films, on `crates` tree `9d08971`, in a cloud container and under WSL 2 on local-windows.
+The spike of 2026-11-21 ([`lavapipe-builds.md`](../../research/parity/lavapipe-builds.md#one-build-on-two-machines)) found one lavapipe build, Ubuntu 24.04's `mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5`, whose index planes matched on every tick of all seven reference films, on `crates` tree `9d08971`, in a cloud container and under WSL 2 on local-windows.
 
 ## Decision
 
