@@ -36,7 +36,7 @@ The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern
 Two finishes sit on top, each its own flag, off by default and refused without `--look modern`; with both off the page is byte-identical to one rendered without them.
 `--detail`, a third flag with the same rules, is not a finish but a surface detail, described below.
 `--grade` raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
-`--vignette` darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the 4:3 window area, the top `--viewport-rows` rows, or the whole page headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
+`--vignette` darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the 4:3 frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
 Both are applied to every modern fragment, the sky included, in `modern_finish` in the modern section of `mode13h.wgsl`; the letterbox bars are neither graded nor vignetted, and the planes are unchanged.
 `--detail` gives the ground a grain: a brightness multiplier on the lit base, applied before the fog mix, so distance fades it.
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props, and scales by the base colour's greenness (`smoothstep(0.04, 0.12, g - max(r, b))`) and by one minus the fog mix, so grass and fields get it and grey slopes, runways, roads and fogged ground stay clean.
@@ -81,7 +81,7 @@ Labels name the largest objects in view, in white with a black shadow: two lines
 `--game` supplies names from the game's prop `RES` files; a run with `--all`, a scenery shape (`SCENERY2 #157`) and a prop with no name string get the one `ARCHIVE #N` line.
 A label takes the film's `PFONT.BIN` (found as the credits font is, or `--font`); with none, `stuntreel` warns and draws no labels.
 At most 12 labels are drawn, one per shape on its largest object, actors first, then the larger objects; an object under 12 pixels across, one whose bounding sphere holds the eye or is taller than the view, and one whose centre is outside the view get none.
-A label sits above its object, else below, else over it, and never overlaps another; with `--viewport-rows` it is laid out within the view's rows (`rows * 200 / height` Mode 13h rows, as the credits are), so its glyph rows stay whole.
+A label sits above its object, else below, else over it, and never overlaps another; with `--viewport-rows` it is laid out within the view's rows (`rows * 200 / <frame height>` Mode 13h rows, as the credits are), so its glyph rows stay whole.
 The size is that of the object's bounding sphere about its origin, so a label can sit high of a shape whose origin is off its middle, and an object hidden behind another is labelled regardless.
 `--no-labels` drops them (any other look refuses it); a labelled page's index, layer and shape planes still equal a Mode 13h render's, and the other looks draw no label.
 The overlay is `labels.wgsl`, drawn after the scene with an empty write mask on the plane target.
@@ -94,8 +94,10 @@ stuntreel --look modern --headless <film and flags as above> --width 1280 --heig
 ```
 
 `--width` and `--height` set a headless render's page: 640x480 is 2× the 320x240 page and 1280x960 is 4×.
-Both are 4:3, which the projection assumes; a page of another shape stretches the scene ([#1385](https://github.com/neilsh/stunt-reel/issues/1385)).
-`--viewport-rows` counts page rows, so PLAYONE's view, 185 of its 200 rows, is `185 * height / 200` page rows: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
+A page of another shape draws the scene into its largest centred 4:3 frame and leaves its bars at the clear colour (the window paints its bars black): 1920x1080 draws a 1440x1080 frame between 240-column bars.
+A 16:10 page, such as 320x200 or 640x400, is the Mode 13h raster that a 4:3 display stretches by 1.2 (`[I6]`), so it fills the page, as the parity loop's 320x200 renders do.
+The credits and labels stay inside the frame.
+`--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
 
 Some parts do not gain detail at 2× and 4×:
