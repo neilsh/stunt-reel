@@ -180,7 +180,7 @@ A made-up `SCENERY.scn` of twelve little-endian 32-bit words whose list contains
 Pairs of made-up film identities, a capture's and a render's, each with a waiver flag and the outcome both languages must give: `agree`, `archive_unchecked`, `archive_waived`, or `refused` with the conflicting fields in order (`name`, `flm_bytes`, `flm_sha256`, `all_sha256`). The hashes are short placeholders, not real digests. Read by `every_shared_fixture_case_has_its_outcome` in `crates/stunt-parity/src/film.rs` and `test_every_shared_film_case_has_its_outcome` in `tests/test_parity_artifacts_render.py`.
 
 ### 21. `parity/matched_frames.json` (matched frames)
-A made-up six-frame capture set, the capture files present, the ticks a render holds, and which captured frames pairing them by film clock must match: frames missing a palette file, a frame file or a rendered tick are unmatched, and a rendered tick equal to an ordinal matches nothing. Read by `the_shared_fixture_matches_the_frames_it_names` in `crates/stunt-score/src/parity/matched.rs`. The Python half of #362 is to read it as well.
+A made-up nine-frame capture set, the capture files present, the ticks a render holds and the bank span of each not drawn at 0 (`render_spans`), and which captured frames pairing them by render tick and bank span must match: frames missing a palette file, a frame file or a rendered tick are unmatched, a rendered tick equal to an ordinal matches nothing, and frames 7 to 9 match only a tick drawn at their own span (`parity/bank_span.json`'s rule). Read by `the_shared_fixture_matches_the_frames_it_names` in `crates/stunt-score/src/parity/matched.rs`. The Python half of #362 is to read it as well.
 
 ### 22. `parity/pairing/` (matched-frame pairing)
 
@@ -210,3 +210,6 @@ A made-up shape with a collision list of every record type and box code, for the
 - **List at file offset 70 (segment `0x48`)**: a box over −16..16, −16..0, −16..16 coded 0; a box over −8..8, −8..0, −8..8 whose code `0x006A` is the next list; then `0xFFFF`.
 - **List at file offset 104 (segment `0x6A`)**: a box over −2..2, −2..0, −2..2 coded 1; then `0xFFFF`.
 - Used by `collision_fixture_decodes_every_record_type` in `crates/stunt-core/tests/it/contracts_shape_test.rs`, the world's placement-record test in `crates/stunt-core/tests/it/world_test.rs`, and `tests/test_sod_schema.py`, which parses it with `sod.ksy`.
+
+### 26. `parity/bank_span.json` (bank span rule)
+Made-up slot words of a page and of the emulated frame before it (`slot_clock`, `slot_ticks`, `prev_slot_clock`, `prev_slot_ticks`, `null` when absent), each case with the bank span both languages must give: 0 without all four words, with a ticks word above the clock, on a stale page (the previous frame's words) or a one-pass page (`slot_clock - slot_ticks == prev_slot_clock`), else 1. Read by `every_shared_bank_span_case_has_its_span` in `crates/stunt-parity/tests/it/capture_test.rs` and `test_every_shared_bank_span_case_has_its_span` in `tests/test_parity_artifacts_capture.py`.

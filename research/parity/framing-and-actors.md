@@ -1,5 +1,5 @@
 ---
-summary: "Records the camera and projection corrections tried against the capture: square 256 px projection (adopted) and the eye-height, pitch, FOV, framing-offset and tick-phase sweeps that were ruled out; the `location` rotor drawn with its solid blades on every tick (#504, #624); and background misregistration, which is neither one time offset nor one page shift on the readout ticks, with a one-row vertical shift recurring that `PLAYONE`'s truncated projection fits (#990, #1027); BOMB's per-shot offsets are that row and pages a tick off while the camera moves, not a camera rule (#1031)."
+summary: "Records the camera and projection corrections tried against the capture: square 256 px projection (adopted) and the eye-height, pitch, FOV, framing-offset and tick-phase sweeps that were ruled out; the `location` rotor drawn with its solid blades on every tick (#504, #624) until each page's slot words chose its arm (#1353); and background misregistration, which is neither one time offset nor one page shift on the readout ticks, with a one-row vertical shift recurring that `PLAYONE`'s truncated projection fits (#990, #1027); BOMB's per-shot offsets are that row and pages a tick off while the camera moves, not a camera rule (#1031)."
 ---
 
 # Parity: Framing and Camera
@@ -36,11 +36,11 @@ The vertical field of view is now `2 * atan(100 / 256)` = 42.67 degrees ([`PLAYO
 
 This is why the eye-height sweeps below found no consistent answer: a height offset was partly compensating for a projection error that changes with pitch, so its best value depended on the shot.
 
-## 3. `location`: the rotor's solid blades on every tick
+## 3. `location`: the rotor's arm, solid on every tick until the page's words chose it
 
 `[Established]` that the black trapezoid over `location`'s foreground at ticks 717 to 903 is the solid-blade arm of shape `0x3E57`'s main rotor in its rest pose, by the shape's stream and a render that takes the other arm; the live bank read behind the `PLAYONE` rule below is `[Bounded Observation]`, one film, run with a `.ALL` that differs from the reference capture's ([#504](https://github.com/neilsh/stunt-reel/issues/504)).
 The rotor's angle (`ROTY` on bank `0x14`) and its arm (`BVGT` on bank `0x12`) both come from the angle bank ([`angle-bank.md`](../playone-exe/angle-bank.md) § 4), whose words our VM read as 0 for both until [#271](https://github.com/neilsh/stunt-reel/issues/271): the angle stayed at 0, the blades pointing at the camera.
-The rotor now turns by bank `0x14` ([`sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) § 8.7), and `BVGT` reads the bank word and records its operand in `DecodeRecord::bank_operands` ([#624](https://github.com/neilsh/stunt-reel/issues/624)), while `PREVIOUS_FRAME_TICKS = 0` keeps word `0x12` at 0 so the solid blades still draw on every tick.
+The rotor now turns by bank `0x14` ([`sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) § 8.7), and `BVGT` reads the bank word and records its operand in `DecodeRecord::bank_operands` ([#624](https://github.com/neilsh/stunt-reel/issues/624)), while `PREVIOUS_FRAME_TICKS = 0` keeps word `0x12` at 0 at bank span 0, so the solid blades draw on every tick of a page without previous-frame words; since #1353 a span-1 page takes word `0x12` over the tick before (below).
 `PLAYONE` spins the rotor and draws line blades whenever var 10 moved by 16 or more since its previous frame.
 The trapezoid persists after #495 (`location` at its expected score).
 
@@ -51,12 +51,16 @@ Not wrong geometry: with `BVGT` forced to branch, our render draws short lines a
 So at 837 and 881 word `0x12` was below `0x0FA0` at the composing call, var 10 having moved by less than 16 since the call before ([`angle-bank.md`](../playone-exe/angle-bank.md) § 4's `[Established]` `BVGT` handler); which pass composed each page is `[Hypothesis]`.
 Under DOSBox-X every frame from 836 to 901 took the line arm, but under the capture harness drawn frames there are 0 ticks apart in 81% of the measured frames with var 10 moving and 1 tick in the rest ([`angle-bank.md`](../playone-exe/angle-bank.md) § 2), so most frames see no change of var 10.
 Since #693 our render takes word `0x14` from this frame's var 10 (`PREVIOUS_FRAME_TICKS` = 0), which turned the blades at 881 near the capture's shape.
-Choosing the line arm on spun frames now awaits a pairing that reads the page's words, [#1353](https://github.com/neilsh/stunt-reel/issues/1353).
+Since [#1353](https://github.com/neilsh/stunt-reel/issues/1353) a page's words choose the arm (below).
 
 `[Bounded Observation]` (#1167, one recording, Windows lavapipe): the film-only spacing rule tried, word `0x12` one tick back, was not adopted.
 On `location`'s full-rate recording 837 and 881 are solid and 1035 is line, and the arm of each picture follows the slot pass that composed it, which the film tick does not name ([`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1).
-Word `0x12` taken one tick back would raise `location` by +0.0012414, under the one-film bar, with six pages in #1167's target ranges falling by more than the 0.025 per-frame guard, so our render keeps the solid arm; the page's words would pick it better (+0.0028745 with the previous emulated frame's words), which needs a pairing that reads them.
+Word `0x12` taken one tick back would raise `location` by +0.0012414, under the one-film bar, with six pages in #1167's target ranges falling by more than the 0.025 per-frame guard, so it was not adopted; the page's words pick the arm better (+0.0028745 estimated with the previous emulated frame's words).
 _Source: [what each arm rule would score](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-what-each-arm-rule-would-score-on-locations-pinned-pages)._
+
+`[Bounded Observation]` (#1353, one recording, Windows lavapipe): drawn with the arm its slot words and the previous emulated frame's name, a page's render tick at bank span 1 takes word `0x12` over the tick before ([`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1), and `location` rises by +0.0028714 with no scored frame falling by more than 0.025 and no target frame falling.
+The largest fall is 507 (-0.0210), one of four line pages #1167's table labels solid; the largest rise is 903 (+0.1477).
+_Source: [LOCATION drawn with the arm its words name](../../work/2026-11/1353_rotor-arm-per-page/journal.md#2026-11-29-location-drawn-with-the-arm-its-words-name-rises-by-00028714)._
 
 _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_rotor-trapezoid/journal.md#2026-11-16-the-trapezoid-is-the-rotors-slow-arm-at-rest); [OP_BVGT reads the angle bank](../../work/2026-11/624_sod-bvgt-angle-bank/journal.md#2026-11-19-op_bvgt-reads-bankwordvar-at-draw-time-and-location-rescores-unchanged)._
 

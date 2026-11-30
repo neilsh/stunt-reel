@@ -55,6 +55,7 @@ fn write_store(dir: &Path) -> Vec<u32> {
             .expect("push");
         entries.push(RenderTick {
             credits: false,
+            bank_span: 0,
             tick,
             palette: RenderPalette {
                 sky: 0,
@@ -122,7 +123,7 @@ fn every_tick_round_trips_across_seconds_and_an_empty_second() {
         let row = ticks.iter().position(|&t| t == tick).unwrap();
         assert_eq!(frame.palette, grey(if row % 2 == 0 { 0 } else { 10 }));
     }
-    assert!(store.holds(101) && !store.holds(8));
+    assert!(store.holds(101, 0) && !store.holds(101, 1) && !store.holds(8, 0));
     let error = store.frame(8).unwrap_err().to_string();
     assert!(error.contains("holds no render of tick 8"), "{error}");
     assert!(dir.join(PREVIEW_DIR).join("sec_0000.png").is_file());
@@ -306,6 +307,7 @@ fn write_store_with_shape_bias(dir: &Path, ticks: &[u32], bias: u32) {
             .expect("push");
         entries.push(RenderTick {
             credits: false,
+            bank_span: 0,
             tick,
             palette: RenderPalette {
                 sky: 0,
@@ -444,6 +446,7 @@ fn write_ticks(dir: &Path, ticks: &[u32]) {
             .expect("push");
         entries.push(RenderTick {
             credits: tick % 2 == 0,
+            bank_span: 0,
             tick,
             palette: RenderPalette {
                 sky: 0,

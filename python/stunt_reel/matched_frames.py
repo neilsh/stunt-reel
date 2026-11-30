@@ -113,7 +113,7 @@ def pair(directory: Path, store: RenderStore) -> Pairing:
     """Pairs every captured frame of *directory* with the render, in capture order.
 
     A frame is unmatched when its frame or palette file is missing, or the render holds no
-    planes for its render tick.
+    planes for its render tick drawn at its bank span.
     """
     reference = Reference(directory, store)
     matched: list[MatchedFrame] = []
@@ -123,7 +123,7 @@ def pair(directory: Path, store: RenderStore) -> Pairing:
         if (
             found.frame_path.is_file()
             and found.palette_path.is_file()
-            and store.holds(frame.render_tick)
+            and store.holds_at(frame.render_tick, frame.bank_span)
         ):
             matched.append(found)
         else:

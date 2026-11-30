@@ -540,9 +540,17 @@ impl RenderStore {
         &self.record
     }
 
-    /// Whether the render holds film tick `tick`.
-    pub(crate) fn holds(&self, tick: u32) -> bool {
+    /// Whether the render holds film tick `tick` drawn at bank span `bank_span`
+    /// ([`stunt_parity::RenderTick::bank_span`]).
+    pub(crate) fn holds(&self, tick: u32, bank_span: u32) -> bool {
         self.record.locate(tick).is_some()
+            && self
+                .record
+                .ticks
+                .binary_search_by_key(&tick, |entry| entry.tick)
+                .ok()
+                .and_then(|row| self.record.ticks.get(row))
+                .is_some_and(|entry| entry.bank_span == bank_span)
     }
 
     /// The planes and palette of film tick `tick`, decoding its chunk unless it is cached.

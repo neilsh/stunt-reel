@@ -47,6 +47,26 @@ def render_tick(film_tick: int, slot_clock: int | None, slot_ticks: int | None) 
     return slot_clock - slot_ticks + 1
 
 
+def bank_span(
+    slot_clock: int | None,
+    slot_ticks: int | None,
+    prev_slot_clock: int | None,
+    prev_slot_ticks: int | None,
+) -> int:
+    """The film ticks back word ``0x12`` takes var 10's change over, as ``stunt_parity::bank_span``.
+
+    1 when the page's slot pass ran two or more passes after the previous frame's words or the
+    words went back; 0 when any word is missing, the ticks word exceeds the clock, the words repeat
+    the previous frame's, or the page's pass is the one after the previous frame's.
+    """
+    if slot_clock is None or slot_ticks is None or prev_slot_clock is None:
+        return 0
+    if prev_slot_ticks is None or slot_ticks > slot_clock:
+        return 0
+    stale = (slot_clock, slot_ticks) == (prev_slot_clock, prev_slot_ticks)
+    return int(not stale and slot_clock - slot_ticks != prev_slot_clock)
+
+
 @dataclass(frozen=True)
 class CapturedFrame:
     """One captured frame's place in a capture directory."""
@@ -73,6 +93,13 @@ class CapturedFrame:
         above the clock, it is the tag.
         """
         return render_tick(self.film_tick, self.slot_clock, self.slot_ticks)
+
+    @property
+    def bank_span(self) -> int:
+        """The bank span :attr:`render_tick` is drawn at for this page: :func:`bank_span`."""
+        return bank_span(
+            self.slot_clock, self.slot_ticks, self.prev_slot_clock, self.prev_slot_ticks
+        )
 
 
 @dataclass(frozen=True)

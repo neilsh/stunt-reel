@@ -135,6 +135,11 @@ class RenderStore:
         """Whether the render holds film tick *tick*."""
         return tick in self._rows
 
+    def holds_at(self, tick: int, bank_span: int) -> bool:
+        """Whether the render holds film tick *tick* drawn at bank span *bank_span*."""
+        row = self._rows.get(tick)
+        return row is not None and self.record.ticks[row].bank_span == bank_span
+
     def credits(self, tick: int) -> bool:
         """Whether the film shows credits at *tick*; ``False`` for a tick the store lacks."""
         row = self._rows.get(tick)

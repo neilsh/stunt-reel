@@ -1,0 +1,15 @@
+{
+  "about": "The bank span of word 0x12 a page is drawn with, from its slot words and the previous emulated frame's: 1 when the slot pass before the one its words name ran two or more passes after the previous frame's (extra) or the words went back (other), else 0. Each case names the four words (null when absent) and the span both languages must give.",
+  "cases": [
+    {"why": "no words", "slot_clock": null, "slot_ticks": null, "prev_slot_clock": null, "prev_slot_ticks": null, "bank_span": 0},
+    {"why": "no previous words", "slot_clock": 9, "slot_ticks": 0, "prev_slot_clock": null, "prev_slot_ticks": null, "bank_span": 0},
+    {"why": "one previous word missing", "slot_clock": 9, "slot_ticks": 0, "prev_slot_clock": 7, "prev_slot_ticks": null, "bank_span": 0},
+    {"why": "a ticks word above the clock", "slot_clock": 1, "slot_ticks": 2, "prev_slot_clock": 0, "prev_slot_ticks": 0, "bank_span": 0},
+    {"why": "stale: the previous frame's words", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 9, "prev_slot_ticks": 1, "bank_span": 0},
+    {"why": "one pass after the previous frame's", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 8, "prev_slot_ticks": 1, "bank_span": 0},
+    {"why": "one pass, two in one tick", "slot_clock": 9, "slot_ticks": 0, "prev_slot_clock": 9, "prev_slot_ticks": 1, "bank_span": 0},
+    {"why": "extra: two passes since the previous frame, the last two at one clock", "slot_clock": 9, "slot_ticks": 0, "prev_slot_clock": 8, "prev_slot_ticks": 1, "bank_span": 1},
+    {"why": "extra: a tick skipped", "slot_clock": 10, "slot_ticks": 1, "prev_slot_clock": 8, "prev_slot_ticks": 1, "bank_span": 1},
+    {"why": "other: the words went back", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 9, "prev_slot_ticks": 0, "bank_span": 1}
+  ]
+}

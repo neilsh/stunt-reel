@@ -16,6 +16,7 @@ fn tick(tick: u32) -> RenderTick {
         },
         palette_index: 0,
         credits: false,
+        bank_span: 0,
     }
 }
 
@@ -306,4 +307,20 @@ fn a_version_3_record_is_refused() {
             expected: 4
         })
     ));
+}
+
+#[test]
+fn a_tick_drawn_at_another_bank_span_says_so_and_span_zero_is_left_out() {
+    let mut spanned = record(vec![0, 1]);
+    spanned.ticks[1].bank_span = 1;
+    let value = serde_json::to_value(&spanned).expect("serialize");
+    assert!(value["ticks"][0].get("bank_span").is_none(), "{value}");
+    assert_eq!(value["ticks"][1]["bank_span"], 1);
+    let back: RenderRecord = serde_json::from_value(value).expect("deserialize");
+    assert_eq!(back, spanned);
+    // A render.json written before the field reads span 0 on every tick.
+    let legacy: RenderRecord =
+        serde_json::from_value(serde_json::to_value(record(vec![0])).expect("serialize"))
+            .expect("deserialize");
+    assert_eq!(legacy.ticks[0].bank_span, 0);
 }

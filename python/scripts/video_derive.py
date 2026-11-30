@@ -17,7 +17,7 @@ Subcommands, each on one video capture directory (``<data root>/captures-video/<
   the stream's unheld run ends.
 * ``whole [film]``: test whether the stream's per-frame ``A000`` flag predicts that an AVI frame is a
   whole picture, over a row range. Reads ``stream.mkv`` and the AVI; writes nothing.
-* ``prev-words <film>``: derive each pinned page's previous-frame slot words (``prev_slot_clock``, ``prev_slot_ticks``) from the video log, checking each page's own words against the log's row at its ``emu_frame``. Prints the counts; with ``--out DIR``, writes a copy of the pinned capture with the words set, refused unless every page got them.
+* ``prev-words <film>``: derive each pinned page's previous-frame slot words (``prev_slot_clock``, ``prev_slot_ticks``) from the video log, checking each page's own words against the log's row at its ``emu_frame``. Prints the counts; with ``--out DIR``, writes a copy of the pinned capture with the words set, and with ``--replace`` swaps that copy into the capture store in its place (ADR 0028), as ``capture-ref --replace`` does; either is refused unless every page got them.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from dataclasses import replace
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from stunt_reel import dataroot, parity_layout, references, video_check
+from stunt_reel import capture_store, dataroot, parity_layout, references, video_check
 from stunt_reel.parity_artifacts import (
     RenderStore,
     VideoDerived,
@@ -116,11 +116,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "prev-words", help="derive the pinned pages' previous-frame slot words"
     )
     add_target(prev, film=True)
-    prev.add_argument(
+    written = prev.add_mutually_exclusive_group()
+    written.add_argument(
         "--out",
         type=dataroot.data_path_arg,
         default=None,
         help="write a copy of the pinned capture with the words set; DIR must not exist",
+    )
+    written.add_argument(
+        "--replace",
+        action="store_true",
+        help="swap the copy into the capture store in place of the pinned capture",
     )
     return parser.parse_args(argv)
 
@@ -212,9 +218,12 @@ def run_replay(first: Path, second: Path) -> int:
     return 0 if replay.identical else 1
 
 
-def run_prev_words(directory: Path, reference: Path, out: Path | None) -> int:
+def run_prev_words(
+    directory: Path, reference: Path, out: Path | None, *, store: Path | None = None
+) -> int:
     """Report the previous-frame words *directory*'s log gives *reference*'s pages; with *out*,
-    write a copy of *reference* holding them. 0 done, 2 refused."""
+    write a copy of *reference* holding them, and with *store* swap that copy into *store*.
+    0 done, 2 refused."""
     previous = video_check.previous_slot_words(load_video_capture(directory), reference)
     report(
         f"{len(previous.words)} of {previous.pages} pages derived, "
@@ -227,21 +236,33 @@ def run_prev_words(directory: Path, reference: Path, out: Path | None) -> int:
     ):
         if ordinals:
             report(f"{label}: {', '.join(str(ordinal) for ordinal in ordinals[:10])}")
-    if out is None:
+    target = out or store
+    if target is None:
         return 0
-    if out.exists():
+    if out is not None and out.exists():
         print(f"video-derive: {out} already exists", file=sys.stderr)
         return 2
     if previous.missing or previous.mismatched:
         print(
             f"video-derive: {len(previous.missing)} pages have no log row and "
-            f"{len(previous.mismatched)} differ; refusing to write {out}",
+            f"{len(previous.mismatched)} differ; refusing to write {target}",
             file=sys.stderr,
         )
         return 2
-    shutil.copytree(reference, out)
-    set_previous_slot_words(out, previous.words)
-    report(f"wrote {out}: capture digest {references.capture_digest(out)}")
+    if out is not None:
+        shutil.copytree(reference, out)
+        set_previous_slot_words(out, previous.words)
+        report(f"wrote {out}: capture digest {references.capture_digest(out)}")
+        return 0
+    staged = capture_store.stage(target)
+    try:
+        shutil.copytree(reference, staged, dirs_exist_ok=True)
+        set_previous_slot_words(staged, previous.words)
+        capture_store.publish(staged, target)
+    except BaseException:
+        capture_store.discard(staged)
+        raise
+    report(f"replaced {target}: capture digest {references.capture_digest(target)}")
     return 0
 
 
@@ -347,8 +368,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_replay(args.first, args.second)
         directory = resolve_dir(args, root)
         if args.command == "prev-words":
+            store = None
+            if args.replace:
+                slug = references.read_reference(root, args.film).slug
+                store = root / parity_layout.frames_path(slug)
             with references.open_reference(root, args.film) as pinned:
-                return run_prev_words(directory, pinned, args.out)
+                return run_prev_words(directory, pinned, args.out, store=store)
         if args.command == "derive":
             return run_derive(directory)
         if args.command == "reference-check":

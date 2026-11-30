@@ -233,3 +233,19 @@ def test_set_previous_slot_words_keeps_the_diagnostics(tmp_path: Path) -> None:
     with pytest.raises(ArtifactError, match="frame 3"):
         set_previous_slot_words(tmp_path, {3: (1, 1)})
     assert (tmp_path / "meta.json").read_text(encoding="utf-8") == text
+
+
+def test_every_shared_bank_span_case_has_its_span() -> None:
+    fixture = Path(__file__).parent / "fixtures" / "parity" / "bank_span.json"
+    cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
+    assert cases
+    base = sample_capture().frames[0]
+    for case in cases:
+        frame = replace(
+            base,
+            slot_clock=case["slot_clock"],
+            slot_ticks=case["slot_ticks"],
+            prev_slot_clock=case["prev_slot_clock"],
+            prev_slot_ticks=case["prev_slot_ticks"],
+        )
+        assert frame.bank_span == case["bank_span"], case["why"]

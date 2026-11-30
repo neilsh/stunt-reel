@@ -32,6 +32,7 @@ from stunt_reel.parity_artifacts import (
     Geometry,
     RenderAdapter,
     RenderStore,
+    RenderTick,
     StoredFrame,
     load_video_capture,
     read_capture,
@@ -330,10 +331,15 @@ def test_a_fixture_the_adapter_reads_conforms_to_the_schema(path: Path) -> None:
 NEVER_WRITTEN: dict[str, str] = {}
 
 
+def spanned_ticks() -> tuple[RenderTick, ...]:
+    """The sample record's ticks, drawn at bank span 1, so ``bank_span`` is written."""
+    return tuple(replace(tick, bank_span=1) for tick in sample_record().ticks)
+
+
 def _written_documents(tmp_path: Path) -> list[tuple[str, dict[str, Any]]]:
     """Documents written through every adapter writer, setting each optional field it can write.
 
-    The film identity carries both hashes, the render and the report an adapter, the report its
+    The film identity carries both hashes, the render its ticks' bank span, the render and the report an adapter, the report its
     `archive_conflict_waived` flag and provenance, the video a viewport and an engine hash, and the
     derived document its reference check.
     """
@@ -344,7 +350,7 @@ def _written_documents(tmp_path: Path) -> list[tuple[str, dict[str, Any]]]:
     for index, record in enumerate(
         (
             read_render(RENDER / "render.json"),
-            replace(sample_record(), film=film, adapter=adapter),
+            replace(sample_record(), film=film, adapter=adapter, ticks=spanned_ticks()),
         )
     ):
         path = tmp_path / f"render_{index}.json"

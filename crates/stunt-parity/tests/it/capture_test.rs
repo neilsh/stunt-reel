@@ -178,3 +178,36 @@ fn the_previous_frame_words_do_not_move_the_render_tick() {
     assert_eq!(frame(Some(9), Some(1)).render_tick(), 9);
     assert_eq!(frame(None, None).render_tick(), 9);
 }
+
+/// One case of the shared bank-span fixture.
+#[derive(serde::Deserialize)]
+struct BankSpanCase {
+    why: String,
+    slot_clock: Option<u32>,
+    slot_ticks: Option<u32>,
+    prev_slot_clock: Option<u32>,
+    prev_slot_ticks: Option<u32>,
+    bank_span: u32,
+}
+
+#[test]
+fn every_shared_bank_span_case_has_its_span() {
+    #[derive(serde::Deserialize)]
+    struct Fixture {
+        cases: Vec<BankSpanCase>,
+    }
+    let path = crate::test_support::workspace_root().join("tests/fixtures/parity/bank_span.json");
+    let text = std::fs::read_to_string(&path).expect("read the fixture");
+    let fixture: Fixture = serde_json::from_str(&text).expect("parse the fixture");
+    assert!(!fixture.cases.is_empty());
+    for case in fixture.cases {
+        let frame = CapturedFrame {
+            slot_clock: case.slot_clock,
+            slot_ticks: case.slot_ticks,
+            prev_slot_clock: case.prev_slot_clock,
+            prev_slot_ticks: case.prev_slot_ticks,
+            ..capture().frames[0].clone()
+        };
+        assert_eq!(frame.bank_span(), case.bank_span, "{}", case.why);
+    }
+}

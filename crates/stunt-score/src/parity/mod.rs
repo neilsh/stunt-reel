@@ -487,7 +487,8 @@ pub fn run(args: &Options) -> Result<(), ParityError> {
         .iter()
         .filter(|frame| has_file(&frame.frame_file))
         .collect();
-    let Matching { matched, unmatched } = matched::pair(frames, has_file, |tick| store.holds(tick));
+    let Matching { matched, unmatched } =
+        matched::pair(frames, has_file, |tick, span| store.holds(tick, span));
     let mut sheets = ContactSheets::new(&args.output, frames.len());
     let scores = score_matched(
         &args.reference,

@@ -98,6 +98,19 @@ pub struct RenderTick {
     /// The film shows credits at this tick, as `PLAYONE` draws them. Parity masks the
     /// cursor's palette index only when this is false, whatever the render drew.
     pub credits: bool,
+    /// Film ticks back word `0x12` took var 10's change over ([`crate::bank_span`]): 0, the
+    /// default and what a render made before the field drew, or 1. Written only when not 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub bank_span: u32,
+}
+
+/// Whether `value` is 0, so a field at its default is left out of the document.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 /// A byte range of one of a render's plane files.

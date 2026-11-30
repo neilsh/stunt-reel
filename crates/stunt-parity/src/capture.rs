@@ -62,7 +62,44 @@ pub fn render_tick(film_tick: u32, slot_clock: Option<u32>, slot_ticks: Option<u
     }
 }
 
+/// The film ticks back word `0x12` takes var 10's change over for a page with these slot words
+/// and the previous emulated frame's (`research/playone-exe/angle-bank.md` section 4.1).
+///
+/// 1 when the slot pass the page shows ran two or more passes after the previous frame's words
+/// (`slot_clock - slot_ticks` above `prev_slot_clock`) or the words went back; 0 when any word is
+/// missing, the ticks word exceeds the clock, the words repeat the previous frame's, or the page's
+/// pass is the one after the previous frame's.
+#[must_use]
+pub fn bank_span(
+    slot_clock: Option<u32>,
+    slot_ticks: Option<u32>,
+    prev_slot_clock: Option<u32>,
+    prev_slot_ticks: Option<u32>,
+) -> u32 {
+    let (Some(clock), Some(ticks), Some(prev_clock), Some(prev_ticks)) =
+        (slot_clock, slot_ticks, prev_slot_clock, prev_slot_ticks)
+    else {
+        return 0;
+    };
+    let Some(pass) = clock.checked_sub(ticks) else {
+        return 0;
+    };
+    let stale = (clock, ticks) == (prev_clock, prev_ticks);
+    u32::from(!stale && pass != prev_clock)
+}
+
 impl CapturedFrame {
+    /// The bank span the render tick this page is scored against is drawn at: [`bank_span`].
+    #[must_use]
+    pub fn bank_span(&self) -> u32 {
+        bank_span(
+            self.slot_clock,
+            self.slot_ticks,
+            self.prev_slot_clock,
+            self.prev_slot_ticks,
+        )
+    }
+
     /// The render-store tick this page is scored against.
     ///
     /// The slot pass that composed the page ran one pass before the one the clock words name, so

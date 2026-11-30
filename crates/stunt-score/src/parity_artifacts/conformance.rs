@@ -142,6 +142,7 @@ fn write_v4_render_fixture() {
             },
             palette_index,
             credits: tick == V4_CREDITS_TICK,
+            bank_span: 0,
         });
     }
     let table = writer.finish().expect("finish").expect("a store");

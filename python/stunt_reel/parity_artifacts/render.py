@@ -202,6 +202,9 @@ class RenderTick:
     palette_index: int
     #: The film shows credits at this tick; required in ``render.json`` from version 3.
     credits: bool = False
+    #: Film ticks back word ``0x12`` took var 10's change over (``CapturedFrame.bank_span``);
+    #: 0 when ``render.json`` leaves it out, and written only when not 0.
+    bank_span: int = 0
 
 
 @dataclass(frozen=True)
@@ -457,6 +460,9 @@ def _tick_object(value: Any, path: Path | None, field_name: str) -> RenderTick:
             raw.get("palette_index"), path, f"{field_name}.palette_index", 0xFFFFFFFF
         ),
         credits=_as_bool(raw.get("credits"), path, f"{field_name}.credits"),
+        bank_span=_as_unsigned(
+            raw.get("bank_span", 0), path, f"{field_name}.bank_span", 0xFFFFFFFF
+        ),
     )
 
 
@@ -530,6 +536,8 @@ def _tick_document(tick: RenderTick) -> dict[str, Any]:
         "palette_index": tick.palette_index,
         "credits": tick.credits,
     }
+    if tick.bank_span:
+        document["bank_span"] = tick.bank_span
     return document
 
 

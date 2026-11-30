@@ -107,7 +107,7 @@ pub(super) fn run_compare(
         })?;
         let captured_frame = frames.frame(row)?;
         let tick = captured_frame.render_tick();
-        if !before_store.holds(tick) {
+        if !before_store.holds(tick, captured_frame.bank_span()) {
             println!(
                 "[compare] {} holds no tick {tick}: {label} sheet skipped",
                 previous_render.display()
@@ -185,7 +185,7 @@ fn judge(
     for entry in &report.per_frame {
         let captured_frame = frames.frame(entry)?;
         let tick = captured_frame.render_tick();
-        if !before_store.holds(tick) {
+        if !before_store.holds(tick, captured_frame.bank_span()) {
             judged.push(FrameVerdict::missing(entry.film_tick));
             continue;
         }
