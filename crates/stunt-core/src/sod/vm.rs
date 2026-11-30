@@ -65,6 +65,12 @@ pub const OP_SPHERE: u16 = 0x00FC;
 pub const OP_PERFDISK: u16 = 0x010E;
 /// Branches (SORT pushes, `GOTO`, `GOSUB`) one walk may take before it is malformed.
 const MAX_BRANCHES: usize = 4096;
+/// Polygons one walk may emit per byte of its stream before it is malformed. The highest
+/// ratio counted among corpus models walked in Lenient and Census mode is 1.03 (`E3TEASER.ALL`
+/// `MODEL_5B0B`: 25,427 polygons from 24,688 bytes), so 16 is the smallest power of two
+/// with an 8x margin; `sod_budget_corpus_test` checks no corpus model spends it. A looping
+/// stream otherwise emits geometry without bound.
+pub(super) const POLYGONS_PER_BYTE: usize = 16;
 /// Set the active polygon fill palette index (`color: u16`, `0..=255`).
 pub const OP_COLOR: u16 = 0x0129;
 /// Batch-upload shading normal vectors (`count, ...triplets`).
@@ -821,8 +827,11 @@ struct Vm<'a> {
     relpos: [f32; 3],
     centre_stack: Vec<[f32; 3]>,
     // Branches taken (SORT pushes, GOTO, GOSUB); every target lies ahead except a GOTO or
-    // GOSUB's, so this budget is what ends a malformed loop.
+    // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon
+    // budget ends one that does).
     subs_run: usize,
+    // Polygons the walk may hold: `POLYGONS_PER_BYTE` per byte of stream.
+    polygon_budget: usize,
     flow: Flow,
 }
 
@@ -903,6 +912,7 @@ impl<'a> Vm<'a> {
             relpos: [0.0f32; 3],
             centre_stack: Vec::new(),
             subs_run: 0usize,
+            polygon_budget: data.len().saturating_mul(POLYGONS_PER_BYTE),
             flow: Flow::default(),
         })
     }
@@ -1007,6 +1017,11 @@ impl<'a> Vm<'a> {
             for polygon in self.polygons.iter_mut().skip(first_new) {
                 polygon.flags |= VERTEX_FLAG_PRESHADED;
             }
+        }
+        // One instruction emits at most 64 polygons (`OP_PERFDISK`), so the overshoot is bounded.
+        if self.polygons.len() > self.polygon_budget {
+            self.polygons.truncate(self.polygon_budget);
+            self.flow.malformed = Some(SodStopReason::MalformedBranch);
         }
         Ok(())
     }

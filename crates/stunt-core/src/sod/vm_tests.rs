@@ -2005,3 +2005,86 @@ fn test_every_generator_marks_the_shaded_colour_it_draws_in() {
         }
     }
 }
+
+/// A model of 1 KB: one `OP_VECTORS` placing register 1 at the origin, then `OP_COLOR` and
+/// `OP_SPHERE` pairs. `loop_back` ends it in a backward `OP_GOTO` to the first sphere, so the
+/// walk never ends; otherwise it ends in `OP_RETURN`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "test helper: the branch offset is a small stream distance"
+)]
+fn sphere_stream(loop_back: bool) -> Vec<u8> {
+    let mut bytes = make_sod_header(100, 0, 0, 0);
+    bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&12u16.to_le_bytes());
+    for coordinate in [0i16, 0, 0] {
+        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    }
+    let body = bytes.len();
+    while bytes.len() < 1024 {
+        bytes.extend_from_slice(&OP_COLOR.to_le_bytes());
+        bytes.extend_from_slice(&45u16.to_le_bytes());
+        bytes.extend_from_slice(&OP_SPHERE.to_le_bytes());
+        bytes.extend_from_slice(&12u16.to_le_bytes());
+        bytes.extend_from_slice(&50u16.to_le_bytes());
+    }
+    if loop_back {
+        bytes.extend_from_slice(&crate::sod::vm::OP_GOTO.to_le_bytes());
+        // The branch runs backward: the target lies `operand_at - body` bytes behind the operand.
+        let rel = -i16::try_from(bytes.len() - body).expect("a 1 KB stream fits a branch offset");
+        bytes.extend_from_slice(&rel.to_le_bytes());
+    } else {
+        bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+    }
+    bytes
+}
+
+#[test]
+fn test_polygon_budget_stops_a_looping_stream_in_every_mode() {
+    use crate::sod::vm::{POLYGONS_PER_BYTE, Policy, run_vm};
+    use crate::sod::{AngleBank, ShadeLight};
+    let data = sphere_stream(true);
+    let budget = data.len() * POLYGONS_PER_BYTE;
+
+    let strict = decode_sod(&data, "LOOP", None, DecodeMode::Strict);
+    // `MAX_BRANCHES` would fail on the `OP_GOTO`; the polygon budget fails on a sphere.
+    assert!(
+        matches!(
+            strict,
+            Err(SodError::MalformedOpcode {
+                opcode: OP_SPHERE,
+                ..
+            })
+        ),
+        "strict fails on the polygon budget, got {strict:?}"
+    );
+    for policy in [Policy::Lenient, Policy::Census] {
+        let run = run_vm(
+            &data,
+            policy,
+            None,
+            ShadeLight::default(),
+            AngleBank::REST,
+            None,
+        )
+        .expect("lenient and census keep the geometry so far");
+        assert_eq!(
+            run.stop.map(|stop| stop.reason),
+            Some(SodStopReason::MalformedBranch),
+            "{policy:?} stops on the budget"
+        );
+        assert!(
+            run.polygons.len() <= budget,
+            "{policy:?} kept {} polygons, budget {budget}",
+            run.polygons.len()
+        );
+    }
+}
+
+#[test]
+fn test_loop_free_sphere_stream_decodes_within_the_polygon_budget() {
+    let data = sphere_stream(false);
+    decode_sod(&data, "FLAT", None, DecodeMode::Strict)
+        .expect("a stream that ends in RETURN is not malformed");
+}
