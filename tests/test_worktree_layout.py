@@ -388,7 +388,13 @@ def test_cargo_home_renders_in_a_checkout_whose_path_has_an_ampersand(
 
 def test_no_reference_capture_is_opened_under_the_checkout() -> None:
     """A capture and its pin live in the data root; a ``REPO_ROOT`` argument reads the wrong file."""
-    readers = {"open_reference", "reference_job", "read_capture_pin", "read_reference"}
+    readers = {
+        "open_reference",
+        "reference_job",
+        "read_capture_pin",
+        "read_reference",
+        "stored_capture_pin",
+    }
     offenders = [
         f"{path.relative_to(REPO_ROOT).as_posix()}:{node.lineno}"
         for path in PYTHON_FILES
