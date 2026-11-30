@@ -2,7 +2,7 @@
 title: "Place vertices so the GPU and lavapipe agree without losing the pixel-centre gain"
 started: 2026-11-29
 issue: 1241
-outcome: "The outline cull on the polygon's own projections landed by the owner's choice over a heuristic none-adopts (every film +0.0000 to +0.0008, no frame falling by 0.005, LAND's hot ticks gone); the vertex bias stays out, costing the bottom rows of decals and terrain."
+outcome: "The outline cull on the polygon's own projections landed by the owner's choice over a heuristic none-adopts (every film +0.0000 to +0.0008, no frame falling by 0.005, LAND's hot ticks gone); the vertex bias stays out: with the x-major diagonals it cost the bottom rows of decals and terrain, and its direction INTRO's horizon row."
 ---
 
 # Place vertices so the GPU and lavapipe agree without losing the pixel-centre gain

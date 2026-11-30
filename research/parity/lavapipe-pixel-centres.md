@@ -1,5 +1,5 @@
 ---
-summary: "#1099's vertex placement on pixel centres raised GPU-against-lavapipe pixel disagreement up to 13-fold and buys 0.0016 to 0.0167 SSIM per film; the outline cull on the polygon's own projections (#1241) removes LAND's streaks and hot ticks with no frame falling by more than 0.005, while a vertex bias that brings every film under its old pin loses the bottom rows of decals and terrain and stays out."
+summary: "#1099's vertex placement on pixel centres raised GPU-against-lavapipe pixel disagreement up to 13-fold and buys 0.0016 to 0.0167 SSIM per film; the outline cull on the polygon's own projections (#1241) removes LAND's streaks and hot ticks with no frame falling by more than 0.005, while a vertex bias that with x-major diagonals brings every film under its old pin, and with them loses the bottom rows of decals and terrain, stays out."
 sidebar_label: "Lavapipe and pixel centres"
 ---
 # Parity: Vertices on Pixel Centres and Class Agreement
