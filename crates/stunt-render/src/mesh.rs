@@ -636,11 +636,17 @@ fn plan_unbaked(
     let mut table = Vec::with_capacity(unbaked.nodes.len());
     for (k, node) in (0..).zip(&unbaked.nodes) {
         let n = node.node.0 as usize;
-        let (Some(mesh), Some(outline), Some(Some(slot))) = (
+        let parts = (
             unbaked.meshes.get(node.mesh as usize),
             outlines.get(node.mesh as usize),
             slices.get_mut(n),
-        ) else {
+        );
+        debug_assert!(
+            matches!(parts, (Some(_), Some(_), Some(Some(_)))),
+            "un-baked node {n} has no slot: the bake leaves each un-baked node in `ir` as a mesh \
+             node with an empty, in-range window, over one of `unbaked`'s meshes"
+        );
+        let (Some(mesh), Some(outline), Some(Some(slot))) = parts else {
             continue;
         };
         *slot = GpuMeshSlice {
@@ -1397,6 +1403,66 @@ mod tests {
         );
         assert_eq!(model.vertex_count, 6);
         assert_eq!(model.root_nodes, ir.root_nodes);
+    }
+
+    /// Each un-baked node's slice is numbered past the end of the world's index arena and
+    /// outline list, back to back in node order, so none names a real index or edge.
+    #[test]
+    fn unbaked_slices_number_past_the_index_arena_and_the_outline() {
+        use stunt_core::contracts::NodeKind;
+        use stunt_core::world::{SharedMesh, UnbakedNode};
+
+        let mut ir = two_node_ir(0.0);
+        let mut gated = || {
+            ir.allocate_node(
+                "WORLD_GATED",
+                None,
+                Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                NodeKind::Mesh {
+                    vertex_offset: 6,
+                    vertex_count: 0,
+                    index_offset: 6,
+                    index_count: 0,
+                    is_decal: false,
+                },
+            )
+        };
+        let (first, second) = (gated(), gated());
+        let placed = |node| UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        };
+        let props = UnbakedProps {
+            meshes: vec![SharedMesh {
+                shape: 0x21,
+                vertices: ir.vertices[..3].to_vec(),
+                indices: vec![0, 1, 2],
+                rank_sphere: None,
+            }],
+            nodes: vec![placed(first), placed(second)],
+        };
+
+        let (_, outline, unbaked) = GpuModel::plan_outlined(&ir, &props, |_| true);
+        // Two triangles' outlines, three edges of two indices each.
+        assert_eq!((ir.indices.len(), outline.len()), (6, 12));
+        let planned: Vec<_> = unbaked
+            .slices
+            .iter()
+            .map(|(s, k)| {
+                (
+                    s.index_offset,
+                    s.index_count,
+                    s.edge_offset,
+                    s.edge_count,
+                    *k,
+                )
+            })
+            .collect();
+        assert_eq!(planned, vec![(6, 3, 12, 6, 0), (9, 3, 18, 6, 1)]);
     }
 
     /// A meshless model holding only its box and whether it has discs.

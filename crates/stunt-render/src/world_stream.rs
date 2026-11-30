@@ -3,10 +3,10 @@
 //! [`WorldStream::restage`] stages, on the CPU, every slice of the lists it is given from a
 //! [`WorldSource`], each slice's vertex window, indices, outline indices and apexes back to back,
 //! and rewrites each slice in place to address the stream. An un-baked prop's slice is staged
-//! from its shared mesh, placed as the bake would have placed it. Each streamed vertex's apex is a 20 B
-//! [`ApexVertex`], its prop shape word included, so the stream needs no runs table. The scene
-//! renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer holds the
-//! whole world.
+//! from its shared mesh, placed as the bake would have placed it. Each streamed vertex's apex
+//! is a 20 B [`ApexVertex`], its prop shape word included, so the stream needs no runs table.
+//! The scene renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer
+//! holds the whole world.
 
 use stunt_core::contracts::{RankSphere, SodVertex, arena_index};
 use stunt_core::world::{PropRun, UnbakedNode, UnbakedProps, placed_position};
