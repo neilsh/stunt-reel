@@ -237,7 +237,7 @@ Opcode `0x9C` emits an `AudioCue`:
 - `tick`: Cumulative 50 Hz authored tick (never a slice ordinal).
 - `sample_name`: Resolved from resource ID `arg2` in `0xC000`–`0xCFFF` (e.g., `0xC52C` $\to$ `"SND_C52C.VOC"`).
 - `volume`: Derived from `(arg1 & 0x7F) / 127.0`.
-- `pan`: Stereo position derived from bit 7 or channel nibble ($[-1.0, 1.0]$).
+- `pan`: Stereo position in $[-1.0, 1.0]$; no rule from `arg1` is known (Q-FLM-02), so `FlmPlayer` emits `0.0` (centre).
 
 ---
 
@@ -248,7 +248,7 @@ The following backlog documents open questions and investigations regarding `.FL
 | ID | Topic / Investigation Area | Current Evidence & Finding | Evidentiary Tier | Recommended Handling in Engine |
 | :--- | :--- | :--- | :---: | :--- |
 | **Q-FLM-01** | Opcode Class `0xF0` | Resolved for the corpus: `CORSAIR.FLM`'s `0xF0` (`0x42DF`), like `JASON.FLM`'s `0xCC` and `PITTS.FLM`'s `0xFD`, lies in filler after the film's `0xFF` epilogue (§ 2.3), which `flm_walk` and `FlmPlayer` do not read, and no corpus film uses one inside a slice (`flm_walk`, which rejects any class-3 tag but `0xFF`, rejects only the truncated `SR71FLM.FLM`, § 2.3); `PLAYONE.EXE`'s class-3 dispatch is not read. | `[Bounded Observation]` | Stop at the epilogue (§ 2.2); `flm_walk` defines no class-3 opcode other than `0xFF`. |
-| **Q-FLM-02** | `arg1` Audio Bitmask Semantics | Values cluster around 12, 143, 128. High bit `0x80` appears to govern looped vs one-shot playback, with remaining bits controlling attenuation/stereo pan. | `[Supported Inference]` | Extract volume and pan; treat bit `0x80` as loop flag. |
+| **Q-FLM-02** | `arg1` Audio Bitmask Semantics | Values cluster around 12, 143, 128. High bit `0x80` appears to govern looped vs one-shot playback, with the remaining bits giving the volume; whether any carry stereo pan is not known. | `[Supported Inference]` | Volume is `(arg1 & 0x7F) / 127.0` and bit `0x80` the loop flag. Which bits, if any, carry pan is open: no note under `research/` reads `PLAYONE.EXE`'s `0x9C` handler (searched 2026-11-30), and bit 7 cannot be both loop and pan, so `FlmPlayer` plays every cue centred. |
 | **Q-FLM-03** | `before` Opcode Delta Table | Confirmed across 7,933 occurrences (27-film sample) to mirror prior variable states for reverse playback in the Editing Room: 7,931 (99.97%) are immediately followed by a `var_set` of the same index, and 98.46% carry the slot's previously known value. | `[Established]` | Ignored during forward playback; essential for backward scrubbing. |
 | **Q-FLM-04** | Interpolation on Non-Existent Slots | `CORSAIR.FLM`'s case (slot 56, `0x78` at `0x42DE`) is filler after its epilogue (§ 2.3), as are the uncreated slots `FilmParser` reports in `JASON.FLM` and `PITTS.FLM`; the rest of the corpus was not checked for a case inside a film. | `[Bounded Observation]` | Engine ignores update or creates stub slot without throwing fatal error. |
 | **Q-FLM-05** | Slerp Antipodal Quaternions | When $\mathbf{q}_t \cdot \mathbf{q}_{t+1} < 0.0$, slerp traverses the long path on $S^3$. | `[Established]` | Negate target quaternion prior to spherical interpolation. |
