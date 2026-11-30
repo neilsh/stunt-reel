@@ -346,7 +346,7 @@ def test_reap_one_unlinks_then_removes_and_keeps_the_target(tmp_path: Path) -> N
         merged=True,
         dirty=[],
         untracked=[],
-        links=worktree_reap._reparse_points(worktree) or [],
+        links=worktree_reap._reparse_points(worktree),
         size=0,
     )
     assert candidate.links
@@ -385,7 +385,7 @@ def test_reap_one_keeps_a_tracked_symlink_and_reaps(tmp_path: Path) -> None:
         merged=True,
         dirty=[],
         untracked=[],
-        links=worktree_reap._reparse_points(worktree) or [],
+        links=worktree_reap._reparse_points(worktree),
         size=0,
     )
 
@@ -426,7 +426,7 @@ def _candidate(worktree: Path) -> worktree_reap._Candidate:
         merged=True,
         dirty=[],
         untracked=[],
-        links=worktree_reap._reparse_points(worktree) or [],
+        links=worktree_reap._reparse_points(worktree),
         size=0,
     )
 
@@ -581,7 +581,7 @@ def test_reap_one_refuses_when_the_tracked_links_cannot_be_listed(
         merged=True,
         dirty=[],
         untracked=[],
-        links=worktree_reap._reparse_points(worktree) or [],
+        links=worktree_reap._reparse_points(worktree),
         size=0,
     )
 
@@ -679,7 +679,7 @@ def test_reap_one_discards_the_worktrees_cached_environment(
         merged=True,
         dirty=[],
         untracked=[],
-        links=worktree_reap._reparse_points(worktree) or [],
+        links=worktree_reap._reparse_points(worktree),
         size=0,
     )
     assert (
@@ -848,7 +848,7 @@ def test_prune_branches_keeps_a_cherry_branch_that_moved_before_the_delete(
 
     moved_tip = _run_git(repo, "rev-parse", "refs/heads/work").strip()
     out = capsys.readouterr().out
-    assert (removed, kept) == (0, 0)
+    assert (removed, kept) == (0, 1)
     assert moved_tip != old_tip
     assert _run_git(repo, "rev-parse", "refs/heads/work").strip() == moved_tip
     assert "branch   work" in out

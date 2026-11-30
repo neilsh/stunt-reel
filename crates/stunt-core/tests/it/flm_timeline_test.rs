@@ -73,14 +73,14 @@ fn test_audio_cue_intervals() {
 
     let first = timeline.cues_between(0, 1);
     assert_eq!(first.len(), 1);
-    assert_eq!(first[0].sample_name, "ENGINE.VOC");
+    assert_eq!(first[0].sample_name, "SND_C001.VOC");
     assert_eq!(first[0].tick, 0);
 
     assert!(timeline.cues_between(1, 12).is_empty());
 
     let cut = timeline.cues_between(12, 13);
     assert_eq!(cut.len(), 1);
-    assert_eq!(cut[0].sample_name, "WIND.VOC");
+    assert_eq!(cut[0].sample_name, "SND_C002.VOC");
     assert_eq!(cut[0].tick, 12);
 }
 
@@ -164,7 +164,7 @@ fn test_interior_cut_keyframe_keeps_flag_and_cues() {
     let at_cut = timeline.sample(12.0).expect("sample");
     assert!(at_cut.camera.cut_from_previous);
     assert_eq!(at_cut.audio_cues.len(), 1);
-    assert_eq!(at_cut.audio_cues[0].sample_name, "WIND.VOC");
+    assert_eq!(at_cut.audio_cues[0].sample_name, "SND_C002.VOC");
 
     let after_cut = timeline.sample(13.0).expect("sample");
     assert!(!after_cut.camera.cut_from_previous);

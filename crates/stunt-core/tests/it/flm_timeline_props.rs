@@ -79,7 +79,7 @@ fn camera() -> impl Strategy<Value = CameraTransform> {
 /// A cue whose `tick` is filled in once the slice's tick is known.
 fn cue() -> impl Strategy<Value = AudioCue> {
     (
-        select(&["ENGINE.VOC", "CRASH.VOC", "WIND.VOC"][..]),
+        select(&["SND_C001.VOC", "SND_C302.VOC", "SND_C52C.VOC"][..]),
         0.0f32..=1.0,
         -1.0f32..=1.0,
     )

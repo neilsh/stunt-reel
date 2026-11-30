@@ -93,7 +93,7 @@ fn test_oracle_intro_trajectory_fixture() {
     // Nor `view`, so its one actor is not the view slot.
     assert!(!records[0].actors[0].view);
     assert_eq!(records[0].audio_cues.len(), 1);
-    assert_eq!(records[0].audio_cues[0].sample_name, "ENGINE.VOC");
+    assert_eq!(records[0].audio_cues[0].sample_name, "SND_C001.VOC");
 
     // Tick 1 assertions (camera and actor moved per Invariant [I4])
     assert_eq!(records[1].tick, 1);
