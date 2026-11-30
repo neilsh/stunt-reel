@@ -7,7 +7,7 @@
   It walks each film with `stunt_reel.flm_walk.walk_film`, which since #1303 stops at the `0xFF` epilogue header (`flm.md` § 2.2 rule 2), and drives `FilmParser` the way the adversarial suite did, slice after slice until it returns `None`; offsets below are file offsets, `FilmParser`'s own messages count from byte 4.
   For `SR71FLM` it closes the cut slice in place of the cut opcode to read the slot masks in force there.
   It also lists the `FLMOnly` films whose size is a multiple of 128 bytes and walks every `.FLM` under the corpus.
-  `PLAYONE.EXE`'s film step was read statically with `mise run re-tool -- disasm 0x3A88 0x3BC0`, `disasm 0x3BBC 0x3BF0`, `disasm 0x3834 0x3900` and `xref 0x2280 --context 3`.
+  `PLAYONE.EXE`'s film step was read statically with `mise run re-tool -- disasm 0x3A88 0x3BC0`, `disasm 0x3BBC 0x3BF0`, `disasm 0x3834 0x3900`, `disasm 0x3A40 0x3A72`, `disasm 0x46D3 0x46EA` and `xref 0x2280 --context 3`.
 - **Result**:
 
   | Film | Size (bytes) | `flm_walk` | Epilogue at, back-pointer | After the epilogue | `FilmParser` stops at |
@@ -34,9 +34,10 @@
 
   `PLAYONE.EXE` reads the next slice's duration byte with `lodsb; cbw` at `0x3B03` and `0x3B8D`; a negative byte (`0x80`–`0xFF`) branches to `0x3BCA` (`jns` at `0x3B08` falls to `jmp 0x3BCA`; `js 0x3BC3` at `0x3B94` reaches it), which stores `0xFF` to `DS:0x2280` and sets `[bx+0x0E]` to the running tick `[bx+0x16]` plus the last duration `[bx+0x18]`.
   `DS:0x2280` is cleared at `0x3A5B`, set at `0x3A6C` when the struct's words `+0x0A` and `+0x0C` are 9 and 0, and tested at `0x3FA6` and `0x3FE2`.
+  `0x46D3` seeks to the end of the file (`int 21h`, `AX = 0x4202`), returning its size in `DX:AX`, and seeks back to the start; `0x3834` stores that size plus 2 at `+0x0A:+0x0C`, so `0x3A6C` ends a 7-byte film (the magic and one header) at once.
   The loader `0x3834` checks the `FILM` magic and reads the file in windows of up to `0xFFFE` bytes; it does not compare the stream against the file size.
 - **Verdict**: `JASON`, `MOVIE`, `PITTS`, `ROD` and `TUTORIAL` are complete films with filler after the epilogue, a gap in how the suite drove `FilmParser`, not truncation; the suite now stops at the epilogue as `flm_walk` does.
   `SR71FLM` is truncated on disk and becomes the suite's one expected truncation.
   That the 12 sizes come from a transfer or archiver that rounds a file up to 128-byte records (XMODEM and CP/M pad with `0x1A`) is a hypothesis: it does not explain the fillers of `JASON`, `PITTS` and `CORSAIR`, which hold no `0x1A`, nor `SR71FLM`'s cut, and the fillers of `AFS`, `BATHROOM`, `BATTLE` and `COLLISN` were not inspected.
-  Ruled out: that `JASON`, `MOVIE`, `PITTS`, `ROD` and `TUTORIAL` are truncated; that the class-3 tags `0xF0`, `0xCC` and `0xFD` are opcodes, or that `CORSAIR` interpolates slot 56 before creating it (all lie after an epilogue).
+  Ruled out: that `JASON`, `MOVIE`, `PITTS`, `ROD` and `TUTORIAL` are truncated; that these films carry class-3 opcodes `0xF0`, `0xCC` and `0xFD`, or that `CORSAIR` interpolates slot 56 before creating it: all lie in filler after an epilogue, and no corpus film uses a class-3 tag other than `0xFF` inside a slice (`flm_walk` rejects only `SR71FLM`, at a truncated `interp`). `PLAYONE.EXE`'s class-3 dispatch was not read.
 - **Lives in**: [`research/formats/flm.md` § 2.3](../../../research/formats/flm.md#23-padded-and-truncated-corpus-films).
