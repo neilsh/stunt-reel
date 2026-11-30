@@ -49,8 +49,9 @@ Three guards stop a run that could not pass. The gate runs as plain ``python`` (
 ``python_pin.guard`` first hands it to the interpreter ``mise which python`` names when PATH gives
 one older than ``requires-python``, or exits 1 naming the version it needs: loading a
 ``stunt_reel`` module there raises ``SyntaxError`` before any step could run (issue #884).
-``scope`` skips the guard and those loads, since it reads git and the classifier alone, so CI's
-``scope`` job runs it on the runner's stock Python without a mise install (ADR 0047). Before
+``scope`` skips the guard and those loads, reading git through ``changed_paths`` alone, which
+parses on pre-3.15 Python, so CI's ``scope`` job runs it on the runner's stock Python without a
+mise install (ADR 0047). Before
 a Python or docs step, the ``uv`` on PATH must be the version ``mise.toml`` pins: a stale
 standalone uv ahead of mise's otherwise fails only in ``test-py``, after every other step. And
 each step gets ``STEP_TIMEOUT_S`` (``--step-timeout``); a step past it is killed with its child
@@ -141,8 +142,8 @@ def _load_gate_modules() -> None:
 def _changed() -> ModuleType:
     """The ``stunt_reel`` module that names a branch's changed paths, loaded on first use.
 
-    Only ``scope`` and ``all`` need it, and it is standard-library only, so loading it does not
-    wait for the step modules' Python 3.14 and 3.15 syntax the way ``_modules`` does.
+    Only ``scope`` and ``all`` need it. It is standard-library only and parses on Python older
+    than 3.15, so ``scope`` loads it before the guard, on CI's stock Python.
     """
     return _load_stunt_reel("changed_paths")
 

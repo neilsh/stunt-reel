@@ -31,9 +31,10 @@ jobs:
     # outcome (a failure, a skip on a push or a manual run, or docs_only=false) runs them all.
     # `msrv_differs` says whether Cargo.toml's rust-version and mise.toml's rust pin name
     # different major.minor versions, so `msrv` skips when they agree.
-    # gate.py defers its python_pin.guard handoff and its stunt_reel loads past `scope`, which
-    # reads git and the classifier alone, so the runner's stock python3 runs it: no mise, no
-    # pinned Python install, and no 12-22 s wait before every dependent job starts.
+    # gate.py defers its python_pin.guard handoff and its step modules past `scope`, which loads
+    # only stunt_reel's changed_paths, written to parse on pre-3.15 Python, so the runner's
+    # stock python3 runs it: no mise, no pinned Python install, and no 12-22 s wait before
+    # every dependent job starts.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -2,7 +2,8 @@
 
 The gate, the work-folder checks and the Markdown and PR checks all ask the same question: a
 changed path is one the branch commits, stages, edits or leaves untracked. This module is
-standard-library only, so ``gate.py`` can load it by path under bare ``python`` (ADR 0014).
+standard-library only and avoids ``lazy`` imports, so ``gate.py`` can load it by path under bare
+``python`` (ADR 0014), and ``scope`` can on the pre-3.15 Python CI's runner ships (ADR 0047).
 """
 
 from __future__ import annotations
@@ -11,7 +12,10 @@ import functools
 import os
 import shutil
 import subprocess
-lazy from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 #: Left set for `_git_paths`: the caller's index, its object stores and command-scope settings.
 _KEPT = frozenset(

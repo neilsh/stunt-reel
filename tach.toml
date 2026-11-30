@@ -113,7 +113,8 @@ layer = "tooling"
 depends_on = ["stunt_reel.target_seed", "stunt_reel.uv", "stunt_reel.worktree_*"]
 
 # Tooling: branch. Which paths a branch changed, named with git, and the lines it adds to them.
-# The gate loads `changed_paths` by path (ADR 0014), so the module is standard-library only.
+# The gate loads `changed_paths` by path (ADR 0014) and `scope` loads it on CI's stock Python,
+# so the module is standard-library only and parses on Python older than 3.15.
 [[modules]]
 paths = ["stunt_reel.added_lines", "stunt_reel.changed_paths"]
 layer = "tooling"
