@@ -1029,7 +1029,7 @@ fn green_index() -> u8 {
 
 /// A flat world of one ground quad at height 0 over `corners` (`[x, z]`), in palette `index` and
 /// scenery `class`.
-fn flat_world(corners: [[f32; 2]; 4], index: u8, class: u8) -> SodModelIr {
+pub(crate) fn flat_world(corners: [[f32; 2]; 4], index: u8, class: u8) -> SodModelIr {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let root = ir.allocate_node(
         "WORLD_BASE",
@@ -1315,7 +1315,7 @@ impl Scaled for SodModelIr {
 
 /// An ocean quad of half-width `half_width` under a level camera 22 m up (as on `LOCATION` tick
 /// 6500), no actors.
-fn ocean_scene(half_width: f32) -> FilmScene {
+pub(crate) fn ocean_scene(half_width: f32) -> FilmScene {
     let h = half_width;
     let ir = flat_world([[-h, -h], [h, -h], [h, h], [-h, h]], OCEAN, SCENERY_OCEAN);
     FilmScene::new(
