@@ -59,7 +59,7 @@ Start a command that might hang in the background from the first call — a `git
 ## The shell it gives you
 
 Commands run through Windows PowerShell 5.1 (`5.1.26100`), one fresh `pwsh -Command` per call: `$env:` assignments, functions, variables and `Push-Location` do not survive into the next call, so a setup step and the command that needs it belong in the same call.
-Its 5.1 pitfalls are in [Windows PowerShell 5.1](../harness.md#windows-powershell-51), because every harness that shells out through it meets them.
+Its 5.1 pitfalls are in [Windows PowerShell 5.1](powershell.md), because every harness that shells out through it meets them.
 
 ## Delegation
 

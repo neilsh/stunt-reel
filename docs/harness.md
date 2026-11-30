@@ -74,45 +74,7 @@ What it confines, asks and gives you on this host is on its own page, [`harness/
 
 ## Claude Code
 
-[.claude/settings.json](../.claude/settings.json) is committed, so this harness's settings *can* ship with the checkout and be reviewed in a PR, unlike DeepSeek Harness's.
-Its `permissions.allow` block covers `mise run *`, the git and `gh` commands a [`running-unattended`](../.agents/skills/running-unattended/SKILL.md) run uses (branch, commit, push to a branch, open a PR, arm or disarm squash auto-merge, file and edit issues) and the `orca orchestration` commands, so a worker in a fresh checkout or Orca workspace runs most of the loop without a permission prompt.
-The git and `gh` rules are written for the Bash tool; the same commands through the PowerShell tool, a cloud session's REST auto-merge route and a rebase onto a stack parent still ask.
-Its `permissions.deny` block is a best-effort backstop for what that skill forbids, matched on common spellings: a push to `main`, a force push, skipping hooks, `gh pr merge --admin`, staging everything, `mise run reap -- --force` and `git worktree remove`.
-The server-side guard is the `main` ruleset on GitHub (required status checks and linear history; no force push or deletion), not this list.
-A rule matches the whole command, commit message included, so a message containing ` -a `, ` -n `, `--all` or `--no-verify` is refused too: reword it.
-Anything else still asks per command unless `.claude/settings.local.json` allows it.
-[`CLAUDE.md`](../CLAUDE.md) is a stub that imports `AGENTS.md`, because Claude Code reads `CLAUDE.md` and this repo's guide has the other name.
-`.claude/skills` is likewise a committed symlink to `../.agents/skills`, because Claude Code looks for project skills in `.claude/skills/`, not `.agents/skills/`.
-A checkout made without symlink support (`core.symlinks=false`, common on Windows without Developer Mode) gets a one-line text file there instead, and Claude Code sees no project skills.
-
-Glob and search from a named folder: Claude Code's Glob ignores `.gitignore` and `.ignore`, so from the root it walks every worktree under `.claude/worktrees/` (about 200,000 files each through their data-root links) and can time out.
-Pass `path`, or `ls` the root.
-
-A branch another worktree holds is fixed as in [Fix a branch another worktree holds](howto/fix-a-branch-another-worktree-holds.md).
-
-Not yet documented: its timeout behaviour, and its sandboxing beyond the integrity label below.
-Fill that in from observation, not from vendor documentation — this page records what we have seen.
-
-### Desktop app: Auto-fix and isolated subagents
-
-Observed 2026-11-08.
-
-* **The user turns on Auto-fix for a PR `gh stack submit` opened.**
-  `mcp__ccd_pr__set_monitor` attaches only to a PR the app is sure this session opened, and refused it for each of #309, #310, #312 and #313; ask the user rather than retry.
-* **An isolated subagent starts from `origin/HEAD`, not the session's `HEAD`.**
-  Worktree isolation cuts its `worktree-agent-*` branch from the remote default branch as last fetched; all five subagents on 2026-11-08 started there.
-  A brief whose work needs the Lead's unmerged commits, a worktree-per-writer task among them, names the Lead's commit and has the subagent run `git switch -c <branch> <commit>`, and the subagent reports `<branch>` as the one holding its work.
-  That worktree and branch outlive it and go as [`managing-worktrees`](../.agents/skills/managing-worktrees/SKILL.md) step 6 says.
-* **A session that hands the rest of its work to a session it starts stays quiet.**
-  The app wakes it whenever that session ends a turn.
-  It answers each progress note in one line with no tool calls and checks the result once, when the session reports it done.
-  Observed 2026-11-15: the #576 planning session spent 16 Opus turns at about 190k tokens of context relaying its build session, 6 of them re-running `git log`.
-* **A started session's brief asks for its whole answer in its wrap-up recap.**
-  The note that wakes the starting session quotes the recap, then the final message, cut at 400 characters ("first 400 of 1176 characters"), so an answer in the recap needs no read of the session's events.
-  Observed 2026-11-15: the #576 planning session called `list_events` 5 times, twice paging back, for two started sessions' reports its notes had cut off.
-* **A started session's branch and PR state comes from `gh`.**
-  A turn the user drives in that session sends no note, so its notes go stale.
-  Observed 2026-11-15: the #576 planning session told the user two spike branches were unpushed after the user had them opened as #580 and #581.
+What it confines, asks and gives you, and what ships in `.claude/settings.json`, is on its own page, [`harness/claude-code.md`](harness/claude-code.md), including the Desktop app's Auto-fix and isolated-subagent behaviour.
 
 ### A low-integrity virtualenv
 
@@ -124,28 +86,14 @@ Evidence and sources: [the research note](../work/2026-11/windows-sandbox-integr
 
 ## Antigravity
 
-Observed on `local-windows`, 2026-11-13:
-
-* **What it confines:** File tools write inside the active workspace and the conversation's artifact directory under `~/.gemini/antigravity/brain/<conversation-id>` (reads can also reach installed skills under `~/.gemini/`).
-  With an Orchestrator selected (seen with `Orchestrator (Argon)`, whose planner Antigravity marks as leaving soon), planning and `[plan review]` turns run on the planner with editing tools (`edit_file`, `write_file`) refused until `exit_plan_mode` hands the plan to the executor's (`Hydrogen`) turn.
-* **The shell it gives you:** Each `run_command` call starts a fresh Windows PowerShell process in the workspace root (`$env:` assignments and `Set-Location` do not persist across calls), so the [Windows PowerShell 5.1](#windows-powershell-51) rules below apply.
-  Commands that run past `WaitMsBeforeAsync` continue as background tasks and wake the turn on completion; `schedule` sets one-shot timers without shell polling.
-* **Approvals and settings:** Project skills under [`.agents/skills/`](../.agents/skills/) and [`AGENTS.md`](../AGENTS.md) ship with the checkout.
-  Model selection, sandbox mode, and command allowlists live in `~/.gemini/antigravity` on the host and cannot be committed.
-
-Observed on a Debian 12 cloud VM, 2026-11-18 ([`cloud-antigravity.md`](../.agents/skills/working-in-an-environment/cloud-antigravity.md)):
-
-* **What it confines:** Runs as non-root `antigravity` (`uid=1000`) with `/` read-only (`RUSTUP_HOME=/usr/local/rustup`, `/usr/local/bin/uv` `0.13.8`); writable storage includes `/home/antigravity` (19 GB XFS, persists across sleep/wake) and `/tmp` (overlay, resets on sleep/wake).
-* **The shell and setup:** Each `run_command` starts a fresh non-interactive `bash` sourcing `~/.bashrc` via `BASH_ENV`.
-  [`.agents/environment.json`](../.agents/environment.json) runs `bash .claude/cloud-setup.sh --antigravity`, and project-local `/home/antigravity/env-setup.sh` fetches archives and builds the game trees; `.claude/settings.json` `SessionStart` hooks do not run.
-* **Proxy and plugins:** Outbound HTTPS goes through `agy-plugin-proxy` (`gh` GraphQL commands work; `gdrive` reads Drive resources).
+What it confines, the shell it gives you and where its settings live, on `local-windows` and on a Debian 12 cloud VM, are on its own page, [`harness/antigravity.md`](harness/antigravity.md).
 
 ## Codex
 
 Routed by [`harness/models.md`](harness/models.md), with its settings in `~/.codex/config.toml`; what it asks beyond the network retry below is not yet observed here.
 Observed on `local-windows`, 2026-11-28:
 
-* **The shell it gives you:** its session logs show each command run as `powershell.exe -Command "…"`, without `-NoProfile`, so the [Windows PowerShell 5.1](#windows-powershell-51) rules below apply.
+* **The shell it gives you:** its session logs show each command run as `powershell.exe -Command "…"`, without `-NoProfile`, so the [Windows PowerShell 5.1](harness/powershell.md) rules apply.
 * **What it confines:** in one triage session, `gh repo view` (GraphQL) and then `gh api` (REST) each failed with `connectex: An attempt was made to access a socket in a way forbidden by its access permissions`, and the same `gh api` worked on a retry 9 s later, presumably after network approval.
   That reads as the sandbox, not the cloud proxy's GraphQL refusal: retry with network approval, since the local `gh` speaks GraphQL.
 
@@ -161,32 +109,7 @@ Observed on `local-windows`, 2026-11-22, with Claude as the thread's provider:
 
 ## Windows PowerShell 5.1
 
-Any harness that shells out through the host's Windows PowerShell 5.1 meets these; observed under DeepSeek Harness (2026-10-25), Claude Code (2026-10-31) and Antigravity (2026-11-13).
-They are the shell of the `local-windows` environment ([`working-in-an-environment` § local-windows](../.agents/skills/working-in-an-environment/local-windows.md)).
-
-* **No `utf8NoBOM`.**
-  `Set-Content -Encoding utf8NoBOM` fails with "Unable to match the identifier name utf8NoBOM to a valid enumerator name", and one sweep's writes all failed while the sweep kept going, which reads like "nothing to change". 5.1's `Set-Content` and `Out-File` also write CRLF.
-  Write UTF-8 without a BOM and with LF through `[IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))`, with `` "`n" `` as the only line break in `$text`, and read one file back before running such a write over many.
-* **Reads garble UTF-8 without a BOM.**
-  5.1's `Get-Content` decodes such a file in the ANSI code page, so `§` reads as `Â§` and `❓` as `â“`; observed under Codex (2026-11-28).
-  Read with `Get-Content -Encoding utf8`, or with the harness's file-read tool.
-* **Commit messages from a file.**
-  A here-string piped to `git commit -F -` does not reach git.
-  Write the message with `WriteAllText` above and run `git commit -F <file>`.
-* **Issue and PR bodies from a file.**
-  Double-quoted PowerShell strings (`"..."` and `@"..."@`) treat backticks (`` ` ``) as escape characters and corrupt Markdown code spans.
-  Write the body to `build/scratch/<name>.md` (with the harness's file-write tool, or `WriteAllText` with a single-quoted `@'...'@` string) and pass `--body-file <file>` to `gh issue` and `gh pr`.
-* **Python one-offs go in a file.**
-  A nested `python -c "..."` loses backslashes and quotes through PowerShell 5.1, as a heredoc (`python - <<'EOF'`) does through Claude Code's Bash tool; write the script to `build/scratch/<name>.py` with the file-write tool and run `python build/scratch/<name>.py`.
-  A long JSON request body for `gh api` goes in a file with `gh api --input <file>`; a long jq filter has no from-file form, so ask for the fields with `--json` and filter with `ConvertFrom-Json` below.
-* **`;`, not `&&`.** 5.1 rejects `cmd1 && cmd2` with a `ParserError`; chain with `;`, and put a step that must stop on failure in its own call.
-* **Here-strings keep their text.**
-  `@'` must end its line (`$x = @'`) and `'@` must start one, at column 0; the single-quoted form passes text unchanged, while `@"..."@` expands `$` and backtick escapes.
-* **JSON written with a BOM.** 5.1's `-Encoding UTF8` writes a BOM, which Python's `json` rejects (`Unexpected UTF-8 BOM`); read such a file with `encoding="utf-8-sig"`, which strips it, or write the JSON from Python.
-* **Search with the Grep tool, not a shell.**
-  A pattern with quotes in it does not survive 5.1's quoting into a native command's arguments intact; the harness's own search tool takes it as written.
-* **Parse `gh` output with `ConvertFrom-Json`.**
-  A `gh ... --jq '<expression>'` filter loses its quotes the same way; ask for `--json <fields>` and pipe it to `ConvertFrom-Json` instead.
+Any harness that shells out through the host's Windows PowerShell 5.1 meets its pitfalls (no `utf8NoBOM`, BOM-less UTF-8 reads, `;` for `&&`, quoting, bodies and one-offs from a file); they are on their own page, [`harness/powershell.md`](harness/powershell.md).
 
 ## Adding another harness
 
