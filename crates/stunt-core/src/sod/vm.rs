@@ -1463,8 +1463,12 @@ impl<'a> Vm<'a> {
             self.current_visibility = gate;
             self.visibility_scope_end = scope_end;
         } else {
-            // Clamped beyond EOF
-            self.flow.halt = true;
+            // The section runs past EOF: a truncated stream, which fails in every mode
+            // (`decode_sod`'s contract), not a stop the caller could mistake for a whole shape.
+            return Err(SodError::UnexpectedEof {
+                expected: size_at.saturating_add(size),
+                actual: total_len,
+            });
         }
         Ok(())
     }
