@@ -29,9 +29,12 @@ use stunt_core::contracts::{
 use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS};
 use stunt_core::font::PFont;
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
-use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
+use stunt_core::scene::{
+    FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource, WorldStats,
+};
 use stunt_core::sod::{DecodeMode, SodStop, decode_sod};
 use stunt_core::vfs::{ResRegions, res_regions};
+use stunt_core::world::UnbakedProps;
 use stunt_parity::FilmId;
 
 use crate::link::find_ci;
@@ -485,29 +488,9 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
     );
     match (&report.world, scene.world()) {
         (Some(stats), Some(world)) => {
-            let (min, max) = (stats.bounds.min, stats.bounds.max);
-            // The counts of the mesh as baked, so the line reads as it did before the props
-            // were un-baked.
-            let (vertices, indices) = world.unbaked.baked_counts(&world.ir);
-            println!(
-                "[stuntreel] world: {} terrain patches, {} static props, {} vertices, {} indices, \
-                 bounds X({}..{}) Y({}..{}) Z({}..{})",
-                stats.terrain_patches,
-                stats.props_placed,
-                vertices,
-                indices,
-                min[0],
-                max[0],
-                min[1],
-                max[1],
-                min[2],
-                max[2]
-            );
-            println!(
-                "[stuntreel] world props: {} un-baked nodes on {} shared meshes",
-                world.unbaked.nodes.len(),
-                world.unbaked.meshes.len()
-            );
+            for line in world_lines(stats, &world.ir, &world.unbaked) {
+                println!("{line}");
+            }
         }
         _ => println!("[stuntreel] world: none"),
     }
@@ -530,6 +513,36 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
             scene.timeline().slices().len()
         );
     }
+}
+
+/// The report's `world:` and `world props:` lines for a world of `ir` with `unbaked` kept out.
+///
+/// The counts are the mesh's as baked, so the `world:` line reads as it did before the props
+/// were un-baked.
+fn world_lines(stats: &WorldStats, ir: &SodModelIr, unbaked: &UnbakedProps) -> [String; 2] {
+    let (min, max) = (stats.bounds.min, stats.bounds.max);
+    let (vertices, indices) = unbaked.baked_counts(ir);
+    [
+        format!(
+            "[stuntreel] world: {} terrain patches, {} static props, {} vertices, {} indices, \
+             bounds X({}..{}) Y({}..{}) Z({}..{})",
+            stats.terrain_patches,
+            stats.props_placed,
+            vertices,
+            indices,
+            min[0],
+            max[0],
+            min[1],
+            max[1],
+            min[2],
+            max[2]
+        ),
+        format!(
+            "[stuntreel] world props: {} un-baked nodes on {} shared meshes",
+            unbaked.nodes.len(),
+            unbaked.meshes.len()
+        ),
+    ]
 }
 
 /// Prints the timeline's extent and any evaluation warnings.

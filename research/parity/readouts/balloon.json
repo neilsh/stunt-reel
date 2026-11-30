@@ -15,12 +15,12 @@
     1178
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "6ef049cc744633ecb58e1f6cf384eefe2d50b35e4253dd6516738196c48e6ab0",
+  "render_digest": "3363b8bbc6c8fdcc74ac32b0dd30d7925c5d2b37a4e01f42f00df0302972ff78",
   "categories": [
     {
       "category": "aircraft-parts-missing",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.25,
       "ungraded": 0
     },
     {
@@ -38,7 +38,7 @@
     {
       "category": "aircraft-misplaced",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.5833333333333334,
       "ungraded": 0
     },
     {
@@ -56,7 +56,7 @@
     {
       "category": "scenery-missing",
       "ticks_2plus": [],
-      "mean": 0.4166666666666667,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -68,13 +68,13 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [],
-      "mean": 0.25,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [],
-      "mean": 0.5,
+      "mean": 0.5833333333333334,
       "ungraded": 0
     },
     {
@@ -134,27 +134,17 @@
     {
       "category": "object-misaligned",
       "ticks_2plus": [],
-      "mean": 0.16666666666666666,
+      "mean": 0.0,
       "ungraded": 0
     }
   ],
   "other": {
-    "12": "envelope facet edge fringe only",
-    "122": "envelope facet edges off 1-2 px; sun about 2 px right of capture",
-    "221": "canopy and sky band edges, sun edge",
-    "331": "canopy and line shading",
-    "441": "canopy stripe shading differs",
-    "540": "parachutist shading dither",
-    "650": "balloon shading banding and stripe panel detail",
-    "749": "balloon shading banding and stripe panel detail",
-    "859": "balloon shading banding",
-    "970": "balloon banding",
-    "1068": "balloon banding, canopy shading",
-    "1178": "balloon and canopy shading banding"
+    "122": "dome outline offset about a pixel",
+    "221": "sun disc slightly offset"
   },
   "missing": 0,
   "unknown": [],
-  "disputed": 2,
-  "routed": 8,
+  "disputed": 1,
+  "routed": 9,
   "pairing": "render_tick"
 }
