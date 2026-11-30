@@ -1,99 +1,92 @@
-   Compiling stunt-core v0.1.0 (E:\t3\worktrees\stunt-reel\t3-ecc90899-52c7722dc8b25438\crates\stunt-core)
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling rand_core v0.10.1
+   Compiling autocfg v1.5.1
+   Compiling cfg-if v1.0.5
+   Compiling getrandom v0.4.3
+   Compiling zmij v1.0.23
+   Compiling thiserror v2.0.21
+   Compiling serde_core v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling cpufeatures v0.3.1
+   Compiling regex-syntax v0.8.11
+   Compiling memchr v2.8.3
+   Compiling bitflags v2.13.2
+   Compiling itoa v1.0.18
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling rand_xorshift v0.5.0
+   Compiling chacha20 v0.10.2
+   Compiling num-traits v0.2.19
+   Compiling rand v0.10.3
+   Compiling syn v3.0.9
+   Compiling proptest v1.12.0
+   Compiling thiserror-impl v2.0.21
+   Compiling stunt-core v0.1.0 (E:\t3\worktrees\stunt-reel\t3-78fb2039-0fbec7dd6aa4b5bd\crates\stunt-core)
 warning: unnecessary qualification
-   --> crates\stunt-core\src\sod\decal_tests.rs:829:28
+   --> crates\stunt-core\src\sod\decal_tests.rs:848:28
     |
-829 | ...   let flags = |ps: &[crate::sod::vm::RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
+848 | ...   let flags = |ps: &[crate::sod::vm::RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
     |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
     = note: requested on the command line with `-W unused-qualifications`
 help: remove the unnecessary path segments
     |
-829 -         let flags = |ps: &[crate::sod::vm::RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
-829 +         let flags = |ps: &[RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
+848 -         let flags = |ps: &[crate::sod::vm::RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
+848 +         let flags = |ps: &[RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
     |
 
 warning: non-binding let on a type that has a destructor
-   --> crates\stunt-core\src\sod\decal_tests.rs:848:17
+   --> crates\stunt-core\src\sod\decal_tests.rs:867:17
     |
-848 |                 let _ = decal_ties(&polys, 1e-4, 1e-4);
+867 |                 let _ = decal_ties(&polys, 1e-4, 1e-4);
     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
     = note: requested on the command line with `-W let-underscore-drop`
 help: consider binding to an unused variable to avoid immediately dropping the value
     |
-848 |                 let _unused = decal_ties(&polys, 1e-4, 1e-4);
+867 |                 let _unused = decal_ties(&polys, 1e-4, 1e-4);
     |                      ++++++
 help: consider immediately dropping the value
     |
-848 -                 let _ = decal_ties(&polys, 1e-4, 1e-4);
-848 +                 drop(decal_ties(&polys, 1e-4, 1e-4));
+867 -                 let _ = decal_ties(&polys, 1e-4, 1e-4);
+867 +                 drop(decal_ties(&polys, 1e-4, 1e-4));
     |
 
 warning: non-binding let on a type that has a destructor
-   --> crates\stunt-core\src\sod\decal_tests.rs:854:17
+   --> crates\stunt-core\src\sod\decal_tests.rs:873:17
     |
-854 |                 let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+873 |                 let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
 help: consider binding to an unused variable to avoid immediately dropping the value
     |
-854 |                 let _unused = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+873 |                 let _unused = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
     |                      ++++++
 help: consider immediately dropping the value
     |
-854 -                 let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
-854 +                 drop(decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light));
+873 -                 let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+873 +                 drop(decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light));
     |
 
 warning: `stunt-core` (lib test) generated 3 warnings (run `cargo fix --lib -p stunt-core --tests` to apply 3 suggestions)
-    Finished `release` profile [optimized] target(s) in 12.23s
+    Finished `release` profile [optimized] target(s) in 13.14s
      Running unittests src\lib.rs (target\release\build\stunt-core/4b16dcdf0793d847\out\stunt_core-4b16dcdf0793d847.exe)
 
 running 1 test
-RANK 0,24688,25427,1.808,212.139,53.493,276.986,95.9
-RANK 1,23074,455,0.134,0.714,0.208,2.948,31.3
-RANK 2,22126,277,0.087,0.442,0.121,1.171,48.1
-RANK 3,21448,341,0.094,0.526,0.163,1.657,41.6
-RANK 4,19358,247,0.071,0.404,0.107,0.968,52.8
-RANK 5,18794,384,0.116,0.603,0.173,2.438,31.8
-RANK 6,18534,241,0.068,0.387,0.121,0.965,52.6
-RANK 7,17308,4017,0.331,19.063,5.676,26.504,93.3
-RANK 8,16602,238,0.061,0.376,0.068,0.712,62.4
-RANK 9,16588,230,0.066,0.364,0.150,1.018,50.4
-RANK 10,16312,235,0.062,0.379,0.068,0.681,65.7
-RANK 11,15054,286,0.076,0.440,0.152,1.406,42.1
-RANK 12,14758,271,0.080,0.433,0.112,1.330,41.0
-RANK 13,14362,224,0.059,0.332,0.162,1.090,45.3
-RANK 14,14356,279,0.065,0.405,0.101,1.004,50.5
-RANK 15,14128,345,0.066,0.791,0.098,0.975,91.2
-RANK 16,14122,208,0.051,0.308,0.158,0.874,53.2
-RANK 17,13888,250,0.069,0.379,0.136,1.321,39.0
-RANK 18,12724,175,0.052,0.267,0.111,0.868,43.7
-RANK 19,12566,236,0.054,0.333,0.101,0.868,49.9
-RANK 20,12504,235,0.064,0.362,0.132,1.334,37.0
-RANK 21,12414,262,0.050,0.417,0.115,0.964,55.1
-RANK 22,12378,166,0.048,0.264,0.076,0.645,52.6
-RANK 23,11868,206,0.058,0.352,0.126,1.006,47.5
-RANK 24,11288,202,0.054,0.314,0.098,0.983,42.0
-RANK 25,10582,197,0.063,0.309,0.127,1.199,36.4
-RANK 26,10532,219,0.063,0.343,0.145,1.272,38.3
-RANK 27,10532,144,0.046,0.229,0.093,0.675,47.6
-RANK 28,10470,190,0.059,0.306,0.084,0.962,40.5
-RANK 29,10412,150,0.044,0.233,0.076,0.589,52.4
-RANK 30,10252,215,0.059,0.335,0.111,1.034,43.1
-RANK 31,10136,151,0.044,0.236,0.111,0.708,49.0
-RANK 32,9822,202,0.033,0.323,0.089,0.596,69.1
-RANK 33,9620,215,0.045,0.313,0.151,0.926,50.1
-RANK 34,9620,215,0.046,0.314,0.155,0.932,50.3
-RANK 35,9570,161,0.043,0.219,0.050,0.436,61.6
-RANK 36,9478,167,0.047,0.256,0.091,0.808,43.0
-RANK 37,9390,175,0.045,0.257,0.105,0.781,46.4
-RANK 38,9382,175,0.046,0.265,0.105,0.781,47.3
-RANK 39,9328,153,0.041,0.225,0.064,0.643,45.0
+RANK 0,24688,25427,1.746,230.146,62.211,296.329,98.7
+RANK 1,23074,455,0.136,0.746,0.217,3.007,32.0
+RANK 2,22126,277,0.083,0.460,0.123,1.316,44.3
+RANK 3,21448,341,0.103,0.565,0.174,1.766,41.9
+RANK 4,19358,247,0.072,0.410,0.109,1.016,51.0
+RANK 5,18794,384,0.123,0.620,0.180,2.607,30.7
+RANK 6,18534,241,0.069,0.384,0.123,0.946,53.7
+RANK 7,17308,4017,0.365,19.867,5.909,26.922,95.7
 IDENTITY checked=3432 mismatches=0 decals=90347 unique_shapes=3432
 test sod::decal_tests::corpus_probe_identity_and_timing ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 277 filtered out; finished in 10.84s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 277 filtered out; finished in 9.71s
 
      Running tests\it\main.rs (target\release\build\stunt-core/56fbe2d22a63303d\out\it-56fbe2d22a63303d.exe)
 
