@@ -153,6 +153,39 @@ fn interpolation_alpha_is_clamped() {
     );
 }
 
+/// On a cut, an actor both records hold moves by `alpha`, while one only the earlier record
+/// holds (the old view slot) stays and one only the later holds stays absent until the cut tick.
+#[test]
+fn a_cut_moves_shared_actors_and_holds_one_sided_membership() {
+    let old_view = ActorTransform {
+        view: true,
+        ..actor(7, [5.0, 0.0, 0.0])
+    };
+    let frame_0 = record(
+        10,
+        [0.0, 10.0, 50.0],
+        false,
+        vec![actor(1, [0.0, 0.0, 0.0]), old_view],
+    );
+    let frame_1 = record(
+        20,
+        [90.0, 10.0, 50.0],
+        true,
+        vec![actor(1, [10.0, 0.0, 0.0]), actor(8, [3.0, 0.0, 0.0])],
+    );
+
+    let sub = interpolate_trajectory(&frame_0, &frame_1, 0.75);
+    assert_eq!(sub.camera.eye, frame_0.camera.eye);
+    let ids: Vec<u32> = sub.actors.iter().map(|a| a.actor_id).collect();
+    assert_eq!(ids, [1, 7]);
+    assert_eq!(sub.actors[0].position_meters, [7.5, 0.0, 0.0]);
+    assert!(sub.actors[1].view);
+
+    let at_cut = interpolate_trajectory(&frame_0, &frame_1, 1.0);
+    let ids: Vec<u32> = at_cut.actors.iter().map(|a| a.actor_id).collect();
+    assert_eq!(ids, [1, 8]);
+}
+
 #[test]
 fn interpolation_survives_extreme_alpha_values() {
     let dummy_a = record(0, [0.0, 0.0, 0.0], false, vec![]);

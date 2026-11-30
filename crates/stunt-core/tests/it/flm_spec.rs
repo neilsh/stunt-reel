@@ -854,14 +854,13 @@ fn camera_cut_holds_prior_pose_until_the_cut_tick() {
         Vec::new(),
     );
 
-    // Sampling at the sub-tick midpoint MUST suppress lerp (alpha_eff = 0.0) per Invariant [I4]
+    // At the sub-tick midpoint the camera holds frame A (Invariant [I4]); the actor moves on.
     let sub = timeline.sample(199.5).unwrap();
     assert_eq!(sub.camera.eye, frame_a.camera.eye); // Held at frame A eye!
     assert_eq!(sub.camera.fov_degrees, frame_a.camera.fov_degrees);
-    assert_eq!(
-        sub.actors[0].position_meters,
-        frame_a.actors[0].position_meters
-    );
+    let [x, y, z] = sub.actors[0].position_meters;
+    assert_eq!([x, y], [0.0, 10.0]);
+    assert!((z - 100.6).abs() < 1e-4, "actor z {z}");
 
     // A cut 500 meters away: every intermediate alpha holds frame A, the exact tick arrives.
     let frame_a = TrajectoryRecord {
@@ -890,7 +889,7 @@ fn camera_cut_holds_prior_pose_until_the_cut_tick() {
     for &alpha in &test_alphas {
         let sub = timeline.sample(50.0 + alpha).expect("sample");
 
-        // Under Invariant [I4], ALL intermediate alphas must suppress lerp and hold frame_a
+        // Under Invariant [I4], every intermediate alpha holds the camera at frame_a
         assert_eq!(
             sub.camera.eye, frame_a.camera.eye,
             "Intermediate camera eye at alpha={alpha} must NOT lerp toward cut target!"
@@ -912,10 +911,11 @@ fn camera_cut_holds_prior_pose_until_the_cut_tick() {
             "cut_from_previous should remain false during sub-tick hold (alpha={alpha})"
         );
 
-        // Actor positions must also hold frame A
-        assert_eq!(
-            sub.actors[0].position_meters, frame_a.actors[0].position_meters,
-            "Actor position at alpha={alpha} must hold frame A"
+        // The actor interpolates across the cut slice, as PLAYONE's 0x3E6C does.
+        let z = sub.actors[0].position_meters[2];
+        assert!(
+            (z - (-50.0 + 2.0 * alpha)).abs() < 1e-4,
+            "Actor z at alpha={alpha} must lerp toward frame B, got {z}"
         );
     }
 
@@ -951,6 +951,76 @@ fn camera_cut_holds_prior_pose_until_the_cut_tick() {
         eval_51_0.camera.eye, frame_b.camera.eye,
         "Invariant [I4] Failure: sample at cut tick 51.0 must return frame_b camera pose {:?}, but held frame_a pose {:?}",
         frame_b.camera.eye, eval_51_0.camera.eye
+    );
+}
+
+/// A two-slice film whose second slice (10 ticks) cuts from view slot 0, drawn without a
+/// shadow, to the undrawn rig slot 1, while the drawn actor slot 2 moves from x = 0 to 10.
+fn film_cutting_while_an_actor_moves() -> Vec<u8> {
+    let drawn = SIF_EXISTS | SIF_DRAW | SIF_MOVES | SIF_ROTATES;
+    let mut first = vec![0x9B, 3, 0x00, drawn, 7, 0];
+    first.extend_from_slice(&[
+        0x01,
+        SIF_EXISTS | SIF_MOVES | SIF_ROTATES,
+        0x02,
+        drawn,
+        7,
+        0,
+    ]);
+    first.push(0x90);
+    common::push_interp(&mut first, 0x40, [0.0, 5.0, 50.0], 0);
+    common::push_interp(&mut first, 0x41, [100.0, 20.0, 0.0], 0);
+    common::push_interp(&mut first, 0x42, [0.0, 0.0, 0.0], common::ACTOR_RZ_BAM);
+    first.push(0xFF);
+    let mut second = vec![0x91];
+    common::push_interp(&mut second, 0x42, [10.0, 0.0, 0.0], common::ACTOR_RZ_BAM);
+    second.push(0xFF);
+
+    let mut film = b"FILM".to_vec();
+    film.extend_from_slice(&[0, 0, 0]);
+    film.extend_from_slice(&first);
+    film.extend_from_slice(&u16::try_from(3 + first.len()).unwrap().to_le_bytes());
+    film.push(10);
+    film.extend_from_slice(&second);
+    film
+}
+
+/// Mid-slice on a cut the camera holds the cut-from view and the old view slot stays undrawn,
+/// while an actor sits between its keyed positions (`[I4]`, `PLAYONE`'s `0x3E6C`).
+#[test]
+fn a_cut_slice_moves_its_actors_while_the_camera_holds() {
+    let close = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-4);
+    let timeline = FilmTimeline::from_bytes(&film_cutting_while_an_actor_moves()).expect("film");
+    assert_eq!(timeline.total_ticks(), 10);
+
+    let mid = timeline.sample(5.0).expect("sample");
+    assert!(
+        close(mid.camera.eye, [0.0, 5.0, 50.0]),
+        "{:?}",
+        mid.camera.eye
+    );
+    assert!(!mid.camera.cut_from_previous);
+    // Every active slot but the view is an actor: the undrawn rig 1 until the cut, never slot 0.
+    let ids: Vec<u32> = mid.actors.iter().map(|a| a.actor_id).collect();
+    assert_eq!(ids, [1, 2], "the old view slot is not drawn mid-slice");
+    assert!(
+        close(mid.actors[1].position_meters, [5.0, 0.0, 0.0]),
+        "{:?}",
+        mid.actors[1].position_meters
+    );
+
+    let cut = timeline.sample(10.0).expect("sample");
+    assert!(
+        close(cut.camera.eye, [100.0, 20.0, 0.0]),
+        "{:?}",
+        cut.camera.eye
+    );
+    assert!(cut.camera.cut_from_previous);
+    let ids: Vec<u32> = cut.actors.iter().map(|a| a.actor_id).collect();
+    assert_eq!(
+        ids,
+        [0, 2],
+        "slot 0 is drawn from the cut tick, rig 1 is the view"
     );
 }
 

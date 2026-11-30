@@ -218,9 +218,10 @@ pub(crate) fn detect_camera_cut(current_view_obj: u8, last_view_obj: Option<u8>)
 
 /// Interpolate between two `TrajectoryRecord` frames for a sub-tick parameter `alpha` in `[0.0, 1.0]`.
 ///
-/// Invariant `[I4]`:
-/// If `record_b.camera.cut_from_previous == true`, sub-tick interpolation is suppressed
-/// (`alpha_eff = 0.0`), holding pose `record_a` until the exact tick boundary `record_b`.
+/// Invariant `[I4]`: if `record_b.camera.cut_from_previous`, the camera holds `record_a`'s
+/// pose until `alpha` reaches 1, and so do the `view` flag and an actor only one record holds.
+/// Every actor's pose interpolates by `alpha` across the cut, as `PLAYONE.EXE`'s `0x3E6C` does
+/// (research/formats/concepts/timeline-and-ticks.md § 3.2).
 #[expect(
     clippy::float_cmp,
     reason = "an exact keyframe or endpoint hit is a sentinel, not a computed result"
@@ -232,7 +233,7 @@ pub(crate) fn interpolate_trajectory(
 ) -> TrajectoryRecord {
     let alpha_clamped = alpha.clamp(0.0, 1.0);
 
-    // Invariant [I4]: On instantaneous cut, suppress sub-tick interpolation
+    // Invariant [I4]: a cut holds the camera, the view flag and one-sided membership.
     let eff_alpha = if record_b.camera.cut_from_previous && alpha_clamped < 1.0 {
         0.0
     } else {
@@ -265,9 +266,9 @@ pub(crate) fn interpolate_trajectory(
             .iter()
             .find(|b| b.actor_id == act_a.actor_id)
         {
-            let pos = lerp_vec3(act_a.position_meters, act_b.position_meters, eff_alpha);
-            let rot = slerp_quat(act_a.rotation_quat, act_b.rotation_quat, eff_alpha);
-            let state_mask = if eff_alpha < 0.5 {
+            let pos = lerp_vec3(act_a.position_meters, act_b.position_meters, alpha_clamped);
+            let rot = slerp_quat(act_a.rotation_quat, act_b.rotation_quat, alpha_clamped);
+            let state_mask = if alpha_clamped < 0.5 {
                 act_a.state_mask
             } else {
                 act_b.state_mask
@@ -276,7 +277,7 @@ pub(crate) fn interpolate_trajectory(
             actors.push(ActorTransform {
                 actor_id: act_a.actor_id,
                 model_name: act_a.model_name.clone(),
-                shape_id: if eff_alpha < 0.5 {
+                shape_id: if alpha_clamped < 0.5 {
                     act_a.shape_id
                 } else {
                     act_b.shape_id
@@ -284,7 +285,7 @@ pub(crate) fn interpolate_trajectory(
                 rotation_quat: rot,
                 position_meters: pos,
                 state_mask,
-                casts_shadow: if eff_alpha < 0.5 {
+                casts_shadow: if alpha_clamped < 0.5 {
                     act_a.casts_shadow
                 } else {
                     act_b.casts_shadow
@@ -297,7 +298,7 @@ pub(crate) fn interpolate_trajectory(
                 joint_angles_bam: interpolate_joints(
                     &act_a.joint_angles_bam,
                     &act_b.joint_angles_bam,
-                    eff_alpha,
+                    alpha_clamped,
                 ),
             });
         } else if eff_alpha < 0.5 {
