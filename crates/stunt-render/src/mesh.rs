@@ -635,20 +635,24 @@ fn plan_unbaked(
     let mut edge_at = arena_index(edges.len());
     let mut table = Vec::with_capacity(unbaked.nodes.len());
     for (k, node) in (0..).zip(&unbaked.nodes) {
-        let n = node.node.0 as usize;
-        let parts = (
-            unbaked.meshes.get(node.mesh as usize),
-            outlines.get(node.mesh as usize),
-            slices.get_mut(n),
-        );
-        debug_assert!(
-            matches!(parts, (Some(_), Some(_), Some(Some(_)))),
-            "un-baked node {n} has no slot: the bake leaves each un-baked node in `ir` as a mesh \
-             node with an empty, in-range window, over one of `unbaked`'s meshes"
-        );
-        let (Some(mesh), Some(outline), Some(Some(slot))) = parts else {
-            continue;
-        };
+        let m = node.mesh as usize;
+        #[expect(
+            clippy::expect_used,
+            reason = "the bake leaves each un-baked node in `ir` as a mesh node with an empty, in-range window, over one of `unbaked`'s meshes"
+        )]
+        let ((mesh, outline), slot) = unbaked
+            .meshes
+            .get(m)
+            .zip(outlines.get(m))
+            .zip(
+                slices
+                    .get_mut(node.node.0 as usize)
+                    .and_then(Option::as_mut),
+            )
+            .expect(
+                "an un-baked node is a mesh node of `ir` with an empty, in-range window, over \
+                 one of `unbaked`'s meshes, as the bake leaves it",
+            );
         *slot = GpuMeshSlice {
             index_offset: index_at,
             index_count: arena_index(mesh.indices.len()),
