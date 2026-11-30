@@ -104,6 +104,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`
 - [Validate the format catalog against the corpus](howto/validate-formats-against-the-corpus.md)
 - [Run the GPU tests](howto/run-the-gpu-tests.md) under the per-test hang deadline
+- [Build Mesa in a cloud session](howto/build-mesa-in-a-cloud-session.md)
 - [Render on lavapipe beside a GPU](howto/render-on-lavapipe.md): name the mesa-dist-win ICD and pass `--software-only`
 - [Run the class agreement batch](howto/run-the-agreement-batch.md): measure and pin where lavapipe and the GPU differ
 - [Measure a headless render's memory](howto/measure-a-renders-memory.md): `--report-memory` prints the stage and peak resident set

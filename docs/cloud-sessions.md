@@ -15,7 +15,7 @@ In claude.ai, the cloud environment for this repo is `stunt-reel-cloud`:
 - **Environment variables:** `R2_ACCOUNT_ID`, not a secret; `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, the token's key pair; and `STUNT_DATA_ROOT`, an absolute path outside the checkout and outside `/root`, such as `/home/user/stunt-reel.data` ([Running the emulator](#running-the-emulator)).
   Anyone who uses the environment, and anything in a session, can read the key pair; it reads only the one bucket.
   Also `MISE_AUTO_INSTALL=false` and `MISE_USE_VERSIONS_HOST=false`, as CI sets them: otherwise the first `mise run` in a session installs every tool `mise.toml` declares, compiling the cargo ones from source.
-- **Network access:** the default trusted list, plus `<account_id>.r2.cloudflarestorage.com`, and `gitlab.freedesktop.org` for reading Mesa's source and issues when a render differs on lavapipe ([#265](https://github.com/neilsh/stunt-reel/issues/265)); a cloud session reached it on 2026-11-18 (HTTP 200 for a raw file on Mesa's `main`; the source archive's URL is in [Building Mesa](#building-mesa-in-a-cloud-session)).
+- **Network access:** the default trusted list, plus `<account_id>.r2.cloudflarestorage.com`, and `gitlab.freedesktop.org` for reading Mesa's source and issues when a render differs on lavapipe ([#265](https://github.com/neilsh/stunt-reel/issues/265)); a cloud session reached it on 2026-11-18 (HTTP 200 for a raw file on Mesa's `main`; the source archive's URL is in [Building Mesa](howto/build-mesa-in-a-cloud-session.md)).
   The cloud setup downloads from GitHub releases, `static.rust-lang.org`, PyPI and the Ubuntu mirror, all on the list.
 - **Network secrets:** none on the R2 host.
   The proxy's AWS SigV4 secret signs for hosts under `amazonaws.com` alone, and while one is set it answers every request to the R2 host with a 502 (`injection failed (...): the hostname is not under amazonaws.com`, 2026-11-07).
@@ -26,7 +26,7 @@ In claude.ai, the cloud environment for this repo is `stunt-reel-cloud`:
 The setup script is the claude.ai field; the *cloud setup* is [`.claude/cloud-setup.sh`](../.claude/cloud-setup.sh), the checkout's script that does the work.
 The field holds only a bootstrap, so a change to the setup is reviewed and versioned with the repo, and no copy here can drift from it.
 The cloud setup installs mise at a pinned, checksum-checked release, then from the checkout's `mise.lock` the tools the gate needs, dosbox-automation's Linux build and the Python environment, then lavapipe as CI does ([ADR 0006](adr/0006-ci-renders-on-lavapipe.md)), at the versions both pin (`LAVAPIPE_VERSION` and `LAVAPIPE_LLVM_VERSION`); a cloud session and local-windows under WSL drew the same pixels on that package ([`lavapipe.md` § 6](../research/parity/lavapipe.md#6-one-build-on-two-machines)), and CI's runners have not been compared.
-It also installs kache for the Rust build ([The Rust build cache](#the-rust-build-cache)).
+It also installs kache for the Rust build ([The Rust build cache](cloud-rust-build-cache.md)).
 It fetches no game archives: the setup script runs before the environment variables are set, so the hook fetches them.
 Each step skips work already done, and under `--cloud` it needs root on every run: to replace `/usr/local/bin/mise` or install system apt packages, and to install kache and write `/etc/kache` (cloud sessions run as root).
 It refuses to run without `--cloud` or `--antigravity`, or on anything but Linux x86_64 with `dpkg`; it does not detect a container, so `--cloud` on a developer machine would replace that machine's mise.
@@ -52,47 +52,11 @@ A failed setup script should also keep that environment out of the cache (unveri
 
 ## The Rust build cache
 
-A Claude cloud session builds Rust from a warm cache ([#814](https://github.com/neilsh/stunt-reel/issues/814)); the gate and local worktrees keep none ([ADR 0017](adr/0017-the-gate-keeps-no-compiler-cache.md), [ADR 0030](adr/0030-new-worktrees-seed-target-by-block-clone.md)).
-The cloud setup installs kache 2.2.0 into `/opt/kache/bin` from the musl release tarball whose sha256 it pins in the script: kache changes its cache keys between versions, so the pin moves with a re-measurement, never with `latest`.
-The `kache` and `kache-engine` binaries stay together, because the first starts its daemon from the second.
-A stamp beside the binaries records the pinned version, the tarball's sha256 and each installed binary's sha256, which a verified install writes; a rerun whose stamp and binaries match skips the download.
-The setup does not read `kache --version` to decide, because that output's format is unverified.
-The setup and the sessions it snapshots run as root, and the store is root-owned, mode 0755; whether a session ever runs a command as another user is untested.
-It writes `/etc/kache/config.toml` naming the store `/opt/kache/store`, and `KACHE_CONFIG` names that file, so a build started from any directory resolves the same store.
-It then warms the store with `timeout 200 cargo build --locked`, appending the build's output and exit status to `/opt/kache/warm.log`, and stops the daemon, so the environment snapshot holds this repository's units.
-A `.warmed` marker in the store records a warm that finished, by success or by the timeout; the step skips when the marker is there, so a warm that failed retries on the SessionStart hook's rerun, and one the snapshot kept does not.
-The 200 s cap is meant to keep the setup inside the snapshot's five-minute budget, and the part a capped build filled still hits; total setup time in a cloud session is unmeasured.
-The step does not test `CLAUDE_CODE_REMOTE`: a 2026-11-27 session found the store empty with the binaries installed, which fits a setup run that had it set and skipped the warm, and the value in the setup run is unverified.
-The SessionStart hook exports `RUSTC_WRAPPER=/opt/kache/bin/kache`, `CARGO_INCREMENTAL=0`, `KACHE_CACHE_DIR=/opt/kache/store` and `KACHE_CONFIG=/etc/kache/config.toml` to the session's later commands, and it does that when the wrapper is installed: a setup that failed leaves cargo to build uncached rather than failing every compile.
-`CARGO_INCREMENTAL=0` turns off incremental compilation for the whole session, so an edit-and-rebuild loop is slower than one with incremental compilation on.
-To bypass the cache for one command, run `RUSTC_WRAPPER= cargo build ...`; for the rest of the session, append `unset RUSTC_WRAPPER CARGO_INCREMENTAL` to `$CLAUDE_ENV_FILE`, which is sourced before every command, so a one-off `unset` does not last.
-On ripgrep and bat, kache's hits survived a different checkout path and `CARGO_HOME` (98% and 98.6% of units); the C-heavy build scripts still missed across paths, about 28 s of bat's build ([#814](https://github.com/neilsh/stunt-reel/issues/814)).
-On 2026-11-27, in one cloud container, a cold `cargo build --locked` of this workspace took 54 s through kache (285 of 285 units missed) against 46 s with no wrapper; the same build after deleting `target/` took 2.6 s with 248 of 248 units hit, and a copy of the checkout at `/root/other/sr` took 2.5 s, with 6 more units hit and no new misses.
-That is a same-container, same-store measurement at one commit, not a session started from a snapshot, so the 90% its decision requires is still open: it needs a session from a snapshot that holds a warm store, at the snapshot's commit and after `main` moves.
-The amendment to [ADR 0017](adr/0017-the-gate-keeps-no-compiler-cache.md) waits for that measurement.
-That measurement must also cover the warm build's default `CARGO_HOME` against the gate's `{{vars.primary}}/.cache/cargo`: the registry downloads twice, and the warm covers the `cargo build` units, not the `clippy` and `check` lanes.
-Whether the snapshot keeps the warmed checkout's `target/` is unverified.
-Phase 2, an R2 store shared with Jules, is [#878](https://github.com/neilsh/stunt-reel/issues/878).
+The cloud setup installs kache and warms its store, and the hook exports the wrapper: [Cloud Rust build cache](cloud-rust-build-cache.md).
 
 ## Building Mesa in a cloud session
 
-A session fetched Mesa's source and built lavapipe from it on 2026-11-18 ([#702](https://github.com/neilsh/stunt-reel/issues/702), PR [#749](https://github.com/neilsh/stunt-reel/pull/749)).
-There is no standing allow rule for a third-party source build in a cloud session ([#767](https://github.com/neilsh/stunt-reel/issues/767)).
-A build is allowed per issue: the owner names it in the brief, and the session asks at the permission prompt.
-Sources and build trees stay under `/tmp`, outside the checkout, and nothing from them is committed.
-A worker that is refused records it on the issue, labels it `status:ready-for-human` naming the build, and moves on.
-
-- **Source:** the tag's archive from the allowed `gitlab.freedesktop.org`, `/mesa/mesa/-/archive/<tag>/mesa-<tag>.tar.gz` with the tag repeated in the file name, so `mesa-25.2.8` unpacks as `mesa-mesa-25.2.8` (HTTP 200, 67,863,192 bytes).
-  The proxy refused CONNECT to the release tarball hosts `archive.mesa3d.org` and `mesa.freedesktop.org` (403; neither is on the list), and GitHub's `mesa3d/mesa` archive also returned 403.
-- **`meson`:** from PyPI in a venv, with `mako` and `pyyaml`, because the `mesa-25.2.8` tag's `meson.build` asks for `meson_version >= 1.4.0` and Ubuntu 24.04's `meson` is 1.3.2.
-  Put the venv first on `PATH`: with the system `python3` first, setup stops at "Python (3.x) mako module >= 0.8.0 required".
-- **apt:** the session installed `llvm-20-dev`, `libdrm-dev`, `flex` and `glslang-tools`, and in the same command `libclang-20-dev` and `libclang-cpp20-dev` (the session's apt history; whether lavapipe needs those two is unverified); `bison`, `pkg-config`, `ninja-build`, `libexpat1-dev` and `zlib1g-dev` were already installed.
-  Meson has to find `llvm-config-20` (LLVM 20.1.2, as Ubuntu's `mesa-vulkan-drivers` 25.2.8 uses); the image's own LLVM 18 is not what the build linked.
-- **Configure and build:** the options and the one `ninja` target that builds lavapipe alone (`src/gallium/targets/lavapipe/libvulkan_lvp.so`) are in the journal entry below; the build took about 5 minutes on 3 of the 4 shared cores.
-  To run it, point `VK_DRIVER_FILES` and `VK_ICD_FILENAMES` at an ICD JSON naming that library, and check that the driver info reads `Mesa 25.2.8 (LLVM 20.1.2)`, not the package's `Mesa 25.2.8-0ubuntu0.24.04.5`.
-- **Keep it out of the checkout:** the source and build directories lived under `/tmp`; commit nothing from them.
-
-_Source: [stock and patched builds](../work/2026-11/702_mesa-interp-fix-build/journal.md#2026-11-18-stock-and-patched-lavapipe-builds-of-mesa-2528)._
+A session built lavapipe from Mesa's source on 2026-11-18, allowed per issue: [Build Mesa in a cloud session](howto/build-mesa-in-a-cloud-session.md).
 
 ## The SessionStart hook
 
@@ -100,7 +64,7 @@ The repo's SessionStart hook (`.claude/settings.json`) runs `mise run cloud-sess
 Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run game-builds` and `mise run superset-all`, with the environment variables set.
 `game-builds` makes `builds/unpatched` and `builds/patch3` from `corpus/stuntisl` and `corpus/patches`, the builds the reference rows name.
 The unpatched tree lacks the music files the corpus archive leaves out, and the Patch 3 tree lacks its six `.XMI`/`.XMM`/`.XMP` files (checked 2026-11-08: otherwise the same file list as a full-corpus build, and the five replaced files byte-identical).
-The setup script's cache outlives a pin change, so the rerun is what brings a new pin; work already done costs nothing, and its kache warm step runs on this rerun only when the store has no `.warmed` marker, which counts against the hook's 600 s budget ([The Rust build cache](#the-rust-build-cache)).
+The setup script's cache outlives a pin change, so the rerun is what brings a new pin; work already done costs nothing, and its kache warm step runs on this rerun only when the store has no `.warmed` marker, which counts against the hook's 600 s budget ([The Rust build cache](cloud-rust-build-cache.md)).
 A new session can find an earlier session's archive folders already in its data root (seen 2026-11-08, mechanism unknown), so fetch replaces each one that holds another pin ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
 The hook prints one line to the session, `ready` or `FAILED`, and appends the rest to `/tmp/cloud-session-start.log` under a `== <UTC time> <commit> ==` line per run, so a rerun keeps the startup run's output.
 
