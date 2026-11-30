@@ -33,7 +33,7 @@ from stunt_reel.formats_docs.isolation import verify_asset_isolation
 from stunt_reel.formats_docs.links import verify_link_integrity
 from stunt_reel.formats_docs.presence import verify_file_presence
 from stunt_reel.formats_docs.provenance import verify_provenance_and_attribution
-from stunt_reel.formats_docs.runner import run_all_verifications
+from stunt_reel.formats_docs.runner import default_repo_root, run_all_verifications
 from stunt_reel.formats_docs.schema import verify_schema_conformance
 from stunt_reel.formats_docs.tiers import verify_tier_vocabulary
 
@@ -70,9 +70,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    repo_root = args.root
-    if repo_root is None:
-        repo_root = Path(__file__).resolve().parents[2]
+    repo_root: Path = args.root or default_repo_root()
 
     print("=" * 80)
     print("STUNT ISLAND TECHNICAL REFERENCE CATALOG: PROGRAMMATIC VERIFICATION")

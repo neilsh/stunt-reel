@@ -15,7 +15,7 @@ from stunt_reel.formats_docs.tiers import verify_tier_vocabulary
 lazy from stunt_reel.formats_docs.catalog import VerificationResult
 
 
-def _default_repo_root() -> Path:
+def default_repo_root() -> Path:
     """The checkout, three directories above ``python/stunt_reel/formats_docs/``."""
     return Path(__file__).resolve().parents[3]
 
@@ -39,7 +39,7 @@ def run_all_verifications(
 ) -> tuple[bool, list[VerificationResult]]:
     """Execute all catalog verifications and return overall pass/fail status and results."""
     if repo_root is None:
-        repo_root = _default_repo_root()
+        repo_root = default_repo_root()
 
     verifications: list[Callable[[Path], VerificationResult]] = [
         verify_file_presence,

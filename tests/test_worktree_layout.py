@@ -24,11 +24,19 @@ pytestmark = pytest.mark.windows
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "python" / "scripts"
 
-#: The doc checker matches ``corpus/`` in the text of other pages, and move-docs skips the
-#: tracked ``corpus/`` files; neither reads a corpus file. formats_docs' catalog names the tracked
+#: Paths under ``python/``, so a later file of the same base name elsewhere is still scanned.
+#: The doc checker matches ``corpus/`` in the text of other pages, and move-docs skips the tracked
+#: ``corpus/`` files; neither reads a corpus file. formats_docs' catalog names the tracked
 #: ``corpus/README.md``, read against the checkout root, and provenance names ``corpus/siarchive``
 #: only as text it matches.
-_NOT_READERS = frozenset({"verify_formats_docs.py", "move_docs.py", "catalog.py", "provenance.py"})
+_NOT_READERS = frozenset(
+    {
+        "scripts/verify_formats_docs.py",
+        "scripts/move_docs.py",
+        "stunt_reel/formats_docs/catalog.py",
+        "stunt_reel/formats_docs/provenance.py",
+    }
+)
 #: Calls whose arguments are read against the data root rather than the working directory.
 _RESOLVERS = frozenset({"resolve_data_path", "data_path_arg", "corpus_root", "corpus_of"})
 
@@ -166,7 +174,8 @@ def _unresolved_corpus_literals(path: Path) -> list[str]:
 PYTHON_FILES = sorted(
     path
     for path in (*SCRIPTS.glob("*.py"), *(REPO_ROOT / "python" / "stunt_reel").rglob("*.py"))
-    if path.name != "dataroot.py" and path.name not in _NOT_READERS
+    if path.name != "dataroot.py"
+    and path.relative_to(REPO_ROOT / "python").as_posix() not in _NOT_READERS
 )
 
 
