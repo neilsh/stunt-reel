@@ -8,7 +8,7 @@
 //!
 //! Shapes come from a film's `.ALL` archive or straight from the game's `RES` files
 //! ([`ShapeSource`]); a stock archive chunk is a copy of a `RES` item, so both give the same
-//! shape for an id (`research/makeone-exe/linking.md` §§ 2 and 7). Archive chunk names follow
+//! shape for an id (`research/makeone-exe/linking.md` § 2 and `superset.md` § 1). Archive chunk names follow
 //! `# [FMT-ALL-CHUNKS]` (`MODEL_%04X.SOD`, `[I8]`): the hex in the name is the resource ID that
 //! `ActorTransform::shape_id` carries. Chunks that stop at an
 //! opcode outside the decoded table keep the geometry parsed so far and carry the stop in

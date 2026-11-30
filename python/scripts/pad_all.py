@@ -1,7 +1,7 @@
 """Write a copy of a film's `.ALL` with chunks added, to test what `PLAYONE` does with a bigger archive.
 
 `PLAYONE.EXE` draws some pages of a superset archive differently from the film's own archive
-(``research/makeone-exe/linking.md`` section 7.2, issue 348). Two arms separate the superset's
+(``research/makeone-exe/superset.md`` section 3, issue 348). Two arms separate the superset's
 extra shapes from its size:
 
 - ``--add-from SOURCE.ALL`` adds every chunk of SOURCE whose id OWN lacks, such as a superset's

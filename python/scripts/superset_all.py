@@ -7,8 +7,8 @@ chunk is an unchanged copy of an item of a `RES\\` file, with id `(res_index << 
 every `RES\\` file whose `res_index` is below `0x80` (the shape ids) serves any film whose
 shapes all come from the stock game. Pass it as ``stuntreel --all``. Renders of `CTRY.FLM` and
 `INTRO.FLM` from it score within the noise floor of renders from their own archives
-(``linking.md`` section 7). Films with community add-on shapes still need their own archive.
-`PLAYONE.EXE` played `TOD.FLM` from it with a wrong palette (``linking.md`` section 7.2), since
+(``superset.md`` section 1). Films with community add-on shapes still need their own archive.
+`PLAYONE.EXE` played `TOD.FLM` from it with a wrong palette (``superset.md`` section 3), since
 a film's own archive also holds the two palette items of `SPRITES.RES`; ``--with-palettes``
 adds them. With them `PLAYONE` keeps the film's palettes, but draws some pages differently from
 the film's own archive, so a superset is no stand-in for a reference capture.
