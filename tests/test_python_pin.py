@@ -196,20 +196,6 @@ def test_the_guarded_scripts_parse_before_python_315() -> None:
         )
 
 
-def test_the_entry_point_imports_the_package_after_the_guard() -> None:
-    """A ``python`` too old to parse the package must reach the guard before importing it."""
-    tree = ast.parse((SCRIPTS / "worktree_init.py").read_text(encoding="utf-8"))
-    imported = {
-        alias.name.split(".")[0]
-        for node in tree.body
-        if isinstance(node, ast.Import)
-        for alias in node.names
-    } | {
-        (node.module or "").split(".")[0] for node in tree.body if isinstance(node, ast.ImportFrom)
-    }
-    assert "stunt_reel" not in imported, "the package is imported before the guard runs"
-
-
 def test_the_gate_runs_the_guard_before_loading_the_package(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -403,10 +389,10 @@ def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
 
 
 def _gate_import_load_violations(source: str) -> list[str]:
-    """The import-time loads *source* runs that would break ``scope`` on a stock interpreter.
+    """The import-time loads *source* runs before ``main`` can take its guard.
 
-    Every top-level statement runs at import, before ``main`` reaches ``_prepare``, so a
-    module-level load breaks CI's 3.12 interpreter.
+    ``scope`` runs the gate on CI's stock 3.12, and the entry point takes ``python_pin.guard``
+    before its own imports, so a module-level load breaks both.
     """
     violations: list[str] = []
     for node in _import_time_nodes(ast.parse(source)):
@@ -438,16 +424,64 @@ def _main_prepares(source: str) -> bool:
     )
 
 
-def _mutated_gate(before: str, added: str) -> str:
-    """``gate.py``'s source with *added* inserted directly after *before*."""
-    source = (SCRIPTS / "gate.py").read_text(encoding="utf-8")
+def _mutated_script(name: str, before: str, added: str) -> str:
+    """*name*'s source with *added* inserted directly after *before*."""
+    source = (SCRIPTS / name).read_text(encoding="utf-8")
     assert before in source
     return source.replace(before, f"{before}{added}", 1)
+
+
+def _mutated_gate(before: str, added: str) -> str:
+    """``gate.py``'s source with *added* inserted directly after *before*."""
+    return _mutated_script("gate.py", before, added)
 
 
 def _line_of(source: str, statement: str) -> int:
     """The 1-based line *statement* sits on in *source*."""
     return source.splitlines().index(statement) + 1
+
+
+def _entry_point_load_violations(source: str) -> list[str]:
+    """The ``stunt_reel`` loads *source* runs at import, before ``main`` reaches the guard.
+
+    A function body is deferred, a ``TYPE_CHECKING`` body never runs, and a ``__main__`` body
+    runs only as a script; every other import-time statement, a compound statement's body
+    included, precedes the guard (#1280).
+    """
+    return _gate_import_load_violations(source)
+
+
+def test_the_entry_point_imports_the_package_after_the_guard() -> None:
+    """A ``python`` too old to parse the package must reach the guard before the package loads."""
+    source = (SCRIPTS / "worktree_init.py").read_text(encoding="utf-8")
+    assert _entry_point_load_violations(source) == []
+
+
+def test_the_entry_point_import_check_rejects_a_try_import() -> None:
+    """``try: import stunt_reel`` runs at import, before ``main`` reaches the guard (#1280)."""
+    statement = "try:\n    import stunt_reel\nexcept ImportError:\n    pass"
+    source = _mutated_script("worktree_init.py", "import python_pin\n", f"{statement}\n")
+    violations = _entry_point_load_violations(source)
+    assert f"line {_line_of(source, '    import stunt_reel')} imports stunt_reel" in violations
+
+
+def test_the_entry_point_import_check_rejects_a_conditional_import() -> None:
+    """A compound statement's body runs at import, so its import precedes the guard (#1280)."""
+    statement = "if sys.version_info >= (3, 15):\n    from stunt_reel import x"
+    source = _mutated_script("worktree_init.py", "import python_pin\n", f"{statement}\n")
+    violations = _entry_point_load_violations(source)
+    assert (
+        f"line {_line_of(source, '    from stunt_reel import x')} imports from stunt_reel"
+        in violations
+    )
+
+
+def test_the_entry_point_import_check_rejects_a_loader_call() -> None:
+    """A loader call at module level loads the package at import, before the guard (#1280)."""
+    statement = "PROBLEM = uv_pin('mise.toml')"
+    source = _mutated_script("worktree_init.py", "import python_pin\n", f"{statement}\n")
+    violations = _entry_point_load_violations(source)
+    assert f"line {_line_of(source, statement)} calls uv_pin()" in violations
 
 
 def test_the_scope_job_interpreter_parses_the_gate() -> None:
