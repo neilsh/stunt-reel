@@ -290,7 +290,7 @@ _Source: [2026-10-23: the ground ops in CTRY.ALL](../../work/2026-11/distill-wor
   _Source: [2026-11-18: the infield, the plaza under it and the order PLAYONE paints them](../../work/2026-11/701_location-infield/journal.md#2026-11-18-the-infield-the-plaza-under-it-and-the-order-playone-paints-them)._
 * **A leaf of `PLAYONE`'s tree that `MAP.BIN` lacks** (section 2.1, open question 1): `mise run scene-ground` finds no tree-only polygon; all 158 are `MAP.BIN` records.
 * **A resident display-list stream of `0x995C`/`0x9A24` words, or a loader-relocated template** (the earlier memory scans, 2026-10-23/24): the ground was never in that form, so "no resident list" was true but beside the point.
-  `[Bounded Observation]` for the searches (one emulator, DOSBox-X; 72 and then 96 dumps): the stream was not found.
+  `[Bounded Observation]` for the searches (one emulator, DOSBox-X; 72 and then 96 dumps of the 16 conventional-memory segments, EMS page frame and 4 KiB tail unscanned): the stream was not found.
   The image regions `0x23200-0x24E80`, `0x2D500-0x2F000` and `0x25xxx` that the notebook read as a serialised program or a template lie inside the tree copy, image `0x22860` to its end `0x30F4C` (`[Established]`, [`scenery.md`](../formats/auxiliary/scenery.md) section 1: 29,558 words from `0x22860`), so they are tree data; what the `0x2E380` tables are within the tree is undecoded.
   _Source: [2026-10-23: the earlier memory scans](../../work/2026-11/distill-world-scene-2/journal.md#2026-10-23-the-earlier-memory-scans)._
 

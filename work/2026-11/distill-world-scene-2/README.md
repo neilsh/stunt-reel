@@ -1,7 +1,7 @@
 ---
 title: "Distill research/playone-exe/world-scene.md (second pass)"
 started: 2026-11-30
-outcome: ""
+outcome: "world-scene.md back under its 32 KB budget; the dated memory-scan bullet now lives in journal.md, the note keeps its current facts and the scan's limits."
 ---
 # Distill `world-scene.md`, second pass
 
