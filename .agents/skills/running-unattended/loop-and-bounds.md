@@ -24,7 +24,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
 
 Build the queue with `mise run queue` at the start and before each item, and keep it in `build/scratch/run-state.md`, which a restart reads ([`coordinator.md`](coordinator.md)).
 It prints one line per item, `ready` or the mechanical reason to skip it, and no bodies: the coordinator reads none, and the worker you dispatch reads the item's body.
-The mechanical reasons are open blockers and sub-issues ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions), "Count open blockers"), an open PR on the issue, `status:in-progress`, `status:ready-for-human`, a PR stacked on another open PR, an armed PR whose checks are pending, and an issue or PR labelled `env:local-only` in a cloud session ([`triage-labels.md`](../../../docs/agents/triage-labels.md#environment-roles), [`cloud-sessions.md`](../../../docs/cloud-sessions.md)).
+The mechanical reasons are open blockers and sub-issues ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions), "Count open blockers"), an open PR on the issue, `status:in-progress`, `status:ready-for-human`, a PR stacked on another open PR, an armed PR whose checks are pending, and an issue or PR whose `env:` label names an environment this session is not in ([`triage-labels.md`](../../../docs/agents/triage-labels.md#environment-roles), [`cloud-sessions.md`](../../../docs/cloud-sessions.md)).
 Issue lines come ordered by `priority:` (`priority:p0` down to `priority:p3`, then unprioritized items carrying an `unprioritized` note), breaking ties with `issue` (`status:ready-for-agent`) before `plan` (`status:needs-plan`), then issue number.
 Take `ready` items in this order:
 

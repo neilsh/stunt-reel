@@ -428,12 +428,13 @@ def test_main_detects_cloud_antigravity_home(
     assert "skip: env:local-only" in capsys.readouterr().out
 
 
-def test_is_cloud_session_is_false_when_neither_marker_is_present(
+def test_neither_cloud_check_holds_when_no_marker_is_present(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
     monkeypatch.setattr(q, "ANTIGRAVITY_HOME", tmp_path / "missing")
-    assert q.is_cloud_session() is False
+    assert q.is_claude_code_cloud() is False
+    assert q.is_antigravity_cloud() is False
 
 
 def _disk(monkeypatch: pytest.MonkeyPatch, free_gb: float) -> None:

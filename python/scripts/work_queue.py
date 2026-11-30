@@ -319,11 +319,6 @@ def is_antigravity_cloud() -> bool:
     return ANTIGRAVITY_HOME.is_dir()
 
 
-def is_cloud_session() -> bool:
-    """True on Claude Code cloud or Antigravity cloud VMs."""
-    return is_claude_code_cloud() or is_antigravity_cloud()
-
-
 #: GiB in a byte count, so free space and the thresholds read in GB as ``loop-and-bounds.md`` does.
 GIB = 1 << 30
 
