@@ -1,6 +1,6 @@
 """SP_LIST census of SCENERY.scn: does the word after a child-list terminator add placements?
 
-Usage: python census.py <SCENERY.scn>
+Usage: mise exec -- uv run python -I work/2026-11/1318_sp-list-terminator/census.py <SCENERY.scn>
 
 Mirrors walk_chain in crates/stunt-core/src/world/scenery/mod.rs: words are 4-byte little-endian
 i32, a pointer p addresses word p // 2, the walk starts at word 1, SP_LIST children run to a 0 word
@@ -33,6 +33,7 @@ def i16(v):
 def census(continue_after_list):
     out = Counter()
     after_ops = Counter()
+    after_node = {}
     on_path = set()
 
     def visit(ni, pos, depth):
@@ -61,7 +62,8 @@ def census(continue_after_list):
                         visit(ptr(w(1)), pos, depth + 1)
                     ni = ptr(w(2))
                 elif op == 10:
-                    out[("LEAF", w(1), ni, pos)] += 1
+                    if w(1):
+                        out[("LEAF", w(1), ni, pos)] += 1
                     ni = 0
                 elif op == 12:
                     if w(6):
@@ -76,6 +78,7 @@ def census(continue_after_list):
                         cur += 1
                     after = cur + 1
                     after_ops[words[after] if after < N else None] += 1
+                    after_node[ni] = words[after] if after < N else None
                     ni = after if continue_after_list and after < N else 0
                 else:
                     out[("BAD%d" % op, 0, ni, pos)] += 1
@@ -85,14 +88,16 @@ def census(continue_after_list):
                 on_path.discard(e)
 
     visit(1, (0, 0, 0), 0)
-    return out, after_ops
+    return out, after_ops, after_node
 
 
-current, after_ops = census(True)
-proposed, _ = census(False)
+current, after_ops, after_node = census(True)
+proposed, _, _ = census(False)
 extra = current - proposed
 print("words", N)
-print("word after each reached terminator:", dict(after_ops))
+print("word after each reached terminator, per walk path:", dict(after_ops))
+print("word after each terminator, per distinct SP_LIST node:", dict(Counter(after_node.values())),
+      "over", len(after_node), "nodes")
 print("occurrences: current", sum(current.values()), "proposed", sum(proposed.values()))
 for kind in ("LEAF", "1NODE"):
     e = {k: v for k, v in extra.items() if k[0] == kind}
