@@ -1,5 +1,5 @@
 ---
-summary: "Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, BALLOON's low mask IoU came from a straight-down camera we drew blank and a zenith sky outside the scorer's band, both since fixed, and a pre-decal CTRY window study puts most loss at edges, not flat colour."
+summary: "Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour."
 sidebar_label: "Attribution: where our loss sits"
 ---
 # Parity Attribution: Where Our Render's Loss Sits
@@ -47,7 +47,7 @@ Loss by class, with its share of `1 - mean_ssim_scored`; classes under 0.001 lef
 
 * **Props are the largest class on four films** (`ctry`, `intro`, `bomb`, `location`), about half the loss on three of them.
   Terrain leads on `land` and `traintnl`, with props 0.0018 and 0.0013 behind it.
-* **`balloon` is the exception**: more than half its loss is reference-only, capture geometry where our render draws sky, and 98% of it sits on two runs of frames: 86% on the straight-down run and 12% on the zenith-sky run (section 7).
+* **`balloon` is the exception**: more than half its loss is reference-only, capture geometry where our render draws sky, and 98% of it sits on two runs of frames: 86% on the straight-down run and 12% on the zenith-sky run ([`balloon-mask-iou.md`](balloon-mask-iou.md)).
 * **Since the 2026-11-04 run**, props and terrain fell on `ctry` and `intro` and actors on `intro`, over many changes, so the split attributes the fall to none of them.
   _Source: [the fall since the decal run](../../work/2026-11/distill-attribution/journal.md#2026-11-16-the-fall-since-the-decal-run)._
 
@@ -185,40 +185,14 @@ _Source: [the outline cull judged on the evidence track](../../work/2026-11/717_
 
 ## 7. BALLOON's mask IoU: two runs of frames
 
-`[Bounded Observation]` for the runs and their figures, one render on the RTX 4070 at `76872e89`.
-Before 2026-11-18 (the positional sky rule below), `balloon`'s `mean_iou_scored` was 0.6409 while the other six references scored 0.91 to 0.99.
-Of its 107 scored frames, 41 score IoU under 0.5 and every other frame scores 0.965 or more (median 0.980).
-The 41 fall in two runs:
-
-* **Ticks 12 to 254 (23 frames): the zenith sky is outside the scorer's sky band.**
-  The camera looks up at the balloon, and the capture paints the sky 224, then 225 and 226 as the view comes down; our render paints it 228.
-  The mask then counted only 227 to 238 as capture sky (`CAPTURE_SKY_INDICES`, section 2.0 of [`method.md`](method.md)), so the capture's whole sky counted as geometry: IoU 0.134 on average while SSIM stays 0.889.
-  `PLAYONE` writes entries 224 to 238 as one sky gradient, zenith to horizon ([`palette-fade.md`](../playone-exe/palette-fade.md) section 3.1, a static reading matched against `CTRY` captures at entries 224, 233 and 238).
-  The same frames show the sun disc, 1,746 pixels of index 239, which our render does not draw; `0x908E` projects it from the variable-13 vector (same note, section 3.2). ([picture](../../work/2026-11/477_vault-attribution/images/balloon-155-zenith-sky-and-sun.png))
-* **Ticks 606 to 793 (18 frames): our render draws nothing.**
-  The authored camera looks straight down (eye and target share x and z; `render.json` holds that camera from tick 601 to 796, field of view 8.3 degrees).
-  The capture shows the balloon from above over grass; our layer plane is empty and every pixel is sky index 238, so IoU is 0 and SSIM 0.480 on average.
-  The view matrix took up `Vec3::Y`, undefined for a view parallel to it; since [#615](https://github.com/neilsh/stunt-reel/issues/615) a view along ±Y takes up `+Z` and the frames draw, turned as the capture's are (`[Bounded Observation]`, `balloon` only); the figures in this section are from before that fix. ([picture](../../work/2026-11/477_vault-attribution/images/balloon-606-straight-down-camera.png))
-
-Of the seven references' cameras only `balloon`'s and `intro`'s point straight down, and `intro`'s only on frames faded to black and unscored.
-Widening the capture sky to 224..=238 raises `bomb` 0.9118 -> 0.9540 but lowers `traintnl` 0.9659 -> 0.9608, because shapes paint 224 to 226 too, so the scorer keeps 227..=238 as its index band ([`method.md`](method.md) section 2.0).
-_Source: [who paints 224 to 226 in the captures](../../work/2026-11/616_capture-zenith-sky/journal.md#2026-11-18-who-paints-224-to-226-in-the-captures)._
-Since 2026-11-18 the zenith sky counts as sky by position, including the sky the balloon cuts off; the figures above are on the scale before that ([`method.md`](method.md) section 2.0).
-Since 2026-11-20 the renderer draws the sky as the sky drawer `0x8C45` does, with the sun disc and the variable-13 light ([`palette-and-shading.md`](../formats/concepts/palette-and-shading.md#sky-bands), Sky Bands; [`palette-fade.md` § 3.2](../playone-exe/palette-fade.md#32-other-readers-of-the-live-variables)).
-On the RTX 4070, `balloon`'s SSIM rose from 0.8842 to 0.9057 and its IoU stayed 0.8978, because the scorer still counted the capture's disc as geometry and ours as sky ([#844](https://github.com/neilsh/stunt-reel/issues/844)); scoring the disc and the fill as sky raises it by 0.0522 ([section 2.0](method.md#20-sky-mask-and-iou-scale)).
-_Source: [draw the read sky, disc and light, scored on the GPU](../../work/2026-11/617_zenith-bands-sun-disc/journal.md#2026-11-20-draw-the-read-sky-disc-and-light-scored-on-the-gpu)._
-_Source: [scoring the sun disc and the sky fill as sky](../../work/2026-11/844_score-sky-as-sky/journal.md#2026-11-20-scoring-the-sun-disc-and-the-sky-fill-as-sky)._
-
-_Source: [what drives BALLOON's mask IoU](../../work/2026-11/477_vault-attribution/journal.md#2026-11-16-what-drives-balloons-mask-iou)._
+`[Bounded Observation]`: `balloon`'s low mask IoU sat on two runs of frames, a straight-down camera we drew blank and a zenith sky outside the scorer's sky band, and both are since fixed.
+The runs, their figures and the fixes are in [`balloon-mask-iou.md`](balloon-mask-iou.md).
 
 ## Ruled out
 
 * **Global framing offset** (2026-10-23): shifting the capture rigidly by rows or columns against unchanged renders, both films are flat horizontally (CTRY within 0.0006 over -4..+6 columns, INTRO's best +0.0007), and CTRY peaks 4 rows up (+0.0044) where INTRO loses 0.0052, so no rigid offset serves both films.
   Nothing adopted; the capture-shift scores are in [the framing offset sweep](../../work/2026-11/distill-attribution/journal.md#2026-10-23-the-global-framing-offset-sweep).
 * **`BZLT`, `BVIS`, `REJVEC` or `REJ2D` on the walked paths** (2026-11-12): no census walk reaches them (`BVLT` branches and unreached code are not walked), and the corrected section end moves no score ([which stock shapes reach the gates](../../work/2026-11/235_sod-gates/journal.md#2026-11-12-which-stock-shapes-reach-the-gates)).
-* **`balloon`'s low IoU as a placement or framing error** (2026-11-16): outside the zenith-sky and straight-down runs every scored frame scores 0.965 or more, so neither the balloon's placement nor the framing sets the film's 0.6409 ([what drives BALLOON's mask IoU](../../work/2026-11/477_vault-attribution/journal.md#2026-11-16-what-drives-balloons-mask-iou)).
-* **Drawing the sun disc at variable 13 read as a zenith angle** (2026-11-18): a probe drew index 239 at `(sin a, cos a, 0)` with radius 0.048 rad; on `balloon` the disc sat about 31 px left of and 8 to 10 px below the capture's at ticks 155 and 200, SSIM fell from 0.8172 to 0.8143 on lavapipe, IoU stayed 0.6409 and no other film moved.
-  Not adopted; the trig read since turns the light by a second angle of about 10 degrees out of that plane, 3.75 degrees off the probe's direction, and the disc drawn from it is adopted (section 7, [`palette-fade.md` § 3.2](../playone-exe/palette-fade.md#32-other-readers-of-the-live-variables)).
 * **Far props the sub-pixel cull drops, as props loss** (2026-11-18): the half-pixel cull in `build_world` drops no placement on six references and on `location` only 190 placements of shapes with no vertices, and removing it scored the seven films the same to four decimals on lavapipe ([removing the size test from the cull](../../work/2026-11/777_far-prop-cull/journal.md#2026-11-18-removing-the-size-test-from-the-cull); [`world-scene-residuals.md` § 6.4](../playone-exe/world-scene-residuals.md#64-the-ground-decal-pass)).
 * **`ctry` shape 926's loss as an error of the grass tile** (2026-11-21): see section 2 ([its loss around the actors](../../work/2026-11/904_near-clip-host-shapes/journal.md#2026-11-21-how-much-of-shape-926s-loss-lies-around-the-actors)).
 * **A near plane nearer than 0.1 m** (2026-11-21 and 22): 0.05 m moved no film mean by more than `balloon`'s +0.0002 and 0.01 m lowered all seven films, 39 frames by more than 0.005 ([near planes nearer than 0.1 m](../../work/2026-11/907_playone-near-plane/journal.md#2026-11-22-near-planes-nearer-than-01-m-on-the-evidence-track)).
@@ -241,6 +215,6 @@ Priority is by measured loss, not by which item reads easiest.
    _Source: [open question 3 as first written](../../work/2026-11/distill-attribution/journal.md#2026-10-24-open-question-3-as-first-written)._ ([#70](https://github.com/neilsh/stunt-reel/issues/70))
 4. **Prop shading and detail** — props are the largest class on `ctry`, `intro`, `bomb` and `location` on 2026-11-16 (section 2), 0.040 to 0.085 of each.
    It is the one lever left that needs no decode. ([#74](https://github.com/neilsh/stunt-reel/issues/74))
-5. **`balloon`'s straight-down camera** — answered: since [#615](https://github.com/neilsh/stunt-reel/issues/615) a view along ±Y takes up `+Z`, and the 18 frames draw (section 7).
-6. **The zenith sky and the sun disc** — answered: the zenith sky counts by position ([#718](https://github.com/neilsh/stunt-reel/issues/718), [#745](https://github.com/neilsh/stunt-reel/issues/745)), and the renderer draws the sky bands and the sun disc ([#617](https://github.com/neilsh/stunt-reel/issues/617), [#844](https://github.com/neilsh/stunt-reel/issues/844)); section 7.
+5. **`balloon`'s straight-down camera** — answered: since [#615](https://github.com/neilsh/stunt-reel/issues/615) a view along ±Y takes up `+Z`, and the 18 frames draw ([`balloon-mask-iou.md`](balloon-mask-iou.md)).
+6. **The zenith sky and the sun disc** — answered: the zenith sky counts by position ([#718](https://github.com/neilsh/stunt-reel/issues/718), [#745](https://github.com/neilsh/stunt-reel/issues/745)), and the renderer draws the sky bands and the sun disc ([#617](https://github.com/neilsh/stunt-reel/issues/617), [#844](https://github.com/neilsh/stunt-reel/issues/844)); [`balloon-mask-iou.md`](balloon-mask-iou.md).
 7. **`bomb`'s camera cut at tick 3302** — our camera cuts one captured frame before the capture's; whether `PLAYONE` applies a `view_obj` switch a tick later than our sampler is not read.

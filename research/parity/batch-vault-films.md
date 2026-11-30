@@ -112,7 +112,7 @@ Three things stood in the way before any of them scored:
 `[Bounded Observation]`, 2026-11-16, `main` at `76872e89` (`vault-ctry`'s row: `3a7afb76`), RTX 4070.
 Sections 4 to 6 scored the survey's own captures.
 Since then seven of these films have Patch #3 reference captures pinned in [`references.toml`](references.toml), with their sound range stubbed, and `mise run parity` scores them.
-Their scores, loss by render layer and `balloon`'s low mask IoU are in [`attribution.md`](attribution.md) sections 2 and 7.
+Their scores, loss by render layer and `balloon`'s low mask IoU are in [`attribution.md`](attribution.md) section 2 and [`balloon-mask-iou.md`](balloon-mask-iou.md).
 Here is what the error readout sees on those renders: 12 sheets per film, two Haiku passes, a Sonnet tie-break on the disputed sheets, frames graded 2 or more of 12.
 
 | Film | Ticks | Categories graded 2+ (frames) | `other` notes |
@@ -133,7 +133,7 @@ Here is what the error readout sees on those renders: 12 sheets per film, two Ha
   Its one `other` note (tick 540) names a black speck in the cockpit and different fuselage shading; section 4's tents drawn as pink cones are not repeated.
   On `vault-land` it ties with `scenery-missing` at 3, a lead.
   On `vault-bomb` the three `other` notes name a pale grey sky above the horizon where the capture shows light blue.
-* **`vault-balloon`'s graded frames fall on the two runs that set its IoU**: `sun-missing` on the zenith-sky frames (12, 122, 221), `frame-blank` and `aircraft-absent` on the straight-down camera (650, 749) ([`attribution.md`](attribution.md) section 7).
+* **`vault-balloon`'s graded frames fall on the two runs that set its IoU**: `sun-missing` on the zenith-sky frames (12, 122, 221), `frame-blank` and `aircraft-absent` on the straight-down camera (650, 749) ([`balloon-mask-iou.md`](balloon-mask-iou.md)).
 
 `[Bounded Observation]`, 2026-11-22, `main` at `b9441a06`, lavapipe (`llvmpipe (LLVM 21.1.7, 256 bits)`): the same readout on the seven references, the baseline until the 2026-11-25 19-category refresh ([`readouts/`](readouts/baseline.toml)) ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md)).
 No category reaches the 3-frame lead threshold on any of the seven, and `sea-band-wrong` is 0 frames on all of them where the 2026-11-16 readout above graded it 7, 6, 4, 3, 2 and 1 on six of them.
