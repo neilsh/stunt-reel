@@ -1,5 +1,5 @@
 ---
-summary: "dosbox-automation 0.85.1 as capture emulator: frame-locked capture reading `film_tick` per frame at `DS = 0x0F46`, bit-identical `CTRY.FLM` runs with the demo archive, replays made to differ by sound samples in the archive, torn pages, DAC lag, and the Lua instruction budget; whole-film video is in video-capture.md."
+summary: "dosbox-automation 0.85.1 as capture emulator: frame-locked capture of `film_tick`, bit-identical `CTRY.FLM` runs, sound samples that make replays differ, torn pages, DAC lag, the Lua budget."
 sidebar_label: "Capture with dosbox-automation"
 ---
 # `PLAYONE.EXE`: Capture with dosbox-automation (Frame-Locked Video)
@@ -19,9 +19,9 @@ Measurements ran 2026-10-30 to 2026-11-28, the first rounds on one 16-core host.
 * **Capture:** `dosbox.capture_start()` / `capture_stop()` records lossless ZMBV AVI, one video frame per emulated frame.
   The REST call takes only `mode` (`raw` or `rendered`); nothing drops the audio stream.
 * **Absent:** the debugger (`debugger` is `false` in the OpenAPI document): no breakpoints, pause, step or hooks ([ADR 0034](../../docs/adr/0034-breakpoints-run-on-dosbox-x.md)).
-* **`dosbox.debugmsg(s)` is a file sink** (`[Bounded Observation]`, `v0.85.1`): with the script loaded as `POST /script/load?debug=true` it appends `[F:<frame> T:<time>] debugmsg: <s>` to `<config dir>/logs/lua-debug-<time>-<script name>.log` and flushes per call (`<config dir>`: `$XDG_CONFIG_HOME/dosbox-automation` or `~/.config/dosbox-automation` on Linux, `%LOCALAPPDATA%\dosbox-automation` on Windows).
+* **`dosbox.debugmsg(s)` is a file sink** (`[Bounded Observation]`, `v0.85.1`): with the script loaded as `POST /script/load?debug=true` it appends `[F:<frame> T:<time>] debugmsg: <s>` to `<config dir>/logs/lua-debug-<time>-<script name>.log` and flushes per call (`<config dir>` is `$XDG_CONFIG_HOME/dosbox-automation` or `~/.config/dosbox-automation` on Linux, observed on a cloud session, and `%LOCALAPPDATA%\dosbox-automation` on Windows, observed on Legion).
   The code has no size cap; a string is cut at its first NUL.
-  500 lines of 128,000 characters (64 MB) arrived byte for byte and 500 `A000` pages ran in 1.2 s (content not checked; instruction count and peak heap not measured); the 16 MB Lua heap (100 held strings of 128,000 characters ran, 140 did not) limits what a script keeps, not what it writes.
+  500 lines of 128,000 characters (64 MB) arrived byte for byte and 500 `A000` pages ran in 1.2 s (content not checked; instruction count and peak heap not measured: `collectgarbage` is removed); the 16 MB Lua heap (100 held strings of 128,000 characters ran, 140 did not) limits what a script keeps, not what it writes.
   _Source: [debugmsg as a sink](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-27-debugmsg-as-a-sink-and-where-tears-fall)._
 * **Mounts:** a mount under `Temp` or far from its conf is refused (`MOUNT: Blocked`): conf and mount sit together under the data root.
 
@@ -99,7 +99,7 @@ _Source: [fourth round](../../work/2026-11/distill-capture-dosbox-automation/jou
   Which chunk matters is not isolated; stubbing also changes the pictures (stubbed `BALLOON` differs from the with-sound reference on 66 of 96 pages), and `vault-location` replays nearly bit for bit with a sample-like chunk (open question 16).
   _Source: [sound samples](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-09-sound-samples-in-the-archive-and-the-stub), [COUNT.FLM stubbed](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-13-countflm-with-its-sound-sample-stubbed)._
 * **Captures play the film with its sound samples stubbed** ([ADR 0043](../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md)): staging replaces each payload in `0xC000`–`0xCFFF` with the one byte `0x04`, the demo `CTRY.ALL`'s stub in `0xC302`; `--sound-samples kept` plays the archive as is, and `meta.json` records which.
-  The range holds sample-like chunks (first byte `0x00` or `0x02`; the source of those under `0xC4` and `0xC5` is unchecked) and music (`03 'FORM'` under `0xC0` and `0xC1`, [`linking.md`](../makeone-exe/linking.md) § 5); the stub replaces both, so a stubbed capture is not what the demo archive plays. `[Bounded Observation]`
+  The range holds sample-like chunks (first byte `0x00` or `0x02`; the source of those under `0xC4` and `0xC5` is unchecked) and music (`03 'FORM'` under `0xC0` and `0xC1`, [`linking.md`](../makeone-exe/linking.md) § 5); the stub replaces both, so the stubbed archive is not the demo's: it also replaces music `0xC010`. `[Bounded Observation]`
   With it a pair of captures of each of the seven reference films replayed page for page (2026-11-09); on 2026-11-28 six films' recaptures replayed their pins, and `LOCATION`'s took 59 of 745 pages 1 to 4 emulated frames later (a second recapture matched all 745) ([`metric-bench.md`](../parity/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
   Not known: what the game does with the byte; a zero-length payload and a minimal well-formed sample were not tried.
   _Source: [sound samples](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-09-sound-samples-in-the-archive-and-the-stub)._
@@ -179,11 +179,7 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
 * `LOCATION.FLM`'s archive or build as its cause ([archive, engine files or build](../../work/2026-11/distill-capture-dosbox-automation/journal.md#2026-11-01-archive-or-build)).
 * The Patch 3 build, the window-pass harness, or a still scene as the cause of differing replays: unpatched builds also differ (`BALLOON` 24 of 101 pages, `BOMB` 110 of 292), the demo `CTRY.ALL` replays identically under the current harness on either build, and `vault-location` moves more than the short films ([what does not make recaptures differ](../../work/2026-11/305_recapture-noise/journal.md#2026-11-09-what-does-not-make-recaptures-differ), [sound samples](../../work/2026-11/305_recapture-noise/journal.md#2026-11-09-sound-samples-in-the-archive-make-replays-differ)).
 * Matching a page to the render tick it agrees with best: our render agrees too loosely to resolve one tick from the next ([what does not make recaptures differ](../../work/2026-11/305_recapture-noise/journal.md#2026-11-09-what-does-not-make-recaptures-differ)).
-* A palette (DAC lag) difference alone as why a page is no video frame: on each of 466 mismatched `CTRY` and `LOCATION` pages some index shows two video colours ([reference check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)).
-* The frame before a `slot_clock` change as a finished picture unchecked: the neighbour test failed on a `CTRY` window ([#1200 comment](https://github.com/neilsh/stunt-reel/issues/1200#issuecomment-7228756891)).
-* The stream's per-frame `A000` composed flag as a predictor of a whole AVI frame: P(whole | flag) 0.3536 to 0.7549 on seven films ([`video-capture.md`](video-capture.md)) ([whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)).
 * A relaunch loop as why a `THE.FLM` capture (`--max-frames 1200`) stopped after 20 minutes with no frame and no output (`[Hypothesis]`: its log is gone): the same command finished on 2026-11-20 in 1,004 s with 1,192 frames over 30 window passes, and `capture-ref` prints no per-pass progress line and writes the frames only at the end (§ 4.8) ([THE.FLM](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-20-a-theflm-capture-that-stopped-with-no-output)).
-* Fixed strip-boundary rows as where the video tears ([`video-capture.md`](video-capture.md)) ([where tears fall, and debugmsg as a sink](../../work/2026-11/1211_torn-video/journal.md#2026-11-27-where-tears-fall-and-debugmsg-as-a-sink)).
 * `nosound = true` to make `COUNT.FLM` repeat: three variants in four runs ([production harness](../../work/2026-11/distill-capture-dosbox-automation/journal.md#2026-10-30-production-harness)).
 
 ## Open questions
@@ -195,7 +191,7 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
    It was read from the listing, not tried (§ 4.3).
 3. Does an `INTRO.FLM` fade (frames 6140–6400), or a second cycle count, show the one-frame and two-frame DAC lag of § 4.5?
 4. What else lives in the `DS = 0x15D4` segment (image `0x15D40` onward) that deserves a [`memory-map-vm.md`](memory-map-vm.md) entry, and what are the other relocated segment words `0x1DE7`, `0x1DEA` and `0x20F6`?
-5. Likely answered (`[Supported Inference]`): `COUNT.FLM`'s sound sample (§ 4.4); the three fallback setups were not needed.
+5. Likely answered (`[Supported Inference]`): `COUNT.FLM`'s sound sample (§ 4.4); the three fallback setups (`sb16` with `oplmode = none`, `core = normal`, no host key) were not needed.
 6. Do the patched `PLAYONE.EXE` (Patch #3) and its `DS`, film clock and working-palette offsets match the unpatched build's, and which films need which build?
 7. Does the torn rate scale as 1/cycles (§ 4.5)?
    A trace at 7,000 cycles should show about six times the rate at 45,000.
@@ -213,7 +209,7 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
 14. Is drift between boots (§ 4.8, up to 5 ticks on `Act1.flm`) a property of film length, the film, or host load?
     Two clock passes of one film, alone and under `--jobs 3`, would tell.
 15. Do two pages labelled with one `film_tick` show the same moment?
-    Answered on CTRY by the slot words, on one unpatched, sound-stubbed capture each of its own and #348's padded archive ([`film-load.md`](film-load.md) § 5): where their `slot_clock - slot_ticks` agree, and not otherwise; the HUD clock does not date a page.
+    Answered on CTRY by the slot words, on one unpatched, sound-stubbed capture each of its own and #348's padded archive ([`film-load.md`](film-load.md) § 5): where their `slot_clock - slot_ticks` agree, and not otherwise; 15 of the 23 viewpoint pages show one HUD clock in both captures, which are a tick apart, so the HUD clock does not date a page.
     Open on films captured before the words were logged: on LOCATION a stubbed Patch 3 reference is index-identical with captures of other settings at 277 to 406 of 625 to 645 shared tags (a stubbed repeat: 745 of 745), and on `vault-balloon` tick 265 a reference and a recapture page agree best with renders 3 ticks apart.
     Matching pages to render ticks cannot settle it at today's render fidelity (Ruled out).
     _Source: [pages with one tag](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
@@ -223,9 +219,4 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
     A page captured without samples does not show its labelled tick measurably more often on LOCATION (one capture per setting: an off-lag best render offset on 168 of 732 frames stubbed and 172 of 733 with sound on Patch 3, 161 of 732 and 162 of 732 unpatched).
     _Source: [sound playback](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
 18. Likely answered (`[Supported Inference]`): `vault-location`'s 2 to 3 differing pages per with-sound pair came from its sound-range chunks; a stubbed pair agreed on 745 of 745.
-19. Is the last frame of a `slot_clock` run a whole picture?
-    Not settled: the composed-flag check ([`video-capture.md`](video-capture.md)) covered every row, not run ends apart.
-    _Source: [whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)._
-20. Which property of the AVI's pictures scores the `render_tick` pairing below the stream's ([`video-capture.md`](video-capture.md))?
-    Not mainly the held run ends; nothing else was tested.
     _Source: [the AVI on the stream's unheld run ends](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-the-avi-on-the-streams-unheld-run-ends-beside-the-stream-and-the-control)._

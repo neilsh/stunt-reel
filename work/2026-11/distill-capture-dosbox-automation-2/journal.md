@@ -84,7 +84,7 @@ The first pass's rounds are in [`distill-capture-dosbox-automation`](../distill-
   The AVI is `zmbv` decoded as `bgr0`, not `pal8`.
   _Source: [where tears fall, and debugmsg as a sink](../1211_torn-video/journal.md#2026-11-27-where-tears-fall-and-debugmsg-as-a-sink)._
 
-**Lives in**: [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md).
+**Lives in**: [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) (`debugmsg`) and [`video-capture.md`](../../../research/playone-exe/video-capture.md) (tears, log and stream).
 
 ## 2026-11-27: Whole-film video log, replay and pairing on the video
 
@@ -109,7 +109,7 @@ The first pass's rounds are in [`distill-capture-dosbox-automation`](../distill-
   Whether a run end is a whole picture is open; the stream's composed flag does not settle it (§ 4.6, the whole-check bullet).
   _Source: [reference check, replay and pairing](../1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)._
 
-**Lives in**: [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md).
+**Lives in**: [`video-capture.md`](../../../research/playone-exe/video-capture.md).
 
 ## 2026-11-28: The composed-buffer stream, the whole check and the stream pairing
 
@@ -166,4 +166,4 @@ The first pass's rounds are in [`distill-capture-dosbox-automation`](../distill-
   The issue set no pass or fail bar for these figures.
   _Source: [the AVI on the stream's unheld run ends](../1194_full-rate-video/journal.md#2026-11-28-the-avi-on-the-streams-unheld-run-ends-beside-the-stream-and-the-control)._
 
-**Lives in**: [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md).
+**Lives in**: [`video-capture.md`](../../../research/playone-exe/video-capture.md).

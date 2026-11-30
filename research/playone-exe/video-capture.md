@@ -30,12 +30,12 @@ Each finding below is `[Bounded Observation]` unless tagged otherwise.
   The AVI is `zmbv` decoded as `bgr0`, not `pal8`.
   _Source: [the log, replay and pairing](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-27-whole-film-video-log-replay-and-pairing-on-the-video), [where tears fall](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-27-debugmsg-as-a-sink-and-where-tears-fall)._
 * **`capture-video --stream` logs one composed picture a frame** through `debugmsg` as `p<f>:<flags>:<hex>` (the buffer `A000` equals, else the second), moved to `stream.log` beside `capture.avi`: 234.9 MB for `CTRY.FLM`'s 1,907 frames.
-  On `CTRY` `capture.avi` is unchanged byte for byte and two stream recordings have equal payloads (`sha256_raw`); each pinned page (rows 0..184, none on a held frame) equals the logged picture at its own frame on all seven films (121 of 121 on `CTRY`, 745 of 745 on `LOCATION`), with the working palette equal on every `CTRY` and `LOCATION` page.
+  On `CTRY` `capture.avi` is unchanged byte for byte and two stream recordings have equal payloads (`sha256_raw`); each pinned page (rows 0..184; none on a held frame on `CTRY` and five other films, not checked on `LOCATION`) equals the logged picture at its own frame on all seven films (121 of 121 on `CTRY`, 745 of 745 on `LOCATION`), with the working palette equal on every `CTRY` and `LOCATION` page.
   That holds largely by construction: the harness keeps a page only when `A000` equals a composed buffer.
   On `CTRY` `A000` equals the second word's buffer on 1,786 frames, the first on 31, both on 5 and neither on 85; on those 85 neither buffer's picture appears whole in `A000` in the 4 frames before, and 107 of the second buffer's 1,623 distinct pictures never appear whole, so a buffer can be read mid-compose.
   A frame with flags 0 is therefore `held`: a consumer repeats the last picture with flags 1 to 3.
   Not measured: which word is the newest finished picture on every frame.
-* **The stream's cost and segments.** The row costs about 49 more Lua instructions a frame (spin-counter estimate, one run), about 115 if all of the stream-off run's cost is per-frame, so one script holds about 8,700 to 17,800 frames.
+* **The stream's cost and segments.** The row costs about 49 more Lua instructions a frame (spin-counter estimate, one run), about 115 if all of the stream-off run's cost is per-frame, so one script holds about 8,700 to 17,800 frames on the spin-counter estimate; the Legion `LOCATION.FLM` failure below puts it under 11,616.
   A Legion recording reported `LOCATION.FLM` (11,616 frames) out of instructions with `--stream` in one script while its stream-off recording fits; that failure was not reproduced here.
   `--stream-segment N` records the stream-off video first, then one emulator run per segment of at most N frames, consecutive segments sharing one frame, each skipping to its first frame with `wait_frames` and logging only the stream; the segments merge into one `stream.log`, refused unless each shared frame is byte-identical in both runs.
   `CTRY.FLM` in three segments of 700 gives the single pass's `capture.avi`, `meta.json` and stream `sha256_raw` byte for byte; `LOCATION.FLM` in two of at most 6,000 (frames 1276 to 7275 and 7275 to 12891) records to `hold` (713.7 MB raw, 608 held frames).
@@ -44,8 +44,8 @@ Each finding below is `[Bounded Observation]` unless tagged otherwise.
 * **`mise run stream-encode`** turns `stream.log` into a lossless FFV1 `stream.mkv` (`CTRY`: 117.2 MB raw to 8.45 MB, decoding to the same SHA-256) with `stream.json` beside it listing the held frames.
 * **`video-derive` reads the stream** (`reference-check --stream`, a `replay` hash comparison, `pairing --stream`, and `pairing --drop-held`, which scores the AVI on the run ends the stream does not hold), comparing pinned pages by palette index with the stream picture at `emu_frame + offset`.
 * **The stream's composed flag does not predict a whole AVI frame** (seven films, one recording each): with an AVI frame whole when it equals a non-held stream picture of a frame in `f-2..f+1` and the flag is `f not in held`, P(whole | flag) is 0.3536 (`CTRY`, 577 of 1,632 flagged frames) to 0.6399 (`INTRO`) at rows 0..184 and 0.4179 to 0.7549 at rows 0..178.
-* **ADR 0057's `render_tick` pairing on run ends** (last frame of each `slot_clock` run, lavapipe renders, mean SSIM against the tag): on the AVI +0.0054 to +0.0127 on `INTRO`, `BOMB`, `TRAINTNL` and `LOCATION`, -0.0005 to -0.0014 on `CTRY`, `LAND` and `BALLOON`; on the stream, held run ends left out, +0.0059 to +0.0308 on all seven.
-  On those unheld run ends the stream's `render_tick` SSIM beats the AVI's on all seven, by +0.0024 (`INTRO`) to +0.0161 (`LOCATION`); dropping the held rows moves the AVI's by -0.0007 to +0.0012 ([open question 20](capture-dosbox-automation.md#open-questions)).
+* **ADR 0057's `render_tick` pairing on run ends** (last frame of each `slot_clock` run, lavapipe renders, mean SSIM against the tag): on the AVI +0.0054 to +0.0127 on `INTRO`, `BOMB`, `TRAINTNL` and `LOCATION`, -0.0005 to -0.0014 on `CTRY`, `LAND` and `BALLOON`; on the stream, held and lag-window rows left out (a full-tick lavapipe render at `bbab7d2a`, a different render from the AVI's figures above), +0.0059 to +0.0308 on all seven.
+  On those unheld run ends the stream's `render_tick` SSIM beats the AVI's on all seven, by +0.0024 (`INTRO`) to +0.0161 (`LOCATION`); dropping the held rows moves the AVI's by -0.0007 to +0.0012 ([open question 2](#open-questions)).
   Offset 0 is best on 46% to 75% of the AVI's frames (44.5% to 74.6% on its unheld run ends) and 57.9% to 87.3% of the stream's.
   Most shared `render_tick` keys of consecutive run ends name more than one picture on each film (on the stream 97% to 100% of them; on `CTRY` 256 of 256 against the video's 296 of 296), as `slot_ticks` varies within a run of one picture (393 of 578 `CTRY` runs), so on `CTRY` tears are not why a key fails.
   The stream's held frames are still left out of the key test.
@@ -58,3 +58,18 @@ Each finding below is `[Bounded Observation]` unless tagged otherwise.
 * **Sky colours are not unique in RGB**: an RGB sky mask mislabels 3.6% of pixels over 6,047 frames of 95 captures, touching the per-second scorer's IoU, not its SSIM.
 
 _Source: [whole-film video](../../work/2026-11/distill-capture-dosbox-automation/journal.md#2026-10-31-video-capture), [slot words in the row](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-location-with-the-slot-words-in-the-per-frame-row), [reference check, replay and pairing](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)._
+
+## Ruled out
+
+* A palette (DAC lag) difference alone as why a page is no video frame: on each of 466 mismatched `CTRY` and `LOCATION` pages some index shows two video colours ([reference check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)).
+* The frame before a `slot_clock` change as a finished picture unchecked: the neighbour test failed on a `CTRY` window ([#1200 comment](https://github.com/neilsh/stunt-reel/issues/1200#issuecomment-7228756891)).
+* The stream's per-frame `A000` composed flag as a predictor of a whole AVI frame: P(whole | flag) 0.3536 to 0.7549 on seven films ([whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)).
+* Fixed strip-boundary rows as where the video tears: no fixed rows in `CTRY.FLM`, and `VGA_DrawSingleLine` draws a mode 13h row per PIC event, the four-part drawing being for Hercules and high-resolution modes only ([where tears fall, and debugmsg as a sink](../../work/2026-11/1211_torn-video/journal.md#2026-11-27-where-tears-fall-and-debugmsg-as-a-sink)).
+
+## Open questions
+
+1. Is the last frame of a `slot_clock` run a whole picture?
+   Not settled: the composed-flag check (above) covered every row, not run ends apart.
+   _Source: [whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)._
+2. Which property of the AVI's pictures scores the `render_tick` pairing below the stream's (above)?
+   Not mainly the held run ends; nothing else was tested.
