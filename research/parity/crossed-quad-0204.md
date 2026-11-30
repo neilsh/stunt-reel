@@ -1,5 +1,5 @@
 ---
-summary: "Crossed non-planar quad 0x0204 on canyon rock 1167 at LOCATION 7097: the wedge it draws, what shape 1156 and the static census show, the clipper hypothesis, the Round 1 fan sweep and the owner's decision to keep the vertex-0 fan."
+summary: "Crossed non-planar quad 0x0204 on canyon rock 1167 at LOCATION 7097: its wedge, shape 1156, the static census, the clipper model, the Round 1 fan sweep and why the vertex-0 fan stays."
 sidebar_label: "Crossed quad 0x0204"
 ---
 # Parity: Crossed Quad 0x0204 on Canyon Rock 1167
@@ -19,3 +19,11 @@ sidebar_label: "Crossed quad 0x0204"
   By the owner's decision of 2026-11-28 (no per-vertex polygon index, no Round 2), the crossed quad stays on the world path's vertex-0 fan, so `1167` keeps its wedge at `location` `7097` and the fan change stays a separate decision.
 
 _Source: [attributing upper-left index 77 at LOCATION 7097 and shape 1167 at 7085](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-attributing-upper-left-index-77-at-location-7097-and-shape-1167-at-7085), [static census of non-planar 4+ vertex polygons across stock shapes](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-static-census-of-non-planar-4-vertex-polygons-across-stock-shapes), [clipper corner insertion and integer span model](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-clipper-corner-insertion-and-integer-span-model), [round 1 triangulation sweep on non-planar polygons](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons), [the owner stops Round 2 at per-frame shapes](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-the-owner-stops-round-2-at-per-frame-shapes)._
+
+## Ruled out
+
+* **Fanning non-planar 4+ vertex polygons from vertex 1 (`DBG_NONPLANAR_QUAD=1`) as an adopted change** (2026-11-28): it lifts `location:7097` by `+0.0298` SSIM, but `none adopts` because the target holds 2 scored frames and the bar needs 3 ([round 1 triangulation sweep on non-planar polygons](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
+
+## Open questions
+
+1. **Whether a tessellation fan change or a live trace of what `PLAYONE` draws for the quad would change the decision** ([`sod-vm-lines-spans.md` § 10](../playone-exe/sod-vm-lines-spans.md#10-open-questions)).
