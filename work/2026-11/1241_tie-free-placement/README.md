@@ -9,7 +9,7 @@ outcome: ""
 
 ## Handoff
 
-The three rules of #1239's candidate placement (`VERTEX_BIAS`, x-major 45-degree outlines, the outline cull on the apex's own projection) were built as renderer behaviour with a GPU test each, every test failing without its rule ([journal](journal.md#2026-11-29-the-three-rules-as-renderer-behaviour-and-their-tests)).
+The three rules of #1239's candidate placement (`VERTEX_BIAS`, x-major 45-degree outlines, the outline cull on the apex's own projection) were built as renderer behaviour with a GPU test each, every test failing without its rule on the GPU ([journal](journal.md#2026-11-29-the-three-rules-as-renderer-behaviour-and-their-tests)).
 The seven-film heuristic sweep on the canonical lavapipe does not adopt them: every film's SSIM moves by -0.0003 to +0.0011, short of the +0.002 bar, and the capture holds one target frame of LAND 525 to 532 where the target branch needs three ([journal](journal.md#2026-11-29-the-seven-film-adoption-sweep), [figures](sweeps/tie-free-placement.toml)).
 So the branch reverts the change, keeping it as [`switches/placement.diff`](switches/placement.diff), and does not repin `expected/lavapipe.toml`.
 

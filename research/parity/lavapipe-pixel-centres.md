@@ -56,9 +56,9 @@ Neither #1125 nor ADR 0055 sets a bar for that SSIM change, so the call is the o
 _Source: [the outline cull on placed points](../../work/2026-11/1125_class-agreement-regression/journal.md#2026-11-28-the-rest-is-the-outline-cull-on-placed-points)._
 
 `[Bounded Observation]`, 2026-11-29, `crates` `2ddca346`, all seven films, the canonical lavapipe under WSL 2 and the GPU on driver 621.40; swept under the adoption rule.
-As renderer behaviour (#1241: `VERTEX_BIAS` in `playone_vertex` and `snap_edges`, the quarter-pixel x-major test in `widen_line`, the cull apex's own projection), each rule has a GPU test that fails without it and passes on both classes.
+As renderer behaviour (#1241: `VERTEX_BIAS` in `playone_vertex` and `snap_edges`, the quarter-pixel x-major test in `widen_line`, the cull apex's own projection), each rule has a GPU test that fails without it on the GPU and passes on both classes.
 The heuristic-track sweep (`DBG_TIES=0` restoring `main`'s three lines, `--target land:525-532`) gives `none adopts`: the films' SSIM changes match the probe's above, none reaching the +0.002 bar, and the capture holds one of LAND 525 to 532 (529, +0.0060 SSIM, its streaks gone), where the target branch needs three.
-22 frames fall by more than 0.005, the worst -0.0095, at LAND 12 to 188 and 639, BOMB 3312 and 3455 to 3477 and LOCATION 3697 and 6458; at the three pictured, the extra mismatch is on terrain or prop edges.
+22 frames fall by more than 0.005, the worst -0.0095, at 15 of LAND's 17 frames from 12 to 188 and at 639, BOMB 3312 and 3455 to 3477 and LOCATION 3697 and 6458; at the three pictured, the extra mismatch is on terrain or prop pixels.
 The placement moves lavapipe's render by 66.0 (INTRO) to 154.2 (LAND) pixels a tick, 719 at most (LAND 531).
 It takes the GPU-minus-lavapipe SSIM gap from -0.00003 to +0.00043 per film to under 0.00001 either way on five films, +0.00001 on LAND and +0.00008 on BALLOON.
 The branch reverts it under the adoption rule; the change is kept as the work folder's `switches/placement.diff`.
@@ -78,4 +78,4 @@ _Source: [the seven-film adoption sweep](../../work/2026-11/1241_tie-free-placem
 2. Why the outline cull on three placed points draws LAND's streaks, and whether the cull should test the polygon's own placed vertices.
 3. Whether a larger up-and-left bias is a fidelity lever: `(-16, -16)/256` raised every film's lavapipe SSIM by 0.0001 to 0.0016 while moving each class's render 162 to 339 pixels a tick, on one render per class (section 3's first source).
 4. Whether whole line quads on their own projections (`DBG_QUAD_OWN=1` with the bias and x-major diagonals) are worth their lavapipe SSIM change of -0.0041 to -0.0152 per film: they raise no agreement flag, and BALLOON is at 4.57 pixels a tick against its 4.12 pin (section 4).
-   They were not swept; on those one-render figures every film would fail the adoption rule's film-mean guard (a fall of 0.002 or more), while the cull apex alone already removes LAND 529's streaks and keeps every film within +0.0011 and -0.0003 of `main` on the sweep.
+   They were not swept; on those one-render figures every film would fail the adoption rule's film-mean guard (a fall of 0.002 or more), while the three rules with the cull apex (not whole quads) remove LAND 529's streaks and keep every film within +0.0011 and -0.0003 of `main` on the sweep.
