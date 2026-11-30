@@ -99,3 +99,21 @@ At the ticks read, every `INTRO` disc's rows are within a row of the capture's (
 Adopted, evidence-backed: on the GPU every reference film's SSIM rose or held and one frame fell by more than 0.005 (`location` 6117, −0.0083), and lavapipe gave the same verdict on the same frame.
 _Source: [the scores](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-22-the-discs-pixels-before-and-after-898)._
 _Source: [the disc's rows read out of `0xD11D`](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)._
+
+## Ruled out
+
+The entries' full text, switches and positive controls included, is in [the journal](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-22-the-ruled-out-entries-in-full).
+
+* **`0xD11D`'s stepped ellipse or the disc's placement as the cause of `LOCATION`'s 15-row near rim** (section 8.8.1): the lens squeeze alone brings it within 2 rows of the capture's ([the disc squeezed](../../work/2026-11/754_perfdisk-lens-squeeze/journal.md#2026-11-18-the-disc-squeezed-along-depth-by-the-lens-zoom)).
+* **Dropping the disc's outline alone, for `INTRO`'s tall wheels** (section 8.8.1, [#898](https://github.com/neilsh/stunt-reel/issues/898)): it takes a row off the top of each hub, not the bottom, so the hubs stay 1 to 2 rows taller than the capture's ([the disc's rows](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)).
+* **Moving the disc up half a pixel, or onto `PLAYONE`'s centre pixel, without the truncated half-extent** (section 8.8.1, [#898](https://github.com/neilsh/stunt-reel/issues/898)): the hubs stay 1 to 2 rows tall, and as 16-gons both lose `LOCATION`'s ground-disc ends; the centre pixel alone dropped 7 `LOCATION` frames by more than 0.005 ([the disc's rows](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)).
+* **`OP_PERFDISK`'s centre-depth skip (`< 0x80` signed, `0xA09A`) for filled-disc triangles** (section 8.8.1, [#690](https://github.com/neilsh/stunt-reel/issues/690)): on a renderer before #898, with the `outline.rs` rim quads left drawn, 0 frames of the seven reference films moved ([the centre-depth sweep](../../work/2026-11/690_perfdisk-skips/journal.md#2026-11-20-op_perfdisk-centre-depth-skip-below-0x80-signed-0xa09a)).
+* **`OP_PERFDISK`'s eye-plane skip (`0xA156`) for filled-disc triangles** (section 8.8.1, [#690](https://github.com/neilsh/stunt-reel/issues/690)): on a renderer before #898, with the `outline.rs` rim quads left drawn, 0 frames of the seven reference films moved ([the eye-plane sweep](../../work/2026-11/690_perfdisk-skips/journal.md#2026-11-20-op_perfdisk-eye-plane-skip-0xa156)).
+* **An actor disc's one-pixel outline left outside the lens squeeze** (section 8.8.1, [#899](https://github.com/neilsh/stunt-reel/issues/899)): a disc has had no outline since [#898](https://github.com/neilsh/stunt-reel/issues/898) (`outline.rs` `outlines`, test `a_disc_is_not_outlined`; [the outline read](../../work/2026-11/899_perfdisk-lens-closeout/journal.md#2026-11-22-the-squeeze-switch-over-seven-films-and-the-disc-outline)).
+
+## Open questions
+
+* **The disc** (section 8.8.1, [#272](https://github.com/neilsh/stunt-reel/issues/272)).
+  The disc's radius, rows and lens squeeze are checked against captures.
+  _Source: [the questions closed](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-22-the-open-questions-as-they-stood)._
+  Open: whether `0xD11D`'s stepped spans below the centre row match the 64-gon's, which the rows read so far do not separate from the radius; whether the squeeze and the normal's depth rescale hold at a lens other than 50.95°, on today's renderer; whether actor `0x31CF` rounding changes any frame under `0xA09A` or `0xA156`, and whether either skip moves a frame of today's outline-free discs; what `0xA1AB`'s term measures; and whether the archives outside this data root (the full `siarchive`) hold a sliced op.
