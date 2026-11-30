@@ -69,7 +69,7 @@ types:
     doc: |
       One 67-byte trigger rule: an 11-byte IF clause, two 3-byte AND
       qualifiers, then eight 7-byte THEN slots. Operator bytes are raw
-      codes; the value tables are in `set.md` 3.6.
+      codes; the value tables are in `set-events.md` § 2 and § 3.
     seq:
       - id: if_type
         type: u1

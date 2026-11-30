@@ -42,7 +42,7 @@ Neither sibling executable carries a `.SET` string.
 So `.SET` is written and read by `STUNT.EXE` alone: the film linker and the player reach a set through the `.ALL` archive, never by opening the file.
 `[Established]` for the string evidence; the `.ALL` path is `[Hypothesis]`.
 
-The `Prop 1 needs to be placed` string is independent support for prop slot 1 being the flown aircraft rather than a placed prop, which is what the size law in [`set.md` § 3.5](../formats/auxiliary/set.md) forced.
+The `Prop 1 needs to be placed` string is independent support for prop slot 1 being the flown aircraft rather than a placed prop, which is what the size law in [`set-events.md` § 1](../formats/auxiliary/set-events.md#1-file-layout-the-event-table-at-0x54) forced.
 
 ## 3. The event vocabulary, from the display templates
 

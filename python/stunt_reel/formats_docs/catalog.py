@@ -50,6 +50,7 @@ FORMAT_SPECS: list[str] = [
 # five-section template; each must exist and link back to its parent specification.
 REFERENCE_DOCS: dict[str, str] = {
     "research/formats/sod-opcodes.md": "sod.md",
+    "research/formats/auxiliary/set-events.md": "set.md",
 }
 
 CONCEPT_DOCS: list[str] = [
