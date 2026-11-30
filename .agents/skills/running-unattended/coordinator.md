@@ -64,7 +64,7 @@ An item's current state is its newest line, read alongside `mise run queue`.
 ## Restart at a break
 
 Check the context size after each append: the harness's context readout where there is one, else the turn count (measured 2026-11-30: a 57k base and about 0.6k per turn).
-Once it passes about 120k tokens, stop dispatching at the next natural break between items, update the Run header and Next action, and hand off; at 200k hand off at once.
+Once it passes about 120k tokens, stop dispatching at the next natural break between items, update the Run header and Next action, and hand off; at 200k hand off without waiting for a break.
 A restart costs about a 57k cache write plus about 5 rebuild turns, so it pays after 10–25 turns at high context (coordinator 8 ran 112 of 173 turns above 100k).
 A harness auto-compaction is acceptable.
 After Shutdown, an owner follow-up (grill, retro, merge) starts a new thread that reads `run-state.md`, not the coordinator thread.

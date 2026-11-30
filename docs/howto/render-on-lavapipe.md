@@ -114,6 +114,6 @@ cd ~/stunt-reel && git fetch origin <branch> && git switch --detach FETCH_HEAD
 ```
 
 A linked worktree's branch is visible there, since refs are shared; the worktree's own path is not a fetch source, because its `.git` file holds a Windows path that WSL cannot follow.
-`git bundle` failed with "lacks prerequisite commits".
-Pass `--jobs 2` under WSL (observed once).
+A `git bundle` of the branch made on Windows failed to unbundle there with "lacks prerequisite commits", since the WSL clone lacked the branch's base.
+On 2026-11-30 one `mise run parity` under WSL at its default job count failed on several films and passed at `--jobs 2`; the cause was not investigated.
 `wsl --unregister Ubuntu-24.04` removes the distro and everything in it.
