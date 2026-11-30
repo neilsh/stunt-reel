@@ -326,7 +326,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
     let world_build = scene.world_build();
     print_report(&scene, &report, anchors.is_some());
     // The renderer uploads every shape the scene holds, and `--game` decodes all of them
-    // (research/makeone-exe/linking.md section 7.1).
+    // (research/makeone-exe/superset.md section 2).
     let scene = scene.drawn_only();
     // Only the game's `RES` files carry names; a `.ALL` archive's chunks do not, so its labels
     // read `ARCHIVE #N` alone.

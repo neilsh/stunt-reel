@@ -6,7 +6,7 @@ sidebar_label: "Film load & chunk cache"
 
 * **Binary**: unpatched `PLAYONE.EXE`, image offsets ([`static-tooling.md`](static-tooling.md) § 3); `DS:` offsets are `DGROUP`.
 * **Method**: static reading with `mise run re-tool -- disasm` and `xref`, 2026-11-18 and 2026-11-24 (section 5's clock readings also by a recursive descent over direct calls); section 6 is a per-frame memory log on dosbox-automation, and section 5's live runs use DOSBox-X's debugger.
-* **Scope**: where the `.ALL` is loaded, the chunk cache it fills, what an added chunk costs, how the film clock starts, and what the per-frame call steps per drawn frame rather than per film tick (section 5); whether that is why a later start changes the pages a capture keeps ([`linking.md`](../makeone-exe/linking.md) § 7.2) is open.
+* **Scope**: where the `.ALL` is loaded, the chunk cache it fills, what an added chunk costs, how the film clock starts, and what the per-frame call steps per drawn frame rather than per film tick (section 5); whether that is why a later start changes the pages a capture keeps ([`superset.md`](../makeone-exe/superset.md) § 3) is open.
 * **Evidentiary tier**: `[Established]` for what the code does, read statically; `[Hypothesis]` where a capture's frames are tied to it.
 
 ---
@@ -60,7 +60,7 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
 
 ## 3. What an Added Chunk Costs
 
-The counts below follow from sections 1 and 2 for the own `CTRY.ALL` (147 chunks) and each arm of [`linking.md`](../makeone-exe/linking.md) § 7.2, with ids as `pad-all` assigns them:
+The counts below follow from sections 1 and 2 for the own `CTRY.ALL` (147 chunks) and each arm of [`superset.md`](../makeone-exe/superset.md) § 3, with ids as `pad-all` assigns them:
 
 * **Index bytes**: 2 × the sum, over runs of equal high byte, of the run's last low byte + 1.
 * **Nodes**: `(10,000 - index bytes) / 10`, rounded down.
@@ -69,7 +69,7 @@ The counts below follow from sections 1 and 2 for the own `CTRY.ALL` (147 chunks
 * **Own chunks evicted by the node pool**: own chunks outside the first `nodes` ids in table order, the ones the preload loads last.
   Evictions for want of heap are not modelled: an arm adding megabytes likely also evicts at load, the heap's size being unread, least recently loaded first, which is the padding in the `0xF001` arms and the own chunks from `0x7F37` up in the `0x5B01` arm; so the cells of the three 4 MB arms are `?` or a lower bound.
 
-| Added to own `CTRY.ALL` | Chunks | Index bytes | Nodes | Scan words | MRU steps | Own chunks evicted (node pool; heap not modelled) | Last page frame (§ 7.2) |
+| Added to own `CTRY.ALL` | Chunks | Index bytes | Nodes | Scan words | MRU steps | Own chunks evicted (node pool; heap not modelled) | Last page frame (superset.md § 3) |
 |---|---|---|---|---|---|---|---|
 | Nothing | 147 | 3,132 | 686 | 10,878 | 21 | 0 | 3,139 |
 | 1 chunk, `0xF001` (1 or 60,000 bytes) | 148 | 3,136 | 686 | 11,026 | 28 | 0 | 3,139 |
@@ -81,7 +81,7 @@ The counts below follow from sections 1 and 2 for the own `CTRY.ALL` (147 chunks
 | 2,529 chunks, 4,092,524 bytes, `0x5B01` | 2,676 | 8,210 | 179 | 3,581,826 | 21 | 8 or more | 3,169 |
 
 * **A chunk costs a directory scan, a DOS open and close, and, for an id from `0x8000` up, a walk of the MRU list.**
-  The scan grows with the square of the chunk count, which fits a chunk weighing more than its bytes in § 7.2; on 2,529 chunks the preload also evicts at least 2,497 times, since 179 nodes are left.
+  The scan grows with the square of the chunk count, which fits a chunk weighing more than its bytes in [`superset.md`](../makeone-exe/superset.md) § 3; on 2,529 chunks the preload also evicts at least 2,497 times, since 179 nodes are left.
 * **`0xF0` ids cost an MRU walk that `0x5B` ids do not**: 437,834 steps against 21.
   This fits the `0x5B01` arm ending 4 frames earlier, but the two arms also differ in node-pool evictions (the `0x5B01` arm evicts 8 own chunks at load, `0x7F37`, `0x801E`, `0x8042` and five sound ids, and `0x8042` is reread at once by `0x48BF`) and, unmodelled, in heap evictions, so the 4 frames are not attributed `[Hypothesis]`.
 * **CPU work does not account for the bytes arm.**
@@ -132,7 +132,7 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
   _Source: [the probe's sweep changes nothing in CTRY.FLM](../../work/2026-11/distill-film-load/journal.md#2026-11-19-the-probes-sweep-changes-nothing-in-ctryflm)._
 * **What differs on CTRY's padded-archive pages (`[Bounded Observation]`, #348's own and padded captures, 111 paired ticks).**
   Outside the HUD clock 52 pages differ, classified by eye: 28 at the propeller, on the aircraft and in its shadow; 23 along edges across the whole view, a viewpoint a pixel or so apart; one by 14 pixels near an object's tip.
-  None differs at the shadow alone, so the sweep is not what changes these pages ([`linking.md`](../makeone-exe/linking.md) § 7.2).
+  None differs at the shadow alone, so the sweep is not what changes these pages ([`superset.md`](../makeone-exe/superset.md) § 3).
   If the biplane's propeller is a stock `ROTZ` on operand `0x14` (not checked), its angle is the angle bank's word `0x14`, the previous drawn frame's var 10 ([`angle-bank.md`](angle-bank.md)), so a frame drawn after another schedule draws it at another angle (`[Hypothesis]`).
   On 15 of the 23 viewpoint pages the HUD clock reads the same in both captures.
 * **The slot reads and the HUD clock come from different readings (`[Established]` for the readings named, read statically, [#826](https://github.com/neilsh/stunt-reel/issues/826)).**
@@ -185,7 +185,7 @@ _Source: [the slot pass keeps each slot's previous position](../../work/2026-11/
 
 ## 6. The Start Against the Emulator Frame
 
-`[Bounded Observation]`: `CTRY.FLM`, unpatched build, the own `CTRY.ALL` and the nine arms of [`linking.md`](../makeone-exe/linking.md) § 7.2, one run each on dosbox-automation in a cloud session, 2026-11-18 ([#722](https://github.com/neilsh/stunt-reel/issues/722)).
+`[Bounded Observation]`: `CTRY.FLM`, unpatched build, the own `CTRY.ALL` and the nine arms of [`superset.md`](../makeone-exe/superset.md) § 3, one run each on dosbox-automation in a cloud session, 2026-11-18 ([#722](https://github.com/neilsh/stunt-reel/issues/722)).
 
 A Lua script read `DS:0x22B8`, `0x2272`, `0x4896`, `0x22BA` and `0x7FEC` on every emulator frame, pressing the dialog keys on the frames a capture does.
 `0x22BA` counts every timer interrupt, so `0x22BA - 0x22B8 + 1` on a playing frame is the interrupt that was the film's tick 1.
@@ -204,10 +204,10 @@ A Lua script read `DS:0x22B8`, `0x2272`, `0x4896`, `0x22BA` and `0x7FEC` on ever
 * **The timer keeps its phase through the load.**
   `0x22BA` reads the same on every frame in all ten runs, load and film, except 3 frames of one arm (2,529 one-byte chunks) where it reads one less; so an interrupt falls on the same emulated instant, to a frame, whatever the archive.
 * **Archives that draw alike start on the same interrupt; the others start whole ticks later.**
-  The arms that draw the own archive's pages ([`linking.md`](../makeone-exe/linking.md) § 7.2) start on interrupt 904, the 300-chunk arm though its flag is set a frame later; each arm that draws differently starts 3 to 24 interrupts later, and #348's padding and its `0xFF` refill, which draw alike, start on the same one.
+  The arms that draw the own archive's pages ([`superset.md`](../makeone-exe/superset.md) § 3) start on interrupt 904, the 300-chunk arm though its flag is set a frame later; each arm that draws differently starts 3 to 24 interrupts later, and #348's padding and its `0xFF` refill, which draw alike, start on the same one.
   So the timer tick is the quantum of the start.
 * **The start accounts for the last page's frame.**
-  Each arm's last page is as many frames later as its start, converted at 70.087 / 50 frames per tick, to within one frame (3 ticks, 4.2 frames, against 5; 24 ticks, 33.6, against 34), and each equals the last-page frame of § 7.2's captures.
+  Each arm's last page is as many frames later as its start, converted at 70.087 / 50 frames per tick, to within one frame (3 ticks, 4.2 frames, against 5; 24 ticks, 33.6, against 34), and each equals the last-page frame of [`superset.md`](../makeone-exe/superset.md) § 3's captures.
   On all 23 of CTRY's padded-archive viewpoint pages the two arms' scenes are a tick apart at one tag by their slot words (section 5); whether a start whole ticks later sets each frame's lag is open question 1.
 
 _Source: [archives that draw alike start the film clock on the same timer interrupt](../../work/2026-11/722_playone-start-timer-tick/journal.md#2026-11-18-archives-that-draw-alike-start-the-film-clock-on-the-same-timer-interrupt)._

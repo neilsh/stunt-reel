@@ -101,7 +101,7 @@ _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-1
 
 ## 4. A Reader of Word `0x12`: the Rotor of Shape `0x3E57`
 
-`[Established]` for the handler and the shape's stream, static; `[Bounded Observation]` for the live words, one film under DOSBox-X, run with the `.ALL` from `corpus/siarchive/Films/OldPLAY/Vault`, which differs from the reference capture's The `.FLM` is the same, so the film variables and clock the words are made from match; words `0x12` and `0x14` also depend on how many ticks a frame spans (section 2), which the archive and emulator settings can shift ([`linking.md`](../makeone-exe/linking.md) § 7.2), so this run's spacing need not be the capture's.
+`[Established]` for the handler and the shape's stream, static; `[Bounded Observation]` for the live words, one film under DOSBox-X, run with the `.ALL` from `corpus/siarchive/Films/OldPLAY/Vault`, which differs from the reference capture's The `.FLM` is the same, so the film variables and clock the words are made from match; words `0x12` and `0x14` also depend on how many ticks a frame spans (section 2), which the archive and emulator settings can shift ([`superset.md`](../makeone-exe/superset.md) § 3), so this run's spacing need not be the capture's.
 
 * **`BVGT` reads the bank.**
   Its handler `0x9C23` (unpatched dispatch slot `0x853D`) loads the operand word into `BX`, compares `[BX + 0x810E]` with the threshold word, and branches by the rel word unless the bank word is below it (`jb` at `0x9C2D`): taken when `bank[op] >= val`, unsigned, the target being the rel word's address plus the rel word.
