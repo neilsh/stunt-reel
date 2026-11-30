@@ -343,7 +343,9 @@ struct SphereCorner {
 // (z + work:0x8088)`. The square reaches a pixel past the disc on every side; the fragment
 // stage keeps the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at
 // or behind the eye or, in perspective, 256 or more pixels off the projection centre (the
-// register's outcode, `+0x0A`), nor in shadow mode at a radius of 0 (`0x7FFB`). Its depth is
+// register's outcode, `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s
+// other projector `0x9CF1` stores 0, so there this test is ours alone), nor in shadow mode at a
+// radius of 0 (`0x7FFB`). Its depth is
 // its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in shadow mode
 // and in an orthographic view, and otherwise its centre's moved toward the eye by its radius.
 fn sphere_corner(in: VertexInput) -> SphereCorner {
