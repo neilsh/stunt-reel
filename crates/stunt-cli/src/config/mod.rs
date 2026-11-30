@@ -321,6 +321,45 @@ impl CliConfig {
                     .to_string(),
             );
         }
+        if let Some(rows) = viewport_rows
+            && !(1..=height).contains(&rows)
+        {
+            return Err(format!(
+                "--viewport-rows {rows} is outside 1..={height}, the offscreen height (--height)"
+            ));
+        }
+
+        if output_png.is_some() {
+            for (set, flag) in [
+                (out_dir.is_some(), "--out-dir"),
+                (video_path.is_some(), "--video"),
+            ] {
+                if set {
+                    return Err(format!(
+                        "-o writes one PNG and cannot be combined with {flag}; drop -o or {flag}"
+                    ));
+                }
+            }
+        }
+
+        if sod_path.is_some() {
+            for (set, flag) in [
+                (all_path.is_some(), "--all"),
+                (game_dir.is_some(), "--game"),
+            ] {
+                if set {
+                    return Err(format!(
+                        "--sod binds a loose model, which a run with {flag} never loads; drop --sod or {flag}"
+                    ));
+                }
+            }
+        }
+
+        if fps > MAX_FPS {
+            return Err(format!(
+                "--fps {fps} is above the {MAX_FPS} fps bound (20 samples per 50 Hz tick); use {MAX_FPS} or less"
+            ));
+        }
 
         if report_memory && !headless {
             return Err(
@@ -532,6 +571,9 @@ fn parse_positive_usize(text: &str) -> Result<usize, String> {
         Err(e) => Err(e.to_string()),
     }
 }
+
+/// The highest `--fps`: 20 samples per 50 Hz tick, above any display rate.
+const MAX_FPS: f32 = 1000.0;
 
 fn parse_fps(text: &str) -> Result<f32, String> {
     let rate = text.parse::<f32>().map_err(|e| e.to_string())?;
