@@ -476,3 +476,59 @@ fn two_shape_files_with_one_index_are_named() {
         "{err}"
     );
 }
+
+/// The `world:` line counts the mesh as baked, the un-baked props' shared meshes spliced back
+/// in once per node, and the `world props:` line counts the nodes and meshes kept out.
+#[test]
+fn the_world_lines_count_the_mesh_as_baked_and_the_props_kept_out() {
+    use stunt_core::contracts::{NodeId, ShapeExtent};
+    use stunt_core::world::{SharedMesh, UnbakedNode};
+
+    let vertex = SodVertex {
+        position: [0.0; 3],
+        normal: [0.0, 1.0, 0.0],
+        palette_index: 7,
+        flags: 0,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+    };
+    let mut ir = SodModelIr::new("WORLD");
+    ir.vertices = vec![vertex; 4];
+    ir.indices = vec![0, 1, 2, 0, 2, 3];
+    let placed = |node| UnbakedNode {
+        node: NodeId(node),
+        mesh: 0,
+        pos: [0.0; 3],
+        base_y: 0.0,
+        rank_sphere_at: 0,
+    };
+    let unbaked = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 0x21,
+            vertices: vec![vertex; 3],
+            indices: vec![0, 1, 2],
+            rank_sphere: None,
+        }],
+        nodes: vec![placed(1), placed(2)],
+    };
+    let stats = WorldStats {
+        terrain_patches: 5,
+        props_placed: 7,
+        bounds: ShapeExtent {
+            min: [-1.0, 0.0, -2.0],
+            max: [1.0, 3.0, 2.0],
+            radius: 3.0,
+        },
+        scenery_stop: None,
+    };
+
+    assert_eq!(
+        world_lines(&stats, &ir, &unbaked),
+        [
+            "[stuntreel] world: 5 terrain patches, 7 static props, 10 vertices, 12 indices, \
+             bounds X(-1..1) Y(0..3) Z(-2..2)",
+            "[stuntreel] world props: 2 un-baked nodes on 1 shared meshes",
+        ]
+    );
+}
