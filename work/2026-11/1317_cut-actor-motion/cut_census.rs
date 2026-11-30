@@ -2,8 +2,9 @@
 //!
 //! Copy to `crates/stunt-core/examples/cut_census.rs` and run
 //! `mise exec -- cargo run --release -p stunt-core --example cut_census -- <X.FLM>...`.
-//! A film whose every cut is on a zero-duration slice prints `ZERO <path> <cuts>`; any other
-//! prints its cuts on a longer slice and how many of those move a drawn actor.
+//! A film whose every cut is on a zero-duration slice prints `ZERO <path> <cuts> [<cut ticks>]`;
+//! any other prints its cuts on a longer slice and how many of those move a drawn actor.
+//! A cut is a slice our player flags `cut_from_previous`: a `view_obj` change between decoded slices.
 use stunt_core::flm::FilmTimeline;
 
 fn main() {
@@ -16,12 +17,14 @@ fn main() {
         let slices = timeline.slices();
         let (mut cuts, mut long, mut moving) = (0, 0, 0);
         let mut examples = Vec::new();
+        let mut ticks = Vec::new();
         for pair in slices.windows(2) {
             let (a, b) = (&pair[0], &pair[1]);
             if !b.record.camera.cut_from_previous {
                 continue;
             }
             cuts += 1;
+            ticks.push(b.tick);
             if b.tick == a.tick {
                 continue;
             }
@@ -46,7 +49,7 @@ fn main() {
             }
         }
         if long == 0 {
-            println!("ZERO {path} {cuts}");
+            println!("ZERO {path} {cuts} {ticks:?}");
             continue;
         }
         println!(
