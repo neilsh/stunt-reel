@@ -31,7 +31,8 @@
   - shading on the flown aircraft: BOMB 6 frames (958, 1277, 1585 and 3158 as a palette-index difference with shape and placement matching, 1904 and 2850 as "shading/texture differs slightly") and LOCATION 2 (134 fuselage shading, 1233 helicopter body shading dithered differently);
   - trees: INTRO 2069 (stipple) and LOCATION 1772 (blob shapes);
   - one frame each: CTRY 980 (the pink arch's right flank drawn dark maroon), INTRO 3125 (propeller blades at a different spin angle), BALLOON 122 (dome outline about a pixel off) and 221 (sun disc slightly offset), LOCATION 2322 (a stray black speck on land).
-- The 2026-11-29 readout's `other` named aircraft shading on LAND 11 frames, INTRO 5, BOMB 5 and LOCATION 1; the new readout names none on LAND or INTRO at the same ticks, so the note comes and goes between grader passes.
+- The 2026-11-29 readout's `other` named aircraft shading on LAND 11 frames, INTRO 5, BOMB 5 and LOCATION 1; the new readout names none on LAND or INTRO at the same ticks.
+  The render changed between the two readouts (every film's `render_digest` moved), so these two readouts do not separate grader variation from a render change.
   Whether it, or the tree note, earns a category is [#1430](https://github.com/neilsh/stunt-reel/issues/1430).
 
 **Verdict**: control; no category moved by `min_change` on any film, so the readout attributes no error change to any of the 20 `crates/` commits.
