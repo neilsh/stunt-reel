@@ -638,7 +638,7 @@ fn plan_unbaked(
         let m = node.mesh as usize;
         #[expect(
             clippy::expect_used,
-            reason = "the bake leaves each un-baked node in `ir` as a mesh node with an empty, in-range window, over one of `unbaked`'s meshes"
+            reason = "the bake guarantees the invariant the `expect` message states"
         )]
         let ((mesh, outline), slot) = unbaked
             .meshes
