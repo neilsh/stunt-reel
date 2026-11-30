@@ -1282,8 +1282,18 @@ fn diagnostic_shade(in: DiagnosticVertexOutput) -> f32 {
 }
 
 fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
+    // The gridded layers key the grid and `facing` on the point the pixel shows, not the
+    // interpolated `eye_pos` (`modern_surface_point`); the other layers keep `eye_pos`.
+    let gridded = in.layer == LAYER_OCEAN || in.layer == LAYER_TERRAIN
+        || (in.layer == LAYER_PROP && in.scenery_class == SCENERY_PROP
+            && abs(in.normal.y) > 0.95 && in.decal_tie == 0u);
+    let surface = modern_surface_point(modern_diagnostic_input(in));
+    var seen = in.eye_pos;
+    if (gridded) {
+        seen = surface;
+    }
     // Derivatives first, before any branch (uniform control flow).
-    let world = in.eye_pos.xz + modern.eye.xz;
+    let world = seen.xz + modern.eye.xz;
     let fw = fwidth(world);
     let object = diagnostic_object(in);
     if (in.edge != 0u) {
@@ -1302,17 +1312,16 @@ fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
     }
     var facing: f32;
     if (dot(in.normal, in.normal) > 0.0) {
-        facing = 0.55 + 0.45 * abs(dot(in.normal, normalize(-in.eye_pos)));
+        facing = 0.55 + 0.45 * abs(dot(in.normal, normalize(-seen)));
     } else {
         let luma = dot(modern_palette(i32(round(diagnostic_shade(in)))), vec3<f32>(0.299, 0.587, 0.114));
         facing = min(0.45 + 0.75 * luma, 1.2);
     }
     var rgb = object * facing;
-    if (in.layer == LAYER_OCEAN || in.layer == LAYER_TERRAIN) {
-        rgb = diagnostic_grid(rgb, world, fw);
-    } else if (in.layer == LAYER_PROP && in.scenery_class == SCENERY_PROP
-        && abs(in.normal.y) > 0.95 && in.decal_tie == 0u) {
+    if (in.layer == LAYER_PROP && gridded) {
         rgb = mix(rgb, DIAG_TERRAIN * facing, DIAG_FLAT_PROP_GREY);
+    }
+    if (gridded) {
         rgb = diagnostic_grid(rgb, world, fw);
     }
     if (in.decal_tie != 0u && ((pixel.x + pixel.y) / 4u) % 2u == 0u) {
@@ -1333,6 +1342,22 @@ fn fs_diagnostic_plane(in: DiagnosticVertexOutput) -> PlaneOutput {
     out.color = vec4<f32>(diagnostic_colour(in), 1.0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     return out;
+}
+
+// The `ModernVertexOutput` `modern_surface_point` reads, rebuilt from `in`.
+fn modern_diagnostic_input(in: DiagnosticVertexOutput) -> ModernVertexOutput {
+    var m: ModernVertexOutput;
+    m.clip_position = in.clip_position;
+    m.palette_index = in.palette_index;
+    m.light_level = in.light_level;
+    m.layer = in.layer;
+    m.shade = in.shade;
+    m.shade_w = in.shade_w;
+    m.w = in.w;
+    m.shape = in.shape;
+    m.eye_pos = in.eye_pos;
+    m.normal = in.normal;
+    return m;
 }
 
 // The `VertexOutput` the parity index code reads, rebuilt from `in`.

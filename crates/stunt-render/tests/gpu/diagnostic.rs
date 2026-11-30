@@ -13,6 +13,7 @@
 
 use crate::common;
 use crate::draw_order::{film_looking_at, push_mesh, vertex};
+use crate::modern::ocean_scene;
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
@@ -631,6 +632,35 @@ fn a_flat_world_prop_keeps_its_terrain_grey_tint_and_grid() {
             plain * 4 < prop.len(),
             "{plain} of {} prop pixels are the unmixed hue",
             prop.len()
+        );
+    });
+}
+
+#[test]
+fn the_oceans_grid_lands_on_the_pixels_a_small_quad_in_its_plane_shows() {
+    common::gpu_test(|| {
+        let (Some(big), Some(small)) = (
+            shoot(&ocean_scene(32_000.0), Look::Diagnostic),
+            shoot(&ocean_scene(300.0), Look::Diagnostic),
+        ) else {
+            return;
+        };
+        let (w, h) = (big.width() as usize, big.height() as usize);
+        let mut colours = std::collections::HashSet::new();
+        for y in 3 * h / 4..h {
+            for x in 0..w {
+                let (b, s) = (colour(&big, y * w + x), colour(&small, y * w + x));
+                assert!(
+                    b.iter().zip(s).all(|(&p, q)| p.abs_diff(q) <= 2),
+                    "pixel ({x}, {y}): the 32 km ocean is {b:?}, the 300 m one {s:?}"
+                );
+                colours.insert(s);
+            }
+        }
+        // Grid lines and the plain ocean between them: more than one colour.
+        assert!(
+            colours.len() > 1,
+            "the near ocean is one colour {colours:?}"
         );
     });
 }
