@@ -19,7 +19,7 @@ _Source: [the register projectors truncate toward the centre](../../work/2026-11
 ## 2. The slide plane
 
 The renderer follows the rule: `playone_vertex` in `mode13h.wgsl` draws each vertex at that pixel's centre, sliding it along the ray through the pixel to a plane through the vertex, so the surfaces that shared a plane still do.
-That plane is the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet and for a world prop's polygon in a decal tie (§ 3; Ruled out gives the forms that failed).
+That plane is the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (§ 3; Ruled out gives the forms that failed).
 `[Bounded Observation]` for the score, on the GPU against `main`: every film's SSIM rises, `balloon` by 0.0009 and the other six by 0.0054 (`ctry`) to 0.0132 (`intro`); mask IoU falls by 0.0001 to 0.0013 on four (`ctry`, `intro`, `land`, `location`) and rises on three.
 The worst frame of each film (seven of the 297 down by more than 0.005; the other 290 were not examined) differs mostly by pixels a pixel off along edges and lines; `location` 3334 (−0.0716) and `land` 617 (−0.0334) also lose a region: a wedge along `location`'s horizon ridge, and the band of a `land` hangar's wall that the capture draws and the PR covers; `location`'s cause was not found, and `land`'s is in § 3.
 The depth ties are pinned by the decal tests of `draw_order.rs` on a steep and a near-horizontal facet of a single shape and on a steep facet of a world prop, by its tile-on-terrain and actor-on-scenery tests, and by `lines.rs`'s one-pixel polygon.
@@ -30,7 +30,7 @@ _Source: [the register projectors truncate toward the centre](../../work/2026-11
 
 Sliding every world-mesh vertex horizontally loses a decal's tie on a steep facet of a world prop, the failure of #1027's horizontal-plane form.
 `[Bounded Observation]`, one frame on lavapipe: `land` 617's band is that case: the hangar is world prop shape 522 (its pixels lie on the props layer with that shape word), and the band is the lower of two stripes in index 162 that its decode flags decal on each vertical long wall, which ours covers with the wall's 149; a synthetic decal on a steep world-prop facet loses to its base the same way on `main`.
-The renderer slides a world prop's polygon in its facet's plane when it is in a decal tie: the decoder marks a filled decal and each earlier coplanar filled polygon it overlaps within their plane (`SodVertex::decal_tie`, from `decal_ties` in `decal.rs`), not one whose bounds only touch the decal's.
+The renderer slides a steep world prop's polygon in its facet's plane when it is in a decal tie: the decoder marks a filled decal and each earlier coplanar filled polygon it overlaps within their plane (`SodVertex::decal_tie`, from `decal_ties` in `decal.rs`), not one whose bounds only touch the decal's.
 `[Bounded Observation]` for the score, on lavapipe against `main`: `land` rises by 0.0030 with the band back, `location` by 0.0008, `bomb` and `ctry` by 0.0002, but `traintnl` falls by 0.0004 and `intro` by 0.00002, falls the owner accepted (#1127).
 The limit: a tied polygon's corners slide to other depths than the untied facets sharing them, so on `traintnl` 1145 a decorated wall's undecorated side walls cover its edges; every other form tried lowered some film more (Ruled out).
 

@@ -1,7 +1,7 @@
 ---
 title: "Distill research/playone-exe/sod-vm-lines-spans.md, second pass"
 started: 2026-11-29
-outcome: ""
+outcome: "Section 8.14's renderer half, its ruled-out slide forms and open questions moved by subject to research/parity/truncated-vertices.md; the old summary, the clipping bullet and the non-planar entries were condensed with their old text in journal.md, and both notes are under the 32 KiB budget"
 ---
 # Distill `sod-vm-lines-spans.md`, second pass
 

@@ -61,7 +61,7 @@ The renderer follows it in part.
 `stunt-render` draws every edge that exactly one filled triangle of a mesh node uses as a one-pixel screen line (section 8.10), in its end vertices' colours, after the node's triangles, or in a decal node after each fan's triangles ([`outline.rs`](../../crates/stunt-render/src/outline.rs)), so a polygon also covers the pixels its outline crosses.
 It does this as line quads for the shapes drawn per frame (actors and view-facing props such as these pines), and as a line list for the world mesh's props (below).
 With it the pine's sliver draws 23 pixels and the crop's tree colours 1,188.
-The outline lines are wound both ways, like every line here, so a back-facing polygon's outline still draws where nothing hides it.
+The outline lines are wound both ways, like every line here; a line-quad corner culls with the back-facing triangle it bounds unless the polygon is two-sided or the draw is a shadow, so a per-frame one-sided back face draws no outline, while the world's line list keeps its edges.
 `PLAYONE` has no outline apart from the spans, so a back-facing polygon's ends go with its fill, except on the rows section 8.12 names.
 
 **The world mesh.**
@@ -115,7 +115,7 @@ What this does is `[Hypothesis]`: a static reading of the instructions above, no
   It is a clip test, not a facing test.
 
 The renderer culls whole triangles by their clip-space winding (`FrontFace::Cw`, [`attribution.md` § 6](../parity/attribution.md#6-back-faces)), the same side.
-It draws a back face's outline (section 8.11) and none of its rows.
+It culls a per-frame back face's outline with its triangles (section 8.11) and draws none of its rows.
 _Source: [the polygon span builder read for a facing test](../../work/2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)._
 
 ### 8.13 The Clip Volume Has No Near Plane
@@ -166,8 +166,8 @@ The polygon walks and line routines read these words as pixel indices, and the f
 
 _Source: [the register projectors truncate toward the centre](../../work/2026-11/1027_projection-truncation/journal.md#2026-11-24-the-register-projectors-truncate-toward-the-centre)._
 
-The renderer draws each vertex so: `playone_vertex` in `mode13h.wgsl` puts it at that pixel's centre and slides it along the pixel's ray to a plane through the vertex, the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet and for a world prop's polygon in a decal tie (`SodVertex::decal_tie`).
-Terrain in the world's base slice instead takes each fragment's depth from its patch's own plane ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
+The renderer draws each vertex so: `playone_vertex` in `mode13h.wgsl` puts it at that pixel's centre and slides it along the pixel's ray to a plane through the vertex, the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (`SodVertex::decal_tie`).
+Terrain in the world's base slice instead takes each fragment's depth from its patch's own plane, no farther than the ground plane's along the pixel's ray ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
 Where its pixels then differ from `PLAYONE`'s, the slide planes' scores and limits, and the forms ruled out are in [`truncated-vertices.md`](../parity/truncated-vertices.md).
 
 ## Ruled out
@@ -195,8 +195,8 @@ Our renderer's slide planes, decal ties and terrain forms that failed are under 
   The 13 frames searched, in `intro`, `balloon` and `bomb`, show a thin part drawn by neither test consistently; the apexes and the other four films' frames were not searched pixel by pixel ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)), so telling the tests apart needs a trace or a capture made for it.
 
 * **Non-planar 4+ vertex polygons** (section 8.12, #1278), decided: no per-vertex polygon index.
-  By the owner's decision of 2026-11-28 the world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan that `tessellate.rs` gives both, so `1167` keeps its `location` `7097` wedge; `616` polygons across `195` stock shapes (`61` in reference `.ALL`s) deviate more than `1%` off their first-three plane ([`prop-shape-loss.md` § 2.3](../parity/prop-shape-loss.md#23-in-shape-cover-order-canyon-camera-pairing-and-crossed-quad-triangulation)).
-  Still open: whether a tessellation fan change (a separate decision) or a live trace of what `PLAYONE` draws for the quad would change this; Round 1's fan was not re-measured under `Bake::Shared`, and the winding test's own effect on `7097` is untested.
+  By the owner's decision of 2026-11-28 the world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan that `tessellate.rs` gives both, so `1167` keeps its `location` `7097` wedge; `616` polygons across `195` stock shapes (`61` in reference `.ALL`s) deviate more than `1%` of longest edge off their first-three plane ([`prop-shape-loss.md` § 2.3](../parity/prop-shape-loss.md#23-in-shape-cover-order-canyon-camera-pairing-and-crossed-quad-triangulation)).
+  Still open: whether a tessellation fan change (a separate decision) or a live trace of what `PLAYONE` draws for the quad would change this; Round 1's vertex-1 fan was measured at `bbab7d2a`, before #1291, with every prop baked, and not re-measured under `Bake::Shared`, where no change is expected since the fan is set before the bake, while the winding test's own effect on `7097` is untested.
   _Source: [the owner stops Round 2 at per-frame shapes](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-the-owner-stops-round-2-at-per-frame-shapes); the reasoning in full: [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-owner-stops-non-planar-polygons-at-per-frame-shapes)._
 
 * **Polygon outlines** (section 8.11).

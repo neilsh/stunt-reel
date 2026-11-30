@@ -7,7 +7,7 @@ Only relative link paths changed.
 
 > summary: "The SOD VM's lines and polygon spans: `MOVETO`/`ZLINETO`/`LINECOL` lines, polygon spans that include both ends, and the span test that culls an anticlockwise polygon with its outline, the polygon clipper, which cuts at the view pyramid's sides and has no near plane, and the register projectors and anchor transform, which truncate an unclipped vertex's screen offset toward the projection centre."
 
-**Lives in** the note's frontmatter `summary:`.
+**Lives in** the note's frontmatter `summary:`, whose value this distillation replaced.
 
 ## 2026-11-28: the clipping bullet as section 8.12 held it
 
