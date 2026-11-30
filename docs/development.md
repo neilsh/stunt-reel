@@ -99,6 +99,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Build the unpatched and Patch #3 game trees](howto/build-the-game-builds.md)
 - [Make a film's archive](howto/make-a-films-archive.md) with `MAKEONE.EXE`
 - [Score a render change against `PLAYONE`](howto/score-a-render-change.md): capture a reference, render, score and compare
+- [Judge a candidate against a baseline](howto/judge-a-candidate-against-a-baseline.md): the sweep's verdict, pictures and figures, and `mise run judge`
 - [Render a film in the native engine](howto/render-a-film.md): interactive, at an interval, or at chosen ticks
 - [Export a film to video or glTF](howto/export-a-film.md)
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`

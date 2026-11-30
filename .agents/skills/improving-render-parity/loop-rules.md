@@ -18,7 +18,7 @@ One hypothesis class per round; all variants batched in one command; the round e
 ## Adoption rule
 
 Two tracks, because what backs a change decides what the score is allowed to say.
-State the track, and the image offset if there is one, in the journal entry, and pass it to the sweep as `--track evidence|heuristic`; the sweep's winner line then gives this rule's verdict ([`score-a-render-change.md`](../../../docs/howto/score-a-render-change.md) § 8).
+State the track, and the image offset if there is one, in the journal entry, and pass it to the sweep as `--track evidence|heuristic`; the sweep's winner line then gives this rule's verdict ([`judge-a-candidate-against-a-baseline.md`](../../../docs/howto/judge-a-candidate-against-a-baseline.md)).
 
 - **Evidence-backed**: the change reproduces a rule read out of `PLAYONE.EXE`, cited at an image offset.
   The rule is the criterion; the score is a guard against the rule being misapplied.
