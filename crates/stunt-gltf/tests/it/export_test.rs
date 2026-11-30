@@ -20,7 +20,8 @@ use stunt_core::anchor::parse_anchor_table;
 use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::{
     CameraTransform, NodeKind, SCENERY_PROP, ShapeExtent, SodModelIr, SodVertex, TrajectoryRecord,
-    VisibilityCondition, get_palette_rgb_float,
+    VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE, VisibilityCondition,
+    get_palette_rgb_float,
 };
 use stunt_core::flm::{
     FilmTimeline, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW, SliceKeyframe,
@@ -1168,6 +1169,80 @@ fn frame_without_actors_still_has_a_camera() {
     assert_eq!(glb.array("nodes").len(), 1);
     assert!(glb.bin.is_empty());
     assert_eq!(summarize(&bytes).unwrap().meshes, 0);
+}
+
+/// A screen line on a decal lies in the decal's plane, so the exporter lifts its endpoints
+/// with the decal's filled triangle: both stay in front of the base facet (`[I5]`, #1323).
+#[test]
+fn a_line_on_a_decal_is_lifted_with_it() {
+    let identity = Mat4::IDENTITY.to_cols_array();
+    let vertex = |position: [f32; 3], flags: u8| SodVertex {
+        position,
+        normal: [0.0, 0.0, 1.0],
+        palette_index: 40,
+        flags,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+    };
+    // A facet in z = 0 facing +z (vertices 0 to 2), a decal triangle on it (3 to 5), and a
+    // line from vertex 6 to vertex 7 on the decal (its third corner is 8).
+    let mut ir = SodModelIr::new("LINE_ON_DECAL");
+    ir.vertices = vec![
+        vertex([0.0, 0.0, 0.0], 0),
+        vertex([0.0, 1.0, 0.0], 0),
+        vertex([1.0, 0.0, 0.0], 0),
+        vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+        vertex([0.2, 0.2, 0.0], VERTEX_FLAG_LINE),
+        vertex([0.7, 0.2, 0.0], VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_END),
+        vertex([0.2, 0.3, 0.0], VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE),
+    ];
+    ir.indices = vec![0, 1, 2, 3, 4, 5, 6, 7, 8];
+    ir.allocate_node(
+        "BASE",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 3,
+            index_offset: 0,
+            index_count: 3,
+            is_decal: false,
+        },
+    );
+    ir.allocate_node(
+        "DECAL",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 3,
+            vertex_count: 6,
+            index_offset: 3,
+            index_count: 6,
+            is_decal: true,
+        },
+    );
+
+    let glb = parse_glb(&export_shape(&ir).expect("export"));
+    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
+    let z = |i: usize| positions[i * 3 + 2];
+    for i in 3..=5 {
+        assert!(
+            (z(i) - EPSILON_DISPLACEMENT).abs() < 1e-6,
+            "decal vertex {i}"
+        );
+    }
+    for i in [6, 7] {
+        assert!(
+            (z(i) - EPSILON_DISPLACEMENT).abs() < 1e-6,
+            "line endpoint {i} sits with its decal: z = {}",
+            z(i)
+        );
+    }
 }
 
 /// A `ZLINETO` line (raw points 0 to 1) and a triangle (points 0, 1, 2) at scale 1.0.

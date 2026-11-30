@@ -18,7 +18,8 @@
 //! `[I5]`: decal slices own their vertices (a fresh weld map per batch) and lie in their
 //! base's plane. glTF has no depth bias or draw order, so the exporter alone lifts each decal
 //! vertex [`EPSILON_DISPLACEMENT`] along its triangle's front normal (the side that winds
-//! clockwise, opposite the edge cross product).
+//! clockwise, opposite the edge cross product). A screen line on a decal is lifted by the
+//! decal's front too, so the line stays in front of the base facet (#1323).
 
 use serde_json::{Value, json};
 use stunt_core::contracts::{
@@ -244,45 +245,59 @@ fn exported_normals(model: &SodModelIr) -> Vec<[f32; 3]> {
     out
 }
 
-/// Each vertex's exported position: a vertex of a decal slice's filled triangle lifted
-/// [`EPSILON_DISPLACEMENT`] toward the front of the first such triangle that uses it, every
-/// other vertex as decoded (`[I5]`).
+/// Each vertex's exported position: a vertex of a decal slice's filled triangle, or an
+/// endpoint of its screen line (which lies in the same plane), lifted
+/// [`EPSILON_DISPLACEMENT`] toward the decal's front, the front of the first such triangle
+/// that uses it; every other vertex as decoded (`[I5]`, #1323).
 fn lifted_positions(model: &SodModelIr) -> Vec<[f32; 3]> {
     let mut out: Vec<[f32; 3]> = model.vertices.iter().map(|v| v.position).collect();
     let mut done = vec![false; out.len()];
     for mesh in model.meshes().filter(ShapeMesh::is_decal) {
-        let (triangles, _) = split_lines(mesh.indices, &model.vertices);
+        let (triangles, lines) = split_lines(mesh.indices, &model.vertices);
+        let mut plane = None;
         for tri in triangles.as_chunks::<3>().0 {
-            let [Some(a), Some(b), Some(c)] =
-                tri.map(|i| model.vertices.get(i as usize).map(|v| v.position))
-            else {
+            let Some(n) = unit_front(tri, &model.vertices) else {
                 continue;
             };
-            let (u, w) = (sub(b, a), sub(c, a));
-            // Front = -(u x w) = w x u.
-            let n = [
-                w[1] * u[2] - w[2] * u[1],
-                w[2] * u[0] - w[0] * u[2],
-                w[0] * u[1] - w[1] * u[0],
-            ];
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            if len < 1e-12 {
-                continue;
-            }
-            for &i in tri {
-                let i = i as usize;
-                if let (Some(p), Some(seen)) = (out.get_mut(i), done.get_mut(i))
-                    && !*seen
-                {
-                    *seen = true;
-                    for (c, nc) in p.iter_mut().zip(n) {
-                        *c += EPSILON_DISPLACEMENT * nc / len;
-                    }
-                }
-            }
+            plane.get_or_insert(n);
+            lift(&mut out, &mut done, tri, n);
+        }
+        // The decal's plane is the only one a line on it can lie in, so it takes the lift.
+        if let Some(n) = plane {
+            lift(&mut out, &mut done, &lines, n);
         }
     }
     out
+}
+
+/// Moves each of `indices`' vertices not yet `done` [`EPSILON_DISPLACEMENT`] along `front`.
+fn lift(out: &mut [[f32; 3]], done: &mut [bool], indices: &[u32], front: [f32; 3]) {
+    for &i in indices {
+        let i = i as usize;
+        if let (Some(p), Some(seen)) = (out.get_mut(i), done.get_mut(i))
+            && !*seen
+        {
+            *seen = true;
+            for (c, nc) in p.iter_mut().zip(front) {
+                *c += EPSILON_DISPLACEMENT * nc;
+            }
+        }
+    }
+}
+
+/// The unit front normal of a triangle (`-(u x w) = w x u`), or `None` if it has no area.
+fn unit_front(tri: &[u32; 3], vertices: &[SodVertex]) -> Option<[f32; 3]> {
+    let position = |i: u32| vertices.get(i as usize).map(|v| v.position);
+    let [i, j, k] = *tri;
+    let (a, b, c) = (position(i)?, position(j)?, position(k)?);
+    let (u, w) = (sub(b, a), sub(c, a));
+    let n = [
+        w[1] * u[2] - w[2] * u[1],
+        w[2] * u[0] - w[0] * u[2],
+        w[0] * u[1] - w[1] * u[0],
+    ];
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    (len >= 1e-12).then(|| n.map(|c| c / len))
 }
 
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
