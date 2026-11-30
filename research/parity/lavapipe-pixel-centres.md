@@ -1,11 +1,11 @@
 ---
-summary: "#1099's vertex placement on pixel centres raised GPU-against-lavapipe pixel disagreement up to 13-fold and buys 0.0016 to 0.0167 SSIM per film; a vertex bias up and left of the centre, x-major diagonals and an outline cull on the apex's own projection bring each film under its pin on one render per class."
+summary: "#1099's vertex placement on pixel centres raised GPU-against-lavapipe pixel disagreement up to 13-fold and buys 0.0016 to 0.0167 SSIM per film; a vertex bias up and left of the centre, x-major diagonals and an outline cull on the apex's own projection bring each film under its pin on one render per class, but a lavapipe sweep does not adopt them."
 sidebar_label: "Lavapipe and pixel centres"
 ---
 # Parity: Vertices on Pixel Centres and Class Agreement
 
 * **Scope**: why the GPU and the canonical lavapipe draw more pixels differently since #1099 put every vertex on a pixel centre, what the placement is worth against the captures, and a placement the two classes agree on, measured for #1125; class agreement itself is [ADR 0055](../../docs/adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md), the placement's `PLAYONE` rule is [`sod-vm-lines-spans.md` section 8.14](../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), and lavapipe's other differences are in [`lavapipe.md`](lavapipe.md).
-* **Sources**: renders of the seven reference films on the RTX 4070 Laptop GPU and the canonical lavapipe under WSL 2, with probe switches: section 1 on `main` `459f46d2` over the 2026-11-26 agreement batch's tick sets, sections 2 to 4 on `main` `27fab8c5` over each render's own tick set, scored against the reference captures.
+* **Sources**: renders of the seven reference films on the RTX 4070 Laptop GPU and the canonical lavapipe under WSL 2, with probe switches: section 1 on `main` `459f46d2` over the 2026-11-26 agreement batch's tick sets, sections 2 to 4 on `main` `27fab8c5` over each render's own tick set, and section 4's sweep on `crates` `2ddca346`, scored against the reference captures.
 * **Evidence tier**: stated at the start of each section.
 
 ## 1. The placement accounts for the rise
@@ -55,6 +55,15 @@ Unplacing the whole line quad (`DBG_QUAD_OWN=1`) instead of the apex leaves LAND
 Neither #1125 nor ADR 0055 sets a bar for that SSIM change, so the call is the owner's.
 _Source: [the outline cull on placed points](../../work/2026-11/1125_class-agreement-regression/journal.md#2026-11-28-the-rest-is-the-outline-cull-on-placed-points)._
 
+`[Bounded Observation]`, 2026-11-29, `crates` `2ddca346`, all seven films, the canonical lavapipe under WSL 2 and the GPU on driver 621.40; swept under the adoption rule.
+As renderer behaviour (#1241: `VERTEX_BIAS` in `playone_vertex` and `snap_edges`, the quarter-pixel x-major test in `widen_line`, the cull apex's own projection), each rule has a GPU test that fails without it and passes on both classes.
+The heuristic-track sweep (`DBG_TIES=0` restoring `main`'s three lines, `--target land:525-532`) gives `none adopts`: the films' SSIM changes match the probe's above, none reaching the +0.002 bar, and the capture holds one of LAND 525 to 532 (529, +0.0060 SSIM, its streaks gone), where the target branch needs three.
+22 frames fall by more than 0.005, the worst -0.0095, at LAND 12 to 188 and 639, BOMB 3312 and 3455 to 3477 and LOCATION 3697 and 6458; at the three pictured, the extra mismatch is on terrain or prop edges.
+The placement moves lavapipe's render by 66.0 (INTRO) to 154.2 (LAND) pixels a tick, 719 at most (LAND 531).
+It takes the GPU-minus-lavapipe SSIM gap from -0.00003 to +0.00043 per film to under 0.00001 either way on five films, +0.00001 on LAND and +0.00008 on BALLOON.
+The branch reverts it under the adoption rule; the change is kept as the work folder's `switches/placement.diff`.
+_Source: [the seven-film adoption sweep](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-the-seven-film-adoption-sweep), [the rules' tests](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-the-three-rules-as-renderer-behaviour-and-their-tests)._
+
 ## Ruled out
 
 * **A GPU driver change or another renderer commit as the cause of the rise**: with the placement off (#1099's and #1197's copy), `main` on driver 621.40 is within 0.22 pixels a tick of the pin or below it on all seven films, on one render per class; [journal](../../work/2026-11/1125_class-agreement-regression/journal.md#2026-11-28-the-rise-is-the-pixel-centre-vertex-placement).
@@ -65,7 +74,8 @@ _Source: [the outline cull on placed points](../../work/2026-11/1125_class-agree
 
 ## Open questions
 
-1. The owner's call under ADR 0055: pin the higher disagreement with `mise run agreement -- pin --accept "<reason>"` on a fresh batch, or adopt section 4's placement (or a part of it) through its own round on lavapipe; turning the placement off is section 2's cost.
+1. The owner's call under ADR 0055: pin the higher disagreement with `mise run agreement -- pin --accept "<reason>"` on a fresh batch, or land section 4's placement (or a part of it) although its sweep does not adopt it, a class-agreement change whose fidelity change falls under the adoption rule's bars; turning the placement off is section 2's cost.
 2. Why the outline cull on three placed points draws LAND's streaks, and whether the cull should test the polygon's own placed vertices.
 3. Whether a larger up-and-left bias is a fidelity lever: `(-16, -16)/256` raised every film's lavapipe SSIM by 0.0001 to 0.0016 while moving each class's render 162 to 339 pixels a tick, on one render per class (section 3's first source).
 4. Whether whole line quads on their own projections (`DBG_QUAD_OWN=1` with the bias and x-major diagonals) are worth their lavapipe SSIM change of -0.0041 to -0.0152 per film: they raise no agreement flag, and BALLOON is at 4.57 pixels a tick against its 4.12 pin (section 4).
+   They were not swept; on those one-render figures every film would fail the adoption rule's film-mean guard (a fall of 0.002 or more), while the cull apex alone already removes LAND 529's streaks and keeps every film within +0.0011 and -0.0003 of `main` on the sweep.
