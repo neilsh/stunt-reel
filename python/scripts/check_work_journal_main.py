@@ -26,8 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import gate
-from added_lines import AddedLine, added_lines
+from stunt_reel.added_lines import AddedLine, added_lines
+from stunt_reel.changed_paths import ChangedPathsError, default_base
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -113,12 +113,12 @@ def holds(repo: Path, sha: str, base: str) -> bool:
 def branch_violations(repo: Path, base: str | None = None) -> list[Claim]:
     """The added journal claims that name a commit *repo*'s *base* does not hold.
 
-    *base* defaults to ``gate.default_base``: ``origin/main`` when it resolves, else ``main``.
+    *base* defaults to ``default_base``: ``origin/main`` when it resolves, else ``main``.
     Reads only the lines the working tree adds over its merge base with *base*, untracked files
-    included. Raises ``gate.ChangedPathsError`` when git cannot name the changed paths, and
+    included. Raises ``ChangedPathsError`` when git cannot name the changed paths, and
     ``OSError`` or ``subprocess.CalledProcessError`` when git fails.
     """
-    base = base or gate.default_base(repo)
+    base = base or default_base(repo)
     added = added_lines(repo, base, covered=is_journal)
     return [claim for claim in claims(added) if not holds(repo, claim.sha, base)]
 
@@ -129,9 +129,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
-        base = args.base or gate.default_base(repo)
+        base = args.base or default_base(repo)
         violations = branch_violations(repo, base)
-    except (OSError, subprocess.CalledProcessError, gate.ChangedPathsError) as error:
+    except (OSError, subprocess.CalledProcessError, ChangedPathsError) as error:
         print(f"check-work-journal-main: git failed: {error}", file=sys.stderr)
         return 2
     if not violations:

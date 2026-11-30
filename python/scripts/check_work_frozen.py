@@ -25,8 +25,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import gate
-
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 from stunt_reel.work_items import FrozenViolation, frozen_violations
 
 if TYPE_CHECKING:
@@ -47,7 +46,7 @@ def _git(repo: Path, *args: str) -> str:
 def _merge_base(repo: Path, base: str | None = None) -> str | None:
     """The merge base of ``HEAD`` and *base* (default: the gate's), or ``None`` if one is absent."""
     try:
-        return _git(repo, "merge-base", "HEAD", base or gate.default_base(repo)).strip()
+        return _git(repo, "merge-base", "HEAD", base or default_base(repo)).strip()
     except subprocess.CalledProcessError:
         return None
 
@@ -70,14 +69,14 @@ def staged_violations(repo: Path) -> list[FrozenViolation]:
 def branch_violations(repo: Path, base: str | None = None) -> list[FrozenViolation]:
     """What the working tree breaks against the merge base of ``HEAD`` and *base*.
 
-    *base* defaults to ``gate.default_base``. Raises ``gate.ChangedPathsError`` when git cannot
+    *base* defaults to ``default_base``. Raises ``ChangedPathsError`` when git cannot
     give the merge base or the paths.
     """
-    base = base or gate.default_base(repo)
-    paths = gate.changed_paths(repo, base)
+    base = base or default_base(repo)
+    paths = changed_paths(repo, base)
     merge_base = _merge_base(repo, base)
     if merge_base is None:
-        raise gate.ChangedPathsError(f"no merge base between HEAD and {base}")
+        raise ChangedPathsError(f"no merge base between HEAD and {base}")
     return frozen_violations(merge_base, paths, repo=repo)
 
 
@@ -93,7 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         violations = branch_violations(repo, args.base) if args.branch else staged_violations(repo)
-    except (OSError, subprocess.CalledProcessError, gate.ChangedPathsError) as error:
+    except (OSError, subprocess.CalledProcessError, ChangedPathsError) as error:
         print(f"check-work-frozen: git failed: {error}", file=sys.stderr)
         return 2
     if not violations:

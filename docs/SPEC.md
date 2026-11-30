@@ -143,7 +143,7 @@ _Source: the Milestone 1 and 2 sign-offs (Phases 0–2) in the frozen [`TEAM_SHE
 ### 2.4 Evidentiary Tiers & Contract Anchor System
 
 * **Evidentiary Confidence Tiers:** Each recovered struct, offset or opcode carries one tag.
-  `EVIDENTIARY_TIERS` in [`catalog.py`](../python/scripts/formats_docs/catalog.py) owns the vocabulary; `mise run check` fails if any document uses another tag or this section stops defining one.
+  `EVIDENTIARY_TIERS` in [`catalog.py`](../python/stunt_reel/formats_docs/catalog.py) owns the vocabulary; `mise run check` fails if any document uses another tag or this section stops defining one.
   In promotion order:
   * **`[Unknown]`**: Unmapped padding bytes or unencountered opcodes; parsers must fail loudly with explicit byte-offset context if encountered.
   * **`[Hypothesis]`**: Proposed from reasoning, community notes or an offline mock; not observed in the binary or a corpus file.

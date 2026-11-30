@@ -6,8 +6,8 @@ import json
 lazy from pathlib import Path
 
 import pytest
-from formats_docs.catalog import EVIDENTIARY_TIERS
 
+from stunt_reel.formats_docs.catalog import EVIDENTIARY_TIERS
 from stunt_reel.site_pages import (
     REPO_URL,
     Site,

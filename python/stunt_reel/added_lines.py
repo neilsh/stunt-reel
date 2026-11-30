@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 lazy from pathlib import Path
 
-import gate
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -120,24 +120,24 @@ def added_lines(
 ) -> list[AddedLine]:
     """Every line the working tree adds over its merge base with *base*, in path order.
 
-    *base* defaults to ``gate.default_base(repo)``: ``origin/main`` when it resolves, else ``main``.
+    *base* defaults to ``default_base(repo)``: ``origin/main`` when it resolves, else ``main``.
     *covered* limits the repository-relative POSIX paths read; None reads every path. Rename
     detection runs over the covered paths together, so a moved file's unchanged lines stay out,
-    and a covered untracked file is read whole. Raises gate.ChangedPathsError when git cannot
+    and a covered untracked file is read whole. Raises ChangedPathsError when git cannot
     name the merge base or the changed paths, and OSError or subprocess.CalledProcessError when
     another git call fails.
     """
-    base = base or gate.default_base(repo)
+    base = base or default_base(repo)
     try:
         merge_base = _git(repo, "merge-base", "HEAD", base).strip()
     except subprocess.CalledProcessError as error:
         # A shallow or no-base checkout exits 128 here; report the missing base the way
-        # gate.changed_paths does, so every caller's existing skip or exit 2 covers it.
-        raise gate.ChangedPathsError(f"no merge base between HEAD and {base}") from error
+        # changed_paths does, so every caller's existing skip or exit 2 covers it.
+        raise ChangedPathsError(f"no merge base between HEAD and {base}") from error
     if not merge_base:
-        raise gate.ChangedPathsError(f"no merge base between HEAD and {base}")
+        raise ChangedPathsError(f"no merge base between HEAD and {base}")
     untracked = _untracked(repo)
-    changed = [path for path in gate.changed_paths(repo, base) if covered is None or covered(path)]
+    changed = [path for path in changed_paths(repo, base) if covered is None or covered(path)]
     tracked = [path for path in changed if path not in untracked]
     found = _diff_added(repo, merge_base, tracked) if tracked else []
     for path in changed:

@@ -10,8 +10,8 @@ import struct
 from pathlib import Path
 from typing import Any
 
-from formats_docs.catalog import VerificationResult
 from stunt_reel import flm_walk
+from stunt_reel.formats_docs.catalog import VerificationResult
 from stunt_reel.kaitai import (
     REQUIRED_KSC_VERSION,
     compile_schemas,

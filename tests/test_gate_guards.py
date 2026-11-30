@@ -56,8 +56,8 @@ def test_main_runs_scope_without_the_guard(
 ) -> None:
     """``scope`` prints its two flags on CI's stock interpreter, so main skips the guard."""
     monkeypatch.setattr(gate, "_guard", lambda *_argv: pytest.fail("the guard ran for scope"))
-    monkeypatch.setattr(gate, "default_base", lambda _cwd: "main")
-    monkeypatch.setattr(gate, "changed_paths", lambda _cwd, _base: [])
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _cwd: "main")
+    monkeypatch.setattr(gate._changed(), "changed_paths", lambda _cwd, _base: [])
     monkeypatch.setattr(gate, "msrv_differs", lambda: False)
 
     assert gate.main(["scope"]) == 0

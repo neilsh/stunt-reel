@@ -137,6 +137,16 @@ def _load_gate_modules() -> None:
     _modules()
 
 
+@functools.cache
+def _changed() -> ModuleType:
+    """The ``stunt_reel`` module that names a branch's changed paths, loaded on first use.
+
+    Only ``scope`` and ``all`` need it, and it is standard-library only, so loading it does not
+    wait for the step modules' Python 3.14 and 3.15 syntax the way ``_modules`` does.
+    """
+    return _load_stunt_reel("changed_paths")
+
+
 def uv_pin(mise_toml: Path) -> str:
     """The uv version *mise_toml* pins."""
     pinned: str = _modules().uv.uv_pin(mise_toml)
@@ -416,68 +426,6 @@ def ci_requested(env: Mapping[str, str]) -> bool:
     return env.get("CI", "").strip().lower() not in {"", "false", "0"}
 
 
-#: Left set for `_git_paths`: the caller's index, its object stores and command-scope settings.
-_KEPT = frozenset(
-    {
-        "GIT_INDEX_FILE",
-        "GIT_OBJECT_DIRECTORY",
-        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-        "GIT_CONFIG_PARAMETERS",
-        "GIT_CONFIG_COUNT",
-        "GIT_NO_REPLACE_OBJECTS",
-        "GIT_REPLACE_REF_BASE",
-    }
-)
-
-
-class ChangedPathsError(Exception):
-    """git could not say which paths the branch changed; the message is git's."""
-
-
-def _git_paths(repo: Path, *args: str) -> list[str]:
-    """Run one git command that prints NUL-separated paths, and return them."""
-    git = shutil.which("git")
-    if git is None:
-        raise ChangedPathsError("git is not on PATH")
-    # *repo* decides the repository: GIT_DIR and its kin left set by a hook or a shell could name
-    # another checkout and scope this run by that checkout's changes. The index and command-scope
-    # settings (`git -c`, `--no-replace-objects`) stay the caller's. gate.py runs on bare Python,
-    # so it cannot import stunt_reel.git_env; _KEPT mirrors its INDEX_SCOPE and COMMAND_SCOPE.
-    drop = _git_local_env_vars() - _KEPT
-    env = {key: value for key, value in os.environ.items() if key not in drop}
-    proc = subprocess.run(  # noqa: S603 - fixed git arguments, git resolved from PATH
-        [git, *args], cwd=repo, env=env, capture_output=True, check=False
-    )
-    if proc.returncode != 0:
-        message = proc.stderr.decode("utf-8", errors="replace").strip()
-        raise ChangedPathsError(message or f"git {args[0]} exited {proc.returncode}")
-    return [path for path in proc.stdout.decode("utf-8").split("\0") if path]
-
-
-def default_base(repo: Path) -> str:
-    """``origin/main`` when it resolves to a commit in *repo*, else ``main``."""
-    try:
-        _git_paths(repo, "rev-parse", "--verify", "--quiet", "origin/main^{commit}")
-    except ChangedPathsError:
-        return "main"
-    return "origin/main"
-
-
-def changed_paths(repo: Path, base: str | None = None) -> list[str]:
-    """Every path the branch changed since it left *base*: committed, staged, unstaged, untracked.
-
-    *base* defaults to ``default_base(repo)``. ``--no-renames`` lists both sides of a rename, so a
-    file moved across categories counts in both. ``-z`` keeps a non-ASCII name as itself instead of git's quoted octal.
-    """
-    base = base or default_base(repo)
-    merge_base = _git_paths(repo, "merge-base", "HEAD", base)
-    if not merge_base:
-        raise ChangedPathsError(f"no merge base between HEAD and {base}")
-    changed = _git_paths(repo, "diff", "--name-only", "--no-renames", "-z", merge_base[0].strip())
-    untracked = _git_paths(repo, "ls-files", "--others", "--exclude-standard", "-z")
-    return sorted({*changed, *untracked})
-
-
 def _not_run(halves: Sequence[str]) -> list[str]:
     """The scoped tasks of the halves a run skipped; ``docs`` is covered whenever ``py`` ran."""
     return [
@@ -700,11 +648,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     half = str(args.half)
     if half == "scope":
-        base = str(args.base) if args.base else default_base(Path.cwd())
+        base = str(args.base) if args.base else _changed().default_base(Path.cwd())
         changed: list[str] | None = None
         try:
-            changed = changed_paths(Path.cwd(), base)
-        except ChangedPathsError as err:
+            changed = _changed().changed_paths(Path.cwd(), base)
+        except _changed().ChangedPathsError as err:
             print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
         print(f"docs_only={'true' if docs_only(changed) else 'false'}")
         print(f"msrv_differs={'true' if msrv_differs() else 'false'}")
@@ -714,11 +662,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         full_flag, ci = bool(args.full), ci_requested(os.environ)
         paths: list[str] | None = None
         error = ""
-        base = str(args.base) if args.base else default_base(Path.cwd())
+        base = str(args.base) if args.base else _changed().default_base(Path.cwd())
         if not (full_flag or ci):
             try:
-                paths = changed_paths(Path.cwd(), base)
-            except ChangedPathsError as err:
+                paths = _changed().changed_paths(Path.cwd(), base)
+            except _changed().ChangedPathsError as err:
                 error = str(err)
         scope = scope_for(paths, full_flag=full_flag, ci=ci, error=error, base=base)
         plan = [step for scoped in scope.halves for step in STEPS[scoped]]
