@@ -15,7 +15,7 @@
     903
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "63d6020bbf9544dd316425c6cb8e340c51a81a12733353fb16787192805aafae",
+  "render_digest": "7002103565b0f9fd4403caa636e6b1a84265cfce7cd5ae248c0fa58c6e1f2991",
   "categories": [
     {
       "category": "aircraft-parts-missing",
@@ -50,13 +50,15 @@
     {
       "category": "sea-band-wrong",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
       "category": "scenery-missing",
-      "ticks_2plus": [],
-      "mean": 0.25,
+      "ticks_2plus": [
+        177
+      ],
+      "mean": 0.4166666666666667,
       "ungraded": 0
     },
     {
@@ -68,7 +70,7 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [],
-      "mean": 0.25,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -76,7 +78,7 @@
       "ticks_2plus": [
         584
       ],
-      "mean": 1.0,
+      "mean": 1.0833333333333333,
       "ungraded": 0
     },
     {
@@ -88,7 +90,7 @@
     {
       "category": "shadow-shape-wrong",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
@@ -136,27 +138,14 @@
     {
       "category": "object-misaligned",
       "ticks_2plus": [],
-      "mean": 0.25,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     }
   ],
-  "other": {
-    "12": "aircraft body shading differs in places",
-    "89": "aircraft body shading differs in places",
-    "177": "aircraft body shading differs in places",
-    "254": "aircraft body shading differs in places",
-    "331": "aircraft body shading differs in places",
-    "419": "distant aircraft drawn olive not black; left-horizon buildings mottled green",
-    "496": "aircraft body shading differs; left-horizon buildings mottled green",
-    "584": "aircraft body shading/texture differs slightly; landing gear drawn lower",
-    "661": "aircraft body shading differs; wing-edge outlines",
-    "738": "aircraft body shading differs in places",
-    "826": "aircraft body shading differs in places",
-    "903": "aircraft body shading differs in places"
-  },
+  "other": {},
   "missing": 0,
   "unknown": [],
-  "disputed": 1,
+  "disputed": 5,
   "routed": 0,
   "pairing": "render_tick"
 }
