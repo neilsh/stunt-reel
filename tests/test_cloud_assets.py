@@ -271,6 +271,18 @@ def test_pack_captures_records_each_reference_digest(tmp_path: Path) -> None:
     assert a.references == {"ctry": digest}
 
 
+def test_pack_captures_leaves_out_a_capture_that_is_not_a_reference(tmp_path: Path) -> None:
+    data_root = _data_root(tmp_path)
+    _write(data_root / "captures", {"vault-x/frames/frames/0001.png": b"stray"})
+    repo = _repo(tmp_path, _frames_digest(data_root))
+    a = pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
+    assert a.key is not None
+    data = (tmp_path / "out" / PurePosixPath(a.key).name).read_bytes()
+    with tarfile.open(fileobj=io.BytesIO(compression.zstd.decompress(data))) as tar:
+        names = tar.getnames()
+    assert names == ["vault-ctry/frames/frames/0001.png", "vault-ctry/frames/meta.json"]
+
+
 def test_pack_captures_refuses_a_capture_that_differs_from_its_reference(tmp_path: Path) -> None:
     data_root = _data_root(tmp_path)
     repo = _repo(tmp_path, "0" * 64)

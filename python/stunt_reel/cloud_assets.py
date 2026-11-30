@@ -317,13 +317,23 @@ def _reference_digests(data_root: Path, repo: Path) -> dict[str, str]:
     return found
 
 
+def _reference_members(members: Sequence[str], repo: Path) -> list[str]:
+    """*members* under the folder of a ``references.toml`` film only, so a stray capture is left out."""
+    slugs = {
+        references.read_reference(repo, film).slug.lower()
+        for film in references.reference_films(repo)
+    }
+    return [member for member in members if member.split("/", 1)[0].lower() in slugs]
+
+
 def pack(
     manifest: Manifest, name: str, data_root: Path, out_dir: Path, *, repo: Path = REPO_ROOT
 ) -> Archive:
     """Packs archive *name* from *data_root* into *out_dir*; the archive with its new pin.
 
     The file is named after the key's last part. For ``captures``, every reference capture
-    must hash to its ``references.toml`` row, and the pin records those digests.
+    must hash to its ``references.toml`` row, the pin records those digests, and only the
+    reference films' folders are packed.
 
     Raises:
         CloudAssetsError: no such archive, its folder is missing, an include matches nothing,
@@ -334,7 +344,10 @@ def pack(
     if not base.is_dir():
         raise CloudAssetsError(f"{name}: its folder {base} does not exist")
     pinned = _reference_digests(data_root, repo) if name == CAPTURES else {}
-    data = compression.zstd.compress(tar_bytes(base, select_files(base, archive)), level=ZSTD_LEVEL)
+    members = select_files(base, archive)
+    if name == CAPTURES:
+        members = _reference_members(members, repo)
+    data = compression.zstd.compress(tar_bytes(base, members), level=ZSTD_LEVEL)
     digest = hashlib.sha256(data).hexdigest()
     key = f"{manifest.version}/{name}-{digest[:16]}.tar.zst"
     out_dir.mkdir(parents=True, exist_ok=True)
