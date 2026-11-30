@@ -24,7 +24,7 @@ const LINE_FLAGS: u8 = VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LI
 
 /// Whether a triangle with the corner `vertex` is outlined: a filled polygon's, not a line's
 /// and not an `OP_PERFDISK` disc's, whose rows and spans `0xD11D` sets exactly and the vertex
-/// shader reproduces (`snap_disc`; `sod-vm-generators.md` § 8.8).
+/// shader reproduces (`snap_disc`; `sod-vm-perfdisk.md` § 8.8.1).
 pub(crate) fn outlines(vertex: &SodVertex) -> bool {
     vertex.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC) == 0
 }
