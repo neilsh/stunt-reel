@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass, field
 lazy from pathlib import Path
 
-import gate
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 
 # -----------------------------------------------------------------------------
 # Catalog Specification Constants
@@ -182,8 +182,8 @@ def _changed_work_notes(repo_root: Path) -> list[str]:
     A tree git cannot read, such as a synthetic fixture, contributes none.
     """
     try:
-        changed = gate.changed_paths(repo_root, gate.default_base(repo_root))
-    except OSError, subprocess.CalledProcessError, gate.ChangedPathsError:
+        changed = changed_paths(repo_root, default_base(repo_root))
+    except OSError, subprocess.CalledProcessError, ChangedPathsError:
         return []
     folders = {
         "/".join(path.split("/")[:3])

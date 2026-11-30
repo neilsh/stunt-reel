@@ -4,7 +4,7 @@ from __future__ import annotations
 
 lazy from pathlib import Path
 
-from formats_docs.catalog import ALLOWED_TEXT_SUFFIXES, VerificationResult
+from stunt_reel.formats_docs.catalog import ALLOWED_TEXT_SUFFIXES, VerificationResult
 
 
 def verify_asset_isolation(repo_root: Path) -> VerificationResult:

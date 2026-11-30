@@ -21,9 +21,9 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import verify_formats_docs  # noqa: E402
-from formats_docs import catalog, fixtures, runner  # noqa: E402
 
 from git_helpers import run_git  # noqa: E402
+from stunt_reel.formats_docs import catalog, fixtures, runner  # noqa: E402
 
 pytestmark = pytest.mark.docs
 

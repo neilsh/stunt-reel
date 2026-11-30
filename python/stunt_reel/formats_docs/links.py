@@ -4,7 +4,7 @@ from __future__ import annotations
 
 lazy from pathlib import Path
 
-from formats_docs.catalog import VerificationResult, link_scan_files
+from stunt_reel.formats_docs.catalog import VerificationResult, link_scan_files
 from stunt_reel.markdown_links import (
     ResolvedTarget,
     anchor_matches,

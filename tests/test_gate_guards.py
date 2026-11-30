@@ -7,6 +7,7 @@ the gate until the whole task was stopped by hand.
 
 from __future__ import annotations
 
+import ast
 import os
 import shutil
 import subprocess
@@ -28,6 +29,26 @@ import gate  # noqa: E402
 
 # The process-tree kill differs by platform, so the Windows job runs this module too.
 pytestmark = pytest.mark.windows
+
+
+#: The modules ``gate.py scope`` loads: CI's ``scope`` job runs them on the runner's stock Python,
+#: older than 3.15, before any handoff to the pinned one (ADR 0047).
+_SCOPE_MODULES = (
+    SCRIPTS_DIR / "gate.py",
+    SCRIPTS_DIR / "python_pin.py",
+    ROOT / "python" / "stunt_reel" / "changed_paths.py",
+)
+
+
+@pytest.mark.parametrize("path", _SCOPE_MODULES, ids=lambda p: p.name)
+def test_scope_modules_use_no_lazy_import(path: Path) -> None:
+    """A ``lazy`` import (Python 3.15) in a module ``scope`` loads fails CI's ``scope`` job."""
+    lazy = [
+        node.lineno
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and node.is_lazy
+    ]
+    assert lazy == [], f"{path.name}: lazy import on line(s) {lazy}"
 
 
 def test_importing_the_gate_does_not_run_the_guard(tmp_path: Path) -> None:
@@ -56,8 +77,8 @@ def test_main_runs_scope_without_the_guard(
 ) -> None:
     """``scope`` prints its two flags on CI's stock interpreter, so main skips the guard."""
     monkeypatch.setattr(gate, "_guard", lambda *_argv: pytest.fail("the guard ran for scope"))
-    monkeypatch.setattr(gate, "default_base", lambda _cwd: "main")
-    monkeypatch.setattr(gate, "changed_paths", lambda _cwd, _base: [])
+    monkeypatch.setattr(gate._changed(), "default_base", lambda _cwd: "main")
+    monkeypatch.setattr(gate._changed(), "changed_paths", lambda _cwd, _base: [])
     monkeypatch.setattr(gate, "msrv_differs", lambda: False)
 
     assert gate.main(["scope"]) == 0

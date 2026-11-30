@@ -5,7 +5,12 @@ from __future__ import annotations
 import re
 lazy from pathlib import Path
 
-from formats_docs.catalog import INDEX_DOC, KEY_COMMUNITY_AUTHORS, REQUIRED_DOCS, VerificationResult
+from stunt_reel.formats_docs.catalog import (
+    INDEX_DOC,
+    KEY_COMMUNITY_AUTHORS,
+    REQUIRED_DOCS,
+    VerificationResult,
+)
 
 
 def verify_provenance_and_attribution(repo_root: Path) -> VerificationResult:
