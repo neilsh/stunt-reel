@@ -740,9 +740,13 @@ fn crop(page: &RenderedPage, [x, y, width, height]: [u32; 4]) -> (Vec<u8>, Vec<u
     for row in y..y + height {
         let start = usize::try_from(row * page.width() + x).unwrap();
         let end = start + usize::try_from(width).unwrap();
-        indices.extend_from_slice(&page.indices()[start..end]);
-        layers.extend_from_slice(&page.layers()[start..end]);
-        rgba.extend_from_slice(&page.rgba()[start * 4..end * 4]);
+        indices.extend_from_slice(page.indices().get(start..end).expect("row in the page"));
+        layers.extend_from_slice(page.layers().get(start..end).expect("row in the page"));
+        rgba.extend_from_slice(
+            page.rgba()
+                .get(start * 4..end * 4)
+                .expect("row in the page"),
+        );
     }
     (indices, layers, rgba)
 }
