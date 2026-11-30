@@ -20,7 +20,7 @@ import parity_frame  # noqa: E402
 import parity_probe  # noqa: E402
 
 from render_helpers import TINY, reference_tree, rewrite_store, write_store  # noqa: E402
-from stunt_reel import dataroot, parity_pipeline  # noqa: E402
+from stunt_reel import dataroot, parity_layout, parity_pipeline, references  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
 from stunt_reel.parity_artifacts import (  # noqa: E402
     CapturedFrame,
@@ -276,3 +276,56 @@ def test_frame_pictures_stay_in_the_checkout_when_the_data_root_is_elsewhere(
     variants = parity_frame.variant_stores(tmp_path / "stores", None)
     parity_frame._draw(job, args, [10], None, variants)
     assert cleared == [dataroot.REPO_ROOT / parity_frame.FRAME_DIR / "ctry"]
+
+
+def _reference_row(root: Path, name: str) -> None:
+    """Write a minimal ``references.toml`` row at *root* that pins *name*'s capture."""
+    path = root / parity_layout.REFERENCES_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pin = "0" * 64
+    path.write_text(f'[{name}]\nfilm = "vault-{name}"\nsha256 = "{pin}"\n', encoding="utf-8")
+
+
+def _parsed_film(script: str, film: str) -> str:
+    """The film *script* parses from ``--film`` *film*; argparse exits when it is not a choice."""
+    if script == "parity_frame":
+        return str(parity_frame.parse_args(["--film", film, "--ticks", "0"]).film)
+    return str(
+        parity_probe.build_parser()
+        .parse_args(["index", "--film", film, "--ticks", "0", "--index", "236"])
+        .film
+    )
+
+
+@pytest.mark.parametrize("script", ["parity_frame", "parity_probe"])
+def test_the_film_choices_come_from_the_data_roots_references(
+    script: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A film the data root's copy lists is a choice though the checkout's copy lacks it (#1283)."""
+    checkout, data = tmp_path / "checkout", tmp_path / "data"
+    _reference_row(checkout, "checkout-only")
+    _reference_row(data, "data-only")
+    monkeypatch.setattr(references, "REPO_ROOT", checkout)
+    monkeypatch.setenv(dataroot.DATA_ENV, str(data))
+    dataroot.data_root.cache_clear()
+
+    assert _parsed_film(script, "data-only") == "data-only"
+    with pytest.raises(SystemExit):
+        _parsed_film(script, "checkout-only")
+
+
+@pytest.mark.parametrize("script", ["parity_frame", "parity_probe"])
+def test_without_a_data_root_copy_the_film_choices_are_the_checkouts(
+    script: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No copy under the data root leaves the checkout's ``references.toml`` deciding (#1283)."""
+    checkout, data = tmp_path / "checkout", tmp_path / "data"
+    _reference_row(checkout, "checkout-only")
+    data.mkdir()
+    monkeypatch.setattr(references, "REPO_ROOT", checkout)
+    monkeypatch.setenv(dataroot.DATA_ENV, str(data))
+    dataroot.data_root.cache_clear()
+
+    assert _parsed_film(script, "checkout-only") == "checkout-only"
+    with pytest.raises(SystemExit):
+        _parsed_film(script, "data-only")
