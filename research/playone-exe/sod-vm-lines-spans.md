@@ -61,7 +61,7 @@ The renderer follows it in part.
 `stunt-render` draws every edge that exactly one filled triangle of a mesh node uses as a one-pixel screen line (section 8.10), in its end vertices' colours, after the node's triangles, or in a decal node after each fan's triangles ([`outline.rs`](../../crates/stunt-render/src/outline.rs)), so a polygon also covers the pixels its outline crosses.
 It does this as line quads for the shapes drawn per frame (actors and view-facing props such as these pines), and as a line list for the world mesh's props (below).
 With it the pine's sliver draws 23 pixels and the crop's tree colours 1,188.
-The outline lines are wound both ways, like every line here; a line-quad corner culls with the back-facing triangle it bounds unless the polygon is two-sided or the draw is a shadow, so a per-frame one-sided back face draws no outline, while the world's line list keeps its edges.
+The outline lines are wound both ways, like every line here; a line-quad corner culls with the back-facing triangle it bounds unless the polygon is two-sided, the draw is a shadow or the triangle covers under a pixel ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)), so a per-frame one-sided back face of a pixel or more draws no outline, while the world's line list keeps its edges.
 `PLAYONE` has no outline apart from the spans, so a back-facing polygon's ends go with its fill, except on the rows section 8.12 names.
 
 **The world mesh.**
@@ -115,7 +115,7 @@ What this does is `[Hypothesis]`: a static reading of the instructions above, no
   It is a clip test, not a facing test.
 
 The renderer culls whole triangles by their clip-space winding (`FrontFace::Cw`, [`attribution.md` § 6](../parity/attribution.md#6-back-faces)), the same side.
-It culls a per-frame back face's outline with its triangles (section 8.11) and draws none of its rows.
+It culls a per-frame back face's outline with its triangles when the triangle covers a pixel or more (section 8.11) and draws none of its rows.
 _Source: [the polygon span builder read for a facing test](../../work/2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)._
 
 ### 8.13 The Clip Volume Has No Near Plane

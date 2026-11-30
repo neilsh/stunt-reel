@@ -22,9 +22,9 @@ Only relative link paths changed.
 
 From [clipper corner insertion and integer span model](../1278_nonplanar-quads/journal.md#2026-11-28-clipper-corner-insertion-and-integer-span-model).
 
-**Lives in** the note § 8.12, *Clipping*, and [`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md) `0x812A`–`0x812C`.
+**Lives in** the note § 8.12, *Clipping*, § 8.13, *The outcode*, and [`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md) `0x812A`–`0x812C`.
 
-## 2026-11-28: the non-planar polygon entries as Ruled out and section 10 held them
+## 2026-11-29: the non-planar polygon entries as Ruled out and section 10 held them
 
 * **Non-planar 4+ vertex polygon triangulation (`DBG_NONPLANAR_QUAD=1,2`)** (section 8.12, #1278): on canonical lavapipe, fanning the `195` non-planar stock shapes from vertex `1` raises `location:7097` by +0.0298 but misses adoption (the target has 2 scored frames of the 3 the bar needs), with `intro:1387` and `intro:2619` the guard-frame cost (a streak seen on `llvmpipe` only, absent on RTX 4070, its mechanism `[Hypothesis]`), and dropping those polygons lowers the film mean to `0.9243` ([round 1 sweep](../1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
 
