@@ -65,7 +65,7 @@ impl SodStop {
             SodStopReason::MalformedBranch => SodError::MalformedOpcode {
                 opcode: self.opcode,
                 offset: self.offset,
-                reason: "branch target outside the stream".to_string(),
+                reason: "branch target outside the stream or work budget spent".to_string(),
             },
             SodStopReason::MalformedPolygon => SodError::MalformedPolygon {
                 reason: format!(
