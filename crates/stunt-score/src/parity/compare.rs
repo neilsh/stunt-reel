@@ -22,7 +22,7 @@ use crate::render_store::RenderStore;
 
 /// Compares the fresh `report` with the previous report at `previous_path`: prints the
 /// summary, writes `compare.json`, and renders before/after sheets when the previous
-/// render directory was given.
+/// render directory was given. `test_store` is the fresh render's store, already open.
 #[expect(
     clippy::print_stdout,
     reason = "`run_compare` reports to the terminal of `stuntreel parity --compare`"
@@ -32,15 +32,21 @@ pub(super) fn run_compare(
     previous_path: &Path,
     report: &Report,
     frames: &ReportFrames<'_>,
+    test_store: &mut RenderStore,
 ) -> Result<(), ParityError> {
     let previous = parity_artifacts::read_report(previous_path)?;
     let comparison = compare_reports(&previous, report).map_err(|e| {
         ParityError::Input(format!("compare with {}: {e}", previous_path.display()))
     })?;
 
-    let verdict = match args.compare_test.as_deref() {
-        Some(previous_render) => judge(args, previous_render, report, frames)?,
-        None => None,
+    // Each render directory is opened once here and shared by the verdict and the sheets.
+    let mut previous_render = args
+        .compare_test
+        .as_deref()
+        .map(|dir| (dir, RenderStore::open(dir)));
+    let verdict = match &mut previous_render {
+        Some((_, Ok(before_store))) => Some(judge(args, before_store, test_store, report, frames)?),
+        _ => None,
     };
 
     let document = comparison.document(verdict.as_ref());
@@ -63,18 +69,17 @@ pub(super) fn run_compare(
         (None, None) => {}
     }
 
-    let Some(previous_render) = &args.compare_test else {
+    let Some((previous_render, before_store)) = previous_render else {
         println!("[compare] no --compare-test <dir>: before/after contact sheets skipped");
         return Ok(());
     };
-    let mut before_store = match RenderStore::open(previous_render) {
+    let mut before_store = match before_store {
         Ok(store) => store,
         Err(error) => {
             println!("[compare] {error}: before/after contact sheets skipped");
             return Ok(());
         }
     };
-    let mut after_store = RenderStore::open(&args.test)?;
     let rows: BTreeMap<u64, _> = report
         .per_frame
         .iter()
@@ -117,7 +122,7 @@ pub(super) fn run_compare(
         let captured = load_captured(&args.reference, captured_frame)?;
         let reference = reference_luminance(&captured.indices, &captured.palette);
         let before_frame = load_render_frame(&mut before_store, tick)?;
-        let after_frame = load_render_frame(&mut after_store, tick)?;
+        let after_frame = load_render_frame(test_store, tick)?;
         let rescale = |luminance: &[f32]| {
             rescale_mode13h_frame(
                 luminance,
@@ -168,19 +173,15 @@ fn skipped_note(previous_render: &Path) -> String {
     )
 }
 
-/// Judges every fresh frame against the previous render of the same tick; `None` when the
-/// previous render is not a readable store (one made before it, for instance), which the
-/// verdict cannot do without.
+/// Judges every fresh frame against the previous render of the same tick, from the two stores
+/// already open.
 fn judge(
     args: &Options,
-    previous_render: &Path,
+    before_store: &mut RenderStore,
+    after_store: &mut RenderStore,
     report: &Report,
     frames: &ReportFrames<'_>,
-) -> Result<Option<Verdict>, ParityError> {
-    let Ok(mut before_store) = RenderStore::open(previous_render) else {
-        return Ok(None);
-    };
-    let mut after_store = RenderStore::open(&args.test)?;
+) -> Result<Verdict, ParityError> {
     let mut judged = Vec::with_capacity(report.per_frame.len());
     for entry in &report.per_frame {
         let captured_frame = frames.frame(entry)?;
@@ -190,8 +191,8 @@ fn judge(
             continue;
         }
         let captured = load_captured(&args.reference, captured_frame)?;
-        let before: RenderFrame = load_render_frame(&mut before_store, tick)?;
-        let after: RenderFrame = load_render_frame(&mut after_store, tick)?;
+        let before: RenderFrame = load_render_frame(before_store, tick)?;
+        let after: RenderFrame = load_render_frame(after_store, tick)?;
         judged.push(frame_verdict(
             entry.film_tick,
             &captured,
@@ -201,10 +202,10 @@ fn judge(
             args.build_floor,
         ));
     }
-    Ok(Some(Verdict {
+    Ok(Verdict {
         frames: judged,
         has_sigma: args.noise_sigma.is_some(),
-    }))
+    })
 }
 
 #[cfg(test)]
@@ -216,6 +217,7 @@ mod tests {
         Picture, TempDir, run_parity, write_reference, write_render, write_render_store,
         write_version_1_render,
     };
+    use crate::render_store::OPENED;
     use serde_json::Value;
 
     #[test]
@@ -348,6 +350,38 @@ mod tests {
                 previous.display()
             )
         );
+    }
+
+    /// A compare with sheets opens each render store once: the fresh one serves the report
+    /// and the sheets, the previous one the verdict and the sheets.
+    #[test]
+    fn a_compare_opens_each_render_store_once() {
+        let tmp = TempDir::new("compare_opens");
+        write_reference(&tmp.join("ref"), &[7, 12], true);
+        let previous = tmp.join("prev");
+        let current = tmp.join("cur");
+        write_render(&previous, &[7, 12]);
+        write_render_store(
+            &current,
+            &[(7, 0x8000, Picture::Grey), (12, 0x8000, Picture::Matching)],
+        );
+        run_parity(&tmp.join("ref"), &previous, &tmp.join("base")).expect("baseline");
+
+        OPENED.with_borrow_mut(Vec::clear);
+        run(&Options {
+            compare: Some(tmp.join("base").join("report.json")),
+            compare_test: Some(previous.clone()),
+            ..Options::new(tmp.join("ref"), current.clone(), tmp.join("out"))
+        })
+        .expect("compare with sheets");
+        assert!(
+            tmp.join("out")
+                .join("compare_improved_tick_00012.png")
+                .is_file()
+        );
+        let opened = OPENED.with_borrow(Clone::clone);
+        assert_eq!(opened.iter().filter(|dir| **dir == previous).count(), 1);
+        assert_eq!(opened.iter().filter(|dir| **dir == current).count(), 1);
     }
 
     #[test]

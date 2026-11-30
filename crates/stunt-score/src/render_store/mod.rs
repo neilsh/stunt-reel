@@ -330,7 +330,7 @@ impl StoreWriter {
         // The digest is of the bytes on disk, which is what a reader checks.
         let shape_path = self.dir.join(SHAPE_FILE);
         let shape = PlaneListing {
-            sha256: crate::sha256(&fs::read(&shape_path).map_err(io(&shape_path))?),
+            sha256: crate::sha256_file(&shape_path).map_err(io(&shape_path))?,
             chunks: self.shape_spans,
         };
         Ok(Some(StoreTable {
@@ -481,6 +481,12 @@ struct DecodedChunk {
     shapes: Option<Vec<u8>>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The directories [`RenderStore::open`] has read on this thread, for the open-count test.
+    pub(crate) static OPENED: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// Reads a render directory's store, keeping the last decoded chunk.
 pub(crate) struct RenderStore {
     dir: PathBuf,
@@ -495,6 +501,8 @@ impl RenderStore {
     /// Opens `dir`: reads and validates `render.json`, checks the plane files against its chunk
     /// table and each listed optional plane against its listing, and reads the palettes.
     pub(crate) fn open(dir: &Path) -> Result<Self, StoreError> {
+        #[cfg(test)]
+        OPENED.with_borrow_mut(|opened| opened.push(dir.to_path_buf()));
         let record =
             parity_artifacts::read_render_record(dir).map_err(|source| StoreError::Document {
                 dir: dir.to_path_buf(),
@@ -709,8 +717,8 @@ fn check_plane(dir: &Path, name: &str, listing: &PlaneListing) -> Result<(), Sto
             ),
         )
     };
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
+    let size = match fs::metadata(&path) {
+        Ok(metadata) => metadata.len(),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Err(refuse(
                 "render.json lists the plane but the file is missing".to_string(),
@@ -721,13 +729,12 @@ fn check_plane(dir: &Path, name: &str, listing: &PlaneListing) -> Result<(), Sto
     let end = listing
         .end()
         .ok_or_else(|| refuse("its spans overflow a u64".to_string()))?;
-    if bytes.len() as u64 != end {
+    if size != end {
         return Err(refuse(format!(
-            "it holds {} bytes but render.json's spans for it end at {end}",
-            bytes.len()
+            "it holds {size} bytes but render.json's spans for it end at {end}"
         )));
     }
-    let digest = crate::sha256(&bytes);
+    let digest = crate::sha256_file(&path).map_err(io(&path))?;
     if digest != listing.sha256 {
         return Err(refuse(format!(
             "its SHA-256 is {digest} but render.json lists {}",

@@ -187,7 +187,7 @@ pub(crate) fn merge(dir: &Path, parts: &[PathBuf]) -> Result<Option<MergedStore>
         u32::try_from(palettes.len()).map_err(|_| corrupt(&path, "more than u32::MAX palettes"))?;
     let shape_path = dir.join(SHAPE_FILE);
     let shape = PlaneListing {
-        sha256: crate::sha256(&fs::read(&shape_path).map_err(io(&shape_path))?),
+        sha256: crate::sha256_file(&shape_path).map_err(io(&shape_path))?,
         chunks: shape_spans,
     };
     Ok(Some(MergedStore {

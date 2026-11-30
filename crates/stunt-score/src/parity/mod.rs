@@ -536,7 +536,13 @@ pub fn run(args: &Options) -> Result<(), ParityError> {
     print_summary(&report, args.min_fade_level);
 
     if let Some(previous_path) = &args.compare {
-        run_compare(args, previous_path, &report, &ReportFrames::new(frames))?;
+        run_compare(
+            args,
+            previous_path,
+            &report,
+            &ReportFrames::new(frames),
+            &mut store,
+        )?;
     }
     Ok(())
 }
