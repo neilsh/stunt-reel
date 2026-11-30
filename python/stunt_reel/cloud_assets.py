@@ -27,7 +27,7 @@ from stunt_reel import parity_layout, references
 from stunt_reel.dataroot import REPO_ROOT
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Collection, Mapping, Sequence
 
     from stunt_reel.link import Runner
 
@@ -232,14 +232,21 @@ def _matches(path: str, patterns: Sequence[str]) -> list[bool]:
     return [posix.full_match(pattern, case_sensitive=False) for pattern in patterns]
 
 
-def select_files(base: Path, archive: Archive) -> list[str]:
+def select_files(
+    base: Path, archive: Archive, *, folders: Collection[str] | None = None
+) -> list[str]:
     """The files under *base* that *archive* holds: sorted POSIX paths relative to *base*.
 
+    *folders*, when given, keeps only paths whose top folder it names (lowercase), before the
+    includes are checked.
+
     Raises:
-        CloudAssetsError: an include glob matches no file, which means the tree is not the
-            one the manifest describes.
+        CloudAssetsError: an include glob matches no kept file, which means the tree is not
+            the one the manifest describes.
     """
     found = sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
+    if folders is not None:
+        found = [path for path in found if path.split("/", 1)[0].lower() in folders]
     used = [False] * len(archive.include)
     chosen = []
     for path in found:
@@ -317,13 +324,12 @@ def _reference_digests(data_root: Path, repo: Path) -> dict[str, str]:
     return found
 
 
-def _reference_members(members: Sequence[str], repo: Path) -> list[str]:
-    """*members* under the folder of a ``references.toml`` film only, so a stray capture is left out."""
-    slugs = {
+def _reference_folders(repo: Path) -> set[str]:
+    """The lowercase capture folder of every ``references.toml`` film."""
+    return {
         references.read_reference(repo, film).slug.lower()
         for film in references.reference_films(repo)
     }
-    return [member for member in members if member.split("/", 1)[0].lower() in slugs]
 
 
 def pack(
@@ -344,9 +350,8 @@ def pack(
     if not base.is_dir():
         raise CloudAssetsError(f"{name}: its folder {base} does not exist")
     pinned = _reference_digests(data_root, repo) if name == CAPTURES else {}
-    members = select_files(base, archive)
-    if name == CAPTURES:
-        members = _reference_members(members, repo)
+    folders = _reference_folders(repo) if name == CAPTURES else None
+    members = select_files(base, archive, folders=folders)
     data = compression.zstd.compress(tar_bytes(base, members), level=ZSTD_LEVEL)
     digest = hashlib.sha256(data).hexdigest()
     key = f"{manifest.version}/{name}-{digest[:16]}.tar.zst"
