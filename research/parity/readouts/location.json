@@ -15,12 +15,12 @@
     6161
   ],
   "categories_digest": "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d",
-  "render_digest": "333641c6816199d3093b26494df9ee12b291e99439daca78c597537de079c1a4",
+  "render_digest": "b1748df6eda2916715d2fc2465d73c7fb13ae1de9c43a3d947af6c7bc576e8bf",
   "categories": [
     {
       "category": "aircraft-parts-missing",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
@@ -38,7 +38,7 @@
     {
       "category": "aircraft-misplaced",
       "ticks_2plus": [],
-      "mean": 0.16666666666666666,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
@@ -50,13 +50,13 @@
     {
       "category": "sea-band-wrong",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
       "category": "scenery-missing",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -67,16 +67,17 @@
     },
     {
       "category": "ground-shade-edges",
-      "ticks_2plus": [],
-      "mean": 0.16666666666666666,
+      "ticks_2plus": [
+        1772,
+        3422
+      ],
+      "mean": 0.5,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
-      "ticks_2plus": [
-        3422
-      ],
-      "mean": 1.0,
+      "ticks_2plus": [],
+      "mean": 0.9166666666666666,
       "ungraded": 0
     },
     {
@@ -87,16 +88,14 @@
     },
     {
       "category": "shadow-shape-wrong",
-      "ticks_2plus": [
-        683
-      ],
-      "mean": 0.16666666666666666,
+      "ticks_2plus": [],
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
       "category": "actors-missing",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.16666666666666666,
       "ungraded": 0
     },
     {
@@ -137,22 +136,20 @@
     },
     {
       "category": "object-misaligned",
-      "ticks_2plus": [
-        1772
-      ],
-      "mean": 0.5833333333333334,
+      "ticks_2plus": [],
+      "mean": 0.3333333333333333,
       "ungraded": 0
     }
   ],
   "other": {
-    "134": "fuselage shading differs from capture, not placement",
-    "1772": "tree blobs differ in shape and position",
-    "2322": "stray black figure drawn in render where capture has none",
-    "3422": "tree blob edges differ"
+    "134": "fuselage shading differs slightly; shape and parts intact",
+    "1233": "helicopter body shading dithered differently",
+    "1772": "tree blob shapes differ",
+    "2322": "stray black speck on land in render, shadow at bottom of river"
   },
   "missing": 0,
   "unknown": [],
-  "disputed": 2,
-  "routed": 1,
+  "disputed": 6,
+  "routed": 0,
   "pairing": "render_tick"
 }
