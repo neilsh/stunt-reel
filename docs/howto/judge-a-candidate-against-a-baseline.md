@@ -1,6 +1,6 @@
 # Judge a candidate against a baseline
 
-The sweep and `mise run judge` apply the adoption rule to a candidate render and print a verdict.
+With `--track`, the sweep and `mise run judge` apply the adoption rule to a candidate render and print a verdict.
 The loop that produces a candidate is [`score-a-render-change.md`](score-a-render-change.md); what each step measures is [`research/parity/method.md`](../../research/parity/method.md) § 1.
 
 The adoption rule ([`loop-rules.md`](../../.agents/skills/improving-render-parity/loop-rules.md#adoption-rule)) is applied by the sweep, from each variant's per-frame scores held in memory once every variant has finished; the join and the rule live in [`parity_judge.py`](../../python/stunt_reel/parity_judge.py).

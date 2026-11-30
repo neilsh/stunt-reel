@@ -105,4 +105,4 @@ Commit `crates/`, run `mise run parity` without `--no-build`, `--reuse` or `--re
 
 ## 8. Judge a candidate against a baseline
 
-The sweep applies the adoption rule and `mise run judge` rechecks a verdict or compares two report trees: [Judge a candidate against a baseline](judge-a-candidate-against-a-baseline.md) holds the flags, the table, the winner line, the pictures and figures files.
+With `--track`, the sweep applies the adoption rule and `mise run judge` rechecks a verdict or compares two report trees: [Judge a candidate against a baseline](judge-a-candidate-against-a-baseline.md) holds the flags, the table, the winner line, the pictures and figures files.
