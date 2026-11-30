@@ -115,13 +115,9 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     // pixel, as the spans draw a polygon on one row (0xCAB4): `along` is rounding noise there.
     let gap = other.xy / other.w - clip.xy / clip.w;
     let one_pixel = clip.w > 0.0 && other.w > 0.0 && all(abs(gap) < camera.line_half_ndc);
-    // A segment within a quarter pixel of 45 degrees is x-major, as 0x7511 takes |dx| >= |dy|
-    // (research/playone-exe/sod-vm-lines-spans.md section 8.10): between two placed ends the
-    // two are equal up to rounding, and both ends must orient the quad the same way.
-    // `along` is in half pixels times `clip.w * other.w`.
     if (one_pixel) {
         offset = vec2<f32>(end, side);
-    } else if (abs(along.x) - abs(along.y) >= -0.5 * abs(clip.w * other.w)) {
+    } else if (abs(along.x) >= abs(along.y)) {
         offset = vec2<f32>(end * select(1.0, -1.0, along.x < 0.0), side);
     } else {
         offset = vec2<f32>(side, end * select(1.0, -1.0, along.y < 0.0));
@@ -213,13 +209,6 @@ struct PlaneOutput {
 // treated as having missed the plane (the ray through its pixel runs almost along it).
 const PLANE_SLIDE_MAX: f32 = 1.0e6;
 
-// How far up and left of its pixel's centre `playone_vertex` and `snap_edges` put a vertex, in
-// pixels. On the centre, an edge between two placed vertices runs through pixel centres, and
-// each rasteriser breaks that tie its own way; off it, the edge passes each centre on one side
-// by much more than rounding, so the GPU and lavapipe cover the same pixels
-// (research/parity/lavapipe-pixel-centres.md section 4).
-const VERTEX_BIAS: f32 = 4.0 / 256.0;
-
 // The direction of the ray through the view point at NDC `ndc`: where the planes `x = ndc.x * w`
 // and `y = ndc.y * w` of the projection meet, turned to the side where `w` is positive.
 fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
@@ -235,9 +224,9 @@ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
 
 // Moves a projected vertex at `clip` (eye-relative position `eye`) to the pixel PLAYONE's
 // register projectors put it on: its offset from the projection centre truncated toward the
-// centre (`idiv`, 0x9CF1 and 0x9D3A), drawn at that pixel's centre less `VERTEX_BIAS`, as the
-// inclusive span filler fills the vertex's own pixel (research/playone-exe/sod-vm-lines-spans.md
-// section 8.14). The vertex slides along the ray through that pixel to the plane through it with
+// centre (`idiv`, 0x9CF1 and 0x9D3A), drawn at that pixel's centre, as the inclusive span
+// filler fills the vertex's own pixel (research/playone-exe/sod-vm-lines-spans.md section
+// 8.14). The vertex slides along the ray through that pixel to the plane through it with
 // eye-relative normal `normal` (`slide_normal`), so facets in one plane (a decal and its base,
 // the ground and the ocean) stay coplanar and their depth ties hold. A vertex behind the eye,
 // or whose ray does not meet that plane in front of it, keeps its own projection, as does
@@ -251,7 +240,7 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     let to_pixels = vec2<f32>(half.x, -half.y);
     let middle = half;
     let offset = clip.xy / clip.w * to_pixels;
-    let pixel = floor(middle) + trunc(offset) + 0.5 - VERTEX_BIAS;
+    let pixel = floor(middle) + trunc(offset) + 0.5;
     let ndc = (pixel - middle) / to_pixels;
     let on_ray = pixel_ray(ndc);
     let t = dot(normal, eye.xyz) / dot(normal, on_ray);
@@ -344,11 +333,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         let other = playone_vertex(camera.rotation_proj * other_eye, other_eye, plane);
         // An outline corner culls with the triangle its edge bounds, which winds from the
         // edge's first endpoint to its second and on to the apex; a two-sided polygon's and a
-        // shadow's stay. The apex keeps its own projection: placed on its pixel too, it can turn
-        // a polygon facing away into a sliver within a pixel of the edge, whose outline then
-        // draws (research/parity/lavapipe-pixel-centres.md section 3).
+        // shadow's stay.
         let apex_eye = model.model_matrix * vec4<f32>(in.apex.xyz, 1.0);
-        let apex = camera.rotation_proj * apex_eye;
+        let apex = playone_vertex(camera.rotation_proj * apex_eye, apex_eye, plane);
         let at_end = (in.attr.y & FLAG_LINE_END) != 0u;
         let first = select(out.clip_position, other, at_end);
         let second = select(other, out.clip_position, at_end);
@@ -513,7 +500,7 @@ fn snap_edges(clip: vec4<f32>, eye_y: f32) -> vec4<f32> {
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let offset = clip.xy / clip.w * to_pixels;
-    let pixel = floor(half) + trunc(offset) + 0.5 - VERTEX_BIAS;
+    let pixel = floor(half) + trunc(offset) + 0.5;
     let ndc = (pixel - half) / to_pixels;
     let t = eye_y / pixel_ray(ndc).y;
     if (!(t > 0.0) || t > PLANE_SLIDE_MAX) {
