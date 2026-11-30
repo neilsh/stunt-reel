@@ -12,7 +12,7 @@ accepted 2026-11-18. The admitting record that
 [#696](https://github.com/neilsh/stunt-reel/issues/696) makes a tracked sweep write the figures
 behind its verdict into its work folder as TOML, `<work folder>/sweeps/<topic>.toml`, which
 `mise run judge -- --recheck` reads back and judges again
-([`score-a-render-change.md`](../howto/score-a-render-change.md) § 8). The recheck must compute on
+([`judge-a-candidate-against-a-baseline.md`](../howto/judge-a-candidate-against-a-baseline.md)). The recheck must compute on
 the very floats the sweep did, so the file must read back unchanged. The standard library reads
 TOML (`tomllib`) and has no writer. The first draft of #696 wrote the TOML by hand: string escapes,
 key quoting, the nesting of `[[variant]]` and its film tables, float formatting, and `nan` standing
