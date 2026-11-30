@@ -63,7 +63,7 @@ The older `type:tooling` label is retired in favor of `area:tooling` and `area:a
 | Label | Meaning |
 | --- | --- |
 | `type:research` | Done when a `research/` note answers the question; no code fix required; the closing comment links the note |
-| `type:fidelity` | Visual parity change following [`improving-render-parity`](../../.agents/skills/improving-render-parity/SKILL.md); avoid running or merging two repinning PRs concurrently |
+| `type:fidelity` | Visual parity change following [`improving-render-parity`](../../.agents/skills/improving-render-parity/SKILL.md); avoid running or merging two repinning PRs concurrently; a change only to the diagnostic look is not one, since it has no parity score |
 | `type:perf` | Performance change requiring A/B timing (`mise run ab`, which refuses concurrent `stuntreel`/`cargo` runs) and output equivalence; a CPU-side instruction-count change may gate on `mise run icount` while iterating, and a cloud session's CPU-side perf change runs the standard three-span `mise run icount-suite`, with `ab` kept for final confirmation and for memory, cache and parallelism changes and the GPU ([how-to](../howto/count-a-renders-instructions.md)) |
 | `type:tracking` | A parent with no work of its own: done when every sub-issue is closed |
 
@@ -119,7 +119,7 @@ Both prefixes are set only once a plan or an Agent Brief exists, so they stay un
 Whoever writes the plan sets them:
 
 - The planner names and applies them with its `## Tentative plan`, on both routes.
-- Whoever writes a triage Agent Brief and moves the issue to `status:ready-for-agent` sets them.
+- Whoever writes a triage Agent Brief and moves the issue to `status:ready-for-agent`, after a fresh-context review of the brief as on the planner route, sets them.
 - Whoever moves a `status:plan-review` issue to `status:ready-for-agent` swaps them to match if the decision changed the work's shape.
 - A coordinator moves the tier up one, or adds `model-context:wide`, when a worker's report or a reviewer's finding shows a lack of capability or context, in the same pass as its claim release.
 
