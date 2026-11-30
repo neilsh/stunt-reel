@@ -98,7 +98,8 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
   The dialog path `0x49C6..0x49ED` calls `0x3A11`, which zeroes the film clock `DS:0x4896`, its fraction `0x4898` and the slice state, sets the speed `DS:0x489C` to `0x100` (one tick per tick, 8.8), and calls `0x0E42`, which zeroes `0x22B8` and `0x22BE` and sets the playback flag `0x2272`; the main loop's per-frame call `[0x0D7A]` (`0x54B8`) then becomes the film step `0x49F9`.
   The path `0x4ACE..0x4AFD` clears `0x2272` before its dialog and load, then runs the loader, `0x3A11` and the speed as above and sets the flag at `0x4AFD`, without zeroing `0x22B8`; no tick is counted during its load.
   The dialog path does not clear `0x2272` first, so whether ticks count during its load was not read statically; it zeroes the clock and `0x22B8` after the load either way.
-  On a capture's first film the flag reads 0 through the whole load (section 6). Neither waits on a timer tick or the retrace.
+  On a capture's first film the flag reads 0 through the whole load (section 6).
+  Neither waits on a timer tick or the retrace.
 * **The clock.**
   On each timer interrupt (`0x43A5`), while `0x2272` is set, `0x22B8` gains 1 and the film clock gains the speed (`0x43D8..0x43E6`), so the film's tick 1 is the first interrupt after the load returns.
   The timer keeps its phase across the load, so loads that end between the same two interrupts start the film clock at the same emulated instant (section 6).
@@ -126,7 +127,8 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
   When the box walk returns carry (`0x25D2`), `0x25D7` reloads `SP` from `DS:0x2340`, saved at the probe's entry, so the probe returns without visiting the rest of the scenery tree, and a ground leaf later in walk order does not store its plane at `+0x1E`.
   So the ground plane `+0x1E` and the box top `+0x20/+0x22`, which the shadow draw reads ([`sod-vm-frame.md` § 9.1](sod-vm-frame.md#91-the-actor-shadow-draw)), depend on where the slot was at the previous drawn frame as well as on the film tick.
 * **In `CTRY.FLM` the sweep changes nothing (`[Bounded Observation]`, DOSBox-X's debugger, unpatched build, the own and #348's padded `CTRY.ALL`, one run each, 2026-11-19).**
-  At every probed hit the ground leaf's plane and no box read the same, whatever the previous frame, and on most consecutive hits the slot's `+0x24..+0x2F` was the previous hit's `+0x04..+0x0F`. The runs are DOSBox-X's frames, not the captures', so they do not pair with the captures' pages; the conclusion rests on the results being constant and on the pages' classification.
+  At every probed hit its `+0x1C..+0x22` read 0, `0x033C`, 0, 0: one ground leaf's plane and no box, whatever the previous frame; on most consecutive hits its `+0x24..+0x2F` was the previous hit's `+0x04..+0x0F`.
+  The runs are DOSBox-X's frames, not the captures', so they do not pair with the captures' pages; the conclusion rests on the results being constant and on the pages' classification.
   _Source: [the probe's sweep changes nothing in CTRY.FLM](../../work/2026-11/distill-film-load/journal.md#2026-11-19-the-probes-sweep-changes-nothing-in-ctryflm)._
 * **What differs on CTRY's padded-archive pages (`[Bounded Observation]`, #348's own and padded captures, 111 paired ticks).**
   Outside the HUD clock 52 pages differ, classified by eye: 28 at the propeller, on the aircraft and in its shadow; 23 along edges across the whole view, a viewpoint a pixel or so apart; one by 14 pixels near an object's tip.
@@ -134,8 +136,9 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
   If the biplane's propeller is a stock `ROTZ` on operand `0x14` (not checked), its angle is the angle bank's word `0x14`, the previous drawn frame's var 10 ([`angle-bank.md`](angle-bank.md)), so a frame drawn after another schedule draws it at another angle (`[Hypothesis]`).
   On 15 of the 23 viewpoint pages the HUD clock reads the same in both captures.
 * **The slot reads and the HUD clock come from different readings (`[Established]` for the readings named, read statically, [#826](https://github.com/neilsh/stunt-reel/issues/826)).**
-  Between the film step's call (`0x4A07`) and the HUD's read, the direct-call trace found the clock `DS:0x4896` read four times: by the film step at `0x3A88`, which sets the fraction `0x22E0`; by the slot pass at `0x1370`, which stores it at `DS:0x489A`; by the angle bank's fill at `0x1DCA`, which writes bank word `0x10` as `clock << 12`, an operand no bank-reading candidate names in CTRY's archives ([`angle-bank.md`](angle-bank.md) § 5); and by `0x40C5`, reached from the slot pass when the deferred-call queue is not empty and byte `0x2276` is set, and from the film step at `0x3BB0`.
-  The film step also reads it at `0x3B37`, and `0x4A38` reads it again for the HUD clock's draw. The descents found no other reader among the calls they resolved; the calls they did not resolve are in the journal entry.
+  Between the film step's call (`0x4A07`) and the HUD's read, the direct-call trace found the clock `DS:0x4896` read four times: by the film step at `0x3A88`, which sets the fraction `0x22E0`; by the slot pass at `0x1370`, which stores it at `DS:0x489A`; by the angle bank's fill at `0x1DCA`, which writes bank word `0x10` as `clock << 12`, an operand no bank-reading candidate names in CTRY's three archives ([`angle-bank.md`](angle-bank.md) § 5); and by `0x40C5`, reached from the slot pass when the deferred-call queue is not empty and byte `0x2276` is set, and from the film step at `0x3BB0`.
+  The film step also reads it at `0x3B37`, and `0x4A38` reads it again for the HUD clock's draw.
+  The descents found no other reader among the calls they resolved; the calls they did not resolve are in the journal entry.
   So a drawn frame's slots are placed by the film step's reading, and the HUD shows the clock after the render, later by the timer interrupts that fell while the frame was composed.
   _Source: [the slot reads and the HUD clock come from different readings](../../work/2026-11/distill-film-load/journal.md#2026-11-24-the-slot-reads-and-the-hud-clock-come-from-different-readings)._
 * **The gap varies per frame (`[Bounded Observation]`, DOSBox-X's debugger, unpatched build, the own and #348's padded `CTRY.ALL`, sound stubbed, one run each, 2026-11-24).**
@@ -144,7 +147,7 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
   These frames are DOSBox-X's, drawn 2 to 5 ticks apart, and do not pair with the captures' pages ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 2 has the captures' HUD 0 to 3 ticks behind the live tick).
   _Source: [the gap varies per frame, and the camera's record carried no state](../../work/2026-11/distill-film-load/journal.md#2026-11-24-the-gap-varies-per-frame-and-the-cameras-record-carried-no-state)._
 * **Score curves first fit 12 of the 23 viewpoint pages a tick apart (`[Bounded Observation]`, fresh unpatched captures of the own and the padded archive, sound stubbed, one each, 2026-11-24).**
-  Scored against one render of the own archive relabelled to offsets -3 to +2, 28 of the 29 other differing pages fit shift 0, and 12 viewpoint pages fit one tick on peaked curves (padded later on 7, earlier on 5); 3 (1145, 1189, 1212) fit on near-flat curves, where a level offset from the waived archive conflict can pass for a shift; 6 were undecided and 2 unscored.
+  Scored against one render of the own archive relabelled to offsets -3 to +2, 28 of the 29 other differing pages fit shift 0, and 12 viewpoint pages fit one tick on peaked curves (padded later on 7, earlier on 5); 3 (1145, 1189, 1212) fit one tick on near-flat curves, where a level offset from the archive conflict the scoring waived can pass for a shift; 6 were undecided and 2 unscored.
   The fits are relative; the slot words below date each page, and agree with every shift the fit decided.
   _Source: [score curves first fit 12 of 23 viewpoint pages a tick apart](../../work/2026-11/distill-film-load/journal.md#2026-11-24-score-curves-first-fit-12-of-23-viewpoint-pages-a-tick-apart)._
 * **The slot pass's clock word is the film step's reading (`[Bounded Observation]`, DOSBox-X's debugger, unpatched build, the own and #348's padded `CTRY.ALL`, sound stubbed, one run each, 2026-11-28).**
@@ -152,22 +155,23 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
   So ADR 0057's pairing, which scores a page against the state at `slot_clock - slot_ticks` ([`capture.md` § 4](capture.md#4-observed-results)), dates it by the film step's clock of the frame that drew it, as far as no timer tick falls between `0x3A88` and `0x1370`; these runs drew at 8,000 cycles, the captures at 45,000.
   The step's other path, while `DS:0x2281` is set, rewrites `0x489A` and `0x22DC` on a substituted clock; the ticks word's identity held on every frame pair, which that path would break, so it did not run on these 817 frames (`[Supported Inference]`).
   _Source: [the slot pass's clock word is the film step's reading](../../work/2026-11/distill-film-load/journal.md#2026-11-28-the-slot-passs-clock-word-is-the-film-steps-reading)._
-* **The slot words part CTRY's viewpoint pages by one tick (`[Bounded Observation]`, unpatched recaptures of the own and #348's padded archive, sound stubbed, one each, 2026-11-28).**
+* **The slot words part CTRY's viewpoint pages by one tick (`[Bounded Observation]`, unpatched recaptures of the own and #348's padded archive, sound stubbed, one each, index-identical in rows 0..184 to the 2026-11-24 captures on every page, 2026-11-28).**
   Dated by their slot words, the two captures' states at the 111 shared tags are one tick apart on all 23 viewpoint pages and equal at all 88 other tags, the 28 propeller pages among them; no pair is two apart.
-  The difference has the sign of the curve fit on all 15 pages it decided and on 4 of the 6 undecided. Scored at each arm's own `render_tick`, the two arms' curves fit shift 0 on every page the fit decides; 804 and 1167 keep a residual the tick does not account for.
-  So the viewpoint differences fall where the film step's clock, lagging the tag by a varying amount, differs between the arms, and the HUD clock does not show that lag (15 of the 23 pairs have an equal HUD clock).
+  The difference has the sign of the curve fit on all 15 pages it decided and on 4 of the 6 undecided.
+  Scored at each arm's own `render_tick`, the two arms' curves fit shift 0 on every page the fit decides; 804 and 1167 keep a residual the tick does not account for.
+  So the viewpoint differences fall where the film step's clock, lagging the tag by a varying amount, differs between the arms, and the HUD clock does not show that lag (15 of the 23 pairs have an equal HUD clock in the 2026-11-24 captures; the recaptures' HUD rows were not compared).
   _Source: [the slot words part the viewpoint pages by one tick](../../work/2026-11/distill-film-load/journal.md#2026-11-28-the-slot-words-part-the-viewpoint-pages-by-one-tick)._
 * **The pair test does not run.**
   `0x1463` calls `0x1588` for pairs of slots when `DS:0x2282` is set (`0x149A`), but `0x2282` is 0 in the load image (image `0xF792`) and the one instruction that writes it stores 0 (`0x49C1`).
   Its hit path (`0x16C2`) and the probe's (`0x25EE`) both go to `0x4B03`, a bare `ret`.
 * **No frame counter.**
-  The per-frame call `0x49F9` runs the film step `0x3A72`, the slot pass, the clip setup `0x1151`, the render step `0x0EE9`, the HUD clock's draw `0x33C3` and `0x31C0`, and none of its instructions increments a word in memory.
+  The per-frame call `0x49F9` runs, among its calls, the film step `0x3A72`, the slot pass, the clip setup `0x1151`, the render step `0x0EE9` and the HUD clock's draw `0x33C3`, and none of its instructions increments a word in memory.
   The deferred-call queue (`DS:0x2366`, at most 64 entries, pushed by `0x144A`) is counted down to 0 within each frame, so it carries nothing to the next.
-  The `inc` and `dec` instructions on fixed `DGROUP` words serve the INT 8 path, the one-tick step of a stopped film, the queue, a rectangle list, loop counts and a few DOS and string counts; none counts drawn frames.
+  In the main code below image `0x8240`, the `inc` and `dec` instructions on fixed `DGROUP` words or bytes serve the INT 8 path, the one-tick step of a stopped film, the queue, a rectangle list, loop counts and a few DOS and string counts; none counts drawn frames.
   _Source: [the per-frame call steps no frame counter](../../work/2026-11/723_frame-stepped-state/journal.md#2026-11-18-the-per-frame-call-steps-no-frame-counter)._
 * **`0x22DC` and `0x3712` have no direct reference.**
-  `mise run re-tool -- xref 0x22DC --code-end 0xFFFF` finds its two stores (`0x137B`, `0x371F`) and nothing else, and the word occurs in the image's bytes only inside those stores, so a reader would have to form it by arithmetic.
-  The word `0x3712` occurs nowhere in the image and no near call or jump reaches it, so the one user of `0x22BE` besides its zeroing at `0x0E4E` is not reached by any direct reference.
+  `mise run re-tool -- xref 0x22DC --code-end 0xFFFF` finds its two stores (`0x137B`, `0x371F`) and nothing else, and the word occurs in the unpacked image's bytes only inside those stores, so a reader would have to form it by arithmetic.
+  The word `0x3712` occurs nowhere in the image and `disasm 0x0 0xD510` holds no near call or jump to it, so the one user of `0x22BE` besides its zeroing at `0x0E4E` is not reached by any direct reference.
 * **`0x22BA` feeds input timing, not the film.**
   The INT 8 path counts it on every interrupt, playback or not (`0x43A5`); its readers are `0x5552`, which sets `DS:0x0D98` when 10 or fewer ticks passed since `DS:0x0D90` was last set, and the timer at `DS:0x0D90` (`0x5B4A`/`0x5B66`), which calls `[si + 8]` 20 ticks after it is armed, then every 3; `[Hypothesis]` that both are the menu's click and key repeat.
 * **The streamer's phase follows the timer.**
@@ -223,7 +227,7 @@ _Source: [archives that draw alike start the film clock on the same timer interr
 - **The pair test `0x1588` as per-frame state.**
   It runs only while `DS:0x2282` is set, but the load image holds 0 there and the one instruction that writes it stores 0; its hit path is a bare `ret` (section 5; [journal](../../work/2026-11/723_frame-stepped-state/journal.md#2026-11-18-the-slot-pass-keeps-each-slots-previous-position-and-the-probe-sweeps-from-it)).
 - **The camera's eye and angles carrying state between frames, in two DOSBox-X runs of CTRY.**
-  The 24-byte camera record was equal in the own and padded runs at all 195 film-step ticks both drew, and the 2026-11-24 fit decided no viewpoint page at a shift of 0; other view state was not compared (section 5; [live runs](../../work/2026-11/826_ctry-padded-viewpoint/journal.md#2026-11-24-hud-minus-scene-tick-varies-from-frame-to-frame-under-dosbox-x), [pages](../../work/2026-11/826_ctry-padded-viewpoint/journal.md#2026-11-24-on-12-viewpoint-pages-the-two-arms-scenes-are-one-tick-apart)).
+  The 24-byte camera record was equal in the own and padded runs at all 195 film-step ticks both drew, and in the 2026-11-24 fit, by tag, no viewpoint page decides a shift of 0; other view state, and frames at ticks only one run drew, were not compared (section 5; [live runs](../../work/2026-11/826_ctry-padded-viewpoint/journal.md#2026-11-24-hud-minus-scene-tick-varies-from-frame-to-frame-under-dosbox-x), [pages](../../work/2026-11/826_ctry-padded-viewpoint/journal.md#2026-11-24-on-12-viewpoint-pages-the-two-arms-scenes-are-one-tick-apart)).
 - **View state carried between frames as what parts CTRY's padded-archive viewpoint pages by a tick, in one recapture of each archive.**
   Dated by their slot words, the two captures' states are a tick apart on all 23 viewpoint pages and equal at the other shared tags; paired by those words the arms' curves fit shift 0 on every page the fit decides, and 804 and 1167 keep a residual the tick does not account for (section 5; [slot dates](../../work/2026-11/826_ctry-film-step-clock/journal.md#2026-11-28-the-slot-words-put-the-two-arms-a-tick-apart-on-all-23-viewpoint-pages-and-on-no-other), [curves](../../work/2026-11/826_ctry-film-step-clock/journal.md#2026-11-28-paired-by-their-slot-words-the-two-arms-curves-agree-at-shift-0)).
 - **The angle bank's clock word `0x10` as what moves CTRY's viewpoint.**
@@ -233,7 +237,7 @@ _Source: [archives that draw alike start the film clock on the same timer interr
 
 1. Does a start whole ticks later (section 6) set each frame's lag behind its tag, so that 23 of CTRY's padded-archive pages show a state a tick from the own archive's (section 5)?
    Each page is now dated by its slot words; what sets which emulated frame the film step runs on was not traced, nor was a clock read through the calls not resolved (section 5).
-   What leaves 804 and 1167 apart beyond their tick, and what parts the 28 propeller pages (section 5)?
+   What leaves 804 and 1167 apart beyond their tick, and what parts the 28 propeller pages, which differ at the same state tick in both captures (section 5)?
 2. What does the 63-chunk 4 MB arm's later start come from, given its small scan and walk counts: the emulator's charge for DOS reads, the allocator's evictions, or the heap's limit?
    Its load ends 5 frames after the own archive's and starts the film 3 ticks later (section 6).
 3. Do the own chunks the `0x5B01` arm evicts at load, 8 by the node pool and any more for want of heap, change its pages beyond its start?

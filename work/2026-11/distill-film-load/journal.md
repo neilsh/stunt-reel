@@ -1,6 +1,7 @@
 # Journal: distill `film-load.md`
 
-Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#1340](https://github.com/neilsh/stunt-reel/issues/1340), verbatim except relative link paths. Each entry's measurements are in the work folder its text cites.
+Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#1340](https://github.com/neilsh/stunt-reel/issues/1340), verbatim except relative link paths and, in the 2026-11-19 entry, "the conclusion below" made "the conclusion in the note".
+Each entry's **From** line links the journal entries that hold its measurements.
 
 ## 2026-11-19: the probe's sweep changes nothing in CTRY.FLM
 
@@ -9,6 +10,7 @@ Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#
   Its `+0x1C`, `+0x1E`, `+0x20` and `+0x22` read 0, `0x033C`, 0 and 0 at every hit (own: ticks 52 to 849; padded: 5 to 850, its tick-0 hit, before any probe, reading 0 in all four): one ground leaf's plane and no box, whatever the previous frame.
   These are DOSBox-X's frames, not the captures' (hits mostly 3 ticks apart, up to 24), so they cannot be paired with the captures' pages; the conclusion in the note rests on the results being constant and on the pages' classification.
 
+- **From**: [the probe's results held at every probed frame](../779_carried-draw-state/journal.md#2026-11-19-the-probes-results-held-at-every-probed-frame-pages-differ-at-the-propeller-and-the-viewpoint).
 - **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5.
 
 ## 2026-11-24: the slot reads and the HUD clock come from different readings
@@ -29,6 +31,7 @@ Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#
   Not resolved, so a reader through them is not excluded: calls through an object's words (`[0x0D40]`, `[0x0D44]`, `[si+8]`), the deferred-call queue's handlers (`0x140F`), the XMS driver (`call far [0x221C]`), `jmp ax` at `0x7739` and `0x7EE6`, `jmp bx` at `0x766F`, and the seven `call ax` sites in segment `0x0824` (`0824:0F23`, `0F3B`, `0F64`, `0F69`, `150F`, `242F`, `2970`); its other 119 register sites there are the `jmp ax` dispatch, covered by rooting all 108 handlers, and its 13 memory sites call through `[0x807E]`, `[0x8080]`, `[0x8082]` and `[bx+0x1954]`, whose targets the extended descent roots.
   So a drawn frame's slots, the camera's object among them, are placed by the fraction from the film step's reading; the angle bank's word `0x10` is a later reading within the render; and the HUD shows the clock after the render, later by the timer interrupts that fell while the frame was composed.
 
+- **From**: [the film step reads the clock before the render](../826_ctry-padded-viewpoint/journal.md#2026-11-24-the-film-step-reads-the-clock-before-the-render-and-the-hud-reads-it-after); [the frame's far, word-table and register calls read no other clock](../826_ctry-film-step-clock/journal.md#2026-11-28-the-frames-far-word-table-and-register-calls-read-no-other-clock).
 - **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5.
 
 ## 2026-11-24: the gap varies per frame, and the camera's record carried no state
@@ -38,6 +41,7 @@ Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#
   The camera's 24-byte record at `0x1251` (eye and angles) was equal in both runs at all 195 film-step ticks both drew, about half of each run's frames, and at 56 of the 201 HUD ticks both drew the two runs' film-step ticks were one apart.
   These are DOSBox-X's frames, drawn 2 to 5 ticks apart, and they do not pair with the captures' pages ([`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) § 2 has the captures' HUD 0 to 3 ticks behind the live tick).
 
+- **From**: [HUD minus scene tick varies](../826_ctry-padded-viewpoint/journal.md#2026-11-24-hud-minus-scene-tick-varies-from-frame-to-frame-under-dosbox-x).
 - **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5.
 
 ## 2026-11-24: score curves first fit 12 of 23 viewpoint pages a tick apart
@@ -46,6 +50,7 @@ Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#
   Each capture was scored against one render of the own archive relabelled to offsets -3 to +2 (`--waive-archive-conflict`), and the padded page's index-agreement curve matched to the own page's at shifts of -2 to +2: 28 of the 29 other differing pages fit shift 0, 12 viewpoint pages fit one tick on peaked curves (padded later on 7, earlier on 5) and 3 (1145, 1189, 1212) on near-flat ones, where a level offset from the waived archive conflict can pass for a shift; 6 were undecided and 2 unscored.
   The fits are relative; the slot words below date each page, and agree with every shift the fit decided.
 
+- **From**: [the arms' scenes are one tick apart](../826_ctry-padded-viewpoint/journal.md#2026-11-24-on-12-viewpoint-pages-the-two-arms-scenes-are-one-tick-apart).
 - **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5.
 
 ## 2026-11-28: the slot pass's clock word is the film step's reading
@@ -56,6 +61,7 @@ Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#
   So ADR 0057's pairing, which scores a page against the state at `slot_clock - slot_ticks` ([`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results)), dates it by the film step's clock of the frame that drew it, as far as no timer tick falls between `0x3A88` and `0x1370`; these runs drew at 8,000 cycles, the captures at 45,000.
   The step's other path, while `DS:0x2281` is set, calls `0x136F` itself (`0x3B6E`, `0x3BAD`, `SI = BX = 0x4888`) on a substituted clock (`0x3B48` `xchg`, `0x3B5E` `add [0x4896]`, restored at `0x3BB4`), rewriting `0x489A` and `0x22DC`; the ticks word's identity held on every frame pair, which that path would break, so it did not run on these 817 frames (`[Supported Inference]`).
 
+- **From**: [the slot pass's clock word is the film step's reading](../826_ctry-film-step-clock/journal.md#2026-11-28-the-slot-passs-clock-word-is-the-film-steps-reading-on-every-drawn-frame).
 - **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5.
 
 ## 2026-11-28: the slot words part the viewpoint pages by one tick
@@ -69,4 +75,5 @@ Text cut from [`film-load.md`](../../../research/playone-exe/film-load.md) by [#
   So the viewpoint differences fall exactly where the film step's clock, lagging the tag by a varying amount, differs between the arms, and the HUD clock does not show that lag (15 of the 23 pairs have an equal HUD clock in the 2026-11-24 captures; the recaptures' HUD rows were not compared).
   The tag pairing `t - 1` paired one page of each of the 23 pairs, and 14 own and 17 padded pages in all, with a render one tick off its scene; the `render_tick` pairing pairs each with the film-step tick its slot words name.
 
+- **From**: [the slot words put the arms a tick apart on all 23 viewpoint pages](../826_ctry-film-step-clock/journal.md#2026-11-28-the-slot-words-put-the-two-arms-a-tick-apart-on-all-23-viewpoint-pages-and-on-no-other); [paired by their slot words, the curves agree at shift 0](../826_ctry-film-step-clock/journal.md#2026-11-28-paired-by-their-slot-words-the-two-arms-curves-agree-at-shift-0).
 - **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5.
