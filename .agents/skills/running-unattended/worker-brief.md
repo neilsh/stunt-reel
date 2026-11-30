@@ -10,7 +10,8 @@ Then copy in this checklist:
 
 1. A dsh worker reads [`docs/harness-setup.md` § DSH](../../../docs/harness-setup.md#dsh) first; in a cloud session (`CLAUDE_CODE_REMOTE=true`), every worker first reads [`cloud.md`](../working-in-an-environment/cloud.md).
 2. Iterate with `mise run fix`, `mise run test-py -- <file>`, `mise run check-py` (the gate's Python half: lint, types and tests) and `mise run check-rust` (its Rust half; run Rust checks through it); after editing `research/` or `docs/`, run `mise run check-docs` before the full gate, which catches an evergreen page linking into `work/`; run the full `mise run check` once, at the end.
-   Keep the turn open while a build, render or sweep runs: wait inside the turn with a loop that polls its output or exit (in Claude Code, Monitor with an until-loop), since the harness blocks a bare `sleep N`, and a dsh worker whose turn ends mid-run stalls the item until the coordinator notices (a Claude worker is re-invoked when the run ends).
+   Keep the turn open while a build, render or sweep runs, since a dsh worker whose turn ends mid-run stalls the item until the coordinator notices (a Claude worker is re-invoked when the run ends): wait inside the turn with a loop that polls for the process's exit, then read its log (in Claude Code, Monitor with an until-loop; the harness blocks a bare `sleep N`).
+   Never poll for a log line, since a run that fails early may never print it: a worker waited 90 minutes on a failed WSL parity run on 2026-11-29.
 3. After moving, renaming or splitting a file, section or symbol, `rg` every old name (basename, path, symbol, cited section or item number) from the repository root, agent guidance in `.agents/` and `.claude/` included, and fix each mention in prose and comments, not only links.
    Never rewrite files under `work/`: retarget only the links there, with `mise run move-docs` for doc moves.
    A `git mv` commit never edits a moved file, so rename detection carries other branches' edits through a merge, but it also changes what the hooks need to pass: every link to an old path (retargeted ADR links included, per [`pr-and-filing.md`](pr-and-filing.md) step 5) and every module declaration outside the moved files, such as `main.rs`.
@@ -27,14 +28,15 @@ Then copy in this checklist:
    A brief that names the model makes the builder write `built by <model> (named)`, so the coordinator says so in the brief when Neil named the model.
    The PR title ends with the issue it serves, as in `fix(site): ... (#589)`, also when the PR only partly fixes it; the CI title check does not enforce the suffix.
 7. Build third-party source only when this brief names the build, under `/tmp`, committing nothing from it; a build the permission prompt refuses is recorded on the issue, which gets `status:ready-for-human` naming the build, and you move on ([`cloud-sessions.md`](../../../docs/cloud-sessions.md#building-mesa-in-a-cloud-session)).
-8. Report in about 10 lines, because the coordinator keeps the report in its context: what changed, the gate's result, each acceptance item met or not, `Fixes` or `Part of`, whether the item needs an ADR, a human choice or another machine, and anything left undone.
+8. Before reporting a test failure as pre-existing or sandbox-only, rerun those test ids on `origin/main` from the same shell and quote the result: on 2026-11-29 two dsh workers reported dozens of such failures in suites that then passed in full.
+   Report in about 10 lines, because the coordinator keeps the report in its context: what changed, the gate's result, each acceptance item met or not, `Fixes` or `Part of`, whether the item needs an ADR, a human choice or another machine, and anything left undone.
    A Haiku builder that stops on the [`harness.md`](../../../docs/harness.md#policy-any-agent) conditions puts `stopped: <reason>: <clause>` in its report, naming what was missing.
    An Orca worker sends it with `orca orchestration send` ([`coordinator.md`](coordinator.md#orca-orchestration-flags), § DSH), a subagent or T3 Code child in its final reply.
    On a PR whose diff touches a rule 5 path (step 5), commit but do not push, for a first commit and for every later fix or merge: the coordinator pushes after the fresh review and opens the PR, so also write the PR body (step 6) to `build/scratch/<name>.md` and report the commit SHA, the PR title (the commit subject for a single commit, ending `(#N)`) and the body file's absolute path, since the coordinator opens the PR from another checkout ([`pr-and-filing.md`](pr-and-filing.md) step 1).
    At a run's deadline or disk stop, the `chore: wip` push is the exception: push it unreviewed and open or update the **draft** PR, whose handoff comment starts `unreviewed: rule 5 review pending` ([`loop-and-bounds.md`](loop-and-bounds.md#clock-and-disk-space)).
    Otherwise push before you report.
 9. A denied write or push in your own worktree is a stop: report it and stop.
-   The one permitted change is an ACL repair on your own worktree; never change permissions on the primary checkout, its `.git` or shared metadata, and never change sandbox or integrity settings (two dsh workers rewrote ACLs on 2026-11-28, one on the primary `.git`).
+   Never change permissions, sandbox or integrity settings, your own worktree's included: two dsh workers rewrote ACLs on 2026-11-28, one on the primary `.git`, and the T3 worktree grant that once made a repair look necessary is fixed ([`t3.md`](t3.md)).
 
 ## Child-session brief
 
