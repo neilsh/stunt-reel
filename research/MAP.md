@@ -65,6 +65,7 @@
 - [`parity/prop-shape-loss.md`](parity/prop-shape-loss.md): Ranks LOCATION and BOMB's costliest prop shapes: held camera and pairing (fixed), sphere list order (fixed), crossed quad 0x0204 on 1167, missing BLOCKs (fixed), phase, and 1 px edge/dash offsets.
 - [`parity/render-model.md`](parity/render-model.md): Compares PLAYONE's back-to-front software painter with our depth-buffer renderer stage by stage, naming each known divergence and the `[I5]` ordered decal pass and ground-decal rules that imitate its tie order.
 - [`parity/report-fields.md`](parity/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
+- [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer draws each vertex on the pixel `PLAYONE`'s projectors truncate it to: where the two differ, the plane each vertex slides in, world props' decal ties and terrain's own-plane depth.
 
 ## playone-exe
 
