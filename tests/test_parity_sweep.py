@@ -36,7 +36,6 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import parity_judge as judge_cli  # noqa: E402
-import parity_probe  # noqa: E402
 import parity_sweep  # noqa: E402
 
 from stunt_reel import (  # noqa: E402
@@ -47,8 +46,10 @@ from stunt_reel import (  # noqa: E402
     parity_pictures,
     parity_pipeline,
 )
+from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
 from stunt_reel.parity_artifacts import FilmId, Geometry, StoredFrame  # noqa: E402
+from stunt_reel.parity_cli import parse_var  # noqa: E402
 from stunt_reel.parity_judge import Variant  # noqa: E402
 from stunt_reel.parity_pipeline import Score  # noqa: E402
 
@@ -60,13 +61,13 @@ def _geometry() -> Geometry:
 
 
 def test_parse_var_splits_values() -> None:
-    assert parity_sweep.parse_var("DBG_PITCH=0, -0.5") == ("DBG_PITCH", ["0", "-0.5"])
+    assert parse_var("DBG_PITCH=0, -0.5") == ("DBG_PITCH", ["0", "-0.5"])
 
 
 @pytest.mark.parametrize("spec", ["PITCH=1", "DBG_X", "dbg_x=1", "DBG_X=1,,2", "DBG_X="])
 def test_parse_var_rejects_malformed(spec: str) -> None:
     with pytest.raises(ValueError, match="--var"):
-        parity_sweep.parse_var(spec)
+        parse_var(spec)
 
 
 def test_expand_variants_is_cartesian_last_fastest() -> None:
@@ -168,7 +169,7 @@ def test_actor_iou_on_synthetic_planes(tmp_path: Path, rows: Path) -> None:
         ),
         encoding="utf-8",
     )
-    value, count = parity_probe.actor_iou(report, tmp_path, tmp_path, every=1)
+    value, count = probes.actor_iou(report, tmp_path, tmp_path, every=1)
     assert count == 1
     assert value == pytest.approx(0.5)
 
@@ -791,7 +792,7 @@ def _png_width_rows(path: Path) -> tuple[int, list[bytes]]:
 
 def _strip_height(rows: int) -> int:
     """A strip's height at scale 1: three picture rows, two 2-row rules, and the key."""
-    key = (2 + len(panels.LAYER_KEY) - 1) * parity_probe.STRIP_KEY_LINE + 4
+    key = (2 + len(panels.LAYER_KEY) - 1) * probes.STRIP_KEY_LINE + 4
     return 3 * rows + 2 * 2 + key
 
 

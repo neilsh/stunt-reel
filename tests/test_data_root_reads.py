@@ -37,6 +37,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("capture_run", "build_root"): "capture-ref reads the game builds from the configured store",
     ("capture_run", "execute"): "capture-ref writes into the configured store",
     ("dbx.boot", "booted"): "debug-x boots the game build the configured data root holds",
+    (
+        "parity_probe",
+        "background_for",
+    ): "the default when the caller passes no root: the configured data root's references.toml",
     ("unlzexe", "default_exe"): "the CLI's default input, the configured corpus's PLAYONE.EXE",
     ("unlzexe", "default_output"): "the CLI's default output, under the configured data root",
     ("references", "archive_makeone_build"): (

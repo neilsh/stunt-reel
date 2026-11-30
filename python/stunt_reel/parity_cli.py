@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,13 +17,18 @@ from stunt_reel import dataroot, references
 
 __all__ = [
     "DEFAULT_JOBS",
+    "VAR_NAME",
     "ParityOptions",
     "UsageError",
     "add_parity_options",
     "parity_options",
+    "parse_var",
     "positive_int",
     "resolve_jobs",
 ]
+
+#: A ``--var`` name: the ``DBG_*`` debug variables the renderer reads from its environment.
+VAR_NAME = re.compile(r"DBG_[A-Z0-9_]+")
 
 
 class UsageError(ValueError):
@@ -121,3 +127,14 @@ def parity_options(args: argparse.Namespace) -> ParityOptions:
         retime=args.retime,
         jobs=args.jobs,
     )
+
+
+def parse_var(spec: str) -> tuple[str, list[str]]:
+    """Splits ``DBG_NAME=a,b,c`` into the name and its values (kept as given)."""
+    name, sep, raw = spec.partition("=")
+    if not sep or not VAR_NAME.fullmatch(name):
+        raise ValueError(f"--var must look like DBG_NAME=v1,v2, got {spec!r}")
+    values = raw.split(",")
+    if any(not v.strip() for v in values):
+        raise ValueError(f"--var {name} has an empty value in {raw!r}")
+    return name, [v.strip() for v in values]

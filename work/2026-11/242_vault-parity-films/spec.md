@@ -93,7 +93,7 @@ physical cores, 31 GiB of RAM and an RTX 4070 Laptop GPU with 8 GiB. The scripts
 ### 4.1 Reference rows
 
 Data only. `--films` already defaults to every row `references.toml` pins
-([`cli.py`](../../../python/scripts/cli.py) `parity_options`), so once a row lands, `parity` and
+([`cli.py`](../../../python/stunt_reel/parity_cli.py) `parity_options`), so once a row lands, `parity` and
 `sweep` score that film without any code change.
 
 **Blocker: archive provenance** ([`method.md`](../../../research/parity/method.md) § 3, 2026-11-06).
@@ -195,7 +195,7 @@ a tree.
 
   `rank` breaks ties by variant index, so the best variant does not depend on completion order.
   Disk stays bounded by `jobs` variants in flight plus the best.
-* **`--jobs` is a shared flag in [`cli.py`](../../../python/scripts/cli.py)**, next to `--films`,
+* **`--jobs` is a shared flag in [`cli.py`](../../../python/stunt_reel/parity_cli.py)**, next to `--films`,
   so the two scripts parse it once. The help text gives the cost per job from § 3.
 
 ### 4.4 Docs and skill

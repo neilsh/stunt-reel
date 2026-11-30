@@ -25,12 +25,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import parity_sweep
 from PIL import Image, ImageDraw
 
 from stunt_reel import parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
+from stunt_reel.parity_cli import parse_var
 
 #: Where each value's views and the sheet go, relative to the checkout.
 DIFF_DIR = Path("build") / "scratch" / "shape-diff"
@@ -55,7 +55,7 @@ class Variant:
 
 def variants(out: Path, var: str) -> list[Variant]:
     """One :class:`Variant` per value of ``DBG_NAME=v1,v2``, in the order given."""
-    name, values = parity_sweep.parse_var(var)
+    name, values = parse_var(var)
     if len(values) < 2:
         raise ValueError(f"--var {name} needs two or more values to compare")
     if len(set(values)) != len(values):

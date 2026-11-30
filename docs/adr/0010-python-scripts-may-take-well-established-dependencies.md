@@ -59,7 +59,7 @@ packages with the widest use.
   used only as an argv parser, where argparse already covers subparsers, choices and typed values;
   migrating nine stable entry points would churn them for no behaviour change and pull
   `python-dotenv` into the lock for a `.env` story this repo does not have. The duplication that did
-  exist was copy-paste, and one module removes it today: [`cli.py`](../../python/scripts/cli.py).
+  exist was copy-paste, and one module removes it today: [`cli.py`](../../python/stunt_reel/parity_cli.py).
 - **Tooling dependencies in the shipped wheel.** Rejected. `stunt_reel` is imported by the offline
   tests, and a dependency there would make them depend on an install decision taken for dev tooling.
 

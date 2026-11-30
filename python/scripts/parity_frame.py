@@ -26,13 +26,11 @@ import shutil
 import sys
 from pathlib import Path
 
-import parity_probe
-import parity_sweep
-from parity_probe import locate, parse_ticks
-
-from stunt_reel import dataroot, parity_pipeline, references
+from stunt_reel import dataroot, parity_pipeline, parity_probe, references
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.parity_artifacts import RenderStore, read_capture
+from stunt_reel.parity_cli import parse_var
+from stunt_reel.parity_probe import locate, parse_ticks
 
 #: Where renders and their side-by-side PNGs go, relative to the checkout.
 FRAME_DIR = Path("build") / "scratch" / "frame"
@@ -45,15 +43,6 @@ def parse_box(text: str) -> tuple[int, int, int, int]:
     except ValueError:
         raise ValueError(f"--crop wants x0,y0,x1,y1, got {text!r}") from None
     return x0, y0, x1, y1
-
-
-def check_crop(box: tuple[int, int, int, int], scale: int, *, width: int, height: int) -> None:
-    """Refuses a crop box outside the ``width`` x ``height`` raster, or a scale below 1."""
-    x0, y0, x1, y1 = box
-    if not (0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height):
-        raise ValueError(f"--crop {x0},{y0},{x1},{y1} is outside the {width}x{height} raster")
-    if scale < 1:
-        raise ValueError(f"--scale wants 1 or more, got {scale}")
 
 
 def clear_previous(out: Path, film: str) -> None:
@@ -73,7 +62,7 @@ def variant_stores(out: Path, var: str | None) -> list[tuple[str, dict[str, str]
     """Label, environment and store directory of each render: one per ``--var`` value, or one."""
     if var is None:
         return [("ours", None, out / "store")]
-    name, values = parity_sweep.parse_var(var)
+    name, values = parse_var(var)
     if len(set(values)) != len(values):
         raise ValueError(f"--var {name} repeats a value")
     return [
@@ -172,7 +161,7 @@ def _draw(
     geometry = store.record.geometry
     box = box or (0, 0, geometry.width, geometry.viewport_rows or geometry.height)
     try:
-        check_crop(box, args.scale, width=geometry.width, height=geometry.height)
+        parity_probe.check_crop(box, args.scale, width=geometry.width, height=geometry.height)
     except ValueError as err:
         print(f"parity_frame: {err}", file=sys.stderr)
         return 2

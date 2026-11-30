@@ -21,6 +21,7 @@ import parity_probe  # noqa: E402
 
 from render_helpers import TINY, reference_tree, rewrite_store, write_store  # noqa: E402
 from stunt_reel import dataroot, parity_layout, parity_pipeline, references  # noqa: E402
+from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
 from stunt_reel.parity_artifacts import (  # noqa: E402
     CapturedFrame,
@@ -33,7 +34,7 @@ pytestmark = pytest.mark.windows
 
 #: A strip's rows at scale 1 over a 2-row box: pictures, composites and index maps with a 2-row
 #: rule between each, then the key: two caption lines and one per key entry but unknown-layer.
-STRIP_HEIGHT = 3 * 2 + 2 * 2 + (2 + len(panels.LAYER_KEY) - 1) * parity_probe.STRIP_KEY_LINE + 4
+STRIP_HEIGHT = 3 * 2 + 2 * 2 + (2 + len(panels.LAYER_KEY) - 1) * probes.STRIP_KEY_LINE + 4
 
 
 def _one_frame_reference(tmp_path: Path) -> Path:
@@ -82,14 +83,14 @@ def _capture_set(ticks: list[int]) -> CaptureSet:
 
 
 def test_parse_ticks_sorts_dedups_and_accepts_one_tick() -> None:
-    assert parity_probe.parse_ticks("92, 48,92,1009") == [48, 92, 1009]
-    assert parity_probe.parse_ticks("1009") == [1009]
+    assert probes.parse_ticks("92, 48,92,1009") == [48, 92, 1009]
+    assert probes.parse_ticks("1009") == [1009]
 
 
 @pytest.mark.parametrize("text", ["", "4x", "-3", "1,,2"])
 def test_parse_ticks_refuses_junk(text: str) -> None:
     with pytest.raises(ValueError, match="tick"):
-        parity_probe.parse_ticks(text)
+        probes.parse_ticks(text)
 
 
 def test_parse_box_reads_four_edges() -> None:
@@ -100,7 +101,7 @@ def test_parse_box_reads_four_edges() -> None:
 
 def test_locate_maps_ticks_to_ordinals_and_names_neighbours_of_the_rest() -> None:
     capture = _capture_set([10, 12, 20])
-    found, missing = parity_probe.locate(capture, [12, 15, 3, 99])
+    found, missing = probes.locate(capture, [12, 15, 3, 99])
     assert found == {12: 2}
     assert missing == {15: (12, 20), 3: (None, 10), 99: (20, None)}
 
@@ -126,7 +127,7 @@ def test_side_by_side_puts_the_capture_left_of_ours(tmp_path: Path) -> None:
     ours = tmp_path / "ours"
     write_store(ours, [5], geometry=TINY)
     out = tmp_path / "side.png"
-    parity_probe.make_side_by_side(
+    probes.make_side_by_side(
         reference, ours, read_capture(reference).frames[0].ordinal, 5, (0, 0, 4, 2), 1, out
     )
     width, rows = _png_rows(out)
@@ -146,7 +147,7 @@ def test_strip_rows_show_the_composite_and_the_index_map_under_each_store(
     ours = tmp_path / "ours"
     write_store(ours, [5], geometry=TINY)
     out = tmp_path / "side.png"
-    parity_probe.make_side_by_side(reference, ours, 1, 5, (0, 0, 4, 2), 1, out)
+    probes.make_side_by_side(reference, ours, 1, 5, (0, 0, 4, 2), 1, out)
     _, rows = _png_rows(out)
     assert rows[2][: 10 * 3] == bytes([255, 0, 255] * 10)  # the rule under the pictures
     assert rows[4][:12] == bytes([255] * 12)  # nothing under the capture
@@ -182,11 +183,11 @@ def test_crop_outside_the_raster_or_bad_scale_is_refused(
     box: tuple[int, int, int, int], scale: int, message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        parity_frame.check_crop(box, scale, width=4, height=2)
+        probes.check_crop(box, scale, width=4, height=2)
 
 
 def test_crop_inside_the_raster_is_accepted() -> None:
-    parity_frame.check_crop((0, 1, 4, 2), 2, width=4, height=2)
+    probes.check_crop((0, 1, 4, 2), 2, width=4, height=2)
 
 
 def test_clear_previous_removes_only_this_films_pictures(tmp_path: Path) -> None:
@@ -204,7 +205,7 @@ def test_strip_puts_the_capture_first_then_each_store_in_order(tmp_path: Path) -
         before, after, lambda _, frame: replace(frame, indices=bytes([9] * len(frame.indices)))
     )
     out = tmp_path / "strip.png"
-    parity_probe.make_strip(reference, [before, after], 1, 5, (0, 0, 4, 2), 1, out)
+    probes.make_strip(reference, [before, after], 1, 5, (0, 0, 4, 2), 1, out)
     width, rows = _png_rows(out)
     assert len(rows) == STRIP_HEIGHT
     assert width >= 4 + 2 + 4 + 2 + 4
