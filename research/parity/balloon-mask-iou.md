@@ -42,4 +42,4 @@ _Source: [what drives BALLOON's mask IoU](../../work/2026-11/477_vault-attributi
 
 ## Open questions
 
-None open on `balloon`'s mask IoU: the straight-down camera and the zenith sky are both fixed, and the sun disc is drawn.
+None open on the two runs: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](attribution.md#open-questions) open questions 5 and 6).
