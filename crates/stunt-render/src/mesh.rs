@@ -14,8 +14,8 @@ use std::ops::Range;
 use crate::outline::{Apex, Outlined, own_apexes};
 use glam::{Mat4, Vec3};
 use stunt_core::contracts::{
-    CameraTransform, NodeId, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VisibilityCondition,
-    arena_index,
+    CameraTransform, NodeId, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_SPHERE,
+    VisibilityCondition, arena_index,
 };
 use stunt_core::scene::GateView;
 use stunt_core::world::{GROUND_NODE, PropRun, UnbakedProps, placed_position};
@@ -160,11 +160,13 @@ fn node_discs(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<bool> {
     discs
 }
 
-/// Whether any of `vertices` is a disc rim vertex ([`VERTEX_FLAG_DISC`]).
+/// Whether any of `vertices` is an `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`] without
+/// [`VERTEX_FLAG_SPHERE`]'s other bit): a sphere's corners do not move with the lens, and its
+/// disc lies within the box they span.
 fn has_disc(vertices: &[SodVertex]) -> bool {
     vertices
         .iter()
-        .any(|vertex| vertex.flags & VERTEX_FLAG_DISC != 0)
+        .any(|vertex| vertex.flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_DISC)
 }
 
 /// Folds each node's per-node value, its own slices' plus its descendants' so far, into its

@@ -19,3 +19,4 @@ mod lines;
 mod modern;
 mod renderer;
 mod scene_renderer;
+mod sphere;

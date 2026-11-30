@@ -36,6 +36,23 @@ pub const VERTEX_FLAG_LINE_END: u8 = 0x20;
 /// The renderer squeezes the disc along the view's depth about its centre by the lens zoom,
 /// as `PLAYONE`'s outline does (`research/playone-exe/sod-vm-generators.md` section 8.8).
 pub const VERTEX_FLAG_DISC: u8 = 0x40;
+/// `SodVertex::flags` value, under the mask of the same bits, of an `OP_SPHERE` corner:
+/// [`VERTEX_FLAG_DISC`] with [`VERTEX_FLAG_LINE_SIDE`], a pair no other vertex carries.
+///
+/// A sphere is one four-corner polygon, a regular tetrahedron about the sphere's centre whose
+/// corners lie at `centre + R · (±1, ±1, ±1)` with an even count of minus signs, so its
+/// vertices bound the sphere's box. A corner's `normal` is the vector from it to the centre,
+/// `R·√3` long, and the signs of its `x` and `y` name the corner of the screen square the
+/// renderer moves it to. The renderer draws the sphere as `PLAYONE`'s filled screen disc
+/// (`0x9DB5`, `0xCF39`; `research/playone-exe/sod-vm-generators.md` section 8.8), not as the
+/// tetrahedron.
+pub const VERTEX_FLAG_SPHERE: u8 = VERTEX_FLAG_DISC | VERTEX_FLAG_LINE_SIDE;
+
+/// Whether `flags` (`SodVertex::flags`) mark an `OP_SPHERE` corner ([`VERTEX_FLAG_SPHERE`]).
+#[must_use]
+pub const fn is_sphere_corner(flags: u8) -> bool {
+    flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_SPHERE
+}
 /// `SodVertex::flags` bit of a vertex whose palette index already carries its light.
 ///
 /// A polygon coloured by `OP_SHADE1`, `OP_SHADE2`, `OP_SHADE16` or `OP_SHADE216`, or shaded per
@@ -57,8 +74,8 @@ pub struct SodVertex {
     /// Vertex position in metric units `[x, y, z]` per `[I1]`.
     pub position: [f32; 3],
     /// Computed unit surface normal `[nx, ny, nz]`; for a [`VERTEX_FLAG_LINE`] vertex, the
-    /// vector to its segment's other endpoint, and for a [`VERTEX_FLAG_DISC`] vertex, the
-    /// vector to its disc's centre.
+    /// vector to its segment's other endpoint, and for a [`VERTEX_FLAG_DISC`] vertex (a
+    /// [`VERTEX_FLAG_SPHERE`] corner included), the vector to its disc's or sphere's centre.
     pub normal: [f32; 3],
     /// Authentic 8-bit VGA Mode 13h palette index (`0..=255`) per `[fmt mtl]`.
     pub palette_index: u8,
@@ -69,7 +86,8 @@ pub struct SodVertex {
     /// - Bit 2: Emissive / unshaded indicator (a lighting look still lights it unless bit 7 is set)
     /// - Bits 3..=5: Screen-space line corner ([`VERTEX_FLAG_LINE`], [`VERTEX_FLAG_LINE_SIDE`],
     ///   [`VERTEX_FLAG_LINE_END`])
-    /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`])
+    /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`]); with bit 4, an `OP_SPHERE`
+    ///   corner ([`VERTEX_FLAG_SPHERE`])
     /// - Bit 7: Palette index already lit on the CPU ([`VERTEX_FLAG_PRESHADED`])
     pub flags: u8,
     /// Scenery class of a world vertex (`SCENERY_OCEAN`, `SCENERY_TERRAIN`, `SCENERY_PROP`),

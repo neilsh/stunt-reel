@@ -6,7 +6,7 @@ use std::ops::Range;
 use crate::anchor::AnchorPoint;
 use crate::contracts::{
     NodeId, NodeKind, RankSphere, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeMesh,
-    SodModelIr, SodVertex, VERTEX_FLAG_LINE, VisibilityCondition, arena_index,
+    SodModelIr, SodVertex, VERTEX_FLAG_LINE, VisibilityCondition, arena_index, is_sphere_corner,
 };
 
 use super::map_bin::MapArea;
@@ -723,9 +723,11 @@ fn prop_triangle<'a>(
     Some([a?, b?, c?])
 }
 
-/// Whether a placed triangle lies on the ground plane ([`lies_on_ground_plane`]).
+/// Whether a placed triangle lies on the ground plane ([`lies_on_ground_plane`]). A sphere's
+/// never does: flattening a corner would move the centre its `normal` points to.
 fn lies_flat(corners: &[(usize, &SodVertex, [f32; 3]); 3], placed: Placed<'_>) -> bool {
-    lies_on_ground_plane(corners.iter().map(|&(_, _, p)| p[1] - placed.base_y))
+    !corners.iter().any(|&(_, v, _)| is_sphere_corner(v.flags))
+        && lies_on_ground_plane(corners.iter().map(|&(_, _, p)| p[1] - placed.base_y))
 }
 
 /// Appends the triangles of one prop mesh at its placement that lie on the ground plane

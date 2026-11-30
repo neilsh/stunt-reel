@@ -856,7 +856,6 @@ WORK_POINTERS: frozenset[tuple[str, str]] = frozenset(
             for source in (
                 "research/formats/auxiliary/anchorpt.md",
                 "research/formats/concepts/coordinates-and-units.md",
-                "research/formats/sod-opcodes.md",
                 "research/parity/attribution.md",
                 "research/parity/film-segments.md",
                 "research/parity/framing-and-actors.md",

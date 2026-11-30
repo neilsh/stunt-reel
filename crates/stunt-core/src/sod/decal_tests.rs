@@ -2,7 +2,9 @@
 
 use crate::contracts::shape::VisibilityCondition;
 use crate::sod::DECAL_FLAG_BIT;
-use crate::sod::decal::{bounds_overlap, is_coplanar_facet, polygon_bounds};
+use crate::sod::decal::{
+    bounds_overlap, identify_coplanar_decals, is_coplanar_facet, polygon_bounds,
+};
 use crate::sod::vm::RawPolygon;
 
 /// A decal on each of six planes is flagged where it lies, unmoved (`[I5]`).
@@ -133,8 +135,7 @@ fn test_challenge_i5_decal_on_each_plane_is_flagged_in_place() {
         );
 
         // Run identification
-        let processed =
-            crate::sod::decal::identify_coplanar_decals(&[base_poly, decal_poly], 1e-4, 1e-4);
+        let processed = identify_coplanar_decals(&[base_poly, decal_poly], 1e-4, 1e-4);
 
         assert_eq!(processed.len(), 2);
         assert!(
@@ -316,8 +317,7 @@ fn test_coplanar_decal_geometry_resolution() {
     assert!(!is_coplanar_facet(&disjoint, &base, 1e-4, 1e-4));
     assert!(!is_coplanar_facet(&skewed, &base, 1e-4, 1e-4));
 
-    let processed =
-        crate::sod::decal::identify_coplanar_decals(&[base, decal, disjoint, skewed], 1e-4, 1e-4);
+    let processed = identify_coplanar_decals(&[base, decal, disjoint, skewed], 1e-4, 1e-4);
 
     assert_eq!(processed.len(), 4);
     assert!(!processed[0].is_decal);
@@ -384,8 +384,7 @@ fn ground_decal_matches_its_base_by_winding() {
     let cw = |s: f32| vec![[0.0, 0.0, 0.0], [s, 0.0, 0.0], [0.0, 0.0, s]];
     let ccw = |s: f32| vec![[0.0, 0.0, 0.0], [0.0, 0.0, s], [s, 0.0, 0.0]];
     for (base, decal) in [(cw(10.0), cw(2.0)), (ccw(10.0), ccw(2.0))] {
-        let processed =
-            crate::sod::decal::identify_coplanar_decals(&[poly(base), poly(decal)], 1e-4, 1e-4);
+        let processed = identify_coplanar_decals(&[poly(base), poly(decal)], 1e-4, 1e-4);
         let [base, decal] = processed.as_slice() else {
             panic!("two polygons");
         };
@@ -431,7 +430,7 @@ fn stacked_decals_stay_in_the_plane_in_stream_order() {
         ground_square(2.0, 2.0, 2.0, 224),
         ground_square(5.0, 1.0, 4.0, 59),
     ];
-    let processed = crate::sod::decal::identify_coplanar_decals(&polygons, 1e-4, 1e-4);
+    let processed = identify_coplanar_decals(&polygons, 1e-4, 1e-4);
     let colours: Vec<u8> = processed.iter().map(|p| p.palette_index).collect();
     assert_eq!(colours, [137, 59, 224, 59]);
     assert!(
@@ -462,7 +461,7 @@ fn line(a: [f32; 3], b: [f32; 3]) -> RawPolygon {
 #[test]
 fn a_line_on_a_facet_is_no_decal() {
     let line = line([1.0, 0.0, 1.0], [5.0, 0.0, 1.0]);
-    let processed = crate::sod::decal::identify_coplanar_decals(
+    let processed = identify_coplanar_decals(
         &[ground_square(0.0, 0.0, 10.0, 162), line.clone()],
         1e-4,
         1e-4,
@@ -524,7 +523,7 @@ fn a_panel_on_a_panel_on_a_wheel_disc_stacks_in_stream_order() {
     assert_eq!(panel_137.normal, [1.0, 0.0, 0.0], "POLYZ stores the back");
 
     let input = [disc_out, disc_in, panel_137, panel_59];
-    let processed = crate::sod::decal::identify_coplanar_decals(&input, 1e-4, 1e-4);
+    let processed = identify_coplanar_decals(&input, 1e-4, 1e-4);
 
     for (before, after) in input.iter().zip(&processed) {
         assert_eq!(after.normal, before.normal, "shading normal is kept");
@@ -552,7 +551,7 @@ fn a_panel_on_a_panel_on_a_wheel_disc_stacks_in_stream_order() {
 fn a_line_on_an_earlier_decal_is_a_decal() {
     let on = line([3.0, 0.0, 2.0], [3.0, 0.0, 4.0]);
     let above = line([3.0, 0.01, 2.0], [3.0, 0.01, 4.0]);
-    let processed = crate::sod::decal::identify_coplanar_decals(
+    let processed = identify_coplanar_decals(
         &[
             ground_square(0.0, 0.0, 10.0, 162),
             on.clone(),
@@ -618,4 +617,31 @@ fn a_decal_and_the_wall_it_overlaps_are_in_a_decal_tie() {
         "a decal touching its wall is still a decal"
     );
     assert_eq!(decal_ties(&touching, 1e-4, 1e-4), [false, false, false]);
+}
+
+/// Spheres are never decals nor the facets decals lie on: two at one place, or one over a
+/// facet through its centre, stay base geometry.
+#[test]
+fn spheres_are_never_decals() {
+    let ball = |x: f32| {
+        crate::sod::vm::sphere_polygon([x, 0.0, 0.0], 1.0, 0.0, 1.0, 7, VisibilityCondition::Always)
+    };
+    let floor = RawPolygon {
+        vertex_palette: Vec::new(),
+        vertices: vec![
+            [-2.0, 0.0, -2.0],
+            [2.0, 0.0, -2.0],
+            [2.0, 0.0, 2.0],
+            [-2.0, 0.0, 2.0],
+        ],
+        palette_index: 3,
+        normal: [0.0, 1.0, 0.0],
+        flags: 0,
+        is_decal: false,
+        visibility: VisibilityCondition::Always,
+        sphere: false,
+    };
+    let polygons = [ball(0.0), ball(0.0), floor, ball(0.5)];
+    let out = identify_coplanar_decals(&polygons, 0.01, 0.01);
+    assert!(out.iter().all(|p| !p.is_decal), "{out:?}");
 }

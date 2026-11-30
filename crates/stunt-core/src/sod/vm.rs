@@ -10,7 +10,7 @@
 use crate::anchor::AnchorPoint;
 use crate::contracts::shape::{
     ShapeSprite, SodHeader, SodStop, SodStopReason, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE,
-    VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE, VisibilityCondition,
 };
 use crate::reader::ByteReader;
 use crate::sod::bank::{AngleBank, Mat3, RotAxis, apply3, mul3, rotation, rotz_light};
@@ -259,12 +259,9 @@ pub(crate) struct RawPolygon {
     pub is_decal: bool,
     /// Visibility condition inherited from `OP_IFVIS` sections.
     pub visibility: VisibilityCondition,
-    /// Whether this is one of an `OP_SPHERE`'s [`SPHERE_FACES`] faces, emitted back to back.
+    /// Whether this is an `OP_SPHERE`'s polygon ([`sphere_polygon`]).
     pub sphere: bool,
 }
-
-/// How many faces stand in for one `OP_SPHERE` ([`sphere_polygons`]'s icosahedron).
-pub(crate) const SPHERE_FACES: usize = 20;
 
 /// The six faces of `OP_BLOCK`'s cube of half-side `half` about `center` (model units).
 ///
@@ -272,7 +269,7 @@ pub(crate) const SPHERE_FACES: usize = 20;
 /// `((size · work:0x8070) >> 8) / (z + work:0x8088)`, `OP_SPHERE`'s screen radius, about the
 /// register's projected point, or one pixel when that is 0, with no facing test
 /// (research/playone-exe/sod-vm-generators.md section 8.8). A cube of that half-side shows the
-/// same square face on and stands in for it, as the icosahedron does for the sphere's disc.
+/// same square face on and stands in for it.
 fn block_polygons(
     center: [f32; 3],
     half: f32,
@@ -319,94 +316,49 @@ fn block_polygons(
         .collect()
 }
 
-/// Approximates an `OP_SPHERE` primitive with an icosahedron (20 triangles).
+/// The corners of an `OP_SPHERE`'s tetrahedron over its radius ([`VERTEX_FLAG_SPHERE`]), in
+/// the order of the screen square's corners they name, `(x, y)` signs `(+, +)`, `(+, −)`,
+/// `(−, −)`, `(−, +)`: clockwise on screen, the winding the pipeline keeps (`FrontFace::Cw`).
+const SPHERE_CORNERS: [[f32; 3]; 4] = [
+    [1.0, 1.0, 1.0],
+    [1.0, -1.0, -1.0],
+    [-1.0, -1.0, 1.0],
+    [-1.0, 1.0, -1.0],
+];
+
+/// An `OP_SPHERE` of `radius` about `center`: one polygon of [`SPHERE_CORNERS`], flagged
+/// [`VERTEX_FLAG_SPHERE`], which the renderer draws as `PLAYONE`'s screen disc (`0x9DB5`).
 ///
 /// `center` and `radius` are in raw register units like polygon vertices; the result is in
-/// metres. The vertices sit at 0.92 of the radius so the faces straddle the true sphere.
-/// Splitting the faces once makes the world's vertex buffer exceed wgpu's 256 MiB limit on
-/// `CTRY.FLM` (its 2,300 trees carry 19 spheres each).
-fn sphere_polygons(
+/// metres. Its normal is zero: the disc faces the eye and lights nothing.
+pub(crate) fn sphere_polygon(
     center: [f32; 3],
     radius: f32,
     ground_y_offset: f32,
     scale_factor: f32,
     palette_index: u8,
     visibility: VisibilityCondition,
-) -> Vec<RawPolygon> {
-    const PHI: f32 = std::f32::consts::GOLDEN_RATIO;
-    // Clockwise seen from outside, the winding the pipeline keeps (`FrontFace::Cw`), so the
-    // near half draws: `PLAYONE` draws the sphere as a screen disc no side culls (`0x9DB5`).
-    const FACES: [[usize; 3]; SPHERE_FACES] = [
-        [0, 5, 11],
-        [0, 1, 5],
-        [0, 7, 1],
-        [0, 10, 7],
-        [0, 11, 10],
-        [1, 9, 5],
-        [5, 4, 11],
-        [11, 2, 10],
-        [10, 6, 7],
-        [7, 8, 1],
-        [3, 4, 9],
-        [3, 2, 4],
-        [3, 6, 2],
-        [3, 8, 6],
-        [3, 9, 8],
-        [4, 5, 9],
-        [2, 11, 4],
-        [6, 10, 2],
-        [8, 7, 6],
-        [9, 1, 8],
-    ];
-    let unit = |v: [f32; 3]| {
-        let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        [v[0] / len, v[1] / len, v[2] / len]
-    };
-    let corners: [[f32; 3]; 12] = [
-        unit([-1.0, PHI, 0.0]),
-        unit([1.0, PHI, 0.0]),
-        unit([-1.0, -PHI, 0.0]),
-        unit([1.0, -PHI, 0.0]),
-        unit([0.0, -1.0, PHI]),
-        unit([0.0, 1.0, PHI]),
-        unit([0.0, -1.0, -PHI]),
-        unit([0.0, 1.0, -PHI]),
-        unit([PHI, 0.0, -1.0]),
-        unit([PHI, 0.0, 1.0]),
-        unit([-PHI, 0.0, -1.0]),
-        unit([-PHI, 0.0, 1.0]),
-    ];
-    let reach = radius * 0.92;
-    let metric = |c: [f32; 3]| {
-        [
-            (center[0] + c[0] * reach) * scale_factor,
-            (center[1] + c[1] * reach + ground_y_offset) * scale_factor,
-            (center[2] + c[2] * reach) * scale_factor,
-        ]
-    };
-    FACES
+) -> RawPolygon {
+    let vertices = SPHERE_CORNERS
         .iter()
-        .map(|face| {
-            #[expect(
-                clippy::indexing_slicing,
-                reason = "FACES holds only the corner indices 0..12"
-            )]
-            let vertices: Vec<[f32; 3]> = face.iter().map(|&i| metric(corners[i])).collect();
-            // The faces wind clockwise from outside, so the edge cross product points inward;
-            // `normal` is the outward normal, which the shader lights.
-            let [nx, ny, nz] = compute_polygon_normal(&vertices);
-            RawPolygon {
-                vertex_palette: Vec::new(),
-                vertices,
-                palette_index,
-                normal: [-nx, -ny, -nz],
-                flags: 0,
-                is_decal: false,
-                visibility,
-                sphere: true,
-            }
+        .map(|c| {
+            [
+                (center[0] + c[0] * radius) * scale_factor,
+                (center[1] + c[1] * radius + ground_y_offset) * scale_factor,
+                (center[2] + c[2] * radius) * scale_factor,
+            ]
         })
-        .collect()
+        .collect();
+    RawPolygon {
+        vertex_palette: Vec::new(),
+        vertices,
+        palette_index,
+        normal: [0.0; 3],
+        flags: VERTEX_FLAG_SPHERE,
+        is_decal: false,
+        visibility,
+        sphere: true,
+    }
 }
 
 /// Outline vertices of an `OP_PERFDISK` disc. `PLAYONE` steps an ellipse's row spans
@@ -1648,7 +1600,7 @@ impl<'a> Vm<'a> {
         let centre_idx = self.read_reg_index()?;
         let radius = f32::from(self.r.read_u16_le()?);
         let center = add3(self.regs.get(centre_idx), self.relpos);
-        self.polygons.extend(sphere_polygons(
+        self.polygons.push(sphere_polygon(
             center,
             radius,
             f32::from(self.header.ground_y_offset),

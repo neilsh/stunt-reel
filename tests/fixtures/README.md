@@ -213,3 +213,13 @@ A made-up shape with a collision list of every record type and box code, for the
 
 ### 26. `parity/bank_span.json` (bank span rule)
 Made-up slot words of a page and of the emulated frame before it (`slot_clock`, `slot_ticks`, `prev_slot_clock`, `prev_slot_ticks`, `null` when absent), each case with the bank span both languages must give: 0 without all four words, with a ticks word above the clock, on a stale page (the previous frame's words) or a one-pass page (`slot_clock - slot_ticks == prev_slot_clock`), else 1. Read by `every_shared_bank_span_case_has_its_span` in `crates/stunt-parity/tests/it/capture_test.rs` and `test_every_shared_bank_span_case_has_its_span` in `tests/test_parity_artifacts_capture.py`.
+
+### 27. `synthetic_sphere.sod` (34 bytes)
+One `OP_SPHERE`, the stream a tree crown is drawn from. Seventeen little-endian words; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - `OP_VECTORS` (`0x0075`): `count = 1` from register offset 12 (register 1), the stream vector `(-2, -3, 4)`, which the decoder turns half a turn about z to `(2, 3, 4)`.
+  - `OP_COLOR` (`0x0129`, palette index 45).
+  - `OP_SPHERE` (`0x00fc`): register offset 12, `radius = 5`.
+  - `OP_RETURN` (`0x0195`).
+- Used by `sphere_fixture_decodes_to_one_corner_polygon` in `crates/stunt-core/tests/it/contracts_shape_test.rs` to prove the sphere's Seam 3 form: four `VERTEX_FLAG_SPHERE` corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.

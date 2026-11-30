@@ -1406,3 +1406,39 @@ fn a_disc_exports_its_faces_front_normals() {
     }
     assert_eq!(sides, [62, 62], "one face for each side");
 }
+
+/// A sphere, drawn by the renderer from four corner markers, exports as an icosahedron about
+/// its centre: 20 outward faces on 12 vertices at its radius, in its colour.
+#[test]
+fn a_sphere_exports_as_an_icosahedron() {
+    let ir = model("synthetic_sphere.sod");
+    let corner = ir.vertices[0];
+    let centre = Vec3::from(corner.position) + Vec3::from(corner.normal);
+    let radius = Vec3::from(corner.normal).length() / 3f32.sqrt();
+    let glb = parse_glb(&export_shape(&ir).expect("export"));
+    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
+    let normals = glb.floats(glb.primitive_accessor(0, "NORMAL"));
+    let colors = glb.floats(glb.primitive_accessor(0, "COLOR_0"));
+    let at = |data: &[f32], i: u32, n: usize| {
+        Vec3::from_slice(&data[i as usize * n..i as usize * n + 3])
+    };
+    let primitive = &glb.array("meshes")[0]["primitives"][0];
+    let triangles = glb.indices(primitive["indices"].as_u64().map(to_usize).unwrap());
+    assert_eq!(triangles.len(), 20 * 3, "twenty faces");
+    let mut used = triangles.clone();
+    used.sort_unstable();
+    used.dedup();
+    assert_eq!(used.len(), 12, "on twelve vertices");
+    let (r, g, b) = get_palette_rgb_float(corner.palette_index);
+    for tri in triangles.as_chunks::<3>().0 {
+        let [a, b_, c] = tri.map(|i| at(&positions, i, 3));
+        let outward = (b_ - a).cross(c - a);
+        assert!(outward.dot(a - centre) > 0.0, "{tri:?} winds outward");
+        for &i in tri {
+            let p = at(&positions, i, 3);
+            assert!(((p - centre).length() - radius).abs() < 1e-4, "vertex {i}");
+            assert!((at(&normals, i, 3) - (p - centre) / radius).length() < 1e-4);
+            assert_eq!(at(&colors, i, 4), Vec3::new(r, g, b));
+        }
+    }
+}

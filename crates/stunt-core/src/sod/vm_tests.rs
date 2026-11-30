@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use crate::contracts::shape::{
     NodeId, NodeKind, SodModelIr, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
-    VERTEX_FLAG_LINE_SIDE, VisibilityCondition,
+    VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_SPHERE, VisibilityCondition,
 };
 use crate::sod::DECAL_FLAG_BIT;
 use crate::sod::bank::AngleBank;
@@ -165,8 +165,10 @@ fn test_challenge_synthetic_minimal_fixture_precision() {
     assert_eq!(ir.vertices[3].flags & DECAL_FLAG_BIT, DECAL_FLAG_BIT);
 }
 
+/// An `OP_SPHERE` is one polygon of four corners, a regular tetrahedron of `radius` about the
+/// register, each flagged `VERTEX_FLAG_SPHERE` and carrying the vector to the centre.
 #[test]
-fn test_sphere_emits_icosahedron_around_register_center() {
+fn test_sphere_emits_one_corner_polygon_around_register_center() {
     let mut bytes = make_sod_header(100, 0, 0, 0); // scale 1.0
     bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
     bytes.extend_from_slice(&1u16.to_le_bytes()); // count 1
@@ -182,14 +184,15 @@ fn test_sphere_emits_icosahedron_around_register_center() {
     bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
 
     let ir = decode(&bytes, "SPHERE").expect("decode sphere");
-    assert_eq!(ir.indices.len(), 20 * 3, "20 flat-shaded faces");
+    assert_eq!(ir.vertices.len(), 4);
+    assert_eq!(ir.indices.len(), 2 * 3, "one quad, fanned");
     for v in &ir.vertices {
         assert_eq!(v.palette_index, 45);
-        let d = ((v.position[0] - 100.0).powi(2)
-            + (v.position[1] - 200.0).powi(2)
-            + (v.position[2] - 300.0).powi(2))
-        .sqrt();
-        assert!((d - 46.0).abs() < 1e-3, "vertex {d} from center");
+        assert_eq!(v.flags, VERTEX_FLAG_SPHERE);
+        for (k, centre) in [100.0, 200.0, 300.0].into_iter().enumerate() {
+            assert!((v.position[k] + v.normal[k] - centre).abs() < 1e-3);
+            assert!((v.normal[k].abs() - 50.0).abs() < 1e-3);
+        }
     }
 }
 
@@ -376,36 +379,27 @@ fn test_block_emits_cube_around_register_center() {
     }
 }
 
-/// Every sphere face winds clockwise seen from outside, the winding the pipeline keeps, so
-/// the near half of the sphere draws.
+/// A sphere's corners, in polygon order, name the screen square's corners clockwise from
+/// the top right: the signs of their `x` and `y` from the centre run `(+, +)`, `(+, −)`, `(−, −)`,
+/// `(−, +)`, so the fanned quad winds the way the pipeline keeps.
 #[test]
-fn test_sphere_faces_wind_clockwise_from_outside() {
+fn test_sphere_corners_name_the_screen_square_clockwise() {
     let mut bytes = make_sod_header(100, 0, 0, 0);
     bytes.extend_from_slice(&OP_SPHERE.to_le_bytes());
     bytes.extend_from_slice(&0u16.to_le_bytes()); // centre register 0, the origin
     bytes.extend_from_slice(&50u16.to_le_bytes());
     bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
     let ir = decode(&bytes, "SPHERE").expect("decode sphere");
-    assert_eq!(ir.indices.len(), 20 * 3);
-    for tri in ir.indices.chunks(3) {
-        let p: Vec<[f32; 3]> = tri
-            .iter()
-            .map(|&i| ir.vertices[i as usize].position)
-            .collect();
-        let edge_normal = compute_polygon_normal(&p);
-        let centroid: [f32; 3] = std::array::from_fn(|k| p[0][k] + p[1][k] + p[2][k]);
-        let winding: f32 = (0..3).map(|k| edge_normal[k] * centroid[k]).sum();
-        assert!(
-            winding < 0.0,
-            "face {tri:?} winds counter-clockwise from outside"
-        );
-        // The stored normal is the outward one, whatever the winding.
-        for &i in tri {
-            let n = ir.vertices[i as usize].normal;
-            let outward: f32 = (0..3).map(|k| n[k] * centroid[k]).sum();
-            assert!(outward > 0.0, "face {tri:?} carries an inward normal");
-        }
-    }
+    let signs: Vec<(bool, bool)> = ir
+        .vertices
+        .iter()
+        .map(|v| (v.position[0] > 0.0, v.position[1] > 0.0))
+        .collect();
+    assert_eq!(
+        signs,
+        [(true, true), (true, false), (false, false), (false, true)]
+    );
+    assert_eq!(ir.indices, [0, 1, 2, 0, 2, 3]);
 }
 
 #[test]
