@@ -2,19 +2,15 @@
 title: "Place vertices so the GPU and lavapipe agree without losing the pixel-centre gain"
 started: 2026-11-29
 issue: 1241
-outcome: ""
+outcome: "The outline cull on the polygon's own projections landed by the owner's choice over a heuristic none-adopts (every film +0.0000 to +0.0008, no frame falling by 0.005, LAND's hot ticks gone); the vertex bias stays out, costing the bottom rows of decals and terrain."
 ---
 
 # Place vertices so the GPU and lavapipe agree without losing the pixel-centre gain
 
 ## Handoff
 
-The three rules of #1239's candidate placement (`VERTEX_BIAS`, x-major 45-degree outlines, the outline cull on the apex's own projection) were built as renderer behaviour with a GPU test each, every test failing without its rule on the GPU ([journal](journal.md#2026-11-29-the-three-rules-as-renderer-behaviour-and-their-tests)).
-The seven-film heuristic sweep on the canonical lavapipe does not adopt them: every film's SSIM moves by -0.0003 to +0.0011, short of the +0.002 bar, and the capture holds one target frame of LAND 525 to 532 where the target branch needs three ([journal](journal.md#2026-11-29-the-seven-film-adoption-sweep), [figures](sweeps/tie-free-placement.toml)).
-So the branch reverts the change, keeping it as [`switches/placement.diff`](switches/placement.diff), and does not repin `expected/lavapipe.toml`.
-
-The placement moves lavapipe's render 66.0 to 154.2 pixels a tick and brings the GPU-minus-lavapipe SSIM gap within 0.00008 on every film ([`movement.txt`](movement.txt)); the stills of each film's most-moved captured tick are in [`images/`](images/).
-
-Left for the owner, two options ([`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) Open question 1):
-(a) land the placement as a class-agreement change: drop the revert commit `0be2dee6` and repin `lavapipe.toml` on the canonical lavapipe, and the next agreement batch measures it; its SSIM change stays inside the adoption rule's ±0.002 bars;
-(b) keep the higher disagreement `expected/agreement.toml` already pins and accepts (#1243), whose `accepted` reason names #1241 and is restated at the next batch that repins.
+The three rules of #1239's candidate placement were built, swept and reverted: `none adopts`, with 22 frames falling by more than 0.005 ([journal](journal.md#2026-11-29-the-seven-film-adoption-sweep), [`switches/placement.diff`](switches/placement.diff)).
+A spike split their effects ([journal](journal.md#2026-11-29-what-the-placements-three-rules-each-do-by-spike)): the cull apex on its own projection made LAND's 16 falls, the bias the other six and INTRO's lost horizon row, and an outline cull on all three corners' own projections kept LAND 529's gain with no fall.
+The owner chose that cull (2026-11-29); it is renderer behaviour from `72a98c0a` with three GPU tests, swept to `none adopts` on the heuristic track and landed by that choice, and `e37cb513` repins `expected/lavapipe.toml` ([journal](journal.md#2026-11-29-the-outline-cull-on-the-polygons-own-projections-swept)).
+The next agreement batch measures it; on the spike's renders it takes LAND from 50.1 to 19.1 pixels a tick with no tick over 500, and every other film down or level, so the `accepted` reason in `expected/agreement.toml`, which names #1241, is restated then.
+Left open: why `PLAYONE` draws no row for LAND 529's back-facing slivers, and a placement that brings the classes together without the bias's lost side ([`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) Open questions 1 and 2).

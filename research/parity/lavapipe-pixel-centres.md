@@ -1,5 +1,5 @@
 ---
-summary: "#1099's vertex placement on pixel centres raised GPU-against-lavapipe pixel disagreement up to 13-fold and buys 0.0016 to 0.0167 SSIM per film; a vertex bias up and left of the centre, x-major diagonals and an outline cull on the apex's own projection bring each film under its pin on one render per class, but a lavapipe sweep does not adopt them."
+summary: "#1099's vertex placement on pixel centres raised GPU-against-lavapipe pixel disagreement up to 13-fold and buys 0.0016 to 0.0167 SSIM per film; the outline cull on the polygon's own projections (#1241) removes LAND's streaks and hot ticks with no frame falling, while a vertex bias that brings every film under its old pin loses the bottom rows of decals and terrain and stays out."
 sidebar_label: "Lavapipe and pixel centres"
 ---
 # Parity: Vertices on Pixel Centres and Class Agreement
@@ -64,6 +64,20 @@ It takes the GPU-minus-lavapipe SSIM gap from -0.00003 to +0.00043 per film to u
 The branch reverts it under the adoption rule; the change is kept as the work folder's `switches/placement.diff`.
 _Source: [the seven-film adoption sweep](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-the-seven-film-adoption-sweep), [the rules' tests](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-the-three-rules-as-renderer-behaviour-and-their-tests)._
 
+`[Bounded Observation]`, 2026-11-29, `crates` `56467c88` with probe switches, single ticks on the GPU and all seven films on both classes, one render per class.
+Each rule's share of what the sweep pictured:
+* **The cull apex on its own projection** makes LAND's 16 falls (LAND 12 to 188 and 639, -0.0082 at most): beside a placed edge, the apex's own projection can lie on the other side of the edge than it does of the polygon's own edge, so a thin polygon's long edge gets the other facing (the GPU test `a_thin_polygon_facing_away_draws_no_outline_when_placement_crosses_its_apex` reproduces it); LAND 34's runway loses its bottom row (17 to 68 pixels mismatched in that row).
+* **The bias** makes the other six falls and INTRO 1068's lost horizon row (146 to 239 pixels mismatched in row 81): a shift up and left leaves out a polygon's bottom row where its edge runs through pixel centres, while `PLAYONE`'s filler includes every side ([`sod-vm-lines-spans.md` section 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), so a uniform shift loses one side; down and right (`+4/256`) keeps those rows and loses LAND 529's and TRAINTNL 1002's gains.
+  TRAINTNL 1002's arch, where a facet about 25 by 15 pixels changes with the bias up and left only, fits a depth tie between facets (`[Hypothesis]`, not traced).
+* **The outline cull on all three corners' own projections**, the polygon's true facing, keeps LAND 529's gain with no frame falling by more than 0.005 and every film's lavapipe SSIM flat or up (+0.0000 to +0.0008); it takes LAND's GPU-against-lavapipe disagreement from 50.1 to 19.1 pixels a tick, with no tick over 500, and the others by 0.0 to 15.8 (BALLOON 54.6 to 38.8, BOMB 20.9 to 11.4).
+  With the bias and x-major diagonals it brings every film to 3.5 pixels a tick or under, as the placement does, with six frames falling (BOMB 3312 and 3455 to 3477, LOCATION 3697 and 6458) and SSIM +0.0002 to +0.0011.
+_Source: [what the placement's three rules each do](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-what-the-placements-three-rules-each-do-by-spike)._
+
+`[Bounded Observation]`, 2026-11-29, `crates` `c27cc960`, the canonical lavapipe; swept under the adoption rule.
+The renderer culls each outline corner on its triangle's own projections (#1241, `mode13h.wgsl` `vertex_output`); the heuristic sweep gives `none adopts`, every film's SSIM changing by +0.0000 to +0.0008 and LAND 529 rising by 0.0055, with no frame falling by more than 0.005, and the owner chose to land it (2026-11-29); the bias and x-major diagonals stay out.
+A polygon whose placed points lie on one row now draws its row only facing the eye, against the reading that `0xCAB4` draws a one-row polygon whatever its order: LAND 529's capture has no row for the back-facing slivers.
+_Source: [the outline cull on the polygon's own projections, swept](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-the-outline-cull-on-the-polygons-own-projections-swept)._
+
 ## Ruled out
 
 * **A GPU driver change or another renderer commit as the cause of the rise**: with the placement off (#1099's and #1197's copy), `main` on driver 621.40 is within 0.22 pixels a tick of the pin or below it on all seven films, on one render per class; [journal](../../work/2026-11/1125_class-agreement-regression/journal.md#2026-11-28-the-rise-is-the-pixel-centre-vertex-placement).
@@ -72,12 +86,14 @@ _Source: [the seven-film adoption sweep](../../work/2026-11/1241_tie-free-placem
 * **A depth tie as the cause of LAND's actor-on-one-class and BALLOON's prop-against-terrain pixels at the ticks read**: all but 4 of each set's pixels differ in depth by more than 1e-3 or show nothing drawn on one class (section 3); [journal](../../work/2026-11/1125_class-agreement-regression/journal.md#2026-11-28-the-rest-is-the-outline-cull-on-placed-points).
 * **The world's outline line list as a source**: dropping it leaves LAND, BALLOON and BOMB within 1.4 pixels a tick of their figures under the bias with x-major diagonals; [journal](../../work/2026-11/1125_class-agreement-regression/journal.md#2026-11-28-the-rest-is-the-outline-cull-on-placed-points).
 
+* **The vertex bias up and left as the class-agreement fix**: it brings every film under its old pin but loses the bottom rows of decals and terrain where their edges run through pixel centres, BOMB 3455 to 3477 falling by 0.0090 at most, and INTRO 1068's horizon row; the owner left it out (2026-11-29); [journal](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-what-the-placements-three-rules-each-do-by-spike).
+* **The cull apex alone on its own projection**: it reverses a thin polygon's facing where its placed edge crosses its apex, and 16 LAND frames fall by up to 0.0082; [journal](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-what-the-placements-three-rules-each-do-by-spike).
+* **The slide's miss test as the cause of INTRO 1068's lost horizon row**: testing the miss on the unbiased centre leaves the tick pixel for pixel as the bias does; [journal](../../work/2026-11/1241_tie-free-placement/journal.md#2026-11-29-what-the-placements-three-rules-each-do-by-spike).
+
 ## Open questions
 
-1. The owner's call under ADR 0055, between two options; turning the placement off is section 2's cost.
-   (a) Land section 4's placement as a class-agreement change although its sweep does not adopt it: reapply it, repin `expected/lavapipe.toml`, and the next agreement batch measures it; its SSIM change of -0.0003 to +0.0011 per film stays inside the adoption rule's ±0.002 bars.
-   (b) Keep the higher disagreement that `expected/agreement.toml` already pins and accepts (`crates` `3b485bd`, #1243); its `accepted` reason names #1241 as tracking a placement that brings every film under the old pin, so it is restated at the next batch that repins.
-2. Why the outline cull on three placed points draws LAND's streaks, and whether the cull should test the polygon's own placed vertices.
+1. Why `PLAYONE` draws no row for LAND 529's back-facing slivers, which the reading of `0xCAB4` says it draws whatever their order: whether its integer points do not flatten them, or a facing gate (`REJ`, `0x9567`) skips them.
+2. Whether a placement off pixel centres can bring the classes together without a uniform shift's lost side, for example moving each polygon's edges outward rather than all its vertices one way.
 3. Whether a larger up-and-left bias is a fidelity lever: `(-16, -16)/256` raised every film's lavapipe SSIM by 0.0001 to 0.0016 while moving each class's render 162 to 339 pixels a tick, on one render per class (section 3's first source).
 4. Whether whole line quads on their own projections (`DBG_QUAD_OWN=1` with the bias and x-major diagonals) are worth their lavapipe SSIM change of -0.0041 to -0.0152 per film: they raise no agreement flag, and BALLOON is at 4.57 pixels a tick against its 4.12 pin (section 4).
-   They were not swept; on those one-render figures every film would fail the adoption rule's film-mean guard (a fall of 0.002 or more), while the three rules with the cull apex (not whole quads) remove LAND 529's streaks and keep every film within +0.0011 and -0.0003 of `main` on the sweep.
+   They were not swept; on those one-render figures every film would fail the adoption rule's film-mean guard (a fall of 0.002 or more).
