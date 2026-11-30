@@ -18,8 +18,8 @@ To decide whether to promote one, score the current reference first and the cand
 ```
 
 Step 2 keeps a copy of the pinned reference; step 3's swap also keeps the capture it replaces, at `<data root>/bench/<film slug>/pinned-<digest8>`.
+Step 3 runs before step 4's `capture-digest` because that command prints no `[film]` entry for a directory outside the store.
 If step 8 rejects the candidate, swap the pinned copy back: `mise run capture-swap -- <film slug> <data root>/bench/<film slug>/pinned`, which keeps the candidate aside as `pinned-<digest8>`.
-It runs before `capture-digest` because that command prints no `[film]` entry for a directory outside the store.
 Restore from the copy rather than with `git checkout`, which would also discard any edit to the file that was there before step 5.
 Leave out `--no-render` on the second run.
 A render covers only the ticks its own capture tagged, so the `_current` tree from step 1 has no frames at the candidate's ticks.
