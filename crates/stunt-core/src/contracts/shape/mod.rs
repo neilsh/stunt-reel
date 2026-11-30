@@ -34,7 +34,7 @@ pub const VERTEX_FLAG_LINE_END: u8 = 0x20;
 /// from the vertex to the disc's centre.
 ///
 /// The renderer squeezes the disc along the view's depth about its centre by the lens zoom,
-/// as `PLAYONE`'s outline does (`research/playone-exe/sod-vm-generators.md` section 8.8).
+/// as `PLAYONE`'s outline does (`research/playone-exe/sod-vm-perfdisk.md` section 8.8.1).
 pub const VERTEX_FLAG_DISC: u8 = 0x40;
 /// `SodVertex::flags` value, under the mask of the same bits, of an `OP_SPHERE` corner:
 /// [`VERTEX_FLAG_DISC`] with [`VERTEX_FLAG_LINE_SIDE`], a pair no other vertex carries.

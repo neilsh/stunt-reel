@@ -66,7 +66,7 @@ fn is_sphere(flags: u32) -> bool {
 // `camera.disc_depth_scale`, the lens zoom. PLAYONE builds the outline from the centre's depth
 // in the zoomed matrix's depth units (true depth over the zoom) and the normal rescaled to the
 // screen rows' units (0xA08E..0xA106), so the disc it outlines is the true one with every depth
-// offset from the centre times the zoom (research/playone-exe/sod-vm-generators.md section 8.8).
+// offset from the centre times the zoom (research/playone-exe/sod-vm-perfdisk.md section 8.8.1).
 // The projection is symmetric, so clip x and y hold no depth term: the depth offset lives in
 // clip z and w alone.
 fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
@@ -76,7 +76,7 @@ fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 
 // Moves a disc's rim vertex at `clip`, whose disc centre is at `centre`, so that the disc's
 // filled triangles, drawn without an outline, cover the pixels 0xD11D fills
-// (research/playone-exe/sod-vm-generators.md section 8.8). 0xD11D fills rows y - H to
+// (research/playone-exe/sod-vm-perfdisk.md section 8.8.1). 0xD11D fills rows y - H to
 // y + H - 1 and each row from x - w to x + w, with the centre pixel (x, y) the projection's
 // centre plus the offset truncated toward it (0xA235..0xA25E) and H truncated (0xA27B). So
 // the disc is centred on pixel x's centre and on the boundary above row y, and its vertical
@@ -437,7 +437,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     var collapsed = false;
     out.disc = vec3<f32>(0.0, 0.0, NO_SPHERE);
     // OP_PERFDISK skips when shadow mode (work:0x806C) is set
-    // (research/playone-exe/sod-vm-generators.md section 8.8).
+    // (research/playone-exe/sod-vm-perfdisk.md section 8.8.1).
     if (model.layer.y != 0u && is_perfdisk(in.attr.y)) {
         out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
         collapsed = true;

@@ -51,7 +51,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **27** | `0x00F3` | 243 | `OP_POLYZ` | `count: u16, ...regs` | Depth-sorted flat polygon emission |
 | **28** | `0x00FC` | 252 | `OP_SPHERE` | `center_reg: u16, radius: u16` | Procedural sphere primitive; `radius` is in register (vertex) units. Tree crowns use it: 19 per tree in `CTRY.ALL` `0x0504`/`0x0507` (1,399 and 933 placements), radius 600 to 1,100 at scale index 10 (crowns of about 1.2 to 2.1 m). `FreeFlight/src/siobj.cpp` leaves it unimplemented. `PLAYONE` draws it as a filled screen disc (`0x9DB5`, `0xCF39`), and so does the renderer, from one polygon of four corners the Rust VM emits per sphere ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#op_sphere-the-screen-disc)) |
 | **29** | `0x0105` | 261 | `OP_DISC` | `center_reg: u16, radius: u16` | Flat circular disc primitive |
-| **30** | `0x010E` | 270 | `OP_PERFDISK` | `center_reg: u16, radius: u16, axis_reg: u16` | Two-sided disc of `radius` about `center_reg`, normal `center − axis` (handler `0xA040`, [`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators)) |
+| **30** | `0x010E` | 270 | `OP_PERFDISK` | `center_reg: u16, radius: u16, axis_reg: u16` | Two-sided disc of `radius` about `center_reg`, normal `center − axis` (handler `0xA040`, [`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc)) |
 | **31** | `0x0117` | 279 | `OP_SIDE` | `...` | Cylindrical side primitive |
 | **32** | `0x0120` | 288 | `OP_INITDISC` | `...` | Disc rasterizer initialization |
 | **33** | `0x0129` | 297 | `OP_FILLCOL` | `color: u16` | Set active polygon fill color index (`OP_COLOR`) |
@@ -89,7 +89,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **65** | `0x0249` | 585 | `OP_POLYZSL` | `...` | Depth-sorted sliced polygon |
 | **66** | `0x0252` | 594 | `OP_SPHERESL` | `...` | Sliced sphere primitive |
 | **67** | `0x025B` | 603 | `OP_DISCSL` | `...` | Sliced disc primitive |
-| **68** | `0x0264` | 612 | `OP_PERFDISCSL`| `...` | Sliced disc primitive; traced: the same builder `0xA08E` as `OP_PERFDISK`, storing the span table's start at `work:0x423E + n` instead of filling ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators)) |
+| **68** | `0x0264` | 612 | `OP_PERFDISCSL`| `...` | Sliced disc primitive; traced: the same builder `0xA08E` as `OP_PERFDISK`, storing the span table's start at `work:0x423E + n` instead of filling ([`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc)) |
 | **69** | `0x026D` | 621 | `OP_SIDESL` | `...` | Sliced cylinder side primitive |
 | **70** | `0x0276` | 630 | `OP_PUSHSL` | `...` | Push slicing plane onto stack |
 | **71** | `0x027F` | 639 | `OP_POPSL` | `...` | Pop slicing plane from stack |
@@ -262,7 +262,7 @@ None of the opcodes is reached by any of the corpus models in [`sod-opcode-cover
 | `BLOKADD` (`0x0051`), `BLOKNEG` (`0x005A`) | `src, dst, count` | `count, dest/12, src/12` | `siobj_lib.cpp:900-939` |
 | `SHADES` (`0x0156`) | `count, ...triplets` | Two leading words (the first discarded, the second is the count), then 3 words per entry | `siobj_lib.cpp:1235-1244` |
 
-`PERFDISK` (`0x010E`) left this table: si-tools read one radius and an orientation register where § 1 had two radii, and the handler `0xA040` bears it out, with the radius second and the axis register third ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators)).
+`PERFDISK` (`0x010E`) left this table: si-tools read one radius and an orientation register where § 1 had two radii, and the handler `0xA040` bears it out, with the radius second and the axis register third ([`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc)).
 
 `SORTON` (`0x018C`) left it too: si-tools read a block size and two skipped words where § 1 had a plane and two offsets, and the handler `0x9183` reads `first, second, flag` and orders the two branches by the facing flag `flag` ([`sod-vm-execution.md` § 8.6](../playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)).
 
@@ -276,7 +276,7 @@ None of the opcodes is reached by any of the corpus models in [`sod-opcode-cover
   `vm.rs` no longer builds one: `PLAYONE` draws the sphere as a screen disc, which the renderer reproduces ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#op_sphere-the-screen-disc)).
 * si-tools' `DISC` is a 16-segment fan at parse-time `radius × scale`, and its `PERFDISK` reuses that builder.
   Orientation snaps to the dominant axis of the normal register (`|nz| > 0.9` → XY plane, else `|ny| > 0.9` → XZ, else YZ) with the sign ignored, so its winding is a stand-in rather than a decode.
-  `vm.rs` draws `PERFDISK` as a two-sided 64-gon of `radius` in register units perpendicular to `regs[centre] - regs[axis]`; the handler's conic disc is in [`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
+  `vm.rs` draws `PERFDISK` as a two-sided 64-gon of `radius` in register units perpendicular to `regs[centre] - regs[axis]`; the handler's conic disc is in [`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc).
 * The disc radius is multiplied by scale at parse and again at export, so exported radii come out `scale²`; that is an exporter bug, not a format fact.
 
 ### 3.3 What A Decoder's Silences Are Worth

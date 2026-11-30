@@ -363,7 +363,7 @@ pub(crate) fn sphere_polygon(
 
 /// Outline vertices of an `OP_PERFDISK` disc. `PLAYONE` steps an ellipse's row spans
 /// (`0xD11D`); with 64, the free ends of `LOCATION`'s ground disc land within a pixel of the
-/// capture's, where 16 fell up to 3 px short (`sod-vm-generators.md` § 8.8).
+/// capture's, where 16 fell up to 3 px short (`sod-vm-perfdisk.md` § 8.8.1).
 const DISC_SEGMENTS: usize = 64;
 
 /// Builds an `OP_PERFDISK` disc: `DISC_SEGMENTS` vertices on a circle of `radius` about
