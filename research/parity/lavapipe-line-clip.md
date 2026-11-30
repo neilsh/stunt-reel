@@ -3,7 +3,7 @@ summary: "Lavapipe clips a line against the near plane but not the sides of the 
 ---
 # Parity: Lavapipe Draws Near-Cut Lines as Wedges
 
-* **Scope**: why Mesa's lavapipe and a GPU draw an outline line that crosses the near plane differently, and how the renderer keeps them alike ([ADR 0054](../../docs/adr/0054-depth-is-reversed-and-infinite.md), as amended for #922); lavapipe's other differences are in [`lavapipe.md`](lavapipe.md).
+* **Scope**: why Mesa's lavapipe and a GPU draw an outline line that crosses the near plane differently, and how the renderer keeps them alike ([ADR 0054](../../docs/adr/0054-depth-is-reversed-and-infinite.md), as amended for #922); lavapipe's other differences are in [`lavapipe.md`](lavapipe.md), [`lavapipe-depth-ties.md`](lavapipe-depth-ties.md) and [`lavapipe-builds.md`](lavapipe-builds.md).
 
 ## 1. Mechanism
 

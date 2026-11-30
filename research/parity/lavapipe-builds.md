@@ -1,5 +1,5 @@
 ---
-summary: "Ubuntu's mesa-vulkan-drivers 25.2.8 drew the same index planes on an AMD Ryzen under WSL 2 as on a cloud Intel Xeon on all 20,621 ticks; mesa-dist-win 25.2.8 and 26.2.6 differ from it by single edge pixels."
+summary: "Ubuntu's lavapipe 25.2.8 drew identical index planes on a Ryzen under WSL 2 and a cloud Xeon (20,621 ticks); mesa-dist-win 25.2.8 and 26.2.6 differ from it by at most 33 and 359 pixels a tick."
 sidebar_label: "Lavapipe builds"
 ---
 # Parity: Lavapipe Builds Against Each Other
@@ -57,10 +57,10 @@ _Source: [Three lavapipe builds and the GPU pixel by pixel on one crates tree](.
 
 ## Ruled out
 
-* **The clipper's NaN path as the cause of LOCATION 722's and 780's band, BOMB 3600's row and INTRO 3044's edge pixels**, four of the ticks where 25.2.8 and 26.2.6 differ most: a sentinel build marks none of their differing pixels on either build; it rendered no other tick of BOMB 3446 to 3730's row and not BOMB 2274 (below); [journal](../../work/2026-11/649_lavapipe-builds/journal.md#2026-11-24-three-lavapipe-builds-and-the-gpu-pixel-by-pixel-on-one-crates-tree).
+* **The clipper's NaN path as the cause of LOCATION 722's and 780's band, BOMB 3600's row and INTRO 3044's edge pixels**, four of the ticks where 25.2.8 and 26.2.6 differ most: a sentinel build marks none of their differing pixels on either build; it rendered no other tick of BOMB 3446 to 3730's row and not BOMB 2274 (above); [journal](../../work/2026-11/649_lavapipe-builds/journal.md#2026-11-24-three-lavapipe-builds-and-the-gpu-pixel-by-pixel-on-one-crates-tree).
 * **Unpacking the canonical Ubuntu lavapipe on cloud-antigravity's Debian 12** (#806): `libvulkan_lvp.so` in `mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5` and `libLLVM.so.20.1` in `libllvm20` `1:20.1.2-0ubuntu1~24.04.3` import `GLIBC_2.38` symbols (`__isoc23_strtol`, `__isoc23_strtoul`, `__isoc23_strtoll`, `__isoc23_strtoull` and `__isoc23_sscanf`, plus `__isoc23_scanf`, `fmod` and `fmodf` in `libLLVM.so.20.1`), and `libLLVM` asks for `GLIBCXX_3.4.32`; Debian 12 has glibc 2.36, below that, and its GCC 12 libstdc++ provides up to `GLIBCXX_3.4.30`, below `libLLVM`'s request; the Vulkan loader loads the driver into the renderer's process, so it cannot load; running the renderer under a separate, newer glibc was not tried; [journal](../../work/2026-11/806_antigravity-lavapipe/journal.md#2026-11-23-the-canonical-ubuntu-lavapipe-cannot-load-on-debian-12).
 
 ## Open questions
 
-3. Whether CI's runners draw the planes of the first section above, which two CPUs of different vendors did; 26.2.6 scores within 0.0000125 of the canonical lavapipe on `crates` `d897adcc`, at the seven decimals printed (the second section above).
+1. Whether CI's runners draw the planes of the first section above, which two CPUs of different vendors did; 26.2.6 scores within 0.0000125 of the canonical lavapipe on `crates` `d897adcc`, at the seven decimals printed (the second section above).
    What sets the two largest regions the second section above leaves unattributed, LOCATION 722 and 780's actor-against-terrain band and BOMB 3446 to 3730's actor-against-prop row: a depth readout there, as the diagnostic of [`lavapipe-depth-ties.md`](lavapipe-depth-ties.md) did, would tell a depth tie from an edge rule.

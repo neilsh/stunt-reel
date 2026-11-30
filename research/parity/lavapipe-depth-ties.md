@@ -1,11 +1,11 @@
 ---
-summary: "What still differs between lavapipe and the GPU after the guard and the ratio: eye-relative transforms (#636), reversed infinite depth (#637), the residue ticks, the decal-bias pairs and the vertex stage."
+summary: "After the NaN fix, eye-relative transforms (#636) and reversed `Depth24Plus` depth (#637) cut lavapipe-GPU pixel differences on every film; residue ticks fall to 17 pixels or fewer."
 sidebar_label: "Lavapipe depth ties"
 ---
 # Parity: Where Lavapipe and the GPU Still Differ
 
-* **Scope**: the pixels lavapipe and the GPU still draw differently once the NaN guard and the screen-linear ratio are in, and what moved them: eye-relative transforms (#636), reversed, infinite depth (#637), the decal bias (#638) and the vertex stage; split from [`lavapipe.md`](lavapipe.md) this note, which holds the clipper mechanism and the adopted fix.
-  Candidates (a) to (e) and the guard are those of [`lavapipe.md`](lavapipe.md) section 3, and the clipper mechanism is its [`lavapipe.md`](lavapipe.md) section 2.
+* **Scope**: the pixels lavapipe and the GPU still draw differently once the NaN guard and the screen-linear ratio are in, and what moved them: eye-relative transforms (#636), reversed, infinite depth (#637), the decal bias (#638) and the vertex stage; split from [`lavapipe.md`](lavapipe.md), which holds the clipper mechanism and the adopted fix.
+  Candidates (a) to (e) and the guard are those of [`lavapipe.md`](lavapipe.md) section 3, and the clipper mechanism is [`lavapipe.md`](lavapipe.md) section 2.
   Near-cut outline lines (#922) are in [`lavapipe-line-clip.md`](lavapipe-line-clip.md), the rise since vertices were drawn on pixel centres (#1099) in [`lavapipe-pixel-centres.md`](lavapipe-pixel-centres.md), and the lavapipe builds against each other in [`lavapipe-builds.md`](lavapipe-builds.md).
 * **Sources**: parity and residue runs of 2026-11-15 to 2026-11-24 named in each finding, on mesa-dist-win 25.2.8 and the canonical Ubuntu lavapipe (Ubuntu `mesa-vulkan-drivers` 25.2.8, `llvmpipe (LLVM 20.1.2, 256 bits)`) against the RTX 4070 laptop.
 * **Evidence tier**: stated at the start of each finding.
@@ -96,11 +96,11 @@ _Source: [Lavapipe beside the GPU on one crates tree](../../work/2026-11/265_lav
 
 ## Ruled out
 
-* **The GPU polygon's shade at BOMB 1910 and LOCATION 2599 and 2859**: all-flat polygons still differ there (this note); [journal](../../work/2026-11/265_lavapipe-parity/journal.md#2026-11-15-lavapipe-beside-the-gpu-on-one-crates-tree).
-* **LAND 227 as a Gouraud polygon drawn flat**: lavapipe draws a flat ground polygon over the GPU's prop there (this note); [journal](../../work/2026-11/595_lavapipe-residues/journal.md#2026-11-16-which-polygon-each-backend-draws-at-the-four-residue-ticks).
-* **A different depth format on the two backends**: both take `X8_D24_UNORM_PACK32` for `Depth24Plus` (this note); [journal](../../work/2026-11/595_lavapipe-residues/journal.md#2026-11-16-which-polygon-each-backend-draws-at-the-four-residue-ticks).
-* **The clipper as the sole cause of the depth residues** (mesa-dist-win 25.2.8): polygons the side planes do not clip differ in depth too, and provoking vertices differ out of the vertex stage (this note); [journal](../../work/2026-11/595_lavapipe-residues/journal.md#2026-11-16-which-polygon-each-backend-draws-at-the-four-residue-ticks).
-* **Reversed, infinite depth in `Depth32Float`** (#637's proposal; mesa-dist-win 25.2.8): it raised the GPU-lavapipe residue on five of seven films, and the decal bias did not explain it; re-measured on the canonical lavapipe after #904 and #922, it raised it on all seven (this note); [journal](../../work/2026-11/637_reversed-z/journal.md#2026-11-20-reversed-depth-in-depth32float-over-every-tick-both-backends).
+* **The GPU polygon's shade at BOMB 1910 and LOCATION 2599 and 2859**: all-flat polygons still differ there (above); [journal](../../work/2026-11/265_lavapipe-parity/journal.md#2026-11-15-lavapipe-beside-the-gpu-on-one-crates-tree).
+* **LAND 227 as a Gouraud polygon drawn flat**: lavapipe draws a flat ground polygon over the GPU's prop there (above); [journal](../../work/2026-11/595_lavapipe-residues/journal.md#2026-11-16-which-polygon-each-backend-draws-at-the-four-residue-ticks).
+* **A different depth format on the two backends**: both take `X8_D24_UNORM_PACK32` for `Depth24Plus` (above); [journal](../../work/2026-11/595_lavapipe-residues/journal.md#2026-11-16-which-polygon-each-backend-draws-at-the-four-residue-ticks).
+* **The clipper as the sole cause of the depth residues** (mesa-dist-win 25.2.8): polygons the side planes do not clip differ in depth too, and provoking vertices differ out of the vertex stage (above); [journal](../../work/2026-11/595_lavapipe-residues/journal.md#2026-11-16-which-polygon-each-backend-draws-at-the-four-residue-ticks).
+* **Reversed, infinite depth in `Depth32Float`** (#637's proposal; mesa-dist-win 25.2.8): it raised the GPU-lavapipe residue on five of seven films, and the decal bias did not explain it; re-measured on the canonical lavapipe after #904 and #922, it raised it on all seven (above); [journal](../../work/2026-11/637_reversed-z/journal.md#2026-11-20-reversed-depth-in-depth32float-over-every-tick-both-backends).
 * **A decal bias constant of 4096 in place of 2** (#638's cheap option; `main` `56f26269`, both backends): it raised the GPU-lavapipe mean per tick on every film (LAND 5.22 to 73.37, LOCATION 6.29 to 66.37); constants between were not run over whole films, and `[Supported Inference]` the cause is that in reversed, infinite depth a fixed number of steps spans more eye distance the farther the polygon; [journal](../../work/2026-11/638_decal-depth-bias/journal.md#2026-11-24-bomb-1910-and-every-film-after-636-and-637-both-backends).
 
 ## Open questions
