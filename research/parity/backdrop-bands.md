@@ -4,7 +4,7 @@ sidebar_label: "Backdrop bands"
 ---
 # Parity Probes: Backdrop Bands
 
-The `background` bands of each film's `references.toml` row, which [`iou` and `shift`](probes.md#3-actor-window-iou-iou) read to tell object pixels from backdrop.
+The `background` bands of each film's `references.toml` row, which [`shift`](probes.md#2-silhouette-offset-shift) and [`iou`](probes.md#3-actor-window-iou-iou) read to tell object pixels from backdrop.
 Terms are those of [`GLOSSARY.md`](../../GLOSSARY.md); the probes are in [`probes.md`](probes.md).
 
 ## The backdrop-band rule
@@ -107,7 +107,7 @@ The figures are leads only (`[Bounded Observation]`, [trap](probes.md#3-actor-wi
   It overlaps capture index 76, which is no band, so it adds object pixels our actor "finds": per-frame IoU is 0.34 to 0.35 at ticks 805 to 892 against 0.05 to 0.12 at 717 to 760 (different actor content, so an inference).
   It does not lower the figure.
 
-The final bands were not cropped by eye (the first round's were, journal).
+The final bands were not cropped by eye (the first round's were). _Source: [#490 journal](../../work/2026-11/490_background-bands/journal.md#2026-11-14-backdrop-bands-for-the-six-non-ctry-films)._
 
 ## Per-index tolerance (#505): strict rule kept
 
