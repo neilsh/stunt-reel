@@ -122,7 +122,7 @@ pub struct SodVertex {
   The parity look ignores it and the decoder's weld key leaves it out.
   The viewer-only modern look draws such a vertex unlit, so its light is not applied twice.
 
-`decal_tie` is 1 on a filled decal's vertices, and on those of each earlier coplanar polygon it overlaps within their plane, so a world prop's decal keeps its tie on a steep facet ([`sod-vm-lines-spans.md` § 8.14](../../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)).
+`decal_tie` is 1 on a filled decal's vertices, and on those of each earlier coplanar polygon it overlaps within their plane, so a world prop's decal keeps its tie on a steep facet ([`truncated-vertices.md` § 3](../../parity/truncated-vertices.md#3-decal-ties-on-world-props)).
 
 A world prop vertex carries no record of its shape: the world lists its prop vertices as runs with each run's shape (`World::prop_runs`), and the renderer writes each vertex's run's shape word into its second vertex stream for the parity plane's shape word ([`attribution.md`](../../parity/attribution.md) § 1).
 
