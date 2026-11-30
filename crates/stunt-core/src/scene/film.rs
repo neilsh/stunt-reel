@@ -35,8 +35,9 @@ use super::sprite::sprite_gate_open;
 /// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
 /// probe sweeps from (slot `+0x24..+0x2F`, `research/playone-exe/film-load.md` section 5).
 ///
-/// One tick, the spacing of a frame that draws a new tick under the capture harness
-/// (`research/playone-exe/angle-bank.md` section 2); a frame redrawing the same tick has no
+/// One tick, the commonest spacing of a frame that draws a new tick under the capture harness;
+/// 2-tick frames also occur and larger gaps are not ruled out
+/// (`research/playone-exe/angle-bank.md` section 2). A frame redrawing the same tick has no
 /// motion to sweep. Separate from [`PREVIOUS_FRAME_TICKS`], whose 0 suits the angle bank only.
 const SHADOW_PROBE_PREVIOUS_TICKS: f32 = 1.0;
 
