@@ -411,12 +411,31 @@ fn res_name_table_trims_and_normalizes_names() {
     assert!(archive.get("PLANE.SOD").is_some());
     assert!(archive.get("PROP.SOD").is_some());
 
-    // Consecutive nulls (empty entries)
+    // Consecutive nulls are empty entries: each takes its position, so the payloads they
+    // name fall back to their index names and the later names are not pulled forward.
     let null_padded = b"Title\0\0\0PLANE.SOD\0\0\0PROP.SOD\0\0";
     let data = build_res_with_name_table(null_padded);
     let archive = parse_res(&data).expect("null padded name table should parse");
-    assert!(archive.get("PLANE.SOD").is_some());
-    assert!(archive.get("PROP.SOD").is_some());
+    assert!(archive.get("0000.BIN").is_some());
+    assert!(archive.get("0001.BIN").is_some());
+    assert!(archive.get("PLANE.SOD").is_none());
+}
+
+#[test]
+fn res_empty_interior_name_keeps_later_names_in_place() {
+    // String 0 is the title; string 2 is empty, so payload 1 falls back and payload 2 keeps
+    // THIRD.SOD. Header: 5 offsets (24 bytes); name table 27 bytes; payloads 4 bytes each.
+    let mut data = res_header(&[24, 51, 55, 59, 63]);
+    data.extend_from_slice(b"Title\0first.sod\0\0third.sod\0");
+    data.extend_from_slice(&[0x11u8; 4]);
+    data.extend_from_slice(&[0x22u8; 4]);
+    data.extend_from_slice(&[0x33u8; 4]);
+
+    let archive = parse_res(&data).expect("an empty interior name should parse");
+    assert_eq!(archive.entries.len(), 3);
+    assert_eq!(archive.get_bytes("first.sod"), Some([0x11u8; 4].as_slice()));
+    assert_eq!(archive.get_bytes("0001.bin"), Some([0x22u8; 4].as_slice()));
+    assert_eq!(archive.get_bytes("third.sod"), Some([0x33u8; 4].as_slice()));
 }
 
 #[test]

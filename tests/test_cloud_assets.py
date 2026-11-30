@@ -226,7 +226,7 @@ def _data_root(tmp_path: Path) -> Path:
             "vault-ctry/frames/frames/0001.png": b"png",
             "vault-ctry/frames/meta.json": b"{}",
             "vault-ctry/frames.lock": b"",
-            "vault-balloon/archives/BALLOON.ALL": b"all",
+            "vault-ctry/archives/CTRY.ALL": b"all",
         },
     )
     return root
@@ -269,6 +269,31 @@ def test_pack_captures_records_each_reference_digest(tmp_path: Path) -> None:
     repo = _repo(tmp_path, digest)
     a = pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
     assert a.references == {"ctry": digest}
+
+
+def test_pack_captures_leaves_out_a_capture_that_is_not_a_reference(tmp_path: Path) -> None:
+    data_root = _data_root(tmp_path)
+    _write(data_root / "captures", {"vault-x/frames/frames/0001.png": b"stray"})
+    repo = _repo(tmp_path, _frames_digest(data_root))
+    a = pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
+    assert a.key is not None
+    data = (tmp_path / "out" / PurePosixPath(a.key).name).read_bytes()
+    with tarfile.open(fileobj=io.BytesIO(compression.zstd.decompress(data))) as tar:
+        names = tar.getnames()
+    assert names == [
+        "vault-ctry/archives/CTRY.ALL",
+        "vault-ctry/frames/frames/0001.png",
+        "vault-ctry/frames/meta.json",
+    ]
+
+
+def test_pack_captures_refuses_an_include_only_a_stray_capture_matches(tmp_path: Path) -> None:
+    data_root = _data_root(tmp_path)
+    (data_root / "captures" / "vault-ctry" / "archives" / "CTRY.ALL").unlink()
+    _write(data_root / "captures", {"vault-x/archives/X.ALL": b"stray"})
+    repo = _repo(tmp_path, _frames_digest(data_root))
+    with pytest.raises(CloudAssetsError, match=r"\*/archives/\*\*"):
+        pack(read_manifest(), "captures", data_root, tmp_path / "out", repo=repo)
 
 
 def test_pack_captures_refuses_a_capture_that_differs_from_its_reference(tmp_path: Path) -> None:
