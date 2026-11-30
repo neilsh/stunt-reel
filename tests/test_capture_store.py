@@ -191,3 +191,29 @@ def test_a_snapshot_removes_the_leftovers_of_dead_readers(tmp_path: Path) -> Non
     with capture_store.snapshot(target):
         pass
     assert _names(tmp_path) == ["frames", "frames.partial-busy", "frames.read-live"]
+
+
+def test_publish_moves_the_replaced_capture_to_keep_as_instead_of_removing_it(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "captures" / "vault-ctry" / "frames"
+    capture_store.publish(_fill(capture_store.stage(target), "one"), target)
+    kept = tmp_path / "bench" / "vault-ctry" / "pinned"
+    capture_store.publish(
+        _fill(capture_store.stage(target), "two"), target, keep_as=lambda _old: kept
+    )
+    assert (target / "frame.idx").read_text(encoding="utf-8") == "two"
+    assert (kept / "frame.idx").read_text(encoding="utf-8") == "one"
+    assert not list(target.parent.glob("*.old-*"))
+
+
+def test_publish_refuses_a_kept_name_that_exists_and_swaps_nothing(tmp_path: Path) -> None:
+    target = tmp_path / "frames"
+    capture_store.publish(_fill(capture_store.stage(target), "one"), target)
+    kept = tmp_path / "kept"
+    kept.mkdir()
+    staged = _fill(capture_store.stage(target), "two")
+    with pytest.raises(ValueError, match="already exists"):
+        capture_store.publish(staged, target, keep_as=lambda _old: kept)
+    assert (target / "frame.idx").read_text(encoding="utf-8") == "one"
+    capture_store.discard(staged)
