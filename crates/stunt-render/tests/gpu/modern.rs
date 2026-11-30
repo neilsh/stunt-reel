@@ -325,6 +325,57 @@ fn a_view_straight_up_is_the_zenith_colour() {
     });
 }
 
+/// The Mode 13h sky's band edges sit on its 200-row raster, so at 640x480 each edge falls at the
+/// same fraction of the page height as at 320x240, to within one raster row (1/200) and the
+/// base page's own row (1/240), which rounds the edge it is drawn at.
+#[test]
+fn a_mode13h_sky_band_edge_falls_at_the_same_fraction_of_the_page_at_any_size() {
+    common::gpu_test(|| {
+        let sky = sky_with_the_sun_below();
+        let (Some(small), Some(large)) = (
+            shoot_sky_with(
+                pitched(20.0),
+                Look::Mode13h,
+                sky,
+                ModernEffects::default(),
+                Offscreen::default(),
+            ),
+            shoot_sky_with(
+                pitched(20.0),
+                Look::Mode13h,
+                sky,
+                ModernEffects::default(),
+                Offscreen::new(640, 480),
+            ),
+        ) else {
+            return;
+        };
+        // The fraction of the page height at which the index changes down column w/32.
+        let edges = |page: &RenderedPage| -> Vec<f32> {
+            let (w, h) = (page.width() as usize, page.height() as usize);
+            let col = w / 32;
+            let index = |y: usize| page.indices()[y * w + col];
+            (1..h)
+                .filter(|&y| index(y) != index(y - 1))
+                .map(|y| y as f32 / h as f32)
+                .collect()
+        };
+        let (small_edges, large_edges) = (edges(&small), edges(&large));
+        assert!(!small_edges.is_empty(), "the parity sky has no band edge");
+        assert_eq!(
+            small_edges.len(),
+            large_edges.len(),
+            "{small_edges:?} vs {large_edges:?}"
+        );
+        for (a, b) in small_edges.iter().zip(&large_edges) {
+            assert!(
+                (a - b).abs() <= 1.0 / 200.0 + 1.0 / 240.0,
+                "edge at {a} of the 320x240 page, {b} of the 640x480"
+            );
+        }
+    });
+}
+
 #[test]
 fn down_a_column_the_sky_changes_monotonically_and_never_over_the_largest_palette_step() {
     common::gpu_test(|| {

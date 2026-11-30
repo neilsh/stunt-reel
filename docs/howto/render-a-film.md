@@ -86,6 +86,24 @@ The size is that of the object's bounding sphere about its origin, so a label ca
 `--no-labels` drops them (any other look refuses it); a labelled page's index, layer and shape planes still equal a Mode 13h render's, and the other looks draw no label.
 The overlay is `labels.wgsl`, drawn after the scene with an empty write mask on the plane target.
 
+## Render at 2× or 4×
+
+```bash
+stuntreel --look modern --headless <film and flags as above> --width 640 --height 480 -o still.png
+stuntreel --look modern --headless <film and flags as above> --width 1280 --height 960 -o still.png
+```
+
+`--width` and `--height` set a headless render's page: 640x480 is 2× the 320x240 page and 1280x960 is 4×.
+Both are 4:3, which the projection assumes; a page of another shape stretches the scene ([#1385](https://github.com/neilsh/stunt-reel/issues/1385)).
+`--viewport-rows` counts page rows, so PLAYONE's view, 185 of its 200 rows, is `185 * height / 200` page rows: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
+The same flags work with `--look mode13h` and `--look diagnostic`.
+
+Some parts do not gain detail at 2× and 4×:
+
+- The Mode 13h sun disc and sky band edges are drawn on the 320x200 raster, as the original's are; the modern sky is smooth at any size.
+- The diagnostic labels are the game font on a 320x200 image stretched over the view, so they read the same at any size.
+- Outlines are one pixel wide, so they look thinner relative to the picture; thicker outlines are [#1384](https://github.com/neilsh/stunt-reel/issues/1384).
+
 ## Sample it at an interval
 
 ```bash

@@ -35,9 +35,14 @@ use stunt_render::{
 const SKY: [u8; 3] = [16, 16, 24];
 
 fn shoot(scene: &FilmScene, look: Look) -> Option<RenderedPage> {
+    shoot_at(scene, look, Offscreen::default())
+}
+
+/// [`shoot`] into a page of `target`'s size.
+fn shoot_at(scene: &FilmScene, look: Look, target: Offscreen) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
-        Offscreen::default(),
+        target,
         RenderOptions {
             look,
             ..RenderOptions::default()
@@ -49,8 +54,13 @@ fn shoot(scene: &FilmScene, look: Look) -> Option<RenderedPage> {
 /// The diagnostic page of `scene`, after checking that its index, layer and shape planes are the
 /// parity look's.
 fn diagnostic(scene: &FilmScene) -> Option<RenderedPage> {
-    let parity = shoot(scene, Look::Mode13h)?;
-    let page = shoot(scene, Look::Diagnostic)?;
+    diagnostic_at(scene, Offscreen::default())
+}
+
+/// [`diagnostic`] into a page of `target`'s size.
+fn diagnostic_at(scene: &FilmScene, target: Offscreen) -> Option<RenderedPage> {
+    let parity = shoot_at(scene, Look::Mode13h, target)?;
+    let page = shoot_at(scene, Look::Diagnostic, target)?;
     assert_ne!(parity.rgba(), page.rgba(), "the looks draw differently");
     assert_eq!(parity.indices(), page.indices(), "index planes differ");
     assert_eq!(parity.layers(), page.layers(), "layer planes differ");
@@ -244,6 +254,57 @@ fn triangle_scene_from(shape_id: u16, eye: [f32; 3]) -> FilmScene {
     };
     let film = film_looking_at(eye, [0.0, 0.0, 0.0], vec![actor], 0x002D);
     FilmScene::new(film, HashMap::from([(shape_id, ir)]), None)
+}
+
+/// The shadow hatch lightens every page pixel whose column or row is a multiple of 6 (the
+/// shader's `pixel` divided by the page's scale). At `scale` times the base page a hatch band is
+/// `scale` device pixels wide and the bands recur every `6 * scale`.
+#[test]
+fn a_shadow_hatch_keeps_its_period_in_page_pixels_at_any_size() {
+    common::gpu_test(|| {
+        let scene = shadow_scene();
+        for (scale, target) in [
+            (1, Offscreen::default()),
+            (2, Offscreen::new(640, 480)),
+            (4, Offscreen::new(1280, 960)),
+        ] {
+            let Some(page) = diagnostic_at(&scene, target) else {
+                return;
+            };
+            let width = page.width() as usize;
+            // The index and layer planes equal the parity look's (`diagnostic_at`).
+            let (mut hatched, mut plain) = (Vec::new(), Vec::new());
+            for n in 0..page.layers().len() {
+                if page.layers()[n] != LAYER_FIRST_ACTOR || page.indices()[n] != 0 {
+                    continue;
+                }
+                let (x, y) = (n % width, n / width);
+                if (x / scale) % 6 == 0 || (y / scale) % 6 == 0 {
+                    hatched.push(n);
+                } else {
+                    plain.push(n);
+                }
+            }
+            assert!(
+                hatched.len() > 50 && plain.len() > 50,
+                "scale {scale}: {} hatched, {} plain",
+                hatched.len(),
+                plain.len()
+            );
+            let brightest_plain = plain
+                .iter()
+                .map(|&n| luma_at(&page, n))
+                .fold(f32::MIN, f32::max);
+            let darkest_hatched = hatched
+                .iter()
+                .map(|&n| luma_at(&page, n))
+                .fold(f32::MAX, f32::min);
+            assert!(
+                brightest_plain < darkest_hatched,
+                "scale {scale}: a plain shadow pixel {brightest_plain} is lighter than a hatched one {darkest_hatched}"
+            );
+        }
+    });
 }
 
 #[test]
