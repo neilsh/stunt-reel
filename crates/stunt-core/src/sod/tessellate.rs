@@ -14,12 +14,12 @@ use std::collections::HashMap;
 use crate::contracts::shape::{
     DecodeMode, DecodeRecord, NodeId, NodeKind, RankSphere, SodModelIr, SodVertex,
     VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE,
-    VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index,
+    VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index, is_sphere_corner,
 };
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
 use crate::sod::decal::{decal_ties, identify_coplanar_decals};
-use crate::sod::vm::{Policy, RawPolygon, SPHERE_FACES, run_vm};
+use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
 
 // Compile-time assertion of Gate G03 requirements
@@ -174,7 +174,7 @@ struct Tessellated<'a> {
     rank: u32,
 }
 
-/// Each polygon's place in the display list, from 1, an `OP_SPHERE`'s faces sharing one,
+/// Each polygon's place in the display list, from 1, an `OP_SPHERE` taking one,
 /// when at least a tenth of the places are spheres; `None`, drawn by depth alone, otherwise.
 ///
 /// A shape of spheres (a tree, a bush) is drawn as `PLAYONE` paints it, each later primitive
@@ -182,19 +182,12 @@ struct Tessellated<'a> {
 /// tower, an aircraft) keeps its depth, since flattening it covers its neighbours wrongly
 /// (`docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md`).
 fn list_ranks(polygons: &[RawPolygon]) -> Option<Vec<u32>> {
-    let (mut rank, mut faces, mut spheres) = (0u32, 0usize, 0u32);
+    let (mut rank, mut spheres) = (0u32, 0u32);
     let ranks: Vec<u32> = polygons
         .iter()
         .map(|p| {
-            if p.sphere {
-                if faces.is_multiple_of(SPHERE_FACES) {
-                    rank = rank.saturating_add(1);
-                    spheres = spheres.saturating_add(1);
-                }
-                faces = faces.saturating_add(1);
-            } else {
-                rank = rank.saturating_add(1);
-            }
+            rank = rank.saturating_add(1);
+            spheres = spheres.saturating_add(u32::from(p.sphere));
             rank
         })
         .collect();
@@ -203,6 +196,8 @@ fn list_ranks(polygons: &[RawPolygon]) -> Option<Vec<u32>> {
 
 /// The sphere a ranked shape's `vertices` take their depth from: their bounding box's centre
 /// and the distance from it to the farthest of them, unranked `ZLINETO` vertices included.
+/// An `OP_SPHERE` corner ([`is_sphere_corner`]) stands for its whole sphere, whose box its
+/// tetrahedron's corners already span.
 fn rank_sphere(vertices: &[SodVertex]) -> Option<RankSphere> {
     let (first, _) = vertices.split_first()?;
     let (mut lo, mut hi) = (first.position, first.position);
@@ -221,13 +216,27 @@ fn rank_sphere(vertices: &[SodVertex]) -> Option<RankSphere> {
     ];
     let radius = vertices
         .iter()
-        .map(|v| distance(v.position, centre))
+        .map(|v| {
+            if is_sphere_corner(v.flags) {
+                let [x, y, z] = v.position;
+                let [dx, dy, dz] = v.normal;
+                distance([x + dx, y + dy, z + dz], centre) + sphere_radius(v.normal)
+            } else {
+                distance(v.position, centre)
+            }
+        })
         .fold(MIN_RANK_RADIUS, f32::max);
     Some(RankSphere {
         vertices: 0..arena_index(vertices.len()),
         centre,
         radius,
     })
+}
+
+/// The radius of the sphere an `OP_SPHERE` corner whose `normal` (the vector to the centre)
+/// is `to_centre` stands for: the tetrahedron's corners lie `√3` radii from its centre.
+pub(crate) fn sphere_radius(to_centre: [f32; 3]) -> f32 {
+    distance(to_centre, [0.0; 3]) / 3.0f32.sqrt()
 }
 
 /// The smallest [`RankSphere::radius`], 1 mm.
@@ -270,8 +279,18 @@ fn process_polygon_batch(
                 .get(corner)
                 .copied()
                 .unwrap_or(poly.palette_index);
+            let normal = disc_centre.map_or(poly.normal, |c| {
+                [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
+            });
+            // A sphere's corner welds by its own vector to the centre, so two touching spheres
+            // keep their own centres.
+            let key_normal = if is_sphere_corner(poly.flags) {
+                normal
+            } else {
+                poly.normal
+            };
             let weld_key = (
-                quantize_weld_key(v_pos, &poly.normal, palette_index, poly.flags),
+                quantize_weld_key(v_pos, &key_normal, palette_index, poly.flags),
                 tie,
                 rank,
             );
@@ -281,9 +300,7 @@ fn process_polygon_batch(
                 let new_idx = arena_index(ir.vertices.len());
                 ir.vertices.push(SodVertex {
                     position: *v_pos,
-                    normal: disc_centre.map_or(poly.normal, |c| {
-                        [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
-                    }),
+                    normal,
                     palette_index,
                     flags: poly.flags,
                     scenery_class: 0,

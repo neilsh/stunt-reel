@@ -4,6 +4,7 @@
 
 accepted 2026-11-27 for [#1066](https://github.com/neilsh/stunt-reel/issues/1066); the owner chose to adopt it on 2026-11-27, after the bridge deck was kept out of it.
 Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1: within a list-ranked shape, depth follows the display list instead of geometry.
+Amended 2026-11-30 for [#1166](https://github.com/neilsh/stunt-reel/issues/1166): a sphere is now drawn as one screen-disc polygon, not 20 faces; the decision is unchanged and the wording below follows.
 
 ## Context
 
@@ -17,10 +18,10 @@ Flattening every shape with a sphere to its placement's depth raised `bomb`'s ta
 ## Decision
 
 * **Which shapes.**
-  A shape is list-ranked when at least a tenth of its display-list places are spheres, an `OP_SPHERE`'s 20 faces counting as one place (`list_ranks` in `crates/stunt-core/src/sod/tessellate.rs`).
+  A shape is list-ranked when at least a tenth of its display-list places are spheres, an `OP_SPHERE` counting as one place (`list_ranks` in `crates/stunt-core/src/sod/tessellate.rs`).
   The 131 shapes with a sphere that `bomb` and `location` decode at the ticks looked at fall into two groups: 120 at 12% or more, and 11 at 7% or less, with one to 13 spheres among 92 to 284 places; among the 11 are the bridge's deck slab and the two shapes whose bounds (20 m by 84 m by 8 m) are its towers.
 * **Rank.**
-  Each polygon of a ranked shape gets its place, from 1, in `SodVertex::list_rank`; a sphere's faces share one.
+  Each polygon of a ranked shape gets its place, from 1, in `SodVertex::list_rank`; a sphere's one polygon takes one.
   Vertices of different places never weld.
   A `ZLINETO` line stays unranked.
 * **Depth.**

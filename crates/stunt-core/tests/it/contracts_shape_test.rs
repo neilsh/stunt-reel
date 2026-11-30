@@ -336,3 +336,49 @@ fn collision_fixture_decodes_every_record_type() {
     let (_, max) = top_box.bounds(header.scale_factor);
     assert!((max[1] - 5.0).abs() < 1e-6, "box top at {} m", max[1]);
 }
+
+/// `VERTEX_FLAG_SPHERE` is `VERTEX_FLAG_DISC` with `VERTEX_FLAG_LINE_SIDE`, which no
+/// `OP_PERFDISK` rim vertex or line corner carries, whatever else is set.
+#[test]
+fn sphere_corner_flag_is_a_pair_no_other_vertex_carries() {
+    assert_eq!(VERTEX_FLAG_SPHERE, 0x50);
+    assert!(is_sphere_corner(VERTEX_FLAG_SPHERE));
+    assert!(is_sphere_corner(VERTEX_FLAG_SPHERE | VERTEX_FLAG_PRESHADED));
+    assert!(!is_sphere_corner(VERTEX_FLAG_DISC));
+    assert!(!is_sphere_corner(VERTEX_FLAG_DISC | VERTEX_FLAG_PRESHADED));
+    assert!(!is_sphere_corner(
+        VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END
+    ));
+    assert_eq!(size_of::<SodVertex>(), 32);
+}
+
+/// `synthetic_sphere.sod`'s one `OP_SPHERE` decodes to one polygon of four sphere corners about
+/// its centre, each carrying the vector to the centre, `√3` radii long.
+#[test]
+fn sphere_fixture_decodes_to_one_corner_polygon() {
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_sphere.sod"),
+    )
+    .expect("read sphere fixture");
+    let ir = stunt_core::sod::decode_sod(&bytes, "SPHERE", None, DecodeMode::Strict)
+        .expect("the sphere fixture decodes");
+    assert_eq!(ir.vertices.len(), 4);
+    assert_eq!(ir.indices.len(), 6, "one quad, fanned");
+    for v in &ir.vertices {
+        assert!(is_sphere_corner(v.flags), "flags {:#x}", v.flags);
+        assert_eq!(v.palette_index, 45);
+        let centre: Vec<f32> = (0..3).map(|k| v.position[k] + v.normal[k]).collect();
+        for (got, want) in centre.iter().zip([2.0, 3.0, 4.0]) {
+            assert!((got - want).abs() < 1e-5, "centre {centre:?}");
+        }
+        for (k, d) in v.normal.iter().enumerate() {
+            assert!((d.abs() - 5.0).abs() < 1e-5, "axis {k}: {d}");
+        }
+        // An even count of minus signs from the centre: a regular tetrahedron.
+        let minus = v.normal.iter().filter(|&&d| d > 0.0).count();
+        assert_eq!(minus % 2, 0, "{:?}", v.position);
+    }
+}

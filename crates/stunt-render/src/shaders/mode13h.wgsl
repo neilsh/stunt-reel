@@ -47,6 +47,19 @@ fn is_back_facing(p: vec4<f32>, q: vec4<f32>, r: vec4<f32>) -> bool {
 
 // SodVertex::flags bit of an OP_PERFDISK rim vertex (contracts/shape/mod.rs VERTEX_FLAG_DISC).
 const FLAG_DISC: u32 = 0x40u;
+// SodVertex::flags under this mask of an OP_SPHERE corner, FLAG_DISC with FLAG_LINE_SIDE
+// (contracts/shape/mod.rs VERTEX_FLAG_SPHERE); an OP_PERFDISK rim vertex has FLAG_DISC alone.
+const FLAG_SPHERE: u32 = 0x50u;
+
+// Whether `flags` mark an OP_PERFDISK rim vertex.
+fn is_perfdisk(flags: u32) -> bool {
+    return (flags & FLAG_SPHERE) == FLAG_DISC;
+}
+
+// Whether `flags` mark an OP_SPHERE corner.
+fn is_sphere(flags: u32) -> bool {
+    return (flags & FLAG_SPHERE) == FLAG_SPHERE;
+}
 
 // Moves a disc's rim vertex at `clip`, whose disc centre is at `centre`, to where PLAYONE's
 // outline puts it: its offset from the centre scaled along the view's depth by
@@ -168,7 +181,15 @@ struct VertexOutput {
     // else the draw's (`ModelUniform` `layer.z`). Every vertex of a triangle or line lies in
     // the same prop run, so whichever vertex provokes names it.
     @location(6) @interpolate(flat) shape: u32,
+    // An OP_SPHERE's screen square (`sphere_corner`): `xy` the pixel offset from the top-left
+    // corner of the disc's centre pixel and `z` its radius in pixels; `z` is `NO_SPHERE` for
+    // any other polygon. The square's corners share one `w`, so `xy` interpolates linearly on
+    // screen.
+    @location(7) disc: vec3<f32>,
 };
+
+// The `disc` varying's radius off an OP_SPHERE.
+const NO_SPHERE: f32 = -1.0;
 
 // Whether `x` is NaN or infinite: all exponent bits set. WGSL has no isNan, and `x != x`
 // may be folded.
@@ -308,6 +329,97 @@ fn slide_normal(in: VertexInput) -> vec3<f32> {
     return eye_n;
 }
 
+// A vertex of an OP_SPHERE's screen square, and its `disc` varying.
+struct SphereCorner {
+    clip: vec4<f32>,
+    disc: vec3<f32>,
+}
+
+// Moves an OP_SPHERE corner (`is_sphere`, its `normal` the vector to the sphere's centre, √3
+// radii long) to its corner of a screen square about the disc `0x9DB5` draws
+// (research/playone-exe/sod-vm-generators.md section 8.8). The disc's centre pixel is the
+// centre's projection truncated toward the projection centre, as `playone_vertex` takes it,
+// and its radius `trunc(focal · R / w)` pixels, `0x9DB5`'s `((R · work:0x8070) >> 8) /
+// (z + work:0x8088)`. The square reaches a pixel past the disc on every side; the fragment
+// stage keeps the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at
+// or behind the eye or, in perspective, 256 or more pixels off the projection centre (the
+// register's outcode, `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s
+// other projector `0x9CF1` stores 0, so there this test is ours alone), nor in shadow mode at a
+// radius of 0 (`0x7FFB`). Its depth is
+// its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in shadow mode
+// and in an orthographic view, and otherwise its centre's moved toward the eye by its radius.
+fn sphere_corner(in: VertexInput) -> SphereCorner {
+    var out: SphereCorner;
+    out.clip = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    out.disc = vec3<f32>(0.0, 0.0, NO_SPHERE);
+    let centre_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
+    let centre = camera.rotation_proj * centre_eye;
+    if (centre.w <= 0.0) {
+        return out;
+    }
+    let ortho = camera.rotation_proj[3][3] != 0.0;
+    let half = 0.5 / camera.line_half_ndc;
+    let to_pixels = vec2<f32>(half.x, -half.y);
+    let o = centre.xy / centre.w * to_pixels;
+    if (!ortho && (abs(o.x) >= 256.0 || abs(o.y) >= 256.0)) {
+        return out;
+    }
+    let shadow = model.layer.y != 0u;
+    let radius = length(in.normal) / sqrt(3.0);
+    // The projection's x row is the view's right axis times its horizontal scale.
+    let row_x = vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]);
+    let focal = length(row_x) * half.x;
+    let r = floor(focal * radius / centre.w);
+    if (shadow && r < 1.0) {
+        return out;
+    }
+    var z = list_order_depth(in, centre);
+    if (in.list_rank == 0u && !shadow && !ortho) {
+        let dist = length(centre_eye.xyz);
+        let near = centre_eye.xyz * (max(dist - radius, 0.05) / dist);
+        let n = camera.rotation_proj * vec4<f32>(near, 1.0);
+        if (n.w > 0.0) {
+            z = clamp(n.z / n.w, 0.0, 1.0) * centre.w;
+        }
+    }
+    // The corner the signs of the vector from the centre name: +x right, +y up.
+    let right = in.normal.x < 0.0;
+    let up = in.normal.y < 0.0;
+    let rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
+    let pixel = floor(half) + trunc(o) + rel;
+    let ndc = (pixel - half) / to_pixels;
+    out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
+    out.disc = vec3<f32>(rel, r);
+    return out;
+}
+
+// Whether the pixel `d` from a disc's centre pixel lies in the disc of radius `r` pixels that
+// `0xCF39` fills: rows `-r` to `r - 1`, row `i` from the centre spanning `round(sqrt(r^2 - i^2))`
+// either side (research/playone-exe/memory-map-main.md). None for an `r` of 0.
+fn in_circle(d: vec2<i32>, r: i32) -> bool {
+    let i = select(-1 - d.y, d.y, d.y >= 0);
+    if (i >= r) {
+        return false;
+    }
+    let half = i32(floor(sqrt(f32(r * r - i * i)) + 0.5));
+    return abs(d.x) <= half;
+}
+
+// Whether a fragment whose `disc` varying is `disc` lies outside the pixels its OP_SPHERE
+// draws: `0xCF39`'s disc, or at a radius of 0 the centre pixel alone (`0x7FFB`). False off an
+// OP_SPHERE (`NO_SPHERE`), and for a varying the clipper left non-finite.
+fn outside_sphere(disc: vec3<f32>) -> bool {
+    if (!(disc.z > -0.5)) {
+        return false;
+    }
+    let r = i32(round(disc.z));
+    let d = vec2<i32>(floor(disc.xy));
+    if (r == 0) {
+        return any(d != vec2<i32>(0));
+    }
+    return !in_circle(d, r);
+}
+
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     return vertex_output(in);
@@ -323,10 +435,17 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     let plane = slide_normal(in);
     out.clip_position = playone_vertex(projected, eye_pos, plane);
     var collapsed = false;
+    out.disc = vec3<f32>(0.0, 0.0, NO_SPHERE);
     // OP_PERFDISK skips when shadow mode (work:0x806C) is set
     // (research/playone-exe/sod-vm-generators.md section 8.8).
-    if (model.layer.y != 0u && (in.attr.y & FLAG_DISC) != 0u) {
+    if (model.layer.y != 0u && is_perfdisk(in.attr.y)) {
         out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+        collapsed = true;
+    } else if (is_sphere(in.attr.y)) {
+        let corner = sphere_corner(in);
+        out.clip_position = corner.clip;
+        out.disc = corner.disc;
+        // `sphere_corner` sets its depth, the rank sphere's for a ranked shape.
         collapsed = true;
     } else if ((in.attr.y & FLAG_LINE) != 0u) {
         let other_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
@@ -357,7 +476,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         } else {
             out.clip_position = widen_line(out.clip_position, other, in.attr.y);
         }
-    } else if ((in.attr.y & FLAG_DISC) != 0u) {
+    } else if (is_perfdisk(in.attr.y)) {
         let centre = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0));
         out.clip_position = snap_disc(squeeze_disc(projected, centre), centre);
     }
@@ -408,6 +527,7 @@ struct EdgeVertexOutput {
     @location(4) @interpolate(perspective) shade_w: f32,
     @location(5) @interpolate(perspective) w: f32,
     @location(6) @interpolate(flat) shape: u32,
+    @location(7) disc: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -424,6 +544,7 @@ fn vs_edge(in: VertexInput) -> EdgeVertexOutput {
     out.shade_w = v.shade_w;
     out.w = v.w;
     out.shape = v.shape;
+    out.disc = v.disc;
     let c = v.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
@@ -432,7 +553,11 @@ fn vs_edge(in: VertexInput) -> EdgeVertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return main_colour(in);
+    let colour = main_colour(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return colour;
 }
 
 // `fs_main`'s colour: the Mode 13h flat-shaded pixel lookup with zero bilinear bleed [I3].
@@ -443,7 +568,11 @@ fn main_colour(in: VertexOutput) -> vec4<f32> {
 
 @fragment
 fn fs_main_plane(in: VertexOutput) -> PlaneOutput {
-    return main_plane(in);
+    let out = main_plane(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
 }
 
 // `fs_main_plane`'s outputs.
@@ -485,12 +614,11 @@ struct TerrainVertexOutput {
     // decal tie, class and shadow flag. The parity fragments ignore them.
     @location(10) @interpolate(perspective) eye_pos: vec3<f32>,
     @location(11) @interpolate(flat) normal: vec3<f32>,
-    @location(12) @interpolate(flat) decal_tie: u32,
-    // The vertex's scenery class: the base slice holds world props as well as terrain, and the
-    // diagnostic look tints a flat prop by it.
-    @location(13) @interpolate(flat) scenery_class: u32,
-    // Nonzero for a shadow draw (`ModelUniform` `layer.y`).
-    @location(14) @interpolate(flat) shadow: u32,
+    // `x` the decal tie; `y` the vertex's scenery class (the base slice holds world props as
+    // well as terrain, and the diagnostic look tints a flat prop by it); `z` nonzero for a
+    // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` fits the device's 15.
+    @location(12) @interpolate(flat) tie_class_shadow: vec3<u32>,
+    @location(13) disc: vec3<f32>,
 };
 
 // Scenery class of a terrain vertex (contracts/shape/mod.rs SCENERY_TERRAIN).
@@ -527,6 +655,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.shade_w = v.shade_w;
     out.w = v.w;
     out.shape = v.shape;
+    out.disc = v.disc;
     out.plane = vec4<f32>(0.0);
     // The world's model matrix is a translation by minus the eye (camera.rs
     // `eye_relative_matrix`), so its `y` is the ground's height relative to the eye.
@@ -542,9 +671,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.clip_xyw = out.clip_position.xyw;
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
-    out.decal_tie = in.attr.w;
-    out.scenery_class = in.attr.z;
-    out.shadow = model.layer.y;
+    out.tie_class_shadow = vec3<u32>(in.attr.w, in.attr.z, model.layer.y);
     return out;
 }
 
@@ -583,6 +710,7 @@ fn terrain_input(in: TerrainVertexOutput) -> VertexOutput {
     v.shade_w = in.shade_w;
     v.w = in.w;
     v.shape = in.shape;
+    v.disc = in.disc;
     return v;
 }
 
@@ -602,6 +730,9 @@ fn fs_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     var out: TerrainOutput;
     out.color = main_colour(terrain_input(in));
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 
@@ -612,6 +743,9 @@ fn fs_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = base.color;
     out.plane = base.plane;
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 
@@ -643,15 +777,7 @@ fn vs_sky(@builtin(vertex_index) vertex_index: u32) -> SkyVertexOutput {
 // `cy + r - 1`, row `i` from the centre spanning `round(sqrt(r^2 - i^2))` either side of `cx`
 // (0xCF39's span generator).
 fn in_sun_disc(pixel: vec2<i32>) -> bool {
-    let centre = camera.sun_disc.xy;
-    let r = camera.sun_disc.z;
-    let dy = pixel.y - centre.y;
-    let i = select(-1 - dy, dy, dy >= 0);
-    if (i >= r) {
-        return false;
-    }
-    let half = i32(floor(sqrt(f32(r * r - i * i)) + 0.5));
-    return abs(pixel.x - centre.x) <= half;
+    return in_circle(pixel - camera.sun_disc.xy, camera.sun_disc.z);
 }
 
 fn sky_index(ndc: vec2<f32>) -> u32 {
@@ -758,6 +884,7 @@ struct ModernVertexOutput {
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     // The eye-relative unit facet normal; zero where the fragment takes no Lambert light.
     @location(8) @interpolate(flat) normal: vec3<f32>,
+    @location(9) disc: vec3<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -771,6 +898,7 @@ struct ModernEdgeVertexOutput {
     @location(6) @interpolate(flat) shape: u32,
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     @location(8) @interpolate(flat) normal: vec3<f32>,
+    @location(9) disc: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -809,7 +937,12 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     out.w = v.w;
     out.shape = v.shape;
     out.eye_pos = (model.model_matrix * vec4<f32>(in.position, 1.0)).xyz;
+    // A sphere's square stands at its centre.
+    if (is_sphere(in.attr.y)) {
+        out.eye_pos = (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0)).xyz;
+    }
     out.normal = modern_normal(in);
+    out.disc = v.disc;
     return out;
 }
 
@@ -833,6 +966,7 @@ fn vs_modern_edge(in: VertexInput) -> ModernEdgeVertexOutput {
     out.shape = v.shape;
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
+    out.disc = v.disc;
     let c = v.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
@@ -850,6 +984,7 @@ fn parity_input(in: ModernVertexOutput) -> VertexOutput {
     v.shade_w = in.shade_w;
     v.w = in.w;
     v.shape = in.shape;
+    v.disc = in.disc;
     return v;
 }
 
@@ -1038,7 +1173,11 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
 
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
-    return modern_colour(in, modern_shade(in));
+    let colour = modern_colour(in, modern_shade(in));
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return colour;
 }
 
 @fragment
@@ -1047,6 +1186,9 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     let index = fragment_index(parity_input(in));
     out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 
@@ -1132,6 +1274,7 @@ struct DiagnosticVertexOutput {
     @location(11) @interpolate(flat) shadow: u32,
     // 1 for an outline pass vertex.
     @location(12) @interpolate(flat) edge: u32,
+    @location(13) disc: vec3<f32>,
 };
 
 struct DiagnosticEdgeVertexOutput {
@@ -1149,6 +1292,7 @@ struct DiagnosticEdgeVertexOutput {
     @location(10) @interpolate(flat) scenery_class: u32,
     @location(11) @interpolate(flat) shadow: u32,
     @location(12) @interpolate(flat) edge: u32,
+    @location(13) disc: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -1165,6 +1309,7 @@ fn diagnostic_vertex(in: VertexInput) -> DiagnosticVertexOutput {
     out.shape = v.shape;
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
+    out.disc = v.disc;
     out.decal_tie = in.attr.w;
     out.scenery_class = in.attr.z;
     out.shadow = model.layer.y;
@@ -1192,6 +1337,7 @@ fn vs_diagnostic_edge(in: VertexInput) -> DiagnosticEdgeVertexOutput {
     out.shape = v.shape;
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
+    out.disc = v.disc;
     out.decal_tie = v.decal_tie;
     out.scenery_class = v.scenery_class;
     out.shadow = v.shadow;
@@ -1337,7 +1483,11 @@ fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
 
 @fragment
 fn fs_diagnostic(in: DiagnosticVertexOutput) -> @location(0) vec4<f32> {
-    return vec4<f32>(diagnostic_colour(in), 1.0);
+    let colour = vec4<f32>(diagnostic_colour(in), 1.0);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return colour;
 }
 
 @fragment
@@ -1346,6 +1496,9 @@ fn fs_diagnostic_plane(in: DiagnosticVertexOutput) -> PlaneOutput {
     let index = fragment_index(parity_input_diagnostic(in));
     out.color = vec4<f32>(diagnostic_colour(in), 1.0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 
@@ -1362,6 +1515,7 @@ fn modern_diagnostic_input(in: DiagnosticVertexOutput) -> ModernVertexOutput {
     m.shape = in.shape;
     m.eye_pos = in.eye_pos;
     m.normal = in.normal;
+    m.disc = in.disc;
     return m;
 }
 
@@ -1376,6 +1530,7 @@ fn parity_input_diagnostic(in: DiagnosticVertexOutput) -> VertexOutput {
     v.shade_w = in.shade_w;
     v.w = in.w;
     v.shape = in.shape;
+    v.disc = in.disc;
     return v;
 }
 
@@ -1393,6 +1548,7 @@ fn modern_terrain_input(in: TerrainVertexOutput) -> ModernVertexOutput {
     m.shape = in.shape;
     m.eye_pos = in.eye_pos;
     m.normal = in.normal;
+    m.disc = in.disc;
     return m;
 }
 
@@ -1408,10 +1564,11 @@ fn diagnostic_terrain_input(in: TerrainVertexOutput) -> DiagnosticVertexOutput {
     d.shape = in.shape;
     d.eye_pos = in.eye_pos;
     d.normal = in.normal;
-    d.decal_tie = in.decal_tie;
-    d.scenery_class = in.scenery_class;
-    d.shadow = in.shadow;
+    d.decal_tie = in.tie_class_shadow.x;
+    d.scenery_class = in.tie_class_shadow.y;
+    d.shadow = in.tie_class_shadow.z;
     d.edge = 0u;
+    d.disc = in.disc;
     return d;
 }
 
@@ -1421,6 +1578,9 @@ fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     var out: TerrainOutput;
     out.color = modern_colour(m, modern_shade(m));
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 
@@ -1432,6 +1592,9 @@ fn fs_modern_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = modern_colour(m, modern_shade(m));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 
@@ -1440,6 +1603,9 @@ fn fs_diagnostic_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     var out: TerrainOutput;
     out.color = vec4<f32>(diagnostic_colour(diagnostic_terrain_input(in)), 1.0);
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 
@@ -1450,6 +1616,9 @@ fn fs_diagnostic_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = vec4<f32>(diagnostic_colour(diagnostic_terrain_input(in)), 1.0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     out.depth = terrain_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
     return out;
 }
 

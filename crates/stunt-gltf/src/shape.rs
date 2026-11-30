@@ -14,6 +14,9 @@
 //! A disc's rim vertex (`VERTEX_FLAG_DISC`) carries the vector to its centre in `normal`; it
 //! is exported with its triangle's front normal instead, and the renderer's lens squeeze is
 //! not applied.
+//! A sphere (`VERTEX_FLAG_SPHERE`), which the renderer draws as a screen disc from four
+//! corner markers, is exported as an icosahedron of its centre and radius on vertices
+//! appended after the model's; its corners are left unreferenced.
 //!
 //! `[I5]`: decal slices own their vertices (a fresh weld map per batch) and lie in their
 //! base's plane. glTF has no depth bias or draw order, so the exporter alone lifts each decal
@@ -26,7 +29,7 @@ use serde_json::{Value, json};
 use stunt_core::contracts::{
     NodeId, NodeKind, ShapeMesh, SodModelIr, SodNode, SodVertex, VERTEX_FLAG_DISC,
     VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE, VisibilityCondition,
-    get_palette_rgb_float,
+    get_palette_rgb_float, is_sphere_corner,
 };
 use stunt_core::sod::EPSILON_DISPLACEMENT;
 
@@ -76,9 +79,21 @@ pub(crate) fn add_shape_assets(
     if model.vertices.is_empty() {
         return Ok(ShapeAssets { mesh_of_node });
     }
-    let vertex_count = model.vertices.len();
-    let lifted = lifted_positions(model);
-    let normals_out = exported_normals(model);
+    let mut spheres = Vec::new();
+    let lists: Vec<(Vec<u32>, Vec<u32>, bool)> = model
+        .meshes()
+        .map(|mesh| {
+            let (triangles, lines) = split_lines(mesh.indices, &model.vertices);
+            let (triangles, expanded) = expand_spheres(triangles, &model.vertices, &mut spheres);
+            (triangles, lines, expanded)
+        })
+        .collect();
+    let vertices: Vec<&SodVertex> = model.vertices.iter().chain(&spheres).collect();
+    let vertex_count = vertices.len();
+    let mut lifted = lifted_positions(model);
+    lifted.extend(spheres.iter().map(|v| v.position));
+    let mut normals_out = exported_normals(model);
+    normals_out.extend(spheres.iter().map(|v| v.normal));
     let mut lo = [f32::INFINITY; 3];
     let mut hi = [f32::NEG_INFINITY; 3];
     for p in &lifted {
@@ -91,7 +106,7 @@ pub(crate) fn add_shape_assets(
     let mut positions = Vec::with_capacity(vertex_count * 12);
     let mut normals = Vec::with_capacity(vertex_count * 12);
     let mut colors = Vec::with_capacity(vertex_count * 16);
-    for ((v, lifted), normal) in model.vertices.iter().zip(&lifted).zip(&normals_out) {
+    for ((v, lifted), normal) in vertices.iter().zip(&lifted).zip(&normals_out) {
         for (p, n) in lifted.iter().zip(normal) {
             positions.extend_from_slice(&p.to_le_bytes());
             normals.extend_from_slice(&n.to_le_bytes());
@@ -125,14 +140,13 @@ pub(crate) fn add_shape_assets(
     let index_bytes: Vec<u8> = model.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
     let index_view = builder.add_view(&index_bytes, Some(TARGET_ELEMENT_ARRAY_BUFFER));
 
-    for mesh in model.meshes() {
+    for (mesh, (triangles, lines, expanded)) in model.meshes().zip(&lists) {
         if mesh.indices.is_empty() {
             continue;
         }
         let attributes = json!({ "POSITION": position, "NORMAL": normal, "COLOR_0": color });
-        let (triangles, lines) = split_lines(mesh.indices, &model.vertices);
         let mut primitives = Vec::new();
-        if lines.is_empty() {
+        if lines.is_empty() && !expanded {
             let indices = builder.add_accessor(&AccessorSpec {
                 view: index_view,
                 byte_offset: mesh.index_offset as usize * 4,
@@ -143,7 +157,7 @@ pub(crate) fn add_shape_assets(
             });
             primitives.push(json!({ "attributes": attributes, "indices": indices, "material": 0 }));
         } else {
-            for (list, mode) in [(&triangles, MODE_TRIANGLES), (&lines, MODE_LINES)] {
+            for (list, mode) in [(triangles, MODE_TRIANGLES), (lines, MODE_LINES)] {
                 if list.is_empty() {
                     continue;
                 }
@@ -374,6 +388,96 @@ fn split_lines(indices: &[u32], vertices: &[SodVertex]) -> (Vec<u32>, Vec<u32>) 
         }
     }
     (triangles, lines)
+}
+
+/// The unit icosahedron's corners, scaled by `1 / sqrt(1 + phi^2)` from `(0, ±1, ±phi)` and
+/// its cyclic shifts.
+const ICOSAHEDRON: [[f32; 3]; 12] = {
+    const A: f32 = 0.525_731_1;
+    const B: f32 = 0.850_650_8;
+    [
+        [-A, B, 0.0],
+        [A, B, 0.0],
+        [-A, -B, 0.0],
+        [A, -B, 0.0],
+        [0.0, -A, B],
+        [0.0, A, B],
+        [0.0, -A, -B],
+        [0.0, A, -B],
+        [B, 0.0, -A],
+        [B, 0.0, A],
+        [-B, 0.0, -A],
+        [-B, 0.0, A],
+    ]
+};
+
+/// The icosahedron's faces, counter-clockwise seen from outside (glTF's front).
+const ICOSAHEDRON_FACES: [[u32; 3]; 20] = [
+    [0, 11, 5],
+    [0, 5, 1],
+    [0, 1, 7],
+    [0, 7, 10],
+    [0, 10, 11],
+    [1, 5, 9],
+    [5, 11, 4],
+    [11, 10, 2],
+    [10, 7, 6],
+    [7, 1, 8],
+    [3, 9, 4],
+    [3, 4, 2],
+    [3, 2, 6],
+    [3, 6, 8],
+    [3, 8, 9],
+    [4, 9, 5],
+    [2, 4, 11],
+    [6, 2, 10],
+    [8, 6, 7],
+    [9, 8, 1],
+];
+
+/// Replaces each sphere's corner triangles in `triangles` with an icosahedron about its
+/// centre (`position + normal`) of radius `|normal| / sqrt(3)`, appending its vertices to
+/// `spheres`, numbered after `vertices`; returns the triangles and whether any sphere was
+/// replaced.
+fn expand_spheres(
+    triangles: Vec<u32>,
+    vertices: &[SodVertex],
+    spheres: &mut Vec<SodVertex>,
+) -> (Vec<u32>, bool) {
+    let corner = |i: u32| {
+        vertices
+            .get(i as usize)
+            .filter(|v| is_sphere_corner(v.flags))
+    };
+    if !triangles.iter().any(|&i| corner(i).is_some()) {
+        return (triangles, false);
+    }
+    let mut out = Vec::with_capacity(triangles.len());
+    let mut seen: Vec<u32> = Vec::new();
+    for tri in triangles.chunks(3) {
+        let Some(v) = tri.iter().find_map(|&i| corner(i)) else {
+            out.extend_from_slice(tri);
+            continue;
+        };
+        // A sphere's two triangles share corners; the first one met draws it.
+        if tri.iter().any(|i| seen.contains(i)) {
+            continue;
+        }
+        seen.extend_from_slice(tri);
+        let [x, y, z] = v.normal;
+        let radius = (x * x + y * y + z * z).sqrt() / 3f32.sqrt();
+        let [px, py, pz] = v.position;
+        let [cx, cy, cz] = [px + x, py + y, pz + z];
+        let base = u32::try_from(vertices.len() + spheres.len()).unwrap_or(u32::MAX);
+        spheres.extend(ICOSAHEDRON.map(|[ux, uy, uz]| SodVertex {
+            position: [cx + radius * ux, cy + radius * uy, cz + radius * uz],
+            normal: [ux, uy, uz],
+            flags: 0,
+            ..*v
+        }));
+        out.extend(ICOSAHEDRON_FACES.iter().flatten().map(|&i| base + i));
+    }
+    (out, true)
 }
 
 /// Emits one glTF node per model node (an instance of the shared assets); returns the glTF

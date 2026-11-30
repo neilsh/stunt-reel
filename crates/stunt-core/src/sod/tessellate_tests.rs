@@ -481,7 +481,7 @@ fn a_tied_polygon_keeps_its_own_vertices() {
     assert_eq!(untied.vertices.len(), 6, "untied, the shared edge welds");
 }
 
-/// A flat triangle of `palette` at height `y`, a sphere face when `sphere`.
+/// A flat triangle of `palette` at height `y`, marked an `OP_SPHERE`'s when `sphere`.
 fn ranked_face(y: f32, palette: u8, sphere: bool) -> RawPolygon {
     RawPolygon {
         vertex_palette: Vec::new(),
@@ -495,11 +495,9 @@ fn ranked_face(y: f32, palette: u8, sphere: bool) -> RawPolygon {
     }
 }
 
-/// One `OP_SPHERE`'s faces at height `y`.
-fn sphere_faces(y: f32) -> Vec<RawPolygon> {
-    (0..crate::sod::vm::SPHERE_FACES)
-        .map(|n| ranked_face(y + 0.01 * n as f32, 7, true))
-        .collect()
+/// One `OP_SPHERE` of radius `r` metres about `centre`, in colour 7.
+fn sphere(centre: [f32; 3], r: f32) -> RawPolygon {
+    crate::sod::vm::sphere_polygon(centre, r, 0.0, 1.0, 7, VisibilityCondition::Always)
 }
 
 /// Each vertex's list rank, in arena order.
@@ -508,31 +506,68 @@ fn vertex_ranks(ir: &SodModelIr) -> Vec<u32> {
 }
 
 /// A shape whose places are a tenth or more spheres ranks each polygon by its place, an
-/// `OP_SPHERE`'s faces sharing one, and keeps equal corners of two places apart.
+/// `OP_SPHERE` taking one, and keeps equal corners of two places apart.
 #[test]
 fn a_shape_of_spheres_ranks_its_polygons_in_list_order() {
-    let mut polygons = vec![ranked_face(0.0, 3, false)];
-    polygons.extend(sphere_faces(1.0));
-    polygons.push(ranked_face(0.0, 3, false));
+    let polygons = vec![
+        ranked_face(0.0, 3, false),
+        sphere([1.0, 1.0, 1.0], 0.5),
+        sphere([1.0, 3.0, 1.0], 0.5),
+        ranked_face(0.0, 3, false),
+    ];
     let ir = crate::sod::tessellate::build_sod_model_ir("RANKED", &polygons);
+    assert_eq!(
+        vertex_ranks(&ir),
+        [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4]
+    );
+    assert_eq!(ir.rank_spheres.len(), 1);
+}
 
-    let ranks = vertex_ranks(&ir);
-    assert_eq!(ranks.len(), 3 + 3 * crate::sod::vm::SPHERE_FACES + 3);
-    assert!(ranks[..3].iter().all(|&r| r == 1));
-    assert!(ranks[3..ranks.len() - 3].iter().all(|&r| r == 2));
-    assert!(ranks[ranks.len() - 3..].iter().all(|&r| r == 3));
-
-    let [sphere] = ir.rank_spheres.as_slice() else {
+/// A ranked shape's rank sphere covers each `OP_SPHERE` whole, `centre ± R` on every axis,
+/// not just its corners: its box spans the spheres and its radius reaches each sphere's far
+/// side from the box's centre.
+#[test]
+fn a_rank_sphere_covers_each_sphere_whole() {
+    let polygons = vec![sphere([0.0, 0.0, 0.0], 1.0), sphere([4.0, 0.0, 0.0], 1.0)];
+    let ir = crate::sod::tessellate::build_sod_model_ir("TREE", &polygons);
+    let [rank] = ir.rank_spheres.as_slice() else {
         panic!("one rank sphere, got {:?}", ir.rank_spheres);
     };
-    assert_eq!(
-        sphere.vertices,
-        0..crate::contracts::arena_index(ir.vertices.len())
-    );
-    let top = 1.0 + 0.01 * (crate::sod::vm::SPHERE_FACES - 1) as f32;
-    assert_eq!(sphere.centre, [1.0, top / 2.0, 1.0]);
-    let corner = (1.0f32 + (top / 2.0).powi(2) + 1.0).sqrt();
-    assert!((sphere.radius - corner).abs() < 1e-5, "{}", sphere.radius);
+    assert_eq!(rank.centre, [2.0, 0.0, 0.0]);
+    // Each sphere's far side is 2 + 1 from the centre; its corners are √11 ≈ 3.32.
+    assert!((rank.radius - 3.0).abs() < 1e-5, "{}", rank.radius);
+    let (lo, hi) = ir
+        .vertices
+        .iter()
+        .fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), v| {
+            (
+                std::array::from_fn(|k| lo[k].min(v.position[k])),
+                std::array::from_fn(|k| hi[k].max(v.position[k])),
+            )
+        });
+    assert_eq!((lo, hi), ([-1.0, -1.0, -1.0], [5.0, 1.0, 1.0]));
+}
+
+/// Two spheres of one colour in an unranked shape that touch at a corner keep a vertex each
+/// there, each pointing to its own centre.
+#[test]
+fn touching_spheres_keep_their_own_centres() {
+    // (1, 1, 1) is a corner of both: (0, 0, 0) + (1, 1, 1) and (2, 2, 0) + (−1, −1, +1).
+    let mut polygons: Vec<RawPolygon> = (0..20u8)
+        .map(|n| ranked_face(10.0 + f32::from(n), n, false))
+        .collect();
+    polygons.push(sphere([0.0, 0.0, 0.0], 1.0));
+    polygons.push(sphere([2.0, 2.0, 0.0], 1.0));
+    let ir = crate::sod::tessellate::build_sod_model_ir("TOUCHING", &polygons);
+    assert!(ir.rank_spheres.is_empty(), "unranked");
+    let mut centres: Vec<[f32; 3]> = ir
+        .vertices
+        .iter()
+        .filter(|v| v.position.map(f32::to_bits) == [1.0f32; 3].map(f32::to_bits))
+        .map(|v| std::array::from_fn(|k| v.position[k] + v.normal[k]))
+        .collect();
+    centres.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(centres, [[0.0, 0.0, 0.0], [2.0, 2.0, 0.0]]);
 }
 
 /// A shape with fewer than a tenth of its places spheres keeps every vertex's own depth.
@@ -541,7 +576,7 @@ fn a_shape_with_a_lone_sphere_among_polygons_is_not_ranked() {
     let mut polygons: Vec<RawPolygon> = (0..10u8)
         .map(|n| ranked_face(f32::from(n), n, false))
         .collect();
-    polygons.extend(sphere_faces(20.0));
+    polygons.push(sphere([0.0, 20.0, 0.0], 1.0));
     let ir = crate::sod::tessellate::build_sod_model_ir("UNRANKED", &polygons);
     assert!(vertex_ranks(&ir).iter().all(|&r| r == 0));
     assert!(ir.rank_spheres.is_empty());
