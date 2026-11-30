@@ -176,7 +176,7 @@ How our render differs is in [`framing-and-actors.md`](../parity/framing-and-act
 
   Operand `0x12` (`BVGT`, section 4), `0x16` (`OP_ANIMATE`, [`sod-animate.md`](sod-animate.md) § 2) and `0x10` (`clock << 12`) appear in `0` `ROT*` uses.
 * **Walk limit and raw byte check.**
-  `OP_BVLT` (`0x02F4`) stays in `CENSUS_SKIPS`, and unreachable code is not walked (plain `sod-census`, with `walk_all_bvgt = false`, steps over `0` unimplemented opcodes across the `2,425` non-region-0 models, so none of its walked paths reaches `OP_BVLT`).
+  `OP_BVLT` (`0x02F4`) stays unhandled in `OP_SPECS`, and unreachable code is not walked (plain `sod-census`, with `walk_all_bvgt = false`, steps over `0` unimplemented opcodes across the `2,425` non-region-0 models, so none of its walked paths reaches `OP_BVLT`).
   A raw byte scan finds `0` aligned `0x01DD`/`0x02E2`/`0x02EB` words in all `1,504` `.SOD` regions of `SCENERY1`..`SCENERY6.RES`, `0` at any offset in the `64` `HEADER_FACES_VIEW` shapes in `.RES`, and `0` 4-byte `ROT*` patterns paired with `0x10`, `0x12` or `0x16` across `.RES` or the four `.ALL` archives.
   Community packages outside these 31 archives were not in this run.
 

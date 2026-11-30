@@ -21,8 +21,8 @@ use clap::{CommandFactory as _, Parser, ValueEnum};
 use stunt_core::flm::FilmTimeline;
 use stunt_core::link::SHAPE_INDEX_LIMIT;
 use stunt_core::sod::{
-    DecodeMode, DecodeRecord, OP_TAP, RotAudit, RotUse, SodStop, SodStopReason, census_rotations,
-    census_skip, decode_sod, opcode_mnemonic,
+    DecodeMode, DecodeRecord, RotAudit, RotUse, SodStop, SodStopReason, census_rotations,
+    decode_sod, opcode_mnemonic,
 };
 use stunt_core::vfs::{detect_and_parse, res_regions};
 use stunt_core::world::{ScnStop, scenery_shape_ids};
@@ -1030,7 +1030,7 @@ impl<'a> RotReport<'a> {
                  | :--- | :--- | :---: |\n",
             );
             for (use_, count) in &self.distinct_uses {
-                let name = rot_mnemonic(use_.opcode);
+                let name = mnemonic(use_.opcode);
                 let _ = writeln!(out, "| `{name}` | `0x{:02X}` | {count} |", use_.operand);
             }
         }
@@ -1098,12 +1098,12 @@ fn alpha_label(index: usize) -> String {
     )
 }
 
-fn rot_mnemonic(opcode: u16) -> String {
+fn mnemonic(opcode: u16) -> String {
     opcode_mnemonic(opcode).map_or_else(|| format!("0x{opcode:04X}"), str::to_string)
 }
 
 fn format_rot_use(use_: RotUse) -> String {
-    format!("{} 0x{:02X}", rot_mnemonic(use_.opcode), use_.operand)
+    format!("{} 0x{:02X}", mnemonic(use_.opcode), use_.operand)
 }
 
 fn rot_use_list(uses: &[RotUse]) -> String {
@@ -1190,14 +1190,6 @@ fn group_label(index: usize, pattern: &Pattern) -> String {
         || format!("{}", index + 1),
         |i| char::from(b'A' + i).to_string(),
     )
-}
-
-fn mnemonic(opcode: u16) -> String {
-    match census_skip(opcode) {
-        Some(skip) => skip.mnemonic.to_string(),
-        None if opcode == OP_TAP => "TAP".to_string(),
-        None => format!("0x{opcode:04X}"),
-    }
 }
 
 fn opcode_list(pattern: &Pattern) -> String {

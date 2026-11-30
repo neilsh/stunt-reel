@@ -139,7 +139,7 @@ The film counts in § 1 and § 2 come from the census before #222 and have no re
   A branch outside the stream, more than 4,096 branches, or more than 16 polygons per stream byte stops the walk (`SodStopReason::MalformedBranch`).
   No corpus model stops so in Lenient or Census mode (`sod_budget_corpus_test`, run by `mise run test-corpus`); the highest ratio, counted once with a temporary print over the 3,853 distinct models, is 1.03 polygons per byte (`E3TEASER.ALL` `MODEL_5B0B`).
 * **Assumed operand widths.**
-  Skips use the widths in [`sod-opcodes.md` § 1](sod-opcodes.md#1-the-authoritative-107-opcode-reference-table--fmt-sod-opcodes) (`CENSUS_SKIPS` in `vm.rs`), which come from `SOD.H`, not the binary (`OP_ANIMATE` and `OP_TAP` excepted).
+  Skips use the widths in [`sod-opcodes.md` § 1](sod-opcodes.md#1-the-authoritative-107-opcode-reference-table--fmt-sod-opcodes) (the unhandled `OP_SPECS` entries in `vm.rs`), which come from `SOD.H`, not the binary (`OP_ANIMATE` and `OP_TAP` excepted).
   A wrong width desynchronises the walk and can invent or hide later opcodes.
   Every group reaching `RETURN` is weak evidence the widths it used are right.
 * **No anchors.**
@@ -163,7 +163,7 @@ runs `stuntreel sod-census` over `corpus/` (corpus-only, like `verify-corpus`, a
 Without `--format markdown` it prints each model variant with its films, plus any model that failed to walk and any file that failed to parse.
 Paste the markdown output over § 3 above § 3.1, then update §§ 1–2 and § 3.1 if the groups move.
 
-When an opcode gets a real handler in `vm.rs`, delete its `CENSUS_SKIPS` entry (a unit test fails until you do) and re-run the census: its models drop out of § 3, and any opcode it was masking becomes the new blocking one.
+When an opcode gets a real handler in `vm.rs`, mark its `OP_SPECS` entry handled with the width the handler reads (a unit test fails until you do) and re-run the census: its models drop out of § 3, and any opcode it was masking becomes the new blocking one.
 
 ---
 
