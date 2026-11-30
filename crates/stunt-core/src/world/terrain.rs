@@ -167,7 +167,7 @@ fn lies_on(poly: &[[f32; 3]], base: &[[f32; 3]]) -> bool {
 /// The world vertices of each flat prop whose every vertex lies on, and inside, one earlier
 /// flat prop of `props` (in their order), each snapped onto that prop's face; `None` for every
 /// other placement. `props` holds each placement's shape and position (`base_y` included), or
-/// `None` for one with no shape. Why: `research/playone-exe/world-scene-residuals.md` section 6.9.
+/// `None` for one with no shape. Why: `research/playone-exe/world-scene-ground-pass.md` section 6.9.
 pub(super) fn prop_overlay_vertices(
     props: &[Option<(&SodModelIr, [f32; 3])>],
 ) -> Vec<Option<Vec<[f32; 3]>>> {
@@ -278,7 +278,7 @@ pub(super) fn on_ground_plane(mut ys: impl Iterator<Item = f32>) -> bool {
 /// Whether every corner height of a prop face, each relative to `base_y`, lies within
 /// [`GROUND_LIE_TOLERANCE`] of the ground plane, so the ground pass paints the face in walk
 /// order rather than letting depth rounding settle it against ground painted earlier. Why:
-/// `research/playone-exe/world-scene-residuals.md` section 6.8.
+/// `research/playone-exe/world-scene-ground-pass.md` section 6.8.
 pub(super) fn lies_on_ground_plane(mut ys: impl Iterator<Item = f32>) -> bool {
     ys.all(|y| y.abs() <= GROUND_LIE_TOLERANCE)
 }

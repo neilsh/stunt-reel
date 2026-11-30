@@ -12,7 +12,7 @@ sidebar_label: "How the ground is drawn"
 
 * **Evidence tier**: `[Established]` for the instruction sequences, the tree's place in the image and its identity with `MAP.BIN` and `SCENERY.scn`; `[Supported Inference]` that `PLAYONE` never draws `MAP.BIN` patches 52 to 55 and 62 to 65; `[Bounded Observation]` for what the live runs drew (one emulator, `CTRY.FLM`, unpatched; each run's ticks are in its journal entry)
 * **Reproducing**: [`docs/howto/check-the-ground-against-playone.md`](../../docs/howto/check-the-ground-against-playone.md)
-* **Renderer residuals**: the renderer's ground findings, leaf ordering and decal pass are in [`world-scene-residuals.md`](world-scene-residuals.md), which keeps its own `Ruled out` and `Open questions` for those sections.
+* **Renderer residuals**: the renderer's ground findings, leaf ordering and decal pass are in [`world-scene-residuals.md`](world-scene-residuals.md) and [`world-scene-ground-pass.md`](world-scene-ground-pass.md), which keep their own `Ruled out` and `Open questions` for those sections.
 
 ---
 
@@ -28,7 +28,7 @@ The airfield's other colours, 193, 194 and 196 where `MAP.BIN` says 195, and the
 The tree places them on top of the ground, and `OP_COLOR` sets their colour from the shape's own bytecode (section 3).
 The player paints in walk order, with no depth buffer, so a tile always covers the leaf under it.
 Our renderer places the same tiles, but its depth test hid them under the coplanar `MAP.BIN` polygons: they lie on the terrain plane to a millimetre and tie it in depth.
-It now snaps flat props that lie on the terrain onto it and draws them in the decal pass (those flat on the ground plane `y = base_y` in the walk-order ground pass of section 6.6 of [`world-scene-residuals.md`](world-scene-residuals.md)), which raises `CTRY.FLM` from 0.8298 to 0.8645 and `INTRO.FLM` from 0.7745 to 0.7973 SSIM (section 6 of [`world-scene-residuals.md`](world-scene-residuals.md)).
+It now snaps flat props that lie on the terrain onto it and draws them in the decal pass (those flat on the ground plane `y = base_y` in the walk-order ground pass of section 6.6 of [`world-scene-ground-pass.md`](world-scene-ground-pass.md)), which raises `CTRY.FLM` from 0.8298 to 0.8645 and `INTRO.FLM` from 0.7745 to 0.7973 SSIM (section 6 of [`world-scene-residuals.md`](world-scene-residuals.md)).
 
 The ops `0x0168` and `0x02BE`, which this note used to call the ground handlers, are the Gouraud polygons `GVPOLY`/`GVPOLY16`.
 In the airfield shot only the hero aircraft's object draws with them (section 4.1).
@@ -224,8 +224,8 @@ With it the infield lies at `(2993 - 2995) / 256 = -0.0078125` m and the plaza a
 
 Heights do not decide the order.
 The two props' paths part at `SP_2NODE` `0x6BFC`, the plaza in its `ptr` and the stadium (with its stand-ins `0x026A`, `0x026B`) in its `next` chain, and record 1 is in the root `SP_2NODE`'s `ptr` subtree, both props in its `next`.
-`SP_2NODE` visits `ptr` then `next` with no eye test (`0x1EC0`, [`world-scene-residuals.md`](world-scene-residuals.md) section 6.6), so the order does not depend on the eye: `PLAYONE` paints the ground, then the plaza, then the infield over both.
-Our render's handling of the three is section 6.8 of [`world-scene-residuals.md`](world-scene-residuals.md).
+`SP_2NODE` visits `ptr` then `next` with no eye test (`0x1EC0`, [`world-scene-ground-pass.md`](world-scene-ground-pass.md) section 6.6), so the order does not depend on the eye: `PLAYONE` paints the ground, then the plaza, then the infield over both.
+Our render's handling of the three is section 6.8 of [`world-scene-ground-pass.md`](world-scene-ground-pass.md).
 
 ## 4. The dispatch slots patch the stream themselves
 

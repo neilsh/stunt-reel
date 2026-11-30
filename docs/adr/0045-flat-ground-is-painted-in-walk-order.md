@@ -15,7 +15,7 @@ a prop triangle is flat ground when its corners lie within 0.1 m of the plane, n
 `PLAYONE.EXE` has no depth buffer. It paints the scenery in its walk order, the later polygon over
 the earlier, and `SP_2NODE` (`0x1EC0..0x1EEE`) visits its first child and then its second without
 testing which side the eye is on
-([`world-scene-residuals.md` section 6.6](../../research/playone-exe/world-scene-residuals.md#66-ocean-coloured-tile-polygons-over-land)).
+([`world-scene-ground-pass.md` section 6.6](../../research/playone-exe/world-scene-ground-pass.md#66-ocean-coloured-tile-polygons-over-land)).
 
 Our renderer resolved the flat ground by depth. ADR 0035 routed ground-lying props to the
 `WORLD_DECAL` node, drawn under `[I5]`'s biased `LessEqual` pass (`GreaterEqual` under reversed
@@ -38,7 +38,7 @@ outline could cover the one-pixel rail drawn after the tie; the tie's own fill, 
   it (`GROUND_LIE_TOLERANCE`, the snap's own), less any `[I5]` lift the decoder gave a decal; its
   corners are put on the plane. The wider band is #651's: `LOCATION`'s infield lies 7.8 mm below
   the plane, under the plaza snapped onto it, which `PLAYONE` paints before it
-  ([`world-scene-residuals.md`](../../research/playone-exe/world-scene-residuals.md) section 6.8).
+  ([`world-scene-ground-pass.md`](../../research/playone-exe/world-scene-ground-pass.md) section 6.8).
   Raised terrain and the rest of each prop stay in the base and decal passes, so a nearer mountain still hides what lies behind it.
 * **Where it goes.** `build_world_ir` puts that geometry in `WORLD_GROUND` nodes
   (`stunt_core::world::GROUND_NODE`): the ocean, the flat patches in `MAP.BIN` order, then each
