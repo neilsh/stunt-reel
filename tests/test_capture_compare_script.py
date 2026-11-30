@@ -231,6 +231,32 @@ def test_pair_render_falls_back_to_the_tag_without_slot_words(tmp_path: Path) ->
     assert capture_compare.compare(a, b, pair="render").shared == 25
 
 
+def test_pair_render_pairs_a_slot_word_page_with_a_tag_only_page(tmp_path: Path) -> None:
+    ticks = list(range(100, 125))
+    # A's words name render tick t + 2 (slot_clock - slot_ticks + 1); B has no words, tagged t + 2.
+    a = _capture(tmp_path / "a", dict.fromkeys(ticks, 0), slots={t: (t + 4, 3) for t in ticks})
+    b = _capture(tmp_path / "b", dict.fromkeys([t + 2 for t in ticks], 0))
+    result = capture_compare.compare(a, b, pair="render")
+    assert (result.shared, result.identical) == (25, 25)
+    assert capture_compare.compare(a, b).shared == 23
+
+
+def test_pair_render_reports_render_ticks_and_both_fallbacks(tmp_path: Path) -> None:
+    ticks = dict.fromkeys(range(0, 250, 10), 0)
+    a, b = _capture(tmp_path / "a", ticks), _capture(tmp_path / "b", ticks)
+    by_render = capture_compare.report(capture_compare.compare(a, b, pair="render"))
+    assert "shared render ticks: 25" in by_render
+    assert "ticks word exceeds its clock" in by_render
+    assert "shared film ticks: 25" in capture_compare.report(capture_compare.compare(a, b))
+
+
+def test_pair_render_falls_back_to_the_tag_when_ticks_exceed_the_clock(tmp_path: Path) -> None:
+    ticks = list(range(100, 125))
+    a = _capture(tmp_path / "a", dict.fromkeys(ticks, 0), slots={t: (t, t + 5) for t in ticks})
+    b = _capture(tmp_path / "b", dict.fromkeys(ticks, 0))
+    assert capture_compare.compare(a, b, pair="render").shared == 25
+
+
 def test_main_takes_pair_render(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ticks = dict.fromkeys(range(0, 250, 10), 0)
     a, b = _capture(tmp_path / "a", ticks), _capture(tmp_path / "b", ticks)

@@ -6,7 +6,8 @@ on an exact `film_tick`: pairing by nearest tick measures the film's motion, not
 Fewer than `MIN_PAIRS` shared ticks is reported as unpaired, with no statistics.
 
 With ``--pair render``, pages pair by the render tick their slot words name (ADR 0057, the
-scorer's pairing) instead of by `film_tick`; a page without the words pairs by its tag.
+scorer's pairing) instead of by `film_tick`; a page without both words, or whose ticks word exceeds its
+clock, pairs by its tag.
 Two captures whose picks sit a tick apart then pair the pages that show one game state.
 
 Prints each capture's archive hash, `PLAYONE` build and sound samples, warning when they differ,
@@ -284,9 +285,13 @@ def report(result: Comparison) -> str:
         lines.append(f"unpaired: {result.shared} shared film ticks, fewer than {MIN_PAIRS}")
         return "\n".join(lines)
     if result.pair == "render":
-        lines.append("paired by render tick (slot words; the tag where a page has none)")
+        lines.append(
+            "paired by render tick (slot words; the tag where a page lacks a word "
+            "or its ticks word exceeds its clock)"
+        )
+    unit = "render" if result.pair == "render" else "film"
     lines += [
-        f"shared film ticks: {result.shared}",
+        f"shared {unit} ticks: {result.shared}",
         f"identical pages: {result.identical} of {result.shared}",
         (
             f"differing pixels: median {nearest_rank(result.differing, 0.5)}, "

@@ -16,7 +16,8 @@ They are not equally strong, and the tags in the next section say how firmly eac
 - **Emulator captures of the original player.**
   We run the original player in a DOS emulator, play a film, and record its pictures and memory frame by frame.
   That shows what the player does while it runs, which reading its code cannot.
-  Captures are not always repeatable: sound samples in a film's archive made some replays differ, so captures now replace them with stubs.
+  Captures are not always repeatable: recaptures of the reference films differed on some pages, and on the one film tested (`BALLOON`) cutting the sound samples out of the archive removed the difference, so captures now replace the samples with stubs.
+  With stubs, a pair of captures of each film replayed page for page, and a later recapture of each film against its saved reference capture did too for six of the seven; `LOCATION`'s differed on some pages in one recapture and matched in a second, for a cause not found, so a few recaptures per film cannot rule out a rarer difference.
   Stubbing changes the pictures too: in the one film checked, most pages differed from a capture with its sounds, in ways not yet measured.
   We still record how far a result can be trusted along with the result.
 - **The retail handbook.**
