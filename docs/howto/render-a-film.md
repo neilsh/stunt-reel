@@ -150,4 +150,4 @@ A recording whose frame count differs from its log's rows is refused.
 The render panels are decoded from 50 Hz `--look` videos that the renderer encodes with x264.
 With `--held`, the capture panel's rows 0..191 show the recording's `stream.mkv` picture through the palette at the displayed frame, and over a frame that `stream.json` lists as held (or that the stream lacks) it repeats the last finished picture, with the render panels at that picture's `render_tick`.
 Before the first finished picture, the AVI frame shows as recorded.
-It needs a recording made with `capture-video --stream` and encoded by `stream-encode`, and it is refused otherwise ([`capture-dosbox-automation.md` § 4.6](../../research/playone-exe/capture-dosbox-automation.md#46-whole-film-video-capture)).
+It needs a recording made with `capture-video --stream` and encoded by `stream-encode`, and it is refused otherwise ([`video-capture.md`](../../research/playone-exe/video-capture.md)).

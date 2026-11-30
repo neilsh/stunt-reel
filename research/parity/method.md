@@ -218,7 +218,7 @@ Each is recorded so it is not tried again without new evidence.
 
 ### 4.4 Per-second scoring of a video capture
 
-A prototype of `stuntreel parity` (commit `d80e29e`, branch `feat/video-parity-scorer`, not merged) scored a whole-film video capture ([`capture-dosbox-automation.md`](../playone-exe/capture-dosbox-automation.md) § 4.6) per film second, searching a window of render ticks for each sample's best SSIM and fitting one film-wide offset.
+A prototype of `stuntreel parity` (commit `d80e29e`, branch `feat/video-parity-scorer`, not merged) scored a whole-film video capture ([`video-capture.md`](../playone-exe/video-capture.md)) per film second, searching a window of render ticks for each sample's best SSIM and fitting one film-wide offset.
 It was validated on 2026-10-31 and not adopted (`[Bounded Observation]`, one render, `CTRY.FLM` and `INTRO.FLM`).
 It is fast (2.0 s and 4.8 s) and agreed with the per-frame headline on `CTRY.FLM` (0.782 against 0.781), but at SSIM near 0.75 its per-sample offsets are noise, and its refitted film offset is unstable: changing six seconds of the render moved unaltered seconds by up to 0.071, where the per-frame scorer moved them by 0.000.
 Planted errors stood out in neither scorer.
