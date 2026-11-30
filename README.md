@@ -58,7 +58,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 
 | Document | Covers |
 | --- | --- |
-| [`docs/development.md`](docs/development.md) | Requirements, setup, project layout, the quick `mise` task map and the how-to index |
+| [`docs/development.md`](docs/development.md) | Requirements, setup, project layout, the how-to index; the `mise` task map is in `docs/tasks.md` |
 | [`docs/quality-gate.md`](docs/quality-gate.md) | The gate's steps and scope, its pre-commit hook and CI, the test kinds, and the GPU and Windows `PermissionError` notes |
 | [`docs/toolchain.md`](docs/toolchain.md) | Running pinned tools, shared caches and target seeding, Python dependency policy and Renovate |
 | [`docs/SPEC.md`](docs/SPEC.md) | Goals, invariants `[I1]`–`[I8]`, evidentiary tiers, verification matrix |

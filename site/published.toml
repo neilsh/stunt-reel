@@ -37,6 +37,12 @@ label = "Development"
 group = "Project docs"
 
 [[section]]
+source = "docs/tasks.md"
+dest = "docs/tasks.md"
+label = "Tasks"
+group = "Project docs"
+
+[[section]]
 source = "docs/harness.md"
 dest = "docs/harness.md"
 label = "Agents"

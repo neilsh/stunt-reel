@@ -1,6 +1,6 @@
 # Development guide
 
-Setup, project layout and the quick task map for working on `stunt-reel`; the gate, CI and toolchain references are on their pages, and each task's commands are a [how-to guide](#how-to-guides).
+Setup, project layout and the how-to index for working on `stunt-reel`; the [task map](tasks.md), the gate, CI and toolchain references are on their pages, and each task's commands are a [how-to guide](#how-to-guides).
 The project overview is in the [README](../README.md); contributor and agent rules are in [`AGENTS.md`](../AGENTS.md).
 
 ## Requirements
@@ -51,16 +51,9 @@ Build outputs, the Python tool caches and `.venv` stay per worktree (see [Shared
 `STUNT_DATA_ROOT` names a different data root, and `mise run init -- --migrate` first converts an old-layout data root (`stisldem`, `si_archive`, `oracle`, `target_bin`, `reference`) to the layout above, refusing a root that holds both old and new names, then moves an existing in-checkout `corpus/` into it.
 Worktrees an older `init` linked keep their junctions until reaped: `reap` finds them as reparse points and unlinks them, and `LINK_TARGETS` in `python/stunt_reel/dataroot.py` names the old paths for `init`'s report and `--migrate`.
 
-A film needs an `.ALL` to be captured: one beside its `.FLM`, one rebuilt from the film's committed manifest under `manifests/all/`, or one that `make-all` stored under `captures/<film>/archives/` ([Make a film's archive](howto/make-a-films-archive.md)).
-The demo ships one for `INTRO` and `CTRY` only, and a film whose `references.toml` row pins `makeone = "patch3"` refuses the shipped unpatched one.
+A film needs an `.ALL` to be captured: one beside its `.FLM`, one rebuilt from its committed manifest, or one `make-all` stored ([Make a film's archive](howto/make-a-films-archive.md)).
 Nothing writes `corpus/`.
-A film has one capture of each kind, and a successful `capture-video` replaces the old one by swap.
-A successful `capture-ref` also replaces the stored frame capture by swap, unless that capture hashes to the film's `references.toml` pin: the default run then exits 2 before launching and names `--out <data root>/bench/<film>/recapture`, and `--replace` overrides it.
-A stored capture that matches no pin is replaced by swap as before.
-`--out` writes anywhere else, replaces nothing and refuses a directory that already holds files.
-`mise run video-derive` writes a video capture's `derived.json` beside its `meta.json` (local only, never archived, so a rule change repins nothing), checks the video against the film's pinned frame capture, compares two recordings, tests ADR 0057's pairing rule on a recording's run-end frames, tests whether the stream's per-frame composed flag predicts a whole AVI frame ([`video-capture.md`](../research/playone-exe/video-capture.md)), and derives a pinned capture's previous-frame slot words from the video log into a copy (`prev-words --out`) or into the capture store in its place (`prev-words --replace`); it needs `ffmpeg`; `reference-check --stream`, `pairing --stream` and `whole` read a recording's `stream.mkv`, `pairing --drop-held` pairs the AVI on the run ends the stream's `stream.json` does not hold, and `replay` compares the `stream.json` hashes of two recordings that both have one.
-`mise run stream-encode -- <dir>` turns a `capture-video --stream` directory's `stream.log` into a lossless `stream.mkv` and `stream.json` after a bit-exact round trip; it needs `ffmpeg`.
-`capture-video --stream --stream-segment N` (N frames, at least 100) replays a film too long for one script in segments, one emulator run each, and merges their pictures into the same `stream.log`.
+A film has one capture of each kind, and a successful `capture-video` replaces the old one by swap; the `capture-ref` replacement rule, `video-derive`, `stream-encode` and segmented replay are in [Manage a film's captures](howto/manage-a-films-captures.md).
 Parity scores a film against its frame capture only while the content hash [`research/parity/references.toml`](../research/parity/references.toml) pins still matches, so promoting a capture is a reviewed commit, and a machine without it, or with a replaced one, fails naming the film ([ADR 0022](adr/0022-captures-are-add-only-beside-a-read-only-corpus.md), [ADR 0028](adr/0028-a-film-has-one-capture-of-each-kind.md)).
 Retire a worktree the way its tool does, or an older linked one with `mise run reap -- --yes`, which unlinks the junctions before `git worktree remove` runs; `mise run clean -- --yes` only clears outputs of a checkout you are keeping.
 See [ADR 0008](adr/0008-worktrees-share-one-read-only-data-root.md) and [ADR 0018](adr/0018-reaping-unlinks-the-data-root-links-first.md).
@@ -112,6 +105,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Time a headless render](howto/time-a-headless-render.md): `--report-timing` prints the start-up phases and the loop time
 - [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count, and `mise run icount-suite` is the standard three-span check
 - [Take a commit from another session's branch](howto/take-a-commit-from-another-session.md)
+- [Manage a film's captures](howto/manage-a-films-captures.md): replace, derive from and segment a stored capture
 - [Fix a branch another worktree holds](howto/fix-a-branch-another-worktree-holds.md): a stack layer or another session's open PR
 
 ---
@@ -120,43 +114,7 @@ One task per file in [`docs/howto/`](howto/):
 
 The gate script, its step list, the pre-commit hook, its lanes and CI are in [quality gate](quality-gate.md).
 
-| Task | Runs |
-| --- | --- |
-| `check` / `check-rust` / `check-py` / `check-docs` | `gate.py` over the steps the branch touches (`check`; `-- --full` for every step) or one half (format, lint, module layers, strict typing, rustdoc, both test suites, the no-default-features matrix), one line per step, log in `target/check.log` |
-| `pre-commit` | what the committed pre-commit hook runs: `prek run --quiet --config prek.toml` over the staged content, printing only the hooks that fail ([ADR 0026](adr/0026-commit-hooks-run-the-gates-own-tasks.md)). A fast subset, not the gate |
-| `check-work-frozen` | [check_work_frozen.py](../python/scripts/check_work_frozen.py): a staged file added to a frozen work folder (its README has an `outcome` at the merge base of `HEAD` and the gate's base, `HEAD` when no base resolves), or a staged change to that README's `outcome` line ([work/README.md, Lifecycle](../work/README.md#lifecycle)); edits to existing files pass; a pre-commit hook on every commit. `-- --branch` checks the branch since the gate's base instead, which `tests/test_work_frozen.py` runs in the gate |
-| `test-py-docs` | every test module marked `docs` (`pytest -m docs`: the documentation invariants, the formats catalog, the schema contract); the docs half of the gate, run by `check-docs` and by a scoped `check` without the Python half |
-| `test-docs` | `tests/test_doc_invariants.py` alone: anchors, Markdown links, cited paths, links into dated records only where [`work/README.md`](../work/README.md#links) allows; a pre-commit hook on every commit |
-| `claim-words` | [claim_words.py](../python/scripts/claim_words.py): each line the branch adds under an [AGENTS.md rule 5](../AGENTS.md#committing) path that holds one of that rule's over-broad words as a whole word, with the line and its nearest evidentiary tier tag; advisory, exits 0 whatever it finds, so each hit is a line to narrow or justify (`mise run claim-words -- [<base>]`) |
-| `check-windows` | the full gate used by the Windows job on `main`: `gate.py all --full`, so every Rust and Python step (format, lint, module layers, typecheck, rustdoc, both test suites in parallel and the no-default-features matrix), with the Kaitai compiler and prek required; GPU tests skip without a driver |
-| `check-windows-smoke` | the Windows-only slice of the pytest suite, every module marked `windows` (junctions, reparse points, the pytest basetemp workaround, the target seed's build locks, and tach's module layers), used by the pull-request Windows job; `tests/test_windows_marker.py` fails a module that checks the platform without the marker
-| `fmt-check` / `fmt` | `cargo fmt` and `ruff format` check/apply |
-| `fix` | every automatic fix the gate's lint and format steps can apply: `ruff check --fix`, `ruff format`, `cargo fmt`. The gate names it when `lint-py`, `fmt-check-py` or `fmt-check-rust` fails; it changes nothing on a clean tree |
-| `lint` | `cargo clippy -- -D warnings` and `ruff check .` |
-| `check-layers` | `uv run tach check`: the module layers of `python/stunt_reel/` and the scripts above them, as [`tach.toml`](../tach.toml) states them ([ADR 0050](adr/0050-the-python-packages-module-layers-are-checked-by-tach.md)); a step of `check-py` |
-| `typecheck` | `uv run mypy` (strict), once with `--platform win32` and once with `--platform linux` |
-| `doc` | rustdoc with `RUSTDOCFLAGS=-D warnings` |
-| `check-rust-matrix` | `stunt-core` without the `serde`/`bytemuck` features |
-| `test` | `cargo test --workspace --all-features` and `uv run pytest` |
-| `fmt-rust`, `fmt-py`, `fmt-check-rust`, `fmt-check-py`, `lint-rust`, `lint-py`, `test-rust`, `test-py` | single-language halves of the tasks above. Arguments after `--` reach the tool, so `mise run test-py -- tests/test_target_seed.py` runs one file |
-| `cov-rust` | `cargo llvm-cov` test coverage (line and region) of the whole Rust workspace, GPU tests included; prints a summary and writes `target/coverage/lcov.info`; not part of `check`, run by the CI `coverage` job |
-| `cov-py` | `pytest` with coverage.py over `python/stunt_reel` and `python/scripts` (lines and branches, subprocesses included, [`[tool.coverage]`](../pyproject.toml)); prints a term-missing report and writes `target/coverage/coverage.xml` and `coverage.json`; no fail-under; run by the CI `coverage` job |
-| `cov-summary` | the Rust table (a row per crate) and the Python table (a row per package) from the files `cov-rust` and `cov-py` wrote, as Markdown (the CI job's summary) |
-| `deny` | `cargo deny check` — advisories, license allow-list, wildcard bans, and registry sources |
-| `capture-digest` | a capture's `sha256` as `references.toml` pins it, and the entry that would promote it (`mise run capture-digest -- vault-ctry`) |
-| `capture-compare` | two frame captures of one film compared page by page, paired by exact `film_tick`, or by render tick with `--pair render`: identical pages, median and p90 differing pixels, equal palettes (`mise run capture-compare -- A B`) |
-| `capture-ref` | the film's frame capture, `<data root>/captures/<film>/frames`, replaced by swap once a capture succeeds, except that a default run exits 2 before launching when the stored capture hashes to the film's `references.toml` pin and names `--out <data root>/bench/<film>/recapture`; `--replace` overrides that, and a capture matching no pin is replaced as before; `--out` writes elsewhere and replaces nothing (`--max-frames` defaults to 2,000) |
-| `stub-sound-samples` | write a copy of a `.ALL` with every sound sample stubbed, as captures play it, and print both hashes (`mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL]`) |
-| `verify-corpus` | `.ksy` catalog check against `corpus/` |
-| `test-corpus` | the Rust tests that read the game files, which `test-rust` skips |
-| `play` | play a film in `PLAYONE.EXE` on dosbox-automation |
-| `frame` | render a list of film ticks in one process and write each beside its reference capture frame ([Render a film](howto/render-a-film.md#render-chosen-ticks-beside-their-capture)) |
-| `shape-diff` | list the shapes whose geometry hash or decode failure changes with a `DBG_*` switch, and draw only those ([Inspect a shape](howto/inspect-a-shape.md#find-the-shapes-a-switch-changes)) |
-| `parity-residue` | differing index-plane pixels between two render-store trees of `<film>_current` stores, film by film: ticks compared and differing, mean differing pixels per tick, the largest and its tick, and with `--ticks` the count at each named tick under the film that holds it, a tick no store holds going to stderr instead (`mise run parity-residue -- <render root A> <render root B> [--films f1,f2] [--ticks t1,t2]`) |
-| `parity-probe`, `verify-docs`, `unlzexe`, `pair-builds`, `re-tool`, `flm-events`, `typeset-flip`, `adversarial` | analysis and diagnostic scripts |
-
-The quality gate page also holds [the GPU tests' hang rationale](quality-gate.md#gpu-tests), [the Windows `PermissionError` investigation](quality-gate.md#a-permissionerror-on-windows) with its ruled-out causes, and [the `stunt-core` spec, fuzz and props test kinds](quality-gate.md#stunt-core-test-kinds).
-The toolchain page holds [the shared tool cache and target seeding](toolchain.md#shared-tool-cache), [running a tool outside a task](toolchain.md#running-individual-commands), [the Python dependency bar](toolchain.md#python-dependencies), and [Renovate with the pin, floor and target conventions](toolchain.md#dependency-updates).
+The task map, one row per `mise` task (the gate and its halves, formatting, lint, typecheck, coverage, the capture and parity tools), is [`tasks.md`](tasks.md); `mise tasks` lists every task.
 
 ### Commit messages
 
