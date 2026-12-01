@@ -1,5 +1,5 @@
 ---
-summary: "`SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s stack-segment scenery tree widened to 32-bit words; node types, the `SP_1NODE` level-of-detail rule, and prop height: ancestors' `SP_POS` `y` plus the shape's `ground_y_offset` scaled by its scale index."
+summary: "`SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree widened to 32-bit words: node types, the `SP_1NODE` level-of-detail rule, and how a prop's height is set."
 ---
 # Specification: `SCENERY.scn` Scenery Tree
 

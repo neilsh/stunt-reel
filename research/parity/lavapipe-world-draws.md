@@ -1,5 +1,5 @@
 ---
-summary: "What the world's draws cost a headless render on lavapipe. Skipping the world's base and decal draws cuts the whole LOCATION loop 49.0% (#920); #1002's stack profile puts that loop on lavapipe's queue thread (rasterizers 26.7%, vertex work 21.4%, line setup 14.6%, the fragment-state store 10.2%, and 28.3% of Span B); batching decal slices by screen box would leave 54.2% of their pipeline switches (#1000). #999 sizes a frame-streamed world at up to 2.88 MiB a frame against LOCATION's 333.75 MiB baked, the only world path since #1093, and #1090 finds no placement in the shared world slices on the seven reference films. No-go: #622, un-baking for a per-placement cull (#920), #1000 and the queue submit (#1002)."
+summary: "What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options."
 ---
 # Parity: World Draws on Lavapipe
 

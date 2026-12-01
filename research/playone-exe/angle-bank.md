@@ -1,5 +1,5 @@
 ---
-summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A` (`work:0x811E`..`0x8128`) are written once per frame for the whole film from the clock and film variables 10 and 12; only `0x16` is per actor. `BVGT`, `BVLT`, `SCALEIT` and `OP_ANIMATE` read the bank too, no candidate of them naming word `0x10` in CTRY, and a rotor picks solid or line blades by word `0x12`, which on LOCATION's recording follows the slot pass that composed each picture: the row's words against the previous emulated frame's pick the arm on 83% of the pictures where var 10 moves, while the film-only rule tried (word `0x12` one tick back) fails the per-frame guard on six pinned pages, and our render takes the arm that previous-frame rule names, LOCATION +0.0029 on Windows lavapipe (#1353); across the 31 retail/demo/FreeFlight archives no stock `ROT*` reads `0x10`, `0x12` or `0x16`, and no scenery or view-facing shape runs `ROT*`."
+summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, set per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, a rotor's blade choice by `0x12`, and the `ROT*` census."
 sidebar_label: "Angle bank & film variables"
 ---
 # `PLAYONE.EXE`: the Angle Bank and Film Variables 10 and 12
