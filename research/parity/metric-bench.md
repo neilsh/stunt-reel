@@ -142,10 +142,11 @@ _Source: [2026-11-25: an INTRO calibration fails on actors too small to see](../
   _Source: [2026-11-27: an object-misaligned example from a second model](../../work/2026-11/1187_object-misaligned-example/journal.md#2026-11-27-an-object-misaligned-example-from-a-second-model)._
   _Source: [2026-11-27: census, calibration and the seven-film re-grade](../../work/2026-11/1110_object-misaligned/journal.md#2026-11-27-census-calibration-and-the-seven-film-re-grade)._
 
-* **The #1458 sheets cut the two passes' disagreement** (`[Bounded Observation]`, 2026-12-01, `crates/` `1a6bf93`, lavapipe, one pair of Haiku passes per sheet set, #1458).
+* **On one render, two passes disagreed less on the #1458 sheets than on the old** (`[Bounded Observation]`, 2026-12-01, `crates/` `1a6bf93`, lavapipe, one pair of Haiku passes per sheet set, #1458).
   Since #1458 the index map paints a mismatch faint when both colours appear within 2 px in the other picture (a near miss) or are within 15 degrees of hue, or two greys, and within 48 luma (shade only), the brief says faint pixels alone are no error, and the close-up frames the largest actor at up to 8x beside its index map.
-  On one render's 84 readout sheets, the two passes fell on opposite sides of grade 2 for 19 category grades on the new sheets and 34 on the old, `background-misregistration` for 10 and 24, and their `other` notes fell from 63 (52 on shading) to 12 (4); which of the changes did it is not separated.
+  On one render's 84 readout sheets, the two passes fell on opposite sides of grade 2 for 19 category grades on the new sheets and 34 on the old, `background-misregistration` for 10 and 24, and their `other` notes fell from 63 to 12 (52 and 4 of them naming shading, palette or colour); which of the changes did it is not separated, and one pair of passes per set is not a measured rate.
   The CTRY calibration of the new sheets passed (controls 12/12, `actors_removed` 6/6, `shift_y:4` 6/6, `advance:5` 4/6, `props_shift:8` 0/6).
+  The shade test compares hues, not palette ramps, because a world's ramps are not one width: TRAINTNL's palette holds ramps of 8, 16 and 32 colours, some 16-colour groups holding two ramps of different hue (128-143, 160-191, 192-207).
   `run.json` and `readout.json` record each real frame's mismatch pixels per class and layer (`mismatch_classes`), so shading is counted, not graded.
   _Source: [2026-12-01: new sheets against old on one render](../../work/2026-12/1458_readout-sheet-classes/journal.md#2026-12-01-new-sheets-against-old-on-one-render-and-a-ctry-calibration); figures in [`flips.txt`](../../work/2026-12/1458_readout-sheet-classes/flips.txt)._
 
