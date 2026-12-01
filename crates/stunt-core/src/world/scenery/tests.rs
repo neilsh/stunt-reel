@@ -288,7 +288,7 @@ const MALFORMED_AT: usize = 10;
 fn list_with_bad_child(bad: &[i32]) -> Vec<i32> {
     let mut words = vec![0i32; MALFORMED_AT];
     words[1..4].copy_from_slice(&[20, ptr(MALFORMED_AT), ptr(7)]);
-    // words[4] ends the list; its continuation at word 5 is a chain that ends at once.
+    // words[4] ends the list. Word 5 is past its end, so the walk never reads it.
     words[5] = 14;
     words[7..9].copy_from_slice(&[10, i32::from(LEAF)]);
     words.extend_from_slice(bad);
@@ -331,10 +331,34 @@ fn a_next_pointer_outside_the_file_is_malformed() {
 }
 
 #[test]
-fn a_list_continuation_outside_the_file_is_malformed() {
-    // SP_LIST whose child list (the leaf at word 7) ends at the file's last word, so the
-    // node after the terminator is past the end. The leaf is placed before the stop.
-    assert_malformed(&[20, 14, 0], 20);
+fn a_list_cut_off_before_its_terminator_is_malformed() {
+    // SP_LIST whose child (the leaf at word 7) is the file's last word, so no 0 ends the
+    // list. The leaf is placed before the stop.
+    assert_malformed(&[20, 14], 20);
+}
+
+#[test]
+fn a_leaf_after_a_list_terminator_is_not_placed() {
+    // SP_LIST at word 1 whose only child is the leaf OTHER at word 6. The word after its
+    // terminator is an SP_LEAF of LEAF that no other pointer reaches: the branch ends at the
+    // terminator, so LEAF is not placed.
+    const OTHER: u16 = 0x0300;
+    let words = [0, 20, ptr(6), 0, 10, i32::from(LEAF), 10, i32::from(OTHER)];
+    let placements = place(&words, &[LEAF, OTHER]);
+    assert_eq!(placements.stop, None);
+    assert_eq!(placed_shapes(&placements), [OTHER]);
+}
+
+#[test]
+fn a_list_terminator_followed_by_its_own_child_places_it_once() {
+    // SP_LIST at word 1 whose only child is the leaf LEAF at word 4, which is also the word
+    // after the terminator. The walk ends at the terminator, so the leaf is reached once.
+    // Dedup would hide a second walk of it, and the visit count is not in the output, so this
+    // checks the placement only.
+    let words = [0, 20, ptr(4), 0, 10, i32::from(LEAF)];
+    let placements = place(&words, &[LEAF]);
+    assert_eq!(placements.stop, None);
+    assert_eq!(placed(&placements), [at(LEAF, [-0.0, -0.0, 0.0])]);
 }
 
 #[test]
@@ -384,8 +408,10 @@ fn a_null_next_pointer_is_not_a_stop() {
 #[test]
 fn a_malformed_stop_does_not_outrank_a_halt() {
     let mut words = list_with_bad_child(&[99, 0]);
-    // Make the list's continuation a cycle so a halting stop follows the malformed node.
-    words[5..7].copy_from_slice(&[20, 10]);
+    // A third child of the list points back at the list, so a halting cycle follows the
+    // malformed node. Word 5 becomes the terminator.
+    words[4] = ptr(1);
+    words[5] = 0;
     let stop = place(&words, &[LEAF]).stop.expect("a stop");
     assert_eq!(stop.reason, ScnStopReason::Cycle);
 }
@@ -583,7 +609,7 @@ fn a_far_one_node_with_no_stand_in_places_nothing() {
 
 /// A list of the leaves `(shape, raw x)`, each moved there by its own `SP_POS`.
 fn leaves_at(leaves: &[(u16, i32)]) -> Vec<i32> {
-    // The list, its terminator, then an `SP_GLEAF` that ends the list's continuation.
+    // The list, its terminator, then an `SP_GLEAF` the walk never reaches.
     let first = 2 + leaves.len() + 3;
     let mut words = vec![0i32, 20];
     let mut nodes = Vec::new();
@@ -767,8 +793,8 @@ fn each_placement_keeps_its_leaf_and_the_partition_steps_above_it() {
 
 #[test]
 fn a_list_child_and_a_ground_subtree_are_steps_of_the_path() {
-    // An SP_LIST of LEAF and an SP_GROUND whose finer patches hold DEEPER; the chain after
-    // the list's terminator is an SP_GLEAF that ends it.
+    // An SP_LIST of LEAF and an SP_GROUND whose finer patches hold DEEPER; the word after the
+    // list's terminator is an SP_GLEAF the walk never reaches.
     let words = [
         0,
         20,

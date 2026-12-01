@@ -69,14 +69,14 @@ FreeFlight starts the walk at word 1 (`simap_render_node(1, &center_pt, &eye_pt)
 | `SP_GLEAF` | `14` | `GLEAF_TYPE` | `next: u32` | Ground leaf. Advances to `next/2`. In `PLAYONE`'s own 16-bit tree the leaf also carries a plane and its polygon inline (colour, count, anchor pointers `28 × index`); see [`world-scene.md`](../../playone-exe/world-scene.md) section 2. | `[Established]` |
 | `SP_HSLOPE` | `16` | `HSLOPE_TYPE` | `ptr: u32`, `next: u32`, `slope: i32`, `coord: i32` | Sloped cutting plane (horizontal slope gradient). The 33 in the tree are the type-16 nodes of `REGIONS.BIN` ([`map.md`](map.md) section 2.4). | `[Established]` |
 | `SP_VSLOPE` | `18` | `VSLOPE_TYPE` | `ptr: u32`, `next: u32`, `slope: i32`, `coord: i32` | Sloped cutting plane (vertical slope gradient). The 20 in the tree are the type-18 nodes of `REGIONS.BIN`. | `[Established]` |
-| `SP_LIST` | `20` | `LIST_TYPE` | `child_nodes[]: u32` | Array of child node indices terminated by `0`. Iteratively evaluates each child `node_idx / 2` with accumulated $\mathbf{cp}$. | `[Established]` |
+| `SP_LIST` | `20` | `LIST_TYPE` | `child_nodes[]: u32` | Array of child node indices terminated by `0`. Iteratively evaluates each child `node_idx / 2` with accumulated $\mathbf{cp}$, then ends the branch at the terminator (no `next`; section 3.1). | `[Established]` |
 | `SP_POSXZ` | `22` | `POSXZ_TYPE` | `x, z: i16`, `next: u32` | 2D horizontal relative translation ($Y$ unchanged). Accumulates $x, z$ into $\mathbf{cp}$ and advances to `next/2`. Nothing samples the terrain (section 3.3). | `[Established]` |
 
-`SP_LIST` has no `next` field, but both corpus copies of `simap.cpp` walk on from the word after its `0` terminator (`ni++` past the `0`, then `break` back into the dispatch loop: `corpus/siarchive/Developer/FreeFlight/src/simap.cpp:262-271`, `corpus/siarchive/Developer/SIRes/Src/simap.cpp:169-178`).
-The Rust walker does the same; the three `SP_LIST` handlers in `scene_tree.py`, which walk PLAYONE's 16-bit image tree, stop at the terminator.
-As a claim about PLAYONE, continuation is `[Hypothesis]`: its `SP_LIST` handler (image `0x1FD0`, [`lod.md`](../../playone-exe/lod.md) section 1.1) has not been read.
-In the retail `SCENERY.scn`, the word after the terminator is an `SP_POSXZ` for 101 of the 102 reachable lists and an `SP_LEAF` for one, and the continuation adds placements that ending at the terminator does not: 21,939 `SP_LEAF` and 24,572 `SP_1NODE` occurrences, before the level-of-detail and shape-archive filters (`[Bounded Observation]`, one file).
-_Source: [census of SCENERY.scn for continuation after the terminator](../../../work/2026-11/1318_sp-list-terminator/journal.md#2026-11-29-sceneryscn-census-for-continuation-after-the-terminator)._
+`SP_LIST` has no `next` field, so the branch ends at its `0` terminator in the Rust walker (`world/scenery/mod.rs`) and in the three `SP_LIST` handlers of `scene_tree.py`, which walk PLAYONE's 16-bit image tree.
+Both corpus copies of `simap.cpp` walk on from the word after the terminator (`ni++` past the `0`, then `break` back into the dispatch loop: `corpus/siarchive/Developer/FreeFlight/src/simap.cpp:262-271`, `corpus/siarchive/Developer/SIRes/Src/simap.cpp:169-178`).
+In the retail `SCENERY.scn`, the word after the terminator is one of that list's own children for all 102 reachable lists, so walking on re-walks a child: the 46,511 extra occurrences it makes repeat placement keys the terminating walk already makes, and add no distinct placement (`[Bounded Observation]`, one file).
+As a claim about PLAYONE, which walker matches the game is open: its `SP_LIST` handler (image `0x1FD0`, [`lod.md`](../../playone-exe/lod.md) section 1.1) has not been read.
+_Source: [2026-12-01: continuation after an SP_LIST terminator re-walks a child](../../../work/2026-11/1318_sp-list-terminator/journal.md#2026-12-01-continuation-after-an-sp_list-terminator-re-walks-a-child)._
 
 ### 3.2 Fast Approximate Distance Algorithm
 
@@ -138,7 +138,6 @@ _Source: [2026-11-11: how PLAYONE gives an SP_POSXZ prop its height](../../../wo
 ### 4.2 Open questions
 
 1. **The per-shot detail scale `0x229C`** (`[BK-MAP-04]`).
-2. **Continuation after an `SP_LIST` terminator** (#1318): does PLAYONE's `SP_LIST` handler at image `0x1FD0` walk on from the word after the terminator, as both `simap.cpp` copies do, or end the branch there, as `scene_tree.py` does?
 
 ---
 
