@@ -403,6 +403,12 @@ depends = ["ensure"]
 run = "uv run python python/scripts/superset_all.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.shape-catalog]
+description = "Catalog every stock shape and what each retail vault film shows of it, into <data root>/catalog/shapes/ (mise run shape-catalog -- [--frame-step N] [--top N] [--out DIR])"
+depends = ["ensure"]
+run = "uv run python python/scripts/shape_catalog.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.capture-compare]
 description = "Compare two frame captures of one film page by page, paired by film_tick, or by render tick with --pair render: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render])"
 run = "uv run python python/scripts/capture_compare.py"
