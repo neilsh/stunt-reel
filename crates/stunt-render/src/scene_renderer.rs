@@ -56,7 +56,9 @@ use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
 use crate::outline::Outlined;
 use crate::palette::PaletteLut;
-use crate::pipeline::{LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines};
+use crate::pipeline::{
+    LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines,
+};
 use crate::renderer::UploadTimes;
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_stream::{StreamSource, WorldStream};
@@ -283,6 +285,9 @@ struct PreparedDraw {
     decals: Vec<GpuMeshSlice>,
     /// A ground shadow, drawn through the shadow pipeline, which culls no faces.
     shadow: bool,
+    /// The body of an actor that casts a shadow, which the modern look's shadows never darken:
+    /// its own shadow drawn on it, flattened from its shape, reads as a smudge.
+    body: bool,
 }
 
 /// A frame's per-draw uniforms: [`ModelUniform`]s `stride` bytes apart, staged during
@@ -727,6 +732,7 @@ impl SceneRenderer {
                 base: untag(&base),
                 decals: untag(&decals),
                 shadow: false,
+                body: false,
             });
             world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
         }
@@ -846,6 +852,7 @@ impl SceneRenderer {
                     Target::Shape { shape_id, uniform }
                 }
             };
+            let casts = shadow.is_some();
             if let Some((relative, meshes)) = shadow {
                 let uniform = ModelUniform::shadow(relative, layer);
                 self.push_draw(target, &uniform, (Vec::new(), meshes));
@@ -859,7 +866,9 @@ impl SceneRenderer {
                     labels.candidate(shape_id, true, &matrix, eye, &rotation_proj)
                 }));
             let uniform = ModelUniform::new(eye_relative_matrix(eye, &actor.world_matrix), layer);
-            self.push_draw(target, &uniform, (base, decals));
+            let mut draw = self.stage(target, &uniform, (base, decals));
+            draw.body = casts;
+            self.prepared.push(draw);
             if let Some(&depth) = actor_depths.get(slot) {
                 actor_draws.push((self.prepared.len() - 1, depth));
             }
@@ -1039,6 +1048,7 @@ impl SceneRenderer {
                     base,
                     decals,
                     shadow: false,
+                    body: false,
                 },
                 actors,
             });
@@ -1127,6 +1137,7 @@ impl SceneRenderer {
             base,
             decals,
             shadow: shadow != 0,
+            body: false,
         }
     }
 
@@ -1209,6 +1220,77 @@ impl SceneRenderer {
                 }
             }
         }
+    }
+
+    /// Whether the last [`Self::prepare`] queued a ground shadow with anything to draw.
+    pub(crate) fn has_shadows(&self) -> bool {
+        self.prepared
+            .iter()
+            .any(|draw| draw.shadow && !draw.decals.is_empty())
+    }
+
+    /// Encodes the modern look's shadow mask (`renderer::shadow`) into `rpass`, whose depth
+    /// attachment holds the main pass's depth: every ground shadow through `shadows.mask` (what
+    /// shows) and `shadows.footprint` (all of it), the pixels of every actor that casts one
+    /// through `shadows.body`, then no shadow showing where a walk step's placed sprites, prop
+    /// decals or actors that cast none cover them, and the step's casters through `shadows.body`. The outlines the main pass
+    /// strokes over a shadow are not taken out, so a shadow still darkens them.
+    pub(crate) fn draw_shadow_mask(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        shadows: &ShadowPipelines,
+        camera_resources: &CameraGpuResources,
+        palette: &PaletteLut,
+    ) {
+        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+        rpass.set_bind_group(1, &palette.bind_group, &[]);
+        for pipeline in [&shadows.mask, &shadows.footprint] {
+            rpass.set_pipeline(pipeline);
+            for draw in self.prepared.iter().filter(|draw| draw.shadow) {
+                self.encode_slices(rpass, draw, &draw.decals);
+            }
+        }
+        rpass.set_pipeline(&shadows.body);
+        for draw in self.prepared.iter().filter(|draw| draw.body) {
+            self.encode_slices(rpass, draw, &draw.base);
+            self.encode_slices(rpass, draw, &draw.decals);
+        }
+        for step in &self.steps {
+            rpass.set_pipeline(&shadows.sprite_clear);
+            for sprite in &step.sprites {
+                self.encode_slices(rpass, sprite, &sprite.base);
+            }
+            rpass.set_pipeline(&shadows.decal_clear);
+            self.encode_slices(rpass, &step.props, &step.props.decals);
+            for body in [false, true] {
+                rpass.set_pipeline(if body {
+                    &shadows.body
+                } else {
+                    &shadows.decal_clear
+                });
+                for draw in step.actors.iter().filter(|draw| draw.body == body) {
+                    self.encode_slices(rpass, draw, &draw.base);
+                    self.encode_slices(rpass, draw, &draw.decals);
+                }
+            }
+        }
+    }
+
+    /// Encodes `meshes` of `draw` through the pipeline `rpass` has set.
+    fn encode_slices(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        draw: &PreparedDraw,
+        meshes: &[GpuMeshSlice],
+    ) {
+        if meshes.is_empty() {
+            return;
+        }
+        let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+            return;
+        };
+        rpass.set_bind_group(2, bind_group, &[offset]);
+        model.draw_slices(rpass, meshes);
     }
 
     /// What the world draws from: its stream's buffer.

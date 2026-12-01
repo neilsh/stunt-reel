@@ -37,6 +37,7 @@ mod letterbox;
 mod offscreen;
 mod post;
 mod readback;
+mod shadow;
 mod surface;
 
 pub use adapter::AdapterIdentity;
@@ -49,6 +50,7 @@ use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
 use post::PostChain;
+use shadow::{ShadowMask, ShadowTarget};
 use surface::SurfaceTarget;
 
 pub use stunt_core::frame::{ASPECT_CORRECTED_HEIGHT, MODE13H_HEIGHT, MODE13H_WIDTH};
@@ -454,6 +456,8 @@ pub struct Renderer {
     font: Option<PFont>,
     /// The diagnostic look's labels, when asked for and the scene has a font.
     labels: Option<LabelPass>,
+    /// The modern look's shadow masks, made at the first frame with a shadow.
+    shadow_mask: Option<ShadowMask>,
 }
 
 impl fmt::Debug for Renderer {
@@ -525,6 +529,7 @@ impl Renderer {
             destination,
             font: scene.font().cloned(),
             labels,
+            shadow_mask: None,
         })
     }
 
@@ -592,6 +597,7 @@ impl Renderer {
             // Credits are drawn on offscreen pages only; the window shows the scene alone.
             font: None,
             labels,
+            shadow_mask: None,
         })
     }
 
@@ -701,6 +707,7 @@ impl Renderer {
             destination,
             font,
             labels,
+            shadow_mask,
         } = self;
         let Destination::Offscreen(target) = destination else {
             return Ok(());
@@ -766,6 +773,18 @@ impl Renderer {
                     labels.draw(rpass, camera_resources);
                 }
             },
+            |encoder, shadow_target| {
+                shadow::encode(
+                    encoder,
+                    device,
+                    pipelines.shadows.as_ref(),
+                    shadow_mask,
+                    shadow_target,
+                    scene_pass,
+                    camera_resources,
+                    palette_lut,
+                );
+            },
             credits,
         )
     }
@@ -783,6 +802,7 @@ impl Renderer {
             destination,
             font: _,
             labels,
+            shadow_mask,
         } = self;
         let Destination::Surface(target) = destination else {
             return;
@@ -884,6 +904,23 @@ impl Renderer {
                 }
             }
         }
+        shadow::encode(
+            &mut encoder,
+            device,
+            pipelines.shadows.as_ref(),
+            shadow_mask,
+            &ShadowTarget {
+                color: scene_view,
+                depth: &target.depth_view,
+                size: (width, height),
+                viewport: [vp_x, vp_y, vp_w, vp_h],
+                scissor: frame,
+            },
+            scene_pass,
+            camera_resources,
+            palette_lut,
+        );
+
         if let Some((chain, targets)) = chain {
             chain.encode(&mut encoder, targets, &view, frame, wgpu::Color::BLACK);
         }

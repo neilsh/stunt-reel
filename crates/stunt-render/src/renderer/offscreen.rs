@@ -6,6 +6,7 @@ use crate::pipeline::PLANE_FORMAT;
 
 use super::post::{PostChain, PostTargets};
 use super::readback::read_back;
+use super::shadow::ShadowTarget;
 use super::{
     COLOR_FORMAT, Offscreen, Overlay, PageSink, PageSize, RenderError, RenderedPage,
     create_depth_view,
@@ -164,9 +165,15 @@ impl OffscreenTarget {
     }
 
     /// Clears both targets, runs the draw inside the pass (into the post chain's scene texture
-    /// when there is one, which then writes the colour target), copies the page into a readback
-    /// buffer and submits it, then retires the oldest page once two frames are in flight, so at most one
+    /// when there is one, which then writes the colour target), then `after` on the same encoder
+    /// (for passes over the main pass's colour and depth, before the post chain reads it),
+    /// copies the page into a readback buffer and submits it, then retires the oldest page once
+    /// two frames are in flight, so at most one
     /// stays queued between calls.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the pass's draw and the passes after it are separate hooks"
+    )]
     pub(super) fn submit(
         &mut self,
         device: &wgpu::Device,
@@ -174,6 +181,7 @@ impl OffscreenTarget {
         clear_color: wgpu::Color,
         clear_palette_index: u8,
         draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
+        after: impl FnOnce(&mut wgpu::CommandEncoder, &ShadowTarget<'_>),
         overlay: Option<Overlay>,
     ) -> Result<(), RenderError> {
         let readback = self.next_readback;
@@ -230,9 +238,19 @@ impl OffscreenTarget {
             rpass.set_viewport(x, y, width, height, 0.0, 1.0);
             draw(&mut rpass);
         }
+        let view = view_pixels(self.frame, self.viewport_rows);
+        after(
+            &mut encoder,
+            &ShadowTarget {
+                color: scene_view,
+                depth: &self.depth_view,
+                size: (self.size.width, self.size.height),
+                viewport: self.view_rect(),
+                scissor: view,
+            },
+        );
         if let Some((chain, targets)) = chain {
             // Outside the view the scene pass left the clear colour, and so does this pass.
-            let view = view_pixels(self.frame, self.viewport_rows);
             chain.encode(&mut encoder, targets, &self.color_view, view, clear_color);
         }
 
