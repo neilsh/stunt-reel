@@ -25,7 +25,7 @@ The new sheets were graded before a fix to the shade-only luma test (it took the
 
 **Palette ramps.**
 The shade test was first meant to compare palette ramps (#1458).
-TRAINTNL's palette at tick 46 of the 1163 pairing-check capture, read as hue and lightness per index, holds a 16-colour grey ramp (0-15), a 16-colour red one (16-31), 32-colour grey and tan ones (32-63, 64-95), and 8-colour ramps of different hue sharing a 16-colour group (128-135 brown and 136-143 blue, 160-167 green and 168-191 olive, 192-199 green and 200-207 mixed), so no fixed ramp width marks a shade; the test compares hue instead.
+TRAINTNL's palette at tick 46 of the 1163 pairing-check capture, read as hue and lightness per index, holds a 16-colour grey ramp (0-15), a 16-colour red one (16-31), 32-colour grey and tan ones (32-63, 64-95), 8-colour ramps (128-135 brown, 136-143 blue, 160-167 green, 192-199 green), a 24-colour olive ramp (168-191) and eight unrelated colours (200-207), so no fixed ramp width or boundary marks a shade; the test compares hue instead.
 
 One sample of two passes per sheet set on one render: the drop in flips and notes is what this run shows, not a measured rate.
 The grade files, `run.json`s and two before/after sheets are in the project's `1458-sheets/` folder, not in the repository.
