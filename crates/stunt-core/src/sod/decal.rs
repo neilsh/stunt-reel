@@ -128,8 +128,9 @@ fn coplanar(a: &Facet, b: &Facet, normal_tol: f32, plane_tol: f32) -> bool {
 ///
 /// A cell is wider than any difference two coplanar facets can have in a normal component
 /// (`sqrt(2 * normal_tol + 2 * NORMAL_SQ_WINDOW)`) or in offset (`plane_tol`), so a facet's
-/// partners lie in its own cell or one of the 80 adjacent to it. Each cell keeps its members in
-/// a [`BoundsIndex`], so a cell holding many facets of one plane is searched by bounds.
+/// partners lie in its own cell or one of the 80 adjacent to it. A cell that grows past
+/// [`GRID_MIN`] members moves them to a [`BoundsIndex`], so a cell holding many facets of one
+/// plane is searched by bounds.
 struct PlaneIndex {
     cell: f32,
     plane_tol: f32,
@@ -139,7 +140,7 @@ struct PlaneIndex {
     /// A NaN `normal_tol`: [`coplanar`]'s first test passes every pair, so every query reads
     /// `all`.
     scan_all: bool,
-    cells: HashMap<[i64; 4], BoundsIndex, FxBuild>,
+    cells: HashMap<[i64; 4], PlaneCell, FxBuild>,
     loose: Vec<usize>,
     all: Vec<usize>,
 }
@@ -169,7 +170,8 @@ impl PlaneIndex {
         [f.normal[0], f.normal[1], f.normal[2], f.offset].map(|x| (x / c).floor() as i64)
     }
 
-    fn insert(&mut self, at: usize, f: &Facet) {
+    /// Adds facet `at`, which is `f`; `facets` holds every earlier facet by its `at`.
+    fn insert(&mut self, at: usize, f: &Facet, facets: &[Facet]) {
         self.all.push(at);
         if f.zero && self.zero_rejected {
             // Only a non-finite query, which reads `all`, can pair with it.
@@ -180,10 +182,29 @@ impl PlaneIndex {
         } else {
             let key = self.key(f);
             let plane_tol = self.plane_tol;
-            self.cells
-                .entry(key)
-                .or_insert_with(|| BoundsIndex::new(plane_tol))
-                .insert(at, f.min, f.max);
+            let cell = self.cells.entry(key).or_insert(PlaneCell::List(Vec::new()));
+            match cell {
+                PlaneCell::Bounds(bounds) => bounds.insert(at, f.min, f.max),
+                PlaneCell::List(members) => {
+                    // A tolerance that is not finite and non-negative keeps the list, which
+                    // [`BoundsIndex`] would scan whole anyway.
+                    if members.len() < GRID_MIN || !(plane_tol >= 0.0 && plane_tol.is_finite()) {
+                        members.push(at);
+                    } else {
+                        let mut bounds = BoundsIndex::new(plane_tol);
+                        for &m in members.iter() {
+                            let Some(g) = facets.get(m) else {
+                                // Unreachable: every member is earlier. Keep the list.
+                                members.push(at);
+                                return;
+                            };
+                            bounds.insert(m, g.min, g.max);
+                        }
+                        bounds.insert(at, f.min, f.max);
+                        *cell = PlaneCell::Bounds(bounds);
+                    }
+                }
+            }
         }
     }
 
@@ -216,15 +237,26 @@ impl PlaneIndex {
                             kz.saturating_add(dz),
                             kd.saturating_add(dd),
                         ];
-                        if let Some(bucket) = self.cells.get(&cell) {
-                            // [`coplanar`]'s last test is `bounds_overlap` of `f` on the member.
-                            bucket.extend_candidates(&f.min, &f.max, out);
+                        match self.cells.get(&cell) {
+                            Some(PlaneCell::List(members)) => out.extend_from_slice(members),
+                            // `coplanar`'s last test is `bounds_overlap` of `f` on the member.
+                            Some(PlaneCell::Bounds(bounds)) => {
+                                bounds.extend_candidates(&f.min, &f.max, out);
+                            }
+                            None => {}
                         }
                     }
                 }
             }
         }
     }
+}
+
+/// The earlier facets of one [`PlaneIndex`] cell: a list, or past [`GRID_MIN`] a
+/// [`BoundsIndex`].
+enum PlaneCell {
+    List(Vec<usize>),
+    Bounds(BoundsIndex),
 }
 
 /// A fixed multiply-rotate hasher (`FxHash`'s mix) for the grid keys, which are looked up dozens
@@ -510,7 +542,7 @@ pub(crate) fn identify_coplanar_decals(
         } else {
             curr.clone()
         };
-        index.insert(at, &facet);
+        index.insert(at, &facet, &facets);
         // A line reads an earlier polygon's `is_decal` as output, which an input may already set.
         if polygon.is_decal && is_line_facet(&facet) {
             decal_boxes.insert(at, facet.min, facet.max);
@@ -556,7 +588,7 @@ pub(crate) fn decal_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f3
             }
         }
         if filled(decal) {
-            index.insert(at, &facet);
+            index.insert(at, &facet, &facets);
         }
         facets.push(facet);
     }
