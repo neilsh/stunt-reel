@@ -2,7 +2,7 @@
 title: "perf(core): land the plane-indexed decal pass with bounds bucketing and the A/B gate"
 started: 2026-12-01
 issue: 1419
-outcome: ""
+outcome: "Landed in #1470 and #1492: the decal pass indexes by plane, bounds and lines with a fixed hasher; identity holds on all 3432 corpus shapes, the 25427-polygon shape decodes in 110 ms against 268 ms, and the standard spans count 2.6 to 4.6% fewer instructions"
 ---
 
 # perf(core): land the plane-indexed decal pass with bounds bucketing and the A/B gate
@@ -110,6 +110,7 @@ The exact `coplanar`, `overlaps_in_plane` and line arithmetic is unchanged; the 
 ### Corpus probe
 
 From [probe-pr2.txt](probe-pr2.txt): the probe as committed, plus counters of candidates in `identify_coplanar_decals`' identity call, run on `ad98288` and on `7e0b2f8` back to back.
+The counter patch was not kept, so the candidate columns are a record of that run and cannot be rerun from this folder.
 
 | Code | Identity | Plane queries | Plane candidates | Line queries | Line candidates |
 |---|---|---|---|---|---|
@@ -118,7 +119,7 @@ From [probe-pr2.txt](probe-pr2.txt): the probe as committed, plus counters of ca
 
 The 2456 decals match on both commits.
 PR 1's probe counted 2822 at `90bc8bd`; the commits since include #1468, which changed block geometry, and which change moved the count is not checked here.
-The plane candidates fell by 95004, the `loose` list entries that step 1 removes; the 15857 left equal the cell candidates that the earlier attempt counted on `ad98288`, so step 2 removed no candidate on these shapes.
+The plane candidates fell by 95004, the `loose` list entries that step 1 removes.
 On the eight largest of these shapes (277 polygons at most), identify plus ties took 0.30 to 0.78 ms on `ad98288` and 0.08 to 0.26 ms on `7e0b2f8`, best of 3 on one run each; none is the 25427-polygon shape behind the 230 ms figure.
 
 ### icount-suite (`ad98288` against `7e0b2f8`, medians of 3 repeats)
@@ -134,6 +135,15 @@ Exit 0, stores the same on every span; each span's summary and CSV are in [pr2/]
 On LOCATION the two largest per-function falls against the base are SipHash's `DefaultHasher::write` (1,464,611,708 to 829,992,413) and `PlaneIndex::candidates` (441,489,810 to 146,924,324), from repeat 0 of [location-3680-summary.md](pr2/location-3680-summary.md).
 The hasher fall comes with the plane map's switch to the fixed multiply-rotate hasher; how much of the remaining SipHash count belongs to which caller is not split here.
 
+### ab (lavapipe, LOCATION span `3680..=3979`, 3 rounds, `ad98288` against `7e0b2f8`)
+
+Run as PR 1's was, with `--icd /opt/lavapipe/lvp_icd.json`; output in [pr2-main-vs-head.csv](pr2/pr2-main-vs-head.csv) and [pr2-main-vs-head-summary.md](pr2/pr2-main-vs-head-summary.md).
+
+- Output hashes: `frames`, `layers`, `palettes` and `shapes` SHA-256 are equal between the two builds on all three rounds.
+- Loop ms, `main`: 2279.9, 2605.1, 2463.2 (median 2463.2); `head`: 2311.9, 2468.6, 2427.5 (median 2427.5, `-1.4%`).
+- The ranges overlap, and three rounds are too few to tell a change from noise, so no loop-time claim is made; the decal pass runs at decode, outside the loop.
+- Other load was at most 3% per row.
+
 ### Step 2 on its own (LOCATION, 2 repeats, baseline `ca11599`)
 
 From [location-3680-step2-summary.md](pr2/location-3680-step2-summary.md); the baseline's range is 641,034 whole run and 60,814 outside the allocator.
@@ -148,7 +158,18 @@ So on this span step 2 as landed is a small fall against steps 1 and 3; its purp
 
 ## What PR 2 does not claim
 
-- No speed figure for the 25427-polygon shape or any shape the probe did not time: the cloud data root holds 420 unique shapes, the largest 277 polygons, so the 230 ms figure is not rerun here.
-- The 3432-shape identity check (90347 decals in the 1326 note) is not run here.
-- Both are left for a run on Neil's machine, with the probe as committed plus the candidate counters described above.
-- `mise run ab` was not rerun for PR 2.
+- No speed figure for a shape the probe did not time.
+- No candidate counts on the full corpus: the run below used the probe as committed, without counters.
+
+## PR 2: the full corpus on Neil's machine
+
+The probe as committed ran on Neil's machine against its full data root, on `ad98288` and then on `30464c0` (PR 2's head before this section; its code is `7e0b2f8`'s), back to back with nothing else heavy running, each timing the best of 3 on one run.
+Raw output: [probe-pr2-full-base.txt](probe-pr2-full-base.txt) and [probe-pr2-full-head.txt](probe-pr2-full-head.txt).
+
+- Identity on both: `checked=3432 mismatches=0 decals=89230 unique_shapes=3432`.
+  The 1326 note counted 90347 decals on `b96b3e6`; which commit since moved the count is not checked here.
+- The 25427-polygon shape: identify 204.795 to 61.195 ms, ties 50.922 to 41.560 ms, full decode 268.206 to 109.988 ms.
+- The 4017-polygon shape: identify 18.457 to 9.775 ms, ties 5.258 to 8.919 ms, full decode 24.739 to 20.138 ms.
+  Ties rose on this shape although PR 2 does not change `decal_ties`; one run each is too few to say whether that is noise.
+- The six other timed shapes (241 to 455 polygons): identify fell from 0.363–0.679 ms to 0.068–0.188 ms.
+- On the 25427-polygon shape ties are now 41.560 of 109.988 ms of decode, so the tie loop (the plan's design step 4, not built here) is the next cost on that shape.
