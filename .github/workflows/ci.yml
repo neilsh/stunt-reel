@@ -133,8 +133,8 @@ jobs:
         # expected scores together.
         # After the cached .deb installs, `install_pins` finds the pinned versions in dpkg's own
         # records, so it needs no package lists: it passes when every pin is installed and fails
-        # on any other version. A miss, or any failure, takes the apt-get update route and keeps
-        # the downloaded .deb for the cache.
+        # on any other version. A miss, or any failure, takes the apt-get update route; a miss
+        # also keeps the downloaded .deb for the cache.
         run: |
           debs=~/lavapipe-debs
           install_pins() {
@@ -146,10 +146,14 @@ jobs:
           else
             sudo apt-get update
             install_pins
-            mkdir -p "$debs"
-            if ! cp /var/cache/apt/archives/mesa-vulkan-drivers_*.deb "$debs"/; then
-              rmdir "$debs" # an empty entry would hit on every later run
-              echo "::warning::apt kept no mesa-vulkan-drivers .deb to cache"
+            # Only a miss fills the directory: on a hit it already holds the restored .deb,
+            # which the cache cannot save again under the same key anyway.
+            if [ ! -d "$debs" ]; then
+              mkdir "$debs"
+              if ! cp /var/cache/apt/archives/mesa-vulkan-drivers_*.deb "$debs"/; then
+                rmdir "$debs" # an empty entry would hit on every later run
+                echo "::warning::apt kept no mesa-vulkan-drivers .deb to cache"
+              fi
             fi
           fi
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
@@ -262,8 +266,8 @@ jobs:
         # expected scores together.
         # After the cached .deb installs, `install_pins` finds the pinned versions in dpkg's own
         # records, so it needs no package lists: it passes when every pin is installed and fails
-        # on any other version. A miss, or any failure, takes the apt-get update route and keeps
-        # the downloaded .deb for the cache.
+        # on any other version. A miss, or any failure, takes the apt-get update route; a miss
+        # also keeps the downloaded .deb for the cache.
         run: |
           debs=~/lavapipe-debs
           install_pins() {
@@ -275,10 +279,14 @@ jobs:
           else
             sudo apt-get update
             install_pins
-            mkdir -p "$debs"
-            if ! cp /var/cache/apt/archives/mesa-vulkan-drivers_*.deb "$debs"/; then
-              rmdir "$debs" # an empty entry would hit on every later run
-              echo "::warning::apt kept no mesa-vulkan-drivers .deb to cache"
+            # Only a miss fills the directory: on a hit it already holds the restored .deb,
+            # which the cache cannot save again under the same key anyway.
+            if [ ! -d "$debs" ]; then
+              mkdir "$debs"
+              if ! cp /var/cache/apt/archives/mesa-vulkan-drivers_*.deb "$debs"/; then
+                rmdir "$debs" # an empty entry would hit on every later run
+                echo "::warning::apt kept no mesa-vulkan-drivers .deb to cache"
+              fi
             fi
           fi
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
