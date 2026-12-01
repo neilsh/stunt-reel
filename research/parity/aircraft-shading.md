@@ -1,38 +1,40 @@
 ---
-summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; Gouraud vertex levels off by one to several steps; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%."
+summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%; of the rest ramp phase leads (40%, mostly one index), then other colour groups at face edges and face shifts, and 70% of graded vertex levels agree."
 sidebar_label: "Aircraft shading"
 ---
 
 # Parity: Aircraft Shading
 
-`[Bounded Observation]`: ten frames, BOMB 958, 1277, 1585, 1904, 2850 and 3158, LOCATION 134 and 1233, LAND 12 and INTRO 1002, on lavapipe at `main` `b38cb3c`.
+`[Bounded Observation]`: ten frames, BOMB 958, 1277, 1585, 1904, 2850 and 3158, LOCATION 134 and 1233, LAND 12 and INTRO 1002, on lavapipe at `main` `b38cb3c` (#1434) and, after the edge walk, `d27cf3d` (#1497).
 Covers the readouts' "shading differs, shape and place match" notes on aircraft: what the differing pixels are, and the causes tested.
 The rule PLAYONE shades by is [`terrain-shade.md`](../playone-exe/terrain-shade.md) sections 5-7; how our decoder colours a polygon is [`sod-vm-execution.md` § 8.5](../playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time); the aircraft's body and place are [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
 
 ## 1. What the differing pixels are
 
-Of 29,826 actor pixels in the ten frames, 10,463 differ from the capture: 5,319 by one index, 1,384 by two, 3,760 by three or more.
+Since the edge walk (section 2), 6,164 of 29,824 actor pixels in the ten frames differ from the capture (`main` `d27cf3d`).
 Attributed to faces through a render that draws each polygon's ordinal:
 
-| Class | Pixels | At a face edge |
-|---|---|---|
-| The capture shows another colour group (another face, material or the background) | 1,893 | 1,781 |
-| The face's median `capture - ours` is not 0 (shade-index choice) | 5,008 | 1,858 |
-| The face's median is 0 and pixels differ (ramp phase) | 3,562 | 1,644 |
+| Class | Pixels | At a face edge | Off by one index | Before the walk |
+|---|---|---|---|---|
+| The face's median `capture - ours` is 0 and pixels differ (ramp phase) | 2,477 | 1,286 | 1,944 | 3,562 |
+| The capture shows another colour group (another face, material or the background) | 1,894 | 1,782 | 4 | 1,893 |
+| The face's median `capture - ours` is not 0 (shade-index choice) | 1,793 | 956 | 914 | 5,008 |
 
-The mix differs by film: on BOMB the shifted faces lead (BOMB 1277: 892 of 1,312), on LOCATION 134 other groups and phase do (335 and 367 of 769).
-At BOMB 958, 193 of the 524 are on the left wing's top face, where the capture's lowest two rows carry a slow ramp and a row of index 95 that ours does not ([`bomb-958-wing-shading-b38cb3c.png`](../../work/2026-12/1434_aircraft-shading/images/bomb-958-wing-shading-b38cb3c.png)).
-_Source: [mismatches by face](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-mismatches-by-face-against-the-faces-own-offset)._
+Ramp phase leads, mostly by one index; over the ten frames the walk took most of the face shifts (INTRO 1002's mismatches rose, 1,151 to 1,186) and none of the other-group pixels, and 65% of what is left sits at a face edge.
+The mix differs by film: BOMB's six frames are 1,461 ramp phase of 3,090, LOCATION's two mostly ramp phase and other group (809 and 610 of 1,488), while INTRO 1002's are mostly face shift (690 of 1,186) and lean one way, the capture higher (`capture - ours` +1 on 319 pixels against 26 at -1, +2 on 259 against 31).
+_Source: [the remaining mismatches by class](../../work/2026-12/1497_post-walk-mismatches/journal.md#2026-12-01-the-remaining-mismatches-by-class); before the walk, [#1434's split](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-mismatches-by-face-against-the-faces-own-offset)._
 
 **No dither.**
-Inside a face, the capture has at most 3.9% of pixels whose two opposite neighbours agree with each other and not with it (a two-entry alternating dither would give about half; this test sees alternation, not a coarser pattern), and its faces fit a screen-space plane with a median RMS of 0.34 index on Gouraud triangles and 0.38 on larger Gouraud polygons, against our 0.29.
+Inside a face, the capture has at most 3.9% of pixels whose two opposite neighbours agree with each other and not with it (a two-entry alternating dither would give about half; this test sees alternation, not a coarser pattern), and its faces fit a screen-space plane with a median RMS of 0.34 index on Gouraud triangles and 0.38 on larger Gouraud polygons, against our 0.29 before the walk.
 So a "dithered" note on these frames is the Gouraud ramp `0x75DB` writes, not a pattern.
 _Source: [no dither pattern](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-no-dither-pattern-in-the-captured-aircraft)._
 
-**Flat faces agree; Gouraud vertex levels do not.**
-Fitting per-vertex levels to the capture from per-corner weight renders, 175 of 180 flat-face vertices land within the fraction we dropped before #1465.
-On Gouraud triangles 39 of 87 vertices are beyond it, 14 by more than a further level (BOMB 958 ordinal 35: -1.0, +0.8 and -2.5 levels), in both directions on one face; on Gouraud polygons of four to six corners 80 of 142.
-_Source: [per-vertex levels](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-per-vertex-levels-fitted-to-the-capture)._
+**Flat faces agree; 70% of graded vertex levels do.**
+Per-vertex levels fitted to the capture and to our walk-drawn render, from per-corner weight renders drawn by the triangle fan (single-corner renders through the walk do not add up to weights, as the walk is not linear in its corner values):
+of 148 vertices on faces whose levels are one value, 145 agree within half a level; of 99 on graded triangles 65 agree, 19 differ by up to one more level and 15 by more; of 162 on graded polygons 119, 21 and 22.
+Before the walk 110 of 229 Gouraud vertices were within the dropped fraction, a count by decoded kind and a 0-to-1 window, so not like for like.
+Of the 36 vertices shown beyond 1.5 levels, 25 are within 3.5 and 11 more (up to 22.9), in both directions on one BOMB face (BOMB 1277 ordinal 8: -7.9, +3.9 and -4.6) and upward on INTRO 1002 (+1.8 to +2.9 on one or two corners of five faces, one corner -2.5).
+_Source: [per-vertex levels after the walk](../../work/2026-12/1497_post-walk-mismatches/journal.md#2026-12-01-per-vertex-levels-fitted-after-the-walk), [single-corner renders through the walk](../../work/2026-12/1497_post-walk-mismatches/journal.md#2026-12-01-single-corner-renders-through-the-walk-are-not-weights)._
 
 ## 2. The edge walk and the vertex fraction
 
@@ -46,7 +48,7 @@ _Source: [actor pixels by variant](../../work/2026-12/1465_gouraud-edge-walk/jou
 Over the seven reference films the walk moved mean SSIM from 0.9298 to 0.9306 on lavapipe, `balloon` most (+0.0037), with no film and no frame down past the adoption rule's bars; the gain is near the noise floor of ±0.002, and `balloon`'s, on 40 frames outside every target, is not attributed to particular pixels.
 _Source: [the sweep](../../work/2026-12/1465_gouraud-edge-walk/journal.md#2026-12-01-sweep-evidence-track)._
 
-The walk does not change the vertex levels themselves (section 1, open question 1); how much of the remaining mismatch they own is not measured after the walk.
+The walk does not change the vertex levels themselves; section 1 gives what the remaining mismatches are.
 
 ## Ruled out
 
@@ -58,6 +60,6 @@ The walk does not change the vertex levels themselves (section 1, open question 
 
 ## Open questions
 
-1. Why Gouraud vertex levels differ, mostly by one to three steps and on 11 fitted vertices by more (up to 8.5; one 30-pixel triangle's fit by 22), in both directions on one face, while flat faces agree: candidates are the `SHADES` normals each vertex reads, the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2), and the edge walk's own error on polygons, which contaminated #1434's polygon fits.
-   Fitting against a render drawn by the walk (section 2), or on triangles only, separates the last.
-2. The capture's other-group pixels at face edges (1,893): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
+1. Why 37 of 261 graded vertex levels still differ by more than one step after the walk, in both directions on one BOMB face and upward on INTRO 1002, while uniform faces agree: candidates are the `SHADES` normals each vertex reads and the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2).
+2. The capture's other-group pixels at face edges (1,782 of 1,894 after the walk): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
+3. What the ramp-phase pixels are (2,477, 1,944 of them one index off, 1,191 inside a face), on faces whose median difference is 0: the walk's rounding, the polygons' screen corners, or level differences under one step; none is tested.
