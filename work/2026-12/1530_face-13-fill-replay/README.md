@@ -2,7 +2,7 @@
 title: "Replay PLAYONE's fill for BOMB face 13 from the traced corners"
 started: 2026-12-01
 issue: 1530
-outcome: "BOMB ordinal 13's darker corners at 1585 and 1904 are our screen corners: some sit a row below PLAYONE's traced ones, and the walk fed PLAYONE's corners and levels gives the capture (84 of 84 pixels at 1904); refitted through the walk, none of #1498's 28 outlier vertices is a well-supported level difference beyond 1.7 levels; the corner cause is #1532"
+outcome: "BOMB ordinal 13's darker corners at 1585 and 1904 are our screen corners: some sit a row below PLAYONE's traced ones, and the walk fed PLAYONE's corners and levels gives the capture (84 of 84 pixels at 1904); refitted through the walk, none of the 25 of #1498's 28 outlier vertices the walk draws is a well-supported level difference beyond 1.7 levels; the corner cause is #1532"
 ---
 
 # Replay PLAYONE's fill for BOMB face 13 from the traced corners
