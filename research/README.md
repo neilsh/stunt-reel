@@ -67,7 +67,7 @@ End each subject note with two headings, since the link check finds a Ruled out 
 The notes are published as the research site ([`site/`](../site/published.toml), built by `mise run site`).
 A note needs a `# ` heading, or front matter with `title:`, or the site build fails.
 Give it a file name in `[A-Za-z0-9-]`: the build fails when a published page links to a note named otherwise.
-Move a note with `mise run move-docs`, which adds a redirect from its old page URL to [`site/redirects.toml`](../site/redirects.toml); a note moved by hand needs that entry added by hand.
+Move a note with `mise run move-docs`, which adds a redirect to [`site/redirects.toml`](../site/redirects.toml) for each published note whose page URL the move changes; a note moved by hand needs that entry added by hand.
 
 Give a note whose title is longer than 40 characters a shorter `sidebar_label:` in its front matter for the sidebar; the page keeps its full title.
 

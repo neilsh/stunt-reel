@@ -1044,3 +1044,44 @@ def test_move_phase_starts_a_redirects_file_when_there_is_none(tmp_path: Path) -
     assert _apply(root, "move") == 0
     entries = tomllib.loads((root / "site/redirects.toml").read_text())["redirect"]
     assert entries == [{"from": SITE_NOTE, "to": SITE_MOVED_NOTE}]
+
+
+def _site_tree(redirects: str | None, moves: str) -> dict[str, str | bytes]:
+    tree = {k: v for k, v in SITE_TREE.items() if k != "site/redirects.toml"}
+    if redirects is not None:
+        tree["site/redirects.toml"] = redirects
+    tree[MOVES_PATH] = moves
+    return tree
+
+
+@needs_git
+def test_move_phase_drops_the_entry_a_note_moves_back_onto(tmp_path: Path) -> None:
+    moves = f'[[move]]\nfrom = "{SITE_NOTE}"\nto = "{SITE_OLD_NOTE}"\n'
+    root = _repo(tmp_path, _site_tree(SITE_REDIRECTS, moves))
+    assert _apply(root, "move") == 0
+    assert (root / "site/redirects.toml").read_text(encoding="utf-8") == (
+        f'# Header kept.\n\n[[redirect]]\nfrom = "{SITE_NOTE}"\nto = "{SITE_OLD_NOTE}"\n'
+    )
+
+
+@needs_git
+def test_move_phase_lists_a_redirect_left_pointing_off_the_site(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    redirects = f'[[redirect]]\nfrom = "{SITE_OLD_NOTE}"\nto = "{SITE_DROPPED}"\n'
+    moves = f'[[move]]\nfrom = "{SITE_DROPPED}"\nto = "notes/drop.md"\n'
+    root = _repo(tmp_path, _site_tree(redirects, moves))
+    assert _apply(root, "move") == 0
+    out = capsys.readouterr().out
+    assert "site-prep fails until each is removed:\n  notes/drop.md (in site/redirects.toml)" in out
+
+
+@needs_git
+def test_move_phase_adds_no_redirect_when_a_published_folder_keeps_its_urls(
+    tmp_path: Path,
+) -> None:
+    moves = '[[move]]\nfrom = "research/"\nto = "lab"\n'
+    root = _repo(tmp_path, _site_tree(None, moves))
+    assert _apply(root, "move") == 0
+    assert 'source = "lab"' in (root / "site/published.toml").read_text()
+    assert not (root / "site/redirects.toml").exists()
