@@ -159,9 +159,10 @@ fn widths(pixels: &[(usize, usize)], steep: bool) -> Vec<usize> {
     counts
 }
 
-/// A world prop's line-list outline is one Mode 13h pixel wide across its minor axis on any
-/// page, as a shape's line quad is (#1384): at least 1 page pixel in each column (shallow) or
-/// row (steep) at 320x240 and 2 at 640x480, and one more at most where the line steps.
+/// A world prop's line-list outline is one Mode 13h column wide across its minor axis on any
+/// page, as a shape's line quad is about (#1384): at least 1 page pixel in each column
+/// (shallow) or row (steep) at 320x240 and 2 at 640x480, and at most one more, where the line
+/// steps or, for a shallow quad, its Mode 13h row's height.
 #[test]
 fn world_and_shape_outlines_are_one_column_wide_at_1x_and_2x() {
     common::gpu_test(|| {
