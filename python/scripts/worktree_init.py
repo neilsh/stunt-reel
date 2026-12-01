@@ -103,6 +103,14 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     reap.add_argument(
+        "--targets",
+        action="store_true",
+        help=(
+            "also clear target/ in worktrees outside the pool (T3 Code's included) whose branch"
+            " has merged or whose HEAD is detached, after unlinking any link inside it"
+        ),
+    )
+    reap.add_argument(
         "--stash-dirty",
         action="store_true",
         help="stash a worktree's modified files instead of refusing",
@@ -146,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
             min_free_gb=float(args.min_free_gb),
             allow_stale_script=bool(args.allow_stale_script),
             reviews=bool(args.reviews),
+            targets=bool(args.targets),
         )
     if int(args.keep) < 0:
         parser.error("--keep must not be negative")

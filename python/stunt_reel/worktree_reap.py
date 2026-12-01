@@ -10,7 +10,9 @@ A detached worktree named ``review-*`` is review scratch: with ``--reviews``, re
 once nothing under it, or in its git dir, changed for ``REVIEW_QUIET_HOURS``, and only when the
 drive is under its free-space bar or ``--force`` is passed; a review runs as a subagent in the
 coordinator's terminal, which Orca does not see, so Orca not running does not keep one
-(issues #912, #1112).
+(issues #912, #1112). With ``--targets``, reap also clears ``target/`` in a worktree outside the
+pool (a T3 Code worktree, say) whose branch has merged or whose HEAD is detached, after the same
+link check; it touches nothing else in such a worktree (issue #1437).
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ from stunt_reel.dataroot import (
     remove_link,
     sweep_orphan_envs,
 )
-from stunt_reel.worktree_clean import _size
+from stunt_reel.worktree_clean import _remove_tree, _size
 from stunt_reel.worktree_git import _git, _Worktree, _worktrees
 
 if TYPE_CHECKING:
@@ -888,7 +890,10 @@ def _reap_one(
             remove_args.append("--force")
         remove = _git(repo, *remove_args, str(path))
         if remove.returncode != 0:
-            return f"{label}: git worktree remove failed: {remove.stderr.strip()}"
+            return (
+                f"{label}: git worktree remove failed: {remove.stderr.strip()}; if it left a"
+                " directory behind, `mise run reap -- --prune --yes` removes it"
+            )
     if branch is not None:
         if candidate.merged:
             delete = _git(repo, "branch", "-d", branch)
@@ -900,6 +905,15 @@ def _reap_one(
     # The environment lives in the shared cache, outside the checkout git just removed.
     discard_env(path)
     return None
+
+
+def _is_checkout(path: Path) -> bool:
+    """Whether *path* is a stunt-reel checkout: it holds both ``Cargo.toml`` and ``AGENTS.md``.
+
+    Only called once :func:`_reparse_points` has proven *path* holds no link, so these are plain
+    files and nothing here follows a junction.
+    """
+    return (path / "Cargo.toml").is_file() and (path / "AGENTS.md").is_file()
 
 
 def _prune_leftovers(entries: list[_Worktree], *, confirmed: bool) -> tuple[int, int]:
@@ -928,11 +942,16 @@ def _prune_leftovers(entries: list[_Worktree], *, confirmed: bool) -> tuple[int,
             if failures or remaining:
                 print(f"  ! {child.name}: links remain; left alone")
                 continue
-            if any(child.iterdir()):
+            checkout = _is_checkout(child)
+            if not checkout and any(child.iterdir()):
                 print(f"  ! {child.name}: holds files git does not know; left alone")
                 continue
             try:
-                child.rmdir()
+                # A checkout git lost (a failed remove) holds read-only git objects too.
+                if checkout:
+                    _remove_tree(child)
+                else:
+                    child.rmdir()
             except OSError as err:
                 print(f"  ! {child.name}: {err}")
                 continue
@@ -996,6 +1015,92 @@ def _prune_branches(
             print(f"  ! {branch}: {delete.stderr.strip()}")
             kept += 1
     return removed, kept
+
+
+#: The build output ``--targets`` clears, Cargo's default target directory.
+TARGET_DIR = "target"
+
+
+def _target_is_merged(repo: Path, worktree: _Worktree, merged_prs: _MergedPrs) -> bool:
+    """Whether *worktree*'s work is in main: a detached HEAD, a merged PR, or the ancestry test.
+
+    The same tests :func:`_candidates` applies to a branch: a squash-merged PR found by
+    :meth:`_MergedPrs.find`, or ancestry that :func:`_never_committed` does not discount.
+    """
+    if worktree.branch is None:
+        return True
+    if merged_prs.find(worktree.branch, worktree.head) is not None:
+        return True
+    return _is_ancestor(repo, worktree.branch) and not _never_committed(repo, worktree.branch)
+
+
+def _target_candidates(
+    repo: Path,
+    entries: list[_Worktree],
+    *,
+    merged_prs: _MergedPrs,
+    orca: _OrcaWorkspaces,
+    claimed: frozenset[Path],
+) -> tuple[list[tuple[_Worktree, int]], list[str]]:
+    """Worktrees outside the pool whose ``target/`` may be cleared, with its size, and why not.
+
+    *claimed* are the worktrees reap removes outright, whose ``target/`` goes with them. A
+    worktree inside a pool directory is left to the rest of reap, and a live Orca workspace is
+    never cleared, since a build may be writing into it.
+    """
+    pools = [repo / relative for relative in POOL_DIRS]
+    found: list[tuple[_Worktree, int]] = []
+    skipped: list[str] = []
+    for worktree in entries[1:]:
+        if worktree.path in claimed or any(pool in worktree.path.parents for pool in pools):
+            continue
+        target = worktree.path / TARGET_DIR
+        if is_link(target):
+            skipped.append(f"{worktree.path.name}: {TARGET_DIR} is a link; left alone")
+            continue
+        if not target.is_dir():
+            continue
+        label = worktree.branch or "(detached)"
+        if not _target_is_merged(repo, worktree, merged_prs):
+            skipped.append(f"{label}: {TARGET_DIR} kept, branch not merged")
+            continue
+        # find() reads Orca on first use, which is what sets unavailable.
+        hit = orca.find(worktree.path)
+        if hit is None and orca.unavailable is not None and _in_orca_base(worktree.path):
+            skipped.append(f"{label}: {TARGET_DIR} kept, Orca is unavailable")
+            continue
+        if hit is not None and hit.live is not None:
+            skipped.append(f"{label}: {TARGET_DIR} kept, Orca workspace is live ({hit.live})")
+            continue
+        found.append((worktree, _size(target)))
+    return found, skipped
+
+
+def _clear_target(worktree: _Worktree) -> str | None:
+    """Delete one worktree's ``target/`` after unlinking every link inside it; a failure message or None.
+
+    The walk never follows a link, the links are unlinked (never their targets) and a second
+    walk proves none remain before the tree is removed, the same order ``reap`` uses for a
+    checkout (ADR 0018).
+    """
+    label = worktree.branch or worktree.path.name
+    target = worktree.path / TARGET_DIR
+    if is_link(target) or not target.is_dir():
+        return f"{label}: {TARGET_DIR} changed since it was classified; left alone"
+    try:
+        failures = _unlink_reparse_points(target)
+        remaining = _reparse_points(target)
+    except _UnreadableError as err:
+        return f"{label}: {err}; left alone"
+    if failures:
+        return f"{label}: cannot unlink: {'; '.join(failures)}"
+    if remaining:
+        return f"{label}: links remain: {', '.join(str(item) for item in remaining)}"
+    try:
+        _remove_tree(target)
+    except OSError as err:
+        return f"{label}: cannot remove {TARGET_DIR}: {err}"
+    return None
 
 
 GIB = 1 << 30
@@ -1147,8 +1252,12 @@ def _reap(
     min_free_gb: float = DEFAULT_MIN_FREE_GB,
     allow_stale_script: bool = False,
     reviews: bool = False,
+    targets: bool = False,
 ) -> int:
     """Remove merged worktrees and, with *reviews*, idle review ones, unlinking links first.
+
+    With *targets*, it also clears ``target/`` in worktrees outside the pool whose work is merged
+    or whose HEAD is detached (see :func:`_target_candidates`).
 
     A confirmed reap refuses when any source it runs differs from ``origin/main``'s, unless
     *allow_stale_script* is set; *force* does not lift that.
@@ -1214,6 +1323,19 @@ def _reap(
         print(_describe(candidate))
     if not candidates:
         print("  (none)")
+    cleared: list[tuple[_Worktree, int]] = []
+    if targets:
+        claimed = frozenset(candidate.worktree.path for candidate in candidates)
+        cleared, target_skipped = _target_candidates(
+            repo, entries, merged_prs=merged_prs, orca=orca, claimed=claimed
+        )
+        skipped.extend(target_skipped)
+        print(f"{TARGET_DIR} outside the pool:")
+        for worktree, size in cleared:
+            label = worktree.branch or "(detached)"
+            print(f"  target   {label:<42}{size / 1_048_576:9.1f} MiB  {worktree.head[:10]}")
+        if not cleared:
+            print("  (none)")
     if skipped:
         print("skipped:")
         for line in skipped:
@@ -1266,6 +1388,19 @@ def _reap(
         removed = candidate.worktree.branch or candidate.worktree.path.name
         print(f"  removed  {removed}")
     print(f"\nreaped {reaped} worktree(s), {reclaimed / 1_048_576:.1f} MiB")
+    if targets:
+        cleared_bytes = 0
+        cleared_count = 0
+        for worktree, size in cleared:
+            error = _clear_target(worktree)
+            if error is not None:
+                print(f"  ! {error}")
+                failed += 1
+                continue
+            cleared_count += 1
+            cleared_bytes += size
+            print(f"  cleared  {worktree.branch or worktree.path.name} {TARGET_DIR}")
+        print(f"cleared {cleared_count} {TARGET_DIR} dir(s), {cleared_bytes / 1_048_576:.1f} MiB")
     if prune:
         print("\npruning pool leftovers and branches without a worktree:")
         fresh = _worktrees(repo)

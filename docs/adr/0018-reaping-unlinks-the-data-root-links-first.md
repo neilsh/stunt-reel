@@ -25,6 +25,8 @@ and below, since a review lasts 5-30 minutes and 36 idle review checkouts held t
 amended 2026-11-29 (issue #1339): step 6 deletes a patch-equivalent branch with `git update-ref -d`
 against its classified head, not `-D` (PR #1310); the expected head keeps a branch that moved on.
 
+amended 2026-12-01 (issue #1437): `--targets` clears `target/` in a worktree outside the pool, after the same link walk and proof, when its branch has merged or its HEAD is detached; `--prune` removes a leftover directory that holds `Cargo.toml` and `AGENTS.md` once it holds no link; a failed `git worktree remove` names `--prune` as the way to clear what it left.
+
 accepted; `mise run reap` is the only supported way to remove a linked worktree.
 
 ## Context
