@@ -2,7 +2,7 @@
 title: "Trace the light and shade words PLAYONE gives BOMB's hero aircraft"
 started: 2026-12-01
 issue: 1518
-outcome: "Traced live on Patch #3: face 13's corner levels PLAYONE hands its filler are ours within 1/256 of a step at 1588, 1911 and 2852, the light within 2 units and the 33 shade words within 2 of ours, so ordinal 13's darker corners are in the fill, not its inputs"
+outcome: "Traced live on Patch #3: face 13's corner levels PLAYONE hands its filler are ours within 1/256 of a step at 1588, 1911 and 2852, the light within 2 units and the 33 shade words within 2 of ours, so ordinal 13's darker corners are not in its light, shades or levels (screen corners not compared)"
 ---
 
 # Trace the light and shade words PLAYONE gives BOMB's hero aircraft
