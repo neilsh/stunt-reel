@@ -2,7 +2,7 @@
 title: "The modern look draws actor shadows solid black"
 started: 2026-12-01
 issue: 1473
-outcome: ""
+outcome: "Landed: the modern look darkens the ground under PLAYONE's shadow shape by half with a 1 to 2 Mode 13h pixel soft edge, leaves a caster's own pixels undarkened, keeps Mode 13h stores byte-identical, and costs a median +7.5% of the modern lavapipe loop."
 ---
 
 # The modern look draws actor shadows solid black

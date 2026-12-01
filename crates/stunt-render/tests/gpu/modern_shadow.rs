@@ -1,8 +1,8 @@
 //! Pins the modern look's ground shadow: PLAYONE's shadow polygon, kept in the index, layer and
 //! shape planes as the parity look draws it, darkens the colour under it by about half instead
 //! of painting it black, darkens once where its polygons or two actors' shadows overlap, fades
-//! to the ground over 1 to 2 Mode 13h pixels at any page size, and leaves a body over its shadow
-//! as it is.
+//! to the ground over 1 to 2 Mode 13h pixels at the page sizes tested, and leaves a body over its
+//! shadow, or standing on it, as it is.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -25,6 +25,8 @@ use stunt_render::{LAYER_FIRST_ACTOR, Look, Offscreen, RenderOptions, RenderedPa
 const CASTER_INDEX: u8 = 45;
 /// The ground's palette index.
 const GROUND_INDEX: u8 = 40;
+/// The wheel's palette index.
+const WHEEL_INDEX: u8 = 50;
 /// The caster's shape id.
 const CASTER: u16 = 1;
 /// The ground's shape id.
@@ -49,6 +51,25 @@ fn caster(shifts: &[f32]) -> SodModelIr {
         let base = u32::try_from(ir.vertices.len() - 3).unwrap();
         push_mesh(&mut ir, "FLOOR", 3, &[base, base + 2, base + 1], false);
     }
+    ir
+}
+
+/// A 2 m floor triangle 0.5 m up on a wheel reaching to the ground at its front edge: a
+/// vertical triangle facing `+z`, wound both ways so one face survives culling.
+fn wheeled_caster() -> SodModelIr {
+    let mut ir = caster(&[]);
+    ir.vertices.extend([
+        flat(-1.0, 0.0, 1.0, CASTER_INDEX),
+        flat(1.0, 0.0, 1.0, CASTER_INDEX),
+        flat(0.0, 0.0, -1.0, CASTER_INDEX),
+    ]);
+    push_mesh(&mut ir, "FLOOR", 3, &[0, 2, 1], false);
+    ir.vertices.extend([
+        vertex([-0.4, 0.0, 1.0], [0.0, 0.0, 1.0], WHEEL_INDEX, 0),
+        vertex([0.4, 0.0, 1.0], [0.0, 0.0, 1.0], WHEEL_INDEX, 0),
+        vertex([0.0, -0.5, 1.0], [0.0, 0.0, 1.0], WHEEL_INDEX, 0),
+    ]);
+    push_mesh(&mut ir, "WHEEL", 3, &[3, 4, 5, 3, 5, 4], false);
     ir
 }
 
@@ -233,6 +254,45 @@ fn a_body_over_its_shadow_keeps_its_colour() {
             unlit.rgba(),
             "the hidden shadow darkened the body"
         );
+    });
+}
+
+#[test]
+fn a_body_standing_on_its_shadow_keeps_its_colour() {
+    common::gpu_test(|| {
+        // The wheel touches the ground inside the shadow, which shows round its foot.
+        let build = |casts_shadow| {
+            let actors = vec![
+                actor(0, CASTER, [0.0, 0.5, 0.0], casts_shadow),
+                actor(1, GROUND, [0.0, 0.0, 0.0], false),
+            ];
+            let film = film_looking_at(EYE, [0.0, 0.0, 0.0], actors, 0x002D);
+            FilmScene::new(
+                film,
+                HashMap::from([(CASTER, wheeled_caster()), (GROUND, ground())]),
+                None,
+            )
+        };
+        let (Some(lit), Some(unlit)) = (
+            shoot(&build(true), Look::Modern, 320, 240),
+            shoot(&build(false), Look::Modern, 320, 240),
+        ) else {
+            return;
+        };
+        let wheel: Vec<usize> = (0..lit.indices().len())
+            .filter(|&n| lit.indices()[n] == WHEEL_INDEX)
+            .collect();
+        assert!(wheel.len() > 20, "only {} wheel pixels", wheel.len());
+        let (w, h) = (lit.width() as usize, lit.height() as usize);
+        let beside = wheel.iter().any(|&n| {
+            [n - 1, n + 1, n + w, n - w]
+                .iter()
+                .any(|&m| m < w * h && is_shadow(&lit, m, 1))
+        });
+        assert!(beside, "the wheel touches no shadow");
+        for n in wheel {
+            assert_eq!(rgb(&lit, n), rgb(&unlit, n), "wheel pixel {n} darkened");
+        }
     });
 }
 

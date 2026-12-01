@@ -6,10 +6,11 @@
 //! would darken twice, and the soft edge belongs to their union, not to each triangle.
 //! So the main pass writes a shadow to the plane alone (`pipeline::RenderPipelines::shadow_pipeline`),
 //! keeping the index, layer and shape planes the parity look's; a mask pass then draws the
-//! union into an R8 mask against the main pass's depth, widening a box round the pixels it
-//! shades; and two passes over that box, widened by the filter's reach, filter the mask with a
+//! union into a mask against the main pass's depth, widening a box round the pixels it shades,
+//! with the shadow's whole footprint and the pixels of the actors that cast one beside it
+//! (`fs_modern_shadow_mask` and `fs_modern_shadow_clear` in `mode13h.wgsl`); and two passes over that box, widened by the filter's reach, filter the mask with a
 //! small tent spaced in Mode 13h pixels, along x into a second mask and then along y, the second
-//! multiplying the colour by `1 - 0.5 m` (`shadow.wgsl`). The box keeps their cost to the
+//! multiplying the colour by `1 - 0.5 m` except on a caster's own pixels (`shadow.wgsl`). The box keeps their cost to the
 //! shadows' share of the view. A frame with no shadow encodes none of the passes.
 //!
 //! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).

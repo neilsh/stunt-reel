@@ -126,7 +126,7 @@ pub(crate) struct RenderPipelines {
 }
 
 /// Format of the modern look's shadow mask: the share of a full shadow each pixel takes.
-pub(crate) const SHADOW_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+pub(crate) const SHADOW_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// Size of the shadow box buffer (`shadow_box` in `mode13h.wgsl`): four `u32`s.
 pub(crate) const SHADOW_BOX_SIZE: Option<wgpu::BufferSize> = wgpu::BufferSize::new(16);
@@ -135,14 +135,21 @@ pub(crate) const SHADOW_BOX_SIZE: Option<wgpu::BufferSize> = wgpu::BufferSize::n
 /// composite that darkens the colour under the softened mask.
 #[derive(Debug)]
 pub(crate) struct ShadowPipelines {
-    /// The shadow polygons into the mask, with [`RenderPipelines::shadow_pipeline`]'s vertex
-    /// stage, depth state and culling, so they cover what they covered in the main pass.
+    /// The shadow polygons into the mask's red, with [`RenderPipelines::shadow_pipeline`]'s
+    /// vertex stage, depth state and culling, so they cover what they covered in the main pass.
     pub(crate) mask: wgpu::RenderPipeline,
-    /// Zero into the mask through [`RenderPipelines::sprite_pipeline`]'s depth state: a placed
-    /// sprite the main pass drew over a shadow.
+    /// The shadow polygons into the mask's blue with no depth test: the whole footprint, which
+    /// the filter reads under an actor's pixels, so the shadow's edge round a body standing on it
+    /// is soft and not lit by the body's hole in the red.
+    pub(crate) footprint: wgpu::RenderPipeline,
+    /// The pixels of an actor that casts a shadow into the mask's green, through the decal depth
+    /// state (biased toward the eye, no write), so it passes where the main pass drew the body.
+    pub(crate) body: wgpu::RenderPipeline,
+    /// Zero into the mask's red through [`RenderPipelines::sprite_pipeline`]'s depth state: a
+    /// placed sprite the main pass drew over the shadows.
     pub(crate) sprite_clear: wgpu::RenderPipeline,
-    /// Zero into the mask through [`RenderPipelines::decal_pipeline`]'s depth state: a walk
-    /// step's decal the main pass drew over a shadow.
+    /// Zero into the mask's red through [`RenderPipelines::decal_pipeline`]'s depth state: a walk
+    /// step's prop decal the main pass drew over a shadow.
     pub(crate) decal_clear: wgpu::RenderPipeline,
     /// The mask filtered along x over the shadows' box, into a second mask (`shadow.wgsl`).
     pub(crate) blur: wgpu::RenderPipeline,
@@ -499,11 +506,6 @@ impl RenderPipelines {
             )
         };
         let shadows = (look == Look::Modern).then(|| {
-            let mask_targets = [Some(wgpu::ColorTargetState {
-                format: SHADOW_MASK_FORMAT,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })];
             let box_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("stunt_shadow_box_layout"),
                 entries: &[wgpu::BindGroupLayoutEntry {
@@ -527,18 +529,23 @@ impl RenderPipelines {
                 ],
                 immediate_size: 0,
             });
-            let mask_pipeline = |label, entry, primitive, depth_stencil| {
+            let mask_pipeline = |label, entry, write_mask, primitive, depth_stencil| {
+                let targets = [Some(wgpu::ColorTargetState {
+                    format: SHADOW_MASK_FORMAT,
+                    blend: None,
+                    write_mask,
+                })];
                 create_pipeline(
                     device,
                     label,
                     Some(&mask_layout),
                     vertex_state(&shader_module, "vs_modern", &vertex_buffers),
-                    fragment_state(&shader_module, entry, &mask_targets),
+                    fragment_state(&shader_module, entry, &targets),
                     primitive,
                     depth_stencil,
                 )
             };
-            let sprite_depth_stencil = wgpu::DepthStencilState {
+            let always_depth_stencil = wgpu::DepthStencilState {
                 depth_write_enabled: Some(false),
                 depth_compare: Some(wgpu::CompareFunction::Always),
                 ..base_depth_stencil.clone()
@@ -549,18 +556,35 @@ impl RenderPipelines {
                 mask: mask_pipeline(
                     "stunt_modern_shadow_mask_pipeline",
                     "fs_modern_shadow_mask",
+                    wgpu::ColorWrites::RED,
                     primitive,
+                    decal_depth_stencil.clone(),
+                ),
+                footprint: mask_pipeline(
+                    "stunt_modern_shadow_footprint_pipeline",
+                    "fs_modern_shadow_mask",
+                    wgpu::ColorWrites::BLUE,
+                    primitive,
+                    always_depth_stencil.clone(),
+                ),
+                body: mask_pipeline(
+                    "stunt_modern_shadow_body_pipeline",
+                    "fs_modern_shadow_clear",
+                    wgpu::ColorWrites::GREEN,
+                    model_primitive,
                     decal_depth_stencil.clone(),
                 ),
                 sprite_clear: mask_pipeline(
                     "stunt_modern_shadow_sprite_clear_pipeline",
                     "fs_modern_shadow_clear",
+                    wgpu::ColorWrites::RED,
                     model_primitive,
-                    sprite_depth_stencil,
+                    always_depth_stencil,
                 ),
                 decal_clear: mask_pipeline(
                     "stunt_modern_shadow_decal_clear_pipeline",
                     "fs_modern_shadow_clear",
+                    wgpu::ColorWrites::RED,
                     model_primitive,
                     decal_depth_stencil.clone(),
                 ),

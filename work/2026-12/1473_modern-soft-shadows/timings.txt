@@ -78,3 +78,17 @@ main 4226.424
 separable 4456.115
 main 4084.496
 separable 4628.516
+
+## 8. Stage 7 with the casters' pixels and the shadow's footprint in the mask (the wheel fix),
+# against main = 84dd7d0 (which adds the FXAA pass); stuntreel built from this branch's
+# working tree after merging 84dd7d0
+main 5707.934
+wheels 5799.542
+main 4956.299
+wheels 5214.278
+main 4821.228
+wheels 5325.792
+main 4685.347
+wheels 5326.941
+main 5069.060
+wheels 5393.668

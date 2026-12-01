@@ -1296,9 +1296,13 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 }
 
 // The modern look's ground shadow (`renderer/shadow.rs`): the main pass draws PLAYONE's shadow
-// polygons into the plane only, a mask pass draws their union into an R8 mask through these two
-// entry points, and `shadow.wgsl` darkens the colour under the softened mask. The mask holds the
-// share of the shadow the fog leaves, so a far shadow fades with the ground under it.
+// polygons into the plane only, a mask pass draws the masks below through these entry points, and
+// `shadow.wgsl` darkens the colour under the softened mask. The mask's red is the shadow the main
+// pass left showing, its blue the shadow's whole footprint, hidden or not, and its green marks the
+// pixels of an actor that casts a shadow, which are never darkened (its own shadow flattened onto
+// it reads as a smudge); each pipeline writes only its channels.
+// The shadow channels hold the share of the shadow the fog leaves, so a far shadow fades with the
+// ground under it.
 
 // The box round every shadow fragment the mask pass shades, in target pixels, which the
 // composite covers instead of the whole view: the bitwise complement of the least x and y, then
@@ -1320,17 +1324,18 @@ fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
             atomicMax(&shadow_box[i], bounds[i]);
         }
     }
-    return vec4<f32>(clear, 0.0, 0.0, 0.0);
+    return vec4<f32>(clear, 0.0, clear, 0.0);
 }
 
-// What the main pass drew over a shadow after it (a placed sprite, a later walk step's decal)
-// takes the shadow back out of the mask.
+// A shadow caster's pixel (green), and no shadow showing (red) where the main pass drew over a
+// shadow after it (a placed sprite, a later walk step's decal); each pipeline's write mask keeps
+// the channel it sets.
 @fragment
 fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     if (modern_outside_sphere(in.disc)) {
         discard;
     }
-    return vec4<f32>(0.0);
+    return vec4<f32>(0.0, 1.0, 0.0, 0.0);
 }
 
 // The tangent of the elevation of the last sky band edge, 256 / 14336 (sky.rs `LAST_EDGE`: edge

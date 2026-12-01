@@ -1,7 +1,7 @@
 // The modern look's shadow composite (`renderer/shadow.rs`): two passes over a quad round the
 // shadows' box. The first filters the shadow mask along x into a second mask; the second filters
 // that along y and multiplies the finished colour by `1 - SHADOW_DARKEN * m`, `m` the filtered
-// mask. The filter is a tent whose taps are spaced in Mode 13h pixels, so the soft edge is as
+// mask, except on a shadow caster's own pixels. The filter is a tent whose taps are spaced in Mode 13h pixels, so the soft edge is as
 // wide at any page size, and the pipeline's blend does the multiply, so neither pass reads the
 // scene colour. Each pass binds its input mask at `shadow_mask`.
 // Viewer-only: never scored or stored (docs/SPEC.md [I3]).
@@ -61,8 +61,16 @@ fn vs_shadow_composite(@builtin(vertex_index) vertex_index: u32) -> @builtin(pos
     return vec4<f32>(ndc, 0.0, 1.0);
 }
 
-// The mask under the filter's taps along `axis` (1, 0 or 0, 1) at `frag`, in `0..1`.
-fn filtered(frag: vec2<f32>, axis: vec2<f32>) -> f32 {
+// The shadow a mask texel `t` gives the filter: what showed in the main pass (red), or under a
+// shadow caster's pixels (green) the shadow's whole footprint (blue), so a body standing on its
+// shadow leaves no lit hole for the filter to blur into the shadow's edge round it.
+fn shadow_of(t: vec4<f32>) -> f32 {
+    return mix(t.r, t.b, t.g);
+}
+
+// `shadow_of` the mask, or its red when `first` is false, under the filter's taps along `axis`
+// (1, 0 or 0, 1) at `frag`, in `0..1`.
+fn filtered(frag: vec2<f32>, axis: vec2<f32>, first: bool) -> f32 {
     // A tap's step in target pixels: one Mode 13h pixel is `line_half_ndc * view` of them.
     let step = TAP_SPACING * camera.line_half_ndc * modern.view.zw * axis;
     let size = vec2<f32>(textureDimensions(shadow_mask));
@@ -70,21 +78,27 @@ fn filtered(frag: vec2<f32>, axis: vec2<f32>) -> f32 {
     for (var i = -TAPS; i <= TAPS; i = i + 1) {
         let w = f32(TAPS + 1 - abs(i));
         let uv = (frag + f32(i) * step) / size;
-        sum = sum + w * textureSampleLevel(shadow_mask, shadow_sampler, uv, 0.0).r;
+        let t = textureSampleLevel(shadow_mask, shadow_sampler, uv, 0.0);
+        sum = sum + w * select(t.r, shadow_of(t), first);
     }
     let total = f32((TAPS + 1) * (TAPS + 1));
     return sum / total;
 }
 
-// The first of the filter's two passes: the mask filtered along x, into a second mask.
+// The first of the filter's two passes: the mask filtered along x into a second mask's red, and
+// the pixel's own body mark carried in its green.
 @fragment
 fn fs_shadow_blur(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
-    return vec4<f32>(filtered(frag.xy, vec2<f32>(1.0, 0.0)), 0.0, 0.0, 0.0);
+    let body = textureLoad(shadow_mask, vec2<i32>(frag.xy), 0).g;
+    return vec4<f32>(filtered(frag.xy, vec2<f32>(1.0, 0.0), true), body, 0.0, 0.0);
 }
 
-// The second: that mask filtered along y, as the share of the colour the shadow keeps.
+// The second: that mask filtered along y, as the share of the colour the shadow keeps; a shadow
+// caster's own pixel keeps all of it.
 @fragment
 fn fs_shadow_composite(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
-    let keep = 1.0 - SHADOW_DARKEN * filtered(frag.xy, vec2<f32>(0.0, 1.0));
+    let body = textureLoad(shadow_mask, vec2<i32>(frag.xy), 0).g;
+    let shadow = filtered(frag.xy, vec2<f32>(0.0, 1.0), false) * (1.0 - body);
+    let keep = 1.0 - SHADOW_DARKEN * shadow;
     return vec4<f32>(keep, keep, keep, 1.0);
 }
