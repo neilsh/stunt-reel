@@ -191,6 +191,12 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# Unoptimised, naga's WGSL-to-SPIR-V translation was about 60% of the GPU tests' samples: every
+# test builds its own device and pipelines. Optimised, the GPU binary ran in 217 s, not 363 s, on
+# lavapipe with 4 vCPUs, and its build took about 30 s more. The test profile inherits this.
+[profile.dev.package.naga]
+opt-level = 3
+
 # Test builds keep none either: about 70 MB of `.pdb` per worktree. A failing test still reports
 # the panic's file and line and names every frame of its backtrace; the frames lose their lines.
 [profile.test]
