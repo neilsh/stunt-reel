@@ -709,6 +709,12 @@ impl CameraGpuResources {
         })
     }
 
+    /// The look the renderer draws in.
+    #[must_use]
+    pub(crate) fn look(&self) -> Look {
+        self.look
+    }
+
     /// Instantiates buffer and bind group on the device.
     #[expect(
         clippy::expect_used,

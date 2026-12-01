@@ -77,7 +77,7 @@
 - [`parity/reference-readouts.md`](parity/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
 - [`parity/render-model.md`](parity/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
 - [`parity/report-fields.md`](parity/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
-- [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, the plane each vertex slides in, decal ties, terrain depth, and the unsnapped viewer looks.
+- [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the ground's eye-plane cut, decal ties, terrain and the viewer looks.
 
 ## playone-exe
 
