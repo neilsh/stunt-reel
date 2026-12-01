@@ -228,7 +228,7 @@ The runs that saw them were armed at ticks 290 and 300 (plans `ground-writer` an
 The static rule, from a path distance of 3243 m against 1643, and the per-frame gate without the halving both drew the stand-ins.
 The fins are consistent with section 2.2's reading of `CX` and rule out the unhalved one.
 `[Supported Inference]`: the runs show the fins were drawn after those ticks, not on which.
-Drawn, they still do not show through the hill patches in front of them, in ours at ticks 287, 298 and 309 or in the capture at 287 and 309 ([`world-scene-residuals.md`](world-scene-residuals.md) section 6.2).
+Drawn, they still did not show through the hill patches in front of them before #1064's truncated vertices, in ours at ticks 287, 298 and 309 or in the capture at 287 and 309 ([`world-scene-residuals.md`](world-scene-residuals.md) section 6.2).
 
 A second, renderer-only cause hid them on both films: `world/mod.rs` dropped any `OP_TAP` placement whose anchor table, less the placement, left `i16` at **any** anchor.
 Anchor 81 does for all three placed fins `0x0402`–`0x0404`, though none of them taps it (`0x0402` taps 141 and 157, [`sod-vm.md`](sod-vm.md) section 5), so `INTRO`'s walk placed them and drew none.

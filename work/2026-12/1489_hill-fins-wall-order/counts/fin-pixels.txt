@@ -1,0 +1,22 @@
+# Pixels our Mode 13h render's shape plane credits to the fin shapes (ctry, land: 0x0402-0x0408 = 1026-1032; location: 515-517, the spike's shapes), with our index and the capture's there; then the shape words under index 205 (0 = no shape, the world mesh)
+ctry 309 fin px 48 box (289, 65, 298, 74) shapes {1032: 16, 1028: 32} ours idx {193: 32, 197: 16} cap idx {194: 39, 162: 6, 193: 3} agree 0.062
+ctry 320 fin px 68 box (267, 56, 311, 77) shapes {1028: 30, 1032: 4, 1027: 16, 1031: 18} ours idx {193: 30, 198: 18, 194: 16, 197: 4} cap idx {193: 41, 194: 26, 162: 1} agree 0.088
+ctry 331 fin px 65 box (242, 46, 284, 66) shapes {1028: 40, 1027: 25} ours idx {193: 40, 194: 25} cap idx {193: 43, 194: 22} agree 0.277
+ctry 342 fin px 60 box (219, 39, 317, 73) shapes {1028: 32, 1027: 22, 1026: 6} ours idx {193: 32, 194: 22, 196: 6} cap idx {193: 33, 194: 21, 162: 4, 161: 2} agree 0.183
+land 606 fin px 40 box (17, 45, 31, 49) shapes {1027: 40} ours idx {193: 40} cap idx {39: 15, 161: 14, 205: 11} agree 0.0
+land 617 fin px 22 box (115, 46, 209, 49) shapes {1027: 19, 1026: 3} ours idx {193: 19, 196: 3} cap idx {39: 7, 161: 6, 205: 6, 14: 3} agree 0.0
+land 628 no fin pixels
+land 606 fin px 40 box (17, 45, 31, 49) shapes {1027: 40} ours idx {193: 40} cap idx {39: 15, 161: 14, 205: 11} agree 0.0
+   shifted (-4, -1) cap idx {161: 25, 205: 15} agree 0.0
+land 617 fin px 22 box (115, 46, 209, 49) shapes {1027: 19, 1026: 3} ours idx {193: 19, 196: 3} cap idx {39: 7, 161: 6, 205: 6, 14: 3} agree 0.0
+   shifted (-4, -1) cap idx {161: 15, 205: 7} agree 0.0
+location 3312 no fin pixels
+location 3323 no fin pixels
+location 3333 fin px 1048 box (0, 1, 319, 45) shapes {517: 485, 516: 555, 515: 8} ours idx {193: 704, 194: 344} cap idx {208: 563, 51: 90, 46: 74, 41: 50} agree 0.0
+location 3345 fin px 699 box (0, 0, 319, 45) shapes {517: 150, 516: 545, 515: 4} ours idx {193: 611, 194: 88} cap idx {193: 576, 192: 59, 162: 28, 194: 22} agree 0.761
+location 3355 fin px 1179 box (0, 0, 319, 45) shapes {517: 576, 516: 600, 515: 3} ours idx {193: 714, 194: 465} cap idx {193: 774, 194: 292, 192: 65, 162: 35} agree 0.759
+ctry 309 planes 4 idx 205 shape words [(0, 57)] | all words with 1028..1032: {1028: 32, 1032: 16}
+ctry 320 planes 4 idx 205 shape words [(0, 30)] | all words with 1028..1032: {1027: 16, 1028: 30, 1031: 18, 1032: 4}
+ctry 331 planes 4 idx 205 shape words [(0, 68)] | all words with 1028..1032: {1027: 25, 1028: 40}
+ctry 342 planes 4 idx 205 shape words [(0, 46)] | all words with 1028..1032: {1026: 6, 1027: 22, 1028: 32}
+land 628 planes 3 idx 205 shape words [(0, 101), (1861, 33)] | all words with 1028..1032: {1027: 40}
