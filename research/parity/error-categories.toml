@@ -196,14 +196,15 @@ examples = ["traintnl-0232"]
 # different error.
 
 # Added by the owner's decision of 2026-11-30 (#1430): the flown aircraft drawn with the right shape and
-# place but the wrong palette index or dither. Its examples stay empty until a sheet meets the rule.
+# place but the wrong palette index or dither. Its examples are the BOMB sheets Haiku and the Sonnet tie-break
+# each graded 2 in the 2026-12-01 baseline refresh (work/2026-12/1430_aircraft-shading-category/journal.md).
 [[category]]
 id = "aircraft-shading"
 look = "close-up"
 definition = "The flown aircraft's shape and place match the capture, but its faces are drawn in a different palette shade or dither pattern"
-found_by = ["haiku"]
+found_by = ["haiku", "sonnet"]
 since = "2026-12-01"
-examples = []
+examples = ["bomb-0958", "bomb-1904"]
 
 # Which categories should rise when a fault is planted (keys as in stunt_reel.bench.faults Fault.key).
 # A planted sheet counts as detected when the grade of any of these categories, or an `other` note,

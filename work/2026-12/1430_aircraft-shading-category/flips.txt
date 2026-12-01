@@ -1,0 +1,12 @@
+pair1: 84 sheets, 25 flips, 24 notes, 5 on shading
+  aircraft-shading: flips 11, grades of 2+ over both passes 45
+  background-misregistration: flips 7, grades of 2+ over both passes 7
+  ground-shade-edges: flips 2, grades of 2+ over both passes 2
+  object-misaligned: flips 2, grades of 2+ over both passes 6
+  propeller-solid: flips 3, grades of 2+ over both passes 5
+pair2: 84 sheets, 35 flips, 28 notes, 11 on shading
+  aircraft-shading: flips 16, grades of 2+ over both passes 54
+  background-misregistration: flips 10, grades of 2+ over both passes 12
+  ground-shade-edges: flips 7, grades of 2+ over both passes 9
+  object-misaligned: flips 2, grades of 2+ over both passes 4
+  propeller-solid: flips 0, grades of 2+ over both passes 4
