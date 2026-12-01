@@ -81,7 +81,7 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   On our corner pixels the span rule already leaves out 30% of the over pixels the fill covers, against 2.2% of agreeing ones.
 - **Lives in**: this journal, which holds the `0xCC53` reading; [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test) points to it.
 
-## 2026-12-01: No span rule on our corners explains the silhouette pixels
+## 2026-12-01: No span rule tested on our corners explains the silhouette pixels
 
 - **Question**: which rule for turning corners into covered pixels makes the over and under pixels agree with the capture without breaking the agreeing ones?
 - **Method**: `coverage.py score` on `base-v10-` to `base-v18-`.
