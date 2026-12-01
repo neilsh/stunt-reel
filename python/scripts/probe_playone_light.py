@@ -1,6 +1,6 @@
 """Probe PLAYONE.EXE's per-shot lighting and shade arrays on dosbox-automation.
 
-The terrain shade path (see research/playone-exe/terrain-shade.md) reads a light vector
+The shade path (see research/playone-exe/light.md) reads a light vector
 from work:0x8072/0x8074/0x8076 and turns per-vertex normals into an 8.8 palette-index
 ramp. This probe runs one film as a plan: the trace reads the work-segment pointer, and the
 dump passes read the work and DGROUP segments at the first frame of each chosen film clock, so
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from stunt_reel.tac.automation import ScriptRunner
 
 DEFAULT_TICKS: tuple[int, ...] = (10, 150, 273, 448, 700, 900, 1100)
-#: Work-segment offsets: light vector, sun-billboard vector, shade array (terrain-shade.md).
+#: Work-segment offsets: light vector, sun-billboard vector, shade array (light.md, terrain-shade.md).
 LIGHT_OFFSET: int = 0x8072
 SUN_BILLBOARD_OFFSET: int = 0x8078
 SHADE_ARRAY_OFFSET: int = 0x7468
