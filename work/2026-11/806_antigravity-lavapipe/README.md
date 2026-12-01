@@ -1,22 +1,17 @@
 ---
-title: "cloud-antigravity: the canonical Ubuntu lavapipe cannot load on Debian 12"
+title: "cloud-antigravity: canonical Ubuntu 24.04 lavapipe"
 started: 2026-11-23
 issue: 806
-outcome: ""
+outcome: "Antigravity's cloud VM upgraded to Ubuntu 24.04.5 LTS with sudo; .claude/cloud-setup.sh --antigravity now installs the canonical Ubuntu lavapipe package directly, superseding the Debian 12 source-build plan."
 ---
 
-# cloud-antigravity: the canonical Ubuntu lavapipe cannot load on Debian 12
+# cloud-antigravity: canonical Ubuntu 24.04 lavapipe
 
-#806 would replace the bookworm-backports lavapipe that `.claude/cloud-setup.sh --antigravity` unpacks with the canonical Ubuntu 24.04 package that CI and the Claude cloud install.
-That package cannot run on the current Antigravity image, a Debian 12 VM: its driver and its LLVM 20.1.2 library import `GLIBC_2.38` symbols, and Debian 12's glibc is 2.36 ([journal](journal.md#2026-11-23-the-canonical-ubuntu-lavapipe-cannot-load-on-debian-12)).
+#806 originally ran into Debian 12's glibc 2.36 ceiling when trying to unpack Ubuntu 24.04's canonical lavapipe ([2026-11-23 journal](journal.md#2026-11-23-the-canonical-ubuntu-lavapipe-cannot-load-on-debian-12)).
+On 2026-12-01, Antigravity's cloud VM was observed running Ubuntu 24.04.5 LTS (`noble`, glibc 2.39) with a writable `/` overlay and passwordless `sudo`, which broke the old Debian `bookworm-backports` unpack (`NO_PUBKEY`) and allows installing the canonical Ubuntu 24.04 lavapipe directly ([2026-12-01 journal](journal.md#2026-12-01-antigravity-cloud-vm-upgraded-to-ubuntu-24045-lts)).
 
-## Handoff
+## Outcome
 
-The setup script is unchanged: installing the Ubuntu `.deb`s on this image would leave the renderer without a Vulkan adapter, rather than make it comparable.
-What remains is the owner's choice between:
-
-- an Antigravity base image with glibc 2.38 or newer (Ubuntu 24.04 or later), where the canonical package can be installed or unpacked; and
-- a lavapipe built on bookworm against LLVM 20.1.2, hosted as a pinned artifact and fetched by `.claude/cloud-setup.sh` (the [#877](https://github.com/neilsh/stunt-reel/issues/877) plan, which used LLVM 21.1.7).
-
-Either route can only be verified on an Antigravity VM: `mise run parity` must report `llvmpipe (LLVM 20.1.2, 256 bits)` and compare on all seven films, and `mise run parity-residue -- --against-hashes` must show the canonical build's planes.
-Until then, a check that needs `expected.lavapipe` stays on the Claude cloud or local-windows (WSL), as [`cloud-antigravity.md` § Rendering](../../../.agents/skills/working-in-an-environment/cloud-antigravity.md#rendering) says.
+- `.claude/cloud-setup.sh --antigravity` now installs `mesa-vulkan-drivers=$LAVAPIPE_VERSION`, `libllvm20=$LAVAPIPE_LLVM_VERSION`, and `libvulkan1` via `sudo apt-get` — identical to `--cloud` and CI — and removes stale `~/.local/share/lavapipe` `VK_*` exports from `~/.bashrc`.
+- Verified on the Antigravity VM: `stuntreel` reports `"llvmpipe (LLVM 20.1.2, 256 bits)"`, matching `research/parity/expected/lavapipe.toml`.
+- Follow-ups outside this repo: sync `v2/captures-08307708de886a7f.tar.zst` to the Google Drive `v2/` folder and drop the stale `VK_DRIVER_FILES` / `VK_ICD_FILENAMES` lines from project-local `/home/antigravity/env-setup.sh`.
