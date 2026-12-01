@@ -536,6 +536,33 @@ pub(crate) fn label_pipeline(
     )
 }
 
+/// The modern look's post pipeline (`shaders/post.wgsl`): a full-screen triangle writing a
+/// `color_format` attachment from the scene texture `post_layout` binds; no depth, no plane.
+pub(crate) fn post_pipeline(
+    device: &wgpu::Device,
+    color_format: wgpu::TextureFormat,
+    post_layout: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/post.wgsl"));
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_post_pipeline_layout"),
+        bind_group_layouts: &[Some(post_layout)],
+        immediate_size: 0,
+    });
+    let targets = color_targets(color_format, None);
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("stunt_post_pipeline"),
+        layout: Some(&layout),
+        vertex: vertex_state(&shader, "vs_post", &[]),
+        fragment: Some(fragment_state(&shader, "fs_finish", &targets)),
+        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
 /// carries one. Mode 13h flat rendering writes opaque colours, so neither state blends.
 fn color_targets(

@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 
 use crate::pipeline::PLANE_FORMAT;
 
+use super::post::{PostChain, PostTargets};
 use super::readback::read_back;
 use super::{
     COLOR_FORMAT, Offscreen, Overlay, PageSink, PageSize, RenderError, RenderedPage,
@@ -26,6 +27,8 @@ pub(super) struct OffscreenTarget {
     plane_texture: wgpu::Texture,
     plane_view: wgpu::TextureView,
     depth_view: wgpu::TextureView,
+    /// The modern post chain and the scene texture it reads, when the look asks for one.
+    post: Option<(PostChain, PostTargets)>,
     /// A colour and a plane readback buffer per frame that may be in flight.
     readbacks: [Readback; FRAMES_IN_FLIGHT],
     /// The readback buffer the next submission fills.
@@ -61,7 +64,12 @@ struct InFlight {
 }
 
 impl OffscreenTarget {
-    pub(super) fn new(device: &wgpu::Device, target: Offscreen, sink: Box<dyn PageSink>) -> Self {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        target: Offscreen,
+        sink: Box<dyn PageSink>,
+        post: Option<PostChain>,
+    ) -> Self {
         let size = target.size;
         let extent = wgpu::Extent3d {
             width: size.width,
@@ -118,12 +126,24 @@ impl OffscreenTarget {
             }),
         });
 
+        let frame = target.frame();
+        let post = post.map(|chain| {
+            let targets = chain.targets(
+                device,
+                size.width,
+                size.height,
+                view_pixels(frame, target.viewport_rows),
+            );
+            (chain, targets)
+        });
+
         Self {
             color_texture,
             color_view,
             plane_texture,
             plane_view,
             depth_view,
+            post,
             readbacks,
             next_readback: 0,
             in_flight: VecDeque::new(),
@@ -131,7 +151,7 @@ impl OffscreenTarget {
             padded_row_bytes,
             plane_padded_row_bytes,
             viewport_rows: target.viewport_rows,
-            frame: target.frame(),
+            frame,
             sink,
         }
     }
@@ -140,13 +160,12 @@ impl OffscreenTarget {
     /// frame, or its top `viewport_rows` rows when set. The viewport is set to it, and the modern
     /// vignette centres on it (`CameraGpuResources::upload_view`).
     pub(super) fn view_rect(&self) -> [f32; 4] {
-        let [x, y, width, height] = self.frame;
-        let rows = self.viewport_rows.map_or(height, |rows| rows.min(height));
-        [x as f32, y as f32, width as f32, rows as f32]
+        view_pixels(self.frame, self.viewport_rows).map(|v| v as f32)
     }
 
-    /// Clears both targets, runs the draw inside the pass, copies the page into a readback buffer
-    /// and submits it, then retires the oldest page once two frames are in flight, so at most one
+    /// Clears both targets, runs the draw inside the pass (into the post chain's scene texture
+    /// when there is one, which then writes the colour target), copies the page into a readback
+    /// buffer and submits it, then retires the oldest page once two frames are in flight, so at most one
     /// stays queued between calls.
     pub(super) fn submit(
         &mut self,
@@ -164,12 +183,14 @@ impl OffscreenTarget {
             label: Some("stunt_renderer_encoder"),
         });
 
+        let chain = self.post.as_ref();
+        let scene_view = chain.map_or(&self.color_view, |(_, targets)| &targets.scene_view);
         {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("stunt_renderer_render_pass"),
                 color_attachments: &[
                     Some(wgpu::RenderPassColorAttachment {
-                        view: &self.color_view,
+                        view: scene_view,
                         resolve_target: None,
                         depth_slice: None,
                         ops: wgpu::Operations {
@@ -208,6 +229,11 @@ impl OffscreenTarget {
             let [x, y, width, height] = self.view_rect();
             rpass.set_viewport(x, y, width, height, 0.0, 1.0);
             draw(&mut rpass);
+        }
+        if let Some((chain, targets)) = chain {
+            // Outside the view the scene pass left the clear colour, and so does this pass.
+            let view = view_pixels(self.frame, self.viewport_rows);
+            chain.encode(&mut encoder, targets, &self.color_view, view, clear_color);
         }
 
         let extent = wgpu::Extent3d {
@@ -313,4 +339,12 @@ impl OffscreenTarget {
         self.sink.accept(page)?;
         Ok(())
     }
+}
+
+/// The view rectangle `[x, y, width, height]` in pixels: `frame`, or its top `viewport_rows`
+/// rows when set.
+fn view_pixels(frame: [u32; 4], viewport_rows: Option<u32>) -> [u32; 4] {
+    let [x, y, width, height] = frame;
+    let rows = viewport_rows.map_or(height, |rows| rows.min(height));
+    [x, y, width, rows]
 }

@@ -1,25 +1,37 @@
 //! The presented surface, its configuration and its depth view.
 
-use super::{RenderError, create_depth_view};
+use super::post::{PostChain, PostTargets};
+use super::{RenderError, create_depth_view, letterbox};
 
-/// The presented surface, its configuration and its depth view.
+/// The presented surface, its configuration, its depth view and its post targets.
 pub(super) struct SurfaceTarget {
     pub(super) surface: wgpu::Surface<'static>,
     pub(super) config: wgpu::SurfaceConfiguration,
     pub(super) depth_view: wgpu::TextureView,
+    /// The modern post chain and its scene texture, the window's size, when the look asks for one.
+    pub(super) post: Option<(PostChain, PostTargets)>,
     max_texture_dimension_2d: u32,
 }
 
 impl SurfaceTarget {
+    /// The colour format the surface will be configured with ([`pick_surface_format`]).
+    pub(super) fn format(
+        surface: &wgpu::Surface<'static>,
+        adapter: &wgpu::Adapter,
+    ) -> Result<wgpu::TextureFormat, RenderError> {
+        pick_surface_format(&surface.get_capabilities(adapter).formats).ok_or_else(|| {
+            RenderError::SurfaceConfig("the surface offers no texture format".to_string())
+        })
+    }
+
     pub(super) fn new(
         surface: wgpu::Surface<'static>,
         adapter: &wgpu::Adapter,
         device: &wgpu::Device,
+        post: Option<PostChain>,
     ) -> Result<Self, RenderError> {
         let capabilities = surface.get_capabilities(adapter);
-        let format = pick_surface_format(&capabilities.formats).ok_or_else(|| {
-            RenderError::SurfaceConfig("the surface offers no texture format".to_string())
-        })?;
+        let format = Self::format(&surface, adapter)?;
         let alpha_mode = capabilities.alpha_modes.first().copied().ok_or_else(|| {
             RenderError::SurfaceConfig("the surface offers no alpha mode".to_string())
         })?;
@@ -43,10 +55,16 @@ impl SurfaceTarget {
             surface,
             config,
             depth_view,
+            post: post.map(|chain| {
+                let targets = post_targets(&chain, device, 1, 1);
+                (chain, targets)
+            }),
             max_texture_dimension_2d,
         })
     }
 
+    /// Reconfigures the surface to `width` x `height`, clamped to the adapter's limit, and
+    /// rebuilds the depth view and the post chain's targets.
     pub(super) fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
         let width = width.clamp(1, self.max_texture_dimension_2d);
         let height = height.clamp(1, self.max_texture_dimension_2d);
@@ -57,7 +75,16 @@ impl SurfaceTarget {
         self.config.height = height;
         self.surface.configure(device, &self.config);
         self.depth_view = create_depth_view(device, width, height);
+        if let Some((chain, targets)) = &mut self.post {
+            *targets = post_targets(chain, device, width, height);
+        }
     }
+}
+
+/// `chain`'s targets for a `width` x `height` window, reading its 4:3 frame.
+fn post_targets(chain: &PostChain, device: &wgpu::Device, width: u32, height: u32) -> PostTargets {
+    let frame = letterbox::four_by_three(width, height);
+    chain.targets(device, width, height, frame)
 }
 
 /// The window surface format: plain Rgba8Unorm/Bgra8Unorm when offered, else the first.
