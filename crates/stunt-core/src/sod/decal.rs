@@ -201,7 +201,7 @@ impl PlaneIndex {
                             bounds.insert(m, g.min, g.max);
                         }
                         bounds.insert(at, f.min, f.max);
-                        *cell = PlaneCell::Bounds(bounds);
+                        *cell = PlaneCell::Bounds(Box::new(bounds));
                     }
                 }
             }
@@ -256,7 +256,8 @@ impl PlaneIndex {
 /// [`BoundsIndex`].
 enum PlaneCell {
     List(Vec<usize>),
-    Bounds(BoundsIndex),
+    /// Boxed, so a cell in the map stays the size of a list.
+    Bounds(Box<BoundsIndex>),
 }
 
 /// A fixed multiply-rotate hasher (`FxHash`'s mix) for the grid keys, which are looked up dozens
