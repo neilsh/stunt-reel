@@ -3,7 +3,7 @@ summary: "Error readouts of the seven Patch #3 references, from the first on 202
 sidebar_label: "Reference error readouts"
 ---
 
-# Batch Parity Survey: Error Readouts of the Patch #3 References
+# Parity: Error Readouts of the Patch #3 References
 
 What the vision-model error readout ([`error-grading.md`](error-grading.md)) sees on the seven Patch #3 reference films, split from [`batch-vault-films.md`](batch-vault-films.md), which holds the survey's own captures of the ten retail vault films.
 The current baseline is in [`readouts/`](readouts/baseline.toml).
