@@ -2,7 +2,7 @@
 title: "Decide the hill fins and traintnl wall order in the unsnapped viewer looks"
 started: 2026-12-01
 issue: 1489
-outcome: "No change: `PLAYONE` draws no `land` fin at 606 and 617 and no `ctry` hill-foot seam, as the unsnapped viewer looks; `ctry`'s fins share the hill's colours, and `location` (a cut-timing frame at 3334) and `traintnl`'s wall cannot be decided from the captures."
+outcome: "No change: no captured frame decides whether `PLAYONE` draws the hill fins (`ctry` shares the hill's colours, `land` is consistent with no fin, `location` has a cut-timing frame at 3334); `ctry`'s world-mesh seam is absent from the capture, as from the unsnapped looks; `traintnl`'s wall was not judged."
 ---
 
 # Decide the hill fins and traintnl wall order in the unsnapped viewer looks
