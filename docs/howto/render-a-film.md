@@ -24,10 +24,11 @@ stuntreel --look modern --detail <film and flags as above>
 ```
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, and fogs distance toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
-The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`), so the ocean, whose vertices the Mode 13h pixel snapping slides kilometres from the position they carry, fogs by its true distance; a pre-shaded polygon, a disc, a shadow and a facet-less line still take the interpolated position.
+The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`), so the ocean, whose vertices the Mode 13h pixel snapping slides kilometres from the position they carry, fogs by its true distance; a pre-shaded polygon, an `OP_PERFDISK` or `OP_SPHERE` disc, a shadow and a facet-less line still take the interpolated position.
 A facet takes `min(SUN * lambert + fill, 1)` per channel of its palette colour at full brightness: the fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky, so a wall turned from the sun keeps about four fifths of its colour where it once fell to half (`ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN` and `FILL_TINT` in `camera.rs`).
 A Gouraud ramp (`GVPOLY`) is smooth: the fragment blends the palette entries either side of its fractional index where Mode 13h steps by whole entries; a flat polygon is one index and stays a single colour, faceted from its neighbours.
-Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so nothing is lit twice, and so do discs and facet-less lines, which have no normal to light; the letterbox and the pixel snapping are the Mode 13h look's.
+Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so nothing is lit twice, and so do `OP_PERFDISK` discs and facet-less lines, which have no normal to light; the letterbox and the pixel snapping are the Mode 13h look's.
+An `OP_SPHERE`, such as a tree crown, is a round disc at the page's resolution, not the Mode 13h look's disc of 320x200 pixels: it is centred on that disc's box, at the projected radius unfloored (up to a pixel wider than the box), so it grows smoothly as it nears, and it is lit as a sphere seen along the view axis, its top brighter under a high sun (`modern_disc` and `modern_light_normal` in `mode13h.wgsl`); a sphere of a pre-shaded colour and a sphere's shadow keep their flat colour.
 The sky is a smooth gradient, not the Mode 13h look's bands: each pixel's view ray is placed on `PLAYONE`'s band edges (edge `j` is the point `1024 j` out and `2048 - 128 j` up, so a ray's elevation gives a continuous `j`) and takes the blend of palette entries `224 + j`, the zenith colour straight up.
 At and below the horizon (edge 14's elevation, about 1 degree up) and in an orthographic view it is the horizon colour, index 238, the colour distance fogs to, so fog and sky meet with no seam, a low sun's glow included; PLAYONE's `0xD0` ground fill is not drawn.
 The gradient follows the view's elevation, so it matches the bands on the view's centre column and differs from their straight edges under pitch.
@@ -103,8 +104,8 @@ The same flags work with `--look mode13h` and `--look diagnostic`.
 Some parts do not gain detail at 2× and 4×:
 
 - The Mode 13h sun disc and sky band edges are drawn on the 320x200 raster, as the original's are; the modern sky is smooth at any size.
+- The Mode 13h look draws an `OP_SPHERE` as `0xCF39`'s disc of 320x200 pixels; the modern look's is round at any size, about the same place.
 - The diagnostic labels are the game font on a 320x200 image stretched over the view, so they read the same at any size.
-- Outlines are one pixel wide, so they look thinner relative to the picture; thicker outlines are [#1384](https://github.com/neilsh/stunt-reel/issues/1384).
 
 ## Sample it at an interval
 

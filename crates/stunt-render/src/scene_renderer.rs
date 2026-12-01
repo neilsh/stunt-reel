@@ -85,11 +85,17 @@ impl<'a> Drawable<'a> {
         }
     }
 
-    /// The outlines of `meshes`; only the world has an outline list, so a shape draws none.
-    fn draw_edges(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
+    /// The outlines of `meshes` in `instances` brush stamps; only the world has an outline list,
+    /// so a shape draws none.
+    fn draw_edges(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        meshes: &[GpuMeshSlice],
+        instances: u32,
+    ) {
         match self {
             Self::Model(_) => {}
-            Self::Stream(buffers) => buffers.draw_edges(rpass, meshes),
+            Self::Stream(buffers) => buffers.draw_edges(rpass, meshes, instances),
         }
     }
 }
@@ -1124,7 +1130,8 @@ impl SceneRenderer {
         }
     }
 
-    /// Encodes the draws chosen by the last [`Self::prepare`] into `rpass`.
+    /// Encodes the draws chosen by the last [`Self::prepare`] into `rpass`, the world's outlines
+    /// in `edge_instances` brush stamps (`camera::edge_brush_instances` of the view's width).
     ///
     /// The pass must target the formats `pipelines` was built for.
     pub(crate) fn draw(
@@ -1133,6 +1140,7 @@ impl SceneRenderer {
         pipelines: &RenderPipelines,
         camera_resources: &CameraGpuResources,
         palette: &PaletteLut,
+        edge_instances: u32,
     ) {
         rpass.set_pipeline(&pipelines.sky_pipeline);
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
@@ -1158,7 +1166,7 @@ impl SceneRenderer {
                 world.draw_slices(rpass, slices);
                 if slice.edge_count > 0 {
                     rpass.set_pipeline(&pipelines.ground_edge_pipeline);
-                    world.draw_edges(rpass, slices);
+                    world.draw_edges(rpass, slices, edge_instances);
                 }
             }
         }
@@ -1172,18 +1180,32 @@ impl SceneRenderer {
                 } else {
                     &pipelines.base_pipeline
                 };
-                self.encode(rpass, pipelines, draw, decal_pass, base);
+                self.encode(rpass, pipelines, draw, decal_pass, base, edge_instances);
             }
         }
         // Each placed sprite over everything drawn so far, then the props the scenery walk
         // draws after it and the actors nearer than it, depth-tested against the world.
         for step in &self.steps {
             for sprite in &step.sprites {
-                self.encode(rpass, pipelines, sprite, false, &pipelines.sprite_pipeline);
+                self.encode(
+                    rpass,
+                    pipelines,
+                    sprite,
+                    false,
+                    &pipelines.sprite_pipeline,
+                    edge_instances,
+                );
             }
             for decal_pass in [false, true] {
                 for draw in std::iter::once(&step.props).chain(&step.actors) {
-                    self.encode(rpass, pipelines, draw, decal_pass, &pipelines.base_pipeline);
+                    self.encode(
+                        rpass,
+                        pipelines,
+                        draw,
+                        decal_pass,
+                        &pipelines.base_pipeline,
+                        edge_instances,
+                    );
                 }
             }
         }
@@ -1217,7 +1239,7 @@ impl SceneRenderer {
     }
 
     /// Encodes `draw`'s decal slices when `decal_pass`, else its base slices through `base`,
-    /// with the world's outlines after its slices.
+    /// with the world's outlines in `edge_instances` brush stamps after its slices.
     fn encode(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -1225,6 +1247,7 @@ impl SceneRenderer {
         draw: &PreparedDraw,
         decal_pass: bool,
         base: &wgpu::RenderPipeline,
+        edge_instances: u32,
     ) {
         let meshes = if decal_pass { &draw.decals } else { &draw.base };
         if meshes.is_empty() {
@@ -1246,7 +1269,7 @@ impl SceneRenderer {
                     model.draw_slices(rpass, slices);
                     if slice.edge_count > 0 {
                         rpass.set_pipeline(&pipelines.edge_decal_pipeline);
-                        model.draw_edges(rpass, slices);
+                        model.draw_edges(rpass, slices, edge_instances);
                     }
                 }
                 return;
@@ -1265,7 +1288,7 @@ impl SceneRenderer {
         // Only the world has an outline list.
         if world {
             rpass.set_pipeline(&pipelines.edge_pipeline);
-            model.draw_edges(rpass, meshes);
+            model.draw_edges(rpass, meshes, edge_instances);
         }
     }
 }

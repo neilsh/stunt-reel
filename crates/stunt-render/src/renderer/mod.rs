@@ -24,7 +24,7 @@ use std::time::Duration;
 use stunt_core::font::PFont;
 use stunt_core::scene::{FilmScene, SceneFrame};
 
-use crate::camera::{CameraController, CameraGpuResources};
+use crate::camera::{CameraController, CameraGpuResources, edge_brush_instances};
 use crate::palette::PaletteLut;
 use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
 use crate::scene_renderer::SceneRenderer;
@@ -703,7 +703,9 @@ impl Renderer {
             frame,
             camera.or(squeezed.as_ref()),
         );
-        camera_resources.upload_view(queue, target.view_rect());
+        let view = target.view_rect();
+        camera_resources.upload_view(queue, view);
+        let edge_instances = edge_brush_instances(view[2]);
         if let Some(labels) = labels {
             labels.upload(queue, scene_pass.label_candidates());
         }
@@ -736,7 +738,13 @@ impl Renderer {
             clear_color,
             *clear_palette_index,
             |rpass| {
-                scene_pass.draw(rpass, pipelines, camera_resources, palette_lut);
+                scene_pass.draw(
+                    rpass,
+                    pipelines,
+                    camera_resources,
+                    palette_lut,
+                    edge_instances,
+                );
                 if let Some(labels) = labels {
                     labels.draw(rpass, camera_resources);
                 }
@@ -830,7 +838,13 @@ impl Renderer {
             rpass.set_viewport(vp_x, vp_y, vp_w, vp_h, 0.0, 1.0);
             camera_resources.upload_view(queue, [vp_x, vp_y, vp_w, vp_h]);
             rpass.set_scissor_rect(sc_x, sc_y, sc_w, sc_h);
-            scene_pass.draw(&mut rpass, pipelines, camera_resources, palette_lut);
+            scene_pass.draw(
+                &mut rpass,
+                pipelines,
+                camera_resources,
+                palette_lut,
+                edge_brush_instances(vp_w),
+            );
             if let Some(labels) = labels {
                 labels.upload(queue, scene_pass.label_candidates());
                 labels.draw(&mut rpass, camera_resources);

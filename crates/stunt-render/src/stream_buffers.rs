@@ -217,8 +217,14 @@ impl StreamBuffers {
         }
     }
 
-    /// Encodes `meshes`' outlines into `rpass` as a line list, skipping slices without one.
-    pub(crate) fn draw_edges(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
+    /// Encodes `meshes`' outlines into `rpass` as a line list of `instances` brush stamps
+    /// (`camera::edge_brush_instances`), skipping slices without one.
+    pub(crate) fn draw_edges(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        meshes: &[GpuMeshSlice],
+        instances: u32,
+    ) {
         if !self.bind(rpass, &self.layout.edges) {
             return;
         }
@@ -226,7 +232,7 @@ impl StreamBuffers {
             rpass.draw_indexed(
                 mesh.edge_offset..mesh.edge_offset + mesh.edge_count,
                 0,
-                0..1,
+                0..instances,
             );
         }
     }
