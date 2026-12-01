@@ -2,7 +2,7 @@
 title: "Aircraft shading differs from PLAYONE where shape and place match"
 started: 2026-12-01
 issue: 1434
-outcome: "No dither; Gouraud vertex levels differ by 1-3 steps, cause open; floored fraction (-2.9%) and edge walk (-15% of BOMB polygon mismatches, simulated) left to #1465"
+outcome: "No dither; Gouraud vertex levels differ by one to several steps, cause open; floored fraction (-2.9%) and edge walk (-15% of BOMB polygon mismatches, simulated) left to #1465"
 ---
 
 # Aircraft shading differs from PLAYONE where shape and place match

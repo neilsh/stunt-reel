@@ -107,16 +107,14 @@ Renderer tests hold a snapped tile at 8 km.
 ## Open questions
 
 1. **Painter errors in the films.**
-   `CTRY` tick 871 is one: the walk draws the explosion, whose slot lies 22.5 m along the view axis, over the towers at 20.7 and 21.7 m, as the capture shows ([`scene-walk-actors.md`](../playone-exe/scene-walk-actors.md) § 4); we copy that order for `OP_ANIMATE` sprites (item 6).
+   `CTRY` tick 871 is one: the walk draws the explosion, whose slot lies 22.5 m along the view axis, over the towers at 20.7 and 21.7 m, as the capture shows ([`scene-walk-actors.md`](../playone-exe/scene-walk-actors.md) § 4); we copy that order for `OP_ANIMATE` sprites (item 5).
    No frame has been traced where the walk order puts a scenery object or a 3D actor over a nearer one; where one exists, the depth buffer draws that frame "better" than the capture.
 2. **Actors in the walk.**
-   How an actor's entry passes the scenery walk is traced statically: the partition planes split it, and at the leaf it reaches it is ordered against that leaf's object by depth ([`scene-walk-actors.md`](../playone-exe/scene-walk-actors.md) § 2); we draw `OP_ANIMATE` sprites so (item 6) and keep 3D actors depth-tested.
+   How an actor's entry passes the scenery walk is traced statically: the partition planes split it, and at the leaf it reaches it is ordered against that leaf's object by depth ([`scene-walk-actors.md`](../playone-exe/scene-walk-actors.md) § 2); we draw `OP_ANIMATE` sprites so (item 5) and keep 3D actors depth-tested.
    Whether an actor on the ground ties the terrain like a tile is not traced.
-3. **`SHADE*` light per actor.**
-   The world light is in ([#221](https://github.com/neilsh/stunt-reel/issues/221), [`sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) section 8.5); an actor's own light, `R · L`, is applied by decoding its shape again per pose ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
-4. **`GVPOLY` ramp fraction.**
-   The per-vertex index is interpolated ([#221](https://github.com/neilsh/stunt-reel/issues/221)); carrying each vertex's 8.8 fraction and flooring, as the filler does, is not tried.
-5. **Edge pixels between coplanar decals.**
+3. **`GVPOLY` ramp fraction and edge walk.**
+   The per-vertex index is interpolated ([#221](https://github.com/neilsh/stunt-reel/issues/221)); carrying each vertex's 8.8 fraction and flooring, as the filler does, removed 2.9% of the mismatched aircraft pixels in a throwaway switch ([`aircraft-shading.md`](aircraft-shading.md) section 2); a render switch with the filler's edge walk is [#1465](https://github.com/neilsh/stunt-reel/issues/1465).
+4. **Edge pixels between coplanar decals.**
    Attribute `LOCATION` 3202's edge pixels to the outline order inside or between world decal slices, then decide whether per-fan outlines in the world mesh (per-polygon draws, or the edge buffer split per fan) bring them to the capture or away from it.
-6. **`OP_ANIMATE` draw order.**
+5. **`OP_ANIMATE` draw order.**
    The blit takes its slot's place in the scenery walk against the world's props; against 3D actors it is ordered by the slots' view depths, as a shared leaf's sort orders them, not by a plane where their entries part ([`scene-walk-actors.md`](../playone-exe/scene-walk-actors.md) § 6; [`sod-animate.md`](../playone-exe/sod-animate.md), Open questions).

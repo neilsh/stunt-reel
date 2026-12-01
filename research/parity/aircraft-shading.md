@@ -1,5 +1,5 @@
 ---
-summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; per-vertex Gouraud levels off by 1-3 steps; the dropped fraction and fan triangulation are minor leads."
+summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; Gouraud vertex levels off by one to several steps; the dropped fraction and fan triangulation are minor leads."
 sidebar_label: "Aircraft shading"
 ---
 
@@ -58,7 +58,7 @@ Two differences between our Gouraud fill and `0x75DB` were measured; neither own
 
 ## Open questions
 
-1. Why Gouraud vertex levels differ by one to three steps in both directions on one face, while flat faces agree: candidates are the `SHADES` normals each vertex reads, the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2), and the edge walk's own error on polygons, which contaminates the polygon fits.
+1. Why Gouraud vertex levels differ, mostly by one to three steps and on 11 fitted vertices by more (up to 8.5; one 30-pixel triangle's fit by 22), in both directions on one face, while flat faces agree: candidates are the `SHADES` normals each vertex reads, the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2), and the edge walk's own error on polygons, which contaminates the polygon fits.
    Fitting triangles only, on more frames, separates the last.
 2. The edge walk and the floored fraction as a render switch and sweep ([#1465](https://github.com/neilsh/stunt-reel/issues/1465)).
 3. The capture's other-group pixels at face edges (1,893): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).

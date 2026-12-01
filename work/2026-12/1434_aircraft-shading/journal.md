@@ -55,7 +55,7 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   Gouraud triangles (29 faces, 1,632 mismatched pixels): of 87 vertices 48 within the fraction, 25 beyond it by up to one level, 14 by more.
   Gouraud polygons of four to six corners (34 faces, 3,752 mismatched pixels): of 142 vertices 62, 50 and 30.
   Examples: BOMB 958 ordinal 35 differs by -1.0, +0.8 and -2.5 levels; BOMB 1277 ordinal 28 by -1.7, -2.2 and +1.7.
-- **Verdict**: the lighting class is per-vertex level differences of one to three ramp steps on Gouraud faces, in both directions on one face; flat faces agree.
+- **Verdict**: the lighting class is per-vertex level differences on Gouraud faces, mostly one to three ramp steps and on 11 vertices more (up to +8.5, and -22.2 on a 30-pixel triangle whose fit is poorly constrained), in both directions on one face; flat faces agree.
 - **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1.
 
 ## 2026-12-01: One light error per frame does not fit the vertex levels
