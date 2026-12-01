@@ -1,12 +1,12 @@
 ---
-summary: "How our renderer draws each vertex on the pixel `PLAYONE`'s projectors truncate it to: where the two differ, the plane each vertex slides in, world props' decal ties, terrain's own-plane depth, and what changes when the viewer looks stop snapping (shore, hill fins, Hor+)."
+summary: "How our renderer draws each vertex on the pixel `PLAYONE`'s projectors truncate it to: where the two differ, the plane each vertex slides in, world props' decal ties, terrain's own-plane depth, and the viewer looks, which draw unsnapped (the shore snapping over-extends, hill fins, Hor+)."
 sidebar_label: "Truncated vertices"
 ---
 
 # Drawing Vertices on `PLAYONE`'s Truncated Pixels
 
 `PLAYONE`'s register projectors and anchor transform truncate each unclipped vertex's offset from the projection centre toward it ([`sod-vm-lines-spans.md` § 8.14](../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)).
-This note is how our renderer draws vertices on those pixels: where the two then differ (§ 1), the plane a vertex slides in (§ 2), a world prop's decal ties (§ 3), terrain (§ 4), and what the viewer looks lose and gain without them (§ 5).
+This note is how our renderer draws vertices on those pixels: where the two then differ (§ 1), the plane a vertex slides in (§ 2), a world prop's decal ties (§ 3), terrain (§ 4), and the viewer looks, which draw without them (§ 5).
 
 ## 1. Where our pixels and PLAYONE's differ
 
@@ -53,14 +53,20 @@ _Source: [the hill's foot slides along a grazing ray](../../work/2026-11/1197_ct
 
 ## 5. The viewer looks on unsnapped vertices
 
-The modern and diagnostic looks draw through `vertex_output` and `vs_terrain`, so they inherit §§ 2 to 4 at any page size: on a 1280x960 page an edge steps four page pixels at a time.
-What ties them to the 320x200 raster is `line_half_ndc` (half a Mode 13h pixel in NDC, `camera.rs`), from which `playone_vertex`, `snap_edges`, `snap_disc`, `sphere_corner`, `widen_line` and `is_back_facing` take their pixel; `edge_brush` and the diagnostic hatch, which scale by the view's width over 320; the slide plane (§ 2), the decal ties (§ 3) and terrain's per-fragment depth (§ 4), which exist because vertices move; `modern_surface_point`, which re-intersects each pixel's ray only because the snapped clip position and the carried eye position disagree; the modern sky's 320-column ray basis; and, for the view's width, the 16:10 projection, #1385's 4:3 letterbox and `stunt-core`'s cull bounds at a 16:10 frame's corner.
-The full list, with lines, is in the journal.
+The modern and diagnostic looks draw through `vertex_output` and `vs_terrain`, but `ModernUniform::raster` (`camera.rs`, written only by the viewer looks; `unsnapped` in `mode13h.wgsl`) turns §§ 2 to 4 off for them: `playone_vertex`, `snap_edges` and `snap_disc` return their input, `sphere_corner` stands its box about the true projected centre, and terrain takes the rasteriser's depth, with no plane.
+On a 1280x960 page an edge moves a page pixel at a time, where the Mode 13h look's steps four; the Mode 13h look reads the flag's default of 0, and its pictures of the seven films' spike ticks are byte-identical to `main`'s before the flag.
+What still ties the viewer looks to the 320x200 raster is `line_half_ndc` (half a Mode 13h pixel in NDC, `camera.rs`), from which `widen_line`, `is_back_facing` and a sphere's or block's box size take their pixel; `edge_brush` and the diagnostic hatch, which scale by the view's width over 320; the modern sky's 320-column ray basis; and, for the view's width, the 16:10 projection, #1385's 4:3 letterbox and `stunt-core`'s cull bounds at a 16:10 frame's corner.
+The spike's full list, with lines, is in its journal.
+Lines, outlines, `is_back_facing`'s one-pixel threshold, a block's square and the diagnostic hatch keep their Mode 13h sizes as a style.
+`modern_surface_point` still re-intersects each pixel's ray with its facet's plane, which the snapped clip position needed and the unsnapped one no longer does.
+
+_Source: [the flag and its tests](../../work/2026-12/1488_modern-unsnapped/journal.md#2026-12-01-the-flag-and-the-tests-that-assumed-snapped-planes), [byte identity](../../work/2026-12/1488_modern-unsnapped/journal.md#2026-12-01-the-mode-13h-look-is-byte-identical-on-the-spikes-seven-stills)._
 
 `[Bounded Observation]`, lavapipe, the modern look at 640x480 on 17 spans of the seven reference films (the spans #1477's plan names): with `playone_vertex` and `snap_edges` returning their input, the layer and shape planes differ from today's, beyond a Mode 13h pixel of an edge, in the three classes below and in one region on `ctry` 852, where the crops show an edge moved a pixel or two:
 
 - **Ocean over the shore**: on `location` 6464 to 6550, eye 22 m up, the ocean covers terrain along the shore in wedges of up to 7,092 pixels reaching into the frame's lower half.
-  Dropping terrain's per-fragment depth as well changes no region there, so once unsnapped that clamp alone does not keep the shore (`[Hypothesis]`: those patches lie below sea level, the ocean is in front of them by geometry, and today the terrain's depth, clamped to the ground plane's along the snapped pixel's ray, ties with the ocean slid onto that plane, a tie the terrain wins).
+  That shore is a flat `MAP.BIN` patch on the ground plane, painted in the ground pass, which the snapping over-extends: `[Bounded Observation]`, lavapipe, the Mode 13h look at 320x200 against `vault-location`'s capture, the lowest non-ocean row in columns 40 and 80 at 6469, 6480, 6524, 6535 and 6546 lies within two rows of the capture's (one in nine of the ten readings) with every vertex unsnapped and 6 to 14 rows below it as drawn (#1496).
+  So at those ticks the shore the spike called lost is extra land the snapping adds, and the unsnapped viewer looks need no shore fix.
 - **Hill fins lose to their hill**: the `OP_TAP` fins inside the hills ([`sod-vm.md`](../playone-exe/sod-vm.md)) stop poking out of them on `ctry` 306 to 349, `land` 605 to 630 and `location` 3328 to 3350, which removes a seam along `ctry`'s hill foot, a pale triangle above `land` 617's horizon and the tan strip under `location` 3334's ridge, the wedge § 2 left unexplained (`[Hypothesis]` that it is that fin).
 - **Two props swap order**: a strip up to six page pixels wide along `traintnl` 1145's decorated wall (§ 3) changes which prop is in front; which is right was not judged.
 
@@ -69,7 +75,7 @@ Placing discs and spheres on their true centres as well changes no region either
 
 `[Bounded Observation]`, same build: a 16:9 page of the same vertical field drawn edge to edge (Hor+), with the projection, `line_half_ndc` and the sky basis widened, shows the 4:3 view with more world at each side and a continuous sky; widening `stunt-core`'s cull bounds to that frame keeps 3% to 9% more props in the world but leaves the index, layer and shape planes byte-identical on `location` 2000 to 2090, `ctry` 286 to 366, `intro` 2800 to 3075 and `bomb` 12 to 420, and the sphere's 256-pixel drop lies beyond a 16:9 view's 213 Mode 13h pixels from the axis.
 
-_Source: [the raster dependences](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-where-the-modern-look-depends-on-the-320x200-raster), [the switch](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-the-unsnapped-switch-and-variant-0-against-main), [what breaks](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-what-breaks-on-unsnapped-vertices), [Hor+](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-a-hor-view-loses-nothing-at-its-sides)._
+_Source: [the raster dependences](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-where-the-modern-look-depends-on-the-320x200-raster), [the switch](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-the-unsnapped-switch-and-variant-0-against-main), [what breaks](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-what-breaks-on-unsnapped-vertices), [Hor+](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-a-hor-view-loses-nothing-at-its-sides), [the shore against the capture](../../work/2026-12/1488_modern-unsnapped/journal.md#2026-12-01-locations-shore-against-the-capture)._
 
 ## Ruled out
 
@@ -93,6 +99,7 @@ The entries' full text, per-film scores included, is in [the journal](../../work
 * **Truncation toward the centre left undrawn, as the cause of the worst lavapipe frames' edge offsets** (§ 1, #1168): on `land` 540, `bomb` 2971 and `intro` 1343, at each one's best page, no world-layer class of 100 or more mismatched pixels lies toward the centre on both sides of it on either axis; `location` 2003 and 2080 cannot test it, since their props' sign in x follows the page ([the worst frames lose to the page](../../work/2026-11/1168_edge-offsets/journal.md#2026-11-28-the-worst-frames-lose-to-the-page-they-are-paired-with-not-to-edge-placement)).
 
 * **Terrain's per-fragment depth as what keeps the viewer looks' shore and hills once unsnapped** (§ 5): without it the unsnapped modern look's planes are byte-identical on 15 of 17 spans and differ in no region on the other two, against the unsnapped look with it ([what breaks](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-what-breaks-on-unsnapped-vertices)).
+* **`location`'s shore patches below sea level, tying with the ocean** (§ 5, the spike's `[Hypothesis]`): the lost shore is a flat patch drawn in the ground pass, not through `terrain_depth`; pushing the ocean to the farthest depth brought none of it back in the planner's probe, so no fragment of it exists to win a tie; and `terrain_depth` clamps a raised fragment no farther than the ground plane at height 0, which the ocean lies 1 m below ([the planner's probe on #1488](https://github.com/neilsh/stunt-reel/issues/1488#issuecomment-7314046752), [the shore against the capture](../../work/2026-12/1488_modern-unsnapped/journal.md#2026-12-01-locations-shore-against-the-capture)).
 * **`stunt-core`'s 16:10 cull bounds as a loss at a Hor+ view's sides** (§ 5): bounds widened to the 16:9 frame leave the planes byte-identical on four spans ([Hor+](../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-a-hor-view-loses-nothing-at-its-sides)).
 
 ## Open questions
@@ -102,7 +109,7 @@ The entries' full text, per-film scores included, is in [the journal](../../work
   Open: `land` 551 was not examined under this rule (§ 4).
   The clamp's claim that a raised face does not lose to the ground or ocean at its foot is `[Hypothesis]` beyond the frames scored ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md#consequences)).
   The prototype's `location` 4104 fell −0.0072, cause unknown ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md#consequences)).
-  The modern and diagnostic looks take the same per-fragment terrain depth ([#1247](https://github.com/neilsh/stunt-reel/issues/1247)).
+  The modern and diagnostic looks, unsnapped, take the rasteriser's depth instead (§ 5).
 
 * **A world prop's decal tie** (§ 3).
   Open: a slide that keeps a decal on a steep world-prop facet without the corners it shares with untied facets sliding apart, which costs `traintnl` 0.0004 under the shipped rule.
@@ -112,5 +119,5 @@ The entries' full text, per-film scores included, is in [the journal](../../work
   On `location`'s stadium the lines' and outlines' mismatched pixels lie mostly a pixel toward the centre in the capture, and the prototype cuts the stadium's loss by about a third ([`prop-shape-loss.md` § 2.5](prop-shape-loss.md#25-one-tick-phase-and-lines)).
   On the seven worst lavapipe frames of [#1168](https://github.com/neilsh/stunt-reel/issues/1168), after #1064, no rule for a vertex's or an edge's pixel results: on five, a later page than the one they are paired with has 30% to 61% fewer mismatched pixels ([`framing-and-actors.md` § 4](framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift)), and at each frame's best page the world's layers on `land` 540, `bomb` 2971 and `intro` 1343 sit a row or a column off with one sign on both sides of the centre, while on `location` 2003 and 2080 their props' sign in x follows the page (Ruled out), which suggests the capture's page lies between two of ours, `[Hypothesis]`: a render at a camera interpolated half a tick on would test it.
   Still open there, by mismatched pixels at each frame's best page: actors straddling the centre, which lie toward it on both sides on `bomb` 2971 in x and y (1,227) and on `intro` 1508 in y (5,481), and toward it on the left in x with the right even on `intro` 1343 (1,686; 189 against 58 left of the centre, 119 against 114 right) and 2696 (2,482; 127 against 20, 68 against 58), which a capture actor narrower than ours would give too; and the clippers' crossings and edge-walk rounding, which `parity_probe.py edges` cannot separate where a layer's shapes merge into one region touching the view's border.
-* **The unsnapped viewer looks' shore and fins** (§ 5, #1477).
-  Open: whether `location`'s shore patches lie below sea level, which would make the ocean's win a tie decided by geometry; whether `PLAYONE` shows the hill fins that the unsnapped modern look hides, and whether the fin is § 2's `location` 3334 wedge; and which prop `traintnl` 1145's wall should show in front.
+* **The unsnapped viewer looks' fins, and the snapped shore** (§ 5, #1477, #1496).
+  Open: whether `PLAYONE` shows the hill fins that the unsnapped modern look hides, and whether the fin is § 2's `location` 3334 wedge; which prop `traintnl` 1145's wall should show in front; and why the Mode 13h look's snapping grows `location`'s shore patch by 6 to 14 rows, more than a vertex moved under a pixel explains (`[Hypothesis]`: a patch vertex near the eye plane, where `pixel_ray`'s large NDC loses precision or the slide lands far off).

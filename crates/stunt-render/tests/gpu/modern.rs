@@ -116,10 +116,9 @@ fn an_upright_facet_is_dimmed_and_only_its_colour_changes() {
             centre(&modern),
             centre(&parity)
         );
-        // Only the colour differs: the index, layer and shape planes are the parity look's.
-        assert_eq!(parity.indices(), modern.indices());
-        assert_eq!(parity.layers(), modern.layers());
-        assert_eq!(parity.shapes(), modern.shapes());
+        // The index, layer and shape planes are the parity look's but at the edges, which the
+        // modern look draws unsnapped.
+        common::assert_planes_match_off_edges(&parity, &modern);
     });
 }
 
@@ -669,10 +668,9 @@ fn a_preshaded_ramp_is_smoother_than_the_parity_looks_steps() {
             largest_step(&modern_facet),
             largest_step(&parity_facet)
         );
-        // The planes stay the parity look's.
-        assert_eq!(parity.indices(), modern.indices());
-        assert_eq!(parity.layers(), modern.layers());
-        assert_eq!(parity.shapes(), modern.shapes());
+        // The planes stay the parity look's but at the edges, which the modern look draws
+        // unsnapped.
+        common::assert_planes_match_off_edges(&parity, &modern);
     });
 }
 
@@ -1262,15 +1260,20 @@ fn ground_and_actor() -> FilmScene {
 fn the_grain_keeps_the_index_layer_and_shape_planes() {
     common::gpu_test(|| {
         for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
-            let (Some(parity), Some(grained)) = (
-                shoot_scene(&scene, Look::Mode13h, ModernEffects::default()),
+            let (Some(plain), Some(grained)) = (
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
                 shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
             ) else {
                 return;
             };
-            assert_eq!(parity.indices(), grained.indices(), "index planes differ");
-            assert_eq!(parity.layers(), grained.layers(), "layer planes differ");
-            assert_eq!(parity.shapes(), grained.shapes(), "shape planes differ");
+            assert_ne!(
+                plain.rgba(),
+                grained.rgba(),
+                "the detail changes the colour"
+            );
+            assert_eq!(plain.indices(), grained.indices(), "index planes differ");
+            assert_eq!(plain.layers(), grained.layers(), "layer planes differ");
+            assert_eq!(plain.shapes(), grained.shapes(), "shape planes differ");
         }
     });
 }
@@ -1848,6 +1851,83 @@ fn the_glint_lies_on_the_ocean_ahead_of_the_camera() {
         assert!(
             middle > sides + 10.0,
             "the middle brightened by {middle:.1}, the sides by {sides:.1}"
+        );
+    });
+}
+
+/// The column of the facet's left edge on the page's middle row in `look`, on a 1280x960 page
+/// (four page pixels to a Mode 13h pixel), seen from `(x, 0, 10)` looking down -z; and how many
+/// page pixels the true edge moves per metre the eye moves.
+#[expect(
+    clippy::unwrap_in_result,
+    reason = "None is a missing GPU adapter; a page without the facet is the test's failure"
+)]
+fn left_edge_at(look: Look, x: f32) -> Option<(usize, f32)> {
+    let scene = FilmScene::with_single_model(
+        film_looking_at(
+            [x, 0.0, 10.0],
+            [x, 0.0, 0.0],
+            Vec::new(),
+            PaletteControls::default().sky,
+        ),
+        facet(2.0, FACET_INDEX, UNSHADED),
+    );
+    let frame = scene.frame(0.0);
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        Offscreen::new(1280, 960),
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    let page = test.draw(&frame);
+    let mut controller = stunt_render::CameraController::default();
+    controller.set_authored_transform(frame.view);
+    let project = |px: f32| {
+        let clip = controller.world_view_proj() * glam::Vec4::new(px, 0.0, 0.0, 1.0);
+        clip.x / clip.w * 640.0
+    };
+    let width = page.width() as usize;
+    let row = page.height() as usize / 2;
+    let column = (0..width)
+        .find(|&c| page.indices().get(row * width + c) == Some(&FACET_INDEX))
+        .expect("the facet crosses the middle row");
+    Some((column, project(1.0) - project(0.0)))
+}
+
+/// On a large page the modern look moves an edge a page pixel at a time as the eye moves a
+/// quarter of a Mode 13h pixel, where the parity look's snapping holds it, then jumps four
+/// (#1488).
+#[test]
+fn a_modern_edge_moves_smoothly_on_a_large_page() {
+    common::gpu_test(|| {
+        let Some((_, per_metre)) = left_edge_at(Look::Modern, 0.0) else {
+            return;
+        };
+        // One page pixel of the true edge's motion per step, the eye moving right.
+        let step = 1.0 / per_metre;
+        let edges = |look: Look| -> Option<Vec<usize>> {
+            (0..=8u8)
+                .map(|k| left_edge_at(look, (f32::from(k) + 0.3) * step).map(|(c, _)| c))
+                .collect()
+        };
+        let (Some(modern), Some(parity)) = (edges(Look::Modern), edges(Look::Mode13h)) else {
+            return;
+        };
+        for (a, b) in modern.iter().zip(modern.iter().skip(1)) {
+            assert_eq!(
+                a.abs_diff(*b),
+                1,
+                "the modern edge moves a page pixel a step: {modern:?}"
+            );
+        }
+        assert!(
+            parity
+                .iter()
+                .zip(parity.iter().skip(1))
+                .any(|(a, b)| a == b),
+            "the parity edge holds on a Mode 13h pixel for a step: {parity:?}"
         );
     });
 }

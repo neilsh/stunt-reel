@@ -5,9 +5,9 @@
 // discards where the image is transparent. The pipeline's plane target, when the pass has one,
 // has an empty write mask, so the index, layer and shape planes keep what the scene wrote.
 
-// camera.rs `ModernUniform`: eleven vec4 fields, then the view rectangle `x, y, width, height`.
+// camera.rs `ModernUniform`: twelve vec4 fields, then the view rectangle `x, y, width, height`.
 struct ModernView {
-    before_view: array<vec4<f32>, 11>,
+    before_view: array<vec4<f32>, 12>,
     view: vec4<f32>,
 };
 
