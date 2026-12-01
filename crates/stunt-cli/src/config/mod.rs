@@ -8,7 +8,7 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions};
 
-use crate::{export, film_slots, link, shape_views, sod_census, sod_trace};
+use crate::{export, film_slots, link, shape_catalog, shape_views, sod_census, sod_trace};
 
 /// Options as clap parses them, before cross-option rules and companion discovery.
 #[derive(Debug, Parser)]
@@ -124,6 +124,12 @@ struct Options {
     /// With --look modern: procedural surface detail (grain on the ground)
     #[arg(long)]
     detail: bool,
+    /// With --look modern: leave polygon edges jagged (no FXAA pass)
+    #[arg(long)]
+    no_antialias: bool,
+    /// With --look modern: let the sun's glow and near-white surfaces bleed light
+    #[arg(long)]
+    bloom: bool,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -206,7 +212,8 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (`--grade`, `--vignette`); both off for any other look.
+    /// The finish `--look modern` adds (`--grade`, `--vignette`, `--detail`, `--bloom`, and
+    /// antialiasing unless `--no-antialias`); all off for any other look.
     pub effects: ModernEffects,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
     pub labels: bool,
@@ -279,6 +286,8 @@ impl CliConfig {
             grade,
             vignette,
             detail,
+            no_antialias,
+            bloom,
             no_labels,
             headless,
             report_memory,
@@ -414,6 +423,8 @@ impl CliConfig {
             ("--grade", grade),
             ("--vignette", vignette),
             ("--detail", detail),
+            ("--no-antialias", no_antialias),
+            ("--bloom", bloom),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -474,6 +485,8 @@ impl CliConfig {
                 grade,
                 vignette,
                 detail,
+                antialias: look == LookArg::Modern && !no_antialias,
+                bloom,
             },
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
@@ -588,7 +601,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
@@ -599,6 +612,7 @@ fn after_help() -> String {
         indent(&crate::parity::usage()),
         indent(&export::usage()),
         indent(&shape_views::usage()),
+        indent(&shape_catalog::usage()),
         indent(&sod_census::usage()),
         indent(&sod_trace::usage()),
         indent(&film_slots::usage()),

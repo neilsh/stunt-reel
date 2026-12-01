@@ -1,0 +1,4 @@
+bomb-a v5: 103 ticks; flicker v0 sum 350968 max 350968; v5 sum 350968 max 350968; 0 regions
+ctry-a v5: 81 ticks; flicker v0 sum 438 max 250; v5 sum 438 max 250; 0 regions
+intro-b v5: 56 ticks; flicker v0 sum 1014108 max 76071; v5 sum 1014108 max 76071; 0 regions
+location-a v5: 91 ticks; flicker v0 sum 1243684 max 72837; v5 sum 1243684 max 72837; 0 regions

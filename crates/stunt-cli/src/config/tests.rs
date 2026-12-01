@@ -356,14 +356,19 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
-        ModernEffects::default()
+        ModernEffects {
+            antialias: true,
+            ..ModernEffects::default()
+        }
     );
     assert_eq!(
         effects(&["--look", "modern", "--grade", "-o", "s.png", "x.FLM"]),
         ModernEffects {
             grade: true,
             vignette: false,
-            detail: false
+            detail: false,
+            antialias: true,
+            bloom: false,
         }
     );
     assert_eq!(
@@ -371,7 +376,9 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
         ModernEffects {
             grade: false,
             vignette: true,
-            detail: false
+            detail: false,
+            antialias: true,
+            bloom: false,
         }
     );
     assert_eq!(
@@ -387,7 +394,9 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
         ModernEffects {
             grade: true,
             vignette: true,
-            detail: false
+            detail: false,
+            antialias: true,
+            bloom: false,
         }
     );
 }
@@ -401,7 +410,9 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
         ModernEffects {
             grade: false,
             vignette: false,
-            detail: true
+            detail: true,
+            antialias: true,
+            bloom: false,
         }
     );
     assert!(!effects(&["--look", "modern", "x.FLM"]).detail);
@@ -409,7 +420,13 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
 
 #[test]
 fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
-    for flag in ["--grade", "--vignette", "--detail"] {
+    for flag in [
+        "--grade",
+        "--vignette",
+        "--detail",
+        "--no-antialias",
+        "--bloom",
+    ] {
         for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
             let mut args = look.to_vec();
             args.extend_from_slice(&[flag, "x.FLM"]);
@@ -421,6 +438,48 @@ fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
             );
         }
     }
+}
+
+#[test]
+fn test_bloom_is_off_by_default_and_reaches_the_render_options() {
+    let bloom = |args: &[&str]| parse(args).expect("parses").render_options().effects.bloom;
+    assert!(!bloom(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(bloom(&[
+        "--look", "modern", "--bloom", "-o", "s.png", "x.FLM"
+    ]));
+    assert!(bloom(&[
+        "--look",
+        "modern",
+        "--bloom",
+        "--no-antialias",
+        "x.FLM"
+    ]));
+}
+
+#[test]
+fn test_antialias_is_on_by_default_in_the_modern_look_only() {
+    let antialias = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .antialias
+    };
+    assert!(antialias(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(antialias(&[
+        "--look", "modern", "--video", "v.mp4", "x.FLM"
+    ]));
+    assert!(!antialias(&[
+        "--look",
+        "modern",
+        "--no-antialias",
+        "-o",
+        "s.png",
+        "x.FLM"
+    ]));
+    assert!(!antialias(&["-o", "s.png", "x.FLM"]));
+    assert!(!antialias(&["--look", "mode13h", "x.FLM"]));
+    assert!(!antialias(&["--look", "diagnostic", "x.FLM"]));
 }
 
 #[test]

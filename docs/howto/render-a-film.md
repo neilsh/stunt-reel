@@ -21,6 +21,8 @@ stuntreel --look modern --headless <film and flags as above> --video film.mp4
 stuntreel --look modern --headless <film and flags as above> -o still.png
 stuntreel --look modern --grade --vignette <film and flags as above>
 stuntreel --look modern --detail <film and flags as above>
+stuntreel --look modern --no-antialias <film and flags as above>
+stuntreel --look modern --bloom <film and flags as above>
 ```
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, and fogs distance toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
@@ -34,7 +36,7 @@ At and below the horizon (edge 14's elevation, about 1 degree up) and in an orth
 The gradient follows the view's elevation, so it matches the bands on the view's centre column and differs from their straight edges under pitch.
 The sun is a soft glow toward its colour (index 239) rather than the hard disc: strongest, 0.9 of the way to the sun colour, within 1 degree of the sun and gone beyond 5, and it tints only the sky above the horizon (`ModernUniform::GLOW_INNER_DEGREES`, `GLOW_OUTER_DEGREES`, `GLOW`).
 The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern section of `mode13h.wgsl`; the plane still holds the Mode 13h sky's index, so picking and the layer plane are unchanged.
-Two finishes sit on top, each its own flag, off by default and refused without `--look modern`; with both off the page is byte-identical to one rendered without them.
+Three finishes sit on top, `--grade`, `--vignette` and `--bloom`, each its own flag, off by default and refused without `--look modern`; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass below).
 `--detail`, a third flag with the same rules, is not a finish but a surface detail, described below.
 `--grade` raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
 `--vignette` darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the 4:3 frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
@@ -47,6 +49,16 @@ It is static: the uniform carries no time.
 The sky, actors and the planes are unchanged, and with it off the page is byte-identical to one rendered without the flag.
 `--detail` adds nothing to the ocean or to walls.
 It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
+
+The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade, vignette and grain (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
+It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+`--no-antialias` turns it off: without `--bloom` either, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+
+`--bloom` lets the sun's glow and near-white surfaces bleed light past their edges, in the same post pass chain (`renderer/post.rs`, `post.wgsl`).
+A bright pass takes the finished colour, graded, with the vignette undone so a bright corner still blooms, weighted by `smoothstep` of its Rec. 709 luma from `BLOOM_THRESHOLD_LOW` (0.86) to `BLOOM_THRESHOLD_HIGH` (0.90): the sky gradient and the horizon grey that distance fogs to (index 238, about 0.82) take nothing, the sun glow's core and palette whites such as entries 60 to 63 take nearly all.
+It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, each level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so on a page over 64 rows tall the halo is roughly the same share of the picture, within a factor of two, at any size.
+The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
+A pixel the halo does not reach gains exactly 0 and is byte-identical to the page without `--bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--bloom` off no bloom pass is built.
 
 ## See what each pixel is
 
@@ -100,6 +112,7 @@ A 16:10 page, such as 320x200 or 640x400, is the Mode 13h raster that a 4:3 disp
 The credits and labels stay inside the frame.
 `--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
+The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`; the Mode 13h and diagnostic looks stay hard-edged.
 
 Some parts do not gain detail at 2× and 4×:
 

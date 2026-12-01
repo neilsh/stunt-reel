@@ -11,6 +11,7 @@
 )]
 
 mod block;
+mod bloom;
 mod common;
 mod diagnostic;
 mod disc;

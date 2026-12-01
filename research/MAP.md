@@ -11,6 +11,7 @@
 - [`formats/sod-opcode-coverage.md`](formats/sod-opcode-coverage.md): Census work queue for Partial SOD shapes: `OP_ANIMATE` is drawn as sprites since #222 (the census no longer stops on it); two-vertex polygons, which stopped 7 more, are now drawn as lines; the films placing them, why seven side-view items export no whole model, and regeneration.
 - [`formats/sod-opcodes.md`](formats/sod-opcodes.md): The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]) dispatched as multiples of 9, numbered as Patch #3 numbers them (the unpatched build adds `0x033C`), the `OP_TAP` and `OP_ANIMATE` semantics, the `IFVIS`/`BVIS`/`SORTON` facing-flag semantics, and si-tools readings kept as hypotheses.
 - [`formats/sod.md`](formats/sod.md): `.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic, 10-byte header, power-of-two scale table (indices 18 and 19 seen in corpus), the collision list the header word at byte 8 points to (cubes, boxes and planes the ground and collision probe walks; 1,279 of the 2,516 stock shapes have one), VM overview, coplanar decal rule, `OP_IFVIS` as a facing gate.
+- [`formats/stock-shapes.md`](formats/stock-shapes.md): Which stock shapes fill the ten vault films' screens: 18 shapes hold half the drawn shape pixels, scenery 87 %; the top 40 by coverage with polygon kinds and colour families.
 
 ## formats/auxiliary
 
@@ -74,7 +75,7 @@
 - [`parity/prop-shape-loss.md`](parity/prop-shape-loss.md): Ranks LOCATION and BOMB's costliest prop shapes: held camera and pairing (fixed), sphere list order (fixed), crossed quad 0x0204 on 1167, missing BLOCKs (fixed), phase, and 1 px edge/dash offsets.
 - [`parity/render-model.md`](parity/render-model.md): Compares PLAYONE's back-to-front software painter with our depth-buffer renderer stage by stage, naming each known divergence and the `[I5]` ordered decal pass and ground-decal rules that imitate its tie order.
 - [`parity/report-fields.md`](parity/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
-- [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer draws each vertex on the pixel `PLAYONE`'s projectors truncate it to: where the two differ, the plane each vertex slides in, world props' decal ties and terrain's own-plane depth.
+- [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer draws each vertex on the pixel `PLAYONE`'s projectors truncate it to: where the two differ, the plane each vertex slides in, world props' decal ties, terrain's own-plane depth, and what changes when the viewer looks stop snapping (shore, hill fins, Hor+).
 
 ## playone-exe
 

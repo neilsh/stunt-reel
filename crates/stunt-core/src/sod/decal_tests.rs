@@ -3,7 +3,8 @@
 use crate::contracts::shape::VisibilityCondition;
 use crate::sod::DECAL_FLAG_BIT;
 use crate::sod::decal::{
-    bounds_overlap, front_normal, identify_coplanar_decals, is_coplanar_facet, polygon_bounds,
+    BoundsIndex, bounds_overlap, front_normal, identify_coplanar_decals, is_coplanar_facet,
+    polygon_bounds,
 };
 use crate::sod::vm::RawPolygon;
 
@@ -745,7 +746,9 @@ impl Lcg {
 }
 
 /// A random triangle, quad or line on one of a few planes, at offsets straddling the 1e-4
-/// tolerance, wound either way, so a stream holds coplanar, opposing and parallel pairs.
+/// tolerance, wound either way, so a stream holds coplanar, opposing and parallel pairs. Some
+/// are the shapes the index treats apart: a sphere or block (zero normal), a polygon of zero or
+/// one vertex, and a polygon with a non-finite coordinate.
 fn synthetic_polygon(rng: &mut Lcg) -> RawPolygon {
     const PLANES: [([f32; 3], [f32; 3], [f32; 3]); 4] = [
         ([0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
@@ -758,7 +761,43 @@ fn synthetic_polygon(rng: &mut Lcg) -> RawPolygon {
     let d = rng.pick(&OFFSETS);
     let at =
         |a: f32, b: f32| -> [f32; 3] { std::array::from_fn(|i| n[i] * d + a * u[i] + b * v[i]) };
-    let (vertices, flags) = if rng.next_unit() < 0.1 {
+    let poly = |vertices: Vec<[f32; 3]>, flags: u8| RawPolygon {
+        vertex_shade: Vec::new(),
+        vertices,
+        palette_index: 0,
+        normal: n,
+        flags,
+        is_decal: false,
+        visibility: VisibilityCondition::Always,
+        sphere: false,
+    };
+    let kind = rng.next_unit();
+    if kind < 0.04 {
+        let centre = at(
+            rng.pick(&[-1.0f32, 0.0, 2.0]),
+            rng.pick(&[-1.0f32, 0.0, 2.0]),
+        );
+        return if rng.next_unit() < 0.5 {
+            crate::sod::vm::sphere_polygon(centre, 1.0, 0.0, 1.0, 7, VisibilityCondition::Always)
+        } else {
+            crate::sod::vm::block_polygon(centre, 1.0, 0.0, 1.0, 7, VisibilityCondition::Always)
+        };
+    }
+    if kind < 0.06 {
+        let vertices = if rng.next_unit() < 0.5 {
+            Vec::new()
+        } else {
+            vec![at(0.0, 0.0)]
+        };
+        return poly(vertices, 0);
+    }
+    if kind < 0.08 {
+        let bad = rng.pick(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY]);
+        let mut c = [at(-1.0, -1.0), at(1.0, -1.0), at(1.0, 1.0), at(-1.0, 1.0)];
+        c[rng.pick(&[0usize, 1, 2, 3])][rng.pick(&[0usize, 1, 2])] = bad;
+        return poly(c.to_vec(), 0);
+    }
+    let (vertices, flags) = if kind < 0.18 {
         let a = rng.pick(&[-3.0f32, -1.0, 0.0, 2.0]);
         let b = rng.pick(&[-3.0f32, -1.0, 0.0, 2.0]);
         (
@@ -779,16 +818,7 @@ fn synthetic_polygon(rng: &mut Lcg) -> RawPolygon {
         }
         (corners, 0)
     };
-    RawPolygon {
-        vertex_shade: Vec::new(),
-        vertices,
-        palette_index: 0,
-        normal: n,
-        flags,
-        is_decal: false,
-        visibility: VisibilityCondition::Always,
-        sphere: false,
-    }
+    poly(vertices, flags)
 }
 
 /// The plane-indexed decal pass returns the same decal flags and ties as the all-pairs
@@ -802,7 +832,7 @@ fn indexed_decal_pass_matches_the_all_pairs_reference() {
         let stream: Vec<RawPolygon> = std::iter::repeat_with(|| synthetic_polygon(&mut rng))
             .take(60)
             .collect();
-        for (normal_tol, plane_tol) in [(1e-4, 1e-4), (1e-3, 2e-4), (0.0, 0.0), (1.5, 0.5)] {
+        for (normal_tol, plane_tol) in REFERENCE_TOLERANCES {
             let indexed = identify_coplanar_decals(&stream, normal_tol, plane_tol);
             let reference = reference_identify(&stream, normal_tol, plane_tol);
             let flags =
@@ -854,4 +884,264 @@ fn blocks_are_never_decals() {
     let polygons = [block(0.0), block(0.0), floor, block(0.5)];
     let out = identify_coplanar_decals(&polygons, 0.01, 0.01);
     assert!(out.iter().all(|p| !p.is_decal), "{out:?}");
+}
+
+/// The tolerance pairs the index-against-reference tests run: the defaults, a loose and a zero
+/// pair, and a normal tolerance of 1 or more, which admits a zero normal against any facet.
+/// A NaN normal tolerance passes every pair's normal test.
+const REFERENCE_TOLERANCES: [(f32, f32); 6] = [
+    (1e-4, 1e-4),
+    (1e-3, 2e-4),
+    (0.0, 0.0),
+    (1.0, 1e-4),
+    (1.5, 0.5),
+    (f32::NAN, 1e-4),
+];
+
+/// A quad on the plane `y`, wound like the floor quads of this file, with corner `(x0, z0)`
+/// and side `s`; `reversed` winds it the other way.
+fn plane_quad(y: f32, x0: f32, z0: f32, s: f32, reversed: bool) -> RawPolygon {
+    let mut vertices = vec![
+        [x0, y, z0],
+        [x0 + s, y, z0],
+        [x0 + s, y, z0 + s],
+        [x0, y, z0 + s],
+    ];
+    if reversed {
+        vertices.reverse();
+    }
+    RawPolygon {
+        vertex_shade: Vec::new(),
+        vertices,
+        palette_index: 3,
+        normal: [0.0, 1.0, 0.0],
+        flags: 0,
+        is_decal: false,
+        visibility: VisibilityCondition::Always,
+        sphere: false,
+    }
+}
+
+/// Asserts the indexed pass and its ties equal the all-pairs reference on `stream` for each
+/// tolerance pair, and returns the decal count summed over the pairs.
+fn assert_matches_reference(stream: &[RawPolygon], label: &str) -> usize {
+    use crate::sod::decal::{decal_ties, identify_coplanar_decals};
+    let mut decals: usize = 0;
+    for (normal_tol, plane_tol) in REFERENCE_TOLERANCES {
+        let indexed = identify_coplanar_decals(stream, normal_tol, plane_tol);
+        let reference = reference_identify(stream, normal_tol, plane_tol);
+        let flags =
+            |ps: &[RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags)).collect::<Vec<_>>();
+        assert_eq!(
+            flags(&indexed),
+            flags(&reference),
+            "{label} tol {normal_tol}/{plane_tol}"
+        );
+        assert_eq!(
+            decal_ties(&indexed, normal_tol, plane_tol),
+            reference_ties(&reference, normal_tol, plane_tol),
+            "{label} ties tol {normal_tol}/{plane_tol}"
+        );
+        decals = decals.saturating_add(indexed.iter().filter(|p| p.is_decal).count());
+    }
+    decals
+}
+
+/// Several hundred facets on one plane, half spread over a wide area and half clustered in a
+/// small one, with offsets straddling the tolerance and some lines: the dense single-plane
+/// case that a plane bucket grows large in.
+#[test]
+fn a_dense_single_plane_stream_matches_the_reference() {
+    let mut rng = Lcg(7);
+    let mut stream = Vec::new();
+    for i in 0..400 {
+        let scale = if i % 2 == 0 { 200.0 } else { 3.0 };
+        let x0 = rng.next_unit() * scale - scale / 2.0;
+        let z0 = rng.next_unit() * scale - scale / 2.0;
+        let s = 0.25 + rng.next_unit() * 2.0;
+        let y = rng.pick(&[0.0f32, 0.00005, 0.0001, 0.00012]);
+        if i % 10 == 9 {
+            stream.push(line([x0, y, z0], [x0 + s, y, z0 + s]));
+        } else {
+            stream.push(plane_quad(y, x0, z0, s, rng.next_unit() < 0.5));
+        }
+    }
+    let decals = assert_matches_reference(&stream, "dense plane");
+    assert!(decals > 100, "the stream exercises decals ({decals})");
+}
+
+/// A facet spanning far more grid cells than a bucket covers, with decals scattered over it
+/// and lines across it, matches the reference.
+#[test]
+fn a_facet_wider_than_the_grid_cells_matches_the_reference() {
+    let mut rng = Lcg(11);
+    let mut stream = vec![plane_quad(0.0, -100.0, -100.0, 200.0, false)];
+    for _ in 0..120 {
+        let x0 = rng.next_unit() * 200.0 - 100.0;
+        let z0 = rng.next_unit() * 200.0 - 100.0;
+        let s = 0.5 + rng.next_unit() * 3.0;
+        let y = rng.pick(&[0.0f32, 0.5, 0.00005]);
+        stream.push(plane_quad(y, x0, z0, s, rng.next_unit() < 0.5));
+    }
+    stream.push(line([-100.0, 0.0, 0.0], [100.0, 0.0, 0.0]));
+    stream.push(line([-100.0, 0.0, 5.0], [-99.0, 0.0, 5.0]));
+    let decals = assert_matches_reference(&stream, "wide facet");
+    assert!(decals > 50, "the stream exercises decals ({decals})");
+}
+
+/// A polygon with a NaN or infinite coordinate is tested as the all-pairs scan tests it, both
+/// as a facet and as a query, against finite and non-finite partners.
+#[test]
+fn non_finite_vertices_match_the_reference() {
+    let mut nan_corner = plane_quad(0.0, -1.0, -1.0, 1.0, false);
+    nan_corner.vertices[2][0] = f32::NAN;
+    let mut inf_corner = plane_quad(0.0, 0.0, 0.0, 1.0, true);
+    inf_corner.vertices[0][1] = f32::INFINITY;
+    let stream = [
+        plane_quad(0.0, -2.0, -2.0, 4.0, false),
+        nan_corner,
+        inf_corner,
+        plane_quad(0.0, -1.0, -1.0, 1.0, false),
+        plane_quad(0.00005, -0.5, -0.5, 1.0, true),
+        line([-2.0, 0.0, 0.0], [2.0, 0.0, 0.0]),
+        line([f32::NAN, 0.0, 0.0], [1.0, 0.0, 1.0]),
+    ];
+    assert_matches_reference(&stream, "non-finite");
+}
+
+/// A line is a decal only when it lies on an earlier decal, in a stream of many decals: an
+/// edge of a decal is one, a line beside or above the decals and a line on the base alone are
+/// not.
+#[test]
+fn a_line_is_a_decal_only_when_it_lies_on_an_earlier_decal() {
+    let mut stream = vec![plane_quad(0.0, -50.0, -50.0, 100.0, false)];
+    let mut corners = Vec::new();
+    for i in 0..300usize {
+        let (x, z) = ((i % 20) as f32 * 2.0 - 20.0, (i / 20) as f32 * 2.0 - 20.0);
+        stream.push(plane_quad(0.0, x, z, 0.5, false));
+        corners.push((x, z));
+    }
+    let (x, z) = corners[137];
+    let on_decal = stream.len();
+    stream.push(line([x, 0.0, z], [x + 0.5, 0.0, z]));
+    let above = stream.len();
+    stream.push(line([x, 0.5, z], [x + 0.5, 0.5, z]));
+    let beside = stream.len();
+    stream.push(line([x + 1.0, 0.0, z + 0.25], [x + 1.0, 0.0, z + 0.4]));
+    let on_base = stream.len();
+    stream.push(line([45.0, 0.0, 0.0], [46.0, 0.0, 0.0]));
+    let off_by_tol = stream.len();
+    stream.push(line([x, 0.01, z], [x + 0.5, 0.01, z]));
+
+    let out = identify_coplanar_decals(&stream, 1e-4, 1e-4);
+    assert!(out[on_decal].is_decal, "a line on a decal edge");
+    assert!(!out[above].is_decal, "a line above the decals");
+    assert!(!out[beside].is_decal, "a line beside a decal");
+    assert!(!out[on_base].is_decal, "a line on the base alone");
+    assert!(
+        !out[off_by_tol].is_decal,
+        "a line off the decal plane by more than the tolerance"
+    );
+    assert_matches_reference(&stream, "line lookup");
+}
+
+/// A box with corners on a few scales, now and then degenerate, huge or non-finite, for the
+/// bounds-index property test.
+fn random_box(rng: &mut Lcg) -> ([f32; 3], [f32; 3]) {
+    let (mut min, mut max) = ([0.0f32; 3], [0.0f32; 3]);
+    for k in 0..3 {
+        let centre = (rng.next_unit() - 0.5) * rng.pick(&[1.0f32, 10.0, 200.0]);
+        let extent = rng.pick(&[0.0f32, 1e-5, 0.5, 4.0, 300.0]);
+        min[k] = centre - extent * rng.next_unit();
+        max[k] = min[k] + extent;
+        if rng.next_unit() < 0.03 {
+            min[k] = rng.pick(&[f32::NAN, f32::NEG_INFINITY]);
+        }
+    }
+    (min, max)
+}
+
+/// Every member whose bounds meet a query box is among the candidates the bounds index returns
+/// for it, past its grid threshold, with boxes of every scale and some non-finite.
+#[test]
+fn bounds_index_candidates_contain_every_overlapping_member() {
+    let tol = 1e-4;
+    for seed in 1..=40u64 {
+        let mut rng = Lcg(seed);
+        let mut index = BoundsIndex::new(tol);
+        let mut members: Vec<([f32; 3], [f32; 3])> = Vec::new();
+        let mut out = Vec::new();
+        for at in 0..300usize {
+            let (min, max) = random_box(&mut rng);
+            index.insert(at, min, max);
+            members.push((min, max));
+            let (qmin, qmax) = random_box(&mut rng);
+            index.candidates(&qmin, &qmax, &mut out);
+            let mut sorted = out.clone();
+            sorted.sort_unstable();
+            sorted.dedup();
+            assert_eq!(sorted.len(), out.len(), "seed {seed}: a candidate twice");
+            for (member, (min, max)) in members.iter().enumerate() {
+                if bounds_overlap(&qmin, &qmax, min, max, tol) {
+                    assert!(
+                        out.contains(&member),
+                        "seed {seed}, after {at} inserts: member {member} meets the query but is not a candidate"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Hundreds of facets on a few nearby planes, each plane's facets spread over a wide area or
+/// clustered in a small one, some slightly tilted, some pre-flagged as decals, so a plane cell
+/// passes the bounds-grid threshold with members in many grid cells, in several, and wide.
+#[test]
+fn plane_cells_past_the_grid_threshold_match_the_reference() {
+    for seed in 1..=12u64 {
+        let mut rng = Lcg(seed);
+        let mut stream = Vec::new();
+        for i in 0..500usize {
+            let scale = rng.pick(&[400.0f32, 40.0, 2.0]);
+            let x0 = rng.next_unit() * scale - scale / 2.0;
+            let z0 = rng.next_unit() * scale - scale / 2.0;
+            let s = rng.pick(&[0.0f32, 1e-5, 0.3, 1.5, 6.0, 150.0]);
+            let y = rng.pick(&[0.0f32, 0.00005, 0.0001, 0.00012, 0.0003, 2.0]);
+            let mut poly = if i % 13 == 12 {
+                line([x0, y, z0], [x0 + s, y, z0 + s / 2.0])
+            } else {
+                plane_quad(y, x0, z0, s, rng.next_unit() < 0.5)
+            };
+            if rng.next_unit() < 0.1 {
+                // Tilt the last corners by about the tolerance.
+                for v in poly.vertices.iter_mut().skip(2) {
+                    v[1] += rng.pick(&[1e-5f32, 1e-4, 1e-3]);
+                }
+            }
+            poly.is_decal = rng.next_unit() < 0.03;
+            stream.push(poly);
+        }
+        let decals = assert_matches_reference(&stream, &format!("grid seed {seed}"));
+        assert!(decals > 300, "the stream exercises decals ({decals})");
+    }
+}
+
+/// A line on an input already flagged as a decal is a decal, as in the all-pairs scan, which
+/// reads an earlier polygon's flag as output.
+#[test]
+fn a_line_on_a_pre_flagged_decal_is_a_decal() {
+    let mut stream = vec![plane_quad(0.0, 0.0, 0.0, 1.0, false)];
+    for i in 0..100u16 {
+        stream.push(plane_quad(0.0, 10.0 + f32::from(i) * 2.0, 0.0, 1.0, false));
+    }
+    if let Some(base) = stream.first_mut() {
+        base.is_decal = true;
+    }
+    stream.push(line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]));
+    let out = identify_coplanar_decals(&stream, 1e-4, 1e-4);
+    assert!(
+        out.last().is_some_and(|p| p.is_decal),
+        "the line on the flagged quad"
+    );
+    assert_matches_reference(&stream, "pre-flagged");
 }

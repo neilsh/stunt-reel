@@ -26,16 +26,16 @@ use stunt_core::world::GROUND_NODE;
 use stunt_render::{Look, ModernEffects, ModernUniform, Offscreen, RenderOptions, RenderedPage};
 
 /// `SodVertex::flags` of an unshaded face, which the modern look lights by its normal.
-const UNSHADED: u8 = 4;
+pub(crate) const UNSHADED: u8 = 4;
 /// The horizon sky band the modern fog fades to (`FOG_INDEX` in `mode13h.wgsl`).
 const FOG_INDEX: u8 = 238;
 /// The index the probe facet is drawn in.
-const FACET_INDEX: u8 = 40;
+pub(crate) const FACET_INDEX: u8 = 40;
 /// The ocean's palette index (`OCEAN_COLOR` in stunt-core world/mesh.rs).
 const OCEAN: u8 = 208;
 
 /// A square facing the camera at `+z`, of half-width `s`, in palette index `index`.
-fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
+pub(crate) fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
     tilted_facet(s, index, flags, [0.0, 1.0, 0.0])
 }
 
@@ -198,7 +198,7 @@ fn shoot_sky(target: [f32; 3], look: Look, sky: u16) -> Option<RenderedPage> {
 }
 
 /// [`shoot_sky`] with the modern `effects` on, into `target`.
-fn shoot_sky_with(
+pub(crate) fn shoot_sky_with(
     target: [f32; 3],
     look: Look,
     sky: u16,
@@ -222,7 +222,7 @@ fn shoot_sky_with(
 }
 
 /// The colour at column `x`, row `y`.
-fn pixel(page: &RenderedPage, x: usize, y: usize) -> [u8; 3] {
+pub(crate) fn pixel(page: &RenderedPage, x: usize, y: usize) -> [u8; 3] {
     let at = (y * page.width() as usize + x) * 4;
     page.rgba()
         .get(at..at + 3)
@@ -719,11 +719,15 @@ const GRADE: ModernEffects = ModernEffects {
     grade: true,
     vignette: false,
     detail: false,
+    antialias: false,
+    bloom: false,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
     vignette: true,
     detail: false,
+    antialias: false,
+    bloom: false,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -750,7 +754,7 @@ fn shoot_effects(ir: SodModelIr, distance: f32, effects: ModernEffects) -> Optio
 
 /// A pre-shaded facet in palette `index`, which the modern look draws in that index's colour
 /// untouched, filling the page's centre.
-fn preshaded(index: u8) -> SodModelIr {
+pub(crate) fn preshaded(index: u8) -> SodModelIr {
     facet(2.0, index, VERTEX_FLAG_PRESHADED)
 }
 
@@ -849,6 +853,8 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 grade: true,
                 vignette: true,
                 detail: false,
+                antialias: true,
+                bloom: true,
             }),
         ) else {
             return;
@@ -1233,6 +1239,8 @@ const DETAIL: ModernEffects = ModernEffects {
     grade: false,
     vignette: false,
     detail: true,
+    antialias: false,
+    bloom: false,
 };
 
 /// Ground and an actor under a level camera, over the sky.
@@ -1264,6 +1272,8 @@ fn with_the_grain_off_the_page_is_unchanged() {
             grade: true,
             vignette: true,
             detail: false,
+            antialias: false,
+            bloom: false,
         };
         let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
             shoot_scene(&scene, Look::Modern, ModernEffects::default()),
@@ -1453,5 +1463,245 @@ fn the_ocean_fades_into_the_fog_toward_the_horizon() {
                 .map(|y| pixel(&page, x, y))
                 .collect::<Vec<_>>()
         );
+    });
+}
+
+/// FXAA alone.
+const ANTIALIAS: ModernEffects = ModernEffects {
+    grade: false,
+    vignette: false,
+    detail: false,
+    antialias: true,
+    bloom: false,
+};
+
+/// A pre-shaded square of half-width `s` in palette `index`, facing the camera at `+z` and turned
+/// `degrees` about the view axis, so its edges cross the page as shallow stairs.
+pub(crate) fn turned_facet(s: f32, index: u8, degrees: f32) -> SodModelIr {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let at = |x: f32, y: f32| SodVertex {
+        position: [x * cos - y * sin, x * sin + y * cos, 0.0],
+        normal: [0.0, 0.0, 1.0],
+        palette_index: index,
+        flags: VERTEX_FLAG_PRESHADED,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+    };
+    let mut ir = SodModelIr::new("FACET");
+    ir.vertices = vec![at(-s, -s), at(-s, s), at(s, s), at(s, -s)];
+    push_mesh(&mut ir, "FACET", 4, &[0, 1, 2, 0, 2, 3], false);
+    ir
+}
+
+/// The darkest palette entry clear of the sky (`0..224`): the most luma contrast against it.
+fn darkest_index() -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .min_by_key(|&(_, (r, g, b))| {
+            2126 * u32::from(r) + 7152 * u32::from(g) + 722 * u32::from(b)
+        })
+        .map(|(i, _)| i)
+        .expect("a palette entry")
+}
+
+/// `ir` at `distance` in the modern look with `effects`, onto `page`.
+pub(crate) fn shoot_page(
+    ir: SodModelIr,
+    distance: f32,
+    effects: ModernEffects,
+    page: Offscreen,
+) -> Option<RenderedPage> {
+    let scene = FilmScene::with_single_model(
+        film_with_sky(
+            [0.0, 0.0, distance],
+            Vec::new(),
+            PaletteControls::default().sky,
+        ),
+        ir,
+    );
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        page,
+        RenderOptions {
+            look: Look::Modern,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+#[test]
+fn antialiasing_a_flat_view_changes_no_byte() {
+    common::gpu_test(|| {
+        // FXAA's contrast test leaves every pixel of the even horizon colour to its own texel,
+        // so the post pass round-trips the page exactly.
+        let sky = sky_with_the_sun_below();
+        let page = Offscreen::new(640, 480);
+        let (Some(plain), Some(smoothed)) = (
+            shoot_sky_with(
+                pitched(-60.0),
+                Look::Modern,
+                sky,
+                ModernEffects::default(),
+                page,
+            ),
+            shoot_sky_with(pitched(-60.0), Look::Modern, sky, ANTIALIAS, page),
+        ) else {
+            return;
+        };
+        assert!(plain.rgba() == smoothed.rgba(), "the page changed");
+    });
+}
+
+#[test]
+fn antialiasing_smooths_a_facets_edges_and_nothing_else() {
+    common::gpu_test(|| {
+        let index = darkest_index();
+        let page = Offscreen::new(640, 480);
+        let ir = || turned_facet(2.0, index, 10.0);
+        let (Some(plain), Some(smoothed)) = (
+            shoot_page(ir(), 10.0, ModernEffects::default(), page),
+            shoot_page(ir(), 10.0, ANTIALIAS, page),
+        ) else {
+            return;
+        };
+        let (width, height) = (plain.width() as usize, plain.height() as usize);
+        let at = |x: usize, y: usize| y * width + x;
+        let rgb = |page: &RenderedPage, i: usize| -> [u8; 3] {
+            page.rgba()
+                .get(i * 4..i * 4 + 3)
+                .and_then(|rgb| rgb.try_into().ok())
+                .expect("on the page")
+        };
+        let facet = |x: usize, y: usize| plain.indices().get(at(x, y)) == Some(&index);
+        // Within `reach` pixels of the facet's edge in the unsmoothed page.
+        let near_edge = |x: usize, y: usize, reach: usize| {
+            let inside = facet(x, y);
+            (y.saturating_sub(reach)..=(y + reach).min(height - 1)).any(|ny| {
+                (x.saturating_sub(reach)..=(x + reach).min(width - 1))
+                    .any(|nx| facet(nx, ny) != inside)
+            })
+        };
+        assert!(
+            (0..width * height).any(|i| plain.indices().get(i) == Some(&index)),
+            "the facet is on the page"
+        );
+
+        let mut blended = 0;
+        for y in 0..height {
+            for x in 0..width {
+                let (before, after) = (rgb(&plain, at(x, y)), rgb(&smoothed, at(x, y)));
+                if before == after {
+                    continue;
+                }
+                assert!(
+                    near_edge(x, y, 3),
+                    "({x}, {y}) changed four or more pixels from the edge"
+                );
+                // FXAA blends a pixel with a neighbour across the edge: each channel stays inside
+                // its 3x3 neighbourhood's range.
+                for channel in 0..3 {
+                    let values = (y.saturating_sub(1)..=(y + 1).min(height - 1)).flat_map(|ny| {
+                        (x.saturating_sub(1)..=(x + 1).min(width - 1)).map(move |nx| (nx, ny))
+                    });
+                    let values: Vec<u8> = values
+                        .filter_map(|(nx, ny)| rgb(&plain, at(nx, ny)).get(channel).copied())
+                        .collect();
+                    let (lo, hi) = (
+                        values.iter().min().copied().unwrap_or(0),
+                        values.iter().max().copied().unwrap_or(255),
+                    );
+                    let got = after.get(channel).copied().unwrap_or(0);
+                    assert!(
+                        (lo..=hi).contains(&got),
+                        "({x}, {y}) channel {channel} is {got}, outside {lo}..={hi}"
+                    );
+                }
+                blended += 1;
+            }
+        }
+        // FXAA blends a run along each step of the 10-degree stairs, across the edge: 1,668
+        // pixels on lavapipe. Searching along the wrong axis (`horz_span` inverted) blends only
+        // the step corners, 288, so the bound catches a wrong edge direction.
+        assert!(blended >= 1000, "only {blended} pixels were smoothed");
+
+        // Only the colour: the planes are the unsmoothed page's.
+        assert_eq!(plain.indices(), smoothed.indices());
+        assert_eq!(plain.layers(), smoothed.layers());
+        assert_eq!(plain.shapes(), smoothed.shapes());
+    });
+}
+
+#[test]
+fn antialiasing_leaves_the_page_outside_the_view_at_the_clear_colour() {
+    common::gpu_test(|| {
+        let index = darkest_index();
+        // A wide page (bars left and right) and a page with a button-bar strip below the view;
+        // the facet fills the frame's edges, so FXAA runs against the frame's border.
+        for (page, view) in [
+            (Offscreen::new(400, 240), [40, 0, 320, 240]),
+            (
+                Offscreen::new(320, 240).with_viewport_rows(185),
+                [0, 0, 320, 185],
+            ),
+        ] {
+            let (Some(plain), Some(smoothed)) = (
+                shoot_page(
+                    turned_facet(6.0, index, 10.0),
+                    10.0,
+                    ModernEffects::default(),
+                    page,
+                ),
+                shoot_page(turned_facet(6.0, index, 10.0), 10.0, ANTIALIAS, page),
+            ) else {
+                return;
+            };
+            let [vx, vy, vw, vh] = view;
+            let width = plain.width() as usize;
+            let outside: Vec<usize> = (0..plain.height() as usize)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .filter(|&(x, y)| x < vx || x >= vx + vw || y < vy || y >= vy + vh)
+                .map(|(x, y)| y * width + x)
+                .collect();
+            assert!(!outside.is_empty());
+            let texel = |page: &RenderedPage, i: usize| {
+                page.rgba().get(i * 4..i * 4 + 4).map(<[u8]>::to_vec)
+            };
+            let clear = texel(&plain, outside[0]);
+            for &i in &outside {
+                assert_eq!(texel(&smoothed, i), clear, "pixel {i} outside the view");
+                assert_eq!(texel(&plain, i), clear, "pixel {i} outside the view");
+            }
+        }
+    });
+}
+
+#[test]
+fn antialiasing_does_nothing_in_the_diagnostic_look() {
+    common::gpu_test(|| {
+        let draw = |effects| {
+            let scene = FilmScene::with_single_model(
+                film_with_sky([0.0, 0.0, 10.0], Vec::new(), PaletteControls::default().sky),
+                turned_facet(2.0, FACET_INDEX, 10.0),
+            );
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(640, 480),
+                RenderOptions {
+                    look: Look::Diagnostic,
+                    effects,
+                    ..RenderOptions::default()
+                },
+            )?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        let (Some(plain), Some(smoothed)) = (draw(ModernEffects::default()), draw(ANTIALIAS))
+        else {
+            return;
+        };
+        assert!(plain.rgba() == smoothed.rgba(), "the page changed");
     });
 }
