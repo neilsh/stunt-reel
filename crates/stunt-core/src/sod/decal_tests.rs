@@ -832,13 +832,7 @@ fn indexed_decal_pass_matches_the_all_pairs_reference() {
         let stream: Vec<RawPolygon> = std::iter::repeat_with(|| synthetic_polygon(&mut rng))
             .take(60)
             .collect();
-        for (normal_tol, plane_tol) in [
-            (1e-4, 1e-4),
-            (1e-3, 2e-4),
-            (0.0, 0.0),
-            (1.0, 1e-4),
-            (1.5, 0.5),
-        ] {
+        for (normal_tol, plane_tol) in REFERENCE_TOLERANCES {
             let indexed = identify_coplanar_decals(&stream, normal_tol, plane_tol);
             let reference = reference_identify(&stream, normal_tol, plane_tol);
             let flags =
@@ -894,12 +888,14 @@ fn blocks_are_never_decals() {
 
 /// The tolerance pairs the index-against-reference tests run: the defaults, a loose and a zero
 /// pair, and a normal tolerance of 1 or more, which admits a zero normal against any facet.
-const REFERENCE_TOLERANCES: [(f32, f32); 5] = [
+/// A NaN normal tolerance passes every pair's normal test.
+const REFERENCE_TOLERANCES: [(f32, f32); 6] = [
     (1e-4, 1e-4),
     (1e-3, 2e-4),
     (0.0, 0.0),
     (1.0, 1e-4),
     (1.5, 0.5),
+    (f32::NAN, 1e-4),
 ];
 
 /// A quad on the plane `y`, wound like the floor quads of this file, with corner `(x0, z0)`
@@ -1081,6 +1077,10 @@ fn bounds_index_candidates_contain_every_overlapping_member() {
             members.push((min, max));
             let (qmin, qmax) = random_box(&mut rng);
             index.candidates(&qmin, &qmax, &mut out);
+            let mut sorted = out.clone();
+            sorted.sort_unstable();
+            sorted.dedup();
+            assert_eq!(sorted.len(), out.len(), "seed {seed}: a candidate twice");
             for (member, (min, max)) in members.iter().enumerate() {
                 if bounds_overlap(&qmin, &qmax, min, max, tol) {
                     assert!(
@@ -1091,4 +1091,57 @@ fn bounds_index_candidates_contain_every_overlapping_member() {
             }
         }
     }
+}
+
+/// Hundreds of facets on a few nearby planes, each plane's facets spread over a wide area or
+/// clustered in a small one, some slightly tilted, some pre-flagged as decals, so a plane cell
+/// passes the bounds-grid threshold with members in many grid cells, in several, and wide.
+#[test]
+fn plane_cells_past_the_grid_threshold_match_the_reference() {
+    for seed in 1..=12u64 {
+        let mut rng = Lcg(seed);
+        let mut stream = Vec::new();
+        for i in 0..500usize {
+            let scale = rng.pick(&[400.0f32, 40.0, 2.0]);
+            let x0 = rng.next_unit() * scale - scale / 2.0;
+            let z0 = rng.next_unit() * scale - scale / 2.0;
+            let s = rng.pick(&[0.0f32, 1e-5, 0.3, 1.5, 6.0, 150.0]);
+            let y = rng.pick(&[0.0f32, 0.00005, 0.0001, 0.00012, 0.0003, 2.0]);
+            let mut poly = if i % 13 == 12 {
+                line([x0, y, z0], [x0 + s, y, z0 + s / 2.0])
+            } else {
+                plane_quad(y, x0, z0, s, rng.next_unit() < 0.5)
+            };
+            if rng.next_unit() < 0.1 {
+                // Tilt the last corners by about the tolerance.
+                for v in poly.vertices.iter_mut().skip(2) {
+                    v[1] += rng.pick(&[1e-5f32, 1e-4, 1e-3]);
+                }
+            }
+            poly.is_decal = rng.next_unit() < 0.03;
+            stream.push(poly);
+        }
+        let decals = assert_matches_reference(&stream, &format!("grid seed {seed}"));
+        assert!(decals > 300, "the stream exercises decals ({decals})");
+    }
+}
+
+/// A line on an input already flagged as a decal is a decal, as in the all-pairs scan, which
+/// reads an earlier polygon's flag as output.
+#[test]
+fn a_line_on_a_pre_flagged_decal_is_a_decal() {
+    let mut stream = vec![plane_quad(0.0, 0.0, 0.0, 1.0, false)];
+    for i in 0..100u16 {
+        stream.push(plane_quad(0.0, 10.0 + f32::from(i) * 2.0, 0.0, 1.0, false));
+    }
+    if let Some(base) = stream.first_mut() {
+        base.is_decal = true;
+    }
+    stream.push(line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]));
+    let out = identify_coplanar_decals(&stream, 1e-4, 1e-4);
+    assert!(
+        out.last().is_some_and(|p| p.is_decal),
+        "the line on the flagged quad"
+    );
+    assert_matches_reference(&stream, "pre-flagged");
 }

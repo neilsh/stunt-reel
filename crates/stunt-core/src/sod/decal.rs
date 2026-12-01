@@ -128,31 +128,32 @@ fn coplanar(a: &Facet, b: &Facet, normal_tol: f32, plane_tol: f32) -> bool {
 ///
 /// A cell is wider than any difference two coplanar facets can have in a normal component
 /// (`sqrt(2 * normal_tol + 2 * NORMAL_SQ_WINDOW)`) or in offset (`plane_tol`), so a facet's
-/// partners lie in its own cell or one of the 80 adjacent to it.
+/// partners lie in its own cell or one of the 80 adjacent to it. Each cell keeps its members in
+/// a [`BoundsIndex`], so a cell holding many facets of one plane is searched by bounds.
 struct PlaneIndex {
     cell: f32,
+    plane_tol: f32,
     /// `normal_tol < 1`: a zero normal fails [`coplanar`]'s first test against any finite
     /// normal, so a zero facet is kept out of `loose` and a zero query reads only `loose`.
     zero_rejected: bool,
-    cells: HashMap<[i64; 4], Vec<usize>, FxBuild>,
+    /// A NaN `normal_tol`: [`coplanar`]'s first test passes every pair, so every query reads
+    /// `all`.
+    scan_all: bool,
+    cells: HashMap<[i64; 4], BoundsIndex, FxBuild>,
     loose: Vec<usize>,
     all: Vec<usize>,
 }
 
 impl PlaneIndex {
     fn new(normal_tol: f32, plane_tol: f32) -> Self {
-        // A NaN tolerance is the one input where the index and the all-pairs test disagree:
-        // the all-pairs test reads a NaN `normal_tol` as "any normal passes".
-        debug_assert!(
-            !normal_tol.is_nan() && !plane_tol.is_nan(),
-            "NaN decal tolerance"
-        );
         let reach = (2.0 * normal_tol.max(0.0) + 2.0 * NORMAL_SQ_WINDOW)
             .sqrt()
             .max(plane_tol.max(0.0));
         Self {
             cell: 2.0 * reach.max(1e-6),
+            plane_tol,
             zero_rejected: normal_tol < 1.0,
+            scan_all: normal_tol.is_nan(),
             cells: HashMap::default(),
             loose: Vec::new(),
             all: Vec::new(),
@@ -178,13 +179,21 @@ impl PlaneIndex {
             self.loose.push(at);
         } else {
             let key = self.key(f);
-            self.cells.entry(key).or_default().push(at);
+            let plane_tol = self.plane_tol;
+            self.cells
+                .entry(key)
+                .or_insert_with(|| BoundsIndex::new(plane_tol))
+                .insert(at, f.min, f.max);
         }
     }
 
     /// Fills `out` with each earlier facet that may be coplanar with `f`, once each.
     fn candidates(&self, f: &Facet, out: &mut Vec<usize>) {
         out.clear();
+        if self.scan_all {
+            out.extend_from_slice(&self.all);
+            return;
+        }
         if f.zero && self.zero_rejected {
             // A zero query fails the first test against any finite normal, so only a facet
             // with a non-finite normal (which is in `loose`) can pair with it.
@@ -208,7 +217,8 @@ impl PlaneIndex {
                             kd.saturating_add(dd),
                         ];
                         if let Some(bucket) = self.cells.get(&cell) {
-                            out.extend_from_slice(bucket);
+                            // [`coplanar`]'s last test is `bounds_overlap` of `f` on the member.
+                            bucket.extend_candidates(&f.min, &f.max, out);
                         }
                     }
                 }
@@ -250,7 +260,7 @@ const GRID_MIN: usize = 64;
 /// reads, and a query that covers more than this scans every member.
 const GRID_MAX_CELLS: i64 = 64;
 
-/// Decals keyed by bounds, so a line finds the decals whose bounds can meet its own without
+/// Boxes keyed by bounds, so a query finds the members whose bounds can meet its own without
 /// scanning them all. A plain list at first; past [`GRID_MIN`] members it gets a uniform grid
 /// whose cell width is the median widest extent of the members, at least `4 * tol`.
 pub(super) struct BoundsIndex {
@@ -260,12 +270,16 @@ pub(super) struct BoundsIndex {
     grid: Option<BoundsGrid>,
 }
 
-/// The grid of a [`BoundsIndex`]: the `at` of each member by cell.
+/// The grid of a [`BoundsIndex`]: by cell, the `at` of each member that covers it and the
+/// lowest cell of the member's cover, so a query reports a member from one cell only.
 struct BoundsGrid {
     cell: f32,
-    cells: HashMap<[i64; 3], Vec<usize>, FxBuild>,
+    cells: HashMap<[i64; 3], Vec<GridEntry>, FxBuild>,
     wide: Vec<usize>,
 }
+
+/// A member's `at` and the lowest cell of its cover.
+type GridEntry = (usize, [i64; 3]);
 
 /// The number of grid cells the box `lo..=hi` covers.
 fn cells_covered(lo: [i64; 3], hi: [i64; 3]) -> i64 {
@@ -285,6 +299,7 @@ impl BoundsGrid {
 
     /// Adds member `at`, with bounds `min..=max` widened by `tol`, to every cell it covers.
     fn insert(&mut self, at: usize, min: [f32; 3], max: [f32; 3], tol: f32) {
+        // The widened bounds `bounds_overlap` compares a query with, by the same expressions.
         let lo = min.map(|x| x - tol);
         let hi = max.map(|x| x + tol);
         if !lo.iter().chain(&hi).all(|x| x.is_finite()) {
@@ -299,7 +314,7 @@ impl BoundsGrid {
         for x in lo[0]..=hi[0] {
             for y in lo[1]..=hi[1] {
                 for z in lo[2]..=hi[2] {
-                    self.cells.entry([x, y, z]).or_default().push(at);
+                    self.cells.entry([x, y, z]).or_default().push((at, lo));
                 }
             }
         }
@@ -323,7 +338,7 @@ impl BoundsIndex {
             Some(grid) => grid.insert(at, min, max, tol),
             // A tolerance that is not finite and non-negative keeps the plain list, which is
             // always exact: the cover below relies on `min - tol` not passing `max + tol`.
-            None if self.members.len() == GRID_MIN && tol >= 0.0 && tol.is_finite() => {
+            None if self.members.len() > GRID_MIN && tol >= 0.0 && tol.is_finite() => {
                 self.grid = Some(self.build_grid());
             }
             None => {}
@@ -361,9 +376,15 @@ impl BoundsIndex {
     }
 
     /// Fills `out` with the `at` of each member whose bounds may meet `min..=max`, each once.
-    /// Every member that meets the box is among them; a member that does not may be too.
+    /// Every member that meets the box within `tol` (`bounds_overlap` of the box on the member)
+    /// is among them; a member that does not may be too.
     pub(super) fn candidates(&self, min: &[f32; 3], max: &[f32; 3], out: &mut Vec<usize>) {
         out.clear();
+        self.extend_candidates(min, max, out);
+    }
+
+    /// [`Self::candidates`], appended to `out`.
+    fn extend_candidates(&self, min: &[f32; 3], max: &[f32; 3], out: &mut Vec<usize>) {
         let Some(grid) = &self.grid else {
             out.extend(self.members.iter().map(|m| m.0));
             return;
@@ -380,15 +401,23 @@ impl BoundsIndex {
         for x in lo[0]..=hi[0] {
             for y in lo[1]..=hi[1] {
                 for z in lo[2]..=hi[2] {
-                    if let Some(bucket) = grid.cells.get(&[x, y, z]) {
-                        out.extend_from_slice(bucket);
-                    }
+                    let Some(bucket) = grid.cells.get(&[x, y, z]) else {
+                        continue;
+                    };
+                    // The member's cover and the query's meet in a box whose lowest cell is
+                    // the larger of their lowest cells; report the member from that cell.
+                    out.extend(bucket.iter().filter_map(|&(at, first)| {
+                        let corner = [
+                            first[0].max(lo[0]),
+                            first[1].max(lo[1]),
+                            first[2].max(lo[2]),
+                        ];
+                        (corner == [x, y, z]).then_some(at)
+                    }));
                 }
             }
         }
         out.extend_from_slice(&grid.wide);
-        out.sort_unstable();
-        out.dedup();
     }
 }
 
@@ -476,16 +505,18 @@ pub(crate) fn identify_coplanar_decals(
             })
         };
         let at = out.len();
-        index.insert(at, &facet);
-        if is_decal && is_line_facet(&facet) {
-            decal_boxes.insert(at, facet.min, facet.max);
-        }
-        facets.push(facet);
-        out.push(if is_decal {
+        let polygon = if is_decal {
             mark_decal(curr)
         } else {
             curr.clone()
-        });
+        };
+        index.insert(at, &facet);
+        // A line reads an earlier polygon's `is_decal` as output, which an input may already set.
+        if polygon.is_decal && is_line_facet(&facet) {
+            decal_boxes.insert(at, facet.min, facet.max);
+        }
+        facets.push(facet);
+        out.push(polygon);
     }
     out
 }
