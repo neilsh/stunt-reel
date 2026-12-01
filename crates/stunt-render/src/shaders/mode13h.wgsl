@@ -509,12 +509,31 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
 
 // How far outside the view an outline line is clipped, as a multiple of `w`: 1.1 puts the
 // planes a twentieth of the view's width or height past each side (a tenth of its
-// half-extent) at any page size, 16 columns of a 320-column view and 9 rows of a 185-row one,
-// beyond any pixel a one-pixel line draws on screen. Lavapipe does not clip a
-// line against the view's sides (Mesa's `bypass_clip_points_lines`), so a line cut beside
-// the eye by the near plane reached its rasteriser tens of thousands of pixels off the page
-// and was drawn as a wedge; it does clip against these user planes (research/parity/lavapipe-line-clip.md).
+// half-extent) at any page size, beyond any pixel a line `edge_brush` stamps draws on screen.
+// Lavapipe does not clip a line against the view's sides (Mesa's `bypass_clip_points_lines`),
+// so a line cut beside the eye by the near plane reached its rasteriser tens of thousands of
+// pixels off the page and was drawn as a wedge; it does clip against these user planes
+// (research/parity/lavapipe-line-clip.md).
 const EDGE_CLIP_BAND: f32 = 1.1;
+
+// `clip` shifted for brush stamp `instance` of an outline line list, so the world's outlines
+// are one Mode 13h pixel wide on any page, as `widen_line` makes a shape's. With
+// `s = max(floor(view width / 320 + 0.5), 1)` page pixels to a column, stamp k < s shifts it
+// `d(k)` page pixels across and stamp k >= s `d(k - s)` down, `d(j) = j - (s - 1) / 2`; the
+// draw issues `2s` stamps (stunt-render camera.rs `edge_brush_instances`), or one, unshifted,
+// when s is 1.
+fn edge_brush(clip: vec4<f32>, instance: u32) -> vec4<f32> {
+    let s = max(floor(modern.view.z / 320.0 + 0.5), 1.0);
+    if (s <= 1.0) {
+        return clip;
+    }
+    let k = f32(instance);
+    var offset_px = vec2<f32>(0.0, k - s - 0.5 * (s - 1.0));
+    if (k < s) {
+        offset_px = vec2<f32>(k - 0.5 * (s - 1.0), 0.0);
+    }
+    return vec4<f32>(clip.xy + offset_px * 2.0 / modern.view.zw * clip.w, clip.zw);
+}
 
 // `VertexOutput` with the clip distances `vs_edge` adds: a fragment input cannot hold them, so
 // the varyings are repeated here and must match `VertexOutput`'s.
@@ -533,10 +552,10 @@ struct EdgeVertexOutput {
 
 // `vs_main` for the outline line lists, clipped to `EDGE_CLIP_BAND` times the view on each side.
 @vertex
-fn vs_edge(in: VertexInput) -> EdgeVertexOutput {
+fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVertexOutput {
     let v = vertex_output(in);
     var out: EdgeVertexOutput;
-    out.clip_position = v.clip_position;
+    out.clip_position = edge_brush(v.clip_position, instance);
     out.palette_index = v.palette_index;
     out.light_level = v.light_level;
     out.layer = v.layer;
@@ -545,7 +564,7 @@ fn vs_edge(in: VertexInput) -> EdgeVertexOutput {
     out.w = v.w;
     out.shape = v.shape;
     out.disc = v.disc;
-    let c = v.clip_position;
+    let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
     return out;
@@ -953,10 +972,10 @@ fn vs_modern(in: VertexInput) -> ModernVertexOutput {
 
 // `vs_modern` for the outline line lists, clipped as `vs_edge` clips them.
 @vertex
-fn vs_modern_edge(in: VertexInput) -> ModernEdgeVertexOutput {
+fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> ModernEdgeVertexOutput {
     let v = modern_vertex(in);
     var out: ModernEdgeVertexOutput;
-    out.clip_position = v.clip_position;
+    out.clip_position = edge_brush(v.clip_position, instance);
     out.palette_index = v.palette_index;
     out.light_level = v.light_level;
     out.layer = v.layer;
@@ -967,7 +986,7 @@ fn vs_modern_edge(in: VertexInput) -> ModernEdgeVertexOutput {
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
     out.disc = v.disc;
-    let c = v.clip_position;
+    let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
     return out;
@@ -1324,10 +1343,10 @@ fn vs_diagnostic(in: VertexInput) -> DiagnosticVertexOutput {
 
 // `vs_diagnostic` for the outline line lists, clipped as `vs_edge` clips them.
 @vertex
-fn vs_diagnostic_edge(in: VertexInput) -> DiagnosticEdgeVertexOutput {
+fn vs_diagnostic_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> DiagnosticEdgeVertexOutput {
     let v = diagnostic_vertex(in);
     var out: DiagnosticEdgeVertexOutput;
-    out.clip_position = v.clip_position;
+    out.clip_position = edge_brush(v.clip_position, instance);
     out.palette_index = v.palette_index;
     out.light_level = v.light_level;
     out.layer = v.layer;
@@ -1342,7 +1361,7 @@ fn vs_diagnostic_edge(in: VertexInput) -> DiagnosticEdgeVertexOutput {
     out.scenery_class = v.scenery_class;
     out.shadow = v.shadow;
     out.edge = 1u;
-    let c = v.clip_position;
+    let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
     return out;

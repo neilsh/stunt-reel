@@ -104,7 +104,6 @@ Some parts do not gain detail at 2× and 4×:
 
 - The Mode 13h sun disc and sky band edges are drawn on the 320x200 raster, as the original's are; the modern sky is smooth at any size.
 - The diagnostic labels are the game font on a 320x200 image stretched over the view, so they read the same at any size.
-- Outlines are one pixel wide, so they look thinner relative to the picture; thicker outlines are [#1384](https://github.com/neilsh/stunt-reel/issues/1384).
 
 ## Sample it at an interval
 

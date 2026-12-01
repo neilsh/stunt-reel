@@ -63,7 +63,11 @@ fn camera_at(distance: f32) -> CameraTransform {
 
 /// [`covered`] for a whole scene.
 fn covered_by(scene: &FilmScene) -> Option<Vec<(usize, usize)>> {
-    let target = Offscreen::new(320, 200).with_viewport_rows(185);
+    covered_on(scene, Offscreen::new(320, 200).with_viewport_rows(185))
+}
+
+/// [`covered_by`] on `target`'s page.
+fn covered_on(scene: &FilmScene, target: Offscreen) -> Option<Vec<(usize, usize)>> {
     let mut test = common::gpu_or_skip_offscreen(scene, target, RenderOptions::default())?;
     let page = test.draw(&scene.frame(0.0));
     let width = page.width() as usize;
@@ -131,6 +135,62 @@ fn a_steep_line_covers_one_pixel_per_row_near_and_far() {
                 rows.iter().all(|&n| n == 1),
                 "{distance} m: one pixel in every row the line crosses, got {rows:?}"
             );
+        }
+    });
+}
+
+/// A world prop whose one triangle is the segment `from`..`to` with its third corner at `to`,
+/// so it fills no pixel and only its line-list outline draws, the segment both ways.
+fn world_segment(from: [f32; 3], to: [f32; 3]) -> stunt_core::world::World {
+    let at = |p: [f32; 3]| vertex(p, [0.0, 0.0, 1.0], LINE_INDEX, SCENERY_PROP);
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    ir.vertices = vec![at(from), at(to), at(to)];
+    push_mesh(&mut ir, "WORLD_PROP", 3, &[0, 1, 2], false);
+    world_of(ir)
+}
+
+/// The pixels across a line's minor axis in each column (shallow) or row (steep) it crosses,
+/// leaving out the two ends, which a brush stamp may shift by up to half its width.
+fn widths(pixels: &[(usize, usize)], steep: bool) -> Vec<usize> {
+    let mut counts = per_line(pixels, |&(x, y)| if steep { y } else { x });
+    assert!(counts.len() >= 10, "the line is long enough: {pixels:?}");
+    counts.pop();
+    counts.remove(0);
+    counts
+}
+
+/// A world prop's line-list outline is one Mode 13h pixel wide across its minor axis on any
+/// page, as a shape's line quad is (#1384): at least 1 page pixel in each column (shallow) or
+/// row (steep) at 320x240 and 2 at 640x480, and one more at most where the line steps.
+#[test]
+fn world_and_shape_outlines_are_one_column_wide_at_1x_and_2x() {
+    common::gpu_test(|| {
+        let distance = 200.0;
+        for (steep, from, to) in [
+            (false, [-20i16, -2, 0], [20i16, 2, 0]),
+            (true, [-1, -20, 0], [1, 20, 0]),
+        ] {
+            let world = FilmScene::new(
+                common::still_timeline(camera_at(distance)),
+                HashMap::new(),
+                Some(world_segment(from.map(f32::from), to.map(f32::from))),
+            );
+            let shape = FilmScene::with_single_model(
+                common::still_timeline(camera_at(distance)),
+                line_shape(from, to),
+            );
+            for (width, height, want) in [(320, 240, 1), (640, 480, 2)] {
+                for (label, scene) in [("world", &world), ("shape", &shape)] {
+                    let Some(pixels) = covered_on(scene, Offscreen::new(width, height)) else {
+                        return;
+                    };
+                    let got = widths(&pixels, steep);
+                    assert!(
+                        got.iter().min() == Some(&want) && got.iter().all(|&n| n <= want + 1),
+                        "{label}, steep {steep}, {width}x{height}: {want} pixels across, got {got:?}"
+                    );
+                }
+            }
         }
     });
 }
