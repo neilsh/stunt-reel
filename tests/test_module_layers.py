@@ -10,6 +10,7 @@ the gate runs on both platforms (ADR 0050).
 
 from __future__ import annotations
 
+import ast
 import shutil
 import subprocess
 import sys
@@ -140,3 +141,74 @@ def test_tach_fails_a_planted_violation(
         assert message in output
     finally:
         target.write_bytes(original)
+
+
+#: The scripts that stay importable from one another: bare-interpreter libraries (ADR 0061, D2).
+BARE_LIBRARIES = frozenset({"python_pin", "labels", "gh_api"})
+
+
+def _imported_names(tree: ast.Module) -> set[str]:
+    """Every module a file imports, anywhere in it: top level, function-local or TYPE_CHECKING."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+def _script_import_violations(scripts: Path) -> list[str]:
+    """Each script import of another script in *scripts* that is not a bare-interpreter library."""
+    stems = {path.stem for path in scripts.glob("*.py")}
+    found: list[str] = []
+    for path in sorted(scripts.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for name in sorted(_imported_names(tree) & stems - BARE_LIBRARIES - {path.stem}):
+            found.append(f"{path.name} imports the script {name}")
+    return found
+
+
+def _has_entry_point(path: Path) -> bool:
+    """Whether a module defines a top-level ``main()`` or has a ``__main__`` guard."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "main":
+            return True
+        if (
+            isinstance(node, ast.If)
+            and isinstance(node.test, ast.Compare)
+            and ast.unparse(node.test) == "__name__ == '__main__'"
+        ):
+            return True
+    return False
+
+
+def test_no_script_imports_another_script() -> None:
+    assert _script_import_violations(ROOT / "python" / "scripts") == []
+
+
+def test_the_script_import_check_catches_a_planted_import(tmp_path: Path) -> None:
+    (tmp_path / "gate.py").write_text("def main():\n    return 0\n", encoding="utf-8")
+    (tmp_path / "python_pin.py").write_text("def main():\n    return 0\n", encoding="utf-8")
+    (tmp_path / "tool.py").write_text(
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n    import gate\n"
+        "def run():\n    import python_pin\n    from gate import main\n",
+        encoding="utf-8",
+    )
+    assert _script_import_violations(tmp_path) == [
+        "tool.py imports the script gate",
+    ]
+
+
+def test_scripts_are_clis_with_no_subpackage() -> None:
+    scripts = ROOT / "python" / "scripts"
+    packages = [path.name for path in scripts.iterdir() if path.is_dir() and any(path.glob("*.py"))]
+    assert packages == [], "python/scripts holds a subpackage; its code belongs in stunt_reel"
+    library = [
+        path.name
+        for path in sorted(scripts.glob("*.py"))
+        if path.stem not in BARE_LIBRARIES and not _has_entry_point(path)
+    ]
+    assert library == [], "a script with no main() or __main__ guard is a library; move it"

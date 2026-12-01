@@ -23,10 +23,10 @@ _RUNNERS = frozenset(("gh", "_gh"))
 LOCAL_ONLY = {
     # GitHub's REST API neither lists a pull request's review threads nor resolves one; a cloud
     # session reads and resolves them through the proxy's `ccr` routes instead.
-    "scripts/pr_threads.py",
+    "stunt_reel/pr_threads.py",
     # Runs in cloud sessions too: only `graphql_pull`, which a cloud session skips for `rest_pull`,
     # runs `gh pr view` (tests/test_merge_bar.py pins that).
-    "scripts/merge_bar.py",
+    "stunt_reel/merge_bar.py",
     # Only `reap`, run from the owner's primary checkout, lists merged PRs with `gh pr list`.
     "stunt_reel/worktree_reap.py",
 }

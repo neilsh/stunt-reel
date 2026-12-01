@@ -14,7 +14,9 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import pr_threads  # noqa: E402
+import pr_threads as cli  # noqa: E402
+
+from stunt_reel import pr_threads  # noqa: E402
 
 # The shape of a CodeRabbit finding: markup, a bold severity line, a bold title, then details.
 _BOT_BODY = """<!-- coderabbit-ai-generated:v1 -->
@@ -479,7 +481,7 @@ def test_reply_posts_the_body_to_the_comments_replies_endpoint(
     """``--reply`` posts once, to the replies endpoint of the named comment."""
     gh = _FakeGh(_threads())
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--reply", "111", "--body", "Fixed in abc123."]) == 0
+    assert cli.main(["7", "--reply", "111", "--body", "Fixed in abc123."]) == 0
     assert gh.calls[1:] == [
         (
             "api",
@@ -499,7 +501,7 @@ def test_reply_reads_its_body_from_a_file(monkeypatch: pytest.MonkeyPatch, tmp_p
     body.write_text("Line one.\n\nLine two.\n", encoding="utf-8")
     gh = _FakeGh(_threads())
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--reply", "111", "--body-file", str(body)]) == 0
+    assert cli.main(["7", "--reply", "111", "--body-file", str(body)]) == 0
     assert gh.calls[1][-1] == "body=Line one.\n\nLine two.\n"
 
 
@@ -509,7 +511,7 @@ def test_a_missing_body_file_fails_before_posting(
     """An unreadable ``--body-file`` exits 2 without posting anything."""
     gh = _FakeGh(_threads())
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--reply", "111", "--body-file", str(tmp_path / "no")]) == 2
+    assert cli.main(["7", "--reply", "111", "--body-file", str(tmp_path / "no")]) == 2
     assert len(gh.calls) == 1
 
 
@@ -517,7 +519,7 @@ def test_resolve_maps_the_comment_id_to_its_thread(monkeypatch: pytest.MonkeyPat
     """``--resolve`` sends the mutation for the thread the comment heads."""
     gh = _FakeGh(_threads())
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--resolve", "111"]) == 0
+    assert cli.main(["7", "--resolve", "111"]) == 0
     assert _is_mutation(gh.calls[-1])
     assert "thread=PRRT_open" in gh.calls[-1]
 
@@ -526,7 +528,7 @@ def test_reply_comes_before_resolve_when_both_are_given(monkeypatch: pytest.Monk
     """With both actions, the reply is posted before the thread is resolved."""
     gh = _FakeGh(_threads())
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--reply", "111", "--body", "Done.", "--resolve", "111"]) == 0
+    assert cli.main(["7", "--reply", "111", "--body", "Done.", "--resolve", "111"]) == 0
     assert gh.calls[1][:3] == ("api", "-X", "POST")
     assert _is_mutation(gh.calls[-1])
     assert "thread=PRRT_open" in gh.calls[-1]
@@ -538,7 +540,7 @@ def test_an_already_resolved_thread_is_left_alone(
     """A thread that is already resolved gets no mutation, and the output says so."""
     gh = _FakeGh(_threads())
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--resolve", "222"]) == 0
+    assert cli.main(["7", "--resolve", "222"]) == 0
     assert not any(_is_mutation(call) for call in gh.calls)
     assert "already resolved" in capsys.readouterr().out
 
@@ -548,7 +550,7 @@ def test_resolving_a_comment_that_starts_no_thread_fails(
 ) -> None:
     """A comment id that heads no thread exits 2 and names the id."""
     monkeypatch.setattr(pr_threads, "_gh", _FakeGh(_threads()))
-    assert pr_threads.main(["7", "--resolve", "333"]) == 2
+    assert cli.main(["7", "--resolve", "333"]) == 2
     assert "starts with comment 333" in capsys.readouterr().err
 
 
@@ -562,14 +564,14 @@ def test_a_comment_id_past_32_bits_round_trips_from_listing_to_resolve(
     assert "| id 4488219292," in pr_threads.thread_line(threads[0])
     gh = _FakeGh(threads)
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--resolve", "4488219292"]) == 0
+    assert cli.main(["7", "--resolve", "4488219292"]) == 0
     assert "thread=PRRT_open" in gh.calls[-1]
 
 
 def test_a_mutation_that_leaves_the_thread_open_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     """A mutation whose answer shows the thread still open exits 2."""
     monkeypatch.setattr(pr_threads, "_gh", _FakeGh(_threads(), resolves=False))
-    assert pr_threads.main(["7", "--resolve", "111"]) == 2
+    assert cli.main(["7", "--resolve", "111"]) == 2
 
 
 @pytest.mark.parametrize(
@@ -581,7 +583,7 @@ def test_reply_and_its_body_go_together(argv: list[str], monkeypatch: pytest.Mon
     gh = _FakeGh(_threads())
     monkeypatch.setattr(pr_threads, "_gh", gh)
     with pytest.raises(SystemExit):
-        pr_threads.main(argv)
+        cli.main(argv)
     assert gh.calls == []
 
 
@@ -656,7 +658,7 @@ def test_a_refused_graphql_lists_threads_through_rest(
 ) -> None:
     """Behind the cloud proxy the listing comes from the ccr route and the comments list."""
     monkeypatch.setattr(pr_threads, "_gh", _RestGh())
-    assert pr_threads.main(["7"]) == 0
+    assert cli.main(["7"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out == [
         "1 open review threads on o/r#7",
@@ -671,16 +673,16 @@ def test_a_refused_graphql_resolves_through_the_ccr_route(monkeypatch: pytest.Mo
     """``--resolve`` posts to the proxy's resolve route and checks the thread then reads resolved."""
     gh = _RestGh()
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert pr_threads.main(["7", "--resolve", "111"]) == 0
+    assert cli.main(["7", "--resolve", "111"]) == 0
     assert ("api", "-X", "POST", "repos/o/r/pulls/7/ccr/comments/111/resolve") in gh.calls
-    assert pr_threads.main(["7", "--resolve", "222"]) == 0
+    assert cli.main(["7", "--resolve", "222"]) == 0
     assert gh.calls.count(("api", "-X", "POST", "repos/o/r/pulls/7/ccr/comments/222/resolve")) == 0
 
 
 def test_a_rest_resolve_that_leaves_the_thread_open_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     """A resolve POST after which the thread still reads unresolved exits 2."""
     monkeypatch.setattr(pr_threads, "_gh", _RestGh(resolves=False))
-    assert pr_threads.main(["7", "--resolve", "111"]) == 2
+    assert cli.main(["7", "--resolve", "111"]) == 2
 
 
 def test_a_missing_pull_through_rest_is_reported(
@@ -688,7 +690,7 @@ def test_a_missing_pull_through_rest_is_reported(
 ) -> None:
     """A 404 on the pull request reads as no such pull request, not a gh failure."""
     monkeypatch.setattr(pr_threads, "_gh", _RestGh())
-    assert pr_threads.main(["8"]) == 2
+    assert cli.main(["8"]) == 2
     assert "has no pull request 8" in capsys.readouterr().err
 
 

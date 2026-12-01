@@ -42,9 +42,9 @@ from pathlib import Path
 from typing import Any
 
 import labels
-import merge_bar
 from gh_api import GhError, gh_json
 
+from stunt_reel import merge_bar
 from stunt_reel.class_agreement import AGREEMENT_FILE, due, read_agreement, renderer_commits_since
 from stunt_reel.dataroot import REPO_ROOT
 
@@ -117,9 +117,9 @@ def checks_state(runs: list[dict[str, Any]]) -> str:
 
     Only the newest run of each check name counts, as in ``gh pr checks``: a concurrency group
     cancels the run a newer one supersedes, so a cancelled run beside its passing rerun is not a
-    failure (:func:`merge_bar._newest_runs`).
+    failure (:func:`merge_bar.newest_runs`).
     """
-    newest = merge_bar._newest_runs(
+    newest = merge_bar.newest_runs(
         [
             (
                 str(run.get("name") or "?"),
