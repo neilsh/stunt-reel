@@ -172,6 +172,7 @@ _Source: [the register projectors truncate toward the centre](../../work/2026-11
 
 The renderer draws each vertex so: `playone_vertex` in `mode13h.wgsl` puts it at that pixel's centre and slides it along the pixel's ray to a plane through the vertex, the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (`SodVertex::decal_tie`).
 Terrain in the world's base slice instead takes each fragment's depth from its patch's own plane, no farther than the ground plane's along the pixel's ray ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
+The world's ground list is cut at the eye plane on its true segments before it is snapped, as this section's polygon clipper works in view coordinates before it projects; the ground-leaf clipper `0xBF82` was not read ([ADR 0063](../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
 Where its pixels then differ from `PLAYONE`'s, the slide planes' scores and limits, and the forms ruled out are in [`truncated-vertices.md`](../parity/truncated-vertices.md).
 
 ## Ruled out
