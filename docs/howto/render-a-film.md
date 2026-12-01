@@ -49,8 +49,8 @@ The sky, actors and the planes are unchanged, and with it off the page is byte-i
 It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade, vignette and grain (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
-It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge between two colours of similar brightness (a luma contrast under about a sixth) is left as it is.
-`--no-antialias` turns it off and takes the code path the modern look took before the pass existed (on `CTRY.FLM` tick 700 its pages equal the parent commit's byte for byte); the other looks refuse it.
+It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+`--no-antialias` turns it off: no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## See what each pixel is
 
@@ -104,7 +104,7 @@ A 16:10 page, such as 320x200 or 640x400, is the Mode 13h raster that a 4:3 disp
 The credits and labels stay inside the frame.
 `--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
-The modern look's polygon edges are smoothed at every size by its antialiasing pass; the Mode 13h and diagnostic looks stay hard-edged.
+The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`; the Mode 13h and diagnostic looks stay hard-edged.
 
 Some parts do not gain detail at 2× and 4×:
 

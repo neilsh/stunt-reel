@@ -1617,9 +1617,10 @@ fn antialiasing_smooths_a_facets_edges_and_nothing_else() {
                 blended += 1;
             }
         }
-        // The facet's edges run about 1,000 pixels at this size; a stair at 10 degrees has a step
-        // every 6 pixels, and FXAA blends a run along each.
-        assert!(blended >= 200, "only {blended} pixels were smoothed");
+        // FXAA blends a run along each step of the 10-degree stairs, across the edge: 1,668
+        // pixels on lavapipe. Searching along the wrong axis (`horz_span` inverted) blends only
+        // the step corners, 288, so the bound catches a wrong edge direction.
+        assert!(blended >= 1000, "only {blended} pixels were smoothed");
 
         // Only the colour: the planes are the unsmoothed page's.
         assert_eq!(plain.indices(), smoothed.indices());

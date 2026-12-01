@@ -5,7 +5,8 @@
 //! Lottes' FXAA 3.11 "quality" algorithm (NVIDIA, 2011) at preset 12 and its published defaults:
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
 //! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
-//! FXAA expects; alpha passes through.
+//! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
+//! luma and the blend run in linear space there); alpha passes through.
 
 struct PostUniform {
     // 1 / width, 1 / height, width, height of the scene texture, in pixels.
