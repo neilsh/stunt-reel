@@ -1,0 +1,12 @@
+running 1 test
+RANK 0,24688,25427,1.660,204.795,50.922,268.206,95.3
+RANK 1,23074,455,0.126,0.679,0.204,2.666,33.1
+RANK 2,22126,277,0.077,0.421,0.113,1.086,49.2
+RANK 3,21448,341,0.087,0.506,0.154,1.556,42.4
+RANK 4,19358,247,0.064,0.367,0.101,0.920,50.8
+RANK 5,18794,384,0.104,0.578,0.164,2.329,31.9
+RANK 6,18534,241,0.060,0.363,0.113,0.917,52.0
+RANK 7,17308,4017,0.333,18.457,5.258,24.739,95.9
+IDENTITY checked=3432 mismatches=0 decals=89230 unique_shapes=3432
+test sod::decal_tests::corpus_probe_identity_and_timing ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 289 filtered out; finished in 8.95s
