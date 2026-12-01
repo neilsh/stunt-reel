@@ -1,0 +1,20 @@
+# Journal: the light and shade words PLAYONE gives BOMB's hero aircraft (#1518)
+
+## 2026-12-01: PLAYONE hands face 13 the levels we do
+
+- **Question**: BOMB's hero aircraft (shape `0x7F0E`) face ordinal 13 fits two to four ramp steps darker at two corners in the capture than in our render at 1585 and 1904, but agrees at 2850 ([#1498](../1498_vertex-level-offsets/journal.md#2026-12-01-the-remaining-outliers-sit-on-small-poorly-fitted-faces)).
+  The shape has one `SHADES` list of 33 normals, so is the light `0x1CFB` hands on, and so the shade words, what differs?
+- **Method**: plan [`bomb-actor-shades.toml`](../../../tools/dosbox-x/plans/bomb-actor-shades.toml) on `BOMB.FLM`, Patch #3 (the reference's build, `references.toml`), DOSBox-X 2026.10.01, at `75f4cb85`, three windows armed at film ticks 1540, 1864 and 2810 (README).
+  Breaks: `0x1D20` and `0x1D49` (the slot angles and `R · L`), `0x1D8D` (the object segment), the two exits of the `SHADES` loop (`0x94BE`/`0x94D4`, Patch #3 `0x87B5`/`0x87CB`, given as `patched_at` since the handler's function pairs at 0.96) reading `work:0x8072` and the 33 words at `work:0x7468`, and `GVPOLY`'s Gouraud route at entry (`0x99A6`, Patch #3 `0x8BB1`: `ES:SI` on count and registers) and before the filler (`0x9A03`, Patch #3 `0x8C0E`: the per-corner 8.8 levels at `work:0x4250`, `G` at `0x812E`, the register table at `0x4450`).
+  The work segment, `0x1CE3` (`DS` at a `SHADES` entry), gives the `lin:` addresses.
+  Ours: `vm.rs`'s light and shade words for `0x7F0E` at ticks 1585, 1904 and 2850 through a temporary print (README).
+  [`trace.py`](trace.py) pairs them: [`raw/trace-1585.txt`](raw/trace-1585.txt), [`raw/trace-1904.txt`](raw/trace-1904.txt), [`raw/trace-2850.txt`](raw/trace-2850.txt), and ours [`raw/ours-shades-1585.txt`](raw/ours-shades-1585.txt), [`-1904`](raw/ours-shades-1904.txt), [`-2850`](raw/ours-shades-2850.txt).
+- **Result**: the hero is object segment `0x6460`, its list at `ES:0x3D4` (offset 0, 33 normals), one list per frame.
+  The light handed on, equal to `work:0x8072` at the list, is `(98, 32764, -22)` at film ticks 1588 to 1606, `(98, 32764, -22)` at 1911 (the one hero frame traced in that window; its later hits are another object, `0x662C`) and `(98, 32764, -20)` at 2852 to 2884; ours is `(98, 32766, -21)` at 1585 and 1904 and `(99, 32766, -19)` at 2850.
+  The 33 shade words differ from ours by at most 1 at 1585 and 1904 and at most 2 at 2850, in shade units of which 512 are one `GVPOLY` ramp step; the slots whose dot clamps read 16382 against our 16383.
+  Face 13 is the `GVPOLY` at stream offset `0x05FA` (base 32, slots 18 to 21).
+  PLAYONE hands its filler the corners `32 + 9/256`, `54 + 26/256`, `53 + 218/256`, `32` at every frame from 1588 to 1610 and at 1911, and `32 + 10/256`, `54 + 27/256`, `53 + 218/256`, `32` at 2852 to 2885, with `G = 0`; ours, from the same slots (`19`, `11318`, `11190`, `-7232`), are `32 + 9/256`, `54 + 27/256`, `53 + 219/256`, `32` at 1585 and 1904, and (`21`, `11319`, `11190`, `-7232`) `32 + 10/256`, `54 + 27/256`, `53 + 219/256`, `32` at 2850.
+  The corners sit at screen `(150, 69)`, `(151, 62)`, `(159, 61)`, `(160, 68)` at 1588, `(154, 69)`, `(156, 61)`, `(163, 61)`, `(165, 69)` at 1911 and `(154, 66)`, `(156, 58)`, `(164, 58)`, `(166, 66)` at 2852: the two bright corners (54 and 53) are the top edge, one row out of level at 1588 to 1610 and level at 1911 and 2852, so that offset does not explain 1904.
+- **Verdict**: rejected, as the cause of face 13's darker corners: the corner levels `PLAYONE` gives the filler are ours to within 1/256 of a step at the ticks that differ and at the one that agrees, from a light 1 to 2 units off ours per component and shade words within 2 of ours, so the two to four steps come from which pixels the face's fill covers or how it steps from those corners, not from its inputs; nothing of ours to fix.
+  `[Bounded Observation]`: one film, one face, Patch #3.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1, Ruled out and open question 1.
