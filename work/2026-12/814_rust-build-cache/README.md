@@ -2,7 +2,7 @@
 title: "Cloud and Jules sessions share no Rust build cache across checkout paths"
 started: 2026-12-01
 issue: 814
-outcome: "Landed (#1457): kache 2.2.0 is a cloud-only Rust build cache under amended ADR 0017; a store warmed by the cloud setup served 241 of 248 units (97.2%) for trees one and three days behind, and the setup now exports the wrapper through /etc/profile.d for project threads (unverified in a new thread)."
+outcome: "Landed (#1457): kache 2.2.0 is a cloud-only Rust build cache under amended ADR 0017; a store warmed by the cloud setup would serve 241 of 248 units (97.2%, derived from new-CARGO_HOME runs) for trees one and three days behind, and the setup now exports the wrapper through /etc/profile.d for project threads (unverified in a new thread)."
 ---
 
 # Cloud and Jules sessions share no Rust build cache across checkout paths
