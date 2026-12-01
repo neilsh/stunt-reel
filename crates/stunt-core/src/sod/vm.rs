@@ -208,17 +208,24 @@ fn neg_shade(s: i32) -> i32 {
     -s
 }
 
-/// The ramp step of a shade word: `(s >> 1 >> 8)`, minus 2 when `base == 0x10`.
+/// The ramp step of a `SHADE*` colour: `(s >> 1 >> 8)`, minus 2 when `base == 0x10`
+/// (`0xA52F..0xA53F`).
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "a shade word within +-0x3FFF shifted right 9 is tiny, so subtracting 2 cannot overflow"
 )]
 fn shade_level(s: i32, base: i32) -> i32 {
-    ((s >> 1) >> 8) - if base == 0x10 { 2 } else { 0 }
+    gouraud_level(s) - if base == 0x10 { 2 } else { 0 }
+}
+
+/// The ramp step of a Gouraud vertex: `(s >> 1 >> 8)` plus `G`, which is 0, with no
+/// adjustment for any base (`0x99E5..0x99F3`, `0x9AB4..0x9AC3`).
+fn gouraud_level(s: i32) -> i32 {
+    (s >> 1) >> 8
 }
 
 /// A Gouraud vertex's 8.8 shade, `(index << 8) | fraction`, for shade word `s` (already
-/// halved for `GVPOLY16`) at ramp step `level` ([`shade_level`]): the index is
+/// halved for `GVPOLY16`) at ramp step `level` ([`gouraud_level`]): the index is
 /// [`shade_colour`] clamped to the palette, and the fraction is the low byte of `s >> 1`,
 /// zero when the level clamps at 0 (`xor ax, ax` at `0x99F1`).
 fn shade_value(s: i32, base: i32, level: i32) -> u16 {
@@ -1341,7 +1348,7 @@ impl<'a> Vm<'a> {
                 if sixteen { s >> 1 } else { s }
             })
             .collect();
-        let levels: Vec<i32> = words.iter().map(|&s| shade_level(s, base)).collect();
+        let levels: Vec<i32> = words.iter().map(|&s| gouraud_level(s)).collect();
         let level_sum: i32 = levels.iter().sum();
         let level = level_sum
             .checked_div(i32::try_from(vertex_shades.len()).unwrap_or(1))
