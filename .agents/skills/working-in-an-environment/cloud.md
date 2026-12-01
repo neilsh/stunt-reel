@@ -25,9 +25,9 @@ The proxy answers GraphQL with 403, so `gh pr`, `gh issue`, `gh repo view` and `
 | Comment | `-X POST issues/<n>/comments -F body=@build/scratch/<name>.md` |
 | Arm auto-merge | `-X PUT pulls/<n>/ccr/auto_merge -f merge_method=squash` |
 | Disarm | `-X DELETE pulls/<n>/ccr/auto_merge` |
-| Merge now | `-X PUT pulls/<n>/merge -f merge_method=squash -f sha=<reviewed head>`, untested here: record it the first time it works |
+| Merge now | `-X PUT pulls/<n>/merge -f merge_method=squash -f sha=<reviewed head>` |
 
-Arm and disarm worked on #1514 with checks pending; the GitHub MCP arm tool once refused a `clean` PR, untested on this route, so merge such a PR now.
+Arm and disarm worked on #1514 with checks pending, and Merge now merged #1516; the GitHub MCP arm tool once refused a `clean` PR, untested on this route, so merge such a PR now.
 
 A stacked PR can be neither merged nor armed here: start a dependent change once its parent merges.
 A force-push may be refused, so merge `origin/main` into a pushed branch rather than rebasing it.
