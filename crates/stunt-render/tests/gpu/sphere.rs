@@ -93,7 +93,7 @@ fn draw_from(x: i16, eye: [f32; 3]) -> Option<RenderedPage> {
 
 /// `0xCF39`'s disc of radius `r` about pixel `(cx, cy)`, computed on the CPU; the centre
 /// pixel alone for `r` of 0 (`0x7FFB`).
-fn reference(cx: i32, cy: i32, r: i32) -> Vec<(i32, i32)> {
+pub(crate) fn reference(cx: i32, cy: i32, r: i32) -> Vec<(i32, i32)> {
     if r == 0 {
         return vec![(cx, cy)];
     }

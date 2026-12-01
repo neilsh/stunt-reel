@@ -223,3 +223,13 @@ One `OP_SPHERE`, the stream a tree crown is drawn from. Seventeen little-endian 
   - `OP_SPHERE` (`0x00fc`): register offset 12, `radius = 5`.
   - `OP_RETURN` (`0x0195`).
 - Used by `sphere_fixture_decodes_to_one_corner_polygon` in `crates/stunt-core/tests/it/contracts_shape_test.rs` to prove the sphere's Seam 3 form: four `VERTEX_FLAG_SPHERE` corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.
+
+### 28. `synthetic_block.sod` (34 bytes)
+One `OP_BLOCK`, the stream a solid stand-in (a block of scenery) is drawn from. The same 34 bytes as `synthetic_sphere.sod` with `OP_BLOCK` in place of `OP_SPHERE`; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - `OP_VECTORS` (`0x0075`): `count = 1` from register offset 12 (register 1), the stream vector `(-2, -3, 4)`, which the decoder turns half a turn about z to `(2, 3, 4)`.
+  - `OP_COLOR` (`0x0129`, palette index 45).
+  - `OP_BLOCK` (`0x02d9`): register offset 12, `size = 5`.
+  - `OP_RETURN` (`0x0195`).
+- Used by `block_fixture_decodes_to_one_square_corner_polygon` in `crates/stunt-core/tests/it/contracts_shape_test.rs` to prove the block's Seam 3 form: four `VERTEX_FLAG_BLOCK` corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.

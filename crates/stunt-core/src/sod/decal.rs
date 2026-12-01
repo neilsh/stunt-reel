@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use crate::contracts::shape::VERTEX_FLAG_LINE;
+use crate::contracts::shape::{VERTEX_FLAG_LINE, is_sphere_corner};
 use crate::sod::vm::{RawPolygon, compute_polygon_normal};
 
 /// Bit 0 in [`crate::contracts::shape::SodVertex::flags`] indicates a coplanar decal face.
@@ -223,12 +223,16 @@ pub(crate) fn is_coplanar_facet(
 
 /// Unit normal of the side of `poly` that survives back-face culling (`FrontFace::Cw`): the
 /// side from which its vertices wind clockwise, opposite their edge cross product. A line, a
-/// sphere (a screen disc facing the eye) or a polygon of fewer than three vertices has no side
+/// sphere or block (a screen disc or square facing the eye) or a polygon of fewer than three vertices has no side
 /// and yields zero, so it is never a decal nor the facet a decal lies on, and a line is a decal
 /// only by lying on one.
 #[must_use]
 pub(crate) fn front_normal(poly: &RawPolygon) -> [f32; 3] {
-    if poly.vertices.len() < 3 || poly.flags & VERTEX_FLAG_LINE != 0 || poly.sphere {
+    if poly.vertices.len() < 3
+        || poly.flags & VERTEX_FLAG_LINE != 0
+        || poly.sphere
+        || is_sphere_corner(poly.flags)
+    {
         return [0.0; 3];
     }
     compute_polygon_normal(&poly.vertices).map(|c| -c)

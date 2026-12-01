@@ -1,6 +1,8 @@
 //! Unit tests for the SOD `tessellate` stage, relocated from integration tests so the stage can stay crate-private.
 
-use crate::contracts::shape::{NodeId, NodeKind, SodModelIr, SodVertex, VisibilityCondition};
+use crate::contracts::shape::{
+    NodeId, NodeKind, SodModelIr, SodVertex, VisibilityCondition, is_block_corner,
+};
 use crate::sod::tessellate::{check_shape_invariants, quantize_weld_key};
 use crate::sod::vm::RawPolygon;
 use crate::sod::{
@@ -586,4 +588,59 @@ fn a_shape_with_a_lone_sphere_among_polygons_is_not_ranked() {
     let ir = crate::sod::tessellate::build_sod_model_ir("RANKED", &polygons);
     assert!(vertex_ranks(&ir).iter().all(|&r| r != 0));
     assert_eq!(ir.rank_spheres.len(), 1);
+}
+
+/// One `OP_BLOCK` of half-side `size` about `centre`, in colour 7: the square's polygon.
+fn block(centre: [f32; 3], size: f32) -> RawPolygon {
+    crate::sod::vm::block_polygon(centre, size, 0.0, 1.0, 7, VisibilityCondition::Always)
+}
+
+/// Two blocks of one colour that touch at a corner keep a vertex each there, each pointing to
+/// its own centre, as two spheres do: a block's corners weld by their own centres.
+#[test]
+fn touching_blocks_keep_their_own_centres() {
+    // (1, 1, 1) is a corner of both: (0, 0, 0) + (1, 1, 1) and (2, 2, 0) + (−1, −1, +1).
+    let mut polygons: Vec<RawPolygon> = (0..20u8)
+        .map(|n| ranked_face(10.0 + f32::from(n), n, false))
+        .collect();
+    polygons.push(block([0.0, 0.0, 0.0], 1.0));
+    polygons.push(block([2.0, 2.0, 0.0], 1.0));
+    let ir = crate::sod::tessellate::build_sod_model_ir("TOUCHING_BLOCKS", &polygons);
+    let mut centres: Vec<[f32; 3]> = ir
+        .vertices
+        .iter()
+        .filter(|v| v.position.map(f32::to_bits) == [1.0f32; 3].map(f32::to_bits))
+        .map(|v| std::array::from_fn(|k| v.position[k] + v.normal[k]))
+        .collect();
+    centres.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(centres, [[0.0, 0.0, 0.0], [2.0, 2.0, 0.0]]);
+}
+
+/// A shape of blocks only is never list-ranked: a block takes no list place (`sphere: false`),
+/// so `list_ranks` is `None` and no vertex carries a rank, whatever the block count.
+#[test]
+fn a_shape_of_blocks_is_not_list_ranked() {
+    let polygons: Vec<RawPolygon> = (0..12u8)
+        .map(|n| block([f32::from(n) * 3.0, 0.0, 0.0], 1.0))
+        .collect();
+    let ir = crate::sod::tessellate::build_sod_model_ir("BLOCKS", &polygons);
+    assert!(ir.rank_spheres.is_empty(), "{:?}", ir.rank_spheres);
+    assert!(vertex_ranks(&ir).iter().all(|&r| r == 0));
+    assert!(ir.vertices.iter().all(|v| is_block_corner(v.flags)));
+}
+
+/// A block's corners contribute the rank sphere's radius `size`: a ranked shape of ten spheres
+/// about one centre with a block of half-side 3 there is covered by a sphere of radius 3.
+#[test]
+fn a_block_corner_reaches_the_rank_sphere_by_its_size() {
+    let mut polygons: Vec<RawPolygon> = std::iter::repeat_with(|| sphere([0.0; 3], 0.5))
+        .take(10)
+        .collect();
+    polygons.push(block([0.0; 3], 3.0));
+    let ir = crate::sod::tessellate::build_sod_model_ir("RANKED_BLOCK", &polygons);
+    let [rank] = ir.rank_spheres.as_slice() else {
+        panic!("one rank sphere, got {:?}", ir.rank_spheres);
+    };
+    assert!(rank.radius >= 3.0 - 1e-4, "radius {}", rank.radius);
+    assert!(rank.radius <= 3.0 + 1e-4, "radius {}", rank.radius);
 }

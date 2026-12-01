@@ -1,0 +1,28 @@
+aircraft-parts-missing       2+ on 0/12  mean 0.00
+aircraft-shape-broken        2+ on 0/12  mean 0.00
+aircraft-too-small           2+ on 0/12  mean 0.00
+aircraft-misplaced           2+ on 0/12  mean 0.00
+shadow-missing               2+ on 0/12  mean 0.00
+sea-band-wrong               2+ on 0/12  mean 0.00
+scenery-missing              2+ on 0/12  mean 0.08
+ground-shade-wrong           2+ on 0/12  mean 0.00
+ground-shade-edges           2+ on 0/12  mean 0.08
+background-misregistration   2+ on 2/12  mean 1.00
+aircraft-absent              2+ on 0/12  mean 0.00
+shadow-shape-wrong           2+ on 0/12  mean 0.00
+actors-missing               2+ on 0/12  mean 0.00
+terrain-type-wrong           2+ on 0/12  mean 0.00
+explosion-missing            2+ on 0/12  mean 0.00
+sun-missing                  2+ on 0/12  mean 0.00
+frame-blank                  2+ on 0/12  mean 0.00
+black-block                  2+ on 0/12  mean 0.00
+propeller-solid              2+ on 0/12  mean 0.00
+object-misaligned            2+ on 0/12  mean 0.08
+aircraft-shading             2+ on 0/12  mean 0.25
+other @892: small maroon and blue fleck drawn on the post in render
+disputed 17 sheets, scored from the tie-break
+calibration PASS: controls clean 12/12 (reported, not gated)
+  actors_removed   detected 5/6
+  shift_y:4        detected 6/6
+  advance:5        detected 3/6
+  props_shift:8    detected 2/6

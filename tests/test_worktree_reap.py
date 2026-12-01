@@ -2576,3 +2576,281 @@ def test_reap_without_the_reviews_flag_leaves_a_review_worktree(
     assert "reap reaps one only with --reviews" in out
     assert "reaped 0 worktree(s)" in out
     assert worktree.exists()
+
+
+def _targets_repo(tmp_path: Path) -> tuple[Path, Path]:
+    """A repo with a merged, an open and a detached worktree under ``t3/``, and one in the pool.
+
+    Each holds a ``target/`` with 100 bytes of build output. ``t3/`` sits outside the checkout,
+    where T3 Code puts its worktrees.
+    """
+    repo = _init_repo(tmp_path)
+    t3 = tmp_path / "t3"
+    t3.mkdir()
+    _run_git(repo, "worktree", "add", "-q", str(t3 / "merged"), "-b", "merged")
+    _merge_into_main(repo, t3 / "merged", "m.txt")
+    _run_git(repo, "worktree", "add", "-q", str(t3 / "open"), "-b", "open")
+    _commit(t3 / "open", "o.txt")
+    _run_git(repo, "worktree", "add", "-q", "--detach", str(t3 / "detached"))
+    pool = repo / ".agents" / "worktrees"
+    pool.mkdir(parents=True)
+    _run_git(repo, "worktree", "add", "-q", str(pool / "inpool"), "-b", "inpool")
+    for home, name in ((t3, "merged"), (t3, "open"), (t3, "detached"), (pool, "inpool")):
+        debug = home / name / "target" / "debug"
+        debug.mkdir(parents=True)
+        (debug / "bin").write_bytes(b"x" * 100)
+    return repo, t3
+
+
+def _targets_reap_env(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:
+    """Point ``_reap`` at *repo* with no network, no real Orca and a drive with room."""
+    monkeypatch.setattr(worktree_reap, "REPO_ROOT", repo)
+    monkeypatch.setattr(dataroot, "REPO_ROOT", repo)
+    monkeypatch.setattr(worktree_reap, "_gh", _gh_stub())
+    monkeypatch.setattr(worktree_reap, "_orca", _no_orca)
+    monkeypatch.setattr(worktree_reap, "_script_is_stale", lambda _repo: (False, []))
+    monkeypatch.setattr(worktree_reap, "_free_bytes", lambda _path: 50 * worktree_reap.GIB)
+
+
+def test_target_candidates_take_merged_and_detached_outside_the_pool(tmp_path: Path) -> None:
+    repo, _t3 = _targets_repo(tmp_path)
+    merged_prs = worktree_reap._MergedPrs(repo, _gh_stub())  # type: ignore[arg-type]
+    orca = worktree_reap._OrcaWorkspaces(repo, _no_orca)
+
+    found, skipped = worktree_reap._target_candidates(
+        repo,
+        worktree_git._worktrees(repo),
+        merged_prs=merged_prs,
+        orca=orca,
+        claimed=frozenset(),
+    )
+
+    assert sorted(worktree.path.name for worktree, _size in found) == ["detached", "merged"]
+    assert all(size == 100 for _worktree, size in found)
+    assert "open: target kept, branch not merged" in skipped
+    assert not any("inpool" in line for line in skipped)
+
+
+def test_targets_dry_run_prints_sizes_and_removes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, t3 = _targets_repo(tmp_path)
+    _targets_reap_env(monkeypatch, repo)
+
+    assert worktree_reap._reap(False, targets=True) == 0
+
+    out = capsys.readouterr().out
+    assert "target   merged" in out
+    assert "target   (detached)" in out
+    assert "dry run" in out
+    for name in ("merged", "open", "detached"):
+        assert (t3 / name / "target" / "debug" / "bin").is_file()
+
+
+def test_targets_yes_clears_merged_and_detached_targets_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, t3 = _targets_repo(tmp_path)
+    _targets_reap_env(monkeypatch, repo)
+
+    assert worktree_reap._reap(True, targets=True, force=True) == 0
+
+    assert not (t3 / "merged" / "target").exists()
+    assert not (t3 / "detached" / "target").exists()
+    assert (t3 / "open" / "target" / "debug" / "bin").is_file()
+    assert (repo / ".agents" / "worktrees" / "inpool" / "target").is_dir()
+    assert (t3 / "merged").is_dir()
+    assert (t3 / "detached").is_dir()
+    assert "cleared 2 target dir(s)" in capsys.readouterr().out
+
+
+def test_clear_target_unlinks_a_link_and_keeps_what_it_points_at(tmp_path: Path) -> None:
+    worktree = tmp_path / "t3" / "w"
+    target = worktree / "target"
+    (target / "debug").mkdir(parents=True)
+    (target / "debug" / "bin").write_bytes(b"x")
+    outside = tmp_path / "data"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("keep", encoding="utf-8")
+    _symlink(target / "data", outside)
+
+    error = worktree_reap._clear_target(
+        worktree_git._Worktree(path=worktree, head="0" * 40, branch=None)
+    )
+
+    assert error is None
+    assert not target.exists()
+    assert (outside / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_clear_target_leaves_a_target_it_cannot_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    worktree = tmp_path / "t3" / "w"
+    target = worktree / "target"
+    unreadable = target / "debug"
+    unreadable.mkdir(parents=True)
+    _refuse_scan(monkeypatch, unreadable)
+
+    error = worktree_reap._clear_target(
+        worktree_git._Worktree(path=worktree, head="0" * 40, branch=None)
+    )
+
+    assert error is not None
+    assert "left alone" in error
+    assert unreadable.is_dir()
+
+
+def test_prune_removes_a_checkout_that_holds_files_git_does_not_know(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    leftover = repo / ".claude" / "worktrees" / "review-542c27e"
+    (leftover / "src").mkdir(parents=True)
+    (leftover / "Cargo.toml").write_text("[package]", encoding="utf-8")
+    (leftover / "AGENTS.md").write_text("guide", encoding="utf-8")
+    (leftover / "src" / "lib.rs").write_text("", encoding="utf-8")
+
+    removed, freed = worktree_reap._prune_leftovers(worktree_git._worktrees(repo), confirmed=True)
+
+    assert removed == 1
+    assert freed > 0
+    assert not leftover.exists()
+
+
+def _fake_checkout(leftover: Path) -> None:
+    leftover.mkdir(parents=True)
+    (leftover / "Cargo.toml").write_text("[package]", encoding="utf-8")
+    (leftover / "AGENTS.md").write_text("guide", encoding="utf-8")
+
+
+def test_prune_keeps_a_worktree_registered_after_the_snapshot(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    snapshot = worktree_git._worktrees(repo)
+    live = repo / ".claude" / "worktrees" / "new-session"
+    _run_git(repo, "worktree", "add", "-q", str(live), "-b", "late")
+    (live / "Cargo.toml").write_text("[package]", encoding="utf-8")
+    (live / "AGENTS.md").write_text("guide", encoding="utf-8")
+    (live / "uncommitted.rs").write_text("work", encoding="utf-8")
+
+    removed, _freed = worktree_reap._prune_leftovers(snapshot, confirmed=True)
+
+    assert removed == 0
+    assert (live / "uncommitted.rs").is_file()
+
+
+def test_prune_keeps_a_clone_with_its_own_git_directory(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    clone = repo / ".claude" / "worktrees" / "clone"
+    _fake_checkout(clone)
+    (clone / ".git").mkdir()
+
+    removed, _freed = worktree_reap._prune_leftovers(worktree_git._worktrees(repo), confirmed=True)
+
+    assert removed == 0
+    assert (clone / "Cargo.toml").is_file()
+
+
+def test_prune_removes_a_checkout_whose_gitdir_is_gone(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    leftover = repo / ".claude" / "worktrees" / "dangling"
+    _fake_checkout(leftover)
+    (leftover / ".git").write_text(f"gitdir: {tmp_path / 'gone'}\n", encoding="utf-8")
+
+    removed, _freed = worktree_reap._prune_leftovers(worktree_git._worktrees(repo), confirmed=True)
+
+    assert removed == 1
+    assert not leftover.exists()
+
+
+def test_targets_yes_held_by_free_space_clears_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, t3 = _targets_repo(tmp_path)
+    _targets_reap_env(monkeypatch, repo)
+    monkeypatch.setattr(worktree_reap, "_free_bytes", lambda _path: 50 * worktree_reap.GIB)
+
+    assert worktree_reap._reap(True, targets=True) == 0
+
+    for name in ("merged", "open", "detached"):
+        assert (t3 / name / "target" / "debug" / "bin").is_file()
+
+
+def test_a_branch_cut_from_main_with_no_commits_keeps_its_target(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    t3 = tmp_path / "t3"
+    t3.mkdir()
+    _run_git(repo, "worktree", "add", "-q", str(t3 / "fresh"), "-b", "fresh")
+    (t3 / "fresh" / "target").mkdir()
+    (t3 / "fresh" / "target" / "bin").write_bytes(b"x" * 100)
+
+    found, skipped = worktree_reap._target_candidates(
+        repo,
+        worktree_git._worktrees(repo),
+        merged_prs=worktree_reap._MergedPrs(repo, _gh_stub()),  # type: ignore[arg-type]
+        orca=worktree_reap._OrcaWorkspaces(repo, _no_orca),
+        claimed=frozenset(),
+    )
+
+    assert found == []
+    assert any("fresh" in line for line in skipped)
+
+
+def test_prune_keeps_a_directory_with_files_that_is_not_a_checkout(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _init_repo(tmp_path)
+    leftover = repo / ".agents" / "worktrees" / "notes"
+    leftover.mkdir(parents=True)
+    (leftover / "Cargo.toml").write_text("[package]", encoding="utf-8")
+    (leftover / "scratch.txt").write_text("mine", encoding="utf-8")
+
+    removed, _freed = worktree_reap._prune_leftovers(worktree_git._worktrees(repo), confirmed=True)
+
+    assert removed == 0
+    assert (leftover / "scratch.txt").is_file()
+    assert "holds files git does not know; left alone" in capsys.readouterr().out
+
+
+def test_a_failed_worktree_remove_hints_at_prune(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, worktree, _tip = _squash_repo(tmp_path)
+    real_git = worktree_git._git
+
+    def refuse_remove(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("worktree", "remove"):
+            return subprocess.CompletedProcess(
+                args=[], returncode=1, stdout="", stderr="Permission denied"
+            )
+        return real_git(cwd, *args)
+
+    monkeypatch.setattr(worktree_reap, "_git", refuse_remove)
+    candidate = worktree_reap._Candidate(
+        worktree=worktree_git._Worktree(path=worktree, head=_head(worktree), branch="feat"),
+        merged=False,
+        dirty=[],
+        untracked=[],
+        links=[],
+        size=0,
+        pr=89,
+    )
+
+    error = worktree_reap._reap_one(repo, candidate, stash_dirty=False, discard_untracked=False)
+
+    assert error is not None
+    assert "git worktree remove failed: Permission denied" in error
+    assert "mise run reap -- --prune --yes" in error
+
+
+def test_reap_cli_passes_targets(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, object]] = []
+
+    def spy(_confirmed: bool, **kwargs: object) -> int:
+        calls.append(kwargs)
+        return 0
+
+    monkeypatch.setattr(worktree_reap, "_reap", spy)
+
+    worktree_init.main(["reap", "--targets"])
+    worktree_init.main(["reap"])
+
+    assert [call["targets"] for call in calls] == [True, False]

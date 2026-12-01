@@ -2,50 +2,57 @@
 # A render PR's readout passes its film's file as `errors-score --against` (error-readout.md).
 # Refresh the seven together, per batch of render PRs, and edit this file with them.
 
-# The sheets were made and scored at d1e73e5d (the `revision` in each run.json), the commit whose
-# lavapipe render they grade, after the 20 `crates/` commits since the 2026-11-29 baseline
-# (`git log 17b1d60c..d1e73e5d -- crates/`). The categories, the sheet layout, the pairing and the graders
-# are the 2026-11-29 baseline's, so `errors-score --against` that baseline compared each film; no
-# category moved by `min_change` (the per-film lines are in the commit that wrote this). Every film's
-# render_digest changed.
-commit = "d1e73e5dcf2fc8d872856c1ae14a891da1b16515"  # run.json revision of the sheets made and graded
+# The sheets were made and scored at 57467d8c (the `revision` in each run.json), the commit that added
+# `aircraft-shading`, the `look` panel per category and the panel-grouped brief (#1430, #1462). That
+# changed the categories digest, so `errors-score --against` refuses the 2026-11-30 baseline and no
+# film was compared with it. Traintnl's render_digest is unchanged since that baseline; the other six
+# changed across the 7 `crates/` commits since d1e73e5d (`git log d1e73e5d..57467d8c -- crates/`).
+# `routed` counts the sheets the tie-break graded for index mismatch, apart from `disputed`.
+commit = "57467d8c20052fca798c6f3105fa6f6d9ba9d1ba"  # run.json revision of the sheets made and graded
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"  # canonical lavapipe, class cpu; see render-on-lavapipe.md
-date = "2026-11-30"
+date = "2026-12-01"
 seed = 1
 graders = "two Haiku passes per film, Sonnet tie-break on the disputed and routed sheets"
-categories_digest = "a2414c545c352c5d8e951be19a1b1b859f357ab0ea0d1e9c24269265a0c54b9d"
+categories_digest = "a33e8fc38b8f8cfbf7ae88214a73a10d77382199bbaae320dd8448df9713ae28"
 
 [ctry]
-render_digest = "aafe04841c8cbff7128314bc1473d6a5096abc7a6a74503df9a75e157aa990f9"
+render_digest = "5b0056ae89268d9083922c2a0a95bf9498348fcc8beb95cb1805af872728ec6f"
 ticks = 12
-disputed = 7
+disputed = 6
+routed = 0
 
 [intro]
-render_digest = "ddc4afc6daf107d7a152ee771688f5aa581f62c803ccc49a00789119464e8d81"
+render_digest = "7628cb503e757d557b93a686d736578ee0522c81cb83557a192686838c7483c4"
 ticks = 12
 disputed = 4
+routed = 1
 
 [land]
-render_digest = "7002103565b0f9fd4403caa636e6b1a84265cfce7cd5ae248c0fa58c6e1f2991"
+render_digest = "4a850ac7e0dbd55e758650d0f17b22be379cff76c45251fe5ea004739c3cad2d"
 ticks = 12
-disputed = 5
+disputed = 3
+routed = 0
 
 [balloon]
-render_digest = "3363b8bbc6c8fdcc74ac32b0dd30d7925c5d2b37a4e01f42f00df0302972ff78"
+render_digest = "9d711891aada00710dbd118f3f631a80b05980c99a6449f1017f8a5d5f29c1d1"
 ticks = 12
-disputed = 1
+disputed = 0
+routed = 5
 
 [traintnl]
 render_digest = "1df6593d425860742b93059c4798880791345c0ce2c869998268d7e8e591b1c4"
 ticks = 12
-disputed = 5
+disputed = 3
+routed = 1
 
 [bomb]
-render_digest = "6c728f21ee3887166267013ba68ff52d15024e2bc6f2b59aac22d3a8cac15ede"
+render_digest = "239ac6a981ff47121f0ad2d23735a78bb51313e56c1a13f7f628b80c2c65c769"
 ticks = 12
 disputed = 3
+routed = 1
 
 [location]
-render_digest = "b1748df6eda2916715d2fc2465d73c7fb13ae1de9c43a3d947af6c7bc576e8bf"
+render_digest = "522a079be6a1928e98d554d6034ec5cfe451bd18edf8fd1a9174970fd4194855"
 ticks = 12
-disputed = 6
+disputed = 2
+routed = 0

@@ -9,8 +9,8 @@
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::shape::{
-    ShapeSprite, SodHeader, SodStop, SodStopReason, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE,
-    VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE, VisibilityCondition,
+    ShapeSprite, SodHeader, SodStop, SodStopReason, VERTEX_FLAG_BLOCK, VERTEX_FLAG_DISC,
+    VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE, VisibilityCondition,
 };
 use crate::reader::ByteReader;
 use crate::sod::bank::{AngleBank, Mat3, RotAxis, apply3, mul3, rotation, rotz_light};
@@ -263,59 +263,6 @@ pub(crate) struct RawPolygon {
     pub sphere: bool,
 }
 
-/// The six faces of `OP_BLOCK`'s cube of half-side `half` about `center` (model units).
-///
-/// `PLAYONE` draws the block as a filled screen square (`0xA405`): the half-side
-/// `((size · work:0x8070) >> 8) / (z + work:0x8088)`, `OP_SPHERE`'s screen radius, about the
-/// register's projected point, or one pixel when that is 0, with no facing test
-/// (research/playone-exe/sod-vm-generators.md section 8.8). A cube of that half-side shows the
-/// same square face on and stands in for it.
-fn block_polygons(
-    center: [f32; 3],
-    half: f32,
-    ground_y_offset: f32,
-    scale_factor: f32,
-    palette_index: u8,
-    visibility: VisibilityCondition,
-) -> Vec<RawPolygon> {
-    // Corner `i` lies on the + side of x, y and z for bits 0, 1 and 2. Each face winds
-    // clockwise seen from outside, the winding the pipeline keeps (`FrontFace::Cw`).
-    const FACES: [[usize; 4]; 6] = [
-        [1, 5, 7, 3],
-        [0, 2, 6, 4],
-        [2, 3, 7, 6],
-        [0, 4, 5, 1],
-        [4, 6, 7, 5],
-        [0, 1, 3, 2],
-    ];
-    let corner = |i: usize| {
-        let sign = |bit: usize| if i & bit != 0 { 1.0 } else { -1.0 };
-        [
-            (center[0] + sign(1) * half) * scale_factor,
-            (center[1] + sign(2) * half + ground_y_offset) * scale_factor,
-            (center[2] + sign(4) * half) * scale_factor,
-        ]
-    };
-    FACES
-        .iter()
-        .map(|face| {
-            let vertices: Vec<[f32; 3]> = face.iter().map(|&i| corner(i)).collect();
-            // Clockwise from outside, so the edge cross product points inward.
-            let [nx, ny, nz] = compute_polygon_normal(&vertices);
-            RawPolygon {
-                vertex_palette: Vec::new(),
-                vertices,
-                palette_index,
-                normal: [-nx, -ny, -nz],
-                flags: 0,
-                is_decal: false,
-                visibility,
-                sphere: false,
-            }
-        })
-        .collect()
-}
-
 /// The corners of an `OP_SPHERE`'s tetrahedron over its radius ([`VERTEX_FLAG_SPHERE`]), in
 /// the order of the screen square's corners they name, `(x, y)` signs `(+, +)`, `(+, −)`,
 /// `(−, −)`, `(−, +)`: clockwise on screen, the winding the pipeline keeps (`FrontFace::Cw`).
@@ -358,6 +305,33 @@ pub(crate) fn sphere_polygon(
         is_decal: false,
         visibility,
         sphere: true,
+    }
+}
+
+/// An `OP_BLOCK` of `size` about `center` drawn as its screen square: the same tetrahedron
+/// as [`sphere_polygon`] over `size`, flagged [`VERTEX_FLAG_BLOCK`], which the renderer draws
+/// as the square of half-side `size`'s screen radius (`0xA405`, the block's `h`;
+/// `research/playone-exe/sod-vm-generators.md` section 8.8). Not a sphere: `sphere: false`, so
+/// it takes no list rank and no decal match.
+pub(crate) fn block_polygon(
+    center: [f32; 3],
+    size: f32,
+    ground_y_offset: f32,
+    scale_factor: f32,
+    palette_index: u8,
+    visibility: VisibilityCondition,
+) -> RawPolygon {
+    RawPolygon {
+        flags: VERTEX_FLAG_BLOCK,
+        sphere: false,
+        ..sphere_polygon(
+            center,
+            size,
+            ground_y_offset,
+            scale_factor,
+            palette_index,
+            visibility,
+        )
     }
 }
 
@@ -1611,16 +1585,17 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    /// `OP_BLOCK` (`reg, size`): a solid cube of half-side `size` about the register, in the
-    /// current colour.
+    /// `OP_BLOCK` (`reg, size`): a solid block of half-side `size` about the register, in the
+    /// current colour, drawn as [`block_polygon`]'s screen square.
     fn block(&mut self) -> Result<(), SodError> {
         let centre_idx = self.read_reg_index()?;
         let half = f32::from(self.r.read_u16_le()?);
         let center = add3(self.regs.get(centre_idx), self.relpos);
-        self.polygons.extend(block_polygons(
+        let ground_y_offset = f32::from(self.header.ground_y_offset);
+        self.polygons.push(block_polygon(
             center,
             half,
-            f32::from(self.header.ground_y_offset),
+            ground_y_offset,
             self.header.scale_factor,
             self.cur_color,
             self.current_visibility,

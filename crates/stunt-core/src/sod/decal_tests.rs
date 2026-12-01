@@ -3,7 +3,7 @@
 use crate::contracts::shape::VisibilityCondition;
 use crate::sod::DECAL_FLAG_BIT;
 use crate::sod::decal::{
-    bounds_overlap, identify_coplanar_decals, is_coplanar_facet, polygon_bounds,
+    bounds_overlap, front_normal, identify_coplanar_decals, is_coplanar_facet, polygon_bounds,
 };
 use crate::sod::vm::RawPolygon;
 
@@ -826,4 +826,32 @@ fn indexed_decal_pass_matches_the_all_pairs_reference() {
         decals > 1000 && ties > 100,
         "the streams exercise decals ({decals}) and ties ({ties})"
     );
+}
+
+/// Blocks are never decals nor the facets decals lie on, though their polygon is not flagged
+/// `sphere`: its corners carry the sphere flag bits, so [`front_normal`] yields no side.
+#[test]
+fn blocks_are_never_decals() {
+    let block = |x: f32| {
+        crate::sod::vm::block_polygon([x, 0.0, 0.0], 1.0, 0.0, 1.0, 7, VisibilityCondition::Always)
+    };
+    let floor = RawPolygon {
+        vertex_palette: Vec::new(),
+        vertices: vec![
+            [-2.0, 0.0, -2.0],
+            [2.0, 0.0, -2.0],
+            [2.0, 0.0, 2.0],
+            [-2.0, 0.0, 2.0],
+        ],
+        palette_index: 3,
+        normal: [0.0, 1.0, 0.0],
+        flags: 0,
+        is_decal: false,
+        visibility: VisibilityCondition::Always,
+        sphere: false,
+    };
+    assert_eq!(front_normal(&block(0.0)), [0.0; 3]);
+    let polygons = [block(0.0), block(0.0), floor, block(0.5)];
+    let out = identify_coplanar_decals(&polygons, 0.01, 0.01);
+    assert!(out.iter().all(|p| !p.is_decal), "{out:?}");
 }

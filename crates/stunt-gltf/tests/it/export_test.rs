@@ -20,8 +20,8 @@ use stunt_core::anchor::parse_anchor_table;
 use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::{
     CameraTransform, NodeKind, SCENERY_PROP, ShapeExtent, SodModelIr, SodVertex, TrajectoryRecord,
-    VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE, VisibilityCondition,
-    get_palette_rgb_float,
+    VERTEX_FLAG_BLOCK, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE,
+    VisibilityCondition, get_palette_rgb_float,
 };
 use stunt_core::flm::{
     FilmTimeline, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW, SliceKeyframe,
@@ -1439,6 +1439,79 @@ fn a_sphere_exports_as_an_icosahedron() {
             assert!(((p - centre).length() - radius).abs() < 1e-4, "vertex {i}");
             assert!((at(&normals, i, 3) - (p - centre) / radius).length() < 1e-4);
             assert_eq!(at(&colors, i, 4), Vec3::new(r, g, b));
+        }
+    }
+}
+
+/// An `OP_BLOCK` of half-side 5 about `(2, 3, 4)`, drawn by the renderer as a screen square,
+/// exports as an axis-aligned cube about its centre: 12 outward faces on 8 vertices at
+/// `centre ± 5` on each axis, in its colour, whose corners are its own tetrahedron's.
+#[test]
+fn a_block_exports_as_an_axis_aligned_cube() {
+    let centre = Vec3::new(2.0, 3.0, 4.0);
+    let half = 5.0f32;
+    let corners = [
+        [1.0f32, 1.0, 1.0],
+        [1.0, -1.0, -1.0],
+        [-1.0, -1.0, 1.0],
+        [-1.0, 1.0, -1.0],
+    ];
+    let vertices: Vec<SodVertex> = corners
+        .iter()
+        .map(|c| {
+            let offset = Vec3::from(*c) * half;
+            SodVertex {
+                position: (centre + offset).to_array(),
+                normal: (-offset).to_array(),
+                palette_index: 45,
+                flags: VERTEX_FLAG_BLOCK,
+                scenery_class: 0,
+                decal_tie: 0,
+                list_rank: 0,
+            }
+        })
+        .collect();
+    let mut ir = SodModelIr::new("BLOCK");
+    ir.vertices = vertices;
+    ir.indices = vec![0, 1, 2, 0, 2, 3];
+    ir.allocate_node(
+        "BLOCK".to_owned(),
+        None,
+        Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    let glb = parse_glb(&export_shape(&ir).expect("export"));
+    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
+    let normals = glb.floats(glb.primitive_accessor(0, "NORMAL"));
+    let at = |data: &[f32], i: u32| Vec3::from_slice(&data[i as usize * 3..i as usize * 3 + 3]);
+    let primitive = &glb.array("meshes")[0]["primitives"][0];
+    let triangles = glb.indices(primitive["indices"].as_u64().map(to_usize).unwrap());
+    assert_eq!(triangles.len(), 12 * 3, "six quads, two faces each");
+    let mut used = triangles.clone();
+    used.sort_unstable();
+    used.dedup();
+    assert_eq!(used.len(), 8, "on eight vertices");
+    for tri in triangles.as_chunks::<3>().0 {
+        let [a, b, c] = tri.map(|i| at(&positions, i));
+        let outward = (b - a).cross(c - a);
+        assert!(outward.dot(a - centre) > 0.0, "{tri:?} winds outward");
+        for &i in tri {
+            let p = at(&positions, i) - centre;
+            assert!(
+                p.to_array().iter().all(|d| (d.abs() - half).abs() < 1e-4),
+                "vertex {i}: {p:?}"
+            );
+            assert!(
+                (at(&normals, i) - p.normalize()).length() < 1e-4,
+                "vertex {i}"
+            );
         }
     }
 }

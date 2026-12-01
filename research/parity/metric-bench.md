@@ -105,6 +105,7 @@ _Source: [2026-11-08: recapture noise on Patch 3](../../work/2026-11/300_patch3-
 
 This readout names and grades the large differences.
 Each sheet shows capture and render, their overlay and index-mismatch map with its key, and a close-up of the largest actor ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md) describes the panels), and a grader gives it a grade 0–3 per category of [`error-categories.toml`](error-categories.toml) (adding one is one block there).
+Each category carries a where-to-look hint, its `look`, and the brief groups the categories by the panel that hint names.
 It runs as `mise run parity-bench -- errors-make`, `errors-disputes` and `errors-score` by the [`error-readout`](../../.agents/skills/improving-render-parity/error-readout.md) procedure.
 What it established (`[Bounded Observation]`, 2026-10-31 to 2026-11-01, renders at `2461289`, `CTRY.FLM` and `INTRO.FLM`, on sheets whose third panel was a grey luma difference; the overlay and index map replaced it on 2026-11-26 and were first calibrated on 2026-11-27, CTRY at `6d511d1`, in the `object-misaligned` bullet below):
 
@@ -147,8 +148,14 @@ _Source: [2026-11-25: an INTRO calibration fails on actors too small to see](../
   On one render's 84 readout sheets, the two passes fell on opposite sides of grade 2 for 19 category grades on the new sheets and 34 on the old, `background-misregistration` for 10 and 24, and their `other` notes fell from 63 to 12 (52 and 4 of them naming shading, palette or colour); which of the changes did it is not separated, and one pair of passes per set is not a measured rate.
   The CTRY calibration of the new sheets passed (controls 12/12, `actors_removed` 6/6, `shift_y:4` 6/6, `advance:5` 4/6, `props_shift:8` 0/6).
   The shade test compares hues, not palette ramps, because a world's ramps are not one width: TRAINTNL's palette holds ramps of 8 to 32 colours that do not start on fixed boundaries (160-167 green, then 168-191 olive), and some indices hold unrelated colours (200-207).
-  `run.json` and `readout.json` record each real frame's mismatch pixels per class and layer (`mismatch_classes`), so shading is counted, not graded.
+  `run.json` and `readout.json` record each real frame's mismatch pixels per class and layer (`mismatch_classes`), so shading is counted; only a whole ground field a shade off (`ground-shade-wrong`) and the flown aircraft's shading (`aircraft-shading`, #1430) are also graded.
   _Source: [2026-12-01: new sheets against old on one render](../../work/2026-12/1458_readout-sheet-classes/journal.md#2026-12-01-new-sheets-against-old-on-one-render-and-a-ctry-calibration); figures in [`flips.txt`](../../work/2026-12/1458_readout-sheet-classes/flips.txt)._
+
+* **The panel-grouped brief with `aircraft-shading` passed calibration on CTRY and INTRO** (`[Bounded Observation]`, 2026-12-01, `8b743b6`, lavapipe, two Haiku passes and a Sonnet tie-break per film, #1430, #1462).
+  Each category's `look` names the panel to read first and the brief groups its tables by panel; both films' calibrating runs (48 sheets each) printed `calibration PASS` with controls clean on 12 of 12.
+  CTRY detected `actors_removed` 5/6, `shift_y:4` 6/6, `advance:5` 3/6 and `props_shift:8` 2/6.
+  INTRO passed twice in a row on the same sheets with fresh passes, as the calibration rules require of it: 6/6, 5/6, 5/6 and 1/6, then 6/6, 6/6, 4/6 and 1/6.
+  _Source: [2026-12-01: Calibrating the grouped brief on CTRY and INTRO](../../work/2026-12/1430_aircraft-shading-category/journal.md#2026-12-01-calibrating-the-grouped-brief-on-ctry-and-intro); figures in [`calibration-ctry.txt`](../../work/2026-12/1430_aircraft-shading-category/calibration-ctry.txt) [`calibration-intro.txt`](../../work/2026-12/1430_aircraft-shading-category/calibration-intro.txt) and [`calibration-intro-2.txt`](../../work/2026-12/1430_aircraft-shading-category/calibration-intro-2.txt)._
 
 * **A sheet's index-mismatch fraction does not separate the sheets the graders cleared from those they graded** (`[Bounded Observation]`, 2026-11-27, the 84 sheets of the 2026-11-27 baseline, `6d511d1`, lavapipe, #1117).
   Over the readout mask, the undisputed sheets no pass graded 2 or more had a median of 0.035 (38 sheets, 0.006 to 0.127), the disputed sheets 0.041 (25) and the undisputed sheets with a category at 2 or more 0.064 (21, 0.025 to 0.190), and the film moves it as much as the grade (BALLOON's median sheet 0.070, CTRY's 0.030).

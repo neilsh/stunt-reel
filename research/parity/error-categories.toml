@@ -1,9 +1,12 @@
 # Render-error categories a vision model grades per frame (research/parity/metric-bench.md section 2.3).
 #
-# Add a category by appending a [[category]] block; the grading brief lists every block in order.
+# Add a category by appending a [[category]] block; the grading brief lists every block under its `look`'s
+# panel, in file order within each.
 # A grading run made before a category existed has no grade for it, which a scorer reports as
 # ungraded, not 0. Keep ids stable once graded: rename by adding a new id. `found_by` (the models
-# whose discovery pass named it) and `since` are bookkeeping, not shown to graders.
+# whose discovery pass named it) and `since` are bookkeeping, not shown to graders. `look` is required:
+# the panel a grader reads first for the category (`close-up`, `overlay`, `index-map` or
+# `capture-render`); the brief groups the categories by it, and the categories digest hashes it.
 #
 # `examples` names sheets in error-examples/ (`<film>-<tick>.png`, drawn by `build_sheet`; those
 # drawn before 2026-11-26 show a grey luma difference where newer sheets show the overlay and
@@ -19,6 +22,7 @@
 
 [[category]]
 id = "aircraft-parts-missing"
+look = "close-up"
 definition = "Fuselage, cowl, propeller, wheels, cockpit or the wing stripe/checker pattern are not drawn; only bare wing shapes remain"
 found_by = ["haiku", "sonnet", "opus"]
 since = "2026-10-31"
@@ -26,6 +30,7 @@ examples = ["ctry-0048", "ctry-0092"]
 
 [[category]]
 id = "aircraft-shape-broken"
+look = "close-up"
 definition = "The aircraft's silhouette is wrong: flattened into a sliver or wedge, a wing missing, struts floating free of the wings"
 found_by = ["haiku", "sonnet", "opus"]
 since = "2026-10-31"
@@ -33,6 +38,7 @@ examples = ["ctry-0136", "ctry-0224"]
 
 [[category]]
 id = "aircraft-too-small"
+look = "capture-render"
 definition = "The aircraft covers much less of the frame than in the capture"
 found_by = ["haiku", "opus"]
 since = "2026-10-31"
@@ -40,6 +46,7 @@ examples = []
 
 [[category]]
 id = "aircraft-misplaced"
+look = "overlay"
 definition = "The aircraft sits away from its capture position (higher, lower, left or right)"
 found_by = ["haiku", "opus"]
 since = "2026-10-31"
@@ -47,6 +54,7 @@ examples = []
 
 [[category]]
 id = "shadow-missing"
+look = "capture-render"
 definition = "The black ground shadow under the aircraft is not drawn"
 found_by = ["haiku", "sonnet", "opus"]
 since = "2026-10-31"
@@ -54,6 +62,7 @@ examples = ["ctry-0367", "ctry-0411"]
 
 [[category]]
 id = "sea-band-wrong"
+look = "index-map"
 definition = "The dark-blue sea strip near the horizon is drawn as a pale grey haze band instead"
 found_by = ["sonnet", "opus"]
 since = "2026-10-31"
@@ -61,6 +70,7 @@ examples = ["ctry-0004", "ctry-0048"]
 
 [[category]]
 id = "scenery-missing"
+look = "capture-render"
 definition = "Roads, beach, trees, barn, silos, posts or distant buildings are absent, thinner or smaller"
 found_by = ["sonnet", "opus"]
 since = "2026-10-31"
@@ -68,6 +78,7 @@ examples = ["intro-2068", "ctry-0004"]
 
 [[category]]
 id = "ground-shade-wrong"
+look = "index-map"
 definition = "The whole field is a shade lighter or darker than the capture's"
 found_by = ["haiku", "sonnet", "opus"]
 since = "2026-10-31"
@@ -75,6 +86,7 @@ examples = []
 
 [[category]]
 id = "ground-shade-edges"
+look = "index-map"
 definition = "The edges between ground shades are misplaced, extra, or drawn as sawtooth steps"
 found_by = ["opus"]
 since = "2026-10-31"
@@ -82,6 +94,7 @@ examples = ["intro-1416", "intro-2180"]
 
 [[category]]
 id = "background-misregistration"
+look = "overlay"
 definition = "Horizon, hills, road edges and sky bands are shifted a few pixels or differ slightly in shape"
 found_by = ["haiku", "sonnet", "opus"]
 since = "2026-10-31"
@@ -90,6 +103,7 @@ examples = []
 # Added from INTRO.FLM discovery (frames from tick 1000).
 [[category]]
 id = "aircraft-absent"
+look = "capture-render"
 definition = "The CAPTURE shows an aircraft and the RENDER does not draw it at all, at most its shadow or a few stray specks; a frame with no aircraft in either panel is 0"
 found_by = ["sonnet", "opus"]
 since = "2026-10-31"
@@ -97,6 +111,7 @@ examples = ["intro-1009", "intro-1108"]
 
 [[category]]
 id = "shadow-shape-wrong"
+look = "capture-render"
 definition = "The aircraft's ground shadow is drawn, but as a blob, sliver or fragments instead of the plane's silhouette, or away from where the capture's shadow is"
 found_by = ["sonnet", "opus"]
 since = "2026-10-31"
@@ -104,6 +119,7 @@ examples = ["intro-1108", "intro-1218"]
 
 [[category]]
 id = "actors-missing"
+look = "capture-render"
 definition = "Ground vehicles, carts, people or parked and distant aircraft are not drawn (at most dark specks)"
 found_by = ["haiku", "sonnet", "opus"]
 since = "2026-10-31"
@@ -111,6 +127,7 @@ examples = ["intro-1317", "intro-2687"]
 
 [[category]]
 id = "terrain-type-wrong"
+look = "index-map"
 definition = "A ground region is drawn as the wrong surface (grass where the capture has sand), not just a different shade"
 found_by = ["sonnet", "opus"]
 since = "2026-10-31"
@@ -118,6 +135,7 @@ examples = ["intro-2687", "intro-2180"]
 
 [[category]]
 id = "explosion-missing"
+look = "capture-render"
 definition = "An explosion, fireball or smoke effect in the capture is not drawn"
 found_by = ["opus"]
 since = "2026-10-31"
@@ -127,6 +145,7 @@ examples = ["intro-1416"]
 # three that recurred on more than one frame.
 [[category]]
 id = "sun-missing"
+look = "capture-render"
 definition = "The sun disc in the capture's sky is not drawn, or the sky around it is a different colour"
 found_by = ["haiku"]
 since = "2026-11-01"
@@ -134,6 +153,7 @@ examples = []
 
 [[category]]
 id = "frame-blank"
+look = "capture-render"
 definition = "The RENDER is one flat colour (often light grey) where the capture shows ground, sky and objects"
 found_by = ["haiku"]
 since = "2026-11-01"
@@ -141,6 +161,7 @@ examples = []
 
 [[category]]
 id = "black-block"
+look = "capture-render"
 definition = "A solid black rectangle or blob is drawn over or in place of an object (a wall, sign, parachute) the capture shows"
 found_by = ["haiku"]
 since = "2026-11-01"
@@ -151,6 +172,7 @@ examples = []
 # (misregistration), the capture's HUD timecode, or runway lights (scenery-missing).
 [[category]]
 id = "propeller-solid"
+look = "close-up"
 definition = "The RENDER draws the propeller as a solid blade or bar (often across the nose or fuselage) where the capture shows only faint spin flecks or no blade"
 found_by = ["hydrogen"]
 since = "2026-11-25"
@@ -162,6 +184,7 @@ examples = ["intro-3466"]
 # moving object a tick off looks the same as a misplaced one.
 [[category]]
 id = "object-misaligned"
+look = "overlay"
 definition = "A vehicle, person, parked or distant aircraft, or a building, ramp, sign or other prop is drawn away from where the capture shows it (higher, lower, left or right) while the ground around it lines up, whatever the cause (placement or frame timing); the flown aircraft is aircraft-misplaced, a whole background shift is background-misregistration"
 found_by = ["haiku"]
 since = "2026-11-27"
@@ -171,6 +194,17 @@ examples = ["traintnl-0232"]
 # on 2026-11-25: a Claude Sonnet pass graded its candidate sheets 1, 0 and 0, so no sheet met the
 # two-model example rule (work/2026-11/calibration-actor-floor/journal.md). Do not reuse the id for a
 # different error.
+
+# Added by the owner's decision of 2026-11-30 (#1430): the flown aircraft drawn with the right shape and
+# place but the wrong palette index or dither. Its examples are the BOMB sheets Haiku and the Sonnet tie-break
+# each graded 2 in the 2026-12-01 baseline refresh (work/2026-12/1430_aircraft-shading-category/journal.md).
+[[category]]
+id = "aircraft-shading"
+look = "close-up"
+definition = "The flown aircraft's shape and place match the capture, but its faces are drawn in a different palette shade or dither pattern"
+found_by = ["haiku", "sonnet"]
+since = "2026-12-01"
+examples = ["bomb-0958", "bomb-1904"]
 
 # Which categories should rise when a fault is planted (keys as in stunt_reel.bench.faults Fault.key).
 # A planted sheet counts as detected when the grade of any of these categories, or an `other` note,
