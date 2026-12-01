@@ -43,7 +43,7 @@
 
 ## parity
 
-- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): Where aircraft shading differs from PLAYONE with shape and place matching: no dither; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%; of the rest ramp phase leads (40%, mostly one index), then other colour groups at face edges and face shifts, and 70% of graded vertex levels agree.
+- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): Where aircraft shading differs from PLAYONE with shape and place matching: no dither; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%, and dropping a red-ramp level adjustment PLAYONE makes only for flat colours 7% more; of the rest ramp phase leads (45%, mostly one index), then other colour groups at face edges and face shifts, and 74% of graded vertex levels agree, most outliers on small faces.
 - [`parity/attribution.md`](parity/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
 - [`parity/backdrop-bands.md`](parity/backdrop-bands.md): The rule that sets each film's backdrop index bands (`background` in `references.toml`) for the `iou` and `shift` probes, how to re-derive them, and what the strict rule and per-index tolerances cost.
 - [`parity/balloon-mask-iou.md`](parity/balloon-mask-iou.md): Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed.

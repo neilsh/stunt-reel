@@ -349,4 +349,8 @@ The data-side and renderer-side explanations for the ground shade, all negative 
 
 1. The renderer round for the ground is the terrain-under-props change of [`world-scene-residuals.md`](world-scene-residuals.md) section 6. ([#69](https://github.com/neilsh/stunt-reel/issues/69))
 2. The light the `0x1CFB` path hands on when the stored-matrix flag `[si+0x0F] & 1` skips `071D`, since it then leaves `AX`, `BX`, `DX` as it found them.
+   Read statically (`[Established]`): that branch (`0x1D02..0x1D12`) copies `work:0x809C` into the draw matrix `0x808A` in place of `V · R`, and `0x12C2..0x12D2` builds `0x809C` with the builder `0824:04E5` from the view's two other angle words and a yaw of 0 (`xor si, si`), so such an object is drawn without its own rotation or the view's yaw.
+   The walk that reaches it (`0x1BE6..0x1C0A`, through `0x1C00`) leaves `AX` 0 or what its walk of the slot's subtree left, and does not write `BX` or `DX`, so the light is what earlier code left in them, not a computed light.
+   `[Supported Inference]`: no hero aircraft takes this branch, since their drawn shapes turn with their slot angles; which slots set the flag is not known.
+   _Source: [the stored-matrix branch read](../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-stored-matrix-branch-does-not-light-the-hero-aircraft)._
    (Which way a sub-model's `ROT*` turns `L` is answered: `ROTZ` turns it by `Rz(a)ᵀ`, the inverse of the vertices' turn, and `ROTX` and `ROTY` leave it, [`sod-vm-execution.md`](sod-vm-execution.md) § 8.7.)
