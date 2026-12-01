@@ -387,8 +387,9 @@ fn lod_reach(max_lod_shift: u8, min_corner_depth: f32, ext: i32, splitdist: i32)
 /// while keeping the bound proportional to the input. A fixed ceiling would be too loose: a
 /// visit costs more than a constant (an `SP_1NODE` measures path distance against every
 /// camera eye), so a corrupt fan-out could otherwise run for minutes. The real
-/// `SCENERY.scn` (29,559 words) makes 367,365 visits with every node near, 12.4 per word, so
-/// 64 leaves about five times the headroom.
+/// `SCENERY.scn` (29,559 words) makes 291,589 visits with every node near, 9.9 per word, so
+/// 64 leaves about 6.5 times the headroom (367,365 visits, 12.4 per word, before an `SP_LIST`
+/// stopped at its terminator).
 const SCN_VISITS_PER_WORD: usize = 64;
 
 /// Deepest nesting of subtrees the walk follows.
@@ -824,7 +825,9 @@ impl ScnWalk<'_> {
                     ni = scn_pointer(next);
                 }
                 20 => {
-                    // SP_LIST
+                    // SP_LIST: child nodes up to a 0 word. It has no `next`, so the branch ends
+                    // at the terminator; the word after it is the list's own child in retail
+                    // data, and walking on would walk that child twice.
                     let Some(mut curr) = ni.checked_add(1) else {
                         self.note(ni, ScnStopReason::Malformed);
                         break;
@@ -846,11 +849,11 @@ impl ScnWalk<'_> {
                         };
                         curr = next;
                     }
-                    let Some(after) = curr.checked_add(1) else {
+                    // A list cut off by the end of the file has no terminator.
+                    if words.get(curr).is_none() {
                         self.note(ni, ScnStopReason::Malformed);
-                        break;
-                    };
-                    ni = after;
+                    }
+                    break;
                 }
                 _ => {
                     self.note(ni, ScnStopReason::Malformed);
