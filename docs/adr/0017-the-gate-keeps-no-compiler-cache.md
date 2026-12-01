@@ -9,6 +9,8 @@ accepted; nothing is configured. The `sccache` entries in
 Drive"). Its kept option, seeding a new worktree's `target/` from a built one, is taken up by
 [ADR 0030](0030-new-worktrees-seed-target-by-block-clone.md), which seeds dependencies only: the
 "0 crates compiled" below did not reproduce, and reusing workspace units is unsafe.
+Amended 2026-12-01: Claude cloud sessions may run kache as a cloud-only compiler cache (see
+"Cloud sessions"); the local gate and local worktrees still keep none.
 
 ## Context
 
@@ -141,6 +143,32 @@ The Dev Drive re-test does not change the verdict: `kache`'s best cold gate is 2
 over 25 s), it keeps the absolute-`CARGO_HOME` exception and the degraded sandbox mode, and it is
 a young tool. The Dev Drive itself, a machine setup and not a repository change, delivered most
 of the available gain.
+
+## Cloud sessions
+
+A Claude cloud session is not the local gate: it has no DSH sandbox, it runs as root, and its
+store lives in one container. On 2026-11-20 the owner adopted kache 2.2.0 there as Phase 1 of
+[#814](https://github.com/neilsh/stunt-reel/issues/814), and set the bar for amending this record:
+in "a cloud session that starts from the new snapshot", a hit rate of at least 90% on this
+repository's build "both at the snapshot's commit and after `main` has moved on". One of this
+record's reopen conditions was kache dropping the shared-`CARGO_HOME` requirement, which 2.x did.
+
+Measured 2026-12-01 in a 4-vCPU cloud container whose own setup warmed the store at `d29895c`
+(the figures and setup are in [`cloud-rust-build-cache.md`](../cloud-rust-build-cache.md)): under
+a new `CARGO_HOME`, so every unit went through the store, 247 of 248 wrapper calls hit at the
+warmed commit, and builds of commits one and three days behind would hit 241 of 248 (97.2%), the
+seven misses being the workspace crates and one build-script run. With the default `CARGO_HOME` kache instead seeded the new
+target directory from the warmed checkout and Cargo compiled only those six crates (9.5–9.7 s
+against 50.5 s with no wrapper). Two things differ from the bar as written: that container's store
+came from its own setup run, not from a snapshot, and the "after `main` moved" case is an older
+commit read from a newer warm, with no `Cargo.lock` change in either gap.
+
+So the cloud setup (`.claude/cloud-setup.sh --cloud`) may pin kache, keep its store under
+`/opt/kache`, and export `RUSTC_WRAPPER` to the session, so the gate's cargo tasks inherit it
+there; nothing in [`mise.toml`](../../mise.toml) sets it, and no local or Antigravity path
+installs it. A version bump re-measures against the same bar, because kache changes its cache
+keys between versions. Sharing the store beyond one container is
+[#878](https://github.com/neilsh/stunt-reel/issues/878).
 
 ## Considered Options
 
