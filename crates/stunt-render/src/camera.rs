@@ -99,14 +99,16 @@ impl ModernUniform {
     /// [`VIGNETTE_START`](Self::VIGNETTE_START), which `smoothstep` needs.
     pub const VIGNETTE_END: f32 = 1.0;
 
-    /// The amplitude scale of the ground grain: 1 is up to 5% of the colour, 2 up to 10%.
+    /// The amplitude scale of the ground grain (1 is up to 5% of the colour, 2 up to 10%) and of
+    /// the ocean ripples' shading.
     pub const DETAIL_SCALE: f32 = 2.0;
 
-    /// The elevation in degrees of the sun the ocean glint reflects, at most: the vault films'
-    /// sun stands near the zenith, whose mirror glint lies under the eye, out of a level view.
+    /// The elevation in degrees of the sun the ocean glint reflects: on the camera's heading
+    /// ([`GLINT_ON_HEADING`](Self::GLINT_ON_HEADING)) exactly this, otherwise the real sun lowered
+    /// to it when it stands higher.
     pub const GLINT_SUN_ELEVATION_DEGREES: f32 = 15.0;
-    /// Whether the glint's sun stands on the camera's heading (a streak on every view of the
-    /// ocean) rather than on the real sun's bearing.
+    /// Whether the glint's sun stands on the camera's heading rather than on the real sun's
+    /// bearing.
     pub const GLINT_ON_HEADING: bool = true;
 
     /// `detail[3]`: the sine of [`GLINT_SUN_ELEVATION_DEGREES`](Self::GLINT_SUN_ELEVATION_DEGREES),

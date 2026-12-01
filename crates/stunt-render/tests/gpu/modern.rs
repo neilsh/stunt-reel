@@ -1286,52 +1286,50 @@ fn with_the_grain_off_the_page_is_unchanged() {
 
 /// [`with_the_grain_off_the_page_is_unchanged`] for one scene.
 fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
-    {
-        let finish = ModernEffects {
-            grade: true,
-            vignette: true,
-            detail: false,
-            antialias: false,
-            bloom: false,
-        };
-        let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
-            shoot_scene(scene, Look::Modern, ModernEffects::default()),
-            shoot_scene(
-                scene,
-                Look::Modern,
-                ModernEffects {
-                    detail: false,
-                    ..ModernEffects::default()
-                },
-            ),
-            shoot_scene(scene, Look::Modern, finish),
-            shoot_scene(
-                scene,
-                Look::Modern,
-                ModernEffects {
-                    grade: true,
-                    vignette: true,
-                    ..ModernEffects::default()
-                },
-            ),
-        ) else {
-            return;
-        };
-        assert_eq!(
-            plain.rgba(),
-            explicit.rgba(),
-            "detail: false changes the page"
-        );
-        let Some(grained) = shoot_scene(scene, Look::Modern, DETAIL) else {
-            return;
-        };
-        assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
-        assert_eq!(
-            finished.rgba(),
-            finished_default.rgba(),
-            "detail: false changes the finished page"
-        );
-    }
+    let finish = ModernEffects {
+        grade: true,
+        vignette: true,
+        detail: false,
+        antialias: false,
+        bloom: false,
+    };
+    let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
+        shoot_scene(scene, Look::Modern, ModernEffects::default()),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                detail: false,
+                ..ModernEffects::default()
+            },
+        ),
+        shoot_scene(scene, Look::Modern, finish),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                grade: true,
+                vignette: true,
+                ..ModernEffects::default()
+            },
+        ),
+    ) else {
+        return;
+    };
+    assert_eq!(
+        plain.rgba(),
+        explicit.rgba(),
+        "detail: false changes the page"
+    );
+    let Some(grained) = shoot_scene(scene, Look::Modern, DETAIL) else {
+        return;
+    };
+    assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
+    assert_eq!(
+        finished.rgba(),
+        finished_default.rgba(),
+        "detail: false changes the finished page"
+    );
 }
 
 #[test]

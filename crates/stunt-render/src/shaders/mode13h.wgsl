@@ -1397,7 +1397,7 @@ const RIPPLE_OCTAVES = array<vec4<f32>, 3>(
     vec4<f32>(4.0, -0.3, 0.6, 0.3),
     vec4<f32>(1.5, 0.35, -0.25, 0.2),
 );
-// The ripples' slope at full strength, rise over run.
+// The ripples' slope scale, rise over run per unit of the octaves' summed noise gradient.
 const RIPPLE_SLOPE: f32 = 0.12;
 // How much a ripple facing the eye brightens the water, per unit of slope toward it, at
 // amplitude scale 1.
