@@ -89,9 +89,9 @@ _Source: [the SHADE light swept with DBG_SHADE_LIGHT](../../work/2026-11/distill
 Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`terrain-shade.md`](terrain-shade.md) section 4.3), whenever its pose changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
 
 **Interpolation.**
-The `GVPOLY` handlers write `(index << 8) | fraction` per vertex and the filler `0x75DB` interpolates it linearly in screen space ([`terrain-shade.md`](terrain-shade.md) sections 5-6).
-The renderer now gives each vertex its own index (`base` plus that vertex's level, the fraction dropped) and interpolates it in screen space (`@interpolate(linear)`), rounding to a whole index per fragment (`[I3]`): CTRY 0.8641 -> 0.8642, INTRO 0.8128 -> 0.8166 (`DBG_GVPOLY_INTERP`).
-Rounding stands in for the dropped fraction: `PLAYONE` floors the interpolated 8.8 value, and an average fraction of one half makes that a rounding of the whole indices.
+The `GVPOLY` handlers write `(index << 8) | fraction` per vertex and the filler `0x75DB` steps it down the polygon's edges and across each span ([`terrain-shade.md`](terrain-shade.md) sections 5-6).
+The decoder keeps that 8.8 value per corner in `SodModelIr::gouraud` (`vm.rs` `shade_value`, the fraction the low byte of `s >> 1`, `s` halved first for `GVPOLY16`, and 0 for a negative level), and each vertex's palette index is its high byte.
+The renderer fills a per-frame shape's Gouraud polygons by that walk and the world's by a triangle fan interpolated in screen space and rounded per fragment ([ADR 0062](../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md), [`aircraft-shading.md` § 2](../parity/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction)).
 
 Before the ramp word was read, `INTRO.FLM` tick 1009 drew the triplane in the wrong colours where the capture has a red fuselage and dark red wings (capture above, ours below): [`intro-1009-gvpoly-running-colour.png`](../../work/2026-11/aircraft-render/images/intro-1009-gvpoly-running-colour.png).
 
@@ -243,5 +243,6 @@ _Found 2026-11-06; see the [parity log](../../work/2026-10/parity-log/log.md)._
 
 * **The `SHADE` light vector and the `GVPOLY16` colour path** (section 8.5).
   Closed: the callers that hand `0x9100` its light are the three call sites of [`terrain-shade.md`](terrain-shade.md) section 4.2, and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers (section 8.5).
-  Open: the vertex fraction the interpolation drops and the edge walk across a polygon of four or more corners, both small on aircraft, the second in a scratch simulation ([`aircraft-shading.md`](../parity/aircraft-shading.md) section 2); the light for a film-variable-13 value other than `0x2D`; and `vm.rs`'s `shade_level`, which subtracts 2 from a `GVPOLY`/`GVPOLY16` level when the base is `0x10` (the triplane's red ramp), where the handlers' Gouraud routes add `G` (`[0x812E]`, `0x99EB`, `0x9ABB`) and `GVPOLY16`'s flat route `0x9A58..0x9A65` adds neither `G` nor an adjustment (section 8.5, [`terrain-shade.md`](terrain-shade.md) section 5).
+  Closed: the vertex fraction and the edge walk, drawn on per-frame shapes since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) ([`aircraft-shading.md`](../parity/aircraft-shading.md) section 2).
+  Open: the light for a film-variable-13 value other than `0x2D`; and `vm.rs`'s `shade_level`, which subtracts 2 from a `GVPOLY`/`GVPOLY16` level when the base is `0x10` (the triplane's red ramp), where the handlers' Gouraud routes add `G` (`[0x812E]`, `0x99EB`, `0x9ABB`) and `GVPOLY16`'s flat route `0x9A58..0x9A65` adds neither `G` nor an adjustment (section 8.5, [`terrain-shade.md`](terrain-shade.md) section 5).
   They decide the colour of the aircraft parts a full `SORTON` walk would reach ([`hero-aircraft-placement.md`](../parity/hero-aircraft-placement.md) section 1).

@@ -155,6 +155,19 @@ struct ModelUniform {
 @group(1) @binding(0) var palette_lut: texture_2d<f32>;
 @group(2) @binding(0) var<uniform> model: ModelUniform;
 
+// One corner of a Gouraud polygon of a shape drawn per frame (gouraud.rs `GpuCorner`).
+struct GouraudCorner {
+    // The corner in the shape's frame; w is 1.
+    position: vec4<f32>,
+    // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
+    // z: the polygon's corner count; w: unused.
+    info: vec4<u32>,
+};
+
+// The shape's Gouraud corners, which a vertex names by its shape word (`VertexInput::
+// prop_shape`, corner + 1); one zeroed corner for every other draw.
+@group(3) @binding(0) var<storage, read> gouraud_corners: array<GouraudCorner>;
+
 // Scenery class of a world prop vertex (contracts/shape/mod.rs SCENERY_PROP).
 const SCENERY_PROP: u32 = 3u;
 struct VertexInput {
@@ -168,7 +181,8 @@ struct VertexInput {
     // The vertex's polygon's place in its shape's display list, from 1; 0 when unranked.
     @location(4) list_rank: u32,
     // The same stream's shape word: for a world prop vertex, `shape id + 1` of the prop it
-    // belongs to (stunt_core::world::PropRun), 0 for any other vertex.
+    // belongs to (stunt_core::world::PropRun); for a Gouraud polygon's corner of a shape
+    // drawn per frame, `corner + 1` in `gouraud_corners` (gouraud.rs); 0 for any other vertex.
     @location(5) prop_shape: u32,
 };
 
@@ -197,6 +211,12 @@ struct VertexOutput {
     // screen. `w` is the disc's unfloored radius the modern look draws (`modern_disc`),
     // negative for an unlit one, and 0 off an OP_SPHERE; the parity looks ignore it.
     @location(7) disc: vec4<f32>,
+    // The position in Mode 13h pixels from the top-left of the view, interpolated linearly in
+    // screen space, so a fragment's is its own pixel's (`gouraud_index`).
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    // `corner + 1` of a Gouraud polygon's corner in `gouraud_corners`, 0 for any other
+    // polygon and for a shadow.
+    @location(9) @interpolate(flat) gouraud: u32,
 };
 
 // The `disc` varying's radius off an OP_SPHERE.
@@ -227,7 +247,219 @@ fn fragment_index(in: VertexOutput) -> u32 {
         }
         shade = screen_linear;
     }
-    return u32(clamp(floor(shade + 0.5), 0.0, 255.0));
+    // A walked polygon's 8.8 shade is floored, as PLAYONE's filler writes its high byte;
+    // whole vertex levels are rounded.
+    let half = select(0.5, 0.0, in.gouraud != 0u);
+    return u32(clamp(floor(shade + half), 0.0, 255.0));
+}
+
+// The parity look's palette index of a fragment: a walked Gouraud polygon's by
+// `gouraud_index`, else `fragment_index`'s. The modern and diagnostic looks, exempt from [I3],
+// interpolate the fan.
+fn drawn_index(in: VertexOutput) -> u32 {
+    if (in.gouraud != 0u) {
+        let walked = gouraud_index(in.gouraud, in.pix);
+        if (walked != NO_WALK) {
+            return walked;
+        }
+    }
+    return fragment_index(in);
+}
+
+// `gouraud_index`'s answer when PLAYONE's walk is not reproduced, and `fragment_index`
+// interpolates the fan instead.
+const NO_WALK: u32 = 0xFFFFFFFFu;
+// The most corners `gouraud_index` walks; a polygon with more interpolates its fan.
+const MAX_WALK_CORNERS: u32 = 16u;
+
+// The palette index PLAYONE's Gouraud filler writes at the fragment at `pix` (Mode 13h pixels
+// from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
+// is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
+// specification this follows integer for integer; research/playone-exe/terrain-shade.md
+// section 6). `NO_WALK` when the polygon has more than `MAX_WALK_CORNERS` corners or a
+// corner behind the eye or off the view (which PLAYONE's clipper would cut and its Gouraud
+// route draw flat), in an orthographic view, or when `pix` is not finite.
+fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
+    let own = gouraud_corners[gouraud - 1u].info;
+    let count = own.z;
+    if (count < 1u || count > MAX_WALK_CORNERS || camera.rotation_proj[3][3] != 0.0
+        || is_non_finite(pix.x) || is_non_finite(pix.y)) {
+        return NO_WALK;
+    }
+    let view = vec2<i32>(round(1.0 / camera.line_half_ndc));
+    var columns: array<vec2<i32>, 16>;
+    var shades: array<vec2<i32>, 16>;
+    for (var i = 0u; i < count; i++) {
+        let corner = gouraud_corners[own.y + i];
+        let clip = camera.rotation_proj * (model.model_matrix * vec4<f32>(corner.position.xyz, 1.0));
+        if (!(clip.w > 0.0)) {
+            return NO_WALK;
+        }
+        let p = vec2<i32>(playone_pixel(clip));
+        if (any(p < vec2<i32>(0)) || any(p >= view)) {
+            return NO_WALK;
+        }
+        columns[i] = vec2<i32>(p.y, p.x);
+        shades[i] = vec2<i32>(p.y, i32(corner.info.x));
+    }
+    let shade = walk_shade(&columns, &shades, i32(count), vec2<i32>(floor(pix)));
+    if (shade == NO_WALK) {
+        return NO_WALK;
+    }
+    return (shade >> 8u) & 255u;
+}
+
+// `stunt_core::sod::gouraud::walk_value`: the 8.8 shade PLAYONE's filler writes at `pixel` of
+// the polygon whose corners, in stream order, are at `columns[i] = (row, column)` with shades
+// `shades[i] = (row, shade)`, `i < count`; `NO_WALK` when a walk does not reach the bottom row.
+fn walk_shade(columns: ptr<function, array<vec2<i32>, 16>>, shades: ptr<function, array<vec2<i32>, 16>>, count: i32, pixel: vec2<i32>) -> u32 {
+    var top = 0x7FFFFFFF;
+    var bottom = -0x7FFFFFFF;
+    var least = 0x7FFFFFFF;
+    var greatest = -0x7FFFFFFF;
+    for (var i = 0; i < count; i++) {
+        top = min(top, (*columns)[i].x);
+        bottom = max(bottom, (*columns)[i].x);
+        least = min(least, (*columns)[i].y);
+        greatest = max(greatest, (*columns)[i].y);
+    }
+    let row = clamp(pixel.y, top, bottom);
+    var ends: vec4<i32>;
+    if (top == bottom) {
+        // 0xCAB4: one span from the least to the greatest column, which the shade pass
+        // takes as its two shades too.
+        ends = vec4<i32>(least, greatest, least, greatest);
+    } else {
+        // The column pass starts at the first topmost corner, the shade pass at the last.
+        var first = -1;
+        var last = 0;
+        for (var i = 0; i < count; i++) {
+            if ((*columns)[i].x == top) {
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+        let left_x = walk_side(columns, count, first, true, row, bottom);
+        let right_x = walk_side(columns, count, first, false, row, bottom);
+        let left_v = walk_side(shades, count, last, true, row, bottom);
+        let right_v = walk_side(shades, count, last, false, row, bottom);
+        if (left_x.y == 0 || right_x.y == 0 || left_v.y == 0 || right_v.y == 0) {
+            return NO_WALK;
+        }
+        ends = vec4<i32>(left_x.x, right_x.x, left_v.x, right_v.x);
+    }
+    return span_value(ends, pixel.x);
+}
+
+// The low word of `v` as a signed word.
+fn signed_word(v: i32) -> i32 {
+    return (v << 16u) >> 16u;
+}
+
+// The value a walk of the span-table builder 0xCA5D writes at `row`, between the top row and
+// `bottom`, over `points[0..n]` (each `(row, value)`), from the topmost point `start`: the
+// left walk (backward, the Gouraud stepper 0xCB18) when `left`, else the right (forward, the
+// POLYZ walk 0xCDE6). `y` is 0 when the walk does not reach `bottom`.
+fn walk_side(points: ptr<function, array<vec2<i32>, 16>>, n: i32, start: i32, left: bool, row: i32, bottom: i32) -> vec2<i32> {
+    let dir = select(1, n - 1, left);
+    var at = start;
+    for (var e = 0; e <= 2 * n; e++) {
+        let p0 = (*points)[at];
+        var to = (at + dir) % n;
+        var level = false;
+        for (var k = 0; k < n; k++) {
+            let y = (*points)[to].x;
+            if (y == p0.x) {
+                level = true;
+                break;
+            }
+            if (y > p0.x) {
+                break;
+            }
+            to = (to + dir) % n;
+        }
+        if (level) {
+            at = to;
+            continue;
+        }
+        let p1 = (*points)[to];
+        if (p1.x <= p0.x) {
+            return vec2<i32>(0, 0);
+        }
+        let rows = p1.x - p0.x;
+        if (row < p1.x) {
+            let r = row - p0.x;
+            return vec2<i32>(select(edge_polyz(p0.y, p1.y, rows, r), edge_stepped(p0.y, p1.y, rows, r), left), 1);
+        }
+        if (p1.x == bottom) {
+            return vec2<i32>(select(edge_polyz_last(p0.y, p1.y, rows), p1.y, left), 1);
+        }
+        at = to;
+    }
+    return vec2<i32>(0, 0);
+}
+
+// The 16.16 step of `magnitude` over `rows` by two `div`s (x), and the second's remainder (y).
+fn edge_step(magnitude: u32, rows: u32) -> vec2<u32> {
+    let rest = (magnitude % rows) << 16u;
+    return vec2<u32>(((magnitude / rows) << 16u) | (rest / rows), rest % rows);
+}
+
+// The Gouraud stepper 0xCB18 at row `r` of an edge from `v0` to `v1` over `rows` rows.
+fn edge_stepped(v0: i32, v1: i32, rows: i32, r: i32) -> i32 {
+    let d = signed_word(v0 - v1);
+    let s = edge_step(u32(abs(d)), u32(rows));
+    let step = select(s.x, 0u - s.x, d >= 0);
+    let acc = (u32(v0 & 0xFFFF) << 16u) + s.y + step * u32(r);
+    return i32(acc >> 16u);
+}
+
+// The POLYZ forward walk 0xCDE6 at row `r` (below the last) of an edge from `v0` to `v1`.
+fn edge_polyz(v0: i32, v1: i32, rows: i32, r: i32) -> i32 {
+    let d = signed_word(v0 - v1);
+    let magnitude = u32(abs(d));
+    let ur = u32(r);
+    let urows = u32(rows);
+    if (magnitude <= urows) {
+        let units = i32((2u * magnitude * ur + urows - 1u) / (2u * urows));
+        return select(v0 + units, v0 - units, d >= 0);
+    }
+    let step = edge_step(magnitude, urows).x;
+    let half = step >> 1u;
+    let start = u32(v0 & 0xFFFF) << 16u;
+    if (d >= 0) {
+        if (r == 0) {
+            return v0;
+        }
+        return i32((start - half - step * (ur - 1u)) >> 16u);
+    }
+    return i32((start + half + step * ur) >> 16u);
+}
+
+// The POLYZ walk's value at the polygon's bottom row when an edge from `v0` to `v1` ends there.
+fn edge_polyz_last(v0: i32, v1: i32, rows: i32) -> i32 {
+    let d = signed_word(v0 - v1);
+    let magnitude = u32(abs(d));
+    if (d >= 0 && magnitude > u32(rows)) {
+        return v1 + (i32(magnitude / u32(rows)) >> 1u);
+    }
+    return v1;
+}
+
+// The filler 0x75DB at column `x` of the span `ends` (left column, right column, left shade,
+// right shade): the signed word difference over the width by `idiv`, accumulated in 16 bits.
+fn span_value(ends: vec4<i32>, x: i32) -> u32 {
+    let start = u32(ends.z) & 0xFFFFu;
+    let width = ends.y - ends.x + 1;
+    if (width <= 0) {
+        return start;
+    }
+    let difference = signed_word(i32((u32(ends.w) & 0xFFFFu) - start));
+    let step = difference / width;
+    let k = clamp(x - ends.x, 0, width - 1);
+    return (start + u32(k * step)) & 0xFFFFu;
 }
 
 struct PlaneOutput {
@@ -254,6 +486,16 @@ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
     return on_ray;
 }
 
+// The pixel, from the top-left of the view, that PLAYONE's register projectors put a point
+// projected at `clip` (w > 0, perspective) on: its offset from the projection centre truncated
+// toward the centre (`idiv`, 0x9CF1 and 0x9D3A). Its top-left corner, in whole pixels.
+fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
+    let half = 0.5 / camera.line_half_ndc;
+    let to_pixels = vec2<f32>(half.x, -half.y);
+    let offset = clip.xy / clip.w * to_pixels;
+    return floor(half) + trunc(offset);
+}
+
 // Moves a projected vertex at `clip` (eye-relative position `eye`) to the pixel PLAYONE's
 // register projectors put it on: its offset from the projection centre truncated toward the
 // centre (`idiv`, 0x9CF1 and 0x9D3A), drawn at that pixel's centre, as the inclusive span
@@ -271,8 +513,7 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let middle = half;
-    let offset = clip.xy / clip.w * to_pixels;
-    let pixel = floor(middle) + trunc(offset) + 0.5;
+    let pixel = playone_pixel(clip) + 0.5;
     let ndc = (pixel - middle) / to_pixels;
     let on_ray = pixel_ray(ndc);
     let t = dot(normal, eye.xyz) / dot(normal, on_ray);
@@ -519,6 +760,16 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         out.palette_index = 0u;
     }
     out.shade = f32(out.palette_index);
+    // A Gouraud polygon's corner of a shape drawn per frame carries its 8.8 shade, which
+    // the parity look's `fragment_index` floors as PLAYONE's filler writes its high byte
+    // (terrain-shade.md section 6) and the modern look shades with as it is.
+    out.gouraud = 0u;
+    if (model.layer.y == 0u && in.attr.z != SCENERY_PROP && in.prop_shape != 0u) {
+        out.gouraud = in.prop_shape;
+        out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x) / 256.0;
+    }
+    let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
+    out.pix = 0.5 / camera.line_half_ndc + out.clip_position.xy / out.clip_position.w * to_pixels;
     // `shade * w` and `w` at the vertex. `widen_line` keeps `clip.w`, so `w` is the vertex's
     // own; a line is flat, and its ratio is its `shade`.
     let w = out.clip_position.w;
@@ -577,6 +828,8 @@ struct EdgeVertexOutput {
     @location(5) @interpolate(perspective) w: f32,
     @location(6) @interpolate(flat) shape: u32,
     @location(7) disc: vec4<f32>,
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    @location(9) @interpolate(flat) gouraud: u32,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -594,6 +847,8 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
     out.w = v.w;
     out.shape = v.shape;
     out.disc = v.disc;
+    out.pix = v.pix;
+    out.gouraud = v.gouraud;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
@@ -611,7 +866,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
 // `fs_main`'s colour: the Mode 13h flat-shaded pixel lookup with zero bilinear bleed [I3].
 fn main_colour(in: VertexOutput) -> vec4<f32> {
-    let coords = vec2<i32>(i32(fragment_index(in)), i32(in.light_level & 31u));
+    let coords = vec2<i32>(i32(drawn_index(in)), i32(in.light_level & 31u));
     return textureLoad(palette_lut, coords, 0);
 }
 
@@ -627,7 +882,7 @@ fn fs_main_plane(in: VertexOutput) -> PlaneOutput {
 // `fs_main_plane`'s outputs.
 fn main_plane(in: VertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
-    let index = fragment_index(in);
+    let index = drawn_index(in);
     let coords = vec2<i32>(i32(index), i32(in.light_level & 31u));
     out.color = textureLoad(palette_lut, coords, 0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
@@ -1307,7 +1562,8 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 // The box round every shadow fragment the mask pass shades, in target pixels, which the
 // composite covers instead of the whole view: the bitwise complement of the least x and y, then
 // one past the greatest x and y. Cleared to zero, it reads as empty until a fragment widens it.
-@group(3) @binding(0) var<storage, read_write> shadow_box: array<atomic<u32>, 4>;
+// Binding 1: the mask passes' `vs_modern` reads `gouraud_corners` at binding 0.
+@group(3) @binding(1) var<storage, read_write> shadow_box: array<atomic<u32>, 4>;
 
 @fragment
 fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {

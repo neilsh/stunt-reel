@@ -121,6 +121,12 @@ pub(crate) struct RenderPipelines {
     pub(crate) bar_pipeline: wgpu::RenderPipeline,
     /// Bind group layout for `@group(2) @binding(0)` (`ModelUniform`).
     pub(crate) model_bind_group_layout: wgpu::BindGroupLayout,
+    /// Bind group layout for `@group(3) @binding(0)`, a shape's Gouraud corner buffer
+    /// ([`crate::gouraud::GpuCorner`]).
+    pub(crate) gouraud_bind_group_layout: wgpu::BindGroupLayout,
+    /// `@group(3)` for every draw without a corner buffer of its own: one zeroed corner,
+    /// which no vertex names.
+    pub(crate) no_gouraud: wgpu::BindGroup,
     /// The modern look's soft shadow passes; `None` in every other look.
     pub(crate) shadows: Option<ShadowPipelines>,
 }
@@ -163,6 +169,21 @@ pub(crate) struct ShadowPipelines {
     pub(crate) box_layout: wgpu::BindGroupLayout,
     /// The mask's linear, clamped sampler.
     pub(crate) sampler: wgpu::Sampler,
+}
+
+/// `@group(3) @binding(0)`, `gouraud_corners`: a shape's Gouraud corner buffer
+/// ([`crate::gouraud::GpuCorner`]).
+fn gouraud_corner_entry() -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding: 0,
+        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size: wgpu::BufferSize::new(size_of::<crate::gouraud::GpuCorner>() as u64),
+        },
+        count: None,
+    }
 }
 
 impl RenderPipelines {
@@ -239,7 +260,9 @@ impl RenderPipelines {
             label: Some("stunt_model_uniform_layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                // The fragment stage reads the model matrix to place a Gouraud polygon's
+                // corners (`gouraud_index`).
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: true,
@@ -247,6 +270,15 @@ impl RenderPipelines {
                 },
                 count: None,
             }],
+        })
+    }
+
+    /// Creates the bind group layout for a shape's Gouraud corner buffer (`@group(3)`): one
+    /// read-only storage buffer of [`crate::gouraud::GpuCorner`]s.
+    pub(crate) fn create_gouraud_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("stunt_gouraud_corners_layout"),
+            entries: &[gouraud_corner_entry()],
         })
     }
 
@@ -337,13 +369,19 @@ impl RenderPipelines {
             (Look::Diagnostic, false) => "fs_sky_diagnostic",
         };
         let model_bind_group_layout = Self::create_model_bind_group_layout(device);
+        let gouraud_bind_group_layout = Self::create_gouraud_bind_group_layout(device);
+        let no_gouraud =
+            crate::gouraud::corner_bind_group(device, &gouraud_bind_group_layout, &[]).1;
 
+        // Every scene pipeline, in every look, binds the four groups; `vertex_output` reads a
+        // corner's shade from `@group(3)`, and only the parity look's `drawn_index` walks it.
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("stunt_mode13h_pipeline_layout"),
             bind_group_layouts: &[
                 Some(camera_layout),
                 Some(palette_layout),
                 Some(&model_bind_group_layout),
+                Some(&gouraud_bind_group_layout),
             ],
             immediate_size: 0,
         });
@@ -509,16 +547,21 @@ impl RenderPipelines {
         let shadows = (look == Look::Modern).then(|| {
             let box_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("stunt_shadow_box_layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: SHADOW_BOX_SIZE,
+                // Binding 0 is `gouraud_corners`, which `vs_modern` reads; the mask passes bind
+                // one zeroed corner there.
+                entries: &[
+                    gouraud_corner_entry(),
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: false },
+                            has_dynamic_offset: false,
+                            min_binding_size: SHADOW_BOX_SIZE,
+                        },
+                        count: None,
                     },
-                    count: None,
-                }],
+                ],
             });
             let mask_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("stunt_shadow_mask_pipeline_layout"),
@@ -638,6 +681,8 @@ impl RenderPipelines {
             sky_pipeline,
             bar_pipeline,
             model_bind_group_layout,
+            gouraud_bind_group_layout,
+            no_gouraud,
             shadows,
         }
     }

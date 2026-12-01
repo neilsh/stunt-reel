@@ -1,5 +1,5 @@
 ---
-summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; Gouraud vertex levels off by one to several steps; the dropped fraction and fan triangulation are minor leads."
+summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; Gouraud vertex levels off by one to several steps; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%."
 sidebar_label: "Aircraft shading"
 ---
 
@@ -30,35 +30,34 @@ So a "dithered" note on these frames is the Gouraud ramp `0x75DB` writes, not a 
 _Source: [no dither pattern](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-no-dither-pattern-in-the-captured-aircraft)._
 
 **Flat faces agree; Gouraud vertex levels do not.**
-Fitting per-vertex levels to the capture from per-corner weight renders, 175 of 180 flat-face vertices land within the fraction we drop.
+Fitting per-vertex levels to the capture from per-corner weight renders, 175 of 180 flat-face vertices land within the fraction we dropped before #1465.
 On Gouraud triangles 39 of 87 vertices are beyond it, 14 by more than a further level (BOMB 958 ordinal 35: -1.0, +0.8 and -2.5 levels), in both directions on one face; on Gouraud polygons of four to six corners 80 of 142.
 _Source: [per-vertex levels](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-per-vertex-levels-fitted-to-the-capture)._
 
-## 2. Leads: the vertex fraction and the edge walk
+## 2. The edge walk and the vertex fraction
 
-Two differences between our Gouraud fill and `0x75DB` were measured; neither owns most of the pixels.
+Since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) the renderer fills each Gouraud polygon of a per-frame shape (an aircraft) by `PLAYONE`'s own rule: each vertex's 8.8 shade, stepped down the polygon's left and right edges and across each span as `0xCA5D` and `0x75DB` do ([`terrain-shade.md` § 6](../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp), [ADR 0062](../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
+Scenery and the ground keep the triangle fan with whole vertex levels.
 
-* **The vertex fraction, floored.**
-  PLAYONE keeps each vertex's 8.8 value and writes the high byte; we give each vertex a whole level and round.
-  Carrying the fraction and flooring (switch `DBG_SHADE_FRAC`) leaves 10,162 of the 10,463 mismatches (301 fewer, 2.9%), fewer on five frames, as many on two (BOMB 958 and 1585), more on three (BOMB 3158, LOCATION 134, INTRO 1002).
-  _Source: [the vertex fraction floored](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-the-mismatches-and-the-vertex-fraction-floored)._
-* **Edge walk against a triangle fan.**
-  `0x75DB` interpolates along a polygon's left and right edges, then across the span ([`terrain-shade.md`](../playone-exe/terrain-shade.md) section 6); we fan a polygon into triangles.
-  For four or more corners whose levels are not coplanar on screen the two differ.
-  A scratch simulation on BOMB's polygons differs from the capture on 2,134 interior pixels by the edge walk and 2,497 by the fan (triangles, where the two agree: 917 and 931); on the other films the simulation does not reproduce our own render and says nothing.
-  A render switch is the test ([#1465](https://github.com/neilsh/stunt-reel/issues/1465)).
-  _Source: [the edge walk simulated](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-an-edge-walk-interpolation-of-polygons-simulated)._
+On the ten frames the walk leaves 6,164 of 10,461 actor mismatches (41% fewer), fewer on nine frames and 35 more on INTRO 1002.
+The 8.8 fraction alone, floored over the fan, leaves 10,167 (2.8% fewer), close to #1434's `DBG_SHADE_FRAC`; the walk on polygons of four or more corners, with the floored fraction on triangles, leaves 6,445.
+_Source: [actor pixels by variant](../../work/2026-12/1465_gouraud-edge-walk/journal.md#2026-12-01-actor-pixels-on-1434s-ten-frames-by-variant)._
+
+Over the seven reference films the walk moved mean SSIM from 0.9298 to 0.9306 on lavapipe, `balloon` most (+0.0037), with no film and no frame down past the adoption rule's bars; the gain is near the noise floor of ±0.002, and `balloon`'s, on 40 frames outside every target, is not attributed to particular pixels.
+_Source: [the sweep](../../work/2026-12/1465_gouraud-edge-walk/journal.md#2026-12-01-sweep-evidence-track)._
+
+The walk does not change the vertex levels themselves (section 1, open question 1); how much of the remaining mismatch they own is not measured after the walk.
 
 ## Ruled out
 
 * **An alternating dither** in the captured aircraft: at most 3.9% isolated pixels inside a face, median plane-fit RMS 0.34 to 0.38 index ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-no-dither-pattern-in-the-captured-aircraft)).
 * **The dropped vertex fraction as the main cause**: flooring the 8.8 value removes 2.9% of the mismatches ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-the-mismatches-and-the-vertex-fraction-floored)).
+* **The edge walk as the main cause of the remaining mismatches**: with the walk drawn, 6,164 of the 10,461 still differ (section 2).
 * **One wrong light per frame as the sole cause** on BOMB's actor (`0x7F0E`, lit by `(98, 32766, -21)` at 958, 1277 and 1904): the best-fitting light change lowers the vertex levels' RMS difference only from 3.22 to 2.75 at 1277 and 1.20 to 1.01 at 1904 ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-one-light-error-per-frame-does-not-fit-the-vertex-levels)).
   A light error mixed with another cause is not excluded.
 
 ## Open questions
 
-1. Why Gouraud vertex levels differ, mostly by one to three steps and on 11 fitted vertices by more (up to 8.5; one 30-pixel triangle's fit by 22), in both directions on one face, while flat faces agree: candidates are the `SHADES` normals each vertex reads, the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2), and the edge walk's own error on polygons, which contaminates the polygon fits.
-   Fitting triangles only, on more frames, separates the last.
-2. The edge walk and the floored fraction as a render switch and sweep ([#1465](https://github.com/neilsh/stunt-reel/issues/1465)).
-3. The capture's other-group pixels at face edges (1,893): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
+1. Why Gouraud vertex levels differ, mostly by one to three steps and on 11 fitted vertices by more (up to 8.5; one 30-pixel triangle's fit by 22), in both directions on one face, while flat faces agree: candidates are the `SHADES` normals each vertex reads, the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2), and the edge walk's own error on polygons, which contaminated #1434's polygon fits.
+   Fitting against a render drawn by the walk (section 2), or on triangles only, separates the last.
+2. The capture's other-group pixels at face edges (1,893): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).

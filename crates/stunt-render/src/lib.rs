@@ -18,6 +18,7 @@ pub mod renderer;
 pub mod video;
 
 // Renderer plumbing: crate-private, so no GPU handle type is reachable from outside the crate.
+mod gouraud;
 mod labels;
 mod mesh;
 mod outline;

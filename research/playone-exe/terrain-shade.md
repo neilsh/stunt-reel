@@ -1,5 +1,5 @@
 ---
-summary: "`GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index (`idx = base + (s >> 9)`, `s >> 10` for `GVPOLY16`), lit by the world light the var-13 handler writes, turned as `R · L` for a rotated actor; the ground takes no light."
+summary: "`GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index (`idx = base + (s >> 9)`, `s >> 10` for `GVPOLY16`), lit by the world light the var-13 handler writes, turned as `R · L` for a rotated actor, filled by a two-pass edge walk of each vertex's 8.8 shade; the ground takes no light."
 sidebar_label: "Terrain shading (Gouraud)"
 ---
 # `PLAYONE.EXE`: Terrain Shading (Gouraud in Palette-Index Space)
@@ -186,13 +186,45 @@ So there is no constant global darkening anywhere: every visible offset has to c
 
 ## 6. The filler writes an index ramp
 
-Polygon filler `0x75DB` (reached by `lcall 0,0x75DB` from `0x9A15`; the 16-bit accumulate is at `0x7671`), per span:
+`[Established]`, static, in the unpatched image (`mise run re-tool -- disasm 0x995C 0x9A24`, `0xC9C0 0xCA5D`, `0xCA5D 0xCC53`, `0xCDAE 0xCF39` and `0x75DB 0x77E0`; the Patch #3 image not read, nothing traced live).
+The Gouraud route of `GVPOLY` builds two span tables with the one builder `0xCA5D` and fills from both:
+
+1. **Columns.**
+   With `work:[0x812D] = 0xFF` (`0x99AA`), `0xC9D4` copies each vertex's `(row, column)` into `work:0x4250` (twice, so a walk can wrap) and runs into `0xCA5D`, which writes each row's left and right columns at `[work:0x1952] + 0x0A`, stride 4.
+   The walks start at the **first** vertex in stream order on the top row (`0xC9D4` updates its start only on a strictly lesser row).
+2. **Shades.**
+   `0x99C1` moves the table pointer past the first table, overwrites each copied column with the vertex's 8.8 shade (section 5; `0x99F5`, `0x99F8`) and calls `0xCA5D` again, so the same walks fill a second table with each row's left and right shades.
+   These walks start at the **last** vertex on the top row (`0x99D9..0x99DF` takes every equal row).
+3. **Fill.**
+   `0x9A15` calls the filler `0x75DB` with `SI` on the column table and `BX` on the shade table.
+
+**The left walk** (`0xCAE7`, backward through the vertices, `sub si, 4`) is the Gouraud stepper `0xCB18` in both passes, columns included.
+From its start it skips vertices above it with the start fixed, restarts at a vertex on its own row (a horizontal edge), and takes the first vertex below as the edge's end (`0xCB21..0xCB2E`).
+Over `rows = y1 - y0` it divides `|v0 - v1|` (a signed word) by `rows` with two `div`s into a 16.16 step, negated for a falling edge (`neg ax; sbb bx, 0` at `0xCB65`), and starts a 16.16 accumulator at `v0` plus the **second `div`'s remainder** in its low word (`DX`, left from `0xCB43`/`0xCB4A`).
+Row `y0 + r` takes the accumulator's high word after `r` steps (`0xCB7C..0xCB83`), for `r` from 0 to `rows - 1`; the edge's end vertex starts the next edge, and on the polygon's bottom row (`[0x41D2]`) or the clip's (`[0x41C6]`) `movsw` writes the end vertex's own value (`0xCB94`).
+
+**The right walk** (forward, `add si, 4`) is the `POLYZ` walk `0xCDE6`, reached by `jmp 0xCDE6` at `0xCBA6` unless the polygon's top row is above the clip's (`[0x41D0] < [0x41C4]`), when `0xCBA9` cuts the edge at the clip row by `imul`/`idiv`, as the left walk does at `0xCAF0`, and steps it like the left walk.
+It finds its edge as the left walk does, then with `d = v0 - v1` (a signed word):
+
+* **Steep** (`|d| <= rows`, `0xCE4E` rising, `0xCEE4` falling): a midpoint error term starts at `rows`, loses `2|d|` a row and gains `2 * rows` with a one-unit step on each borrow, so row `y0 + r` is `v0 ± floor((2|d|r + rows - 1) / (2 rows))`.
+* **Rising shallow** (`|d| > rows`, `0xCE09`): the same 16.16 step, the accumulator starting half a step ahead (`sar bx, 1; rcr dx, 1; add ax, bx` at `0xCE17..0xCE1B`), so row `y0 + r` is `high(v0 + (r + 1/2) step)` from `r = 0`.
+* **Falling shallow** (`d > rows`, `0xCE91`): row `y0` is `v0` itself (`0xCE9C`), then row `y0 + r` is `high(v0 - (r - 1/2) step)`.
+  On the polygon's bottom row it writes the end value plus half the step's whole part (`sar bx, 1; add ax, bx` at `0xCED8`), not the end value.
+* Every other edge ending on the bottom row writes its end vertex's value there (`movsw`).
+
+A polygon on one screen row (`[0x41D0] == [0x41D2]`) takes `0xCAB4` in both passes, which writes the bounds `[0x41CC]`, `[0x41CE]` as the row's two ends.
+The shade pass reuses them as **shades**: its span runs from the least to the greatest column and is shaded `least column` throughout (the step, `(greatest - least) / (greatest - least + 1)`, truncates to 0), so its index is 0 or 1.
+
+**The filler** `0x75DB`, per row (the route at `0x760C`; the one at `0x76D6`, which also accumulates `SI` into `DX` per pixel, runs only when `DGROUP:0x713` is not negative, and it is `0xFF` in the image, `js` at `0x7607`):
 
 ```asm
 760c  ad              lodsw                ; span x1
 760f  ad              lodsw                ; span x2
+7610  2b c1           sub  ax, cx
+7612  40              inc  ax              ; width = x2 - x1 + 1; skip the row unless > 0
 761a  8b 47 02        mov  ax, [bx+2]      ; right end value (8.8)
 761d  2b 07           sub  ax, [bx]        ; - left end value
+761f  99              cwd
 7620  f7 f9           idiv cx              ; per-pixel delta = (right - left) / width
 7671  aa              stosb es:[di], al    ; write palette index (high byte)
 7672  02 e2           add  ah, dl
@@ -200,19 +232,23 @@ Polygon filler `0x75DB` (reached by `lcall 0,0x75DB` from `0x9A15`; the 16-bit a
 76c7  81 c5 40 01     add  bp, 0x140       ; next scanline
 ```
 
-Edge entries are prepared at `0xC65A` and clipped by the Cohen-Sutherland clipper at `0xBF82`/`0xC073` as 4-byte `(screen_x, idx<<8 | fraction)` pairs.
-The interpolation is **linear in screen space** and happens in index space.
+The step divides by the span's width, not its width less one, so the right end's shade is never reached; the 16-bit accumulate wraps, and the written index is its high byte, the floor.
+A span starting left of the clip (`[0x2294]`) advances its start shade by `step * (clip - x1)` (`0x762D..0x763B`).
+The interpolation is **linear in screen space** and happens in index space, but along the two walked edges and then across each row, not as one plane: a polygon of four or more corners whose shades are not coplanar on screen can fill differently from the triangle fan we draw, and the walk moves some of a triangle's pixels too (the sweep in [`aircraft-shading.md` § 2](../parity/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction)).
+`stunt_core::sod::gouraud::walk_value` is this rule in integers.
+_Source: [the walk read out of `0xCA5D` and `0x75DB`](../../work/2026-12/1465_gouraud-edge-walk/journal.md#2026-12-01-the-walk-read-out-of-0xca5d-and-0x75db)._
 
 ## 7. Consequences for parity
 
-* Inside one polygon the written index is `base + floor(k)` for a continuously varying `k`, so pixels fall into two to four adjacent ramp entries with **hard boundaries along straight lines**: the level sets of a linear function of screen position.
+* Inside one polygon the written index is `base + floor(k)` for a continuously varying `k`, so pixels fall into two to four adjacent ramp entries with **hard boundaries along straight lines** on a triangle: the level sets of a linear function of screen position (section 6's walk bends them on a polygon of four or more corners).
   For ground seen by a pitched camera a constant-screen-`y` iso-line is approximately a constant-world-`z` line (the 18-20 m boundary measured from the captures), but it is not a plane in world `(x, z)`, which is why a world-space plane fit and a per-patch lookup both fail (section 9, [Ruled out](#ruled-out)).
 * Per-shot movement can only come from `L` or from a different ground polygon with different vertex normals.
   The scale is `idx = base + (s >> 9)` for `GVPOLY` (`s >> 10` for `GVPOLY16`), so **one ramp step is 512 units of `s`** (1,024 for `GVPOLY16`): a small change of `N . L`.
   A faithful reconstruction needs `L` exactly, not merely "a sun".
 * A flat polygon whose vertex normals are all equal produces no ramp.
   The three shades inside `MAP.BIN` patch 4 are scenery tiles drawn over it, not a ramp (see the correction above).
-* An exact implementation needs per-vertex `s`, `idx = base + (s >> 9)` (`s >> 10` for `GVPOLY16`), 8.8 interpolation with `@interpolate(linear)` on the shade varying, quantised per fragment.
+* An exact implementation needs per-vertex `s`, the 8.8 shade of section 5, and section 6's walk: edge by edge, then across each span, floored.
+  Screen-linear interpolation of a triangle fan (`@interpolate(linear)`) only approximates it; the renderer walks the per-frame shapes' polygons and fans the world's ([ADR 0062](../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
 
 ## 8. Measured inputs: the light and the additive-only rule
 

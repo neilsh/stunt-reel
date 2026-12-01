@@ -6,6 +6,7 @@
 mod bank;
 mod collision;
 mod decal;
+pub mod gouraud;
 mod light;
 mod tessellate;
 mod vm;

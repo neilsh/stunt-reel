@@ -70,13 +70,26 @@ impl ShadowMask {
                 | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let no_corner = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("stunt_shadow_no_corner"),
+            size: size_of::<crate::gouraud::GpuCorner>() as u64,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
         let box_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("stunt_shadow_box_bind_group"),
             layout: &shadows.box_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: shadow_box.as_entire_binding(),
-            }],
+            entries: &[
+                // One zeroed Gouraud corner for `vs_modern`; the mask passes read no shade.
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: no_corner.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: shadow_box.as_entire_binding(),
+                },
+            ],
         });
         let filter_bind_group = |label, input: &wgpu::TextureView| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
