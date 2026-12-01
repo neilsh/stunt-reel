@@ -252,7 +252,7 @@ fn facet_right_edge(plain: &RenderedPage, index: u8) -> (usize, usize) {
         .map(|&(x, _)| x)
         .max()
         .expect("the facet is on the page");
-    let (_, row) = facet[facet.len() / 2];
+    let (_, row) = facet.get(facet.len() / 2).copied().unwrap_or_default();
     (right, row)
 }
 
