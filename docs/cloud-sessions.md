@@ -52,7 +52,7 @@ A failed setup script should also keep that environment out of the cache (unveri
 
 ## The Rust build cache
 
-The cloud setup installs kache and warms its store, and the hook exports the wrapper: [Cloud Rust build cache](cloud-rust-build-cache.md).
+The cloud setup installs kache, warms its store and exports the wrapper through `/etc/profile.d`, meant to reach a project thread where the hook does not run (unverified): [Cloud Rust build cache](cloud-rust-build-cache.md).
 
 ## Building Mesa in a cloud session
 
@@ -70,7 +70,7 @@ The hook prints one line to the session, `ready` or `FAILED`, and appends the re
 
 A second hook, `mise run session-environment`, prints the session's environment at start, resume, clear and compaction, and in a cloud session the file to read ([`working-in-an-environment`](../.agents/skills/working-in-an-environment/SKILL.md)).
 
-The hook does not run where Claude Code loads no repo settings: a cloud session with several repositories, or a cloud thread of a project (a thread session of 2026-11-27, started in `/home/user`, had no log, no `environment:` line and no kache exports).
+The hook does not run where Claude Code loads no repo settings: a cloud session with several repositories, or a cloud thread of a project (a thread session of 2026-11-27, started in `/home/user`, had no log, no `environment:` line and no kache exports; the setup's `/etc/profile.d` file is meant to supply the kache exports there, unverified).
 Nothing is fetched there and no line is printed; run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` from the checkout instead.
 
 ## uv and the proxy CA

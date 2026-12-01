@@ -276,6 +276,24 @@ def test_the_cloud_setup_warms_an_unwarmed_store_once() -> None:
     assert cloud.index('RUSTC_WRAPPER="$KACHE_BIN"') < cloud.index(warm_step)
 
 
+def test_the_cloud_setup_exports_kache_to_every_login_shell() -> None:
+    """A project thread runs no SessionStart hook, so /etc/profile.d carries the exports (#814)."""
+    cloud = _cloud_setup_block()
+    [profile] = re.findall(
+        r"^    printf '%s\\n' \\\n(.*?)>/etc/profile\.d/stunt-reel-kache\.sh$",
+        cloud,
+        re.DOTALL | re.MULTILINE,
+    )
+    assert "'if [ -x /opt/kache/bin/kache ]; then'" in profile
+    for setting in (
+        "RUSTC_WRAPPER=/opt/kache/bin/kache",
+        "CARGO_INCREMENTAL=0",
+        "KACHE_CACHE_DIR=/opt/kache/store",
+        "KACHE_CONFIG=/etc/kache/config.toml",
+    ):
+        assert setting in profile
+
+
 def test_the_cloud_session_exports_kache_inside_the_wrapper_guard() -> None:
     """A setup that failed leaves cargo uncached, rather than pointing it at no wrapper."""
     task = str(_toml("mise.toml")["tasks"]["cloud-session-start"]["run"])

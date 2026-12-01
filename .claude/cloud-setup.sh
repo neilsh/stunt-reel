@@ -67,8 +67,8 @@ fi
 
 # Cloud sessions only: a Rust build cache, kache 2.2.0 (#814). The gate, mise's tasks and local
 # worktrees keep none (ADR 0017, ADR 0030); the R2 remote that would share it with Jules is #878.
-# The environment snapshot keeps this store, so a session starts warm whatever checkout path it
-# gets. kache changes its cache keys between versions, so pin it rather than track latest.
+# A session starts warm whatever checkout path it gets, from the snapshot's store if it kept one
+# or from this run's warm. kache changes its cache keys between versions, so pin it rather than track latest.
 KACHE_VERSION=2.2.0
 KACHE_SHA256=eeb6e72b9f55d0e9d61cae0789ffa8f3ab8c33bef166b7af655cc0806447ebac
 KACHE_BIN=/opt/kache/bin/kache
@@ -111,12 +111,20 @@ if [ "$MODE" = --cloud ]; then
     [ -f "$KACHE_CONFIG" ] || printf '[cache]\nlocal_store = "%s"\n' "$KACHE_STORE" >"$KACHE_CONFIG"
     # The setup and the sessions it snapshots run as root, so the store stays root-owned, 0755.
     install -d -m 0755 "$KACHE_STORE"
+    # A project thread loads no repo settings, so the SessionStart hook's exports never reach it;
+    # its shell reads /etc/profile.d at start, though whether after this run is unverified (#814).
+    # The guard leaves cargo uncached, not broken,
+    # if the wrapper is ever missing.
+    printf '%s\n' \
+        'if [ -x /opt/kache/bin/kache ]; then' \
+        '    export RUSTC_WRAPPER=/opt/kache/bin/kache CARGO_INCREMENTAL=0' \
+        '    export KACHE_CACHE_DIR=/opt/kache/store KACHE_CONFIG=/etc/kache/config.toml' \
+        'fi' >/etc/profile.d/stunt-reel-kache.sh
     # Warm the store, so the snapshot a session starts from has the units this repository builds.
     # The timeout caps the step, not the cache: a half-warm store is still a store, and the next
     # build fills the rest. A marker in the store records a finished warm (success or timeout), so
     # the SessionStart hook's rerun warms only when the snapshot kept none, and a failed warm
-    # retries; nothing here depends on CLAUDE_CODE_REMOTE, whose value in the setup run is
-    # unverified (#814). warm.log keeps the build's output, which the setup script's own is not.
+    # retries; nothing here depends on CLAUDE_CODE_REMOTE (one setup run logged it true, #814). warm.log keeps the build's output, which the setup script's own is not.
     export RUSTC_WRAPPER="$KACHE_BIN" CARGO_INCREMENTAL=0 \
         KACHE_CACHE_DIR="$KACHE_STORE" KACHE_CONFIG
     if [ ! -e "$KACHE_STORE/.warmed" ]; then
