@@ -1,0 +1,4 @@
+m0f bomb: over 0/486 under 0/362 crease 0/256 | silhouette fixed 0 control broken 0 near net 0 | other-group 787 actor px 10826 frame net 0 | frames gaining 0/6 [(958, 0), (1277, 0), (1585, 0), (1904, 0), (2850, 0), (3158, 0)]
+m0f location: over 0/436 under 0/605 crease 0/68 | silhouette fixed 0 control broken 1 near net -1 | other-group 611 actor px 9268 frame net -1 | frames gaining 0/2 [(134, -1), (1233, 0)]
+m0f land: over 0/49 under 0/18 crease 0/77 | silhouette fixed 0 control broken 7 near net -7 | other-group 140 actor px 2971 frame net -7 | frames gaining 0/1 [(12, -7)]
+m0f intro: over 0/98 under 0/251 crease 0/193 | silhouette fixed 0 control broken 1 near net -1 | other-group 365 actor px 6759 frame net -1 | frames gaining 0/1 [(1002, -1)]
