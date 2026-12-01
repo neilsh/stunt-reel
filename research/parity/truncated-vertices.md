@@ -1,5 +1,5 @@
 ---
-summary: "How our renderer draws each vertex on the pixel `PLAYONE`'s projectors truncate it to: where the two differ, the plane each vertex slides in, world props' decal ties, terrain's own-plane depth, and the viewer looks, which draw unsnapped (the shore snapping over-extends, hill fins, Hor+)."
+summary: "How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, the plane each vertex slides in, decal ties, terrain depth, and the unsnapped viewer looks."
 sidebar_label: "Truncated vertices"
 ---
 

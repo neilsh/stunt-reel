@@ -10,6 +10,7 @@ In a cloud session (`CLAUDE_CODE_REMOTE=true`), read `.agents/skills/working-in-
 
 Review the diff against its merge base for `AGENTS.md` standards and `docs/SPEC.md` compliance, plus `AGENTS.md` § 3 rule 5 when the diff touches a path it names.
 When it does, run `mise run claim-words -- <base>` in your review worktree and treat each hit as a line to check: narrow it or justify it against its evidence.
+When it touches Markdown under `research/` or `docs/`, save the PR body to `build/scratch/` and run `mise run pr-lint -- <body file> <base>`; each `note budget:` line is a `nit` under [`research/README.md` § Size](../../research/README.md#size) unless the body says why the file grows.
 On a re-review, read only what changed since the last reviewed commit.
 Do not edit the branch.
 

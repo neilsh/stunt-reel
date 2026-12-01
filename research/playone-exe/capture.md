@@ -1,5 +1,5 @@
 ---
-summary: "Historical DOSBox-X debugger capture harness: link framing, crash constraints, BDA key injection, the `film_tick` tagging protocol, the one-tick page lag, the slot words that date a page (one read after its own pass's copy shows the slot clock) and an inferred 185-row 3D viewport."
+summary: "Historical DOSBox-X debugger capture harness: link framing, crash constraints, BDA key injection, `film_tick` tagging, the one-tick page lag and the slot words that date a page."
 sidebar_label: "Debugger capture harness"
 ---
 # `PLAYONE.EXE`: Debugger Capture Harness (DOSBox-X)

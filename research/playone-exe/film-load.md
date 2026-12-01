@@ -1,5 +1,5 @@
 ---
-summary: "`PLAYONE.EXE` loading a film: the `.ALL` directory read, every chunk preloaded into an LRU cache whose node pool shrinks as the id index grows, what each chunk costs, the film clock starting on the first timer tick after the load, so archives that draw alike start on the same interrupt and later ones whole ticks later, and the per-frame probe that sweeps from each slot's position at the previous drawn frame, whose results in `CTRY.FLM` did not change at any probed frame of two live runs, while its padded-archive pages differ at the propeller and the viewpoint; the slots are placed by the fraction the film step sets from its clock reading, which the slot words a capture logs carried in DOSBox-X's runs, and the HUD shows the clock after the render; dated by those words, the two archives' scenes are a tick apart on all 23 viewpoint pages and at no other tag."
+summary: "`PLAYONE.EXE` loading a film: the `.ALL` read, the LRU chunk cache, each chunk's cost, the film clock's start on the first timer tick after the load, and what a drawn frame steps."
 sidebar_label: "Film load & chunk cache"
 ---
 # `PLAYONE.EXE`: Loading a Film and Its Archive

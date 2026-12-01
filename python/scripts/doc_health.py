@@ -2,14 +2,17 @@
 
 A report, never a gate. It finds:
 
-* ``size``: an evergreen file (``research/**/*.md``, ``docs/*.md``, ``docs/agents/*.md``,
-  ``docs/howto/*.md``, ``AGENTS.md``, but not ``research/MAP.md``,
+* ``size``: an evergreen file (``stunt_reel.doc_budgets``: ``research/**/*.md``, ``docs/*.md``,
+  ``docs/agents/*.md``, ``docs/howto/*.md``, ``AGENTS.md``, but not ``research/MAP.md``,
   ``research/formats/sod-opcode-coverage.md`` or ``docs/adr/**``) over its byte budget on
   disk: 32 KiB under ``research/``, 20 KiB under ``docs/`` and everywhere else;
-* ``summary``: a research note (``stunt_reel.research_notes``) without a ``summary:``;
+* ``summary``: a research note (``stunt_reel.research_notes``) without a ``summary:``, or with
+  one over ``SUMMARY_LIMIT`` (200) characters;
 * ``heading``: a heading in an evergreen file, outside fenced code, that contains an ISO date
   or an ordinal round ("Second round"), or whose words after any section number start with
   Update, Follow-up, Handoff or Session, or its plural;
+* ``answered``: an evergreen file whose Open questions section holds items already answered, one
+  of whose lines starts with Answered or Settled or strikes text out with ``~~``;
 * ``stale-issue``: a work folder whose issue is open and whose last commit is 14 or more days
   old (a folder never committed is not stale);
 * ``missing-outcome``: a work folder whose issue is closed and whose ``outcome`` is empty;
@@ -34,13 +37,14 @@ import subprocess
 import sys
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Literal
 lazy from collections.abc import Iterator, Sequence
 
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.doc_budgets import EVERGREEN, is_evergreen, size_budget
 from stunt_reel.markdown_links import HEADING_REGEX, SECTION_NUMBER_REGEX, prose
-from stunt_reel.research_notes import note_paths, note_summary
+from stunt_reel.research_notes import SUMMARY_LIMIT, note_paths, note_summary
 from stunt_reel.work_items import (
     Runner,
     WorkFolder,
@@ -51,23 +55,17 @@ from stunt_reel.work_items import (
     run_command,
 )
 
-type Kind = Literal["size", "summary", "heading", "stale-issue", "missing-outcome", "folder"]
+type Kind = Literal[
+    "size", "summary", "heading", "answered", "stale-issue", "missing-outcome", "folder"
+]
 
-#: Byte budget of an evergreen file, by its repo-relative prefix, longest first: a research
-#: note may reach 32 KiB, a docs page and everything else 20 KiB. Over its budget is flagged.
-SIZE_BUDGETS: tuple[tuple[str, int], ...] = (
-    ("research/", 32_768),
-    ("docs/", 20_480),
-    ("", 20_480),
-)
 STALE_DAYS = 14
-EVERGREEN = ("research/**/*.md", "docs/*.md", "docs/agents/*.md", "docs/howto/*.md", "AGENTS.md")
-EXEMPT = ("research/MAP.md", "research/formats/sod-opcode-coverage.md", "docs/adr/**")
 #: Ties in weight print in this order of kind.
 KINDS: tuple[Kind, ...] = (
     "size",
     "summary",
     "heading",
+    "answered",
     "stale-issue",
     "missing-outcome",
     "folder",
@@ -78,6 +76,10 @@ _ORDINAL_ROUND = re.compile(
     r"\b(first|second|third|fourth|fifth|\d+(st|nd|rd|th))\s+round\b", re.IGNORECASE
 )
 _SESSION_START = re.compile(r"(update|follow-up|handoff|session)s?\b", re.IGNORECASE)
+_OPEN_QUESTIONS = re.compile(r"(\d+(\.\d+)*\.?\s+)?open questions\b", re.IGNORECASE)
+_ITEM_START = re.compile(r"\s*(\d+\.|[-*])\s")
+#: A line of an open question that records its answer, or strikes the question out.
+_ANSWERED = re.compile(r"~~|^\s*((\d+\.|[-*])\s+)?(answered|settled)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -104,12 +106,22 @@ def collect(repo_root: Path, run: Runner, today: date) -> list[Finding]:
             findings.append(Finding(relative, "size", detail, size))
         text = path.read_text(encoding="utf-8", errors="replace")
         findings += [Finding(relative, "heading", line, 1) for line in _session_headings(text)]
+        if answered := _answered_items(text):
+            detail = (
+                f"{len(answered)} answered or struck item(s) under Open questions, "
+                f"from line {answered[0]}"
+            )
+            findings.append(Finding(relative, "answered", detail, 1))
     research = repo_root / "research"
     if research.is_dir():
         for note in note_paths(research):
-            if note_summary(research / note) is None:
-                relative = (research / note).relative_to(repo_root).as_posix()
+            relative = (research / note).relative_to(repo_root).as_posix()
+            summary = note_summary(research / note)
+            if summary is None:
                 findings.append(Finding(relative, "summary", "no summary: in its frontmatter", 1))
+            elif len(summary) > SUMMARY_LIMIT:
+                detail = f"summary: is {len(summary)} characters, over {SUMMARY_LIMIT}"
+                findings.append(Finding(relative, "summary", detail, 1))
     findings += _work_findings(repo_root, run, today)
     return sorted(findings, key=lambda f: (-f.weight, KINDS.index(f.kind)))
 
@@ -143,11 +155,6 @@ def main(
     return 0
 
 
-def size_budget(relative: str) -> int:
-    """The byte budget for the evergreen file at repo path *relative*."""
-    return next(budget for prefix, budget in SIZE_BUDGETS if relative.startswith(prefix))
-
-
 def _evergreen(repo_root: Path) -> list[Path]:
     """The files the evergreen globs match under *repo_root*, less the exempt ones, sorted."""
     found = {
@@ -156,14 +163,7 @@ def _evergreen(repo_root: Path) -> list[Path]:
         for path in repo_root.glob(pattern, case_sensitive=True)
         if path.is_file()
     }
-    kept = (
-        path
-        for path in found
-        if not any(
-            PurePosixPath(path.relative_to(repo_root).as_posix()).full_match(pattern)
-            for pattern in EXEMPT
-        )
-    )
+    kept = (path for path in found if is_evergreen(path.relative_to(repo_root).as_posix()))
     return sorted(kept, key=lambda path: path.relative_to(repo_root).as_posix())
 
 
@@ -175,6 +175,34 @@ def _session_headings(text: str) -> Iterator[str]:
         heading = HEADING_REGEX.match(line) if HEADING_REGEX.match(blanked) else None
         if heading and _is_session_style(heading[2]):
             yield f"line {number}: {line.strip()}"
+
+
+def _answered_items(text: str) -> list[int]:
+    """The first line number of each item under an Open questions heading that is answered.
+
+    An item is answered when one of its lines starts with Answered or Settled, or strikes text
+    out with ``~~``; fenced code is skipped.
+    """
+    starts: list[int] = []
+    level = 0
+    item: int | None = None
+    flagged = False
+    for number, blanked in enumerate(prose(text).split("\n"), start=1):
+        if heading := HEADING_REGEX.match(blanked):
+            depth = len(heading[1])
+            if level and depth > level:
+                continue
+            level = depth if _OPEN_QUESTIONS.match(heading[2]) else 0
+            item = None
+            continue
+        if not level:
+            continue
+        if _ITEM_START.match(blanked) and not blanked.startswith((" ", "\t")):
+            item, flagged = number, False
+        if item is not None and not flagged and _ANSWERED.search(blanked):
+            starts.append(item)
+            flagged = True
+    return starts
 
 
 def _is_session_style(heading: str) -> bool:

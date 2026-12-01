@@ -1,5 +1,5 @@
 ---
-summary: "Records the camera and projection corrections tried against the capture: square 256 px projection (adopted) and the eye-height, pitch, FOV, framing-offset and tick-phase sweeps that were ruled out; the `location` rotor drawn with its solid blades on every tick (#504, #624) until each page's slot words chose its arm (#1353); and background misregistration, which is neither one time offset nor one page shift on the readout ticks, with a one-row vertical shift recurring that `PLAYONE`'s truncated projection fits (#990, #1027); BOMB's per-shot offsets are that row and pages a tick off while the camera moves, not a camera rule (#1031)."
+summary: "Camera and projection corrections tried against the capture (square 256 px projection adopted, the other sweeps ruled out), the `location` rotor's arm, and background misregistration."
 ---
 
 # Parity: Framing and Camera

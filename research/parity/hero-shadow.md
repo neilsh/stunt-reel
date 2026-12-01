@@ -1,5 +1,5 @@
 ---
-summary: "Records the actor ground shadow: the black silhouette the capture draws, where PLAYONE draws it from (slot flag, 0x19FC plane solve), the flattened-copy rule adopted in #206, the plane and height probe 0x240A, and the handbook's altitude cutoff, which in the frames sampled is the view cull of the shadow's ground point: in one film a high actor's shadow with its ground point in view reached the draw and the captured frame, and the view slot's own shadow, drawn when the cull kept it in the three slots read."
+summary: "The actor ground shadow against the capture: PLAYONE's black silhouette, the flattened-copy rule adopted in #206, the plane probe 0x240A, the altitude cutoff and the view slot's shadow."
 ---
 
 # Parity: Actor Ground Shadow

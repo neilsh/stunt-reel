@@ -1,5 +1,5 @@
 ---
-summary: "`.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header (back-pointer, 50 Hz `tick_duration`), end-of-film epilogue (`PLAYONE` ends on any duration byte from `0x80`), filler after it in 11 `FLMOnly` films, the truncated `SR71FLM.FLM` without one, and opcodes create, interp, var_set, view_obj, credits, sound."
+summary: "`.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header with the 50 Hz `tick_duration`, the end-of-film epilogue, padded and truncated corpus films, and the opcodes."
 sidebar_label: ".FLM choreography & trajectory"
 ---
 # Technical Reference Specification: Stunt Island `.FLM` Choreography & Trajectory Format

@@ -1,5 +1,5 @@
 ---
-summary: "The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]) dispatched as multiples of 9, numbered as Patch #3 numbers them (the unpatched build adds `0x033C`), the `OP_TAP` and `OP_ANIMATE` semantics, the `IFVIS`/`BVIS`/`SORTON` facing-flag semantics, and si-tools readings kept as hypotheses."
+summary: "The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]) in Patch #3 numbering, `OP_TAP` and `OP_ANIMATE` semantics, the facing flags `IFVIS`/`BVIS`/`SORTON`, and si-tools readings as hypotheses."
 ---
 # `.SOD` Opcode Reference
 

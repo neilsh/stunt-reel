@@ -153,6 +153,36 @@ def test_flags_a_research_note_without_summary(tmp_path: Path) -> None:
     ]
 
 
+def test_flags_a_summary_over_200_characters(tmp_path: Path) -> None:
+    _write(tmp_path, f"{RESEARCH}/long.md", f"---\nsummary: {'x' * 201}\n---\n")
+    _write(tmp_path, f"{RESEARCH}/limit.md", f"---\nsummary: {'x' * 200}\n---\n")
+    assert _found(doc_health.collect(tmp_path, _unused, TODAY), "summary") == [
+        (f"{RESEARCH}/long.md", "summary: is 201 characters, over 200")
+    ]
+
+
+def test_flags_answered_items_under_open_questions(tmp_path: Path) -> None:
+    text = (
+        f"{SUMMARY}\n## Findings\n\n1. Answered elsewhere, not a question.\n\n"
+        "## 5. Open questions\n\n"
+        "1. Who writes the slot?\n   Answered 2026-11-14: the probe.\n"
+        "   Settled again later.\n"
+        "2. ~~Whether it sorts behind~~ Settled.\n"
+        "3. Where the cutoff is.\n   Narrowed 2026-11-05: no cutoff.\n"
+        "   `~~` in code is not a strike.\n\n"
+        "```text\n4. Answered in a fence\n```\n\n"
+        "### Sub-heading inside\n\n- Settled by #12.\n\n"
+        "## Ruled out\n\n- ~~Old idea~~.\n"
+    )
+    _write(tmp_path, f"{RESEARCH}/parity/open.md", text)
+    assert _found(doc_health.collect(tmp_path, _unused, TODAY), "answered") == [
+        (
+            f"{RESEARCH}/parity/open.md",
+            "3 answered or struck item(s) under Open questions, from line 13",
+        )
+    ]
+
+
 @pytest.mark.parametrize(
     ("heading", "flagged"),
     [

@@ -1,5 +1,5 @@
 ---
-summary: "What Patch #3 changes, the patched `PLAYONE.EXE` offsets mapped by function pairing (one dispatch slot fewer, inferred statically; the `SOD.H` opcode names number the patched build, and no census walk reaches the shifted opcodes), and which build each tested film needs to play and capture."
+summary: "What Patch #3 changes, the patched `PLAYONE.EXE` offsets mapped by function pairing (one dispatch slot fewer, inferred statically), and which build each tested film needs."
 sidebar_label: "Patch #3: the patched build"
 ---
 # Patch #3: The Patched Build of `PLAYONE.EXE` and `MAKEONE.EXE`

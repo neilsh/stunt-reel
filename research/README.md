@@ -75,6 +75,7 @@ Anchor tokens (`# [FMT-*]`, `# [MEM-*]`) stay in headings.
 
 ## Size
 
-Keep each note under about 32 KB so one read covers it; `mise run doc-health` lists the notes over it.
-When a note grows past that, distill it with the [`distilling-notes`](../.agents/skills/distilling-notes/SKILL.md) skill, and if it is still over, split it by subject (for example `sod.md` / `sod-opcodes.md`), not by date.
+Keep each note under about 32 KB so one read covers it; `mise run doc-health` lists the notes over it, and `mise run pr-lint` notes a branch that grows one past it.
+When a note grows past that, distill it with the [`distilling-notes`](../.agents/skills/distilling-notes/SKILL.md) skill to about three quarters of the budget, so it has room for the next finding, and if it is still over, split it by subject (for example `sod.md` / `sod-opcodes.md`), not by date.
+A finding that would push a note over goes to the note for its narrower subject, a new one if need be, rather than growing this one.
 Generated tables (`formats/sod-opcode-coverage.md`) are exempt.

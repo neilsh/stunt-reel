@@ -674,3 +674,46 @@ def test_the_cli_exits_2_for_a_missing_body_file(repo: Repo) -> None:
     done = _run(repo, "no-such-body.md")
     assert done.returncode == 2
     assert "pr-lint:" in done.stderr
+
+
+# --- budget notes ---
+
+
+def test_growing_an_over_budget_note_is_a_budget_note(repo: Repo) -> None:
+    repo.write(f"{RESEARCH}/note.md", "x" * 32_800)
+    repo.write(f"{DOCS}/page.md", "y" * 20_000)
+    repo.commit("an over-budget note and a page under budget on main")
+    repo.write(f"{RESEARCH}/note.md", "x" * 32_900)
+    repo.write(f"{DOCS}/page.md", "y" * 20_500)
+    repo.write(f"{DOCS}/howto/new.md", "z" * 20_600)
+    assert pr_lint.budget_notes(repo.root, "main") == [
+        f"{DOCS}/howto/new.md: 20600 bytes (new), over the 20480-byte budget",
+        f"{DOCS}/page.md: 20500 bytes (from 20000), over the 20480-byte budget",
+        f"{RESEARCH}/note.md: 32900 bytes (from 32800), over the 32768-byte budget",
+    ]
+
+
+def test_shrinking_an_over_budget_note_or_touching_an_exempt_file_is_no_note(repo: Repo) -> None:
+    repo.write(f"{RESEARCH}/note.md", "x" * 33_000)
+    repo.commit("an over-budget note on main")
+    repo.write(f"{RESEARCH}/note.md", "x" * 32_900)
+    repo.write(f"{DOCS}/adr/0001-big.md", "a" * 30_000)
+    repo.write(f"{RESEARCH}/MAP.md", "m" * 40_000)
+    assert pr_lint.budget_notes(repo.root, "main") == []
+
+
+def test_a_long_summary_on_a_changed_note_is_a_budget_note(repo: Repo) -> None:
+    repo.write(f"{RESEARCH}/long.md", f"---\nsummary: {'s' * 201}\n---\n")
+    repo.write(f"{RESEARCH}/short.md", "---\nsummary: Short.\n---\n")
+    assert pr_lint.budget_notes(repo.root, "main") == [
+        f"{RESEARCH}/long.md: summary: is 201 characters, over 200"
+    ]
+
+
+def test_the_cli_prints_a_budget_note_and_still_exits_0(repo: Repo, tmp_path: Path) -> None:
+    repo.write(f"{DOCS}/page.md", "y" * 20_500)
+    body = tmp_path / "body.md"
+    body.write_text(_body("Adds a page."), encoding="utf-8")
+    done = _run(repo, str(body), "main")
+    assert done.returncode == 0, done.stdout
+    assert f"note budget: {DOCS}/page.md: 20500 bytes (new)" in done.stdout
