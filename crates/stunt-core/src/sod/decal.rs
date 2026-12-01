@@ -134,6 +134,12 @@ struct PlaneIndex {
 
 impl PlaneIndex {
     fn new(normal_tol: f32, plane_tol: f32) -> Self {
+        // A NaN tolerance is the one input where the index and the all-pairs test disagree:
+        // the all-pairs test reads a NaN `normal_tol` as "any normal passes".
+        debug_assert!(
+            !normal_tol.is_nan() && !plane_tol.is_nan(),
+            "NaN decal tolerance"
+        );
         let reach = (2.0 * normal_tol.max(0.0) + 2.0 * NORMAL_SQ_WINDOW)
             .sqrt()
             .max(plane_tol.max(0.0));
