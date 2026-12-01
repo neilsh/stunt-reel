@@ -146,19 +146,8 @@ Its output is working output only: a cloud capture or archive is never promoted 
 
 ## Running DOSBox-X's debugger
 
-`mise run debug-x` runs breakpoint plans in a cloud session ([#1543](https://github.com/neilsh/stunt-reel/issues/1543), [ADR 0034](adr/0034-breakpoints-run-on-dosbox-x.md#amendment-2026-12-01-linux-builds-from-source)).
-
-- **Build.**
-  Upstream publishes no Linux binary of DOSBox-X, and the proxy refuses GitHub's source-archive download for a repository the session has not attached, but serves `git clone` of a public one (2026-12-01).
-  `mise run dosbox-x-build` clones tag `dosbox-x-v2026.10.01`, refuses it unless it is the pinned commit (`COMMIT` in `python/scripts/dosbox_x_build.py`), runs upstream's `build-debug` (SDL1 and SDL_net built from the tree, `--enable-debug=heavy`) and installs `<repo>/.cache/dosbox-x/2026.10.01/dosbox-x`, the binary `debug-x` looks for on Linux; `DOSBOX_X_EXE` overrides it.
-  Each of two builds took about 6 minutes on the 4-CPU container, which had every build dependency installed (2026-12-01); it skips a binary whose stamp names the pinned commit.
-  The cloud setup does not run it, so a session that needs `debug-x` runs it once.
-- **Headless.**
-  On Linux with no display the launcher sets `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy` (SDL1 has no `offscreen` driver; `emulator_env` in `python/stunt_reel/dbx/boot.py`).
-  The Linux debugger starts only when stdin, stdout and stderr are terminals (`debug.cpp`: `Debugger is not available unless you start DOSBox-X from a terminal`), so the launcher gives DOSBox-X a pseudo-terminal and discards what it draws there.
-- **Checked on BOMB (2026-12-01).**
-  The smoke plan on CTRY hit `0x9100` from `0x21FE` and `0x2350`, the callers the plan names.
-  `bomb-actor-shades.toml` on Patch #3 `BOMB.FLM`, armed at 1540, took 2 min 17 s and gave the light `(98, 32764, -22)`, the 33 shade words and face 13's corner levels that [#1518](https://github.com/neilsh/stunt-reel/issues/1518)'s laptop run recorded (`raw/trace-1585.txt` in its work folder), value for value; it logged 6 hero frames to the laptop's 7, each 1 to 5 ticks from the nearest laptop frame, as frame ticks vary from run to run on a debugger that does not stop guest time.
+`mise run debug-x` runs here once `mise run dosbox-x-build` has built DOSBox-X from its pinned tag into the tool cache, about 6 minutes; the cloud setup does not run it ([#1543](https://github.com/neilsh/stunt-reel/issues/1543)).
+How it is built and runs headless, and the runs that checked it against the laptop, are in [`debugger-plans.md` § 1](../research/playone-exe/debugger-plans.md#1-link-and-boot).
 
 ## What a cloud session cannot do
 
