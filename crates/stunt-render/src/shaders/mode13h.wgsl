@@ -1166,6 +1166,16 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
     return ray * t;
 }
 
+// How much of the horizon sky the fog mixes into a fragment whose pixel shows the eye-relative
+// point `surface`: none before `modern.fog.x` metres, all past `modern.fog.y`.
+fn modern_fog_amount(surface: vec3<f32>) -> f32 {
+    return clamp(
+        (length(surface) - modern.fog.x) / (modern.fog.y - modern.fog.x),
+        0.0,
+        1.0,
+    );
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -1200,11 +1210,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
     }
-    let amount = clamp(
-        (length(surface) - modern.fog.x) / (modern.fog.y - modern.fog.x),
-        0.0,
-        1.0,
-    );
+    let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface + modern.eye.xyz, fw, 1.0 - amount);
     }
@@ -1231,6 +1237,44 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
         discard;
     }
     return out;
+}
+
+// The modern look's ground shadow (`renderer/shadow.rs`): the main pass draws PLAYONE's shadow
+// polygons into the plane only, a mask pass draws their union into an R8 mask through these two
+// entry points, and `shadow.wgsl` darkens the colour under the softened mask. The mask holds the
+// share of the shadow the fog leaves, so a far shadow fades with the ground under it.
+
+// The box round every shadow fragment the mask pass shades, in target pixels, which the
+// composite covers instead of the whole view: the bitwise complement of the least x and y, then
+// one past the greatest x and y. Cleared to zero, it reads as empty until a fragment widens it.
+@group(3) @binding(0) var<storage, read_write> shadow_box: array<atomic<u32>, 4>;
+
+@fragment
+fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
+    let clear = 1.0 - modern_fog_amount(modern_surface_point(in));
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    // Each bound is read first and written only when the fragment widens it: an atomic write
+    // per fragment contends across the rasteriser's threads (a third slower loop on lavapipe).
+    let pixel = vec2<u32>(in.clip_position.xy);
+    let bounds = vec4<u32>(~pixel, pixel + 1u);
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        if (bounds[i] > atomicLoad(&shadow_box[i])) {
+            atomicMax(&shadow_box[i], bounds[i]);
+        }
+    }
+    return vec4<f32>(clear, 0.0, 0.0, 0.0);
+}
+
+// What the main pass drew over a shadow after it (a placed sprite, a later walk step's decal)
+// takes the shadow back out of the mask.
+@fragment
+fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return vec4<f32>(0.0);
 }
 
 // The tangent of the elevation of the last sky band edge, 256 / 14336 (sky.rs `LAST_EDGE`: edge

@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use crate::pipeline::PLANE_FORMAT;
 
 use super::readback::read_back;
+use super::shadow::ShadowTarget;
 use super::{
     COLOR_FORMAT, Offscreen, Overlay, PageSink, PageSize, RenderError, RenderedPage,
     create_depth_view,
@@ -140,14 +141,24 @@ impl OffscreenTarget {
     /// frame, or its top `viewport_rows` rows when set. The viewport is set to it, and the modern
     /// vignette centres on it (`CameraGpuResources::upload_view`).
     pub(super) fn view_rect(&self) -> [f32; 4] {
-        let [x, y, width, height] = self.frame;
-        let rows = self.viewport_rows.map_or(height, |rows| rows.min(height));
-        [x as f32, y as f32, width as f32, rows as f32]
+        self.view_pixels().map(|v| v as f32)
     }
 
-    /// Clears both targets, runs the draw inside the pass, copies the page into a readback buffer
+    /// [`Self::view_rect`] in whole pixels.
+    fn view_pixels(&self) -> [u32; 4] {
+        let [x, y, width, height] = self.frame;
+        let rows = self.viewport_rows.map_or(height, |rows| rows.min(height));
+        [x, y, width, rows]
+    }
+
+    /// Clears both targets, runs the draw inside the pass, then `after` on the same encoder (for
+    /// passes over the main pass's colour and depth), copies the page into a readback buffer
     /// and submits it, then retires the oldest page once two frames are in flight, so at most one
     /// stays queued between calls.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the pass's draw and the passes after it are separate hooks"
+    )]
     pub(super) fn submit(
         &mut self,
         device: &wgpu::Device,
@@ -155,6 +166,7 @@ impl OffscreenTarget {
         clear_color: wgpu::Color,
         clear_palette_index: u8,
         draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
+        after: impl FnOnce(&mut wgpu::CommandEncoder, &ShadowTarget<'_>),
         overlay: Option<Overlay>,
     ) -> Result<(), RenderError> {
         let readback = self.next_readback;
@@ -209,6 +221,16 @@ impl OffscreenTarget {
             rpass.set_viewport(x, y, width, height, 0.0, 1.0);
             draw(&mut rpass);
         }
+        after(
+            &mut encoder,
+            &ShadowTarget {
+                color: &self.color_view,
+                depth: &self.depth_view,
+                size: (self.size.width, self.size.height),
+                viewport: self.view_rect(),
+                scissor: self.view_pixels(),
+            },
+        );
 
         let extent = wgpu::Extent3d {
             width: self.size.width,

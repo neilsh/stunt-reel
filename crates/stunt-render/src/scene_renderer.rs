@@ -55,7 +55,9 @@ use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
 use crate::outline::{Outlined, outlined};
 use crate::palette::PaletteLut;
-use crate::pipeline::{LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines};
+use crate::pipeline::{
+    LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines,
+};
 use crate::renderer::UploadTimes;
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_stream::{StreamSource, WorldStream};
@@ -1168,6 +1170,59 @@ impl SceneRenderer {
                 }
             }
         }
+    }
+
+    /// Whether the last [`Self::prepare`] queued a ground shadow with anything to draw.
+    pub(crate) fn has_shadows(&self) -> bool {
+        self.prepared
+            .iter()
+            .any(|draw| draw.shadow && !draw.decals.is_empty())
+    }
+
+    /// Encodes the modern look's shadow mask (`renderer::shadow`) into `rpass`, whose depth
+    /// attachment holds the main pass's depth: every ground shadow through `shadows.mask`, then
+    /// zero wherever the main pass drew over the shadows after them (each walk step's placed
+    /// sprites and decals), so the mask is the shadow the main pass left showing.
+    pub(crate) fn draw_shadow_mask(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        shadows: &ShadowPipelines,
+        camera_resources: &CameraGpuResources,
+        palette: &PaletteLut,
+    ) {
+        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+        rpass.set_bind_group(1, &palette.bind_group, &[]);
+        rpass.set_pipeline(&shadows.mask);
+        for draw in self.prepared.iter().filter(|draw| draw.shadow) {
+            self.encode_slices(rpass, draw, &draw.decals);
+        }
+        for step in &self.steps {
+            rpass.set_pipeline(&shadows.sprite_clear);
+            for sprite in &step.sprites {
+                self.encode_slices(rpass, sprite, &sprite.base);
+            }
+            rpass.set_pipeline(&shadows.decal_clear);
+            for draw in std::iter::once(&step.props).chain(&step.actors) {
+                self.encode_slices(rpass, draw, &draw.decals);
+            }
+        }
+    }
+
+    /// Encodes `meshes` of `draw` through the pipeline `rpass` has set.
+    fn encode_slices(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        draw: &PreparedDraw,
+        meshes: &[GpuMeshSlice],
+    ) {
+        if meshes.is_empty() {
+            return;
+        }
+        let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+            return;
+        };
+        rpass.set_bind_group(2, bind_group, &[offset]);
+        model.draw_slices(rpass, meshes);
     }
 
     /// What the world draws from: its stream's buffer.
