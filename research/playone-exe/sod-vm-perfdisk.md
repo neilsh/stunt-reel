@@ -25,7 +25,7 @@ The table's row bounds are `y − H` and `y + H − 1` (`0xD1D3..0xD1EF`).
 So a disc fills `2H` rows, symmetric about the boundary above row `y`, and its centre row `2A + 1` pixels, symmetric about pixel `x`'s centre, as the sun disc `0xCF39` does in rows.
 The captures fit it where unoccluded: `INTRO` `0x7F04`'s hub is 19 × 18 at tick 1101 and 9 × 8 at 1244 and its tyre 27 × 26 at 1101, `BOMB`'s wheel 61 × 60 at tick 2058 (`[Bounded Observation]`: those discs, read off their flat colours).
 _Source: [the disc's rows read out of `0xD11D`](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)._
-`0xA05C`, the entry of `OP_PERFDISCSL` (`0x264`), runs the same builder `0xA08E` but stores the span table's start at `work:0x423E + n` for its fourth operand `n` instead of filling ([section 9.1](sod-vm-frame.md#91-the-actor-shadow-draw)).
+`0xA05C`, the entry of `OP_PERFDISCSL` (`0x264`), runs the same builder `0xA08E` but stores the span table's start at `work:0x423E + n` for its fourth operand `n` instead of filling ([section 9.1](actor-shadow.md#2-shadow-mode-work0x806c)).
 No branch tests the sign of a normal component.
 
 **Perforation and the skips** (2026-11-17, [#479](https://github.com/neilsh/stunt-reel/issues/479); `[Established]` for the instruction sequences, static, the unpatched image read with `mise run re-tool -- disasm`; nothing observed live).

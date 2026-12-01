@@ -98,7 +98,7 @@ $$Z_{\text{metric}} = Z_{\text{raw}} \times S_k$$
 ### 2.3 Collision List
 
 `[Established]` for what the probe's walk reads, static, from the unpatched load image; nothing here has been run.
-`collision_meta` is the offset of the shape's collision list, 0 for none, which `PLAYONE`'s ground and collision probe `0x240A` walks at each object node it reaches (`0x257A`; [`playone-exe/scene-walk-actors.md`](../playone-exe/scene-walk-actors.md) § 3 and § 5, [`playone-exe/sod-vm-frame.md`](../playone-exe/sod-vm-frame.md) section 9.1).
+`collision_meta` is the offset of the shape's collision list, 0 for none, which `PLAYONE`'s ground and collision probe `0x240A` walks at each object node it reaches (`0x257A`; [`playone-exe/scene-walk-actors.md`](../playone-exe/scene-walk-actors.md) § 3 and § 5, [`playone-exe/actor-shadow.md`](../playone-exe/actor-shadow.md#3-where-the-plane-and-height-come-from)).
 `PLAYONE` loads the file two bytes into the shape's segment, so this offset, and every list offset inside the list, is two more than the file offset.
 A list is a run of records, each a type word and its words, ended by the type word `0xFFFF`; the byte layout is [`sod.ksy`](sod.ksy).
 Position words are in the shape's units and DOS axes (`y` down), and the handlers shift them right by the shape's scale less the probe's own shift (`DS:0x2290`):

@@ -138,8 +138,7 @@ pub struct ActorDraw {
     /// Model-to-world matrix of the actor's ground shadow, when its slot casts one
     /// (`SIF_SHADOW`): the actor flattened straight down onto the ground plane under its
     /// origin and lifted by the `[I5]` decal displacement. The shadow is the same shape
-    /// drawn again through this matrix in palette index 0 (`research/playone-exe/sod-vm-frame.md`
-    /// section 9.1).
+    /// drawn again through this matrix in palette index 0 (`research/playone-exe/actor-shadow.md`).
     pub shadow_matrix: Option<[f32; 16]>,
     /// True for the view slot's draw: PLAYONE draws its shadow but not the actor (image
     /// `0x1E26`), so a renderer draws only [`Self::shadow_matrix`] and no sprite.
@@ -621,7 +620,7 @@ impl FilmScene {
                     state_mask: a.state_mask,
                     distance: distance(eye, a.position_meters),
                     // The shadow entry `0x1C0D` builds its matrix from the slot's own angles
-                    // whatever the header says (research/playone-exe/sod-vm-frame.md section 9.1).
+                    // whatever the header says (research/playone-exe/actor-shadow.md).
                     shadow_matrix: a.casts_shadow.then(|| {
                         let before = previous_actors
                             .iter()
@@ -950,8 +949,8 @@ mod tests {
     }
 
     /// A shadowed actor over a placed object's code-8 collision box casts its shadow at the
-    /// box top; one beside the box keeps the ground (`research/playone-exe/sod-vm-frame.md`
-    /// section 9.1).
+    /// box top; one beside the box keeps the ground (`research/playone-exe/actor-shadow.md`
+    /// § 3).
     #[test]
     fn a_shadow_over_a_code_8_box_lies_at_its_top() {
         let lift = crate::sod::EPSILON_DISPLACEMENT;

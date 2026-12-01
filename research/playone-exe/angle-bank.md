@@ -33,7 +33,7 @@ No other instruction names `0x22BC` (`mise run re-tool -- xref`, one reference),
 
 **Per film, not per actor.**
 The only call of `0x1D96` is `0x1DD6`, the first thing `0x1DD5` does, and `0x1DD5`'s only call is `0x0F77` in the frame step `0x0F4A`, which `0x4A2F` reaches through `0x0EE9` with `BX = 0x4888` (byte scan for near `call`/`jmp` targets, and `mise run re-tool -- disasm`).
-`0x1DD5` then walks the object list at `[bx + 0x2E]` (`0x1E07..0x1E3A`) and queues each object whose flag tests pass (`0x1A90`, `0x19FC`), then walks the scene from `0x1E82` to draw them through `0x1C00` ([`sod-vm-frame.md`](sod-vm-frame.md) § 9.1), so every actor of a frame reads the same words `0x10`..`0x14`, `0x18` and `0x1A`.
+`0x1DD5` then walks the object list at `[bx + 0x2E]` (`0x1E07..0x1E3A`) and queues each object whose flag tests pass (`0x1A90`, `0x19FC`), then walks the scene from `0x1E82` to draw them through `0x1C00` ([`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow)), so every actor of a frame reads the same words `0x10`..`0x14`, `0x18` and `0x1A`.
 
 **Film variables 10 and 12 move only as film variables.**
 `0x1D9B` (`[bx+0x96]`) and `0x1DA9` (`[bx+0x92]`) are the only instructions that name them by offset (`mise run re-tool -- xref` on `0x92`, `0x96`, `0x47DC`, `0x47E0`, `0x491A`, `0x491E`).

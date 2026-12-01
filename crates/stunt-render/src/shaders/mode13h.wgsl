@@ -774,7 +774,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     }
     out.palette_index = in.attr.x & 255u;
     // A shadow draw fills every polygon flat in palette index 0, Gouraud ones included
-    // (research/playone-exe/sod-vm-frame.md section 9.1).
+    // (research/playone-exe/actor-shadow.md).
     if (model.layer.y != 0u) {
         out.palette_index = 0u;
     }
