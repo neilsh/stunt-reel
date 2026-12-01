@@ -151,7 +151,7 @@ A base on another volume (it was `C:`) copies each `.venv` (about 68 MB, 3 s) an
 
 ## T3 Code
 
-T3 Code worktrees are the other exception to the in-checkout rule: T3 creates and removes them itself, and `mise run reap` leaves them alone as outside its pool.
+T3 Code worktrees are the other exception to the in-checkout rule: T3 creates and removes them itself, and `mise run reap` leaves them alone as outside its pool, except that `--targets` clears the `target/` of one whose branch has merged or whose HEAD is detached.
 Set these once in T3's **Settings**, for an [unattended run](../.agents/skills/running-unattended/t3.md):
 
 1. **Worktrees → Worktree location:** a folder on the Dev Drive, such as `E:\worktrees`, so a worktree's `.venv` is hardlinked from the shared uv cache and `mise run queue`'s free-disk line counts it; the default, `~/.t3/worktrees` on `C:`, copies each `.venv` as an Orca base on `C:` did.
