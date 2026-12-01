@@ -9,12 +9,13 @@ from typing import Any
 
 import pytest
 
+from stunt_reel import merge_bar, pr_threads
+
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import merge_bar  # noqa: E402
-import pr_threads  # noqa: E402
+import merge_bar as cli  # noqa: E402
 
 HEAD = "8fe16b8c9d9208416e2a964b7a74ac167bc6ad5d"
 CLEAN = "Sonnet reviewer review at 8fe16b8: clean"
@@ -282,7 +283,7 @@ def test_main_fails_on_a_gated_path_on_both_paths(
         return files if "/pulls/9/files" in args[1] else {"full_name": "o/r"}
 
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 1
+    assert cli.main(["9"], attribution=lambda _body: []) == 1
     last = capsys.readouterr().out.splitlines()[-1]
     assert (
         last
@@ -294,7 +295,7 @@ def test_main_fails_on_a_gated_path_on_both_paths(
     )
     _install_rest(monkeypatch, answers)
     monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 1
+    assert cli.main(["9"], attribution=lambda _body: []) == 1
     assert f"human paths: touches {DOCS}/adr/0100-x.md" in capsys.readouterr().out
 
 
@@ -435,7 +436,7 @@ def test_main_uses_rest_in_a_cloud_session_and_prints_pass(
     monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
     monkeypatch.setattr(pr_threads, "read_threads", lambda *_a: [])
     monkeypatch.setattr(pr_threads, "read_reviews", lambda *_a: (None, []))
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 0
+    assert cli.main(["9"], attribution=lambda _body: []) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0] == "o/r#9"
     assert out.splitlines()[-1] == "PASS"
@@ -454,7 +455,7 @@ def test_main_prints_every_failure_reason_and_exits_1(
     monkeypatch.setattr(pr_threads, "_gh", gh)
     monkeypatch.setattr(pr_threads, "read_threads", lambda *_a: [])
     monkeypatch.setattr(pr_threads, "read_reviews", lambda *_a: (None, []))
-    assert merge_bar.main(["9"], attribution=lambda _body: []) == 1
+    assert cli.main(["9"], attribution=lambda _body: []) == 1
     last = capsys.readouterr().out.splitlines()[-1]
     assert last == "FAIL: the body has no Fixes, Closes or Part of #N line; the PR is a draft"
 
@@ -478,7 +479,7 @@ def test_main_reports_a_missing_attribution_as_a_note(
         seen.append(body)
         return ["the body is empty, so it has no attribution line"]
 
-    assert merge_bar.main(["9"], attribution=attribution) == 0
+    assert cli.main(["9"], attribution=attribution) == 0
     out = capsys.readouterr().out
     assert seen == ["Adds the task.\n\nFixes #863\n"]
     assert "note attribution: 1 failure(s) (listed, not failed)" in out
@@ -493,7 +494,7 @@ def test_main_reports_a_gh_failure_as_exit_2(
         raise pr_threads.GhError("no network")
 
     monkeypatch.setattr(pr_threads, "_gh", gh)
-    assert merge_bar.main(["9"]) == 2
+    assert cli.main(["9"]) == 2
     assert "merge-bar: no network" in capsys.readouterr().err
 
 
@@ -658,8 +659,8 @@ def test_main_passes_the_issue_to_the_body_check(
     monkeypatch.setattr(pr_threads, "_gh", gh)
     monkeypatch.setattr(pr_threads, "read_threads", lambda *_a: [])
     monkeypatch.setattr(pr_threads, "read_reviews", lambda *_a: (None, []))
-    assert merge_bar.main(["9", "--issue", "863"], attribution=lambda _body: []) == 0
-    assert merge_bar.main(["9", "--issue", "12"], attribution=lambda _body: []) == 1
+    assert cli.main(["9", "--issue", "863"], attribution=lambda _body: []) == 0
+    assert cli.main(["9", "--issue", "12"], attribution=lambda _body: []) == 1
     assert capsys.readouterr().out.splitlines()[-1] == "FAIL: the body links #863, not #12"
 
 

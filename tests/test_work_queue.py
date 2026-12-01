@@ -16,11 +16,13 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import merge_bar  # noqa: E402
 import work_queue as q  # noqa: E402
 from gh_api import GhError  # noqa: E402
 
-from stunt_reel import class_agreement  # noqa: E402
+from stunt_reel import (  # noqa: E402
+    class_agreement,
+    merge_bar,
+)
 
 
 def _pr(number: int, head: str, base: str = "main", **extra: Any) -> dict[str, Any]:
@@ -144,13 +146,13 @@ def test_the_queue_selects_through_merge_bars_newest_run_helper(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[list[tuple[str, str, tuple[str, int]]]] = []
-    real = merge_bar._newest_runs
+    real = merge_bar.newest_runs
 
     def spy(runs: list[tuple[str, str, tuple[str, int]]]) -> list[tuple[str, str]]:
         seen.append(runs)
         return real(runs)
 
-    monkeypatch.setattr(merge_bar, "_newest_runs", spy)
+    monkeypatch.setattr(merge_bar, "newest_runs", spy)
     assert q.checks_state([_run("PR title")]) == "passed"
     assert seen
     assert seen[0][0][0] == "PR title"
