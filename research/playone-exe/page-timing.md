@@ -1,5 +1,5 @@
 ---
-summary: "Which film state a captured `PLAYONE.EXE` page shows: the one-tick page lag, pairing by the slot words (ADR 0057), stale reads after a pass's copy (#1232), and offsets that follow the capture's settings."
+summary: "Which film state a captured `PLAYONE.EXE` page shows: the one-tick page lag, pairing by the slot words (ADR 0057), stale reads after a pass's copy (#1232), and offsets set by the capture's settings."
 sidebar_label: "Captured page timing"
 ---
 # `PLAYONE.EXE`: Which Film State a Captured Page Shows

@@ -1,5 +1,5 @@
 ---
-summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%, and dropping a red-ramp level adjustment PLAYONE makes only for `SHADE*` colours 7% fewer; of the rest ramp phase leads (45%, mostly one index), then other colour groups at face edges and face shifts, and 74% of graded vertex levels agree, most outliers on small, poorly fitted faces."
+summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither, the edge walk's 41% and the red-ramp fix's 7% cuts in actor mismatches, and the ramp-phase and face-edge residue."
 sidebar_label: "Aircraft shading"
 ---
 

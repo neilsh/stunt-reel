@@ -14,6 +14,7 @@ Review the diff against its merge base with `origin/main` (or, for a stacked PR,
 Read only the `docs/SPEC.md` sections the diff bears on (find them with `grep -n '^#' docs/SPEC.md`, then read that range): § 2 (invariants `[I1]`–`[I8]`) for a change under `crates/` or `python/`, § 2.4 (evidentiary tiers) for a change under `research/`, and the defining section of each anchor the diff names (`python/stunt_reel/doc_anchors.py` says where `[FMT-*]` and `[MEM-*]` anchors live).
 A diff that touches only Markdown outside `research/` and names no anchor needs no `SPEC.md` read.
 When rule 5 applies, run `mise run claim-words -- <base>` in your review worktree and treat each hit as a line to check: narrow it or justify it against its evidence.
+When it touches Markdown under `research/` or `docs/`, save the PR body to `build/scratch/` and run `mise run pr-lint -- <body file> <base>`; each `note budget:` line is a `nit` under [`research/README.md` § Size](../../research/README.md#size) unless the body says why the file grows.
 Your brief says whether this is a re-review and names the last-reviewed SHA; on a re-review, read only what changed since the last reviewed commit, diffed as `git diff <last-reviewed SHA>..HEAD`.
 Do not edit the branch.
 Skip `mise run check` when the diff touches only Markdown and CI is green at HEAD; an unpushed commit has no CI, so run `mise run check-docs` (or `check`).

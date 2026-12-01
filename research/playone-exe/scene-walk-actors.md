@@ -1,5 +1,5 @@
 ---
-summary: "How the scenery walk places actors among world objects: the actor queue pushes one list at `DGROUP:0x4F00`, the plane nodes split it by the slot's position, and each entry is drawn just before or after the object of the `SP_LEAF` it reaches, or inside that object's display list at `OP_IPG` type 4 when its probe recorded a bucket there (`w` = twice a collision-box code); replayed for `CTRY` tick 871, from the image's tree or from the world's placement records, it draws the explosion after the tower and before the foreground hill, as the capture does; at `INTRO` tick 1398 the explosion and the vehicle beside it reach one leaf, so the depth sort orders them, by the depth of the slots' own positions; 83 of the 2,516 stock shapes carry a box coded 1 to 7, and 75 of them a matching bucket on their traced path."
+summary: "How the scenery walk places actors among world objects: one actor queue split by plane nodes, each entry drawn beside its `SP_LEAF`'s object or inside its display list, checked on CTRY and INTRO."
 sidebar_label: "Actors in the scenery walk"
 ---
 # `PLAYONE.EXE`: Actors in the Scenery Walk

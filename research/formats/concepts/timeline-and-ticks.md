@@ -1,5 +1,5 @@
 ---
-summary: "[I4] playback timing: 50 Hz PIT divisor 0x5D38, slice ticks as cumulative `tick_duration`, lerp and slerp sub-tick interpolation, shorter-arc roll, cut suppression on a `view_obj` switch only (`PLAYONE` interpolates a slot across any distance and whatever the view, `0x3E6C`; every corpus cut our player flags is on a zero-duration slice), and 0x9C audio cues."
+summary: "[I4] playback timing: the 50 Hz PIT divisor, slice ticks as cumulative `tick_duration`, sub-tick interpolation, shorter-arc roll, cut suppression on a `view_obj` switch, and 0x9C audio cues."
 sidebar_label: "Timeline, ticks & interpolation"
 ---
 # Stunt Island Technical Reference: Timeline Mechanics, Simulation Ticks & Kinematic Interpolation

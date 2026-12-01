@@ -1,5 +1,5 @@
 ---
-summary: "`.SPR` image ([FMT-SPR-HEADER]): u16 width, height and encoding, then from byte 6 raw rows (encoding 0) or span-coded rows, no trailer; colour 0 is keyed transparent by the scaled `OP_ANIMATE` blit, copied by the unscaled draw; `PCX2SPR` writes pixels from byte 4, which the code would draw two pixels shifted (`[Hypothesis]`); the `MAKESPR` `.SOD` billboard wrapper."
+summary: "`.SPR` image ([FMT-SPR-HEADER]): width, height, encoding, raw or span-coded rows from byte 6; colour 0 keyed by the scaled blit; `PCX2SPR`'s byte-4 offset; the `MAKESPR` billboard."
 ---
 # Specification: .SPR Sprite Bitmap Format
 

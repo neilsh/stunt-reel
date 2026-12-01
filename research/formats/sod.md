@@ -1,5 +1,5 @@
 ---
-summary: "`.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic, 10-byte header, power-of-two scale table (indices 18 and 19 seen in corpus), the collision list the header word at byte 8 points to (cubes, boxes and planes the ground and collision probe walks; 1,279 of the 2,516 stock shapes have one), VM overview, coplanar decal rule, `OP_IFVIS` as a facing gate."
+summary: "`.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate."
 sidebar_label: ".SOD geometry & bytecode"
 ---
 # Technical Reference Specification: Stunt Island `.SOD` 3D Geometry & Bytecode Format

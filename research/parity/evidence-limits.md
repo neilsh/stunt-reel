@@ -1,5 +1,5 @@
 ---
-summary: "Lists what the parity scores do not yet establish: film coverage, metric caveats, the non-deterministic reference, GPU and lavapipe differences, where a render's memory goes (its figures are in `lavapipe-render-workers.md`), and what dosbox-automation captures can and cannot show."
+summary: "What the parity scores do not yet establish: film coverage, metric caveats, the non-deterministic reference, GPU and lavapipe differences, and what dosbox-automation captures can show."
 ---
 
 # Parity Method: What Is Not Yet Evidence
