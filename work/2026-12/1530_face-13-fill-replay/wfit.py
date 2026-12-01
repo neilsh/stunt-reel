@@ -6,7 +6,8 @@ For each face outliers.txt (#1498's) lists, on the pixels vfit.py fits (inside t
 capture in our colour group), finds the face's screen corners, then fits 8.8 corner levels to our
 render and to the capture by coordinate descent (steps of 1, 1/4 and 1/16 level, within the face's
 32-entry ramp, as PLAYONE clamps), minimising the squared index difference of the walk's output.
-Prints each face's levels, delta and RMS, then each listed vertex's class: "level" when the walk
+Prints each face's levels, delta and RMS, then each corner's class (classes.py picks out the
+outlier vertices): "level" when the walk
 fit puts it more than one level from ours, the capture fit's RMS is at most 0.5 index and at least
 3 fitted pixels lie within 2 pixels of the corner; otherwise "poor fit" (RMS above 0.5),
 "unsupported" (fewer than 3 pixels near) or "agrees" (within one level).
