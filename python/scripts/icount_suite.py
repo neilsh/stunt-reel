@@ -17,12 +17,11 @@ from __future__ import annotations
 import argparse
 import csv
 import statistics
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-lazy from pathlib import Path
-
-import icount as icount_cli
+from pathlib import Path
 
 from stunt_reel import dataroot
 
@@ -91,20 +90,32 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _span_args(span: Span, args: argparse.Namespace, root: Path) -> argparse.Namespace:
+ICOUNT = Path(__file__).with_name("icount.py")
+
+
+def _span_name(span: Span) -> str:
+    return f"{span.film.lower()}-{span.ticks.split('..')[0]}"
+
+
+def _span_argv(span: Span, args: argparse.Namespace, root: Path) -> list[str]:
     film = span.film
-    return icount_cli._parser().parse_args(
-        [
-            "--out", str(args.out),
-            "--name", f"{film.lower()}-{span.ticks.split('..')[0]}",
-            "--variant", f"base binary={args.baseline}",
-            "--variant", f"new binary={args.new}",
-            "--span", span.ticks,
-            "--repeats", str(args.repeats),
-            "--film", str(root / "builds" / "patch3" / "VAULT" / f"{film}.FLM"),
-            "--all", str(root / "captures" / f"vault-{film.lower()}" / "archives" / f"{film}.ALL"),
-        ]
-    )  # fmt: skip
+    return [
+        sys.executable, str(ICOUNT),
+        "--out", str(args.out),
+        "--name", _span_name(span),
+        "--variant", f"base binary={args.baseline}",
+        "--variant", f"new binary={args.new}",
+        "--span", span.ticks,
+        "--repeats", str(args.repeats),
+        "--film", str(root / "builds" / "patch3" / "VAULT" / f"{film}.FLM"),
+        "--all", str(root / "captures" / f"vault-{film.lower()}" / "archives" / f"{film}.ALL"),
+        "--data-root", str(root),
+    ]  # fmt: skip
+
+
+def _count(argv: list[str]) -> int:
+    # The caller's working directory, so relative --out, --baseline and --new resolve as given.
+    return subprocess.run(argv, check=False).returncode  # noqa: S603 - the sibling icount script, fixed argv
 
 
 def run(args: argparse.Namespace, root: Path) -> int:
@@ -112,11 +123,11 @@ def run(args: argparse.Namespace, root: Path) -> int:
     if args.out is None or args.baseline is None or args.new is None:
         print("icount-suite: name --out, --baseline and --new", file=sys.stderr)
         return 2
-    jobs = [_span_args(span, args, root) for span in SPANS]
+    jobs = [_span_argv(span, args, root) for span in SPANS]
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        codes = list(pool.map(lambda a: icount_cli.run(a, root), jobs))
-    for span, job, code in zip(SPANS, jobs, codes, strict=True):
-        csv_path = args.out / f"{job.name}.csv"
+        codes = list(pool.map(_count, jobs))
+    for span, code in zip(SPANS, codes, strict=True):
+        csv_path = args.out / f"{_span_name(span)}.csv"
         counts = _outside(csv_path) if csv_path.is_file() else {}
         if (
             code in (0, 1)

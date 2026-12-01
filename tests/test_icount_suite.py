@@ -3,9 +3,9 @@ a suite run with the counting stubbed. Nothing here starts Valgrind or reads the
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
@@ -13,13 +13,9 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import icount as icount_cli  # noqa: E402
 import icount_suite  # noqa: E402
 
 pytestmark = pytest.mark.windows
-
-if TYPE_CHECKING:
-    import argparse
 
 BASE = [1_000_000, 1_000_100, 1_000_050]
 
@@ -57,14 +53,18 @@ def test_run_refuses_without_builds(capsys: pytest.CaptureFixture[str]) -> None:
 def test_run_counts_every_span_and_prints_a_line_each(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def fake(job: argparse.Namespace, _root: Path) -> int:
+    def fake(argv: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
+        assert "cwd" not in kw, "relative paths resolve against the caller's directory"
+        assert argv[:2] == [sys.executable, str(icount_suite.ICOUNT)]
+        opt = {argv[i]: argv[i + 1] for i in range(2, len(argv) - 1, 2)}
         rows = ["span,variant,repeat,ir_total,ir_outside_allocator"]
         for variant, ir in (("base", 1_000_000), ("new", 900_000)):
-            rows += [f"{job.span[0]},{variant},{i},{ir},{ir}" for i in range(3)]
-        (job.out / f"{job.name}.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
-        return 0
+            rows += [f"{opt['--span']},{variant},{i},{ir},{ir}" for i in range(3)]
+        out = Path(opt["--out"]) / f"{opt['--name']}.csv"
+        out.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0)
 
-    monkeypatch.setattr(icount_cli, "run", fake)
+    monkeypatch.setattr(subprocess, "run", fake)
     (tmp_path / "out").mkdir()
     args = icount_suite._parser().parse_args(
         ["--out", str(tmp_path / "out"), "--baseline", "a", "--new", "b"]
@@ -78,7 +78,7 @@ def test_run_counts_every_span_and_prints_a_line_each(
 def test_a_span_that_stopped_prints_a_stopped_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(icount_cli, "run", lambda _job, _root: 2)
+    monkeypatch.setattr(subprocess, "run", lambda argv, **_kw: subprocess.CompletedProcess(argv, 2))
     args = icount_suite._parser().parse_args(
         ["--out", str(tmp_path), "--baseline", "a", "--new", "b"]
     )
