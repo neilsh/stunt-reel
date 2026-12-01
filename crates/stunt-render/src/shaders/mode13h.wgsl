@@ -1068,7 +1068,8 @@ fn modern_tint(colour: vec3<f32>) -> vec3<f32> {
 // scales the colour's distance from its luma by the saturation, its distance from mid-grey by the
 // contrast, then adds the warm shift (`grade.z` to red, 0.35 of it to green, minus it to blue).
 // The vignette scales the colour by `1 - strength * smoothstep(r0, r1, r)`, `r` the fragment's
-// distance from the view's centre over the view's half-diagonal.
+// distance from the view's centre over the view's half-diagonal. FXAA, when on, runs after this
+// as a post pass over the finished page (`post.wgsl`).
 fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
     var rgb = colour;
     if (modern.grade.w != 0.0) {

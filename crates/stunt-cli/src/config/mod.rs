@@ -124,6 +124,9 @@ struct Options {
     /// With --look modern: procedural surface detail (grain on the ground)
     #[arg(long)]
     detail: bool,
+    /// With --look modern: leave polygon edges jagged (no FXAA pass)
+    #[arg(long)]
+    no_antialias: bool,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -206,7 +209,8 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (`--grade`, `--vignette`); both off for any other look.
+    /// The finish `--look modern` adds (`--grade`, `--vignette`, `--detail`, and antialiasing
+    /// unless `--no-antialias`); all off for any other look.
     pub effects: ModernEffects,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
     pub labels: bool,
@@ -279,6 +283,7 @@ impl CliConfig {
             grade,
             vignette,
             detail,
+            no_antialias,
             no_labels,
             headless,
             report_memory,
@@ -414,6 +419,7 @@ impl CliConfig {
             ("--grade", grade),
             ("--vignette", vignette),
             ("--detail", detail),
+            ("--no-antialias", no_antialias),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -474,6 +480,7 @@ impl CliConfig {
                 grade,
                 vignette,
                 detail,
+                antialias: look == LookArg::Modern && !no_antialias,
             },
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
