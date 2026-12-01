@@ -569,14 +569,14 @@ pub(crate) fn decal_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f3
         let facet = Facet::of(decal);
         if decal.is_decal && filled(decal) {
             index.candidates(&facet, &mut candidates);
+            let axis = normal_axis(facet.normal);
             let mut tied = false;
             for &base in &candidates {
-                let (Some(base_facet), Some(base_poly)) = (facets.get(base), polygons.get(base))
-                else {
+                let Some(base_facet) = facets.get(base) else {
                     continue;
                 };
                 if coplanar(&facet, base_facet, normal_tol, plane_tol)
-                    && overlaps_in_plane(decal, base_poly, plane_tol)
+                    && bounds_overlap_in_plane(axis, &facet, base_facet, plane_tol)
                 {
                     if let Some(tie) = ties.get_mut(base) {
                         *tie = true;
@@ -598,6 +598,10 @@ pub(crate) fn decal_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f3
 
 /// Whether the bounds of `a` and `b` overlap by more than `tol` along both axes other than
 /// the one nearest `a`'s front normal, so they share area in their plane, not just an edge.
+///
+/// The all-pairs oracle of the tests: the decal pass reads the same test off stored [`Facet`]s
+/// in [`bounds_overlap_in_plane`].
+#[cfg(test)]
 pub(super) fn overlaps_in_plane(a: &RawPolygon, b: &RawPolygon, tol: f32) -> bool {
     let normal_axis = front_normal(a)
         .iter()
@@ -612,6 +616,28 @@ pub(super) fn overlaps_in_plane(a: &RawPolygon, b: &RawPolygon, tol: f32) -> boo
         .zip(min_b.iter().zip(max_b))
         .enumerate()
         .filter(|&(axis, _)| axis != normal_axis)
+        .all(|(_, ((&lo_a, hi_a), (&lo_b, hi_b)))| lo_a < hi_b - tol && hi_a > lo_b + tol)
+}
+
+/// The axis of `normal`'s largest magnitude by `total_cmp`, the last on a tie, as
+/// [`overlaps_in_plane`] picks it.
+fn normal_axis(normal: [f32; 3]) -> usize {
+    normal
+        .iter()
+        .enumerate()
+        .max_by(|(_, p), (_, q)| p.abs().total_cmp(&q.abs()))
+        .map_or(0, |(axis, _)| axis)
+}
+
+/// Whether the stored bounds of `a` and `b` overlap by more than `tol` along both axes other
+/// than `axis`, the [`normal_axis`] of `a`'s front normal.
+fn bounds_overlap_in_plane(axis: usize, a: &Facet, b: &Facet, tol: f32) -> bool {
+    a.min
+        .iter()
+        .zip(a.max)
+        .zip(b.min.iter().zip(b.max))
+        .enumerate()
+        .filter(|&(i, _)| i != axis)
         .all(|(_, ((&lo_a, hi_a), (&lo_b, hi_b)))| lo_a < hi_b - tol && hi_a > lo_b + tol)
 }
 
