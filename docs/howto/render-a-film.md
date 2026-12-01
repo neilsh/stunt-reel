@@ -50,9 +50,16 @@ Both are applied to every modern fragment, the sky included, in `modern_finish` 
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props, and scales by the base colour's greenness (`smoothstep(0.04, 0.12, g - max(r, b))`) and by one minus the fog mix, so grass and fields get it and grey slopes, runways, roads and fogged ground stay clean.
 The grain is two octaves of hashed value noise over the world's x and z, cells of 2 m and 9 m, up to 5% of the colour times `ModernUniform::DETAIL_SCALE` (2.0, so up to 10%); each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
 It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position, which the Mode 13h pixel snapping moves off that point; so the grain pattern stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
-It is static: the uniform carries no time.
+The ground grain is static.
+On the ocean `--detail` draws moving ripples and a sun glint instead (`modern_detail`).
+The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.3 to 1 m a second; each octave fades out by cell size as the grain does, and their slope tilts the water's normal.
+A ripple facing the eye brightens the water and one facing away darkens it, by up to a few percent, scaled by `DETAIL_SCALE` and by one minus the fog mix.
+They move with the film tick (`ModernUniform::detail[2]`, 50 a second, `[I4]`), not the wall clock, so a tick renders the same page every time, in `-o` stills and `--video` frames alike, and interactive playback's fractional ticks move them smoothly.
+The glint is a Blinn-Phong highlight on the rippled normal, mixed toward the sun colour (index 239) before the fog mix, so it fades only by the fog; the ripples break it into a streak.
+The sun it reflects stands on the camera's heading at 15 degrees up (`ModernUniform::GLINT_SUN_ELEVATION_DEGREES`, `GLINT_ON_HEADING`), not at the film's sun: in `CTRY.FLM`, `INTRO.FLM` and `LOCATION.FLM` variable 13 is `0x002D` (`LOCATION` sets 0 between ticks 1415 and 1779), whose sun stands within about a quarter of a degree of the zenith, so its mirror glint lies under the eye and never shows in a level view.
+The streak therefore lies ahead of every view of the ocean and stays centred as the camera turns.
 The sky, actors and the planes are unchanged, and with it off the page is byte-identical to one rendered without the flag.
-`--detail` adds nothing to the ocean or to walls.
+`--detail` adds nothing to walls.
 It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade, vignette and grain (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).

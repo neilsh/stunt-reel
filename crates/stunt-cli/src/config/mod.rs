@@ -121,7 +121,7 @@ struct Options {
     /// With --look modern: darken the view's corners
     #[arg(long)]
     vignette: bool,
-    /// With --look modern: procedural surface detail (grain on the ground)
+    /// With --look modern: procedural surface detail (grain on the ground, ripples and a sun glint on the ocean)
     #[arg(long)]
     detail: bool,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)

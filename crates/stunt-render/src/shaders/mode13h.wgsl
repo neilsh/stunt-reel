@@ -1157,7 +1157,9 @@ struct ModernUniform {
     // position); w unused.
     eye: vec4<f32>,
     // The procedural surface detail (`--detail`, `modern_detail`): x is 1 when it is on and 0
-    // when it is off and skipped; y: the amplitude scale (1 is the base amplitude); z, w unused.
+    // when it is off and skipped; y: the amplitude scale (1 is the base amplitude); z: the
+    // frame's film tick, fractional between ticks, which the ocean's ripples move by; w: where the
+    // ocean glint's sun stands (`glint_sun`).
     detail: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
@@ -1346,7 +1348,8 @@ fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
 // The optional procedural surface detail (`--detail`): a brightness multiplier on the lit base,
 // applied before the fog mix so distance fades it. Each octave fades out where its cells are
 // under about 2 px (from `fwidth` of the eye-relative position, whose derivative is the world's),
-// so far ground does not shimmer. Static: the uniform has no time.
+// so far ground does not shimmer. The ground is static; the ocean's ripples move with the film
+// tick (`modern.detail.z`, 50 a second, [I4]), so a frame renders the same every time.
 
 // A hash of the integer cell `c` in `0..1`.
 fn detail_hash(c: vec2<i32>) -> f32 {
@@ -1369,29 +1372,116 @@ fn detail_noise(p: vec2<f32>) -> f32 {
     return 2.0 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y) - 1.0;
 }
 
+// `detail_noise` at `p` (xy) with its gradient in `p` (z along x, w along y).
+fn detail_noise_grad(p: vec2<f32>) -> vec3<f32> {
+    let i = vec2<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let du = 6.0 * f * (1.0 - f);
+    let a = detail_hash(i);
+    let b = detail_hash(i + vec2<i32>(1, 0));
+    let c = detail_hash(i + vec2<i32>(0, 1));
+    let d = detail_hash(i + vec2<i32>(1, 1));
+    let k = a - b - c + d;
+    return vec3<f32>(
+        2.0 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y) - 1.0,
+        2.0 * du.x * (b - a + k * u.y),
+        2.0 * du.y * (c - a + k * u.x),
+    );
+}
+
+// The ocean's ripple octaves: x: the cell in metres; y, z: the drift in metres a second along
+// world x and z; w: the octave's share of the slope.
+const RIPPLE_OCTAVES = array<vec4<f32>, 3>(
+    vec4<f32>(11.0, 0.9, 0.35, 0.5),
+    vec4<f32>(4.0, -0.3, 0.6, 0.3),
+    vec4<f32>(1.5, 0.35, -0.25, 0.2),
+);
+// The ripples' slope at full strength, rise over run.
+const RIPPLE_SLOPE: f32 = 0.12;
+// How much a ripple facing the eye brightens the water, per unit of slope toward it, at
+// amplitude scale 1.
+const RIPPLE_SHADE: f32 = 0.3;
+// The glint's strength at its centre and its Blinn-Phong exponent.
+const GLINT: f32 = 1.0;
+const GLINT_POWER: f32 = 400.0;
+
+// The ocean's surface slope (rise over run along world x and z) at world `xz`, film time `t`
+// seconds, where a pixel spans `footprint` metres: each octave fades as the grain does.
+fn ripple_slope(xz: vec2<f32>, t: f32, footprint: f32) -> vec2<f32> {
+    var slope = vec2<f32>(0.0);
+    for (var k = 0; k < 3; k = k + 1) {
+        let o = RIPPLE_OCTAVES[k];
+        let g = detail_noise_grad((xz - o.yz * t) / o.x);
+        slope = slope + o.w * detail_fade(o.x, footprint) * g.yz;
+    }
+    return slope * RIPPLE_SLOPE;
+}
+
+// The direction the ocean glint reflects. `modern.detail.w` is the sine of the highest elevation
+// it stands at: positive, the sun keeps its bearing and is lowered to that elevation when it stands
+// higher (1 is the true sun); negative, the glint's sun stands at that elevation on the camera's
+// heading, so a level view sees a streak toward the horizon whatever the real sun. A bearing of
+// zero length takes +x.
+fn glint_sun() -> vec3<f32> {
+    var sun = modern.sun.xyz;
+    var cap = modern.detail.w;
+    if (cap < 0.0) {
+        cap = -cap;
+        let ahead = pixel_ray(vec2<f32>(0.0));
+        sun = vec3<f32>(ahead.x, 1.0, ahead.z);
+    }
+    if (sun.y <= cap) {
+        return sun;
+    }
+    var bearing = sun.xz;
+    if (dot(bearing, bearing) < 1e-12) {
+        bearing = vec2<f32>(1.0, 0.0);
+    }
+    let level = normalize(bearing) * sqrt(max(1.0 - cap * cap, 0.0));
+    return vec3<f32>(level.x, cap, level.y);
+}
+
 // How much of a pattern of `cell` metres shows where a pixel spans `footprint` metres: none under
 // 2 px per cell, all from 4.
 fn detail_fade(cell: f32, footprint: f32) -> f32 {
     return smoothstep(2.0, 4.0, cell / max(footprint, 1e-4));
 }
 
-// `base` with the ground grain of the fragment at world position `world`, `fw` the world
-// position's change over a pixel, `clear` the share of the colour the fog leaves (one minus its
-// mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only green ground
-// takes the grain, so grey slopes, runways and roads stay clean.
+// `base` with the surface detail of the fragment whose pixel shows the eye-relative point
+// `surface`, `fw` that point's change over a pixel, `clear` the share of the colour the fog leaves
+// (one minus its mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only
+// green ground takes the grain, so grey slopes, runways and roads stay clean. The ocean (seen from
+// above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
+// off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
+// fades only by the fog mix the caller applies after.
 fn modern_detail(
     base: vec3<f32>,
     in: ModernVertexOutput,
-    world: vec3<f32>,
+    surface: vec3<f32>,
     fw: vec3<f32>,
     clear: f32,
 ) -> vec3<f32> {
+    let world = surface + modern.eye.xyz;
     let scale = modern.detail.y;
     let has_normal = dot(in.normal, in.normal) > 0.0;
     let flat_ground = in.layer == 2u
         || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
+    if (in.layer == LAYER_OCEAN && has_normal && surface.y < 0.0) {
+        let slope = ripple_slope(world.xz, modern.detail.z / 50.0, ground_fp);
+        let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
+        let v = -normalize(surface);
+        let toward_eye = normalize(v.xz + vec2<f32>(1e-6, 0.0));
+        colour = colour * (1.0 + RIPPLE_SHADE * scale * clear * dot(slope, -toward_eye));
+        let sun = glint_sun();
+        if (sun.y > 0.0) {
+            let h = normalize(sun + v);
+            let glint = GLINT * pow(max(dot(n, h), 0.0), GLINT_POWER);
+            colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
+        }
+    }
     if (flat_ground) {
         // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.
         let green = smoothstep(0.04, 0.12, base.g - max(base.r, base.b));
@@ -1523,7 +1613,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
-        base = modern_detail(base, in, surface + modern.eye.xyz, fw, 1.0 - amount);
+        base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
     let fog = modern_palette(FOG_INDEX);
     return vec4<f32>(modern_finish(mix(base, fog, amount), in.clip_position.xy), 1.0);

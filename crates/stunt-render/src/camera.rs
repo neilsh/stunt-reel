@@ -71,8 +71,10 @@ pub struct ModernUniform {
     /// The eye's world position `x, y, z` (`[I1]` axes), then padding: the diagnostic grid adds
     /// it to an eye-relative position.
     pub eye: [f32; 4],
-    /// The ground grain: 1 when it is on and 0 when it is off, where the shader skips it, then
-    /// the amplitude scale ([`DETAIL_SCALE`](Self::DETAIL_SCALE)), then padding.
+    /// The surface detail: 1 when it is on and 0 when it is off, where the shader skips it, then
+    /// the amplitude scale ([`DETAIL_SCALE`](Self::DETAIL_SCALE)), then the frame's film tick
+    /// (fractional between ticks), which the ocean's ripples move by, then where the ocean
+    /// glint's sun stands ([`glint_sun`](Self::glint_sun)).
     pub detail: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
@@ -99,6 +101,21 @@ impl ModernUniform {
 
     /// The amplitude scale of the ground grain: 1 is up to 5% of the colour, 2 up to 10%.
     pub const DETAIL_SCALE: f32 = 2.0;
+
+    /// The elevation in degrees of the sun the ocean glint reflects, at most: the vault films'
+    /// sun stands near the zenith, whose mirror glint lies under the eye, out of a level view.
+    pub const GLINT_SUN_ELEVATION_DEGREES: f32 = 15.0;
+    /// Whether the glint's sun stands on the camera's heading (a streak on every view of the
+    /// ocean) rather than on the real sun's bearing.
+    pub const GLINT_ON_HEADING: bool = true;
+
+    /// `detail[3]`: the sine of [`GLINT_SUN_ELEVATION_DEGREES`](Self::GLINT_SUN_ELEVATION_DEGREES),
+    /// negative when [`GLINT_ON_HEADING`](Self::GLINT_ON_HEADING) (`glint_sun` in `mode13h.wgsl`).
+    #[must_use]
+    pub fn glint_sun() -> f32 {
+        let sine = Self::GLINT_SUN_ELEVATION_DEGREES.to_radians().sin();
+        if Self::GLINT_ON_HEADING { -sine } else { sine }
+    }
 
     /// The angle in degrees from the sun inside which its glow is at full strength. The glow
     /// falls off by `smoothstep` to [`GLOW_OUTER_DEGREES`](Self::GLOW_OUTER_DEGREES), so its
@@ -140,7 +157,7 @@ impl ModernUniform {
             grade: [1.0, 1.0, 0.0, 0.0],
             vignette: [0.0, Self::VIGNETTE_START, Self::VIGNETTE_END, 0.0],
             eye: [0.0; 4],
-            detail: [0.0, Self::DETAIL_SCALE, 0.0, 0.0],
+            detail: [0.0, Self::DETAIL_SCALE, 0.0, Self::glint_sun()],
             view: [0.0; 4],
         }
     }
@@ -167,11 +184,18 @@ impl ModernUniform {
         self
     }
 
-    /// [`for_sun`](Self::for_sun) for the view `camera`, with `effects`: its sky's per-pixel ray
-    /// basis, from the same `SkyCamera` the parity sky bands are laid out from.
+    /// [`for_sun`](Self::for_sun) for the view `camera` at film tick `tick`, with `effects`: its
+    /// sky's per-pixel ray basis, from the same `SkyCamera` the parity sky bands are laid out
+    /// from.
     #[must_use]
-    pub fn for_view(variable_13: u16, camera: &CameraController, effects: ModernEffects) -> Self {
+    pub fn for_view(
+        variable_13: u16,
+        camera: &CameraController,
+        effects: ModernEffects,
+        tick: f32,
+    ) -> Self {
         let mut uniform = Self::for_sun(variable_13).with_effects(effects);
+        uniform.detail[2] = tick;
         let eye = camera.eye_position();
         uniform.eye = [eye.x, eye.y, eye.z, 0.0];
         if let Some(sky) = camera.sky_camera() {
@@ -719,17 +743,18 @@ impl CameraGpuResources {
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(uniform));
     }
 
-    /// Uploads the modern look's sun, sky and effects for a frame whose variable 13 is
-    /// `variable_13`, seen by `controller`, all but the view rectangle ([`Self::upload_view`]);
-    /// the parity look writes nothing.
+    /// Uploads the modern look's sun, sky and effects for a frame at film tick `tick` whose
+    /// variable 13 is `variable_13`, seen by `controller`, all but the view rectangle
+    /// ([`Self::upload_view`]); the parity look writes nothing.
     pub(crate) fn upload_look(
         &self,
         queue: &wgpu::Queue,
         variable_13: u16,
+        tick: f32,
         controller: &CameraController,
     ) {
         if self.look != Look::Mode13h {
-            let uniform = ModernUniform::for_view(variable_13, controller, self.effects);
+            let uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
             #[expect(
                 clippy::indexing_slicing,
                 reason = "the view rectangle is a field, so its offset is inside the uniform"
@@ -775,6 +800,19 @@ pub(crate) fn edge_brush_instances(view_width: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn for_view_writes_the_tick_and_the_glint_sun_into_detail() {
+        let uniform = ModernUniform::for_view(
+            0x002D,
+            &CameraController::default(),
+            ModernEffects::default(),
+            6500.5,
+        );
+        assert_eq!(uniform.detail[2], 6500.5);
+        assert_eq!(uniform.detail[3], ModernUniform::glint_sun());
+        assert!(ModernUniform::glint_sun().abs() < 1.0);
+    }
 
     #[test]
     fn edge_brush_stamps_twice_the_page_pixels_per_column_rounded_half_up() {
