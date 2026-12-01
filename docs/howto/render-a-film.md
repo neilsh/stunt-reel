@@ -83,7 +83,7 @@ Some parts do not gain detail at 2× and 4×:
 
 - The Mode 13h sun disc and sky band edges are drawn on the 320x200 raster, as the original's are; the modern sky is smooth at any size.
 - The Mode 13h look draws an `OP_SPHERE` as `0xCF39`'s disc of 320x200 pixels; the modern look's is round at any size, about the same place.
-- The diagnostic labels are the game font on a 320x200 image stretched over the view, so they read the same at any size.
+- The diagnostic labels are the game font on an image of Mode 13h pixels, 320 columns or as many as a widened view has, by up to 200 rows, stretched over the view, so they read the same at any size.
 
 ## Sample it at an interval
 

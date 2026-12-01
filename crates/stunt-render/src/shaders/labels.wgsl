@@ -1,4 +1,5 @@
-// The diagnostic look's object labels: a 320x200 image of ink and shadow laid over the view.
+// The diagnostic look's object labels: an image of ink and shadow laid over the view, as many
+// Mode 13h pixels wide as the view (`labels.rs` `view_columns`) and at most 200 tall.
 //
 // A full-screen triangle; each fragment looks up the label image at its place in the view
 // rectangle (`ModernUniform::view`, written by the renderer wherever it sets the viewport) and

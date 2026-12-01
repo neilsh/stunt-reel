@@ -118,16 +118,17 @@ pub struct Offscreen {
     /// focal scale kept, as PLAYONE.EXE does above its button bar. None fills the frame.
     pub viewport_rows: Option<u32>,
     /// Draws into the whole page whatever its aspect, for a caller whose camera sets its own
-    /// aspect; otherwise the scene keeps the `[I6]` 4:3 frame ([`Offscreen::frame`]).
+    /// aspect; otherwise the scene keeps the frame [`Offscreen::frame`] names.
     pub edge_to_edge: bool,
-    /// Draws a page wider than 4:3 edge to edge with a view widened to match (Hor+), as the
-    /// viewer looks do ([`Renderer::offscreen`] sets it for them); a 16:10 page stays the Mode 13h
-    /// raster that a 4:3 display stretches ([`Offscreen::frame`]).
+    /// Draws a page wider than 4:3 edge to edge with a view widened to match (Hor+); a 16:10 page
+    /// stays the Mode 13h raster that a 4:3 display stretches ([`Offscreen::frame`]).
+    /// [`Renderer::offscreen`] sets it from the look, on for the viewer looks and off for the
+    /// Mode 13h look, whatever the caller passed.
     pub widescreen: bool,
 }
 
 impl Offscreen {
-    /// An offscreen target of width x height pixels, drawn into its 4:3 frame.
+    /// An offscreen target of width x height pixels, drawn into its frame ([`Offscreen::frame`]).
     #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         Self {
@@ -511,7 +512,7 @@ impl Renderer {
     ) -> Result<Self, RenderError> {
         // The viewer looks fill a page wider than 4:3 (Hor+); the parity look keeps `[I6]`'s frame.
         let target = Offscreen {
-            widescreen: target.widescreen || options.look != Look::Mode13h,
+            widescreen: options.look != Look::Mode13h,
             ..target
         };
         let adapter = offscreen_adapter(options)?;
