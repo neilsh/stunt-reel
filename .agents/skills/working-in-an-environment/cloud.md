@@ -8,7 +8,7 @@ A Claude Code cloud session or project thread: a Linux container, 4 CPUs, set up
 ## Start-up
 
 - A project thread, or a session with several repositories, loads no repo settings, so the SessionStart hook neither fetches the game archives nor prints `ready`: before work that needs the corpus, a capture or a game build, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` from the checkout.
-- Run `git fetch origin main` before `mise run check`: a stale `origin/main` fails `test_pr_lint_branch.py` and `test_work_journal_main.py`.
+- Run `git fetch origin main` before `mise run check`: a stale `origin/main` failed `test_pr_lint_branch.py` and `test_work_journal_main.py` in a project thread on 2026-11-27.
 
 ## GitHub: REST only
 
@@ -25,7 +25,9 @@ The proxy answers GraphQL with 403, so `gh pr`, `gh issue`, `gh repo view` and `
 | Comment | `-X POST issues/<n>/comments -F body=@build/scratch/<name>.md` |
 | Arm auto-merge | `-X PUT pulls/<n>/ccr/auto_merge -f merge_method=squash` |
 | Disarm | `-X DELETE pulls/<n>/ccr/auto_merge` |
-| Merge now | `-X PUT pulls/<n>/merge -f merge_method=squash -f sha=<reviewed head>` |
+| Merge now | `-X PUT pulls/<n>/merge -f merge_method=squash -f sha=<reviewed head>`, untested here: record it the first time it works |
+
+Arm and disarm worked on #1514 with checks pending; the GitHub MCP arm tool once refused a `clean` PR, untested on this route, so merge such a PR now.
 
 A stacked PR can be neither merged nor armed here: start a dependent change once its parent merges.
 A force-push may be refused, so merge `origin/main` into a pushed branch rather than rebasing it.
