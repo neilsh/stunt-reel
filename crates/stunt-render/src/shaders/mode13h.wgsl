@@ -194,7 +194,7 @@ struct VertexOutput {
     // any other polygon. An OP_BLOCK's square (`sphere_corner`) keeps `xy` and writes `z` as
     // `-(h + 2)` for its half-side `h`, which `outside_sphere` tells from a disc's radius by
     // `z < -1.5`. The square's corners share one `w`, so `xy` interpolates linearly on
-    // screen. `w` is the disc's unfloored radius the modern look draws (`modern_sphere_normal`),
+    // screen. `w` is the disc's unfloored radius the modern look draws (`modern_disc`),
     // negative for an unlit one, and 0 off an OP_SPHERE; the parity looks ignore it.
     @location(7) disc: vec4<f32>,
 };
@@ -402,15 +402,15 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let pixel = floor(half) + trunc(o) + rel;
     let ndc = (pixel - half) / to_pixels;
     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
-    // A block's square of half-side `r` pixels: `outside_sphere` keeps the pixels whose
-    // offset from the centre pixel is within `r` on both axes.
-    // A disc's `w` is its radius unfloored, for the modern look's round disc
-    // (`modern_sphere_normal`), negative where that disc takes no light: a shadow's, or one of
-    // a pre-shaded colour. A block's is 0.
+    // A disc's `w` is its radius unfloored, for the modern look's round disc (`modern_disc`),
+    // negative where that disc takes no light (`modern_light_normal`): a shadow's, or one of a
+    // pre-shaded colour. A block's is 0.
     var rho = focal * radius / centre.w;
     if (shadow || (in.attr.y & FLAG_PRESHADED) != 0u) {
         rho = -rho;
     }
+    // A block's square of half-side `r` pixels: `outside_sphere` keeps the pixels whose
+    // offset from the centre pixel is within `r` on both axes.
     out.disc = select(vec4<f32>(rel, r, rho), vec4<f32>(rel, -(r + 2.0), 0.0), is_block(in.attr.y));
     return out;
 }
@@ -1176,9 +1176,9 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
 
 // Where a modern fragment of an OP_SPHERE (`disc.z` above -0.5, `VertexOutput::disc`) lies in
 // the round disc the modern look draws for it: its offset from the disc's centre over the disc's
-// radius, so beyond a length of 1 it lies outside. The disc fills the parity disc's box (`0xCF39`'s
-// rows `-r` to `r - 1` about the top edge of its centre pixel, its spans about that pixel's middle),
-// at the radius unfloored (`disc.w`), so a crown grows smoothly as it nears, not a Mode 13h pixel
+// radius, so beyond a length of 1 it lies outside. The disc is centred on the parity disc's box
+// (`0xCF39`'s rows `-r` to `r - 1` about the top edge of its centre pixel, its spans about that
+// pixel's middle), at the radius unfloored (`disc.w`, up to a pixel past the box), so a crown grows smoothly as it nears, not a Mode 13h pixel
 // at a time, and stays on the pixel grid the rest of the frame snaps to (`playone_vertex`). At a
 // radius of 0, where the parity look plots the centre pixel, it is that pixel's inscribed disc.
 fn modern_disc(disc: vec4<f32>) -> vec2<f32> {

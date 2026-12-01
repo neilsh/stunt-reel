@@ -354,7 +354,7 @@ fn a_modern_sphere_is_a_round_disc_at_the_pages_resolution() {
                     "radius {r}: {p:?} outside the disc"
                 );
             }
-            // The disc lies within `r + 1` Mode 13h pixels of the centre pixel's corner.
+            // The disc lies within `r + 2` Mode 13h pixels of the centre pixel's corner.
             let span = (i32::from(r) + 2) * SCALE;
             let (cx, cy) = (160 * SCALE, 92 * SCALE);
             for y in cy - span..=cy + span {
@@ -399,5 +399,37 @@ fn a_modern_sphere_is_lit_as_a_sphere() {
                 colour(&modern, bottom)
             );
         }
+    });
+}
+
+/// A sphere of a pre-shaded colour keeps it flat in the modern look, so its light is not
+/// applied twice: its top and bottom are one colour.
+#[test]
+fn a_modern_preshaded_sphere_is_not_lit_again() {
+    common::gpu_test(|| {
+        let mut ir = sphere_shape(0);
+        for v in &mut ir.vertices {
+            v.flags |= stunt_core::contracts::VERTEX_FLAG_PRESHADED;
+        }
+        let film = film_with_sky(
+            [0.0, 0.0, distance_for(23)],
+            Vec::new(),
+            PaletteControls::default().sky,
+        );
+        let scene = FilmScene::with_single_model(film, ir);
+        let target = Offscreen::new(320, 200).with_viewport_rows(185);
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, target, options) else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        assert!(
+            !sphere_pixels(&page, SPHERE_INDEX).is_empty(),
+            "the sphere draws"
+        );
+        assert_eq!(colour(&page, (160, 92 - 18)), colour(&page, (160, 92 + 17)));
     });
 }
