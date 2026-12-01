@@ -1,0 +1,104 @@
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 7e2905a..165eb41 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -279,6 +279,12 @@ fn process_polygon_batch(
+                 .get(corner)
+                 .copied()
+                 .unwrap_or(poly.palette_index);
++            let frac = if poly.vertex_palette.len() == 2 * num_v {
++                u32::from(poly.vertex_palette[num_v + corner])
++            } else {
++                0
++            };
++            let rank = rank | (frac << 24);
+             let normal = disc_centre.map_or(poly.normal, |c| {
+                 [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
+             });
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index d0442fe..3fe879a 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -1360,10 +1360,18 @@ impl<'a> Vm<'a> {
+         let palette_index = shade_colour(base, level).clamp(0, 255) as u8;
+ 
+         #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
+-        let vertex_palette: Vec<u8> = levels
++        let mut vertex_palette: Vec<u8> = levels
+             .iter()
+             .map(|&l| shade_colour(base, l).clamp(0, 255) as u8)
+             .collect();
++        // DBG_SHADE_FRAC: append each vertex's 8.8 fraction byte after the indices.
++        for (&off, &l) in vertex_shades.iter().zip(&levels) {
++            let mut s = self.shade_words.get((off / 2) & 2047);
++            if sixteen {
++                s >>= 1;
++            }
++            vertex_palette.push(if l < 0 { 0 } else { ((s >> 1) & 0xFF) as u8 });
++        }
+         if let [a, b] = poly_verts[..] {
+             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
+             // one colour, the mean level, stands for its shade.
+diff --git a/crates/stunt-render/src/outline.rs b/crates/stunt-render/src/outline.rs
+index 4d9c510..aabe27c 100644
+--- a/crates/stunt-render/src/outline.rs
++++ b/crates/stunt-render/src/outline.rs
+@@ -39,7 +39,7 @@ pub(crate) type Apex = [f32; 4];
+ pub(crate) fn own_apex(v: &SodVertex, position: [f32; 3], sphere: Option<([f32; 3], f32)>) -> Apex {
+     let [x, y, z] = position;
+     sphere
+-        .filter(|_| v.list_rank != 0 && v.flags & VERTEX_FLAG_LINE == 0)
++        .filter(|_| v.list_rank & 0xFF_FFFF != 0 && v.flags & VERTEX_FLAG_LINE == 0)
+         .map_or([x, y, z, 0.0], |([cx, cy, cz], radius)| {
+             [cx, cy, cz, radius]
+         })
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 62786b0..186c62b 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -216,7 +216,7 @@ fn fragment_index(in: VertexOutput) -> u32 {
+         }
+         shade = screen_linear;
+     }
+-    return u32(clamp(floor(shade + 0.5), 0.0, 255.0));
++    return u32(clamp(floor(shade + 0.001), 0.0, 255.0));
+ }
+ 
+ struct PlaneOutput {
+@@ -283,7 +283,7 @@ const RANK_STEP: f32 = 4.8e-7;
+ // still depth-test against other shapes (docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md).
+ // Any other vertex keeps `clip`'s z.
+ fn list_order_depth(in: VertexInput, clip: vec4<f32>) -> f32 {
+-    if (in.list_rank == 0u || model.layer.y != 0u || camera.rotation_proj[3][3] != 0.0
++    if ((in.list_rank & 0xFFFFFFu) == 0u || model.layer.y != 0u || camera.rotation_proj[3][3] != 0.0
+         || clip.w < clip.z) {
+         return clip.z;
+     }
+@@ -296,7 +296,7 @@ fn list_order_depth(in: VertexInput, clip: vec4<f32>) -> f32 {
+     if (o.w <= 0.0) {
+         return clip.z;
+     }
+-    return min(o.z / o.w + f32(in.list_rank) * RANK_STEP, 1.0) * clip.w;
++    return min(o.z / o.w + f32(in.list_rank & 0xFFFFFFu) * RANK_STEP, 1.0) * clip.w;
+ }
+ 
+ // World up, the plane normal of a vertex with no facet of its own (`slide_normal`).
+@@ -374,7 +374,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
+         return out;
+     }
+     var z = list_order_depth(in, centre);
+-    if (in.list_rank == 0u && !shadow && !ortho) {
++    if ((in.list_rank & 0xFFFFFFu) == 0u && !shadow && !ortho) {
+         let dist = length(centre_eye.xyz);
+         let near = centre_eye.xyz * (max(dist - radius, 0.05) / dist);
+         let n = camera.rotation_proj * vec4<f32>(near, 1.0);
+@@ -490,6 +490,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+         out.palette_index = 0u;
+     }
+     out.shade = f32(out.palette_index);
++    if (model.layer.y == 0u) {
++        out.shade = out.shade + f32(in.list_rank >> 24u) / 256.0;
++    }
+     // `shade * w` and `w` at the vertex. `widen_line` keeps `clip.w`, so `w` is the vertex's
+     // own; a line is flat, and its ratio is its `shade`.
+     let w = out.clip_position.w;

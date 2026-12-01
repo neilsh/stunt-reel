@@ -42,6 +42,7 @@
 
 ## parity
 
+- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): Where aircraft shading differs from PLAYONE with shape and place matching: no dither; Gouraud vertex levels off by one to several steps; the dropped fraction and fan triangulation are minor leads.
 - [`parity/attribution.md`](parity/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
 - [`parity/backdrop-bands.md`](parity/backdrop-bands.md): The rule that sets each film's backdrop index bands (`background` in `references.toml`) for the `iou` and `shift` probes, how to re-derive them, and what the strict rule and per-index tolerances cost.
 - [`parity/balloon-mask-iou.md`](parity/balloon-mask-iou.md): Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed.
