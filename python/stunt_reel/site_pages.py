@@ -10,7 +10,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
-lazy from collections.abc import Mapping
+lazy from collections.abc import Collection, Mapping, Sequence
 
 from stunt_reel.frontmatter import read_frontmatter
 from stunt_reel.markdown_links import (
@@ -27,13 +27,16 @@ __all__ = [
     "REPO_URL",
     "Section",
     "Site",
+    "content_path",
     "evidence_tiers",
     "link_target",
+    "load_redirects",
     "load_sections",
     "normalize_display_math",
     "page_text",
     "page_url",
     "prepare",
+    "redirect_urls",
     "rewrite_links",
 ]
 
@@ -313,6 +316,102 @@ def load_sections(text: str) -> list[Section]:
     return sections
 
 
+def load_redirects(text: str) -> list[tuple[str, str]]:
+    """The ``[[redirect]]`` entries of ``redirects.toml`` *text* as (from, to) repo paths, in
+    order. Raises ValueError, naming the file or entry, for invalid TOML, a ``redirect`` that is
+    not an array of tables, a missing or non-string key, a path that is not a relative ``.md``
+    path with ``/`` only, or a ``from`` given twice."""
+    try:
+        entries = tomllib.loads(text).get("redirect", [])
+    except tomllib.TOMLDecodeError as err:
+        raise ValueError(f"site/redirects.toml: {err}") from err
+    if not isinstance(entries, list):
+        raise ValueError(  # noqa: TRY004 - redirects.toml errors are ValueError by contract
+            "site/redirects.toml: redirect must be an array of tables ([[redirect]])"
+        )
+    pairs: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for number, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict):
+            raise ValueError(  # noqa: TRY004 - redirects.toml errors are ValueError by contract
+                f"redirect {number}: expected a table, not {entry!r}"
+            )
+        for key in ("from", "to"):
+            path = entry.get(key)
+            if not isinstance(path, str) or not path:
+                raise ValueError(f"redirect {number}: {key!r} is missing or not a string")
+            parts = path.split("/")
+            if (
+                "\\" in path
+                or path.startswith("/")
+                or ":" in parts[0]
+                or ".." in parts
+                or not path.endswith(".md")
+            ):
+                raise ValueError(
+                    f"redirect {number}: {key} {path!r} must be a relative .md path with '/' only"
+                )
+        if entry["from"] in seen:
+            raise ValueError(f"redirect {number}: from {entry['from']!r} is given twice")
+        seen.add(entry["from"])
+        pairs.append((entry["from"], entry["to"]))
+    return pairs
+
+
+def content_path(path: str, sections: Sequence[Section], dirs: Collection[str]) -> str | None:
+    """Where the ``.md`` at repo path *path* is published under the content root by *sections*,
+    whose directory sources are *dirs*; None when no section covers it. A later section wins,
+    as in `prepare`. The file need not exist."""
+    found = None
+    for section in sections:
+        if section.source in dirs:
+            if path.startswith(f"{section.source}/") and path.endswith(".md"):
+                found = f"{section.dest}/{path.removeprefix(section.source + '/')}"
+        elif path == section.source:
+            found = section.dest
+    return found
+
+
+def redirect_urls(
+    redirects: Sequence[tuple[str, str]],
+    sections: Sequence[Section],
+    dirs: Collection[str],
+    pages: Mapping[str, str],
+) -> dict[str, str]:
+    """Astro's ``redirects`` for (from, to) repo-path *redirects*: each old page URL without
+    `BASE` to its live page's URL with it, a chain (a to b, b to c) collapsed to its end.
+
+    *pages* maps each published ``.md`` to its content path, *sections* and *dirs* as for
+    `content_path`. Raises ValueError, naming the entry, for a chain that loops, a ``to`` that
+    is not a published page, a ``from`` outside every published section, or a ``from`` whose
+    URL a published page still has.
+    """
+    targets = dict(redirects)
+    live = {page_url(dest) for dest in pages.values()}
+    urls: dict[str, str] = {}
+    for number, (old, new) in enumerate(redirects, start=1):
+        name = f"site/redirects.toml: redirect {number} ({old} -> {new})"
+        end, seen = new, {old}
+        while end in targets:
+            if end in seen:
+                raise ValueError(f"{name}: the chain from it loops back to {end}")
+            seen.add(end)
+            end = targets[end]
+        if end not in pages:
+            raise ValueError(f"{name}: {end} is not a published page")
+        dest = content_path(old, sections, dirs)
+        if dest is None:
+            raise ValueError(f"{name}: {old} is outside every published section")
+        try:
+            url = page_url(dest)
+        except ValueError as err:
+            raise ValueError(f"{name}: {err}") from err
+        if url in live:
+            raise ValueError(f"{name}: a published page still has {old}'s URL {url}")
+        urls[url.removeprefix(BASE)] = page_url(pages[end])
+    return urls
+
+
 _HAND_WRITTEN = ("index.md", "reading.md")
 
 
@@ -325,12 +424,13 @@ def _target_name(dest: str) -> Path:
 
 def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
     """Write the site's content under *site_dir* from the repo at *root*: ``src/content/docs``,
-    ``public/media`` and ``src/generated/`` (``sidebar.json``, and ``tiers.json`` when the repo
+    ``public/media`` and ``src/generated/`` (``sidebar.json``; ``redirects.json``, from
+    ``redirects.toml`` by `redirect_urls`, empty without one; and ``tiers.json`` when the repo
     has ``docs/SPEC.md``: the tiers the pages' evidence tags badge), replacing what was there.
 
     Returns the pages written and the images copied. Raises ValueError, naming the file, for a
-    page or section that cannot be published, an unreadable file, or two sources written to one
-    path (compared lower-cased).
+    page, section or redirect that cannot be published, an unreadable file, or two sources
+    written to one path (compared lower-cased).
     """
     try:
         sections = load_sections((site_dir / "published.toml").read_text(encoding="utf-8"))
@@ -355,6 +455,14 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
     for name in _HAND_WRITTEN:
         pages[f"{site_rel}/{name}"] = name
     site = Site(root=root, pages=pages, published_dirs=tuple(dirs))
+    redirects_file = site_dir / "redirects.toml"
+    try:
+        redirect_text = redirects_file.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        redirect_text = ""
+    except (OSError, UnicodeDecodeError) as err:
+        raise ValueError(f"site/redirects.toml: {err}") from err
+    redirects = redirect_urls(load_redirects(redirect_text), sections, set(dirs), pages)
     written: dict[str, str] = {}
     for source, dest in pages.items():
         key = _target_name(dest).as_posix().lower()
@@ -414,4 +522,5 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
             raise ValueError(f"docs/SPEC.md: {err}") from err
     (generated / "tiers.json").write_bytes((json.dumps(tiers, indent=2) + "\n").encode())
     (generated / "sidebar.json").write_bytes((json.dumps(sidebar, indent=2) + "\n").encode())
+    (generated / "redirects.json").write_bytes((json.dumps(redirects, indent=2) + "\n").encode())
     return len(pages), len(images)
