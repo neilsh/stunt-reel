@@ -19,6 +19,6 @@ The plan is the [issue comment](https://github.com/neilsh/stunt-reel/issues/1171
 - PR 4 is done ([#1409](https://github.com/neilsh/stunt-reel/pull/1409)): `cli.py` became `stunt_reel/parity_cli.py`, and `parity_probe`'s library half moved to `stunt_reel/parity_probe.py`.
 - PR 5 is done ([#1459](https://github.com/neilsh/stunt-reel/pull/1459)): `pr_threads` and `merge_bar` moved into `stunt_reel` under `tooling: github`, with `attribution_failures` and the attribution constants in `stunt_reel/pr_body.py`.
   `tests/test_module_layers.py` gained the script-import and entry-point checks.
-  `icount_suite` runs each span as a subprocess of `python/scripts/icount.py` instead of importing it, so no script imports another and no printing CLI code moved into the package.
+  `icount_suite` runs each span as a subprocess of `python/scripts/icount.py` instead of importing it, so `icount_suite` imports no other script and no printing CLI code moved into the package.
 - PR 6 is done: `python/stunt_reel/tac/palette.py` and `tests/test_goldens.py` are gone, and the Rust palette table stays pinned to `tests/fixtures/mode13h_palette.json`.
 - Nothing is left; [#1460](https://github.com/neilsh/stunt-reel/pull/1460) closes #1171.
