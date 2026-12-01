@@ -52,7 +52,7 @@ spec's proposals.
   stride (`FILM_STRIDE_TICKS`, `plan.pick_every`).
 - **Offsets.** The page lags its clock by an amount that differs between emulators: DOSBox-X tick 110
   equals dosbox-automation ticks 104–105, tick 770 equals 767 (§ 4.3), and an older harness matched pages
-  7 to 10 ticks earlier than their tags ([`capture-speed.md`](../../../research/playone-exe/capture-speed.md)).
+  7 to 10 ticks earlier than their tags ([`capture-speed.md`](../../2026-12/1504_dosbox-x-notes/capture-speed.md)).
 - **Palette uploads.** `set_palette` uploads the DAC in two retrace-gated halves: for one video frame
   entries 0–127 are new and 128–255 are the previous palette (§ 4.3). The working palette at
   `DS:0x2768` reads within one frame in Lua (§ 4.1).

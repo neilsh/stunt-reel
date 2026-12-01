@@ -101,7 +101,7 @@ So it neither confirms nor rules out the listed `render_frame_flush` call, and t
 
 **Runtime behaviour (`[Bounded Observation]`, `CTRY.FLM` only).**
 Against the pinned DOSBox-X build, `BP 0D51:0C5E` followed by `RUN` returns in $\approx 50\text{ ms}$ and stops the guest at the loop boundary; each hit yields a whole Mode 13h page, and consecutive distinct pages advance the film's on-screen timecode by $\approx 65\text{ ms}$.
-This is the capture primitive used by [`capture.md`](capture.md).
+This is the capture primitive used by [`dosbox-x-legacy.md`](dosbox-x-legacy.md).
 Because the VGA refresh runs at $\approx 70.087\text{ Hz}$, one hit can span several simulation ticks; the tick gating that follows from this is in `# [MEM-FLM-TICK]`.
 
 ### 3.2 Tick-Counter Evidence
@@ -122,7 +122,7 @@ The global counter read 12, 23, 34, 45, … at the same stops and kept climbing 
 Read in the same emulated frame by a Lua script (`dosbox.mem_read_word` of `DS:0x4896` and `DS:0x22B8` once per frame, dosbox-automation), the two words are equal on every logged frame from the start of playback until the film clock holds: `CTRY.FLM` ended at 1342 (twelve runs) and `INTRO.FLM` at 3822 (two runs, tick 0 on the first row).
 After the hold the global counter keeps counting (to 2212 and 4422 by the end of the logs, 600 to 1,800 frames later).
 So the global counter is the number of 50 Hz ticks since playback began, and the film clock follows it exactly until its authored end.
-The earlier debugger-harness samples (the film clock 2–3 behind the global counter in the 2026-10-21 capture, 5 ahead in the T11 spot-check) came from reads taken at different points inside a slice, so they measure read latency ([`capture-speed.md`](capture-speed.md) § 2), not an offset stored in memory (`[Supported Inference]`).
+The earlier debugger-harness samples (the film clock 2–3 behind the global counter in the 2026-10-21 capture, 5 ahead in the T11 spot-check) came from reads taken at different points inside a slice, so they measure read latency ([`dosbox-x-legacy.md`](dosbox-x-legacy.md#5-measured-behaviour) § 5), not an offset stored in memory (`[Supported Inference]`).
 The HUD timer is the film clock formatted as `MM:SS.cc` (`film_tick / 50`), redrawn once per render loop, so it lags the live word by 0 to 3 ticks ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 2).
 Parity reports and joins on `film_tick`; the render a page is scored against is its `render_tick`, from its slot words when it has them ([`page-timing.md` § 2](page-timing.md#2-the-slot-words-date-a-page)).
 
@@ -131,7 +131,7 @@ Parity reports and joins on `film_tick`; the render a page is scored against is 
 The legacy label `0D51:0C60` read 0 in early captures, so those captures were keyed by capture order alone; no instruction references `DGROUP:0x0C60` as a word, so the label is retired (in the unpacked image that offset is the entry instruction `mov bx, ss`).
 
 *Harness use.*
-`DS` is taken as `0x1575` because the debugger has no register read (`--dgroup-segment` overrides it); see [`capture.md` § 3](capture.md#3-working-protocol) for how `film_tick` / `global_tick` are recorded.
+`DS` is taken as `0x1575` because the debugger has no register read (`--dgroup-segment` overrides it); see [`dosbox-x-legacy.md` § 4](dosbox-x-legacy.md#4-the-session-protocol) for how `film_tick` / `global_tick` are recorded.
 
 ### 3.3 Camera Rig & Actor Table: Provenance
 
@@ -139,7 +139,7 @@ The layouts are in [`memory-map-runtime.md`](memory-map-runtime.md#-mem-camera-r
 The evidence record is thin and is stated here once:
 
 * Both layouts were written by the offline `MockTransport` and decoded by the streamer against the same mock.
-  They were never read from a live `PLAYONE.EXE`: the capture loop deliberately skips them ([`capture.md` § 3](capture.md#3-working-protocol)).
+  They were never read from a live `PLAYONE.EXE`: the capture loop deliberately skips them ([`dosbox-x-legacy.md` § 4](dosbox-x-legacy.md#4-the-session-protocol)).
 * This file used to carry a second, different actor-entry layout (`3×3 i16` matrix at `+0x18`, state mask at `+0x2A`) next to `MEMORY_MAP`'s quaternion layout, both tagged `[Established]`.
   Neither is supported by disassembly, so both were downgraded to `[Hypothesis]` and the duplicate was removed.
 * What would settle it: a `MEMDUMPBIN` of the camera and actor regions at the post-retrace trap during playback (after the unpack lockout in § 3.4), compared with the `.FLM` slot values for the same film clock.

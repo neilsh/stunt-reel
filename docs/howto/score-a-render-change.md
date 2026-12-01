@@ -20,7 +20,7 @@ A capture missing from `<data root>/captures/<slug>/frames` is named with the co
 
 ## 2. Capture a reference
 
-Once per `PLAYONE` build: `mise run capture-ref`; another film: `mise run capture-ref -- --film corpus/stisldem/VAULT/INTRO.FLM` ([`capture.md`](../../research/playone-exe/capture.md) § 4).
+Once per `PLAYONE` build: `mise run capture-ref`; another film: `mise run capture-ref -- --film corpus/stisldem/VAULT/INTRO.FLM` ([`dosbox-x-legacy.md`](../../research/playone-exe/dosbox-x-legacy.md#4-the-session-protocol) § 4).
 A default run replaces the film's stored capture, `<data root>/captures/<slug>/frames`, by swap, except that it exits 2 before launching when that capture hashes to the film's `research/parity/references.toml` pin: pass `--replace` to recapture in place, or `--out <dir>` to capture beside it and replace nothing.
 A stored capture that matches no pin is replaced by swap as before, and until `research/parity/references.toml` is updated a replaced reference fails its pinned hash.
 A capture meant to become a reference is taken with the default parameters, so it lands in the store ([ADR 0028](../adr/0028-a-film-has-one-capture-of-each-kind.md)), and recapturing in place over the pinned capture needs `--replace`.

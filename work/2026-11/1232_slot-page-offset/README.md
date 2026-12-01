@@ -11,5 +11,5 @@ The question: why five pages match a render one to three ticks after ADR 0057's 
 [`journal.md`](journal.md) holds the measurement, on the full-rate recordings' per-frame words and pictures; [`proposal.md`](proposal.md) the pairing change it suggests, for the owner.
 The scripts beside them write the `.txt`, `.csv` and `.csv.gz` files the journal cites.
 
-Handoff: the finding is in [`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results).
+Handoff: the finding is in [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results).
 Next, if the owner accepts the proposal: a harness and scorer change that amends ADR 0057, and a look at what puts INTRO's scene ahead of our render at ticks 1300..1349 and 2650..2799.

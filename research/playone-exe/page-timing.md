@@ -5,7 +5,7 @@ sidebar_label: "Captured page timing"
 # `PLAYONE.EXE`: Which Film State a Captured Page Shows
 
 A captured page carries a film-clock tag (`film_tick`) and, since 2026-11-27, the slot pass's words; this note says which film state the page on screen shows relative to them, and so which render tick `stuntreel parity` scores it against.
-The capture mechanics are in [`capture-dosbox-automation.md`](capture-dosbox-automation.md) and, for captures made before the switch, [`capture.md`](capture.md); the order of the per-frame call is in [`film-load.md` § 5](film-load.md#5-what-a-drawn-frame-steps).
+The capture mechanics are in [`capture-dosbox-automation.md`](capture-dosbox-automation.md) and, for captures made before the switch, [`dosbox-x-legacy.md`](dosbox-x-legacy.md); the order of the per-frame call is in [`film-load.md` § 5](film-load.md#5-what-a-drawn-frame-steps).
 The rule in use is [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md).
 
 ---
@@ -83,3 +83,5 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
 3. Whether `DS:0x488A` is ever zero during playback, sending a frame down the `0x4A05` branch.
 4. Whether a read after the copy can follow another such read, which the words cannot tell from ADR 0057's case.
 5. The cause of the one-tick page lag before the slot words (§ 1).
+   A retime (`--retime -1/0/+1`, [`probes.md` § 6](../parity/probes.md#6-timing-hypotheses-post-hoc-retime)) against the frame-locked dosbox-automation references would separate the two readings: a peak still at one tick counts against the debugger's late tags.
+   A read of when the frame step takes the clock relative to its draw would decide the other; matching each page to the render tick it agrees with best cannot resolve one tick ([`capture-dosbox-automation.md`, Ruled out](capture-dosbox-automation.md#ruled-out)).
