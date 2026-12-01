@@ -1,0 +1,22 @@
+# sha256 of each store plane file (frames = index, layers, shapes), variant pairs; 'same' when every plane file matches
+v2-vs-v1 balloon-a frames:same layers:same shapes:same
+v2-vs-v1 bomb-a frames:same layers:same shapes:same
+v2-vs-v1 bomb-b frames:same layers:same shapes:same
+v2-vs-v1 ctry-a frames:same layers:same shapes:same
+v2-vs-v1 ctry-b frames:same layers:same shapes:same
+v2-vs-v1 ctry-c frames:same layers:same shapes:same
+v2-vs-v1 intro-a frames:same layers:same shapes:same
+v2-vs-v1 intro-b frames:same layers:same shapes:same
+v2-vs-v1 intro-c frames:same layers:same shapes:same
+v2-vs-v1 land-a frames:same layers:same shapes:same
+v2-vs-v1 land-b frames:same layers:same shapes:same
+v2-vs-v1 land-c frames:same layers:same shapes:same
+v2-vs-v1 location-a frames:same layers:same shapes:same
+v2-vs-v1 location-b frames:differ layers:same shapes:same
+v2-vs-v1 location-c frames:differ layers:differ shapes:differ
+v2-vs-v1 location-d frames:same layers:same shapes:same
+v2-vs-v1 traintnl-a frames:same layers:same shapes:same
+v5-vs-v4 bomb-a frames:same layers:same shapes:same
+v5-vs-v4 ctry-a frames:same layers:same shapes:same
+v5-vs-v4 intro-b frames:same layers:same shapes:same
+v5-vs-v4 location-a frames:same layers:same shapes:same

@@ -2,7 +2,7 @@
 title: "Spike: what breaks if the modern look stops snapping to the 320x200 raster"
 started: 2026-12-01
 issue: 1477
-outcome: "Spike done: unsnapped viewer looks lose the shore on `location` 6464-6550, hide the hill fins and swap two props on `traintnl` 1145; nothing else broke on 17 spans; Hor+ works with no cull loss. Sized in the handoff."
+outcome: "Spike done: unsnapped viewer looks lose the shore on `location` 6464-6550, hide the hill fins and swap two props on `traintnl` 1145; nothing else broke on 17 spans; Hor+ loses nothing to the cull on four spans. Sized in the handoff."
 ---
 
 # Spike: what breaks if the modern look stops snapping to the 320x200 raster
@@ -13,7 +13,7 @@ This spike lists every place it depends on the 320x200 raster, draws it unsnappe
 ## Handoff
 
 What broke unsnapped, on the 17 spans looked at: the ocean covers `location`'s shore at 6464 to 6550 (a real loss), the hill fins hide inside their hills on `ctry`, `land` and `location` (by geometry right, and it removes a seam and a strip), and two props swap order along `traintnl` 1145's wall (not judged).
-Terrain's per-fragment depth (ADR 0059) makes no difference once nothing slides, and unsnapped discs and spheres change no region.
+Terrain's per-fragment depth (ADR 0059) changes no region on the 17 spans once nothing slides, and unsnapped discs and spheres change no region either.
 
 A size for the full change, as pieces (each small unless marked; one PR each unless joined):
 
@@ -25,6 +25,6 @@ A size for the full change, as pieces (each small unless marked; one PR each unl
    Line widths, `is_back_facing`'s threshold and a block's square stay in Mode 13h pixels as a style.
 
 Hor+: **yes, if** the viewer looks take piece 4; in the code it does not need piece 1 (it widens the raster the snap uses), but only the unsnapped Hor+ view was rendered here.
-A view wider than about 2.4:1 would also meet the sphere's 256-pixel drop.
+A view wider than about 2.13:1 (21:9 included) would also meet the sphere's 256-pixel drop.
 
 Next: owner's call on pieces 1 to 4; piece 1 with piece 2's check is the first PR.
