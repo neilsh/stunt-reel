@@ -53,7 +53,7 @@ It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode
 The ground grain is static.
 On the ocean `--detail` draws moving ripples and a sun glint instead (`modern_detail`).
 The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the grain does, and their slope tilts the water's normal.
-A ripple facing the eye brightens the water and one facing away darkens it, by about 3% RMS and at most about 17% at `DETAIL_SCALE` 2, scaled by one minus the fog mix.
+A ripple facing the eye brightens the water and one facing away darkens it, by about 3% RMS at `DETAIL_SCALE` 2, past 11% at about 1 water point in 1,000 (a numpy sample of the shader's noise), scaled by one minus the fog mix.
 They move with the film tick (`ModernUniform::detail[2]`, 50 a second, `[I4]`), not the wall clock, so a tick renders the same page every time, in `-o` stills and `--video` frames alike, and interactive playback's fractional ticks move them smoothly.
 The glint is a Blinn-Phong highlight on the rippled normal, mixed toward the sun colour (index 239) before the fog mix, so it fades only by the fog; the ripples break it into a streak.
 The sun it reflects stands on the camera's heading at 15 degrees up (`ModernUniform::GLINT_SUN_ELEVATION_DEGREES`, `GLINT_ON_HEADING`), not at the film's sun: in `CTRY.FLM`, `INTRO.FLM` and `LOCATION.FLM` variable 13 is `0x002D` (`LOCATION` sets 0 between ticks 1415 and 1779), whose sun stands within about a quarter of a degree of the zenith, so its mirror glint lies under the eye and never shows in a level view.
