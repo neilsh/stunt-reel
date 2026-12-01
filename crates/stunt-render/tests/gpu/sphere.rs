@@ -3,20 +3,23 @@
 //! row `i` from the centre spanning `round(sqrt(r² - i²))` either side, or the centre pixel alone
 //! at a radius of 0; nothing when the centre is 256 or more pixels off the projection centre; and
 //! in a shadow, the disc in index 0 for a radius of 1 or more and nothing at 0
-//! (`research/playone-exe/sod-vm-generators.md` section 8.8).
+//! (`research/playone-exe/sod-vm-generators.md` section 8.8). The viewer-only modern look
+//! draws it instead as a round disc at the page's resolution, lit as a sphere.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::film_looking_at;
+use crate::draw_order::{film_looking_at, film_with_sky};
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{ActorTransform, CameraTransform, DecodeMode, SodModelIr};
+use stunt_core::contracts::{
+    ActorTransform, CameraTransform, DecodeMode, PaletteControls, SodModelIr,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_COLOR, OP_ID, OP_RETURN, OP_SPHERE, OP_VECTORS, decode_sod};
-use stunt_render::{LAYER_FIRST_ACTOR, LAYER_NONE, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen, RenderOptions, RenderedPage};
 
 const SPHERE_INDEX: u8 = 45;
 
@@ -264,5 +267,169 @@ fn a_world_prop_sphere_covers_0xcf39s_disc() {
         let mut pixels = sphere_pixels(&page, SPHERE_INDEX);
         pixels.sort_unstable();
         assert_eq!(pixels, reference(160, 92, 23));
+    });
+}
+
+/// The sphere about the origin seen from `distance` metres down +z in `look`, on a page
+/// `scale` times PLAYONE's 320x200 with its 185-row view, under the default sky (the sun high):
+/// an actor's, or with `prop` a world prop's, drawn through the world's pipeline.
+fn draw_in(look: Look, scale: u32, distance: f32, prop: bool) -> Option<RenderedPage> {
+    let film = film_with_sky(
+        [0.0, 0.0, distance],
+        Vec::new(),
+        PaletteControls::default().sky,
+    );
+    let scene = if prop {
+        let mut ir = sphere_shape(0);
+        for v in &mut ir.vertices {
+            v.scenery_class = stunt_core::contracts::SCENERY_PROP;
+        }
+        let world = crate::scene_renderer::world_of(ir);
+        FilmScene::new(film, HashMap::new(), Some(world))
+    } else {
+        FilmScene::with_single_model(film, sphere_shape(0))
+    };
+    let target = Offscreen::new(320 * scale, 200 * scale).with_viewport_rows(185 * scale);
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        target,
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The page's colour at pixel `(x, y)`.
+fn colour(page: &RenderedPage, (x, y): (i32, i32)) -> [u8; 3] {
+    let at =
+        (usize::try_from(y).unwrap() * page.width() as usize + usize::try_from(x).unwrap()) * 4;
+    page.rgba().get(at..at + 3).unwrap().try_into().unwrap()
+}
+
+/// The modern look draws a sphere as a round disc at the page's own resolution, of the radius
+/// unfloored, about the middle of the parity disc's box; not `0xCF39`'s Mode 13h pixels. At a
+/// radius under a pixel it is the centre pixel's inscribed disc. A world prop's sphere, drawn
+/// through the world's pipeline, is the same disc.
+#[test]
+fn a_modern_sphere_is_a_round_disc_at_the_pages_resolution() {
+    common::gpu_test(|| {
+        const SCALE: i32 = 4;
+        for (r, prop) in [(0u16, false), (7, false), (23, false), (23, true)] {
+            let distance = distance_for(r);
+            let (Some(parity), Some(modern)) = (
+                draw_in(Look::Mode13h, SCALE.cast_unsigned(), distance, prop),
+                draw_in(Look::Modern, SCALE.cast_unsigned(), distance, prop),
+            ) else {
+                return;
+            };
+            let drawn = sphere_pixels(&modern, SPHERE_INDEX);
+            assert!(!drawn.is_empty(), "radius {r}: the sphere draws");
+            assert_ne!(
+                drawn,
+                sphere_pixels(&parity, SPHERE_INDEX),
+                "radius {r}: the modern disc is not the parity look's"
+            );
+            // In page pixels: the centre pixel (160, 92)'s column middle and top edge, at the
+            // radius `focal · R / z`; at a radius of 0, that pixel's middle and half a pixel.
+            let s = SCALE as f32;
+            let (centre, radius) = if r == 0 {
+                ((160.5 * s, 92.5 * s), 0.5 * s)
+            } else {
+                (
+                    (160.5 * s, 92.0 * s),
+                    focal() * f32::from(RADIUS) / distance * s,
+                )
+            };
+            let reach = |(x, y): (i32, i32)| {
+                let dx = x as f32 + 0.5 - centre.0;
+                let dy = y as f32 + 0.5 - centre.1;
+                (dx * dx + dy * dy).sqrt() / radius
+            };
+            let drawn_set: std::collections::HashSet<_> = drawn.iter().copied().collect();
+            for &p in &drawn {
+                assert!(
+                    reach(p) <= 1.0 + 0.6 / radius,
+                    "radius {r}: {p:?} outside the disc"
+                );
+            }
+            // The disc lies within `r + 2` Mode 13h pixels of the centre pixel's corner.
+            let span = (i32::from(r) + 2) * SCALE;
+            let (cx, cy) = (160 * SCALE, 92 * SCALE);
+            for y in cy - span..=cy + span {
+                for x in cx - span..=cx + span {
+                    if reach((x, y)) < 1.0 - 0.6 / radius {
+                        assert!(
+                            drawn_set.contains(&(x, y)),
+                            "radius {r}: ({x}, {y}) not drawn"
+                        );
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// The modern look lights a sphere's disc as a sphere, an actor's or a world prop's: under a
+/// high sun its top is brighter than its bottom, where the parity look draws one flat colour.
+#[test]
+fn a_modern_sphere_is_lit_as_a_sphere() {
+    common::gpu_test(|| {
+        for prop in [false, true] {
+            let distance = distance_for(23);
+            let (Some(parity), Some(modern)) = (
+                draw_in(Look::Mode13h, 1, distance, prop),
+                draw_in(Look::Modern, 1, distance, prop),
+            ) else {
+                return;
+            };
+            // Rows 18 above and below the disc's centre, on its middle column.
+            let (top, bottom) = ((160, 92 - 18), (160, 92 + 17));
+            assert_eq!(
+                colour(&parity, top),
+                colour(&parity, bottom),
+                "the parity disc is flat"
+            );
+            let sum = |c: [u8; 3]| c.iter().map(|&v| u32::from(v)).sum::<u32>();
+            assert!(
+                sum(colour(&modern, top)) > sum(colour(&modern, bottom)),
+                "top {:?} not brighter than bottom {:?}",
+                colour(&modern, top),
+                colour(&modern, bottom)
+            );
+        }
+    });
+}
+
+/// A sphere of a pre-shaded colour keeps it flat in the modern look, so its light is not
+/// applied twice: its top and bottom are one colour.
+#[test]
+fn a_modern_preshaded_sphere_is_not_lit_again() {
+    common::gpu_test(|| {
+        let mut ir = sphere_shape(0);
+        for v in &mut ir.vertices {
+            v.flags |= stunt_core::contracts::VERTEX_FLAG_PRESHADED;
+        }
+        let film = film_with_sky(
+            [0.0, 0.0, distance_for(23)],
+            Vec::new(),
+            PaletteControls::default().sky,
+        );
+        let scene = FilmScene::with_single_model(film, ir);
+        let target = Offscreen::new(320, 200).with_viewport_rows(185);
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, target, options) else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        assert!(
+            !sphere_pixels(&page, SPHERE_INDEX).is_empty(),
+            "the sphere draws"
+        );
+        assert_eq!(colour(&page, (160, 92 - 18)), colour(&page, (160, 92 + 17)));
     });
 }

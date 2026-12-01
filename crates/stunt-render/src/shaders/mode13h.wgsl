@@ -194,8 +194,9 @@ struct VertexOutput {
     // any other polygon. An OP_BLOCK's square (`sphere_corner`) keeps `xy` and writes `z` as
     // `-(h + 2)` for its half-side `h`, which `outside_sphere` tells from a disc's radius by
     // `z < -1.5`. The square's corners share one `w`, so `xy` interpolates linearly on
-    // screen.
-    @location(7) disc: vec3<f32>,
+    // screen. `w` is the disc's unfloored radius the modern look draws (`modern_disc`),
+    // negative for an unlit one, and 0 off an OP_SPHERE; the parity looks ignore it.
+    @location(7) disc: vec4<f32>,
 };
 
 // The `disc` varying's radius off an OP_SPHERE.
@@ -342,7 +343,7 @@ fn slide_normal(in: VertexInput) -> vec3<f32> {
 // A vertex of an OP_SPHERE's screen square, and its `disc` varying.
 struct SphereCorner {
     clip: vec4<f32>,
-    disc: vec3<f32>,
+    disc: vec4<f32>,
 }
 
 // Moves an OP_SPHERE corner (`is_sphere`, its `normal` the vector to the sphere's centre, √3
@@ -363,7 +364,7 @@ struct SphereCorner {
 fn sphere_corner(in: VertexInput) -> SphereCorner {
     var out: SphereCorner;
     out.clip = vec4<f32>(0.0, 0.0, 0.0, 1.0);
-    out.disc = vec3<f32>(0.0, 0.0, NO_SPHERE);
+    out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
     let centre_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
     let centre = camera.rotation_proj * centre_eye;
     if (centre.w <= 0.0) {
@@ -401,9 +402,16 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let pixel = floor(half) + trunc(o) + rel;
     let ndc = (pixel - half) / to_pixels;
     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
+    // A disc's `w` is its radius unfloored, for the modern look's round disc (`modern_disc`),
+    // negative where that disc takes no light (`modern_light_normal`): a shadow's, or one of a
+    // pre-shaded colour. A block's is 0.
+    var rho = focal * radius / centre.w;
+    if (shadow || (in.attr.y & FLAG_PRESHADED) != 0u) {
+        rho = -rho;
+    }
     // A block's square of half-side `r` pixels: `outside_sphere` keeps the pixels whose
     // offset from the centre pixel is within `r` on both axes.
-    out.disc = select(vec3<f32>(rel, r), vec3<f32>(rel, -(r + 2.0)), is_block(in.attr.y));
+    out.disc = select(vec4<f32>(rel, r, rho), vec4<f32>(rel, -(r + 2.0), 0.0), is_block(in.attr.y));
     return out;
 }
 
@@ -422,7 +430,7 @@ fn in_circle(d: vec2<i32>, r: i32) -> bool {
 // Whether a fragment whose `disc` varying is `disc` lies outside the pixels its OP_SPHERE or
 // OP_BLOCK draws: `0xCF39`'s disc or `0xBECE`'s square, or at a radius of 0 the centre pixel
 // alone (`0x7FFB`). False off an OP_SPHERE or OP_BLOCK (`NO_SPHERE`), and for a varying the clipper left non-finite.
-fn outside_sphere(disc: vec3<f32>) -> bool {
+fn outside_sphere(disc: vec4<f32>) -> bool {
     if (disc.z < -1.5) {
         // An OP_BLOCK's square of half-side `h` (`sphere_corner`): the pixels within `h` on both
         // axes, the centre pixel alone for `h` of 0.
@@ -456,7 +464,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     let plane = slide_normal(in);
     out.clip_position = playone_vertex(projected, eye_pos, plane);
     var collapsed = false;
-    out.disc = vec3<f32>(0.0, 0.0, NO_SPHERE);
+    out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
     // OP_PERFDISK skips when shadow mode (work:0x806C) is set
     // (research/playone-exe/sod-vm-perfdisk.md section 8.8.1).
     if (model.layer.y != 0u && is_perfdisk(in.attr.y)) {
@@ -568,7 +576,7 @@ struct EdgeVertexOutput {
     @location(4) @interpolate(perspective) shade_w: f32,
     @location(5) @interpolate(perspective) w: f32,
     @location(6) @interpolate(flat) shape: u32,
-    @location(7) disc: vec3<f32>,
+    @location(7) disc: vec4<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -659,7 +667,7 @@ struct TerrainVertexOutput {
     // well as terrain, and the diagnostic look tints a flat prop by it); `z` nonzero for a
     // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` fits the device's 15.
     @location(12) @interpolate(flat) tie_class_shadow: vec3<u32>,
-    @location(13) disc: vec3<f32>,
+    @location(13) disc: vec4<f32>,
 };
 
 // Scenery class of a terrain vertex (contracts/shape/mod.rs SCENERY_TERRAIN).
@@ -925,7 +933,7 @@ struct ModernVertexOutput {
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     // The eye-relative unit facet normal; zero where the fragment takes no Lambert light.
     @location(8) @interpolate(flat) normal: vec3<f32>,
-    @location(9) disc: vec3<f32>,
+    @location(9) disc: vec4<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -939,7 +947,7 @@ struct ModernEdgeVertexOutput {
     @location(6) @interpolate(flat) shape: u32,
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     @location(8) @interpolate(flat) normal: vec3<f32>,
-    @location(9) disc: vec3<f32>,
+    @location(9) disc: vec4<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -1166,15 +1174,65 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
     return ray * t;
 }
 
+// Where a modern fragment of an OP_SPHERE (`disc.z` above -0.5, `VertexOutput::disc`) lies in
+// the round disc the modern look draws for it: its offset from the disc's centre over the disc's
+// radius, so beyond a length of 1 it lies outside. The disc is centred on the parity disc's box
+// (`0xCF39`'s rows `-r` to `r - 1` about the top edge of its centre pixel, its spans about that
+// pixel's middle), at the radius unfloored (`disc.w`, up to a pixel past the box), so a crown grows smoothly as it nears, not a Mode 13h pixel
+// at a time, and stays on the pixel grid the rest of the frame snaps to (`playone_vertex`). At a
+// radius of 0, where the parity look plots the centre pixel, it is that pixel's inscribed disc.
+fn modern_disc(disc: vec4<f32>) -> vec2<f32> {
+    let dot_only = disc.z < 0.5;
+    let centre = select(vec2<f32>(0.5, 0.0), vec2<f32>(0.5), dot_only);
+    let radius = select(abs(disc.w), 0.5, dot_only);
+    return (disc.xy - centre) / radius;
+}
+
+// `outside_sphere` for the modern look: an OP_SPHERE's round disc (`modern_disc`) in place of
+// `0xCF39`'s pixels; an OP_BLOCK's square as the parity looks draw it.
+fn modern_outside_sphere(disc: vec4<f32>) -> bool {
+    if (disc.z > -0.5) {
+        let d = modern_disc(disc);
+        return dot(d, d) > 1.0;
+    }
+    return outside_sphere(disc);
+}
+
+// The eye-relative unit normal a modern fragment is lit by, zero where it takes no light. On a lit
+// OP_SPHERE's disc (`disc.w` positive) it is the sphere's at the point the fragment shows, the
+// sphere seen along the view axis: the disc offset (`modern_disc`) along the camera's right and up
+// axes, and the rest toward the eye. Any other fragment takes its facet's normal (`modern_normal`)
+// turned toward the eye, so either winding is lit on the side it shows.
+fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
+    var toward_eye: vec3<f32>;
+    if (in.disc.z > -0.5 && in.disc.w > 0.0) {
+        let right = normalize(vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]));
+        let up = normalize(vec3<f32>(camera.rotation_proj[0][1], camera.rotation_proj[1][1], camera.rotation_proj[2][1]));
+        let d = modern_disc(in.disc);
+        toward_eye = cross(right, up);
+        if (dot(toward_eye, in.eye_pos) > 0.0) {
+            toward_eye = -toward_eye;
+        }
+        // The disc's `y` runs down the screen.
+        let n = d.x * right - d.y * up + sqrt(max(1.0 - dot(d, d), 0.0)) * toward_eye;
+        return normalize(n);
+    }
+    var n = in.normal;
+    if (dot(n, in.eye_pos) > 0.0) {
+        n = -n;
+    }
+    return n;
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
 // steps; an integer `s` gives exactly that entry. A facet takes `min(sun * lambert + fill, 1)`
-// per channel, with `n` flipped toward the eye so either winding is lit on the side it shows.
+// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere.
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
-// its parity colour. A pre-shaded polygon, a disc, a shadow and a line with no facet (a ZLINETO)
-// have a zero normal: no light, no fill, their ramp smoothed. Distance, measured to the point the pixel
+// its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
+// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
 // `modern_finish` ends it.
@@ -1185,11 +1243,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
-    if (dot(in.normal, in.normal) > 0.0) {
-        var n = in.normal;
-        if (dot(n, in.eye_pos) > 0.0) {
-            n = -n;
-        }
+    let n = modern_light_normal(in);
+    if (dot(n, n) > 0.0) {
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
         let up = 0.5 + 0.5 * n.y;
         let tint = mix(
@@ -1215,7 +1270,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let colour = modern_colour(in, modern_shade(in));
-    if (outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc)) {
         discard;
     }
     return colour;
@@ -1227,7 +1282,7 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     let index = fragment_index(parity_input(in));
     out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
-    if (outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc)) {
         discard;
     }
     return out;
@@ -1315,7 +1370,7 @@ struct DiagnosticVertexOutput {
     @location(11) @interpolate(flat) shadow: u32,
     // 1 for an outline pass vertex.
     @location(12) @interpolate(flat) edge: u32,
-    @location(13) disc: vec3<f32>,
+    @location(13) disc: vec4<f32>,
 };
 
 struct DiagnosticEdgeVertexOutput {
@@ -1333,7 +1388,7 @@ struct DiagnosticEdgeVertexOutput {
     @location(10) @interpolate(flat) scenery_class: u32,
     @location(11) @interpolate(flat) shadow: u32,
     @location(12) @interpolate(flat) edge: u32,
-    @location(13) disc: vec3<f32>,
+    @location(13) disc: vec4<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -1619,7 +1674,7 @@ fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     var out: TerrainOutput;
     out.color = modern_colour(m, modern_shade(m));
     out.depth = terrain_depth(in);
-    if (outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc)) {
         discard;
     }
     return out;
@@ -1633,7 +1688,7 @@ fn fs_modern_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = modern_colour(m, modern_shade(m));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     out.depth = terrain_depth(in);
-    if (outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc)) {
         discard;
     }
     return out;
