@@ -1220,6 +1220,16 @@ fn the_grain_at_a_ground_point_matches_from_two_camera_positions() {
 
 /// The page of `scene` in `look` with `effects`, or `None` without an adapter.
 fn shoot_scene(scene: &FilmScene, look: Look, effects: ModernEffects) -> Option<RenderedPage> {
+    shoot_scene_at(scene, look, effects, 0.0)
+}
+
+/// [`shoot_scene`] at film tick `tick`.
+fn shoot_scene_at(
+    scene: &FilmScene,
+    look: Look,
+    effects: ModernEffects,
+    tick: f32,
+) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
         Offscreen::default(),
@@ -1229,7 +1239,7 @@ fn shoot_scene(scene: &FilmScene, look: Look, effects: ModernEffects) -> Option<
             ..RenderOptions::default()
         },
     )?;
-    Some(test.draw(&scene.frame(0.0)))
+    Some(test.draw(&scene.frame(tick)))
 }
 
 /// The grain's on switch, nothing else.
@@ -1249,69 +1259,80 @@ fn ground_and_actor() -> FilmScene {
 #[test]
 fn the_grain_keeps_the_index_layer_and_shape_planes() {
     common::gpu_test(|| {
-        let scene = ground_and_actor();
-        let (Some(plain), Some(grained)) = (
-            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
-            shoot_scene(&scene, Look::Modern, DETAIL),
-        ) else {
-            return;
-        };
-        assert_ne!(plain.rgba(), grained.rgba(), "the grain changes the colour");
-        assert_eq!(plain.indices(), grained.indices(), "index planes differ");
-        assert_eq!(plain.layers(), grained.layers(), "layer planes differ");
-        assert_eq!(plain.shapes(), grained.shapes(), "shape planes differ");
+        for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
+            let (Some(plain), Some(grained)) = (
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+                shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+            ) else {
+                return;
+            };
+            assert_ne!(
+                plain.rgba(),
+                grained.rgba(),
+                "the detail changes the colour"
+            );
+            assert_eq!(plain.indices(), grained.indices(), "index planes differ");
+            assert_eq!(plain.layers(), grained.layers(), "layer planes differ");
+            assert_eq!(plain.shapes(), grained.shapes(), "shape planes differ");
+        }
     });
 }
 
 #[test]
 fn with_the_grain_off_the_page_is_unchanged() {
     common::gpu_test(|| {
-        let scene = ground_and_actor();
-        let finish = ModernEffects {
-            grade: true,
-            vignette: true,
-            detail: false,
-            antialias: false,
-            bloom: false,
-        };
-        let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
-            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
-            shoot_scene(
-                &scene,
-                Look::Modern,
-                ModernEffects {
-                    detail: false,
-                    ..ModernEffects::default()
-                },
-            ),
-            shoot_scene(&scene, Look::Modern, finish),
-            shoot_scene(
-                &scene,
-                Look::Modern,
-                ModernEffects {
-                    grade: true,
-                    vignette: true,
-                    ..ModernEffects::default()
-                },
-            ),
-        ) else {
-            return;
-        };
-        assert_eq!(
-            plain.rgba(),
-            explicit.rgba(),
-            "detail: false changes the page"
-        );
-        let Some(grained) = shoot_scene(&scene, Look::Modern, DETAIL) else {
-            return;
-        };
-        assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
-        assert_eq!(
-            finished.rgba(),
-            finished_default.rgba(),
-            "detail: false changes the finished page"
-        );
+        for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
+            with_the_grain_off_this_page_is_unchanged(&scene);
+        }
     });
+}
+
+/// [`with_the_grain_off_the_page_is_unchanged`] for one scene.
+fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
+    let finish = ModernEffects {
+        grade: true,
+        vignette: true,
+        detail: false,
+        antialias: false,
+        bloom: false,
+    };
+    let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
+        shoot_scene(scene, Look::Modern, ModernEffects::default()),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                detail: false,
+                ..ModernEffects::default()
+            },
+        ),
+        shoot_scene(scene, Look::Modern, finish),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                grade: true,
+                vignette: true,
+                ..ModernEffects::default()
+            },
+        ),
+    ) else {
+        return;
+    };
+    assert_eq!(
+        plain.rgba(),
+        explicit.rgba(),
+        "detail: false changes the page"
+    );
+    let Some(grained) = shoot_scene(scene, Look::Modern, DETAIL) else {
+        return;
+    };
+    assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
+    assert_eq!(
+        finished.rgba(),
+        finished_default.rgba(),
+        "detail: false changes the finished page"
+    );
 }
 
 #[test]
@@ -1702,6 +1723,135 @@ fn antialiasing_does_nothing_in_the_diagnostic_look() {
             return;
         };
         assert!(plain.rgba() == smoothed.rgba(), "the page changed");
+    });
+}
+
+/// The ocean pixels (layer 1) of `page`, as `(x, y)`.
+fn ocean_pixels(page: &RenderedPage) -> Vec<(usize, usize)> {
+    let width = page.width() as usize;
+    page.layers()
+        .iter()
+        .enumerate()
+        .filter(|&(_, &layer)| layer == u32::from(SCENERY_OCEAN))
+        .map(|(n, _)| (n % width, n / width))
+        .collect()
+}
+
+#[test]
+fn the_ripples_render_the_same_every_time_at_a_tick() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let Some(mut test) = common::gpu_or_skip_offscreen(
+            &scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Modern,
+                effects: DETAIL,
+                ..RenderOptions::default()
+            },
+        ) else {
+            return;
+        };
+        let first = test.draw(&scene.frame(25.0));
+        let again = test.draw(&scene.frame(25.0));
+        let Some(fresh) = shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0) else {
+            return;
+        };
+        assert_eq!(
+            first.rgba(),
+            again.rgba(),
+            "one renderer drew tick 25 twice differently"
+        );
+        assert_eq!(
+            first.rgba(),
+            fresh.rgba(),
+            "two renderers drew tick 25 differently"
+        );
+    });
+}
+
+#[test]
+fn the_ripples_move_with_the_tick_on_the_ocean_only_and_fade_with_distance() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(before), Some(after)) = (
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 0.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        let ocean = ocean_pixels(&before);
+        let height = before.height() as usize;
+        assert!(
+            ocean.len() > 1000,
+            "the ocean covers {} pixels",
+            ocean.len()
+        );
+        assert_eq!(before.layers(), after.layers(), "the planes moved");
+        let width = before.width() as usize;
+        for (n, &layer) in before.layers().iter().enumerate() {
+            if layer != u32::from(SCENERY_OCEAN) {
+                let (x, y) = (n % width, n / width);
+                assert_eq!(
+                    pixel(&before, x, y),
+                    pixel(&after, x, y),
+                    "({x}, {y}) is not ocean"
+                );
+            }
+        }
+        // The share of ocean pixels that changed in the quarter of the ocean's rows nearest the
+        // horizon and in the quarter nearest the camera.
+        let top = ocean.iter().map(|&(_, y)| y).min().expect("ocean rows");
+        let quarter = (height - top) / 4;
+        let changed_share = |rows: std::ops::Range<usize>| {
+            let inside: Vec<_> = ocean.iter().filter(|(_, y)| rows.contains(y)).collect();
+            let changed = inside
+                .iter()
+                .filter(|&&&(x, y)| pixel(&before, x, y) != pixel(&after, x, y))
+                .count();
+            changed as f64 / inside.len() as f64
+        };
+        let far = changed_share(top..top + quarter);
+        let near = changed_share(height - quarter..height);
+        assert!(near > 0.5, "only {near:.3} of the near ocean moved");
+        assert!(
+            far < near,
+            "the far ocean moved more ({far:.3}) than the near ({near:.3})"
+        );
+    });
+}
+
+#[test]
+fn the_glint_lies_on_the_ocean_ahead_of_the_camera() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(off), Some(on)) = (
+            shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        let width = off.width() as usize;
+        let brightness = |p: [u8; 3]| p.iter().map(|&c| f64::from(c)).sum::<f64>();
+        // The mean brightening of the ocean in the middle eighth of the columns and in the
+        // eighth at each side.
+        let gain = |inside: &dyn Fn(usize) -> bool| {
+            let pixels: Vec<_> = ocean_pixels(&off)
+                .into_iter()
+                .filter(|&(x, _)| inside(x))
+                .collect();
+            pixels
+                .iter()
+                .map(|&(x, y)| brightness(pixel(&on, x, y)) - brightness(pixel(&off, x, y)))
+                .sum::<f64>()
+                / pixels.len() as f64
+        };
+        let middle = gain(&|x| x.abs_diff(width / 2) < width / 16);
+        let sides = gain(&|x| x < width / 8 || x >= width - width / 8);
+        assert!(
+            middle > sides + 10.0,
+            "the middle brightened by {middle:.1}, the sides by {sides:.1}"
+        );
     });
 }
 
