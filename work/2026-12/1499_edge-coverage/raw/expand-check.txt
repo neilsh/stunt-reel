@@ -1,0 +1,10 @@
+958 in-span fan px 947 lost in v10 0 base actor lost in v10 31 gained 16
+1277 in-span fan px 2171 lost in v10 0 base actor lost in v10 33 gained 24
+1585 in-span fan px 1894 lost in v10 0 base actor lost in v10 29 gained 36
+1904 in-span fan px 1840 lost in v10 0 base actor lost in v10 55 gained 25
+2850 in-span fan px 2490 lost in v10 0 base actor lost in v10 59 gained 16
+3158 in-span fan px 1154 lost in v10 0 base actor lost in v10 22 gained 11
+134 in-span fan px 2440 lost in v10 0 base actor lost in v10 226 gained 31
+1233 in-span fan px 5551 lost in v10 2 base actor lost in v10 19 gained 79
+12 in-span fan px 2876 lost in v10 0 base actor lost in v10 48 gained 14
+1002 in-span fan px 5310 lost in v10 1 base actor lost in v10 192 gained 39

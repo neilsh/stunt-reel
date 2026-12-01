@@ -1,0 +1,14 @@
+== bomb
+  958 actor   990 mism   406 | other-ramp edge 102 | other-ramp interior 8 | other-ramp d1 0 | lighting k!=0 edge 48 | lighting k!=0 interior 50 | lighting k!=0 d1 54 | ramp-phase k=0 edge 81 | ramp-phase k=0 interior 117 | ramp-phase k=0 d1 140
+ 1277 actor  2235 mism   881 | other-ramp edge 150 | other-ramp interior 5 | other-ramp d1 0 | lighting k!=0 edge 159 | lighting k!=0 interior 182 | lighting k!=0 d1 247 | ramp-phase k=0 edge 146 | ramp-phase k=0 interior 239 | ramp-phase k=0 d1 321
+ 1585 actor  1955 mism   585 | other-ramp edge 176 | other-ramp interior 7 | other-ramp d1 0 | lighting k!=0 edge 58 | lighting k!=0 interior 58 | lighting k!=0 d1 67 | ramp-phase k=0 edge 143 | ramp-phase k=0 interior 143 | ramp-phase k=0 d1 210
+ 1904 actor  1902 mism   397 | other-ramp edge 136 | other-ramp interior 0 | other-ramp d1 0 | lighting k!=0 edge 36 | lighting k!=0 interior 26 | lighting k!=0 d1 29 | ramp-phase k=0 edge 77 | ramp-phase k=0 interior 122 | ramp-phase k=0 d1 187
+ 2850 actor  2553 mism   281 | other-ramp edge 121 | other-ramp interior 2 | other-ramp d1 0 | lighting k!=0 edge 8 | lighting k!=0 interior 0 | lighting k!=0 d1 5 | ramp-phase k=0 edge 53 | ramp-phase k=0 interior 97 | ramp-phase k=0 d1 139
+ 3158 actor  1191 mism   540 | other-ramp edge 77 | other-ramp interior 3 | other-ramp d1 4 | lighting k!=0 edge 98 | lighting k!=0 interior 119 | lighting k!=0 d1 157 | ramp-phase k=0 edge 73 | ramp-phase k=0 interior 170 | ramp-phase k=0 d1 201
+== location
+  134 actor  3510 mism   612 | other-ramp edge 280 | other-ramp interior 55 | other-ramp d1 0 | lighting k!=0 edge 37 | lighting k!=0 interior 3 | lighting k!=0 d1 17 | ramp-phase k=0 edge 161 | ramp-phase k=0 interior 76 | ramp-phase k=0 d1 163
+ 1233 actor  5758 mism   876 | other-ramp edge 272 | other-ramp interior 3 | other-ramp d1 0 | lighting k!=0 edge 24 | lighting k!=0 interior 5 | lighting k!=0 d1 4 | ramp-phase k=0 edge 386 | ramp-phase k=0 interior 186 | ramp-phase k=0 d1 527
+== land
+   12 actor  2971 mism   365 | other-ramp edge 127 | other-ramp interior 6 | other-ramp d1 0 | lighting k!=0 edge 120 | lighting k!=0 interior 30 | lighting k!=0 d1 24 | ramp-phase k=0 edge 73 | ramp-phase k=0 interior 9 | ramp-phase k=0 d1 29
+== intro
+ 1002 actor  6759 mism   768 | other-ramp edge 341 | other-ramp interior 23 | other-ramp d1 0 | lighting k!=0 edge 154 | lighting k!=0 interior 23 | lighting k!=0 d1 47 | ramp-phase k=0 edge 142 | ramp-phase k=0 interior 85 | ramp-phase k=0 d1 126

@@ -49,7 +49,8 @@ The flat filler `0x7571`, which `POLYZ` reaches through the gateway (section 8.9
   Per row it reads the left and right ends, clips them to `[0x2294]` and `[0x2296]`, skips a row whose right end is left of its left (`sub ax,cx; jl` at `0x75A1`), and fills `right − left + 1` pixels (`inc ax` at `0x75A5`).
 
 So every row from top to bottom whose right end is not left of its left is drawn, a row with left equal to right as one pixel, however narrow the polygon.
-Which end of an edge's run of pixels each row takes is in section 8.12; the pixel-for-pixel extent of a wide polygon was not compared with ours.
+Which end of an edge's run of pixels each row takes is in section 8.12.
+Drawn from our corners on ten aircraft frames, they fix 23% of the silhouette pixels that differ and break nearly as many ([`aircraft-shading.md` § 1](../parity/aircraft-shading.md#1-what-the-differing-pixels-are)).
 
 **What it does to thin polygons** (`[Bounded Observation]`, `INTRO.FLM` tick 3301, [#426](https://github.com/neilsh/stunt-reel/issues/426)).
 The pines `0x03A3` and `0x03A7` are a type-8 quad (section 8.8) whose `INTV` midpoints make two `POLYZ` triangles: the whole tree, and a sliver outside its right edge at most a sixth of its half-width across.
@@ -93,6 +94,7 @@ The cull is the fillers' row test, applied to a table whose two columns come fro
   So a polygon fills where its vertices run clockwise on the screen (rows counting down), and a polygon whose vertices run anticlockwise has its left walk on its right-hand edge and skips every row where its two edges are apart.
 * **Which end of a run.**
   In the `POLYZ` walks (`0xCC53`, `0xCDAE`, which flat `GVPOLY` routes use too) the backward walker writes the leftmost pixel of each row's run along a shallow edge and the forward walker the rightmost, each half a step from the edge's line (`sar bx,1` at `0xCCBB`, `0xCD40`, `0xCE17`, `0xCEA2`); steep edges step by a midpoint error term (`0xCCF5`, `0xCD76`, `0xCE4E`, `0xCEE4`).
+  Over `n` rows with `s = |c1 − c0| / n` in 16.16, the backward walk `0xCC53` writes, on a shallow edge whose column rises, `c0` then `floor(c0 + s/2 + s·(k − 1))` on row `k` and `c1 − (floor(s) >> 1)` on the bottom row; on one whose column falls, `floor(c0 − s/2 − s·k)` from row 0 and `c1` on the bottom row. _Source: [read for #1499](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-playones-spans-as-a-render-flat-faces-included)._
   A Gouraud `GVPOLY` walks its left edge with its own stepper (`0xCB18`), and its right edge with the `POLYZ` forward walk (`jmp 0xCDE6` at `0xCBA6`) unless its top row is clipped.
 
 What this does is `[Hypothesis]`: a static reading of the instructions above, not traced live or seen in a capture.
