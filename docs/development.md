@@ -94,6 +94,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Score a render change against `PLAYONE`](howto/score-a-render-change.md): capture a reference, render, score and compare
 - [Judge a candidate against a baseline](howto/judge-a-candidate-against-a-baseline.md): the sweep's verdict, pictures and figures, and `mise run judge`
 - [Render a film in the native engine](howto/render-a-film.md): interactive, at an interval, or at chosen ticks
+- [Render the modern look](howto/render-the-modern-look.md): lighting, fog, sky, shadows, antialiasing, grade, vignette, bloom and surface detail
 - [Export a film to video or glTF](howto/export-a-film.md)
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films
