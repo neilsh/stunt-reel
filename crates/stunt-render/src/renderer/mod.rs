@@ -40,6 +40,8 @@ mod readback;
 mod surface;
 
 pub use adapter::AdapterIdentity;
+pub(crate) use post::BLOOM_FORMAT;
+pub use post::{BLOOM_INTENSITY, BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW};
 
 use crate::labels::view_rows;
 use adapter::{acquire, create_instance, offscreen_adapter, open_device};
@@ -192,8 +194,8 @@ pub enum Look {
 /// (`stuntreel --look modern` turns `antialias` on).
 ///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
-/// without them. `grade` and `vignette` finish each fragment; `antialias` then runs as a post
-/// pass over the finished colour and leaves the planes untouched.
+/// without them. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
+/// post passes over the finished colour and leave the planes untouched.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is an independent switch, one per CLI flag"
@@ -209,6 +211,8 @@ pub struct ModernEffects {
     /// FXAA over the finished colour: polygon edges smoothed. `stuntreel --look modern` turns it
     /// on unless `--no-antialias`.
     pub antialias: bool,
+    /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
+    pub bloom: bool,
 }
 
 /// What every open renderer does identically for both destinations.

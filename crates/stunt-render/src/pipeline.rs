@@ -563,6 +563,55 @@ pub(crate) fn post_pipeline(
     })
 }
 
+/// The modern look's bloom pipelines (`shaders/post.wgsl`), each a full-screen triangle into a
+/// bloom level: the bright-pass downsample from the scene texture, the downsample from the level
+/// before, and the upsample from the level after, added onto the level it writes.
+pub(crate) fn bloom_pipelines(
+    device: &wgpu::Device,
+    post_layout: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 3] {
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/post.wgsl"));
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_bloom_pipeline_layout"),
+        bind_group_layouts: &[Some(post_layout)],
+        immediate_size: 0,
+    });
+    let add = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    };
+    [
+        ("fs_bloom_first", None),
+        ("fs_bloom_down", None),
+        (
+            "fs_bloom_up",
+            Some(wgpu::BlendState {
+                color: add,
+                alpha: add,
+            }),
+        ),
+    ]
+    .map(|(entry_point, blend)| {
+        let targets = [Some(wgpu::ColorTargetState {
+            format: crate::renderer::BLOOM_FORMAT,
+            blend,
+            write_mask: wgpu::ColorWrites::ALL,
+        })];
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("stunt_bloom_pipeline"),
+            layout: Some(&layout),
+            vertex: vertex_state(&shader, "vs_post", &[]),
+            fragment: Some(fragment_state(&shader, entry_point, &targets)),
+            primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    })
+}
+
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
 /// carries one. Mode 13h flat rendering writes opaque colours, so neither state blends.
 fn color_targets(

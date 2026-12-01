@@ -5,24 +5,62 @@
 //! [`PostChain::encode`] then writes the destination from it. The plane attachment is never read
 //! or written here, so the layer, index and shape planes are untouched.
 //!
-//! Effects: FXAA (`ModernEffects::antialias`), FXAA 3.11 quality preset 12 at its published
-//! defaults (edge threshold 0.166, minimum 0.0833, sub-pixel 0.75), over Rec. 709 luma of the
-//! finished colour (`shaders/post.wgsl`).
+//! Effects, in the order they run:
+//! - bloom (`ModernEffects::bloom`): the dual-filter chain of Jimenez, "Next Generation Post
+//!   Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014). A bright pass keeps the
+//!   finished colour whose Rec. 709 luma, with the vignette undone, lies above
+//!   [`BLOOM_THRESHOLD_LOW`], weighted up to [`BLOOM_THRESHOLD_HIGH`]; 13-tap downsamples halve
+//!   it into [`BLOOM_FORMAT`] levels until one is at most [`BLOOM_LEVEL_ROWS`] rows tall (a Karis
+//!   average on the first); 9-tap tent upsamples add each level into the next larger one.
+//! - FXAA (`ModernEffects::antialias`), FXAA 3.11 quality preset 12 at its published defaults
+//!   (edge threshold 0.166, minimum 0.0833, sub-pixel 0.75), over Rec. 709 luma of the finished
+//!   colour.
+//! - The bloom's composite: the largest level times [`BLOOM_INTENSITY`] over the level count,
+//!   vignetted like the scene, added to the pixel and clamped to 1.
+//!
+//! A pixel whose footprint holds no colour over the threshold gains exactly 0, so the bloom
+//! leaves the page away from bright sources byte-identical (`shaders/post.wgsl`).
 
 use wgpu::util::DeviceExt as _;
 
 use super::{Look, RenderOptions};
+use crate::camera::ModernUniform;
 
-/// The post pass's uniform: the texture's texel size, the view rectangle and the effect flags.
+/// The luma below which the bloom takes nothing.
+///
+/// Rec. 709 luma of the finished colour, vignette undone; above the day horizon's grey (index
+/// 238, about 0.82), which distant ground fogs to, also after `--grade` lifts it.
+pub const BLOOM_THRESHOLD_LOW: f32 = 0.86;
+/// The luma from which the bloom takes the whole colour.
+///
+/// `smoothstep` between the two thresholds; at or below the sun glow's core, which is darkest
+/// (about 0.91) with the sun straight up.
+pub const BLOOM_THRESHOLD_HIGH: f32 = 0.90;
+/// The share of the blurred bright colour added back, over the number of levels summed.
+pub const BLOOM_INTENSITY: f32 = 0.5;
+/// The bloom chain stops at the first level at most this many rows tall, so the halo is the
+/// same share of the picture at any page size.
+pub const BLOOM_LEVEL_ROWS: u32 = 32;
+/// The bloom levels' texel format: renderable and filterable on every backend.
+pub(crate) const BLOOM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
+/// The uniform of one post pass: the texture it reads, the view rectangle, the effects.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 struct PostUniform {
-    /// `1 / width`, `1 / height`, `width`, `height` of the scene texture.
+    /// `1 / width`, `1 / height`, `width`, `height` of the texture the pass reads: the scene
+    /// texture, or the bloom level above (downsample) or below (upsample).
     texel: [f32; 4],
-    /// `[x, y, width, height]` of the view rectangle in pixels.
+    /// `[x, y, width, height]` of the view rectangle in scene pixels.
     view: [f32; 4],
-    /// x: FXAA on (1.0) or off (0.0).
+    /// x: FXAA on (1.0) or off (0.0); y: the bloom's composite scale, 0 when off.
     flags: [f32; 4],
+    /// The vignette to undo and redo: strength (0 when off), start, end, unused.
+    vignette: [f32; 4],
+    /// The bright pass's luma thresholds, low and high, then unused.
+    bloom: [f32; 4],
+    /// `1 / width`, `1 / height`, `width`, `height` of the texture the pass writes.
+    target_size: [f32; 4],
 }
 
 /// The post pipeline and what each destination's [`PostTargets`] bind to it.
@@ -32,13 +70,27 @@ pub(super) struct PostChain {
     sampler: wgpu::Sampler,
     format: wgpu::TextureFormat,
     antialias: bool,
+    vignette: bool,
+    /// The bright-pass downsample, the downsample and the additive upsample, when bloom is on.
+    bloom: Option<[wgpu::RenderPipeline; 3]>,
 }
 
-/// One destination's scene texture, the size of its page or window, and its bind group.
+/// One destination's scene texture, the size of its page or window, and its bind groups.
 pub(super) struct PostTargets {
     /// Where the scene pass draws its colour when a chain is built.
     pub(super) scene_view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
+    bloom: Option<BloomTargets>,
+}
+
+/// The bloom chain's levels and the bind group each pass reads through.
+struct BloomTargets {
+    /// Each level, half the size of the one before, the first half the scene's.
+    levels: Vec<wgpu::TextureView>,
+    /// Per level, the downsample into it: from the scene for the first, else the level before.
+    down: Vec<wgpu::BindGroup>,
+    /// Per level but the last, the upsample into it from the level after.
+    up: Vec<wgpu::BindGroup>,
 }
 
 impl PostChain {
@@ -49,7 +101,8 @@ impl PostChain {
         format: wgpu::TextureFormat,
         options: RenderOptions,
     ) -> Option<Self> {
-        if options.look != Look::Modern || !options.effects.antialias {
+        let effects = options.effects;
+        if options.look != Look::Modern || !(effects.antialias || effects.bloom) {
             return None;
         }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -81,6 +134,17 @@ impl PostChain {
                     },
                     count: None,
                 },
+                // The bloom's largest level, which the finish adds.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -92,12 +156,17 @@ impl PostChain {
             ..wgpu::SamplerDescriptor::default()
         });
         let pipeline = crate::pipeline::post_pipeline(device, format, &layout);
+        let bloom = effects
+            .bloom
+            .then(|| crate::pipeline::bloom_pipelines(device, &layout));
         Some(Self {
             pipeline,
             layout,
             sampler,
             format,
-            antialias: options.effects.antialias,
+            antialias: effects.antialias,
+            vignette: effects.vignette,
+            bloom,
         })
     }
 
@@ -127,28 +196,123 @@ impl PostChain {
         });
         let scene_view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let [x, y, w, h] = view.map(|v| v as f32);
-        let uniform = PostUniform {
-            texel: [
-                1.0 / width as f32,
-                1.0 / height as f32,
-                width as f32,
-                height as f32,
-            ],
+        let base = PostUniform {
+            texel: texel_of(width, height),
             view: [x, y, w.max(1.0), h.max(1.0)],
             flags: [f32::from(u8::from(self.antialias)), 0.0, 0.0, 0.0],
+            vignette: [
+                if self.vignette {
+                    ModernUniform::VIGNETTE
+                } else {
+                    0.0
+                },
+                ModernUniform::VIGNETTE_START,
+                ModernUniform::VIGNETTE_END,
+                0.0,
+            ],
+            bloom: [BLOOM_THRESHOLD_LOW, BLOOM_THRESHOLD_HIGH, 0.0, 0.0],
+            target_size: texel_of(width, height),
         };
+        let bloom = self
+            .bloom
+            .is_some()
+            .then(|| self.bloom_targets(device, &scene_view, width, height, base));
+        let (bloom_view, scale) = match &bloom {
+            Some(bloom) => (
+                bloom.levels.first().unwrap_or(&scene_view),
+                BLOOM_INTENSITY / bloom.levels.len() as f32,
+            ),
+            None => (&scene_view, 0.0),
+        };
+        let uniform = PostUniform {
+            flags: [base.flags[0], scale, 0.0, 0.0],
+            ..base
+        };
+        let bind_group = self.bind_group(device, "stunt_post", &scene_view, bloom_view, uniform);
+        PostTargets {
+            scene_view,
+            bind_group,
+            bloom,
+        }
+    }
+
+    /// The bloom levels for a `width` x `height` scene and the bind groups of their passes, each
+    /// pass's uniform `base` with its source and target sizes.
+    fn bloom_targets(
+        &self,
+        device: &wgpu::Device,
+        scene_view: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+        base: PostUniform,
+    ) -> BloomTargets {
+        let sizes = bloom_level_sizes(width, height);
+        let levels: Vec<wgpu::TextureView> = sizes
+            .iter()
+            .map(|&(w, h)| {
+                device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some("stunt_post_bloom_level"),
+                        size: wgpu::Extent3d {
+                            width: w,
+                            height: h,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: BLOOM_FORMAT,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    })
+                    .create_view(&wgpu::TextureViewDescriptor::default())
+            })
+            .collect();
+        let pass = |source: &wgpu::TextureView, source_size: (u32, u32), target: (u32, u32)| {
+            let uniform = PostUniform {
+                texel: texel_of(source_size.0, source_size.1),
+                target_size: texel_of(target.0, target.1),
+                ..base
+            };
+            self.bind_group(device, "stunt_post_bloom", source, source, uniform)
+        };
+        let mut down = Vec::with_capacity(levels.len());
+        let mut up = Vec::with_capacity(levels.len());
+        let mut source = (scene_view, (width, height));
+        for (level, &size) in levels.iter().zip(&sizes) {
+            down.push(pass(source.0, source.1, size));
+            source = (level, size);
+        }
+        for ((smaller, &smaller_size), &larger_size) in
+            levels.iter().zip(&sizes).skip(1).zip(&sizes)
+        {
+            up.push(pass(smaller, smaller_size, larger_size));
+        }
+        BloomTargets { levels, down, up }
+    }
+
+    /// A bind group reading `source` (binding 0) and `bloom` (binding 3) with `uniform`.
+    fn bind_group(
+        &self,
+        device: &wgpu::Device,
+        label: &str,
+        source: &wgpu::TextureView,
+        bloom: &wgpu::TextureView,
+        uniform: PostUniform,
+    ) -> wgpu::BindGroup {
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("stunt_post_uniform"),
+            label: Some(label),
             contents: bytemuck::bytes_of(&uniform),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("stunt_post_bind_group"),
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
             layout: &self.layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&scene_view),
+                    resource: wgpu::BindingResource::TextureView(source),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -158,12 +322,12 @@ impl PostChain {
                     binding: 2,
                     resource: buffer.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(bloom),
+                },
             ],
-        });
-        PostTargets {
-            scene_view,
-            bind_group,
-        }
+        })
     }
 
     /// Writes `dst` from `targets`' scene texture: cleared to `clear`, then the view rectangle
@@ -176,6 +340,21 @@ impl PostChain {
         view: [u32; 4],
         clear: wgpu::Color,
     ) {
+        if let (Some([first, down, up]), Some(bloom)) = (&self.bloom, &targets.bloom) {
+            for (i, (level, group)) in bloom.levels.iter().zip(&bloom.down).enumerate() {
+                let pipeline = if i == 0 { first } else { down };
+                bloom_pass(
+                    encoder,
+                    level,
+                    wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    pipeline,
+                    group,
+                );
+            }
+            for (level, group) in bloom.levels.iter().zip(&bloom.up).rev() {
+                bloom_pass(encoder, level, wgpu::LoadOp::Load, up, group);
+            }
+        }
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("stunt_post_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -200,5 +379,119 @@ impl PostChain {
         rpass.set_pipeline(&self.pipeline);
         rpass.set_bind_group(0, &targets.bind_group, &[]);
         rpass.draw(0..3, 0..1);
+    }
+}
+
+/// One full-screen bloom pass of `pipeline` into `level`, reading through `group`.
+fn bloom_pass(
+    encoder: &mut wgpu::CommandEncoder,
+    level: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+    pipeline: &wgpu::RenderPipeline,
+    group: &wgpu::BindGroup,
+) {
+    let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("stunt_post_bloom_pass"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: level,
+            resolve_target: None,
+            depth_slice: None,
+            ops: wgpu::Operations {
+                load,
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    rpass.set_pipeline(pipeline);
+    rpass.set_bind_group(0, group, &[]);
+    rpass.draw(0..3, 0..1);
+}
+
+/// `1 / width`, `1 / height`, `width`, `height`.
+fn texel_of(width: u32, height: u32) -> [f32; 4] {
+    let (w, h) = (width as f32, height as f32);
+    [1.0 / w, 1.0 / h, w, h]
+}
+
+/// The bloom levels' sizes for a `width` x `height` scene: each half the one before, rounded up,
+/// the first half the scene's, the last the first at most [`BLOOM_LEVEL_ROWS`] rows tall.
+fn bloom_level_sizes(width: u32, height: u32) -> Vec<(u32, u32)> {
+    let half = |v: u32| v.div_ceil(2).max(1);
+    let mut size = (half(width), half(height));
+    let mut sizes = vec![size];
+    while size.1 > BLOOM_LEVEL_ROWS {
+        size = (half(size.0), half(size.1));
+        sizes.push(size);
+    }
+    sizes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bloom_chain_stops_at_a_level_32_rows_tall() {
+        assert_eq!(
+            bloom_level_sizes(320, 240),
+            [(160, 120), (80, 60), (40, 30)]
+        );
+        assert_eq!(
+            bloom_level_sizes(1280, 960),
+            [(640, 480), (320, 240), (160, 120), (80, 60), (40, 30)]
+        );
+        assert_eq!(bloom_level_sizes(1, 1), [(1, 1)]);
+        assert_eq!(bloom_level_sizes(401, 65), [(201, 33), (101, 17)]);
+    }
+
+    /// The Rec. 709 luma of an 8-bit colour.
+    fn luma([r, g, b]: [f32; 3]) -> f32 {
+        (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+    }
+
+    /// What `--grade` makes of `rgb` (8-bit), by the formula in `modern_finish`.
+    fn graded(rgb: [f32; 3]) -> [f32; 3] {
+        let l = luma(rgb) * 255.0;
+        let warm = [1.0, 0.35, -1.0];
+        let mut out = rgb;
+        for (c, w) in out.iter_mut().zip(warm) {
+            let saturated = l + (*c - l) * ModernUniform::GRADE_SATURATION;
+            let contrasted = (saturated - 127.5) * ModernUniform::GRADE_CONTRAST + 127.5;
+            *c = (contrasted + 255.0 * ModernUniform::GRADE_WARM * w).clamp(0.0, 255.0);
+        }
+        out
+    }
+
+    #[test]
+    fn the_bright_pass_takes_the_suns_glow_and_none_of_the_sky() {
+        let palette = stunt_core::contracts::PaletteControls::default().film_palette();
+        let colour = |i: usize| {
+            let (r, g, b) = palette.get(i).copied().unwrap_or_default();
+            [r, g, b].map(f32::from)
+        };
+        let sun = colour(239);
+        assert!(luma(sun) >= BLOOM_THRESHOLD_HIGH, "the sun {}", luma(sun));
+        // The sky gradient (224 to 238, the last the horizon and fog colour) takes nothing, with
+        // or without the grade; the glow's core over each takes the whole colour.
+        for i in 224..=238 {
+            let sky = colour(i);
+            for c in [sky, graded(sky)] {
+                assert!(luma(c) < BLOOM_THRESHOLD_LOW, "entry {i}: {}", luma(c));
+            }
+            let core: [f32; 3] = std::array::from_fn(|k| {
+                let (s, t) = (sky.get(k).copied(), sun.get(k).copied());
+                let (s, t) = (s.unwrap_or_default(), t.unwrap_or_default());
+                s + (t - s) * ModernUniform::GLOW
+            });
+            assert!(
+                luma(core) >= BLOOM_THRESHOLD_HIGH,
+                "the glow's core over entry {i}: {}",
+                luma(core)
+            );
+        }
     }
 }
