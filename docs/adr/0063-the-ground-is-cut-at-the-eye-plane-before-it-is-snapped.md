@@ -3,12 +3,12 @@
 ## Status
 
 accepted 2026-12-01 for [#1496](https://github.com/neilsh/stunt-reel/issues/1496): the owner approved the [revised plan](https://github.com/neilsh/stunt-reel/issues/1496#issuecomment-7323151422), decision 2 asking for this ADR, and its sweep adopted the cut ([journal](../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-clip-the-ground-at-the-eye-plane-before-the-snap)).
-It leaves [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) standing, and works inside [ADR 0060](0060-the-static-world-is-streamed-each-frame-not-uploaded.md)'s per-frame stream.
+It narrows [`SPEC.md` § 2.1](../SPEC.md#21-explicit-scope-boundaries--non-goals)'s non-goal of CPU clipping to one plane and one list, and leaves [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) standing, and works inside [ADR 0060](0060-the-static-world-is-streamed-each-frame-not-uploaded.md)'s per-frame stream.
 
 ## Context
 
 The Mode 13h look draws each vertex on the pixel `PLAYONE` truncates it to (`playone_vertex` in `mode13h.wgsl`), then the GPU clips.
-On an edge from a vertex hundreds of metres ahead to one behind the eye, the far vertex's sub-pixel snap moves it metres sideways, so the segment the GPU clips turns about the near end and the visible edge pivots about the far pixel: `location`'s left shore landed 9 to 14 rows below the capture's at the bottom of the view ([spike](../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-spike-which-vertex-moves-the-shore)).
+On an edge from a vertex hundreds of metres ahead to one behind the eye, the far vertex's sub-pixel snap moves it metres sideways, so the segment the GPU clips turns about the near end and the visible edge pivots about the far pixel: `location`'s left shore landed 6 to 14 rows below the capture's in columns 40 and 80 ([spike](../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-spike-which-vertex-moves-the-shore)).
 `PLAYONE`'s polygon clipper works in view coordinates before it projects and truncates (`0xC50E`, `0xC6AF`; [`sod-vm-lines-spans.md` §§ 8.13 and 8.14](../../research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane)); `[Supported Inference]` that the ground-leaf clipper (`0xBF82`, not read) does too, since the anchor transform projects only an anchor whose outcode is 0 ([`memory-map-main.md`](../../research/playone-exe/memory-map-main.md)), and the capture's shore lies on the true line.
 A vertex shader sees one vertex, not its triangle, and which triangles cross the eye plane changes every frame.
 Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, moved no pixel: the error is coverage, not depth.
@@ -32,7 +32,7 @@ Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, mov
 
 * `location`'s shore lies within one row of the capture at 6469, 6480, 6524, 6535 and 6546 in columns 40 and 80.
 * No film mean falls; `location` rises by 0.00056, `land` by 0.00037 and `intro` by 0.00035, film-mean gains within the ±0.002 noise floor; the target range rises by +0.0124 SSIM.
-  `intro` 2608 falls by 0.0051 along a flat prop's edge (the journal).
+  `intro` 2608 falls by 0.0051 near a flat prop's edge, which was not traced (the journal).
 * `PLAYONE` cuts at the view pyramid's side planes, not a near plane; the renderer cuts at the GPU's near plane instead, which should leave the same true line on the view, since `PLAYONE`'s crossing lies 256 pixels out, off the view (§ 8.13), and the shore matches the capture.
 * Raised terrain in the base slice and ground decals still snap first and can pivot the same way; no case is recorded ([#1531](https://github.com/neilsh/stunt-reel/issues/1531)).
 
