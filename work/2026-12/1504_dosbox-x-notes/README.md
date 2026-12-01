@@ -2,7 +2,7 @@
 title: "Lift page timing out of capture.md and merge the three DOSBox-X notes"
 started: 2026-12-01
 issue: 1504
-outcome: ""
+outcome: "Landed in #1508 (page timing lifted into research/playone-exe/page-timing.md) and #1519 (the three DOSBox-X notes merged into dosbox-x-legacy.md, the other two kept here as frozen records)."
 ---
 
 # Lift page timing out of capture.md and merge the three DOSBox-X notes
