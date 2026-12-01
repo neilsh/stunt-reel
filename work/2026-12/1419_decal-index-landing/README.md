@@ -8,7 +8,7 @@ outcome: ""
 # perf(core): land the plane-indexed decal pass with bounds bucketing and the A/B gate
 
 PR 1 of #1419 lands the prototype `neilsh/1326-decal-index-prototype` (the plane index, `8281518`) on `main`, with its doc fix (`dbbab33`) and its assert (`ecb8c74a`).
-PR 2 (bounds bucketing and the line index) is not in this folder's scope yet.
+PR 2 (zero-normal facets, bounds bucketing inside plane cells and the line index) is recorded under [PR 2](#pr-2).
 
 ## What ran, on which commits
 
@@ -76,3 +76,79 @@ On INTRO 2500 and INTRO 1350 the whole run fell by more than the baseline's rang
 - No speed-up claim for the standard spans or for the 25k-polygon shape: the icount change is a fraction of a percent, and the ab timing is inside noise.
 - The corpus-wide identity result (3432 shapes) is not run here.
 - PR 2's bucketing and line index are not measured here.
+
+## PR 2
+
+### What ran, on which commits
+
+Base: `origin/main` at `ad98288` (PR 1's squash).
+Branch `local/1419-pr2-opus`, four commits:
+
+- `ca11599` perf(core): index zero-normal facets and line decals in the decal pass (design steps 1 and 3; cherry-picked from an earlier attempt's `95d9ffe`, reviewed line by line).
+- `44c7d1c` perf(core): search large plane cells by bounds in the decal pass (design step 2, and two review fixes to `ca11599`).
+- `1f5e78b` perf(core): keep small plane cells as plain lists in the decal pass.
+- `7e0b2f8` perf(core): box a plane cell's bounds index in the decal pass.
+
+The two review fixes in `44c7d1c`:
+
+- The all-pairs scan reads an earlier polygon's `is_decal` on the output, which keeps an input that arrives already flagged; `ca11599`'s line index inserted only polygons the pass itself flagged, so it missed a line on a pre-flagged decal.
+  It now inserts by the output flag, and `a_line_on_a_pre_flagged_decal_is_a_decal` fails without the fix.
+- A NaN `normal_tol` passes `coplanar`'s normal test for every pair, while the plane cells were sized as for a tolerance of 0, guarded only by a `debug_assert`.
+  A NaN tolerance now hands every query all earlier facets, and the reference tests run a `(NaN, 1e-4)` pair.
+
+Step 2's design: a plane cell is a list of indices until it passes 64 members, then moves them into the same `BoundsIndex` the line lookup uses (a uniform grid keyed by each member's bounds widened by `plane_tol`, the expressions `bounds_overlap` compares against; cell width the members' median widest extent, at least `4 * plane_tol`; a cover cap of 64 cells, past which a member goes to a `wide` list and a query scans the cell; non-finite bounds go to `wide` or scan).
+A grid entry carries the lowest cell of its member's cover, and a query reports a member only from the lowest cell both covers share, so no candidate is returned twice.
+The exact `coplanar`, `overlaps_in_plane` and line arithmetic is unchanged; the line check reads the stored `Facet` normal, offset and bounds, which `Facet::of` computes with the expressions of `line_lies_on_facet`, kept as the tests' oracle.
+
+### Gates
+
+- `cargo test -p stunt-core --lib decal`: 25 tests pass on `7e0b2f8`, including the reference-identity tests on six tolerance pairs and a 500-facet stream (12 seeds) whose plane cells pass the grid threshold.
+  Mutations checked by hand: querying a plane cell's grid with a point box, inserting members unwidened, dropping the NaN scan and reverting the pre-flagged fix each fail at least one test.
+- `mise run check` passed on the branch before the `docs(work)` commit that adds this section.
+- Release binaries by `mise run build-at`: `build/old/stuntreel` from `ad98288`, `build/step13` from `ca11599`, `build/final` from `7e0b2f8`; gitignored, not committed.
+
+### Corpus probe
+
+From [probe-pr2.txt](probe-pr2.txt): the probe as committed, plus counters of candidates in `identify_coplanar_decals`' identity call, run on `ad98288` and on `7e0b2f8` back to back.
+
+| Code | Identity | Plane queries | Plane candidates | Line queries | Line candidates |
+|---|---|---|---|---|---|
+| `ad98288` | `checked=420 mismatches=0 decals=2456` | 9231 | 110861 (12.0 per query) | 1528 | 59619 earlier polygons scanned (39.0 per line) |
+| `7e0b2f8` | `checked=420 mismatches=0 decals=2456` | 9231 | 15857 (1.7 per query) | 1528 | 12835 (8.4 per line) |
+
+The 2456 decals match on both commits.
+PR 1's probe counted 2822 at `90bc8bd`; the commits since include #1468, which changed block geometry, and which change moved the count is not checked here.
+The plane candidates fell by 95004, the `loose` list entries that step 1 removes; the 15857 left equal the cell candidates that the earlier attempt counted on `ad98288`, so step 2 removed no candidate on these shapes.
+On the eight largest of these shapes (277 polygons at most), identify plus ties took 0.30 to 0.78 ms on `ad98288` and 0.08 to 0.26 ms on `7e0b2f8`, best of 3 on one run each; none is the 25427-polygon shape behind the 230 ms figure.
+
+### icount-suite (`ad98288` against `7e0b2f8`, medians of 3 repeats)
+
+Exit 0, stores the same on every span; each span's summary and CSV are in [pr2/](pr2/).
+
+| Span | Whole run, base to new | Outside glibc's allocator, base to new | Stores |
+|---|---|---|---|
+| LOCATION 3680..=3709 | 20,222,886,456 to 19,286,638,369 (-4.6296%, 120.0x the baseline's range) | 18,881,806,172 to 17,941,517,453 (-4.9799%, 526.9x) | same |
+| INTRO 2500..=2529 | 12,824,178,897 to 12,494,197,548 (-2.5731%, 205.9x) | 11,926,093,865 to 11,596,122,227 (-2.7668%, 119.5x) | same |
+| INTRO 1350..=1379 | 11,052,415,683 to 10,752,359,253 (-2.7148%, 95.6x) | 10,265,474,558 to 9,968,032,558 (-2.8975%, 96.2x) | same |
+
+On LOCATION the two largest per-function falls against the base are SipHash's `DefaultHasher::write` (1,464,611,708 to 829,992,413) and `PlaneIndex::candidates` (441,489,810 to 146,924,324), from repeat 0 of [location-3680-summary.md](pr2/location-3680-summary.md).
+The hasher fall comes with the plane map's switch to the fixed multiply-rotate hasher; how much of the remaining SipHash count belongs to which caller is not split here.
+
+### Step 2 on its own (LOCATION, 2 repeats, baseline `ca11599`)
+
+From [location-3680-step2-summary.md](pr2/location-3680-step2-summary.md); the baseline's range is 641,034 whole run and 60,814 outside the allocator.
+
+| Build | Whole run against `ca11599` | Outside the allocator |
+|---|---|---|
+| `1f5e78b` (unboxed cell) | +5,269,928 (+0.0273%, 8.2x) | +4,517,371 (+0.0252%, 74.3x) |
+| `7e0b2f8` (boxed cell) | -2,859,876 (-0.0148%, 4.5x) | -2,418,312 (-0.0135%, 39.8x) |
+
+`44c7d1c`, which gave every plane cell a `BoundsIndex` inline, counted more than `ca11599` in an earlier three-variant run; that run was superseded, and its figures are not kept.
+So on this span step 2 as landed is a small fall against steps 1 and 3; its purpose is the large same-plane cells of shapes this session does not have.
+
+## What PR 2 does not claim
+
+- No speed figure for the 25427-polygon shape or any shape the probe did not time: the cloud data root holds 420 unique shapes, the largest 277 polygons, so the 230 ms figure is not rerun here.
+- The 3432-shape identity check (90347 decals in the 1326 note) is not run here.
+- Both are left for a run on Neil's machine, with the probe as committed plus the candidate counters described above.
+- `mise run ab` was not rerun for PR 2.
