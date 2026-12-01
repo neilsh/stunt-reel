@@ -42,10 +42,14 @@ image is one moment of a film shown two ways: **CAPTURE** (top left) is the orig
   one side and a green edge on the other; for a feature brighter than its surroundings the green side
   is where the render put it, and for a darker one the magenta side is.
 - **INDEX MISMATCH** (middle right) is the capture darkened, with every pixel whose palette colour
-  differs painted by what the render drew there; the **KEY** (bottom right) names each colour and counts its
-  pixels.
+  differs painted by what the render drew there. **Bright** pixels are real differences: a wrong colour
+  or a missing feature. **Faint** pixels are already counted, so they alone are no error: a *near
+  miss* is an edge drawn at most 2 pixels off, and *shade only* is the right colour a shade lighter or
+  darker. The one exception is a whole ground field a shade off, which is `ground-shade-wrong`. The
+  **KEY** (bottom) names each colour and counts its pixels by kind.
 
-The bottom left is a **CLOSE-UP** of the aircraft area, capture left, render right.
+The bottom row is a **CLOSE-UP** of the largest aircraft or vehicle (else the props), enlarged: capture,
+render and index mismatch, left to right.
 Solid grey (the button bar along the bottom of each panel, the timer just above it at the left, and the
 mouse cursor in the middle row) is masked out: ignore it. Some RENDER panels may match the capture
 closely; grade what you see, not what you expect. Where the OVERLAY is evenly grey and INDEX MISMATCH

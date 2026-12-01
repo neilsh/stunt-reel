@@ -1,0 +1,17 @@
+1109 regrade (old sheets, render 6d511d1): 84 sheets, 28 flips, 64 notes, 48 on shading
+  background-misregistration: flips 19, grades of 2+ over both passes 47
+  ground-shade-edges: flips 5, grades of 2+ over both passes 17
+  object-misaligned: flips 1, grades of 2+ over both passes 7
+  propeller-solid: flips 1, grades of 2+ over both passes 5
+  scenery-missing: flips 2, grades of 2+ over both passes 4
+old sheets, this render: 84 sheets, 34 flips, 63 notes, 52 on shading
+  background-misregistration: flips 24, grades of 2+ over both passes 50
+  ground-shade-edges: flips 8, grades of 2+ over both passes 10
+  object-misaligned: flips 2, grades of 2+ over both passes 6
+  propeller-solid: flips 0, grades of 2+ over both passes 4
+new sheets, this render: 84 sheets, 19 flips, 12 notes, 4 on shading
+  aircraft-shape-broken: flips 1, grades of 2+ over both passes 1
+  background-misregistration: flips 10, grades of 2+ over both passes 20
+  ground-shade-edges: flips 4, grades of 2+ over both passes 4
+  object-misaligned: flips 4, grades of 2+ over both passes 6
+  propeller-solid: flips 0, grades of 2+ over both passes 4

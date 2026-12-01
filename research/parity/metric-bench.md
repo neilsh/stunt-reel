@@ -104,7 +104,7 @@ _Source: [2026-11-08: recapture noise on Patch 3](../../work/2026-11/300_patch3-
 ## 2.3 Error categories graded by a vision model
 
 This readout names and grades the large differences.
-Each sheet shows capture and render, their overlay and index-mismatch map with its key, and a close-up of the actors ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md) describes the panels), and a grader gives it a grade 0–3 per category of [`error-categories.toml`](error-categories.toml) (adding one is one block there).
+Each sheet shows capture and render, their overlay and index-mismatch map with its key, and a close-up of the largest actor ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md) describes the panels), and a grader gives it a grade 0–3 per category of [`error-categories.toml`](error-categories.toml) (adding one is one block there).
 It runs as `mise run parity-bench -- errors-make`, `errors-disputes` and `errors-score` by the [`error-readout`](../../.agents/skills/improving-render-parity/error-readout.md) procedure.
 What it established (`[Bounded Observation]`, 2026-10-31 to 2026-11-01, renders at `2461289`, `CTRY.FLM` and `INTRO.FLM`, on sheets whose third panel was a grey luma difference; the overlay and index map replaced it on 2026-11-26 and were first calibrated on 2026-11-27, CTRY at `6d511d1`, in the `object-misaligned` bullet below):
 
@@ -141,6 +141,13 @@ _Source: [2026-11-25: an INTRO calibration fails on actors too small to see](../
   Its example is TRAINTNL 232: both Haiku passes graded it 3 and a blind Sonnet pass over the film's 12 sheets graded it 2, its only sheet at 2 or more there.
   _Source: [2026-11-27: an object-misaligned example from a second model](../../work/2026-11/1187_object-misaligned-example/journal.md#2026-11-27-an-object-misaligned-example-from-a-second-model)._
   _Source: [2026-11-27: census, calibration and the seven-film re-grade](../../work/2026-11/1110_object-misaligned/journal.md#2026-11-27-census-calibration-and-the-seven-film-re-grade)._
+
+* **The #1458 sheets cut the two passes' disagreement** (`[Bounded Observation]`, 2026-12-01, `crates/` `1a6bf93`, lavapipe, one pair of Haiku passes per sheet set, #1458).
+  Since #1458 the index map paints a mismatch faint when both colours appear within 2 px in the other picture (a near miss) or are one hue, or two greys, within 48 luma (shade only), the brief says faint pixels alone are no error, and the close-up frames the largest actor at up to 8x beside its index map.
+  On one render's 84 readout sheets, the two passes fell on opposite sides of grade 2 for 19 category grades on the new sheets and 34 on the old, `background-misregistration` for 10 and 24, and their `other` notes fell from 63 (52 on shading) to 12 (4); which of the changes did it is not separated.
+  The CTRY calibration of the new sheets passed (controls 12/12, `actors_removed` 6/6, `shift_y:4` 6/6, `advance:5` 4/6, `props_shift:8` 0/6).
+  `run.json` and `readout.json` record each real frame's mismatch pixels per class and layer (`mismatch_classes`), so shading is counted, not graded.
+  _Source: [2026-12-01: new sheets against old on one render](../../work/2026-12/1458_readout-sheet-classes/journal.md#2026-12-01-new-sheets-against-old-on-one-render-and-a-ctry-calibration); figures in [`flips.txt`](../../work/2026-12/1458_readout-sheet-classes/flips.txt)._
 
 * **A sheet's index-mismatch fraction does not separate the sheets the graders cleared from those they graded** (`[Bounded Observation]`, 2026-11-27, the 84 sheets of the 2026-11-27 baseline, `6d511d1`, lavapipe, #1117).
   Over the readout mask, the undisputed sheets no pass graded 2 or more had a median of 0.035 (38 sheets, 0.006 to 0.127), the disputed sheets 0.041 (25) and the undisputed sheets with a category at 2 or more 0.064 (21, 0.025 to 0.190), and the film moves it as much as the grade (BALLOON's median sheet 0.070, CTRY's 0.030).
