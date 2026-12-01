@@ -63,7 +63,7 @@ Nothing here is a fact about Stunt Island.
   `superpowers:subagent-driven-development` runs one fresh-context review of the finished branch before the PR — the `reviewer` agent; a fix wave goes straight to the gate.
   Size each task so its implementer finishes within about 150 turns.
 * **A lead runs a subagent in the foreground when its next step waits on the result** (adopted 2026-12-01).
-  On Claude Code a background subagent was seen to wake its lead twice, once with its report and once with a task notification, and the second turn rereads the lead's whole context to do nothing: the 2026-12-01 retro ([#1480](https://github.com/neilsh/stunt-reel/issues/1480)) estimated about $0.08 to $0.15 a wake at a 150K to 220K Opus context from cost readouts, roughly 10 to 15% of a queue session that ran 50 subagents in the background.
+  On Claude Code a background subagent was seen to wake its lead twice, once with its report and once with a task notification, and the second turn rereads the lead's whole context to do nothing: the 2026-12-01 retro ([cost readouts](https://github.com/neilsh/stunt-reel/issues/1480#issuecomment-7303116861)) estimated about $0.08 to $0.15 a wake at a 150K to 220K Opus context from cost readouts, roughly 10 to 15% of a queue session that ran 50 subagents in the background.
   Background is for work the lead carries on beside, such as two independent subagents at once, at the cost of blocking the lead until a foreground one returns.
 * **A subagent leaves nothing running when it reports.**
   It runs the gate in the foreground (on Claude Code, with a 600 s timeout) and stops any background job or monitor before its report: on #578 a Haiku implementer's leftover monitors woke it after its report, and it reported three more times.
