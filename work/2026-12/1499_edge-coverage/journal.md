@@ -111,7 +111,7 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   With our outlines kept it fixes 494, breaks 208 and gains on all ten frames: on these frames the M0 span rule plus our outlines is closer to the capture than our rasteriser plus outlines.
   The rules that fix most (M1, M2, M6) move vertex rows, as the top-row and bottom-row lean of the previous entry would ask for, but they break 2,000 to 3,000 agreeing pixels.
   The inference: whatever moves the rows is local to some corners, not one rule for every corner (`[Hypothesis]`).
-  Our corners against the traced ones, which [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are) left uncompared for BOMB ordinal 13, are what is left to test.
+  Our corners against traced ones are what is left to test; #1530, landing the same day, traced BOMB ordinal 13's corners and found them a row below `PLAYONE`'s at 1585 and 1904 ([`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are), #1532).
 - **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are), open question 2 and Ruled out; [`render-model.md` § 2](../../../research/parity/render-model.md) "Rasterisation".
 
 ## 2026-12-01: The crease pixels under M0
