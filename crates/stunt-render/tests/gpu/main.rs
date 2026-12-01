@@ -19,6 +19,7 @@ mod draw_order;
 mod fragment_index;
 mod lines;
 mod modern;
+mod modern_shadow;
 mod renderer;
 mod scene_renderer;
 mod sphere;
