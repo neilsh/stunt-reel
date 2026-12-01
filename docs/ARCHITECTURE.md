@@ -75,7 +75,6 @@ This table routes the Rust crates and research directories, with the Python file
 
 `crates/stunt-core` is the only hand-written decoder for `.RES`/`.ALL`/`.SOD`/`.FLM`, the Mode 13h palette, and decal resolution; `stunt-render`, `stunt-gltf` and `stunt-cli` consume its output.
 The Python package does not decode game formats.
-Its one remaining copy of Rust knowledge is `python/stunt_reel/tac/palette.py`, which `tests/fixtures/mode13h_palette.json` pins to the Rust table in both languages.
 
 A decoded shape owns its provenance and its geometry: `stunt_core::sod::decode_sod` is the single entry point in strict, lenient or census mode, it attaches a `DecodeRecord` (header, first blocking opcode, census step-overs, first `OP_RETURN`) to the shape, and it enforces the shape invariants consumers rely on.
 The world builder, renderer and glTF exporter therefore read `meshes()` and `extent()` instead of re-validating ranges or re-measuring bounds; authored shapes carry no decode record.
