@@ -47,11 +47,29 @@ pub const VERTEX_FLAG_DISC: u8 = 0x40;
 /// (`0x9DB5`, `0xCF39`; `research/playone-exe/sod-vm-generators.md` section 8.8), not as the
 /// tetrahedron.
 pub const VERTEX_FLAG_SPHERE: u8 = VERTEX_FLAG_DISC | VERTEX_FLAG_LINE_SIDE;
+/// `SodVertex::flags` value, under the mask of the same bits, of an `OP_BLOCK` corner:
+/// [`VERTEX_FLAG_SPHERE`] with [`VERTEX_FLAG_LINE_END`], a combination no line corner carries.
+///
+/// A line corner always has [`VERTEX_FLAG_LINE`], and `LINE_END` appears only under it.
+/// A block polygon is the same regular tetrahedron as a sphere's ([`VERTEX_FLAG_SPHERE`]), over
+/// the block's `size`, so [`is_sphere_corner`] holds for its corners and the tessellator,
+/// the world mesh and the render mesh treat them as sphere corners. The renderer draws it as
+/// the axis-aligned screen square of half-side `h` pixels about the centre pixel that
+/// `PLAYONE`'s `0x7FFB`/`0xBECE` fill (`research/playone-exe/sod-vm-generators.md` section 8.8),
+/// and glTF export emits a cube of half-side `size`. [`is_block_corner`] tells the two apart.
+pub const VERTEX_FLAG_BLOCK: u8 = VERTEX_FLAG_SPHERE | VERTEX_FLAG_LINE_END;
 
-/// Whether `flags` (`SodVertex::flags`) mark an `OP_SPHERE` corner ([`VERTEX_FLAG_SPHERE`]).
+/// Whether `flags` (`SodVertex::flags`) mark an `OP_SPHERE` corner ([`VERTEX_FLAG_SPHERE`]),
+/// which a [`VERTEX_FLAG_BLOCK`] corner also is.
 #[must_use]
 pub const fn is_sphere_corner(flags: u8) -> bool {
     flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_SPHERE
+}
+
+/// Whether `flags` (`SodVertex::flags`) mark an `OP_BLOCK` corner ([`VERTEX_FLAG_BLOCK`]).
+#[must_use]
+pub const fn is_block_corner(flags: u8) -> bool {
+    flags & VERTEX_FLAG_BLOCK == VERTEX_FLAG_BLOCK
 }
 /// `SodVertex::flags` bit of a vertex whose palette index already carries its light.
 ///
@@ -75,7 +93,8 @@ pub struct SodVertex {
     pub position: [f32; 3],
     /// Computed unit surface normal `[nx, ny, nz]`; for a [`VERTEX_FLAG_LINE`] vertex, the
     /// vector to its segment's other endpoint, and for a [`VERTEX_FLAG_DISC`] vertex (a
-    /// [`VERTEX_FLAG_SPHERE`] corner included), the vector to its disc's or sphere's centre.
+    /// [`VERTEX_FLAG_SPHERE`] or [`VERTEX_FLAG_BLOCK`] corner included), the vector to its
+    /// disc's, sphere's or block's centre.
     pub normal: [f32; 3],
     /// Authentic 8-bit VGA Mode 13h palette index (`0..=255`) per `[fmt mtl]`.
     pub palette_index: u8,
@@ -87,7 +106,8 @@ pub struct SodVertex {
     /// - Bits 3..=5: Screen-space line corner ([`VERTEX_FLAG_LINE`], [`VERTEX_FLAG_LINE_SIDE`],
     ///   [`VERTEX_FLAG_LINE_END`])
     /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`]); with bit 4, an `OP_SPHERE`
-    ///   corner ([`VERTEX_FLAG_SPHERE`])
+    ///   corner ([`VERTEX_FLAG_SPHERE`]); with bits 4 and 5, an `OP_BLOCK` corner
+    ///   ([`VERTEX_FLAG_BLOCK`]), whose bit 5 is a line end only under bit 3
     /// - Bit 7: Palette index already lit on the CPU ([`VERTEX_FLAG_PRESHADED`])
     pub flags: u8,
     /// Scenery class of a world vertex (`SCENERY_OCEAN`, `SCENERY_TERRAIN`, `SCENERY_PROP`),

@@ -382,3 +382,50 @@ fn sphere_fixture_decodes_to_one_corner_polygon() {
         assert_eq!(minus % 2, 0, "{:?}", v.position);
     }
 }
+
+/// `VERTEX_FLAG_BLOCK` is `VERTEX_FLAG_SPHERE` with `VERTEX_FLAG_LINE_END`: a sphere corner
+/// is a block corner only under the line-end bit, and no line corner carries it (a line corner
+/// has `VERTEX_FLAG_LINE`, which a block corner lacks), so no line mask reads it as a line end.
+#[test]
+fn block_corner_flag_is_the_sphere_pair_with_line_end() {
+    assert_eq!(VERTEX_FLAG_BLOCK, 0x70);
+    assert_eq!(VERTEX_FLAG_BLOCK, VERTEX_FLAG_SPHERE | VERTEX_FLAG_LINE_END);
+    assert!(is_block_corner(VERTEX_FLAG_BLOCK));
+    assert!(is_block_corner(VERTEX_FLAG_BLOCK | VERTEX_FLAG_PRESHADED));
+    assert!(!is_block_corner(VERTEX_FLAG_SPHERE));
+    assert!(!is_block_corner(VERTEX_FLAG_DISC));
+    assert!(!is_block_corner(
+        VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END
+    ));
+    assert!(is_sphere_corner(VERTEX_FLAG_BLOCK));
+    assert_eq!(VERTEX_FLAG_BLOCK & VERTEX_FLAG_LINE, 0);
+}
+
+/// `synthetic_block.sod`'s one `OP_BLOCK` decodes to one polygon of four `VERTEX_FLAG_BLOCK`
+/// corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.
+#[test]
+fn block_fixture_decodes_to_one_square_corner_polygon() {
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_block.sod"),
+    )
+    .expect("read block fixture");
+    let ir = stunt_core::sod::decode_sod(&bytes, "BLOCK", None, DecodeMode::Strict)
+        .expect("the block fixture decodes");
+    assert_eq!(ir.vertices.len(), 4);
+    assert_eq!(ir.indices.len(), 6, "one quad, fanned");
+    for v in &ir.vertices {
+        assert!(is_block_corner(v.flags), "flags {:#x}", v.flags);
+        assert!(is_sphere_corner(v.flags), "flags {:#x}", v.flags);
+        assert_eq!(v.palette_index, 45);
+        let centre: Vec<f32> = (0..3).map(|k| v.position[k] + v.normal[k]).collect();
+        for (got, want) in centre.iter().zip([2.0, 3.0, 4.0]) {
+            assert!((got - want).abs() < 1e-5, "centre {centre:?}");
+        }
+        for (k, d) in v.normal.iter().enumerate() {
+            assert!((d.abs() - 5.0).abs() < 1e-5, "axis {k}: {d}");
+        }
+    }
+}

@@ -10,6 +10,7 @@
     reason = "integration tests assert by panicking, and their helpers sit outside #[test] fns"
 )]
 
+mod block;
 mod common;
 mod diagnostic;
 mod disc;
