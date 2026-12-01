@@ -625,9 +625,11 @@ impl CameraController {
 pub(crate) struct CameraGpuResources {
     /// Uniform buffer containing `CameraUniform`.
     pub(crate) buffer: wgpu::Buffer,
-    /// Uniform buffer containing `ModernUniform`, bound for every look and read by the modern one.
+    /// Uniform buffer containing `ModernUniform`, bound for every look and read by the modern one
+    /// and, for its view, by every look's outline brush.
     pub(crate) modern_buffer: wgpu::Buffer,
-    /// The look the renderer draws in; every look but [`Look::Mode13h`] refreshes `modern_buffer`.
+    /// The look the renderer draws in; every look but [`Look::Mode13h`] refreshes `modern_buffer`
+    /// all but its view, which every look writes ([`Self::upload_view`]).
     look: Look,
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
@@ -738,22 +740,55 @@ impl CameraGpuResources {
     }
 
     /// Uploads the view rectangle `[x, y, width, height]` in target pixels that the frame about
-    /// to be drawn fills, for the modern vignette to centre on; the parity look writes nothing.
+    /// to be drawn fills, for the modern vignette to centre on and the outline brush to scale by
+    /// (`edge_brush` in `mode13h.wgsl`, [`edge_brush_instances`]).
     /// Call it wherever the pass's viewport is set, after [`Self::upload_look`].
     pub(crate) fn upload_view(&self, queue: &wgpu::Queue, view: [f32; 4]) {
-        if self.look != Look::Mode13h {
-            queue.write_buffer(
-                &self.modern_buffer,
-                offset_of!(ModernUniform, view) as u64,
-                bytemuck::bytes_of(&view),
-            );
-        }
+        queue.write_buffer(
+            &self.modern_buffer,
+            offset_of!(ModernUniform, view) as u64,
+            bytemuck::bytes_of(&view),
+        );
+    }
+}
+
+/// How many brush stamps an outline line-list draw takes on a view `view_width` page pixels
+/// wide, as `edge_brush` in `mode13h.wgsl` reads them: 1 under 480 wide, else `2s` for `s`,
+/// `view_width / 320` rounded half up.
+#[must_use]
+pub(crate) fn edge_brush_instances(view_width: f32) -> u32 {
+    // `floor(x + 0.5)`, not `round`: WGSL rounds a half to even, so the two would part at 800.
+    let s = (view_width / 320.0 + 0.5).floor();
+    if s <= 1.0 {
+        1
+    } else {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "s is a whole number above 1 that a page width bounds far below u32::MAX"
+        )]
+        let s = s as u32;
+        2 * s
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edge_brush_stamps_twice_the_page_pixels_per_column_rounded_half_up() {
+        for (width, stamps) in [
+            (64.0, 1),
+            (320.0, 1),
+            (480.0, 4),
+            (640.0, 4),
+            (800.0, 6),
+            (1280.0, 8),
+        ] {
+            assert_eq!(edge_brush_instances(width), stamps, "{width} wide");
+        }
+    }
 
     #[test]
     fn projection_y_scale_multiplies_only_the_vertical_focal_scale() {
