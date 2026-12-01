@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from stunt_reel.bench.planes import BenchError, RenderTree
+from stunt_reel.bench.taxonomy import LOOKS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -61,8 +62,6 @@ dispatch subagents.
 
 ## Categories
 
-| Category | Definition |
-|---|---|
 {table}
 
 ## Grades
@@ -81,6 +80,26 @@ Your final message is only the number of lines written.
 """
 
 
+#: The heading over each panel's categories in the brief, keyed by a category's ``look``.
+_PANEL_HEADINGS = {
+    "close-up": "Look at the CLOSE-UP first (bottom row)",
+    "overlay": "Look at the OVERLAY (middle left)",
+    "index-map": "Look at the INDEX MISMATCH (middle right)",
+    "capture-render": "Look at the CAPTURE and RENDER (top row)",
+}
+
+
+def _category_tables(taxonomy: Taxonomy) -> str:
+    """One table per panel that has categories, in ``LOOKS`` order and file order within each."""
+    tables = []
+    for look in LOOKS:
+        rows = [f"| `{c.id}` | {c.definition} |" for c in taxonomy.categories if c.look == look]
+        if rows:
+            header = f"### {_PANEL_HEADINGS[look]}\n\n| Category | Definition |\n|---|---|\n"
+            tables.append(header + "\n".join(rows))
+    return "\n\n".join(tables)
+
+
 def render_brief(
     taxonomy: Taxonomy,
     sheet_dir: Path,
@@ -94,7 +113,7 @@ def render_brief(
         count=count,
         ids_name=ids_name,
         grades_name=grades_name,
-        table="\n".join(f"| `{c.id}` | {c.definition} |" for c in taxonomy.categories),
+        table=_category_tables(taxonomy),
         example=" ".join(f"{i}=0" for i in taxonomy.ids),
     )
 

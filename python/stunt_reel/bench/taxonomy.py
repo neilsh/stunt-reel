@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 __all__ = [
+    "LOOKS",
     "Category",
     "FilmWindow",
     "Taxonomy",
@@ -28,12 +29,16 @@ __all__ = [
     "load_categories",
 ]
 
+#: The panels a category's ``look`` may name, in the order the brief lists them.
+LOOKS = ("close-up", "overlay", "index-map", "capture-render")
+
 
 @dataclass(frozen=True)
 class Category:
     """One kind of render error, as graders are shown it."""
 
     id: str
+    look: str
     definition: str
     examples: tuple[str, ...]
 
@@ -58,7 +63,7 @@ class Taxonomy:
     faults: dict[str, tuple[str, ...]]
     films: dict[str, FilmWindow]
     min_change: int
-    #: SHA-256 of the ids and definitions graders see; examples and comments leave it unchanged.
+    #: SHA-256 of the ids, looks and definitions graders see; examples and comments leave it unchanged.
     digest: str
 
     @property
@@ -76,8 +81,14 @@ def load_categories(path: Path, examples_dir: Path | None = None) -> Taxonomy:
         raise BenchError(f"{path}: {err}") from err
     categories: list[Category] = []
     for block in document.get("category", []):
+        look = block.get("look")
+        if look not in LOOKS:
+            raise BenchError(
+                f"{path}: category {block['id']!r} needs a look of {', '.join(LOOKS)}, not {look!r}"
+            )
         category = Category(
             id=str(block["id"]),
+            look=str(look),
             definition=str(block["definition"]),
             examples=tuple(str(e) for e in block.get("examples", [])),
         )
@@ -105,7 +116,7 @@ def load_categories(path: Path, examples_dir: Path | None = None) -> Taxonomy:
         for name, window in document.get("films", {}).items()
     }
     digest = hashlib.sha256(
-        "\n".join(f"{c.id}\t{c.definition}" for c in categories).encode()
+        "\n".join(f"{c.id}\t{c.look}\t{c.definition}" for c in categories).encode()
     ).hexdigest()
     return Taxonomy(
         categories=tuple(categories),

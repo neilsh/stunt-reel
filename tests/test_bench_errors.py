@@ -72,11 +72,13 @@ TWO_CATEGORIES = """\
 # a comment
 [[category]]
 id = "a"
+look = "close-up"
 definition = "first"
 examples = []
 
 [[category]]
 id = "b"
+look = "overlay"
 definition = "second"
 examples = ["x"]
 
@@ -104,9 +106,11 @@ def _write(tmp_path: Path, text: str) -> Path:
 
 def test_committed_categories_load() -> None:
     taxonomy = load_categories(CATEGORIES)
-    assert len(taxonomy.categories) == 20
+    assert len(taxonomy.categories) == 21
     assert taxonomy.ids[0] == "aircraft-parts-missing"
-    assert taxonomy.ids[-2:] == ("propeller-solid", "object-misaligned")
+    assert taxonomy.ids[-2:] == ("object-misaligned", "aircraft-shading")
+    shading = taxonomy.categories[-1]
+    assert (shading.look, shading.examples) == ("close-up", ())
     assert taxonomy.films["intro"] == FilmWindow(1000, None)
     assert taxonomy.films["ctry"] == FilmWindow(0, 990)
     assert taxonomy.min_change == 4
@@ -146,6 +150,78 @@ def test_rejects_bad_files(tmp_path: Path, old: str, new: str, named: str) -> No
     path = _write(tmp_path, TWO_CATEGORIES.replace(old, new))
     with pytest.raises(BenchError, match=named.strip('"')):
         load_categories(path)
+
+
+def test_digest_covers_look(tmp_path: Path) -> None:
+    path = _write(tmp_path, TWO_CATEGORIES)
+    before = load_categories(path).digest
+    path.write_text(
+        TWO_CATEGORIES.replace('look = "close-up"', 'look = "overlay"'),
+        encoding="utf-8",
+        newline="\n",
+    )
+    assert load_categories(path).digest != before
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        TWO_CATEGORIES.replace('look = "close-up"\n', ""),
+        TWO_CATEGORIES.replace('look = "close-up"', 'look = "nowhere"'),
+    ],
+    ids=["missing", "unknown"],
+)
+def test_look_is_required_and_a_known_panel(tmp_path: Path, text: str) -> None:
+    with pytest.raises(BenchError, match="needs a look"):
+        load_categories(_write(tmp_path, text))
+
+
+GROUPED = """\
+[[category]]
+id = "cap"
+look = "capture-render"
+definition = "shown in the capture panel"
+examples = []
+
+[[category]]
+id = "close"
+look = "close-up"
+definition = "in the close-up"
+examples = []
+
+[[category]]
+id = "over"
+look = "overlay"
+definition = "on the overlay"
+examples = []
+
+[[category]]
+id = "close-2"
+look = "close-up"
+definition = "a second close-up one"
+examples = []
+
+[[category]]
+id = "idx"
+look = "index-map"
+definition = "on the index map"
+examples = []
+"""
+
+
+def test_brief_groups_categories_by_panel(tmp_path: Path) -> None:
+    taxonomy = load_categories(_write(tmp_path, GROUPED))
+    brief = render_brief(taxonomy, tmp_path, 2)
+    assert re.findall(r"^### (.*)$", brief, re.MULTILINE) == [
+        "Look at the CLOSE-UP first (bottom row)",
+        "Look at the OVERLAY (middle left)",
+        "Look at the INDEX MISMATCH (middle right)",
+        "Look at the CAPTURE and RENDER (top row)",
+    ]
+    rows = re.findall(r"^\| `([^`]+)` \|", brief, re.MULTILINE)
+    assert rows == ["close", "close-2", "over", "idx", "cap"]
+    example = " ".join(f"{i}=0" for i in taxonomy.ids)
+    assert f"`<id> {example} | other: none`" in brief
 
 
 def test_add_example_edits_one_block(tmp_path: Path) -> None:
@@ -292,8 +368,12 @@ def test_build_sheet_compares_colours_when_the_render_has_no_index_plane(
 def test_render_brief_lists_categories(tmp_path: Path) -> None:
     taxonomy = load_categories(CATEGORIES)
     brief = render_brief(taxonomy, tmp_path, 42)
-    rows = [brief.index(f"| `{i}` |") for i in taxonomy.ids]
-    assert rows == sorted(rows)
+    looks = {c.id: c.look for c in taxonomy.categories}
+    panel_order = ("close-up", "overlay", "index-map", "capture-render")
+    rows = re.findall(r"^\| `([^`]+)` \|", brief, re.MULTILINE)
+    assert rows == sorted(
+        taxonomy.ids, key=lambda i: (panel_order.index(looks[i]), taxonomy.ids.index(i))
+    )
     example = " ".join(f"{i}=0" for i in taxonomy.ids)
     assert f"`<id> {example} | other: none`" in brief
     assert f"{(tmp_path / 'grades.txt').as_posix()}" in brief

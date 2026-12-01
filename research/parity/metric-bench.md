@@ -105,6 +105,7 @@ _Source: [2026-11-08: recapture noise on Patch 3](../../work/2026-11/300_patch3-
 
 This readout names and grades the large differences.
 Each sheet shows capture and render, their overlay and index-mismatch map with its key, and a close-up of the largest actor ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md) describes the panels), and a grader gives it a grade 0–3 per category of [`error-categories.toml`](error-categories.toml) (adding one is one block there).
+Each category carries a where-to-look hint, its `look`, and the brief groups the categories by the panel that hint names.
 It runs as `mise run parity-bench -- errors-make`, `errors-disputes` and `errors-score` by the [`error-readout`](../../.agents/skills/improving-render-parity/error-readout.md) procedure.
 What it established (`[Bounded Observation]`, 2026-10-31 to 2026-11-01, renders at `2461289`, `CTRY.FLM` and `INTRO.FLM`, on sheets whose third panel was a grey luma difference; the overlay and index map replaced it on 2026-11-26 and were first calibrated on 2026-11-27, CTRY at `6d511d1`, in the `object-misaligned` bullet below):
 
