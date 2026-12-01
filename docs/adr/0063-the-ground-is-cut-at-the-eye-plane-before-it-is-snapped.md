@@ -32,7 +32,7 @@ Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, mov
 
 * `location`'s shore lies within one row of the capture at 6469, 6480, 6524, 6535 and 6546 in columns 40 and 80.
 * No film mean falls; `location` rises by 0.00056, `land` by 0.00037 and `intro` by 0.00035, film-mean gains within the ±0.002 noise floor; the target range rises by +0.0124 SSIM.
-  `intro` 2608 falls by 0.0051 near a flat prop's edge, which was not traced (the journal).
+  `intro` 2608 falls by 0.0051 near the edge of a sand strip at the view's bottom right, `[Hypothesis]` a flat prop of the ground list (not traced; the journal).
 * `PLAYONE` cuts at the view pyramid's side planes, not a near plane; the renderer cuts at the GPU's near plane instead, which should leave the same true line on the view, since `PLAYONE`'s crossing lies 256 pixels out, off the view (§ 8.13), and the shore matches the capture.
 * Raised terrain in the base slice and ground decals still snap first and can pivot the same way; no case is recorded ([#1531](https://github.com/neilsh/stunt-reel/issues/1531)).
 
