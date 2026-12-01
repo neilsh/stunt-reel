@@ -55,8 +55,15 @@ from stunt_reel.bench.planes import (
     load_capture,
     paired_render_ticks,
 )
-from stunt_reel.bench.sheets import MIN_ACTOR_PIXELS
-from stunt_reel.parity_artifacts import FrameReport, I6Gate, Report, write_report
+from stunt_reel.bench.sheets import MIN_ACTOR_PIXELS, PAD, _close_up_box
+from stunt_reel.parity_artifacts import (
+    LAYER_FIRST_ACTOR,
+    LAYER_PROP,
+    FrameReport,
+    I6Gate,
+    Report,
+    write_report,
+)
 
 REPO = Path(__file__).resolve().parents[1]
 CATEGORIES = REPO / "research" / "parity" / "error-categories.toml"
@@ -246,6 +253,30 @@ def test_build_sheet_layout(bench_fixture: Path) -> None:
         assert (bar[:, 648:1288] == 128).all()
         timer = pixels[top + 2 * 215 : top + 2 * 220, 2 * 1 : 2 * 28]  # rows 179-183 stretched
         assert (timer == 128).all()
+
+
+def test_the_close_up_frames_the_largest_actor_tightly() -> None:
+    layer = np.zeros((240, 320), dtype=np.uint16)
+    layer[100:110, 50:70] = LAYER_FIRST_ACTOR  # 200 pixels
+    layer[10:12, 300:302] = LAYER_FIRST_ACTOR + 1  # a distant actor of 4
+    framed = _close_up_box(layer)
+    assert framed == ((100 - PAD, 110 + PAD, 50 - PAD, 70 + PAD), "the largest actor")
+
+
+def test_the_close_up_falls_back_to_the_props_then_to_nothing() -> None:
+    layer = np.zeros((240, 320), dtype=np.uint16)
+    assert _close_up_box(layer) is None
+    layer[20:30, 40:60] = LAYER_PROP
+    assert _close_up_box(layer) == ((20 - PAD, 30 + PAD, 40 - PAD, 60 + PAD), "props")
+
+
+def test_render_brief_names_only_real_categories(tmp_path: Path) -> None:
+    taxonomy = load_categories(CATEGORIES)
+    brief = render_brief(taxonomy, tmp_path, 1)
+    prose = brief.split("## Categories")[0]
+    named = set(re.findall(r"`([a-z]+(?:-[a-z]+)+)`", prose))
+    assert named
+    assert named <= set(taxonomy.ids)
 
 
 def test_build_sheet_compares_colours_when_the_render_has_no_index_plane(
@@ -616,6 +647,10 @@ def test_make_then_score_roundtrip(run_inputs: dict[str, Path]) -> None:
     assert sorted(run["mismatch"]) == ["10", "20"]
     assert all(0.0 <= v <= 1.0 for v in run["mismatch"].values())
     assert run["route_mismatch"] == ROUTE_MISMATCH
+    assert sorted(run["mismatch_classes"]) == ["10", "20"]
+    for classes in run["mismatch_classes"].values():
+        assert sorted(classes) == ["near_miss", "real", "shade_only"]
+        assert all(n > 0 for layers in classes.values() for n in layers.values())
     taxonomy = load_categories(run_inputs["taxonomy"])
     (out / "grades.txt").write_text(
         "\n".join(_all_zero(taxonomy, i, aircraft_absent=2) for i in ids), encoding="utf-8"
@@ -624,6 +659,10 @@ def test_make_then_score_roundtrip(run_inputs: dict[str, Path]) -> None:
         out, run_inputs["render"], run_inputs["taxonomy"], None
     )
     assert result.ticks == (10, 20)
+    assert result.mismatch_classes == {
+        int(tick): classes for tick, classes in run["mismatch_classes"].items()
+    }
+    assert Readout.from_json(json.loads(json.dumps(result.to_json()))) == result
     assert comparison is None
     assert calibration is None
     assert (out / "readout.json").is_file()
