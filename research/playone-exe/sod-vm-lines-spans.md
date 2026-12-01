@@ -49,7 +49,8 @@ The flat filler `0x7571`, which `POLYZ` reaches through the gateway (section 8.9
   Per row it reads the left and right ends, clips them to `[0x2294]` and `[0x2296]`, skips a row whose right end is left of its left (`sub ax,cx; jl` at `0x75A1`), and fills `right − left + 1` pixels (`inc ax` at `0x75A5`).
 
 So every row from top to bottom whose right end is not left of its left is drawn, a row with left equal to right as one pixel, however narrow the polygon.
-Which end of an edge's run of pixels each row takes is in section 8.12; the pixel-for-pixel extent of a wide polygon was not compared with ours.
+Which end of an edge's run of pixels each row takes is in section 8.12.
+On ten aircraft frames, coverage drawn by these spans from our corner pixels fixes 23% of the silhouette pixels where our actor and the capture disagree, and breaks nearly as many agreeing ones ([`aircraft-shading.md` § 1](../parity/aircraft-shading.md#1-what-the-differing-pixels-are), `[Bounded Observation]`); the spans of other shapes were not compared with ours.
 
 **What it does to thin polygons** (`[Bounded Observation]`, `INTRO.FLM` tick 3301, [#426](https://github.com/neilsh/stunt-reel/issues/426)).
 The pines `0x03A3` and `0x03A7` are a type-8 quad (section 8.8) whose `INTV` midpoints make two `POLYZ` triangles: the whole tree, and a sliver outside its right edge at most a sixth of its half-width across.
@@ -94,8 +95,12 @@ The cull is the fillers' row test, applied to a table whose two columns come fro
 * **Which end of a run.**
   In the `POLYZ` walks (`0xCC53`, `0xCDAE`, which flat `GVPOLY` routes use too) the backward walker writes the leftmost pixel of each row's run along a shallow edge and the forward walker the rightmost, each half a step from the edge's line (`sar bx,1` at `0xCCBB`, `0xCD40`, `0xCE17`, `0xCEA2`); steep edges step by a midpoint error term (`0xCCF5`, `0xCD76`, `0xCE4E`, `0xCEE4`).
   A Gouraud `GVPOLY` walks its left edge with its own stepper (`0xCB18`), and its right edge with the `POLYZ` forward walk (`jmp 0xCDE6` at `0xCBA6`) unless its top row is clipped.
+* **The backward walk's rows** (`mise run re-tool -- disasm 0xCC53 0xCDB0`, read for #1499).
+  For an edge from column `c0` at row `r0` to `c1` over `n` rows, with `s` the 16.16 step `|c1 − c0| / n` by two `div`s: a shallow edge whose column rises writes `c0` on its first row and `floor(c0 + s/2 + s·(k − 1))` on row `k` (`0xCCB5..0xCCDB`), and `c1 − (floor(s) >> 1)` on the polygon's bottom row (`0xCCEC`); a shallow edge whose column falls writes `floor(c0 − s/2 − s·k)` from its first row (`0xCD3C..0xCD5F`); a steep one moves a column each time an error term starting at `n` and losing `2·|c1 − c0|` a row goes below zero (`0xCCF5`, `0xCD76`).
+  Every case but the rising shallow one writes `c1` on the bottom row (`movsw`); an edge that ends above the bottom hands its last row to the next edge.
+  `[Established]` for the instructions, static; `0xCC53`'s clipped-top path (`0xCC5C..0xCC82`) and the stop at `[41D2]` were not read.
 
-What this does is `[Hypothesis]`: a static reading of the instructions above, not traced live or seen in a capture.
+What this does is `[Hypothesis]`: a static reading of the instructions above, not traced live or seen in a capture; the backward walk's rows above are the instructions transcribed, checked against an emulation that shares the reading.
 
 * **Fill and outline go together.**
   The spans' ends are the only edge pixels `PLAYONE` draws for a polygon, so a back face loses its "outline" with its fill.
@@ -204,7 +209,7 @@ Our renderer's slide planes, decal ties and terrain forms that failed are under 
   _Source: [the owner stops Round 2 at per-frame shapes](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-the-owner-stops-round-2-at-per-frame-shapes); the reasoning in full: [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-owner-stops-non-planar-polygons-at-per-frame-shapes)._
 
 * **Polygon outlines** (section 8.11).
-  Open: how `0xC9D4` rounds a row's ends, so whether the outline matches the inclusive spans pixel for pixel; whether `PLAYONE` fills terrain through `0x7571` as well, since outlining terrain scored below the base on `LAND` and `BALLOON`; and whether the world's line-list outline drops end pixels a line quad draws.
+  Open: how `0xC9D4` rounds a row's ends; whether the outline matches the inclusive spans pixel for pixel, which on ten aircraft frames it does not, by the measures of [`aircraft-shading.md` § 1](../parity/aircraft-shading.md#1-what-the-differing-pixels-are), though which side is right is not settled; whether `PLAYONE` fills terrain through `0x7571` as well, since outlining terrain scored below the base on `LAND` and `BALLOON`; and whether the world's line-list outline drops end pixels a line quad draws.
   On `location`'s stadium, #1027's truncation prototype lowers the index disagreement of the pixels beside the outlines but raises that of the outline pixels themselves ([`prop-shape-loss.md` § 2.5](../parity/prop-shape-loss.md#25-one-tick-phase-and-lines)), so these questions are what that rule leaves at a polygon's edge.
 
 * **Lines** (section 8.10).
