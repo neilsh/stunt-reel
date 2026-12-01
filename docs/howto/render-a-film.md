@@ -52,13 +52,13 @@ It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h re
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade, vignette and grain (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: without `--bloom` either, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 `--bloom` lets the sun's glow and near-white surfaces bleed light past their edges, in the same post pass chain (`renderer/post.rs`, `post.wgsl`).
 A bright pass takes the finished colour, graded, with the vignette undone so a bright corner still blooms, weighted by `smoothstep` of its Rec. 709 luma from `BLOOM_THRESHOLD_LOW` (0.86) to `BLOOM_THRESHOLD_HIGH` (0.90): the sky gradient and the horizon grey that distance fogs to (index 238, about 0.82) take nothing, the sun glow's core and palette whites such as entries 60 to 63 take nearly all.
-It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, each level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so the halo is the same share of the picture at any page size.
+It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, each level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so the halo is roughly the same share of the picture, within a factor of two, at any page size.
 The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
-A pixel the halo does not reach is byte-identical to the page without `--bloom`; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--bloom` off no bloom pass is built.
+A pixel the halo does not reach gains exactly 0 and is byte-identical to the page without `--bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--bloom` off no bloom pass is built.
 
 ## See what each pixel is
 

@@ -15,16 +15,16 @@ The how-to's account is [`render-a-film.md`](../../../docs/howto/render-a-film.m
 
 [`images/bloom-comparison.png`](images/bloom-comparison.png) is `--look modern --headless --software-only --tick-range T..=T -o` on lavapipe from the branch's tree, without `--bloom` on the left and with it on the right:
 
-- `BALLOON.FLM` tick 100, the one reference-film frame found with the sun in view, at 640x480, a 2x crop of the sun at 1280x960, and with `--grade --vignette`;
+- `BALLOON.FLM` tick 100, the only one of the 13 stills surveyed below with the sun in view, at 640x480, a 2x crop of the sun at 1280x960, and with `--grade --vignette`;
 - `CTRY.FLM` tick 700 (the biplane's white wing panels) at 640x480 and a 4x crop of the wings at 1280x960;
 - `LOCATION.FLM` tick 3600 at 640x480;
 - a synthetic view with the sun near the top-left corner, `--grade --vignette` on both sides, drawn by a throwaway GPU test (not committed).
 
-The 640x480 pairs of `CTRY.FLM` ticks 300 and 700 (also with `--grade --vignette`) and `LAND.FLM` tick 100, left out to keep the sheet under the repository's 500 KB file limit, are not in git: `/mnt/project-files/1479-bloom/`.
+The 640x480 pairs of `CTRY.FLM` tick 300, tick 700 with `--grade --vignette`, and `LAND.FLM` tick 100, left out to keep the sheet under the repository's 500 KB file limit, are not in git: `/mnt/project-files/1479-bloom/`.
 `BALLOON`, `LOCATION` and `LAND` were rendered against `target/linked/superset/SUPERSET.ALL` (`mise run superset-all -- --with-palettes`), since their own archives are not in the cloud corpus.
 
-Of 13 stills surveyed at 640x480 (`CTRY` 300, 700, 1100; `INTRO` 900, 1200; `BOMB` 5, 300; `LOCATION` 2850, 3600; `LAND` 100, 300; `BALLOON` 100, 300), six hold pixels at or over the lower threshold: `BALLOON` 100 (7,377), `CTRY` 700 (1,449), `CTRY` 300 (349), `LOCATION` 3600 (224), `LAND` 100 (27) and 300 (11).
-The others are byte-identical with and without `--bloom` (checked by `cmp` on `CTRY` 1100 and `BOMB` 300); the hangar's lit walls at `BOMB` 300 reach 0.82 and take nothing.
+Of 13 stills surveyed at 640x480 (`CTRY` 300, 700, 1100; `INTRO` 900, 1200; `BOMB` 5, 300; `LOCATION` 2850, 3600; `LAND` 100, 300; `BALLOON` 100, 300), six hold pixels over the lower threshold: `BALLOON` 100 (7,377), `CTRY` 700 (1,449), `CTRY` 300 (349), `LOCATION` 3600 (224), `LAND` 100 (27) and 300 (11).
+Of the others, the two checked with `cmp`, `CTRY` 1100 and `BOMB` 300, are byte-identical with and without `--bloom`; the hangar's lit walls at `BOMB` 300 reach 0.82 and take nothing.
 
 ## Cost
 
@@ -35,7 +35,7 @@ The others are byte-identical with and without `--bloom` (checked by `cmp` on `C
 | default (FXAA) | 153.9, 165.9, 151.5 | 153.9 |
 | `--bloom` | 204.5, 183.0, 218.0 | 204.5 |
 
-The median adds 51 ms, 33%, more than the plan's estimate of under FXAA's 20%; the runs are single frames and spread by up to 35 ms, so this is a smoke figure ([Time a headless render](../../../docs/howto/time-a-headless-render.md)) on a CPU rasteriser, not a gate.
+The median adds 51 ms, 33%, more than the plan expected (less than FXAA's 20%); the runs are single frames and spread by up to 35 ms, so this is a smoke figure ([Time a headless render](../../../docs/howto/time-a-headless-render.md)) on a CPU rasteriser, not a gate.
 
 ## Off is the old page
 
