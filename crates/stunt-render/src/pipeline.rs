@@ -125,7 +125,8 @@ pub(crate) struct RenderPipelines {
     pub(crate) shadows: Option<ShadowPipelines>,
 }
 
-/// Format of the modern look's shadow mask: the share of a full shadow each pixel takes.
+/// Format of the modern look's shadow mask: red the share of a full shadow showing at each pixel,
+/// blue that share of the shadow's whole footprint, hidden or not, green 1 on a caster's pixels.
 pub(crate) const SHADOW_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// Size of the shadow box buffer (`shadow_box` in `mode13h.wgsl`): four `u32`s.

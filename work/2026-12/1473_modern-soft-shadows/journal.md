@@ -9,7 +9,7 @@
   Cost: the `timing loop` of a 60-frame modern `--video` of `CTRY 400..=459` at 1280x960, release builds, runs interleaved with `ad98288`'s; the command, every run and each stage's build are in [`timings.txt`](timings.txt).
   Stages 1 to 6 were working-tree builds on the way to `5e79b23`, stage 7 is `5e79b23`'s code; stages 4 and 6 split a stage with a temporary `SHADOW_PROF` switch, not committed.
   Mode 13h: `stuntreel --headless --software-only --out-dir` of the whole `CTRY.FLM` and `INTRO.FLM` on both trees, comparing the sha256 of `frames.zst`, `layers.zst` and `palettes.zst`.
-- **Result** (the sheets were re-rendered after the next entry, on its builds):
+- **Result**:
   - [`images/ctry-444-modern-soft-shadow.png`](images/ctry-444-modern-soft-shadow.png): `CTRY.FLM` tick 444, the hero's shadow over grass, black on `ad98288` and half-dark with a soft edge on `5e79b23`.
   - [`images/intro-1009-modern-soft-shadow.png`](images/intro-1009-modern-soft-shadow.png): `INTRO.FLM` tick 1009, a triplane standing on its shadow; no rim shows on its wheels at this size.
   - [`images/ctry-330-modern-soft-shadow.mp4`](images/ctry-330-modern-soft-shadow.mp4): `CTRY.FLM` ticks 330 to 630 (6 s, the low pass), `ad98288` left and `5e79b23` right, 30 fps.
@@ -41,6 +41,7 @@
   The fix: the mask's green marks the pixels of every actor that casts a shadow, its blue the shadow's whole footprint drawn without a depth test; the x pass reads the footprint under a caster's pixels instead of what showed, and the composite leaves a caster's pixels undarkened, under its own shadow or another actor's.
   Built on the merge of `84dd7d0` (`main`, with the FXAA pass, which the composite now runs before); timed as stage 8 of [`timings.txt`](timings.txt) against `84dd7d0`, five interleaved pairs; Mode 13h stores compared as before.
 - **Result**:
+  - [`images/ctry-444-modern-soft-shadow-wheel-fix.png`](images/ctry-444-modern-soft-shadow-wheel-fix.png) and [`images/intro-1009-modern-soft-shadow-wheel-fix.png`](images/intro-1009-modern-soft-shadow-wheel-fix.png): the first entry's sheets rendered again, `84dd7d0` left and the fix's build right, with crops as before (the INTRO crop moved onto the wheels, at 2.7x).
   - [`images/intro-1009-wheels-before-after.png`](images/intro-1009-wheels-before-after.png): a 3x crop of the wheels at 1280x960, before the fix left and after it right: the darkened rims and the lit fringe are gone.
   - `a_body_standing_on_its_shadow_keeps_its_colour` (a wheel triangle reaching the ground inside its caster's shadow) fails before the fix and passes after it; the four earlier GPU tests still pass.
   - Cost: `main` 4956.3 ms, branch 5326.9 ms, `+7.5%` at the median; pairs `+1.6%`, `+5.2%`, `+10.5%`, `+13.7%`, `+6.4%`.
