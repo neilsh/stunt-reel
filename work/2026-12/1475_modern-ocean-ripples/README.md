@@ -26,7 +26,7 @@ At `0x002D` the sun stands within about a quarter of a degree of the zenith, so 
 A and B show ripples and no glint on every tick of the sheet, whose cameras face 40 degrees or more from the sun's bearing (+x, about 10 degrees toward -z).
 B does show where a view faces that way: on `LOCATION` tick 3100, the nearest of a 50-tick scan's ticks with over 5% ocean (camera heading 30 degrees from the sun's bearing, pitched 39 degrees down), it puts sparkles at the right edge of the page; the scan's other ocean ticks face 40 degrees or more away.
 C shows a streak on each, broken by the ripples near the camera and a soft blob from `INTRO`'s 500 m, where the ripples' cells are under 2 px.
-C is the default, recommended to the owner on 2026-12-01; the issue's sign-off on it is still open, and A or B is a change of `ModernUniform::GLINT_ON_HEADING` and `GLINT_SUN_ELEVATION_DEGREES`.
+The owner chose C in the project thread on 2026-12-01 (15:37 UTC), as recommended; A or B would be a change of `ModernUniform::GLINT_ON_HEADING` and `GLINT_SUN_ELEVATION_DEGREES`.
 On C the streak's centre lies 15 degrees below the horizon, so a view pitched down by more than that plus half its field of view looks past it.
 The real-sun path of `glint_sun` (A and B) has no GPU test; the GPU tests cover C.
 
