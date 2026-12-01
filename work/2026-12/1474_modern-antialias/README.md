@@ -2,7 +2,7 @@
 title: "The modern look has jagged edges at 2x and 4x"
 started: 2026-12-01
 issue: 1474
-outcome: "`--look modern` smooths polygon edges by default with an FXAA 3.11 post pass (quality preset 12, Rec. 709 luma) over the finished colour, about 20% of a lavapipe frame; `--no-antialias` turns it off and other looks refuse it; planes, bars and credits untouched; the post chain is the one #1479 extends."
+outcome: "`--look modern` smooths polygon edges by default with an FXAA 3.11 post pass (quality preset 12, Rec. 709 luma) over the finished colour, adding about 20% to a lavapipe frame's `loop` (+22% at 1280x960, +18% at 320x240); `--no-antialias` turns it off and other looks refuse it; planes, bars and credits untouched; the post chain is the one #1479 extends."
 ---
 
 # The modern look has jagged edges at 2x and 4x
