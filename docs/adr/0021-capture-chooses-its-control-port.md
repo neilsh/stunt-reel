@@ -80,7 +80,7 @@ then a scheduling measurement, not a reason to bring the lock back.
 
 Frames are not byte-identical between runs, and this change did not make them so: the
 captured page lags the film clock by a whole tick and the alignment drifts by 0-2 ticks
-between runs ([capture.md § 4](../../research/playone-exe/capture.md)), which the
+between runs ([page-timing.md § 1](../../research/playone-exe/page-timing.md#1-the-one-tick-page-lag), [capture.md § 4](../../research/playone-exe/capture.md#4-observed-results)), which the
 renderer already compensates by sampling at `tick - 1`. Two simultaneous captures
 inherit exactly that, so a concurrent pair is a workflow convenience, not a way to
 produce interchangeable reference sets.

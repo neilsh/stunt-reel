@@ -61,7 +61,7 @@ Scratch scripts patched `emulator.launch_argv`; no tracked file changed.
   Guest time follows the host wall clock continuously, which is why run time tracks film length, why load adds jitter and why `cycles`, the core and `turbo` change nothing about the cost per frame.
 * **The tags are late.**
   A 64,000-byte dump costs one slice; the clock read before and after a dump spans 5.75 ticks (standard deviation 0.47).
-  Each baseline page best matches a deterministic stepped page 7 to 10 ticks earlier than its tag (5 of 5 sampled frames in each of two runs), not the one tick of [`capture.md`](capture.md) § 4; the midpoint of the clock read before and after the dump bounds the tag within 3 ticks but cannot reach 0.
+  Each baseline page best matches a deterministic stepped page 7 to 10 ticks earlier than its tag (5 of 5 sampled frames in each of two runs), not the one tick of [`page-timing.md` § 1](page-timing.md#1-the-one-tick-page-lag); the midpoint of the clock read before and after the dump bounds the tag within 3 ticks but cannot reach 0.
 * **Verbs not in the earlier notes** (from the DOSBox-X exe): `INP`/`OUTP`/`OUTW`/`OUTD <port> <data>` (port I/O), `EV cs ip ss sp ax …` (a register read), `CPU`, `TIMERIRQ`.
   `SM` parses tokens as expressions, so the bytes `AF`, `CF`, `DF` and `AC` read as flag names and become 0; write them with three digits (`0AC`).
 * **Injecting `INT 8` does not work** (the clock advanced in about 1 of 14 injections: the guest is live and the injection races).
