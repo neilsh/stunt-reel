@@ -12,7 +12,7 @@ sidebar_label: "Stock shapes by screen coverage"
 
 ## 1. Summary
 
-`[Bounded Observation]`, one run of the ten retail vault films on lavapipe at `ad98288`.
+`[Bounded Observation]`, one run of the ten retail vault films on lavapipe, on this note's branch tree (base `ad98288`).
 Of 2,516 stock shapes, 1,193 draw at least one pixel in some vault film and 292 more are placed but never seen.
 Scenery draws 86.7 % of the shape pixels and actors 13.3 %.
 Coverage is steep: 18 shapes hold half of all shape pixels, 90 make 80 % and 203 make 90 %.
@@ -34,6 +34,7 @@ _Source: [2026-12-01: the first catalog of the ten vault films](../../work/2026-
 
 ## 3. The Top 40
 
+`[Bounded Observation]`, the run of § 1.
 Share is of all body pixel-ticks over the ten films (587,978,125); families are percentages of the shape's triangles.
 Scenery items have no name string ([`res.md`](res.md)), so 31 of these rows are unnamed; the catalog's `shapes.json` gives every row's per-film ticks visible, screen bounds and peak pixels.
 
