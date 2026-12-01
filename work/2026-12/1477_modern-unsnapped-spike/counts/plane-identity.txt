@@ -1,0 +1,38 @@
+# sha256 of each store plane file (frames = index, layers, shapes), variant pairs; 'same' when every plane file matches
+v2-vs-v1 balloon-a frames:same layers:same shapes:same
+v2-vs-v1 bomb-a frames:same layers:same shapes:same
+v2-vs-v1 bomb-b frames:same layers:same shapes:same
+v2-vs-v1 ctry-a frames:same layers:same shapes:same
+v2-vs-v1 ctry-b frames:same layers:same shapes:same
+v2-vs-v1 ctry-c frames:same layers:same shapes:same
+v2-vs-v1 intro-a frames:same layers:same shapes:same
+v2-vs-v1 intro-b frames:same layers:same shapes:same
+v2-vs-v1 intro-c frames:same layers:same shapes:same
+v2-vs-v1 land-a frames:same layers:same shapes:same
+v2-vs-v1 land-b frames:same layers:same shapes:same
+v2-vs-v1 land-c frames:same layers:same shapes:same
+v2-vs-v1 location-a frames:same layers:same shapes:same
+v2-vs-v1 location-b frames:differ layers:same shapes:same
+v2-vs-v1 location-c frames:differ layers:differ shapes:differ
+v2-vs-v1 location-d frames:same layers:same shapes:same
+v2-vs-v1 traintnl-a frames:same layers:same shapes:same
+v5-vs-v4 bomb-a frames:same layers:same shapes:same
+v5-vs-v4 ctry-a frames:same layers:same shapes:same
+v5-vs-v4 intro-b frames:same layers:same shapes:same
+v5-vs-v4 location-a frames:same layers:same shapes:same
+
+# variant 0 against main: sha256 of 640x480 --look modern -o stills (main = mise run build-at -- HEAD at 4fd9937; draft at STUNT_UNSNAP_DRAFT=0)
+ctry main ceaa18c19aec92eaf8d6e74a16334d4f019cfc6d93eab57f1ac24f6c9f1e0f88
+ctry v0   ceaa18c19aec92eaf8d6e74a16334d4f019cfc6d93eab57f1ac24f6c9f1e0f88
+intro main 58fc6c51504f4c2e2084da9c2aaeb56837481fa2fa89d4fb8b519485b2e13fd7
+intro v0   58fc6c51504f4c2e2084da9c2aaeb56837481fa2fa89d4fb8b519485b2e13fd7
+land main 30b5c2462aab3ce16ab4e8847e79f66bfd7b9982a99f84324d9c52e2fd96fa91
+land v0   30b5c2462aab3ce16ab4e8847e79f66bfd7b9982a99f84324d9c52e2fd96fa91
+balloon main 37cbe87238c7fb20ad076d3bff2f6efffccd83c7c5625f5c6ece464377ea31b6
+balloon v0   37cbe87238c7fb20ad076d3bff2f6efffccd83c7c5625f5c6ece464377ea31b6
+traintnl main d853f1d62315b27f01d1d601d0d7791c7db7dc12a76e795219d50ddbc5c4eba4
+traintnl v0   d853f1d62315b27f01d1d601d0d7791c7db7dc12a76e795219d50ddbc5c4eba4
+bomb main 0876a401bc8402aa9d45e7f40491fe477f0bf7c23959475acc1315d7dfc72988
+bomb v0   0876a401bc8402aa9d45e7f40491fe477f0bf7c23959475acc1315d7dfc72988
+location main fc82fa31a4b21df84adcbf701b9c101e1adfc4fd7dc5ca5426a21edd3ecb01e3
+location v0   fc82fa31a4b21df84adcbf701b9c101e1adfc4fd7dc5ca5426a21edd3ecb01e3

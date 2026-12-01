@@ -1,0 +1,17 @@
+balloon-a v3: 41 ticks; flicker v0 sum 0 max 0; v3 sum 0 max 0; 0 regions
+bomb-a v3: 103 ticks; flicker v0 sum 127148 max 127148; v3 sum 127087 max 127087; 0 regions
+bomb-b v3: 21 ticks; flicker v0 sum 14301 max 1212; v3 sum 14112 max 1180; 0 regions
+ctry-a v3: 81 ticks; flicker v0 sum 4 max 3; v3 sum 2 max 1; 0 regions
+ctry-b v3: 21 ticks; flicker v0 sum 5 max 5; v3 sum 5 max 5; 0 regions
+ctry-c v3: 17 ticks; flicker v0 sum 217 max 217; v3 sum 217 max 217; 0 regions
+intro-a v3: 31 ticks; flicker v0 sum 46356 max 10579; v3 sum 46503 max 10613; 0 regions
+intro-b v3: 56 ticks; flicker v0 sum 371890 max 21047; v3 sum 371890 max 21047; 0 regions
+intro-c v3: 101 ticks; flicker v0 sum 23788 max 1708; v3 sum 23771 max 1711; 0 regions
+land-a v3: 21 ticks; flicker v0 sum 0 max 0; v3 sum 0 max 0; 0 regions
+land-b v3: 21 ticks; flicker v0 sum 141651 max 17614; v3 sum 142247 max 17934; 0 regions
+land-c v3: 26 ticks; flicker v0 sum 30848 max 3265; v3 sum 30848 max 3265; 0 regions
+location-a v3: 91 ticks; flicker v0 sum 482214 max 25246; v3 sum 481691 max 25309; 0 regions
+location-b v3: 31 ticks; flicker v0 sum 607344 max 214460; v3 sum 607452 max 214484; 0 regions
+location-c v3: 16 ticks; flicker v0 sum 8984 max 1515; v3 sum 8984 max 1515; 0 regions
+location-d v3: 101 ticks; flicker v0 sum 342999 max 79801; v3 sum 342867 max 79716; 0 regions
+traintnl-a v3: 31 ticks; flicker v0 sum 7413 max 850; v3 sum 7413 max 850; 0 regions

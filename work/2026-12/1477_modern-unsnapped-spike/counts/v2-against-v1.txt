@@ -1,0 +1,2 @@
+location-b v2: 31 ticks; flicker v1 sum 607344 max 214460; v2 sum 607344 max 214460; 0 regions
+location-c v2: 16 ticks; flicker v1 sum 8984 max 1515; v2 sum 8984 max 1515; 0 regions
