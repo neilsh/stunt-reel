@@ -26,16 +26,16 @@ use stunt_core::world::GROUND_NODE;
 use stunt_render::{Look, ModernEffects, ModernUniform, Offscreen, RenderOptions, RenderedPage};
 
 /// `SodVertex::flags` of an unshaded face, which the modern look lights by its normal.
-const UNSHADED: u8 = 4;
+pub(crate) const UNSHADED: u8 = 4;
 /// The horizon sky band the modern fog fades to (`FOG_INDEX` in `mode13h.wgsl`).
 const FOG_INDEX: u8 = 238;
 /// The index the probe facet is drawn in.
-const FACET_INDEX: u8 = 40;
+pub(crate) const FACET_INDEX: u8 = 40;
 /// The ocean's palette index (`OCEAN_COLOR` in stunt-core world/mesh.rs).
 const OCEAN: u8 = 208;
 
 /// A square facing the camera at `+z`, of half-width `s`, in palette index `index`.
-fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
+pub(crate) fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
     tilted_facet(s, index, flags, [0.0, 1.0, 0.0])
 }
 
@@ -198,7 +198,7 @@ fn shoot_sky(target: [f32; 3], look: Look, sky: u16) -> Option<RenderedPage> {
 }
 
 /// [`shoot_sky`] with the modern `effects` on, into `target`.
-fn shoot_sky_with(
+pub(crate) fn shoot_sky_with(
     target: [f32; 3],
     look: Look,
     sky: u16,
@@ -222,7 +222,7 @@ fn shoot_sky_with(
 }
 
 /// The colour at column `x`, row `y`.
-fn pixel(page: &RenderedPage, x: usize, y: usize) -> [u8; 3] {
+pub(crate) fn pixel(page: &RenderedPage, x: usize, y: usize) -> [u8; 3] {
     let at = (y * page.width() as usize + x) * 4;
     page.rgba()
         .get(at..at + 3)
@@ -720,12 +720,14 @@ const GRADE: ModernEffects = ModernEffects {
     vignette: false,
     detail: false,
     antialias: false,
+    bloom: false,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
     vignette: true,
     detail: false,
     antialias: false,
+    bloom: false,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -752,7 +754,7 @@ fn shoot_effects(ir: SodModelIr, distance: f32, effects: ModernEffects) -> Optio
 
 /// A pre-shaded facet in palette `index`, which the modern look draws in that index's colour
 /// untouched, filling the page's centre.
-fn preshaded(index: u8) -> SodModelIr {
+pub(crate) fn preshaded(index: u8) -> SodModelIr {
     facet(2.0, index, VERTEX_FLAG_PRESHADED)
 }
 
@@ -852,6 +854,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 vignette: true,
                 detail: false,
                 antialias: true,
+                bloom: true,
             }),
         ) else {
             return;
@@ -1237,6 +1240,7 @@ const DETAIL: ModernEffects = ModernEffects {
     vignette: false,
     detail: true,
     antialias: false,
+    bloom: false,
 };
 
 /// Ground and an actor under a level camera, over the sky.
@@ -1269,6 +1273,7 @@ fn with_the_grain_off_the_page_is_unchanged() {
             vignette: true,
             detail: false,
             antialias: false,
+            bloom: false,
         };
         let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
             shoot_scene(&scene, Look::Modern, ModernEffects::default()),
@@ -1467,11 +1472,12 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     vignette: false,
     detail: false,
     antialias: true,
+    bloom: false,
 };
 
 /// A pre-shaded square of half-width `s` in palette `index`, facing the camera at `+z` and turned
 /// `degrees` about the view axis, so its edges cross the page as shallow stairs.
-fn turned_facet(s: f32, index: u8, degrees: f32) -> SodModelIr {
+pub(crate) fn turned_facet(s: f32, index: u8, degrees: f32) -> SodModelIr {
     let (sin, cos) = degrees.to_radians().sin_cos();
     let at = |x: f32, y: f32| SodVertex {
         position: [x * cos - y * sin, x * sin + y * cos, 0.0],
@@ -1501,7 +1507,7 @@ fn darkest_index() -> u8 {
 }
 
 /// `ir` at `distance` in the modern look with `effects`, onto `page`.
-fn shoot_page(
+pub(crate) fn shoot_page(
     ir: SodModelIr,
     distance: f32,
     effects: ModernEffects,

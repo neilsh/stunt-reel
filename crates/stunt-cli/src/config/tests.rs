@@ -368,6 +368,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             vignette: false,
             detail: false,
             antialias: true,
+            bloom: false,
         }
     );
     assert_eq!(
@@ -377,6 +378,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             vignette: true,
             detail: false,
             antialias: true,
+            bloom: false,
         }
     );
     assert_eq!(
@@ -394,6 +396,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             vignette: true,
             detail: false,
             antialias: true,
+            bloom: false,
         }
     );
 }
@@ -409,6 +412,7 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
             vignette: false,
             detail: true,
             antialias: true,
+            bloom: false,
         }
     );
     assert!(!effects(&["--look", "modern", "x.FLM"]).detail);
@@ -416,7 +420,13 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
 
 #[test]
 fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
-    for flag in ["--grade", "--vignette", "--detail", "--no-antialias"] {
+    for flag in [
+        "--grade",
+        "--vignette",
+        "--detail",
+        "--no-antialias",
+        "--bloom",
+    ] {
         for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
             let mut args = look.to_vec();
             args.extend_from_slice(&[flag, "x.FLM"]);
@@ -428,6 +438,22 @@ fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
             );
         }
     }
+}
+
+#[test]
+fn test_bloom_is_off_by_default_and_reaches_the_render_options() {
+    let bloom = |args: &[&str]| parse(args).expect("parses").render_options().effects.bloom;
+    assert!(!bloom(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(bloom(&[
+        "--look", "modern", "--bloom", "-o", "s.png", "x.FLM"
+    ]));
+    assert!(bloom(&[
+        "--look",
+        "modern",
+        "--bloom",
+        "--no-antialias",
+        "x.FLM"
+    ]));
 }
 
 #[test]

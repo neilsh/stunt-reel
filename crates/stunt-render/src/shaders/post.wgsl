@@ -1,4 +1,9 @@
-//! The modern look's post chain: one full-screen pass over the finished scene colour.
+//! The modern look's post chain: full-screen passes over the finished scene colour.
+//!
+//! With `post.flags.y` set, the bloom chain (`renderer/post.rs`) runs first: `fs_bloom_first`
+//! downsamples the scene's bright colour into the first level, `fs_bloom_down` each level into the
+//! next, and `fs_bloom_up` adds each level back into the one before. Every bloom pass writes a
+//! whole level, so a level whose footprint holds no bright colour is exactly 0.
 //!
 //! `fs_finish` reads its own texel with `textureLoad`, so a pixel the chain leaves alone
 //! round-trips the target exactly. With `post.flags.x` set it runs FXAA, written from Timothy
@@ -6,20 +11,30 @@
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
 //! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
 //! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
-//! luma and the blend run in linear space there); alpha passes through.
+//! luma and the blend run in linear space there); alpha passes through. Then, with bloom on, it
+//! adds the first bloom level, vignetted like the scene.
 
 struct PostUniform {
-    // 1 / width, 1 / height, width, height of the scene texture, in pixels.
+    // 1 / width, 1 / height, width, height of the texture the pass reads, in pixels.
     texel: vec4<f32>,
-    // The view rectangle `[x, y, width, height]` in pixels; taps are kept inside it.
+    // The view rectangle `[x, y, width, height]` in scene pixels; taps are kept inside it.
     view: vec4<f32>,
-    // x: FXAA on (1) or off (0).
+    // x: FXAA on (1) or off (0); y: the bloom's composite scale, 0 when off.
     flags: vec4<f32>,
+    // The vignette (`modern_finish` in mode13h.wgsl): strength (0 when off), start, end.
+    vignette: vec4<f32>,
+    // The bright pass's luma thresholds: x where it starts, y where it takes the whole colour.
+    bloom: vec4<f32>,
+    // 1 / width, 1 / height, width, height of the texture the pass writes, in pixels.
+    target_size: vec4<f32>,
 };
 
+// The scene texture; in a bloom pass, the level it reads.
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var scene_sampler: sampler;
 @group(0) @binding(2) var<uniform> post: PostUniform;
+// The first bloom level, which `fs_finish` adds.
+@group(0) @binding(3) var bloom_level: texture_2d<f32>;
 
 // FXAA 3.11 quality preset 12 and the published defaults.
 const EDGE_THRESHOLD: f32 = 0.166;
@@ -50,22 +65,130 @@ fn luma_at(texel: vec2<i32>, offset: vec2<i32>) -> f32 {
     return luma(textureLoad(scene, clamp(texel + offset, lo, hi), 0).rgb);
 }
 
+// Pixel position `p` clamped half a texel inside the view rectangle.
+fn in_view(p: vec2<f32>) -> vec2<f32> {
+    let lo = post.view.xy + vec2<f32>(0.5);
+    let hi = post.view.xy + post.view.zw - vec2<f32>(0.5);
+    return clamp(p, lo, hi);
+}
+
 // The filtered colour at pixel position `p`, clamped half a texel inside the view rectangle so
 // the frame's border never pulls in the clear colour or the letterbox.
 fn sample_at(p: vec2<f32>) -> vec3<f32> {
-    let lo = post.view.xy + vec2<f32>(0.5);
-    let hi = post.view.xy + post.view.zw - vec2<f32>(0.5);
-    return textureSampleLevel(scene, scene_sampler, clamp(p, lo, hi) * post.texel.xy, 0.0).rgb;
+    return textureSampleLevel(scene, scene_sampler, in_view(p) * post.texel.xy, 0.0).rgb;
+}
+
+// The vignette's factor at scene pixel position `p`, as `modern_finish` darkens it; 1 when off.
+fn vignette_at(p: vec2<f32>) -> f32 {
+    if (post.vignette.x <= 0.0) {
+        return 1.0;
+    }
+    let centre = post.view.xy + 0.5 * post.view.zw;
+    let r = length(p - centre) / (0.5 * length(post.view.zw));
+    return 1.0 - post.vignette.x * smoothstep(post.vignette.y, post.vignette.z, r);
 }
 
 @fragment
 fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let texel = vec2<i32>(floor(position.xy));
     let centre = textureLoad(scene, texel, 0);
-    if (post.flags.x == 0.0) {
-        return centre;
+    var rgb = centre.rgb;
+    if (post.flags.x != 0.0) {
+        rgb = fxaa(position.xy, texel, rgb);
     }
-    return vec4<f32>(fxaa(position.xy, texel, centre.rgb), centre.a);
+    if (post.flags.y != 0.0) {
+        let glow = textureSampleLevel(bloom_level, scene_sampler, position.xy * post.texel.xy, 0.0);
+        rgb = min(rgb + post.flags.y * vignette_at(position.xy) * glow.rgb, vec3<f32>(1.0));
+    }
+    return vec4<f32>(rgb, centre.a);
+}
+
+// Bloom.
+
+// The bright part of the scene's colour at pixel position `p` (kept inside the view): the colour
+// with the vignette undone, weighted by `smoothstep` of its luma between the thresholds. Exactly
+// 0 at or below the lower one.
+fn bright_at(p: vec2<f32>) -> vec3<f32> {
+    let q = in_view(p);
+    let sampled = textureSampleLevel(scene, scene_sampler, q * post.texel.xy, 0.0).rgb;
+    let rgb = min(sampled / vignette_at(q), vec3<f32>(1.0));
+    return rgb * smoothstep(post.bloom.x, post.bloom.y, luma(rgb));
+}
+
+// The read texture's pixel position under the written pixel at `position`.
+fn source_position(position: vec4<f32>) -> vec2<f32> {
+    return position.xy * post.target_size.xy * post.texel.zw;
+}
+
+// The filtered colour of the read texture `offset` of its pixels from pixel position `p`.
+fn tap(p: vec2<f32>, offset: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(scene, scene_sampler, (p + offset) * post.texel.xy, 0.0).rgb;
+}
+
+// Jimenez's 13-tap downsample: a box of four taps a pixel off the centre (half the weight) and
+// four overlapping boxes of four taps two pixels out (an eighth each), from `t`: the corners and
+// edges at two pixels, `t[0]` to `t[8]` row by row, then the inner four, `t[9]` to `t[12]`. With
+// `karis`, each box is weighted by `1 / (1 + luma)` as well, so one bright pixel does not
+// flicker as it crosses texels.
+fn downsample13(t: array<vec3<f32>, 13>, karis: bool) -> vec3<f32> {
+    let boxes = array<vec3<f32>, 5>(
+        (t[9] + t[10] + t[11] + t[12]) * 0.25,
+        (t[0] + t[1] + t[3] + t[4]) * 0.25,
+        (t[1] + t[2] + t[4] + t[5]) * 0.25,
+        (t[3] + t[4] + t[6] + t[7]) * 0.25,
+        (t[4] + t[5] + t[7] + t[8]) * 0.25,
+    );
+    var sum = vec3<f32>(0.0);
+    var total = 0.0;
+    for (var i = 0u; i < 5u; i++) {
+        var w = select(0.125, 0.5, i == 0u);
+        if (karis) {
+            w = w / (1.0 + luma(boxes[i]));
+        }
+        sum += boxes[i] * w;
+        total += w;
+    }
+    return sum / total;
+}
+
+// The 13 tap offsets of `downsample13`, in pixels of the read texture.
+const DOWN_TAPS = array<vec2<f32>, 13>(
+    vec2<f32>(-2.0, -2.0), vec2<f32>(0.0, -2.0), vec2<f32>(2.0, -2.0),
+    vec2<f32>(-2.0, 0.0), vec2<f32>(0.0, 0.0), vec2<f32>(2.0, 0.0),
+    vec2<f32>(-2.0, 2.0), vec2<f32>(0.0, 2.0), vec2<f32>(2.0, 2.0),
+    vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, 1.0),
+);
+
+@fragment
+fn fs_bloom_first(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let p = source_position(position);
+    var t: array<vec3<f32>, 13>;
+    for (var i = 0u; i < 13u; i++) {
+        t[i] = bright_at(p + DOWN_TAPS[i]);
+    }
+    return vec4<f32>(downsample13(t, true), 1.0);
+}
+
+@fragment
+fn fs_bloom_down(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let p = source_position(position);
+    var t: array<vec3<f32>, 13>;
+    for (var i = 0u; i < 13u; i++) {
+        t[i] = tap(p, DOWN_TAPS[i]);
+    }
+    return vec4<f32>(downsample13(t, false), 1.0);
+}
+
+// A 3x3 tent upsample of the smaller level, a pixel of it apart, added onto the level written.
+@fragment
+fn fs_bloom_up(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let p = source_position(position);
+    var sum = tap(p, vec2<f32>(0.0)) * 4.0;
+    sum += (tap(p, vec2<f32>(-1.0, 0.0)) + tap(p, vec2<f32>(1.0, 0.0))
+        + tap(p, vec2<f32>(0.0, -1.0)) + tap(p, vec2<f32>(0.0, 1.0))) * 2.0;
+    sum += tap(p, vec2<f32>(-1.0, -1.0)) + tap(p, vec2<f32>(1.0, -1.0))
+        + tap(p, vec2<f32>(-1.0, 1.0)) + tap(p, vec2<f32>(1.0, 1.0));
+    return vec4<f32>(sum / 16.0, 0.0);
 }
 
 // FXAA over the pixel centred at `pos_m` (texel `texel`, colour `rgb_m`); positions in pixels.
