@@ -144,6 +144,22 @@ Its output is working output only: a cloud capture or archive is never promoted 
   `mise run capture-ref -- --film corpus/stisldem/VAULT/CTRY.FLM --out <dir> --max-frames 40` captured 40 frames in 57 s; its 40 `tick_*.idx` and 40 `palettes_*.json` files are byte-identical (`cmp`) to the same-named files of the pinned capture in `captures/vault-ctry/frames/frames/`.
   Only those first 40 kept frames were compared.
 
+## Running DOSBox-X's debugger
+
+`mise run debug-x` runs breakpoint plans in a cloud session ([#1543](https://github.com/neilsh/stunt-reel/issues/1543), [ADR 0034](adr/0034-breakpoints-run-on-dosbox-x.md#amendment-2026-12-01-linux-builds-from-source)).
+
+- **Build.**
+  Upstream publishes no Linux binary of DOSBox-X, and the proxy refuses GitHub's source-archive download for a repository the session has not attached, but serves `git clone` of a public one (2026-12-01).
+  `mise run dosbox-x-build` clones tag `dosbox-x-v2026.10.01`, refuses it unless it is the pinned commit (`COMMIT` in `python/scripts/dosbox_x_build.py`), runs upstream's `build-debug` (SDL1 and SDL_net built from the tree, `--enable-debug=heavy`) and installs `<repo>/.cache/dosbox-x/2026.10.01/dosbox-x`, the binary `debug-x` looks for on Linux; `DOSBOX_X_EXE` overrides it.
+  Each of two builds took about 6 minutes on the 4-CPU container, which had every build dependency installed (2026-12-01); it skips a binary whose stamp names the pinned commit.
+  The cloud setup does not run it, so a session that needs `debug-x` runs it once.
+- **Headless.**
+  On Linux with no display the launcher sets `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy` (SDL1 has no `offscreen` driver; `emulator_env` in `python/stunt_reel/dbx/boot.py`).
+  The Linux debugger starts only when stdin, stdout and stderr are terminals (`debug.cpp`: `Debugger is not available unless you start DOSBox-X from a terminal`), so the launcher gives DOSBox-X a pseudo-terminal and discards what it draws there.
+- **Checked on BOMB (2026-12-01).**
+  The smoke plan on CTRY hit `0x9100` from `0x21FE` and `0x2350`, the callers the plan names.
+  `bomb-actor-shades.toml` on Patch #3 `BOMB.FLM`, armed at 1540, took 2 min 17 s and gave the light `(98, 32764, -22)`, the 33 shade words and face 13's corner levels that [#1518](https://github.com/neilsh/stunt-reel/issues/1518)'s laptop run recorded (`raw/trace-1585.txt` in its work folder), value for value; it logged 6 hero frames to the laptop's 7, each 1 to 5 ticks from the nearest laptop frame, as frame ticks vary from run to run on a debugger that does not stop guest time.
+
 ## What a cloud session cannot do
 
 - **Attach a picture to a pull request.**
