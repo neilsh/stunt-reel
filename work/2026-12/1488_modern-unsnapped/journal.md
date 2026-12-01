@@ -8,7 +8,7 @@
   Fifteen compared a viewer look's index, layer and shape planes, or a block's square, with the parity look's pixel for pixel; they now allow a difference within a Mode 13h pixel and one page pixel more of an edge of the parity planes (`assert_planes_match_off_edges` in `tests/gpu/common`), except the grain's, which now compares the modern look with and without `--detail`.
   Three label and shadow tests failed because `shadow.wgsl` and `labels.wgsl` declare the uniform's first eleven vec4 fields as one array before `view`; with `raster` they are twelve, and `camera.rs`'s `only_the_viewer_looks_draw_unsnapped` now pins `view` at byte 192.
   A block's square centred like a disc's sat half a Mode 13h pixel low, so `sphere_corner` places a block's box about the middle of its centre pixel.
-  After those changes every GPU test passes (148, and one ignored) (the decal and tile ties of `draw_order.rs` now in all three looks, and three new tests: a 1280x960 edge moving a page pixel per quarter Mode 13h pixel of eye motion, and a viewer look's `OP_PERFDISK` covering its true disc).
+  After those changes every GPU test passes (148, and one ignored) (the decal and tile ties of `draw_order.rs` now in all three looks, and three new tests: `camera.rs`'s `only_the_viewer_looks_draw_unsnapped`, a 1280x960 edge moving a page pixel per quarter Mode 13h pixel of eye motion, and a viewer look's `OP_PERFDISK` covering its true disc).
 - **Verdict**: adopted.
 
 ## 2026-12-01: the Mode 13h look is byte-identical on the spike's seven stills

@@ -135,7 +135,8 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     // Two ends on one pixel (`playone_vertex` puts every end on a pixel centre) draw that
     // pixel, as the spans draw a polygon on one row (0xCAB4): `along` is rounding noise there.
     // In the viewer looks, which leave the ends unsnapped, two ends within half a pixel of each
-    // other on both axes draw the one-pixel square about the first.
+    // other on both axes take the same offsets, each corner half a pixel out from its own end,
+    // so the quad spans from half a pixel before the first end to half a pixel past the second.
     let gap = other.xy / other.w - clip.xy / clip.w;
     let one_pixel = clip.w > 0.0 && other.w > 0.0 && all(abs(gap) < camera.line_half_ndc);
     if (one_pixel) {
