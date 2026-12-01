@@ -35,6 +35,7 @@ mod credits;
 mod labels;
 mod letterbox;
 mod offscreen;
+mod post;
 mod readback;
 mod shadow;
 mod surface;
@@ -46,6 +47,7 @@ use adapter::{acquire, create_instance, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
+use post::PostChain;
 use shadow::{ShadowMask, ShadowTarget};
 use surface::SurfaceTarget;
 
@@ -188,10 +190,16 @@ pub enum Look {
     Diagnostic,
 }
 
-/// The optional finish `--look modern` puts on its colours, each off by default.
+/// The optional finish `--look modern` puts on its colours, each off in `Default`
+/// (`stuntreel --look modern` turns `antialias` on).
 ///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
-/// without them.
+/// without them. `grade` and `vignette` finish each fragment; `antialias` then runs as a post
+/// pass over the finished colour and leaves the planes untouched.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent switch, one per CLI flag"
+)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ModernEffects {
     /// A colour grade: slightly more saturation and contrast and a warm shift.
@@ -200,6 +208,9 @@ pub struct ModernEffects {
     pub vignette: bool,
     /// Procedural surface detail: grain on the ground.
     pub detail: bool,
+    /// FXAA over the finished colour: polygon edges smoothed. `stuntreel --look modern` turns it
+    /// on unless `--no-antialias`.
+    pub antialias: bool,
 }
 
 /// What every open renderer does identically for both destinations.
@@ -499,8 +510,9 @@ impl Renderer {
         if let Some(labels) = &labels {
             scene_pass.enable_labels(scene, labels.rows);
         }
+        let post = PostChain::open(&device, COLOR_FORMAT, options);
         let destination =
-            Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink)));
+            Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
         Ok(Self {
             adapter: AdapterIdentity::of(&adapter),
             device,
@@ -545,7 +557,8 @@ impl Renderer {
         let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
         let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
         let palette_lut = PaletteLut::new(&device, &queue);
-        let surface_target = SurfaceTarget::new(surface, &adapter, &device)?;
+        let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
+        let surface_target = SurfaceTarget::new(surface, &adapter, &device, post)?;
         let pipelines = RenderPipelines::new(
             &device,
             surface_target.config.format,
@@ -830,11 +843,15 @@ impl Renderer {
             a: 1.0,
         };
 
+        // With a post chain the scene is drawn into its texture, and the chain then writes the
+        // surface: the frame through its effects, the bars cleared black.
+        let chain = target.post.as_ref();
+        let scene_view = chain.map_or(&view, |(_, targets)| &targets.scene_view);
         {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("stunt_renderer_render_pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
+                    view: scene_view,
                     resolve_target: None,
                     depth_slice: None,
                     ops: wgpu::Operations {
@@ -870,25 +887,26 @@ impl Renderer {
                 labels.draw(&mut rpass, camera_resources);
             }
 
-            // Letterbox bars, painted black last.
-            rpass.set_viewport(0.0, 0.0, win_w, win_h, 0.0, 1.0);
-            rpass.set_pipeline(&pipelines.bar_pipeline);
-            for [bar_x, bar_y, bar_w, bar_h] in bars {
-                if bar_w == 0 || bar_h == 0 {
-                    continue;
+            // Letterbox bars, painted black last; the post chain clears them instead.
+            if chain.is_none() {
+                rpass.set_viewport(0.0, 0.0, win_w, win_h, 0.0, 1.0);
+                rpass.set_pipeline(&pipelines.bar_pipeline);
+                for [bar_x, bar_y, bar_w, bar_h] in bars {
+                    if bar_w == 0 || bar_h == 0 {
+                        continue;
+                    }
+                    rpass.set_scissor_rect(bar_x, bar_y, bar_w, bar_h);
+                    rpass.draw(0..3, 0..1);
                 }
-                rpass.set_scissor_rect(bar_x, bar_y, bar_w, bar_h);
-                rpass.draw(0..3, 0..1);
             }
         }
-
         shadow::encode(
             &mut encoder,
             device,
             pipelines.shadows.as_ref(),
             shadow_mask,
             &ShadowTarget {
-                color: &view,
+                color: scene_view,
                 depth: &target.depth_view,
                 size: (width, height),
                 viewport: [vp_x, vp_y, vp_w, vp_h],
@@ -898,6 +916,10 @@ impl Renderer {
             camera_resources,
             palette_lut,
         );
+
+        if let Some((chain, targets)) = chain {
+            chain.encode(&mut encoder, targets, &view, frame, wgpu::Color::BLACK);
+        }
 
         queue.submit(Some(encoder.finish()));
         queue.present(surface_texture);

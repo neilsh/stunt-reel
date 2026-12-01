@@ -1,0 +1,17 @@
+ctry-a ctry --tick-range 286..=366
+ctry-b ctry --tick-range 690..=710
+ctry-c ctry --tick-range 840..=856
+intro-a intro --tick-range 1330..=1360
+intro-b intro --tick-range 2800..=3075 --frame-step 5
+intro-c intro --tick-range 3300..=3400
+land-a land --tick-range 190..=210
+land-b land --tick-range 540..=560
+land-c land --tick-range 605..=630
+balloon-a balloon --tick-range 520..=560
+traintnl-a traintnl --tick-range 1130..=1160
+bomb-a bomb --tick-range 12..=420 --frame-step 4
+bomb-b bomb --tick-range 2960..=2980
+location-a location --tick-range 2000..=2090
+location-b location --tick-range 3320..=3350
+location-c location --tick-range 4095..=4110
+location-d location --tick-range 6450..=6550

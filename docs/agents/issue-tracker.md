@@ -61,6 +61,8 @@ These rules cover every issue, except that the map and tickets `/wayfinder` choo
   Every parent can close; there is no standing bucket parent.
   A parent whose work all lives in its sub-issues carries `type:tracking` and no state, `area:` or `env:` label ([triage-labels.md](triage-labels.md#category-roles)).
   An issue has no parent by default: give it one when a goal fits, and file a short-lived parent only for a batch that has its own `Done when` (as #169 did for lints).
+- **A plan of two or more PRs files each PR as a sub-issue**, without being asked (adopted 2026-12-01, after Neil asked for the split by hand on #1142 and #1094).
+  Whoever posts the plan files one sub-issue per PR under the planned issue, each naming its plan section and carrying `status:plan-review` (or `status:ready-for-agent` when the plan needs no review) and its own `area:` and `model-tier:` labels, and relabels the parent `type:tracking` when the split leaves it no work of its own.
 - **An issue with open sub-issues is never startable**, whatever its labels: a spec that `/to-tickets` split keeps its `status:ready-for-agent` label, unless the split leaves it no work of its own, when the splitter relabels it `type:tracking`.
   Skip it when choosing work.
 - **Closing the last child closes the parent.**

@@ -21,13 +21,15 @@ stuntreel --look modern --headless <film and flags as above> --video film.mp4
 stuntreel --look modern --headless <film and flags as above> -o still.png
 stuntreel --look modern --grade --vignette <film and flags as above>
 stuntreel --look modern --detail <film and flags as above>
+stuntreel --look modern --no-antialias <film and flags as above>
 ```
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, and fogs distance toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
-The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`), so the ocean, whose vertices the Mode 13h pixel snapping slides kilometres from the position they carry, fogs by its true distance; a pre-shaded polygon, a disc, a shadow and a facet-less line still take the interpolated position.
+The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`), so the ocean, whose vertices the Mode 13h pixel snapping slides kilometres from the position they carry, fogs by its true distance; a pre-shaded polygon, an `OP_PERFDISK` or `OP_SPHERE` disc, a shadow and a facet-less line still take the interpolated position.
 A facet takes `min(SUN * lambert + fill, 1)` per channel of its palette colour at full brightness: the fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky, so a wall turned from the sun keeps about four fifths of its colour where it once fell to half (`ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN` and `FILL_TINT` in `camera.rs`).
 A Gouraud ramp (`GVPOLY`) is smooth: the fragment blends the palette entries either side of its fractional index where Mode 13h steps by whole entries; a flat polygon is one index and stays a single colour, faceted from its neighbours.
-Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so nothing is lit twice, and so do discs and facet-less lines, which have no normal to light; the letterbox and the pixel snapping are the Mode 13h look's.
+Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so nothing is lit twice, and so do `OP_PERFDISK` discs and facet-less lines, which have no normal to light; the letterbox and the pixel snapping are the Mode 13h look's.
+An `OP_SPHERE`, such as a tree crown, is a round disc at the page's resolution, not the Mode 13h look's disc of 320x200 pixels: it is centred on that disc's box, at the projected radius unfloored (up to a pixel wider than the box), so it grows smoothly as it nears, and it is lit as a sphere seen along the view axis, its top brighter under a high sun (`modern_disc` and `modern_light_normal` in `mode13h.wgsl`); a sphere of a pre-shaded colour and a sphere's shadow keep their flat colour.
 An actor's shadow keeps `PLAYONE`'s shape and place, its shape flattened onto the ground under it ([`hero-shadow.md`](../../research/parity/hero-shadow.md)), but where the Mode 13h look fills it in index 0, black, the modern look darkens what is under it to half (`SHADOW_DARKEN` in `shadow.wgsl`), with a soft edge that goes from 10% to 90% of the change over 1 to 2 Mode 13h pixels (1.89 at 320x240 and 1.69 at 1280x960 in `modern_shadow.rs`'s GPU test).
 The main pass writes a shadow to the planes alone, so the index, layer and shape planes hold it as a Mode 13h page does; a mask pass then draws the frame's shadows into one mask against the main pass's depth, so overlapping shadow polygons, of one actor or of two, darken once, and a body that hides its shadow keeps its colour; two passes over the box round the shadows filter the mask with a tent of taps half a Mode 13h pixel apart, along x then along y, the second multiplying the colour after the grade and vignette (`renderer/shadow.rs`).
 The mask carries the share of the shadow the fog leaves, so a far shadow fades with its ground; the filter can carry the darkening about 1 to 2 Mode 13h pixels onto a body beside a visible part of its shadow; and a frame with no shadow runs none of these passes.
@@ -36,7 +38,7 @@ At and below the horizon (edge 14's elevation, about 1 degree up) and in an orth
 The gradient follows the view's elevation, so it matches the bands on the view's centre column and differs from their straight edges under pitch.
 The sun is a soft glow toward its colour (index 239) rather than the hard disc: strongest, 0.9 of the way to the sun colour, within 1 degree of the sun and gone beyond 5, and it tints only the sky above the horizon (`ModernUniform::GLOW_INNER_DEGREES`, `GLOW_OUTER_DEGREES`, `GLOW`).
 The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern section of `mode13h.wgsl`; the plane still holds the Mode 13h sky's index, so picking and the layer plane are unchanged.
-Two finishes sit on top, each its own flag, off by default and refused without `--look modern`; with both off the page is byte-identical to one rendered without them.
+Two finishes sit on top, each its own flag, off by default and refused without `--look modern`; with both off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass below).
 `--detail`, a third flag with the same rules, is not a finish but a surface detail, described below.
 `--grade` raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
 `--vignette` darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the 4:3 frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
@@ -49,6 +51,10 @@ It is static: the uniform carries no time.
 The sky, actors and the planes are unchanged, and with it off the page is byte-identical to one rendered without the flag.
 `--detail` adds nothing to the ocean or to walls.
 It is a viewer: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
+
+The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade, vignette and grain (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
+It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+`--no-antialias` turns it off: no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## See what each pixel is
 
@@ -102,10 +108,12 @@ A 16:10 page, such as 320x200 or 640x400, is the Mode 13h raster that a 4:3 disp
 The credits and labels stay inside the frame.
 `--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
+The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`; the Mode 13h and diagnostic looks stay hard-edged.
 
 Some parts do not gain detail at 2× and 4×:
 
 - The Mode 13h sun disc and sky band edges are drawn on the 320x200 raster, as the original's are; the modern sky is smooth at any size.
+- The Mode 13h look draws an `OP_SPHERE` as `0xCF39`'s disc of 320x200 pixels; the modern look's is round at any size, about the same place.
 - The diagnostic labels are the game font on a 320x200 image stretched over the view, so they read the same at any size.
 
 ## Sample it at an interval
