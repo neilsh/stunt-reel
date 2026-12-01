@@ -112,7 +112,7 @@ Earlier runs, each on its own `main`, established:
 * **Drawing the aircraft whole moved loss from terrain to actors.**
   With the whole-body aircraft of [#47](https://github.com/neilsh/stunt-reel/pull/47) and the ramp colour of [#48](https://github.com/neilsh/stunt-reel/pull/48), actors rose from 0.0035 to 0.0122 on CTRY and from 0.0081 to 0.0381 on INTRO: a missing body cost the terrain class, and a drawn but miscoloured or misplaced one costs the actors class (section 1).
   The projection of [#132](https://github.com/neilsh/stunt-reel/pull/132) left actors nearly there while props and terrain fell.
-  On its error readout only INTRO `aircraft-parts-missing` (11 -> 5) cleared grader noise ([`metric-bench.md`](metric-bench.md) § 2.3).
+  On its error readout only INTRO `aircraft-parts-missing` (11 -> 5) cleared grader noise ([`error-grading.md`](error-grading.md)).
   _Source: [loss by class after #47, #48 and #132](../../work/2026-11/distill-attribution/journal.md#2026-11-02-loss-by-class-after-47-48-and-132)._
 * **The CTRY-derived fixes transfer to INTRO**: on the first INTRO baseline, index agreement was 0.482 against CTRY's 0.472, so the unlit colours and the 185-row viewport are not CTRY artefacts.
   _Source: [the early CTRY and INTRO breakdowns](../../work/2026-11/distill-attribution/journal.md#2026-10-22-the-early-ctry-and-intro-breakdowns-superseded)._
