@@ -40,7 +40,7 @@ Stores and switch are as the [README](README.md) says; raw output is under [`raw
   Uniform (44 faces): 145 of 148 vertices agree, 3 within one level.
   Graded triangles (33 faces, 1,268 mismatched pixels): of 99 vertices 65 agree, 19 within one level, 15 beyond.
   Graded polygons (39 faces, 1,831 mismatched pixels): of 162 vertices 119, 21 and 22.
-  19 faces hold a vertex beyond one level: 10 on BOMB (BOMB 1277 ordinal 8 by -7.9, +3.9 and -4.6; ordinal 6 by -2.3, -2.9, +2.2 and -7.8), 5 on INTRO 1002, each by +1.8 to +2.9 on two corners (ordinal 172 also -2.5 on a third), 3 on LOCATION (134 ordinal 24 by -22.9 on a 30-pixel triangle whose capture fit misses by 3.5 RMS) and LAND 12 ordinal 6 (+10.4, -2.9, +3.8).
+  The 36 vertices printed beyond 1.5 (the 37th prints as -1.5) lie on 19 faces: 10 on BOMB (BOMB 1277 ordinal 8 by -7.9, +3.9 and -4.6; ordinal 6 by -2.3, -2.9, +2.2 and -7.8), 5 on INTRO 1002, each by +1.8 to +2.9 on two corners (ordinal 172 also -2.5 on a third), 3 on LOCATION (134 ordinal 24 by -22.9 on a 30-pixel triangle whose capture fit misses by 3.5 RMS) and LAND 12 ordinal 6 (+10.4, -2.9, +3.8).
 - **Verdict**: 70% of graded vertices agree within half a level (184 of 261; 80% of all fitted vertices, 329 of 409).
   #1434 had 110 of 229 Gouraud vertices within the dropped fraction, but its classes (decoded kind) and window (0 to 1) differ, so the two shares are not like for like, and how much of the change the walk made is not measured.
   Of the 36 vertices shown beyond 1.5 levels, 25 are within 3.5 and 11 more (up to 22.9), in both directions on BOMB, LOCATION and LAND and upward on INTRO but one corner.
