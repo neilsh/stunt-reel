@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from stunt_reel.bench.planes import BenchError, RenderTree
+from stunt_reel.bench.taxonomy import LOOKS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -45,7 +46,9 @@ image is one moment of a film shown two ways: **CAPTURE** (top left) is the orig
   differs painted by what the render drew there. **Bright** pixels are real differences: a wrong colour
   or a missing feature. **Faint** pixels are already counted, so they alone are no error: a *near
   miss* has both its colours within 2 pixels in the other panel, like an edge drawn up to 2 pixels off, and *shade only* is the right colour a shade lighter or
-  darker. The one exception is a whole ground field a shade off, which is `ground-shade-wrong`. The
+  darker. The exceptions are a whole ground field a shade off, which is `ground-shade-wrong`, and the
+  flown aircraft's faces in another shade or dither while its shape and place match, which is
+  `aircraft-shading`. The
   **KEY** (bottom) names each colour and counts its pixels by kind.
 
 The bottom row is a **CLOSE-UP** of the largest aircraft or vehicle (else the props), enlarged: capture,
@@ -61,8 +64,6 @@ dispatch subagents.
 
 ## Categories
 
-| Category | Definition |
-|---|---|
 {table}
 
 ## Grades
@@ -81,6 +82,26 @@ Your final message is only the number of lines written.
 """
 
 
+#: The heading over each panel's categories in the brief, keyed by a category's ``look``.
+_PANEL_HEADINGS = {
+    "close-up": "Look at the CLOSE-UP first (bottom row)",
+    "overlay": "Look at the OVERLAY (middle left)",
+    "index-map": "Look at the INDEX MISMATCH (middle right)",
+    "capture-render": "Look at the CAPTURE and RENDER (top row)",
+}
+
+
+def _category_tables(taxonomy: Taxonomy) -> str:
+    """One table per panel that has categories, in ``LOOKS`` order and file order within each."""
+    tables = []
+    for look in LOOKS:
+        rows = [f"| `{c.id}` | {c.definition} |" for c in taxonomy.categories if c.look == look]
+        if rows:
+            header = f"### {_PANEL_HEADINGS[look]}\n\n| Category | Definition |\n|---|---|\n"
+            tables.append(header + "\n".join(rows))
+    return "\n\n".join(tables)
+
+
 def render_brief(
     taxonomy: Taxonomy,
     sheet_dir: Path,
@@ -94,7 +115,7 @@ def render_brief(
         count=count,
         ids_name=ids_name,
         grades_name=grades_name,
-        table="\n".join(f"| `{c.id}` | {c.definition} |" for c in taxonomy.categories),
+        table=_category_tables(taxonomy),
         example=" ".join(f"{i}=0" for i in taxonomy.ids),
     )
 
