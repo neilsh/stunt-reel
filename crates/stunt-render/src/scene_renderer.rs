@@ -51,9 +51,10 @@ use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, World};
 
 use crate::camera::{CameraController, CameraGpuResources, eye_relative_matrix};
+use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
-use crate::outline::{Outlined, outlined};
+use crate::outline::Outlined;
 use crate::palette::PaletteLut;
 use crate::pipeline::{LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines};
 use crate::renderer::UploadTimes;
@@ -68,7 +69,15 @@ enum Drawable<'a> {
     Stream(&'a StreamBuffers),
 }
 
-impl Drawable<'_> {
+impl<'a> Drawable<'a> {
+    /// The `@group(3)` bind group it draws with: a shape's corner buffer's, else `shared`.
+    fn corner_group(&self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
+        match self {
+            Self::Model(model) => model.corner_group(shared),
+            Self::Stream(_) => shared,
+        }
+    }
+
     fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
         match self {
             Self::Model(model) => model.draw_slices(rpass, meshes),
@@ -395,27 +404,33 @@ struct LitLayout {
     vertices: Vec<SodVertex>,
     indices: Vec<u32>,
     nodes: Vec<SodNode>,
+    /// The Gouraud corner buffer, whose shades change with the light where the vertices'
+    /// whole levels may not.
+    corners: Vec<GpuCorner>,
 }
 
 impl LitLayout {
-    fn of(shape_id: u16, ir: &SodModelIr) -> Self {
+    fn of(shape_id: u16, ir: &SodModelIr, corners: &[GpuCorner]) -> Self {
         Self {
             shape_id,
             vertices: ir.vertices.clone(),
             indices: ir.indices.clone(),
             nodes: ir.nodes.clone(),
+            corners: corners.to_vec(),
         }
     }
 
-    /// What `ir`, shape `shape_id` decoded again, asks of a model uploaded from `self`.
-    fn refresh(&self, shape_id: u16, ir: &SodModelIr) -> Refresh {
+    /// What `ir`, shape `shape_id` decoded again with the corner buffer `corners`, asks of a
+    /// model uploaded from `self`.
+    fn refresh(&self, shape_id: u16, ir: &SodModelIr, corners: &[GpuCorner]) -> Refresh {
         if self.shape_id != shape_id
             || self.vertices.len() != ir.vertices.len()
             || self.indices != ir.indices
             || self.nodes != ir.nodes
+            || self.corners.len() != corners.len()
         {
             Refresh::Upload
-        } else if self.vertices == ir.vertices {
+        } else if self.vertices == ir.vertices && self.corners == corners {
             Refresh::Keep
         } else {
             Refresh::Rewrite
@@ -436,18 +451,24 @@ struct LitShape {
 }
 
 impl LitShape {
-    /// Uploads `shape`, shape `shape_id` decoded under `pose` and outlined, as a model of its own.
+    /// Uploads `shape`, shape `shape_id` decoded under `pose` and outlined, with its corner
+    /// buffer `corners` bound through `corner_layout`, as a model of its own.
     fn upload(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        corner_layout: &wgpu::BindGroupLayout,
         shape_id: u16,
         pose: Pose,
-        shape: &Outlined,
+        (shape, corners): (&Outlined, &[GpuCorner]),
     ) -> Self {
         Self {
             pose,
-            layout: LitLayout::of(shape_id, &shape.ir),
-            model: GpuModel::from_outlined(device, queue, shape),
+            layout: LitLayout::of(shape_id, &shape.ir, corners),
+            model: GpuModel::from_outlined(device, queue, shape).with_corners(
+                device,
+                corner_layout,
+                corners,
+            ),
         }
     }
 }
@@ -528,6 +549,8 @@ pub(crate) struct SceneRenderer {
     lit: Vec<Option<LitShape>>,
     uniforms: DrawUniforms,
     model_layout: wgpu::BindGroupLayout,
+    /// The layout of a shape's Gouraud corner buffer's bind group (`@group(3)`).
+    corner_layout: wgpu::BindGroupLayout,
     prepared: Vec<PreparedDraw>,
     /// Where the world mesh holds each placement.
     placements: WorldPlacements,
@@ -560,7 +583,15 @@ impl SceneRenderer {
         let shapes_started = Instant::now();
         let shapes = scene
             .shapes()
-            .map(|(id, ir)| (id, GpuModel::from_outlined(device, queue, &outlined(ir))))
+            .map(|(id, ir)| {
+                let (shape, corners) = outlined_shape(ir);
+                let model = GpuModel::from_outlined(device, queue, &shape).with_corners(
+                    device,
+                    &pipelines.gouraud_bind_group_layout,
+                    &corners,
+                );
+                (id, model)
+            })
             .collect();
         let images = scene
             .images()
@@ -594,6 +625,7 @@ impl SceneRenderer {
             lit: Vec::new(),
             uniforms: DrawUniforms::new(device),
             model_layout: layout.clone(),
+            corner_layout: pipelines.gouraud_bind_group_layout.clone(),
             prepared: Vec::new(),
             placements,
             steps: Vec::new(),
@@ -1035,22 +1067,30 @@ impl SceneRenderer {
             *entry = None;
             return false;
         };
-        let shape = outlined(&ir);
+        let (shape, corners) = outlined_shape(&ir);
         if let Some(lit) = entry.as_mut() {
-            match lit.layout.refresh(shape_id, &shape.ir) {
+            match lit.layout.refresh(shape_id, &shape.ir, &corners) {
                 Refresh::Keep => {
                     lit.pose = pose;
                     return true;
                 }
-                Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape) => {
+                Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape, &corners) => {
                     lit.pose = pose;
                     lit.layout.vertices = shape.ir.vertices;
+                    lit.layout.corners = corners;
                     return true;
                 }
                 Refresh::Rewrite | Refresh::Upload => {}
             }
         }
-        *entry = Some(LitShape::upload(device, queue, shape_id, pose, &shape));
+        *entry = Some(LitShape::upload(
+            device,
+            queue,
+            &self.corner_layout,
+            shape_id,
+            pose,
+            (&shape, &corners),
+        ));
         true
     }
 
@@ -1098,6 +1138,7 @@ impl SceneRenderer {
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
         rpass.draw(0..3, 0..1);
+        rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
 
         // The world's flat ground first, each slice over what is there, then its outline:
         // a run of lines that follows is a slice of its own, so no outline covers it.
@@ -1193,6 +1234,7 @@ impl SceneRenderer {
             return;
         };
         rpass.set_bind_group(2, bind_group, &[offset]);
+        rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
         let world = matches!(draw.target, Target::World { .. });
         if decal_pass {
             // A world decal slice's outline follows its own fill, so a later slice covers
@@ -1386,38 +1428,65 @@ mod tests {
     /// The same decode keeps the model, as the old renderer's one upload per shape did.
     #[test]
     fn an_unchanged_decode_keeps_the_model() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
-        assert_eq!(layout.refresh(9, &quad(40, ONE_DIAGONAL)), Refresh::Keep);
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
+        assert_eq!(
+            layout.refresh(9, &quad(40, ONE_DIAGONAL), &[]),
+            Refresh::Keep
+        );
     }
 
     /// New colours over the same indices and nodes rewrite the vertices in place.
     #[test]
     fn new_colours_over_the_same_indices_rewrite_the_vertices() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
-        assert_eq!(layout.refresh(9, &quad(41, ONE_DIAGONAL)), Refresh::Rewrite);
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
+        assert_eq!(
+            layout.refresh(9, &quad(41, ONE_DIAGONAL), &[]),
+            Refresh::Rewrite
+        );
     }
 
     /// Indices that differ at equal vertex and index counts, as welding by palette index and
     /// the outlines can make them, upload a new model rather than rebinding the old indices.
     #[test]
     fn other_indices_at_equal_counts_upload_a_new_model() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
         let moved = quad(41, OTHER_DIAGONAL);
         assert_eq!(moved.indices.len(), layout.indices.len());
         assert_eq!(moved.vertices.len(), layout.vertices.len());
-        assert_eq!(layout.refresh(9, &moved), Refresh::Upload);
+        assert_eq!(layout.refresh(9, &moved, &[]), Refresh::Upload);
         assert_eq!(
-            layout.refresh(9, &quad(40, OTHER_DIAGONAL)),
+            layout.refresh(9, &quad(40, OTHER_DIAGONAL), &[]),
             Refresh::Upload,
             "equal vertices do not save other indices"
+        );
+    }
+
+    /// New Gouraud shades over the same corners rewrite the vertices and corners in place.
+    #[test]
+    fn new_corner_shades_rewrite_the_vertices() {
+        let corner = |shade| GpuCorner {
+            position: [0.0, 0.0, 0.0, 1.0],
+            info: [shade, 0, 3, 0],
+        };
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[corner(0x2800)]);
+        assert_eq!(
+            layout.refresh(9, &quad(40, ONE_DIAGONAL), &[corner(0x2880)]),
+            Refresh::Rewrite
+        );
+        assert_eq!(
+            layout.refresh(9, &quad(40, ONE_DIAGONAL), &[]),
+            Refresh::Upload
         );
     }
 
     /// Another shape in the slot uploads a new model.
     #[test]
     fn another_shape_uploads_a_new_model() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
-        assert_eq!(layout.refresh(10, &quad(40, ONE_DIAGONAL)), Refresh::Upload);
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
+        assert_eq!(
+            layout.refresh(10, &quad(40, ONE_DIAGONAL), &[]),
+            Refresh::Upload
+        );
     }
 
     use super::*;

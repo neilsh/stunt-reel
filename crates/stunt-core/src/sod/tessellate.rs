@@ -12,7 +12,7 @@ use crate::anchor::AnchorPoint;
 use std::collections::HashMap;
 
 use crate::contracts::shape::{
-    DecodeMode, DecodeRecord, NodeId, NodeKind, RankSphere, SodModelIr, SodVertex,
+    DecodeMode, DecodeRecord, GouraudPolygon, NodeId, NodeKind, RankSphere, SodModelIr, SodVertex,
     VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE,
     VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index, is_sphere_corner,
 };
@@ -275,10 +275,9 @@ fn process_polygon_batch(
         let mut poly_indices = Vec::with_capacity(num_v);
         for (corner, v_pos) in poly.vertices.iter().enumerate() {
             let palette_index = poly
-                .vertex_palette
+                .vertex_shade
                 .get(corner)
-                .copied()
-                .unwrap_or(poly.palette_index);
+                .map_or(poly.palette_index, |&shade| shade.to_be_bytes()[0]);
             let normal = disc_centre.map_or(poly.normal, |c| {
                 [c[0] - v_pos[0], c[1] - v_pos[1], c[2] - v_pos[2]]
             });
@@ -313,10 +312,18 @@ fn process_polygon_batch(
         }
 
         // Convex polygon fan triangulation: (0, 1, 2), (0, 2, 3), ...
+        let fan_start = arena_index(ir.indices.len());
         if let Some((&root_idx, rest)) = poly_indices.split_first() {
             for (&b, &c) in rest.iter().zip(rest.iter().skip(1)) {
                 ir.indices.extend([root_idx, b, c]);
             }
+        }
+        if poly.vertex_shade.len() == num_v {
+            ir.gouraud.push(GouraudPolygon {
+                corners: poly_indices,
+                values: poly.vertex_shade.clone(),
+                indices: fan_start..arena_index(ir.indices.len()),
+            });
         }
     }
 

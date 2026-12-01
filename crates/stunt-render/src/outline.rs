@@ -99,10 +99,22 @@ pub(crate) struct Outlined {
     /// shader culls the corner with that triangle, and 0; for any other vertex, its
     /// [`own_apexes`] entry.
     pub apex: Vec<Apex>,
+    /// One shape word per vertex of `ir`, in the same order: a line corner's is its edge
+    /// end's ([`crate::gouraud::Walked::word`]); 0 throughout for a shape outlined by
+    /// [`outlined`].
+    pub word: Vec<u32>,
+}
+
+/// [`outlined_with_words`] with no shape words, every word 0.
+#[cfg(test)]
+#[must_use]
+pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
+    outlined_with_words(ir, &[])
 }
 
 /// `ir` with each mesh node's outline drawn after its triangles, in the same node, and
-/// each vertex's apex ([`Outlined`]).
+/// each vertex's apex and shape word ([`Outlined`]): `word`'s entry for each vertex of `ir`
+/// (0 past its end), and a line corner its edge end's.
 ///
 /// The outline is every edge exactly one of the node's filled triangles uses ([`outlines`]), as a
 /// one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
@@ -117,10 +129,13 @@ pub(crate) struct Outlined {
 /// apex's triangle faces away, unless the polygon is two-sided, so a back-facing polygon's
 /// outline is culled with it as `PLAYONE` culls it.
 #[must_use]
-pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
+pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32]) -> Outlined {
     let triangles: HashMap<_, &[u32]> = ir.meshes().map(|m| (m.node.id, m.indices)).collect();
     let mut out = ir.clone();
     let mut apex = own_apexes(&out);
+    let mut words: Vec<u32> = (0..ir.vertices.len())
+        .map(|v| word.get(v).copied().unwrap_or(0))
+        .collect();
     out.indices = Vec::with_capacity(ir.indices.len().saturating_mul(3));
     for node in &mut out.nodes {
         let NodeKind::Mesh {
@@ -142,6 +157,7 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
             vertices: &mut out.vertices,
             indices: &mut out.indices,
             apex: &mut apex,
+            word: &mut words,
         };
         if *is_decal {
             append_decal_fans(&mut sink, &ir.vertices, source);
@@ -152,7 +168,11 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
         *index_offset = start;
         *index_count = arena_index(out.indices.len()).saturating_sub(start);
     }
-    Outlined { ir: out, apex }
+    Outlined {
+        ir: out,
+        apex,
+        word: words,
+    }
 }
 
 /// The buffers an outline is appended to.
@@ -160,6 +180,8 @@ struct Sink<'a> {
     vertices: &'a mut Vec<SodVertex>,
     indices: &'a mut Vec<u32>,
     apex: &'a mut Vec<Apex>,
+    /// One shape word per vertex of `vertices`.
+    word: &'a mut Vec<u32>,
 }
 
 /// Appends a decal node's `triangles` (indices into `source`) fan by fan, each fan (a run of
@@ -205,6 +227,10 @@ fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3]) {
         push_segment(sink.vertices, sink.indices, a, b);
         let [x, y, z] = c.position;
         sink.apex.resize(sink.vertices.len(), [x, y, z, 0.0]);
+        // `push_segment` lays two corners at `a`, then two at `b`.
+        let end_word = |i: u32| sink.word.get(i as usize).copied().unwrap_or(0);
+        let (wp, wq) = (end_word(p), end_word(q));
+        sink.word.extend([wp, wp, wq, wq]);
     }
 }
 

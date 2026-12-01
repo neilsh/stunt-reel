@@ -465,6 +465,11 @@ pub struct SodModelIr {
     /// The bounds each run of list-ranked vertices ([`SodVertex::list_rank`]) takes its
     /// depth from, one per ranked shape, runs not overlapping.
     pub rank_spheres: Vec<RankSphere>,
+    /// Each Gouraud polygon of three or more corners, in decode order, with its 8.8 corner
+    /// shades, which `PLAYONE`'s edge walk interpolates (`crate::sod::gouraud`). A shape's
+    /// decode fills it; a world built from shapes leaves it empty, and the renderer reads it
+    /// only for shapes it places per frame.
+    pub gouraud: Vec<GouraudPolygon>,
     /// Provenance of the decode that produced this shape; `None` for authored shapes.
     decode: Option<DecodeRecord>,
 }
@@ -482,6 +487,18 @@ pub struct RankSphere {
     pub centre: [f32; 3],
     /// The distance from `centre` to the farthest ranked vertex, at least 1 mm.
     pub radius: f32,
+}
+
+/// One Gouraud polygon of a shape, as decoded: its corners, their shades and its fan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GouraudPolygon {
+    /// The corners in stream order, as indices into [`SodModelIr::vertices`]; welded
+    /// vertices may be shared with other polygons.
+    pub corners: Vec<u32>,
+    /// Each corner's 8.8 shade, `(palette index << 8) | fraction`.
+    pub values: Vec<u16>,
+    /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
+    pub indices: std::ops::Range<u32>,
 }
 
 /// A length or position in a shape's node, vertex or index arena, as the `u32` that
@@ -508,6 +525,7 @@ impl SodModelIr {
             indices: Vec::new(),
             sprites: Vec::new(),
             rank_spheres: Vec::new(),
+            gouraud: Vec::new(),
             decode: None,
         }
     }

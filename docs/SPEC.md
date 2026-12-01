@@ -40,6 +40,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
   In Milestone 2, immediate-mode GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with basic keyboard controls (Space=Pause/Resume, Esc=Quit).
 * **No CPU Software Rasterizer:** Mode 13h span filling, Sutherland-Hodgman CPU clipping and Painter's Algorithm / BSP sorting give way to GPU rasterization and depth buffering (reversed, infinite depth in `Depth24Plus`, [ADR 0054](adr/0054-depth-is-reversed-and-infinite.md)).
   Inside a shape mostly of spheres, depth follows the display list instead of geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md)).
+  Inside a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
   Where the two orders disagree, and the rules that imitate the painter at coplanar ties: [`render-model.md`](../research/parity/render-model.md).
 * **No Direct Audio Hardware Output (Milestone 2 Deferral):** Sound output through audio devices (WASAPI/CPAL/rodio) is deferred; `AudioCue` events are parsed and evaluated as data-only metadata in `TrajectoryRecord` (Seam 2).
 * **No Analog CRT Post-Processing Shaders (Milestone 2 Deferral):** Scanlines, phosphor bloom, barrel curvature and temporal dithering are deferred; visual reproduction uses the $256 \times 32$ palette LUT and `@interpolate(flat)`.

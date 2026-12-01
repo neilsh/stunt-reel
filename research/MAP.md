@@ -42,7 +42,7 @@
 
 ## parity
 
-- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): Where aircraft shading differs from PLAYONE with shape and place matching: no dither; Gouraud vertex levels off by one to several steps; the dropped fraction and fan triangulation are minor leads.
+- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): Where aircraft shading differs from PLAYONE with shape and place matching: no dither; Gouraud vertex levels off by one to several steps; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%.
 - [`parity/attribution.md`](parity/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
 - [`parity/backdrop-bands.md`](parity/backdrop-bands.md): The rule that sets each film's backdrop index bands (`background` in `references.toml`) for the `iou` and `shift` probes, how to re-derive them, and what the strict rule and per-index tolerances cost.
 - [`parity/balloon-mask-iou.md`](parity/balloon-mask-iou.md): Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed.
@@ -105,7 +105,7 @@
 - [`playone-exe/sod-vm.md`](playone-exe/sod-vm.md): The SOD display-list VM: self-patching dispatch slots, `OP_TAP` encoding and anchor loading [FMT-SOD-TAP], anchor records, register side effects, hill fins, HUGETAP and the Rust mapping.
 - [`playone-exe/startup.md`](playone-exe/startup.md): `PLAYONE.EXE` startup: LZEXE 0.91 packing, a command tail that honours only `?` (runs `install.exe`), the `game.cfg`, memory and disk checks, asset paths, and how to reproduce the static analysis.
 - [`playone-exe/static-tooling.md`](playone-exe/static-tooling.md): Which static tool answers which `PLAYONE.EXE` question (`mise run re-tool -- disasm`/`xref`/`callers`/`vm-handler`, Ghidra, rea), what Ghidra cannot see in the VM handlers, and the address coordinate conversions.
-- [`playone-exe/terrain-shade.md`](playone-exe/terrain-shade.md): `GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index (`idx = base + (s >> 9)`, `s >> 10` for `GVPOLY16`), lit by the world light the var-13 handler writes, turned as `R · L` for a rotated actor; the ground takes no light.
+- [`playone-exe/terrain-shade.md`](playone-exe/terrain-shade.md): `GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index (`idx = base + (s >> 9)`, `s >> 10` for `GVPOLY16`), lit by the world light the var-13 handler writes, turned as `R · L` for a rotated actor, filled by a two-pass edge walk of each vertex's 8.8 shade; the ground takes no light.
 - [`playone-exe/video-capture.md`](playone-exe/video-capture.md): Whole-film video capture with dosbox-automation: the per-frame clock log, replay, where the video tears, the composed-buffer stream and its segments, and render_tick pairing on run ends.
 - [`playone-exe/world-scene-ground-pass.md`](playone-exe/world-scene-ground-pass.md): Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, and the `TRAINTNL`, infield and castle-moat cases they fix.
 - [`playone-exe/world-scene-residuals.md`](playone-exe/world-scene-residuals.md): Scenery tiles tie the terrain plane and are drawn as ground decals, later patches overlay earlier ones, and `PLAYONE`'s `0x1B28` distance cut, which the renderer applies per frame.

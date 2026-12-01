@@ -217,6 +217,22 @@ fn shade_level(s: i32, base: i32) -> i32 {
     ((s >> 1) >> 8) - if base == 0x10 { 2 } else { 0 }
 }
 
+/// A Gouraud vertex's 8.8 shade, `(index << 8) | fraction`, for shade word `s` (already
+/// halved for `GVPOLY16`) at ramp step `level` ([`shade_level`]): the index is
+/// [`shade_colour`] clamped to the palette, and the fraction is the low byte of `s >> 1`,
+/// zero when the level clamps at 0 (`xor ax, ax` at `0x99F1`).
+fn shade_value(s: i32, base: i32, level: i32) -> u16 {
+    #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
+    let index = shade_colour(base, level).clamp(0, 255) as u16;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the low byte of the halved word, as `PLAYONE` keeps it in AL"
+    )]
+    let fraction = if level < 0 { 0 } else { (s >> 1) as u8 };
+    (index << 8) | u16::from(fraction)
+}
+
 /// The colour index `base + max(0, level)` before clamping.
 #[expect(
     clippy::arithmetic_side_effects,
@@ -247,10 +263,12 @@ pub(crate) struct RawPolygon {
     pub vertices: Vec<[f32; 3]>,
     /// VGA Mode 13h palette index `0..=255` per `[I3]`.
     pub palette_index: u8,
-    /// Palette index at each vertex of a Gouraud polygon (`GVPOLY`), one per entry of
-    /// `vertices`, which the renderer interpolates across it; empty for a flat polygon,
-    /// which is drawn at `palette_index` throughout.
-    pub vertex_palette: Vec<u8>,
+    /// 8.8 shade at each vertex of a Gouraud polygon (`GVPOLY`), one per entry of
+    /// `vertices`: the palette index in the high byte and the fraction `PLAYONE`'s filler
+    /// carries in the low byte (`research/playone-exe/terrain-shade.md` sections 5-6). The
+    /// renderer interpolates it across the polygon; empty for a flat polygon, which is drawn
+    /// at `palette_index` throughout.
+    pub vertex_shade: Vec<u16>,
     /// Outward unit surface normal `[nx, ny, nz]`.
     pub normal: [f32; 3],
     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
@@ -297,7 +315,7 @@ pub(crate) fn sphere_polygon(
         })
         .collect();
     RawPolygon {
-        vertex_palette: Vec::new(),
+        vertex_shade: Vec::new(),
         vertices,
         palette_index,
         normal: [0.0; 3],
@@ -401,7 +419,7 @@ fn disc_polygons(
     [(cw, n), (ccw, [-n[0], -n[1], -n[2]])]
         .into_iter()
         .map(|(vertices, normal)| RawPolygon {
-            vertex_palette: Vec::new(),
+            vertex_shade: Vec::new(),
             vertices,
             palette_index,
             normal,
@@ -432,7 +450,7 @@ fn line_polygons(
         return None;
     }
     Some(RawPolygon {
-        vertex_palette: Vec::new(),
+        vertex_shade: Vec::new(),
         vertices: vec![a, b],
         palette_index,
         normal: [0.0; 3],
@@ -465,7 +483,7 @@ fn dot_polygons(
             let verts = tri.to_vec();
             let normal = compute_polygon_normal(&verts);
             out.push(RawPolygon {
-                vertex_palette: Vec::new(),
+                vertex_shade: Vec::new(),
                 vertices: verts,
                 palette_index,
                 normal,
@@ -1265,7 +1283,7 @@ impl<'a> Vm<'a> {
         } else {
             let norm = compute_polygon_normal(&poly_verts);
             self.polygons.push(RawPolygon {
-                vertex_palette: Vec::new(),
+                vertex_shade: Vec::new(),
                 vertices: poly_verts,
                 palette_index: self.cur_color,
                 normal: norm,
@@ -1310,22 +1328,20 @@ impl<'a> Vm<'a> {
             poly_verts.push(self.metric_vertex(r_idx));
         }
 
-        // Each vertex gets its own ramp index, which the renderer interpolates in
-        // screen space as the filler `0x75DB` does (`research/playone-exe/
-        // terrain-shade.md` sections 5-6); the vertex fraction is dropped. The mean
-        // level is the polygon's own index, which decal detection compares.
+        // Each vertex gets its own 8.8 shade, index and fraction, which the renderer
+        // interpolates in screen space as the filler `0x75DB` does (`research/playone-exe/
+        // terrain-shade.md` sections 5-6). The mean level is the polygon's own index, which
+        // decal detection compares.
         let base = i32::from((ramp >> 8) as u8);
         let sixteen = opcode == OP_GVPOLY16;
-        let levels: Vec<i32> = vertex_shades
+        let words: Vec<i32> = vertex_shades
             .iter()
             .map(|&off| {
-                let mut s = self.shade_words.get((off / 2) & 2047);
-                if sixteen {
-                    s >>= 1;
-                }
-                shade_level(s, base)
+                let s = self.shade_words.get((off / 2) & 2047);
+                if sixteen { s >> 1 } else { s }
             })
             .collect();
+        let levels: Vec<i32> = words.iter().map(|&s| shade_level(s, base)).collect();
         let level_sum: i32 = levels.iter().sum();
         let level = level_sum
             .checked_div(i32::try_from(vertex_shades.len()).unwrap_or(1))
@@ -1333,10 +1349,10 @@ impl<'a> Vm<'a> {
         #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
         let palette_index = shade_colour(base, level).clamp(0, 255) as u8;
 
-        #[expect(clippy::cast_sign_loss, reason = "clamped to the palette's 0..=255")]
-        let vertex_palette: Vec<u8> = levels
+        let vertex_shade: Vec<u16> = words
             .iter()
-            .map(|&l| shade_colour(base, l).clamp(0, 255) as u8)
+            .zip(&levels)
+            .map(|(&s, &l)| shade_value(s, base, l))
             .collect();
         if let [a, b] = poly_verts[..] {
             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
@@ -1345,7 +1361,7 @@ impl<'a> Vm<'a> {
                 .extend(line_polygons(a, b, palette_index, self.current_visibility));
         } else {
             self.polygons.push(RawPolygon {
-                vertex_palette,
+                vertex_shade,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
                 palette_index,
