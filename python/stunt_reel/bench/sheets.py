@@ -184,14 +184,15 @@ def _close_up_box(
     layer: NDArray[np.uint16],
 ) -> tuple[tuple[int, int, int, int], str] | None:
     """Rows and columns framing the actor with the most pixels, else the props, padded; and what they frame."""
-    actors = layer[layer >= ACTOR_LAYER]
+    shown = layer[:BAR]
+    actors = shown[shown >= ACTOR_LAYER]
     if len(actors):
         values, counts = np.unique(actors, return_counts=True)
-        chosen = [(layer == values[np.argmax(counts)], "the largest actor")]
+        chosen = [(shown == values[np.argmax(counts)], "the largest actor")]
     else:
-        chosen = [(layer == PROP_LAYER, "props")]
+        chosen = [(shown == PROP_LAYER, "props")]
     for mask, name in chosen:
-        ys, xs = np.nonzero(mask[:BAR])
+        ys, xs = np.nonzero(mask)
         if len(ys):
             y0, y1 = max(int(ys.min()) - PAD, 0), min(int(ys.max()) + PAD + 1, BAR)
             x0, x1 = max(int(xs.min()) - PAD, 0), min(int(xs.max()) + PAD + 1, 320)

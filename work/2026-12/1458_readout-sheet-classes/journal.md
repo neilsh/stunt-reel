@@ -5,7 +5,7 @@
 `[Bounded Observation]`, 2026-12-01, `main` at `d29895c` (`crates/` at `1a6bf93`) plus this branch's `bench/` changes, lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`), cloud session.
 
 **Method.**
-1. `mise run parity -- --software-only`, then `errors-make --film <f>` for the seven films (seed 1, 12 sheets each, 19 categories, pairing `render_tick`) twice: once with this branch's sheets and brief, once with `main`'s (the branch's changes stashed, `--out …/errors-old`), so both read the same render and ticks.
+1. `mise run parity -- --software-only`, then `errors-make --film <f>` for the seven films (seed 1, 12 sheets each, 20 categories, pairing `render_tick`) twice: once with this branch's sheets and brief, once with `main`'s (the branch's changes stashed, `--out …/errors-old`), so both read the same render and ticks.
 2. Two Haiku passes on each set, 28 passes in all; no tie-break, since the measure is how often the two passes disagree.
 3. [`flips.py`](flips.py) counts, per category, the sheets whose two passes fall on opposite sides of grade 2, and the `other` notes that name shading, palette or colour; [`flips.txt`](flips.txt) holds its output, with the 2026-11-27 regrade of `6d511d1` (old sheets, an older render) for reference.
 4. The CTRY calibration: `errors-make --film ctry --calibrate` with the recapture from the 1163 pairing check (index-identical to the reference on all 121 pages), 48 sheets, two Haiku passes, a Sonnet tie-break on the 12 disputed sheets, `errors-score`.

@@ -143,7 +143,7 @@ _Source: [2026-11-25: an INTRO calibration fails on actors too small to see](../
   _Source: [2026-11-27: census, calibration and the seven-film re-grade](../../work/2026-11/1110_object-misaligned/journal.md#2026-11-27-census-calibration-and-the-seven-film-re-grade)._
 
 * **The #1458 sheets cut the two passes' disagreement** (`[Bounded Observation]`, 2026-12-01, `crates/` `1a6bf93`, lavapipe, one pair of Haiku passes per sheet set, #1458).
-  Since #1458 the index map paints a mismatch faint when both colours appear within 2 px in the other picture (a near miss) or are one hue, or two greys, within 48 luma (shade only), the brief says faint pixels alone are no error, and the close-up frames the largest actor at up to 8x beside its index map.
+  Since #1458 the index map paints a mismatch faint when both colours appear within 2 px in the other picture (a near miss) or are within 15 degrees of hue, or two greys, and within 48 luma (shade only), the brief says faint pixels alone are no error, and the close-up frames the largest actor at up to 8x beside its index map.
   On one render's 84 readout sheets, the two passes fell on opposite sides of grade 2 for 19 category grades on the new sheets and 34 on the old, `background-misregistration` for 10 and 24, and their `other` notes fell from 63 (52 on shading) to 12 (4); which of the changes did it is not separated.
   The CTRY calibration of the new sheets passed (controls 12/12, `actors_removed` 6/6, `shift_y:4` 6/6, `advance:5` 4/6, `props_shift:8` 0/6).
   `run.json` and `readout.json` record each real frame's mismatch pixels per class and layer (`mismatch_classes`), so shading is counted, not graded.

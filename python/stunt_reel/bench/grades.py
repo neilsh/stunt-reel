@@ -44,7 +44,7 @@ image is one moment of a film shown two ways: **CAPTURE** (top left) is the orig
 - **INDEX MISMATCH** (middle right) is the capture darkened, with every pixel whose palette colour
   differs painted by what the render drew there. **Bright** pixels are real differences: a wrong colour
   or a missing feature. **Faint** pixels are already counted, so they alone are no error: a *near
-  miss* is an edge drawn at most 2 pixels off, and *shade only* is the right colour a shade lighter or
+  miss* has both its colours within 2 pixels in the other panel, like an edge drawn up to 2 pixels off, and *shade only* is the right colour a shade lighter or
   darker. The one exception is a whole ground field a shade off, which is `ground-shade-wrong`. The
   **KEY** (bottom) names each colour and counts its pixels by kind.
 
