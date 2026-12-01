@@ -69,6 +69,7 @@ flowchart TD
 | [`memory/kaitai-memory-spike.md`](memory/kaitai-memory-spike.md) | Whether runtime memory records fit `.ksy` schemas; includes [`actor_record.ksy`](memory/actor_record.ksy) |
 | [`sod-opcodes.md`](sod-opcodes.md) | Authoritative `.SOD` opcode table |
 | [`sod-opcode-coverage.md`](sod-opcode-coverage.md) | Corpus coverage queue for `.SOD` opcodes |
+| [`stock-shapes.md`](stock-shapes.md) | Which stock shapes fill the vault films' screens: coverage ranking, polygon kinds, colour families |
 
 Runtime memory offsets are in [`research/playone-exe/memory-map.md`](../playone-exe/memory-map.md).
 

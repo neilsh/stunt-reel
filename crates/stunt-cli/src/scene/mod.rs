@@ -408,6 +408,19 @@ fn game_search_base(tree: &Path) -> PathBuf {
     tree.join("RES")
 }
 
+/// Every `*.RES` file of `<tree>/RES` with its bytes, sorted by path, both names in any case
+/// (`[I8]`).
+///
+/// # Errors
+///
+/// A missing tree, `RES` directory or `.RES` file, or one that cannot be read, names the path.
+pub(crate) fn read_res_files(tree: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
+    match read_res_tree(tree)? {
+        ShapeFiles::Res { files, .. } => Ok(files),
+        ShapeFiles::Archive(_) => Ok(Vec::new()),
+    }
+}
+
 /// Reads every `*.RES` file of `<tree>/RES`, both names in any case (`[I8]`).
 ///
 /// A missing tree, `RES` directory or `.RES` file, or one that cannot be read, is an error
