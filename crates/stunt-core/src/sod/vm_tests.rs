@@ -1142,11 +1142,11 @@ fn test_gvpoly_keeps_each_vertex_shade_with_its_fraction() {
     assert_eq!(gvpoly_values(0x30), vec![0x3000, 0x4FFF, 0x4FFF]);
 }
 
-/// On the red ramp (base 0x10) a lit level is two lower (`shade_level`), the fraction
-/// unchanged; the unlit vertex still clamps to the base with no fraction.
+/// On the red ramp (base 0x10) a vertex takes no two-step adjustment, which only the
+/// `SHADE*` colours make (`0x99E5..0x99F3`): the lit level is 31 as on any other ramp.
 #[test]
-fn test_gvpoly_on_the_red_ramp_keeps_the_two_step_adjustment() {
-    assert_eq!(gvpoly_values(0x10), vec![0x1000, 0x2DFF, 0x2DFF]);
+fn test_gvpoly_on_the_red_ramp_takes_no_adjustment() {
+    assert_eq!(gvpoly_values(0x10), vec![0x1000, 0x2FFF, 0x2FFF]);
 }
 
 /// A flat polygon and a two-vertex `GVPOLY` (a line) leave the side table empty.

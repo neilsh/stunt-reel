@@ -98,7 +98,7 @@ pub(crate) fn shard_samples(
 ///
 /// The one-tick shift is fitted, not derived: rendering one tick early matched the 2026-10
 /// DOSBox-X captures of both films (CTRY 0.7713 -> 0.7732, INTRO 0.6775 -> 0.6793). Whether PLAYONE or the
-/// capture harness causes it is open (research/playone-exe/capture.md).
+/// capture harness causes it is open (research/playone-exe/page-timing.md).
 #[must_use]
 pub(crate) fn capture_tick(tick: f32) -> f32 {
     (tick - 1.0).max(0.0)

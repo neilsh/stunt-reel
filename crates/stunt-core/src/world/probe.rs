@@ -1,6 +1,6 @@
 //! The collision half of `PLAYONE`'s ground and collision probe `0x240A`: a shadowed slot
 //! tested against the collision lists of the placed objects, for the shadow height a code-8
-//! box sets (`research/playone-exe/sod-vm-frame.md` section 9.1, "Where the plane and height
+//! box sets (`research/playone-exe/actor-shadow.md` § 3, "Where the plane and height
 //! come from").
 //!
 //! The probe works in the shape's shifted integer words; this walk keeps them as metres,

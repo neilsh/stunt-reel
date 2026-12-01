@@ -840,7 +840,7 @@ impl SceneRenderer {
             // The shadow lies on the terrain, so all of it is a decal [I5]. PLAYONE's entry
             // sort (`0x1B88`) paints every shadow before every actor; here the depth test
             // keeps the actor in front of its shadow where the two overlap
-            // (research/playone-exe/sod-vm-frame.md section 9.1).
+            // (research/playone-exe/actor-shadow.md).
             let shape_id = actor.shape_id;
             let target = |uniform| {
                 if lit {
