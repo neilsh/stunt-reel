@@ -11,6 +11,7 @@
 //! from [`RawPolygon::normal`], which shades and follows two conventions.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::contracts::shape::{VERTEX_FLAG_LINE, is_sphere_corner};
 use crate::sod::vm::{RawPolygon, compute_polygon_normal};
@@ -67,6 +68,8 @@ struct Facet {
     min: [f32; 3],
     max: [f32; 3],
     has_vertex: bool,
+    /// Its normal is exactly zero (a line, a sphere or block, fewer than three vertices).
+    zero: bool,
     /// Off the grid [`PlaneIndex`] buckets: a normal that is not near unit length (a line, a
     /// degenerate polygon, a non-finite value) or a plane offset beyond 1e9, which
     /// [`coplanar`] may accept against any facet, so every pair with it is tested.
@@ -91,6 +94,7 @@ impl Facet {
             min,
             max,
             has_vertex: !poly.vertices.is_empty(),
+            zero: normal.iter().all(|c| c.abs() <= 0.0),
             loose: !(near_unit && offset.abs() <= 1e9),
         }
     }
@@ -127,7 +131,10 @@ fn coplanar(a: &Facet, b: &Facet, normal_tol: f32, plane_tol: f32) -> bool {
 /// partners lie in its own cell or one of the 80 adjacent to it.
 struct PlaneIndex {
     cell: f32,
-    cells: HashMap<[i64; 4], Vec<usize>>,
+    /// `normal_tol < 1`: a zero normal fails [`coplanar`]'s first test against any finite
+    /// normal, so a zero facet is kept out of `loose` and a zero query reads only `loose`.
+    zero_rejected: bool,
+    cells: HashMap<[i64; 4], Vec<usize>, FxBuild>,
     loose: Vec<usize>,
     all: Vec<usize>,
 }
@@ -145,7 +152,8 @@ impl PlaneIndex {
             .max(plane_tol.max(0.0));
         Self {
             cell: 2.0 * reach.max(1e-6),
-            cells: HashMap::new(),
+            zero_rejected: normal_tol < 1.0,
+            cells: HashMap::default(),
             loose: Vec::new(),
             all: Vec::new(),
         }
@@ -162,6 +170,10 @@ impl PlaneIndex {
 
     fn insert(&mut self, at: usize, f: &Facet) {
         self.all.push(at);
+        if f.zero && self.zero_rejected {
+            // Only a non-finite query, which reads `all`, can pair with it.
+            return;
+        }
         if f.loose {
             self.loose.push(at);
         } else {
@@ -173,6 +185,12 @@ impl PlaneIndex {
     /// Fills `out` with each earlier facet that may be coplanar with `f`, once each.
     fn candidates(&self, f: &Facet, out: &mut Vec<usize>) {
         out.clear();
+        if f.zero && self.zero_rejected {
+            // A zero query fails the first test against any finite normal, so only a facet
+            // with a non-finite normal (which is in `loose`) can pair with it.
+            out.extend_from_slice(&self.loose);
+            return;
+        }
         if f.loose {
             out.extend_from_slice(&self.all);
             return;
@@ -196,6 +214,181 @@ impl PlaneIndex {
                 }
             }
         }
+    }
+}
+
+/// A fixed multiply-rotate hasher (`FxHash`'s mix) for the grid keys, which are looked up dozens
+/// of times per query: a fixed seed, so no run differs from another. Nothing iterates a grid,
+/// so the hasher changes no result.
+#[derive(Default)]
+struct FxHasher(u64);
+
+const FX_SEED: u64 = 0x517c_c1b7_2722_0a95;
+
+impl Hasher for FxHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0u8; 8];
+            for (slot, &byte) in word.iter_mut().zip(chunk) {
+                *slot = byte;
+            }
+            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(word)).wrapping_mul(FX_SEED);
+        }
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+type FxBuild = BuildHasherDefault<FxHasher>;
+
+/// Boxes of at most this many members are scanned in turn; a larger set gets a grid.
+const GRID_MIN: usize = 64;
+
+/// A box that covers more grid cells than this is kept in the `wide` list, which every query
+/// reads, and a query that covers more than this scans every member.
+const GRID_MAX_CELLS: i64 = 64;
+
+/// Decals keyed by bounds, so a line finds the decals whose bounds can meet its own without
+/// scanning them all. A plain list at first; past [`GRID_MIN`] members it gets a uniform grid
+/// whose cell width is the median widest extent of the members, at least `4 * tol`.
+pub(super) struct BoundsIndex {
+    tol: f32,
+    /// Each member's index in the decal pass and its bounds.
+    members: Vec<(usize, [f32; 3], [f32; 3])>,
+    grid: Option<BoundsGrid>,
+}
+
+/// The grid of a [`BoundsIndex`]: the `at` of each member by cell.
+struct BoundsGrid {
+    cell: f32,
+    cells: HashMap<[i64; 3], Vec<usize>, FxBuild>,
+    wide: Vec<usize>,
+}
+
+/// The number of grid cells the box `lo..=hi` covers.
+fn cells_covered(lo: [i64; 3], hi: [i64; 3]) -> i64 {
+    lo.iter().zip(hi).fold(1, |n, (&a, b)| {
+        n.saturating_mul(b.saturating_sub(a).saturating_add(1))
+    })
+}
+
+impl BoundsGrid {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a float-to-int cast saturates, so an out-of-range cell index clamps to the extreme cell, and the cover stays monotone"
+    )]
+    fn index(&self, x: f32) -> i64 {
+        (x / self.cell).floor() as i64
+    }
+
+    /// Adds member `at`, with bounds `min..=max` widened by `tol`, to every cell it covers.
+    fn insert(&mut self, at: usize, min: [f32; 3], max: [f32; 3], tol: f32) {
+        let lo = min.map(|x| x - tol);
+        let hi = max.map(|x| x + tol);
+        if !lo.iter().chain(&hi).all(|x| x.is_finite()) {
+            self.wide.push(at);
+            return;
+        }
+        let (lo, hi) = (lo.map(|x| self.index(x)), hi.map(|x| self.index(x)));
+        if cells_covered(lo, hi) > GRID_MAX_CELLS {
+            self.wide.push(at);
+            return;
+        }
+        for x in lo[0]..=hi[0] {
+            for y in lo[1]..=hi[1] {
+                for z in lo[2]..=hi[2] {
+                    self.cells.entry([x, y, z]).or_default().push(at);
+                }
+            }
+        }
+    }
+}
+
+impl BoundsIndex {
+    /// An empty index for members tested with `tol`.
+    pub(super) fn new(tol: f32) -> Self {
+        Self {
+            tol,
+            members: Vec::new(),
+            grid: None,
+        }
+    }
+
+    pub(super) fn insert(&mut self, at: usize, min: [f32; 3], max: [f32; 3]) {
+        self.members.push((at, min, max));
+        let tol = self.tol;
+        match self.grid.as_mut() {
+            Some(grid) => grid.insert(at, min, max, tol),
+            // A tolerance that is not finite and non-negative keeps the plain list, which is
+            // always exact: the cover below relies on `min - tol` not passing `max + tol`.
+            None if self.members.len() == GRID_MIN && tol >= 0.0 && tol.is_finite() => {
+                self.grid = Some(self.build_grid());
+            }
+            None => {}
+        }
+    }
+
+    fn build_grid(&self) -> BoundsGrid {
+        let mut widths: Vec<f32> = self
+            .members
+            .iter()
+            .filter(|(_, min, max)| min.iter().chain(max).all(|x| x.is_finite()))
+            .map(|(_, min, max)| {
+                max.iter()
+                    .zip(min)
+                    .map(|(hi, lo)| hi - lo)
+                    .fold(0.0, f32::max)
+            })
+            .collect();
+        widths.sort_unstable_by(f32::total_cmp);
+        let median = widths.get(widths.len() / 2).copied().unwrap_or(1.0);
+        let cell = median.max(4.0 * self.tol);
+        let mut grid = BoundsGrid {
+            cell: if cell.is_finite() && cell > 0.0 {
+                cell
+            } else {
+                1.0
+            },
+            cells: HashMap::default(),
+            wide: Vec::new(),
+        };
+        for &(at, min, max) in &self.members {
+            grid.insert(at, min, max, self.tol);
+        }
+        grid
+    }
+
+    /// Fills `out` with the `at` of each member whose bounds may meet `min..=max`, each once.
+    /// Every member that meets the box is among them; a member that does not may be too.
+    pub(super) fn candidates(&self, min: &[f32; 3], max: &[f32; 3], out: &mut Vec<usize>) {
+        out.clear();
+        let Some(grid) = &self.grid else {
+            out.extend(self.members.iter().map(|m| m.0));
+            return;
+        };
+        if !min.iter().chain(max).all(|x| x.is_finite()) {
+            out.extend(self.members.iter().map(|m| m.0));
+            return;
+        }
+        let (lo, hi) = (min.map(|x| grid.index(x)), max.map(|x| grid.index(x)));
+        if cells_covered(lo, hi) > GRID_MAX_CELLS {
+            out.extend(self.members.iter().map(|m| m.0));
+            return;
+        }
+        for x in lo[0]..=hi[0] {
+            for y in lo[1]..=hi[1] {
+                for z in lo[2]..=hi[2] {
+                    if let Some(bucket) = grid.cells.get(&[x, y, z]) {
+                        out.extend_from_slice(bucket);
+                    }
+                }
+            }
+        }
+        out.extend_from_slice(&grid.wide);
+        out.sort_unstable();
+        out.dedup();
     }
 }
 
@@ -263,12 +456,17 @@ pub(crate) fn identify_coplanar_decals(
     let mut out: Vec<RawPolygon> = Vec::with_capacity(polygons.len());
     let mut facets: Vec<Facet> = Vec::with_capacity(polygons.len());
     let mut index = PlaneIndex::new(normal_tol, plane_tol);
+    let mut decal_boxes = BoundsIndex::new(plane_tol);
     let mut candidates = Vec::new();
     for curr in polygons {
         let facet = Facet::of(curr);
         let is_decal = if curr.flags & VERTEX_FLAG_LINE != 0 {
-            out.iter()
-                .any(|prev| prev.is_decal && line_lies_on_facet(curr, prev, plane_tol))
+            decal_boxes.candidates(&facet.min, &facet.max, &mut candidates);
+            candidates.iter().any(|&prev| {
+                facets
+                    .get(prev)
+                    .is_some_and(|base| line_on_facet(curr, &facet, base, plane_tol))
+            })
         } else {
             index.candidates(&facet, &mut candidates);
             candidates.iter().any(|&prev| {
@@ -277,7 +475,11 @@ pub(crate) fn identify_coplanar_decals(
                     .is_some_and(|base| coplanar(&facet, base, normal_tol, plane_tol))
             })
         };
-        index.insert(out.len(), &facet);
+        let at = out.len();
+        index.insert(at, &facet);
+        if is_decal && is_line_facet(&facet) {
+            decal_boxes.insert(at, facet.min, facet.max);
+        }
         facets.push(facet);
         out.push(if is_decal {
             mark_decal(curr)
@@ -351,6 +553,10 @@ pub(super) fn overlaps_in_plane(a: &RawPolygon, b: &RawPolygon, tol: f32) -> boo
 
 /// Whether every end of `line` lies within `plane_tol` of `facet`'s front plane and their
 /// bounds meet. A facet without a front side (a line, or fewer than three vertices) has none.
+///
+/// The all-pairs oracle of the tests: the decal pass reads the same test off stored [`Facet`]s
+/// in [`line_on_facet`].
+#[cfg(test)]
 pub(super) fn line_lies_on_facet(line: &RawPolygon, facet: &RawPolygon, plane_tol: f32) -> bool {
     let Some(f0) = facet.vertices.first() else {
         return false;
@@ -370,4 +576,37 @@ pub(super) fn line_lies_on_facet(line: &RawPolygon, facet: &RawPolygon, plane_to
     let (min_a, max_a) = polygon_bounds(line);
     let (min_b, max_b) = polygon_bounds(facet);
     bounds_overlap(&min_a, &max_a, &min_b, &max_b, plane_tol)
+}
+
+/// Whether `facet` can carry a line: [`line_lies_on_facet`] rejects a normal whose squared
+/// length is below one half, and a facet with no vertex.
+fn is_line_facet(facet: &Facet) -> bool {
+    let n = facet.normal;
+    let norm_sq = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
+    // The negation of `< 0.5` in the test: a NaN squared length is not rejected.
+    facet.has_vertex && (norm_sq >= 0.5 || norm_sq.is_nan())
+}
+
+/// [`line_lies_on_facet`] of `line` (its stored `line_facet`) on the decal `base`, reading
+/// `base`'s stored normal, offset and bounds. `Facet::of` evaluates each with the expression
+/// the function uses, so the result is the same.
+fn line_on_facet(line: &RawPolygon, line_facet: &Facet, base: &Facet, plane_tol: f32) -> bool {
+    if !is_line_facet(base) {
+        return false;
+    }
+    let (n, d) = (base.normal, base.offset);
+    if !line
+        .vertices
+        .iter()
+        .all(|v| (n[0] * v[0] + n[1] * v[1] + n[2] * v[2] - d).abs() <= plane_tol)
+    {
+        return false;
+    }
+    bounds_overlap(
+        &line_facet.min,
+        &line_facet.max,
+        &base.min,
+        &base.max,
+        plane_tol,
+    )
 }
