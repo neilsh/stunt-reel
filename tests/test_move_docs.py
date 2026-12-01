@@ -952,3 +952,95 @@ def test_a_partial_split_still_reports_headings_the_cut_removes_or_renumbers(
         )
         assert _apply(root, "move", "--dry-run", moves="plan.toml") == 1, name
         assert "no [[split]] mapping" in capsys.readouterr().err, name
+
+
+# Site redirects.
+
+SITE_OLD_NOTE = _md("research/parity/old")
+SITE_NOTE = _md("research/parity/a")
+SITE_MOVED_NOTE = _md("research/parity/measurement/a")
+SITE_DROPPED = _md("research/drop")
+SITE_PUBLISHED = """\
+[[section]]
+source = "research"
+dest = "research"
+label = "Research"
+
+[[section]]
+source = "GLOSSARY.md"
+dest = "glossary.md"
+label = "Glossary"
+"""
+SITE_REDIRECTS = f"""\
+# Header kept.
+
+[[redirect]]
+from = "{SITE_OLD_NOTE}"
+to = "{SITE_NOTE}"
+"""
+SITE_MOVES = f"""\
+[[move]]
+from = "research/parity/"
+to = "research/parity/measurement"
+
+[[move]]
+from = "{SITE_DROPPED}"
+to = "notes/drop.md"
+
+[[move]]
+from = "GLOSSARY.md"
+to = "notes/GLOSSARY.md"
+
+[[move]]
+from = "notes/draft.md"
+to = "notes/drafts/draft.md"
+"""
+SITE_TREE: dict[str, str | bytes] = {
+    "site/published.toml": SITE_PUBLISHED,
+    "site/redirects.toml": SITE_REDIRECTS,
+    SITE_NOTE: "# A\n",
+    "research/parity/data.toml": "x = 1\n",
+    SITE_DROPPED: "# Drop\n",
+    "GLOSSARY.md": "# Glossary\n",
+    "notes/draft.md": "# Draft\n",
+    MOVES_PATH: SITE_MOVES,
+}
+
+
+@needs_git
+def test_move_phase_redirects_each_published_note_whose_url_changes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path, SITE_TREE)
+    assert _apply(root, "move") == 0
+    text = (root / "site/redirects.toml").read_text(encoding="utf-8")
+    # The older entry follows its note, its `from` stays, and one entry per changed URL is
+    # added: not the data file, the file section (its URL stays) or the unpublished draft.
+    assert text == (
+        f'# Header kept.\n\n[[redirect]]\nfrom = "{SITE_OLD_NOTE}"\nto = "{SITE_MOVED_NOTE}"\n\n'
+        f'[[redirect]]\nfrom = "{SITE_NOTE}"\nto = "{SITE_MOVED_NOTE}"\n'
+    )
+    assert 'source = "notes/GLOSSARY.md"' in (root / "site/published.toml").read_text()
+    out = capsys.readouterr().out
+    assert f"{SITE_NOTE} -> {SITE_MOVED_NOTE}" in out
+    assert f"will 404:\n  {SITE_DROPPED}\n" in out
+
+
+@needs_git
+def test_move_phase_dry_run_lists_redirects_and_writes_none(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path, SITE_TREE)
+    before = _snapshot(root)
+    assert _apply(root, "move", "--dry-run") == 0
+    assert _snapshot(root) == before
+    assert f"{SITE_NOTE} -> {SITE_MOVED_NOTE}" in capsys.readouterr().out
+
+
+@needs_git
+def test_move_phase_starts_a_redirects_file_when_there_is_none(tmp_path: Path) -> None:
+    tree = {k: v for k, v in SITE_TREE.items() if k != "site/redirects.toml"}
+    root = _repo(tmp_path, tree)
+    assert _apply(root, "move") == 0
+    entries = tomllib.loads((root / "site/redirects.toml").read_text())["redirect"]
+    assert entries == [{"from": SITE_NOTE, "to": SITE_MOVED_NOTE}]
