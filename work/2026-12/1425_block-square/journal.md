@@ -5,16 +5,16 @@
 - **Question**: which pixels `OP_BLOCK` (`0xA405`) fills: the rectangle it hands `0xBECE`, how `0xBECE` clips it and lays out its rows, `size`'s signedness, and what it does in shadow mode.
 - **Method**: `mise run re-tool -- disasm 0xA405 0xA490` and `mise run re-tool -- disasm 0xBECE 0xBF23` on the unpatched image, static; nothing observed live.
 - **Result**: `0xA405` reads `reg` and `size`, and runs the next opcode when the register's flag byte `+0x0A` is nonzero (`0xA40B`).
-  It multiplies `size` (in `AX` from the second `lodsw`) by `work:0x8070` with a signed `imul`, shifts the product right 8 with three byte moves and `cbw`, and divides by `z + work:0x8088` with an unsigned `div` (`0xA412`..`0xA426`): `OP_SPHERE`'s arithmetic, so `h` is truncated and a `size` of `0x8000` or more is negative at the `imul`.
-  At `h = 0` (`0xA42A`) it plots the projected point (`+6`, `+8`) with `0x7FFB` in colour `work:0x41E8` when it lies within `0x41C0..0x41C6` inclusive (`0xA452`..`0xA476`).
+  It multiplies `size` (in `AX` from the second `lodsw`) by `work:0x8070` with a signed `imul`, shifts the product right 8 with three byte moves and `cbw`, and divides by `z + work:0x8088` with an unsigned `div` (`0xA412`..`0xA426`): `OP_SPHERE`'s arithmetic, so `h` is truncated and a `size` of `0x8000` or more is negative at the `imul`; `vm.rs` reads `size` unsigned, and whether any model holds such a size was not checked.
+  At `h = 0` (`0xA42A`) it plots the projected point (`+6`, `+8`) with `0x7FFB` in colour `work:0x41E8` when `x` lies within `0x41C0..0x41C2` and `y` within `0x41C4..0x41C6`, inclusive (`0xA452`..`0xA476`).
   Otherwise it passes `AX = sx − h`, `BX = sy − h`, `CX = sx + h`, `DX = sy + h` (`0xA42C`..`0xA440`) to `0xBECE`, and on no carry calls `0:8010`.
   `0xBECE` sets `ES = 0x0D51` and `DI = [work:0x1952]`, clamps `BX` up to `work:0x41C4`, `DX` down to `0x41C6`, `AX` up to `0x41C0` and `CX` down to `0x41C2`, and writes the header `x0, x1, y0, y1` and a zero word.
   It returns carry when the clamped `y1 − y0` is negative (`0xBF06`, a rectangle wholly above or below the view); it makes no such test on `x`, so a rectangle wholly left or right of the view writes rows whose left word exceeds the right.
   Otherwise it writes `y1 − y0 + 1` rows from `[work:0x1952] + 0x0A`, each the pair `x0, x1`, by storing the first pair and copying it forward with an overlapping `rep movsw` (`0xBF0C`..`0xBF1B`).
   The flat filler's spans are inclusive ([`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md)), so the square is columns `sx − h..sx + h` by rows `sy − h..sy + h`, `2h + 1` of each, clipped to the view; `0xCF39`'s disc has `2r` rows.
   Neither `0xA405` nor `0xBECE` reads the shadow mode `work:0x806C`; `0x8010` fills in index 0 when it is set and `0x7FFB` draws nothing ([`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md), `0x806C`), so a shadow draws the square at `h ≥ 1` and nothing at `h = 0`.
+  `0x8010` reaches the flat filler `0x7571` through driver slot `DGROUP:[0x2246]`, which skips a row whose right word is less than its left (`0x75A1`, [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md)), so such a square draws nothing.
 - **Verdict**: the issue's rule holds as read.
-  Open: what `0x8010` does with a row whose left word exceeds its right (a square wholly beside the view on the non-clipping projector path `0x9CF1`).
 - **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
 
 ## 2026-12-01: which models and films hold an `OP_BLOCK`
@@ -36,7 +36,7 @@
   | `traintnl` | 69 | 1 | 2 |
 
   The town stand-ins `0x0669`..`0x066F` hold 23 to 93 each (`0x066E` 41, `0x0669` 44, `0x066B` 43); `0x073D` (in `LAND` and `LOCATION`) 50 and `0x036F` (`INTRO`, `LAND`) 18.
-- **Verdict**: `balloon` and `ctry` hold no `BLOCK`, so the square cannot move them; an archive holding a model does not show that the film places it, which the sweep's per-film table does.
+- **Verdict**: `balloon` and `ctry` hold no `BLOCK` in their `.ALL` archives, so the square should not move them, which [the sweep](#2026-12-01-the-block-square-swept-over-the-seven-films) confirms (both bit-identical); an archive holding a model does not show that the film places it, which the sweep's per-film table does.
 - **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
 
 ## 2026-12-01: the block square swept over the seven films
@@ -60,9 +60,9 @@
   | `location` | 0.9241 | 0.9242 |
 
   `ctry` and `balloon`, whose archives hold no `BLOCK` (entry above), are bit-identical; `intro` changed in 13 frames, `land` 24, `traintnl` 15, `bomb` 56 and `location` 29.
-  Over the targets SSIM rose 0.0118 and index match 0.0081; of the target frames scored, `bomb` 1574 rose 0.0116, 1585 0.0075, 1596 0.0153 and 1904 0.0247, and 1915 did not move (1894 has no scored frame).
+  Over the targets SSIM rose 0.0118 and index match 0.0081; of the target frames scored, `bomb` 1574 rose 0.0116, 1585 0.0075, 1596 0.0153 and 1904 0.0247, and 1915 did not move (1894 has no frame in the film's list).
   No frame fell more than 0.005; the largest fall is 0.0007 (`location` 2355), and outside the targets 42 frames rose more than 0.005 (`bomb` 34, `location` 8), the most 0.0332 (`bomb` 1783).
-  [`bomb-1596-block-square.png`](images/bomb-1596-block-square.png) and [`bomb-1915-block-square.png`](images/bomb-1915-block-square.png) set the capture beside both renders; at 1596 index mismatch where the render drew a prop fell from 1,492 to 858 pixels.
+  [`bomb-1596-block-square.png`](images/bomb-1596-block-square.png) and [`bomb-1915-block-square.png`](images/bomb-1915-block-square.png) set the capture beside both renders; at 1596 the sheet's legend counts index mismatch where the render drew a prop falling from 1,492 to 858 pixels.
 - **Verdict**: `winner: DBG_BLOCK_SQUARE=1 adopts (evidence, film means; target idx +0.0081 attribution; worst target frame +0.0000 bomb:1915)`.
   Evidence-backed: `0xA405` and `0xBECE`, read at their image offsets ([the first entry](#2026-12-01-0xa405-and-0xbece-read)).
   The square is now the only path; the switch and the cube are gone, and glTF export still writes a cube.
