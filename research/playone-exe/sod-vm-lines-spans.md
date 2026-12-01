@@ -33,8 +33,7 @@ The quad is meant to cover one pixel per column when `|dx| >= |dy|` and one per 
 A shadow draw puts lines in index 0, as `0x7FD2` does.
 `vm.rs` still takes the pen's point at `MOVETO` time, draws nothing for a zero-length line, and leaves the colour at `OP_COLOR`'s until a `LINECOL` (whether `PLAYONE` resets `work:0x41EA` is not read).
 
-The change was adopted, every reference film's score rising, measured against main's ribbons restored by a temporary switch on the same commit; the journal entry cited below has each film's scores.
-Each of `INTRO` camera 1's scored ticks gains 0.0034 to 0.0060: its power line about 437 m away, drawn by `ZLINETO` spans, is two continuous one-pixel cables, as the capture shows, where the 0.03 m ribbons came to scattered dots.
+On `INTRO` camera 1 the power line about 437 m away draws as two continuous one-pixel cables, as in the capture.
 
 _Source: [the ZLINETO draw path read statically](../../work/2026-11/415_screen-space-lines/journal.md#2026-11-11-the-zlineto-draw-path-read-statically)._ _Source: [one-pixel screen lines scored](../../work/2026-11/415_screen-space-lines/journal.md#2026-11-11-one-pixel-screen-lines-scored-on-the-seven-reference-films)._
 
@@ -71,9 +70,9 @@ Terrain and ocean triangles are not outlined.
 The line list is drawn one pixel wide by the backend's line rules, which need not draw the end pixels a line quad does (not measured).
 On a view 480 or more page pixels wide, where a Mode 13h column, rounded to the nearest whole page pixel, is `s` page pixels, each edge is drawn `2s` times, shifted across and down by up to `(s − 1) / 2` page pixels (`edge_brush` in [`mode13h.wgsl`](../../crates/stunt-render/src/shaders/mode13h.wgsl), [#1384](https://github.com/neilsh/stunt-reel/issues/1384)).
 A world outline is then `s` page pixels across its minor axis, a Mode 13h column's width.
-A steep line quad is as wide, but a shallow one is one Mode 13h row tall, 2.4 page rows at 640x480 and 4.8 at 1280x960, so in some columns it is one page pixel thicker than a shallow world outline: on lavapipe, with the shallow line of test `world_and_shape_outlines_are_one_column_wide_at_1x_and_2x`, its ends left out, each column the world outline crossed held 2 page pixels at 640x480 and 4 at 1280x960, while the line quad held 3 in 38 of 94 columns at 640x480 and 5 in 154 of 192 at 1280x960, and 2 or 4 in the rest.
+A steep line quad is as wide, but a shallow one is one Mode 13h row tall, 2.4 page rows at 640x480 and 4.8 at 1280x960, so in some columns it is one page pixel thicker than a shallow world outline on lavapipe. _Source: [widths counted by hand](../../work/2026-12/distill-sod-vm-lines-spans/journal.md#2026-11-30-line-widths-counted-at-640x480-and-1280x960)._
 On `LOCATION` the outline is 6.4 million edges, 51.5 MB of indices, and a whole-film render took about 16 % longer (two runs each).
-With line quads on the per-frame shapes every reference film's score rose but `LOCATION`'s, which fell; with the world's line list added every film's rose, and at `LOCATION` tick 4170 the derrick's legs draw a pixel wider, as in the capture (judged by eye).
+Adding the world's line list to the shapes' line quads raised every reference film's score, and at `LOCATION` tick 4170 the derrick's legs draw a pixel wider, as in the capture (judged by eye).
 _Source: [thin polygons measured and outlines drawn](../../work/2026-11/distill-sod-vm/journal.md#2026-11-12-thin-polygons-measured-and-outlines-drawn)._
 
 _Source: [what thins the INTRO conifer field](../../work/2026-11/426_intro-conifers/journal.md#2026-11-12-what-thins-the-intro-conifer-field)._ _Source: [polygon outlines scored](../../work/2026-11/426_intro-conifers/journal.md#2026-11-12-polygon-outlines-scored-on-the-seven-reference-films)._ _Source: [world-mesh slivers](../../work/2026-11/430_world-mesh-slivers/journal.md#2026-11-12-world-mesh-slivers-by-conservative-rasterization-and-by-a-line-list-outline)._
@@ -199,8 +198,8 @@ Our renderer's slide planes, decal ties and terrain forms that failed are under 
   The 13 frames searched, in `intro`, `balloon` and `bomb`, show a thin part drawn by neither test consistently; the apexes and the other four films' frames were not searched pixel by pixel ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)), so telling the tests apart needs a trace or a capture made for it.
 
 * **Non-planar 4+ vertex polygons** (section 8.12, #1278), decided: no per-vertex polygon index.
-  By the owner's decision of 2026-11-28 the world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan that `tessellate.rs` gives both, so `1167` keeps its `location` `7097` wedge; `616` polygons across `195` stock shapes (`61` in reference `.ALL`s) deviate more than `1%` of longest edge off their first-three plane ([`crossed-quad-0204.md`](../parity/crossed-quad-0204.md)).
-  Still open: whether a tessellation fan change (a separate decision) or a live trace of what `PLAYONE` draws for the quad would change this; Round 1's vertex-1 fan was measured at `bbab7d2a`, before #1291, with every prop baked, and not re-measured under `Bake::Shared`, where no change is expected since the fan is set before the bake, while the winding test's own effect on `7097` is untested.
+  The world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan `tessellate.rs` gives both, so `1167` keeps its `location` `7097` wedge; the census and the Round 1 sweep are in [`crossed-quad-0204.md`](../parity/crossed-quad-0204.md).
+  Still open: whether a fan change (a separate decision) or a live trace of what `PLAYONE` draws for the quad would change this; Round 1's vertex-1 fan was measured before #1291 with every prop baked, not under `Bake::Shared`, where no change is expected since the fan is set before the bake, and the winding test's own effect on `7097` is untested.
   _Source: [the owner stops Round 2 at per-frame shapes](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-the-owner-stops-round-2-at-per-frame-shapes); the reasoning in full: [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-owner-stops-non-planar-polygons-at-per-frame-shapes)._
 
 * **Polygon outlines** (section 8.11).
