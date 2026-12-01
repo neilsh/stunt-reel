@@ -3,7 +3,8 @@
 ## Status
 
 accepted 2026-12-01 for [#1496](https://github.com/neilsh/stunt-reel/issues/1496): the owner approved the [revised plan](https://github.com/neilsh/stunt-reel/issues/1496#issuecomment-7323151422), decision 2 asking for this ADR, and its sweep adopted the cut ([journal](../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-clip-the-ground-at-the-eye-plane-before-the-snap)).
-It narrows [`SPEC.md` § 2.1](../SPEC.md#21-explicit-scope-boundaries--non-goals)'s non-goal of CPU clipping to one plane and one list, and leaves [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) standing, and works inside [ADR 0060](0060-the-static-world-is-streamed-each-frame-not-uploaded.md)'s per-frame stream.
+Amended 2026-12-01 for [#1531](https://github.com/neilsh/stunt-reel/issues/1531): the cut takes the world draw's base and decal lists too ([journal](../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-the-worlds-base-and-decals-at-the-eye-plane-too)).
+It narrows [`SPEC.md` § 2.1](../SPEC.md#21-explicit-scope-boundaries--non-goals)'s non-goal of CPU clipping to one plane and the world draw's three lists, and leaves [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) standing, and works inside [ADR 0060](0060-the-static-world-is-streamed-each-frame-not-uploaded.md)'s per-frame stream.
 
 ## Context
 
@@ -16,13 +17,15 @@ Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, mov
 ## Decision
 
 * **Cut on the CPU, in the stream.**
-  `WorldStream::restage` (`world_stream.rs`) cuts the world draw's ground list at the GPU's own near plane, `w = near_clip`, before the shader snaps it (`EyeClip`): a triangle crossing the plane becomes the one or two in front of it, one wholly behind is dropped, and an outline edge is cut or dropped the same way.
+  `WorldStream::restage` (`world_stream.rs`) cuts the world draw's ground, base and decal lists at the GPU's own near plane, `w = near_clip`, before the shader snaps it (`EyeClip`): a triangle crossing the plane becomes the one or two in front of it, one wholly behind is dropped, and an outline edge is cut or dropped the same way.
   The world is already copied on the CPU each frame (ADR 0060), so this adds no pass and no buffer.
 * **The crossing is a vertex like any other.**
   It lies on the true segment, copies the end in front of the plane but for its position, and is shared, within a slice, by every triangle and edge that cuts that segment; the shader snaps it as it snaps every vertex, by under a pixel, and slides it horizontally, which keeps the ground's ties.
-* **Every flat-coloured ground triangle.**
+* **Every flat-coloured triangle of the world draw.**
   Terrain, ocean and flat props in the ground list alike; a Gouraud triangle, a line corner and a disc are left to the GPU, since a cut cannot carry their interpolation.
   The sweep scored this against terrain only and chose it (owner's decision 1).
+  Raised terrain in the base slice and the world's decals snap the same way, so #1531 cut them too: its sweep chose every flat-coloured triangle of both lists over their class-2 terrain alone.
+  The props a walk step draws after a sprite are not cut.
 * **The parity look only.**
   The viewer looks snap nothing (`unsnapped`), so the cut is skipped for them, and for an orthographic view.
 
@@ -34,7 +37,7 @@ Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, mov
 * No film mean falls; `location` rises by 0.00056, `land` by 0.00037 and `intro` by 0.00035, film-mean gains within the ±0.002 noise floor; the target range rises by +0.0124 SSIM.
   `intro` 2608 falls by 0.0051 near the edge of a sand strip at the view's bottom right, `[Hypothesis]` a flat prop of the ground list (not traced; the journal).
 * `PLAYONE` cuts at the view pyramid's side planes, not a near plane; the renderer cuts at the GPU's near plane instead, which should leave the same true line on the view, since `PLAYONE`'s crossing lies 256 pixels out, off the view (§ 8.13), and the shore matches the capture.
-* Raised terrain in the base slice and ground decals still snap first and can pivot the same way; no case is recorded ([#1531](https://github.com/neilsh/stunt-reel/issues/1531)).
+* Cutting the base and decal lists too ([#1531](https://github.com/neilsh/stunt-reel/issues/1531)), on every reference film: class-2 base triangles cross the eye plane on most rendered frames, the SSIM of 102 of 1,687 scored frames moves, `traintnl` rises by 0.00015 and the other film means are level to four places, within the noise floor; no frame falls by more than 0.005 ([journal](../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-the-worlds-base-and-decals-at-the-eye-plane-too)).
 
 ## Considered Options
 
