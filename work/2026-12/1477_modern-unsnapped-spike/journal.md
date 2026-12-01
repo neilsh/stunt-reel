@@ -37,7 +37,7 @@
   - `5`: `4` with `stunt-core`'s cull bounds widened to the same 16:9 frame (`CORNER_DEPTH_FLOOR` 0.736, `min_corner_depth`'s 3.56 raised to 5.551).
   The draft also lifts, while the variable is set, the CLI's refusal of `--look modern --out-dir` and the store's check that the picture is `palette[index]`, so a modern render writes its index, layer and shape planes to a store.
   Byte identity: `--look modern -o` stills at 640x480 on lavapipe (llvmpipe, LLVM 20.1.2) of `ctry` 300, `intro` 1340, `land` 200, `balloon` 540, `traintnl` 1145, `bomb` 300 and `location` 2050, from `main` (`mise run build-at -- HEAD`) and from the draft at `STUNT_UNSNAP_DRAFT=0`.
-- **Result**: all seven pairs byte-identical.
+- **Result**: all seven pairs byte-identical ([`counts/plane-identity.txt`](counts/plane-identity.txt), the sha256 of each still).
 - **Verdict**: control.
 - **Lives in**: this folder (the diff); the handoff in the [README](README.md).
 
@@ -61,7 +61,7 @@
   - **No hole, decal loss, sky seam, disc or sphere change, or outline off its fill** in a region of `2s` x `2s` or more on the 17 spans; `land` 617's hangar band, `balloon` 540's grass against the ocean and `bomb`'s opening shot keep their planes.
   - **Flicker**: no span's interior tick-to-tick changes rise by more than 21% over variant `0`'s, the allowance taken as 25% of variant `0`'s own sum; the highest, `location` 4095 to 4110 (7,437 to 8,984 pixels over 15 tick pairs), lies at the same place as variant `0`'s and follows the same trend tick by tick.
     `ctry` 286 to 366, the hill of #1197, changes 5 interior pixels in variant `0` and 4 in `1`.
-  - **Variant `2`** draws byte-identical planes to `1` on 15 spans ([`counts/plane-identity.txt`](counts/plane-identity.txt)) and differs from `1` in no region on the other two (`location` 3320-3350 and 4095-4110).
+  - **Variant `2`** draws byte-identical planes to `1` on 15 spans ([`counts/plane-identity.txt`](counts/plane-identity.txt)) and differs from `1` in no region on the other two (`location` 3320-3350 and 4095-4110; [`counts/v2-against-v1.txt`](counts/v2-against-v1.txt), the same count with variant `1` as the base).
   - **Variant `3`** differs from `1` in no region on any span ([`counts/v3-against-v1.txt`](counts/v3-against-v1.txt)).
   - **By eye** (clips of `ctry` 286-366, `location` 2000-2090, 3320-3350 and 6450-6550, `traintnl` 1130-1160, `intro` 3300-3400, `land` 605-630, `balloon` 520-560 and `bomb` 2960-2980): edges move smoothly in variant `1` where variant `0` steps them by four page pixels ([`ctry` 286 clip](images/ctry-286-stepping-unsnapped.mp4)); nothing new shows beyond the three classes above.
 - **Verdict**: control (a spike; nothing adopts).
@@ -71,7 +71,9 @@
 
 - **Question**: with the modern look unsnapped, does a 16:9 view of the same vertical field (Hor+) lose props, discs or spheres at its sides to the 16:10 bounds of `stunt-core`'s cull or the sphere's 256-pixel drop?
 - **Method**: the draft at `4fd9937`, variants `4` and `5` at 1280x720 into stores, `location` 2000-2090, `ctry` 286-366, `intro` 2800-3075 every 5th and `bomb` 12-420 every 4th; the same count, variant `4` as the base.
-  A 1280x720 variant `4` still of `location` 2050 beside a 960x720 variant `1` still of the same tick.
+  The props each world keeps are the `world:` line `stuntreel` prints to stderr while building the scene, one per store.
+  A 1280x720 variant `4` still of `location` 2050 beside a 960x720 variant `1` still of the same tick, compared over the 16:9 still's middle 960 columns by RGB.
+  Both are in [`counts/hor-plus.txt`](counts/hor-plus.txt).
 - **Result** ([`counts/v5-against-v4.txt`](counts/v5-against-v4.txt)): the wider bounds keep more props in the world (`location` 60,370 against 56,397, `intro` 27,627 against 26,386, `ctry` 343 against 316, `bomb` 1,196 against 1,158), but the index, layer and shape planes of `4` and `5` are byte-identical on all four spans ([`counts/plane-identity.txt`](counts/plane-identity.txt)): the props the 16:10 bounds drop cover no pixel at those ticks.
   The sphere's drop does not reach a 16:9 view: its half-width is 213 Mode 13h pixels, under 256 (a 21:9 view's would be 280).
   The 16:9 still shows the 4:3 view's content in its middle with more ground and houses at each side and a continuous sky ([still](images/location-2050-hor-plus.png)); its middle differs from the 4:3 still in 28,727 of 691,200 pixels, along outlines, which `edge_brush` stamps four page pixels wide on a 1280-wide view and three on a 960-wide one.
