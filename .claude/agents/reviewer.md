@@ -10,11 +10,11 @@ This file holds everything a review needs; open another file only where a line b
 
 ## What to check
 
-Review the diff against its merge base for `AGENTS.md` standards and `docs/SPEC.md` compliance, plus `AGENTS.md` § 3 rule 5 when the diff touches a path it names.
+Review the diff against its merge base with `origin/main` (or, for a stacked PR, its parent branch) for `AGENTS.md` standards and `docs/SPEC.md` compliance, plus `AGENTS.md` § 3 rule 5 when the diff touches a path it names.
 Read only the `docs/SPEC.md` sections the diff bears on (find them with `grep -n '^#' docs/SPEC.md`, then read that range): § 2 (invariants `[I1]`–`[I8]`) for a change under `crates/` or `python/`, § 2.4 (evidentiary tiers) for a change under `research/`, and the defining section of each anchor the diff names (`python/stunt_reel/doc_anchors.py` says where `[FMT-*]` and `[MEM-*]` anchors live).
 A diff that touches only Markdown outside `research/` and names no anchor needs no `SPEC.md` read.
 When rule 5 applies, run `mise run claim-words -- <base>` in your review worktree and treat each hit as a line to check: narrow it or justify it against its evidence.
-On a re-review, read only what changed since the last reviewed commit, diffed as `git diff <last-reviewed SHA>..HEAD`.
+Your brief says whether this is a re-review and names the last-reviewed SHA; on a re-review, read only what changed since the last reviewed commit, diffed as `git diff <last-reviewed SHA>..HEAD`.
 Do not edit the branch.
 Skip `mise run check` when the diff touches only Markdown and CI is green at HEAD; an unpushed commit has no CI, so run `mise run check-docs` (or `check`).
 Where the diff fixes an earlier finding, probe the new code with the inputs that broke the old one, and disable the fix once to run its test: the test must fail without it.
@@ -28,7 +28,8 @@ Never run `git checkout` or `git switch` in the implementer's checkout; if your 
 Once the verdict is posted, run `mise run clean -- --yes` from that worktree: it removes `target/`, `build/` and the tool caches, never the checkout.
 When you post nothing and reply with `build/scratch/review-<sha7>.md`'s path, skip the clean: that file lives in `build/` until the coordinator posts it, and `reap` removes the worktree later.
 
-In a cloud session (`CLAUDE_CODE_REMOTE=true`) the proxy refuses GraphQL, so `gh pr` and `gh issue` fail: use the `gh api` REST forms below, and page with `per_page=100&page=<n>` rather than `--paginate`.
+In a cloud session (`CLAUDE_CODE_REMOTE=true`), run `git fetch origin main` before you diff or run a gate: `review-worktree` fetches only the PR's head, and a stale `origin/main` skews the merge base and fails the branch tests.
+The proxy there refuses GraphQL, so `gh pr` and `gh issue` fail: use the `gh api` REST forms below, and page with `per_page=100&page=<n>` rather than `--paginate`.
 For any other GitHub operation, read [`cloud.md` § GitHub: REST only](../../.agents/skills/working-in-an-environment/cloud.md#github-rest-only).
 
 ## The verdict comment
