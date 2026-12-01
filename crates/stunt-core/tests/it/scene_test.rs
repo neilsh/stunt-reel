@@ -191,7 +191,7 @@ fn film_with_view_flags(eye: [f32; 3], view_flags: u8) -> Vec<u8> {
 }
 
 /// A drawn, shadowed view slot gets a draw of its shadow alone, under the eye on `y = 0`
-/// lifted the `[I5]` 1 mm (`sod-vm-frame.md` section 9.1); without `SIF_SHADOW` or a shape
+/// lifted the `[I5]` 1 mm (`actor-shadow.md`); without `SIF_SHADOW` or a shape
 /// it gets no draw, as before.
 #[test]
 fn a_shadowed_view_slot_draws_its_shadow_alone() {
