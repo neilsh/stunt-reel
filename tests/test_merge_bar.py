@@ -192,6 +192,14 @@ def test_a_body_without_a_linking_line_fails() -> None:
     assert _reasons(_pull(body="Closes #12")) == []
 
 
+def test_a_link_target_rewritten_into_inline_code_fails_and_is_listed() -> None:
+    body = "Fixes #863\n\nBefore [](` https://x.test/a.png?raw=true) `"
+    lines, reasons = merge_bar.evaluate(_pull(body=body), threads=[], findings=[])
+    assert len(reasons) == 1
+    assert reasons[0].startswith("the GitHub write path rewrote 1 link target(s) into inline code")
+    assert "       https://x.test/a.png?raw=true" in lines
+
+
 def test_an_open_thread_fails_and_is_listed() -> None:
     thread = "a.py:3 [Major] Rename. | id 7, 0 replies, last by bot"
     lines, reasons = merge_bar.evaluate(_pull(), threads=[thread], findings=[])

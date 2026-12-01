@@ -35,3 +35,15 @@ def attribution_failures(body: str) -> list[str]:
     if lines[-1] not in (ATTRIBUTION, CLOUD_ATTRIBUTION):
         return [f"the last line is {lines[-1]!r}, not an attribution line"]
     return []
+
+
+#: A link, reference or ``<img>`` target the cloud session's GitHub write path turned into inline
+#: code: it drops an image's ``!`` and wraps the URL in backticks, so ``![a](https://x)`` arrives as
+#: ``[a](` https://x) ` `` and renders as text around a code span, not as a picture or a link.
+#: The space after the backticks is the proxy's, so a target written as `` `https://x` `` is not one.
+REWRITTEN = re.compile(r"""(?:\]\(|\]:|=")\s*`+ (https?://[^\s`"]+)""")
+
+
+def rewritten_links(body: str) -> list[str]:
+    """The URL of each link target in *body* that arrived wrapped in inline code, in body order."""
+    return [m.group(1).rstrip("):") for m in REWRITTEN.finditer(body)]
