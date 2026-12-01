@@ -147,7 +147,7 @@ def test_tach_fails_a_planted_violation(
 BARE_LIBRARIES = frozenset({"python_pin", "labels", "gh_api"})
 
 
-def _top_level_names(tree: ast.Module) -> set[str]:
+def _imported_names(tree: ast.Module) -> set[str]:
     """Every module a file imports, anywhere in it: top level, function-local or TYPE_CHECKING."""
     names: set[str] = set()
     for node in ast.walk(tree):
@@ -164,7 +164,7 @@ def _script_import_violations(scripts: Path) -> list[str]:
     found: list[str] = []
     for path in sorted(scripts.glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for name in sorted(_top_level_names(tree) & stems - BARE_LIBRARIES - {path.stem}):
+        for name in sorted(_imported_names(tree) & stems - BARE_LIBRARIES - {path.stem}):
             found.append(f"{path.name} imports the script {name}")
     return found
 

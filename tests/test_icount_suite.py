@@ -53,7 +53,8 @@ def test_run_refuses_without_builds(capsys: pytest.CaptureFixture[str]) -> None:
 def test_run_counts_every_span_and_prints_a_line_each(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def fake(argv: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+    def fake(argv: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
+        assert "cwd" not in kw, "relative paths resolve against the caller's directory"
         assert argv[:2] == [sys.executable, str(icount_suite.ICOUNT)]
         opt = {argv[i]: argv[i + 1] for i in range(2, len(argv) - 1, 2)}
         rows = ["span,variant,repeat,ir_total,ir_outside_allocator"]

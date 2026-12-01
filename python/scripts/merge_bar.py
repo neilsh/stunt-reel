@@ -14,7 +14,7 @@ them in CI and ``mise run pr-lint`` before a push.
 
 Locally it reads the pull request through ``gh pr view`` (GraphQL); in a cloud session
 (``CLAUDE_CODE_REMOTE=true``), whose proxy refuses GraphQL, through REST. Threads and
-review-body findings come from ``pr_threads.py``.
+review-body findings come from ``stunt_reel.pr_threads``.
 
 Usage: ``mise run merge-bar -- <number> [--issue N]``; with ``--issue`` the body must link
 that issue, not just any. Exit status: ``0`` for ``PASS``, ``1`` for

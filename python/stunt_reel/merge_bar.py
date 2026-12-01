@@ -220,7 +220,7 @@ def evaluate(
 
     *threads* and *findings* are ``pr_threads``' lines for the open review threads and the
     review-body findings since the head commit. With *issue*, the body must link that issue.
-    *attribution* is ``pr_lint.attribution_failures``' lines, listed as a note, never a failure.
+    *attribution* is ``stunt_reel.pr_body.attribution_failures``' lines, listed as a note, never a failure.
     """
     head = pull.head[:7]
     lines: list[str] = []

@@ -113,8 +113,9 @@ def _span_argv(span: Span, args: argparse.Namespace, root: Path) -> list[str]:
     ]  # fmt: skip
 
 
-def _count(argv: list[str], root: Path) -> int:
-    return subprocess.run(argv, cwd=root, check=False).returncode  # noqa: S603 - the sibling icount script, fixed argv
+def _count(argv: list[str]) -> int:
+    # The caller's working directory, so relative --out, --baseline and --new resolve as given.
+    return subprocess.run(argv, check=False).returncode  # noqa: S603 - the sibling icount script, fixed argv
 
 
 def run(args: argparse.Namespace, root: Path) -> int:
@@ -124,7 +125,7 @@ def run(args: argparse.Namespace, root: Path) -> int:
         return 2
     jobs = [_span_argv(span, args, root) for span in SPANS]
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        codes = list(pool.map(lambda argv: _count(argv, root), jobs))
+        codes = list(pool.map(_count, jobs))
     for span, code in zip(SPANS, codes, strict=True):
         csv_path = args.out / f"{_span_name(span)}.csv"
         counts = _outside(csv_path) if csv_path.is_file() else {}
