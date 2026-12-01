@@ -1,5 +1,5 @@
 ---
-summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%, and dropping a red-ramp level adjustment PLAYONE makes only for flat colours 7% more; of the rest ramp phase leads (45%, mostly one index), then other colour groups at face edges and face shifts, and 74% of graded vertex levels agree, most outliers on small faces."
+summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither; drawing PLAYONE's edge walk over 8.8 vertex shades cut actor mismatches on ten frames by 41%, and dropping a red-ramp level adjustment PLAYONE makes only for `SHADE*` colours 7% fewer; of the rest ramp phase leads (45%, mostly one index), then other colour groups at face edges and face shifts, and 74% of graded vertex levels agree, most outliers on small, poorly fitted faces."
 sidebar_label: "Aircraft shading"
 ---
 
@@ -40,7 +40,7 @@ of 148 vertices on faces whose levels are one value, 145 agree within half a lev
 Before the walk 110 of 229 Gouraud vertices were within the dropped fraction, a count by decoded kind and a 0-to-1 window, so not like for like.
 The 16 graded faces with a vertex beyond 1.5 levels are small and poorly fitted: a median 32 interior pixels against 74.5 for the other graded faces, and the capture's plane fit misses them by a median 0.78 index RMS against 0.35.
 The largest deltas are on the worst fits (LOCATION 134 ordinal 24, -22.9 at capture RMS 3.51; LAND 12 ordinal 6, +10.4 at 1.95; BOMB 1277 ordinals 6 and 8, -7.8 and -7.9 on 14 and 17 pixels), where a corner extrapolated from few pixels cannot be told from a level difference.
-Well fitted and still off: BOMB ordinal 13 at 1585 and 1904, two corners by -2.3 to -3.8, the same face agreeing on every corner at 2850.
+Well fitted and still off: BOMB ordinal 13 at 1585 and 1904, two corners by -2.3 to -3.8, the same face agreeing on every corner at 2850, and BOMB 1277 ordinal 35, +4.0 on one corner (75 pixels, capture RMS 0.53).
 _Source: [per-vertex levels after the walk](../../work/2026-12/1497_post-walk-mismatches/journal.md#2026-12-01-per-vertex-levels-fitted-after-the-walk), [single-corner renders through the walk](../../work/2026-12/1497_post-walk-mismatches/journal.md#2026-12-01-single-corner-renders-through-the-walk-are-not-weights), [the remaining outliers](../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-remaining-outliers-sit-on-small-poorly-fitted-faces)._
 
 ## 2. The edge walk and the vertex fraction
@@ -71,4 +71,4 @@ The walk does not change the vertex levels themselves; section 1 gives what the 
 
 1. Whether the 29 of 261 graded vertex levels still beyond one step are level differences or fits extrapolated from small faces (section 1), and why BOMB ordinal 13 is two to four steps darker at two corners at 1585 and 1904 but not at 2850: a live trace of that actor's shade words at 1585 and 2850 against our decode would settle it (the normals are read straight from one `SHADES` list, so the light is the remaining input).
 2. The capture's other-group pixels at face edges (1,782 of 1,894 after the walk): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
-3. What the ramp-phase pixels are (2,477, 1,944 of them one index off, 1,191 inside a face), on faces whose median difference is 0: the walk's rounding, the polygons' screen corners, or level differences under one step; none is tested.
+3. What the ramp-phase pixels are (2,579, 2,043 of them one index off, 1,244 inside a face), on faces whose median difference is 0: the walk's rounding, the polygons' screen corners, or level differences under one step; none is tested.

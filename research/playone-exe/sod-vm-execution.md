@@ -64,7 +64,7 @@ The branch targets are relative, so a walk that mis-sizes one operand desynchron
 
 ### 8.5 Polygon Colour at `SHADE` Time
 
-`[Hypothesis]` for the `SHADE*` level law, static and read once; `[Supported Inference]` for the light, measured below.
+`[Established]` for the `SHADE*` level law, static, read in #1498 (below); `[Supported Inference]` for the light, measured below.
 Polygon colour is a running word at `[0x41E8]` that `OP_COLOR` and the four shade opcodes all write.
 `SHADE1` (`0x0144`), `SHADE2` (`0x014D`), `SHADE16` (`0x02B5`) and `SHADE216` (`0x02C7`) take `norm, base` (handlers at image `0xA526`, `0xA519`, `0xA550`, `0xA55D`, shared tail `0xA52F`): they load `s = word[0x7468 + norm]`, the per-normal shade that `SHADES` (`0x9481`) wrote as `-clamp(N.L >> 16)`, halve it (twice for the 16-level forms; the `2` forms negate it first), and store `base + max(0, (s >> 8) + adj)`, with `adj = -2` when `base == 0x10` (`0xA531..0xA53F`: `sub ah, 10h; neg ah; cmc; sbb ah, ah; shl ah, 1`, `[Established]`, static).
 The `GVPOLY` and `GVPOLY16` loops have no such term: between the shift and the clamp they add only `G` (`0x99EB`, `0x9ABB`), so a Gouraud vertex on the `0x10` ramp is two steps above a `SHADE*` colour from the same shade word (`[Established]`, static).
@@ -246,6 +246,6 @@ _Found 2026-11-06; see the [parity log](../../work/2026-10/parity-log/log.md)._
 * **The `SHADE` light vector and the `GVPOLY16` colour path** (section 8.5).
   Closed: the callers that hand `0x9100` its light are the three call sites of [`terrain-shade.md`](terrain-shade.md) section 4.2, and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers (section 8.5).
   Closed: the vertex fraction and the edge walk, drawn on per-frame shapes since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) ([`aircraft-shading.md`](../parity/aircraft-shading.md) section 2).
-  Open: the light for a film-variable-13 value other than `0x2D`.
   Closed: the base-`0x10` adjustment is the `SHADE*` tail's alone; `vm.rs` no longer applies it to `GVPOLY`/`GVPOLY16` vertices (section 8.5, [#1498](https://github.com/neilsh/stunt-reel/issues/1498)).
-  They decide the colour of the aircraft parts a full `SORTON` walk would reach ([`hero-aircraft-placement.md`](../parity/hero-aircraft-placement.md) section 1).
+  Open: the light for a film-variable-13 value other than `0x2D`.
+  It and the other shade rules decide the colour of the aircraft parts a full `SORTON` walk would reach ([`hero-aircraft-placement.md`](../parity/hero-aircraft-placement.md) section 1).
