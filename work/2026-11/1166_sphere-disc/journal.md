@@ -74,3 +74,18 @@
 - **Verdict**: none; the plan reports the cost and sets no bar.
   `[Bounded Observation]`: one machine, one span of one film, six rounds.
 - **Lives in**: here only; no research note quotes it.
+
+## 2026-12-01: the modern look's round, lit crowns
+
+- **Question**: can the modern look draw an `OP_SPHERE` as a smooth lit sphere from the parity disc's geometry, leaving the Mode 13h and diagnostic output byte-identical (the revised plan's step 2)?
+- **Change**: the `disc` varying widens to a `vec4`, its `w` the projected radius unfloored (`focal · R / w`, negative for a shadow's or a pre-shaded colour's disc), so no new inter-stage slot is taken (`TerrainVertexOutput` holds 14 of the downlevel limit's 15).
+  The modern fragments keep the pixels within that radius of the middle of the parity disc's box (`modern_disc`): the centre pixel's column middle and top edge, since `0xCF39`'s rows run `-r` to `r - 1`, or that pixel's inscribed disc at a radius of 0.
+  The disc stays on the pixel grid the rest of the modern frame snaps to (`playone_vertex`), so a crown keeps its place on its trunk.
+  A lit disc is shaded with the normal of a sphere seen along the view axis (`modern_light_normal`): the disc offset along the camera's right and up axes, the rest toward the eye.
+  Pre-shaded spheres and shadows keep their flat colour; `OP_BLOCK` keeps its parity square.
+- **Method**: GPU tests in `crates/stunt-render/tests/gpu/sphere.rs` (round disc at 4× for radii 0, 7 and 23, an actor's and a world prop's; top brighter than bottom under the default sky).
+  Stills of `location` ticks 1700 and 1717 and `bomb` ticks 2080 and 2300, `stuntreel --headless --software-only --look <look> --width 320 --height 200 --viewport-rows 185 -o`, built at `3e01fc7` and with this change, on the same lavapipe.
+- **Result**: the Mode 13h and diagnostic stills are byte-identical before and after for all four ticks; the modern stills differ.
+  [`modern-crowns-flat-vs-lit.png`](images/modern-crowns-flat-vs-lit.png) sets the modern look before (left) and after (right) at 960x600: `location` 1717, `bomb` 2080 and `bomb` 2300.
+- **Verdict**: adopted; the modern look has no parity bar.
+- **Lives in**: [`render-a-film.md`](../../../docs/howto/render-a-film.md) and the modern section of `mode13h.wgsl`.
