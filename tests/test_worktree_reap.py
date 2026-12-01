@@ -2716,6 +2716,84 @@ def test_prune_removes_a_checkout_that_holds_files_git_does_not_know(tmp_path: P
     assert not leftover.exists()
 
 
+def _fake_checkout(leftover: Path) -> None:
+    leftover.mkdir(parents=True)
+    (leftover / "Cargo.toml").write_text("[package]", encoding="utf-8")
+    (leftover / "AGENTS.md").write_text("guide", encoding="utf-8")
+
+
+def test_prune_keeps_a_worktree_registered_after_the_snapshot(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    snapshot = worktree_git._worktrees(repo)
+    live = repo / ".claude" / "worktrees" / "new-session"
+    _run_git(repo, "worktree", "add", "-q", str(live), "-b", "late")
+    (live / "Cargo.toml").write_text("[package]", encoding="utf-8")
+    (live / "AGENTS.md").write_text("guide", encoding="utf-8")
+    (live / "uncommitted.rs").write_text("work", encoding="utf-8")
+
+    removed, _freed = worktree_reap._prune_leftovers(snapshot, confirmed=True)
+
+    assert removed == 0
+    assert (live / "uncommitted.rs").is_file()
+
+
+def test_prune_keeps_a_clone_with_its_own_git_directory(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    clone = repo / ".claude" / "worktrees" / "clone"
+    _fake_checkout(clone)
+    (clone / ".git").mkdir()
+
+    removed, _freed = worktree_reap._prune_leftovers(worktree_git._worktrees(repo), confirmed=True)
+
+    assert removed == 0
+    assert (clone / "Cargo.toml").is_file()
+
+
+def test_prune_removes_a_checkout_whose_gitdir_is_gone(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    leftover = repo / ".claude" / "worktrees" / "dangling"
+    _fake_checkout(leftover)
+    (leftover / ".git").write_text(f"gitdir: {tmp_path / 'gone'}\n", encoding="utf-8")
+
+    removed, _freed = worktree_reap._prune_leftovers(worktree_git._worktrees(repo), confirmed=True)
+
+    assert removed == 1
+    assert not leftover.exists()
+
+
+def test_targets_yes_held_by_free_space_clears_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, t3 = _targets_repo(tmp_path)
+    _targets_reap_env(monkeypatch, repo)
+    monkeypatch.setattr(worktree_reap, "_free_bytes", lambda _path: 50 * worktree_reap.GIB)
+
+    assert worktree_reap._reap(True, targets=True) == 0
+
+    for name in ("merged", "open", "detached"):
+        assert (t3 / name / "target" / "debug" / "bin").is_file()
+
+
+def test_a_branch_cut_from_main_with_no_commits_keeps_its_target(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    t3 = tmp_path / "t3"
+    t3.mkdir()
+    _run_git(repo, "worktree", "add", "-q", str(t3 / "fresh"), "-b", "fresh")
+    (t3 / "fresh" / "target").mkdir()
+    (t3 / "fresh" / "target" / "bin").write_bytes(b"x" * 100)
+
+    found, skipped = worktree_reap._target_candidates(
+        repo,
+        worktree_git._worktrees(repo),
+        merged_prs=worktree_reap._MergedPrs(repo, _gh_stub()),  # type: ignore[arg-type]
+        orca=worktree_reap._OrcaWorkspaces(repo, _no_orca),
+        claimed=frozenset(),
+    )
+
+    assert found == []
+    assert any("fresh" in line for line in skipped)
+
+
 def test_prune_keeps_a_directory_with_files_that_is_not_a_checkout(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

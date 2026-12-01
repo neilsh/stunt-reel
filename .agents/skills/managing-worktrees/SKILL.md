@@ -42,9 +42,9 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
 | Need | Command or path |
 |---|---|
 | `--film corpus/...` argument | resolves against the data root |
+| Reap dry run, then real | `mise run reap`, `mise run reap -- --yes` |
 | Reap with room on the drive | add `--force` (it waits for under 20 GB free; `--min-free-gb N`) |
 | Reap refuses: "stale reap" | the primary checkout's reap script or a module it runs is not `origin/main`'s; update it (`--allow-stale-script` overrides, `--force` does not) |
-| Squash-merged, cherry-picked, leftovers | `gh` recognises merged PRs; `--cherry`; `--prune` |
+| Squash-merged, cherry-picked, leftovers, `target/` | `gh` PRs; `--cherry`; `--prune`; `--targets` |
 | Work at risk | `--stash-dirty`, `--discard-untracked` |
 | Clear build outputs of a kept checkout | `mise run clean -- --yes` |
-| T3 worktrees' `target/` | `mise run reap -- --yes --targets` |

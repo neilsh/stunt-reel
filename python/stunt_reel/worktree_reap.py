@@ -916,6 +916,29 @@ def _is_checkout(path: Path) -> bool:
     return (path / "Cargo.toml").is_file() and (path / "AGENTS.md").is_file()
 
 
+def _is_unregistered(path: Path) -> bool:
+    """Whether *path* has no ``.git`` or a ``.git`` file naming a gitdir that is gone.
+
+    This is git's own prunable test; a ``.git`` directory (a clone) is never unregistered.
+    """
+    marker = path / ".git"
+    if marker.is_dir():
+        return False
+    if not marker.exists():
+        return True
+    try:
+        text = marker.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    first = text.splitlines()[0] if text.strip() else ""
+    if not first.startswith("gitdir:"):
+        return False
+    gitdir = Path(first.removeprefix("gitdir:").strip())
+    if not gitdir.is_absolute():
+        gitdir = path / gitdir
+    return not gitdir.exists()
+
+
 def _prune_leftovers(entries: list[_Worktree], *, confirmed: bool) -> tuple[int, int]:
     """Remove pool directories git no longer registers; return count and bytes."""
     primary = entries[0].path
@@ -943,6 +966,9 @@ def _prune_leftovers(entries: list[_Worktree], *, confirmed: bool) -> tuple[int,
                 print(f"  ! {child.name}: links remain; left alone")
                 continue
             checkout = _is_checkout(child)
+            if checkout and not _is_unregistered(child):
+                print(f"  ! {child.name}: has a live .git; left alone")
+                continue
             if not checkout and any(child.iterdir()):
                 print(f"  ! {child.name}: holds files git does not know; left alone")
                 continue
