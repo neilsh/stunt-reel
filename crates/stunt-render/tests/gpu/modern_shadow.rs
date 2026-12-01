@@ -198,9 +198,7 @@ fn a_shadow_darkens_the_ground_by_half_and_keeps_the_parity_planes() {
         ) else {
             return;
         };
-        assert_eq!(parity.indices(), modern.indices());
-        assert_eq!(parity.layers(), modern.layers());
-        assert_eq!(parity.shapes(), modern.shapes());
+        common::assert_planes_match_off_edges(&parity, &modern);
         let inside = interior(&modern, 1, 3);
         assert_half(&modern, &plain, &inside, "one triangle");
     });

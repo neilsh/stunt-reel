@@ -275,6 +275,51 @@ pub(crate) fn still_timeline(camera: CameraTransform) -> FilmTimeline {
     )
 }
 
+/// Asserts that a viewer look's `page` has `parity`'s index, layer and shape planes, but for
+/// pixels within a Mode 13h pixel (and one page pixel more) of an edge of `parity`'s planes: the
+/// viewer looks draw their vertices where they project and the parity look moves them to
+/// `PLAYONE`'s pixels, so an edge may lie up to a Mode 13h pixel apart (#1488).
+#[expect(
+    clippy::indexing_slicing,
+    reason = "test helper: both pages are one size, checked first"
+)]
+pub(crate) fn assert_planes_match_off_edges(parity: &RenderedPage, page: &RenderedPage) {
+    assert_eq!(
+        (parity.width(), parity.height()),
+        (page.width(), page.height()),
+        "page sizes differ"
+    );
+    let width = parity.width() as usize;
+    let height = parity.height() as usize;
+    // A Mode 13h pixel's width or height in page pixels, whichever is greater, and one more.
+    let reach = width.div_ceil(320).max(height.div_ceil(200)) + 1;
+    let key = |p: &RenderedPage, at: usize| (p.indices()[at], p.layers()[at], p.shapes()[at]);
+    let mut moved = 0usize;
+    for at in 0..width * height {
+        let own = key(parity, at);
+        if key(page, at) == own {
+            continue;
+        }
+        moved += 1;
+        let (x, y) = (at % width, at / width);
+        let near_edge = (y.saturating_sub(reach)..=(y + reach).min(height - 1)).any(|ny| {
+            (x.saturating_sub(reach)..=(x + reach).min(width - 1))
+                .any(|nx| key(parity, ny * width + nx) != own)
+        });
+        assert!(
+            near_edge,
+            "({x}, {y}) shows {:?} where the parity look shows {own:?}, {reach} page pixels or \
+             more from any edge",
+            key(page, at)
+        );
+    }
+    assert!(
+        moved < width * height / 4,
+        "{moved} of {} pixels differ from the parity look's planes",
+        width * height
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

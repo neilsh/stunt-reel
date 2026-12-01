@@ -74,6 +74,11 @@ pub struct ModernUniform {
     /// The ground grain: 1 when it is on and 0 when it is off, where the shader skips it, then
     /// the amplitude scale ([`DETAIL_SCALE`](Self::DETAIL_SCALE)), then padding.
     pub detail: [f32; 4],
+    /// How the vertices are rasterised: 1 when they are drawn where they project, as the viewer
+    /// looks draw them ([`for_view`](Self::for_view)), and 0 when they are moved to the Mode 13h
+    /// pixels `PLAYONE` puts them on, as the parity look, which never writes this buffer, draws
+    /// them; then padding.
+    pub raster: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -141,6 +146,7 @@ impl ModernUniform {
             vignette: [0.0, Self::VIGNETTE_START, Self::VIGNETTE_END, 0.0],
             eye: [0.0; 4],
             detail: [0.0, Self::DETAIL_SCALE, 0.0, 0.0],
+            raster: [0.0; 4],
             view: [0.0; 4],
         }
     }
@@ -168,10 +174,12 @@ impl ModernUniform {
     }
 
     /// [`for_sun`](Self::for_sun) for the view `camera`, with `effects`: its sky's per-pixel ray
-    /// basis, from the same `SkyCamera` the parity sky bands are laid out from.
+    /// basis, from the same `SkyCamera` the parity sky bands are laid out from, and its vertices
+    /// drawn unsnapped (`raster`).
     #[must_use]
     pub fn for_view(variable_13: u16, camera: &CameraController, effects: ModernEffects) -> Self {
         let mut uniform = Self::for_sun(variable_13).with_effects(effects);
+        uniform.raster[0] = 1.0;
         let eye = camera.eye_position();
         uniform.eye = [eye.x, eye.y, eye.z, 0.0];
         if let Some(sky) = camera.sky_camera() {
@@ -1007,6 +1015,24 @@ mod tests {
                 "{local}: {actual} vs {expected}"
             );
         }
+    }
+
+    /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
+    /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows twelve
+    /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
+    #[test]
+    fn only_the_viewer_looks_draw_unsnapped() {
+        assert_eq!(ModernUniform::default().raster, [0.0; 4]);
+        let view = ModernUniform::for_view(
+            0x002D,
+            &CameraController::default(),
+            ModernEffects::default(),
+        );
+        assert_eq!(view.raster, [1.0, 0.0, 0.0, 0.0]);
+        assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
+        assert_eq!(offset_of!(ModernUniform, view), 12 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 13 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 240 bytes, with each member at the offset its WGSL

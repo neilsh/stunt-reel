@@ -1514,7 +1514,8 @@ fn the_stream_buffer_grows_and_the_world_can_leave_the_view() {
 
 /// A steep hill whose foot stands on the ground 5 km off and 6 m below the eye is drawn in front
 /// of the face 300 m behind it, as `CTRY`'s capture keeps the hill of #1197 (ADR 0059), in every
-/// look: the viewer looks keep terrain's true projection (#1247).
+/// look: the parity look by its per-fragment plane depth, the viewer looks by drawing the
+/// terrain where it projects, unsnapped, with the rasteriser's depth (#1247, #1488).
 #[test]
 fn a_far_hill_stays_in_front_of_the_face_behind_it() {
     use crate::draw_order::{film_looking_at, vertex};
