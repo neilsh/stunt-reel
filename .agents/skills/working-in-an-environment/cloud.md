@@ -29,6 +29,11 @@ The proxy answers GraphQL with 403, so `gh pr`, `gh issue`, `gh repo view` and `
 
 Arm and disarm worked on #1514 with checks pending, and Merge now merged #1516; the GitHub MCP arm tool once refused a `clean` PR, untested on this route, so merge such a PR now.
 
+The proxy also rewrites some links in a body or comment it writes: it drops an image's `!` and wraps the URL in backticks, so `![a](https://…)` arrives as `` [a](` https://…) ` `` and shows as text around a code span (#1510's pictures, and test comments on it on 2026-12-01).
+It judges each link, and no URL form is known to pass: of the cloud-written bodies checked on 2026-12-01, the 7 that linked pictures at a full commit hash (#1131 to #1159, #1510) were rewritten and the 4 at a 7-character hash (#1152, #1485, #1487, #1520) were not, yet a test comment on #1510 (since deleted) had a 7-character picture URL rewritten in `![…](…)` and passed in an `<img>` tag; plain links can be rewritten too (#1101, #1482).
+Read the body each write returns (`--jq .body`); `mise run merge-bar` fails a body holding a rewritten target and lists it.
+Turn each rewritten picture into a plain link and read it back again, and name its committed path in backticks if that is rewritten too; a picture that must show inline is attached from a local session with `gh pr edit --attach`.
+
 A stacked PR can be neither merged nor armed here: start a dependent change once its parent merges.
 A force-push may be refused, so merge `origin/main` into a pushed branch rather than rebasing it.
 The proxy refuses ref deletes: push no throwaway branch.
