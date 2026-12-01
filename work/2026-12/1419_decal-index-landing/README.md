@@ -164,12 +164,13 @@ So on this span step 2 as landed is a small fall against steps 1 and 3; its purp
 ## PR 2: the full corpus on Neil's machine
 
 The probe as committed ran on Neil's machine against its full data root, on `ad98288` and then on `30464c0` (PR 2's head before this section; its code is `7e0b2f8`'s), back to back with nothing else heavy running, each timing the best of 3 on one run.
-Raw output: [probe-pr2-full-base.txt](probe-pr2-full-base.txt) and [probe-pr2-full-head.txt](probe-pr2-full-head.txt).
+Its stdout, transcribed from that run's report: [probe-pr2-full-base.txt](probe-pr2-full-base.txt) and [probe-pr2-full-head.txt](probe-pr2-full-head.txt).
 
 - Identity on both: `checked=3432 mismatches=0 decals=89230 unique_shapes=3432`.
   The 1326 note counted 90347 decals on `b96b3e6`; which commit since moved the count is not checked here.
 - The 25427-polygon shape: identify 204.795 to 61.195 ms, ties 50.922 to 41.560 ms, full decode 268.206 to 109.988 ms.
+  The plan's target was the 1326 note's 230.1 ms identify for this shape on the prototype `ecb8c74a`, a run on another day; this run's 61.195 ms is about a quarter of it.
 - The 4017-polygon shape: identify 18.457 to 9.775 ms, ties 5.258 to 8.919 ms, full decode 24.739 to 20.138 ms.
-  Ties rose on this shape although PR 2 does not change `decal_ties`; one run each is too few to say whether that is noise.
+  `decal_ties` queries the `PlaneIndex` that PR 2 changed, so the rise may come from that change; one run each is too few to tell it from noise.
 - The six other timed shapes (241 to 455 polygons): identify fell from 0.363–0.679 ms to 0.068–0.188 ms.
-- On the 25427-polygon shape ties are now 41.560 of 109.988 ms of decode, so the tie loop (the plan's design step 4, not built here) is the next cost on that shape.
+- On the 25427-polygon shape ties are now 41.560 of 109.988 ms of decode, so the tie loop (the plan's design step 4, not built here) is the next cost on that shape; it and the 4017-polygon rise are #1493.
