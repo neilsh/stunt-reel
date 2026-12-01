@@ -1,0 +1,13 @@
+# stills.py of #1488 (320x200, 185 view rows, --look mode13h), main cda9034 against this branch
+ctry 300: identical
+intro 1340: identical
+land 200: identical
+balloon 540: identical
+traintnl 1145: identical
+bomb 300: identical
+location 2050: identical
+# scripts/stills2.py, same films and ticks, sha256 of each PNG, main cda9034 against this branch
+mode13h 1280x720: identical on all seven
+modern 960x720: identical on all seven
+diagnostic 960x720: identical on all seven
+modern 1280x720: different on all seven (the change)

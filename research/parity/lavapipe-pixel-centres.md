@@ -1,5 +1,5 @@
 ---
-summary: "#1099's vertex placement on pixel centres raised GPU-against-lavapipe pixel disagreement up to 13-fold and buys 0.0016 to 0.0167 SSIM per film; the outline cull on the polygon's own projections (#1241) removes LAND's streaks and hot ticks with no frame falling by more than 0.005, while a vertex bias that with x-major diagonals brings every film under its old pin, and with them loses the bottom rows of decals and terrain, stays out."
+summary: "#1099's pixel-centre vertex placement raised GPU-against-lavapipe disagreement up to 13-fold for 0.0016 to 0.0167 SSIM; #1241's outline cull removes LAND's streaks; a vertex bias stays out."
 sidebar_label: "Lavapipe and pixel centres"
 ---
 # Parity: Vertices on Pixel Centres and Class Agreement
@@ -31,7 +31,7 @@ Three probe switches together remove the disagreement the placement adds, each a
 
 * **Triangle edges through pixel centres.**
   `[Hypothesis]`: an edge between two placed vertices passes through pixel centres, and each rasterizer settles that tie its own way.
-  `PLAYONE`'s flat filler fills both ends of every span and row ([`sod-vm-lines-spans.md` section 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), which the outlines stand in for here, and its edge walkers take the outer pixel of each row's run (section 8.12), so a pixel centre on an edge is a tie only for our sampling rasterizers; how far a wide polygon's fill matches `PLAYONE`'s was not compared (section 8.11).
+  `PLAYONE`'s flat filler fills both ends of every span and row ([`sod-vm-lines-spans.md` section 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), which the outlines stand in for here, and its edge walkers take the outer pixel of each row's run (section 8.12), so a pixel centre on an edge is a tie only for our sampling rasterizers; on ten aircraft frames its span rule drawn from our corners, in place of our fill and outlines, fixes about as many silhouette pixels as it breaks agreeing pixels near the silhouette ([`aircraft-shading.md` § 1](aircraft-shading.md#1-what-the-differing-pixels-are)), and other shapes were not compared.
   Drawing each vertex at `(0.5 - 4/256, 0.5 - 4/256)` in its pixel, up and left of the centre, takes CTRY from 8.89 to 4.31 pixels a tick, INTRO 12.35 to 4.38, BALLOON 54.59 to 19.95 and LOCATION 7.58 to 3.35, but LAND only from 50.11 to 32.58; it moves either class's own render by 58 to 134 pixels a tick.
 * **Diagonal outlines.**
   `[Hypothesis]`: `widen_line` orients an outline quad by comparing `|dx|` and `|dy|` in floats, two placed endpoints on a 45-degree line make them nearly equal after rounding, and the classes round them differently.

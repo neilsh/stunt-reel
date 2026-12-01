@@ -139,4 +139,8 @@ The shade array (`work:0x7468`) changes with the tilt (negative entries at clock
 ## Open questions
 
 1. The light the `0x1CFB` path hands on when the stored-matrix flag `[si+0x0F] & 1` skips `071D`, since it then leaves `AX`, `BX`, `DX` as it found them.
+   Read statically (`[Established]`): that branch (`0x1D02..0x1D12`) copies `work:0x809C` into the draw matrix `0x808A` in place of `V · R`, and `0x12C2..0x12D2` builds `0x809C` with the builder `0824:04E5` with its yaw argument zeroed (`xor si, si`; `SI` is the yaw, as at `0x1D1A`) and the other two from the words pushed at `0x12A5..0x12A6`, so such an object is drawn without its own rotation; that those two are the view's roll and pitch is `[Supported Inference]` from the view build at `0x12A7` they also feed.
+   The walk that reaches it (`0x1BE6..0x1C0A`, through `0x1C00`) leaves `AX` 0 or what its walk of the slot's subtree left, and does not write `BX` or `DX`, so the light is what earlier code left in them, not a computed light.
+   `[Supported Inference]`: no hero aircraft takes this branch, since their drawn shapes turn with their slot angles; which slots set the flag is not known.
+   _Source: [the stored-matrix branch read](../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-stored-matrix-branch-does-not-light-the-hero-aircraft)._
    (Which way a sub-model's `ROT*` turns `L` is answered: `ROTZ` turns it by `Rz(a)ᵀ`, the inverse of the vertices' turn, and `ROTX` and `ROTY` leave it, [`sod-vm-execution.md`](sod-vm-execution.md) § 8.7.)

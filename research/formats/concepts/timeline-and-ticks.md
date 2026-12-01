@@ -1,5 +1,5 @@
 ---
-summary: "[I4] playback timing: 50 Hz PIT divisor 0x5D38, slice ticks as cumulative `tick_duration`, lerp and slerp sub-tick interpolation, shorter-arc roll, cut suppression on a `view_obj` switch only (`PLAYONE` interpolates a slot across any distance and whatever the view, `0x3E6C`; every corpus cut our player flags is on a zero-duration slice), and 0x9C audio cues."
+summary: "[I4] playback timing: the 50 Hz PIT divisor, slice ticks as cumulative `tick_duration`, sub-tick interpolation, shorter-arc roll, cut suppression on a `view_obj` switch, and 0x9C audio cues."
 sidebar_label: "Timeline, ticks & interpolation"
 ---
 # Stunt Island Technical Reference: Timeline Mechanics, Simulation Ticks & Kinematic Interpolation
@@ -194,7 +194,7 @@ With a camera change nearly every slice, a one-tick timing error shows a differe
 The earlier montage at ticks 1261 to 1485 alternates `view_obj` between a numbered slot and 0 every 3 to 8 ticks (`dur` 0 to 10) and ramps variable 10 about 50 per tick (11102 to 16437) with the other variables constant.
 Searching each capture against our renders over offsets 0 to -180 gives a best match that grows with the capture tick: -72 at 1297, -84 at 1352, -124 at 1407, -168 at 1440, -180 at 1462 (about 0.9 extra ticks of lag per clock tick), while all 22 captures are distinct (no frozen page).
 `[Hypothesis]`: the player's scene clock falls behind its film clock here (frame skipping under load, or a different montage rate), which no fixed page offset can match.
-The fixed one-tick page lag is a separate effect ([`capture.md`](../../playone-exe/capture.md)).
+The fixed one-tick page lag is a separate effect ([`page-timing.md` § 1](../../playone-exe/page-timing.md#1-the-one-tick-page-lag)).
 _Found 2026-10-22; see the [parity log](../../../work/2026-10/parity-log/log.md)._
 
 **Refuted 2026-11-05** (`[Bounded Observation]`): redone over -200..+10 on the current capture, the best-matching render tick follows the capture tick at slope 0.99 over the 18 determined frames, with a largest deviation of 7 ticks (frame 1495 is flat and determines no offset); the -72..-180 matches above were a search saturating at its limit.

@@ -54,7 +54,7 @@ Each register comprises three 6-bit digital intensity channels: Red, Green, and 
 
   | Name | Formula ($c \in [0, 63]$) | White ($c = 63$) | Used by |
   | :--- | :--- | :--- | :--- |
-  | **Capture scaling** (canonical for DAC reads) | $\lfloor (255c + 31) / 63 \rfloor$ | `255` | `parse_dac_palette` in the retired `transport.py` (formerly `_scale_6bit` in `framebuffer.py`; the same rule now lives in the generated Lua and `plan.py`), applied to every `VGA DACPAL` read of the reference capture ([`capture.md`](../../playone-exe/capture.md)) |
+  | **Capture scaling** (canonical for DAC reads) | $\lfloor (255c + 31) / 63 \rfloor$ | `255` | `parse_dac_palette` in the retired `transport.py` (formerly `_scale_6bit` in `framebuffer.py`; the same rule now lives in the generated Lua and `plan.py`), applied to every `VGA DACPAL` read of the reference capture ([`dosbox-x-legacy.md`](../../playone-exe/dosbox-x-legacy.md)) |
   | Bit replication | $(c \ll 2) \mid (c \gg 4)$ | `255` | none; an approximation of the capture scaling that differs by 1 at $c \in \{11..15, 48..52\}$ |
   | **Authored table** | $c \ll 2$ | `252` | `MODE_13H_PALETTE` in `crates/stunt-core/src/contracts/palette/mod.rs` (every stored channel is a multiple of 4; the test pins index 255 to `(252, 252, 252)`) and, through it, the `stunt-render` LUT |
 

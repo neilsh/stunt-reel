@@ -1,5 +1,5 @@
 ---
-summary: "How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane and box height, the flattened index-0 redraw under work:0x806C, the view slot's shadow, and the view cull that is its altitude cutoff."
+summary: "How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane and box height, the flattened index-0 redraw under work:0x806C, the view slot's shadow, and the view cull as its altitude cutoff."
 ---
 
 # `PLAYONE.EXE`: The Actor Ground Shadow

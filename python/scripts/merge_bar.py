@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Report whether a pull request meets the unattended merge bar, one line per condition.
 
-Checks what a script can read: the head commit and base, CI at the head, the dispatched
-review's ``clean`` comment at the head, a ``Fixes``/``Closes``/``Part of`` line in the body, the
-body's attribution line (a note, never a failure), open review threads, review-body findings,
+Checks what a script can read: the head commit and base, CI at the head, the dispatched review's
+``clean`` comment at the head, a ``Fixes``/``Closes``/``Part of`` line in the body, no link
+target the cloud write path rewrote into inline code, the body's attribution line (a note, never
+a failure), open review threads, review-body findings,
 draft state, and the human-gated paths the pull request changes (REST ``pulls/<n>/files``, on
 both the GraphQL and the cloud path). It never arms, merges, comments or edits. What it cannot
 read stays with the coordinator: that ``mise run check`` passed locally on the head, that a

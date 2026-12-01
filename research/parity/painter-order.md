@@ -1,5 +1,5 @@
 ---
-summary: "Drawing CTRY's base geometry in draw order with no depth test, as PLAYONE's painter does, scores below the depth buffer: SSIM 0.9184 to 0.9082 with nodes sorted back to front and 0.9068 in walk order, with worse index agreement on 103 and 91 of 114 frames; on this evidence, revisiting SPEC 2.1 is not worth an ADR."
+summary: "Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting."
 sidebar_label: "Painter order vs depth buffer"
 ---
 # Parity: Painting in Draw Order Instead of a Depth Buffer

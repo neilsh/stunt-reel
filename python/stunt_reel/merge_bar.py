@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from stunt_reel import pr_threads
-from stunt_reel.pr_body import issue_links
+from stunt_reel.pr_body import issue_links, rewritten_links
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -277,6 +277,16 @@ def evaluate(
     if issue is not None:
         link_detail += f" (wanted #{issue})"
     record(bool(links) if issue is None else issue in numbers, "body", link_detail, link_reason)
+
+    rewritten = rewritten_links(pull.body)
+    record(
+        not rewritten,
+        "links",
+        f"{len(rewritten)} link target(s) rewritten into inline code",
+        f"the GitHub write path rewrote {len(rewritten)} link target(s) into inline code; "
+        "make each a plain link or a committed path in backticks",
+    )
+    lines += [f"       {url}" for url in rewritten]
 
     record(
         not threads,

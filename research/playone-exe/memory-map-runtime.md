@@ -14,7 +14,7 @@ Section numbers run across the files.
 * **Protocol** (`[Bounded Observation]`, one film, `CTRY.FLM`): a one-time breakpoint `BPIO 03DA` isolates the polling loop address; execution breakpoint `BP <CS:IP>` is set immediately *after* the loop.
   The harness uses `BP 0D51:0C5E` plus `RUN`, which returns once per rendered frame, so one `MEMDUMPBIN A000:0000` per hit is a whole frame.
   `VRT` cannot substitute for it (stepping a Mode 13h guest exits the emulator with `0xC0000409`).
-  Run-by-run evidence: [`capture.md`](capture.md) and [`memory.md` § 3.1](memory.md#31-post-retrace-vertical-blank-trap).
+  Run-by-run evidence: [`dosbox-x-legacy.md`](dosbox-x-legacy.md) and [`memory.md` § 3.1](memory.md#31-post-retrace-vertical-blank-trap).
 * **Evidentiary Tier**: runtime behaviour `[Bounded Observation]`; static identification of the trap address `[Hypothesis]` (conflict below).
 
 > [!WARNING]
@@ -46,7 +46,7 @@ Section numbers run across the files.
 * **Segment / Scope**: Runtime `DS` offset `0x0C10` (the concrete `DS` value depends on the load base; in the captured session `DS = 0x1575`).
 * **Evidentiary Tier**: `[Hypothesis]`.
   The layout below is what `MockTransport._write_tick_state` writes and `TrajectoryStreamer.decode_camera_from_memory` reads (the retired `transport.py` and `streamer.py`, removed in #106); it was decoded only against that offline mock.
-  The capture loop never reads the camera rig from a live `PLAYONE.EXE` ([`capture.md` § 3](capture.md#3-working-protocol)), and no disassembly of a consumer exists.
+  The capture loop never reads the camera rig from a live `PLAYONE.EXE` ([`dosbox-x-legacy.md` § 4](dosbox-x-legacy.md#4-the-session-protocol)), and no disassembly of a consumer exists.
   The harness also addresses it as `0D51:0C10` although `0x0D51` is not the runtime `DS`.
   Treat offsets, field types (`f32` vs `16.16 i32`) and the `+0x1C` cut rule as unverified.
 * **Byte Layout Specification (32 bytes)**:
@@ -69,7 +69,7 @@ Section numbers run across the files.
   * *Layout A* (this file's former table, implemented by `TrajectoryStreamer.decode_actor_from_memory` and written by `MockTransport._write_tick_state`): unit quaternion (`4 × f32`) at `+0x18`, state mask at `+0x28`, joint count at `+0x2A`, joint pairs from `+0x2C`, next-link at `+0x3C`.
   * *Layout B* (the former table in `memory.md`, no code): `3×3` `i16` direction-cosine matrix (or quaternion) at `+0x18`, state mask at `+0x2A`, joint count at `+0x2C`, joint pairs from `+0x2E`, next-link at `+0x3C`.
   * Layout A is retained below because it is the one executable code and tests assumed, but its only source was the offline mock, since removed.
-    Nothing in `research/playone-exe/` records a read of the real table (`capture.md` § 3 states the capture loop deliberately never reads it), and the stored film rotation is BAM-valued (`SPEC.md` § 3.7), so a quaternion field is itself doubtful.
+    Nothing in `research/playone-exe/` records a read of the real table (`dosbox-x-legacy.md` § 4 states the capture loop deliberately never reads it), and the stored film rotation is BAM-valued (`SPEC.md` § 3.7), so a quaternion field is itself doubtful.
     Promote only after a live `MEMDUMPBIN` of a populated entry.
 * **Byte layout, Layout A (64 bytes per actor entry)**: defined only by [`actor_record.ksy`](../formats/memory/actor_record.ksy) (spike; see [`kaitai-memory-spike.md`](../formats/memory/kaitai-memory-spike.md)).
   Meaning of the fields: `+0x00` channel id; `+0x04` bound `.SOD` name (NUL-padded); position in signed 16.16 metres `[I1]`; rotation quaternion (normalised, `|‖q‖ - 1| < 1e-4`); state bitmask (visibility, damage, gear, smoke); joint count `N` and `(subobject_id, raw_bam_u16)` pairs; next-actor far pointer as `off:u16, seg:u16`, both zero ends the chain.

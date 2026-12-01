@@ -1,0 +1,81 @@
+# #1518 (part of #1498): the light and shade words PLAYONE gives BOMB's hero aircraft (shape
+# 0x7F0E, one SHADES list of 33 normals at 0x03D0), whose face ordinal 13 is darker in the
+# capture than our render at film ticks 1585 and 1904 but not 2850
+# (research/parity/aircraft-shading.md section 1).
+# Run: --build patch3 --film <dir holding BOMB.FLM and its pinned .ALL>; move the arm and stop
+# ticks for the 1904 (1864, 1950) and 2850 (2810, 2900) windows: arming seven probes took about
+# 30 film ticks, so a window armed less than that before its frame catches none. Offsets are
+# unpatched except where patched_at is given.
+[run]
+stop_tick = 1640
+
+# The slot's angle words in BX BP SI, and the slot at DS:BX.
+[[probe]]
+name = "actor-angles"
+kind = "break"
+at = 0x1D20
+arm = { tick = 1540 }
+hits = 12
+capture = ["mem:DS:BX:24"]
+
+# R . L before doubling in DX BP DI; ES is the work segment; the rotation 0x80D2 and world light.
+[[probe]]
+name = "actor-light"
+kind = "break"
+at = 0x1D49
+arm = { tick = 1540 }
+hits = 12
+capture = ["mem:ES:0x80D2:18", "mem:DS:0x49EC:6"]
+
+# The object segment in ES at the call of 0x9100.
+[[probe]]
+name = "actor-object"
+kind = "break"
+at = 0x1D8D
+arm = { tick = 1540 }
+hits = 12
+capture = ["mem:ES:0:16"]
+
+# The two exits of a SHADES list's loop (the last dot positive, 0x94BE; negative, 0x94D4), where
+# ES is the object segment, DS the work segment and DI one past the list's last shade word.
+# The lin: addresses are work:0x8072 (the light) and work:0x7468 (the 33 shade words) at the
+# work segment 0x1CE3 seen live on Patch #3 under DOSBox-X 2026.10.01 (load 0x824).
+[[probe]]
+name = "shades-end-pos"
+kind = "break"
+at = 0x94BE
+patched_at = 0x87B5
+arm = { tick = 1540 }
+hits = 6
+capture = ["lin:0x24EA2:6", "lin:0x24298:66"]
+
+[[probe]]
+name = "shades-end-neg"
+kind = "break"
+at = 0x94D4
+patched_at = 0x87CB
+arm = { tick = 1540 }
+hits = 6
+capture = ["lin:0x24EA2:6", "lin:0x24298:66"]
+
+# GVPOLY's Gouraud route (0x99A6): ES:SI on the polygon's count and register offsets.
+[[probe]]
+name = "gv-entry"
+kind = "break"
+at = 0x99A6
+patched_at = 0x8BB1
+arm = { tick = 1540 }
+hits = 100
+capture = ["mem:ES:SI:16"]
+
+# Before the filler (0x9A03): per vertex the screen y and the 8.8 level PLAYONE fills from
+# (work:0x4250, four bytes each, BP = 4 * count), G at work:0x812E, and the register table
+# work:0x4450 (12 bytes per register: screen x at +6, y at +8) the polygon's corners index.
+[[probe]]
+name = "gv-levels"
+kind = "break"
+at = 0x9A03
+patched_at = 0x8C0E
+arm = { tick = 1540 }
+hits = 100
+capture = ["lin:0x21080:48", "lin:0x24F5E:1", "lin:0x21280:496"]

@@ -50,7 +50,7 @@ use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, World};
 
-use crate::camera::{CameraController, CameraGpuResources, eye_relative_matrix};
+use crate::camera::{CameraController, CameraGpuResources, Projection, eye_relative_matrix};
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
@@ -59,9 +59,9 @@ use crate::palette::PaletteLut;
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines,
 };
-use crate::renderer::UploadTimes;
+use crate::renderer::{Look, UploadTimes};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
-use crate::world_stream::{StreamSource, WorldStream};
+use crate::world_stream::{EyeClip, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
@@ -492,12 +492,14 @@ struct LabelSource {
     /// The shape and origin, in world metres, of each placement the world mesh holds;
     /// view-facing props come from the frame instead.
     placements: Vec<(u16, [f32; 3])>,
+    /// Columns of the view the candidates are projected into (`crate::labels::view_columns`).
+    columns: u32,
     /// Rows of the view the candidates are projected into (`crate::labels::view_rows`).
     rows: u32,
 }
 
 impl LabelSource {
-    fn new(scene: &FilmScene, rows: u32) -> Self {
+    fn new(scene: &FilmScene, columns: u32, rows: u32) -> Self {
         let mut extents: HashMap<u16, ShapeExtent> = scene
             .shapes()
             .filter_map(|(id, ir)| Some((id, ir.extent()?)))
@@ -517,6 +519,7 @@ impl LabelSource {
         Self {
             extents,
             placements,
+            columns,
             rows,
         }
     }
@@ -540,7 +543,7 @@ impl LabelSource {
             extent.radius,
             eye,
             rotation_proj,
-            self.rows,
+            [self.columns, self.rows],
         )
     }
 }
@@ -650,9 +653,18 @@ impl SceneRenderer {
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
-    /// on, projected into a view `rows` Mode 13h rows tall; the parity look never calls it, so it collects nothing.
-    pub(crate) fn enable_labels(&mut self, scene: &FilmScene, rows: u32) {
-        self.labels = Some(LabelSource::new(scene, rows));
+    /// on, projected into a view `columns` Mode 13h pixels wide and `rows` tall; the parity look
+    /// never calls it, so it collects nothing.
+    pub(crate) fn enable_labels(&mut self, scene: &FilmScene, columns: u32, rows: u32) {
+        self.labels = Some(LabelSource::new(scene, columns, rows));
+    }
+
+    /// Projects later label candidates into a view `columns` Mode 13h pixels wide, for a window
+    /// whose width changed; a no-op before [`Self::enable_labels`].
+    pub(crate) fn set_label_columns(&mut self, columns: u32) {
+        if let Some(labels) = &mut self.labels {
+            labels.columns = columns;
+        }
     }
 
     /// The label candidates of the frame last prepared: its drawn view-facing props, actors and
@@ -679,6 +691,9 @@ impl SceneRenderer {
     /// gates are tested against the eye of the camera that renders: the override's when
     /// there is one, otherwise `frame.view.eye`.
     /// Actors whose shape was not uploaded are skipped.
+    ///
+    /// The view is widened `widen` times past the Mode 13h raster (Hor+,
+    /// [`CameraController::widen`]): 1 but for a viewer look's page wider than 4:3.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -686,10 +701,15 @@ impl SceneRenderer {
         camera_resources: &CameraGpuResources,
         frame: &SceneFrame,
         camera: Option<&CameraController>,
+        widen: f32,
     ) {
-        let mut authored = CameraController::default();
-        authored.set_authored_transform(frame.view);
-        let controller = camera.unwrap_or(&authored);
+        let mut controller = camera.cloned().unwrap_or_else(|| {
+            let mut authored = CameraController::default();
+            authored.set_authored_transform(frame.view);
+            authored
+        });
+        controller.widen = widen;
+        let controller = &controller;
         let camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
         camera_resources.upload(queue, &camera_uniform);
         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller);
@@ -917,13 +937,22 @@ impl SceneRenderer {
             }
         }
         self.place_sprites(placed, world_slices, &actor_draws);
-        self.stream_world(device, queue);
+        // The parity look cuts the ground at the eye plane before the shader snaps it
+        // (`EyeClip`); the viewer looks snap nothing, so they draw the ground as it is.
+        let ground_clip = (camera_resources.look() == Look::Mode13h
+            && controller.projection == Projection::Perspective)
+            .then(|| EyeClip {
+                eye: eye.to_array().map(f64::from),
+                w_row: rotation_proj.row(3).to_array().map(f64::from),
+                near: f64::from(controller.near_clip),
+            });
+        self.stream_world(device, queue, ground_clip);
         self.uniforms.upload(device, queue, &self.model_layout);
     }
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream.
+    /// the stream. The ground is cut at `ground_clip`'s plane when it is `Some` ([`EyeClip`]).
     ///
     /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
     /// frame draws no world, and the failure is reported once.
@@ -931,21 +960,28 @@ impl SceneRenderer {
         clippy::print_stderr,
         reason = "the renderer has no logger; a bug here must show in a store check"
     )]
-    fn stream_world(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    fn stream_world(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        ground_clip: Option<EyeClip>,
+    ) {
         let Some(streamed) = &mut self.world else {
             return;
         };
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
+        let mut clips = Vec::new();
         for draw in &mut self.prepared {
             if matches!(draw.target, Target::World { .. }) {
                 lists.extend([&mut draw.ground, &mut draw.base, &mut draw.decals]);
+                clips.extend([ground_clip, None, None]);
             }
         }
         for step in &mut self.steps {
             lists.extend([&mut step.props.base, &mut step.props.decals]);
         }
         let source = streamed.source.source();
-        if streamed.stream.restage(&source, &mut lists).is_ok() {
+        if streamed.stream.restage(&source, &mut lists, &clips).is_ok() {
             streamed.buffers.write(device, queue, &streamed.stream);
             return;
         }
@@ -1819,7 +1855,7 @@ mod tests {
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
-                .restage(&source.source(), &mut [&mut list])
+                .restage(&source.source(), &mut [&mut list], &[])
                 .expect("every slice is held");
             (model, stream, list)
         };
@@ -2024,7 +2060,7 @@ mod tests {
         list.extend(steps[0].iter().copied());
         let mut stream = WorldStream::default();
         stream
-            .restage(&cut_source, &mut [&mut list])
+            .restage(&cut_source, &mut [&mut list], &[])
             .expect("every piece is the source's");
 
         let at = |vertices: &[SodVertex], pairs: &[[u32; 2]]| -> Vec<([u32; 3], [u32; 3])> {

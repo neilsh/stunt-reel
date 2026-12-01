@@ -1,5 +1,5 @@
 ---
-summary: "`GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index (`idx = base + (s >> 9)`, `s >> 10` for `GVPOLY16`), shaded from `N . L` with the light of `light.md`, filled by a two-pass edge walk of each vertex's 8.8 shade; the ground takes no light."
+summary: "`GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index, shaded from `N . L` with the light of light.md, filled by a two-pass edge walk; the ground is unlit."
 sidebar_label: "Terrain shading (Gouraud)"
 ---
 # `PLAYONE.EXE`: Terrain Shading (Gouraud in Palette-Index Space)

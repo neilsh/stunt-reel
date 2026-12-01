@@ -67,6 +67,7 @@ End each subject note with two headings, since the link check finds a Ruled out 
 The notes are published as the research site ([`site/`](../site/published.toml), built by `mise run site`).
 A note needs a `# ` heading, or front matter with `title:`, or the site build fails.
 Give it a file name in `[A-Za-z0-9-]`: the build fails when a published page links to a note named otherwise.
+Move a note with `mise run move-docs`, which adds a redirect to [`site/redirects.toml`](../site/redirects.toml) for each published note whose page URL the move changes; a note moved by hand needs that entry added by hand.
 
 Give a note whose title is longer than 40 characters a shorter `sidebar_label:` in its front matter for the sidebar; the page keeps its full title.
 
@@ -75,6 +76,7 @@ Anchor tokens (`# [FMT-*]`, `# [MEM-*]`) stay in headings.
 
 ## Size
 
-Keep each note under about 32 KB so one read covers it; `mise run doc-health` lists the notes over it.
-When a note grows past that, distill it with the [`distilling-notes`](../.agents/skills/distilling-notes/SKILL.md) skill, and if it is still over, split it by subject (for example `sod.md` / `sod-opcodes.md`), not by date.
+Keep each note under about 32 KB so one read covers it; `mise run doc-health` lists the notes over it, and `mise run pr-lint` notes a branch that grows one past it.
+When a note grows past that, distill it with the [`distilling-notes`](../.agents/skills/distilling-notes/SKILL.md) skill to about three quarters of the budget, so it has room for the next finding, and if it is still over, split it by subject (for example `sod.md` / `sod-opcodes.md`), not by date.
+A finding that would push a note over goes to the note for its narrower subject, a new one if need be, rather than growing this one.
 Generated tables (`formats/sod-opcode-coverage.md`) are exempt.

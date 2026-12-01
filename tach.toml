@@ -89,6 +89,7 @@ layer = "parity"
 [[modules]]
 paths = [
     "stunt_reel.doc_anchors",
+    "stunt_reel.doc_budgets",
     "stunt_reel.frontmatter",
     "stunt_reel.markdown_links",
     "stunt_reel.research_notes",

@@ -1,4 +1,5 @@
-//! Camera Controller: projection on the Mode 13h raster, 4:3 presentation.
+//! Camera Controller: projection on the Mode 13h raster, 4:3 presentation, widened for a wide
+//! page in the viewer looks (Hor+, [`CameraController::widen`]).
 //!
 //! Complies with Architectural Invariants:
 //! - `[I1]` Metric right-handed coordinate basis (+X right, +Y up, -Z forward, +Z backward).
@@ -79,7 +80,8 @@ pub struct ModernUniform {
     /// How the vertices are rasterised: 1 when they are drawn where they project, as the viewer
     /// looks draw them ([`for_view`](Self::for_view)), and 0 when they are moved to the Mode 13h
     /// pixels `PLAYONE` puts them on, as the parity look, which never writes this buffer, draws
-    /// them; then padding.
+    /// them; then the view's width in raster columns, `320 * widen`
+    /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then padding.
     pub raster: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
@@ -205,6 +207,7 @@ impl ModernUniform {
         let mut uniform = Self::for_sun(variable_13).with_effects(effects);
         uniform.detail[2] = tick;
         uniform.raster[0] = 1.0;
+        uniform.raster[1] = raster_columns(camera.widen);
         let eye = camera.eye_position();
         uniform.eye = [eye.x, eye.y, eye.z, 0.0];
         if let Some(sky) = camera.sky_camera() {
@@ -260,19 +263,26 @@ pub struct CameraUniform {
     pub sun_disc: [i32; 4],
 }
 
-/// Half a Mode 13h pixel in NDC, `[x, y]`, for a view `MODE13H_WIDTH` pixels wide whose
-/// projection squeezes its vertical scale by `y_scale` into `MODE13H_HEIGHT / y_scale` rows
-/// (`CameraController::projection_y_scale`).
+/// Half a Mode 13h pixel in NDC, `[x, y]`, for a view `320 * widen` raster pixels wide
+/// ([`CameraController::widen`]) whose projection squeezes its vertical scale by `y_scale` into
+/// `MODE13H_HEIGHT / y_scale` rows (`CameraController::projection_y_scale`).
 #[must_use]
-fn line_half_ndc(y_scale: f32) -> [f32; 2] {
-    [1.0 / 320.0, y_scale / 200.0]
+fn line_half_ndc(y_scale: f32, widen: f32) -> [f32; 2] {
+    [1.0 / raster_columns(widen), y_scale / 200.0]
+}
+
+/// The width in raster pixels of a view `widen` times as wide as the Mode 13h raster: exactly 320
+/// at a `widen` of 1.
+#[must_use]
+pub(crate) fn raster_columns(widen: f32) -> f32 {
+    320.0 * widen
 }
 
 impl Default for CameraUniform {
     fn default() -> Self {
         Self {
             rotation_proj: Mat4::IDENTITY.to_cols_array(),
-            line_half_ndc: line_half_ndc(1.0),
+            line_half_ndc: line_half_ndc(1.0, 1.0),
             disc_depth_scale: 1.0,
             _pad1: 0.0,
             sky_normal: [0.0; 2],
@@ -396,7 +406,7 @@ pub enum Projection {
 }
 
 /// Unified presentation camera controller.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CameraController {
     /// Active camera mode.
     pub mode: CameraMode,
@@ -412,6 +422,11 @@ pub struct CameraController {
     /// Factor applied to the projection's vertical focal scale; above 1.0 squeezes the same
     /// view into a shorter viewport (see `Offscreen::viewport_rows`).
     pub projection_y_scale: f32,
+    /// How many times wider than the Mode 13h raster's 320 columns the view is, at the same
+    /// vertical field (Hor+): it widens the projection's aspect, [`CameraUniform::line_half_ndc`]'s
+    /// raster and the sky's. 1 (the default) everywhere but a viewer look's page wider than 4:3,
+    /// where the renderer sets it from the page (`Offscreen::widening`).
+    pub widen: f32,
     /// Near clip plane in meters.
     pub near_clip: f32,
     /// Far clip plane in meters, for [`Projection::Orthographic`] only; the perspective
@@ -428,6 +443,7 @@ impl Default for CameraController {
             projection: Projection::Perspective,
             aspect_ratio: MODE13H_PROJECTION_ASPECT,
             projection_y_scale: 1.0,
+            widen: 1.0,
             near_clip: DEFAULT_NEAR_CLIP,
             far_clip: DEFAULT_FAR_CLIP,
         }
@@ -501,7 +517,8 @@ impl CameraController {
         }
     }
 
-    /// Computes the 4x4 projection matrix of [`Self::projection`] at [`Self::aspect_ratio`],
+    /// Computes the 4x4 projection matrix of [`Self::projection`] at [`Self::aspect_ratio`]
+    /// times [`Self::widen`],
     /// with reversed depth: the near plane maps to depth 1 and the far one to 0
     /// (`docs/adr/0054-depth-is-reversed-and-infinite.md`). The perspective projection
     /// has no far plane: its clip z is `near_clip`, so depth is `near_clip / w`.
@@ -515,12 +532,12 @@ impl CameraController {
                 };
                 rh::proj::directx::perspective_infinite_reverse(
                     fov_deg.to_radians(),
-                    self.aspect_ratio,
+                    self.aspect_ratio * self.widen,
                     self.near_clip,
                 )
             }
             Projection::Orthographic { half_height } => {
-                let half_width = half_height * self.aspect_ratio;
+                let half_width = half_height * self.aspect_ratio * self.widen;
                 rh::proj::directx::orthographic(
                     -half_width,
                     half_width,
@@ -579,25 +596,27 @@ impl CameraController {
         }
     }
 
-    /// The view as `PLAYONE`'s sky code sees it, on the Mode 13h raster: 320 pixels wide and
-    /// `200 / projection_y_scale` rows. An orthographic view has none.
+    /// The view as `PLAYONE`'s sky code sees it, on the Mode 13h raster widened by
+    /// [`Self::widen`]: `320 * widen` pixels wide and `200 / projection_y_scale` rows. An
+    /// orthographic view has none.
     fn sky_camera(&self) -> Option<SkyCamera> {
         if !matches!(self.projection, Projection::Perspective) {
             return None;
         }
         let view = self.compute_view_rotation().as_dmat4();
         let rows = 200.0 / f64::from(self.projection_y_scale);
+        let columns = f64::from(raster_columns(self.widen));
         let proj = self.compute_proj_matrix();
         Some(SkyCamera {
             right: view.row(0).truncate(),
             up: view.row(1).truncate(),
             forward: -view.row(2).truncate(),
             focal: [
-                f64::from(proj.x_axis.x) * 160.0,
+                f64::from(proj.x_axis.x) * columns / 2.0,
                 f64::from(proj.y_axis.y) * rows / 2.0,
             ],
-            centre: [160.0, rows / 2.0],
-            size: [320.0, rows],
+            centre: [columns / 2.0, rows / 2.0],
+            size: [columns, rows],
             zoom: f64::from(self.disc_depth_scale()),
         })
     }
@@ -640,7 +659,7 @@ impl CameraController {
 
         CameraUniform {
             rotation_proj: rotation_proj.to_cols_array(),
-            line_half_ndc: line_half_ndc(self.projection_y_scale),
+            line_half_ndc: line_half_ndc(self.projection_y_scale, self.widen),
             disc_depth_scale: self.disc_depth_scale(),
             _pad1: 0.0,
             sky_normal: sky.normal,
@@ -688,6 +707,12 @@ impl CameraGpuResources {
                 count: None,
             }),
         })
+    }
+
+    /// The look the renderer draws in.
+    #[must_use]
+    pub(crate) fn look(&self) -> Look {
+        self.look
     }
 
     /// Instantiates buffer and bind group on the device.
@@ -787,12 +812,13 @@ impl CameraGpuResources {
 }
 
 /// How many brush stamps an outline line-list draw takes on a view `view_width` page pixels
-/// wide, as `edge_brush` in `mode13h.wgsl` reads them: 1 under 480 wide, else `2s` for `s`,
-/// `view_width / 320` rounded half up.
+/// and `columns` raster pixels wide ([`raster_columns`]), as `edge_brush` in `mode13h.wgsl`
+/// reads them: 1 under 1.5 page pixels to a column, else `2s` for `s`, `view_width / columns`
+/// rounded half up.
 #[must_use]
-pub(crate) fn edge_brush_instances(view_width: f32) -> u32 {
+pub(crate) fn edge_brush_instances(view_width: f32, columns: f32) -> u32 {
     // `floor(x + 0.5)`, not `round`: WGSL rounds a half to even, so the two would part at 800.
-    let s = (view_width / 320.0 + 0.5).floor();
+    let s = (view_width / columns + 0.5).floor();
     if s <= 1.0 {
         1
     } else {
@@ -809,6 +835,61 @@ pub(crate) fn edge_brush_instances(view_width: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_widened_view_keeps_its_vertical_field_and_raster_pixel_and_widens_the_rest() {
+        let widen = (16.0f32 / 9.0) / (4.0 / 3.0);
+        let base = CameraController::default();
+        let wide = CameraController {
+            widen,
+            ..base.clone()
+        };
+        let (p, q) = (base.compute_proj_matrix(), wide.compute_proj_matrix());
+        assert_eq!(p.y_axis.y, q.y_axis.y, "the vertical field is kept");
+        assert!((p.x_axis.x / q.x_axis.x - widen).abs() < 1e-5);
+        let (u, v) = (base.build_uniform(), wide.build_uniform());
+        assert_eq!(u.line_half_ndc, [1.0 / 320.0, 1.0 / 200.0]);
+        assert!((v.line_half_ndc[0] * 320.0 * widen - 1.0).abs() < 1e-6);
+        assert_eq!(u.line_half_ndc[1], v.line_half_ndc[1]);
+        // The same raster pixel: one column's NDC width over the projection's x scale.
+        let column = |c: &CameraController, h: [f32; 2]| h[0] / c.compute_proj_matrix().x_axis.x;
+        assert!((column(&base, u.line_half_ndc) - column(&wide, v.line_half_ndc)).abs() < 1e-7);
+        let (sky, wide_sky) = (
+            base.sky_camera().expect("perspective"),
+            wide.sky_camera().expect("perspective"),
+        );
+        assert_eq!(sky.size, [320.0, 200.0]);
+        assert!((wide_sky.size[0] - 320.0 * f64::from(widen)).abs() < 1e-3);
+        assert!((wide_sky.centre[0] - wide_sky.size[0] / 2.0).abs() < 1e-9);
+        assert!(
+            (wide_sky.focal[0] - sky.focal[0]).abs() < 1e-3,
+            "the focal length is kept"
+        );
+        let modern = ModernUniform::for_view(0x002D, &wide, ModernEffects::default(), 0.0);
+        assert!((modern.raster[1] - 320.0 * widen).abs() < 1e-4);
+        assert_eq!(
+            ModernUniform::for_view(0x002D, &base, ModernEffects::default(), 0.0).raster[1],
+            320.0
+        );
+    }
+
+    #[test]
+    fn a_widened_squeezed_view_composes_both_scales() {
+        let widen = 1.5;
+        let squeezed = CameraController {
+            projection_y_scale: 200.0 / 185.0,
+            widen,
+            ..CameraController::default()
+        };
+        let base = CameraController::default();
+        let (p, q) = (base.compute_proj_matrix(), squeezed.compute_proj_matrix());
+        assert!((q.y_axis.y / p.y_axis.y - 200.0 / 185.0).abs() < 1e-6);
+        assert!((p.x_axis.x / q.x_axis.x - widen).abs() < 1e-6);
+        let h = squeezed.build_uniform().line_half_ndc;
+        assert!((h[0] - 1.0 / 480.0).abs() < 1e-9 && (h[1] - 1.0 / 185.0).abs() < 1e-7);
+        let sky = squeezed.sky_camera().expect("perspective");
+        assert!((sky.size[0] - 480.0).abs() < 1e-9 && (sky.size[1] - 185.0).abs() < 1e-4);
+    }
 
     #[test]
     fn for_view_writes_the_tick_and_the_glint_sun_into_detail() {
@@ -833,8 +914,12 @@ mod tests {
             (800.0, 6),
             (1280.0, 8),
         ] {
-            assert_eq!(edge_brush_instances(width), stamps, "{width} wide");
+            assert_eq!(edge_brush_instances(width, 320.0), stamps, "{width} wide");
         }
+        // A 16:9 view 720 rows tall has a 4:3 one's 3 page pixels to a column.
+        let widen = (16.0 / 9.0) / (4.0 / 3.0);
+        assert_eq!(edge_brush_instances(1280.0, raster_columns(widen)), 6);
+        assert_eq!(edge_brush_instances(960.0, 320.0), 6);
     }
 
     #[test]
@@ -1069,7 +1154,7 @@ mod tests {
             ModernEffects::default(),
             0.0,
         );
-        assert_eq!(view.raster, [1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
         assert_eq!(offset_of!(ModernUniform, view), 12 * 16);
         assert_eq!(size_of::<ModernUniform>(), 13 * 16);

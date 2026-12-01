@@ -2,54 +2,55 @@
 
 Part of the [`working-in-an-environment`](SKILL.md) skill.
 
-A Claude Code cloud session: a Linux container with its own disk (30 GB, per the owner, 2026-11-16; `df /` read 29 GB used and 11 GB available at 12:13 UTC on 2026-11-18), set up and given the game archives by the SessionStart hook ([`cloud-sessions.md`](../../../docs/cloud-sessions.md)).
-The evidence for each limit below is in [`cloud-sessions.md` § What a cloud session cannot do](../../../docs/cloud-sessions.md#what-a-cloud-session-cannot-do).
+A Claude Code cloud session or project thread: a Linux container, 4 CPUs, set up by `.claude/cloud-setup.sh`.
+[`cloud-sessions.md`](../../../docs/cloud-sessions.md) holds the setup and the evidence for each limit below.
+
+## Start-up
+
+- A project thread, or a session with several repositories, loads no repo settings, so the SessionStart hook neither fetches the game archives nor prints `ready`: before work that needs the corpus, a capture or a game build, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` from the checkout.
+- Run `git fetch origin main` before `mise run check`: a stale `origin/main` failed `test_pr_lint_branch.py` and `test_work_journal_main.py` in a project thread on 2026-11-27.
 
 ## GitHub: REST only
 
-The proxy answers GraphQL with 403, so `gh issue`, `gh pr`, `gh repo view` and `gh api graphql` fail.
-Reach GitHub through `gh api` REST routes:
+The proxy answers GraphQL with 403, so `gh pr`, `gh issue`, `gh repo view` and `gh api graphql` fail; use `gh api` REST routes:
 
-- **Issues, labels, comments, search:** the `(cloud: …)` form beside each operation in [`issue-tracker.md`](../../../docs/agents/issue-tracker.md).
-- **Review threads:** `mise run pr-threads`, which uses the proxy's `ccr/review_threads` routes.
-- **Merge bar:** `mise run merge-bar -- <n>`, which reads the PR, its check runs and its comments through REST here.
+- **Issues, labels, comments, search:** the `(cloud: …)` form beside each operation in [`issue-tracker.md`](../../../docs/agents/issue-tracker.md); a PR shares its issue number.
+- **Review threads:** `mise run pr-threads`. **Merge bar:** `mise run merge-bar -- <n>`.
 - **Pages:** ask for `per_page=100&page=<n>` until a page comes back short; `gh api --paginate` fails on its second page.
-- **Pull requests:**
 
-| Operation | Command |
+| Operation | `gh api` command, `repos/{owner}/{repo}/` prefix omitted |
 |---|---|
-| Open | `gh api -X POST repos/{owner}/{repo}/pulls -f title='<subject>' -f head=<branch> -f base=main -F body=@build/scratch/<name>.md` |
-| Edit the body | `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@build/scratch/<name>.md` |
-| Head SHA | `gh api repos/{owner}/{repo}/pulls/<n> --jq '.head.sha[0:7]'` |
-| State (Shutdown's merged or closed) | `gh api repos/{owner}/{repo}/pulls/<n> --jq '[.state, .merged] \| @tsv'` |
-| Comment | `gh api -X POST repos/{owner}/{repo}/issues/<n>/comments -F body=@build/scratch/<name>.md` |
-| Labels | the issue label routes in `issue-tracker.md`; a PR shares its issue number |
-| Arm auto-merge | the GitHub MCP tool `enable_pr_auto_merge` (`mergeMethod: SQUASH`) while checks are pending |
-| Merge directly | `merge_pull_request` (squash, `expectedHeadSha` = the reviewed head) when the merge state is `clean`, which `enable_pr_auto_merge` refuses |
-| Disarm | the MCP tool `disable_pr_auto_merge`, untested: record it the first time it works |
+| Open a PR | `-X POST pulls -f title='<subject>' -f head=<branch> -f base=main -F body=@build/scratch/<name>.md` |
+| Edit its body | `-X PATCH pulls/<n> -F body=@build/scratch/<name>.md` |
+| Comment | `-X POST issues/<n>/comments -F body=@build/scratch/<name>.md` |
+| Arm auto-merge | `-X PUT pulls/<n>/ccr/auto_merge -f merge_method=squash` |
+| Disarm | `-X DELETE pulls/<n>/ccr/auto_merge` |
+| Merge now | `-X PUT pulls/<n>/merge -f merge_method=squash -f sha=<reviewed head>` |
 
-`enable_pr_auto_merge` also refuses a PR that is `unstable` because of a stale cancelled `PR title` check run, or while `build` is still running: re-run that check, or wait for the running one, then retry; `merge_pull_request` merged such PRs once their checks finished.
+Arm and disarm worked on #1514 with checks pending, and Merge now merged #1516; the GitHub MCP arm tool once refused a `clean` PR, untested on this route, so merge such a PR now.
 
-A stacked PR can be neither merged nor armed here: keep a dependent change unstacked, started once its parent merges.
+The proxy also rewrites some links in a body or comment it writes: it drops an image's `!` and wraps the URL in backticks, so `![a](https://…)` arrives as `` [a](` https://…) ` `` and shows as text around a code span (#1510's pictures, and test comments on it on 2026-12-01).
+It judges each link, and no URL form is known to pass: of the cloud-written bodies checked on 2026-12-01, the 7 that linked pictures at a full commit hash (#1131 to #1159, #1510) were rewritten and the 4 at a 7-character hash (#1152, #1485, #1487, #1520) were not, yet a test comment on #1510 (since deleted) had a 7-character picture URL rewritten in `![…](…)` and passed in an `<img>` tag; plain links can be rewritten too (#1101, #1482).
+Read the body each write returns (`--jq .body`); `mise run merge-bar` fails a body holding a rewritten target and lists it.
+Turn each rewritten picture into a plain link and read it back again, and name its committed path in backticks if that is rewritten too; a picture that must show inline is attached from a local session with `gh pr edit --attach`.
 
-The auto mode's permission classifier may refuse a force-push, so merge `origin/main` into a pushed PR branch instead of rebasing it ([`pr-and-filing.md`](../running-unattended/pr-and-filing.md) step 1).
-The proxy refuses ref deletes, so a session cannot delete a remote branch: create no throwaway branch on the remote, and leave a stray one to the owner.
+A stacked PR can be neither merged nor armed here: start a dependent change once its parent merges.
+A force-push may be refused, so merge `origin/main` into a pushed branch rather than rebasing it.
+The proxy refuses ref deletes: push no throwaway branch.
 
 ## Rendering
 
-Renders run on the canonical lavapipe, the one `expected/lavapipe.toml` is pinned on: render, score, judge, adopt and repin on it, pixel-level work such as a `background` band in `references.toml` included, and arm the PR like any other ([ADR 0055](../../../docs/adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md)).
-No PR waits for the GPU: where lavapipe and the GPU draw differently is measured apart, by the class agreement batch on local-windows ([`run-the-agreement-batch.md`](../../../docs/howto/run-the-agreement-batch.md)).
-When a sweep's stderr ends a film's line with `check it on the GPU`, more than half of that film's SSIM gain sits on the batch's pinned hot ticks, where it may be fitting a lavapipe quirk: say so in the PR body; the verdict stands, and the next batch shows whether the GPU moved.
+Renders run on the canonical lavapipe, the one `expected/lavapipe.toml` is pinned on: render, score, judge, adopt and repin on it, and arm the PR like any other ([ADR 0055](../../../docs/adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md)).
+No PR waits for the GPU: the class agreement batch on local-windows measures where lavapipe and the GPU differ ([`run-the-agreement-batch.md`](../../../docs/howto/run-the-agreement-batch.md)).
+When a sweep's stderr ends a film's line with `check it on the GPU`, more than half of its SSIM gain sits on the batch's hot ticks, where it may fit a lavapipe quirk: say so in the PR body; the verdict stands.
 
 `gh` has no `--attach` here, so a PR's comparison pictures are committed: [`pr-evidence.md`](../improving-render-parity/pr-evidence.md) step 6 says where.
 
 ## Handing work to local-windows
 
-The session runs dosbox-automation, so `capture-ref` and `make-all` run here as working output ([`cloud-sessions.md` § Running the emulator](../../../docs/cloud-sessions.md#running-the-emulator)), when the environment's data root lies outside `/root`.
-It lacks DOSBox-X (`debug-x`), a window for `play`, GPU timing, Orca, dsh and Antigravity, the owner's `wrangler login`, and the data-root files no cloud archive holds: the full game's music, `corpus/siarchive` beyond FreeFlight, and captures added since the `captures` archive was last packed ([`manifests/cloud-assets.toml`](../../../manifests/cloud-assets.toml)).
+`capture-ref` and `make-all` run here (dosbox-automation), when the data root lies outside `/root`.
+The session lacks DOSBox-X (`debug-x`), a window for `play`, GPU timing, Orca, dsh, Antigravity, the owner's `wrangler login`, and data-root files no cloud archive holds ([`manifests/cloud-assets.toml`](../../../manifests/cloud-assets.toml)).
 Work that needs one goes to [`local-windows`](local-windows.md):
 
-- **An issue** gains `env:local-only` and swaps its state label (`status:in-progress` once claimed) for `status:ready-for-agent` when its body says exactly what to run there, `status:needs-plan` when it needs local planning, otherwise `status:needs-triage`; the body names the resource.
+- **An issue** gains `env:local-only` and swaps its state label for `status:ready-for-agent` when its body says exactly what to run there, `status:needs-plan` when it needs local planning, otherwise `status:needs-triage`; the body names the resource.
 - **A PR** gains `env:local-only`, and its body names the check left to run.
-
-`status:ready-for-human` is for a decision only a person makes.

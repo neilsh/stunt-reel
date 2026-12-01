@@ -10,10 +10,12 @@ from pathlib import Path
 
 from stunt_reel.frontmatter import FrontmatterError, read_frontmatter
 
-__all__ = ["MAP_NAME", "note_paths", "note_summary"]
+__all__ = ["MAP_NAME", "SUMMARY_LIMIT", "note_paths", "note_summary"]
 
 #: The generated map at the top of the research root, which is not a note.
 MAP_NAME = "MAP.md"
+#: The most characters a note's ``summary:`` may hold, as ``research/README.md`` sets.
+SUMMARY_LIMIT = 200
 
 
 def note_paths(research_root: Path) -> list[Path]:
