@@ -25,7 +25,7 @@ At BOMB 958, 193 of the 524 are on the left wing's top face, where the capture's
 _Source: [mismatches by face](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-mismatches-by-face-against-the-faces-own-offset)._
 
 **No dither.**
-Inside a face, the capture has at most 3.3% of pixels whose two opposite neighbours agree with each other and not with it (a two-entry dither would give about half), and its faces fit a screen-space plane with a median RMS of 0.34 index on Gouraud triangles and 0.38 on larger Gouraud polygons, against our 0.29.
+Inside a face, the capture has at most 3.9% of pixels whose two opposite neighbours agree with each other and not with it (a two-entry alternating dither would give about half; this test sees alternation, not a coarser pattern), and its faces fit a screen-space plane with a median RMS of 0.34 index on Gouraud triangles and 0.38 on larger Gouraud polygons, against our 0.29.
 So a "dithered" note on these frames is the Gouraud ramp `0x75DB` writes, not a pattern.
 _Source: [no dither pattern](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-no-dither-pattern-in-the-captured-aircraft)._
 
@@ -51,14 +51,14 @@ Two differences between our Gouraud fill and `0x75DB` were measured; neither own
 
 ## Ruled out
 
-* **A dither pattern** in the captured aircraft: at most 3.3% isolated pixels inside a face, planar ramps ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-no-dither-pattern-in-the-captured-aircraft)).
+* **An alternating dither** in the captured aircraft: at most 3.9% isolated pixels inside a face, median plane-fit RMS 0.34 to 0.38 index ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-no-dither-pattern-in-the-captured-aircraft)).
 * **The dropped vertex fraction as the main cause**: flooring the 8.8 value removes 2.9% of the mismatches ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-the-mismatches-and-the-vertex-fraction-floored)).
-* **One wrong light per frame** on BOMB's actor (`0x7F0E`, lit by `(98, 32766, -21)` at 958, 1277 and 1904): the best-fitting light change lowers the vertex levels' RMS difference only from 3.22 to 2.75 at 1277 and 1.20 to 1.01 at 1904 ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-one-light-error-per-frame-does-not-fit-the-vertex-levels)).
+* **One wrong light per frame as the sole cause** on BOMB's actor (`0x7F0E`, lit by `(98, 32766, -21)` at 958, 1277 and 1904): the best-fitting light change lowers the vertex levels' RMS difference only from 3.22 to 2.75 at 1277 and 1.20 to 1.01 at 1904 ([journal](../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-one-light-error-per-frame-does-not-fit-the-vertex-levels)).
   A light error mixed with another cause is not excluded.
 
 ## Open questions
 
-1. Why Gouraud vertex levels differ by one to three steps in both directions on one face, while flat faces agree: candidates are the `SHADES` normals each vertex reads, the light a sub-model's `ROT*` turn hands on ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 3), and the edge walk's own error on polygons, which contaminates the polygon fits.
+1. Why Gouraud vertex levels differ by one to three steps in both directions on one face, while flat faces agree: candidates are the `SHADES` normals each vertex reads, the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2), and the edge walk's own error on polygons, which contaminates the polygon fits.
    Fitting triangles only, on more frames, separates the last.
 2. The edge walk and the floored fraction as a render switch and sweep ([#1465](https://github.com/neilsh/stunt-reel/issues/1465)).
 3. The capture's other-group pixels at face edges (1,893): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).

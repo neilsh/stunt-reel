@@ -28,7 +28,7 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   BOMB 958: other ramp 110, lighting 222, ramp phase 192.
   BOMB's lighting share is the largest on every BOMB frame (1277: 892 of 1,312); LOCATION 134's is 67 of 769, its mismatches being other ramp (335) and ramp phase (367).
   At BOMB 958 the left wing's top face (ordinal 45) holds 193 of the 524, `k = +2`, the capture's plane fit RMS 1.60 index against our 0.56: in the capture's two lowest rows of the face a slow ramp (93 down to 85 over 32 px) and a row of 95 stand where ours continues the face's steep ramp ([`bomb-958-wing-shading-b38cb3c.png`](images/bomb-958-wing-shading-b38cb3c.png), capture left, ours right).
-- **Verdict**: no single class owns most of BOMB 958's mismatched pixels (lighting 42%); the readout's "shading differs" is chiefly face-level shifts on Gouraud faces, with edge pixels (5,283 of the 10,463) a large part of every class.
+- **Verdict**: no single class owns most of BOMB 958's mismatched pixels (lighting 42%); face-level shifts are the largest class (48% of all mismatches), with edge pixels (5,283 of the 10,463) a large part of every class.
 - **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1.
 
 ## 2026-12-01: No dither pattern in the captured aircraft
@@ -36,9 +36,9 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
 - **Question**: is any part of the difference a dither pattern, as the readout notes "dithered differently" suggest?
 - **Method**: [`flips.py`](flips.py): over the actor's interior pixels (all four neighbours in the same face), the pixels whose two horizontal or two vertical neighbours equal each other and differ from it, in the capture and in ours.
   Output: [`raw/isolated-pixels.txt`](raw/isolated-pixels.txt).
-- **Result**: the capture has 0 to 46 such pixels per frame, at most 3.3% of the interior (BOMB 1904, 36 of 1,087); ours 0 to 6.
+- **Result**: the capture has 0 to 46 such pixels per frame, at most 3.9% of the interior (BOMB 958, 20 of 513); ours 0 to 6.
   The capture's per-face plane fits have a median RMS of 0.34 index on Gouraud triangles and 0.38 on larger Gouraud polygons, against our 0.29 (next entry).
-- **Verdict**: ruled out, `[Bounded Observation]` on these ten frames: the captured aircraft are not dithered; a two-entry alternation would isolate about half the pixels.
+- **Verdict**: ruled out, `[Bounded Observation]` on these ten frames: the captured aircraft show no alternating dither; a two-entry alternation would isolate about half the pixels (a coarser pattern is not tested by this count).
   Their faces are linear ramps, as the filler `0x75DB` writes them.
 - **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1 and Ruled out.
 
