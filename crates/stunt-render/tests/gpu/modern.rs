@@ -23,7 +23,10 @@ use stunt_core::contracts::{
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
 use stunt_core::world::GROUND_NODE;
-use stunt_render::{Look, ModernEffects, ModernUniform, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{
+    DEFAULT_CLEAR_PALETTE_INDEX, Look, ModernEffects, ModernUniform, Offscreen, RenderOptions,
+    RenderedPage,
+};
 
 /// `SodVertex::flags` of an unshaded face, which the modern look lights by its normal.
 pub(crate) const UNSHADED: u8 = 4;
@@ -1659,10 +1662,10 @@ fn antialiasing_smooths_a_facets_edges_and_nothing_else() {
 fn antialiasing_leaves_the_page_outside_the_view_at_the_clear_colour() {
     common::gpu_test(|| {
         let index = darkest_index();
-        // A wide page (bars left and right) and a page with a button-bar strip below the view;
+        // A tall page (bars above and below; the viewer looks fill a wide one) and a page with a button-bar strip below the view;
         // the facet fills the frame's edges, so FXAA runs against the frame's border.
         for (page, view) in [
-            (Offscreen::new(400, 240), [40, 0, 320, 240]),
+            (Offscreen::new(320, 300), [0, 30, 320, 240]),
             (
                 Offscreen::new(320, 240).with_viewport_rows(185),
                 [0, 0, 320, 185],
@@ -1929,5 +1932,83 @@ fn a_modern_edge_moves_smoothly_on_a_large_page() {
                 .any(|(a, b)| a == b),
             "the parity edge holds on a Mode 13h pixel for a step: {parity:?}"
         );
+    });
+}
+
+/// A level view of a 4 m facet 10 m ahead, drawn in `look` on `page`.
+fn facet_on(look: Look, page: Offscreen) -> Option<RenderedPage> {
+    let scene = FilmScene::with_single_model(
+        film_with_sky([0.0, 0.0, 10.0], Vec::new(), PaletteControls::default().sky),
+        turned_facet(2.0, darkest_index(), 0.0),
+    );
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        page,
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+#[test]
+fn a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle() {
+    common::gpu_test(|| {
+        for look in [Look::Modern, Look::Diagnostic] {
+            let (Some(four_three), Some(wide)) = (
+                facet_on(look, Offscreen::new(960, 720)),
+                facet_on(look, Offscreen::new(1280, 720)),
+            ) else {
+                return;
+            };
+            // Hor+: the 4:3 view's pixels are the 16:9 one's middle 960 columns, one for one.
+            let mut differ = 0;
+            let mut facet = 0;
+            for y in 0..720 {
+                for x in 0..960 {
+                    let (narrow, wide_at) = (y * 960 + x, y * 1280 + x + 160);
+                    let index = four_three.indices()[narrow];
+                    facet += usize::from(index == darkest_index());
+                    differ += usize::from(index != wide.indices()[wide_at]);
+                }
+            }
+            assert!(facet > 10_000, "{look:?}: the facet covers {facet} pixels");
+            assert!(differ <= 8, "{look:?}: {differ} middle pixels differ");
+            // Edge to edge: the side columns hold the sky, as the 4:3 view's edge columns do, not
+            // the clear colour's index a bar keeps.
+            for y in [0, 100, 300] {
+                for (x, edge) in [(0, 0), (1279, 959)] {
+                    let index = wide.indices()[y * 1280 + x];
+                    assert_eq!(
+                        index,
+                        four_three.indices()[y * 960 + edge],
+                        "{look:?} ({x}, {y})"
+                    );
+                    assert_ne!(
+                        index, DEFAULT_CLEAR_PALETTE_INDEX,
+                        "{look:?} ({x}, {y}) is a bar"
+                    );
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn the_mode13h_look_still_pillarboxes_a_wide_page() {
+    common::gpu_test(|| {
+        let Some(page) = facet_on(Look::Mode13h, Offscreen::new(1280, 720)) else {
+            return;
+        };
+        let rgba =
+            |x: usize, y: usize| page.rgba()[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 4].to_vec();
+        let bar = rgba(0, 0);
+        for y in [0, 360, 719] {
+            for x in [0, 80, 159, 1120, 1279] {
+                assert_eq!(rgba(x, y), bar, "({x}, {y}) is in a bar");
+            }
+        }
+        assert_ne!(rgba(640, 360), bar, "the facet is drawn in the frame");
     });
 }

@@ -44,6 +44,8 @@ pub(super) struct OffscreenTarget {
     pub(super) viewport_rows: Option<u32>,
     /// [`Offscreen::frame`].
     pub(super) frame: [u32; 4],
+    /// [`Offscreen::widening`].
+    pub(super) widen: f32,
     sink: Box<dyn PageSink>,
 }
 
@@ -153,6 +155,7 @@ impl OffscreenTarget {
             plane_padded_row_bytes,
             viewport_rows: target.viewport_rows,
             frame,
+            widen: target.widening(),
             sink,
         }
     }

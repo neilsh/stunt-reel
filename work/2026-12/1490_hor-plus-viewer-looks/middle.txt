@@ -1,0 +1,7 @@
+ctry 300: middle 960x720 of the 16:9 page differs from the 4:3 page in 34 of 691200 pixels
+intro 1340: middle 960x720 of the 16:9 page differs from the 4:3 page in 12 of 691200 pixels
+land 200: middle 960x720 of the 16:9 page differs from the 4:3 page in 18 of 691200 pixels
+balloon 540: middle 960x720 of the 16:9 page differs from the 4:3 page in 121 of 691200 pixels
+traintnl 1145: middle 960x720 of the 16:9 page differs from the 4:3 page in 38 of 691200 pixels
+bomb 300: middle 960x720 of the 16:9 page differs from the 4:3 page in 57 of 691200 pixels
+location 2050: middle 960x720 of the 16:9 page differs from the 4:3 page in 81 of 691200 pixels
