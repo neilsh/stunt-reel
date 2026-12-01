@@ -47,7 +47,7 @@ This note keeps only what applies going forward.
 ## 3. Address Coordinate Systems
 
 One instruction has several names.
-Convert to the image offset before comparing addresses from different sources; a breakpoint copied without converting lands on the wrong bytes ([`capture.md`](capture.md) section 2).
+Convert to the image offset before comparing addresses from different sources; a breakpoint copied without converting lands on the wrong bytes ([`dosbox-x-legacy.md`](dosbox-x-legacy.md#2-debugger-commands) § 2).
 
 | Coordinate system | Image offset `0x995C` (`GVPOLY` handler) | Conversion from image offset | Where it's used |
 |---|---|---|---|

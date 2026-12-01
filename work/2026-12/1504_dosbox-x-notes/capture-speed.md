@@ -6,9 +6,9 @@ sidebar_label: "Capture speed & DOSBox-X config"
 
 > [!NOTE]
 > **Historical.**
-> These experiments were run on DOSBox-X; capture now runs on dosbox-automation ([ADR 0025](../../docs/adr/0025-capture-runs-are-plans-not-sessions.md)).
+> These experiments were run on DOSBox-X; capture now runs on dosbox-automation ([ADR 0025](../../../docs/adr/0025-capture-runs-are-plans-not-sessions.md)).
 
-The harness is in [`capture.md`](capture.md); a frame-locked video alternative on another emulator is in [`capture-dosbox-automation.md`](capture-dosbox-automation.md).
+The harness is in [`capture.md`](capture.md); a frame-locked video alternative on another emulator is in [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md).
 This note records what was tried to make capture faster, more repeatable or parallel, and what each change did.
 
 ## 1. Experiments
@@ -23,7 +23,7 @@ Scratch scripts patched `emulator.launch_argv`; no tracked file changed.
   A run lasts 35 to 59 s, so boot is under 2% of a median survey capture (200 s).
   The earlier "34 s launch" figure was wrong.
 * **End-of-film tail.**
-  After the last distinct raster the harness waits for `END_IDLE_HITS = 300` idle trap hits (about 0.09 s each) in [`framebuffer.py`](../../python/stunt_reel/tac/framebuffer.py); the "film clock holding" exit only fires after a new raster.
+  After the last distinct raster the harness waits for `END_IDLE_HITS = 300` idle trap hits (about 0.09 s each) in [`framebuffer.py`](../../../python/stunt_reel/tac/framebuffer.py); the "film clock holding" exit only fires after a new raster.
   The tail ranged 0 to 30 s per run (about half of a short film's run).
 * **No setting sped the loop up.**
   `windowresolution = 320x200`, `[render] frameskip = 10` with `scaler = none`, `core = dynamic` and `cycles = max` each left the per-frame cost unchanged; `dynamic` and `max` did not crash on this short film but gave no gain.
@@ -61,7 +61,7 @@ Scratch scripts patched `emulator.launch_argv`; no tracked file changed.
   Guest time follows the host wall clock continuously, which is why run time tracks film length, why load adds jitter and why `cycles`, the core and `turbo` change nothing about the cost per frame.
 * **The tags are late.**
   A 64,000-byte dump costs one slice; the clock read before and after a dump spans 5.75 ticks (standard deviation 0.47).
-  Each baseline page best matches a deterministic stepped page 7 to 10 ticks earlier than its tag (5 of 5 sampled frames in each of two runs), not the one tick of [`page-timing.md` § 1](page-timing.md#1-the-one-tick-page-lag); the midpoint of the clock read before and after the dump bounds the tag within 3 ticks but cannot reach 0.
+  Each baseline page best matches a deterministic stepped page 7 to 10 ticks earlier than its tag (5 of 5 sampled frames in each of two runs), not the one tick of [`page-timing.md` § 1](../../../research/playone-exe/page-timing.md#1-the-one-tick-page-lag); the midpoint of the clock read before and after the dump bounds the tag within 3 ticks but cannot reach 0.
 * **Verbs not in the earlier notes** (from the DOSBox-X exe): `INP`/`OUTP`/`OUTW`/`OUTD <port> <data>` (port I/O), `EV cs ip ss sp ax …` (a register read), `CPU`, `TIMERIRQ`.
   `SM` parses tokens as expressions, so the bytes `AF`, `CF`, `DF` and `AC` read as flag names and become 0; write them with three digits (`0AC`).
 * **Injecting `INT 8` does not work** (the clock advanced in about 1 of 14 injections: the guest is live and the injection races).
@@ -79,9 +79,9 @@ Scratch scripts patched `emulator.launch_argv`; no tracked file changed.
 ## 3. Where a capture ends (the "1001 against 1335" gap)
 
 `[Supported Inference]`, 2026-11-01.
-The end ticks in [`batch-vault-films.md`](../parity/batch-vault-films.md) § 4 and § 5 do not describe the same thing.
+The end ticks in [`batch-vault-films.md`](../../../research/parity/batch-vault-films.md) § 4 and § 5 do not describe the same thing.
 A capture does not stop early or drop its tail: the listed `vault-ctry` runs end at 1332 to 1342, within 10 ticks of `CTRY.FLM`'s last tick (1,342).
-Section 4's `Ticks` column is the span of the 12 frames the error readout picked (`pick_ticks` in [`errors.py`](../../python/stunt_reel/bench/errors.py): scored, `fade_level >= MIN_FADE_LEVEL` = 0.95, spread evenly), so its last tick is the last unfaded scored frame's neighbour, not the capture's last frame.
+Section 4's `Ticks` column is the span of the 12 frames the error readout picked (`pick_ticks` in [`errors.py`](../../../python/stunt_reel/bench/errors.py): scored, `fade_level >= MIN_FADE_LEVEL` = 0.95, spread evenly), so its last tick is the last unfaded scored frame's neighbour, not the capture's last frame.
 Section 5 lists the capture's own first and last `film_tick`.
 
 Captures of one film, from `captures/<slug>/frames/<run>/meta.json` (runs 001 to 006 of `vault-ctry` predate the validity check and the stepper; all stop within 10 ticks of the film end):
@@ -132,4 +132,4 @@ Section 5's `Frames` and `film_tick` columns are unscored totals including the f
 None.
 These questions concerned the DOSBox-X debugger harness and are moot since capture moved to dosbox-automation ([#28](https://github.com/neilsh/stunt-reel/pull/28)), where runs are bit-identical ([#83](https://github.com/neilsh/stunt-reel/issues/83)).
 
-_Found 2026-10-30; see the [parity log](../../work/2026-10/parity-log/log.md)._
+_Found 2026-10-30; see the [parity log](../../2026-10/parity-log/log.md)._

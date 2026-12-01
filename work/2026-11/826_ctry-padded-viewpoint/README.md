@@ -7,7 +7,7 @@ outcome: "The slots are placed by the fraction the film step sets from the clock
 
 # research: what moves the viewpoint on CTRY's padded-archive pages
 
-The static reading, the two DOSBox-X runs and the page offsets are in the [journal](journal.md); the findings are in [`film-load.md`](../../../research/playone-exe/film-load.md) § 5, with [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) open question 15 and [`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results).
+The static reading, the two DOSBox-X runs and the page offsets are in the [journal](journal.md); the findings are in [`film-load.md`](../../../research/playone-exe/film-load.md) § 5, with [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) open question 15 and [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results).
 
 ## Handoff
 

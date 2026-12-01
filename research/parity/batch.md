@@ -47,7 +47,7 @@ By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL
 * **By family** (median, count): `flmonly` 0.73 (36), `desperat` 0.69 (3), `boz` 0.66 (3), `collage4` 0.63 (7), `collage5` 0.60 (9), `egalloc` 0.56 (11); `flmonly` is the best-behaved and `egalloc` the worst, but small families and noisy captures limit what that says.
 * **Degenerate scores.**
   (`vault-balloon` was rescored in [section 5](batch-vault-films.md#5-retail-vault-films-on-the-render-store): 0.678 over 108 frames.)
-  `vault-balloon` scored 0.9236 with IoU 0.0 and index agreement 0.0 over 3 frames, and its survey capture `frames/002` holds 3 frames at `film_tick` 0, the stuck-clock signature ([`../playone-exe/capture-speed.md`](../playone-exe/capture-speed.md) § 1).
+  `vault-balloon` scored 0.9236 with IoU 0.0 and index agreement 0.0 over 3 frames, and its survey capture `frames/002` holds 3 frames at `film_tick` 0, the stuck-clock signature ([`../playone-exe/dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md#5-measured-behaviour) § 5).
   Films below 0.05 (`collage4-elbarto` 0.0042, `flmonly-act5` 0.0071, `egalloc-egallo10` 0.0114, `flmonly-act1` 0.0196) had one scored frame with IoU about 0.83 and index agreement near 0.
   Neither group is parity evidence; the capture-validity check (§ 1) now rejects the stuck-clock case at capture time, but these scores predate it.
 * **Capture stalls are intermittent.**
@@ -67,14 +67,14 @@ By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL
   The first full run died after 12 films (`WinError 112`): nothing deleted the render output.
   Fixed; see § 1.
 * **Frame sampling did not work.**
-  An experimental `--sample-frames K` (a stride in trap hits between dumps, removed again) announced a stride of 2 on `vault-balloon` yet captured 112 frames either way, 10 to 11 ticks apart: guest time follows the host clock, so skipped dumps do not widen the spacing ([`../playone-exe/capture-speed.md`](../playone-exe/capture-speed.md) § 1).
+  An experimental `--sample-frames K` (a stride in trap hits between dumps, removed again) announced a stride of 2 on `vault-balloon` yet captured 112 frames either way, 10 to 11 ticks apart: guest time follows the host clock, so skipped dumps do not widen the spacing ([`../playone-exe/dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md#5-measured-behaviour) § 5).
 
 ## 3. Cost
 
 Median stage times, from the ledger: archive 68 s (mixed settings; 7 to 27 s at `cycles = max`), capture 200 s (mean 229, 90th percentile 460, max 722), render 16 s, score 1.2 s.
 At the original settings archive generation was 44% of wall time and capture 52%; timeouts and failed captures were 37.5% of it.
 Capture is wall-paced (about 0.25 s per frame, 4 s of boot), and no DOSBox-X setting, `turbo` or frame sampling cut it, so serial capture over all 529 films would take about 36 hours.
-Eight captures at once on an idle machine finished in 64 s with the tick spread unchanged at 0 to 2 ticks ([`../playone-exe/capture-speed.md`](../playone-exe/capture-speed.md) § 1); `--jobs 8` is therefore the lever, with simultaneous renders capped by `--max-renders`.
+Eight captures at once on an idle machine finished in 64 s with the tick spread unchanged at 0 to 2 ticks ([`../playone-exe/dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md#5-measured-behaviour) § 5); `--jobs 8` is therefore the lever, with simultaneous renders capped by `--max-renders`.
 
 ## Ruled out
 

@@ -6,21 +6,21 @@ sidebar_label: "Debugger capture harness"
 
 > [!NOTE]
 > **Historical.**
-> Capture, probing and `make-all` now run as plans on dosbox-automation ([ADR 0025](../../docs/adr/0025-capture-runs-are-plans-not-sessions.md); mechanics in [`capture-dosbox-automation.md`](capture-dosbox-automation.md) and `python/stunt_reel/tac/plan.py`).
-> The DOSBox-X debugger harness described below is retired with its code; the facts it established are kept in [`dosbox-x-legacy.md`](dosbox-x-legacy.md).
+> Capture, probing and `make-all` now run as plans on dosbox-automation ([ADR 0025](../../../docs/adr/0025-capture-runs-are-plans-not-sessions.md); mechanics in [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) and `python/stunt_reel/tac/plan.py`).
+> The DOSBox-X debugger harness described below is retired with its code; the facts it established are kept in [`dosbox-x-legacy.md`](../../../research/playone-exe/dosbox-x-legacy.md).
 
 This document describes how the parity reference set is captured from the original player: the control topology, the emulator behaviours that constrain the harness, the protocol that survives them, and the observed results.
-It is the runtime companion to [`startup.md`](startup.md), [`navigation.md`](navigation.md), and [`memory.md`](memory.md).
+It is the runtime companion to [`startup.md`](../../../research/playone-exe/startup.md), [`navigation.md`](../../../research/playone-exe/navigation.md), and [`memory.md`](../../../research/playone-exe/memory.md).
 
 Reference rasters are evidence only and land under `<data root>/captures/<film>/frames` (outside every checkout); `mise run capture-ref` drives the capture.
-A film without an `.ALL` gets one from `MAKEONE.EXE` under the same harness (`mise run make-all`), which also reads the video mode with `VGA MODE`; those findings are in [`../makeone-exe/driving.md`](../makeone-exe/driving.md).
+A film without an `.ALL` gets one from `MAKEONE.EXE` under the same harness (`mise run make-all`), which also reads the video mode with `VGA MODE`; those findings are in [`../makeone-exe/driving.md`](../../../research/makeone-exe/driving.md).
 
 ---
 
 ## 1. Control Topology
 
 * **Direction (`[Established]`):** DOSBox-X configured with `[dosbox] mcp_server = <port>` is a TCP **client** — it dials the controller, which listens (`ListenTransport` in the retired `transport.py`).
-  The port is not a constant: a capture session binds port 0 and passes the port it was given with `-set` ([ADR 0021](../../docs/adr/0021-capture-chooses-its-control-port.md)).
+  The port is not a constant: a capture session binds port 0 and passes the port it was given with `-set` ([ADR 0021](../../../docs/adr/0021-capture-chooses-its-control-port.md)).
 * **Which section carries the port (`[Bounded Observation]`, `dosbox-x-v2026.10.01`, 2026-10-29):** with a controller listening, `dosbox-x -conf tools/dosbox/dosbox-mcp.conf -set "dosbox mcp_server=<port>"` dialled it and answered `REQ 1 PING` with `BEGIN 1 OK` / `PONG`; the same launch carrying only `-set "debugger mcp_server=<port>"` did not dial within 60 s.
   `[dosbox]` carries the setting, and the `[debugger]` duplicate the profiles used to hold did nothing.
 * **Framing (`[Established]`):** requests are `REQ <id> <command>`; responses are `BEGIN <id> OK|ERR`, body lines, `END <id>`.
@@ -52,8 +52,8 @@ A film without an `.ALL` gets one from `MAKEONE.EXE` under the same harness (`mi
 Response matching compares the id token exactly (`transport.py`): a prefix test would take `BEGIN 10 OK` as the reply to request 1.
 
 **Code addresses are seg:off views of one linear address.**
-The unpacked image has `CS = 0`, the captured session loads it at paragraph `0x0824` ([`palette-fade.md`](palette-fade.md)), and the saved memory dumps use other segment bases, so the same instruction can appear as different `seg:off` pairs.
-For example the SOD dispatch table is image offset `0x8246` and `0F17:1316` in [`sod-vm.md`](sod-vm.md); with the image at `0x0824` both are linear `0x10486`, which a debugger whose `CS` is `0x1048` shows as `1048:0006`.
+The unpacked image has `CS = 0`, the captured session loads it at paragraph `0x0824` ([`palette-fade.md`](../../../research/playone-exe/palette-fade.md)), and the saved memory dumps use other segment bases, so the same instruction can appear as different `seg:off` pairs.
+For example the SOD dispatch table is image offset `0x8246` and `0F17:1316` in [`sod-vm.md`](../../../research/playone-exe/sod-vm.md); with the image at `0x0824` both are linear `0x10486`, which a debugger whose `CS` is `0x1048` shows as `1048:0006`.
 A breakpoint copied from a dump without this conversion lands on the wrong bytes.
 Convert to linear before comparing a dump address with a live one (`[Supported Inference]`, arithmetic from the load segment).
 
@@ -64,30 +64,30 @@ Consequences for the parity profile (`dosbox-parity.conf`):
 * no `autotype` line — the dialog is driven by the controller instead.
 * `MEMDUMPBIN A000:0000 FA00` is the only access used before the load finishes; it is safe from boot and is what lets the harness wait for the dialog without touching `DGROUP`.
 
-The load lockout itself is recorded in [`memory.md` § 3.4](memory.md#34-lzexe-unpack-lockout--mem-unpack-lockout).
+The load lockout itself is recorded in [`memory.md` § 3.4](../../../research/playone-exe/memory.md#34-lzexe-unpack-lockout--mem-unpack-lockout).
 
 ---
 
 ## 3. Working Protocol
 
-The retired DOSBox-X harness implemented the steps below in its capture session, `session.py` (settle, keys, trap, callback lifetime, teardown), over the operations seam in `transport.py`; both are gone, and what the harness established is in [`dosbox-x-legacy.md`](dosbox-x-legacy.md).
-Current captures run as plans ([`plan.py`](../../python/stunt_reel/tac/plan.py), [ADR 0025](../../docs/adr/0025-capture-runs-are-plans-not-sessions.md), [`capture-dosbox-automation.md`](capture-dosbox-automation.md)) with [`emulator.py`](../../python/stunt_reel/tac/emulator.py) (launch, stop, port) and [`staging.py`](../../python/stunt_reel/tac/staging.py) (mount and conf); [`framebuffer.py`](../../python/stunt_reel/tac/framebuffer.py) is the capture sampler and artifact writer, and [`python/scripts/capture_playone_reference.py`](../../python/scripts/capture_playone_reference.py) only formats progress.
+The retired DOSBox-X harness implemented the steps below in its capture session, `session.py` (settle, keys, trap, callback lifetime, teardown), over the operations seam in `transport.py`; both are gone, and what the harness established is in [`dosbox-x-legacy.md`](../../../research/playone-exe/dosbox-x-legacy.md).
+Current captures run as plans ([`plan.py`](../../../python/stunt_reel/tac/plan.py), [ADR 0025](../../../docs/adr/0025-capture-runs-are-plans-not-sessions.md), [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md)) with [`emulator.py`](../../../python/stunt_reel/tac/emulator.py) (launch, stop, port) and [`staging.py`](../../../python/stunt_reel/tac/staging.py) (mount and conf); [`framebuffer.py`](../../../python/stunt_reel/tac/framebuffer.py) is the capture sampler and artifact writer, and [`python/scripts/capture_playone_reference.py`](../../../python/scripts/capture_playone_reference.py) only formats progress.
 
 1. **Wait for the dialog with framebuffer dumps only.**
    The page sequence at boot is DOSBox-X splash (41 indices) → blank (1) → two graphics pages (5, 6) → the `LOAD FILM` dialog (6 indices, static).
    Return once at least three distinct pages have been seen and the page has been identical for five consecutive dumps; up to 600 dumps.
    No debugger command that touches guest memory is issued before this point.
-2. **Drive the dialog through the BIOS ring buffer** ([`navigation.md` § 4](navigation.md#4-keyboard-architecture--input-injection)): `c` (prefix jump to `CTRY.ALL`), `Down` (`CTRY.FLM`), `Enter` (confirm).
+2. **Drive the dialog through the BIOS ring buffer** ([`navigation.md` § 4](../../../research/playone-exe/navigation.md#4-keyboard-architecture--input-injection)): `c` (prefix jump to `CTRY.ALL`), `Down` (`CTRY.FLM`), `Enter` (confirm).
    The keys are written to `0040:001E`/`0040:001C` while the emulator free-runs; stepping would stop the modal loop from reaching `INT 16h`.
-3. **Arm the frame trap:** `BP 0D51:0C5E`, the post-retrace loop boundary (`# [MEM-VSYNC-03DA]`; the address's static meaning is an open conflict, see [`memory-map-runtime.md`](memory-map-runtime.md#-mem-vsync-03da)).
+3. **Arm the frame trap:** `BP 0D51:0C5E`, the post-retrace loop boundary (`# [MEM-VSYNC-03DA]`; the address's static meaning is an open conflict, see [`memory-map-runtime.md`](../../../research/playone-exe/memory-map-runtime.md#-mem-vsync-03da)).
    Every `RUN` then stops at the next rendered frame.
 4. **Sample one frame per trap hit:** `RUN`, then `MEMDUMPBIN A000:0000 FA00 <scratch>` (`[Established]`: playback scans out the Mode 13h page at `A000:0000`, and `VGA MODE` reports `disp-start=0h`; the 64000-byte page is written under an upper-case DOS 8.3 name).
    A page is recorded when it differs from the previous page and carries at least 20 distinct palette indices — the dialog and load screens use six.
    Frames are named `tick_NNNN.idx` by capture order (a file name only, not a tick).
-5. **Record the live DAC palette** per frame with `VGA DACPAL` (`[Established]`: 8 entries per line as 6-hex-digit RGB triples in 6-bit DAC units, scaled to `0..=255` before the luminance comparison; the scaling and its difference from the renderer's authored palette are in [`palette-and-shading.md` § 1.1](../formats/concepts/palette-and-shading.md#11-vga-hardware-dac-principles)), writing `palettes_NNNN.json` alongside.
-6. **Tag each recorded frame with the film clock:** while the guest is still halted at the trap, read the two words `DS:0x4896` (`film_tick`, `# [MEM-FLM-TICK]`) and `DS:0x22B8` (`global_tick`; evidence for both: [`memory.md` § 3.2](memory.md#32-tick-counter-evidence)) and store them in the frame's `meta.json` entry.
+5. **Record the live DAC palette** per frame with `VGA DACPAL` (`[Established]`: 8 entries per line as 6-hex-digit RGB triples in 6-bit DAC units, scaled to `0..=255` before the luminance comparison; the scaling and its difference from the renderer's authored palette are in [`palette-and-shading.md` § 1.1](../../../research/formats/concepts/palette-and-shading.md#11-vga-hardware-dac-principles)), writing `palettes_NNNN.json` alongside.
+6. **Tag each recorded frame with the film clock:** while the guest is still halted at the trap, read the two words `DS:0x4896` (`film_tick`, `# [MEM-FLM-TICK]`) and `DS:0x22B8` (`global_tick`; evidence for both: [`memory.md` § 3.2](../../../research/playone-exe/memory.md#32-tick-counter-evidence)) and store them in the frame's `meta.json` entry.
    The debugger has no register read, so `DS` is the T11-observed `0x1575` (`--dgroup-segment` overrides it).
-   `stuntreel parity` compares each capture against the render at its `film_tick` (a capture with `slot_clock` and `slot_ticks`: at its `render_tick`, [`page-timing.md` § 2](page-timing.md#2-the-slot-words-date-a-page)).
+   `stuntreel parity` compares each capture against the render at its `film_tick` (a capture with `slot_clock` and `slot_ticks`: at its `render_tick`, [`page-timing.md` § 2](../../../research/playone-exe/page-timing.md#2-the-slot-words-date-a-page)).
    The two words are not a constant offset apart, so `global_tick` cannot stand in for `film_tick`.
 
 The camera rig and actor table are deliberately **not** read during the loop: they are not needed for the reference rasters, and each extra guest-memory access is another chance to trip the emulator.
@@ -103,11 +103,11 @@ The two tick words are the exception, read once per recorded frame because parit
 * **First-frame offset (`[Bounded Observation]`):** the first recorded frame carries the player's HUD timecode `00:00.08`, i.e. one render-loop iteration into the film, so reference ordinal 1 sits ≈ 65 ms after film time zero.
 * **Another film (`[Established]`, `INTRO.FLM` captured 2026-10-22):** `mise run capture-ref -- --film <path to X.FLM>` (default `CTRY.FLM`).
   `PLAYONE.EXE` takes no film argument and its listbox only jumps by first letter, so the script stages the demo's engine files (`DRIVER*.BIN`, `GAME.CFG`, `INSTALL.CFG`, `PFONT.BIN`, `PLAYONE.EXE`, `VDATA.BIN`) and a `VAULT` holding only that film's `.FLM` and `.ALL` under `build/parity/stage/<name>-<label>/` (`label` is the capture pid plus a per-run counter), writes a conf that mounts it (`build/parity/stage/stage-<name>-<label>.conf`), and removes both when the run ends, and always sends `<first letter>`, Down, Enter.
-  `meta.json` records `film`, `flm_bytes` and `flm_sha256`; renders record `film`, `flm_bytes` and `flm_sha256` in `render.json`, and `all_sha256` when the scene read an archive (not a `--game` tree or a single model), and `parity` refuses to score when the two film identities conflict ([`report-fields.md`](../parity/report-fields.md), `archive_conflict_waived`).
+  `meta.json` records `film`, `flm_bytes` and `flm_sha256`; renders record `film`, `flm_bytes` and `flm_sha256` in `render.json`, and `all_sha256` when the scene read an archive (not a `--game` tree or a single model), and `parity` refuses to score when the two film identities conflict ([`report-fields.md`](../../../research/parity/report-fields.md), `archive_conflict_waived`).
   The output defaults to a new `build/parity/captures/<film name, lower case>/<date>-<checkout>-<film hash>`, and an existing non-empty `--out` is refused (ADR 0022).
   Capture stops by itself: after 3 consecutive frames at one film clock (a held last picture), or after 300 trap hits with no new film frame once frames exist (the film faded to black or returned to the dialog); `--max-frames` (default 2000) is only a cap.
   A crashed or interrupted run still writes no `meta.json`.
-  Since [ADR 0036](../../docs/adr/0036-worktrees-reach-shared-state-by-configuration.md) the stage is `<data root>/stage/<name>-<label>/` with its `dosbox.conf` inside, and a capture lands in `<data root>/captures/<film>/frames` (ADR 0028).
+  Since [ADR 0036](../../../docs/adr/0036-worktrees-reach-shared-state-by-configuration.md) the stage is `<data root>/stage/<name>-<label>/` with its `dosbox.conf` inside, and a capture lands in `<data root>/captures/<film>/frames` (ADR 0028).
 * **`INTRO.FLM` capture (`[Bounded Observation]`):** 213 frames in about 2 minutes 10 seconds, film ticks 769 to 3,640 (one frame per 11 ticks).
   Nothing was captured for ticks 0 to 768 (`[Hypothesis]`: those pictures have fewer than 20 distinct colours, the harness's film-content threshold, or the page did not change between trap hits), and the film's last 180 ticks (to 3,822) were not captured (the fade to black).
   The sky index measured from the first frame is 229, not CTRY's 233.
@@ -120,13 +120,13 @@ The two tick words are the exception, read once per recorded frame because parit
   One run also timed out waiting for the emulator to dial in (a stale `dosbox-x.exe` from an earlier killed run held the control port; kill it first).
   Capturing only to the end of the film (`--max-frames 124` reached tick 1342 once) completed both times.
   Frames are only written to `meta.json` at the end of a run, so a crashed run is unrecoverable by design.
-* **Which film state a page shows** (the one-tick page lag, pairing by the slot words, stale reads, offsets that follow the capture's settings) is in [`page-timing.md`](page-timing.md).
+* **Which film state a page shows** (the one-tick page lag, pairing by the slot words, stale reads, offsets that follow the capture's settings) is in [`page-timing.md`](../../../research/playone-exe/page-timing.md).
 * **3D viewport is 185 rows (`[Supported Inference]`):** with `CTRY.FLM` playing, the VM work segment (`0x1DF8`) holds `0x41C8 = 160` and `0x41CA = 92` (one session, frame 6): a projection centre at column 160, row 92 of 200, not row 100.
   Row 92 is the middle of a 185-row viewport above the 15-row button bar.
   Rendering the scene into the top 185 target rows with the vertical focal scale kept raised `CTRY` `mean_ssim_scored` from 0.662 to 0.689 (183 rows: 0.689, 187: 0.686, 180: 0.662, 190: 0.681), so the optimum sits at the memory-read value.
   Not found in the disassembly; the setter is unidentified.
 
-_Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
+_Found 2026-10-22; see the [parity log](../../2026-10/parity-log/log.md)._
 
 ---
 
@@ -144,4 +144,4 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
 ## 6. Speed and Configuration Experiments
 
 See [`capture-speed.md`](capture-speed.md): the per-frame cost is wall-paced (0.25 s per frame, 4 s of boot), no DOSBox-X setting, `turbo` or frame sampling cut it, eight captures at once keep the tick spread within 0 to 2 ticks on an idle machine, and `nosound` freezes the film clock.
-A different emulator, dosbox-automation, was evaluated for deterministic video capture: [`capture-dosbox-automation.md`](capture-dosbox-automation.md).
+A different emulator, dosbox-automation, was evaluated for deterministic video capture: [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md).

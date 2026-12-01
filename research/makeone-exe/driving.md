@@ -7,7 +7,7 @@ sidebar_label: "Driving the film linker"
 `MAKEONE.EXE` is the retail film linker: it turns a film's `.FLM` into the `.ALL` archive that `PLAYONE.EXE` plays ([`all.md`](../formats/all.md)).
 The retail manual describes it as a DOS program that opens a Load File requester, prepares the chosen film and returns to DOS.
 This note records what it does when the capture harness drives it, so a film without an `.ALL` can be given one.
-The harness itself is in [`capture.md`](../playone-exe/capture.md); the design is in [`work/2026-10/make-all/spec.md`](../../work/2026-10/make-all/spec.md) and [ADR 0023](../../docs/adr/0023-make-all-generates-archives-with-makeone.md).
+The harness itself is in [`dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md); the design is in [`work/2026-10/make-all/spec.md`](../../work/2026-10/make-all/spec.md) and [ADR 0023](../../docs/adr/0023-make-all-generates-archives-with-makeone.md).
 
 Every observation below is `[Bounded Observation]`: `BALLOON.FLM` from the full game in a spike on 2026-10-29 (and `TRAINTNL.FLM` in section 7), `dosbox-x-v2026.10.01`, the parity profile (`core = normal`, `output = surface`).
 The tier of a statement is repeated in its section's first line.
@@ -78,7 +78,7 @@ Whether `PLAYONE` insists that the archive's stem equals the film's was not test
 | Route | Result |
 |---|---|
 | Controller session (port 0, BDA keys, poll `VGA MODE`) | Worked, about 91 s wall including the 0.8 s connect. No crash, no illegal-interrupt storm. |
-| No controller: the parity conf with `autotype -w 12 -p 1 b enter`, `makeone.exe`, `exit` | Worked, exit 0 after about 90 s. The 12 s wait is long enough that the key is not dropped, unlike `autotype` at `PLAYONE`'s boot ([`capture.md`](../playone-exe/capture.md) § 2). |
+| No controller: the parity conf with `autotype -w 12 -p 1 b enter`, `makeone.exe`, `exit` | Worked, exit 0 after about 90 s. The 12 s wait is long enough that the key is not dropped, unlike `autotype` at `PLAYONE`'s boot ([`dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md#3-emulator-constraints) § 3). |
 
 A stale `dosbox-x.exe` from an earlier killed run holds the control port; kill it first.
 
