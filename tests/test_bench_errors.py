@@ -110,7 +110,7 @@ def test_committed_categories_load() -> None:
     assert taxonomy.ids[0] == "aircraft-parts-missing"
     assert taxonomy.ids[-2:] == ("object-misaligned", "aircraft-shading")
     shading = taxonomy.categories[-1]
-    assert (shading.look, shading.examples) == ("close-up", ())
+    assert (shading.look, shading.examples) == ("close-up", ("bomb-0958", "bomb-1904"))
     assert taxonomy.films["intro"] == FilmWindow(1000, None)
     assert taxonomy.films["ctry"] == FilmWindow(0, 990)
     assert taxonomy.min_change == 4
