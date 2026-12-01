@@ -518,7 +518,7 @@ const EDGE_CLIP_BAND: f32 = 1.1;
 
 // `clip` shifted for brush stamp `instance` of an outline line list, so the world's outlines
 // are one Mode 13h column wide across their minor axis on any page (a shallow `widen_line`
-// quad is a Mode 13h row tall, so a little thicker on a 4:3 page). With
+// quad is a Mode 13h row tall, so up to one page pixel thicker in some columns). With
 // `s = max(floor(view width / 320 + 0.5), 1)` page pixels to a column, stamp k < s shifts it
 // `d(k)` page pixels across and stamp k >= s `d(k - s)` down, `d(j) = j - (s - 1) / 2`; the
 // draw issues `2s` stamps (stunt-render camera.rs `edge_brush_instances`), or one, unshifted,
