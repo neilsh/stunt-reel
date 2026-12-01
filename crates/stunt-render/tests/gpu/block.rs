@@ -5,19 +5,21 @@
 //! a shadow, the square in index 0, `h` that of the shadow's own depth, for `h` of 1 or more and
 //! nothing at 0
 //! (`research/playone-exe/sod-vm-generators.md` section 8.8).
+//! The modern and diagnostic looks cover the same square in one colour.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
 use crate::draw_order::film_looking_at;
+use crate::sphere::reference as disc_reference;
 
 use std::collections::HashMap;
 
 use stunt_core::contracts::{ActorTransform, CameraTransform, DecodeMode, SodModelIr};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_BLOCK, OP_COLOR, OP_ID, OP_RETURN, OP_SPHERE, OP_VECTORS, decode_sod};
-use stunt_render::{LAYER_FIRST_ACTOR, LAYER_NONE, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen, RenderOptions, RenderedPage};
 
 const BLOCK_INDEX: u8 = 45;
 /// The sphere beside a block in [`a_sphere_beside_a_block_draws_as_before`], in its own colour.
@@ -95,6 +97,11 @@ fn pixels_of(page: &RenderedPage, index: u8) -> Vec<(i32, i32)> {
 /// The block about `(x, 0, 0)` seen from `eye`, looking at the origin, on PLAYONE's 320x200
 /// page with its 185-row view.
 fn draw_from(shape: SodModelIr, eye: [f32; 3]) -> Option<RenderedPage> {
+    draw_in(shape, eye, Look::Mode13h)
+}
+
+/// [`draw_from`] in `look`.
+fn draw_in(shape: SodModelIr, eye: [f32; 3], look: Look) -> Option<RenderedPage> {
     let camera = CameraTransform {
         eye,
         target: [0.0, 0.0, 0.0],
@@ -105,7 +112,11 @@ fn draw_from(shape: SodModelIr, eye: [f32; 3]) -> Option<RenderedPage> {
     };
     let scene = FilmScene::with_single_model(common::still_timeline(camera), shape);
     let target = Offscreen::new(320, 200).with_viewport_rows(185);
-    let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
+    let options = RenderOptions {
+        look,
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, options)?;
     Some(test.draw(&scene.frame(0.0)))
 }
 
@@ -120,22 +131,6 @@ fn reference(cx: i32, cy: i32, h: i32) -> Vec<(i32, i32)> {
     let mut pixels: Vec<(i32, i32)> = (cy - h..=cy + h)
         .flat_map(|y| (cx - h..=cx + h).map(move |x| (x, y)))
         .collect();
-    pixels.sort_unstable();
-    pixels
-}
-
-/// `0xCF39`'s disc of radius `r` about pixel `(cx, cy)`, as `sphere.rs` computes it: rows `-r`
-/// to `r - 1`, row `i` spanning `round(sqrt(r² - i²))` either side.
-fn disc_reference(cx: i32, cy: i32, r: i32) -> Vec<(i32, i32)> {
-    let mut pixels = Vec::new();
-    for y in cy - r..cy + r {
-        let dy = y - cy;
-        let i = if dy >= 0 { dy } else { -1 - dy };
-        // round(sqrt(n)) in integers: the largest h with (h - 1/2)^2 <= n, so 4h^2 - 4h < 4n.
-        let n = r * r - i * i;
-        let half = (0..=r).rfind(|&h| 4 * h * h - 4 * h < 4 * n).unwrap_or(0);
-        pixels.extend((cx - half..=cx + half).map(|x| (x, y)));
-    }
     pixels.sort_unstable();
     pixels
 }
@@ -173,6 +168,32 @@ fn a_block_covers_the_same_square_from_any_heading() {
             let mut pixels = pixels_of(&page, BLOCK_INDEX);
             pixels.sort_unstable();
             assert_eq!(pixels, reference(160, 92, 23), "seen from {eye:?}");
+        }
+    });
+}
+
+/// The modern and diagnostic looks draw a block over the parity look's square, in one colour:
+/// they reach `outside_sphere` from their own fragment paths and must discard the same pixels.
+#[test]
+fn a_block_covers_the_same_square_in_the_modern_and_diagnostic_looks() {
+    common::gpu_test(|| {
+        for look in [Look::Modern, Look::Diagnostic] {
+            let Some(page) = draw_in(block_shape(0), [0.0, 0.0, distance_for(23)], look) else {
+                return;
+            };
+            let mut pixels = pixels_of(&page, BLOCK_INDEX);
+            pixels.sort_unstable();
+            assert_eq!(pixels, reference(160, 92, 23), "{look:?}");
+            let width = page.width() as usize;
+            let colours: std::collections::HashSet<&[u8]> = pixels
+                .iter()
+                .map(|&(x, y)| {
+                    let at =
+                        (usize::try_from(y).unwrap() * width + usize::try_from(x).unwrap()) * 4;
+                    page.rgba().get(at..at + 3).unwrap()
+                })
+                .collect();
+            assert_eq!(colours.len(), 1, "{look:?}: the square is one flat colour");
         }
     });
 }
