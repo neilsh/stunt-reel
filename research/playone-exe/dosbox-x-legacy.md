@@ -90,7 +90,7 @@ Every item below is `[Bounded Observation]`.
   A RUN is "the next slice" about 50 ms later, and a 64,000-byte dump costs one slice (5.75 ticks, sd 0.47).
   Tags are therefore late: a baseline page matched a deterministic stepped page 7 to 10 ticks earlier than its tag.
   The fitted one-tick page lag (CTRY 0.7713 to 0.7732, INTRO 0.6775 to 0.6793, optimum at integer `t - 1`) is baked into the renderer (`capture_tick` in `crates/stunt-cli/src/playback.rs`) and the pinned references.
-  `[Hypothesis]` that it came from these late tags: they were measured at 7 to 10 ticks, not one, and no run isolated their share; the other reading, that the frame step draws from a clock one tick older than the one the trap reads, is also untested ([`capture.md` § 4](capture.md#4-observed-results)).
+  `[Hypothesis]` that it came from these late tags: they were measured at 7 to 10 ticks, not one, and no run isolated their share; the other reading, that the frame step draws from a clock one tick older than the one the trap reads, is also untested ([`page-timing.md` § 1](page-timing.md#1-the-one-tick-page-lag)).
   _Source: [the cause of the one-tick page lag is open](../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-the-cause-of-the-one-tick-page-lag-is-open)._
 * **End-hold crash:** 3 of 4 full-length runs lost the connection (`WinError 10054`) around capture 131 to 133, after the clock held at its final tick; no `meta.json` was written.
   A stale `dosbox-x.exe` could hold the control port.
