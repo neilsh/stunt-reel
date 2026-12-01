@@ -1,0 +1,13 @@
+# mise run parity-probe -- register --with-props --time-reach 0 --shift-reach 24, on the renders above
+== traintnl
+tick pixels base | time: k dx dy agree gain | page: k dx dy agree gain | joint: k dx dy agree gain
+1145 5312 0.784 | +0 +0 +0 0.784 +0.000 | +0 +0 -1 0.824 +0.040 | +0 +0 -1 0.824 +0.040
+== land
+tick pixels base | time: k dx dy agree gain | page: k dx dy agree gain | joint: k dx dy agree gain
+617 8529 0.768 | +0 +0 +0 0.768 +0.000 | +0 -4 -1 0.797 +0.029 | +0 -4 -1 0.797 +0.029
+== ctry
+tick pixels base | time: k dx dy agree gain | page: k dx dy agree gain | joint: k dx dy agree gain
+331 5927 0.784 | +0 +0 +0 0.784 +0.000 | +0 +0 +0 0.784 +0.000 | +0 +0 +0 0.784 +0.000
+# mismatched pixels of 64,000 (capture index != ours), sbs.py
+location 3323 ordinal 295 mismatch 19922
+location 3333 ordinal 296 mismatch 63968

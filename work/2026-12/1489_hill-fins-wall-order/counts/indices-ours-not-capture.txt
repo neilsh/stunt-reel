@@ -1,4 +1,4 @@
-# Fin colour (index 205, rgb 61,85,109) and other indices our Mode 13h render (lavapipe, dbed82b, 320x200) draws on >=10 pixels where the capture has under a tenth as many; full frame; layer 0 sky/band, 2 terrain, 3 props
+# Fin colour (index 205, rgb 61,85,109) and every other index our Mode 13h render (lavapipe, dbed82b, 320x200) draws on >=10 pixels where the capture has at most a tenth as many; full frame; a tick with no row under it has no such index; layer 0 sky and the fill below row 185, 2 terrain, 3 props
 ctry
   309
   idx88 rgb(210, 178, 113) ours=68 cap=0 box=(297,92)-(319,100) layers=[3]
@@ -51,5 +51,82 @@ land
   idx205 rgb(61, 85, 109) ours=134 cap=0 box=(174,53)-(307,53) layers=[3]
   idx233 rgb(138, 194, 227) ours=4803 cap=1 box=(0,85)-(319,199) layers=[0, 16]
 location
+  3312
+  idx233 rgb(138, 194, 227) ours=4800 cap=0 box=(0,185)-(319,199) layers=[0]
+location
+  3323
+  idx233 rgb(138, 194, 227) ours=4800 cap=0 box=(0,185)-(319,199) layers=[0]
+location
+  3333
+  idx105 rgb(73, 69, 40) ours=44 cap=0 box=(153,55)-(207,59) layers=[3]
+  idx106 rgb(77, 73, 45) ours=152 cap=0 box=(90,57)-(249,65) layers=[3]
+  idx107 rgb(85, 81, 49) ours=250 cap=0 box=(4,54)-(319,74) layers=[3]
+  idx108 rgb(85, 81, 49) ours=283 cap=0 box=(112,55)-(217,67) layers=[3]
+  idx109 rgb(93, 85, 53) ours=368 cap=0 box=(4,55)-(211,67) layers=[3]
+  idx110 rgb(93, 89, 53) ours=145 cap=0 box=(4,56)-(196,70) layers=[3]
+  idx111 rgb(97, 93, 57) ours=83 cap=0 box=(15,59)-(255,94) layers=[3]
+  idx112 rgb(101, 97, 61) ours=406 cap=0 box=(11,56)-(152,72) layers=[3]
+  idx113 rgb(105, 101, 61) ours=219 cap=0 box=(23,59)-(272,96) layers=[3]
+  idx115 rgb(113, 109, 65) ours=412 cap=0 box=(174,61)-(294,140) layers=[3]
+  idx116 rgb(117, 113, 69) ours=457 cap=0 box=(57,74)-(277,142) layers=[3]
+  idx117 rgb(121, 117, 73) ours=2037 cap=0 box=(52,74)-(314,166) layers=[3]
+  idx118 rgb(130, 121, 73) ours=1157 cap=0 box=(56,74)-(292,155) layers=[3]
+  idx119 rgb(130, 125, 77) ours=968 cap=0 box=(57,76)-(319,162) layers=[3]
+  idx121 rgb(138, 130, 81) ours=836 cap=0 box=(167,71)-(319,92) layers=[3]
+  idx162 rgb(117, 134, 117) ours=3730 cap=94 box=(0,0)-(309,167) layers=[2, 3]
+  idx171 rgb(49, 69, 12) ours=333 cap=0 box=(188,113)-(257,153) layers=[3]
+  idx172 rgb(57, 77, 12) ours=31 cap=0 box=(152,77)-(232,95) layers=[3]
+  idx173 rgb(61, 81, 16) ours=852 cap=0 box=(42,78)-(319,158) layers=[3]
+  idx175 rgb(77, 97, 20) ours=2307 cap=0 box=(10,48)-(315,184) layers=[3]
+  idx176 rgb(85, 105, 20) ours=347 cap=0 box=(4,47)-(318,168) layers=[3]
+  idx177 rgb(97, 113, 20) ours=14435 cap=0 box=(0,46)-(319,184) layers=[3]
+  idx178 rgb(101, 121, 24) ours=195 cap=0 box=(2,47)-(311,57) layers=[3]
+  idx179 rgb(113, 130, 24) ours=119 cap=0 box=(0,47)-(319,53) layers=[3]
+  idx180 rgb(121, 138, 32) ours=52 cap=0 box=(22,47)-(319,51) layers=[3]
+  idx192 rgb(36, 69, 20) ours=151 cap=0 box=(0,2)-(47,10) layers=[2]
+  idx193 rgb(45, 81, 24) ours=3526 cap=0 box=(0,1)-(319,45) layers=[2, 3]
+  idx194 rgb(53, 93, 32) ours=4877 cap=32 box=(0,18)-(253,48) layers=[2, 3]
+  idx195 rgb(61, 105, 36) ours=17212 cap=311 box=(0,57)-(319,184) layers=[2]
+  idx231 rgb(109, 186, 235) ours=981 cap=0 box=(186,0)-(319,7) layers=[0]
+  idx232 rgb(125, 190, 231) ours=766 cap=12 box=(212,8)-(319,15) layers=[0]
+  idx233 rgb(138, 194, 227) ours=5295 cap=0 box=(0,16)-(319,199) layers=[0]
+  idx234 rgb(154, 194, 223) ours=209 cap=0 box=(263,23)-(319,26) layers=[0]
+  idx235 rgb(166, 198, 223) ours=155 cap=0 box=(276,27)-(319,30) layers=[0]
+  idx236 rgb(182, 202, 219) ours=101 cap=0 box=(290,31)-(319,34) layers=[0]
+  idx237 rgb(194, 206, 215) ours=31 cap=0 box=(303,35)-(319,36) layers=[0]
+  idx238 rgb(210, 210, 210) ours=13 cap=0 box=(310,37)-(319,38) layers=[0]
+location
   3345
   idx233 rgb(138, 194, 227) ours=5276 cap=424 box=(0,16)-(319,199) layers=[0]
+location
+  3355
+  idx103 rgb(65, 61, 36) ours=12 cap=0 box=(60,62)-(90,68) layers=[3]
+  idx114 rgb(109, 105, 65) ours=173 cap=0 box=(34,64)-(61,77) layers=[3]
+  idx233 rgb(138, 194, 227) ours=5260 cap=410 box=(0,16)-(319,199) layers=[0]
+traintnl
+  1145
+  idx25 rgb(170, 32, 65) ours=605 cap=25 box=(104,61)-(173,184) layers=[16, 20, 23]
+  idx38 rgb(113, 97, 97) ours=10 cap=0 box=(263,80)-(272,80) layers=[3]
+  idx65 rgb(65, 57, 36) ours=28 cap=0 box=(119,62)-(197,87) layers=[16]
+  idx66 rgb(73, 65, 40) ours=39 cap=0 box=(120,61)-(194,86) layers=[16]
+  idx67 rgb(77, 65, 40) ours=31 cap=1 box=(125,64)-(198,87) layers=[16]
+  idx68 rgb(85, 73, 45) ours=36 cap=0 box=(128,65)-(199,87) layers=[16]
+  idx69 rgb(89, 77, 49) ours=32 cap=0 box=(129,65)-(196,86) layers=[16]
+  idx70 rgb(97, 85, 53) ours=24 cap=0 box=(135,66)-(200,87) layers=[16]
+  idx71 rgb(101, 85, 53) ours=25 cap=0 box=(133,66)-(198,86) layers=[16]
+  idx72 rgb(109, 93, 57) ours=20 cap=0 box=(134,66)-(193,84) layers=[16]
+  idx233 rgb(138, 194, 227) ours=5285 cap=376 box=(0,46)-(319,199) layers=[0]
+traintnl
+  1155
+  idx65 rgb(65, 57, 36) ours=33 cap=0 box=(124,53)-(194,94) layers=[16]
+  idx66 rgb(73, 65, 40) ours=49 cap=0 box=(125,52)-(187,90) layers=[16]
+  idx67 rgb(77, 65, 40) ours=41 cap=0 box=(128,56)-(195,94) layers=[16]
+  idx68 rgb(85, 73, 45) ours=40 cap=0 box=(130,57)-(190,91) layers=[16]
+  idx69 rgb(89, 77, 49) ours=39 cap=0 box=(132,58)-(196,94) layers=[16]
+  idx70 rgb(97, 85, 53) ours=24 cap=0 box=(134,59)-(195,93) layers=[16]
+  idx71 rgb(101, 85, 53) ours=20 cap=0 box=(137,60)-(192,91) layers=[16]
+  idx72 rgb(109, 93, 57) ours=20 cap=0 box=(136,60)-(196,93) layers=[16]
+  idx78 rgb(146, 125, 77) ours=794 cap=9 box=(0,65)-(153,184) layers=[3, 16]
+  idx96 rgb(40, 36, 24) ours=10 cap=1 box=(159,135)-(160,142) layers=[21]
+  idx224 rgb(12, 162, 255) ours=179 cap=3 box=(129,142)-(154,183) layers=[22, 23]
+  idx233 rgb(138, 194, 227) ours=5360 cap=492 box=(0,47)-(319,199) layers=[0]
