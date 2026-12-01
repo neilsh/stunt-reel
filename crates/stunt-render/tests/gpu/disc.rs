@@ -1,6 +1,7 @@
 //! Verifies that an `OP_PERFDISK` disc covers the pixels `0xD11D` fills: rows `y - H` to
 //! `y + H - 1` and, at its centre rows, `x - A` to `x + A`, about the pixel `(160, 92)` for a
-//! disc on the view's axis (`research/playone-exe/sod-vm-perfdisk.md` section 8.8.1).
+//! disc on the view's axis (`research/playone-exe/sod-vm-perfdisk.md` section 8.8.1). The
+//! viewer looks draw the true disc instead, at the page's resolution (#1488).
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -10,7 +11,7 @@ use crate::common;
 use stunt_core::contracts::{CameraTransform, DecodeMode, SodModelIr};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_COLOR, OP_ID, OP_PERFDISK, OP_RETURN, OP_VECTORS, decode_sod};
-use stunt_render::{LAYER_NONE, Offscreen, RenderOptions};
+use stunt_render::{LAYER_NONE, Look, Offscreen, RenderOptions};
 
 const DISC_INDEX: u8 = 45;
 
@@ -35,6 +36,11 @@ fn disc_shape(radius: u16) -> SodModelIr {
 /// The pixels, as (column, row), the disc covers seen from `distance` metres down +z on
 /// PLAYONE's 320x200 page with its 185-row view.
 fn covered(radius: u16, distance: f32) -> Option<Vec<(usize, usize)>> {
+    covered_in(Look::Mode13h, 1, radius, distance)
+}
+
+/// [`covered`] in `look`, on a page `scale` times PLAYONE's on each side.
+fn covered_in(look: Look, scale: u32, radius: u16, distance: f32) -> Option<Vec<(usize, usize)>> {
     let camera = CameraTransform {
         eye: [0.0, 0.0, distance],
         target: [0.0, 0.0, 0.0],
@@ -44,8 +50,12 @@ fn covered(radius: u16, distance: f32) -> Option<Vec<(usize, usize)>> {
         ..Default::default()
     };
     let scene = FilmScene::with_single_model(common::still_timeline(camera), disc_shape(radius));
-    let target = Offscreen::new(320, 200).with_viewport_rows(185);
-    let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
+    let target = Offscreen::new(320 * scale, 200 * scale).with_viewport_rows(185 * scale);
+    let options = RenderOptions {
+        look,
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, options)?;
     let page = test.draw(&scene.frame(0.0));
     let width = page.width() as usize;
     Some(
@@ -92,6 +102,51 @@ fn a_disc_on_the_axis_covers_an_even_run_of_rows_and_an_odd_run_of_columns() {
                     right - left + 1,
                     "{distance} m row {row}: a gap"
                 );
+            }
+        }
+    });
+}
+
+/// The viewer looks draw a disc where it projects, at the page's resolution: on a page four
+/// times PLAYONE's, every pixel within its true rim about the view's middle (160, 92.5) less a
+/// page pixel is drawn, and none beyond it plus a page pixel.
+#[test]
+fn a_viewer_look_draws_the_true_disc() {
+    common::gpu_test(|| {
+        const SCALE: f32 = 4.0;
+        // The tests' 45 degree lens on PLAYONE's square-pixel raster: `100 / tan(22.5)`.
+        let focal = 100.0 / 22.5f32.to_radians().tan();
+        for look in [Look::Modern, Look::Diagnostic] {
+            for distance in [57.0, 150.0] {
+                let Some(pixels) = covered_in(look, 4, 10, distance) else {
+                    return;
+                };
+                let rim = focal * 10.0 / distance * SCALE;
+                let reach = |(x, y): (usize, usize)| {
+                    let dx = x as f32 + 0.5 - 160.0 * SCALE;
+                    let dy = y as f32 + 0.5 - 92.5 * SCALE;
+                    (dx * dx + dy * dy).sqrt()
+                };
+                for &p in &pixels {
+                    assert!(
+                        reach(p) <= rim + 1.0,
+                        "{look:?} {distance} m: {p:?} past the rim"
+                    );
+                }
+                let drawn: std::collections::HashSet<_> = pixels.iter().copied().collect();
+                // Past either rim (about 169 and 64 page pixels).
+                let span = 180;
+                let (cx, cy) = (160 * 4, 92 * 4);
+                for y in cy - span..=cy + span {
+                    for x in cx - span..=cx + span {
+                        if reach((x, y)) < rim - 1.0 {
+                            assert!(
+                                drawn.contains(&(x, y)),
+                                "{look:?} {distance} m: ({x}, {y}) not drawn"
+                            );
+                        }
+                    }
+                }
             }
         }
     });

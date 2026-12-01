@@ -172,8 +172,11 @@ fn a_block_covers_the_same_square_from_any_heading() {
     });
 }
 
-/// The modern and diagnostic looks draw a block over the parity look's square, in one colour:
-/// they reach `outside_sphere` from their own fragment paths and must discard the same pixels.
+/// The modern and diagnostic looks draw a block as the parity look's square, of the same side
+/// in Mode 13h pixels, but about the centre's true projection, the view's middle (160, 92.5), as
+/// they draw every vertex unsnapped; in one colour: they reach `outside_sphere` from their own
+/// fragment paths. The true centre lies on a pixel boundary, so the square's side may round a
+/// pixel either way.
 #[test]
 fn a_block_covers_the_same_square_in_the_modern_and_diagnostic_looks() {
     common::gpu_test(|| {
@@ -183,7 +186,28 @@ fn a_block_covers_the_same_square_in_the_modern_and_diagnostic_looks() {
             };
             let mut pixels = pixels_of(&page, BLOCK_INDEX);
             pixels.sort_unstable();
-            assert_eq!(pixels, reference(160, 92, 23), "{look:?}");
+            let (left, right) = (pixels.first().unwrap().0, pixels.last().unwrap().0);
+            let top = pixels.iter().map(|p| p.1).min().unwrap();
+            let bottom = pixels.iter().map(|p| p.1).max().unwrap();
+            let side = 2 * 23 + 1;
+            for (low, high) in [(left, right), (top, bottom)] {
+                assert!(
+                    (high - low + 1 - side).abs() <= 1,
+                    "{look:?}: {low}..={high}, not {side} pixels"
+                );
+            }
+            assert!(
+                (f64::from(left + right + 1) / 2.0 - 160.0).abs() <= 1.0
+                    && (f64::from(top + bottom + 1) / 2.0 - 92.5).abs() <= 1.0,
+                "{look:?}: columns {left}..={right}, rows {top}..={bottom}"
+            );
+            let width = right - left + 1;
+            let height = bottom - top + 1;
+            assert_eq!(
+                pixels.len(),
+                usize::try_from(width * height).unwrap(),
+                "{look:?}: the square has a hole"
+            );
             let width = page.width() as usize;
             let colours: std::collections::HashSet<&[u8]> = pixels
                 .iter()

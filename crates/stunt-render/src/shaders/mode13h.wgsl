@@ -91,9 +91,9 @@ fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 // half-extent is half a pixel short of the radius: sampling pixel centres, that covers
 // exactly 2 * trunc(r) rows and 2 * trunc(r) + 1 columns of a disc of radius r pixels. The
 // rim vertex's distance from the centre stands in for the vertical half-extent, which it
-// equals at the top and bottom of the rim.
+// equals at the top and bottom of the rim. The viewer looks (`unsnapped`) keep the true disc.
 fn snap_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
-    if (centre.w <= 0.0 || clip.w <= 0.0) {
+    if (centre.w <= 0.0 || clip.w <= 0.0 || unsnapped()) {
         return clip;
     }
     // Pixels from the top-left of the view, and the projection's centre in them.
@@ -134,6 +134,8 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     var offset: vec2<f32>;
     // Two ends on one pixel (`playone_vertex` puts every end on a pixel centre) draw that
     // pixel, as the spans draw a polygon on one row (0xCAB4): `along` is rounding noise there.
+    // In the viewer looks, which leave the ends unsnapped, two ends within half a pixel of each
+    // other on both axes draw the one-pixel square about the first.
     let gap = other.xy / other.w - clip.xy / clip.w;
     let one_pixel = clip.w > 0.0 && other.w > 0.0 && all(abs(gap) < camera.line_half_ndc);
     if (one_pixel) {
@@ -473,6 +475,13 @@ struct PlaneOutput {
 // treated as having missed the plane (the ray through its pixel runs almost along it).
 const PLANE_SLIDE_MAX: f32 = 1.0e6;
 
+// Whether the vertices are drawn where they project rather than on the Mode 13h pixels
+// `PLAYONE` puts them on: true in the viewer looks (camera.rs `ModernUniform::raster`), false in
+// the parity look, which never writes the modern buffer and reads its default of 0.
+fn unsnapped() -> bool {
+    return modern.raster.x != 0.0;
+}
+
 // The direction of the ray through the view point at NDC `ndc`: where the planes `x = ndc.x * w`
 // and `y = ndc.y * w` of the projection meet, turned to the side where `w` is positive.
 fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
@@ -504,9 +513,10 @@ fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
 // eye-relative normal `normal` (`slide_normal`), so facets in one plane (a decal and its base,
 // the ground and the ocean) stay coplanar and their depth ties hold. A vertex behind the eye,
 // or whose ray does not meet that plane in front of it, keeps its own projection, as does
-// every vertex of an orthographic view (shape views), whose clip w does not come from depth.
+// every vertex of an orthographic view (shape views), whose clip w does not come from depth,
+// and every vertex of the viewer looks (`unsnapped`).
 fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
-    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0) {
+    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped()) {
         return clip;
     }
     // Pixels from the top-left of the view, and our projection's centre in them.
@@ -602,6 +612,8 @@ struct SphereCorner {
 // radius of 0 (`0x7FFB`). Its depth is
 // its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in shadow mode
 // and in an orthographic view, and otherwise its centre's moved toward the eye by its radius.
+// In the viewer looks (`unsnapped`) the square stands about the true projected centre instead,
+// so the round disc `modern_disc` centres in the box, or a block's square, is centred on it.
 fn sphere_corner(in: VertexInput) -> SphereCorner {
     var out: SphereCorner;
     out.clip = vec4<f32>(0.0, 0.0, 0.0, 1.0);
@@ -640,7 +652,13 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let right = in.normal.x < 0.0;
     let up = in.normal.y < 0.0;
     let rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
-    let pixel = floor(half) + trunc(o) + rel;
+    var pixel = floor(half) + trunc(o) + rel;
+    if (unsnapped()) {
+        // The disc's centre is half a pixel right of the box's corner pixel's left edge, on its
+        // top edge (`modern_disc`); a block's square, the middle of that pixel (`outside_sphere`).
+        let corner = select(vec2<f32>(0.5, 0.0), vec2<f32>(0.5), is_block(in.attr.y));
+        pixel = half + o - corner + rel;
+    }
     let ndc = (pixel - half) / to_pixels;
     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
     // A disc's `w` is its radius unfloored, for the modern look's round disc (`modern_disc`),
@@ -890,12 +908,13 @@ fn main_plane(in: VertexOutput) -> PlaneOutput {
 }
 
 // Terrain in the world's base slice takes its depth per fragment from its own patch's plane
-// (docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md), in the modern and
-// diagnostic looks too, through `fs_modern_terrain` and `fs_diagnostic_terrain`, so their
-// terrain covers what the parity look's does (#1247). Its vertices move
-// only their edges, to the pixel `playone_vertex` picks, because a far patch just below the eye
-// slid in the horizontal plane meets it along a grazing ray kilometres off, and a hill's foot
-// flickered behind the mountain behind it (#1197).
+// in the parity look (docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md).
+// Its vertices move only their edges, to the pixel `playone_vertex` picks, because a far patch
+// just below the eye slid in the horizontal plane meets it along a grazing ray kilometres off,
+// and a hill's foot flickered behind the mountain behind it (#1197). The modern and diagnostic
+// looks draw it through the same vertex stage (`fs_modern_terrain`, `fs_diagnostic_terrain`),
+// but their vertices stay where they project (`unsnapped`), so the rasteriser's depth is the
+// true one and they take it, with no plane.
 struct TerrainVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(flat) palette_index: u32,
@@ -930,9 +949,10 @@ const SCENERY_TERRAIN: u32 = 2u;
 
 // `clip` moved in x and y to the pixel `playone_vertex` puts it on, keeping its own depth; a
 // vertex `playone_vertex` leaves unmoved (behind the eye, or whose ray misses the horizontal
-// plane through it at eye-relative height `eye_y`) keeps its own projection here too.
+// plane through it at eye-relative height `eye_y`) keeps its own projection here too, as does
+// every vertex of the viewer looks (`unsnapped`).
 fn snap_edges(clip: vec4<f32>, eye_y: f32) -> vec4<f32> {
-    if (clip.w <= 0.0) {
+    if (clip.w <= 0.0 || unsnapped()) {
         return clip;
     }
     let half = 0.5 / camera.line_half_ndc;
@@ -967,7 +987,8 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
     let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
     if (in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u && camera.rotation_proj[3][3] == 0.0
-        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0) {
+        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0
+        && !unsnapped()) {
         let n = normalize(eye_n);
         out.plane = vec4<f32>(n, dot(n, eye_pos.xyz));
         out.clip_position = snap_edges(camera.rotation_proj * eye_pos, eye_pos.y);
@@ -982,7 +1003,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
 // The depth at a terrain fragment's pixel centre on its patch's plane, no farther than the
 // ground plane's along the same ray, so a raised face is not lost to the ground or the ocean
 // beside its foot where its snapped edge lies below the true one; the rasteriser's depth for a
-// fragment with no plane, or whose ray misses it.
+// fragment with no plane (every fragment of the viewer looks), or whose ray misses it.
 fn terrain_depth(in: TerrainVertexOutput) -> f32 {
     if (dot(in.plane.xyz, in.plane.xyz) == 0.0) {
         return in.clip_position.z;
@@ -1122,8 +1143,10 @@ fn fs_sky_plane(in: SkyVertexOutput) -> PlaneOutput {
 
 // The modern look (`--look modern`): directional lighting and distance fog, drawn through entry
 // points of its own beside the parity ones above, which keep their code. Viewer-only: never
-// scored or stored (docs/SPEC.md [I3]). It reuses `vertex_output`, so the pixel snapping and the
-// culling are the parity look's, and the plane output keeps `fragment_index`'s whole index.
+// scored or stored (docs/SPEC.md [I3]). It reuses `vertex_output`, so the culling is the parity
+// look's, but its vertices stay where they project (`unsnapped`), not on Mode 13h pixels; lines,
+// outlines, `is_back_facing`'s threshold and a block's square keep Mode 13h sizes as a style. The
+// plane output keeps `fragment_index`'s whole index.
 // Its sky (`fs_sky_modern`) is a smooth gradient reusing `vs_sky`. Both end in `modern_finish`, the
 // optional colour grade and vignette (`--grade`, `--vignette`); the letterbox bars have their own
 // pipeline and take neither.
@@ -1159,6 +1182,9 @@ struct ModernUniform {
     // The procedural surface detail (`--detail`, `modern_detail`): x is 1 when it is on and 0
     // when it is off and skipped; y: the amplitude scale (1 is the base amplitude); z, w unused.
     detail: vec4<f32>,
+    // x: 1 when the vertices are drawn where they project (the viewer looks, `unsnapped`), 0
+    // when they are moved to PLAYONE's pixels (the parity look); y, z, w unused.
+    raster: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -1403,13 +1429,14 @@ fn modern_detail(
     return colour;
 }
 
-// The eye-relative point the fragment's pixel centre sees on the facet's plane. The vertices are
-// snapped to Mode 13h pixels but the `eye_pos` they carry is exact, so the interpolated `eye_pos`
-// lies in the facet's plane but off the point the pixel shows, by a distance that grows with the
-// facet's size and changes as the camera moves: a pattern keyed on it swims. A facet with no
+// The eye-relative point the fragment's pixel centre sees on the facet's plane. Where vertices
+// are snapped to Mode 13h pixels (`playone_vertex`) but the `eye_pos` they carry is exact, the
+// interpolated `eye_pos` lies in the facet's plane but off the point the pixel shows, by a
+// distance that grows with the facet's size and changes as the camera moves: a pattern keyed on
+// it swims. The viewer looks draw unsnapped (`unsnapped`), where the two agree up to the
+// rasteriser's rounding; re-intersecting costs little and holds either way. A facet with no
 // normal, or a view rectangle not yet written, keeps the interpolated `eye_pos`. The fog reads it
-// too: a slid vertex's clip position (`playone_vertex`) and its `eye_pos` disagree, by kilometres on
-// the 32 km ocean quad, whose triangles the near plane clips.
+// too.
 fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
     if (dot(in.normal, in.normal) == 0.0 || modern.view.z <= 0.0 || modern.view.w <= 0.0) {
         return in.eye_pos;
@@ -1445,11 +1472,13 @@ fn modern_fog_amount(surface: vec3<f32>) -> f32 {
 // radius, so beyond a length of 1 it lies outside. The disc is centred on the parity disc's box
 // (`0xCF39`'s rows `-r` to `r - 1` about the top edge of its centre pixel, its spans about that
 // pixel's middle), at the radius unfloored (`disc.w`, up to a pixel past the box), so a crown grows smoothly as it nears, not a Mode 13h pixel
-// at a time, and stays on the pixel grid the rest of the frame snaps to (`playone_vertex`). At a
-// radius of 0, where the parity look plots the centre pixel, it is that pixel's inscribed disc.
+// at a time. At a radius of 0, where the parity look plots the centre pixel, it is that pixel's
+// inscribed disc. In the viewer looks the box stands about the true projected centre
+// (`sphere_corner`, `unsnapped`), so the disc, and at a radius of 0 a disc a pixel across, is
+// centred on it.
 fn modern_disc(disc: vec4<f32>) -> vec2<f32> {
     let dot_only = disc.z < 0.5;
-    let centre = select(vec2<f32>(0.5, 0.0), vec2<f32>(0.5), dot_only);
+    let centre = select(vec2<f32>(0.5, 0.0), vec2<f32>(0.5), dot_only && !unsnapped());
     let radius = select(abs(disc.w), 0.5, dot_only);
     return (disc.xy - centre) / radius;
 }
@@ -1653,7 +1682,8 @@ fn fs_sky_modern_plane(in: SkyVertexOutput) -> PlaneOutput {
 // The diagnostic look (`--look diagnostic`): each object in a colour of its own, outlined, over a
 // world-space ground grid, drawn through entry points of its own beside the parity and modern
 // ones, which keep their code. Viewer-only: never scored or stored (docs/SPEC.md [I3]). It reuses
-// `modern_vertex`, so the snapping and culling are the parity look's and its plane variants write
+// `modern_vertex`, so it draws unsnapped as the modern look does, culls as the parity look does,
+// and its plane variants write
 // the true index and shape word as `fs_modern_plane` does. It has no lighting, fog, grade or
 // vignette. The colour key is docs/howto/render-a-film.md "See what each pixel is".
 
