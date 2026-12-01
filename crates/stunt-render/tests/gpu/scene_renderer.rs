@@ -1131,12 +1131,12 @@ fn ground_vertex(x: f32, z: f32, palette_index: u8, flags: u8, class: u8) -> Sod
 /// A world of an empty root and one `GROUND_NODE` child per `(vertices, indices)` part, in
 /// order; each part's indices count from its own first vertex.
 fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
-    world_of_parts(GROUND_NODE, parts)
+    world_of_parts(GROUND_NODE, false, parts)
 }
 
 /// [`ground_world`] with each part a child named `node`: `GROUND_NODE` draws it in the ground
-/// slices, any other mesh name in the world's base slice.
-fn world_of_parts(node: &str, parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
+/// slices, any other mesh name in the world's base slice, or its decals when `decal`.
+fn world_of_parts(node: &str, decal: bool, parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let root = ir.allocate_node(
         "WORLD_BASE",
@@ -1160,7 +1160,7 @@ fn world_of_parts(node: &str, parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmSce
                 vertex_count: u32::try_from(vertices.len()).unwrap(),
                 index_offset,
                 index_count: u32::try_from(indices.len()).unwrap(),
-                is_decal: false,
+                is_decal: decal,
             },
         );
         ir.vertices.extend(vertices);
@@ -1218,18 +1218,25 @@ fn a_later_ground_slice_wins_every_pixel_of_the_plane() {
 /// eye, and the edge would land rows off near the bottom of the view.
 #[test]
 fn a_ground_edge_reaching_behind_the_eye_keeps_its_true_line() {
-    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line(GROUND_NODE));
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line(GROUND_NODE, false));
 }
 
 /// The same triangle as terrain in the world's base slice, which `vs_terrain` snaps as the
 /// ground's shader does, is cut the same way.
 #[test]
 fn a_base_terrain_edge_reaching_behind_the_eye_keeps_its_true_line() {
-    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN"));
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", false));
 }
 
-/// The body of the two tests above, with the triangle a child named `node` of the world.
-fn edge_reaching_behind_the_eye_keeps_its_true_line(node: &str) {
+/// The same triangle as a world decal is cut the same way.
+#[test]
+fn a_world_decal_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", true));
+}
+
+/// The body of the three tests above, with the triangle a child named `node` of the world, a
+/// decal when `decal`.
+fn edge_reaching_behind_the_eye_keeps_its_true_line(node: &str, decal: bool) {
     let probe = ground_world(Vec::new());
     let mut controller = CameraController::default();
     controller.set_authored_transform(probe.frame(0.0).view);
@@ -1253,6 +1260,7 @@ fn edge_reaching_behind_the_eye_keeps_its_true_line(node: &str) {
     // Clockwise from above: far-left, far-right, behind.
     let scene = world_of_parts(
         node,
+        decal,
         vec![(
             vec![
                 ground_vertex(far.x, far.z, FIRST, UNSHADED, SCENERY_TERRAIN),
