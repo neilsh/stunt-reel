@@ -2,7 +2,8 @@
 //! about the centre's truncated pixel, columns `cx - h` to `cx + h` and rows `cy - h` to
 //! `cy + h`, `h` the sphere's screen radius `trunc(focal · size / z)`, or the centre pixel alone
 //! at `h` of 0; nothing when the centre is 256 or more pixels off the projection centre; and in
-//! a shadow, the square in index 0 for `h` of 1 or more and nothing at 0
+//! a shadow, the square in index 0, `h` that of the shadow's own depth, for `h` of 1 or more and
+//! nothing at 0
 //! (`research/playone-exe/sod-vm-generators.md` section 8.8).
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
@@ -202,15 +203,15 @@ fn a_block_256_pixels_off_centre_draws_nothing() {
     });
 }
 
-/// A block actor 20 m up casting a shadow on the ground below it, seen from `scale` times
-/// `(0, 25, 60)`, so the shadow lies below the block on screen.
+/// A block actor 24 m up casting a shadow on the ground below it, seen from `scale` times
+/// `(0, 25, 60)`, so the shadow lies below the block on screen, clear of it at `scale` 1.
 fn shadow_page(scale: f32) -> Option<RenderedPage> {
     let actor = ActorTransform {
         actor_id: 0,
         model_name: "BLOCK".to_string(),
         shape_id: 1,
         rotation_quat: [0.0, 0.0, 0.0, 1.0],
-        position_meters: [0.0, 20.0, 0.0],
+        position_meters: [0.0, 24.0, 0.0],
         state_mask: 0,
         casts_shadow: true,
         view: false,
@@ -256,33 +257,24 @@ fn a_block_casts_a_shadow_square_unless_its_half_side_is_0() {
             return;
         };
         assert!(!pixels_of(&near, BLOCK_INDEX).is_empty(), "the block draws");
-        let shadow = shadow_pixels(&near);
-        assert!(shadow.len() > 100, "the shadow square draws");
-        // The shadow's square is `h` of the shadow's own depth, and the block, drawn after it,
-        // covers the square's top rows: the visible part is a filled rectangle the square's
-        // width, and every pixel of the square it lacks is the block's.
-        let (xs, ys): (Vec<i32>, Vec<i32>) = shadow.iter().copied().unzip();
-        let (left, right) = (*xs.iter().min().unwrap(), *xs.iter().max().unwrap());
-        let (top, bottom) = (*ys.iter().min().unwrap(), *ys.iter().max().unwrap());
-        let side = right - left + 1;
-        assert_eq!(side % 2, 1, "a square's width is 2h + 1");
+        // With no world the shadow flattens the centre straight down to the origin, the camera's
+        // target: pixel (160, 92), the 185-row view's middle. Its depth is the eye's distance to
+        // the origin, sqrt(25² + 60²) = 65 m, so `h` is trunc(focal · 10 / 65) = 37, well clear
+        // of a truncation boundary; the block, 60 m away, has its own `h` of 40 and lies above.
+        let h = (focal() * f32::from(SIZE) / 65.0).trunc();
+        assert!((h - 37.0).abs() < f32::EPSILON, "{h}");
+        let mut shadow = shadow_pixels(&near);
+        shadow.sort_unstable();
         assert_eq!(
-            usize::try_from(side * (bottom - top + 1)).unwrap(),
-            shadow.len(),
-            "filled"
+            shadow,
+            reference(160, 92, 37),
+            "the shadow is not 0xA405's square at its own depth"
         );
-        assert!(bottom - top < side, "no taller than a square");
-        let block: std::collections::HashSet<_> =
-            pixels_of(&near, BLOCK_INDEX).into_iter().collect();
-        let shadow: std::collections::HashSet<_> = shadow.into_iter().collect();
-        for y in bottom - side + 1..=bottom {
-            for x in left..=right {
-                assert!(
-                    shadow.contains(&(x, y)) || block.contains(&(x, y)),
-                    "({x}, {y}) of the {side}-px square is neither shadow nor block"
-                );
-            }
-        }
+        let block = pixels_of(&near, BLOCK_INDEX);
+        assert!(
+            block.iter().all(|p| shadow.binary_search(p).is_err()),
+            "the block clears its shadow"
+        );
         // From about 13 km the 10 m block and its shadow are under a pixel: the block plots its
         // centre pixel and the shadow draws nothing.
         let Some(far) = shadow_page(200.0) else {

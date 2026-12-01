@@ -419,9 +419,9 @@ fn in_circle(d: vec2<i32>, r: i32) -> bool {
     return abs(d.x) <= half;
 }
 
-// Whether a fragment whose `disc` varying is `disc` lies outside the pixels its OP_SPHERE
-// draws: `0xCF39`'s disc, or at a radius of 0 the centre pixel alone (`0x7FFB`). False off an
-// OP_SPHERE (`NO_SPHERE`), and for a varying the clipper left non-finite.
+// Whether a fragment whose `disc` varying is `disc` lies outside the pixels its OP_SPHERE or
+// OP_BLOCK draws: `0xCF39`'s disc or `0xBECE`'s square, or at a radius of 0 the centre pixel
+// alone (`0x7FFB`). False off an OP_SPHERE or OP_BLOCK (`NO_SPHERE`), and for a varying the clipper left non-finite.
 fn outside_sphere(disc: vec3<f32>) -> bool {
     if (disc.z < -1.5) {
         // An OP_BLOCK's square of half-side `h` (`sphere_corner`): the pixels within `h` on both
