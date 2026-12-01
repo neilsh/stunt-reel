@@ -33,7 +33,8 @@ _Source: [no dither pattern](../../work/2026-12/1434_aircraft-shading/journal.md
 Per-vertex levels fitted to the capture and to our walk-drawn render, from per-corner weight renders drawn by the triangle fan (single-corner renders through the walk do not add up to weights, as the walk is not linear in its corner values):
 of 148 vertices on faces whose levels are one value, 145 agree within half a level; of 99 on graded triangles 65 agree, 19 differ by up to one more level and 15 by more; of 162 on graded polygons 119, 21 and 22.
 Before the walk 110 of 229 Gouraud vertices were within the dropped fraction, a count by decoded kind and a 0-to-1 window, so not like for like.
-Of the 36 vertices shown beyond 1.5 levels, 25 are within 3.5 and 11 more (up to 22.9), in both directions on BOMB 1277 ordinals 6 and 8 (-7.8 and -7.9 at most), LOCATION 134 ordinal 24 and LAND 12 ordinal 6, while on INTRO 1002 two corners of each of five faces sit +1.8 to +2.9 above ours (and one corner -2.5).
+Of the 36 vertices shown beyond 1.5 levels, on 19 faces, 25 are within 3.5 and 11 more (up to 22.9).
+Four faces go both ways, BOMB 1277 ordinals 6 and 8 (-7.8 and -7.9 at most), LOCATION 134 ordinal 24 and LAND 12 ordinal 6; on INTRO 1002 two corners of each of five faces sit +1.8 to +2.9 above ours, and one corner of ordinal 172 -2.5.
 _Source: [per-vertex levels after the walk](../../work/2026-12/1497_post-walk-mismatches/journal.md#2026-12-01-per-vertex-levels-fitted-after-the-walk), [single-corner renders through the walk](../../work/2026-12/1497_post-walk-mismatches/journal.md#2026-12-01-single-corner-renders-through-the-walk-are-not-weights)._
 
 ## 2. The edge walk and the vertex fraction
@@ -60,6 +61,6 @@ The walk does not change the vertex levels themselves; section 1 gives what the 
 
 ## Open questions
 
-1. Why 37 of 261 graded vertex levels still differ by more than one step after the walk, on BOMB, LOCATION and LAND in both directions on one face and on INTRO 1002 upward, while uniform faces agree: candidates are the `SHADES` normals each vertex reads and the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2).
+1. Why 37 of 261 graded vertex levels still differ by more than one step after the walk (19 faces; four go both ways, BOMB 1277 ordinals 6 and 8, LOCATION 134 ordinal 24 and LAND 12 ordinal 6, and five INTRO 1002 faces have two corners raised), while uniform faces agree: candidates are the `SHADES` normals each vertex reads and the light the `0x1CFB` path hands on when the stored-matrix flag skips `071D` ([`terrain-shade.md`](../playone-exe/terrain-shade.md) open question 2).
 2. The capture's other-group pixels at face edges (1,782 of 1,894 after the walk): which face PLAYONE draws there where we draw another, a placement or draw-order question for [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
 3. What the ramp-phase pixels are (2,477, 1,944 of them one index off, 1,191 inside a face), on faces whose median difference is 0: the walk's rounding, the polygons' screen corners, or level differences under one step; none is tested.
