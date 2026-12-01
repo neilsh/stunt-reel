@@ -240,50 +240,76 @@ fn a_near_white_facet_gains_a_halo() {
     });
 }
 
+/// The facet in `index` on `plain`: its pixels' rightmost column and the row of its middle pixel.
+fn facet_right_edge(plain: &RenderedPage, index: u8) -> (usize, usize) {
+    let width = plain.width() as usize;
+    let facet: Vec<(usize, usize)> = (0..plain.height() as usize)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .filter(|&(x, y)| plain.indices().get(y * width + x) == Some(&index))
+        .collect();
+    let right = facet
+        .iter()
+        .map(|&(x, _)| x)
+        .max()
+        .expect("the facet is on the page");
+    let (_, row) = facet[facet.len() / 2];
+    (right, row)
+}
+
 #[test]
 fn a_near_white_facet_in_a_vignetted_corner_still_blooms() {
     common::gpu_test(|| {
-        // Aimed down and to the right of the facet, so it sits near the top-left corner, where the
-        // vignette darkens it below the threshold; the bright pass undoes that.
+        // Aimed at the facet, and down and to the right of it so it sits near the top-left
+        // corner, where the vignette darkens it below the threshold; the bright pass undoes that.
         let page = Offscreen::new(640, 480);
         let vignette = ModernEffects {
             vignette: true,
             ..ModernEffects::default()
         };
-        let shoot = |effects| {
+        let index = whitest_index();
+        let shoot = |target, effects| {
             shoot_at(
-                facet(1.0, whitest_index(), VERTEX_FLAG_PRESHADED),
+                facet(1.0, index, VERTEX_FLAG_PRESHADED),
                 [0.0, 0.0, 30.0],
-                [16.0, -11.0, 0.0],
+                target,
                 Look::Modern,
                 effects,
                 page,
             )
         };
-        let (Some(plain), Some(bloomed)) = (shoot(vignette), shoot(with_bloom(vignette))) else {
+        let (corner, centre) = ([16.0, -11.0, 0.0], [0.0, 0.0, 0.0]);
+        let (Some(plain), Some(bloomed), Some(centre_plain), Some(centre_bloomed)) = (
+            shoot(corner, vignette),
+            shoot(corner, with_bloom(vignette)),
+            shoot(centre, vignette),
+            shoot(centre, with_bloom(vignette)),
+        ) else {
             return;
         };
         assert!(
             bright_box(&plain).is_none(),
             "the vignette keeps the facet under the threshold"
         );
-        let width = plain.width() as usize;
-        let facet: Vec<(usize, usize)> = (0..plain.height() as usize)
-            .flat_map(|y| (0..width).map(move |x| (x, y)))
-            .filter(|&(x, y)| plain.indices().get(y * width + x) == Some(&whitest_index()))
-            .collect();
-        let (x1, y1) = facet
-            .iter()
-            .fold((0, 0), |(mx, my), &(x, y)| (mx.max(x), my.max(y)));
+        let (right, row) = facet_right_edge(&plain, index);
         assert!(
-            x1 < width / 2 && y1 < plain.height() as usize / 2,
-            "the facet is in the top-left quarter: right {x1}, bottom {y1}"
+            right < plain.width() as usize / 2 && row < plain.height() as usize / 2,
+            "the facet is in the top-left quarter: right {right}, row {row}"
         );
-        let (_, fy) = facet[facet.len() / 2];
+        // Three pixels past the right edge, the corner's halo adds at least half what the same
+        // facet's does at the centre: the composite vignettes it (about 0.8 there), nothing more.
+        let added = |plain: &RenderedPage, bloomed: &RenderedPage, (x, y): (usize, usize)| {
+            brightness(pixel(bloomed, x + 3, y)).saturating_sub(brightness(pixel(plain, x + 3, y)))
+        };
+        let at_corner = added(&plain, &bloomed, (right, row));
+        let at_centre = added(
+            &centre_plain,
+            &centre_bloomed,
+            facet_right_edge(&centre_plain, index),
+        );
+        assert!(at_centre > 0, "the facet at the centre gains a halo");
         assert!(
-            brightness(pixel(&bloomed, x1 + 3, fy)) > brightness(pixel(&plain, x1 + 3, fy)),
-            "({}, {fy}) beside the facet",
-            x1 + 3
+            2 * at_corner >= at_centre,
+            "the corner's halo adds {at_corner}, the centre's {at_centre}"
         );
         same_planes(&plain, &bloomed);
     });

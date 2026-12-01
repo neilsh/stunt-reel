@@ -13,7 +13,7 @@ The how-to's account is [`render-a-film.md`](../../../docs/howto/render-a-film.m
 
 ## Pictures
 
-[`images/bloom-comparison.png`](images/bloom-comparison.png) is `--look modern --headless --software-only --tick-range T..=T -o` on lavapipe from the branch's tree, without `--bloom` on the left and with it on the right:
+[`images/balloon-100-ctry-700-location-3600-bloom-comparison.png`](images/balloon-100-ctry-700-location-3600-bloom-comparison.png) is `--look modern --headless --software-only --tick-range T..=T -o` on lavapipe from the tree committed as `80d3da3`, without `--bloom` on the left and with it on the right:
 
 - `BALLOON.FLM` tick 100, the only one of the 13 stills surveyed below with the sun in view, at 640x480, a 2x crop of the sun at 1280x960, and with `--grade --vignette`;
 - `CTRY.FLM` tick 700 (the biplane's white wing panels) at 640x480 and a 4x crop of the wings at 1280x960;

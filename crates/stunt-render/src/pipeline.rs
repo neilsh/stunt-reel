@@ -536,14 +536,20 @@ pub(crate) fn label_pipeline(
     )
 }
 
-/// The modern look's post pipeline (`shaders/post.wgsl`): a full-screen triangle writing a
-/// `color_format` attachment from the scene texture `post_layout` binds; no depth, no plane.
+/// The modern look's post shader module (`shaders/post.wgsl`), which every post pipeline takes.
+pub(crate) fn post_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::include_wgsl!("shaders/post.wgsl"))
+}
+
+/// The modern look's post pipeline from `shader` ([`post_shader`]): a full-screen triangle
+/// writing a `color_format` attachment from the scene texture `post_layout` binds; no depth, no
+/// plane.
 pub(crate) fn post_pipeline(
     device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
     color_format: wgpu::TextureFormat,
     post_layout: &wgpu::BindGroupLayout,
 ) -> wgpu::RenderPipeline {
-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/post.wgsl"));
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("stunt_post_pipeline_layout"),
         bind_group_layouts: &[Some(post_layout)],
@@ -553,8 +559,8 @@ pub(crate) fn post_pipeline(
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("stunt_post_pipeline"),
         layout: Some(&layout),
-        vertex: vertex_state(&shader, "vs_post", &[]),
-        fragment: Some(fragment_state(&shader, "fs_finish", &targets)),
+        vertex: vertex_state(shader, "vs_post", &[]),
+        fragment: Some(fragment_state(shader, "fs_finish", &targets)),
         primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
@@ -563,14 +569,14 @@ pub(crate) fn post_pipeline(
     })
 }
 
-/// The modern look's bloom pipelines (`shaders/post.wgsl`), each a full-screen triangle into a
+/// The modern look's bloom pipelines from `shader` ([`post_shader`]), each a full-screen triangle into a
 /// bloom level: the bright-pass downsample from the scene texture, the downsample from the level
 /// before, and the upsample from the level after, added onto the level it writes.
 pub(crate) fn bloom_pipelines(
     device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
     post_layout: &wgpu::BindGroupLayout,
 ) -> [wgpu::RenderPipeline; 3] {
-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/post.wgsl"));
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("stunt_bloom_pipeline_layout"),
         bind_group_layouts: &[Some(post_layout)],
@@ -601,8 +607,8 @@ pub(crate) fn bloom_pipelines(
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("stunt_bloom_pipeline"),
             layout: Some(&layout),
-            vertex: vertex_state(&shader, "vs_post", &[]),
-            fragment: Some(fragment_state(&shader, entry_point, &targets)),
+            vertex: vertex_state(shader, "vs_post", &[]),
+            fragment: Some(fragment_state(shader, entry_point, &targets)),
             primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),

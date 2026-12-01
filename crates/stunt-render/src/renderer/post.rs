@@ -38,8 +38,8 @@ pub const BLOOM_THRESHOLD_LOW: f32 = 0.86;
 pub const BLOOM_THRESHOLD_HIGH: f32 = 0.90;
 /// The share of the blurred bright colour added back, over the number of levels summed.
 pub const BLOOM_INTENSITY: f32 = 0.5;
-/// The bloom chain stops at the first level at most this many rows tall, so the halo is the
-/// same share of the picture at any page size.
+/// The bloom chain stops at the first level at most this many rows tall, so on a page over 64
+/// rows the halo is roughly the same share of the picture, within a factor of two, at any size.
 pub const BLOOM_LEVEL_ROWS: u32 = 32;
 /// The bloom levels' texel format: renderable and filterable on every backend.
 pub(crate) const BLOOM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -155,10 +155,11 @@ impl PostChain {
             min_filter: wgpu::FilterMode::Linear,
             ..wgpu::SamplerDescriptor::default()
         });
-        let pipeline = crate::pipeline::post_pipeline(device, format, &layout);
+        let shader = crate::pipeline::post_shader(device);
+        let pipeline = crate::pipeline::post_pipeline(device, &shader, format, &layout);
         let bloom = effects
             .bloom
-            .then(|| crate::pipeline::bloom_pipelines(device, &layout));
+            .then(|| crate::pipeline::bloom_pipelines(device, &shader, &layout));
         Some(Self {
             pipeline,
             layout,
