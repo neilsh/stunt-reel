@@ -20,11 +20,11 @@ The prototypes and the sweep are in the [work folder's journal](../../work/2026-
   `vm.rs` gives each `GVPOLY`/`GVPOLY16` corner its 8.8 value (`shade_value`); `tessellate.rs` lists each Gouraud polygon of a shape in `SodModelIr::gouraud`, with its corners in stream order, their values and the index range of its fan.
   A vertex's palette index stays the value's high byte, so a consumer that ignores `gouraud` draws as before.
 * **The rule is written once in integers.**
-  `stunt_core::sod::gouraud::walk_value` is `0xCA5D`'s two walks and `0x75DB`'s span step; the shader's walk is tested against it on 300 seeded polygons (`crates/stunt-render/tests/gpu/gouraud_walk.rs`).
+  `stunt_core::sod::gouraud::walk_value` is `0xCA5D`'s two walks and `0x75DB`'s span step; the shader's walk is tested against it on 300 seeded polygons, and a five-corner actor drawn through the whole renderer against it at every pixel it covers (`crates/stunt-render/tests/gpu/gouraud_walk.rs`).
 * **Per-frame shapes only.**
   A shape the renderer places per frame (an actor) gets each Gouraud polygon's corners as vertices of their own (`crates/stunt-render/src/gouraud.rs`), numbered in the apex stream's shape word, which a shape's vertices do not otherwise use, and one corner record each in a storage buffer at `@group(3)`.
-  The fragment stage projects the polygon's corners to `PLAYONE`'s pixels and walks them (`mode13h.wgsl` `walk_shade`); a polygon of more than 16 corners, a corner behind the eye or off the 320 × 200 view, an orthographic view and a non-finite pixel fall back to the fan's value.
-  The vertex stage gives a copied corner its 8.8 shade, floored, so a fallback still carries the fraction.
+  The fragment stage projects the polygon's corners to `PLAYONE`'s pixels and walks them (`mode13h.wgsl` `walk_shade`); a polygon of more than 16 corners, a corner behind the eye or off the view, an orthographic view and a non-finite pixel fall back to the fan's value.
+  The vertex stage gives a copied corner its 8.8 shade and the fragment stage floors the fan's interpolation of it, so a fallback still carries the fraction.
 * **The world is unchanged**: scenery and the ground keep the fan, whole vertex levels and shared vertices, by #1278's decision.
 
 ## Consequences
@@ -36,7 +36,7 @@ The prototypes and the sweep are in the [work folder's journal](../../work/2026-
   The relit shape is rewritten in place when only its shades change, its corner buffer with it.
 * A walked fragment costs a loop over its polygon's corners: BOMB's whole parity run took 23.6 s against 22.1 s on lavapipe.
 * The modern and diagnostic looks draw per-frame shapes through the same vertex stage without the walk: the modern look shades with the 8.8 value interpolated over the fan, and the diagnostic look rounds it.
-* The walk takes the polygon's corners on `PLAYONE`'s 320 × 200 pixels and models none of its clipping (`0xCBA9`, `[0x41C6]`, `[0x2294]`); a polygon with a corner off that view falls back to the fan.
+* The walk takes the polygon's corners on `PLAYONE`'s view pixels and models none of its clipping (`0xCBA9`, `[0x41C6]`, `[0x2294]`); a polygon with a corner off the view falls back to the fan.
 * The bind-group layout gains a fourth group; a draw with no corners binds a buffer of one zeroed corner.
 
 ## Considered Options

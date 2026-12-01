@@ -76,3 +76,11 @@ fn an_empty_span_gives_its_left_end() {
 fn a_walk_that_never_descends_gives_none() {
     assert_eq!(walk(&[[0, 0], [0, 1], [0, 2]], 0, Side::Left, 0, 1), None);
 }
+
+#[test]
+fn a_one_pixel_span_takes_its_left_end() {
+    // Row 0 is the apex alone: the right walk starts half a step ahead (0x2400), the left
+    // at 0x2000, and a span one pixel wide writes its left end.
+    let corners = [([2, 0], 0x2000), ([4, 2], 0x3000), ([0, 2], 0x2000)];
+    assert_eq!(walk_value(&corners, [2, 0]), Some(0x2000));
+}

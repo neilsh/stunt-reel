@@ -244,3 +244,115 @@ fn the_wgsl_walk_matches_its_specification_at_every_pixel() {
         assert!(walked > queries.len() / 2, "most queries walk");
     });
 }
+
+/// The pentagon of [`a_pentagon_actor_is_filled_by_the_walk_at_every_pixel`]: corners in
+/// metres on the `z = 0` plane, in stream order, and their 8.8 shades.
+const PENTAGON: [([f32; 2], u16); 5] = [
+    ([0.0, 3.0], 0x2000),
+    ([3.0, 1.0], 0x3480),
+    ([2.0, -3.0], 0x2A40),
+    ([-2.0, -3.0], 0x4010),
+    ([-3.0, 1.0], 0x2C00),
+];
+
+/// The pentagon as a shape with one Gouraud polygon, fanned from its first corner.
+fn pentagon_shape() -> stunt_core::contracts::SodModelIr {
+    use stunt_core::contracts::{GouraudPolygon, NodeKind, SodModelIr, VisibilityCondition};
+    let mut ir = SodModelIr::new("PENTA");
+    // A twentieth of a metre off each whole metre, so each corner's truncated pixel offset
+    // is ten pixels a metre exactly.
+    let off = |m: f32| m + 0.05 * m.signum();
+    ir.vertices = PENTAGON
+        .iter()
+        .map(|&([x, y], shade)| {
+            crate::draw_order::vertex(
+                [off(x), off(y), 0.0],
+                [0.0, 0.0, 1.0],
+                shade.to_be_bytes()[0],
+                0,
+            )
+        })
+        .collect();
+    ir.indices = vec![0, 1, 2, 0, 2, 3, 0, 3, 4];
+    ir.allocate_node(
+        "BASE",
+        None,
+        [0.0; 16],
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 5,
+            index_offset: 0,
+            index_count: 9,
+            is_decal: false,
+        },
+    );
+    ir.gouraud.push(GouraudPolygon {
+        corners: vec![0, 1, 2, 3, 4],
+        values: PENTAGON.iter().map(|&(_, shade)| shade).collect(),
+        indices: 0..9,
+    });
+    ir
+}
+
+/// A Gouraud polygon of a per-frame shape goes through the whole renderer (its corners
+/// copied and numbered, the corner buffer, the pixel varying, the fragment walk) and every
+/// pixel it covers carries the index `walk_value` gives.
+#[test]
+fn a_pentagon_actor_is_filled_by_the_walk_at_every_pixel() {
+    use std::collections::HashMap;
+    use stunt_core::contracts::ActorTransform;
+    use stunt_core::scene::FilmScene;
+    use stunt_render::{LAYER_FIRST_ACTOR, Offscreen, RenderOptions};
+    common::gpu_test(|| {
+        // Ten pixels a metre: the 45-degree lens's focal length over ten.
+        let distance = 100.0 / 22.5f32.to_radians().tan() / 10.0;
+        let actor = ActorTransform {
+            actor_id: 0,
+            model_name: "PENTA".to_string(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, 0.0, 0.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        let film =
+            crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
+        let scene = FilmScene::new(film, HashMap::from([(1, pentagon_shape())]), None);
+        let target = Offscreen::new(320, 200).with_viewport_rows(185);
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        // The view's centre pixel is (160, 92); x runs right and y up.
+        let corners: Vec<WalkCorner> = PENTAGON
+            .iter()
+            .map(|&([x, y], shade)| {
+                #[expect(clippy::cast_possible_truncation, reason = "whole metres")]
+                let pixel = [160 + 10 * x as i32, 92 - 10 * y as i32];
+                (pixel, shade)
+            })
+            .collect();
+        let width = page.width() as usize;
+        let mut covered = 0;
+        for (at, (&layer, &index)) in page.layers().iter().zip(page.indices()).enumerate() {
+            if layer != LAYER_FIRST_ACTOR {
+                continue;
+            }
+            covered += 1;
+            let pixel = [
+                i32::try_from(at % width).unwrap(),
+                i32::try_from(at / width).unwrap(),
+            ];
+            let expected = walk_value(&corners, pixel)
+                .expect("the pentagon's walk")
+                .to_be_bytes()[0];
+            assert_eq!(index, expected, "pixel {pixel:?}");
+        }
+        assert!(covered > 1000, "the pentagon covers {covered} pixels");
+    });
+}

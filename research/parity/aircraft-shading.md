@@ -46,7 +46,7 @@ _Source: [actor pixels by variant](../../work/2026-12/1465_gouraud-edge-walk/jou
 Over the seven reference films the walk moved mean SSIM from 0.9298 to 0.9306 on lavapipe, `balloon` most (+0.0037), with no film and no frame down past the adoption rule's bars; the gain is near the noise floor of ±0.002, and `balloon`'s, on 40 frames outside every target, is not attributed to particular pixels.
 _Source: [the sweep](../../work/2026-12/1465_gouraud-edge-walk/journal.md#2026-12-01-sweep-evidence-track)._
 
-The remaining mismatches are mostly the vertex levels themselves (section 1, open question 1), which the walk does not change.
+The walk does not change the vertex levels themselves (section 1, open question 1); how much of the remaining mismatch they own is not measured after the walk.
 
 ## Ruled out
 

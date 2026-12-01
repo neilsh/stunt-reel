@@ -780,7 +780,7 @@ fn synthetic_polygon(rng: &mut Lcg) -> RawPolygon {
         (corners, 0)
     };
     RawPolygon {
-        vertex_palette: Vec::new(),
+        vertex_shade: Vec::new(),
         vertices,
         palette_index: 0,
         normal: n,

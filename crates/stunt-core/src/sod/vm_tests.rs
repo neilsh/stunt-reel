@@ -1115,6 +1115,40 @@ fn test_gvpoly16_keeps_each_vertex_shade_with_its_fraction() {
     }
 }
 
+/// The polygon of [`test_gvpoly16_keeps_each_vertex_shade_with_its_fraction`] as a `GVPOLY`
+/// on ramp `base`: its 8.8 values.
+fn gvpoly_values(base: u16) -> Vec<u16> {
+    use crate::sod::vm::OP_GVPOLY;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[0x0156, 0, 2]);
+    for n in [[0i16, 32767, 0], [0, -32767, 0]] {
+        for c in n {
+            bytes.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    push_words(&mut bytes, &[OP_GVPOLY, 3, 0, 12, 24]);
+    push_words(&mut bytes, &[(base << 8) | 3, 0, 2, 2, OP_RETURN]);
+    let ir = decode(&bytes, "GVPOLY-SHADE").expect("decode gvpoly");
+    let [polygon] = ir.gouraud.as_slice() else {
+        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+    };
+    polygon.values.clone()
+}
+
+/// A `GVPOLY` keeps its whole shade word, so its lit vertices reach twice `GVPOLY16`'s
+/// level: `s >> 1` is 0x1FFF, level 31 with fraction 0xFF.
+#[test]
+fn test_gvpoly_keeps_each_vertex_shade_with_its_fraction() {
+    assert_eq!(gvpoly_values(0x30), vec![0x3000, 0x4FFF, 0x4FFF]);
+}
+
+/// On the red ramp (base 0x10) a lit level is two lower (`shade_level`), the fraction
+/// unchanged; the unlit vertex still clamps to the base with no fraction.
+#[test]
+fn test_gvpoly_on_the_red_ramp_keeps_the_two_step_adjustment() {
+    assert_eq!(gvpoly_values(0x10), vec![0x1000, 0x2DFF, 0x2DFF]);
+}
+
 /// A flat polygon and a two-vertex `GVPOLY` (a line) leave the side table empty.
 #[test]
 fn test_flat_polygons_and_gouraud_lines_have_no_gouraud_entry() {

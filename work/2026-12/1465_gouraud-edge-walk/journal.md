@@ -34,7 +34,7 @@ The frames are #1434's ten: BOMB 958, 1277, 1585, 1904, 2850 and 3158, LOCATION 
 - **Result**: `winner: DBG_GOURAUD_WALK=3 adopts (evidence, film means; target idx +0.0063 attribution; worst target frame -0.0022 bomb:1112) (noise floor +/-0.002; winner is ~within noise)`.
   Mean SSIM over the seven films: variant 0 0.9298, 1 0.9300, 2 0.9305, 3 0.9306; target dSSIM +0.0001, +0.0009, +0.0010 and target dIdx +0.0012, +0.0057, +0.0063 for variants 1, 2, 3.
   Variant 3 against 0, film SSIM unrounded: `balloon` +0.0037, `land` +0.0006, `bomb` +0.0006, `intro` +0.0001, `location` +0.0001, `ctry` and `traintnl` within 0.00002; no frame down by more than 0.005; outside the targets 40 `balloon` frames and one `land` frame moved by more than 0.005.
-  Variant 0's SSIM and IoU equal `research/parity/expected/lavapipe.toml`'s pins on all seven films, so the switch at 0 drew today's renderer.
+  Variant 0's SSIM and IoU equal `research/parity/expected/lavapipe.toml`'s pins on all seven films, so the switch at 0 scored as today's renderer (scores, not render hashes, were compared).
   Before/after pictures (capture, variant 0, variant 3): [`images/`](images/).
   `balloon`, which the sweep did not picture, at its most-raised frame 1123 (SSIM +0.011; capture, `main` `c4f596b`, this branch, by `mise run frame -- --film balloon --ticks 1123 --software-only` on each): the frame's index mismatch falls from 13.7% to 6.8%, most of it on the balloon ([`balloon-1123-gouraud-edge-walk.png`](images/balloon-1123-gouraud-edge-walk.png)).
 - **Verdict**: adopted, variant 3: every Gouraud polygon of a per-frame shape is filled by the walk, hard-wired; the switch is kept as [`switches/DBG_GOURAUD_WALK.diff`](switches/DBG_GOURAUD_WALK.diff).
@@ -47,7 +47,7 @@ The frames are #1434's ten: BOMB 958, 1277, 1585, 1904, 2850 and 3158, LOCATION 
 - **Method**: `mise run parity -- --films bomb --no-build --jobs 1` timed with the release binary at variant 0 and at variant 3, lavapipe; a temporary line appended to a scratch file (not committed) of each walked polygon's corner count and each world model's Gouraud polygon count over a `mise run parity -- --no-build --jobs 4` of all seven films.
 - **Result**: BOMB, render and scoring together: 22.1 s at variant 0, 23.6 s at variant 3 (+7%).
   Walked polygons over the seven films' renders (about 806,000 polygon walks, each counted per decode): 3 corners 316,699, 4 425,958, 5 32,550, 6 24,184, 8 7,145, 10 560; the largest is 10.
-  Five more lines read 33 to 63 corners; four of them are unparseable neighbours in the same file, where render processes wrote at once and lines ran together, so they are taken as interleaved writes, not polygons.
+  Five more lines read 33 to 63 corners; each is followed by an empty line, and three sit beside lines that ran together, the trace of two render processes writing at once (`6` and `3` from two lines, their newlines after), so they are taken as interleaved writes, not polygons.
   World props: of 1,110 distinct prop shapes in whole lines, two carry Gouraud polygons, `MODEL_03F7` one of five corners and `MODEL_057A` two triangles; they keep the fan.
 - **Verdict**: the cost is small; no polygon on the reference films reaches the 16-corner cap, and the world holds few Gouraud polygons (two prop shapes seen); what the walk would do to them is unmeasured.
 - **Lives in**: this journal and the pull request.

@@ -3,7 +3,7 @@
 //! (`research/playone-exe/terrain-shade.md` section 6).
 //!
 //! [`walk_value`] is the specification the renderer's fragment walk (`mode13h.wgsl`
-//! `gouraud_value`) is tested against.
+//! `walk_shade`) is tested against.
 
 /// One corner of a polygon on screen: its pixel `[column, row]`, rows counting down, and
 /// its 8.8 shade, `(palette index << 8) | fraction`.
