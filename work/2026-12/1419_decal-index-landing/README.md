@@ -33,7 +33,8 @@ The `work/2026-11/1326_decal-pass-cost/` paths take `main`'s files, so `work/` i
 - `mise run icount-suite` on the three standard spans, baseline `build/old/stuntreel`, new `build/new/stuntreel`, 3 repeats per span.
   Exit 0.
   Store hashes are the same on every span (`stores: same` in each span's section).
-  Its per-span verdicts are all "moved down", and the full output is in [location-3680-summary.md](location-3680-summary.md), [intro-2500-summary.md](intro-2500-summary.md) and [intro-1350-summary.md](intro-1350-summary.md), with CSVs beside each.
+  Its per-span verdicts, printed to the console and not kept in a file, were all "moved down"; recomputed from the CSVs, all three still read "moved down".
+  Each span's figures are in [location-3680-summary.md](location-3680-summary.md), [intro-2500-summary.md](intro-2500-summary.md) and [intro-1350-summary.md](intro-1350-summary.md), with CSVs beside each.
 - `mise run ab` on lavapipe, span `3680..=3979` (the `LOCATION` cell), `--rounds 3`, `--icd /opt/lavapipe/lvp_icd.json` (the cloud image's lavapipe; the data root has no `tools/mesa-25.2.8`), output in [main-vs-head.csv](main-vs-head.csv) and [main-vs-head-summary.md](main-vs-head-summary.md).
   The first attempt failed at the default ICD path and wrote nothing; it was rerun with the explicit path and no other change.
 
@@ -48,7 +49,8 @@ The `work/2026-11/1326_decal-pass-cost/` paths take `main`'s files, so `work/` i
 | INTRO 1350..=1379 | 10,599,974,423 to 10,595,082,348 (-0.046%) | 9,840,980,870 to 9,828,289,970 (-0.129%) | same |
 
 The change outside the allocator is about a tenth of a percent of each whole run; this run does not split the decal pass out of the whole run, so how much of the standard spans is decode is not measured here.
-The whole-run change on LOCATION (+3.4 M instructions) is inside its measured repeat spread (`0.4x` the baseline's range), so no regression is claimed there.
+The whole-run change on LOCATION (+3.4 M instructions) is inside the baseline's repeat range (`0.4x` it), so no regression is claimed there.
+On INTRO 2500 and INTRO 1350 the whole run fell by more than the baseline's range (`1.9x` and `5.9x` it).
 
 ### ab (lavapipe, LOCATION span, 3 rounds, interleaved)
 
