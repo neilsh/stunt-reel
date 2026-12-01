@@ -7,6 +7,7 @@
 - **Result**: both print `calibration PASS` with controls clean on 12 of 12.
   CTRY: 17 disputed sheets, 0 routed; planted faults detected `actors_removed` 5/6, `shift_y:4` 6/6, `advance:5` 3/6, `props_shift:8` 2/6 ([calibration-ctry.txt](calibration-ctry.txt)).
   INTRO: 20 disputed, 1 routed; `actors_removed` 6/6, `shift_y:4` 5/6, `advance:5` 5/6, `props_shift:8` 1/6 ([calibration-intro.txt](calibration-intro.txt)).
-  `aircraft-shading` was graded 2 or more on 0 of CTRY's 12 real sheets and 1 of INTRO's.
-- **Verdict**: adopted: both calibrations pass, which the plan's step 6 requires before the baseline refresh.
-- **Lives in**: [`error-readout.md`](../../../.agents/skills/improving-render-parity/error-readout.md) and [`research/parity/error-categories.toml`](../../../research/parity/error-categories.toml).
+  `metric-bench.md` § 2.3 holds an INTRO calibration a lead until it passes twice in a row, so INTRO's sheets were made again (the same 48 ids) and graded by two fresh Haiku passes and a fresh tie-break: PASS again, controls 12/12, 21 disputed, 1 routed; `actors_removed` 6/6, `shift_y:4` 6/6, `advance:5` 4/6, `props_shift:8` 1/6 ([calibration-intro-2.txt](calibration-intro-2.txt)).
+  `aircraft-shading` was graded 2 or more on 0 of CTRY's 12 real sheets and 1 of INTRO's in each INTRO run.
+- **Verdict**: adopted: CTRY passes and INTRO passes twice, which the plan's step 6 requires before the baseline refresh.
+- **Lives in**: [`metric-bench.md` § 2.3](../../../research/parity/metric-bench.md).
