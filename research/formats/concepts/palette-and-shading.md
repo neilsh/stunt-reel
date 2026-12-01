@@ -270,7 +270,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 2. **`[BK-PAL-02]` CRT Phosphor Gamma vs sRGB Transfer** (`[Supported Inference]`): Vintage 1990s cathode-ray tube (CRT) monitors exhibited a native gamma curve of $\gamma \approx 2.4$.
    The current $256 \times 32$ LUT outputs linear sRGB values; an optional post-processing toggle is reserved for future milestones.
 3. **`[BK-PAL-03]` Opcode `0x0156` `OP_SHADES` Bytecode Behavior**: `[Established]`, static: it stores `-clamp((N . L) >> 16, ±0x3FFF)` per normal for the shade opcodes ([`terrain-shade.md` § 3](../../playone-exe/terrain-shade.md#3-per-vertex-shade-shades-opcode-0x0156)).
-   `L` is the world light at `DS:0x49EC`, written by the film-variable-13 handler `0x196C` (`[Bounded Observation]`: the one writer found; indirect stores unchecked), turned for a rotated object ([§ 4.2](../../playone-exe/terrain-shade.md#42-who-hands-it-the-light)); no reading so far ties it to the `.SET` `time_of_day`.
+   `L` is the world light at `DS:0x49EC`, written by the film-variable-13 handler `0x196C` (`[Bounded Observation]`: the one writer found; indirect stores unchecked), turned for a rotated object ([`light.md` § 1.2](../../playone-exe/light.md#12-who-hands-it-the-light)); no reading so far ties it to the `.SET` `time_of_day`.
    _Source: [SHADES lights from film variable 13](../../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-shades-lights-from-film-variable-13-not-from-the-set-time-of-day)._
 4. **`[BK-PAL-04]` Undocumented DAC Shimmer in 70 Hz Vertical Blank** (`[Hypothesis]`): Hypothesis that high-frequency palette register modification during active scan lines produced intentional horizontal gradient banding on authentic CRT monitors.
 

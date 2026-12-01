@@ -71,7 +71,7 @@ The `GVPOLY` and `GVPOLY16` loops have no such term: between the shift and the c
 _Source: [the Gouraud routes add no base-0x10 adjustment](../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-gouraud-routes-add-no-base-0x10-adjustment)._
 `base` is a ramp start: in the `INTRO.FLM` palette `0x10` is red 16..29, `0x30` grey 48..53, `0x40` brown 64..79, the ramps the capture's triplane uses.
 FreeFlight discards the operands and paints with the last `OP_COLOR`.
-The light vector `L` is passed in registers to the display-list entry `0x9100` by its caller: scenery gets the world light `DS:0x49EC..0x49F0` unchanged, a rotated object that light turned by its rotation and the view and doubled (caller `0x1CFB`; [`terrain-shade.md`](terrain-shade.md) section 4.2).
+The light vector `L` is passed in registers to the display-list entry `0x9100` by its caller: scenery gets the world light `DS:0x49EC..0x49F0` unchanged, a rotated object that light turned by its rotation and the view and doubled (caller `0x1CFB`; [`light.md` § 1.2](light.md#12-who-hands-it-the-light)).
 `GVPOLY`/`GVPOLY16` give each vertex its own index, which the filler interpolates (below).
 Their word after the register list is `(ramp_base << 8) | count` (`0x3004` in `CTRY.FLM`'s `0x7F37`, `0x1004` on the triplane), not a normal register, and `count` shade offsets into the `SHADES` words follow, one per vertex.
 `[Established]`, static, for the Gouraud route: `0x9A24` calls the edge builder `0xC9D4` (`0x9A7E`), which reads `count` and then `count` register offsets, and only then reads this word (`es lodsw; mov cx, ax` at `0x9A98`: `CH` is the ramp base, `CL` the loop count) and the shade offsets (`0x9AB0`); `0x995C` does the same at `0x99AF`/`0x99C9`.
@@ -84,11 +84,11 @@ _Source: [the clipping edge builder and the Gouraud loop count](../../work/2026-
 The mapping is derived, not chosen by score.
 The decoded model frame is +Y up ([`coordinates-and-units.md` § 1.2](../formats/concepts/coordinates-and-units.md#12-right-handed-metric-basis-i1)), so `(99, 32766, -17)` points up, and `s = -(N . L)` leaves an upward face at its ramp base and lifts a downward one.
 The old stand-in `SHADE_LIGHT = (0, -32767, 0)` had the opposite sign.
-Both films set film variable 13 to `0x2D` at tick 0 (`mise run flm-events`), so both get `(99, 32766, -17)`; [`ShadeLight::world`](../../crates/stunt-core/src/sod/light.rs) computes the light from any value as `0x196C` does ([`terrain-shade.md`](terrain-shade.md) section 4.2).
+Both films set film variable 13 to `0x2D` at tick 0 (`mise run flm-events`), so both get `(99, 32766, -17)`; [`ShadeLight::world`](../../crates/stunt-core/src/sod/light.rs) computes the light from any value as `0x196C` does ([`light.md` § 1.2](light.md#12-who-hands-it-the-light)).
 Measured with `DBG_SHADE_LIGHT`, every shape under one light: the world light scored 0.8641 / 0.8128 (`CTRY` / `INTRO`) against the stand-in's 0.8646 / 0.7986, and its negation `(-99, -32766, 17)` and the 180-degree-about-Z form `(-99, -32766, -17)` both scored as the stand-in, so the 99 and 17 move no shade across a ramp step and only the sign of y matters.
 The world light for scenery with the stand-in for actors scored as the stand-in exactly, so no scenery shade that reaches the screen moves and the whole gain is on the aircraft.
 _Source: [the SHADE light swept with DBG_SHADE_LIGHT](../../work/2026-11/distill-sod-vm/journal.md#2026-11-05-the-shade-light-swept-with-dbg_shade_light)._
-Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`terrain-shade.md`](terrain-shade.md) section 4.3), whenever its pose changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
+Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`light.md` § 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)), whenever its pose changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
 
 **Interpolation.**
 The `GVPOLY` handlers write `(index << 8) | fraction` per vertex and the filler `0x75DB` steps it down the polygon's edges and across each span ([`terrain-shade.md`](terrain-shade.md) sections 5-6).
@@ -244,7 +244,7 @@ _Found 2026-11-06; see the [parity log](../../work/2026-10/parity-log/log.md)._
   The `INTRO.FLM` "conifers drawn as round bushes" grader note (tick 3295, not in the current capture) no longer shows at ticks 3290 and 3301, where ours draws conifers since [#399](https://github.com/neilsh/stunt-reel/issues/399); the capture's conifer field there is denser than ours ([#426](https://github.com/neilsh/stunt-reel/issues/426)).
 
 * **The `SHADE` light vector and the `GVPOLY16` colour path** (section 8.5).
-  Closed: the callers that hand `0x9100` its light are the three call sites of [`terrain-shade.md`](terrain-shade.md) section 4.2, and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers (section 8.5).
+  Closed: the callers that hand `0x9100` its light are the three call sites of [`light.md` § 1.2](light.md#12-who-hands-it-the-light), and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers (section 8.5).
   Closed: the vertex fraction and the edge walk, drawn on per-frame shapes since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) ([`aircraft-shading.md`](../parity/aircraft-shading.md) section 2).
   Closed: the base-`0x10` adjustment is the `SHADE*` tail's alone; `vm.rs` no longer applies it to `GVPOLY`/`GVPOLY16` vertices (section 8.5, [#1498](https://github.com/neilsh/stunt-reel/issues/1498)).
   Open: the light for a film-variable-13 value other than `0x2D`.
