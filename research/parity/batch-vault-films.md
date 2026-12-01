@@ -11,7 +11,7 @@ Method: [`method.md`](method.md).
 ## 4. Error readout of the retail vault films
 
 `[Bounded Observation]`, 2026-11-01, render at `ea99618`.
-The ten films in the retail game's `VAULT` folder went through the survey (`--only`, slugs by content: `HIGHWAY.FLM` is `vault-highways`, `PLANES.FLM` is `vault-splanes`), then through the error readout ([`metric-bench.md`](metric-bench.md#23-error-categories-graded-by-a-vision-model)): each kept render, `mise run parity-bench -- errors-make --film <slug> --batch`, one Haiku grader per two films, `errors-score --batch`, and the table from `errors-table --films <slugs>`.
+The ten films in the retail game's `VAULT` folder went through the survey (`--only`, slugs by content: `HIGHWAY.FLM` is `vault-highways`, `PLANES.FLM` is `vault-splanes`), then through the error readout ([`error-grading.md`](error-grading.md)): each kept render, `mise run parity-bench -- errors-make --film <slug> --batch`, one Haiku grader per two films, `errors-score --batch`, and the table from `errors-table --films <slugs>`.
 Twelve frames per film over its whole length; the table lists the categories graded 2 or more on at least 3 of the 12 (the readout's noise is up to 3 frames per category, so 3 is a lead and 4 or more a finding).
 
 | Film | Ticks | Graded | Categories graded 2+ (frames) | `other` notes | SSIM (scored frames) |
@@ -204,7 +204,7 @@ Frames graded 2 or more, DSH / re-graded / current (the three columns are 0 in e
 | LOCATION | 0 / 0 / 3 | `ground-shade-edges` | 0 | +1 |
 | | | `background-misregistration` | 0 | +2 |
 
-The grader part is 2 frames or fewer in every category, below the 3 frames by which two Haiku passes moved a category ([`metric-bench.md` § 2.3](metric-bench.md#23-error-categories-graded-by-a-vision-model)).
+The grader part is 2 frames or fewer in every category, below the 3 frames by which two Haiku passes moved a category ([`error-grading.md`](error-grading.md)).
 The render part is 4 frames in CTRY `background-misregistration`, which equals `min_change`, and 3 or fewer elsewhere.
 The pixel residue between the two renders at the 84 graded ticks (12 per film) is 111 to 6031 differing pixels each, so no tick has an identical render and grader noise could not be isolated per tick.
 The `6486fb67` sheets were not graded a second time, so the grading noise in both parts is bounded by the 3-frame figure, not measured on these sheets; render parts of 3 or fewer (INTRO -3 included) cannot be told from it, and only CTRY's +4 clears `min_change`.
