@@ -388,6 +388,14 @@ def test_render_brief_grades_identical_panels_zero(tmp_path: Path) -> None:
     assert "grade every category 0" in brief
 
 
+def test_render_brief_names_the_graded_faint_pixel_exceptions(tmp_path: Path) -> None:
+    """Faint pixels are no error except the two shade categories, which the brief must name."""
+    brief = " ".join(render_brief(load_categories(CATEGORIES), tmp_path, 42).split())
+    exceptions = brief[brief.index("The exceptions are") :].split(". ")[0]
+    assert "`ground-shade-wrong`" in exceptions
+    assert "`aircraft-shading`" in exceptions
+
+
 def test_aircraft_absent_needs_one_in_the_capture() -> None:
     taxonomy = load_categories(CATEGORIES)
     absent = next(c for c in taxonomy.categories if c.id == "aircraft-absent")

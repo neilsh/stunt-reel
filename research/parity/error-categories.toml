@@ -1,6 +1,7 @@
 # Render-error categories a vision model grades per frame (research/parity/metric-bench.md section 2.3).
 #
-# Add a category by appending a [[category]] block; the grading brief lists every block in order.
+# Add a category by appending a [[category]] block; the grading brief lists every block under its `look`'s
+# panel, in file order within each.
 # A grading run made before a category existed has no grade for it, which a scorer reports as
 # ungraded, not 0. Keep ids stable once graded: rename by adding a new id. `found_by` (the models
 # whose discovery pass named it) and `since` are bookkeeping, not shown to graders. `look` is required:
@@ -37,7 +38,7 @@ examples = ["ctry-0136", "ctry-0224"]
 
 [[category]]
 id = "aircraft-too-small"
-look = "close-up"
+look = "capture-render"
 definition = "The aircraft covers much less of the frame than in the capture"
 found_by = ["haiku", "opus"]
 since = "2026-10-31"

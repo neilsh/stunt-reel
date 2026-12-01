@@ -46,7 +46,9 @@ image is one moment of a film shown two ways: **CAPTURE** (top left) is the orig
   differs painted by what the render drew there. **Bright** pixels are real differences: a wrong colour
   or a missing feature. **Faint** pixels are already counted, so they alone are no error: a *near
   miss* has both its colours within 2 pixels in the other panel, like an edge drawn up to 2 pixels off, and *shade only* is the right colour a shade lighter or
-  darker. The one exception is a whole ground field a shade off, which is `ground-shade-wrong`. The
+  darker. The exceptions are a whole ground field a shade off, which is `ground-shade-wrong`, and the
+  flown aircraft's faces in another shade or dither while its shape and place match, which is
+  `aircraft-shading`. The
   **KEY** (bottom) names each colour and counts its pixels by kind.
 
 The bottom row is a **CLOSE-UP** of the largest aircraft or vehicle (else the props), enlarged: capture,
