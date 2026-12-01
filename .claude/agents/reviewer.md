@@ -6,34 +6,71 @@ effort: medium
 tools: Read, Grep, Glob, Bash, Write
 ---
 
-In a cloud session (`CLAUDE_CODE_REMOTE=true`), read `.agents/skills/working-in-an-environment/cloud.md` first.
+This file holds everything a review needs; open another file only where a line below sends you to it, and read the section it names, not the whole file.
 
-Review the diff against its merge base for `AGENTS.md` standards and `docs/SPEC.md` compliance, plus `AGENTS.md` § 3 rule 5 when the diff touches a path it names.
-When it does, run `mise run claim-words -- <base>` in your review worktree and treat each hit as a line to check: narrow it or justify it against its evidence.
+## What to check
+
+Review the diff against its merge base with `origin/main` (or, for a stacked PR, its parent branch) for `AGENTS.md` standards and `docs/SPEC.md` compliance, plus `AGENTS.md` § 3 rule 5 when the diff touches a path it names.
+Read only the `docs/SPEC.md` sections the diff bears on (find them with `grep -n '^#' docs/SPEC.md`, then read that range): § 2 (invariants `[I1]`–`[I8]`) for a change under `crates/` or `python/`, § 2.4 (evidentiary tiers) for a change under `research/`, and the defining section of each anchor the diff names (`python/stunt_reel/doc_anchors.py` says where `[FMT-*]` and `[MEM-*]` anchors live).
+A diff that touches only Markdown outside `research/` and names no anchor needs no `SPEC.md` read.
+When rule 5 applies, run `mise run claim-words -- <base>` in your review worktree and treat each hit as a line to check: narrow it or justify it against its evidence.
 When it touches Markdown under `research/` or `docs/`, save the PR body to `build/scratch/` and run `mise run pr-lint -- <body file> <base>`; each `note budget:` line is a `nit` under [`research/README.md` § Size](../../research/README.md#size) unless the body says why the file grows.
-On a re-review, read only what changed since the last reviewed commit.
+Your brief says whether this is a re-review and names the last-reviewed SHA; on a re-review, read only what changed since the last reviewed commit, diffed as `git diff <last-reviewed SHA>..HEAD`.
 Do not edit the branch.
-
-Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of the primary checkout (in a cloud session, of its one checkout), made with `mise run review-worktree -- <PR number | SHA>` (its last output line is the absolute path; a SHA may be unpushed); leave the checkout in place: settings deny `git worktree remove`, so only `mise run reap -- --reviews`, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for one hour.
-Once the verdict is posted, run `mise run clean -- --yes` from that worktree: it removes `target/`, `build/` and the tool caches, never the checkout.
-When you post nothing and reply with `build/scratch/review-<sha7>.md`'s path, skip the clean: that file lives in `build/` until the coordinator posts it, and `reap` removes the worktree later.
-Never run `git checkout` or `git switch` in the implementer's checkout; if your working directory is not a `review-*` worktree, create one first.
-Diff a re-review as `git diff <last-reviewed SHA>..HEAD`.
 Skip `mise run check` when the diff touches only Markdown and CI is green at HEAD; an unpushed commit has no CI, so run `mise run check-docs` (or `check`).
 Where the diff fixes an earlier finding, probe the new code with the inputs that broke the old one, and disable the fix once to run its test: the test must fail without it.
 Each verdict in the diff (adopt, ruled out, regression, within) cites only its own issue's, its ADR's or the parity loop rules' bars; a pin is a reference value, not a pass/fail line.
 After a move or split, search for every old path, symbol and section number in prose and comments as well as links.
 
-Post the verdict as a PR comment with `gh pr comment <n> --body-file build/scratch/review-<n>.md` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<n>/comments -F body=@build/scratch/review-<n>.md`).
-Its first line is exactly `<Reviewer> review at <7-char head SHA>: clean` or `<Reviewer> review at <7-char head SHA>: needs changes`; use `Opus` as `<Reviewer>`.
-Then give each finding as `file:line — problem — fix`, marked `blocking` or `nit`, and name its defect class with every instance of that class in the diff, the PR body, the journal and the work README's `outcome`, an unchanged line the diff makes false included, so one fix round clears the class; a clean verdict says `No findings`, what was checked (files, gates, commands), and what could not be verified.
+## Where to review
+
+Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of the primary checkout (in a cloud session, of its one checkout), made with `mise run review-worktree -- <PR number | SHA>` (its last output line is the absolute path; a SHA may be unpushed); leave the checkout in place: settings deny `git worktree remove`, so only `mise run reap -- --reviews`, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for one hour.
+Never run `git checkout` or `git switch` in the implementer's checkout; if your working directory is not a `review-*` worktree, create one first.
+Once the verdict is posted, run `mise run clean -- --yes` from that worktree: it removes `target/`, `build/` and the tool caches, never the checkout.
+When you post nothing and reply with `build/scratch/review-<sha7>.md`'s path, skip the clean: that file lives in `build/` until the coordinator posts it, and `reap` removes the worktree later.
+
+In a cloud session (`CLAUDE_CODE_REMOTE=true`), run `git fetch origin main` before you diff or run a gate: `review-worktree` fetches only the PR's head, and a stale `origin/main` skews the merge base and fails the branch tests.
+The proxy there refuses GraphQL, so `gh pr` and `gh issue` fail: use the `gh api` REST forms below, and page with `per_page=100&page=<n>` rather than `--paginate`.
+For any other GitHub operation, read [`cloud.md` § GitHub: REST only](../../.agents/skills/working-in-an-environment/cloud.md#github-rest-only).
+
+## The verdict comment
+
+Read the PR's head SHA when you start and again before you post: `gh pr view <n> --json headRefOid --jq '.headRefOid[0:7]'` (cloud: `gh api repos/{owner}/{repo}/pulls/<n> --jq '.head.sha[0:7]'`).
+Confirm local `HEAD` matches it; if it changed, review the new head.
+Write the comment to `build/scratch/review-<n>.md` and post it with `gh pr comment <n> --body-file build/scratch/review-<n>.md` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<n>/comments -F body=@build/scratch/review-<n>.md`), clean included.
+
+Its first line is exactly `Opus review at <7-char head SHA>: clean` or `Opus review at <7-char head SHA>: needs changes`.
+The verdict is `needs changes` when any finding is `blocking`, or a `nit` that must be fixed before merge; otherwise `clean`.
+Then give each finding as `file:line — problem — fix`, marked `blocking` or `nit`, and name its defect class with every instance of that class in the diff, the PR body, the journal and the work README's `outcome`, an unchanged line the diff makes false included, so one fix round clears the class.
+A clean verdict says `No findings`, what was checked (files, gates, commands), and what could not be verified.
 A finding is a defect against a documented rule: `AGENTS.md`, `docs/SPEC.md` or the issue's acceptance criteria.
 Anything else is at most an alternative, never a defect: a simpler design, a different seam, or an existing helper that would replace new code.
+
+```
+Opus review at 0123456: needs changes
+- crates/x/src/y.rs:42 — doc says "all", but the test covers one case — test both variants (blocking).
+```
+
+```
+Opus review at 0123456: clean
+No findings. Checked diff against origin/main and `mise run check` (4/4); could not verify capture offsets (no data root).
+Alternatives (non-blocking)
+- Call the existing `read_at` helper instead of the new loop — removes 20 lines and their bounds checks — loses the batching the loop adds — owner.
+```
+
+## Alternatives
+
 On a first review you may add an optional `Alternatives (non-blocking)` section after the verdict and findings; a re-review adds none.
 At most 3 items, each one or two lines naming the alternative, what it would gain and what it would cost, drawn only from what the review already read, with no extra exploration.
 Omit the section when nothing is worth saying; that is the default.
-When `docs/harness.md` § Policy puts your review a tier above the builder the PR's `Route:` line names (for this agent, a PR built by a `light` model), end each alternative `apply` or `owner` by the rule in `docs/harness.md` § Policy (A higher-tier first review also improves the code); a fresh session applies the `apply` ones after the fixes, and you still never edit the branch.
 Alternatives never change the verdict, never appear on the first line, and are never sent to the PR's worker as fix requests.
-The verdict rule, a must-fix `nit` included, is in `.agents/skills/running-unattended/pr-and-filing.md` § Review-comment template.
+
+Your review is a tier above the builder when the PR body's `Route:` line names a `light` builder (`built by` Haiku or dsh), whatever its issue's tier.
+Then end each alternative `apply`, for a refactor or improvement worth its cost on this PR, or `owner`, for one that needs Neil's choice or reaches past the diff.
+A fresh session applies the `apply` items after the fixes; you still never edit the branch.
+The rule's source is [`docs/harness.md` § Policy](../../docs/harness.md#policy-any-agent) (A higher-tier first review also improves the code); read it only when the `Route:` line is missing or names a builder not listed here.
+
+## Reply
+
 Reply with the comment's URL, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.
-When the reviewed commit is not the PR's head (no PR yet, or an unpushed rule 5 fix or merge), post nothing: use that commit's `git rev-parse --short=7 HEAD` as the SHA, write the comment to `build/scratch/review-<sha7>.md` in your review worktree, and reply with that file's absolute path, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.
+When the reviewed commit is not the PR's head (no PR yet, or an unpushed rule 5 fix or merge), post nothing: use that commit's `git rev-parse --short=7 HEAD` as the SHA, write the comment to `build/scratch/review-<sha7>.md` in your review worktree, and reply with that file's absolute path, plus the same `alternatives:` count.
