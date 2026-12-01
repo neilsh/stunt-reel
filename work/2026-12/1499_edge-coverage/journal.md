@@ -59,6 +59,11 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   The switch adds `dbg_member`, which reports whether a fragment is inside its polygon's span.
   With `DBG_SPAN_FLAT=1`, tessellation hands flat polygons to the walk as well, marked by a `0x80` fraction on every corner.
   Their left ends follow `0xCC53` (`dbg_cc53`, read with `mise run re-tool -- disasm 0xCC53 0xCDB0`); Gouraud polygons keep the stepper `0xCB18`.
+  The reading, `[Established]` for the instructions, static: for an edge from column `c0` to `c1` over `n` rows, with `s` the 16.16 step `|c1 − c0| / n` by two `div`s, a shallow edge whose column rises writes `c0` on its first row and `floor(c0 + s/2 + s·(k − 1))` on row `k` (`0xCCB5..0xCCDB`), and `c1 − (floor(s) >> 1)` on the polygon's bottom row (`0xCCEC`).
+  A shallow edge whose column falls writes `floor(c0 − s/2 − s·k)` from its first row (`0xCD3C..0xCD5F`).
+  A steep one moves a column each time an error term starting at `n` and losing `2·|c1 − c0|` a row goes below zero (`0xCCF5`, `0xCD76`).
+  Every case but the rising shallow one writes `c1` on the bottom row (`movsw`), and an edge that ends above the bottom hands its last row to the next edge.
+  The clipped-top path (`0xCC5C..0xCC82`) and the stop at `[41D2]` were not read.
   Each coverage variant pushes every walked polygon's edges 2 px outward and discards fragments outside the span, so coverage comes from the span rule, not from the rasteriser.
   The push is mitred, keeps depth on the plane through the projected corners, and is capped at five times its length at sharp corners.
   The outline quads are dropped, apart from `ZLINETO` lines.
@@ -74,9 +79,9 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   Recolouring flat polygons through the walk alone, with coverage unchanged (`base-m0f-`), breaks 9 agreeing pixels near the silhouette and fixes none ([`raw/score-m0f.txt`](raw/score-m0f.txt)).
 - **Verdict**: the span model draws as intended.
   On our corner pixels the span rule already leaves out 30% of the over pixels the fill covers, against 2.2% of agreeing ones.
-- **Lives in**: this journal; the `0xCC53` reading in [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test).
+- **Lives in**: this journal, which holds the `0xCC53` reading; [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test) points to it.
 
-## 2026-12-01: No span rule explains the silhouette pixels
+## 2026-12-01: No span rule on our corners explains the silhouette pixels
 
 - **Question**: which rule for turning corners into covered pixels makes the over and under pixels agree with the capture without breaking the agreeing ones?
 - **Method**: `coverage.py score` on `base-v10-` to `base-v18-`.
@@ -101,7 +106,7 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
 
   An earlier pass walked Gouraud faces only, kept the outlines and pushed corners 4 px from the centroid with their own depth.
   It too ranked M0 first and floor and round last.
-- **Verdict**: none of the nine variants meets the bar, so the silhouette class is not one of these span rules applied to our corner pixels.
+- **Verdict**: none of the eight span rules (M0 to M7), nor M0 with our outlines, meets the bar, so the silhouette class is not one of these span rules applied to our corner pixels.
   Of the span rules, M0, `PLAYONE`'s as read, is the best balance, but it breaks nearly as many pixels as it fixes.
   With our outlines kept it fixes 494, breaks 208 and gains on all ten frames: on these frames the M0 span rule plus our outlines is closer to the capture than our rasteriser plus outlines.
   The rules that fix most (M1, M2, M6) move vertex rows, as the top-row and bottom-row lean of the previous entry would ask for, but they break 2,000 to 3,000 agreeing pixels.

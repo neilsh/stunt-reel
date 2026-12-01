@@ -1,5 +1,5 @@
 ---
-summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither, the edge walk's 41% and red-ramp fix's 7% cuts, a silhouette residue no span rule explains."
+summary: "Where aircraft shading differs from PLAYONE with shape and place matching: no dither, the edge walk's 41% and red-ramp fix's 7% cuts, a silhouette residue no span rule on our corners explains."
 sidebar_label: "Aircraft shading"
 ---
 
@@ -32,14 +32,14 @@ Over pixels sit at a face's bottom side 711 times to 298 at its top, under pixel
 At the creases the capture takes the face below at BOMB (71% of the weight) and the face to the right at INTRO (61%).
 _Source: [the class split again](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-the-class-split-again-with-every-crease-neighbour-counted), [where the silhouette pixels sit](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-where-the-silhouette-pixels-sit)._
 
-**None of the span rules tested explains them.**
+**No span rule tested on our corners explains them.**
 Drawing every polygon's coverage by `PLAYONE`'s span rule on our corner pixels (left ends by `0xCB18` or `0xCC53`, right ends by `0xCDE6`, both ends and rows inclusive, [`sod-vm-lines-spans.md` §§ 8.11-8.12](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)) in place of the rasteriser and outlines fixes 531 of the 2,305 silhouette pixels and breaks 476 agreeing ones near the silhouette, gaining on 8 of 10 frames.
-Flooring or rounding the corners, an exclusive right end or bottom row, or the `POLYZ` left walk on Gouraud faces each fix at most 59% and break more than they fix, so none of the seven meets the plan's bar of 60% fixed, a tenth as many broken, and 8 of 10 frames.
+Flooring or rounding the corners, an exclusive right end or bottom row, or the `POLYZ` left walk on Gouraud faces each fix at most 59% and break more than they fix, so none of the eight rules tested, the one as read included, meets the plan's bar of 60% fixed, a tenth as many broken, and 8 of 10 frames.
 These counts are near the silhouette; over whole frames, where it also redraws per-frame scenery, the span rule without outlines loses 373 pixels net.
 The span rule with our outlines kept fixes 494, breaks 208 and gains on all ten frames, taking the class from 1,894 to 1,655.
 The rules that fix most move vertex rows, as the bottom-and-top lean would ask, but they break 2,000 to 3,000 agreeing pixels; that what moves those rows is local to some corners, not one rule, is `[Hypothesis]`.
 `[Bounded Observation]`: ten frames, lavapipe; the span rule's instructions are `[Established]` static readings and what they do `[Hypothesis]`, the `0xCC53` left walk read for this.
-_Source: [no span rule explains the silhouette pixels](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-no-span-rule-explains-the-silhouette-pixels), [the spans as a render](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-playones-spans-as-a-render-flat-faces-included)._
+_Source: [no span rule explains the silhouette pixels](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-no-span-rule-on-our-corners-explains-the-silhouette-pixels), [the spans as a render](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-playones-spans-as-a-render-flat-faces-included)._
 
 **The red ramp's two steps.**
 `PLAYONE` takes two steps off a `SHADE*` colour on ramp `0x10` but not off a `GVPOLY` or `GVPOLY16` vertex ([`sod-vm-execution.md` § 8.5](../playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time)); our decoder took them off both until #1498.
@@ -91,10 +91,11 @@ The walk does not change the vertex levels themselves; section 1 gives what the 
 
 * **In-shape draw order as the cause of the other-group pixels**: at the 594 crease pixels the capture shows the later-listed face 61% of the time, and drawing actors in list order raises the class from 1,894 to 2,079; `SORT` in facing order is untested but could act only on the creases ([journal](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-draw-order-inside-the-shape-is-not-the-cause)).
 * **A whole-actor offset**: shifting our render a pixel in any direction leaves 8 of the 10 frames best unshifted ([journal](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-draw-order-inside-the-shape-is-not-the-cause)).
-* **The span rules tested as the cause of the silhouette pixels**: on ten frames, truncation, floor or rounding of the corners, inclusive or exclusive right ends and bottom rows, and either left walk fix at most 59% of the 2,305 and break more than they fix, apart from the rule as read, which fixes 23% ([journal](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-no-span-rule-explains-the-silhouette-pixels)).
+* **The span rules tested as the cause of the silhouette pixels**: on ten frames, truncation, floor or rounding of the corners, inclusive or exclusive right ends and bottom rows, and either left walk fix at most 59% of the 2,305 and break more than they fix, apart from the rule as read, which fixes 23% ([journal](../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-no-span-rule-on-our-corners-explains-the-silhouette-pixels)).
 
 ## Open questions
 
 1. Whether the 29 of 261 graded vertex levels still beyond one step are level differences or fits extrapolated from small faces (section 1), and why BOMB ordinal 13 fits two to four steps darker at two corners at 1585 and 1904 but not at 2850, when `PLAYONE` hands it our levels to within 1/256 of a step at all three: our screen corners against the traced ones (section 1) are untested; the top edge's row offset at 1588 cannot be the whole cause, since it is level at 1911.
-2. Which corners of a face sit a row off `PLAYONE`'s: the 1,069 silhouette pixels we draw too many lean to faces' bottoms and the 1,236 we draw too few to their tops (section 1), no span rule on our corner pixels explains them, and our screen corners were never compared with traced ones; a live trace of one face's corner words beside `playone_pixel`'s (BOMB ordinal 13 at 1588 is the traced face) would say whether the corners differ. How many of the 594 crease pixels both faces' spans cover, where paint order would decide, is not measured.
+2. Which corners of a face sit a row off `PLAYONE`'s: the 1,069 silhouette pixels we draw too many lean to faces' bottoms and the 1,236 we draw too few to their tops (section 1), none of the eight span rules tested on our corner pixels explains them, and our screen corners were never compared with traced ones; a live trace of one face's corner words beside `playone_pixel`'s (BOMB ordinal 13 at 1588 is the traced face) would say whether the corners differ.
+   How many of the 594 crease pixels both faces' spans cover, where paint order would decide, is not measured.
 3. What the ramp-phase pixels are (2,579, 2,043 of them one index off, 1,244 inside a face), on faces whose median difference is 0: the walk's rounding, the polygons' screen corners, or level differences under one step; none is tested.

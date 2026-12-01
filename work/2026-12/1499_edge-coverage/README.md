@@ -2,7 +2,7 @@
 title: "Find how PLAYONE covers an aircraft face's outer edge pixels"
 started: 2026-12-01
 issue: 1499
-outcome: "The other-group pixels are mostly silhouette (1,069 over, 1,236 under); none of nine span rules on our corners meets the bar, PLAYONE's as read fixes 23%; corners left open"
+outcome: "The other-group pixels are mostly silhouette (1,069 over, 1,236 under); none of eight span rules on our corners meets the bar, PLAYONE's as read fixes 23%; corners left open"
 ---
 
 # Find how PLAYONE covers an aircraft face's outer edge pixels
@@ -15,4 +15,4 @@ Every other store comes from [`render.sh`](render.sh) with `switches/DBG_SPAN.di
 The constant's values are listed at its definition in the switch: 1 draws each polygon's kind (`base-kind-`), 2 drops the outline quads (`base-nol-`, run before `DBG_SPAN_FLAT` was set and before value 2 spared `ZLINETO` lines), 3 draws whether each walked fragment is inside its polygon's span (`base-xc-`), and 10 to 18 are the coverage variants (`base-v<k>-`).
 [`coverage.py`](coverage.py) measures them (run on all four films by [`each.sh`](each.sh)); [`cc53_check.py`](cc53_check.py) and [`expand_check.py`](expand_check.py) check the switch; [`spike_shift.py`](spike_shift.py) and `switches/DBG_LIST_ALL.diff` are the spike's, whose output is `raw/spike-*.txt`.
 
-Handoff: no coverage rule explains the class, so no renderer issue follows; what stays open is open question 2 of the note.
+Handoff: no span rule tested on our corners explains the class, so no renderer issue follows; what stays open is open question 2 of the note.
