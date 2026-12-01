@@ -16,7 +16,9 @@
 //! not applied.
 //! A sphere (`VERTEX_FLAG_SPHERE`), which the renderer draws as a screen disc from four
 //! corner markers, is exported as an icosahedron of its centre and radius on vertices
-//! appended after the model's; its corners are left unreferenced.
+//! appended after the model's; its corners are left unreferenced. An `OP_BLOCK`
+//! (`VERTEX_FLAG_BLOCK`), which the renderer draws as a screen square, is exported as an
+//! axis-aligned cube of half-side `size` about its centre, the same way.
 //!
 //! `[I5]`: decal slices own their vertices (a fresh weld map per batch) and lie in their
 //! base's plane. glTF has no depth bias or draw order, so the exporter alone lifts each decal
@@ -29,7 +31,7 @@ use serde_json::{Value, json};
 use stunt_core::contracts::{
     NodeId, NodeKind, ShapeMesh, SodModelIr, SodNode, SodVertex, VERTEX_FLAG_DISC,
     VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE, VisibilityCondition,
-    get_palette_rgb_float, is_sphere_corner,
+    get_palette_rgb_float, is_block_corner, is_sphere_corner,
 };
 use stunt_core::sod::EPSILON_DISPLACEMENT;
 
@@ -435,10 +437,34 @@ const ICOSAHEDRON_FACES: [[u32; 3]; 20] = [
     [9, 8, 1],
 ];
 
+/// The corners of a cube of half-side 1 about the origin, bit `k` of the index setting the `+`
+/// side of axis `k`.
+const CUBE_CORNERS: [[f32; 3]; 8] = [
+    [-1.0, -1.0, -1.0],
+    [1.0, -1.0, -1.0],
+    [-1.0, 1.0, -1.0],
+    [1.0, 1.0, -1.0],
+    [-1.0, -1.0, 1.0],
+    [1.0, -1.0, 1.0],
+    [-1.0, 1.0, 1.0],
+    [1.0, 1.0, 1.0],
+];
+
+/// The six faces of [`CUBE_CORNERS`], each counter-clockwise seen from outside (glTF's front).
+const CUBE_FACES: [[u32; 4]; 6] = [
+    [1, 3, 7, 5],
+    [0, 4, 6, 2],
+    [2, 6, 7, 3],
+    [0, 1, 5, 4],
+    [4, 5, 7, 6],
+    [0, 2, 3, 1],
+];
+
 /// Replaces each sphere's corner triangles in `triangles` with an icosahedron about its
 /// centre (`position + normal`) of radius `|normal| / sqrt(3)`, appending its vertices to
-/// `spheres`, numbered after `vertices`; returns the triangles and whether any sphere was
-/// replaced.
+/// `spheres`, numbered after `vertices`; an `OP_BLOCK`'s corner triangles become a cube of
+/// half-side `|normal| / sqrt(3)` about the same centre instead. Returns the triangles and
+/// whether any sphere or block was replaced.
 fn expand_spheres(
     triangles: Vec<u32>,
     vertices: &[SodVertex],
@@ -469,6 +495,23 @@ fn expand_spheres(
         let [px, py, pz] = v.position;
         let [cx, cy, cz] = [px + x, py + y, pz + z];
         let base = u32::try_from(vertices.len() + spheres.len()).unwrap_or(u32::MAX);
+        if is_block_corner(v.flags) {
+            let unit = 1.0 / 3f32.sqrt();
+            spheres.extend(CUBE_CORNERS.map(|[ux, uy, uz]| SodVertex {
+                position: [cx + radius * ux, cy + radius * uy, cz + radius * uz],
+                normal: [ux * unit, uy * unit, uz * unit],
+                flags: 0,
+                ..*v
+            }));
+            // Each quad of the cube as two triangles, sharing its first and third corners.
+            out.extend(
+                CUBE_FACES
+                    .iter()
+                    .flat_map(|&[a, b, c, d]| [a, b, c, a, c, d])
+                    .map(|i| base + i),
+            );
+            continue;
+        }
         spheres.extend(ICOSAHEDRON.map(|[ux, uy, uz]| SodVertex {
             position: [cx + radius * ux, cy + radius * uy, cz + radius * uz],
             normal: [ux, uy, uz],

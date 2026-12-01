@@ -50,6 +50,9 @@ const FLAG_DISC: u32 = 0x40u;
 // SodVertex::flags under this mask of an OP_SPHERE corner, FLAG_DISC with FLAG_LINE_SIDE
 // (contracts/shape/mod.rs VERTEX_FLAG_SPHERE); an OP_PERFDISK rim vertex has FLAG_DISC alone.
 const FLAG_SPHERE: u32 = 0x50u;
+// SodVertex::flags under this mask of an OP_BLOCK corner, FLAG_SPHERE with FLAG_LINE_END
+// (contracts/shape/mod.rs VERTEX_FLAG_BLOCK); a line corner always has FLAG_LINE, which it lacks.
+const FLAG_BLOCK: u32 = 0x70u;
 
 // Whether `flags` mark an OP_PERFDISK rim vertex.
 fn is_perfdisk(flags: u32) -> bool {
@@ -59,6 +62,11 @@ fn is_perfdisk(flags: u32) -> bool {
 // Whether `flags` mark an OP_SPHERE corner.
 fn is_sphere(flags: u32) -> bool {
     return (flags & FLAG_SPHERE) == FLAG_SPHERE;
+}
+
+// Whether `flags` mark an OP_BLOCK corner, drawn as an axis-aligned square rather than a disc.
+fn is_block(flags: u32) -> bool {
+    return (flags & FLAG_BLOCK) == FLAG_BLOCK;
 }
 
 // Moves a disc's rim vertex at `clip`, whose disc centre is at `centre`, to where PLAYONE's
@@ -183,7 +191,9 @@ struct VertexOutput {
     @location(6) @interpolate(flat) shape: u32,
     // An OP_SPHERE's screen square (`sphere_corner`): `xy` the pixel offset from the top-left
     // corner of the disc's centre pixel and `z` its radius in pixels; `z` is `NO_SPHERE` for
-    // any other polygon. The square's corners share one `w`, so `xy` interpolates linearly on
+    // any other polygon. An OP_BLOCK's square (`sphere_corner`) keeps `xy` and writes `z` as
+    // `-(h + 2)` for its half-side `h`, which `outside_sphere` tells from a disc's radius by
+    // `z < -1.5`. The square's corners share one `w`, so `xy` interpolates linearly on
     // screen.
     @location(7) disc: vec3<f32>,
 };
@@ -336,7 +346,9 @@ struct SphereCorner {
 }
 
 // Moves an OP_SPHERE corner (`is_sphere`, its `normal` the vector to the sphere's centre, √3
-// radii long) to its corner of a screen square about the disc `0x9DB5` draws
+// radii long) to its corner of a screen square about the disc `0x9DB5` draws; an OP_BLOCK's
+// corner (`is_block`) moves the same way, and its `disc` names the square `0xA405` fills
+// (`outside_sphere`)
 // (research/playone-exe/sod-vm-generators.md section 8.8). The disc's centre pixel is the
 // centre's projection truncated toward the projection centre, as `playone_vertex` takes it,
 // and its radius `trunc(focal · R / w)` pixels, `0x9DB5`'s `((R · work:0x8070) >> 8) /
@@ -389,7 +401,9 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let pixel = floor(half) + trunc(o) + rel;
     let ndc = (pixel - half) / to_pixels;
     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
-    out.disc = vec3<f32>(rel, r);
+    // A block's square of half-side `r` pixels: `outside_sphere` keeps the pixels whose
+    // offset from the centre pixel is within `r` on both axes.
+    out.disc = select(vec3<f32>(rel, r), vec3<f32>(rel, -(r + 2.0)), is_block(in.attr.y));
     return out;
 }
 
@@ -409,6 +423,13 @@ fn in_circle(d: vec2<i32>, r: i32) -> bool {
 // draws: `0xCF39`'s disc, or at a radius of 0 the centre pixel alone (`0x7FFB`). False off an
 // OP_SPHERE (`NO_SPHERE`), and for a varying the clipper left non-finite.
 fn outside_sphere(disc: vec3<f32>) -> bool {
+    if (disc.z < -1.5) {
+        // An OP_BLOCK's square of half-side `h` (`sphere_corner`): the pixels within `h` on both
+        // axes, the centre pixel alone for `h` of 0.
+        let h = i32(round(-disc.z - 2.0));
+        let d = vec2<i32>(floor(disc.xy));
+        return max(abs(d.x), abs(d.y)) > h;
+    }
     if (!(disc.z > -0.5)) {
         return false;
     }

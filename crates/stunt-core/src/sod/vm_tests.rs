@@ -7,8 +7,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use crate::contracts::shape::{
-    NodeId, NodeKind, SodModelIr, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
-    VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_SPHERE, VisibilityCondition,
+    NodeId, NodeKind, SodModelIr, VERTEX_FLAG_BLOCK, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE,
+    VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_SPHERE, VisibilityCondition,
+    is_block_corner, is_sphere_corner,
 };
 use crate::sod::DECAL_FLAG_BIT;
 use crate::sod::bank::AngleBank;
@@ -331,10 +332,10 @@ fn test_ipg_type_6_reads_no_operand() {
     assert!(ir.vertices.iter().all(|v| v.palette_index == 45));
 }
 
-/// `OP_BLOCK` draws a cube of half-side `size` about its register, in the current colour,
-/// each face wound clockwise seen from outside and carrying its outward normal.
+/// `OP_BLOCK` emits one `VERTEX_FLAG_BLOCK` quad at `size · (±1, ±1, ±1)` about its register,
+/// in the current colour, which the renderer draws as `PLAYONE`'s screen square.
 #[test]
-fn test_block_emits_cube_around_register_center() {
+fn test_block_emits_square_corners_around_register_center() {
     let mut bytes = make_sod_header(100, 0, 0, 0); // scale 1.0
     bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
     bytes.extend_from_slice(&1u16.to_le_bytes()); // count 1
@@ -350,33 +351,37 @@ fn test_block_emits_cube_around_register_center() {
     bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
 
     let ir = decode(&bytes, "BLOCK").expect("decode block");
-    assert_eq!(ir.indices.len(), 6 * 2 * 3, "six quads, two triangles each");
+    assert_eq!(ir.indices.len(), 6, "one quad, fanned");
     let centre = [100.0f32, 200.0, 300.0];
     for v in &ir.vertices {
         assert_eq!(v.palette_index, 45);
+        assert_eq!(v.flags, VERTEX_FLAG_BLOCK);
         for k in 0..3 {
             assert!(((v.position[k] - centre[k]).abs() - 20.0).abs() < 1e-3);
         }
     }
-    for tri in ir.indices.chunks(3) {
-        let p: Vec<[f32; 3]> = tri
-            .iter()
-            .map(|&i| ir.vertices[i as usize].position)
-            .collect();
-        let edge_normal = compute_polygon_normal(&p);
-        let out: [f32; 3] =
-            std::array::from_fn(|k| (p[0][k] + p[1][k] + p[2][k]) / 3.0 - centre[k]);
-        let winding: f32 = (0..3).map(|k| edge_normal[k] * out[k]).sum();
-        assert!(
-            winding < 0.0,
-            "face {tri:?} winds counter-clockwise from outside"
-        );
-        for &i in tri {
-            let n = ir.vertices[i as usize].normal;
-            let outward: f32 = (0..3).map(|k| n[k] * out[k]).sum();
-            assert!(outward > 0.0, "face {tri:?} carries an inward normal");
+}
+
+/// `block_polygon` is the sphere's tetrahedron over the block's size, flagged
+/// `VERTEX_FLAG_BLOCK`: its corners are block and sphere corners, and it is not a sphere, so
+/// it takes no list rank and no decal match.
+#[test]
+fn test_block_polygon_is_one_square_corner_polygon() {
+    let centre = [100.0f32, 200.0, 300.0];
+    let poly =
+        crate::sod::vm::block_polygon(centre, 20.0, 0.0, 1.0, 45, VisibilityCondition::Always);
+    assert_eq!(poly.flags, VERTEX_FLAG_BLOCK);
+    assert!(!poly.sphere);
+    assert_eq!(poly.palette_index, 45);
+    assert_eq!(poly.vertices.len(), 4);
+    for v in &poly.vertices {
+        for k in 0..3 {
+            assert!(((v[k] - centre[k]).abs() - 20.0).abs() < 1e-3);
         }
     }
+    assert!(is_block_corner(VERTEX_FLAG_BLOCK));
+    assert!(is_sphere_corner(VERTEX_FLAG_BLOCK));
+    assert!(!is_block_corner(VERTEX_FLAG_SPHERE));
 }
 
 /// A sphere's corners, in polygon order, name the screen square's corners clockwise from
