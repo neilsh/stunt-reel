@@ -1,0 +1,79 @@
+
+/// TEMPORARY corpus identity and timing probe for issue #1326 and #1419 (not for commit).
+/// Reads STUNT_DATA_ROOT/corpus instead of a fixed Windows path.
+#[test]
+#[ignore]
+fn corpus_probe_identity_and_timing() {
+    use crate::sod::decal::{decal_ties, identify_coplanar_decals};
+    use crate::sod::light::ShadeLight;
+    use crate::sod::vm::{Policy, run_vm};
+    use crate::sod::{AngleBank, DecodeMode, decode_sod_lit};
+    use std::collections::HashSet;
+    use std::time::Instant;
+    fn collect(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                collect(&p, out);
+            } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("all")) {
+                out.push(p);
+            }
+        }
+    }
+    let top: usize = std::env::var("PROBE_N").ok().and_then(|s| s.parse().ok()).unwrap_or(40);
+    let mut files = Vec::new();
+    collect(&std::path::PathBuf::from(std::env::var("STUNT_DATA_ROOT").expect("STUNT_DATA_ROOT")).join("corpus"), &mut files);
+    files.sort();
+    let mut seen: HashSet<Vec<u8>> = HashSet::new();
+    let mut shapes: Vec<Vec<u8>> = Vec::new();
+    for f in &files {
+        let Ok(data) = std::fs::read(f) else { continue };
+        let Ok(chunks) = crate::vfs::all::all_chunks(&data) else { continue };
+        for (_id, payload) in chunks {
+            if payload.len() >= 2 && payload[0] == 0x0C && payload[1] == 0 && seen.insert(payload.to_vec()) {
+                shapes.push(payload.to_vec());
+            }
+        }
+    }
+    shapes.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    let light = ShadeLight::default();
+    let (mut checked, mut mismatches, mut decals_total) = (0usize, 0usize, 0usize);
+    for (rank, data) in shapes.iter().enumerate() {
+        let Ok(run) = run_vm(data, Policy::Lenient, None, light, AngleBank::REST, None) else { continue };
+        let reference = reference_identify(&run.polygons, 1e-4, 1e-4);
+        let indexed = identify_coplanar_decals(&run.polygons, 1e-4, 1e-4);
+        let flags = |ps: &[crate::sod::vm::RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags, p.vertices.len())).collect::<Vec<_>>();
+        let ties_ref = reference_ties(&reference, 1e-4, 1e-4);
+        let ties_new = decal_ties(&indexed, 1e-4, 1e-4);
+        checked += 1;
+        decals_total += indexed.iter().filter(|p| p.is_decal).count();
+        if flags(&reference) != flags(&indexed) || ties_ref != ties_new {
+            mismatches += 1;
+            println!("MISMATCH rank {rank} bytes {}", data.len());
+        }
+        if rank < top {
+            let mut best = [f64::MAX; 3];
+            for _ in 0..3 {
+                let t = Instant::now();
+                let run = run_vm(data, Policy::Lenient, None, light, AngleBank::REST, None).unwrap();
+                best[0] = best[0].min(t.elapsed().as_secs_f64() * 1e3);
+                let t = Instant::now();
+                let polys = identify_coplanar_decals(&run.polygons, 1e-4, 1e-4);
+                best[1] = best[1].min(t.elapsed().as_secs_f64() * 1e3);
+                let t = Instant::now();
+                let _ = decal_ties(&polys, 1e-4, 1e-4);
+                best[2] = best[2].min(t.elapsed().as_secs_f64() * 1e3);
+            }
+            let mut total = f64::MAX;
+            for _ in 0..3 {
+                let t = Instant::now();
+                let _ = decode_sod_lit(data, "PROBE", None, DecodeMode::Lenient, light);
+                total = total.min(t.elapsed().as_secs_f64() * 1e3);
+            }
+            let share = 100.0 * (best[1] + best[2]) / total;
+            println!("RANK {rank},{},{},{:.3},{:.3},{:.3},{:.3},{:.1}", data.len(), run.polygons.len(), best[0], best[1], best[2], total, share);
+        }
+    }
+    println!("IDENTITY checked={checked} mismatches={mismatches} decals={decals_total} unique_shapes={}", shapes.len());
+}

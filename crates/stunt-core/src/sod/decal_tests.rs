@@ -646,6 +646,188 @@ fn spheres_are_never_decals() {
     assert!(out.iter().all(|p| !p.is_decal), "{out:?}");
 }
 
+/// The pairwise `[I5]` test as the decal pass ran it before the plane index: the oracle the
+/// indexed pass must reproduce.
+fn reference_is_coplanar(
+    poly_a: &RawPolygon,
+    poly_b: &RawPolygon,
+    normal_tol: f32,
+    plane_tol: f32,
+) -> bool {
+    use crate::sod::decal::front_normal;
+    let (Some(a0), Some(b0)) = (poly_a.vertices.first(), poly_b.vertices.first()) else {
+        return false;
+    };
+    let (n_a, n_b) = (front_normal(poly_a), front_normal(poly_b));
+    let dot_n = n_a[0] * n_b[0] + n_a[1] * n_b[1] + n_a[2] * n_b[2];
+    if dot_n < 1.0 - normal_tol {
+        return false;
+    }
+    let d_a = n_a[0] * a0[0] + n_a[1] * a0[1] + n_a[2] * a0[2];
+    let d_b = n_b[0] * b0[0] + n_b[1] * b0[1] + n_b[2] * b0[2];
+    if (d_a - d_b).abs() > plane_tol {
+        return false;
+    }
+    let (min_a, max_a) = polygon_bounds(poly_a);
+    let (min_b, max_b) = polygon_bounds(poly_b);
+    bounds_overlap(&min_a, &max_a, &min_b, &max_b, plane_tol)
+}
+
+/// [`crate::sod::decal::identify_coplanar_decals`] as the all-pairs scan first ran it.
+fn reference_identify(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f32) -> Vec<RawPolygon> {
+    use crate::sod::decal::{line_lies_on_facet, mark_decal};
+    let mut out: Vec<RawPolygon> = Vec::with_capacity(polygons.len());
+    for curr in polygons {
+        let is_decal = if curr.flags & crate::contracts::shape::VERTEX_FLAG_LINE != 0 {
+            out.iter()
+                .any(|prev| prev.is_decal && line_lies_on_facet(curr, prev, plane_tol))
+        } else {
+            out.iter()
+                .any(|prev| reference_is_coplanar(curr, prev, normal_tol, plane_tol))
+        };
+        out.push(if is_decal {
+            mark_decal(curr)
+        } else {
+            curr.clone()
+        });
+    }
+    out
+}
+
+/// [`crate::sod::decal::decal_ties`] as the all-pairs scan first ran it.
+fn reference_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f32) -> Vec<bool> {
+    use crate::sod::decal::overlaps_in_plane;
+    let filled = |p: &RawPolygon| p.flags & crate::contracts::shape::VERTEX_FLAG_LINE == 0;
+    let mut ties = vec![false; polygons.len()];
+    for (at, decal) in polygons.iter().enumerate() {
+        if !decal.is_decal || !filled(decal) {
+            continue;
+        }
+        let mut tied = false;
+        for (base, tie) in polygons.iter().zip(ties.iter_mut()).take(at) {
+            if filled(base)
+                && reference_is_coplanar(decal, base, normal_tol, plane_tol)
+                && overlaps_in_plane(decal, base, plane_tol)
+            {
+                *tie = true;
+                tied = true;
+            }
+        }
+        if let Some(tie) = ties.get_mut(at) {
+            *tie |= tied;
+        }
+    }
+    ties
+}
+
+/// A fixed-seed generator for the synthetic streams of the identity test.
+struct Lcg(u64);
+
+impl Lcg {
+    fn next_unit(&mut self) -> f32 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::arithmetic_side_effects,
+        reason = "next_unit is in [0, 1), so the scaled index is a non-negative value below len"
+    )]
+    fn pick<T: Copy>(&mut self, xs: &[T]) -> T {
+        let len = xs.len();
+        xs[(self.next_unit() * len as f32) as usize % len]
+    }
+}
+
+/// A random triangle, quad or line on one of a few planes, at offsets straddling the 1e-4
+/// tolerance, wound either way, so a stream holds coplanar, opposing and parallel pairs.
+fn synthetic_polygon(rng: &mut Lcg) -> RawPolygon {
+    const PLANES: [([f32; 3], [f32; 3], [f32; 3]); 4] = [
+        ([0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+        ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        ([0.0, 0.6, 0.8], [1.0, 0.0, 0.0], [0.0, 0.8, -0.6]),
+    ];
+    const OFFSETS: [f32; 6] = [0.0, 1.0, 1.00005, 1.0003, -2.0, 0.99995];
+    let (n, u, v) = rng.pick(&PLANES);
+    let d = rng.pick(&OFFSETS);
+    let at =
+        |a: f32, b: f32| -> [f32; 3] { std::array::from_fn(|i| n[i] * d + a * u[i] + b * v[i]) };
+    let (vertices, flags) = if rng.next_unit() < 0.1 {
+        let a = rng.pick(&[-3.0f32, -1.0, 0.0, 2.0]);
+        let b = rng.pick(&[-3.0f32, -1.0, 0.0, 2.0]);
+        (
+            vec![at(a, b), at(a + 1.0, b + 1.0)],
+            crate::contracts::shape::VERTEX_FLAG_LINE,
+        )
+    } else {
+        let a0 = rng.pick(&[-3.0f32, -2.0, 0.0]);
+        let b0 = rng.pick(&[-3.0f32, -2.0, 0.0]);
+        let a1 = a0 + rng.pick(&[1.0f32, 2.0, 3.0]);
+        let b1 = b0 + rng.pick(&[1.0f32, 2.0, 3.0]);
+        let mut corners = vec![at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)];
+        if rng.next_unit() < 0.3 {
+            corners.pop();
+        }
+        if rng.next_unit() < 0.5 {
+            corners.reverse();
+        }
+        (corners, 0)
+    };
+    RawPolygon {
+        vertex_palette: Vec::new(),
+        vertices,
+        palette_index: 0,
+        normal: n,
+        flags,
+        is_decal: false,
+        visibility: VisibilityCondition::Always,
+        sphere: false,
+    }
+}
+
+/// The plane-indexed decal pass returns the same decal flags and ties as the all-pairs
+/// reference on synthetic streams (`[I5]`: output unchanged, not just the tests' cases).
+#[test]
+fn indexed_decal_pass_matches_the_all_pairs_reference() {
+    use crate::sod::decal::{decal_ties, identify_coplanar_decals};
+    let (mut decals, mut ties) = (0usize, 0usize);
+    for seed in 1..=300u64 {
+        let mut rng = Lcg(seed);
+        let stream: Vec<RawPolygon> = std::iter::repeat_with(|| synthetic_polygon(&mut rng))
+            .take(60)
+            .collect();
+        for (normal_tol, plane_tol) in [(1e-4, 1e-4), (1e-3, 2e-4), (0.0, 0.0), (1.5, 0.5)] {
+            let indexed = identify_coplanar_decals(&stream, normal_tol, plane_tol);
+            let reference = reference_identify(&stream, normal_tol, plane_tol);
+            let flags =
+                |ps: &[RawPolygon]| ps.iter().map(|p| (p.is_decal, p.flags)).collect::<Vec<_>>();
+            assert_eq!(
+                flags(&indexed),
+                flags(&reference),
+                "seed {seed} tol {normal_tol}/{plane_tol}"
+            );
+            let indexed_ties = decal_ties(&indexed, normal_tol, plane_tol);
+            assert_eq!(
+                indexed_ties,
+                reference_ties(&reference, normal_tol, plane_tol),
+                "seed {seed} tol {normal_tol}/{plane_tol}"
+            );
+            decals += indexed.iter().filter(|p| p.is_decal).count();
+            ties += indexed_ties.iter().filter(|&&t| t).count();
+        }
+    }
+    assert!(
+        decals > 1000 && ties > 100,
+        "the streams exercise decals ({decals}) and ties ({ties})"
+    );
+}
+
 /// Blocks are never decals nor the facets decals lie on, though their polygon is not flagged
 /// `sphere`: its corners carry the sphere flag bits, so [`front_normal`] yields no side.
 #[test]

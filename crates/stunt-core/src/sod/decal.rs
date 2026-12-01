@@ -10,6 +10,8 @@
 //! filler `0x7571` skips a row whose ends cross, `0x75A1`), derived from the winding, not
 //! from [`RawPolygon::normal`], which shades and follows two conventions.
 
+use std::collections::HashMap;
+
 use crate::contracts::shape::{VERTEX_FLAG_LINE, is_sphere_corner};
 use crate::sod::vm::{RawPolygon, compute_polygon_normal};
 
@@ -56,12 +58,154 @@ pub(crate) fn bounds_overlap(
         && (min_a[2] <= max_b[2] + tol && max_a[2] >= min_b[2] - tol)
 }
 
+/// The facts the decal pass reads of one polygon, computed once per polygon rather than once
+/// per pair: its [`front_normal`], its plane offset `n · v0`, and its bounds.
+#[derive(Clone, Copy)]
+struct Facet {
+    normal: [f32; 3],
+    offset: f32,
+    min: [f32; 3],
+    max: [f32; 3],
+    has_vertex: bool,
+    /// Off the grid [`PlaneIndex`] buckets: a normal that is not near unit length (a line, a
+    /// degenerate polygon, a non-finite value) or a plane offset beyond 1e9, which
+    /// [`coplanar`] may accept against any facet, so every pair with it is tested.
+    loose: bool,
+}
+
+/// How far a unit normal's squared length may stray from 1 and still be bucketed.
+const NORMAL_SQ_WINDOW: f32 = 1e-3;
+
+impl Facet {
+    fn of(poly: &RawPolygon) -> Self {
+        let normal = front_normal(poly);
+        let offset = poly.vertices.first().map_or(0.0, |v0| {
+            normal[0] * v0[0] + normal[1] * v0[1] + normal[2] * v0[2]
+        });
+        let (min, max) = polygon_bounds(poly);
+        let norm_sq = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
+        let near_unit = (1.0 - NORMAL_SQ_WINDOW..=1.0 + NORMAL_SQ_WINDOW).contains(&norm_sq);
+        Self {
+            normal,
+            offset,
+            min,
+            max,
+            has_vertex: !poly.vertices.is_empty(),
+            loose: !(near_unit && offset.abs() <= 1e9),
+        }
+    }
+}
+
+/// Whether two facets share an identical supporting geometric plane per Invariant `[I5]`:
+/// [`is_coplanar_facet`]'s criteria on precomputed [`Facet`]s, in the same order with the
+/// same arithmetic.
+fn coplanar(a: &Facet, b: &Facet, normal_tol: f32, plane_tol: f32) -> bool {
+    if !a.has_vertex || !b.has_vertex {
+        return false;
+    }
+
+    // 1. Parallel normal test
+    let dot_n = a.normal[0] * b.normal[0] + a.normal[1] * b.normal[1] + a.normal[2] * b.normal[2];
+    if dot_n < 1.0 - normal_tol {
+        return false;
+    }
+
+    // 2. Identical plane distance test
+    if (a.offset - b.offset).abs() > plane_tol {
+        return false;
+    }
+
+    // 3. Spatial overlap test
+    bounds_overlap(&a.min, &a.max, &b.min, &b.max, plane_tol)
+}
+
+/// Facets bucketed by their normal and plane offset on a grid, so the decal pass tests a facet
+/// against the earlier facets that can share its plane, not against every earlier polygon.
+///
+/// A cell is wider than any difference two coplanar facets can have in a normal component
+/// (`sqrt(2 * normal_tol + 2 * NORMAL_SQ_WINDOW)`) or in offset (`plane_tol`), so a facet's
+/// partners lie in its own cell or one of the 80 adjacent to it.
+struct PlaneIndex {
+    cell: f32,
+    cells: HashMap<[i64; 4], Vec<usize>>,
+    loose: Vec<usize>,
+    all: Vec<usize>,
+}
+
+impl PlaneIndex {
+    fn new(normal_tol: f32, plane_tol: f32) -> Self {
+        // A NaN tolerance is the one input where the index and the all-pairs test disagree:
+        // the all-pairs test reads a NaN `normal_tol` as "any normal passes".
+        debug_assert!(
+            !normal_tol.is_nan() && !plane_tol.is_nan(),
+            "NaN decal tolerance"
+        );
+        let reach = (2.0 * normal_tol.max(0.0) + 2.0 * NORMAL_SQ_WINDOW)
+            .sqrt()
+            .max(plane_tol.max(0.0));
+        Self {
+            cell: 2.0 * reach.max(1e-6),
+            cells: HashMap::new(),
+            loose: Vec::new(),
+            all: Vec::new(),
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a float-to-int cast saturates, so an out-of-range cell index clamps to the extreme cell"
+    )]
+    fn key(&self, f: &Facet) -> [i64; 4] {
+        let c = self.cell;
+        [f.normal[0], f.normal[1], f.normal[2], f.offset].map(|x| (x / c).floor() as i64)
+    }
+
+    fn insert(&mut self, at: usize, f: &Facet) {
+        self.all.push(at);
+        if f.loose {
+            self.loose.push(at);
+        } else {
+            let key = self.key(f);
+            self.cells.entry(key).or_default().push(at);
+        }
+    }
+
+    /// Fills `out` with each earlier facet that may be coplanar with `f`, once each.
+    fn candidates(&self, f: &Facet, out: &mut Vec<usize>) {
+        out.clear();
+        if f.loose {
+            out.extend_from_slice(&self.all);
+            return;
+        }
+        out.extend_from_slice(&self.loose);
+        let [kx, ky, kz, kd] = self.key(f);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    for dd in -1..=1 {
+                        let cell = [
+                            kx.saturating_add(dx),
+                            ky.saturating_add(dy),
+                            kz.saturating_add(dz),
+                            kd.saturating_add(dd),
+                        ];
+                        if let Some(bucket) = self.cells.get(&cell) {
+                            out.extend_from_slice(bucket);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Determines whether two polygons share an identical supporting geometric plane per Invariant `[I5]`.
 ///
 /// Criteria, on each polygon's [`front_normal`]:
 /// 1. Parallel unit normals: `dot(n_a, n_b) >= 1.0 - normal_tol`
 /// 2. Identical plane distance: `|dot(n_a, v_a0) - dot(n_b, v_b0)| < plane_tol`
 /// 3. Spatial bounding box overlap within `plane_tol`.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn is_coplanar_facet(
     poly_a: &RawPolygon,
@@ -69,28 +213,12 @@ pub(crate) fn is_coplanar_facet(
     normal_tol: f32,
     plane_tol: f32,
 ) -> bool {
-    let (Some(a0), Some(b0)) = (poly_a.vertices.first(), poly_b.vertices.first()) else {
-        return false;
-    };
-    let (n_a, n_b) = (front_normal(poly_a), front_normal(poly_b));
-
-    // 1. Parallel normal test
-    let dot_n = n_a[0] * n_b[0] + n_a[1] * n_b[1] + n_a[2] * n_b[2];
-    if dot_n < 1.0 - normal_tol {
-        return false;
-    }
-
-    // 2. Identical plane distance test
-    let d_a = n_a[0] * a0[0] + n_a[1] * a0[1] + n_a[2] * a0[2];
-    let d_b = n_b[0] * b0[0] + n_b[1] * b0[1] + n_b[2] * b0[2];
-    if (d_a - d_b).abs() > plane_tol {
-        return false;
-    }
-
-    // 3. Spatial overlap test
-    let (min_a, max_a) = polygon_bounds(poly_a);
-    let (min_b, max_b) = polygon_bounds(poly_b);
-    bounds_overlap(&min_a, &max_a, &min_b, &max_b, plane_tol)
+    coplanar(
+        &Facet::of(poly_a),
+        &Facet::of(poly_b),
+        normal_tol,
+        plane_tol,
+    )
 }
 
 /// Unit normal of the side of `poly` that survives back-face culling (`FrontFace::Cw`): the
@@ -133,14 +261,24 @@ pub(crate) fn identify_coplanar_decals(
     plane_tol: f32,
 ) -> Vec<RawPolygon> {
     let mut out: Vec<RawPolygon> = Vec::with_capacity(polygons.len());
+    let mut facets: Vec<Facet> = Vec::with_capacity(polygons.len());
+    let mut index = PlaneIndex::new(normal_tol, plane_tol);
+    let mut candidates = Vec::new();
     for curr in polygons {
+        let facet = Facet::of(curr);
         let is_decal = if curr.flags & VERTEX_FLAG_LINE != 0 {
             out.iter()
                 .any(|prev| prev.is_decal && line_lies_on_facet(curr, prev, plane_tol))
         } else {
-            out.iter()
-                .any(|prev| is_coplanar_facet(curr, prev, normal_tol, plane_tol))
+            index.candidates(&facet, &mut candidates);
+            candidates.iter().any(|&prev| {
+                facets
+                    .get(prev)
+                    .is_some_and(|base| coplanar(&facet, base, normal_tol, plane_tol))
+            })
         };
+        index.insert(out.len(), &facet);
+        facets.push(facet);
         out.push(if is_decal {
             mark_decal(curr)
         } else {
@@ -158,30 +296,43 @@ pub(crate) fn identify_coplanar_decals(
 pub(crate) fn decal_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f32) -> Vec<bool> {
     let filled = |p: &RawPolygon| p.flags & VERTEX_FLAG_LINE == 0;
     let mut ties = vec![false; polygons.len()];
+    let mut facets: Vec<Facet> = Vec::with_capacity(polygons.len());
+    let mut index = PlaneIndex::new(normal_tol, plane_tol);
+    let mut candidates = Vec::new();
     for (at, decal) in polygons.iter().enumerate() {
-        if !decal.is_decal || !filled(decal) {
-            continue;
-        }
-        let mut tied = false;
-        for (base, tie) in polygons.iter().zip(ties.iter_mut()).take(at) {
-            if filled(base)
-                && is_coplanar_facet(decal, base, normal_tol, plane_tol)
-                && overlaps_in_plane(decal, base, plane_tol)
-            {
-                *tie = true;
-                tied = true;
+        let facet = Facet::of(decal);
+        if decal.is_decal && filled(decal) {
+            index.candidates(&facet, &mut candidates);
+            let mut tied = false;
+            for &base in &candidates {
+                let (Some(base_facet), Some(base_poly)) = (facets.get(base), polygons.get(base))
+                else {
+                    continue;
+                };
+                if coplanar(&facet, base_facet, normal_tol, plane_tol)
+                    && overlaps_in_plane(decal, base_poly, plane_tol)
+                {
+                    if let Some(tie) = ties.get_mut(base) {
+                        *tie = true;
+                    }
+                    tied = true;
+                }
+            }
+            if let Some(tie) = ties.get_mut(at) {
+                *tie |= tied;
             }
         }
-        if let Some(tie) = ties.get_mut(at) {
-            *tie |= tied;
+        if filled(decal) {
+            index.insert(at, &facet);
         }
+        facets.push(facet);
     }
     ties
 }
 
 /// Whether the bounds of `a` and `b` overlap by more than `tol` along both axes other than
 /// the one nearest `a`'s front normal, so they share area in their plane, not just an edge.
-fn overlaps_in_plane(a: &RawPolygon, b: &RawPolygon, tol: f32) -> bool {
+pub(super) fn overlaps_in_plane(a: &RawPolygon, b: &RawPolygon, tol: f32) -> bool {
     let normal_axis = front_normal(a)
         .iter()
         .enumerate()
@@ -200,7 +351,7 @@ fn overlaps_in_plane(a: &RawPolygon, b: &RawPolygon, tol: f32) -> bool {
 
 /// Whether every end of `line` lies within `plane_tol` of `facet`'s front plane and their
 /// bounds meet. A facet without a front side (a line, or fewer than three vertices) has none.
-fn line_lies_on_facet(line: &RawPolygon, facet: &RawPolygon, plane_tol: f32) -> bool {
+pub(super) fn line_lies_on_facet(line: &RawPolygon, facet: &RawPolygon, plane_tol: f32) -> bool {
     let Some(f0) = facet.vertices.first() else {
         return false;
     };
