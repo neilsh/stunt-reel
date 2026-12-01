@@ -483,6 +483,12 @@ fn unsnapped() -> bool {
     return modern.raster.x != 0.0;
 }
 
+// The view's width in raster pixels (camera.rs `raster_columns`): 320, or wider for a viewer
+// look's page wider than 4:3 (Hor+); the parity look leaves the field 0, for 320.
+fn raster_columns() -> f32 {
+    return select(320.0, modern.raster.y, modern.raster.y > 0.0);
+}
+
 // The direction of the ray through the view point at NDC `ndc`: where the planes `x = ndc.x * w`
 // and `y = ndc.y * w` of the projection meet, turned to the side where `w` is positive.
 fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
@@ -609,7 +615,8 @@ struct SphereCorner {
 // stage keeps the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at
 // or behind the eye or, in perspective, 256 or more pixels off the projection centre (the
 // register's outcode, `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s
-// other projector `0x9CF1` stores 0, so there this test is ours alone), nor in shadow mode at a
+// other projector `0x9CF1` stores 0, so there this test is ours alone, and the viewer looks
+// (`unsnapped`), whose wide views reach it past about 2.13:1, skip it), nor in shadow mode at a
 // radius of 0 (`0x7FFB`). Its depth is
 // its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in shadow mode
 // and in an orthographic view, and otherwise its centre's moved toward the eye by its radius.
@@ -628,7 +635,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let o = centre.xy / centre.w * to_pixels;
-    if (!ortho && (abs(o.x) >= 256.0 || abs(o.y) >= 256.0)) {
+    if (!ortho && !unsnapped() && (abs(o.x) >= 256.0 || abs(o.y) >= 256.0)) {
         return out;
     }
     let shadow = model.layer.y != 0u;
@@ -818,12 +825,12 @@ const EDGE_CLIP_BAND: f32 = 1.1;
 // `clip` shifted for brush stamp `instance` of an outline line list, so the world's outlines
 // are one Mode 13h column wide across their minor axis on any page (a shallow `widen_line`
 // quad is a Mode 13h row tall, so up to one page pixel thicker in some columns). With
-// `s = max(floor(view width / 320 + 0.5), 1)` page pixels to a column, stamp k < s shifts it
+// `s = max(floor(view width / raster_columns() + 0.5), 1)` page pixels to a column, stamp k < s shifts it
 // `d(k)` page pixels across and stamp k >= s `d(k - s)` down, `d(j) = j - (s - 1) / 2`; the
 // draw issues `2s` stamps (stunt-render camera.rs `edge_brush_instances`), or one, unshifted,
 // when s is 1.
 fn edge_brush(clip: vec4<f32>, instance: u32) -> vec4<f32> {
-    let s = max(floor(modern.view.z / 320.0 + 0.5), 1.0);
+    let s = max(floor(modern.view.z / raster_columns() + 0.5), 1.0);
     if (s <= 1.0) {
         return clip;
     }
@@ -1186,7 +1193,8 @@ struct ModernUniform {
     // ocean glint's sun stands (`glint_sun`).
     detail: vec4<f32>,
     // x: 1 when the vertices are drawn where they project (the viewer looks, `unsnapped`), 0
-    // when they are moved to PLAYONE's pixels (the parity look); y, z, w unused.
+    // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
+    // pixels, 0 for 320 (`raster_columns`); z, w unused.
     raster: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
@@ -1970,9 +1978,9 @@ fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
         return DIAG_EDGE * object;
     }
     // Raw page pixels scale with the page: a 640-wide view draws each base-page (320-wide)
-    // pixel as 2x2, so the hatch and the stripes divide by the page's scale (`1` at 320 wide
-    // or narrower).
-    let s = max(modern.view.z / 320.0, 1.0);
+    // pixel as 2x2, so the hatch and the stripes divide by the page's scale (`1` at one page
+    // pixel to a raster column or fewer; `raster_columns`, wider than 320 on a wide page).
+    let s = max(modern.view.z / raster_columns(), 1.0);
     let pixel = vec2<u32>(in.clip_position.xy / s);
     if (in.shadow != 0u) {
         var shadow = DIAG_SHADOW * object;

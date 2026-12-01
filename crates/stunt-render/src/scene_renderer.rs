@@ -492,12 +492,14 @@ struct LabelSource {
     /// The shape and origin, in world metres, of each placement the world mesh holds;
     /// view-facing props come from the frame instead.
     placements: Vec<(u16, [f32; 3])>,
+    /// Columns of the view the candidates are projected into (`crate::labels::view_columns`).
+    columns: u32,
     /// Rows of the view the candidates are projected into (`crate::labels::view_rows`).
     rows: u32,
 }
 
 impl LabelSource {
-    fn new(scene: &FilmScene, rows: u32) -> Self {
+    fn new(scene: &FilmScene, columns: u32, rows: u32) -> Self {
         let mut extents: HashMap<u16, ShapeExtent> = scene
             .shapes()
             .filter_map(|(id, ir)| Some((id, ir.extent()?)))
@@ -517,6 +519,7 @@ impl LabelSource {
         Self {
             extents,
             placements,
+            columns,
             rows,
         }
     }
@@ -540,7 +543,7 @@ impl LabelSource {
             extent.radius,
             eye,
             rotation_proj,
-            self.rows,
+            [self.columns, self.rows],
         )
     }
 }
@@ -650,9 +653,18 @@ impl SceneRenderer {
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
-    /// on, projected into a view `rows` Mode 13h rows tall; the parity look never calls it, so it collects nothing.
-    pub(crate) fn enable_labels(&mut self, scene: &FilmScene, rows: u32) {
-        self.labels = Some(LabelSource::new(scene, rows));
+    /// on, projected into a view `columns` Mode 13h pixels wide and `rows` tall; the parity look
+    /// never calls it, so it collects nothing.
+    pub(crate) fn enable_labels(&mut self, scene: &FilmScene, columns: u32, rows: u32) {
+        self.labels = Some(LabelSource::new(scene, columns, rows));
+    }
+
+    /// Projects later label candidates into a view `columns` Mode 13h pixels wide, for a window
+    /// whose width changed; a no-op before [`Self::enable_labels`].
+    pub(crate) fn set_label_columns(&mut self, columns: u32) {
+        if let Some(labels) = &mut self.labels {
+            labels.columns = columns;
+        }
     }
 
     /// The label candidates of the frame last prepared: its drawn view-facing props, actors and
@@ -679,6 +691,9 @@ impl SceneRenderer {
     /// gates are tested against the eye of the camera that renders: the override's when
     /// there is one, otherwise `frame.view.eye`.
     /// Actors whose shape was not uploaded are skipped.
+    ///
+    /// The view is widened `widen` times past the Mode 13h raster (Hor+,
+    /// [`CameraController::widen`]): 1 but for a viewer look's page wider than 4:3.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -686,10 +701,15 @@ impl SceneRenderer {
         camera_resources: &CameraGpuResources,
         frame: &SceneFrame,
         camera: Option<&CameraController>,
+        widen: f32,
     ) {
-        let mut authored = CameraController::default();
-        authored.set_authored_transform(frame.view);
-        let controller = camera.unwrap_or(&authored);
+        let mut controller = camera.cloned().unwrap_or_else(|| {
+            let mut authored = CameraController::default();
+            authored.set_authored_transform(frame.view);
+            authored
+        });
+        controller.widen = widen;
+        let controller = &controller;
         let camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
         camera_resources.upload(queue, &camera_uniform);
         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller);

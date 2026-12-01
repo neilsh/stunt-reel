@@ -27,10 +27,45 @@ pub(super) fn four_by_three(width: u32, height: u32) -> [u32; 4] {
 /// [`four_by_three`]. A zero dimension is treated as one.
 pub(super) fn page_frame(width: u32, height: u32) -> [u32; 4] {
     let (width, height) = (width.max(1), height.max(1));
-    if u64::from(width) * 10 == u64::from(height) * 16 {
+    if is_mode13h_raster(width, height) {
         [0, 0, width, height]
     } else {
         four_by_three(width, height)
+    }
+}
+
+/// Whether a `width` x `height` page has the 16:10 shape of the Mode 13h raster.
+pub(super) fn is_mode13h_raster(width: u32, height: u32) -> bool {
+    u64::from(width.max(1)) * 10 == u64::from(height.max(1)) * 16
+}
+
+/// The rectangle a viewer look's page or window fills, Hor+: the whole target when it is wider
+/// than 4:3, else [`four_by_three`]. A zero dimension is treated as one.
+pub(super) fn wide_frame(width: u32, height: u32) -> [u32; 4] {
+    let (width, height) = (width.max(1), height.max(1));
+    if u64::from(width) * 3 > u64::from(height) * 4 {
+        [0, 0, width, height]
+    } else {
+        four_by_three(width, height)
+    }
+}
+
+/// How many times wider than a 4:3 view a `width` x `height` page of square pixels, filled as
+/// [`wide_frame`] fills it, shows the world at the same vertical field (Hor+):
+/// `3 * width / (4 * height)`, and exactly 1 for a page not wider than 4:3, whose frame is 4:3. A
+/// zero dimension is treated as one.
+pub(super) fn widening(width: u32, height: u32) -> f32 {
+    let (width, height) = (width.max(1), height.max(1));
+    if u64::from(width) * 3 > u64::from(height) * 4 {
+        let ratio = (3.0 * f64::from(width)) / (4.0 * f64::from(height));
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a ratio near 1 for the GPU"
+        )]
+        let ratio = ratio as f32;
+        ratio
+    } else {
+        1.0
     }
 }
 
@@ -98,6 +133,19 @@ mod tests {
         assert_eq!(page_frame(320, 240), [0, 0, 320, 240]);
         assert_eq!(page_frame(1920, 1080), [240, 0, 1440, 1080]);
         assert_eq!(page_frame(1080, 1920), [0, 555, 1080, 810]);
+    }
+
+    #[test]
+    fn a_wide_target_fills_the_wide_frame_and_widens_by_its_aspect() {
+        assert_eq!(wide_frame(1920, 1080), [0, 0, 1920, 1080]);
+        assert_eq!(wide_frame(1280, 800), [0, 0, 1280, 800]);
+        assert_eq!(wide_frame(640, 480), [0, 0, 640, 480]);
+        assert_eq!(wide_frame(1080, 1920), [0, 555, 1080, 810]);
+        assert!((widening(1920, 1080) - (16.0 / 9.0) / (4.0 / 3.0)).abs() < 1e-6);
+        assert!((widening(2560, 1080) - 2560.0 * 3.0 / (4.0 * 1080.0)).abs() < 1e-6);
+        assert_eq!(widening(640, 480).to_bits(), 1.0f32.to_bits());
+        assert_eq!(widening(1080, 810).to_bits(), 1.0f32.to_bits());
+        assert_eq!(widening(1080, 1920).to_bits(), 1.0f32.to_bits());
     }
 
     #[test]

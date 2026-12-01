@@ -10,8 +10,9 @@
 //! - `[I3]` the frame palette is uploaded into the 256x32 LUT before anything is drawn, and the
 //!   clear colour is a palette index.
 //! - `[I5]` base meshes of every draw precede the decal meshes of every draw.
-//! - `[I6]` offscreen pages are 320x240 unless the caller asks otherwise; a surface keeps a 4:3
-//!   letterbox inside its window.
+//! - `[I6]` offscreen pages are 320x240 unless the caller asks otherwise; the parity look keeps a
+//!   4:3 letterbox inside a page or window, while the viewer looks fill one wider than 4:3 with a
+//!   view widened to match (Hor+, `Offscreen::widescreen`).
 //! - `[I7]` stays untouched: nothing here decodes or reads files.
 //!
 //! No public signature names a GPU handle type. The surface constructor bounds its window with
@@ -24,7 +25,7 @@ use std::time::Duration;
 use stunt_core::font::PFont;
 use stunt_core::scene::{FilmScene, SceneFrame};
 
-use crate::camera::{CameraController, CameraGpuResources, edge_brush_instances};
+use crate::camera::{CameraController, CameraGpuResources, edge_brush_instances, raster_columns};
 use crate::palette::PaletteLut;
 use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
 use crate::scene_renderer::SceneRenderer;
@@ -44,7 +45,7 @@ pub use adapter::AdapterIdentity;
 pub(crate) use post::BLOOM_FORMAT;
 pub use post::{BLOOM_INTENSITY, BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW};
 
-use crate::labels::view_rows;
+use crate::labels::{view_columns, view_rows};
 use adapter::{acquire, create_instance, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
@@ -119,6 +120,10 @@ pub struct Offscreen {
     /// Draws into the whole page whatever its aspect, for a caller whose camera sets its own
     /// aspect; otherwise the scene keeps the `[I6]` 4:3 frame ([`Offscreen::frame`]).
     pub edge_to_edge: bool,
+    /// Draws a page wider than 4:3 edge to edge with a view widened to match (Hor+), as the
+    /// viewer looks do ([`Renderer::offscreen`] sets it for them); a 16:10 page stays the Mode 13h
+    /// raster that a 4:3 display stretches ([`Offscreen::frame`]).
+    pub widescreen: bool,
 }
 
 impl Offscreen {
@@ -129,6 +134,7 @@ impl Offscreen {
             size: PageSize::new(width, height),
             viewport_rows: None,
             edge_to_edge: false,
+            widescreen: false,
         }
     }
 
@@ -143,16 +149,31 @@ impl Offscreen {
 
     /// The rectangle the scene is drawn into, `[x, y, width, height]` in page pixels: the whole
     /// page when [`Offscreen::edge_to_edge`], 4:3, or 16:10 like the 320x200 Mode 13h raster
-    /// (which a 4:3 display stretches by 1.2 per `[I6]`); else the largest centred 4:3
-    /// rectangle, the rest left at the clear colour.
+    /// (which a 4:3 display stretches by 1.2 per `[I6]`), or wider than 4:3 when
+    /// [`Offscreen::widescreen`]; else the largest centred 4:3 rectangle, the rest left at the
+    /// clear colour.
     #[must_use]
     pub fn frame(&self) -> [u32; 4] {
         let PageSize { width, height } = self.size;
         if self.edge_to_edge {
             [0, 0, width, height]
+        } else if self.widescreen && !letterbox::is_mode13h_raster(width, height) {
+            letterbox::wide_frame(width, height)
         } else {
             letterbox::page_frame(width, height)
         }
+    }
+
+    /// How many times wider than the 4:3 view the [`frame`](Self::frame) shows the world (Hor+):
+    /// above 1 only for a [`widescreen`](Self::widescreen) frame wider than 4:3 that is not a
+    /// 16:10 page, and exactly 1 otherwise.
+    #[must_use]
+    pub fn widening(&self) -> f32 {
+        let PageSize { width, height } = self.size;
+        if self.edge_to_edge || !self.widescreen || letterbox::is_mode13h_raster(width, height) {
+            return 1.0;
+        }
+        letterbox::widening(width, height)
     }
 
     /// Draws the 3D scene into the top rows target rows and leaves the rest at the clear
@@ -488,6 +509,11 @@ impl Renderer {
         sink: Box<dyn PageSink>,
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
+        // The viewer looks fill a page wider than 4:3 (Hor+); the parity look keeps `[I6]`'s frame.
+        let target = Offscreen {
+            widescreen: target.widescreen || options.look != Look::Mode13h,
+            ..target
+        };
         let adapter = offscreen_adapter(options)?;
         let (device, queue) = open_device(&adapter)?;
         let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
@@ -509,10 +535,10 @@ impl Renderer {
             &camera_resources,
             scene,
             options,
-            rows,
+            [view_columns(target.widening()), rows],
         );
         if let Some(labels) = &labels {
-            scene_pass.enable_labels(scene, labels.rows);
+            scene_pass.enable_labels(scene, labels.columns, labels.rows);
         }
         let post = PostChain::open(&device, COLOR_FORMAT, options);
         let destination =
@@ -562,7 +588,13 @@ impl Renderer {
         let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
         let palette_lut = PaletteLut::new(&device, &queue);
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
-        let surface_target = SurfaceTarget::new(surface, &adapter, &device, post)?;
+        let surface_target = SurfaceTarget::new(
+            surface,
+            &adapter,
+            &device,
+            post,
+            options.look != Look::Mode13h,
+        )?;
         let pipelines = RenderPipelines::new(
             &device,
             surface_target.config.format,
@@ -579,10 +611,10 @@ impl Renderer {
             &camera_resources,
             scene,
             options,
-            view_rows(1, None),
+            [view_columns(1.0), view_rows(1, None)],
         );
         if let Some(labels) = &labels {
-            scene_pass.enable_labels(scene, labels.rows);
+            scene_pass.enable_labels(scene, labels.columns, labels.rows);
         }
         Ok(Self {
             adapter: AdapterIdentity::of(&adapter),
@@ -726,10 +758,11 @@ impl Renderer {
             camera_resources,
             frame,
             camera.or(squeezed.as_ref()),
+            target.widen,
         );
         let view = target.view_rect();
         camera_resources.upload_view(queue, view);
-        let edge_instances = edge_brush_instances(view[2]);
+        let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
         if let Some(labels) = labels {
             labels.upload(queue, scene_pass.label_candidates());
         }
@@ -741,7 +774,7 @@ impl Renderer {
             b: f64::from(b),
             a: 1.0,
         };
-        let frame_rect = target.frame;
+        let frame_rect = credits_rect(target.frame, target.widen);
         let viewport_rows = target.viewport_rows;
         // The credits are painted when the page is read back, after this frame is gone, so the
         // overlay owns what it draws.
@@ -809,7 +842,15 @@ impl Renderer {
         };
 
         palette_lut.set_controls(queue, frame.palette);
-        scene_pass.prepare(device, queue, camera_resources, frame, camera);
+        // The viewer looks fill a window wider than 4:3 (Hor+); the parity look keeps `[I6]`'s
+        // frame.
+        let scene_frame = target.frame();
+        let widen = target.widening();
+        if let Some(labels) = labels.as_mut() {
+            labels.set_columns(device, view_columns(widen));
+            scene_pass.set_label_columns(labels.columns);
+        }
+        scene_pass.prepare(device, queue, camera_resources, frame, camera, widen);
 
         let surface_texture = match target.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(texture)
@@ -830,10 +871,10 @@ impl Renderer {
             label: Some("stunt_renderer_encoder"),
         });
 
-        // 4:3 letterbox per [I6]: the scene fills the largest centred 4:3 rectangle.
+        // The scene fills `scene_frame`; the rest is barred.
         let width = target.config.width;
         let height = target.config.height;
-        let frame = letterbox::four_by_three(width, height);
+        let frame = scene_frame;
         let [sc_x, sc_y, sc_w, sc_h] = frame;
         let bars = letterbox::bars(width, height, frame);
         let (win_w, win_h) = (width as f32, height as f32);
@@ -884,7 +925,7 @@ impl Renderer {
                 pipelines,
                 camera_resources,
                 palette_lut,
-                edge_brush_instances(vp_w),
+                edge_brush_instances(vp_w, raster_columns(widen)),
             );
             if let Some(labels) = labels {
                 labels.upload(queue, scene_pass.label_candidates());
@@ -930,6 +971,18 @@ impl Renderer {
     }
 }
 
+/// The rectangle the credits' 320x200 raster is painted into: `frame`, or, widened `widen` times
+/// past 4:3 (Hor+), its centred 4:3 rectangle, so the credits keep their size and centring.
+fn credits_rect(frame: [u32; 4], widen: f32) -> [u32; 4] {
+    if widen > 1.0 {
+        let [x, y, width, height] = frame;
+        let [dx, dy, w, h] = letterbox::four_by_three(width, height);
+        [x + dx, y + dy, w, h]
+    } else {
+        frame
+    }
+}
+
 /// Where an open renderer sends the frames it draws.
 enum Destination {
     Offscreen(Box<OffscreenTarget>),
@@ -959,6 +1012,17 @@ fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_credits_keep_the_4_by_3_raster_in_a_wide_frame() {
+        assert_eq!(
+            credits_rect([0, 0, 1280, 720], 4.0 / 3.0),
+            [160, 0, 960, 720]
+        );
+        assert_eq!(credits_rect([0, 0, 960, 720], 1.0), [0, 0, 960, 720]);
+        assert_eq!(credits_rect([0, 0, 320, 200], 1.0), [0, 0, 320, 200]);
+        assert_eq!(credits_rect([0, 0, 1280, 800], 1.0), [0, 0, 1280, 800]);
+    }
 
     #[test]
     fn page_size_clamps_to_at_least_one_pixel() {

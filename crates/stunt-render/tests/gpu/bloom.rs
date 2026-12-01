@@ -318,10 +318,10 @@ fn a_near_white_facet_in_a_vignetted_corner_still_blooms() {
 #[test]
 fn bloom_leaves_the_page_outside_the_view_at_the_clear_colour() {
     common::gpu_test(|| {
-        // A wide page (bars left and right) and a page with a button-bar strip below the view; the
+        // A tall page (bars above and below; the viewer looks fill a wide one) and a page with a button-bar strip below the view; the
         // near-white facet fills the frame's edges, so the halo meets the frame's border.
         for (page, view) in [
-            (Offscreen::new(400, 240), [40, 0, 320, 240]),
+            (Offscreen::new(320, 300), [0, 30, 320, 240]),
             (
                 Offscreen::new(320, 240).with_viewport_rows(185),
                 [0, 0, 320, 185],

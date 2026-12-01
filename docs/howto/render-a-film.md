@@ -69,10 +69,13 @@ stuntreel --look modern --headless <film and flags as above> --width 1280 --heig
 ```
 
 `--width` and `--height` set a headless render's page: 640x480 is 2× the 320x240 page and 1280x960 is 4×.
-A page of another shape draws the scene into its largest centred 4:3 frame and leaves its bars at the clear colour (the window paints its bars black): 1920x1080 draws a 1440x1080 frame between 240-column bars.
+A page of another shape draws the scene into its largest centred 4:3 frame and leaves its bars at the clear colour (the window paints its bars black): in the Mode 13h look, 1920x1080 draws a 1440x1080 frame between 240-column bars.
 A 16:10 page, such as 320x200 or 640x400, is the Mode 13h raster that a 4:3 display stretches by 1.2 (`[I6]`), so it fills the page, as the parity loop's 320x200 renders do.
-The credits and labels stay inside the frame.
-`--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
+The modern and diagnostic looks fill any other page wider than 4:3, and a window wider than 4:3, edge to edge (Hor+): the view keeps the 4:3 frame's vertical field and shows more world at each side, so the middle of a 16:9 page shows the 4:3 frame's view (on seven reference stills, 1280x720's middle 960 columns differ from a 960x720 page in at most 121 pixels), on square pixels `16/9 / 4/3` times as many raster columns wide (`Offscreen::widening`, `CameraController::widen`).
+Outlines and the diagnostic hatch keep their size in page pixels per raster pixel, so 1280x720 strokes as 960x720 does; a page taller than 4:3 keeps its bars above and below.
+`stunt-core`'s cull of props too small to see measures them in a 16:10 frame's corner, which, widened to a 16:9 frame, left the planes byte-identical on four spans ([`truncated-vertices.md` § 5](../../research/parity/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices)); a wider page is not measured.
+The credits stay inside the frame, in its centred 4:3 rectangle on a widened one, and the diagnostic labels span the view.
+`--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3, in every look: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
 The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`; the Mode 13h and diagnostic looks stay hard-edged.
 
