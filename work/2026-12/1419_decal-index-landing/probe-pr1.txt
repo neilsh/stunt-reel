@@ -1,0 +1,13 @@
+# corpus probe on HEAD (PR 1 landing), 2026-12-01
+# cmd: STUNT_DATA_ROOT=/home/user/stunt-reel.data PROBE_N=8 cargo test --release -p stunt-core corpus_probe -- --ignored --nocapture
+# columns: RANK,bytes,polygons,vm_ms,identify_ms,ties_ms,decode_total_ms,identify+ties share of decode (%)
+# cloud data root: 420 unique shapes from the archives present here (not the 3432-shape corpus)
+RANK 0,22126,277,0.179,0.938,0.259,2.680,44.7
+RANK 1,16588,230,0.136,0.785,0.297,2.135,50.6
+RANK 2,12724,175,0.100,0.541,0.187,2.028,35.9
+RANK 3,12566,236,0.104,0.606,0.176,1.879,41.7
+RANK 4,8428,158,0.080,0.478,0.228,1.734,40.7
+RANK 5,7710,136,0.091,0.427,0.190,1.690,36.5
+RANK 6,7604,118,0.067,0.356,0.129,0.977,49.6
+RANK 7,7362,182,0.066,0.509,0.285,1.376,57.7
+IDENTITY checked=420 mismatches=0 decals=2822 unique_shapes=420
