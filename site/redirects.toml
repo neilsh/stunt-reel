@@ -1,0 +1,8 @@
+# Redirects from a moved note's old site URL to its new page; `mise run site-prep` turns them
+# into Astro's `redirects` (site/src/generated/redirects.json). Each becomes a meta-refresh page,
+# which opens the new page at its top: an old link's #fragment is dropped.
+# Each [[redirect]] names repo paths, not URLs: `from` is where the note was, `to` where it is.
+# `mise run move-docs -- apply … --phase move` appends one for each published note whose URL it changes, and
+# retargets an older entry's `to` when that note moves again, so keep entries in this shape.
+# site-prep fails when a `to` is not published, or when a `from` is outside every published
+# section or still has a published page's URL.

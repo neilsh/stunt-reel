@@ -332,3 +332,25 @@ fn a_camera_moving_far_in_one_slice_interpolates_and_does_not_cut() {
     assert!(!mid.cut_from_previous);
     assert!((mid.eye[0].abs() - 50.0).abs() < 1e-3, "eye {:?}", mid.eye);
 }
+
+/// The view builds from its angle words with their low 4 bits cleared, as `PLAYONE`'s
+/// 12-bit table lookup reads them: words differing only there give one camera.
+#[test]
+fn the_view_ignores_the_low_four_bits_of_its_angle_words() {
+    let camera = |rot_bam: [u16; 3]| {
+        let mut player = FlmPlayer::new(b"FILM").unwrap();
+        player.view_obj = 2;
+        player.slots[2] = SlotState {
+            active: true,
+            type_flags: SIF_EXISTS,
+            rot_bam,
+            ..SlotState::default()
+        };
+        player.evaluate_slice(Vec::new()).camera
+    };
+    let raw = camera([0x000F, 0xF51E, 0x123F]);
+    let masked = camera([0x0000, 0xF510, 0x1230]);
+    assert_eq!(raw.target, masked.target);
+    assert_eq!(raw.roll_radians, 0.0);
+    assert_ne!(camera([0x000F, 0xF520, 0x123F]).target, raw.target);
+}

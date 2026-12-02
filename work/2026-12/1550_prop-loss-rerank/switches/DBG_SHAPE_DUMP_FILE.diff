@@ -1,0 +1,20 @@
+diff --git a/crates/stunt-score/src/parity/mod.rs b/crates/stunt-score/src/parity/mod.rs
+index 76186f1..0ae4987 100644
+--- a/crates/stunt-score/src/parity/mod.rs
++++ b/crates/stunt-score/src/parity/mod.rs
+@@ -362,6 +362,15 @@ fn score_matched(
+             &capture_sky.sky,
+             policy,
+         );
++        if let (Ok(path), Some(map)) = (std::env::var("DBG_SHAPE_DUMP_FILE"), score.shape_loss.as_ref()) {
++            use std::io::Write as _;
++            let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
++            for (w, l) in map {
++                if *l > 0.0 {
++                    writeln!(f, "{},{},{},{:.6},{:.8}", frame.film_tick, score.metrics.scored, i32::from(*w) - 1, score.metrics.ssim, l).unwrap();
++                }
++            }
++        }
+         let ordinal = frame.ordinal as usize;
+         rows.push(FrameRow {
+             ordinal,

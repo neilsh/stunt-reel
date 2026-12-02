@@ -1,0 +1,102 @@
+diff --git a/crates/stunt-cli/src/dbg_dump.rs b/crates/stunt-cli/src/dbg_dump.rs
+new file mode 100644
+index 0000000..921cf3a
+--- /dev/null
++++ b/crates/stunt-cli/src/dbg_dump.rs
+@@ -0,0 +1,83 @@
++//! DBG_DUMP (#1538, never committed): our camera and BOMB hero placement at each whole scene tick (render tick - 1).
++use std::fmt::Write as _;
++use std::path::PathBuf;
++
++use stunt_render::camera::CameraController;
++
++use crate::scene::{SceneSources, build_scene};
++
++#[test]
++#[ignore = "debug dump"]
++fn dbg_dump_bomb_hero() {
++    let data = PathBuf::from(std::env::var("STUNT_DATA_ROOT").unwrap());
++    let flm = data.join("corpus/stuntisl/VAULT/BOMB.FLM");
++    let all = data.join("captures/vault-bomb/archives/BOMB.ALL");
++    let scene = build_scene(&SceneSources {
++        flm: Some(&flm),
++        all: Some(&all),
++        game: None,
++        sod: None,
++        sidata: None,
++        font: None,
++        max_ticks: None,
++    })
++    .unwrap();
++    let hero = 0x7F0E;
++    let out = PathBuf::from(std::env::var("DBG_OUT").unwrap());
++    let mut s = String::new();
++    let windows = [(1560.0f32, 1660.0f32), (1850.0, 1930.0), (2830.0, 2910.0)];
++    let mut dumped = false;
++    for (lo, hi) in windows {
++        let mut t = lo;
++        while t <= hi {
++            let frame = scene.frame_spanned(t, 0);
++            let mut c = CameraController::default();
++            c.set_authored_transform(frame.view);
++            c.projection_y_scale = 200.0 / 185.0;
++            let u = c.build_uniform();
++            let rot = c.compute_view_rotation().to_cols_array();
++            let proj = c.compute_proj_matrix().to_cols_array();
++            for a in frame.actors.iter().filter(|a| a.shape_id == hero && !a.shadow_only) {
++                let rec = scene.timeline().sample(t).unwrap();
++                let at = rec
++                    .actors
++                    .iter()
++                    .find(|r| stunt_core::scene::DrawSource::Actor(r.actor_id) == a.source)
++                    .unwrap();
++                let _ = writeln!(
++                    s,
++                    "{{\"tick\":{t},\"eye\":{:?},\"target\":{:?},\"fov\":{},\"roll\":{},\"rotation_proj\":{:?},\"view_rot\":{:?},\"proj\":{:?},\"line_half_ndc\":{:?},\"world\":{:?},\"position\":{:?},\"quat\":{:?},\"bank\":\"{:?}\"}}",
++                    frame.view.eye,
++                    frame.view.target,
++                    frame.view.fov_degrees,
++                    frame.view.roll_radians,
++                    u.rotation_proj,
++                    rot,
++                    proj,
++                    u.line_half_ndc,
++                    a.world_matrix,
++                    a.position,
++                    at.rotation_quat,
++                    a.bank
++                );
++                if !dumped {
++                    dumped = true;
++                    let ir = scene.relit_shapes().decode(hero, a.light, a.bank).unwrap_or_else(|| scene.shape(hero).unwrap().clone());
++                    let verts: Vec<[f32; 3]> = ir.vertices.iter().map(|v| v.position).collect();
++                    let header = scene.shape(hero).unwrap().decode().unwrap().header;
++                    let gour: Vec<Vec<u32>> = ir.gouraud.iter().map(|g| g.corners.to_vec()).collect();
++                    std::fs::write(
++                        out.with_extension("shape.json"),
++                        format!(
++                            "{{\"vertices\":{verts:?},\"gouraud\":{gour:?},\"ground_y_offset\":{},\"scale_factor\":{}}}",
++                            header.ground_y_offset, header.scale_factor
++                        ),
++                    )
++                    .unwrap();
++                }
++            }
++            t += 1.0;
++        }
++    }
++    std::fs::write(&out, s).unwrap();
++}
+diff --git a/crates/stunt-cli/src/main.rs b/crates/stunt-cli/src/main.rs
+index 1425229..db895cd 100644
+--- a/crates/stunt-cli/src/main.rs
++++ b/crates/stunt-cli/src/main.rs
+@@ -22,6 +22,8 @@
+ //! - `[I6]` 4:3 physical aspect ratio: the Mode 13h look letterboxes to 4:3; the viewer looks
+ //!   widen a wider page's view (Hor+).
+ 
++#[cfg(test)]
++mod dbg_dump;
+ mod config;
+ mod export;
+ mod film_slots;

@@ -27,5 +27,5 @@ Follow [`cloud.md` § Rendering](cloud.md#rendering) for a relative comparison; 
 ## Handing work to local-windows
 
 This VM runs `dosbox-automation`, so `capture-ref` and `make-all` are available when `$STUNT_DATA_ROOT` is outside `/root`.
-Work that needs an RTX 4070 GPU, its agreement-batch `expected/gpu.toml` repin, DOSBox-X (`debug-x`), interactive `play`, Orca, dsh, `wrangler login`, or unarchived corpus files goes to [`local-windows`](local-windows.md) with the `env:local-only` label.
+Work that needs an RTX 4070 GPU, its agreement-batch `expected/gpu.toml` repin, DOSBox-X (`debug-x`: `mise run dosbox-x-build` is untried on this VM), interactive `play`, Orca, dsh, `wrangler login`, or unarchived corpus files goes to [`local-windows`](local-windows.md) with the `env:local-only` label.
 A repin of `expected/lavapipe.toml` goes to a Claude cloud session or `local-windows` WSL, on the canonical lavapipe ([§ Rendering](#rendering)).

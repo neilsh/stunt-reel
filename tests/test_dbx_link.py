@@ -87,3 +87,35 @@ def test_dump_dir_with_space_refused(tmp_path: Path) -> None:
         Link(a, spaced)
     a.close()
     b.close()
+
+
+def test_dump_with_cwd_names_relative_upper_case_path(tmp_path: Path) -> None:
+    (tmp_path / "DUMP").mkdir()
+    lst = Listener()
+    peer = FakePeer(lst.port, lambda _c: [], cwd=tmp_path)
+    peer.memory = {0x10: 0xAB}
+    link = Link(lst.accept(5.0), tmp_path / "DUMP", timeout=5.0, cwd=tmp_path)
+    assert link.dump(0, 0x10, 1) == b"\xab"
+    assert peer.seen == ["EXEC MEMDUMPBIN 0000:0010 1 DUMP/D0000001.BIN"]
+    link.close()
+    lst.close()
+
+
+@pytest.mark.parametrize(("name", "match"), [("dump", "upper case"), ("A B", "space")])
+def test_dump_dir_under_cwd_refused(tmp_path: Path, name: str, match: str) -> None:
+    (tmp_path / name).mkdir()
+    a, b = socket.socketpair()
+    with pytest.raises(LinkError, match=match):
+        Link(a, tmp_path / name, cwd=tmp_path)
+    a.close()
+    b.close()
+
+
+def test_dump_dir_outside_cwd_refused(tmp_path: Path) -> None:
+    (tmp_path / "DUMP").mkdir()
+    (tmp_path / "RUN").mkdir()
+    a, b = socket.socketpair()
+    with pytest.raises(LinkError, match="not inside"):
+        Link(a, tmp_path / "DUMP", cwd=tmp_path / "RUN")
+    a.close()
+    b.close()

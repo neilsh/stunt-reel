@@ -1,0 +1,66 @@
+# #1537 (part of #1532): the eye-space inputs PLAYONE projects BOMB's hero aircraft (shape 0x7F0E)
+# from, whose face ordinal 13 corners land a row below PLAYONE's in our render (#1530): every
+# register the shape loads, the object's origin, shift, both matrices, the projection centre and
+# the view eye, at the GVPOLY filler break of each hero frame.
+# From bomb-actor-shades.toml (#1518), which stays as its journal ran it.
+# Run: --build patch3 --film <dir holding BOMB.FLM and its pinned .ALL>, once per window, with the
+# arm and stop ticks moved: 1540/1640 as written, 1840/1950 and 2810/2900. The hits budgets are
+# large enough that each window ends at its stop tick, so every hero frame in it is caught with
+# its own eye (#1518's 100 GVPOLY hits caught one hero frame in the middle window, and 12 actor
+# hits cover about three frames). Offsets are unpatched except where patched_at is given.
+[run]
+stop_tick = 1640
+
+# The slot's angle words in BX BP SI, and the slot at DS:BX.
+[[probe]]
+name = "actor-angles"
+kind = "break"
+at = 0x1D20
+arm = { tick = 1540 }
+hits = 120
+capture = ["mem:DS:BX:24"]
+
+# R . L before doubling in DX BP DI; ES is the work segment, DS DGROUP: the rotation 0x80D2, the
+# world light and the view eye DS:0x2A68 (three 16.16 dwords; Patch #3 0x23EE, moved by debug-x).
+[[probe]]
+name = "actor-light"
+kind = "break"
+at = 0x1D49
+arm = { tick = 1540 }
+hits = 120
+capture = ["mem:ES:0x80D2:18", "mem:DS:0x49EC:6", "mem:DS:0x2A68:12"]
+
+# The object segment in ES at the call of 0x9100.
+[[probe]]
+name = "actor-object"
+kind = "break"
+at = 0x1D8D
+arm = { tick = 1540 }
+hits = 120
+capture = ["mem:ES:0:16"]
+
+# GVPOLY's Gouraud route (0x99A6): ES:SI on the polygon's count and register offsets.
+[[probe]]
+name = "gv-entry"
+kind = "break"
+at = 0x99A6
+patched_at = 0x8BB1
+arm = { tick = 1540 }
+hits = 400
+capture = ["mem:ES:SI:16"]
+
+# Before the filler (0x9A03): per vertex the screen y and 8.8 level (work:0x4250), G at
+# work:0x812E, the register table work:0x4450 (12 bytes per register: x, y, z, screen x, screen
+# y, outcode) for registers 0 to 51 (those 0x7F0E's IPG and PUTVs load, below its scratch
+# 462..511, per `stuntreel sod-trace`), work:0x806E..0x80D1 (the shift 0x806E, the projector 0x8082, the origin
+# 0x8084..0x8088, the draw matrix 0x808A, the view matrix 0x80C0) and work:0x41C8..0x41DF (the
+# centre 0x41C8/0x41CA and the anchor translation 0x41D4). The lin: addresses are on the work
+# segment 0x1CE3 seen live on Patch #3 under DOSBox-X 2026.10.01 (#1518).
+[[probe]]
+name = "gv-levels"
+kind = "break"
+at = 0x9A03
+patched_at = 0x8C0E
+arm = { tick = 1540 }
+hits = 400
+capture = ["lin:0x21080:48", "lin:0x24F5E:1", "lin:0x21280:624", "lin:0x24E9E:100", "lin:0x20FF8:24"]

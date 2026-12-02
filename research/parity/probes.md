@@ -98,7 +98,7 @@ Smoke check: with an eye-height switch, `DBG_EYE_DY=0,-0.3` reproduces the eye-h
 
 ## 6. Timing hypotheses (post-hoc retime)
 
-The page timing is modelled in the renderer: `--headless` samples the scene at `tick - 1`, so the store keys state `T - 1` at `T`, and a captured page is scored against the render at its `render_tick`: the state at `slot_clock - slot_ticks` for a capture that logged those words, else the state at `film_tick - 1` ([`page-timing.md`](../playone-exe/page-timing.md), [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)).
+The page timing is modelled in the renderer: `--headless` samples the scene at `tick - 1`, so the store keys state `T - 1` at `T`, and a captured page is scored against the render at its `render_tick`: the state at `slot_clock - slot_ticks` for a capture that logged those words, or at `slot_clock` on a page whose words repeat the previous frame's ([`page-timing.md` § 3](../playone-exe/page-timing.md#3-a-read-after-its-own-passs-copy)), else the state at `film_tick - 1` ([`page-timing.md`](../playone-exe/page-timing.md), [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)).
 Timing questions must therefore not need a rebuild.
 `retime` relabels an existing render by N ticks and writes it as a new render store; `--reuse` and `--retime` carry that into a score in one command:
 
@@ -114,6 +114,7 @@ mise run parity -- --no-render --retime -1 --no-build
 Target tick `t` gets the planes, palette and `render.json` entry of source `t + N`, relabelled to `t`, where `t` is each captured frame's `render_tick` (its tag for a capture without the slot words), written into a new store.
 The sign follows the renderer: offset 0 is the capture's own pairing, and `-1` lands one state earlier.
 A non-empty `--out` is refused unless `--force`; a source outside the rendered range is reported, and since ±1 always drops one end tick, pass `--allow-missing` (the `parity_run` wrapper does).
+A page drawn at bank span 1 (ADR 0057's 2026-11-29 amendment) is not scored on a retimed store, which holds no render of the shifted tick at that span: on LOCATION's reference that leaves 575 of its 732 scored pages at ±1 and ±2. _Source: [the pages that pair a tick or two early](../../work/2026-12/1549_early-pages/journal.md#2026-12-02-the-pages-that-pair-a-tick-or-two-early-and-the-other-gainers-on-the-seven-films)._
 Moving the palette entry with the planes matters: the hand-made shift that discovered the page lag kept the original tick's palette entry and under-reported INTRO (0.6793 against 0.6799 with the entry relabelled).
 
 Measured `mean_ssim_scored` (CTRY / INTRO, 2026-10-23, post-page-timing build):

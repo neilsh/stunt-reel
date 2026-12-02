@@ -31,6 +31,7 @@ _Found 2026-10-22; see the [loss attribution row](../../work/2026-10/parity-log/
 The current loss by class is pinned, not copied here: each `[<film>.loss]` table of [`expected/<class>.toml`](expected/) holds a report's `mean_loss_by_class_scored` for one renderer class, written by `mise run parity-repin` and read back by `mise run judge`, which prints a candidate's change in each class from the baseline's and from the pin ([`method.md`](method.md) step 0).
 Both the `lavapipe` and `gpu` tables hold the split on the `crates` tree their `crates` line names.
 Read a film's classes there; the table below is a dated record and does not follow the pins.
+Where the terrain class lies on `traintnl`, `land` and `balloon`, and what puts it there, is [`terrain-loss.md`](terrain-loss.md).
 
 `[Bounded Observation]`, one render per film on the RTX 4070, `main` at `76872e89` (2026-11-16), each film scored against the capture `references.toml` pins.
 Loss by class, with its share of `1 - mean_ssim_scored`; classes under 0.001 left out:
@@ -73,7 +74,7 @@ Every placed shape is attributed (section 1), so no reference film has an `unatt
 * **`bomb` and `ctry` concentrated** their props loss on that run, before the 0.1 m near plane: three shapes hold 43% of `bomb`'s (1756, 1650, 1737) and two hold 46% of `ctry`'s (926, 917).
   `location` spreads its `props` loss over 1,014 shapes, the worst (1610) holding 4.2% of it and the ten worst 19.2%, so a fix aimed at one of them moves `location` little.
 * The split says which shapes carry the loss, not why; a shape's pixels share SSIM windows with its neighbours, so its figure includes loss its surroundings cause, as the class split does (section 1).
-* On a later tree, `location`'s and `bomb`'s worst shapes and why each loses are in [`prop-shape-loss.md`](prop-shape-loss.md).
+* On the current tree, `location`'s, `bomb`'s and `ctry`'s worst shapes and why each loses are in [`prop-shape-loss.md`](prop-shape-loss.md).
 
 **Why the two worst shapes lose.**
 `[Bounded Observation]`, GPU, `main` at `581453ed` (2026-11-21).
@@ -106,7 +107,7 @@ Earlier runs, each on its own `main`, established:
 * **Props loss is not the `SHADES` light**: shading scenery alone with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) scores the same as the old stand-in to four decimals.
   The world light and per-vertex `GVPOLY` interpolation of #221 moved props CTRY 0.0793 -> 0.0794 and INTRO 0.0806 -> 0.0770, and actors 0.0133 -> 0.0135 and 0.0431 -> 0.0308; the INTRO props drop is most likely SSIM windows shared with the aircraft (`[Supported Inference]`).
   _Source: [the world light and GVPOLY interpolation](../../work/2026-11/distill-attribution/journal.md#2026-11-05-the-world-light-and-gvpoly-interpolation)._
-* **Actors are lit by `R · L`**, their rotation times the world light ([`terrain-shade.md`](../playone-exe/terrain-shade.md) section 4.3), not by the unturned world light.
+* **Actors are lit by `R · L`**, their rotation times the world light ([`light.md` § 1.3](../playone-exe/light.md#13-a-rotated-actor-is-lit-by-r--l)), not by the unturned world light.
   It raised `INTRO` and moved no other film by more than 0.0002; the object-frame `Rᵀ · L` gains about half as much on `INTRO`.
   _Source: [lighting actors by R · L](../../work/2026-11/474_actor-light/journal.md#2026-11-16-lighting-actors-by-r--l), [the frames R · L lowers](../../work/2026-11/474_actor-light/journal.md#2026-11-16-the-frames-r--l-lowers)._
 * **Drawing the aircraft whole moved loss from terrain to actors.**
@@ -205,7 +206,7 @@ The renderer-only levers are exhausted, so each item starts by reading one `PLAY
 An item closes when the rule is in its `playone-exe/` note at an image offset, with the change it licenses and the predicted sign on each film.
 Priority is by measured loss, not by which item reads easiest.
 
-1. **The player's ground polygons and light caller** — answered: the ground leaves are `MAP.BIN`'s polygons and colours, the airfield's 193/194/196 and `INTRO`'s sand 91 are scenery tiles, now drawn as terrain decals (section 4; [world-scene-residuals.md](../playone-exe/world-scene-residuals.md) section 6), and the light is one world light per film ([terrain-shade.md](../playone-exe/terrain-shade.md) section 4.2).
+1. **The player's ground polygons and light caller** — answered: the ground leaves are `MAP.BIN`'s polygons and colours, the airfield's 193/194/196 and `INTRO`'s sand 91 are scenery tiles, now drawn as terrain decals (section 4; [world-scene-residuals.md](../playone-exe/world-scene-residuals.md) section 6), and the light is one world light per film ([light.md](../playone-exe/light.md) § 1.2).
    _Source: [open questions 1, 5 and 6 as they stood](../../work/2026-11/distill-attribution/journal.md#2026-11-20-open-questions-1-5-and-6-as-they-stood)._ ([#65](https://github.com/neilsh/stunt-reel/issues/65), [#66](https://github.com/neilsh/stunt-reel/issues/66), [#69](https://github.com/neilsh/stunt-reel/issues/69))
 2. **Actor placement, model origin and the body** — since its body draws whole and upright ([#47](https://github.com/neilsh/stunt-reel/pull/47)) the CTRY hero is no longer left of the capture, but after the `ground_y_offset` fix it still sits about 4 rows high while the world, since #132, needs no shift; actors are 0.0074 / 0.0350 of the loss on 2026-11-16 (`ctry` / `intro`, section 2).
    Read the slot and placement arrays (`0x4778` / `0x48B6`) and the model-origin rule; see [`hero-aircraft-placement.md`](hero-aircraft-placement.md#1-the-hero-aircraft-residual-open).
