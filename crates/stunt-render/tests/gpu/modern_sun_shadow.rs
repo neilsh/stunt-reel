@@ -14,6 +14,7 @@
 
 use crate::common;
 use crate::draw_order::{film_looking_at, push_mesh, vertex};
+use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
 
@@ -263,6 +264,34 @@ fn a_preshaded_seam_in_the_shadow_is_shadowed_too() {
             checked > 100,
             "{checked} ground pixels round the shadow's centre"
         );
+    });
+}
+
+#[test]
+fn a_slab_shadows_a_preshaded_world_ground() {
+    common::gpu_test(|| {
+        let film = film_looking_at(
+            EYE,
+            [0.0; 3],
+            vec![actor(1, SLAB, [0.0, HEIGHT, 0.0], false)],
+            SUN_45,
+        );
+        let scene = FilmScene::new(
+            film,
+            HashMap::from([(SLAB, square("SLAB", 1.5, SLAB_INDEX, false))]),
+            Some(world_of(square("GROUND", 20.0, GROUND_INDEX, true))),
+        );
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let [x, _, z] = shadow_centre(SUN_45);
+        let shadowed = pixel(&scene, &on, [x, 0.0, z]);
+        assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
+        let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
+        assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
     });
 }
 

@@ -1057,9 +1057,12 @@ struct TerrainVertexOutput {
     @location(11) @interpolate(flat) normal: vec3<f32>,
     // `x` the decal tie; `y` the vertex's scenery class (the base slice holds world props as
     // well as terrain, and the diagnostic look tints a flat prop by it); `z` nonzero for a
-    // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` fits the device's 15.
+    // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` and `facet` fit the
+    // device's 15.
     @location(12) @interpolate(flat) tie_class_shadow: vec3<u32>,
     @location(13) disc: vec4<f32>,
+    // `modern_facet_normal`, for a pre-shaded world polygon's cast sun shadow.
+    @location(14) @interpolate(flat) facet: vec3<f32>,
 };
 
 // Scenery class of a terrain vertex (contracts/shape/mod.rs SCENERY_TERRAIN).
@@ -1138,6 +1141,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.clip_xyw = out.clip_position.xyw;
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
+    out.facet = modern_facet_normal(in);
     out.tie_class_shadow = vec3<u32>(in.attr.w, in.attr.z, model.layer.y);
     return out;
 }
@@ -2386,6 +2390,7 @@ fn modern_terrain_input(in: TerrainVertexOutput) -> ModernVertexOutput {
     m.eye_pos = in.eye_pos;
     m.normal = in.normal;
     m.disc = in.disc;
+    m.facet = in.facet;
     return m;
 }
 
