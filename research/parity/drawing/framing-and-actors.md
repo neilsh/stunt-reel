@@ -205,7 +205,7 @@ _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../../wor
 ## Open questions
 
 1. Closed 2026-11-05: the montage needs no tick-skipping rule; see Ruled out. ([#73](https://github.com/neilsh/stunt-reel/issues/73))
-2. The coastline band (capture sand where we draw airfield green) remains; see [`attribution.md`](../surveys/attribution.md#5-coastline-and-sea). ([#71](https://github.com/neilsh/stunt-reel/issues/71))
+2. Closed 2026-12-02: the coastline band (capture sand where we drew airfield green) is no longer a misplaced band on current `main`; 142,023 of CTRY's 146,651 capture sand pixels are sand in ours, and 4,256 of the 4,628 that are not lie within one pixel of our sand; see [`attribution.md` § 5](../surveys/attribution.md#5-coastline-and-sea). ([#71](https://github.com/neilsh/stunt-reel/issues/71), [#1644](https://github.com/neilsh/stunt-reel/issues/1644))
 3. Two things the projection change of § 2 leaves open.
    First, the projection centre: our 185-row viewport centres it at row 92.5, while the horizon fit gives 91.9 and `0x41CA` reads 92; row 92's centre is our 92.5, so the centre alone moves nothing vertically, and moving our axis half a column right, to column 160's centre, lowered six films ([`truncated-vertices.md` § 1](truncated-vertices.md#1-where-our-pixels-and-playones-differ)).
    Second, the finite ground: at a 500 m eye height our sea edge sits about 5 px below PLAYONE's horizon, which is at infinity.
