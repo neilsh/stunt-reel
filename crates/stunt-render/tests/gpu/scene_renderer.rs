@@ -210,6 +210,7 @@ fn facing_gate_follows_the_override_cameras_eye() {
             target: [0.0, 0.0, 0.0],
             fov_degrees: 45.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         assert_eq!(
             drawn(&test.draw_with(&frame, Some(&camera))),

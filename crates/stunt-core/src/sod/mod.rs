@@ -9,6 +9,7 @@ mod decal;
 pub mod gouraud;
 mod light;
 mod tessellate;
+mod view;
 mod vm;
 
 #[cfg(test)]
@@ -24,6 +25,7 @@ pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
 pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
 pub use light::ShadeLight;
 pub use tessellate::{IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_posed};
+pub use view::view_matrix;
 pub use vm::{
     OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV, OP_COLOR, OP_DOT, OP_END,
     OP_GETV, OP_GOSUB, OP_GOTO, OP_GVPOLY, OP_GVPOLY16, OP_ID, OP_IFVIS, OP_INTV, OP_IPG,

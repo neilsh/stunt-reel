@@ -302,6 +302,7 @@ fn pipelined_submits_hand_pages_back_in_submission_order() {
                 target: [0.0, 0.0, 0.0],
                 fov_degrees: 45.0,
                 roll_radians: 0.0,
+                view_matrix: None,
             });
             camera
         };
@@ -519,6 +520,7 @@ fn interval_samples_are_accepted_once_each() {
                 target: [0.0, 0.0, 0.0],
                 fov_degrees: 45.0,
                 roll_radians: 0.0,
+                view_matrix: None,
             });
             let page = test.draw_with(&scene.frame(tick as f32), Some(&camera));
             assert_eq!(page.size(), PageSize::default());

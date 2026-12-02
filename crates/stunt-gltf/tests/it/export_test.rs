@@ -733,6 +733,7 @@ fn camera_rotation_maps_minus_z_to_the_view_direction() {
             target,
             fov_degrees: 45.0,
             roll_radians: roll,
+            view_matrix: None,
         };
         let q = camera_rotation(&camera);
         let rotation = Quat::from_xyzw(q[0], q[1], q[2], q[3]);
@@ -756,6 +757,7 @@ fn camera_roll_rotates_up_about_the_view_axis() {
         target: [0.0, 0.0, -1.0],
         fov_degrees: 45.0,
         roll_radians: 0.0,
+        view_matrix: None,
     };
     let q = camera_rotation(&level);
     assert!(Quat::from_xyzw(q[0], q[1], q[2], q[3]).angle_between(Quat::IDENTITY) < 1e-5);
@@ -790,6 +792,7 @@ fn camera_rotation_matches_the_renderer_on_vertical_views() {
             target,
             fov_degrees: 45.0,
             roll_radians: roll,
+            view_matrix: None,
         };
         let mut controller = CameraController::default();
         controller.set_authored_transform(camera);

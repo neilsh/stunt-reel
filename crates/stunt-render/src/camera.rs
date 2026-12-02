@@ -618,6 +618,10 @@ impl CameraController {
             centre: [columns / 2.0, rows / 2.0],
             size: [columns, rows],
             zoom: f64::from(self.disc_depth_scale()),
+            matrix: match self.mode {
+                CameraMode::Authored => self.authored.view_matrix,
+                CameraMode::FreeCam => None,
+            },
         })
     }
 
@@ -1042,6 +1046,7 @@ mod tests {
             target: [3260.0, 2.0, -4180.0],
             fov_degrees: PLAYONE_FOV_Y_DEGREES,
             roll_radians: 0.1,
+            view_matrix: None,
         });
         camera
     }
@@ -1056,6 +1061,7 @@ mod tests {
                     target: [-2211.7, 159.9 + dy, 2073.1],
                     fov_degrees: PLAYONE_FOV_Y_DEGREES,
                     roll_radians,
+                    view_matrix: None,
                 });
                 let view = camera.compute_view_matrix();
                 assert!(view.is_finite(), "dy {dy} roll {roll_radians}: {view}");
@@ -1075,6 +1081,7 @@ mod tests {
             target: [0.0, 0.0, 0.0],
             fov_degrees: PLAYONE_FOV_Y_DEGREES,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         let view = camera.compute_view_matrix();
         let north = view.transform_point3(Vec3::new(0.0, 0.0, 10.0));
@@ -1092,6 +1099,7 @@ mod tests {
             target: [0.0, 0.0, -50.0],
             fov_degrees: PLAYONE_FOV_Y_DEGREES,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         let view = camera.compute_view_matrix();
         let up = view.transform_vector3(Vec3::Y);
