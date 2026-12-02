@@ -73,11 +73,11 @@
 - [`parity/metric-bench.md`](parity/metric-bench.md): Records how the parity metrics behave: the planted-fault metric bench and recapture noise of the reference films (with and without sound).
 - [`parity/painter-order.md`](parity/painter-order.md): Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting.
 - [`parity/probes.md`](parity/probes.md): Procedures for diagnosing one parity discrepancy: `parity_probe.py` modes, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls.
-- [`parity/prop-shape-loss.md`](parity/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes on the current tree: edges a pixel off, BOMB's chase shots by motion; earlier causes: held camera, list order, BLOCKs, dashes.
+- [`parity/prop-shape-loss.md`](parity/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, an open column lean on props and actors; BOMB's chase shots; held camera, list order, BLOCKs.
 - [`parity/reference-readouts.md`](parity/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
 - [`parity/render-model.md`](parity/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
 - [`parity/report-fields.md`](parity/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
-- [`parity/terrain-loss.md`](parity/terrain-loss.md): Where the terrain loss of TRAINTNL, LAND and BALLOON lies: in windows holding an edge (props, actors, patch edges), not flat ground; PLAYONE's 12-bit angle lookup cuts it 9-18%.
+- [`parity/terrain-loss.md`](parity/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges, not flat ground; the 12-bit angle lookup cuts it 9-18%; LAND 166-375's is terrain borders a row narrower than PLAYONE's.
 - [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
 
 ## playone-exe
