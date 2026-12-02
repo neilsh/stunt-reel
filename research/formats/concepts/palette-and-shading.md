@@ -200,6 +200,12 @@ Their edges are 15 points it projects straight ahead in heading: edge `j` (0 to 
 
 * **Each edge is a straight screen line parallel to the horizon**, through the edge point's projection, perpendicular to the screen direction of world vertical (the two screen rows' vertical components `work:0x80C2`, `0x80C8`, halved until the larger is at most `0x200`, give the segment's half-length).
   It is not the curve of constant elevation, so off the heading a band edge sits at a lower elevation than its table value, and the curvature our old per-pixel elevation rule drew never appears.
+* **Each edge point projects in integers** on the zoomed view matrix at `work:0x80C0` (`0x8E02..0x8E69`): `0x88FB` gives each row's product with the point as the high word of its 32-bit sum, and the screen word is `256` times the row's word divided by the depth word with `idiv`, truncated, plus the centre `work:0x41C8`, `0x41CA`.
+  The point steps by `0x8CA7..0x8D0A`'s integer step: the depth row's `x` and `z`, each shifted right 2, over their length (`0xB937`) as a 16.16 quotient, shifted right 4.
+  The matrix is the view slot's words through the builder `0x8725`, transposed, its screen rows times the lens mantissa and its depth row shifted by the lens shift ([`lod.md` § 2.2](../../playone-exe/lod.md#22-how-the-lens-scales-the-projection)).
+  The floors and truncations move an edge by a row: at `TRAINTNL.FLM` tick 584 edge 14 projects to row 6, where the capture's `0xD0` strip starts, while the same point projected in floating point lands on row 7.
+  `[Established]` for the instructions, read statically; `[Bounded Observation]` that it places the capture's edge rows, from the sweep that adopted it, which lifted six of the seven reference films and TRAINTNL 584 by +0.0445.
+  _Source: [the last band edge projects in integers](../../../work/2026-12/1579_sky-edge-integer-projection/journal.md#2026-12-02-the-row-is-the-skys-0xd0-strip-and-the-last-band-edge-projects-in-integers)._
 * **The walk** goes from the zenith down.
   It skips edges until one is on screen: an edge is off when its depth word is under `0x100` (the depth row is shifted right by the lens shift `work:0x810C`) or its segment misses the view (`0xBBF3`).
   The screen beyond the first edge on screen takes colour `224 + j` of that edge; each later edge starts colour `224 + j + 1`; the first edge off screen after that ends the walk, its own colour `224 + j` filling the rest; a walk that draws edge 14 fills below it with `0xD0` (`0x8E6C`, colour `0xEF - k` with `k = 15 - j`, and `0xD0` at `k = 0`).
@@ -218,7 +224,7 @@ The edge medians measured earlier on `CTRY.FLM` captures through our camera (2.1
 Captures show 224 to 226 as shape paint too, so parity counts them as sky only by position ([`method.md`](../../parity/method.md) section 2.0).
 _Source: [the sky drawer, the sun disc and the var-13 light read live on BALLOON](../../../work/2026-11/617_zenith-bands-sun-disc/journal.md#2026-11-20-the-sky-drawer-the-sun-disc-and-the-var-13-light-read-live-on-balloon)._
 
-The renderer lays the walk out per view on the CPU from its own camera (`crates/stunt-render/src/sky.rs`) and the sky pass picks each pixel's band and tests the disc (`sky_index` in `mode13h.wgsl`), at the same pixel rules.
+The renderer lays the walk out per view on the CPU (`crates/stunt-render/src/sky.rs`), projecting the edges through `PLAYONE`'s matrix rebuilt from the view slot's words and lens (`stunt_core::sod::view_matrix`), or through its own camera's axes rounded to Q15 when no slot drives the view, and the sky pass picks each pixel's band and tests the disc (`sky_index` in `mode13h.wgsl`), at the same pixel rules.
 
 ### 3.3 The Modern GPU Palette Lookup Texture (LUT)
 

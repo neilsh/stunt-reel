@@ -43,6 +43,9 @@ pub(crate) struct SkyCamera {
     pub size: [f64; 2],
     /// Lens zoom over the default lens (`lens / 8192`).
     pub zoom: f64,
+    /// `PLAYONE`'s zoomed view matrix for this view (`stunt_core::sod::view_matrix`), when a
+    /// film slot drives it; otherwise the edges project through the axes rounded to Q15.
+    pub matrix: Option<[[i16; 3]; 3]>,
 }
 
 /// The sun disc: `PLAYONE`'s filled circle of index 239 (`0xCF39`).
@@ -104,6 +107,53 @@ fn to_pixel(centre: f64, offset: f64) -> i32 {
     centre.floor() as i32 + offset.trunc() as i32
 }
 
+/// The view matrix the sky drawer reads at `work:0x80C0`, in `DOS` axes: Q15 rows, the two
+/// screen rows times the lens mantissa as a Q15 factor and the depth row shifted right by the
+/// lens shift (`0x12DC`, [`research/playone-exe/lod.md`] section 2.2).
+struct ZoomedRows([[i32; 3]; 3]);
+
+impl ZoomedRows {
+    /// The high words of `0x88FB`'s three row products with `point`: screen `x`, screen `y`
+    /// and depth, each the floor of the 32-bit sum over 65,536.
+    fn transform(&self, point: [i32; 3]) -> [i32; 3] {
+        self.0.map(|row| {
+            let sum: i64 = row
+                .iter()
+                .zip(point)
+                .map(|(&w, p)| i64::from(w) * i64::from(p))
+                .sum();
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a high word of three i16 by i16 products fits in i32"
+            )]
+            let high = (sum >> 16) as i32;
+            high
+        })
+    }
+
+    /// The edge walk's step along the heading (`0x8CA7..0x8D0A`): the depth row's `x` and `z`,
+    /// each shifted right 2, over their length as a 16.16 quotient, shifted right 4, so 1024
+    /// times the unit horizontal truncated. The length is `0xB937`'s square root, taken here
+    /// as the integer one.
+    fn heading_step(&self) -> [i32; 2] {
+        let [x, _, z] = self.0[2];
+        let length = (i64::from(x).pow(2) + i64::from(z).pow(2)).isqrt();
+        let step = |w: i32| {
+            if length == 0 {
+                0x3FFF >> 4
+            } else {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "|w| is at most the length, so the quotient is at most 0x4000"
+                )]
+                let quotient = ((i64::from(w >> 2) << 16) / length) as i32;
+                quotient >> 4
+            }
+        };
+        [step(x), step(z)]
+    }
+}
+
 impl SkyCamera {
     /// The pixel `direction` projects to, and its depth along [`Self::forward`].
     fn project(&self, direction: DVec3) -> ([f64; 2], f64) {
@@ -115,19 +165,40 @@ impl SkyCamera {
         (offset, depth)
     }
 
+    /// [`ZoomedRows`] for this view: [`Self::matrix`], or the axes in `DOS` axes rounded to
+    /// Q15, then zoomed.
+    fn zoomed_rows(&self, shift: i32) -> ZoomedRows {
+        if let Some(matrix) = self.matrix {
+            return ZoomedRows(matrix.map(|row| row.map(i32::from)));
+        }
+        let scale = f64::from(1 << shift);
+        let mantissa = (self.zoom * 32768.0 / scale).round().min(32767.0);
+        let word = |c: f64, zoom: &dyn Fn(f64) -> f64| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a zoomed Q15 word fits in i32"
+            )]
+            let word = zoom((c * 32767.0).round()).floor() as i32;
+            word
+        };
+        let screen = |q15: f64| q15 * mantissa / 32768.0;
+        let depth = |q15: f64| q15 / scale;
+        ZoomedRows([
+            [-self.right.x, -self.right.y, self.right.z].map(|c| word(c, &screen)),
+            [self.up.x, self.up.y, -self.up.z].map(|c| word(c, &screen)),
+            [-self.forward.x, -self.forward.y, self.forward.z].map(|c| word(c, &depth)),
+        ])
+    }
+
     /// The sky `PLAYONE` draws for this view, with the sun at `sun` (unit, `[I1]`).
     #[must_use]
     pub(crate) fn layout(&self, sun: Option<DVec3>) -> SkyLayout {
         let shift = depth_shift(self.zoom);
         let scale = f64::from(1 << shift);
-        // The two screen rows' world-down components (0x80C2, 0x80C8), Q15 times the mantissa,
-        // halved until the larger is at most 0x200 (0x8C6D): the screen normal of the edges.
-        let row = 32767.0 * self.zoom / scale;
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a Q15 row component fits in i32"
-        )]
-        let down = [-self.right.y, self.up.y].map(|c| (c * row).round() as i32);
+        let rows = self.zoomed_rows(shift);
+        // The two screen rows' world-down components (0x80C2, 0x80C8), halved until the larger
+        // is at most 0x200 (0x8C6D): the screen normal of the edges.
+        let down = [rows.0[0][1], rows.0[1][1]];
         let looking_up = self.forward.y > 0.0;
         let largest = down[0].abs().max(down[1].abs());
         // Each drawn edge's threshold and the colour below it, zenith first, and the colour
@@ -149,11 +220,12 @@ impl SkyCamera {
             {
                 normal = [ux as f32, uy as f32];
             }
-            let heading = DVec3::new(self.forward.x, 0.0, self.forward.z).normalize_or_zero();
+            let [step_x, step_z] = rows.heading_step();
             for j in 0..=LAST_EDGE {
-                let along = f64::from(j);
-                let point = heading * (1024.0 * along) + DVec3::Y * (2048.0 - 128.0 * along);
-                match (self.edge(point, [ux, uy], scale), edges.is_empty()) {
+                #[expect(clippy::cast_possible_wrap, reason = "an edge number is at most 14")]
+                let along = j as i32;
+                let point = [step_x * along, -2048 + 128 * along, step_z * along];
+                match (self.edge(&rows, point, [ux, uy]), edges.is_empty()) {
                     (None, true) => {}
                     (None, false) => break,
                     (Some(threshold), first) => {
@@ -189,15 +261,22 @@ impl SkyCamera {
         layout
     }
 
-    /// The threshold of the edge through `point` (`0x8E02`), or `None` when it is too near the
-    /// eye's plane (depth word under `0x100`) or its segment misses the raster (`0xBBF3`).
-    fn edge(&self, point: DVec3, [ux, uy]: [i32; 2], scale: f64) -> Option<f32> {
-        let (offset, depth) = self.project(point);
-        if depth * 32767.0 / scale / 65536.0 < 256.0 {
+    /// The threshold of the edge through `point` (`DOS` axes, `0x8E02`), or `None` when it is
+    /// too near the eye's plane (depth word under `0x100`) or its segment misses the raster
+    /// (`0xBBF3`).
+    ///
+    /// `0x8E02` projects in integers: each screen word is `256` times the row's high word,
+    /// divided by the depth word with `idiv`, which truncates, plus the centre.
+    fn edge(&self, rows: &ZoomedRows, point: [i32; 3], [ux, uy]: [i32; 2]) -> Option<f32> {
+        let [across, down, depth] = rows.transform(point);
+        if depth < 0x100 {
             return None;
         }
-        let x = to_pixel(self.centre[0], offset[0]);
-        let y = to_pixel(self.centre[1], offset[1]);
+        let [x, y] = [
+            (across, self.focal[0], self.centre[0]),
+            (down, self.focal[1], self.centre[1]),
+        ]
+        .map(|(word, focal, centre)| screen_pixel(word, depth, focal / self.zoom, centre));
         let ends = [[x - uy, y + ux], [x + uy, y - ux]].map(|p| p.map(f64::from));
         // The band loop raised the bottom bound by one row (0x8D0D).
         let bounds = [0.0, self.size[0] - 1.0, 0.0, self.size[1]];
@@ -242,6 +321,28 @@ impl SkyCamera {
             under_last_band,
         })
     }
+}
+
+/// The pixel a row high word `word` at depth word `depth` projects to: `unit · word` over
+/// `depth`, truncated as `idiv` does, plus the centre's pixel. `unit` is the view's focal
+/// length over its zoom, 256 for every film view.
+fn screen_pixel(word: i32, depth: i32, unit: f64, centre: f64) -> i32 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a pixels-per-unit scale fits in i64"
+    )]
+    let unit = unit.round() as i64;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "an edge on or near the raster fits in i32"
+    )]
+    let offset = (unit * i64::from(word) / i64::from(depth)) as i32;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the raster centre fits in i32"
+    )]
+    let centre = centre.floor() as i32;
+    centre + offset
 }
 
 /// Whether the segment `ends` meets the rectangle `[x0, x1, y0, y1]`, edges included.
@@ -291,6 +392,11 @@ mod tests {
             centre: [160.0, 92.0],
             size: [320.0, 185.0],
             zoom,
+            matrix: Some(
+                [[m[0], m[1], m[2]], [m[3], m[4], m[5]], [m[6], m[7], m[8]]].map(|row| {
+                    row.map(|w| i16::try_from(w).expect("a logged matrix word is an i16"))
+                }),
+            ),
         }
     }
 
@@ -372,6 +478,24 @@ mod tests {
         assert_eq!(layout.colours[..=n], [224, 225, 226]);
     }
 
+    /// `TRAINTNL.FLM` tick 584 (pitch word `0xFC30`, yaw `0xC100`, lens 24576): edge 14, the
+    /// only one on screen, lands on row 6, where the capture's `0xD0` strip starts. `256 · -598 / 1779` is -86.05,
+    /// truncated to -86; projecting the edge point in floating point gives -85.93, row 7.
+    #[test]
+    fn the_last_edge_projects_through_the_integer_matrix() {
+        let m = stunt_core::sod::view_matrix([0, 0xFC30, 0xC100], 24576);
+        let view = live(
+            std::array::from_fn(|i| i32::from(m[i / 3][i % 3])),
+            24575.0,
+            2,
+        );
+        let layout = view.layout(None);
+        let n = layout.edge_count as usize;
+        assert_eq!(n, 1, "edges 0 to 13 lie above the view");
+        assert_eq!(layout.thresholds[0] / layout.normal[1], 6.0);
+        assert_eq!(layout.colours[..=n], [238, 0xD0]);
+    }
+
     /// Looking down with no edge on screen fills `0xD0` and draws no sun.
     #[test]
     fn a_view_straight_down_is_ground_without_a_sun() {
@@ -382,6 +506,7 @@ mod tests {
         );
         view.forward = -view.forward;
         view.up = -view.up;
+        view.matrix = None;
         let layout = view.layout(Some(sun()));
         assert_eq!((layout.edge_count, layout.colours[0]), (0, 0xD0));
         assert_eq!(layout.disc, None);

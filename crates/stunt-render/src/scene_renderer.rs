@@ -1751,6 +1751,7 @@ mod tests {
             target: [0.0; 3],
             fov_degrees: 60.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         let view = camera.compute_view_matrix();
         let sprite = SpriteDraw {

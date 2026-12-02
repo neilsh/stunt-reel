@@ -85,7 +85,7 @@ impl ShadeLight {
 /// first's negation, read from the image (`research/playone-exe/light.md` § 1.2).
 /// The cosine is the table a quarter turn on (`work:0x21AA`). `index` wraps at 4096.
 #[must_use]
-fn sin_q15(index: u16) -> i16 {
+pub(super) fn sin_q15(index: u16) -> i16 {
     let index = index % 4096;
     let half = |i: u16| (32767.0 * (f64::from(i) * std::f64::consts::TAU / 4096.0).sin()).round();
     #[expect(

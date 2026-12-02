@@ -24,6 +24,9 @@ pub struct ViewCamera {
     pub fov_degrees: f32,
     /// View roll about the forward axis in radians.
     pub roll_radians: f32,
+    /// `PLAYONE`'s zoomed view matrix for the view slot's angle words and lens
+    /// ([`crate::sod::view_matrix`]); `None` for a camera no slot drives.
+    pub view_matrix: Option<[[i16; 3]; 3]>,
 }
 
 impl ViewCamera {
@@ -35,6 +38,9 @@ impl ViewCamera {
             target: camera.target,
             fov_degrees: camera.lens_fov_degrees(camera.fov_degrees),
             roll_radians: camera.roll_radians,
+            view_matrix: camera
+                .view_bam
+                .map(|words| crate::sod::view_matrix(words, camera.lens)),
         }
     }
 }
