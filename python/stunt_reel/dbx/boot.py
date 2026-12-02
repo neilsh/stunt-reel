@@ -8,8 +8,11 @@ has settled, then the film's keys through the BIOS keyboard buffer at `0040:001E
 from __future__ import annotations
 
 import contextlib
+import os
 import shutil
 import subprocess
+import sys
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -29,6 +32,12 @@ DOSBOX_X_VERSION: str = "2026.10.01"
 MISE_TOOL: str = f"github:joncampbell123/dosbox-x@dosbox-x-v{DOSBOX_X_VERSION}"
 #: The SDL1 build, the one the 2026-11-04 spike ran (SDL2 was chosen for OpenGL, unused here).
 EXE_IN_TOOL: str = "bin/x64/Release/dosbox-x.exe"
+#: Overrides the binary lookup on any host.
+EXE_ENV: str = "DOSBOX_X_EXE"
+#: On Linux, where `mise run dosbox-x-build` puts the tag's SDL1 debug build, in the tool cache.
+LINUX_BUILD_DIR: str = f"dosbox-x/{DOSBOX_X_VERSION}"
+#: SDL1's drivers for a Linux host with no display: SDL1 has no `offscreen` driver.
+_HEADLESS_SDL1: dict[str, str] = {"SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"}
 TEMPLATE: Path = Path(__file__).resolve().parents[3] / "tools" / "dosbox-x" / "dosbox-x.conf"
 
 BDA_SEGMENT: int = 0x40
@@ -58,8 +67,18 @@ KEY_GAP: float = 1.0
 ACCEPT_TIMEOUT: float = 60.0
 
 
-def dosbox_x_exe() -> Path:
-    """The pinned DOSBox-X binary, from mise."""
+def dosbox_x_exe(*, platform: str = sys.platform) -> Path:
+    """The pinned DOSBox-X binary: `DOSBOX_X_EXE`, else the Linux build in the tool cache on
+    Linux, else mise's Windows tool."""
+    override = os.environ.get(EXE_ENV)
+    if override:
+        return Path(override)
+    if platform.startswith("linux"):
+        exe = dataroot.cache_root() / LINUX_BUILD_DIR / "dosbox-x"
+        if not exe.is_file():
+            msg = f"{exe} is missing (run mise run dosbox-x-build)"
+            raise EmulatorUnavailable(msg)
+        return exe
     mise = shutil.which("mise")
     if mise is None:
         msg = "mise is not on PATH"
@@ -76,6 +95,43 @@ def dosbox_x_exe() -> Path:
         msg = f"{exe} is missing"
         raise EmulatorUnavailable(msg)
     return exe
+
+
+def emulator_env(env: dict[str, str], *, platform: str = sys.platform) -> dict[str, str]:
+    """*env* with SDL1's headless drivers on a Linux host that has no display; a set one wins."""
+    if not platform.startswith("linux") or env.get("DISPLAY") or env.get("WAYLAND_DISPLAY"):
+        return env
+    return {**_HEADLESS_SDL1, **env}
+
+
+@contextmanager
+def emulator_stdio(*, platform: str = sys.platform) -> Iterator[int | None]:
+    """The fd for DOSBox-X's stdin, stdout and stderr: on Linux a pseudo-terminal, drained and
+    discarded; elsewhere None, the caller's own.
+
+    The Linux debugger refuses to start unless stdin, stdout and stderr are all terminals, and
+    its curses screen would block on a full terminal that nothing reads. Windows needs neither.
+    """
+    if not platform.startswith("linux"):
+        yield None
+        return
+    # Looked up by name: `os.openpty` is POSIX only, and the type check runs as win32.
+    master, slave = getattr(os, "openpty")()  # noqa: B009
+
+    def drain() -> None:
+        with contextlib.suppress(OSError):
+            while os.read(master, 65536):
+                pass
+
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
+    try:
+        yield slave
+    finally:
+        # With the slave closed and the emulator gone, the drain's read fails and it returns.
+        os.close(slave)
+        reader.join(timeout=5.0)
+        os.close(master)
 
 
 def render_conf(template: str, *, mount: Path, cycles: int) -> str:
@@ -190,53 +246,57 @@ def booted(film: Path, build: game_builds.BuildName, *, cycles: int) -> Iterator
     listener: Listener | None = None
     proc: subprocess.Popen[bytes] | None = None
     link: Link | None = None
-    try:
-        conf = staged.root / "dosbox-x.conf"
-        conf.write_text(
-            render_conf(TEMPLATE.read_text(encoding="utf-8"), mount=staged.mount, cycles=cycles),
-            encoding="utf-8",
-            newline="\n",
-        )
-        dump_dir = staged.root / "dump"
-        if " " in dump_dir.as_posix():
-            # MEMDUMPBIN takes the path unquoted (Link refuses it too); fail before DOSBox-X starts.
-            msg = f"dump directory {dump_dir} contains a space"
-            raise LinkError(msg)
-        dump_dir.mkdir()
-        listener = Listener()
-        proc = subprocess.Popen(  # noqa: S603 - the pinned emulator and our own conf
-            [
-                str(exe),
-                "-conf",
-                str(conf),
-                "-fastlaunch",
-                "-set",
-                f"dosbox mcp_server={listener.port}",
-            ],
-            cwd=staged.root,
-        )
-        link = Link(listener.accept(ACCEPT_TIMEOUT), dump_dir)
-        link.req("PING")
-        settle = DialogSettle()
-        for _ in range(DIALOG_DUMPS):
-            if settle.feed(link.dump(0xA000, 0, 0xFA00)):
-                break
-            time.sleep(DUMP_GAP)
-        else:
-            msg = f"PLAYONE's film dialog did not settle within {DIALOG_DUMPS} page dumps"
-            raise GuestTimeout(msg)
-        load = parse_mcbs(link.ex("DOS MCBS")) + 0x10
-        keys = bios_keys(film_selection_names(film.name))
-        send_keys(link, keys[:-1])
-        yield Booted(link, load, staged.root, tuple(keys[-1:]))
-    finally:
-        if link is not None:
-            with contextlib.suppress(LinkError, OSError):
-                link.req("BREAK", timeout=2.0)
-            link.close()
-        if proc is not None:
-            proc.kill()
-            proc.wait(timeout=30)
-        if listener is not None:
-            listener.close()
-        staging.unstage(staged)
+    with emulator_stdio() as tty:
+        try:
+            conf = staged.root / "dosbox-x.conf"
+            conf.write_text(
+                render_conf(
+                    TEMPLATE.read_text(encoding="utf-8"), mount=staged.mount, cycles=cycles
+                ),
+                encoding="utf-8",
+                newline="\n",
+            )
+            # Upper case: the debugger upper-cases the relative path MEMDUMPBIN names (Link).
+            dump_dir = staged.root / "DUMP"
+            dump_dir.mkdir()
+            listener = Listener()
+            proc = subprocess.Popen(  # noqa: S603 - the pinned emulator and our own conf
+                [
+                    str(exe),
+                    "-conf",
+                    str(conf),
+                    "-fastlaunch",
+                    "-set",
+                    f"dosbox mcp_server={listener.port}",
+                ],
+                cwd=staged.root,
+                env=emulator_env(dict(os.environ)),
+                stdin=tty,
+                stdout=tty,
+                stderr=tty,
+            )
+            link = Link(listener.accept(ACCEPT_TIMEOUT), dump_dir, cwd=staged.root)
+            link.req("PING")
+            settle = DialogSettle()
+            for _ in range(DIALOG_DUMPS):
+                if settle.feed(link.dump(0xA000, 0, 0xFA00)):
+                    break
+                time.sleep(DUMP_GAP)
+            else:
+                msg = f"PLAYONE's film dialog did not settle within {DIALOG_DUMPS} page dumps"
+                raise GuestTimeout(msg)
+            load = parse_mcbs(link.ex("DOS MCBS")) + 0x10
+            keys = bios_keys(film_selection_names(film.name))
+            send_keys(link, keys[:-1])
+            yield Booted(link, load, staged.root, tuple(keys[-1:]))
+        finally:
+            if link is not None:
+                with contextlib.suppress(LinkError, OSError):
+                    link.req("BREAK", timeout=2.0)
+                link.close()
+            if proc is not None:
+                proc.kill()
+                proc.wait(timeout=30)
+            if listener is not None:
+                listener.close()
+            staging.unstage(staged)

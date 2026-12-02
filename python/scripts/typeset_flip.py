@@ -19,6 +19,7 @@ import argparse
 import csv
 import difflib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -26,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from stunt_reel.dataroot import corpus_root, data_root
-from stunt_reel.dbx.boot import dosbox_x_exe
+from stunt_reel.dbx.boot import dosbox_x_exe, emulator_env
 
 REPO = Path(__file__).resolve().parents[2]
 HEADER = 0x54
@@ -192,6 +193,7 @@ def run_typeset(stage: Path, names: list[str], timeout: float) -> None:
         check=True,
         capture_output=True,
         timeout=timeout,
+        env=emulator_env(dict(os.environ)),
     )
 
 

@@ -5,8 +5,8 @@ sidebar_label: "Breakpoint plans (DOSBox-X)"
 # `PLAYONE.EXE`: Breakpoint Plans on DOSBox-X's Debugger
 
 * **Tool**: `mise run debug-x -- --plan <toml> [--film F] [--build unpatched|patch3]` ([`debug_x.py`](../../python/scripts/debug_x.py), [`dbx/`](../../python/stunt_reel/dbx/), plans in `tools/dosbox-x/plans/`), [ADR 0034](../../docs/adr/0034-breakpoints-run-on-dosbox-x.md).
-  The stage lives under the data root and `MEMDUMPBIN` takes its path unquoted, so a data root whose path holds a space is refused before boot: set `STUNT_DATA_ROOT` to a path without one.
-* **Emulator**: DOSBox-X v2026.10.01, SDL1 build, `core = normal`, `output = surface`, `cycles = 8000`, `memsize = 16`
+  `MEMDUMPBIN` takes its path unquoted, and the debugger upper-cases its whole command line, so each dump is named relative to the stage, as `DUMP/D0000001.BIN`; on Linux an absolute path names a directory that does not exist (`Memory binary dump failed`, 2026-12-01).
+* **Emulator**: DOSBox-X v2026.10.01, SDL1 build (on Windows mise's release; on Linux built from the tag by `mise run dosbox-x-build`, [`cloud-sessions.md`](../../docs/cloud-sessions.md#running-dosbox-xs-debugger)), `core = normal`, `output = surface`, `cycles = 8000`, `memsize = 16`
 * **Scope**: how a plan reaches a breakpoint and back (link, boot, addresses, the watch filter, the hit loop) and what it costs.
   Findings about `PLAYONE` go in the note for their subject.
 * **Evidence tier**: `[Bounded Observation]` for the measured behaviour (one emulator version, `CTRY.FLM`, 2026-11-04); `[Established]` for the address arithmetic
@@ -34,6 +34,13 @@ A boot stages the film on the chosen build (`<data root>/builds/<build>`), launc
 | Launch to settled dialog | 7 s (the spike, with a slower settle rule, took about 25 s) |
 | Whole smoke run (boot, two hits, teardown) | 9 s |
 | Film clock while the controller polls | about 52 ticks per second (200, 253, 305 one second apart) |
+
+On Linux the debugger, and with it the link's `EXEC` commands, starts only when DOSBox-X's stdin, stdout and stderr are all terminals; without them a `BREAK` logs `Debugger is not available unless you start DOSBox-X from a terminal` and the link closes.
+The launcher gives it a pseudo-terminal, read and discarded so its curses screen never blocks, and SDL1's `dummy` video and audio drivers when there is no display (`[Bounded Observation]`, cloud container, 2026-12-01).
+There the binary is `mise run dosbox-x-build`'s: tag `dosbox-x-v2026.10.01` at its pinned commit, built by upstream's `build-debug` (SDL1 and SDL_net from the tree, `--enable-debug=heavy`) into `<repo>/.cache/dosbox-x/2026.10.01/`; `DOSBOX_X_EXE` overrides it.
+Upstream ships no Linux binary, and the cloud proxy refuses GitHub's source archive for an unattached repository but serves `git clone` of a public one, hence a clone of the tag.
+Two builds each took about 6 minutes on a 4-CPU container that had every build dependency installed.
+In that container the smoke plan hit `0x9100` from `0x21FE` and `0x2350`, and `bomb-actor-shades.toml` on Patch #3 `BOMB.FLM`, armed at 1540, took 2 min 17 s and gave the light `(98, 32764, -22)`, the 33 shade words and face 13's corner levels of [#1518](https://github.com/neilsh/stunt-reel/issues/1518)'s laptop run (`raw/trace-1585.txt` in its work folder), value for value; it logged 6 face-13 frames to the laptop's 7, each 1 to 5 ticks from the nearest laptop frame.
 
 ## 2. Addresses
 

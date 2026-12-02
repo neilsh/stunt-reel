@@ -144,6 +144,11 @@ Its output is working output only: a cloud capture or archive is never promoted 
   `mise run capture-ref -- --film corpus/stisldem/VAULT/CTRY.FLM --out <dir> --max-frames 40` captured 40 frames in 57 s; its 40 `tick_*.idx` and 40 `palettes_*.json` files are byte-identical (`cmp`) to the same-named files of the pinned capture in `captures/vault-ctry/frames/frames/`.
   Only those first 40 kept frames were compared.
 
+## Running DOSBox-X's debugger
+
+`mise run debug-x` runs here once `mise run dosbox-x-build` has built DOSBox-X from its pinned tag into the tool cache, about 6 minutes; the cloud setup does not run it ([#1543](https://github.com/neilsh/stunt-reel/issues/1543)).
+How it is built and runs headless, and the runs that checked it against the laptop, are in [`debugger-plans.md` § 1](../research/playone-exe/debugger-plans.md#1-link-and-boot).
+
 ## What a cloud session cannot do
 
 - **Attach a picture to a pull request.**
