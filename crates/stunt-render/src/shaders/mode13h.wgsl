@@ -166,7 +166,7 @@ struct ModelUniform {
 
 // One corner of a Gouraud polygon of a shape drawn per frame (gouraud.rs `GpuCorner`).
 struct GouraudCorner {
-    // The corner in the shape's frame; w is 1.
+    // The corner in the shape's frame; w its `SodVertex::floor_bias`.
     position: vec4<f32>,
     // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
     // z: the polygon's corner count; w: its authored normal in the shape's frame, as
@@ -304,7 +304,9 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
     var shades: array<vec2<i32>, 16>;
     for (var i = 0u; i < count; i++) {
         let corner = gouraud_corners[own.y + i];
-        let clip = camera.rotation_proj * (model.model_matrix * vec4<f32>(corner.position.xyz, 1.0));
+        // The corner's pixel is its floored point's, as its fan vertex's is (`floored`).
+        let eye = model.model_matrix * vec4<f32>(corner.position.xyz, 1.0);
+        let clip = camera.rotation_proj * floor_moved(corner.position.w, eye, model.model_matrix[3].xyz);
         if (!(clip.w > 0.0)) {
             return NO_WALK;
         }
@@ -567,12 +569,18 @@ fn register_unit(origin: vec3<f32>) -> f32 {
 // the unit of the vertex's object, a world prop's taken at the vertex. A parallel view and the
 // viewer looks (`unsnapped`) keep it.
 fn floored(in: VertexInput, eye_pos: vec4<f32>) -> vec4<f32> {
-    if (in.floor_bias == 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped()
-        || model.layer.y != 0u) {
+    let origin = select(model.model_matrix[3].xyz, eye_pos.xyz, in.attr.z == SCENERY_PROP);
+    return floor_moved(in.floor_bias, eye_pos, origin);
+}
+
+// Eye-relative `eye_pos` moved `bias` register units left, up and nearer in view space, in the
+// unit of an object at eye-relative `origin` (`floored`); a parallel view, the viewer looks and
+// a shadow draw keep it.
+fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
+    if (bias == 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped() || model.layer.y != 0u) {
         return eye_pos;
     }
-    let origin = select(model.model_matrix[3].xyz, eye_pos.xyz, in.attr.z == SCENERY_PROP);
-    let shift = in.floor_bias * register_unit(origin) * camera.floor_step.xyz;
+    let shift = bias * register_unit(origin) * camera.floor_step.xyz;
     return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
 }
 
