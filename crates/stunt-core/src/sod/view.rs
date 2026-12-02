@@ -96,6 +96,30 @@ mod tests {
         );
     }
 
+    /// `BALLOON.FLM` ticks 257 and 236: the matrices `PLAYONE` held at `work:0x80C0`
+    /// (DOSBox-X, 2026-11-20, `research/formats/concepts/palette-and-shading.md`, Sky Bands),
+    /// from the view words that reproduce them, recovered by search at roll 0 (the words were
+    /// not logged).
+    #[test]
+    fn logged_balloon_matrices_are_rebuilt_from_their_words() {
+        assert_eq!(
+            view_matrix([0, 162 << 4, 837 << 4], 8192),
+            [
+                [9269, 0, 31426],
+                [-7728, 31758, 2278],
+                [-30461, -8059, 8985]
+            ]
+        );
+        assert_eq!(
+            view_matrix([0, 861 << 4, 386 << 4], 8192),
+            [
+                [27187, 0, 18286],
+                [-17717, 8106, 26340],
+                [-4525, -31748, 6727]
+            ]
+        );
+    }
+
     /// `TRAINTNL.FLM` tick 584's view, pitch word `0xFC30`, yaw word `0xC100`, lens 24576:
     /// mantissa `0x5FFF` and shift 2, so the depth row's `y` is `-sin(pitch) >> 2`.
     #[test]
