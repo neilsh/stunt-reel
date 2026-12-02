@@ -77,8 +77,9 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
   * LOCATION 188, 243 and 287 (+0.053 to +0.076 at -1) are rows with ticks word 0 after a row at the same clock with ticks word 1.
     That class holds at ADR 0057's tick on 251 of its 256 retimed pages, but on LOCATION's full-rate recording, rows with ticks word 0 match best a tick earlier on 49 of 50 in ticks 0..249, 69 of 182 in 250..499 and 179 of 437 in 7500..7999, against 22 to 43 in each bin from 750 to 1499 and at most 11 of a bin from 1500 to 7499, while ticks-1 rows in those runs rarely do; what sets the runs apart is not found.
   * INTRO 1310, 1321 and 1343 lie in the montage and 2685 in the held sand shots, where § 3 found most pictures match our render later; their best offsets differ page to page (+2, -1, +1 and +2), 1321's against that run's direction.
-  * INTRO 1508 (+0.099 at +2) is the last page of an approach into an explosion: on the approach's three pinned pages (1486, 1497, 1508) the capture's explosion covers about as many non-background pixels as ours one to two ticks after the paired tick (a bounding-area proxy), and the loss that falls with the offset at 1508 is the explosion's, not the props'.
-    The full-rate frames just before it match best at -1, so a page-timing cause is not shown; the explosion's own drawing ([#1548](https://github.com/neilsh/stunt-reel/issues/1548)) is the other candidate.
+  * INTRO 1508 (+0.099 at +2) was the last page of an approach into an explosion whose square sat 2 to 3 px right of and below the capture's; since #1553 and #1556 corrected our view's angle words it pairs best at ADR 0057's tick within noise (0.893 at 0, 0.896 at +1, 0.769 at +2 on `c1e0ff4`), so it no longer gains, and 1497 gains 0.004 at +1.
+    The capture's cel is the one `PLAYONE` drew at the paired slot clock ([`sod-animate.md` § 2](sod-animate.md#2-frame-selection)); what remains is our square 2 px smaller than the capture's at the same centre ([`sod-animate.md`](sod-animate.md) Open questions).
+    _Source: [on main, INTRO 1508 no longer pairs late](../../work/2026-12/1626_intro-1508-explosion/journal.md#2026-12-02-on-main-intro-1508-no-longer-pairs-late)._
   * TRAINTNL 441 (+0.054 at -1) loses at its paired tick to the horizon band (`reference_only` and sky), not examined further.
   _Source: [the pages that pair a tick or two early](../../work/2026-12/1549_early-pages/journal.md#2026-12-02-the-pages-that-pair-a-tick-or-two-early-and-the-other-gainers-on-the-seven-films)._
 
@@ -90,16 +91,17 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
   Their neighbours in the same runs match a later render tick at either ticks word (§ 3; [journal](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)).
 - **The slot words' dating as the cause of INTRO 1508's later state.**
   Its best state, tick 1509, is one no slot pass had reached when it was read; its neighbours mostly match at ADR 0057's tick (§ 3; [journal](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)).
+- **Page timing as the cause of INTRO 1508's larger explosion.**
+  On main the page pairs best at ADR 0057's tick within noise and shows the cel `PLAYONE` drew at that slot clock; the late look was our square's place on our view, which #1553 and #1556 corrected (§ 5; [journal](../../work/2026-12/1626_intro-1508-explosion/journal.md#2026-12-02-on-main-intro-1508-no-longer-pairs-late)).
 - **Pairing every page by the previous frame's slot clock.**
   It scores below ADR 0057's rule on both recordings, losing where two passes ran between the reads (§ 3; [journal](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)).
 
 ## Open questions
 
 1. What puts INTRO's scene a tick or more ahead of our render at ticks 1300..1349 and 2650..2799 ([`film-segments.md`](../parity/film-scenes/film-segments.md) § 2.3 and § 2.1).
-2. Whether INTRO 1508's explosion is larger than ours by page timing or by how the explosion is drawn (§ 5, [#1548](https://github.com/neilsh/stunt-reel/issues/1548)).
-3. What makes LOCATION's ticks-0 rows in ticks 0..499 and 7500..7999 (and less often 750..1499) often show the state a tick before ADR 0057's (§ 5).
-4. Whether `DS:0x488A` is ever zero during playback, sending a frame down the `0x4A05` branch.
-5. Whether a read after the copy can follow another such read, which the words cannot tell from ADR 0057's case.
-6. The cause of the one-tick page lag before the slot words (§ 1).
+2. What makes LOCATION's ticks-0 rows in ticks 0..499 and 7500..7999 (and less often 750..1499) often show the state a tick before ADR 0057's (§ 5).
+3. Whether `DS:0x488A` is ever zero during playback, sending a frame down the `0x4A05` branch.
+4. Whether a read after the copy can follow another such read, which the words cannot tell from ADR 0057's case.
+5. The cause of the one-tick page lag before the slot words (§ 1).
    A retime (`--retime -1/0/+1`, [`probes.md` § 6](../parity/measurement/probes.md#6-timing-hypotheses-post-hoc-retime)) against the frame-locked dosbox-automation references would separate the two readings: a peak still at one tick counts against the debugger's late tags.
    A read of when the frame step takes the clock relative to its draw would decide the other; matching each page to the render tick it agrees with best cannot resolve one tick ([`capture-dosbox-automation.md`, Ruled out](capture-dosbox-automation.md#ruled-out)).

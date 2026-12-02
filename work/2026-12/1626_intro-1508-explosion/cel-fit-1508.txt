@@ -1,0 +1,13 @@
+# #1548's cel_fit.py 137 12 on main c1e0ff4, lavapipe store build/parity/ours/intro_current
+slot 12 (shape 0x0106) creates and animate keys near the page (tick at slice end):
+page film_tick 1508 slot_clock 1507 slot_ticks 0 -> render_tick 1508
+capture: cel 0x1f09 (index 8) match 1.000 size 218 at (54,-9)
+ours store tick 1505: cel 0x1f08 (index 7) match 0.901 size 209 at (58,-6); index agreement 0.6324, outside the capture's square 0.9966
+ours store tick 1506: cel 0x1f08 (index 7) match 0.905 size 211 at (57,-6); index agreement 0.6321, outside the capture's square 0.9966
+ours store tick 1507: cel 0x1f08 (index 7) match 0.899 size 215 at (57,-8); index agreement 0.6290, outside the capture's square 0.9966
+ours store tick 1508: cel 0x1f09 (index 8) match 0.939 size 216 at (55,-8); index agreement 0.9211, outside the capture's square 0.9966
+ours store tick 1509: cel 0x1f09 (index 8) match 0.909 size 219 at (53,-9); index agreement 0.9280, outside the capture's square 0.9966
+ours store tick 1510: cel 0x1f09 (index 8) match 0.890 size 221 at (51,-12); index agreement 0.8199, outside the capture's square 0.9966
+ours store tick 1511: cel 0x1f0a (index 9) match 0.917 size 223 at (50,-12); index agreement 0.6069, outside the capture's square 0.9966
+99:## 6. Timing hypotheses (post-hoc retime)
+
