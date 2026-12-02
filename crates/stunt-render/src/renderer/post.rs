@@ -98,6 +98,7 @@ impl PostChain {
     /// post effect; else `None`, and nothing is built.
     pub(super) fn open(
         device: &wgpu::Device,
+        cache: Option<&wgpu::PipelineCache>,
         format: wgpu::TextureFormat,
         options: RenderOptions,
     ) -> Option<Self> {
@@ -156,10 +157,10 @@ impl PostChain {
             ..wgpu::SamplerDescriptor::default()
         });
         let shader = crate::pipeline::post_shader(device);
-        let pipeline = crate::pipeline::post_pipeline(device, &shader, format, &layout);
+        let pipeline = crate::pipeline::post_pipeline(device, cache, &shader, format, &layout);
         let bloom = effects
             .bloom
-            .then(|| crate::pipeline::bloom_pipelines(device, &shader, &layout));
+            .then(|| crate::pipeline::bloom_pipelines(device, cache, &shader, &layout));
         Some(Self {
             pipeline,
             layout,

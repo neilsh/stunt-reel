@@ -291,6 +291,7 @@ impl RenderPipelines {
     /// Compiles shaders and instantiates both base and decal render pipelines.
     pub(crate) fn new(
         device: &wgpu::Device,
+        cache: Option<&wgpu::PipelineCache>,
         color_format: wgpu::TextureFormat,
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
@@ -299,6 +300,7 @@ impl RenderPipelines {
     ) -> Self {
         Self::build(
             device,
+            cache,
             color_format,
             None,
             depth_format,
@@ -312,6 +314,7 @@ impl RenderPipelines {
     /// attachment of `PLANE_FORMAT` that receives `layer << 8 | palette index` and the shape word per pixel.
     pub(crate) fn new_with_plane(
         device: &wgpu::Device,
+        cache: Option<&wgpu::PipelineCache>,
         color_format: wgpu::TextureFormat,
         depth_format: wgpu::TextureFormat,
         camera_layout: &wgpu::BindGroupLayout,
@@ -320,6 +323,7 @@ impl RenderPipelines {
     ) -> Self {
         Self::build(
             device,
+            cache,
             color_format,
             Some(PLANE_FORMAT),
             depth_format,
@@ -331,6 +335,7 @@ impl RenderPipelines {
 
     fn build(
         device: &wgpu::Device,
+        cache: Option<&wgpu::PipelineCache>,
         color_format: wgpu::TextureFormat,
         plane_format: Option<wgpu::TextureFormat>,
         depth_format: wgpu::TextureFormat,
@@ -467,6 +472,7 @@ impl RenderPipelines {
             };
             create_pipeline(
                 device,
+                cache,
                 label,
                 Some(&pipeline_layout),
                 vertex_state(&shader_module, entry, &vertex_buffers),
@@ -488,6 +494,7 @@ impl RenderPipelines {
         );
         let terrain_pipeline = create_pipeline(
             device,
+            cache,
             "stunt_mode13h_terrain_pipeline",
             Some(&pipeline_layout),
             vertex_state(&shader_module, "vs_terrain", &vertex_buffers),
@@ -521,6 +528,7 @@ impl RenderPipelines {
         let edge_pipeline = match look {
             Look::Mode13h => create_pipeline(
                 device,
+                cache,
                 "stunt_edge_pipeline",
                 Some(&pipeline_layout),
                 vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
@@ -557,6 +565,7 @@ impl RenderPipelines {
             }
             create_pipeline(
                 device,
+                cache,
                 "stunt_modern_shadow_pipeline",
                 Some(&pipeline_layout),
                 vertex_state(&shader_module, scene_vertex, &vertex_buffers),
@@ -608,6 +617,7 @@ impl RenderPipelines {
                 })];
                 create_pipeline(
                     device,
+                    cache,
                     label,
                     Some(&mask_layout),
                     vertex_state(&shader_module, "vs_modern", &vertex_buffers),
@@ -622,7 +632,7 @@ impl RenderPipelines {
                 ..base_depth_stencil.clone()
             };
             let (blur, composite, mask_layout, sampler) =
-                shadow_composite(device, color_format, camera_layout);
+                shadow_composite(device, cache, color_format, camera_layout);
             ShadowPipelines {
                 mask: mask_pipeline(
                     "stunt_modern_shadow_mask_pipeline",
@@ -671,6 +681,7 @@ impl RenderPipelines {
         let bar_shader = device.create_shader_module(wgpu::include_wgsl!("shaders/bars.wgsl"));
         let bar_pipeline = create_pipeline(
             device,
+            cache,
             "stunt_letterbox_bar_pipeline",
             None,
             vertex_state(&bar_shader, "vs_main", &[]),
@@ -687,6 +698,7 @@ impl RenderPipelines {
         });
         let sky_pipeline = create_pipeline(
             device,
+            cache,
             "stunt_sky_pipeline",
             Some(&sky_layout),
             vertex_state(&shader_module, "vs_sky", &[]),
@@ -723,6 +735,7 @@ impl RenderPipelines {
 /// No depth test or write: neither pass carries a depth attachment.
 fn shadow_composite(
     device: &wgpu::Device,
+    cache: Option<&wgpu::PipelineCache>,
     color_format: wgpu::TextureFormat,
     camera_layout: &wgpu::BindGroupLayout,
 ) -> (
@@ -807,7 +820,7 @@ fn shadow_composite(
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache,
         })
     };
     (
@@ -834,6 +847,7 @@ fn shadow_composite(
 /// depth test or write.
 pub(crate) fn label_pipeline(
     device: &wgpu::Device,
+    cache: Option<&wgpu::PipelineCache>,
     color_format: wgpu::TextureFormat,
     plane_format: Option<wgpu::TextureFormat>,
     depth_format: wgpu::TextureFormat,
@@ -859,6 +873,7 @@ pub(crate) fn label_pipeline(
     };
     create_pipeline(
         device,
+        cache,
         "stunt_label_pipeline",
         Some(&layout),
         vertex_state(&shader, "vs_labels", &[]),
@@ -883,6 +898,7 @@ pub(crate) fn post_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
 /// plane.
 pub(crate) fn post_pipeline(
     device: &wgpu::Device,
+    cache: Option<&wgpu::PipelineCache>,
     shader: &wgpu::ShaderModule,
     color_format: wgpu::TextureFormat,
     post_layout: &wgpu::BindGroupLayout,
@@ -902,7 +918,7 @@ pub(crate) fn post_pipeline(
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
-        cache: None,
+        cache,
     })
 }
 
@@ -911,6 +927,7 @@ pub(crate) fn post_pipeline(
 /// before, and the upsample from the level after, added onto the level it writes.
 pub(crate) fn bloom_pipelines(
     device: &wgpu::Device,
+    cache: Option<&wgpu::PipelineCache>,
     shader: &wgpu::ShaderModule,
     post_layout: &wgpu::BindGroupLayout,
 ) -> [wgpu::RenderPipeline; 3] {
@@ -950,7 +967,7 @@ pub(crate) fn bloom_pipelines(
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache,
         })
     })
 }
@@ -961,6 +978,7 @@ pub(crate) fn bloom_pipelines(
 /// (binding 4); `@group(2)` the per-draw model uniform.
 pub(crate) fn sun_depth_pipeline(
     device: &wgpu::Device,
+    cache: Option<&wgpu::PipelineCache>,
     sun_layout: &wgpu::BindGroupLayout,
     model_layout: &wgpu::BindGroupLayout,
 ) -> wgpu::RenderPipeline {
@@ -988,7 +1006,7 @@ pub(crate) fn sun_depth_pipeline(
         )),
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
-        cache: None,
+        cache,
     })
 }
 
@@ -1076,6 +1094,7 @@ fn fragment_state<'a>(
 /// every pipeline here shares.
 fn create_pipeline<'a>(
     device: &wgpu::Device,
+    cache: Option<&'a wgpu::PipelineCache>,
     label: &'a str,
     layout: Option<&'a wgpu::PipelineLayout>,
     vertex: wgpu::VertexState<'a>,
@@ -1092,7 +1111,7 @@ fn create_pipeline<'a>(
         depth_stencil: Some(depth_stencil),
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
-        cache: None,
+        cache,
     })
 }
 

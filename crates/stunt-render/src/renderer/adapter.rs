@@ -176,7 +176,10 @@ pub(super) fn open_device(
 ) -> Result<(wgpu::Device, wgpu::Queue), RenderError> {
     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("stunt_renderer_device"),
-        required_features: REQUIRED_FEATURES,
+        // The pipeline cache, where the adapter has one (Vulkan), lets a run reuse the
+        // pipelines an earlier run compiled (`pipeline_cache.rs`).
+        required_features: REQUIRED_FEATURES
+            | (adapter.features() & wgpu::Features::PIPELINE_CACHE),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         memory_hints: wgpu::MemoryHints::Performance,
         experimental_features: wgpu::ExperimentalFeatures::disabled(),
