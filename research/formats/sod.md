@@ -1,5 +1,5 @@
 ---
-summary: "`.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate."
+summary: "`.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic and entry offset, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate."
 sidebar_label: ".SOD geometry & bytecode"
 ---
 # Technical Reference Specification: Stunt Island `.SOD` 3D Geometry & Bytecode Format
@@ -16,7 +16,7 @@ The bytecode calculates parametric vertices, evaluates hierarchical transformati
 | Attribute | Specification | Evidentiary Tier | Authoritative Citation |
 | :--- | :--- | :---: | :--- |
 | **File Extension** | `.SOD` (e.g., `CURTISS.SOD`, `SABRE.SOD`, `FOKKER.SOD`, `PLANE.SOD`) | `[Established]` | `research/playone-exe/startup.md` |
-| **Magic Identifier** | 16-bit little-endian word: `0x000C` (`OP_ID`) at byte offset `0x0000` | `[Established]` | `SOD.H:26`, `vm.rs:16`, `synthetic_minimal.sod` |
+| **Magic Identifier** | 16-bit little-endian word: `0x000C` (`OP_ID`) at byte offset `0x0000`, in every shipped shape; `PLAYONE` reads it as the entry offset (§ 2.1) | `[Established]` | `SOD.H:26`, `vm.rs:16`, `synthetic_minimal.sod` |
 | **Byte Endianness** | Little-Endian (all 16-bit signed/unsigned words and coordinates) | `[Established]` | `DECODE.C:386-404`, `vm.rs:158-182` |
 | **Engine Role** | Procedural geometry generation, articulated subobject hierarchies, and real-time BSP depth sorting | `[Established]` | `research/playone-exe/sod-vm.md`, `siobj.cpp:498` |
 | **Paired Contract** | `Seam 3: SodModelIr` (`crates/stunt-core/src/contracts/shape/mod.rs`) | `[Established]` | `# [FMT-SOD-OPCODES]`, `# [FMT-SOD-IFVIS]`, `docs/ARCHITECTURE.md` |
@@ -40,7 +40,7 @@ Every `.SOD` bytecode stream begins with an immutable **10-byte header**, follow
 +-------------------+-------------------+-----------------------------------------+
 | Byte Range        | Type              | Field Name / Semantic Description       |
 +-------------------+-------------------+-----------------------------------------+
-| 0x0000 - 0x0001   | uint16 (LE)       | op_id: Magic identifier (must be 0x000C)|
+| 0x0000 - 0x0001   | uint16 (LE)       | op_id: entry offset, 0x000C when shipped|
 | 0x0002 - 0x0003   | uint16 (LE)       | bounding_size: Bounding sphere radius   |
 | 0x0004 - 0x0005   | int16 (LE)        | ground_y_offset: Vertical placement adj |
 | 0x0006            | uint8             | scale_index: Power-of-2 scale (0..19 in corpus) |
@@ -51,6 +51,10 @@ Every `.SOD` bytecode stream begins with an immutable **10-byte header**, follow
 ```
 
 The executable header layout is [`sod.ksy`](sod.ksy).
+`PLAYONE` starts the walk at `SI = [es:2]` in the cached segment, which holds the file at offset 2, as its reads of `[es:4]` (`bounding_size`) and `[es:8]` (`scale_index`) show (`0x1D81`, `0x21E2`, `0x2337`, then `0x9100`'s `es lodsw; call ax`), so `op_id` is the offset of the first opcode plus 2, and `0x000C` puts it at byte `0x0A` (`[Established]`, static; [`sod-vm-generators.md`](../playone-exe/sod-vm-generators.md#model-frame-the-other-generators)).
+The shape assembler writes `objdef name,a,b,s[,of_flat]` as `0x000C, a, b, (flags << 8) | s, 0`, `of_flat` setting `header_flags` bit 0 (`[Established]` for the ten shipped pairs, [`sod-opcodes.md` § 2.7](sod-opcodes.md#27-the-shape-assemblers-macros)).
+Four unshipped SITools BINs (`OBJECTS/Planes/TESS/`) open `0x000E` with one more header word and their first opcode at byte 12, as the entry-offset reading predicts; `vm.rs` and `sod.ksy` reject them (`[Bounded Observation]`).
+_Source: [the SITools macro sources against their compiled BINs](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-sitools-macro-sources-against-their-compiled-bins); [the TESS header word and the shipped TEXTURE handler](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-tess-header-word-and-the-shipped-texture-handler)._
 `header_flags` bit 0 makes `PLAYONE` draw the shape through the view matrix built without the camera's yaw, so it turns with the camera's heading; the flat `OP_IPG` type 8 trees set it (`[Established]` for the instructions, `[Supported Inference]` for the byte they test, [`playone-exe/sod-vm-generators.md`](../playone-exe/sod-vm-generators.md#model-frame-the-other-generators)).
 It stops at byte `0x000A`; operand widths for several opcodes remain undecoded.
 
@@ -163,6 +167,7 @@ The following backlog documents open questions regarding `.SOD` virtual machine 
 | **Q-SOD-06** | Real-Mode Dynamic Memory Paging of 1024 Register Bank | In 640 KB conventional DOS memory, whether `PLAYONE.EXE` dynamically paged the 1024-vertex register bank (12 KB) into EMS/XMS or reserved a static `DGROUP` scratchpad buffer. | `[Hypothesis]` | Modern engine allocates contiguous flat arena vectors; memory constraints are eliminated. |
 | **Q-SOD-07** | `OP_TAP` (`0x022E`) | Resolved: variable-width anchor-table load; handler at `CS:0x3E58`. | `[Established]` | Requires `ANCHORPT.DAT`; missing table returns a distinct stop reason. |
 | **Q-SOD-08** | Unimplemented opcodes in the corpus | Corpus census (`mise run sod-census`, 2026-11-12): of 3,432 unique `MODEL_%04X.SOD` chunks, 3,418 walk clean to `OP_RETURN`, 14 stop only at `OP_TAP` without an anchor table, and 0 step over an unimplemented opcode; 393 loose `.BIN` models add 146 unique models not in archives, of which 145 walk clean and only `TESTTEXT.BIN` stops on `OP_TEXTURE`; see [`sod-opcode-coverage.md`](sod-opcode-coverage.md). | `[Bounded Observation]` | Lenient decode keeps geometry before the blocking opcode (Partial SOD). |
+| **Q-SOD-09** | Header entry offsets other than `0x000C` | `PLAYONE` runs a shape from the offset in its first word (§ 2.1); only the four unshipped `TESS` BINs use another (`0x000E`), and what their extra word means is unknown. | `[Bounded Observation]` | `vm.rs` rejects a first word other than `0x000C`; no shipped shape is affected. |
 
 ---
 
