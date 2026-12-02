@@ -11,8 +11,8 @@ use crate::scene_renderer::world_of;
 use std::collections::{BTreeSet, HashMap};
 
 use stunt_core::contracts::{
-    ActorTransform, CameraTransform, DecodeMode, NodeKind, SCENERY_PROP, SCENERY_TERRAIN,
-    SodModelIr, SodVertex, VisibilityCondition,
+    ActorTransform, CameraTransform, DecodeMode, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SodModelIr,
+    SodVertex, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{
@@ -414,13 +414,13 @@ const NEAR_PLANE_CORNERS: [[f32; 3]; 3] =
 /// A set of covered pixels as (column, row).
 type Pixels = BTreeSet<(usize, usize)>;
 
-/// The pixels `corners` wound as `indices` cover as the fill of a terrain triangle, which has
+/// The pixels `corners` wound as `indices` cover as the fill of an ocean triangle, which has
 /// no outline, and as an actor's outlined polygon, in that order.
 fn fill_and_outlined(corners: [[f32; 3]; 3], indices: [u32; 3]) -> Option<(Pixels, Pixels)> {
     let timeline = || common::still_timeline(camera_at(100.0));
     let mut ground = triangle(corners, indices);
     for vertex in &mut ground.vertices {
-        vertex.scenery_class = SCENERY_TERRAIN;
+        vertex.scenery_class = SCENERY_OCEAN;
     }
     let fill = covered_by(&FilmScene::new(
         timeline(),

@@ -859,7 +859,112 @@ struct EdgeVertexOutput {
     @location(8) @interpolate(linear) pix: vec2<f32>,
     @location(9) @interpolate(flat) gouraud: u32,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
+    // A terrain line's patch plane as `vs_terrain` passes it, zero for any other line.
+    @location(10) @interpolate(flat) terrain_plane: vec4<f32>,
+    // The clip position's `x`, `y` and `w`, and the ground's eye-relative height (`vs_terrain`'s
+    // `clip_xyw` and `ground_y`).
+    @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
 };
+
+// How much farther than its patch's plane a terrain line's depth lies, as a share of the
+// distance along the pixel's ray, so that a line loses to the neighbouring patch across a ridge,
+// where its plane runs just in front, and draws over the sky, the ground and farther terrain.
+// 0.01 to 0.25 scored alike (work/2026-12/1578_terrain-borders/journal.md).
+const TERRAIN_EDGE_FARTHER: f32 = 0.25;
+// How far in front of the ground plane, as a share of the same distance, a terrain line's depth
+// is held at most, so that a hill's foot wins over the flat ground under it.
+const TERRAIN_EDGE_OVER_GROUND: f32 = 0.001;
+
+// `EdgeVertexOutput` as a fragment reads it, without the clip distances.
+struct EdgeFragmentInput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) palette_index: u32,
+    @location(1) @interpolate(flat) light_level: u32,
+    @location(2) @interpolate(flat) layer: u32,
+    @location(3) @interpolate(linear) shade: f32,
+    @location(4) @interpolate(perspective) shade_w: f32,
+    @location(5) @interpolate(perspective) w: f32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) disc: vec4<f32>,
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    @location(9) @interpolate(flat) gouraud: u32,
+    @location(10) @interpolate(flat) terrain_plane: vec4<f32>,
+    @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
+};
+
+// The `VertexOutput` `main_colour` and `main_plane` read, rebuilt from `in`.
+fn edge_input(in: EdgeFragmentInput) -> VertexOutput {
+    var v: VertexOutput;
+    v.clip_position = in.clip_position;
+    v.palette_index = in.palette_index;
+    v.light_level = in.light_level;
+    v.layer = in.layer;
+    v.shade = in.shade;
+    v.shade_w = in.shade_w;
+    v.w = in.w;
+    v.shape = in.shape;
+    v.disc = in.disc;
+    v.pix = in.pix;
+    v.gouraud = in.gouraud;
+    return v;
+}
+
+// A line fragment's depth: for a terrain line, its patch's plane along the pixel's ray pushed
+// `TERRAIN_EDGE_FARTHER` farther, then no farther than just in front of the ground plane, so the
+// line widens the patch by the row `PLAYONE`'s inclusive spans add only over what lies behind it
+// (research/parity/terrain-loss.md § 4); the rasteriser's depth for any other line.
+fn edge_depth(in: EdgeFragmentInput) -> f32 {
+    if (dot(in.terrain_plane.xyz, in.terrain_plane.xyz) == 0.0) {
+        return in.clip_position.z;
+    }
+    let on_ray = pixel_ray(in.clip_ground.xy / in.clip_ground.z);
+    var t = in.terrain_plane.w / dot(in.terrain_plane.xyz, on_ray);
+    if (!(t > 0.0)) {
+        return in.clip_position.z;
+    }
+    t = t * (1.0 + TERRAIN_EDGE_FARTHER);
+    let t_ground = in.clip_ground.w / on_ray.y;
+    if (t_ground > 0.0) {
+        t = min(t, t_ground * (1.0 - TERRAIN_EDGE_OVER_GROUND));
+    }
+    let p = camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
+    return clamp(p.z / p.w, 0.0, 1.0);
+}
+
+struct EdgeOutput {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+struct EdgePlaneOutput {
+    @location(0) color: vec4<f32>,
+    @location(1) plane: vec2<u32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+@fragment
+fn fs_edge(in: EdgeFragmentInput) -> EdgeOutput {
+    var out: EdgeOutput;
+    out.color = main_colour(edge_input(in));
+    out.depth = edge_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+@fragment
+fn fs_edge_plane(in: EdgeFragmentInput) -> EdgePlaneOutput {
+    let base = main_plane(edge_input(in));
+    var out: EdgePlaneOutput;
+    out.color = base.color;
+    out.plane = base.plane;
+    out.depth = edge_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
 
 // `vs_main` for the outline line lists, clipped to `EDGE_CLIP_BAND` times the view on each side.
 @vertex
@@ -880,6 +985,8 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+    out.terrain_plane = terrain_plane(in);
+    out.clip_ground = vec4<f32>(c.xyw, model.model_matrix[3].y);
     return out;
 }
 
@@ -977,6 +1084,34 @@ fn snap_edges(clip: vec4<f32>, eye_y: f32) -> vec4<f32> {
     return vec4<f32>(ndc * clip.w, clip.z, clip.w);
 }
 
+// The eye-relative plane of the terrain patch `in` belongs to, `xyz` its unit normal and `w` its
+// offset, for a world terrain vertex drawn in perspective in the parity look; zero otherwise.
+fn terrain_plane(in: VertexInput) -> vec4<f32> {
+    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    if (!is_world_terrain(in) || camera.rotation_proj[3][3] != 0.0
+        || (in.attr.y & (FLAG_LINE | FLAG_DISC)) != 0u || dot(eye_n, eye_n) == 0.0
+        || unsnapped()) {
+        return vec4<f32>(0.0);
+    }
+    let n = normalize(eye_n);
+    let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
+    return vec4<f32>(n, dot(n, eye_pos.xyz));
+}
+
+// Whether `in` is a terrain vertex of the world's own draw, not a shadow's.
+fn is_world_terrain(in: VertexInput) -> bool {
+    return in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u;
+}
+
+// The clip distances that drop a terrain outline from a viewer look, which draws terrain
+// without the parity look's widened borders; `band`'s own for any other line.
+fn viewer_edge_clip(in: VertexInput, band: array<f32, 4>) -> array<f32, 4> {
+    if (is_world_terrain(in)) {
+        return array<f32, 4>(-1.0, -1.0, -1.0, -1.0);
+    }
+    return band;
+}
+
 @vertex
 fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     let v = vertex_output(in);
@@ -995,12 +1130,8 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     // `eye_relative_matrix`), so its `y` is the ground's height relative to the eye.
     out.ground_y = model.model_matrix[3].y;
     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
-    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
-    if (in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u && camera.rotation_proj[3][3] == 0.0
-        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0
-        && !unsnapped()) {
-        let n = normalize(eye_n);
-        out.plane = vec4<f32>(n, dot(n, eye_pos.xyz));
+    out.plane = terrain_plane(in);
+    if (dot(out.plane.xyz, out.plane.xyz) != 0.0) {
         out.clip_position = snap_edges(camera.rotation_proj * eye_pos, eye_pos.y);
     }
     out.clip_xyw = out.clip_position.xyw;
@@ -1312,7 +1443,7 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     out.disc = v.disc;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
-    out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+    out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
     return out;
 }
 
@@ -1877,7 +2008,7 @@ fn vs_diagnostic_edge(in: VertexInput, @builtin(instance_index) instance: u32) -
     out.edge = 1u;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
-    out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+    out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
     return out;
 }
 
