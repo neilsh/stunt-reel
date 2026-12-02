@@ -1,0 +1,70 @@
+# #1552: every Gouraud polygon's screen corners and 8.8 levels as PLAYONE hands them to its span
+# builder, with the object and view eye they belong to, around one shading frame of
+# research/parity/aircraft-shading.md. From bomb-hero-projection.toml (#1537), which stays as its
+# journal ran it; this plan reads the corner table, not the register table, so it serves any shape.
+# Run: --build patch3 --film <dir holding the film beside its pinned .ALL>, once per frame, with the
+# arm and stop ticks moved to the frame's tick minus 50 (or 0) and plus 3 (hits begin some 24 ticks after the arm tick). Offsets are unpatched except
+# where patched_at is given.
+[run]
+stop_tick = 964
+
+# The view eye DS:0x2A68 (three 16.16 dwords; Patch #3 0x23EE, moved by debug-x), once per object.
+[[probe]]
+name = "actor-light"
+kind = "break"
+at = 0x1D49
+arm = { tick = 946 }
+hits = 2000
+capture = ["mem:DS:0x2A68:12"]
+
+# The object segment in ES at the call of 0x9100: its header names the shape.
+[[probe]]
+name = "actor-object"
+kind = "break"
+at = 0x1D8D
+arm = { tick = 946 }
+hits = 2000
+capture = ["mem:ES:0:16"]
+
+# After the column pass of GVPOLY's Gouraud route (0xC9D4 returned with no carry, so no corner
+# was clipped): ES:SI on the ramp word (base << 8 | count), work:0x41F2 the polygon's stream
+# offset (ES:[0x41F2] its count), and work:0x4250 each corner's (row, column) in stream order. The
+# lin: addresses are on the work segment 0x1CE3 seen live on Patch #3 under DOSBox-X 2026.10.01
+# (#1518).
+[[probe]]
+name = "gv-cols"
+kind = "break"
+at = 0x99C1
+patched_at = 0x8BCC
+arm = { tick = 946 }
+hits = 8000
+capture = ["mem:ES:SI:2", "lin:0x21022:2", "lin:0x21080:64"]
+
+# Before the shade pass's span builder 0xCA5D: work:0x4250 each corner's (row, 8.8 level).
+[[probe]]
+name = "gv-levels"
+kind = "break"
+at = 0x9A03
+patched_at = 0x8C0E
+arm = { tick = 946 }
+hits = 8000
+capture = ["lin:0x21080:64"]
+
+# The same two points on GVPOLY16's Gouraud route (0x9A75), whose shade is the word >> 2.
+[[probe]]
+name = "gv16-cols"
+kind = "break"
+at = 0x9A90
+patched_at = 0x8C9B
+arm = { tick = 946 }
+hits = 8000
+capture = ["mem:ES:SI:2", "lin:0x21022:2", "lin:0x21080:64"]
+
+[[probe]]
+name = "gv16-levels"
+kind = "break"
+at = 0x9AD3
+patched_at = 0x8CDE
+arm = { tick = 946 }
+hits = 8000
+capture = ["lin:0x21080:64"]

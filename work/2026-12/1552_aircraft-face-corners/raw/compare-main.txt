@@ -1,0 +1,560 @@
+== bomb 958 plan-bomb-958-patch3-20261202T054645Z.jsonl
+  frame 942: 215/707 replayed pixels agree with capture 958
+  frame 943: 223/716 replayed pixels agree with capture 958
+  frame 944: 229/751 replayed pixels agree with capture 958
+  frame 946: 234/762 replayed pixels agree with capture 958
+  frame 947: 259/778 replayed pixels agree with capture 958
+  frame 948: 286/782 replayed pixels agree with capture 958
+  frame 949: 330/816 replayed pixels agree with capture 958
+  frame 950: 368/806 replayed pixels agree with capture 958
+  frame 952: 379/813 replayed pixels agree with capture 958
+  frame 953: 424/824 replayed pixels agree with capture 958
+  frame 954: 411/844 replayed pixels agree with capture 958
+  frame 955: 528/833 replayed pixels agree with capture 958
+  frame 956: 863/908 replayed pixels agree with capture 958
+  frame 957: 866/907 replayed pixels agree with capture 958
+  frame 959: 822/923 replayed pixels agree with capture 958
+bomb 958: drawing frame 957 (866/907 agree), 19 polygons, render tick 958
+  corner exact: 51
+  corners: 56
+  crease corners explain: 0
+  crease n: 32
+  crease on face with corner off: 2
+  crease on matched: 31
+  crease our corners: 16
+  crease traced: 16
+  dx +0: 53
+  dx +1: 3
+  dy +0: 54
+  dy +1: 2
+  faces: 17
+  faces with a corner off: 4
+  faces with a row off: 2
+  matched: 17
+  over corners explain: 22
+  over n: 54
+  over on face with corner off: 45
+  over on matched: 47
+  over our corners: 32
+  over traced: 54
+  ramp phase corners explain: 41
+  ramp phase n: 67
+  ramp phase on face with corner off: 41
+  ramp phase on matched: 67
+  ramp phase our corners: 26
+  ramp phase traced: 67
+  shade choice corners explain: 3
+  shade choice n: 15
+  shade choice on face with corner off: 4
+  shade choice on matched: 7
+  shade choice our corners: 4
+  shade choice traced: 7
+  under corners explain: 2
+  under n: 10
+  under on matched: 7
+  under our corners: 5
+  under traced: 7
+{"film": "bomb", "tick": 958, "frame": 957, "agree": 866, "drawn": 907, "faces": 17, "matched": 17, "corners": 56, "dy +0": 54, "dx +0": 53, "corner exact": 51, "faces with a corner off": 4, "faces with a row off": 2, "dx +1": 3, "dy +1": 2, "ramp phase n": 67, "ramp phase on matched": 67, "ramp phase traced": 67, "ramp phase our corners": 26, "ramp phase corners explain": 41, "ramp phase on face with corner off": 41, "shade choice n": 15, "shade choice on matched": 7, "shade choice traced": 7, "shade choice our corners": 4, "shade choice corners explain": 3, "shade choice on face with corner off": 4, "over n": 54, "over on matched": 47, "over traced": 54, "over our corners": 32, "over corners explain": 22, "over on face with corner off": 45, "under n": 10, "under on matched": 7, "under traced": 7, "under our corners": 5, "under corners explain": 2, "crease n": 32, "crease on matched": 31, "crease traced": 16, "crease our corners": 16, "crease corners explain": 0, "crease on face with corner off": 2}
+== bomb 1277 plan-bomb-1277-patch3-20261202T060052Z.jsonl plan-bomb-1277-patch3-20261202T061441Z.jsonl
+  frame 1263: 622/2052 replayed pixels agree with capture 1277
+  frame 1265: 820/2055 replayed pixels agree with capture 1277
+  frame 1267: 853/2051 replayed pixels agree with capture 1277
+  frame 1268: 906/2059 replayed pixels agree with capture 1277
+  frame 1269: 1015/2063 replayed pixels agree with capture 1277
+  frame 1271: 1074/2015 replayed pixels agree with capture 1277
+  frame 1272: 1146/2049 replayed pixels agree with capture 1277
+  frame 1274: 1439/2052 replayed pixels agree with capture 1277
+  frame 1276: 1620/2051 replayed pixels agree with capture 1277
+  frame 1277: 1846/2058 replayed pixels agree with capture 1277
+  frame 1263: 622/2052 replayed pixels agree with capture 1277
+  frame 1265: 820/2055 replayed pixels agree with capture 1277
+  frame 1267: 853/2051 replayed pixels agree with capture 1277
+  frame 1268: 906/2059 replayed pixels agree with capture 1277
+  frame 1269: 1015/2063 replayed pixels agree with capture 1277
+  frame 1271: 1074/2015 replayed pixels agree with capture 1277
+  frame 1272: 1146/2049 replayed pixels agree with capture 1277
+  frame 1274: 1439/2052 replayed pixels agree with capture 1277
+  frame 1276: 1620/2051 replayed pixels agree with capture 1277
+  frame 1277: 1846/2058 replayed pixels agree with capture 1277
+bomb 1277: drawing frame 1277 (1846/2058 agree), 15 polygons, render tick 1278
+  corner exact: 39
+  corners: 56
+  crease corners explain: 6
+  crease n: 23
+  crease on face with corner off: 10
+  crease on matched: 23
+  crease our corners: 13
+  crease traced: 19
+  dx +0: 40
+  dx +1: 16
+  dy +0: 54
+  dy -1: 2
+  faces: 15
+  faces with a corner off: 10
+  faces with a row off: 2
+  matched: 15
+  over corners explain: 13
+  over n: 44
+  over on face with corner off: 20
+  over on matched: 32
+  over our corners: 31
+  over traced: 44
+  ramp phase corners explain: 181
+  ramp phase n: 303
+  ramp phase on face with corner off: 226
+  ramp phase on matched: 278
+  ramp phase our corners: 91
+  ramp phase traced: 267
+  shade choice corners explain: 9
+  shade choice n: 9
+  shade choice on face with corner off: 9
+  shade choice on matched: 9
+  shade choice our corners: 0
+  shade choice traced: 9
+  under corners explain: 9
+  under n: 34
+  under on matched: 19
+  under our corners: 11
+  under traced: 19
+{"film": "bomb", "tick": 1277, "frame": 1277, "agree": 1846, "drawn": 2058, "faces": 15, "matched": 15, "corners": 56, "dy +0": 54, "dx +0": 40, "corner exact": 39, "faces with a corner off": 10, "faces with a row off": 2, "dx +1": 16, "dy -1": 2, "ramp phase n": 303, "ramp phase on matched": 278, "ramp phase traced": 267, "ramp phase our corners": 91, "ramp phase corners explain": 181, "ramp phase on face with corner off": 226, "shade choice n": 9, "shade choice on matched": 9, "shade choice traced": 9, "shade choice our corners": 0, "shade choice corners explain": 9, "shade choice on face with corner off": 9, "over n": 44, "over on matched": 32, "over traced": 44, "over our corners": 31, "over corners explain": 13, "over on face with corner off": 20, "under n": 34, "under on matched": 19, "under traced": 19, "under our corners": 11, "under corners explain": 9, "crease n": 23, "crease on matched": 23, "crease traced": 19, "crease our corners": 13, "crease corners explain": 6, "crease on face with corner off": 10}
+== bomb 1585 plan-bomb-1585-patch3-20261202T055128Z.jsonl plan-bomb-1585-patch3-20261202T060624Z.jsonl plan-bomb-1585-patch3-20261202T062150Z.jsonl
+  frame 1572: 0/0 replayed pixels agree with capture 1585
+  frame 1572: 645/1787 replayed pixels agree with capture 1585
+  frame 1575: 0/0 replayed pixels agree with capture 1585
+  frame 1576: 848/1812 replayed pixels agree with capture 1585
+  frame 1579: 0/0 replayed pixels agree with capture 1585
+  frame 1579: 1070/1851 replayed pixels agree with capture 1585
+  frame 1582: 0/0 replayed pixels agree with capture 1585
+  frame 1583: 1558/1822 replayed pixels agree with capture 1585
+  frame 1586: 0/0 replayed pixels agree with capture 1585
+  frame 1577: 848/1812 replayed pixels agree with capture 1585
+  frame 1579: 0/0 replayed pixels agree with capture 1585
+  frame 1579: 1070/1851 replayed pixels agree with capture 1585
+  frame 1582: 0/0 replayed pixels agree with capture 1585
+  frame 1583: 1558/1822 replayed pixels agree with capture 1585
+  frame 1586: 0/0 replayed pixels agree with capture 1585
+  frame 1577: 848/1812 replayed pixels agree with capture 1585
+  frame 1579: 0/0 replayed pixels agree with capture 1585
+  frame 1579: 1070/1851 replayed pixels agree with capture 1585
+  frame 1582: 0/0 replayed pixels agree with capture 1585
+  frame 1583: 1558/1822 replayed pixels agree with capture 1585
+  frame 1586: 0/0 replayed pixels agree with capture 1585
+bomb 1585: drawing frame 1583 (1558/1822 agree), 17 polygons, render tick 1585
+  corner exact: 25
+  corners: 63
+  crease corners explain: 5
+  crease n: 51
+  crease on face with corner off: 50
+  crease on matched: 50
+  crease our corners: 44
+  crease traced: 39
+  dx +0: 25
+  dx +1: 23
+  dx -1: 15
+  dy +0: 61
+  dy -1: 2
+  faces: 17
+  faces with a corner off: 17
+  faces with a row off: 2
+  matched: 17
+  over corners explain: 12
+  over n: 49
+  over on face with corner off: 35
+  over on matched: 35
+  over our corners: 37
+  over traced: 49
+  ramp phase corners explain: 99
+  ramp phase n: 126
+  ramp phase on face with corner off: 126
+  ramp phase on matched: 126
+  ramp phase our corners: 27
+  ramp phase traced: 124
+  shade choice corners explain: 0
+  shade choice n: 1
+  shade choice on matched: 0
+  shade choice our corners: 0
+  shade choice traced: 0
+  under corners explain: 0
+  under n: 32
+  under on matched: 6
+  under our corners: 7
+  under traced: 6
+{"film": "bomb", "tick": 1585, "frame": 1583, "agree": 1558, "drawn": 1822, "faces": 17, "matched": 17, "corners": 63, "dy +0": 61, "dx +1": 23, "corner exact": 25, "dx +0": 25, "faces with a corner off": 17, "faces with a row off": 2, "dx -1": 15, "dy -1": 2, "ramp phase n": 126, "ramp phase on matched": 126, "ramp phase traced": 124, "ramp phase our corners": 27, "ramp phase corners explain": 99, "ramp phase on face with corner off": 126, "shade choice n": 1, "shade choice on matched": 0, "shade choice traced": 0, "shade choice our corners": 0, "shade choice corners explain": 0, "over n": 49, "over on matched": 35, "over traced": 49, "over our corners": 37, "over corners explain": 12, "over on face with corner off": 35, "under n": 32, "under on matched": 6, "under traced": 6, "under our corners": 7, "under corners explain": 0, "crease n": 51, "crease on matched": 50, "crease traced": 39, "crease our corners": 44, "crease corners explain": 5, "crease on face with corner off": 50}
+== bomb 1904 plan-bomb-1904-patch3-20261202T055527Z.jsonl plan-bomb-1904-patch3-20261202T061733Z.jsonl
+  frame 1888: 0/0 replayed pixels agree with capture 1904
+  frame 1889: 1679/1761 replayed pixels agree with capture 1904
+  frame 1892: 0/0 replayed pixels agree with capture 1904
+  frame 1893: 1679/1761 replayed pixels agree with capture 1904
+  frame 1897: 0/0 replayed pixels agree with capture 1904
+  frame 1898: 1679/1761 replayed pixels agree with capture 1904
+  frame 1901: 0/0 replayed pixels agree with capture 1904
+  frame 1902: 1679/1761 replayed pixels agree with capture 1904
+  frame 1905: 0/0 replayed pixels agree with capture 1904
+  frame 1891: 1679/1761 replayed pixels agree with capture 1904
+  frame 1892: 0/0 replayed pixels agree with capture 1904
+  frame 1893: 1679/1761 replayed pixels agree with capture 1904
+  frame 1897: 0/0 replayed pixels agree with capture 1904
+  frame 1898: 1679/1761 replayed pixels agree with capture 1904
+  frame 1901: 0/0 replayed pixels agree with capture 1904
+  frame 1902: 1679/1761 replayed pixels agree with capture 1904
+  frame 1905: 0/0 replayed pixels agree with capture 1904
+bomb 1904: drawing frame 1889 (1679/1761 agree), 16 polygons, render tick 1904
+  corner exact: 50
+  corners: 59
+  crease corners explain: 2
+  crease n: 52
+  crease on face with corner off: 6
+  crease on matched: 49
+  crease our corners: 40
+  crease traced: 42
+  dx +0: 59
+  dy +0: 50
+  dy +1: 9
+  faces: 16
+  faces with a corner off: 7
+  faces with a row off: 7
+  matched: 16
+  over corners explain: 10
+  over n: 69
+  over on face with corner off: 10
+  over on matched: 60
+  over our corners: 59
+  over traced: 69
+  ramp phase corners explain: 55
+  ramp phase n: 75
+  ramp phase on face with corner off: 56
+  ramp phase on matched: 75
+  ramp phase our corners: 20
+  ramp phase traced: 75
+  shade choice corners explain: 48
+  shade choice n: 50
+  shade choice on face with corner off: 48
+  shade choice on matched: 48
+  shade choice our corners: 0
+  shade choice traced: 48
+  under corners explain: 5
+  under n: 14
+  under on matched: 11
+  under our corners: 5
+  under traced: 10
+{"film": "bomb", "tick": 1904, "frame": 1889, "agree": 1679, "drawn": 1761, "faces": 16, "matched": 16, "corners": 59, "dy +0": 50, "dx +0": 59, "corner exact": 50, "faces with a corner off": 7, "faces with a row off": 7, "dy +1": 9, "ramp phase n": 75, "ramp phase on matched": 75, "ramp phase traced": 75, "ramp phase our corners": 20, "ramp phase corners explain": 55, "ramp phase on face with corner off": 56, "shade choice n": 50, "shade choice on matched": 48, "shade choice traced": 48, "shade choice our corners": 0, "shade choice corners explain": 48, "shade choice on face with corner off": 48, "over n": 69, "over on matched": 60, "over traced": 69, "over our corners": 59, "over corners explain": 10, "over on face with corner off": 10, "under n": 14, "under on matched": 11, "under traced": 10, "under our corners": 5, "under corners explain": 5, "crease n": 52, "crease on matched": 49, "crease traced": 42, "crease our corners": 40, "crease corners explain": 2, "crease on face with corner off": 6}
+== bomb 2850 plan-bomb-2850-patch3-20261202T055309Z.jsonl plan-bomb-2850-patch3-20261202T060749Z.jsonl
+  frame 2840: 0/0 replayed pixels agree with capture 2850
+  frame 2841: 1921/2313 replayed pixels agree with capture 2850
+  frame 2847: 0/0 replayed pixels agree with capture 2850
+  frame 2847: 1709/2342 replayed pixels agree with capture 2850
+  frame 2836: 2199/2301 replayed pixels agree with capture 2850
+  frame 2841: 1921/2313 replayed pixels agree with capture 2850
+  frame 2847: 0/0 replayed pixels agree with capture 2850
+  frame 2847: 1709/2342 replayed pixels agree with capture 2850
+bomb 2850: drawing frame 2836 (2199/2301 agree), 16 polygons, render tick 2850
+  corner exact: 47
+  corners: 55
+  crease corners explain: 14
+  crease n: 39
+  crease on face with corner off: 13
+  crease on matched: 39
+  crease our corners: 10
+  crease traced: 24
+  dx +0: 55
+  dy +0: 47
+  dy +1: 4
+  dy -1: 4
+  faces: 15
+  faces with a corner off: 6
+  faces with a row off: 6
+  matched: 15
+  over corners explain: 21
+  over n: 80
+  over on face with corner off: 22
+  over on matched: 78
+  over our corners: 59
+  over traced: 80
+  ramp phase corners explain: 66
+  ramp phase n: 93
+  ramp phase on face with corner off: 66
+  ramp phase on matched: 93
+  ramp phase our corners: 27
+  ramp phase traced: 93
+  shade choice corners explain: 68
+  shade choice n: 70
+  shade choice on face with corner off: 70
+  shade choice on matched: 70
+  shade choice our corners: 2
+  shade choice traced: 70
+  under corners explain: 2
+  under n: 15
+  under on matched: 8
+  under our corners: 6
+  under traced: 8
+{"film": "bomb", "tick": 2850, "frame": 2836, "agree": 2199, "drawn": 2301, "faces": 15, "matched": 15, "corners": 55, "dy +0": 47, "dx +0": 55, "corner exact": 47, "faces with a corner off": 6, "faces with a row off": 6, "dy -1": 4, "dy +1": 4, "ramp phase n": 93, "ramp phase on matched": 93, "ramp phase traced": 93, "ramp phase our corners": 27, "ramp phase corners explain": 66, "ramp phase on face with corner off": 66, "shade choice n": 70, "shade choice on matched": 70, "shade choice traced": 70, "shade choice our corners": 2, "shade choice corners explain": 68, "shade choice on face with corner off": 70, "over n": 80, "over on matched": 78, "over traced": 80, "over our corners": 59, "over corners explain": 21, "over on face with corner off": 22, "under n": 15, "under on matched": 8, "under traced": 8, "under our corners": 6, "under corners explain": 2, "crease n": 39, "crease on matched": 39, "crease traced": 24, "crease our corners": 10, "crease corners explain": 14, "crease on face with corner off": 13}
+== bomb 3158 plan-bomb-3158-patch3-20261202T055714Z.jsonl plan-bomb-3158-patch3-20261202T061919Z.jsonl
+  frame 3148: 1092/1180 replayed pixels agree with capture 3158
+  frame 3151: 1092/1180 replayed pixels agree with capture 3158
+  frame 3154: 1092/1180 replayed pixels agree with capture 3158
+  frame 3151: 1092/1180 replayed pixels agree with capture 3158
+  frame 3154: 1092/1180 replayed pixels agree with capture 3158
+bomb 3158: drawing frame 3148 (1092/1180 agree), 18 polygons, render tick 3158
+  corner exact: 53
+  corners: 63
+  crease corners explain: 2
+  crease n: 17
+  crease on face with corner off: 5
+  crease on matched: 17
+  crease our corners: 8
+  crease traced: 10
+  dx +0: 56
+  dx +1: 1
+  dx -1: 6
+  dy +0: 60
+  dy +1: 3
+  faces: 17
+  faces with a corner off: 8
+  faces with a row off: 3
+  matched: 17
+  over corners explain: 3
+  over n: 31
+  over on face with corner off: 2
+  over on matched: 23
+  over our corners: 28
+  over traced: 31
+  ramp phase corners explain: 176
+  ramp phase n: 202
+  ramp phase on face with corner off: 186
+  ramp phase on matched: 200
+  ramp phase our corners: 24
+  ramp phase traced: 200
+  shade choice corners explain: 0
+  shade choice n: 7
+  shade choice on face with corner off: 0
+  shade choice on matched: 2
+  shade choice our corners: 2
+  shade choice traced: 2
+  under corners explain: 13
+  under n: 26
+  under on matched: 18
+  under our corners: 4
+  under traced: 17
+{"film": "bomb", "tick": 3158, "frame": 3148, "agree": 1092, "drawn": 1180, "faces": 17, "matched": 17, "corners": 63, "dy +0": 60, "dx +0": 56, "corner exact": 53, "faces with a corner off": 8, "faces with a row off": 3, "dx +1": 1, "dx -1": 6, "dy +1": 3, "ramp phase n": 202, "ramp phase on matched": 200, "ramp phase traced": 200, "ramp phase our corners": 24, "ramp phase corners explain": 176, "ramp phase on face with corner off": 186, "shade choice n": 7, "shade choice on matched": 2, "shade choice traced": 2, "shade choice our corners": 2, "shade choice corners explain": 0, "shade choice on face with corner off": 0, "over n": 31, "over on matched": 23, "over traced": 31, "over our corners": 28, "over corners explain": 3, "over on face with corner off": 2, "under n": 26, "under on matched": 18, "under traced": 17, "under our corners": 4, "under corners explain": 13, "crease n": 17, "crease on matched": 17, "crease traced": 10, "crease our corners": 8, "crease corners explain": 2, "crease on face with corner off": 5}
+== location 134 plan-location-134-patch3-20261202T054513Z.jsonl
+  frame 123: 0/0 replayed pixels agree with capture 134
+  frame 127: 1784/1866 replayed pixels agree with capture 134
+  frame 131: 0/0 replayed pixels agree with capture 134
+  frame 131: 1784/1866 replayed pixels agree with capture 134
+  frame 135: 0/0 replayed pixels agree with capture 134
+  frame 135: 1784/1866 replayed pixels agree with capture 134
+location 134: drawing frame 127 (1784/1866 agree), 28 polygons, render tick 134
+  corner exact: 81
+  corners: 93
+  crease corners explain: 9
+  crease n: 25
+  crease on face with corner off: 18
+  crease on matched: 20
+  crease our corners: 14
+  crease traced: 23
+  dx +0: 89
+  dx +1: 4
+  dy +0: 85
+  dy +1: 4
+  dy -1: 4
+  faces: 28
+  faces with a corner off: 11
+  faces with a row off: 8
+  matched: 27
+  over corners explain: 0
+  over n: 195
+  over on face with corner off: 0
+  over on matched: 33
+  over our corners: 195
+  over traced: 195
+  ramp phase corners explain: 74
+  ramp phase n: 191
+  ramp phase on face with corner off: 77
+  ramp phase on matched: 185
+  ramp phase our corners: 97
+  ramp phase traced: 171
+  shade choice corners explain: 16
+  shade choice n: 59
+  shade choice on face with corner off: 49
+  shade choice on matched: 49
+  shade choice our corners: 16
+  shade choice traced: 32
+  under corners explain: 0
+  under n: 185
+  under on matched: 3
+  under our corners: 3
+  under traced: 3
+{"film": "location", "tick": 134, "frame": 127, "agree": 1784, "drawn": 1866, "faces": 28, "matched": 27, "corners": 93, "dy +0": 85, "dx +0": 89, "corner exact": 81, "faces with a corner off": 11, "faces with a row off": 8, "dy +1": 4, "dx +1": 4, "dy -1": 4, "ramp phase n": 191, "ramp phase on matched": 185, "ramp phase traced": 171, "ramp phase our corners": 97, "ramp phase corners explain": 74, "ramp phase on face with corner off": 77, "shade choice n": 59, "shade choice on matched": 49, "shade choice traced": 32, "shade choice our corners": 16, "shade choice corners explain": 16, "shade choice on face with corner off": 49, "over n": 195, "over on matched": 33, "over traced": 195, "over our corners": 195, "over corners explain": 0, "over on face with corner off": 0, "under n": 185, "under on matched": 3, "under traced": 3, "under our corners": 3, "under corners explain": 0, "crease n": 25, "crease on matched": 20, "crease traced": 23, "crease our corners": 14, "crease corners explain": 9, "crease on face with corner off": 18}
+== location 1233 plan-location-1233-patch3-20261202T055527Z.jsonl plan-location-1233-patch3-20261202T060940Z.jsonl plan-location-1233-patch3-20261202T062314Z.jsonl
+  frame 1225: 2479/3848 replayed pixels agree with capture 1233
+  frame 1230: 2908/3746 replayed pixels agree with capture 1233
+  frame 1225: 2479/3848 replayed pixels agree with capture 1233
+  frame 1230: 2908/3746 replayed pixels agree with capture 1233
+  frame 1225: 2479/3848 replayed pixels agree with capture 1233
+  frame 1230: 2908/3746 replayed pixels agree with capture 1233
+location 1233: drawing frame 1230 (2908/3746 agree), 22 polygons, render tick 1233
+  corner exact: 10
+  corners: 67
+  crease corners explain: 15
+  crease n: 39
+  crease on face with corner off: 33
+  crease on matched: 33
+  crease our corners: 13
+  crease traced: 27
+  dx +0: 10
+  dx +1: 13
+  dx +2: 17
+  dx +3: 3
+  dx +4: 11
+  dx -1: 5
+  dx -2: 1
+  dx -3: 6
+  dx -4: 1
+  dy +0: 40
+  dy +1: 7
+  dy -1: 20
+  faces: 21
+  faces with a corner off: 20
+  faces with a row off: 14
+  matched: 20
+  over corners explain: 0
+  over n: 82
+  over on face with corner off: 10
+  over on matched: 10
+  over our corners: 79
+  over traced: 70
+  ramp phase corners explain: 35
+  ramp phase n: 211
+  ramp phase on face with corner off: 151
+  ramp phase on matched: 151
+  ramp phase our corners: 72
+  ramp phase traced: 91
+  shade choice corners explain: 0
+  shade choice n: 75
+  shade choice on face with corner off: 69
+  shade choice on matched: 69
+  shade choice our corners: 66
+  shade choice traced: 48
+  under corners explain: 5
+  under n: 178
+  under on matched: 14
+  under our corners: 7
+  under traced: 9
+{"film": "location", "tick": 1233, "frame": 1230, "agree": 2908, "drawn": 3746, "faces": 21, "matched": 20, "corners": 67, "dy +0": 40, "dx -1": 5, "corner exact": 10, "dx +1": 13, "dx +0": 10, "faces with a corner off": 20, "faces with a row off": 14, "dx +2": 17, "dy +1": 7, "dx -3": 6, "dx -2": 1, "dy -1": 20, "dx +3": 3, "dx +4": 11, "dx -4": 1, "ramp phase n": 211, "ramp phase on matched": 151, "ramp phase traced": 91, "ramp phase our corners": 72, "ramp phase corners explain": 35, "ramp phase on face with corner off": 151, "shade choice n": 75, "shade choice on matched": 69, "shade choice traced": 48, "shade choice our corners": 66, "shade choice corners explain": 0, "shade choice on face with corner off": 69, "over n": 82, "over on matched": 10, "over traced": 70, "over our corners": 79, "over corners explain": 0, "over on face with corner off": 10, "under n": 178, "under on matched": 14, "under traced": 9, "under our corners": 7, "under corners explain": 5, "crease n": 39, "crease on matched": 33, "crease traced": 27, "crease our corners": 13, "crease corners explain": 15, "crease on face with corner off": 33}
+== land 12 plan-land-12-patch3-20261202T055447Z.jsonl plan-land-12-patch3-20261202T055531Z.jsonl plan-land-12-patch3-20261202T055548Z.jsonl plan-land-12-patch3-20261202T055600Z.jsonl
+  frame 52: 0/0 replayed pixels agree with capture 12
+  frame 52: 2770/2797 replayed pixels agree with capture 12
+  frame 54: 0/0 replayed pixels agree with capture 12
+  frame 55: 2770/2797 replayed pixels agree with capture 12
+  frame 58: 0/0 replayed pixels agree with capture 12
+  frame 58: 2770/2797 replayed pixels agree with capture 12
+  frame 60: 0/0 replayed pixels agree with capture 12
+  frame 61: 2770/2797 replayed pixels agree with capture 12
+land 12: drawing frame 52 (2770/2797 agree), 36 polygons, render tick 12
+  corner exact: 112
+  corners: 134
+  crease corners explain: 7
+  crease n: 72
+  crease on face with corner off: 20
+  crease on matched: 51
+  crease our corners: 45
+  crease traced: 52
+  dx +0: 115
+  dx +1: 19
+  dy +0: 131
+  dy +1: 3
+  faces: 32
+  faces with a corner off: 14
+  faces with a row off: 3
+  matched: 32
+  over corners explain: 6
+  over n: 49
+  over on face with corner off: 16
+  over on matched: 47
+  over our corners: 41
+  over traced: 47
+  ramp phase corners explain: 17
+  ramp phase n: 72
+  ramp phase on face with corner off: 15
+  ramp phase on matched: 72
+  ramp phase our corners: 55
+  ramp phase traced: 72
+  shade choice corners explain: 41
+  shade choice n: 147
+  shade choice on face with corner off: 135
+  shade choice on matched: 144
+  shade choice our corners: 103
+  shade choice traced: 144
+  under corners explain: 5
+  under n: 15
+  under on matched: 14
+  under our corners: 9
+  under traced: 14
+{"film": "land", "tick": 12, "frame": 52, "agree": 2770, "drawn": 2797, "faces": 32, "matched": 32, "corners": 134, "dy +0": 131, "dx +0": 115, "corner exact": 112, "faces with a corner off": 14, "faces with a row off": 3, "dx +1": 19, "dy +1": 3, "ramp phase n": 72, "ramp phase on matched": 72, "ramp phase traced": 72, "ramp phase our corners": 55, "ramp phase corners explain": 17, "ramp phase on face with corner off": 15, "shade choice n": 147, "shade choice on matched": 144, "shade choice traced": 144, "shade choice our corners": 103, "shade choice corners explain": 41, "shade choice on face with corner off": 135, "over n": 49, "over on matched": 47, "over traced": 47, "over our corners": 41, "over corners explain": 6, "over on face with corner off": 16, "under n": 15, "under on matched": 14, "under traced": 14, "under our corners": 9, "under corners explain": 5, "crease n": 72, "crease on matched": 51, "crease traced": 52, "crease our corners": 45, "crease corners explain": 7, "crease on face with corner off": 20}
+== intro 1002 plan-intro-1002-patch3-20261202T055654Z.jsonl plan-intro-1002-patch3-20261202T061107Z.jsonl plan-intro-1002-patch3-20261202T062442Z.jsonl
+  frame 988: 601/1318 replayed pixels agree with capture 1002
+  frame 991: 0/0 replayed pixels agree with capture 1002
+  frame 992: 682/1327 replayed pixels agree with capture 1002
+  frame 995: 0/0 replayed pixels agree with capture 1002
+  frame 996: 707/1340 replayed pixels agree with capture 1002
+  frame 999: 0/0 replayed pixels agree with capture 1002
+  frame 1000: 811/1373 replayed pixels agree with capture 1002
+  frame 1003: 0/0 replayed pixels agree with capture 1002
+  frame 991: 0/0 replayed pixels agree with capture 1002
+  frame 992: 646/1324 replayed pixels agree with capture 1002
+  frame 995: 0/0 replayed pixels agree with capture 1002
+  frame 996: 695/1353 replayed pixels agree with capture 1002
+  frame 999: 0/0 replayed pixels agree with capture 1002
+  frame 1000: 813/1373 replayed pixels agree with capture 1002
+  frame 1003: 0/0 replayed pixels agree with capture 1002
+  frame 991: 0/0 replayed pixels agree with capture 1002
+  frame 992: 682/1327 replayed pixels agree with capture 1002
+  frame 995: 0/0 replayed pixels agree with capture 1002
+  frame 996: 707/1340 replayed pixels agree with capture 1002
+  frame 999: 0/0 replayed pixels agree with capture 1002
+  frame 1000: 811/1373 replayed pixels agree with capture 1002
+  frame 1003: 0/0 replayed pixels agree with capture 1002
+intro 1002: drawing frame 1000 (813/1373 agree), 59 polygons, render tick 1002
+  corner exact: 84
+  corners: 130
+  crease corners explain: 6
+  crease n: 197
+  crease on face with corner off: 61
+  crease on matched: 86
+  crease our corners: 36
+  crease traced: 36
+  dx +0: 96
+  dx +1: 12
+  dx -1: 22
+  dy +0: 108
+  dy +1: 7
+  dy +2: 1
+  dy -1: 14
+  faces: 39
+  faces with a corner off: 27
+  faces with a row off: 18
+  matched: 33
+  over corners explain: 6
+  over n: 80
+  over on face with corner off: 12
+  over on matched: 14
+  over our corners: 74
+  over traced: 80
+  ramp phase corners explain: 8
+  ramp phase n: 233
+  ramp phase on face with corner off: 69
+  ramp phase on matched: 135
+  ramp phase our corners: 10
+  ramp phase traced: 14
+  shade choice corners explain: 5
+  shade choice n: 171
+  shade choice on face with corner off: 20
+  shade choice on matched: 20
+  shade choice our corners: 15
+  shade choice traced: 20
+  under corners explain: 0
+  under n: 167
+  under on matched: 2
+  under our corners: 7
+  under traced: 3
+{"film": "intro", "tick": 1002, "frame": 1000, "agree": 813, "drawn": 1373, "faces": 39, "matched": 33, "corners": 130, "dy +0": 108, "dx +0": 96, "corner exact": 84, "faces with a corner off": 27, "faces with a row off": 18, "dx +1": 12, "dy +1": 7, "dx -1": 22, "dy -1": 14, "dy +2": 1, "ramp phase n": 233, "ramp phase on matched": 135, "ramp phase traced": 14, "ramp phase our corners": 10, "ramp phase corners explain": 8, "ramp phase on face with corner off": 69, "shade choice n": 171, "shade choice on matched": 20, "shade choice traced": 20, "shade choice our corners": 15, "shade choice corners explain": 5, "shade choice on face with corner off": 20, "over n": 80, "over on matched": 14, "over traced": 80, "over our corners": 74, "over corners explain": 6, "over on face with corner off": 12, "under n": 167, "under on matched": 2, "under traced": 3, "under our corners": 7, "under corners explain": 0, "crease n": 197, "crease on matched": 86, "crease traced": 36, "crease our corners": 36, "crease corners explain": 6, "crease on face with corner off": 61}
