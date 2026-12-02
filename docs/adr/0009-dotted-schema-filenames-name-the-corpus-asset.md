@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted 2026-12-01.
+accepted 2026-10-24.
 
 The Kaitai style guide requires `meta/id` to match the `.ksy` file name, and KSC
 enforces the id half of that rule: an id must match `/^[a-z][a-z0-9_]*$/`. Some
