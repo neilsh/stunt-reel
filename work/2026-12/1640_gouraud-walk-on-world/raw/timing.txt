@@ -1,0 +1,8 @@
+# #1640 cost, LOCATION whole render on lavapipe (llvmpipe, 4 CPUs, cloud container), prototype switches/DBG_WORLD_WALK.diff on fc49d38, by timing.py
+location mode 0 rep 0: 46.1 s
+location mode 1 rep 0: 47.8 s
+location mode 0 rep 1: 45.9 s
+location mode 1 rep 1: 46.3 s
+# world sizes (DBG_WORLD_WALK_LOG summary), at 0 then 1:
+# world polygons 0 shared 0 walked 0 welded 0 shape-polys 52 shapes-with 3 world-vertices 318835 shared-vertices 89506
+# world polygons 0 shared 3 walked 3 welded 0 shape-polys 52 shapes-with 3 world-vertices 318835 shared-vertices 89506
