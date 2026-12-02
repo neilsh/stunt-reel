@@ -68,6 +68,13 @@ The multi-frame tables use `0x16` (shapes `0x0105`–`0x010C` and `EXP1.BIN`–`
 The single-frame ones (`MINE`, `DAVEFIRE`, the Death Star, the `MAC` logos, the `0x7Cxx` and `0x7E22`/`0x7E26` shapes) use `0x10` or `0`; with one frame the word does not matter.
 `CTRY.FLM` keys its explosion slot (11, shape `0x0107`) at 0, 24576, 47104 and 4096 over ticks 851–885, and `CTRY.ALL` holds only frames `0x1F02`, `0x1F06` and `0x1F07` of the twelve: values the interpolated sweep passes through, not the keys themselves (`[Supported Inference]`, one film).
 
+**Against the capture.**
+`[Bounded Observation]`, two pages of `INTRO` on lavapipe.
+At page 2740 slot 16 (shape `0x0107`, re-created with `SIF_ANIMATES` in the slice that keys 4096) falls from 51200 at tick 2736 to 4096 at 2744; at the paired state, 2738, the word is 39424 and the frame `(12 × 39424) >> 16` = 7, cel `0x1F08`, which the capture draws (97.3% of its opaque pixels on the capture's indices when stretched as `0x7DE6` does); a fall that wrapped up through 65536 would give frame 10.
+That is § 2's reading of `0x3EF8..0x3F13`: the fall does not wrap, and the re-create at the slice's end does not reset the word to 0, which would give frame 0.
+At page 1508 slot 12 (shape `0x0106`) rises from 43008 to 63488 and the capture draws cel `0x1F09`, frame 8, as our render does at the paired tick.
+_Source: [the paired render draws the capture's cel](../../work/2026-12/1548_intro-2740-explosion-cel/journal.md#2026-12-02-the-paired-render-draws-the-captures-cel-the-square-is-about-a-tick-later)._
+
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
 
 ---
@@ -140,6 +147,8 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 * **A sprite masked by stencil against the world, drawn last over the actors that sort no nearer than its own** (heuristic): over world pixels it keeps the depth test, so it changed nothing at `CTRY` tick 871, where the tower and the foreground hill are both props (plane layer 3), not actors; marking every world prop as farthest put the explosion over the hill too (`CTRY` 0.9186 to 0.9174, worst target frame −0.0644); ranking each LOD group (`WORLD_LOD`, one per gate) by the distance from the eye to its box centre changed nothing there, because the two groups beside the explosion (20.3 m and 21.8 m, their meshes 19.3 to 21.9 m) rank nearer than its actor (22.3 m); how ungated base-batch props were ranked was not recorded.
   No variant adopts; lavapipe, one run ([the stencil mask](../../work/2026-11/407_sprite-stencil-mask/journal.md#2026-11-17-sprite-masked-by-stencil-against-the-world-over-farther-actors)).
 
+* **A wrong cel at `INTRO` 2740** (#1548): at the paired render tick our render draws the capture's cel, `0x1F08`; the worst-frame sheet that showed `0x1F07` drew our render at the page's tag, a tick after the paired one ([the paired render draws the capture's cel](../../work/2026-12/1548_intro-2740-explosion-cel/journal.md#2026-12-02-the-paired-render-draws-the-captures-cel-the-square-is-about-a-tick-later)).
+
 * **Ordering two placed sprites with as many props after them by their slot's view depth**, which ties two sprites of one slot and keeps them in the shape's stream order, instead of farther centre first: it lowered `intro:2718` by 0.0143 and moved no other scored frame (lavapipe, one run, measured as the unplanned difference between two sweeps' baselines; [the first actors sweep](../../work/2026-11/737_sprite-partition-order/journal.md#2026-11-20-actors-nearer-than-a-placed-sprite-drawn-after-it)).
 
 ## Open questions
@@ -148,6 +157,9 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
   On `intro` 1508, at the page two ticks past the paired one where its props match the capture's (36 mismatched pixels), the explosion's mismatched pixels lie a column left in the capture on both sides of the projection centre (1,257 four-neighbours against 206 left of it, 1,421 against 47 right; 5,481 actor pixels mismatched), `[Bounded Observation]`, one frame on lavapipe.
   How `0x8073` rounds the top-left corner (the projected point less half the size) and how `0x7DE6` steps the image against our square at its centre was not compared.
   _Source: [the worst frames lose to the page they are paired with](../../work/2026-11/1168_edge-offsets/journal.md#2026-11-28-the-worst-frames-lose-to-the-page-they-are-paired-with-not-to-edge-placement)._
+  At the paired render tick of `intro` pages 2740 and 1508, where our cel is the capture's, the capture's square is 1 to 2 px larger and its centre 1.5 to 2 px left and 0.5 to 1 px up of ours; ours a tick later puts its corner and size within a pixel of the capture's (its centre 1.5 px right at 1508), and at 2740 the rest of the page also agrees better with that later tick (0.9362 against 0.9187 index agreement outside the square), `[Bounded Observation]`, two pages on lavapipe.
+  Either the cel's word lags the slot's position by a tick in `PLAYONE`, or `0x8073`'s rounding and the fixed-point size draw the square larger and further left than our quad; a trace at the blit settles which ([#1566](https://github.com/neilsh/stunt-reel/issues/1566)).
+  _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_intro-2740-explosion-cel/journal.md#2026-12-02-the-paired-render-draws-the-captures-cel-the-square-is-about-a-tick-later)._
 
 * **Draw order.**
   `PLAYONE` blits the sprite with no depth test, in the painter's order (§ 3); that this is its actor's place in the entry sort of [`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow) is `[Supported Inference]`, not traced through `0x1C00`.
