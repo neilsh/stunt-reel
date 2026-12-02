@@ -515,6 +515,18 @@ def test_bank_words_write_a_table_only_when_every_page_is_derived(
     assert written["pages"] == [{"ordinal": 1, "bank_word_12": 256, "prev_bank_word_12": 0}]
     assert "1 of 1 pages derived" in capsys.readouterr().out
     assert script.run_bank_words(video_dir, reference, table) == 2
+    assert script.run_bank_words(video_dir, reference, table, tmp_path / "unwritten") == 2
+    assert not (tmp_path / "unwritten").exists()
+
+    out = tmp_path / "out"
+    assert script.run_bank_words(video_dir, reference, None, out) == 0
+    (written,) = read_capture(out).frames
+    assert (written.bank_word_12, written.prev_bank_word_12) == (256, 0)
+    assert (written.prev_slot_clock, written.prev_slot_ticks) == (5, 1)
+    store = tmp_path / "store" / "frames"
+    shutil.copytree(reference, store)
+    assert script.run_bank_words(video_dir, reference, None, store=store) == 0
+    assert read_capture(store).frames[0].bank_word_12 == 256
 
     unlogged = tmp_path / "unlogged"
     shutil.copytree(reference, unlogged)
@@ -526,3 +538,5 @@ def test_bank_words_write_a_table_only_when_every_page_is_derived(
     refused = tmp_path / "refused.json"
     assert script.run_bank_words(video_dir, unlogged, refused) == 2
     assert not refused.exists()
+    assert script.run_bank_words(video_dir, unlogged, None, tmp_path / "refused") == 2
+    assert not (tmp_path / "refused").exists()

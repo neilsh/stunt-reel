@@ -65,6 +65,15 @@
       "description": "One frame entry of the flat `meta.json`; the ordinal and names may be absent.",
       "type": "object",
       "properties": {
+        "bank_word_12": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
         "film_tick": {
           "type": [
             "integer",
@@ -92,6 +101,15 @@
             "string",
             "null"
           ]
+        },
+        "prev_bank_word_12": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
         },
         "prev_slot_clock": {
           "type": [

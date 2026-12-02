@@ -16,6 +16,8 @@ fn capture() -> CaptureSet {
             slot_ticks: Some(1),
             prev_slot_clock: Some(8),
             prev_slot_ticks: Some(1),
+            bank_word_12: Some(0x0100),
+            prev_bank_word_12: Some(0),
             frame_file: "tick_0001.idx".to_string(),
             palette_file: "palettes_0001.json".to_string(),
         }],
@@ -30,6 +32,8 @@ fn a_current_capture_round_trips_through_the_flat_document() {
     assert_eq!(value["width"], 320);
     assert_eq!(value["frames"][0]["ordinal"], 1);
     assert_eq!(value["frames"][0]["prev_slot_clock"], 8);
+    assert_eq!(value["frames"][0]["bank_word_12"], 256);
+    assert_eq!(value["frames"][0]["prev_bank_word_12"], 0);
     let back: CaptureSet = serde_json::from_str(&text).expect("deserialize");
     assert_eq!(back, capture());
 }
@@ -173,6 +177,8 @@ fn a_stale_page_is_scored_at_the_state_its_words_name() {
         slot_ticks: Some(1),
         prev_slot_clock,
         prev_slot_ticks,
+        bank_word_12: None,
+        prev_bank_word_12: None,
         ..capture().frames[0].clone()
     };
     // The previous frame's words: a read after its own pass's copy shows the state at 9.
@@ -190,6 +196,8 @@ fn a_stale_page_at_the_largest_clock_keeps_its_tag() {
         slot_ticks: Some(1),
         prev_slot_clock: Some(u32::MAX),
         prev_slot_ticks: Some(1),
+        bank_word_12: None,
+        prev_bank_word_12: None,
         ..capture().frames[0].clone()
     };
     assert_eq!(frame.render_tick(), 9);
@@ -223,6 +231,8 @@ fn every_shared_slot_word_case_has_its_render_tick_and_span() {
             slot_ticks: case.slot_ticks,
             prev_slot_clock: case.prev_slot_clock,
             prev_slot_ticks: case.prev_slot_ticks,
+            bank_word_12: None,
+            prev_bank_word_12: None,
             ..capture().frames[0].clone()
         };
         assert_eq!(frame.render_tick(), case.render_tick, "{}", case.why);

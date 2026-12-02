@@ -23,6 +23,7 @@ from stunt_reel.parity_artifacts import (
     Geometry,
     read_capture,
     read_capture_palette,
+    set_bank_words,
     set_previous_slot_words,
     write_capture,
 )
@@ -239,6 +240,24 @@ def test_set_previous_slot_words_keeps_the_diagnostics(tmp_path: Path) -> None:
     with pytest.raises(ArtifactError, match="frame 3"):
         set_previous_slot_words(tmp_path, {3: (1, 1)})
     assert (tmp_path / "meta.json").read_text(encoding="utf-8") == text
+
+
+def test_set_bank_words_round_trips_and_refuses_an_unknown_frame(tmp_path: Path) -> None:
+    write_capture(tmp_path, sample_capture(), frame_diagnostics=[{"emu_frame": 120}, {}])
+
+    set_bank_words(tmp_path, {1: (0x100, 0), 2: (0, 0xFF00)})
+
+    after = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+    assert after["frames"][0]["emu_frame"] == 120
+    back = read_capture(tmp_path)
+    assert (back.frames[0].bank_word_12, back.frames[0].prev_bank_word_12) == (0x100, 0)
+    assert (back.frames[1].bank_word_12, back.frames[1].prev_bank_word_12) == (0, 0xFF00)
+    rewritten = tmp_path / "rewritten"
+    rewritten.mkdir()
+    write_capture(rewritten, back)
+    assert read_capture(rewritten) == back
+    with pytest.raises(ArtifactError, match="frame 3"):
+        set_bank_words(tmp_path, {3: (0, 0)})
 
 
 def test_every_shared_slot_word_case_has_its_render_tick_and_span() -> None:

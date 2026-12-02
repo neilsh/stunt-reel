@@ -98,6 +98,10 @@ class CapturedFrame:
     #: made before the harness logged them.
     prev_slot_clock: int | None = None
     prev_slot_ticks: int | None = None
+    #: Angle-bank word 0x12 at the kept page's emulated frame and the one before, from the film's
+    #: video log; ``None`` for a capture made before it was logged.
+    bank_word_12: int | None = None
+    prev_bank_word_12: int | None = None
 
     @property
     def render_tick(self) -> int:
@@ -212,6 +216,8 @@ _CAPTURE_FRAME_FIELDS = frozenset(
         "slot_ticks",
         "prev_slot_clock",
         "prev_slot_ticks",
+        "bank_word_12",
+        "prev_bank_word_12",
     }
 )
 
@@ -238,6 +244,12 @@ def _captured_frame_object(
         ),
         prev_slot_ticks=_optional_unsigned(
             frame.get("prev_slot_ticks"), path, f"{field_name}.prev_slot_ticks"
+        ),
+        bank_word_12=_optional_unsigned(
+            frame.get("bank_word_12"), path, f"{field_name}.bank_word_12", 0xFFFF
+        ),
+        prev_bank_word_12=_optional_unsigned(
+            frame.get("prev_bank_word_12"), path, f"{field_name}.prev_bank_word_12", 0xFFFF
         ),
     )
 
@@ -281,6 +293,10 @@ def _frame_document(frame: CapturedFrame) -> dict[str, Any]:
         entry["prev_slot_clock"] = frame.prev_slot_clock
     if frame.prev_slot_ticks is not None:
         entry["prev_slot_ticks"] = frame.prev_slot_ticks
+    if frame.bank_word_12 is not None:
+        entry["bank_word_12"] = frame.bank_word_12
+    if frame.prev_bank_word_12 is not None:
+        entry["prev_bank_word_12"] = frame.prev_bank_word_12
     return entry
 
 
@@ -376,6 +392,18 @@ def write_capture(
 def set_previous_slot_words(directory: Path, words: Mapping[int, tuple[int, int]]) -> None:
     """Set ``prev_slot_clock`` and ``prev_slot_ticks`` on each frame of *directory*'s ``meta.json``
     whose ordinal *words* names, keeping every other key, and write it back."""
+    _set_frame_words(directory, words, ("prev_slot_clock", "prev_slot_ticks"))
+
+
+def set_bank_words(directory: Path, words: Mapping[int, tuple[int, int]]) -> None:
+    """Set ``bank_word_12`` and ``prev_bank_word_12`` on each frame of *directory*'s ``meta.json``
+    whose ordinal *words* names, keeping every other key, and write it back."""
+    _set_frame_words(directory, words, ("bank_word_12", "prev_bank_word_12"))
+
+
+def _set_frame_words(
+    directory: Path, words: Mapping[int, tuple[int, int]], names: tuple[str, str]
+) -> None:
     path = directory / CAPTURE_META
     document = _as_object(_read_json(path), path, "the capture metadata")
     frames = _as_array(document.get("frames"), path, "frames")
@@ -383,10 +411,9 @@ def set_previous_slot_words(directory: Path, words: Mapping[int, tuple[int, int]
     absent = sorted(ordinal for ordinal in words if ordinal not in known)
     if absent:
         raise _error("frame", f"frame {absent[0]}: the capture has no such frame", path)
-    for ordinal, (clock, ticks) in words.items():
+    for ordinal, (first, second) in words.items():
         frame = _as_object(frames[ordinal - 1], path, f"frames[{ordinal - 1}]")
-        frame["prev_slot_clock"] = clock
-        frame["prev_slot_ticks"] = ticks
+        frame[names[0]], frame[names[1]] = first, second
     _capture_object(document, path).validate(path)
     _write_json(path, document)
 

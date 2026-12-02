@@ -18,7 +18,7 @@ Subcommands, each on one video capture directory (``<data root>/captures-video/<
 * ``whole [film]``: test whether the stream's per-frame ``A000`` flag predicts that an AVI frame is a
   whole picture, over a row range. Reads ``stream.mkv`` and the AVI; writes nothing.
 * ``prev-words <film>``: derive each pinned page's previous-frame slot words (``prev_slot_clock``, ``prev_slot_ticks``) from the video log, checking each page's own words against the log's row at its ``emu_frame``. Prints the counts; with ``--out DIR``, writes a copy of the pinned capture with the words set, and with ``--replace`` swaps that copy into the capture store in its place (ADR 0028), as ``capture-ref --replace`` does; either is refused unless every page got them.
-* ``bank-words <film>``: read angle-bank word 0x12 at each pinned page's ``emu_frame`` and the frame before from a log that carries it (#1657), matching pages as ``prev-words`` does, and count the log rows where ``p10`` moved but the word is not its change since the row before. Prints the counts and how many pages have each word zero; with ``--table FILE``, writes the words per page as JSON, refused unless every page got them.
+* ``bank-words <film>``: read angle-bank word 0x12 at each pinned page's ``emu_frame`` and the frame before from a log that carries it (#1657), matching pages as ``prev-words`` does, and count the log rows where ``p10`` moved but the word is not its change since the row before. Prints the counts and how many pages have each word zero; with ``--table FILE``, writes the words per page as JSON, and with ``--out DIR`` or ``--replace``, writes the pinned capture with ``bank_word_12``, ``prev_bank_word_12`` and the previous-frame slot words set, as ``prev-words`` does; each is refused unless every page got them.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import shutil
 import sys
 from dataclasses import replace
 from pathlib import Path
-lazy from collections.abc import Sequence
+lazy from collections.abc import Callable, Sequence
 
 from stunt_reel import capture_store, dataroot, parity_layout, references, video_check
 from stunt_reel.parity_artifacts import (
@@ -38,6 +38,7 @@ from stunt_reel.parity_artifacts import (
     derive_video,
     load_video_capture,
     read_video_derived,
+    set_bank_words,
     set_previous_slot_words,
     write_video_derived,
 )
@@ -121,6 +122,19 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         type=Path,
         default=None,
         help="write the words per page as JSON; FILE must not exist",
+    )
+    bank_written = bank.add_mutually_exclusive_group()
+    bank_written.add_argument(
+        "--out",
+        type=dataroot.data_path_arg,
+        default=None,
+        help="write a copy of the pinned capture with the bank and previous slot words set; "
+        "DIR must not exist",
+    )
+    bank_written.add_argument(
+        "--replace",
+        action="store_true",
+        help="swap the copy into the capture store in place of the pinned capture",
     )
     prev = commands.add_parser(
         "prev-words", help="derive the pinned pages' previous-frame slot words"
@@ -246,28 +260,50 @@ def run_prev_words(
     ):
         if ordinals:
             report(f"{label}: {', '.join(str(ordinal) for ordinal in ordinals[:10])}")
+    return _write_copy(
+        reference,
+        out,
+        store,
+        refused=(len(previous.missing), len(previous.mismatched)),
+        apply=lambda directory: set_previous_slot_words(directory, previous.words),
+    )
+
+
+def _write_copy(
+    reference: Path,
+    out: Path | None,
+    store: Path | None,
+    *,
+    refused: tuple[int, int],
+    apply: Callable[[Path], None],
+) -> int:
+    """Copy *reference* to *out*, or swap a copy into *store*, with *apply* run on the copy.
+
+    Refused (2) when *out* exists or *refused* (pages without a log row, pages that differ) is
+    not ``(0, 0)``; 0 when written or when neither target is given.
+    """
     target = out or store
     if target is None:
         return 0
     if out is not None and out.exists():
         print(f"video-derive: {out} already exists", file=sys.stderr)
         return 2
-    if previous.missing or previous.mismatched:
+    if refused != (0, 0):
         print(
-            f"video-derive: {len(previous.missing)} pages have no log row and "
-            f"{len(previous.mismatched)} differ; refusing to write {target}",
+            f"video-derive: {refused[0]} pages have no log row and "
+            f"{refused[1]} differ; refusing to write {target}",
             file=sys.stderr,
         )
         return 2
     if out is not None:
         shutil.copytree(reference, out)
-        set_previous_slot_words(out, previous.words)
+        apply(out)
         report(f"wrote {out}: capture digest {references.capture_digest(out)}")
         return 0
     staged = capture_store.stage(target)
     try:
         shutil.copytree(reference, staged, dirs_exist_ok=True)
-        set_previous_slot_words(staged, previous.words)
+        apply(staged)
         capture_store.publish(staged, target)
     except BaseException:
         capture_store.discard(staged)
@@ -276,12 +312,22 @@ def run_prev_words(
     return 0
 
 
-def run_bank_words(directory: Path, reference: Path, table: Path | None) -> int:
+def run_bank_words(
+    directory: Path,
+    reference: Path,
+    table: Path | None,
+    out: Path | None = None,
+    *,
+    store: Path | None = None,
+) -> int:
     """Report word 0x12 at *reference*'s pages from *directory*'s log; with *table*, write them.
 
+    With *out*, write a copy of *reference* holding the bank words and the previous-frame slot
+    words, and with *store* swap that copy into *store*, as :func:`run_prev_words` does.
     0 done, 2 refused.
     """
-    bank = video_check.bank_words(load_video_capture(directory), reference)
+    capture = load_video_capture(directory)
+    bank = video_check.bank_words(capture, reference)
     report(
         f"{len(bank.words)} of {bank.pages} pages derived, "
         f"{len(bank.missing)} without a log row, "
@@ -297,11 +343,29 @@ def run_bank_words(directory: Path, reference: Path, table: Path | None) -> int:
     zero = sum(word == 0 for word, _ in bank.words.values())
     prev_zero = sum(prev == 0 for _, prev in bank.words.values())
     report(f"word 0x12 zero on {zero} pages, and one frame before on {prev_zero}")
-    if table is None:
-        return 0
-    if table.exists():
+    if table is not None and table.exists():
         print(f"video-derive: {table} already exists", file=sys.stderr)
         return 2
+    if out is not None or store is not None:
+        previous = video_check.previous_slot_words(capture, reference)
+        if (previous.missing, previous.mismatched) != (bank.missing, bank.mismatched):
+            raise video_check.VideoCheckError("the slot and bank words matched different pages")
+
+        def apply(copy: Path) -> None:
+            set_previous_slot_words(copy, previous.words)
+            set_bank_words(copy, bank.words)
+
+        written = _write_copy(
+            reference,
+            out,
+            store,
+            refused=(len(bank.missing), len(bank.mismatched)),
+            apply=apply,
+        )
+        if written != 0 or table is None:
+            return written
+    if table is None:
+        return 0
     if bank.missing or bank.mismatched:
         print(
             f"video-derive: {len(bank.missing)} pages have no log row and "
@@ -428,8 +492,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             with references.open_reference(root, args.film) as pinned:
                 return run_prev_words(directory, pinned, args.out, store=store)
         if args.command == "bank-words":
+            bank_store = None
+            if args.replace:
+                slug = references.read_reference(root, args.film).slug
+                bank_store = root / parity_layout.frames_path(slug)
             with references.open_reference(root, args.film) as pinned:
-                return run_bank_words(directory, pinned, args.table)
+                return run_bank_words(directory, pinned, args.table, args.out, store=bank_store)
         if args.command == "derive":
             return run_derive(directory)
         if args.command == "reference-check":
