@@ -106,6 +106,7 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
 - **Which string names which region:** string $N$ names region $N$, where the regions are the slices between consecutive offsets and the name table is region 0, so shape id `(res_index << 8) | item` is region `item - 1` and is named by string `item - 1`.
   On the unpatched retail `RES` files each named prop archive has one more string than payloads (the regions after the table), which is what string $N$ naming region $N$ predicts: `ACTORS.RES` has 68 regions, 67 payloads and 68 strings, `STRUCTUR.RES` 153, 152 and 153, `LETTERS.RES` 180, 179 and 180, `MARKERS.RES` 98, 97 and 98, `MILITARY.RES` 87, 86 and 87, `MISCELLA.RES` 83, 82 and 83, `PRODTOOL.RES` 164, 163 and 164, `VEHICLES.RES` 116, 115 and 116.
   `PLANES.RES` is the exception, with 111 regions, 110 payloads and 56 strings, so regions 56 and up have no string.
+  Those 55 unnamed items, `0x7F39`..`0x7F6F`, are cockpit scripts, item `m + 0x37` for model `m` ([`cockpit-scripts.md`](../stunt-exe/cockpit-scripts.md)).
   String 3 of `PLANES.RES` is `Fokker DR.1`, and `INTRO.FLM`'s shape `0x7F04` (item 4, region 3) draws as a triplane.
   `parse_res` names payload $i$ (region $i + 1$) with string $i + 1$, skipping the category title at string 0; a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
   `[Bounded Observation]`: the counts of nine archives and one shape on one retail build.
