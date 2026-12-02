@@ -406,8 +406,7 @@ fn an_edge_on_polygon_draws_its_outline_unbroken() {
 
 /// A triangle lying on the ground 10 m below an eye 100 m along +Z, whose third corner is 50 m
 /// behind the eye, so the plane crosses the near plane. Drawn as an actor it is outlined; drawn
-/// as terrain in the world mesh it is not, so the world render is the same triangle's fill
-/// alone.
+/// as ocean in the world mesh it is not, so the world render is the same triangle's fill alone.
 const NEAR_PLANE_CORNERS: [[f32; 3]; 3] =
     [[-30.0, -10.0, 0.0], [30.0, -10.0, 0.0], [0.0, -10.0, 150.0]];
 
