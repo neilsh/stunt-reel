@@ -264,11 +264,17 @@ const PENTAGON: [([f32; 2], u16); 5] = [
 
 /// The pentagon as a shape with one Gouraud polygon, fanned from its first corner.
 fn pentagon_shape() -> stunt_core::contracts::SodModelIr {
+    pentagon_at(0.05, true)
+}
+
+/// The pentagon with each corner `nudge` metres off its whole metres, away from the centre, as
+/// one Gouraud polygon when `walked`, else as the same fan without one (drawn flat).
+fn pentagon_at(nudge: f32, walked: bool) -> stunt_core::contracts::SodModelIr {
     use stunt_core::contracts::{GouraudPolygon, NodeKind, SodModelIr, VisibilityCondition};
     let mut ir = SodModelIr::new("PENTA");
     // A twentieth of a metre off each whole metre, so each corner's truncated pixel offset
     // is ten pixels a metre exactly.
-    let off = |m: f32| m + 0.05 * m.signum();
+    let off = |m: f32| m + nudge * m.signum();
     ir.vertices = PENTAGON
         .iter()
         .map(|&([x, y], shade)| {
@@ -294,12 +300,14 @@ fn pentagon_shape() -> stunt_core::contracts::SodModelIr {
             is_decal: false,
         },
     );
-    ir.gouraud.push(GouraudPolygon {
-        corners: vec![0, 1, 2, 3, 4],
-        values: PENTAGON.iter().map(|&(_, shade)| shade).collect(),
-        normals: Vec::new(),
-        indices: 0..9,
-    });
+    if walked {
+        ir.gouraud.push(GouraudPolygon {
+            corners: vec![0, 1, 2, 3, 4],
+            values: PENTAGON.iter().map(|&(_, shade)| shade).collect(),
+            normals: Vec::new(),
+            indices: 0..9,
+        });
+    }
     ir
 }
 
@@ -372,6 +380,60 @@ fn a_pentagon_actor_is_filled_by_the_walk_at_every_pixel() {
         assert!(
             covered * 20 >= spanned * 19,
             "the pentagon covers {covered} of its {spanned} span pixels"
+        );
+    });
+}
+
+/// The actor pixels of the pentagon drawn whole through the renderer, as in
+/// [`a_pentagon_actor_is_filled_by_the_walk_at_every_pixel`]; `None` without a GPU.
+fn pentagon_pixels(walked: bool) -> Option<Vec<bool>> {
+    use std::collections::HashMap;
+    use stunt_core::contracts::ActorTransform;
+    use stunt_core::scene::FilmScene;
+    use stunt_render::{LAYER_FIRST_ACTOR, Offscreen, RenderOptions};
+    let distance = 100.0 / 22.5f32.to_radians().tan() / 10.0;
+    let actor = ActorTransform {
+        actor_id: 0,
+        model_name: "PENTA".to_string(),
+        shape_id: 1,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters: [0.0, 0.0, 0.0],
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    };
+    let film =
+        crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
+    let scene = FilmScene::new(film, HashMap::from([(1, pentagon_at(0.05, walked))]), None);
+    let target = Offscreen::new(320, 200).with_viewport_rows(185);
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
+    let page = test.draw(&scene.frame(0.0));
+    Some(
+        page.layers()
+            .iter()
+            .map(|&l| l == LAYER_FIRST_ACTOR)
+            .collect(),
+    )
+}
+
+/// The walk clips the coverage the rasteriser and outline quads give the same polygon drawn
+/// flat: the walked pentagon draws a strict subset of the flat one's pixels.
+#[test]
+fn a_walked_polygon_is_clipped_to_its_span() {
+    common::gpu_test(|| {
+        let (Some(flat), Some(walked)) = (pentagon_pixels(false), pentagon_pixels(true)) else {
+            return;
+        };
+        let only_flat = flat.iter().zip(&walked).filter(|&(&f, &w)| f && !w).count();
+        let only_walked = flat.iter().zip(&walked).filter(|&(&f, &w)| w && !f).count();
+        assert_eq!(
+            only_walked, 0,
+            "the walked pentagon draws pixels the flat one does not"
+        );
+        assert!(
+            only_flat > 0,
+            "the clip drops none of the flat pentagon's pixels"
         );
     });
 }
