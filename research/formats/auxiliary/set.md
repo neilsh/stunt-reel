@@ -1,5 +1,5 @@
 ---
-summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); printed prop fields; 129 sets close."
+summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39) and slot 1; printed prop fields; 129 sets close."
 sidebar_label: ".SET scenery & world layout"
 ---
 # Specification: .SET Scenery & World Layout Format
@@ -100,7 +100,7 @@ The viewpoint mode selects the initial camera tracking perspective:
 Prop records begin where the events end, at `0x54 + 67 × num_events`, and run to end of file in 64-byte strides (§ 3.5).
 [`set.ksy`](set.ksy) owns that stride and leaves each record's fields raw.
 
-**A record is stored only for an occupied prop slot.**
+**A record is stored for each occupied prop slot, and for slot 1 always.**
 Its leading word is the slot number, 0-based, so the handbook's prop slot 1, the stunt aircraft, is word 0: the authoring tools offer 40 slots, of which slots 1 to 8 record film (*handbook* p.62; [`GLOSSARY.md`](../../../GLOSSARY.md)).
 On all 129 corpus sets (2,032 records) the word strictly increases through each file, never exceeds 39 and starts at 0, matching `STUNT.EXE`'s `Prop 1 needs to be placed` ([`sets.md` § 2](../../stunt-exe/sets.md#2-stuntexe-alone-reads-and-writes-set)).
 `TYPESET` prints a set's props as `Prop #N` for exactly the stored words `N − 1`, in the 80 props of the 7 printed sets the corpus holds.
@@ -220,7 +220,7 @@ Bit 1 is set in 1,991 records, bit 3 in 882 and bit 4 in 1,810; bits 5 to 7 are 
 Flipping bits 1, 3 and 4 on four `BOMBING.SET` props, and bits 5 to 7 on one, changes no printed line (§ 3.1). `[Bounded Observation]`
 `STUNT.EXE`'s loader keeps only bits 0 and 2 of the stored byte and rebuilds the rest, so bits 1, 3 and 4 are the game's state when the set was saved. `[Established]`
 It sets bit 1, which the flight start clears for a prop whose `+0x34` bit 6 hides it, and which `change visibility` sets and clears.
-It sets bits 3 and 4 and clears bits 5 to 7; then, for every prop but slot 0's, it clears bit 3 of a Face or Free prop when speed (`+0x1E`) and acceleration (`+0x32`) are both 0, and bit 4 when the watch object (`+0x1A`) is negative and the three anims (`+0x22`–`+0x27`) are 0, and clears bits 1 and 2 when the shape is 0, though the loader sets bit 1 again afterwards.
+It sets bits 3 and 4 and clears bits 5 to 7; then, for every prop but slot 0's, it clears bits 1 and 2 when the shape is 0 (the loader sets bit 1 again afterwards), and for a Face or Free prop only, clears bit 3 when speed (`+0x1E`) and acceleration (`+0x32`) are both 0 and bit 4 when the watch object (`+0x1A`) is negative and the three anims (`+0x22`–`+0x27`) are 0.
 Recomputed this way, bits 3 and 4 match the stored bits in all 679 records of the 36 retail sets outside slot 0. `[Supported Inference]`
 
 _Source: [the rule engine and the prop loader in STUNT.EXE](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
@@ -268,7 +268,7 @@ $$Z_{\text{world}} = \frac{Z_{\text{editor}} - 100000}{10.0} \quad (\text{meters
 | `[BK-SET-01]` | Vehicle Tuning Bytes (`reserved_settings`) | Precise aerodynamic scalar mappings governing flight control sensitivity and elevator response in Set Designer. | `[Unknown]` |
 | `[BK-SET-02]` | Unknown Prop Bytes | Narrowed: `STUNT.EXE`'s loader and rule engine name bit 0 of `+0x02` (moved this tick) and bits 1, 3 and 4 of `+0x03` (rebuilt on load), and put `+0x18` in an actor state word the explosion and spawn handlers set (§ 3.1–3.3). Still unknown: what `+0x18` draws, and `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset. | `[Bounded Observation]` |
 | `[BK-SET-03]` | `change` Operand Scales | Closed: `STUNT.EXE`'s printer gives every property's scale, and its rule engine writes each `change` into the prop's own field for that property, so every scale is the prop record's; zoom is 8192 per unit, and `TYPESET`'s 2.5 for `0x4000` is its printer's error ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)). | `[Established]` |
-| `[BK-SET-04]` | Prop Record Field Map | Closed: the leading word is the 0-based prop slot, stored only for occupied slots, and the trailing word copies the next slot's flags, on all 129 sets and 2,032 records; the printed dumps name most other fields, and every byte is named or marked unknown with a count (§ 3.1). The unknown bytes are `[BK-SET-02]`. | `[Supported Inference]` |
+| `[BK-SET-04]` | Prop Record Field Map | Closed: the leading word is the 0-based prop slot, stored for occupied slots and always for slot 1, and the trailing word copies the next slot's flags, on all 129 sets and 2,032 records; the printed dumps name most other fields, and every byte is named or marked unknown with a count (§ 3.1). The unknown bytes are `[BK-SET-02]`. | `[Supported Inference]` |
 | `[BK-SET-05]` | Event Action-Code Catalogue | Closed: `STUNT.EXE` picks each template by its type byte, its menus offer THEN `0`–`16`, and each handbook action matches one code by name ([`set-events.md` § 3](set-events.md#3-encoding)). | `[Supported Inference]` |
 
 ---

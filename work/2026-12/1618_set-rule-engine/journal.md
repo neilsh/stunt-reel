@@ -102,4 +102,4 @@ The stale `change` bytes are the high word of a 32-bit value the engine truncate
 The trailing word of a prop record is the next actor's first word because the loader and saver move 38 bytes from actor `0x36` of a 90-byte actor.
 Of `[BK-SET-02]`, the game rebuilds bits 1, 3 and 4 of `+0x03` on load, bit 0 of `+0x02` is per-tick state, `+0x18` is an actor state word that the explosion and spawn handlers set, and `+0x35`–`+0x3D` has no reader found.
 
-**Lives in**: [`set-events.md`](../../../research/formats/auxiliary/set-events.md) § 1 and Open questions, [`set.md`](../../../research/formats/auxiliary/set.md) § 3.1–3.3 and § 4, [`sets.md`](../../../research/stunt-exe/sets.md) § 4 and § 5, and the [`set.ksy`](../../../research/formats/auxiliary/set.ksy) docs.
+**Lives in**: [`set-events.md`](../../../research/formats/auxiliary/set-events.md) § 1 and Open questions, [`set.md`](../../../research/formats/auxiliary/set.md) § 3.1–3.3 and § 4, [`sets.md`](../../../research/stunt-exe/sets.md) § 7 and Open questions, and the [`set.ksy`](../../../research/formats/auxiliary/set.ksy) docs.
