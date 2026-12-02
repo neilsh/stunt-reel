@@ -1,0 +1,81 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 5caebfb..7ae9ed0 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -392,8 +392,22 @@ impl RenderPipelines {
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        let side = std::env::var("DBG_SIDE").ok().unwrap_or_default();
++        let (mode, pull) = match side.as_str() {
++            "1" => ("1u", "0.05"),
++            "2" => ("2u", "0.05"),
++            "3" => ("1u", "0.25"),
++            "4" => ("2u", "0.25"),
++            "5" => ("1u", "0.005"),
++            _ => ("0u", "0.05"),
++        };
++        let source = include_str!("shaders/mode13h.wgsl")
++            .replace("const DBG_SIDE_MODE: u32 = 0u;", &format!("const DBG_SIDE_MODE: u32 = {mode};"))
++            .replace("const DBG_SIDE_PULL: f32 = 0.05;", &format!("const DBG_SIDE_PULL: f32 = {pull};"));
++        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("mode13h.wgsl"),
++            source: wgpu::ShaderSource::Wgsl(source.into()),
++        });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index d050c00..9a8d0cd 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -912,8 +912,12 @@ struct EdgeVertexOutput {
+     // The clip position's `x`, `y` and `w`, and the ground's eye-relative height (`vs_terrain`'s
+     // `clip_xyw` and `ground_y`).
+     @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
++    @location(12) @interpolate(flat) line_start: vec2<f32>,
+ };
+ 
++const DBG_SIDE_MODE: u32 = 0u;
++const DBG_SIDE_PULL: f32 = 0.05;
++
+ // How much farther than its patch's plane a terrain line's depth lies, as a share of the
+ // distance along the pixel's ray, so that a line loses to the neighbouring patch across a ridge,
+ // where its plane runs just in front, and draws over the sky, the ground and farther terrain.
+@@ -938,6 +942,7 @@ struct EdgeFragmentInput {
+     @location(9) @interpolate(flat) gouraud: u32,
+     @location(10) @interpolate(flat) terrain_plane: vec4<f32>,
+     @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
++    @location(12) @interpolate(flat) line_start: vec2<f32>,
+ };
+ 
+ // The `VertexOutput` `main_colour` and `main_plane` read, rebuilt from `in`.
+@@ -970,7 +975,17 @@ fn edge_depth(in: EdgeFragmentInput) -> f32 {
+     if (!(t > 0.0)) {
+         return in.clip_position.z;
+     }
+-    t = t * (1.0 + TERRAIN_EDGE_FARTHER);
++    var push = 1.0 + TERRAIN_EDGE_FARTHER;
++    if (DBG_SIDE_MODE != 0u) {
++        let half = 0.5 / camera.line_half_ndc;
++        let d = (in.clip_ground.xy / in.clip_ground.z - in.line_start) * half;
++        let shallow = abs(d.x) > abs(d.y);
++        let below = select((d.x < 0.0), (d.x > 0.0), (DBG_SIDE_MODE == 1u));
++        if (shallow && below) {
++            push = 1.0 - DBG_SIDE_PULL;
++        }
++    }
++    t = t * push;
+     let t_ground = in.clip_ground.w / on_ray.y;
+     if (t_ground > 0.0) {
+         t = min(t, t_ground * (1.0 - TERRAIN_EDGE_OVER_GROUND));
+@@ -1035,6 +1050,7 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
+     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+     out.terrain_plane = terrain_plane(in);
+     out.clip_ground = vec4<f32>(c.xyw, model.model_matrix[3].y);
++    out.line_start = c.xy / c.w;
+     return out;
+ }
+ 
