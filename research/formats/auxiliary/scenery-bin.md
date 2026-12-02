@@ -77,6 +77,8 @@ The loaders (`0xEB3D`, `0xEC2A`) overwrite `+0x02`, `+0x04` and `+0x05` after re
 
 ## 3. Data Structures & Opcode Table
 
+The counts in this section are for the `SITools/` copies; the Dean copies were only parsed.
+
 ### 3.1 Object Record (`0x30` bytes)
 
 | Offset | Size | Meaning | Tier |
