@@ -394,6 +394,25 @@ pub struct CameraUniform {
     /// `SodVertex::floor_bias`, `[x, y, z, 0]`: one unit left, one up and one nearer in view
     /// space, as `PLAYONE`'s floors move its integer registers; zero for a parallel view.
     pub floor_step: [f32; 4],
+    /// Each terrain patch's place in the scenery walk's paint order at this frame's eye, one
+    /// per `MAP.BIN` area by index, four to a row ([`terrain_ranks`]); 0 for an area with no
+    /// place, and all 0 before a frame sets them.
+    pub terrain_ranks: [[u32; 4]; TERRAIN_RANK_ROWS],
+}
+
+/// Rows of [`CameraUniform::terrain_ranks`]: room for 256 areas, more than `MAP.BIN`'s 179
+/// records.
+pub const TERRAIN_RANK_ROWS: usize = 64;
+
+/// `ranks` (one per area, [`stunt_core::scene::SceneFrame::terrain_ranks`]) laid out as
+/// [`CameraUniform::terrain_ranks`] holds them; an area past its room gets no place.
+#[must_use]
+pub fn terrain_ranks(ranks: &[u16]) -> [[u32; 4]; TERRAIN_RANK_ROWS] {
+    let mut rows = [[0; 4]; TERRAIN_RANK_ROWS];
+    for (slot, &rank) in rows.as_flattened_mut().iter_mut().zip(ranks) {
+        *slot = u32::from(rank);
+    }
+    rows
 }
 
 /// Half a Mode 13h pixel in NDC, `[x, y]`, for a view `320 * widen` raster pixels wide
@@ -425,6 +444,7 @@ impl Default for CameraUniform {
             sun_disc: [0; 4],
             sky_spans: [[0; 4]; 16],
             floor_step: [0.0; 4],
+            terrain_ranks: [[0; 4]; TERRAIN_RANK_ROWS],
         }
     }
 }
@@ -822,6 +842,7 @@ impl CameraController {
             sun_disc,
             sky_spans,
             floor_step: self.floor_step(),
+            terrain_ranks: [[0; 4]; TERRAIN_RANK_ROWS],
         }
     }
 }
@@ -1471,11 +1492,12 @@ mod tests {
         assert_eq!(size_of::<ModernUniform>(), 27 * 16);
     }
 
-    /// The layout `mode13h.wgsl` declares: 448 bytes, with each member at the offset its WGSL
-    /// alignment gives it.
+    /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its
+    /// WGSL alignment gives it.
     #[test]
     fn test_camera_uniform_size_and_alignment() {
-        assert_eq!(size_of::<CameraUniform>(), 448);
+        assert_eq!(size_of::<CameraUniform>(), 1472);
+        assert_eq!(std::mem::offset_of!(CameraUniform, terrain_ranks), 448);
         assert_eq!(size_of::<CameraUniform>() % 16, 0);
         assert_eq!(std::mem::offset_of!(CameraUniform, rotation_proj), 0);
         assert_eq!(std::mem::offset_of!(CameraUniform, line_half_ndc), 64);

@@ -7,6 +7,7 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::{ShapeExtent, SodModelIr, VisibilityCondition};
 use crate::sod::{ShadeLight, faces_view};
 
+use super::ground_order::GroundOrder;
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
 use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
@@ -15,7 +16,7 @@ use super::scenery::{
     LodGate, Placement, ScnStop, place_props, reaches_a_pixel, scale_reach_may_drop,
 };
 use super::tap_props::{TapFailure, anchored_models};
-use super::terrain::{GroundPlane, TerrainSurface};
+use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
 use super::unbaked::UnbakedProps;
 
 /// Byte inputs for [`build_world`]; the caller supplies whatever it found on disk.
@@ -94,6 +95,11 @@ pub struct World {
     /// of their geometry reads [`Self::baked`]. Emptied with the mesh by
     /// [`crate::scene::FilmScene::release_world_mesh`].
     pub unbaked: UnbakedProps,
+    /// Where each terrain patch's vertices lie in [`Self::ir`], with the patch across each of
+    /// its edges, in vertex order.
+    pub terrain_runs: Vec<TerrainRun>,
+    /// The order the scenery walk paints the terrain's patches in, from an eye.
+    pub ground_order: GroundOrder,
 }
 
 /// A prop drawn turned with the camera's heading rather than baked into the world mesh.
@@ -262,7 +268,7 @@ pub fn build_world_as(
     let terrain = TerrainSurface::new(pts, &map_areas, base_y);
     let groups = ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
-    let (ir, prop_runs, spans, unbaked) = build_world_ir_with(
+    let (ir, prop_runs, spans, unbaked, terrain_runs) = build_world_ir_with(
         pts, &map_areas, &terrain, &fixed, &models, base_y, &gates, bake,
     );
     // The mesh holds the drawn props that do not face the view, in walk order.
@@ -277,6 +283,11 @@ pub fn build_world_as(
                 .flatten()
         })
         .collect();
+    let ground_order = GroundOrder::new(
+        placements.steps.clone(),
+        &placements.ground_leaves,
+        &map_areas,
+    );
     let records = PlacementRecords::new(
         &placements.props,
         std::mem::take(&mut placements.steps),
@@ -299,6 +310,8 @@ pub fn build_world_as(
         prop_runs,
         placements: records,
         unbaked,
+        terrain_runs,
+        ground_order,
     })
 }
 
