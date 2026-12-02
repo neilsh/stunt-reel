@@ -85,7 +85,7 @@ Every placed shape is attributed (section 1), so no reference film has an `unatt
 * **`bomb` 1756 was the street under a missing car.**
   On ticks 1915 to 2048, 47% of its loss, the old 0.5 m near plane cut away the police car's door; the 0.1 m default since [#904](https://github.com/neilsh/stunt-reel/issues/904) draws it, leaving 1756 at 0.0084.
   `PLAYONE`'s polygon clipper has no near plane ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), but no nearer plane scored clearly better (Ruled out); lowering it against `Depth24Plus`'s precision is [#955](https://github.com/neilsh/stunt-reel/issues/955).
-  Another 3% is tick 3302's camera cut (open question 7).
+  Another 3% was tick 3302's camera cut, which the tag pairing of that run scored against the next shot (open question 7).
 
 _Source: [why the two worst shapes lose, as first written](../../../work/2026-11/distill-attribution/journal.md#2026-11-22-why-the-two-worst-shapes-lose-as-first-written)._
 
@@ -218,4 +218,4 @@ Priority is by measured loss, not by which item reads easiest.
    It is the one lever left that needs no decode. ([#74](https://github.com/neilsh/stunt-reel/issues/74))
 5. **`balloon`'s straight-down camera** — answered: since [#615](https://github.com/neilsh/stunt-reel/issues/615) a view along ±Y takes up `+Z`, and the 18 frames draw ([`balloon-mask-iou.md`](../film-scenes/balloon-mask-iou.md)).
 6. **The zenith sky and the sun disc** — answered: the zenith sky counts by position ([#718](https://github.com/neilsh/stunt-reel/issues/718), [#745](https://github.com/neilsh/stunt-reel/issues/745)), and the renderer draws the sky bands and the sun disc ([#617](https://github.com/neilsh/stunt-reel/issues/617), [#844](https://github.com/neilsh/stunt-reel/issues/844)); [`balloon-mask-iou.md`](../film-scenes/balloon-mask-iou.md).
-7. **`bomb`'s camera cut at tick 3302** — our camera cuts one captured frame before the capture's; whether `PLAYONE` applies a `view_obj` switch a tick later than our sampler is not read.
+7. **`bomb`'s camera cut at tick 3302** — answered: the tag pairing scored page 3302 against the state after the cut; ADR 0057 dates it to the tick before, whose shot it shows, and `PLAYONE` switches the view at the cut slice's tick, as our sampler does ([`timeline-and-ticks.md` § 3.2](../../formats/concepts/timeline-and-ticks.md#the-view-switches-at-its-slices-tick), [#1624](https://github.com/neilsh/stunt-reel/issues/1624)).

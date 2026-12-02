@@ -124,7 +124,7 @@ _Source: [the stadium's loss split by line, outline and fill](../../../work/2026
 
 ### 2.6 The street's dashes are drawn a pixel off
 
-`bomb` 1756, the street and the film's costliest prop shape, loses 7% of its loss on the opening shot (2.2) and 4% at 3302, the camera cut of [`attribution.md`](../surveys/attribution.md) open question 7.
+`bomb` 1756, the street and the film's costliest prop shape, loses 7% of its loss on the opening shot (2.2) and 4% at 3302, the camera cut of [`attribution.md`](../surveys/attribution.md) open question 7, which the tag pairing scored against the next shot.
 The other part, about 88%, falls on ticks 2036 to 2740 and 3312 to 3477, where the street is drawn in place (best whole-frame shift 0 or one column at nine ticks from 2190 to 3345) with 0.95 to 0.98 of its pixels in the capture's colour, yet it loses 0.020 to 0.066 a frame.
 
 _Source: [the BOMB street 1756 loses in place](../../../work/2026-11/989_props-loss-shapes/journal.md#2026-11-23-the-bomb-street-1756-loses-in-place)._
