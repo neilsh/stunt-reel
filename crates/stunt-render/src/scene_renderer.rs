@@ -61,7 +61,7 @@ use crate::pipeline::{
 };
 use crate::renderer::{Look, UploadTimes};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
-use crate::world_stream::{EyeClip, StreamSource, WorldStream};
+use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
@@ -945,6 +945,12 @@ impl SceneRenderer {
                 eye: eye.to_array().map(f64::from),
                 w_row: rotation_proj.row(3).to_array().map(f64::from),
                 near: f64::from(controller.near_clip),
+                x_row: rotation_proj.row(0).to_array().map(f64::from),
+                y_row: rotation_proj.row(1).to_array().map(f64::from),
+                side: controller
+                    .build_uniform()
+                    .line_half_ndc
+                    .map(|half| f64::from(half) * 2.0 * SIDE_PIXELS),
             });
         self.stream_world(device, queue, eye_clip);
         self.uniforms.upload(device, queue, &self.model_layout);
