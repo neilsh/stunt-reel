@@ -1,5 +1,5 @@
 ---
-summary: "`STUNT.EXE` evidence on `.SET`: neither `MAKEONE` nor `PLAYONE` names it, its display templates give the IF/AND/THEN vocabulary with operand widths; also the crack stub and TYPESET as dump oracle."
+summary: "`STUNT.EXE` evidence on `.SET`: only it names the file; its rule printer's templates and code addresses give the event fields; also the crack stub and TYPESET as dump oracle."
 sidebar_label: "Set engine & event vocabulary"
 ---
 # STUNT.EXE: The Set Engine and Its Event Vocabulary
@@ -46,25 +46,39 @@ The `Prop 1 needs to be placed` string is independent support for prop slot 1 be
 
 ## 3. The event vocabulary, from the display templates
 
-The editor renders each rule through printf-like templates, so the specifier type after each argument index gives the operand's width.
-`\\1O` = first argument, object index; `\\1b` = byte; `\\1w` = word; `\\3t` = time.
+The editor renders each rule through printf-like templates: the digit after `\\` is the operand's byte offset from its clause's type byte, and the letter its type and width (section 4).
+`\\1O` = object at `+1`; `\\1b` = byte; `\\1w` = word; `\\3t` = time of day at `+3`.
 
-**IF** (`0x19532`–`0x1956c`): `\\1O hits \\2O`, `\\1O crashes`, `\\1p seconds have elapsed`, `Weapon Count = \\1w`, `nothing`.
+**IF** (`0x19534`–`0x1956c`): `never`, `\\1O hits \\2O`, `\\1O crashes`, `\\1p seconds have elapsed`, `Weapon Count = \\1w`.
 
-**AND** (`0x19587`–`0x19621`): `it's before \\1p seconds`, `it's after \\1p seconds`, `event #\\1w has happened`, `event #\\1w hasn't happened`, `flag #\\1b = \\2b`, `flag #\\1b` + ` \\2b` (an operator is filled between them), `plane's speed < \\1m mph`, `plane's speed > \\1m mph`.
+**AND** (`0x1957f`–`0x19621`): `nothing`, `it's before \\1p seconds`, `it's after \\1p seconds`, `event #\\1w has happened`, `event #\\1w hasn't happened`, `flag #\\1b = \\2b`, `flag #\\1b \x1e \\2b` (byte `0x1E` between the operands, where `TYPESET` prints `<>`), `plane's speed < \\1m mph`, `plane's speed > \\1m mph`.
 
-**THEN** (`0x19639`–`0x1971e`): `do nothing`, `award $\\3w`, `play '` + `' on chan ` + `, vol=`, `cut to \\1o`, `set time to \\3t`, `finish - \\r`, `change \\1o's \\2v to \\x`, `wait \\3p seconds`, `start recording`, `stop recording`, `stop \\1o`, `kill \\1o`, `explode \\1o`, `fade to \\3w%`, `set flag #\\2b to \\3b`, `modify flag #\\2b by \\3b`, `stop recording if autoediting`.
+**THEN** (`0x19639`–`0x1971e`): `do nothing`, `award $\\3w`, `play '\\s` (expanded with `' on chan `, `, vol=`, `, and loop`, `, pilot only` and `, tape only`), `cut to \\1o`, `set time to \\3t`, `finish - \\r`, `change \\1o's \\2v to \\x`, `wait \\3p seconds`, `start recording`, `stop recording`, `stop \\1o`, `kill \\1o`, `explode \\1o`, `fade to \\3w%`, `set flag #\\2b to \\3b`, `modify flag #\\2b by \\3b`, `stop recording if autoediting`.
 
-**The `change` property list** (`0x19772` onward) gives the `\\2v` domain: shape, WE position, altitude, SN position, roll, pitch, roll anim, pitch anim, yaw anim, heading pitch, heading yaw, heading pitch anim, heading yaw anim, speed, acceleration, zoom, watch obj, method, method obj, visibility, collideability, autozoom.
+**The `change` property list** (`0x19772` onward) gives the `\\2v` domain: shape, WE position, altitude, SN position, roll, pitch, yaw, roll anim, pitch anim, yaw anim, heading pitch, heading yaw, heading pitch anim, heading yaw anim, speed, acceleration, zoom, watch obj, method, method obj, visibility, collideability, auto zoom, distance, in property-code order 0–23.
 
 This is the authoritative operator list for [`set-events.md` § 2](../formats/auxiliary/set-events.md#2-event-operators).
 It matches the handbook's wording and adds the operand widths.
 
-## 4. What this buys the event-table work
+## 4. The rule formatter
 
-The templates are fed from the record, so the code that formats a rule is the code that reads its fields.
-Finding the formatter and reading how it loads each `\\N` argument converts the current inferred field map into a direct one.
-That is the next step, and it needs a disassembler rather than byte diffing; [`playone-exe/static-tooling.md`](../playone-exe/static-tooling.md) records which ones were evaluated.
+The code that prints a rule is the code that reads its fields, and it sits in the event editor (image offsets into `stunt.img`; DGROUP is image paragraph `0x1486`, so DS `off` is image `0x14860 + off`).
+`[Established]`, read with `mise run re-tool -- disasm` on the `--mz` image and checked against `TYPESET`.
+
+| Image offset | What it does |
+|---|---|
+| `0xCACB` | Points `ES:BX` at event `[DS:0xC828]`: `BX = 2 + 67 × index` in the events segment |
+| `0xC1FE`–`0xC244` | Prints a rule: the IF clause from the table at DS `0x4CD4`, the AND clauses at `+5` and `+8` from DS `0x4D1F`, the THEN slots at `+0x0B` + 7k from DS `0x4DD9` |
+| `0xCADE` | The template printer: skips `AL` strings to pick the template, then expands each `\\N<letter>` from the clause's byte `+N` |
+| `0xC15D`–`0xC1BE` | Maps each type byte to its menu row through the tables at DS `0x38C6` (IF, 5 rows), `0x3923` (AND, 9) and `0x39CC` (THEN, 17) |
+| `0xC1C1`, `0xC25D` | Load and store the `One shot` check box (DS `0x483C`) from bit 7 of IF `+3` |
+| `0xD2F4`–`0xD40A` | Value converters: time of day, positions, angles, anims, speed, acceleration, distance, zoom; `0xC7B0`–`0xC7CA` the switches and object numbers |
+| DS `0x5036` | The `change` property's converter table, 24 words; shape and method, printed specially, hold 0, and zoom's entry is skipped |
+| `0xCCEE`–`0xCD5E` | The loader: header to DS `0xC79C`, header `0x52` as THEN slots per record (0 read as 4), `0x53` as the event count (0 read as 16) |
+
+The field map these give, per condition and action, is in [`set-events.md` § 1](../formats/auxiliary/set-events.md#1-file-layout-the-event-table-at-0x54).
+
+_Source: [the rule formatter in STUNT.EXE and a TYPESET check](../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)._
 
 ## 5. The retail install and TYPESET.EXE
 
@@ -131,13 +145,12 @@ _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../work/2026-1
 - *A second `STUNT.EXE` build in `corpus/stuntisl/`*: the extra 1,078 bytes are a stub and padding, and the unpacked images are identical (section 5).
 - *The stub as a DOS file infector*: it issues no DOS call of its own, unhooks INT 21h after one patch, and no other executable in the data root (`corpus/`, `builds/`, `stage/`) carries its handler code; only the three copies of this `STUNT.EXE` do (section 5).
 - *PLAYONE or MAKEONE reading `.SET`*: neither image contains the string, and both reference only the `VAULT` trio.
-- *A fixed field map for the event record*: the same template set is rendered from records whose index marker sits at different offsets, so the record is a union keyed by rule shape.
+- *The event record as a union with no fixed split*: the clauses sit at fixed offsets, and only the operands within a clause overlap by condition or action (section 4).
 
 ## Open questions
 
-1. **The event formatter.**
-   Locate the code that references the templates at `0x19532`–`0x1971e` and read the record fields feeding each specifier.
-   This is the shortest path to a complete field map.
+1. ~~**The event formatter.**~~ Answered: section 4.
+   The rule engine that fires rules in flight is unread, and it alone says what the game does with IF `+4` and with zoom's scale.
 2. ~~**Which `PLAYONE` build the `[MEM-*]` offsets describe.**~~ Answered: the retail build.
    [`../playone-exe/patch3.md`](../playone-exe/patch3.md) maps the capture offsets on the Patch #3 build; the remaining rows are [#78](https://github.com/neilsh/stunt-reel/issues/78).
 3. **`SETS\TEMP.SET` and `SETS\TEMP.$$$.`** The editor writes through temporary files; whether output is atomic, and whether `TEMP.$$$` is a spool like `SPOOL.$$$`, is unestablished.

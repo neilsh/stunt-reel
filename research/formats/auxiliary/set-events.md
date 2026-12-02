@@ -1,5 +1,5 @@
 ---
-summary: "`.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, closes on 129 sets), `TYPESET.EXE` operator vocabulary, type-byte encodings, and `change` operand scales read by byte flips."
+summary: "`.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operand bytes and `change` scales read from `STUNT.EXE`'s printer, and the type-byte codes."
 sidebar_label: ".SET events"
 ---
 # .SET Event Table and Operators
@@ -25,51 +25,72 @@ The sweep stays out of `mise run check`, which is corpus-free by design.
 
 **How this was established.**
 `TYPESET.EXE` prints a set, so flipping one byte and re-printing maps a byte to the field it feeds ([§ 6 of the STUNT.EXE note](../../stunt-exe/sets.md)).
-Every offset of `BOMBING.SET` was flipped and re-printed.
+Every offset of `BOMBING.SET` was flipped and re-printed, which fixed the record's size and its clause split; the field map below is `STUNT.EXE`'s own reading.
 
-**Event fields, by flip.**
-Each row is a single-byte flip that changes exactly one printed value; the field names are the ones in [`set.ksy`](set.ksy):
+**The field map, from `STUNT.EXE`'s rule printer.**
+The printer reads a record as a 5-byte IF clause, two 3-byte AND clauses at `+5` and `+8`, and eight 7-byte THEN slots from `+0x0B`.
+Each clause's type byte picks its template by index (§ 3), and a template's `\\N` reads the clause's byte `+N` with the width its letter gives, so a clause's operands overlap by condition or action.
+The values tried on one `DUCK.SET` record print the same under `TYPESET`, except the three below.
+`[Established]`: read at the printer's code addresses ([`sets.md` § 4](../../stunt-exe/sets.md#4-the-rule-formatter)) and checked against `TYPESET`.
 
-| Field | Flip changes |
+| Clause | Byte | Read as |
+|---|---|---|
+| IF | `+0` | condition type |
+| | `+1` | hits, crashes: first object, signed: −1 any object, −2 any weapon, else a 0-based prop slot |
+| | `+2` | hits: the object hit, as `+1` |
+| | `+1`–`+2` | seconds elapsed: time in 50 Hz ticks; weapon count: the count |
+| | `+3` | bit 7 set clears the editor's One Shot box; the editor writes `0x80` or `0` |
+| | `+4` | not read by the printer or the editor code read; 0 in all 675 retail records |
+| AND | `+0` | qualifier type |
+| | `+1`–`+2` | before, after: time in ticks; event happened or not: the event number; speed: `word × 5454 / 65536` mph |
+| | `+1`, `+2` | flag `=`, flag `<>`: the flag number and the value, signed bytes |
+| THEN | `+0` | action type |
+| | `+1` | target object, signed: −1 the IF's first object, −2 its second, else a 0-based prop slot |
+| | `+2` | `change`: the property (§ 2 order); set or modify flag: the flag number |
+| | `+3`–`+4` | award, fade: a signed word; wait: ticks; set time: the time of day, `(word + 0x8000) × 1440 / 65536` minutes, so 0 is 12:00; finish: the result code; play: the sound |
+| | `+3` | set or modify flag: the value, a signed byte |
+| | `+3`–`+6` | `change`: the new value, a signed 32-bit word |
+| | `+5` | play: bit 7 loop, bit 4 channel (1 or 2), bits 2–3 volume (1–4) |
+| | `+6` | play: bit 1 pilot only, else bit 0 tape only |
+
+The finish results are `success`, `general failure`, `too high`, `too low`, `off to the right`, `off to the left`, `too far away`, `too close`, `too early`, `too late`, `missed mark`, `hospital` and `crash OK`, codes 0 to 12, all used by the retail sets.
+A time prints as `ticks × 2` hundredths of a second in a 16-bit shift, so 32,767 ticks (655.34 s) is the longest that prints right, the handbook's 655-second limit.
+
+**The `change` value is scaled by the property.**
+The printer converts the 32-bit value per property:
+
+| Property | Printed |
 |---|---|
-| `if_type` | the whole `Event#1` block disappears, or its IF clause changes form |
-| `if_object_1` | `If Any Weapon` → `If Any Object` |
-| `if_object_2` | `hits …(12)` → `(11)` |
-| `if_operand` | the time or count operand when the condition takes one |
-| `and_1_type` | `And nothing` → `And it's before 0 seconds` |
-| `action_type` (slot 1) | `Then explode` → `Then fade to` |
-| `target` (slot 1) | `explode …(11)` → `(12)` |
-| `action_type` (slot 2) | `And play` → `And cut to` |
-| `sound_routing` (slot 2) | appends `, tape only` |
-| `action_type` (slots 3–8) | each turns one `And do nothing` into `And award $0` |
+| WE, SN position | $(v / 65536 + 10000) \times 10$, editor units, all 32 bits |
+| altitude | $-v / 65536 \times 10$ |
+| roll, heading pitch | $v_{16} \times 360 / 65536$ degrees; pitch folds to ±180 |
+| yaw, heading yaw | the same, negated |
+| roll, pitch and heading pitch anim | $v_{16} \times 18000 / 65536$, degrees per second at 50 Hz |
+| yaw and heading yaw anim | the same, negated |
+| speed | $v_{16} \times 5454 / 65536$, the mph of the AND speed tests |
+| acceleration | $v_{16} \times 17045 / 65536$ |
+| distance | $v_{16} \times 1280 / 65536$ |
+| zoom | $(v_{16} \times 100 + 4096) / 8192$ hundredths, so 8192 per unit; the editor parses input with the inverse |
+| watch obj, method obj | $v_{16} + 1$, the printed object number |
+| visibility, collideability, auto zoom | 1 if the low byte is nonzero, else 0 |
+| method | `Face`, `Free`, `Seek`, `Spot`, `Follow`, `Attach`, empty, `Pilot CP`, `Pilot no CP`, `Left side`, `Right side`, `Rear`, `Bomb`, `Spotter` (0–13) |
+| shape | the shape's name |
 
-The slot operand columns were read by writing a value into each byte under a known action type.
+So positions and altitude carry the prop record's 16.16 coordinates ([`set.md` § 3.1](set.md#31-prop-record-table-exact-64-byte-stride-0x40)), watch obj and method obj print `+5`–`+6` as a high word too (0 in all 13 retail slots), and the other properties read only `+3`–`+4`; the retail sets leave stale nonzero `+5`–`+6` in 63 of their 405 non-position `change` slots.
+Speed, acceleration and distance share the prop record's scales.
 
-The `wait` operand (`operand` in a THEN slot) is in 50 Hz ticks, not seconds: 256 reads back as `5.12 seconds`, which is 256/50, and 5 reads back as `0.1 seconds`.
-So the authored timebase in the file is the same 50 Hz clock as `[I4]`.
+**Where `TYPESET` differs.**
+It prints zoom `0x4000` as 2.5 where `STUNT.EXE`'s printer gives 2, which is the prop record's 8192 per unit; it names method 7 `general failure`, a finish result name; and it prints 256 ticks as 5.1 seconds where `STUNT.EXE` gives 5.12.
+`[Bounded Observation]`: one set and one `TYPESET` build.
 
-**The `change` operand is scaled by the property.**
-Writing `0x4000` — a quarter turn in BAM — into a `change` action's 16-bit operand prints differently for each property in that slot's `secondary_operand` byte:
+_Source: [the rule formatter in STUNT.EXE and a TYPESET check](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)._
 
-| Property | Printed for `0x4000` |
-|---|---|
-| `roll` | `90` |
-| `yaw anim` | `-4500` |
-| `zoom` | `2.5` |
-| `speed` | `1364` |
-| `acceleration` | `4261` |
+**The header's `0x52` byte is the THEN slot count.**
+`STUNT.EXE`'s loader reads it as the THEN slots per record, 0 read as 4, and reads `11 + 7 × slots` bytes per record into a 67-byte stride; it reads a `num_events` of 0 as 16.
+Every known set stores 8, so a record is 67 bytes on disk; whether any build wrote 4-slot sets is unknown.
+`[Established]` for the loader's reading.
 
-So the operand is a signed 16-bit whose unit belongs to the property, not to the record:
-
-- **Angles** (`roll`, `pitch`, `yaw` and the heading pair) are BAM at 65536 per turn, printed as degrees: `0x4000` is 90°.
-- **Anim properties** are that same BAM value read as a per-tick rate and printed in degrees per second at 50 Hz with the sign flipped: `printed = -angle × 50`.
-  This holds on 11 of 11 samples from `0x0000` to `0xFFFE`; the single boundary case, `0x8000`, prints `-9000` rather than `+9000` because −180° is normalised to +180° before the sign flip.
-- **Scalar properties** carry their own scale, of which only `zoom` is pinned here (`0x4000` → 2.5).
-  Enumerating the rest is property work, not event work.
-
-An 11-byte clause header plus eight 7-byte slots is 67 bytes, the record size, and the last slot ends where the prop table starts.
-The second AND qualifier's type printed no change when flipped, so `and_2_type` is inferred from the record's spacing rather than observed. `[Supported Inference]`
-
+_Source: [the rule formatter in STUNT.EXE and a TYPESET check](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)._
 
 ## 2. Event Operators
 
@@ -88,26 +109,37 @@ It renders each rule through printf templates, which makes each operand's width 
 
 ## 3. Encoding
 
-The numeric values were read off `BOMBING.SET` by writing each value into one type byte and re-printing (§ 1).
-`[Supported Inference]` for each table, since every entry was observed rather than inferred.
+`STUNT.EXE`'s printer uses each type byte as the index of a template in its clause's table, and the editor's menus offer IF `0`–`4`, AND `0`–`8` and THEN `0`–`16`; a larger value reads on into the next table.
+Writing each value into one type byte of `BOMBING.SET` and re-printing with `TYPESET` gave the same tables.
+`[Established]`.
 
-**IF condition type** (`if_type`): `0` —, `1` hits, `2` crashes, `3` seconds elapsed, `4` weapon count, `5` nothing, `6` it's before, `7` it's after.
+_Source: [the rule formatter in STUNT.EXE and a TYPESET check](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)._
 
-**AND qualifier type** (`and_1_type`, `and_2_type`): `0` nothing, `1` it's before, `2` it's after, `3` event happened, `4` event hasn't happened, `5` flag =, `6` flag <>, `7` speed <, `8` speed >.
+**IF condition type** (`if_type`): `0` never, `1` hits, `2` crashes, `3` seconds elapsed, `4` weapon count, `5` nothing, `6` it's before, `7` it's after.
+
+**AND qualifier type** (`and_type`): `0` nothing, `1` it's before, `2` it's after, `3` event happened, `4` event hasn't happened, `5` flag =, `6` flag <> (`STUNT.EXE` prints its font's `0x1E` glyph between the operands), `7` speed <, `8` speed >.
 Values above `8` fall through into the action table below, which is how the two tables sit next to each other in the image.
 
 **THEN action type** (`action_type`, in every slot): `0` do nothing, `1` award $, `2` play sound, `3` cut to, `4` set time, `5` finish, `6` change, `7` wait, `8` start recording, `9` stop recording, `10` stop, `11` kill, `12` explode, `13` fade, `14` set flag, `15` modify flag, `16` stop recording if autoediting.
 Values `17` and above print the `change` property names (shape, WE position, altitude, …), again an out-of-range read into the adjacent table rather than a valid action.
 
-The handbook enumerates the authoring actions this table encodes: `CutTo`, `Change` (with roughly twenty sub-parameters — shape, position, altitude, roll/pitch/yaw, speed, acceleration, zoom, watch target, visibility, collideability, autozoom), `Explode`, `Kill`, `Fade`, `Finish`, `Set Flag`, `Set Time`, `Start Rec`, `Stop Rec`, `Start Sound`, `Wait` and `Award $` (*handbook* pp.92–95), behind the triggers `Collision`, `Crash`, `Time` (maximum 655 seconds), `Weapon Count` and the `Never` placeholder (pp.89–90).
-A `change` action carries its property in `secondary_operand` and its new value in the 16-bit `operand` (§ 1), so the record carries the sub-parameter directly.
+The handbook names the authoring actions this table encodes: `CutTo`, `Change` (with roughly twenty sub-parameters — shape, position, altitude, roll/pitch/yaw, speed, acceleration, zoom, watch target, visibility, collideability, autozoom), `Explode`, `Kill`, `Fade`, `Finish`, `Set Flag`, `Set Time`, `Start Rec`, `Stop Rec`, `Start Sound`, `Wait` and `Award $` (*handbook* pp.92–95), behind the triggers `Collision`, `Crash`, `Time` (maximum 655 seconds), `Weapon Count` and the `Never` placeholder (pp.89–90).
+Matched by name, each handbook action has one code: `Award $` 1, `Start Sound` 2, `CutTo` 3, `Set Time` 4, `Finish` 5, `Change` 6, `Wait` 7, `Start Rec` 8, `Stop Rec` 9, `Kill` 11, `Explode` 12, `Fade` 13 and `Set Flag` 14; the binary adds `do nothing` 0, `stop` 10, `modify flag` 15 and `stop recording if autoediting` 16, which these pages do not list.
+`[Supported Inference]`: the codes are the binary's, the pairing with the handbook's names is by wording.
+A `change` action carries its property in `secondary_operand` and its new value in the 32-bit `change_value` (§ 1), so the record carries the sub-parameter directly.
 
 ## Ruled out
 
 - *The record as a 55-byte base plus 67 per further event, as 12-byte blocks, or as a table after the props*: the prop-count arithmetic fits those splits equally, and only the flips distinguish them.
 - *The four `EVT_*` codes an earlier version of this section listed*: no source in the corpus reproduces them, and the templates in § 2 are the vocabulary the binary actually uses.
+- *The IF time or count at `+3`*: `STUNT.EXE` reads it at `+1`, the retail sets store it there, and writing `+3` or `+4` changes no printed time ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
+- *A 16-bit `change` operand*: positions and altitude print from all 32 bits of `+3`–`+6` ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
+- *`+5` and `+6` as a sound volume and a routing byte*: `+5` packs loop, channel and volume, and `+6` the pilot-only and tape-only switches ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
+- *Header `0x52` as a magic constant*: the loader reads it as the THEN slot count ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
 
 ## Open questions
 
-- The sign flip for anim properties in § 1 was measured on `yaw anim`; the prop records print roll and pitch anims unnegated ([`set.md` § 3.1](set.md#31-prop-record-table-exact-64-byte-stride-0x40)), so whether a `change roll anim` or `change pitch anim` operand prints negated is open.
-- `[BK-SET-03]`, the `change` operand scales of the scalar properties, and `[BK-SET-05]`, the handbook-action to `action_type` catalogue, are tracked in the backlog of [`set.md` § 4](set.md#4-open-questions--analysis-backlog).
+1. **What the game does with each field.**
+   This note maps what `STUNT.EXE` prints; the rule engine that fires the rules, in `STUNT.EXE` while flying, was not read, so IF `+4` and the stale `change` bytes are unexplained.
+2. **Zoom's scale.**
+   `STUNT.EXE` prints and parses a `change zoom` value at 8192 per unit and `TYPESET` prints 2.5 for `0x4000`; the rule engine decides which the game applies (`[BK-SET-03]` in [`set.md` § 4](set.md#4-open-questions--analysis-backlog)).
