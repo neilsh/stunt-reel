@@ -62,7 +62,7 @@ The other four films do not move: their captures carry no logged word.
 Variant 0 equals `main`'s render on the promoted captures to the digit (`expected/lavapipe.toml` before and after the repin), so the promotion alone moves no score.
 
 * **The propellers.**
-  Variant 1 draws the flecks at TRAINTNL 1123 (+0.0079) and INTRO 3301 (+0.0067), and on a run of INTRO pages in 3081..3334 (+0.004 to +0.018 each; picture `intro-3323`).
+  Variant 1 draws the flecks at TRAINTNL 1123 (+0.0079) and INTRO 3301 (+0.0067), and on most INTRO pages in 3081..3301 (+0.0059 to +0.018 each; 3125, 3136, 3158 and 3213 do not move; picture `intro-3279`).
   TRAINTNL 683 is a span-0 page whose previous frame logged word 0, so variant 1 keeps the solid blade; variant 2 (its own row's `0x1800`) draws the flecks (+0.0055) but loses 705 (-0.0182) and 650 (-0.0092), where the own row's word is above the threshold and the previous frame's is 0.
 * **LOCATION's rotor disagrees with the logged word.**
   Variant 1 raises 16 LOCATION pages in 1145..1409 (+0.028 to +0.057 each) and lowers 18 by more than 0.005 (-0.008 to -0.146): 7 in 815..1090, 6 in 7602..7965, 1168 and 1189, and 309, 364 and 386; at 837 (previous frame `0x2800`) the rotor's solid blades, the black shape at the lower left of the capture, are drawn as lines (picture `location-837`).
