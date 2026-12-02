@@ -114,6 +114,7 @@ mise run parity -- --no-render --retime -1 --no-build
 Target tick `t` gets the planes, palette and `render.json` entry of source `t + N`, relabelled to `t`, where `t` is each captured frame's `render_tick` (its tag for a capture without the slot words), written into a new store.
 The sign follows the renderer: offset 0 is the capture's own pairing, and `-1` lands one state earlier.
 A non-empty `--out` is refused unless `--force`; a source outside the rendered range is reported, and since ±1 always drops one end tick, pass `--allow-missing` (the `parity_run` wrapper does).
+A page drawn at bank span 1 (ADR 0057's 2026-11-29 amendment) is not scored on a retimed store, which holds no render of the shifted tick at that span: on LOCATION's reference that leaves 575 of its 732 scored pages at ±1 and ±2. _Source: [the pages that pair a tick or two early](../../work/2026-12/1549_early-pages/journal.md#2026-12-02-the-pages-that-pair-a-tick-or-two-early-and-the-other-gainers-on-the-seven-films)._
 Moving the palette entry with the planes matters: the hand-made shift that discovered the page lag kept the original tick's palette entry and under-reported INTRO (0.6793 against 0.6799 with the entry relabelled).
 
 Measured `mean_ssim_scored` (CTRY / INTRO, 2026-10-23, post-page-timing build):
