@@ -1,0 +1,66 @@
+diff --git a/crates/stunt-cli/src/main.rs b/crates/stunt-cli/src/main.rs
+index 1425229..da144d9 100644
+--- a/crates/stunt-cli/src/main.rs
++++ b/crates/stunt-cli/src/main.rs
+@@ -41,6 +41,8 @@ mod test_support;
+ mod timing_report;
+ mod window;
+ mod workers;
++#[cfg(test)]
++mod dbg_dump;
+ 
+ use std::env;
+ 
+diff --git a/crates/stunt-cli/src/dbg_dump.rs b/crates/stunt-cli/src/dbg_dump.rs
+new file mode 100644
+index 0000000..9330a6e
+--- /dev/null
++++ b/crates/stunt-cli/src/dbg_dump.rs
+@@ -0,0 +1,47 @@
++//! DBG_DUMP (#1566, never committed): our camera and INTRO's explosion sprites at scene ticks.
++use std::fmt::Write as _;
++use std::path::PathBuf;
++
++use stunt_render::camera::CameraController;
++
++use crate::scene::{SceneSources, build_scene};
++
++#[test]
++#[ignore = "debug dump"]
++fn dbg_dump_intro_sprites() {
++    let data = PathBuf::from(std::env::var("STUNT_DATA_ROOT").unwrap());
++    let flm = data.join("corpus/stisldem/VAULT/INTRO.FLM");
++    let all = data.join("captures/vault-intro/archives/INTRO.ALL");
++    let scene = build_scene(&SceneSources {
++        flm: Some(&flm),
++        all: Some(&all),
++        game: None,
++        sod: None,
++        sidata: None,
++        font: None,
++        max_ticks: None,
++    })
++    .unwrap();
++    let out = PathBuf::from(std::env::var("DBG_OUT").unwrap());
++    let mut s = String::new();
++    for (lo, hi) in [(1480.0f32, 1525.0f32), (2700.0, 2750.0)] {
++        let mut t = lo;
++        while t <= hi {
++            let frame = scene.frame_spanned(t, 0);
++            let mut c = CameraController::default();
++            c.set_authored_transform(frame.view);
++            c.projection_y_scale = 200.0 / 185.0;
++            let u = c.build_uniform();
++            for sp in &frame.sprites {
++                let a = &frame.actors[sp.actor];
++                let _ = writeln!(
++                    s,
++                    "{{\"tick\":{t},\"eye\":{:?},\"rotation_proj\":{:?},\"image\":{},\"centre\":{:?},\"size\":{},\"shape\":{},\"position\":{:?}}}",
++                    frame.view.eye, u.rotation_proj, sp.image_id, sp.centre, sp.size, a.shape_id, a.position
++                );
++            }
++            t += 0.25;
++        }
++    }
++    std::fs::write(&out, s).unwrap();
++}
