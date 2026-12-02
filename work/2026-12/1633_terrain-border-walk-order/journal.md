@@ -50,6 +50,9 @@ Track evidence-backed (the handlers' offsets above). Sweep flags, quoted before 
 **Verdict**: adopted, evidence-backed: `winner: DBG_WALK=0 adopts (evidence, film means; target idx +0.0018 attribution; worst target frame -0.0025 balloon:1025)`, the sweep noting the lead is near its ±0.002 noise floor; every film rises and the reversed control falls on every film.
 The remaining 193 pixels at 1090 were not split between a steep edge's span end reaching past our one-pixel line and an edge whose neighbour shares only part of it, which the rule does not pair.
 
+**After review**: the sweep measured a build in which a terrain line cut at its first end, by the eye's near or side planes, took the word of its other end, so it compared its patch with the patch across the next edge; the cut end now keeps the first end's word (`world_stream.rs`, with a test).
+`mise run parity` at the fixed head (lavapipe): `balloon` 0.9473 (0.9469 before the fix), every other film as in the `0` row above at four decimals, mean 0.9596.
+
 **Departures from [the plan](plan.md)**: the pixel check ran on `balloon` 1090 alone, not on the looking-along frames (`location` 5127, `land` 320, `intro` 1090), and the renderer was built before it; the sweep's rise at all 15 `location` 4995-5149 frames stands in for the looking-along check.
 The neighbour travels on the second vertex stream (`ApexVertex`, location 7), not `GpuCorner`, and the ranks ride in the camera uniform (64 rows, +1,024 B), not a storage buffer.
 The order went into a new § 6.11, not § 6.10.

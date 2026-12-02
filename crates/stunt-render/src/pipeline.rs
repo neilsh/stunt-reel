@@ -237,7 +237,8 @@ impl RenderPipelines {
     }
 
     /// Returns the layout of the second vertex stream, [`ApexVertex`]: each vertex's apex
-    /// (`outline::Outlined`) at location 3 and its prop shape word at location 5.
+    /// (`outline::Outlined`) at location 3, its prop shape word at location 5 and its terrain
+    /// word (`mesh::terrain_word`) at location 7.
     pub(crate) fn apex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
         const ATTRIBUTES: [wgpu::VertexAttribute; 3] = [
             wgpu::VertexAttribute {

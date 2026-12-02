@@ -335,7 +335,16 @@ impl WorldStream {
                         Some((p, self.crossing(&mut crossings, plane, (p, dp), (q, dq))))
                     }
                     (false, true) => {
-                        Some((self.crossing(&mut crossings, plane, (p, dp), (q, dq)), q))
+                        let start = self.crossing(&mut crossings, plane, (p, dp), (q, dq));
+                        // The crossing copies `q`'s apex, but a line's first end names its
+                        // terrain edge (`mark_terrain`), so the new first end keeps `p`'s.
+                        let terrain = self.apex.get(p as usize).map(|a| a.terrain);
+                        if let (Some(terrain), Some(at)) =
+                            (terrain, self.apex.get_mut(start as usize))
+                        {
+                            at.terrain = terrain;
+                        }
+                        Some((start, q))
                     }
                 };
             }
@@ -1569,6 +1578,41 @@ mod tests {
             (x[0] - s).abs() < 1e-6 && (x[1] + 1.0).abs() < 1e-6,
             "{x:?}"
         );
+    }
+
+    #[test]
+    fn a_terrain_line_cut_at_its_first_end_keeps_that_ends_edge() {
+        // A patch of area 2 whose edge from corner 0 (behind the eye) to corner 1 borders
+        // area 9, and whose edge from corner 1 to corner 2 borders area 1.
+        let vertices = vec![
+            ground([0.0, -1.0, 2.0], 7),
+            ground([1.0, -1.0, -5.0], 7),
+            ground([-1.0, -1.0, -5.0], 7),
+        ];
+        let mut source =
+            StreamSource::new(vertices, vec![0, 1, 2], vec![0, 1], Vec::new(), Vec::new());
+        source.terrain = vec![TerrainRun {
+            first_vertex: 0,
+            area: 2,
+            across: vec![Some(9), Some(1), None],
+        }];
+        let slice = GpuMeshSlice {
+            index_offset: 0,
+            index_count: 3,
+            is_decal: false,
+            edge_offset: 0,
+            edge_count: 2,
+        };
+        let mut list = vec![slice];
+        let mut stream = WorldStream::default();
+        stream
+            .restage(&source.source(), &mut [&mut list], &[Some(LOOKING_DOWN_Z)])
+            .expect("the slice is the source's");
+        let edge = list[0].edge_offset as usize;
+        let first = stream.edges[edge] as usize;
+        assert_ne!(first, 0, "the first end behind the eye is replaced");
+        assert_eq!(stream.apex[first].terrain, stream.apex[0].terrain);
+        assert_ne!(stream.apex[first].terrain, stream.apex[1].terrain);
     }
 
     #[test]
