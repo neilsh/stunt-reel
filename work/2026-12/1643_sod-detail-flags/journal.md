@@ -35,7 +35,7 @@
   The `--rot` walk gates 52,009 sections, every one on a flag its shape's `REJ` had set; the largest flag operand is `0x029C`.
   `BVGT` reads operands `0x12` and `0x18` only, and neither walk steps over an unimplemented opcode, so no walked path reaches `BVLT`.
   Neither raw scan finds a hit.
-- **Verdict**: control: on these archives no shape tests a `complex` flag at run time, so `vm.rs` has no branch to choose there; the corpus beyond the cloud data root (community films in `siarchive`) is checked in the next entry.
+- **Verdict**: control: on these archives no `IFVIS` or `BVIS` tests a `complex` flag byte at run time (`SORTON`, the two-flag line handler and `REJ` operands not checked), so `vm.rs` has no branch to choose there; the corpus beyond the cloud data root (community films in `siarchive`) is checked in the next entry.
 - **Lives in**: [`sod.md`](../../../research/formats/sod.md) Q-SOD-05.
 
 ## 2026-12-02: nor does any file in the owner's whole corpus
