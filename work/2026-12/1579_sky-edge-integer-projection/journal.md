@@ -37,11 +37,12 @@
       --record work/2026-12/1579_sky-edge-integer-projection --topic sky-edge-view-matrix \
       --images work/2026-12/1579_sky-edge-integer-projection/images --jobs 4
   ```
-- **Result**: the sweep adopts by the evidence track's film-mean branch ([`sweeps/sky-edge-view-matrix.toml`](sweeps/sky-edge-view-matrix.toml), [`raw/sweep-sky-edge-view-matrix.txt`](raw/sweep-sky-edge-view-matrix.txt)): INTRO 0.9539 to 0.9544, LAND 0.9619 to 0.9620, BALLOON 0.9407 to 0.9408, TRAINTNL 0.9586 to 0.9594, BOMB 0.9650 to 0.9657 and LOCATION 0.9458 to 0.9460 rise, and CTRY holds at 0.9676.
+- **Result**: the sweep adopts by the evidence track's film-mean branch ([`sweeps/sky-edge-view-matrix.toml`](sweeps/sky-edge-view-matrix.toml), [`raw/sweep-sky-edge-view-matrix.txt`](raw/sweep-sky-edge-view-matrix.txt)): INTRO 0.9539 to 0.9544, LAND 0.9619 to 0.9620, BALLOON 0.9407 to 0.9408, TRAINTNL 0.9586 to 0.9594, BOMB 0.9650 to 0.9657 and LOCATION 0.9458 to 0.9460 rise, and CTRY moves by -0.00004 (0.96764 to 0.96760), inside the 0.002 film-mean guard.
   TRAINTNL 584 rises by +0.0445 ([picture](images/traintnl-584-sky-edge-view-matrix.png)): its row 6 is now `0xD0` across the view, as in the capture.
   TRAINTNL 353, 397 and LOCATION 7789, which the first variant lowered, no longer fall by more than 0.005.
   One frame falls by more than 0.005: CTRY 485 (-0.0070, [picture](images/ctry-485-sky-edge-view-matrix-guard.png)), a banked view whose uncovered pixels go from 669 to 741 along the band edges behind the hangars; which edge moved, and why, is not probed.
   `mise run judge -- --recheck` reproduces the winner line.
-- **Verdict**: adopted by the evidence track's film-mean branch: six films rise, none falls, and the target frame recovers.
+- **Verdict**: adopted by the evidence track's film-mean branch: six films rise, CTRY stays within the guard, and the target frame recovers.
+  `mise run parity` on the committed tree reproduces the switched row, and `expected/lavapipe.toml` is repinned on it.
   The first variant's falls came from its matrix, not from the integer rule.
 - **Lives in**: [`palette-and-shading.md`, Sky Bands](../../../research/formats/concepts/palette-and-shading.md#sky-bands).
