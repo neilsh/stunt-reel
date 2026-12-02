@@ -122,6 +122,6 @@ Rejected survey approaches are in [`batch.md`](batch.md#ruled-out).
 ## Open questions
 
 1. What stalls the patched build on `INTRO.FLM` and `TOD.FLM`?
-   The batch's hand-kept capture list covers those two.
+   The batch first captured those two from a hand-kept list; the capture lifecycle now picks the build.
    The capture lifecycle's stall fallback has run only against a mock emulator, and it does not see `TOD.FLM`, since the trace script ends only once the film clock holds above 0 ([`../playone-exe/capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives) § 4.7).
 2. Should the error readout be rerun on the three films that are not references (`vault-highways`, `vault-splanes`, `vault-tod`)?

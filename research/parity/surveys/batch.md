@@ -89,6 +89,7 @@ Eight captures at once on an idle machine finished in 64 s with the tick spread 
 
 ## Open questions
 
-1. How many of the other 74 scored films pass the validity rule? They have not been checked against it.
+1. How many of the other 74 scored films pass the validity rule?
+   They have not been checked against it.
 2. Resume to cover the remaining 450 films, or sample the families (`egalloc`, `collage4`, `collage5`) where scores are lowest?
    Long films are now capturable but cost about 0.1 s per tick ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)), so a full resume costs hours per hundred long films; sampling the low families first is the cheaper next step.
