@@ -1,0 +1,36 @@
+diff --git a/crates/stunt-core/src/scene/projection.rs b/crates/stunt-core/src/scene/projection.rs
+index db9a771..c175138 100644
+--- a/crates/stunt-core/src/scene/projection.rs
++++ b/crates/stunt-core/src/scene/projection.rs
+@@ -30,9 +30,29 @@ impl ViewCamera {
+     /// Applies the authored lens zoom to a trajectory record's camera.
+     #[must_use]
+     pub fn from_authored(camera: &CameraTransform) -> Self {
++        // DBG_VFLOOR=k: move every point k/256 m left, up and nearer in view space (PLAYONE's
++        // expected floor bias), as the eye moved k/256 m right, down and forward.
++        let k: f32 = std::env::var("DBG_VFLOOR").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
++        let (mut eye, mut target) = (camera.eye, camera.target);
++        if k != 0.0 {
++            let f = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
++            let n = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
++            let f = [f[0] / n, f[1] / n, f[2] / n];
++            // right = f x up(0,1,0); down = f x right
++            let r = [-f[2], 0.0, f[0]];
++            let rn = (r[0] * r[0] + r[2] * r[2]).sqrt();
++            let r = [r[0] / rn, 0.0, r[2] / rn];
++            let d = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
++            let s = k / 256.0;
++            for i in 0..3 {
++                let m = s * (r[i] + d[i] + f[i]);
++                eye[i] += m;
++                target[i] += m;
++            }
++        }
+         Self {
+-            eye: camera.eye,
+-            target: camera.target,
++            eye,
++            target,
+             fov_degrees: camera.lens_fov_degrees(camera.fov_degrees),
+             roll_radians: camera.roll_radians,
+         }
