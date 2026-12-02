@@ -279,9 +279,21 @@ pub(crate) fn place_props(
     max_lod_shift: u8,
     min_corner_depth: f32,
 ) -> Placements {
+    let models: HashSet<u16> = shapes.keys().copied().collect();
+    place_props_among(scenery, &models, view_eyes, max_lod_shift, min_corner_depth)
+}
+
+/// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
+/// shapes exist before it decodes them.
+pub(crate) fn place_props_among(
+    scenery: &[u8],
+    models: &HashSet<u16>,
+    view_eyes: &[[f32; 3]],
+    max_lod_shift: u8,
+    min_corner_depth: f32,
+) -> Placements {
     let (chunks, _) = scenery.as_chunks::<4>();
     let words: Vec<i32> = chunks.iter().map(|c| i32::from_le_bytes(*c)).collect();
-    let models: HashSet<u16> = shapes.keys().copied().collect();
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
         if view_eyes.is_empty() {
             return LodChoice::Near;
@@ -296,7 +308,7 @@ pub(crate) fn place_props(
     };
     let mut walk = ScnWalk {
         words: &words,
-        models: &models,
+        models,
         record_shapes: None,
         near: &near,
         found: Vec::new(),

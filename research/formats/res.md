@@ -192,6 +192,88 @@ System invariant `[I8]` mandates that all virtual filesystem keys are normalized
 
 ---
 
+### 3.6 Developer File Names of Byte-Identical Regions
+
+`[Established]` for each match below: the region's bytes and the `.BIN` file's bytes have the same SHA-256, over the retail archives in `corpus/stuntisl/RES/` and every `.BIN` under `SITools/OBJECTS/Planes/`, subfolders included.
+_Source: [Retail shapes match SITools developer files byte for byte](../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte)._
+
+- **Developer file name**: the name the SITools archive gives the developer's compiled `.BIN` file.
+  It is not the game's name, which `PLANES.RES` holds in its name table (§ 3.1); `GAME.RES` has no name table, so its rows carry no game name.
+- **Shape id**: `(res_index << 8) | (region + 1)` (§ 3.2), with the region numbered as in § 3.1.
+- **Coverage**: 67 regions in all, 51 in `PLANES.RES` (regions 1 to 55, except 14, 28, 34 and 47) and 16 of the 17 `GAME.RES` regions; region #16 (74 bytes) matches no `.BIN`.
+  Eight of the `PLANES.RES` files sit in `ANDYPLN/`.
+  Three `GAME.RES` regions also appear in another archive, listed under *Also in*.
+
+| Shape id | Archive | Region | Game name | Developer file name | Bytes | Also in |
+|---|---|---:|---|---|---:|---|
+| `0x0101` | GAME.RES | #0 | — | `BULLET.BIN` | 48 | — |
+| `0x0102` | GAME.RES | #1 | — | `BOMB1.BIN` | 2,054 | — |
+| `0x0103` | GAME.RES | #2 | — | `AIM-7.BIN` | 2,426 | MILITARY.RES #1 |
+| `0x0104` | GAME.RES | #3 | — | `CAMERA1.BIN` | 3,408 | PRODTOOL.RES #37 |
+| `0x0105` | GAME.RES | #4 | — | `EXP1.BIN` | 58 | — |
+| `0x0106` | GAME.RES | #5 | — | `EXP2.BIN` | 58 | — |
+| `0x0107` | GAME.RES | #6 | — | `EXP3.BIN` | 58 | — |
+| `0x0108` | GAME.RES | #7 | — | `EXP4.BIN` | 58 | — |
+| `0x0109` | GAME.RES | #8 | — | `EXP5.BIN` | 58 | — |
+| `0x010A` | GAME.RES | #9 | — | `EXP6.BIN` | 58 | — |
+| `0x010B` | GAME.RES | #10 | — | `EXP7.BIN` | 58 | — |
+| `0x010C` | GAME.RES | #11 | — | `EXP8.BIN` | 58 | — |
+| `0x010D` | GAME.RES | #12 | — | `SMOKE.BIN` | 288 | PRODTOOL.RES #127 |
+| `0x010E` | GAME.RES | #13 | — | `EGG.BIN` | 3,122 | — |
+| `0x010F` | GAME.RES | #14 | — | `EGGSPLT1.BIN` | 964 | — |
+| `0x0110` | GAME.RES | #15 | — | `EGGSPLT2.BIN` | 964 | — |
+| `0x7F02` | PLANES.RES | #1 | F86 Sabre | `ANDYPLN/SABRE7.BIN` | 6,688 | — |
+| `0x7F03` | PLANES.RES | #2 | Hang Glider | `ANDYPLN/HANGLIDE.BIN` | 6,656 | — |
+| `0x7F04` | PLANES.RES | #3 | Fokker DR.1 | `ANDYPLN/FOKKERM.BIN` | 12,566 | — |
+| `0x7F05` | PLANES.RES | #4 | Pitts Special | `ANDYPLN/PITTSC.BIN` | 9,328 | — |
+| `0x7F06` | PLANES.RES | #5 | P51D Mustang | `ANDYPLN/P51W.BIN` | 9,390 | — |
+| `0x7F07` | PLANES.RES | #6 | Curtis June Bug | `ANDYPLN/CURTISSH.BIN` | 14,356 | — |
+| `0x7F08` | PLANES.RES | #7 | Paraglider | `ANDYPLN/PARAFOIL.BIN` | 8,358 | — |
+| `0x7F09` | PLANES.RES | #8 | F16C Falcon | `F16X.BIN` | 7,710 | — |
+| `0x7F0A` | PLANES.RES | #9 | F/A18 Hornet | `F18WGEAR.BIN` | 8,474 | — |
+| `0x7F0B` | PLANES.RES | #10 | Mirage 2000 | `MIRAGEG.BIN` | 9,478 | — |
+| `0x7F0C` | PLANES.RES | #11 | Red Hawk | `RDARROW.BIN` | 8,136 | — |
+| `0x7F0D` | PLANES.RES | #12 | MiG 25 Foxbat | `MIG25WGE.BIN` | 7,610 | — |
+| `0x7F0E` | PLANES.RES | #13 | Duck | `FLYDUCK.BIN` | 2,770 | — |
+| `0x7F10` | PLANES.RES | #15 | A6E Intruder | `A6WGEAR.BIN` | 10,252 | — |
+| `0x7F11` | PLANES.RES | #16 | Cessna 172 | `CSNA172G.BIN` | 10,412 | — |
+| `0x7F12` | PLANES.RES | #17 | Learjet 60 | `LRJETG.BIN` | 10,582 | — |
+| `0x7F13` | PLANES.RES | #18 | Mitsubishi Zero | `ZEROG.BIN` | 12,724 | — |
+| `0x7F14` | PLANES.RES | #19 | Messer. BF109G | `BF109X.BIN` | 14,122 | — |
+| `0x7F15` | PLANES.RES | #20 | P38 Lightning | `P38STAR.BIN` | 22,126 | — |
+| `0x7F16` | PLANES.RES | #21 | Hawk | `HAWKG.BIN` | 8,164 | — |
+| `0x7F17` | PLANES.RES | #22 | F15C Eagle | `F15WGEAR.BIN` | 7,198 | — |
+| `0x7F18` | PLANES.RES | #23 | Bristol Bulldog | `BRISTOL.BIN` | 11,868 | — |
+| `0x7F19` | PLANES.RES | #24 | Sopwith Camel | `SOPWITH.BIN` | 8,428 | — |
+| `0x7F1A` | PLANES.RES | #25 | F4U Corsair | `CRSRGX.BIN` | 16,588 | — |
+| `0x7F1B` | PLANES.RES | #26 | Spitfire | `SFIRE.BIN` | 14,362 | — |
+| `0x7F1C` | PLANES.RES | #27 | B2 Stealth Bomber | `B2WGEAR.BIN` | 6,216 | — |
+| `0x7F1E` | PLANES.RES | #29 | MiG 29 Fulcrum | `MIG29WGE.BIN` | 7,718 | — |
+| `0x7F1F` | PLANES.RES | #30 | SR71 Blackbird | `SR71GX.BIN` | 10,532 | — |
+| `0x7F20` | PLANES.RES | #31 | Douglas DC10 | `DC10WGEA.BIN` | 15,054 | — |
+| `0x7F21` | PLANES.RES | #32 | Boeing 727 | `727XGEAR.BIN` | 12,504 | — |
+| `0x7F22` | PLANES.RES | #33 | Boeing 737 | `737WGEAR.BIN` | 13,888 | — |
+| `0x7F24` | PLANES.RES | #35 | Piper Cherokee | `PIPER3.BIN` | 8,594 | — |
+| `0x7F25` | PLANES.RES | #36 | Messer. BF110 | `BF110FIN.BIN` | 18,534 | — |
+| `0x7F26` | PLANES.RES | #37 | Junkers 87D Stuka | `STUKAG.BIN` | 12,378 | — |
+| `0x7F27` | PLANES.RES | #38 | V-35 Bonanza | `BONANZ2.BIN` | 10,532 | — |
+| `0x7F28` | PLANES.RES | #39 | Lockheed Tr1 | `U2X.BIN` | 10,470 | — |
+| `0x7F29` | PLANES.RES | #40 | Lockheed U2 | `TR1X.BIN` | 7,918 | — |
+| `0x7F2A` | PLANES.RES | #41 | Curtis Jenny | `JENNY.BIN` | 7,666 | — |
+| `0x7F2B` | PLANES.RES | #42 | F4E Phantom | `F4_WGEAR.BIN` | 8,542 | — |
+| `0x7F2C` | PLANES.RES | #43 | Tupolev 142 Bear | `BEAR.BIN` | 21,448 | — |
+| `0x7F2D` | PLANES.RES | #44 | Sopwith Triplane | `SOPTRI.BIN` | 10,136 | — |
+| `0x7F2E` | PLANES.RES | #45 | MiG 15 Midget | `MIG15GX.BIN` | 8,168 | — |
+| `0x7F2F` | PLANES.RES | #46 | Junkers JU88A | `JU88G2.BIN` | 19,358 | — |
+| `0x7F31` | PLANES.RES | #48 | Pterodactyl | `PTDCTYL3.BIN` | 3,908 | — |
+| `0x7F32` | PLANES.RES | #49 | Silver Falcon | `F16X2.BIN` | 7,710 | — |
+| `0x7F33` | PLANES.RES | #50 | Military P51 | `ANDYPLN/P51K.BIN` | 9,382 | — |
+| `0x7F34` | PLANES.RES | #51 | Space Shuttle | `SHUTTLE2.BIN` | 6,412 | — |
+| `0x7F35` | PLANES.RES | #52 | Shuttle on 747 | `747WSHUT.BIN` | 23,074 | — |
+| `0x7F36` | PLANES.RES | #53 | Jenny 1 | `JEN_1.BIN` | 8,110 | — |
+| `0x7F37` | PLANES.RES | #54 | Jenny 2 | `JEN_2.BIN` | 7,604 | — |
+| `0x7F38` | PLANES.RES | #55 | Jenny 3 | `JEN_3.BIN` | 7,528 | — |
+
 ## 4. Open Questions & Analysis Backlog
 
 The following backlog documents unresolved questions and their empirical status:

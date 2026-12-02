@@ -43,7 +43,7 @@
 
 ## parity/aircraft
 
-- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; corners off explain much ramp phase; the silhouette is not corners.
+- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; off corners explain ramp phase; PLAYONE paints 1 of 299 over pixels.
 - [`parity/aircraft/hero-aircraft-orientation.md`](parity/aircraft/hero-aircraft-orientation.md): Records the actor orientation fixes for the CTRY.FLM hero aircraft: DOS rotation order, shapes that decode upside down, and the 48 axis-permutation sweep that ruled out other composition orders.
 - [`parity/aircraft/hero-aircraft-placement.md`](parity/aircraft/hero-aircraft-placement.md): Records where the CTRY.FLM hero aircraft (shape 0x7F37) sits and how its body draws: position re-measures, SORTON subtrees, SHADE colour, ground offset, mesh vertices; the residual is open.
 - [`parity/aircraft/hero-shadow.md`](parity/aircraft/hero-shadow.md): Our actor ground shadow against the capture's: the flattened index-0 redraw adopted in #206, its plane, box height, view-slot and facing-gate rules, what each scored, and what is left open.
@@ -55,7 +55,7 @@
 - [`parity/drawing/painter-order.md`](parity/drawing/painter-order.md): Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting.
 - [`parity/drawing/prop-shape-loss.md`](parity/drawing/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column lean on props and actors, the railway's floored midpoints; BOMB's chase shots; held camera, BLOCKs.
 - [`parity/drawing/render-model.md`](parity/drawing/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
-- [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; at a border between patches, the one PLAYONE paints later wins the row.
+- [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it; at a border between patches, the one PLAYONE paints later wins the row.
 - [`parity/drawing/truncated-vertices.md`](parity/drawing/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
 
 ## parity/film-scenes
@@ -92,7 +92,7 @@
 ## playone-exe
 
 - [`playone-exe/actor-shadow.md`](playone-exe/actor-shadow.md): How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane and box height, the flattened index-0 redraw under work:0x806C, the view slot's shadow, and the view cull as its altitude cutoff.
-- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x14`, `0x18` and `0x1A`, set per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, a rotor's blade choice by `0x12`, and the `ROT*` census.
+- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census.
 - [`playone-exe/capture-dosbox-automation.md`](playone-exe/capture-dosbox-automation.md): dosbox-automation 0.85.1 as capture emulator: frame-locked capture of `film_tick`, bit-identical `CTRY.FLM` runs, sound samples that make replays differ, torn pages, DAC lag, the Lua budget.
 - [`playone-exe/debugger-plans.md`](playone-exe/debugger-plans.md): How `mise run debug-x` breakpoint plans run on DOSBox-X: boot and key entry, image offset to live `CS:IP` mapping on both builds, the `BPM` watch filter that names a writer, and the hit loop.
 - [`playone-exe/dosbox-x-legacy.md`](playone-exe/dosbox-x-legacy.md): What the retired DOSBox-X capture harness established, for reading old captures: link framing, debugger verbs and crashes, the session protocol, late wall-paced tags, speed tests and capture ends.

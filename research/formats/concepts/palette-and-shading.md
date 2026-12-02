@@ -94,6 +94,13 @@ In *Stunt Island* scene packages (`.ALL`), color tables are packaged as raw bina
 | `0x8042` | Master Palette | `+0x0000`–`0x02CF` | $720\text{ bytes}$ | `0`–`239` | 240 RGB triplets forming the base 15 material groups. Bit-exact match with `si.pal`. |
 | `0x801E` | UI / Highlight | `+0x0000`–`0x002F` | $48\text{ bytes}$ | `240`–`255` | 16 RGB triplets defining fixed UI borders, green transparency key, cockpit HUD lines. |
 
+Two loose files in `corpus/siarchive/SITools/` give a second source for the master palette, not the `SODParse` transcription.
+`PALETTE.LBM`'s `CMAP` holds 256 entries in 8-bit form, and 729 of its channel values have the low two bits set.
+At the 6-bit DAC level (`value >> 2`, shifted back left by two, as `tests/fixtures/mode13h_palette.json` stores it), all 256 entries equal the committed table.
+`NIGHT.LBM` is byte-identical to `PALETTE.LBM` (SHA-256 `46bd3b8d…`), so it carries no night palette of its own.
+`[Established]` for the byte and entry comparisons.
+_Source: [Retail shapes match SITools developer files byte for byte](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte)._
+
 ### 2.2 Vertex Palette Index & Decal Flags (`SodVertex`)
 
 In `crates/stunt-core/src/contracts/shape/mod.rs`, vertices emitted by `.SOD` display lists store their authentic Mode 13h palette correspondence in an aligned 28-byte GPU vertex layout:

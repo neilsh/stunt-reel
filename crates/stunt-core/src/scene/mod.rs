@@ -31,5 +31,6 @@ pub use self::film::{
 pub use self::labels::{ShapeNames, label_lines};
 pub use self::projection::{GateView, ViewCamera};
 pub use self::shapes::{
-    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes, decode_res_shapes,
+    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
+    decode_res_shapes, decode_res_shapes_among,
 };

@@ -516,8 +516,16 @@ fn caller_supplied_timeline_keeps_archive_shapes() {
     assert_eq!(scene.frame(0.0).actors.len(), 1);
 }
 
-/// Shapes from the game's `RES` files and from a `.ALL` copying the same items are the same:
-/// same ids, same decode (anchors and light included), same skipped items, same draws.
+/// `SCENERY.scn` bytes whose root `SP_2NODE` (word 1) has the leaves of `a` (word 4) and `b`
+/// (word 6) for children; pointers count 16-bit units.
+fn two_leaf_scenery(a: u16, b: u16) -> Vec<u8> {
+    let words: [i32; 8] = [0, 4, 8, 12, 10, i32::from(a), 10, i32::from(b)];
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// Shapes from the game's `RES` files and from a `.ALL` copying the same items are the same
+/// when the scenery places the shapes no actor draws: same ids, same decode (anchors and light
+/// included), same skipped items, same draws.
 #[test]
 fn res_files_give_the_shapes_of_an_archive_of_their_items() {
     let minimal = fixture("synthetic_minimal.sod");
@@ -525,7 +533,7 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
     let anchors = fixture("synthetic_anchors.bin");
     // Item 1 is a name table, not a shape; item 4 starts like a shape but does not decode.
     let broken: &[u8] = &[0x0C, 0x00, 0x01];
-    let props = res_file(0x01, &[b"NAMES\0", &minimal, &tap, broken]);
+    let props = res_file(0x01, &[b"NAMES\0", &minimal, &tap, broken, &minimal]);
     let planes = res_file(0x7F, &[&minimal]);
     let sound = res_file(0xC0, &[&minimal]);
     let files = [&sound, &props, &planes].map(|bytes| res_regions(bytes).expect("split"));
@@ -534,6 +542,7 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         (0x0102, &minimal),
         (0x0103, &tap),
         (0x0104, broken),
+        (0x0105, &minimal),
         (0x7F01, &minimal),
     ])
     .expect("archive");
@@ -542,10 +551,14 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         [0.0, 0.0, 10.0],
         &[(0x0103, [3.0, 0.0, 0.0]), (0x7F01, [0.0, 4.0, 10.0])],
     );
+    // Placing the broken item makes the `RES` scene decode every item, as the archive does,
+    // item 5 too, which nothing places.
+    let scenery = two_leaf_scenery(0x0102, 0x0104);
     let load = |shapes| {
         FilmScene::load(&SceneInputs {
             shapes: Some(shapes),
             anchors: Some(&anchors),
+            scenery: Some(&scenery),
             ..scene_inputs(&film)
         })
         .expect("load")
@@ -560,13 +573,64 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         shapes
     };
     let ids: Vec<u16> = sorted(&from_res).iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, [0x0102, 0x0103, 0x7F01]);
+    assert_eq!(ids, [0x0102, 0x0103, 0x0105, 0x7F01]);
     assert_eq!(sorted(&from_res), sorted(&from_all));
     assert_eq!(res_report, all_report);
     assert_eq!(res_report.skipped.len(), 1);
     assert_eq!(res_report.skipped[0].name, "MODEL_0104.SOD");
     assert_eq!(from_res.frame(0.0), from_all.frame(0.0));
     assert_eq!(from_res.frame(0.0).actors.len(), 2);
+}
+
+/// A scene from `RES` files decodes only the shapes its actors draw or its scenery places: a
+/// broken shape nothing places is neither loaded nor skipped, and the frame is the one drawn
+/// without it.
+#[test]
+fn a_res_scene_decodes_only_the_shapes_its_film_or_scenery_place() {
+    let minimal = fixture("synthetic_minimal.sod");
+    let broken: &[u8] = &[0x0C, 0x00, 0x01];
+    let with_extra = res_file(0x01, &[&minimal, &minimal, &minimal, broken]);
+    let without = res_file(0x01, &[&minimal, &minimal, &minimal]);
+    let film = film([0.0, 0.0, 10.0], &[(0x0101, [3.0, 0.0, 0.0])]);
+    let scenery = two_leaf_scenery(0x0102, 0x0103);
+    let load = |bytes: &[u8]| {
+        let files = [res_regions(bytes).expect("split")];
+        FilmScene::load(&SceneInputs {
+            shapes: Some(ShapeSource::Res(&files)),
+            scenery: Some(&scenery),
+            ..scene_inputs(&film)
+        })
+        .expect("load")
+    };
+    let (scene, report) = load(&with_extra);
+    let (reference, reference_report) = load(&without);
+
+    let mut ids: Vec<u16> = scene.shapes().map(|(id, _)| id).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, [0x0101, 0x0102, 0x0103]);
+    assert!(report.skipped.is_empty());
+    assert_eq!(report, reference_report);
+    assert_eq!(report.world.map(|w| w.props_placed), Some(2));
+    assert_eq!(scene.frame(0.0), reference.frame(0.0));
+}
+
+/// A scenery walk that halts may have been charged for a shape it did not place, so a scene
+/// from `RES` files then decodes every shape.
+#[test]
+fn a_res_scene_whose_scenery_walk_halts_decodes_every_shape() {
+    let minimal = fixture("synthetic_minimal.sod");
+    let shapes = res_file(0x01, &[&minimal, &minimal]);
+    let files = [res_regions(&shapes).expect("split")];
+    let film = film([0.0, 0.0, 10.0], &[]);
+    let scenery = fixture("synthetic_cyclic.scn");
+    let (scene, report) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Res(&files)),
+        scenery: Some(&scenery),
+        ..scene_inputs(&film)
+    })
+    .expect("load");
+    assert!(report.world.and_then(|w| w.scenery_stop).is_some());
+    assert_eq!(scene.shapes().count(), 2);
 }
 
 #[test]

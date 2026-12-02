@@ -99,6 +99,22 @@ def test_a_slot_column_in_a_document_is_read_and_a_lone_one_refused(tmp_path: Pa
         load_video_capture(tmp_path)
 
 
+def test_bank_columns_round_trip_and_come_together(tmp_path: Path) -> None:
+    base = sample_video()
+    banked = replace(
+        base, log=replace(base.log, bank_word_12=(0, 256, 0, 0xFF00), previous_var10=(3, 4, 4, 2))
+    )
+    document = write_video_capture(tmp_path, banked, diagnostics={})
+    assert document["log"]["bank_word_12"] == [0, 256, 0, 0xFF00]
+    assert load_video_capture(tmp_path) == banked
+    for log, text in (
+        (replace(base.log, bank_word_12=(0, 0, 0, 0)), "together"),
+        (replace(base.log, bank_word_12=(0, 0, 0, 0), previous_var10=(1, 1, 1)), "previous_var10"),
+    ):
+        with pytest.raises(ArtifactError, match=text):
+            replace(base, log=log).validate()
+
+
 def test_whole_film_fields_must_agree_with_the_log() -> None:
     base = sample_video()
     for bad, text in (

@@ -48,7 +48,7 @@ Both films were rendered whole with the demo archive and with `--game corpus/stu
 | CTRY | 0.6609 / 0.9897 / 0.674 | 0.6610 / 0.9899 / 0.674 |
 | INTRO | 0.6070 / 0.9856 / 0.613 | 0.6079 / 0.9857 / 0.614 |
 
-`--game` loads the superset's 2,516 models and places its 69 and 1,114 props.
+`--game` read the superset's 2,516 models and placed its 69 and 1,114 props.
 Against the `--all` render, 125 of 1,343 CTRY frames and 440 of 3,823 INTRO frames differ, by at most 164 and 377 pixels, and the actor layer is identical on every frame.
 
 The full game ships its `VAULT` films with no archive.
@@ -56,7 +56,7 @@ The full game ships its `VAULT` films with no archive.
 It draws actors on 997 of its 1,193 frames, with an actor layer identical on every frame to a render from the archive `make-all` wrote (`captures/vault-balloon/archives/BALLOON.ALL`, 58 models).
 It places 25 static props against that archive's 18, and 139 frames differ by at most 6 pixels.
 
-Cost on this machine (4 cores, lavapipe): a one-tick render starts in 0.44 to 0.51 s, against 0.08 to 0.12 s with the archive.
+Cost on this machine at `2e215fd` (4 cores, lavapipe; later figures below): a one-tick render starts in 0.44 to 0.51 s, against 0.08 to 0.12 s with the archive.
 Whole films take about twice as long: CTRY 3.4 s to 5.3 s (one run each), INTRO 14.7 to 14.9 s to 28.4 to 28.9 s (two runs each).
 The spike measured about 6% on INTRO on a GPU.
 At that commit all 2,516 shapes were uploaded to the device, against 127 or 250 from an archive.
@@ -66,6 +66,16 @@ The film path now uploads only the shapes a film can draw: every slice's actor s
 Median one-tick renders (five runs) fall from 0.90 to 0.60 s on CTRY and from 2.24 to 1.48 s on INTRO, whose ranges overlap, against 0.29 and 0.49 s from the archive on `3d680420`.
 One binary's whole-film runs of one film varied up to 2.2 times, too much to show a per-frame change.
 _Source: [2026-11-13: dropping undrawn shapes before the upload](../../work/2026-11/484_upload-used-shapes/journal.md#2026-11-13-dropping-undrawn-shapes-before-the-upload)._
+
+What was left of the extra start-up was decoding every shape.
+`[Bounded Observation]`, 2026-12-02, `c1e0ff4` with `--sidata`, one-tick renders on a 4-core cloud container on lavapipe: under Callgrind the main thread runs 5.32 G instructions on CTRY from `--game` against 2.04 G from the archive, and `decode_res_shapes` takes 3.30 G of them, decoding all 2,516 shapes, against 0.06 G decoding the archive's 127; on INTRO, 7.87 G against 3.91 G with the same 3.30 G decoding.
+A `--game` scene now decodes only the shapes its actors draw and those its scenery walk places when every `RES` shape counts as placeable, and the world takes that walk's placements (`wanted_shapes` in [`scene/film.rs`](../../crates/stunt-core/src/scene/film.rs)): 155 shapes on CTRY and 683 on INTRO.
+The walk asks of a shape only whether it is placeable, so when every chosen shape decodes it places the same props; the scene decodes every shape when the walk records a stop or a chosen shape fails to decode.
+The hashes of the `frames.zst`, `layers.zst`, `palettes.zst` and `shapes.zst` stores of CTRY, INTRO and BALLOON, from `--game` and from the archive, are identical before and after (`render.json` and `preview/` not hashed).
+The load report's model count, skipped list and partial list now cover the decoded shapes only.
+The main thread falls to 2.07 G on CTRY and 5.06 G on INTRO, and median one-tick renders from 0.68 to 0.42 s on CTRY (archive 0.40 s) and from 1.07 to 0.82 s on INTRO (archive 0.71 s).
+INTRO's remaining gap is mostly the larger world: `--game` places 29,454 static props against the archive's 26,386, and decodes 683 shapes against 250.
+_Source: [2026-12-02: where `--game`'s extra start-up goes, and decoding only placed shapes](../../work/2026-12/1629_game-decode-placed/journal.md#2026-12-02-where---games-extra-start-up-goes-and-decoding-only-placed-shapes)._
 
 ## 3. `PLAYONE` on a Superset
 
@@ -202,6 +212,8 @@ _Source: [archives that draw alike start the film clock on the same timer interr
   The superset plays alike with and without the own archive's sound ids as stubs (section 3).
 - **A timing shift as the cause of `PLAYONE`'s superset differences.**
   No differing page matches the other archive's page within 2 film ticks (section 3; [journal](../../work/2026-11/348_superset-pages/journal.md#2026-11-09-no-differing-page-is-a-timing-shift)).
+- **Reading `RES\` itself as `--game`'s extra start-up.**
+  Decoding every shape was nearly all of it on CTRY; decoding only placed shapes brings CTRY's start-up within the archive's run-to-run range (section 2; [journal](../../work/2026-12/1629_game-decode-placed/journal.md#2026-12-02-where---games-extra-start-up-goes-and-decoding-only-placed-shapes)).
 - **The extra props as a necessary cause of `PLAYONE`'s superset differences.**
   Inert padding of the same count and bytes also changes pages, more of them (section 3; [journal](../../work/2026-11/348_superset-pages/journal.md#2026-11-09-padding-of-the-props-size-changes-pages-more-than-the-props)).
 - **Chunk content as a cause of `PLAYONE`'s padded-archive differences.**
@@ -223,10 +235,8 @@ _Source: [archives that draw alike start the film clock on the same timer interr
    It played own archives padded to about 4.2 MB with some 2,500 to 2,600 inert chunks in ids `0xF001` or `0x5B01` upward (section 3), drawing some pages differently; larger archives are untested.
    Narrowed by [#1610](https://github.com/neilsh/stunt-reel/issues/1610): the id index bounds it, through the cache nodes it leaves ([`id-index-limit.md`](../playone-exe/id-index-limit.md)); CTRY padded with one-byte chunks from `0xF001` plays with 3,405 added (index 9,970 bytes, 3 nodes), stalls part way with 3,410 (2 nodes), and hung at load in the six arms tried with an index of 9,992 to 11,324 bytes.
    Open: the limit for padding in other ids, which fill the index differently, and for other films, whose need for nodes was not measured.
-2. What is left of `--game`'s extra cost now that only drawn shapes are uploaded (section 2)?
-   Median one-tick renders still take about 0.3 s (CTRY) and 1.0 s (INTRO) longer than from an archive timed on the earlier commit, possibly from decoding all 2,516 shapes, untested.
-   Decoding only the ids a film references is harder, since the scenery walk decides its props from the whole set.
-   A per-frame cost needs whole-film timings on an unloaded machine.
+2. Does `--game` cost more per frame than an archive?
+   Its start-up is accounted for (section 2); a per-frame cost needs whole-film timings on an unloaded machine.
 3. Why does a larger archive change what `PLAYONE` draws at a film tick (section 3)?
    Narrowed by [#482](https://github.com/neilsh/stunt-reel/issues/482): no single property decides it and content does not count; pages changed when the film's frames fell later, which more chunks, more bytes or other ids bring about once they add enough; [#611](https://github.com/neilsh/stunt-reel/issues/611) found the smallest arms tried that do it on CTRY, 368 one-byte chunks and 137,500 bytes in 63 chunks, each a whole film tick late, and pages that differ at the same tick on the same frame.
    [#609](https://github.com/neilsh/stunt-reel/issues/609) read the loader: every chunk is preloaded, at a per-chunk cost, and the film clock starts on the first timer tick after the load ([`film-load.md`](../playone-exe/film-load.md)).

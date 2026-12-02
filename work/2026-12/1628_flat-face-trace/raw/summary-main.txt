@@ -1,0 +1,45 @@
+bomb 958: frame 957, 950/950 (100.0%), Gouraud only 866/907
+bomb 1277: frame 1278, 2211/2211 (100.0%), Gouraud only 1887/2059
+bomb 1904: frame 1886, 1841/1841 (100.0%), Gouraud only 1679/1761
+bomb 2850: frame 2834, 2402/2402 (100.0%), Gouraud only 2199/2301
+bomb 3158: frame 3137, 1208/1208 (100.0%), Gouraud only 1092/1180
+location 134: frame 140, 2523/2680 (94.1%), Gouraud only 1784/1866
+location 1233: frame 1236, 4515/4620 (97.7%), Gouraud only 3515/3553
+land 12: frame 112, 2905/2910 (99.8%), Gouraud only 2770/2797
+paired at 0.9 : bomb 958, bomb 1277, bomb 1904, bomb 2850, bomb 3158, location 134, location 1233, land 12
+  agree: 18555
+  flat fill only: PLAYONE's shown pixels ours lacks: 910
+  flat fill only: ours on a row PLAYONE lacks: 1
+  flat fill only: ours past left end: 3
+  flat fill only: ours past right end: 3
+  flat with outlines: PLAYONE's shown pixels ours lacks: 386
+  flat with outlines: ours on a row PLAYONE lacks: 5
+  flat with outlines: ours past left end: 13
+  flat with outlines: ours past right end: 25
+  gouraud_agree: 15792
+  gouraud_painted: 16424
+  our flat face pixels unmatched: 1554
+  our flat faces: 150
+  our flat faces matched: 88
+  our flat faces unmatched: 62
+  over PLAYONE flat: 91
+  over PLAYONE nothing: 409
+  over n: 500
+  over ours fill: 26
+  over ours fill PLAYONE flat: 21
+  over ours fill PLAYONE nothing: 5
+  over ours outline only: 124
+  over ours outline only PLAYONE flat: 69
+  over ours outline only PLAYONE nothing: 55
+  over ours walked: 350
+  over ours walked PLAYONE flat: 1
+  over ours walked PLAYONE nothing: 349
+  painted: 18822
+  traced flat tables: 212
+  traced flat tables unmatched: 124
+  under PLAYONE flat: 92
+  under PLAYONE flat gives capture: 92
+  under PLAYONE gouraud: 78
+  under PLAYONE gouraud gives capture: 78
+  under PLAYONE nothing: 195
+  under n: 365

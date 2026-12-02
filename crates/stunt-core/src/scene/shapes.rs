@@ -1,6 +1,6 @@
 //! Shape loading: a film's `.ALL` archive or the game's `RES` files into decoded models.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::SodModelIr;
@@ -132,11 +132,34 @@ pub fn decode_res_shapes(
     anchors: &[AnchorPoint],
     light: ShadeLight,
 ) -> Result<ArchiveShapes, LinkError> {
+    decode_res_shapes_among(files, anchors, light, |_| None)
+}
+
+/// [`decode_res_shapes`], decoding only the shapes `choose` picks.
+///
+/// `choose` gets the ids of every item a shape could come from and returns the ids to decode,
+/// or `None` for all of them; the shapes it leaves out are neither decoded nor skipped.
+///
+/// # Errors
+/// As [`decode_res_shapes`].
+pub fn decode_res_shapes_among(
+    files: &[ResRegions<'_>],
+    anchors: &[AnchorPoint],
+    light: ShadeLight,
+    choose: impl FnOnce(&HashSet<u16>) -> Option<HashSet<u16>>,
+) -> Result<ArchiveShapes, LinkError> {
     let items = shape_chunks(files)?;
-    let chunks = items.iter().filter_map(|(&id, &payload)| {
-        let name = crate::vfs::chunk_name(id, payload);
-        model_shape_id(&name).map(|id| (id, name, payload))
-    });
+    let named: Vec<(u16, String, &[u8])> = items
+        .iter()
+        .filter_map(|(&id, &payload)| {
+            let name = crate::vfs::chunk_name(id, payload);
+            model_shape_id(&name).map(|id| (id, name, payload))
+        })
+        .collect();
+    let wanted = choose(&named.iter().map(|(id, _, _)| *id).collect());
+    let chunks = named
+        .into_iter()
+        .filter(|(id, _, _)| wanted.as_ref().is_none_or(|ids| ids.contains(id)));
     let mut decoded = decode_chunks(chunks, anchors, light);
     decoded.images = sprite_images(&decoded.shapes, |id| items.get(&id).copied());
     Ok(decoded)

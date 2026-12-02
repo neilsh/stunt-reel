@@ -1,5 +1,5 @@
 ---
-summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; at a border between patches, the one PLAYONE paints later wins the row."
+summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it; at a border between patches, the one PLAYONE paints later wins the row."
 sidebar_label: "Terrain loss on three films"
 ---
 
@@ -72,11 +72,19 @@ _Source: [what lies under the terrain loss](../../../work/2026-12/1551_terrain-l
 * It raises every film: mean SSIM 0.9313 to 0.9448 over the seven, from `land` +0.0044 to `bomb` +0.0242 (`balloon` +0.0110, `traintnl` +0.0161); 101 frames fall by more than 0.005, the worst `land` 562 (−0.1205).
 * It cuts the terrain loss by 8.7% on `land` (0.01942 to 0.01773), 15.1% on `traintnl` and 17.6% on `balloon`, most on the runs a row off: `land` 518-617 −27% (540 SSIM 0.806 to 0.906, 606 0.862 to 0.947), `balloon` 265-452 −25% (298 0.868 to 0.917, the ropes landing on the capture's) and `traintnl` 287-617 −23%.
 * So `land` 540 and 606's runway and hill, a row off and best paired at the current tick in #1551's retime survey, are mostly this lookup: 606's index mismatch falls from 7.2% to 2.1% of the page.
-* It leaves `land` 166-375 and `traintnl` 210-276 within 2% of where they were, and raises `land` 628-760 (+11%) and 771-1071 (+8%).
+* It leaves `land` 166-375 and `traintnl` 210-276 within 2% of where they were, and at `87f76b8` raised `land` 628-760 (+11%) and 771-1071 (+8%).
 
 Of the levers measured on these films (it and the one-pixel page shift), it is the larger; [#1553](https://github.com/neilsh/stunt-reel/issues/1553) adopted it at each slice keyframe, for the view and the actors ([`coordinates-and-units.md` § 3.4](../../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
 
 _Source: [the 12-bit angle lookup removes the row-low run](../../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-the-12-bit-angle-lookup-removes-the-row-low-run)._
+
+`[Bounded Observation]`, 2026-12-02, lavapipe, `main` at `4bc0a7a`, `land`: that rise no longer holds.
+With the view's words blended one by one before the lookup ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)) and the terrain lines of § 4 and § 5, the lookup against all 16 bits lowers every `land` run's terrain loss: 628-760 by 13%, 771-1071 by 32%, 518-617 by 59%, and the film's by 31% (SSIM 0.9504 to 0.9637).
+The view carries 30.9 of the 31.1 points; the actors' lookup moves the film's terrain loss by 0.9%, and 628-760 and 771-1071 not at all.
+Which of those changes removed the rise was not separated.
+In those two runs, frames 749, 771 and 859 still lose terrain under the lookup (SSIM −0.012, −0.005 and −0.002), and 320 does on 166-375; they were not probed.
+Floor scores best of the view lookups tried (film SSIM only): the view's words rounded to nearest lower `land` to 0.9488, and a one-step (16-unit) view offset after the lookup to between 0.9222 (pitch −16) and 0.9591 (roll −16) (Ruled out).
+_Source: [on `main` the lookup lowers every LAND run](../../../work/2026-12/1642_angle-lookup-land-loss/journal.md#2026-12-02-on-main-the-lookup-lowers-every-land-run)._
 
 `[Bounded Observation]`, 2026-12-02, canonical lavapipe: `traintnl` 243's train and track were the camera's fast turn, which our look-at blend missed; with the view's words blended one by one and then masked ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)), 243 goes from 0.7339 to 0.9480 and `land` 562, which the keyframe mask had dropped, from 0.7966 to 0.9358.
 _Source: [the view's words blended per word, then through the 12-bit lookup](../../../work/2026-12/1556_camera-per-word/journal.md#2026-12-02-the-views-words-blended-per-word-then-through-the-12-bit-lookup)._
@@ -170,9 +178,10 @@ _Source: [what lies under balloon 804-1178's terrain loss](../../../work/2026-12
 * No hold over any flat prop's pixels, every flat prop treated as painted after the hill beside it (2026-12-02, `c49c342`): `intro` +0.0009, `ctry` +0.0004, no film down and no frame down more than 0.005, but the heuristic bars unmet (target index +0.0010, `bomb` 2730-2795 unchanged) ([entry](../../../work/2026-12/1603_prop-hold/journal.md#2026-12-02-no-hold-over-a-flat-props-pixels)).
 * A terrain line pushed 0 or −1% rather than 25% beyond its plane, so the nearer facet's line wins across a ridge, for `balloon` 804-1178 (2026-12-02, `0a58eec`): the run's terrain loss −3.0% and −4.8%, `balloon` −0.00005 and −0.00002, the facet edges still a row short; no sweep ([entry](../../../work/2026-12/1611_balloon-804-1178-terrain-loss/journal.md#2026-12-02-what-lies-under-balloon-804-1178s-terrain-loss)).
 * Terrain (and ocean) triangles outlined in the world's line list at the lines' own depth, as props are, for `PLAYONE`'s inclusive spans (2026-12-02, `83e580e`): mean SSIM 0.9449 to 0.9443, `ctry` −0.0025, `bomb` −0.0024, `balloon` −0.0017, `land` 166-375 −0.0006, 191 frames down more than 0.005 ([entry](../../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)); #430 rejected the same on 2026-11-12.
+* A constant view-angle offset of one table step (±16 raw units on roll, pitch or yaw) after the 12-bit lookup, or the view's words rounded to nearest, for `land` 628-760 and 771-1071 (2026-12-02, `4bc0a7a`): `land`'s SSIM 0.9637 falls to 0.9222-0.9591 under the offsets and 0.9488 rounding ([entry](../../../work/2026-12/1642_angle-lookup-land-loss/journal.md#2026-12-02-on-main-the-lookup-lowers-every-land-run)).
 * A terrain line that wins its border row when its patch lies below a shallow edge on the page, pulled 5% or 0.5% nearer, for `balloon` 804-1178 (2026-12-02, `7910b71`): at 5% every film up (+0.0003 to +0.0017, mean +0.0009), target index +0.0016, `location` 4995-5149 down up to 0.0105 (0.5%: +0.0014, down up to 0.0072); the heuristic bars unmet ([entry](../../../work/2026-12/1613_terrain-line-side/journal.md#2026-12-02-a-terrain-line-wins-its-border-row-when-its-patch-lies-below-the-edge)).
 
 ## Open questions
 
-1. Why the lookup raises `land` 628-760 and 771-1071.
+1. Which of #1556, #1578 and #1633 removed the lookup's rise on `land` 628-760 and 771-1071, and why 749, 771, 859 and 320 still lose terrain under it (§ 3).
 2. What gives `balloon` 1090's remaining 193 border pixels to the later patch in the capture but not in ours: a steep edge's span end past our one-pixel line, or a neighbour sharing only part of the edge (§ 5).
