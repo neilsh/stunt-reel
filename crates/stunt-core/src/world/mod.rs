@@ -32,6 +32,7 @@ mod tap_props;
 mod terrain;
 mod unbaked;
 
+pub(crate) use assemble::build_world_placed;
 pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world, build_world_as};
 pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
@@ -39,6 +40,7 @@ pub use probe::ProbeActor;
 pub use scenery::{
     PartitionStep, SceneryShapes, ScnNode, ScnStop, ScnStopReason, Split, scenery_shape_ids,
 };
+pub(crate) use scenery::{Placements, place_props_among};
 pub use slot_order::SlotEntry;
 pub use tap_props::{TapFailure, TapFailureReason};
 pub use terrain::{GroundPlane, TerrainSurface};

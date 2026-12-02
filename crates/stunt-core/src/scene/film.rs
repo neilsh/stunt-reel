@@ -18,7 +18,8 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs, build_world,
+    Bake, Placements, ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
+    build_world_placed, place_props_among,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, angle_bank};
@@ -28,7 +29,8 @@ use super::projection::{
 };
 use super::shadow::ground_shadow;
 use super::shapes::{
-    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes, decode_res_shapes,
+    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
+    decode_res_shapes, decode_res_shapes_among,
 };
 use super::sprite::sprite_gate_open;
 
@@ -98,6 +100,36 @@ pub struct SceneReport {
     pub world: Option<WorldStats>,
     /// Placed `OP_TAP` shapes the world drew partly or not at all ([`World::tap_failures`]).
     pub tap_failures: Vec<TapFailure>,
+}
+
+/// The shapes a `--game` scene decodes, among the `present` ids of its `RES` items, and the
+/// placements of the walk that chose them: its actors' shapes and those the scenery walk
+/// `place` places when every present shape counts as placeable, or `None` (all of them) when
+/// that walk stops early.
+///
+/// The world places only shapes the walk places, and nothing else draws a shape, so the rest
+/// would be decoded for nothing: decoding all 2,516 of the game's shapes was most of
+/// `--game`'s extra start-up (`research/makeone-exe/superset.md` section 2). The walk reads a
+/// shape only for whether it is placeable, so when every shape it places decodes (the caller
+/// checks), it walks the same with the decoded shapes, and the world can take its placements.
+/// A walk that halted may have been charged for a shape it did not place, hence every shape
+/// then.
+fn wanted_shapes(
+    present: &HashSet<u16>,
+    actor_shapes: &HashSet<u16>,
+    scenery: Option<&[u8]>,
+    place: impl FnOnce(&[u8], &HashSet<u16>) -> Placements,
+) -> (Option<HashSet<u16>>, Option<Placements>) {
+    let mut wanted = actor_shapes.clone();
+    let Some(bytes) = scenery else {
+        return (Some(wanted), None);
+    };
+    let placements = place(bytes, present);
+    if placements.stop.is_some() {
+        return (None, None);
+    }
+    wanted.extend(placements.props.iter().map(|p| p.shape));
+    (Some(wanted), Some(placements))
 }
 
 /// `[I1]` metres in the DOS axes the scenery tree and `PLAYONE`'s walks use; the map is its
@@ -226,7 +258,7 @@ pub struct FilmScene {
     images: HashMap<u16, SpriteImage>,
     /// The actors' shape streams, to decode again under each actor's light.
     relit: RelitShapes,
-    /// Wall-clock time [`Self::load_with_timeline`] spent in [`build_world`]; zero for a scene
+    /// Wall-clock time [`Self::load_with_timeline`] spent in [`crate::world::build_world`]; zero for a scene
     /// built any other way. Read by `stuntreel --report-timing` only.
     world_build: Duration,
 }
@@ -405,16 +437,12 @@ impl FilmScene {
                 .first()
                 .map_or(0, |slice| slice.record.palette.sky),
         );
-        let decoded = match inputs.shapes {
-            Some(ShapeSource::Archive(bytes)) => {
-                decode_archive_shapes(bytes, &anchors, light).map_err(SceneError::Archive)?
-            }
-            Some(ShapeSource::Res(files)) => {
-                decode_res_shapes(files, &anchors, light).map_err(SceneError::Res)?
-            }
-            None => ArchiveShapes::default(),
-        };
-
+        let actor_shapes: HashSet<u16> = timeline
+            .slices()
+            .iter()
+            .flat_map(|slice| &slice.record.actors)
+            .map(|actor| actor.shape_id)
+            .collect();
         let eyes: Vec<[f32; 3]> = timeline
             .slices()
             .iter()
@@ -432,8 +460,42 @@ impl FilmScene {
             .max()
             .unwrap_or(1);
         let min_corner_depth = min_corner_depth(&cameras);
+        // The scenery's placements when choosing the shapes walked it already.
+        let mut placements = None;
+        let decoded = match inputs.shapes {
+            Some(ShapeSource::Archive(bytes)) => {
+                decode_archive_shapes(bytes, &anchors, light).map_err(SceneError::Archive)?
+            }
+            Some(ShapeSource::Res(files)) => {
+                let wanted = |present: &HashSet<u16>| {
+                    let (wanted, placed) =
+                        wanted_shapes(present, &actor_shapes, inputs.scenery, |scenery, models| {
+                            place_props_among(
+                                scenery,
+                                models,
+                                &eyes,
+                                max_lod_shift,
+                                min_corner_depth,
+                            )
+                        });
+                    placements = placed;
+                    wanted
+                };
+                let decoded = decode_res_shapes_among(files, &anchors, light, wanted)
+                    .map_err(SceneError::Res)?;
+                if decoded.skipped.is_empty() {
+                    decoded
+                } else {
+                    // A shape that fails to decode is not placed, which may change the walk.
+                    placements = None;
+                    decode_res_shapes(files, &anchors, light).map_err(SceneError::Res)?
+                }
+            }
+            None => ArchiveShapes::default(),
+        };
+
         let world_started = Instant::now();
-        let world = build_world(
+        let world = build_world_placed(
             &WorldInputs {
                 anchors: &anchors,
                 map: inputs.map,
@@ -446,6 +508,8 @@ impl FilmScene {
                 light,
             },
             &decoded.shapes,
+            Bake::Shared,
+            placements,
         );
         let world_build = world_started.elapsed();
         let report = SceneReport {
@@ -460,12 +524,6 @@ impl FilmScene {
             }),
             tap_failures: world.as_ref().map_or_default(|w| w.tap_failures.clone()),
         };
-        let actor_shapes: HashSet<u16> = timeline
-            .slices()
-            .iter()
-            .flat_map(|slice| &slice.record.actors)
-            .map(|actor| actor.shape_id)
-            .collect();
         let mut streams = decoded.streams;
         streams.retain(|id, _| actor_shapes.contains(id));
         Ok((
