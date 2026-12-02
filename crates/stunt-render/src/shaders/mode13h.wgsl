@@ -13,16 +13,19 @@ struct CameraUniform {
     // view's depth (`squeeze_disc`).
     disc_depth_scale: f32,
     _pad1: f32,
-    // PLAYONE's sky for this view (sky.rs `SkyLayout`): band i + 1 lies where
-    // `dot(sky_normal, pixel) >= sky_thresholds[i]`.
-    sky_normal: vec2<f32>,
+    // PLAYONE's sky for this view (sky.rs `SkyLayout`): band i + 1 lies past edge i
+    // (`beyond_sky_edge`). The walk's step in columns a row, integer and 16-bit fraction.
+    sky_step: vec2<u32>,
     sky_edge_count: u32,
-    // Bit 0: the sun disc is drawn; bit 1: the last band fill covers it.
+    // Bit 0: the sun disc is drawn; bit 1: the last band fill covers it; bit 2: the band past
+    // an edge lies left of the walk; bit 3: the view is upside down.
     sky_flags: u32,
-    sky_thresholds: array<vec4<f32>, 4>,
     sky_colours: array<vec4<u32>, 4>,
     // The sun disc's centre pixel and radius.
     sun_disc: vec4<i32>,
+    // Each drawn edge's segment clipped to the view: its upper end's column and row, then its
+    // lower end's row.
+    sky_spans: array<vec4<i32>, 16>,
 };
 
 // SodVertex::flags bits of a line corner (contracts/shape/mod.rs VERTEX_FLAG_LINE*).
@@ -1247,6 +1250,29 @@ fn in_sun_disc(pixel: vec2<i32>) -> bool {
     return in_circle(pixel - camera.sun_disc.xy, camera.sun_disc.z);
 }
 
+// Whether `pixel` lies past band edge `span` (sky.rs `SkyWalk::past`): `0x8E6C` ends each
+// row's span where its walk along the clipped edge reaches, `floor(column ± k * step)` on the
+// row `k` below the upper end, and the band past the edge, drawn after the one before, takes
+// that column.
+fn beyond_sky_edge(span: vec4<i32>, pixel: vec2<i32>) -> bool {
+    let past_left = (camera.sky_flags & 4u) != 0u;
+    let upside_down = (camera.sky_flags & 8u) != 0u;
+    let k = pixel.y - span.y;
+    let whole = k * i32(camera.sky_step.x);
+    let part = k * i32(camera.sky_step.y);
+    // The walk runs right when the band past the edge lies on its left, below it, or on its
+    // right, above it.
+    var reached = span.x + whole + (part >> 16u);
+    if (past_left == upside_down) {
+        reached = span.x - whole + ((-part) >> 16u);
+    }
+    let side = select(pixel.x >= reached, pixel.x <= reached, past_left);
+    if (upside_down) {
+        return pixel.y < span.y || (pixel.y < span.z && side);
+    }
+    return pixel.y >= span.z || (pixel.y >= span.y && side);
+}
+
 fn sky_index(ndc: vec2<f32>) -> u32 {
     // The Mode 13h pixel under the fragment: line_half_ndc is half a pixel in NDC.
     let raster = vec2<f32>(
@@ -1254,10 +1280,9 @@ fn sky_index(ndc: vec2<f32>) -> u32 {
         (1.0 - ndc.y) * 0.5 / camera.line_half_ndc.y,
     );
     let pixel = floor(raster);
-    let side = dot(camera.sky_normal, pixel);
     var band = 0u;
     for (var i = 0u; i < camera.sky_edge_count; i = i + 1u) {
-        if (side >= camera.sky_thresholds[i / 4u][i % 4u]) {
+        if (beyond_sky_edge(camera.sky_spans[i], vec2<i32>(pixel))) {
             band = i + 1u;
         }
     }
