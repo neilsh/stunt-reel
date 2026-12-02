@@ -107,14 +107,14 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
 }
 
 /// `n` as WGSL's `pack4x8snorm(vec4(n, 0))` packs it: each component clamped to -1..=1,
-/// times 127, rounded, one byte each from the low end.
+/// times 127, rounded half up (`floor(x + 0.5)`), one byte each from the low end.
 fn pack_snorm8(n: [f32; 3]) -> u32 {
     let [x, y, z] = n.map(|c| {
         #[expect(
             clippy::cast_possible_truncation,
             reason = "clamped to -127..=127, inside i8"
         )]
-        let b = (c.clamp(-1.0, 1.0) * 127.0).round() as i8;
+        let b = (c.clamp(-1.0, 1.0) * 127.0 + 0.5).floor() as i8;
         u32::from(b.to_le_bytes()[0])
     });
     x | (y << 8) | (z << 16)
@@ -237,7 +237,7 @@ mod tests {
         ir.gouraud[0].normals = vec![[0.0, 0.0, 1.0], [1.0, -1.0, 0.5], [0.0; 3], [0.0; 3]];
         let w = walked(&ir);
         assert_eq!(w.corners[0].info[3], 0x007F_0000);
-        // 127, -127 (0x81) and 63.5 rounded away from zero (64).
+        // 127, -127 (0x81) and 63.5 rounded half up (64).
         assert_eq!(w.corners[1].info[3], 0x0040_817F);
         // A corner past the normals listed has none.
         assert_eq!(w.corners[4].info[3], 0);

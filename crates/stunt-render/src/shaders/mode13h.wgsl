@@ -1645,19 +1645,6 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
     return n;
 }
 
-// The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
-// palette row: the base is the palette colour at full brightness, the blend of the two entries
-// either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
-// steps; an integer `s` gives exactly that entry. A facet takes `min(sun * lambert + fill, 1)`
-// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere.
-// The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
-// down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
-// its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
-// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
-// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Distance, measured to the point the pixel
-// shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
-// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
-// `modern_finish` ends it.
 // The highlight on an actor's Gouraud polygon (#1476): Blinn-Phong against the sun about the
 // polygon's interpolated authored normal (`gloss`), for the grey/white ramp (palette 32-63) and the
 // slate grey/steel group (144-159) only, by the provoking vertex's index. Each family takes a
@@ -1689,6 +1676,19 @@ fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
     return strength * peak * modern_tint(modern_palette(239));
 }
 
+// The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
+// palette row: the base is the palette colour at full brightness, the blend of the two entries
+// either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
+// steps; an integer `s` gives exactly that entry. A facet takes `min(sun * lambert + fill, 1)`
+// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere.
+// The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
+// down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
+// its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
+// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
+// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Distance, measured to the point the pixel
+// shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
+// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
+// `modern_finish` ends it.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
