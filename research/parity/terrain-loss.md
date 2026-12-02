@@ -66,7 +66,7 @@ _Source: [what lies under the terrain loss](../../work/2026-12/1551_terrain-loss
 
 ## 3. `PLAYONE`'s 12-bit angle lookup cuts the terrain loss
 
-`PLAYONE` builds the view's and each actor's rotation from the angle words with their low 4 bits dropped ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)); our rotations use all 16 bits, so each of our angles is up to 15 BAM (0.08 degrees) larger than `PLAYONE`'s, never smaller.
+`PLAYONE` builds the view's and each actor's rotation from the angle words with their low 4 bits dropped ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)); our rotations used all 16 bits before #1553, so each of our angles was up to 15 BAM (0.08 degrees) larger than `PLAYONE`'s, never smaller.
 `[Bounded Observation]`, lavapipe, `87f76b8`, a switch clearing the low 4 bits of every angle word before it becomes radians:
 
 * It raises every film: mean SSIM 0.9313 to 0.9448 over the seven, from `land` +0.0044 to `bomb` +0.0242 (`balloon` +0.0110, `traintnl` +0.0161); 101 frames fall by more than 0.005, the worst `land` 562 (−0.1205).
@@ -74,7 +74,7 @@ _Source: [what lies under the terrain loss](../../work/2026-12/1551_terrain-loss
 * So `land` 540 and 606's runway and hill, a row off and best paired at the current tick in #1551's retime survey, are mostly this lookup: 606's index mismatch falls from 7.2% to 2.1% of the page.
 * It leaves `land` 166-375 and `traintnl` 210-276 within 2% of where they were, and raises `land` 628-760 (+11%) and 771-1071 (+8%).
 
-Of the levers measured on these films (it and the one-pixel page shift), it is the larger; it is #1553's change to make and judge, not adopted here.
+Of the levers measured on these films (it and the one-pixel page shift), it is the larger; [#1553](https://github.com/neilsh/stunt-reel/issues/1553) adopted it at each slice keyframe, for the view and the actors ([`coordinates-and-units.md` § 3.4](../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
 
 _Source: [the 12-bit angle lookup removes the row-low run](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-the-12-bit-angle-lookup-removes-the-row-low-run)._
 
@@ -89,4 +89,4 @@ _Source: [the 12-bit angle lookup removes the row-low run](../../work/2026-12/15
 1. What `land` 166-375's terrain loss is, the film's largest run, which the 12-bit lookup leaves ([#1560](https://github.com/neilsh/stunt-reel/issues/1560)).
 2. Why `traintnl` 243's train and track sit 10 px off ([#1547](https://github.com/neilsh/stunt-reel/issues/1547)).
 3. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
-4. Why the lookup raises `land` 628-760 and 771-1071, and drops `land` 562 by 0.12: for #1553's sweep to answer.
+4. Why the lookup raises `land` 628-760 and 771-1071; its drop of `land` 562 is the mask applied at keyframes rather than to the per-word blend ([`coordinates-and-units.md` § 3.4](../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).

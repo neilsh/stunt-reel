@@ -16,6 +16,14 @@ pub(crate) fn bam_to_radians(raw_u16: u16) -> f32 {
     (f32::from(raw_u16) / 65536.0) * TAU
 }
 
+/// A slot angle word as `PLAYONE`'s rotation builder `0824:04E5` reads it: its 4096-entry
+/// sine and cosine tables take `word >> 4`, so the low 4 bits never reach a matrix
+/// (research/formats/concepts/coordinates-and-units.md § 3.4).
+#[inline]
+pub(crate) const fn angle12(word: u16) -> u16 {
+    word & 0xFFF0
+}
+
 /// Convert Stunt Island integer focal distance scalar to vertical FOV in degrees.
 ///
 /// Uses aspect-corrected half-height `H_half` = 120.0 for 320x240 (4:3) Mode 13h:
