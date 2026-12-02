@@ -96,7 +96,7 @@ _Source: [2026-11-28: LOCATION's recapture against its pin](../../../work/2026-1
   The demo archive replays identically on either build under the current harness, so the build and harness are not the change; the demo `.ALL` shortens its sound samples and the `MAKEONE` archive carries them, though the two differ in other chunks as well.
 * **Unpatched figures, for comparison** (2026-11-07 at `740c608`, unpatched builds, the five `VAULT` films only): σ 0.0154 / 0.0168 / 0.0094 / 0.0126 / 0.00038 for LAND / BALLOON / TRAINTNL / BOMB / LOCATION, with 56 / 76 / 65 / 168 / 731 identical pages of 89 / 100 / 99 / 273 / 732 paired.
   CTRY and INTRO were not measured on the unpatched build: their 2026-10-31 captures sat 3 ticks off the stride plan's goals and shared too few scored ticks with a recapture.
-* **Two pages with one label may show different moments** (`[Hypothesis]`, one page checked: unpatched `vault-balloon` tick 265), against [`capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md) § 4.4; open question 15 there.
+* **Two pages with one label may show different moments** (`[Hypothesis]`, one page checked: unpatched `vault-balloon` tick 265), against [`capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md) § 4.4; open question 14 there.
   None of the seven has an error-readout calibration ([`error-grading.md`](error-grading.md)).
 
 _Source: [2026-11-08: recapture noise on Patch 3](../../../work/2026-11/300_patch3-references/journal.md#2026-11-08-recapture-noise-on-patch-3); unpatched figures from [the issue 242 journal](../../../work/2026-11/242_vault-parity-films/journal.md#2026-11-07-recapture-noise-and-build-floor)._
