@@ -117,17 +117,21 @@ _Source: [terrain outlines that take their patch's depth](../../work/2026-12/157
 _Source: [the adopted change measured on `main` after #1573](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-the-adopted-change-measured-on-main-after-1573)._
 
 * **What it leaves.**
-  The flat ground's outline, drawn with its fill before the rest of the world (depth `Always`), covers the row on both sides of its far edge, so along `intro`'s shore (1090, −0.0105, and four more frames) the ground reaches a row higher than the capture's, over the strip of hills' feet and ocean the capture draws there.
+  Along `intro`'s shore (1090, −0.0105, and four more frames) a hill's foot line, held in front of the ground plane, covers the flat ground's top row, a flat prop's outline (green 193, sand 89), which the capture draws below the hill's last row; on `land` 266 the same hold puts the foot over a flat `MAP.BIN` patch, as the capture does.
+  Which of the two `PLAYONE` paints later at each place, the tree's walk order between props and patches ([`world-scene-ground-pass.md`](../playone-exe/world-scene-ground-pass.md) open question 1), was not read.
+  _Source: [which ground a hill's foot line may cover](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)._
 
 ## Ruled out
 
 * Flat ground shade as a share of the terrain loss: windows without an edge hold at most 0.00003 of it ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
 * Truncation toward the centre as the main edge offset: its clear two-sided signature holds at most 3.8% of a film's terrain loss ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
 * A constant one-pixel page offset over a film: each of the four film-wide shifts scores worse than none ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
+* A terrain line without the hold in front of the ground plane, for `intro`'s shore (2026-12-02, `66b4174`): every film falls, `balloon` −0.0044, 187 frames down more than 0.005 ([entry](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)).
+* Flat props drawn in front of a held terrain line, fill and outline or the outline alone (2026-12-02, `66b4174`): `intro` +0.0003 and +0.0006 and the shore's target frames +0.0075 and +0.0082, but `bomb` −0.0009 and −0.0007 and the mean down; neither meets the heuristic bars ([entry](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-a-flat-props-outline-over-a-hills-foot-line)).
 * Terrain (and ocean) triangles outlined in the world's line list at the lines' own depth, as props are, for `PLAYONE`'s inclusive spans (2026-12-02, `83e580e`): mean SSIM 0.9449 to 0.9443, `ctry` −0.0025, `bomb` −0.0024, `balloon` −0.0017, `land` 166-375 −0.0006, 191 frames down more than 0.005 ([entry](../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)); #430 rejected the same on 2026-11-12.
 
 ## Open questions
 
-1. Why the flat ground's far edge draws a row high along `intro`'s shore with terrain outlined (§ 4): whether the ground's outline should take the far row only, as the span rule's top row does.
+1. Which of a flat prop and the hill beside it `PLAYONE`'s tree paints later along `intro`'s shore, and of a flat patch and the hill on `land` 266 (§ 4): no form of the hold that ignores the tree's order adopts.
 2. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
 3. Why the lookup raises `land` 628-760 and 771-1071.
