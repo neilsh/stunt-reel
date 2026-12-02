@@ -1,0 +1,12 @@
+# land film SSIM, lavapipe, main 4bc0a7a, DBG_A12_ACTOR unset (actors through the lookup),
+# mise run parity -- --software-only --no-build --films land, one run per line
+(unset)               ssim 0.9637  iou 0.9896  idx 0.983
+DBG_A12_VIEW=1        ssim 0.9504  iou 0.9881  idx 0.973   (with DBG_A12_ACTOR=1; view only: 0.9504)
+DBG_A12_ACTOR=1       ssim 0.9636  iou 0.9896  idx 0.982
+DBG_A12_VIEW=2        ssim 0.9488  iou 0.9891  idx 0.972
+DBG_VIEW_OFF=0:0:16   ssim 0.9560  iou 0.9893  idx 0.977
+DBG_VIEW_OFF=0:0:-16  ssim 0.9560  iou 0.9895  idx 0.978
+DBG_VIEW_OFF=0:16:0   ssim 0.9325  iou 0.9875  idx 0.961
+DBG_VIEW_OFF=0:-16:0  ssim 0.9222  iou 0.9901  idx 0.955
+DBG_VIEW_OFF=16:0:0   ssim 0.9583  iou 0.9886  idx 0.978
+DBG_VIEW_OFF=-16:0:0  ssim 0.9591  iou 0.9886  idx 0.978
