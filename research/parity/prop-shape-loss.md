@@ -1,5 +1,5 @@
 ---
-summary: "Ranks LOCATION, BOMB and CTRY's costliest prop shapes on the current tree: edges a pixel off, BOMB's chase shots by motion; earlier causes: held camera, list order, BLOCKs, dashes."
+summary: "Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column left from the blended view angle's low bits; BOMB's chase shots; held camera, list order, BLOCKs."
 sidebar_label: "Costliest prop shapes"
 ---
 # Parity: The Prop Shapes That Cost LOCATION, BOMB and CTRY
@@ -7,6 +7,7 @@ sidebar_label: "Costliest prop shapes"
 * **Scope**: which prop shapes carry the `props` class of [`attribution.md`](attribution.md) on `location`, `bomb` and `ctry`, three of the five films where it is the largest class, and why each loses.
 * **Sources**: § 1, § 3 and § 4: one render of each film on cloud lavapipe at `main` `f264cd5`, whose SSIM and IoU lie within 0.0000001 of `expected/lavapipe.toml` (crates `79b2b09`) on every film rendered; `mean_loss_by_shape_scored` ([`report-fields.md`](report-fields.md)), a per-frame print of it, `--retime` rescoring, each shape's pixels from the render's shape plane, `mise run frame` panels and temporary switches.
   § 2: earlier trees, as each section says (#989's ranking was on `3e53f767`).
+  § 5: one render of each film on cloud lavapipe at `main` `83e580e`, whose SSIM equals `expected/lavapipe.toml` to seven places, with every edge of the index plane labelled by where the capture holds it, and a temporary camera switch.
 * **Evidence tier**: `[Bounded Observation]` throughout, one render of each film, unless a finding says otherwise.
 
 ## 1. The ranking
@@ -168,7 +169,7 @@ Per shape: the share of its loss on frames whose picture moves (a frame's SSIM f
 * **Motion carries `bomb`'s loss**: the half of its frames whose picture moves most carries 72% of its `props` loss, 0.0414 to 0.0569 a frame against 0.0194 to 0.0199 on the still half; on `location` and `ctry` the halves carry about half each.
   The opening-shot buildings 1650 and 1648 lose mostly still (§ 2.2), the chase-shot road 1754 and building 1654 (90%) mostly moving (§ 4).
 * **The costliest shapes lose at their edges**, a pixel off: on 18 of the 21 shapes measured, 78% to 99% of their differing pixels are near-misses (the others: `ctry` 915 36%, `location` 525 62%, `bomb` 1637 68%).
-  The capture's edge lies a column left of ours on 20 of the 21, by 1.5 to 1 or more on 16 (`bomb` 1650: 4,428 pixels against 48), while the row differs by shape, within a film too: up on `bomb` 1737 (4,495 against 803) and `location` 1745 (22,880 against 1,416), down on `bomb` 1754 (3,126 against 847, with 3,036 ties) and `ctry` 610.
+  The capture's edge lies a column left of ours on 20 of the 21, by 1.5 to 1 or more on 16 (`bomb` 1650: 4,428 pixels against 48), the camera's angle between keyframes (§ 5), while the row differs by shape, within a film too: up on `bomb` 1737 (4,495 against 803) and `location` 1745 (22,880 against 1,416), down on `bomb` 1754 (3,126 against 847, with 3,036 ties) and `ctry` 610.
   On its 12 costliest frames `ctry` 926 differs on only 0.7% of its own pixels, so its loss lies mostly in windows it shares with other pixels; on 2026-11-21 those were the actors' ([`attribution.md` § 2](attribution.md#2-current-breakdown)), not remeasured here.
 * **`location` 1745**, the railway track the camera rides along at 4335 to 4467, differs on 26.4% of its pixels on its 12 costliest frames, mostly with the capture's edge a row up (22,880 against 1,416).
 
@@ -185,6 +186,21 @@ Clearing the low 4 bits of every angle word at the slice keyframes (the 12-bit l
 
 _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)._
 
+## 5. The column bias is the blended view angle's low bits
+
+On `main` `83e580e`, after [#1553](https://github.com/neilsh/stunt-reel/issues/1553), the capture still holds more of our edges a column left than right: over every scored frame, 2.08 to 1 of the prop edges off by a column on `bomb`, 2.38 on `ctry` and 1.59 on `location`, and 2.04, 2.06 and 1.87 of the actor edges.
+The lean is the same on both sides of column 160, so it is no rule mirrored about the centre such as the projectors' truncation ([`sod-vm-lines-spans.md` § 8.14](../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)), and the same whichever way the picture moves (`bomb` 2.71 to 1 on frames whose content moves left, 1.97 right, 1.79 nearly still), so it is no timing phase.
+It sits on the frames between slice keyframes: on `bomb`'s 129 frames with a still camera and scene, its opening shots among them, 6.4% of prop edges lie a column left and 4.1% right, against 12.4% and 5.6% on its other 210 frames.
+On the opening shot the fire station 1650 now differs on 1.2% of its pixels, 396 near-misses left against 96 right, where on `f264cd5` (§ 3), before #1553 cleared the keyframe angle words' low 4 bits, it differed on 3.7%, 4,428 against 48.
+
+`PLAYONE` blends a slot's angle words between keyframes tick by tick ([`framing-and-actors.md` § 5](framing-and-actors.md#5-a-fast-camera-turn-our-look-at-point-against-playones-per-word-angles)) and reads each through its 4096-entry tables, low 4 bits dropped ([`coordinates-and-units.md` § 3.4](../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)); our player lerps the eye and target between keyframe poses built from cleared words, so its angle between keyframes keeps the bits `PLAYONE`'s drops.
+A temporary switch that blends angle words taken from our look direction, then clears their low 4 bits, leaves the still frames as they were and balances the rest: prop edges 1.01 to 1 on `bomb`, 1.21 on `ctry` and 1.01 on `location`, actor edges 1.15, 1.12 and 1.15, and on the 21 shapes' costliest frames their steep start edges from 7.09 and 4.53 to 1 to 1.15 and 0.77.
+The same blend with the bits kept leaves the lean (1.73, 2.20, 1.54), so the cleared bits make it, not the blend's path.
+The switch is no fix: built from our look direction rather than the slot's own words, it lowers `location`'s SSIM by 0.0016 and `ctry`'s by 0.0025 (`bomb` +0.0021), and it centres the edges' scatter on the moving frames without narrowing it; it also turns the steep end edges' lean over (0.37 and 0.44 to 1), and the rows lean differently with each variant, so the exact blend, rows included, is #1556's.
+`[Bounded Observation]`: one render of each film and variant on lavapipe.
+
+_Source: [the column bias follows the blended view angle's low bits](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits)._
+
 ## Ruled out
 
 * **Windows straddling the edges of the shapes on `bomb`'s street 1756 as most of its loss in place** (2026-11-24): giving the capture our index on every pixel but the street's removes 11% of its loss on ticks 2036 to 2740 and 26% on 3312 to 3477 ([the street's own pixels own its loss, its dashes most of it](../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-streets-own-pixels-own-its-loss-its-dashes-most-of-it)).
@@ -197,13 +213,16 @@ _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/
 * **A per-shot camera offset on `bomb`** (2026-11-24): no shot's offset follows the view slot, the eye or the lens; the opening shot's row flips sign about the projection centre, and the larger offsets are pages a tick or two off ours ([the offset per shot, against the camera](../../work/2026-11/1031_bomb-world-offset/journal.md#2026-11-24-the-offset-per-shot-against-the-camera)).
 * **A shape-1145 rendering defect as the cause of the lower-left near face at `location` 7019** (2026-11-28): removing the held camera (`#1031`) and pairing tag 7019 to `render_tick = 7020` (`#1163`) moves the near face out of the lower-left view and leaves 587 edge-adjacent differing pixels on 1145 (0 strictly interior, 0.9876 agreement; worst 1145 mismatch in the 69-frame canyon scan is 717 of 50,109 px at tag 6975); `#1030`'s remaining candidates (`SORTON` branch order, back-face/near-plane clipping, and LOD or cut-outs) were not exercised at `7020` and are not needed to explain 1145 there ([canyon rock 1145 at location 7019 was the held camera plus one-tick pairing](../../work/2026-11/1030_close-shape-order/journal.md#2026-11-28-canyon-rock-1145-at-location-7019-was-the-held-camera-plus-one-tick-pairing)).
 * **A whole-frame shift or one sub-tick phase as the loss of `bomb`'s chase frames 2927 to 3059** (2026-12-02): on our unmodified render no shift in -3..3 px adds more than 0.023 of matching pixels, and the best phase differs between frames (+0.15 tick or beyond to -0.05) ([BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)).
+* **A column rule of `PLAYONE`'s span filler as the cause of the column bias** (2026-12-02): the backward walk takes each row's leftmost pixel along a shallow edge and the forward walk its rightmost, and on a steep edge both take the nearest column, so the walks widen a polygon on both sides alike and move none of its edges one way ([`sod-vm-lines-spans.md` § 8.12](../playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test); [the column bias follows the blended view angle's low bits](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits)).
+* **The projectors' column formula as the cause of the column bias** (2026-12-02): truncation toward column 160 mirrors about it, while the capture's edges lean left by about as much on both sides ([same entry](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits)).
+* **A whole-tick or sub-tick phase as the cause of the column bias** (2026-12-02): the lean is the same on frames whose content moves left, moves right or stays nearly still ([same entry](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits)).
 * **Whole-tick timing as the main loss of the costliest shapes on the current tree** (2026-12-02): frames a tick either way scores better carry at most 14% of each, except `location` 525 and 996 (27%, 24%) ([the props loss re-ranked on the current tree](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)).
 
 ## Open questions
 
 In order of the loss each would explain:
 
-1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, column bias: [#1563](https://github.com/neilsh/stunt-reel/issues/1563)): a column left on 20 of 21 shapes (by 1.5 to 1 or more on 16) and a row that differs by shape, with `bomb`'s `props` loss concentrated on its moving frames (§ 3, § 4); the camera's 12-bit angle lookup, drawn since [#1553](https://github.com/neilsh/stunt-reel/issues/1553), is not remeasured here, and what `PLAYONE`'s truncation toward the projection centre, drawn since [#1064](https://github.com/neilsh/stunt-reel/issues/1064), leaves on the still shots' edges and `bomb` 1756's dashes is not remeasured (§ 2.5, § 2.6).
+1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3): the column lean is the blended view angle's cleared low bits (§ 5), whose exact blend is [#1556](https://github.com/neilsh/stunt-reel/issues/1556); open are the row, which differs by shape, the scatter left on moving frames once the lean is gone, and the small lean on still frames (`bomb` 6.4% of prop edges a column left, 4.1% right); what `PLAYONE`'s truncation toward the projection centre, drawn since [#1064](https://github.com/neilsh/stunt-reel/issues/1064), leaves on `bomb` 1756's dashes is not remeasured (§ 2.5, § 2.6).
 2. **Why `location`'s railway track 1745 sits a row low in ours** on 4335 to 4467, 26.4% of its pixels differing (§ 3, [#1564](https://github.com/neilsh/stunt-reel/issues/1564)).
 3. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
 4. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.

@@ -1,0 +1,31 @@
+# frame_bias.py totals per film and layer (fbsum: -1:+1 is edges whose capture edge lies a column left : right of ours; rows up : down).
+## main 83e580e (DBG_PERWORD unset)
+fb-bomb-prop.txt: frames 339; cols -1 47742 0 298944 +1 22948 (-1:+1 2.08, in place 68%); rows up 34310 0 568781 down 68155 (0.50); frames col net < -0.02: 43, > +0.02: 125; median net +0.0140
+fb-ctry-prop.txt: frames 121; cols -1 16781 0 53884 +1 7062 (-1:+1 2.38, in place 50%); rows up 13870 0 174131 down 21524 (0.64); frames col net < -0.02: 13, > +0.02: 97; median net +0.0879
+fb-location-prop.txt: frames 745; cols -1 165386 0 781099 +1 104190 (-1:+1 1.59, in place 59%); rows up 145803 0 1199799 down 230119 (0.63); frames col net < -0.02: 121, > +0.02: 434; median net +0.0361
+fb-bomb-actor.txt: frames 339; cols -1 22164 0 90510 +1 10874 (-1:+1 2.04, in place 57%); rows up 15590 0 186239 down 20401 (0.76); frames col net < -0.02: 80, > +0.02: 157; median net +0.0117
+fb-ctry-actor.txt: frames 121; cols -1 6252 0 19667 +1 3039 (-1:+1 2.06, in place 49%); rows up 5271 0 37369 down 6100 (0.86); frames col net < -0.02: 13, > +0.02: 56; median net +0.0046
+fb-location-actor.txt: frames 745; cols -1 11276 0 54221 +1 6020 (-1:+1 1.87, in place 40%); rows up 19873 0 124815 down 10982 (1.81); frames col net < -0.02: 31, > +0.02: 91; median net +0.0000
+fb-bomb-terrain.txt: frames 339; cols -1 14489 0 64296 +1 10930 (-1:+1 1.33, in place 61%); rows up 30508 0 199568 down 17417 (1.75); frames col net < -0.02: 84, > +0.02: 217; median net +0.0573
+fb-ctry-terrain.txt: frames 121; cols -1 2880 0 13461 +1 5162 (-1:+1 0.56, in place 41%); rows up 10927 0 43454 down 4271 (2.56); frames col net < -0.02: 76, > +0.02: 30; median net -0.0706
+fb-location-terrain.txt: frames 745; cols -1 48523 0 175901 +1 28687 (-1:+1 1.69, in place 53%); rows up 123386 0 466986 down 111057 (1.11); frames col net < -0.02: 152, > +0.02: 437; median net +0.0468
+## DBG_PERWORD=1 (blended words, low 4 bits cleared)
+fbpw-bomb-prop.txt: frames 339; cols -1 32553 0 311493 +1 32239 (-1:+1 1.01, in place 71%); rows up 32637 0 586249 down 59197 (0.55); frames col net < -0.02: 58, > +0.02: 104; median net +0.0115
+fbpw-ctry-prop.txt: frames 121; cols -1 13508 0 51308 +1 11182 (-1:+1 1.21, in place 48%); rows up 10843 0 167622 down 29932 (0.36); frames col net < -0.02: 33, > +0.02: 82; median net +0.0619
+fbpw-location-prop.txt: frames 745; cols -1 144996 0 755966 +1 142942 (-1:+1 1.01, in place 57%); rows up 150184 0 1188312 down 227852 (0.66); frames col net < -0.02: 183, > +0.02: 373; median net +0.0201
+fbpw-bomb-actor.txt: frames 339; cols -1 17372 0 91945 +1 15042 (-1:+1 1.15, in place 58%); rows up 14848 0 189010 down 19957 (0.74); frames col net < -0.02: 105, > +0.02: 132; median net +0.0000
+fbpw-ctry-actor.txt: frames 121; cols -1 4763 0 19769 +1 4259 (-1:+1 1.12, in place 49%); rows up 3870 0 37336 down 7703 (0.50); frames col net < -0.02: 26, > +0.02: 45; median net +0.0000
+fbpw-location-actor.txt: frames 745; cols -1 10278 0 52357 +1 8976 (-1:+1 1.15, in place 39%); rows up 14262 0 121885 down 18911 (0.75); frames col net < -0.02: 36, > +0.02: 84; median net +0.0000
+## DBG_PERWORD=2 (blended words, unmasked)
+fbum-bomb-prop.txt: frames 339; cols -1 41939 0 309038 +1 24270 (-1:+1 1.73, in place 70%); rows up 42015 0 584027 down 51020 (0.82); frames col net < -0.02: 45, > +0.02: 119; median net +0.0115
+fbum-ctry-prop.txt: frames 121; cols -1 16344 0 53664 +1 7441 (-1:+1 2.20, in place 50%); rows up 15704 0 173128 down 20542 (0.76); frames col net < -0.02: 16, > +0.02: 91; median net +0.0863
+fbum-location-prop.txt: frames 745; cols -1 163343 0 783910 +1 105937 (-1:+1 1.54, in place 60%); rows up 155908 0 1207560 down 214768 (0.73); frames col net < -0.02: 125, > +0.02: 427; median net +0.0346
+## DBG_PERWORD=3 (as 1, the elevation word negated before masking)
+fbm3-bomb-prop.txt: frames 339; cols -1 31964 0 305712 +1 33611 (-1:+1 0.95, in place 70%); rows up 61132 0 573376 down 41467 (1.47); frames col net < -0.02: 62, > +0.02: 99; median net +0.0112
+fbm3-ctry-prop.txt: frames 121; cols -1 11938 0 50897 +1 12866 (-1:+1 0.93, in place 47%); rows up 25704 0 166102 down 15812 (1.63); frames col net < -0.02: 47, > +0.02: 67; median net +0.0390
+fbm3-location-prop.txt: frames 745; cols -1 144887 0 754702 +1 143207 (-1:+1 1.01, in place 57%); rows up 179531 0 1183299 down 203737 (0.88); frames col net < -0.02: 181, > +0.02: 377; median net +0.0206
+# Prop edges on frames whose edge counts equal a neighbour's (a still camera and scene) against the rest; static2.py over frame_bias.py's output.
+fb-bomb-prop.txt static 129 n=112288 -1=7173 (6.4%) +1=4644 (4.1%) | other 210 n=326468 -1=40569 (12.4%) +1=18304 (5.6%)
+fb-location-prop.txt static 67 n=1792 -1=156 (8.7%) +1=124 (6.9%) | other 678 n=1313172 -1=165230 (12.6%) +1=104066 (7.9%)
+fbpw-bomb-prop.txt static 129 n=110748 -1=7081 (6.4%) +1=4604 (4.2%) | other 210 n=328010 -1=25472 (7.8%) +1=27635 (8.4%)
+fbpw-location-prop.txt static 68 n=1808 -1=156 (8.6%) +1=124 (6.9%) | other 677 n=1313135 -1=144840 (11.0%) +1=142818 (10.9%)
