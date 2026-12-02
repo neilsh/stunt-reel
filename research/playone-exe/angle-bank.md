@@ -1,5 +1,5 @@
 ---
-summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, set per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, a rotor's blade choice by `0x12`, and the `ROT*` census."
+summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census."
 sidebar_label: "Angle bank & film variables"
 ---
 # `PLAYONE.EXE`: the Angle Bank and Film Variables 10 and 12
@@ -111,6 +111,10 @@ _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-1
   The tail rotor (`0x0E76`) repeats the pattern with `ROTX`.
   So the solid blades are drawn when var 10 moved by less than 16 since the previous frame, and the line blades otherwise.
   No stock `ROT*` reads `0x12` (section 5).
+* **The propellers of `0x7F04` and `0x7F1A`.**
+  `[Established]` for the gate in the two streams read, static; `[Bounded Observation]` that the fall-through is the solid blade and the jump the flecks, by forced-arm renders of the three pages: the aircraft `0x7F04` (`TRAINTNL.ALL`) turns its propeller by `ROTZ 0x14` at `0x1D0E` and then runs `BVGT 0x12, 0x0FA0` at `0x1D12`, falling through below the threshold to `0x1E72`, the solid blade; `0x7F1A` (`INTRO.ALL`) does the same with `BVGT 0x12, 0x1770` at `0x1C9A`.
+  So these two propellers, like the rotor, draw their solid blade while var 10 moved by less than the threshold since the previous frame (16 on `0x7F04`, 24 on `0x7F1A`), and their other arm, short spin flecks, otherwise; no `ROT*` reads `0x12`, but `BVGT` does; whether every stock aircraft carries the gate was not censused.
+  _Source: [two stock propellers gate their blade on bank word 0x12](../../work/2026-12/1641_propeller-arm/journal.md#2026-12-02-two-stock-propellers-gate-their-blade-on-bank-word-0x12-like-locations-rotor)._
 * **Live, `LOCATION.FLM`.**
   On Patch #3 under DOSBox-X at 8000 cycles, 30 stops at the bank writer over ticks 836 to 901 had frames 2 or 3 ticks apart and word `0x12` between `0x1D00` and `0x9000`, so every frame took the line arm.
 
@@ -146,6 +150,9 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_
   A page's *bank span* (`CapturedFrame::bank_span`) is 1 when its words and the previous emulated frame's (`prev_slot_clock`, `prev_slot_ticks`, [`page-timing.md` § 2](page-timing.md#2-the-slot-words-date-a-page)) show neither a stale read nor one pass since that frame, and 0 otherwise or without the words; at span 1 its render tick is drawn with word `0x12` from var 10 at `slot_clock - slot_ticks` (the composing pass's clock, the state the render tick draws) minus var 10 at the tick before it, and at span 0 with word `0x12` = 0; word `0x14` is unchanged.
   On LOCATION's promoted capture 164 of 745 pages take span 1 and no render tick is needed at both spans; the recorded words give #1167's rule on the 174 scored pages its arm table covers, its 55 line pages being the moving span-1 pages there.
   Rendered so, `LOCATION` rises by +0.0028714 on Windows lavapipe, no scored frame falling by more than 0.025; the four that fall by more than 0.005 (507, 452, 551, 496) are line pages the table labels solid.
+  The propellers of `TRAINTNL` 683 and 1123 and `INTRO` 3301 (#1641) are one-pass rows (683 and 1123 ticks word 1 after 1, the class above; 3301 1 after 2, a class with 3 pages on these films and 12 on LOCATION's scored pages), so their recorded words give span 0 and the solid arm, where the capture draws the flecks and the line arm scores higher on each of the three.
+  In the "1 after 1" class the line arm scores higher on 22 `TRAINTNL` pages and the solid on 4, on 36 and 19 `INTRO` pages, and on 14 and 16 of `LOCATION`'s scored pages; promoting the two films' words changes none of the three pages, and a rule drawing the class line is estimated at under +0.001 on each film and -0.0001095 on `LOCATION`, so it was not tried (`[Bounded Observation]`, canonical lavapipe).
+  _Source: [the recorded words leave all three pages at span 0](../../work/2026-12/1641_propeller-arm/journal.md#2026-12-02-the-recorded-words-leave-all-three-pages-at-span-0)._
   None of the other six reference captures `references.toml` pins carries the words (checked on 2026-11-29, 0 of their frames), so their renders are unchanged; the canonical lavapipe repin left their scores equal.
   _Source: [the recorded previous-frame words give #1167's `W`](../../work/2026-11/1353_rotor-arm-per-page/journal.md#2026-11-29-the-recorded-previous-frame-words-give-1167s-w-on-every-scored-page), [LOCATION drawn with the arm its words name](../../work/2026-11/1353_rotor-arm-per-page/journal.md#2026-11-29-location-drawn-with-the-arm-its-words-name-rises-by-00028714)._
 
@@ -207,5 +214,6 @@ _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x
 1. The watch on `work:0x811E..0x8129` never named the `0x811E` store at `0x1DD0`, though the break stops show the word following the clock; why the watch misses it is not known.
 2. Why `0x136F` writes var 10 in the `DS:0x4888` struct during playback while the `DS:0x474A` copy stays still, given [`palette-fade.md`](palette-fade.md) § 3.2's copy from `0x47C8` to `0x4906`.
 3. Which slot pass composed a page, when the words do not say (section 4.1: one-pass rows with ticks word 1 after another with 1 split 108 to 103; section 2, tick 881).
+   `TRAINTNL` and `INTRO` lean line in that class (58 to 23 pages, #1641) where `LOCATION` splits, so the class's arm is not one rule over the films.
    Logging bank word `0x12` (`work:0x8120`) and `p10` (`DS:0x1C42` on Patch #3) with the slot words in the video log, or a DOSBox-X break at the end of the `A000` copy, would tell.
 4. Closed 2026-11-29: a page's render takes its arm from the capture's words (section 4.1), amending ADR 0057's pairing and the render store's key ([#1353](https://github.com/neilsh/stunt-reel/issues/1353)).
