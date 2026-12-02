@@ -31,7 +31,7 @@ background = [[192, 199], [228, 235], [238, 238], [161, 165]]
 
 [intro]
 film = "vault-intro"
-sha256 = "072edcf3b12aea7c7f1b94b74951700aa87b9115d389e2770f0cb60fa8616c42"
+sha256 = "afd88f97bf6b6f8d869d7162aed4335f1834e6b103b6e7913923e3391f78c24d"
 all_sha256 = "2dc8f628198993c420ba632c8b7c5884015afb5c010aabe58b57a75d3a3428e3"
 makeone = "patch3"
 playone = "patch3"
@@ -55,7 +55,7 @@ background = [[162, 164], [194, 195], [197, 198], [208, 208], [229, 238]]
 
 [traintnl]
 film = "vault-traintnl"
-sha256 = "e3b55f7055c8ae5eefd16f1df2d6ba6da594a0719942f0fcd1b25a68cf6380f0"
+sha256 = "c805ec7917a1cd53835ff6c08ffe96d0e5219c8a06850557ffbf084c26928ded"
 all_sha256 = "a649413eafced2c711b63e761c40c62d0e2502c5020944a62c32b97b6d27b8c9"
 makeone = "patch3"
 playone = "patch3"
@@ -71,7 +71,7 @@ background = [[163, 164], [208, 208], [227, 235], [238, 238]]
 
 [location]
 film = "vault-location"
-sha256 = "ab4f7017ab1c147ed10082b4eeeb99c04dff823a55c481283be9d6858864ce09"
+sha256 = "11d143080b1e03e09b64ac2fc3d3da62001cf30532618695a1c81172c0c8ceae"
 all_sha256 = "4a427bdda8f019acfc4dea7269745699dae50b006c971486cc7de5fe2b298d63"
 makeone = "patch3"
 playone = "patch3"

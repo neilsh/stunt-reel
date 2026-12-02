@@ -1,0 +1,1297 @@
+diff --git a/crates/stunt-cli/src/config/mod.rs b/crates/stunt-cli/src/config/mod.rs
+index 4055e2a..df45f9c 100644
+--- a/crates/stunt-cli/src/config/mod.rs
++++ b/crates/stunt-cli/src/config/mod.rs
+@@ -65,6 +65,17 @@ struct Options {
+         requires = "out_dir"
+     )]
+     bank_span_ticks: Option<TickList>,
++    /// Draw these 0-based film ticks with bank word `0x12` set to the word given (`TICK:WORD`,
++    /// comma-separated, the word decimal or `0x` hex), the word `PLAYONE` logged for a
++    /// capture's page; it replaces the word `--bank-span-ticks` gives, and a tick the run does
++    /// not render is ignored
++    #[arg(
++        long = "bank-word-12",
++        value_name = "T:W,...",
++        value_parser = parse_tick_words,
++        requires = "out_dir"
++    )]
++    bank_word_12: Option<TickWords>,
+     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn; then the archive's
+     /// directory (the film's with --game), its parent and grandparent, then sidata/ or SIDATA/
+     /// inside the parent (names match any case)
+@@ -202,6 +213,8 @@ pub(crate) struct CliConfig {
+     pub tick_list: Option<TickList>,
+     /// Film ticks drawn at bank span 1 (`--bank-span-ticks`), ascending and distinct.
+     pub bank_span_ticks: TickList,
++    /// Film ticks drawn with a logged word `0x12` (`--bank-word-12`), ascending and distinct.
++    pub bank_word_12: TickWords,
+     /// Directory searched first for `ANCHORPT.DAT`, `MAP.BIN` and `SCENERY.scn`.
+     pub sidata_dir: Option<PathBuf>,
+     /// `PFONT.BIN` named with `--font`; `None` searches as for the scenery files, from the
+@@ -275,6 +288,7 @@ impl CliConfig {
+             frames,
+             ticks: tick_list,
+             bank_span_ticks,
++            bank_word_12,
+             sidata: sidata_dir,
+             font: font_path,
+             video: video_path,
+@@ -479,6 +493,7 @@ impl CliConfig {
+             tick_span,
+             tick_list,
+             bank_span_ticks: bank_span_ticks.unwrap_or_default(),
++            bank_word_12: bank_word_12.unwrap_or_default(),
+             sidata_dir,
+             font_path,
+             width,
+@@ -566,6 +581,42 @@ fn parse_tick_list(spec: &str) -> Result<TickList, String> {
+     Ok(ticks)
+ }
+ 
++/// The 0-based film ticks `--bank-word-12` named, ascending and without repeats, each with its
++/// word `0x12`.
++pub(crate) type TickWords = Vec<(usize, u16)>;
++
++/// Parses `--bank-word-12 21:7168,40:0x1C00` into ticks with words, ascending; a tick named
++/// twice must name one word.
++fn parse_tick_words(spec: &str) -> Result<TickWords, String> {
++    let mut words = spec
++        .split(',')
++        .map(|part| {
++            let (tick, word) = part
++                .trim()
++                .split_once(':')
++                .ok_or_else(|| format!("invalid tick word {part:?}: expected TICK:WORD"))?;
++            let tick = tick
++                .parse::<usize>()
++                .map_err(|e| format!("invalid tick {tick:?}: {e}"))?;
++            let word = match word.strip_prefix("0x") {
++                Some(hex) => u16::from_str_radix(hex, 16),
++                None => word.parse::<u16>(),
++            }
++            .map_err(|e| format!("invalid word {word:?}: {e}"))?;
++            Ok((tick, word))
++        })
++        .collect::<Result<TickWords, String>>()?;
++    words.sort_unstable();
++    words.dedup();
++    if let Some([(tick, _), _]) = words
++        .windows(2)
++        .find(|pair| matches!(pair, [(a, _), (b, _)] if a == b))
++    {
++        return Err(format!("tick {tick} named with two words"));
++    }
++    Ok(words)
++}
++
+ /// Parses `A..=B` into a 0-based inclusive tick span.
+ pub(crate) fn parse_tick_span(spec: &str) -> Result<TickSpan, String> {
+     let (first, last) = spec
+diff --git a/crates/stunt-cli/src/config/tests.rs b/crates/stunt-cli/src/config/tests.rs
+index 4bdd6b8..432369d 100644
+--- a/crates/stunt-cli/src/config/tests.rs
++++ b/crates/stunt-cli/src/config/tests.rs
+@@ -43,6 +43,28 @@ fn test_bank_span_ticks_parse_sorted_and_need_out_dir() {
+     parse(&["--bank-span-ticks", "2x", "--out-dir", "o"]).unwrap_err();
+ }
+ 
++#[test]
++fn test_bank_word_12_parses_sorted_and_needs_out_dir() {
++    let config = parse(&[
++        "--bank-word-12",
++        "40:0x1C00, 21:7,40:7168",
++        "--out-dir",
++        "o",
++    ])
++    .expect("parses");
++    assert_eq!(config.bank_word_12, vec![(21, 7), (40, 0x1C00)]);
++    assert!(
++        parse(&["--out-dir", "o"])
++            .expect("parses")
++            .bank_word_12
++            .is_empty()
++    );
++    parse(&["--bank-word-12", "21:7"]).unwrap_err();
++    for bad in ["21", "21:x", "21:65536", "21:1,21:2"] {
++        parse(&["--bank-word-12", bad, "--out-dir", "o"]).unwrap_err();
++    }
++}
++
+ #[test]
+ fn test_tick_range_is_zero_based_and_inclusive() {
+     let span = |arg: &str| parse(&["--tick-range", arg]).map(|config| config.tick_span);
+diff --git a/crates/stunt-cli/src/headless.rs b/crates/stunt-cli/src/headless.rs
+index 42dd519..c689b49 100644
+--- a/crates/stunt-cli/src/headless.rs
++++ b/crates/stunt-cli/src/headless.rs
+@@ -55,16 +55,17 @@ struct FrameFacts {
+     controls: PaletteControls,
+     camera: ViewCamera,
+     credits: bool,
+-    bank_span: u32,
++    /// The bank span word `0x12` was drawn at, and the logged word that replaced it.
++    bank: (u32, Option<u16>),
+ }
+ 
+ impl FrameFacts {
+-    fn of(frame: &SceneFrame, bank_span: u32) -> Self {
++    fn of(frame: &SceneFrame, bank: (u32, Option<u16>)) -> Self {
+         Self {
+             controls: frame.palette,
+             camera: frame.view,
+             credits: frame.credits.as_ref().is_some_and(CreditLines::is_drawn),
+-            bank_span,
++            bank,
+         }
+     }
+ }
+@@ -100,7 +101,7 @@ impl SampleSink {
+                                 facts.controls,
+                                 facts.camera,
+                                 facts.credits,
+-                                facts.bank_span,
++                                facts.bank,
+                                 PageView {
+                                     width: page.width(),
+                                     rgba: page.rgba(),
+@@ -305,15 +306,23 @@ pub(crate) fn run_headless(
+     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
+     let loop_started = Instant::now();
+     for (key, tick) in samples {
+-        let bank_span = match key {
+-            SampleKey::Tick(tick) => u32::from(config.bank_span_ticks.binary_search(&tick).is_ok()),
+-            SampleKey::Index(_) => 0,
++        let bank = match key {
++            SampleKey::Tick(tick) => (
++                u32::from(config.bank_span_ticks.binary_search(&tick).is_ok()),
++                config
++                    .bank_word_12
++                    .binary_search_by_key(&tick, |&(at, _)| at)
++                    .ok()
++                    .and_then(|row| config.bank_word_12.get(row))
++                    .map(|&(_, word)| word),
++            ),
++            SampleKey::Index(_) => (0, None),
+         };
+-        let frame = scene.frame_spanned(capture_tick(tick), bank_span);
++        let frame = scene.frame_banked(capture_tick(tick), bank.0, bank.1);
+         renderer
+             .submit(&frame, None)
+             .map_err(|e| format!("render {key}: {e}"))?;
+-        pending.push_back((key, FrameFacts::of(&frame, bank_span)));
++        pending.push_back((key, FrameFacts::of(&frame, bank)));
+         write_landed_pages(&slot, &mut pending, &mut sink)?;
+     }
+     renderer
+@@ -408,7 +417,7 @@ mod tests {
+             },
+             camera: ViewCamera::default(),
+             credits: false,
+-            bank_span: 0,
++            bank: (0, None),
+         }
+     }
+ 
+@@ -457,15 +466,23 @@ mod tests {
+     fn whole_ticks_land_in_the_render_store_and_its_record() {
+         let dir = TempDir::new("ticks");
+         let mut sink = store_sink(&dir.0);
+-        for tick in [7, 9] {
+-            sink.write(SampleKey::Tick(tick), facts(), &page())
++        let banked = FrameFacts {
++            bank: (1, Some(0x1C00)),
++            ..facts()
++        };
++        for (tick, facts) in [(7, facts()), (9, banked)] {
++            sink.write(SampleKey::Tick(tick), facts, &page())
+                 .expect("write");
+         }
+         assert_eq!(sink.written_frames, 2);
+         sink.finish_journal(adapter()).expect("finish");
+         let record = read_render_record(&dir.0).expect("record");
+-        let ticks: Vec<u32> = record.ticks.iter().map(|tick| tick.tick).collect();
+-        assert_eq!(ticks, [7, 9]);
++        let ticks: Vec<_> = record
++            .ticks
++            .iter()
++            .map(|tick| (tick.tick, tick.bank_span, tick.bank_word_12))
++            .collect();
++        assert_eq!(ticks, [(7, 0, None), (9, 1, Some(0x1C00))]);
+     }
+ 
+     #[test]
+diff --git a/crates/stunt-core/src/scene/film.rs b/crates/stunt-core/src/scene/film.rs
+index 03c6a8b..0c0595d 100644
+--- a/crates/stunt-core/src/scene/film.rs
++++ b/crates/stunt-core/src/scene/film.rs
+@@ -640,6 +640,14 @@ impl FilmScene {
+     /// draws it (`research/playone-exe/angle-bank.md` section 4.1).
+     #[must_use]
+     pub fn frame_spanned(&self, tick: f32, bank_span: u32) -> SceneFrame {
++        self.frame_banked(tick, bank_span, None)
++    }
++
++    /// [`Self::frame_spanned`], with word `0x12` of every actor's and sprite's bank set to
++    /// `word_12` when it is `Some`: the word `PLAYONE` logged for the page, which picks the
++    /// rotor's and propellers' arm (`research/playone-exe/angle-bank.md` section 4).
++    #[must_use]
++    pub fn frame_banked(&self, tick: f32, bank_span: u32, word_12: Option<u16>) -> SceneFrame {
+         let world = self.world.is_some();
+         let Some(record) = self.timeline.sample(tick) else {
+             return SceneFrame {
+@@ -659,6 +667,10 @@ impl FilmScene {
+         let heading = camera_heading(&record.camera);
+         let previous = self.previous_bank(tick, record.bank);
+         let change_from = self.bank_ticks_back(tick, bank_span, previous);
++        let bank = |animate| {
++            let bank = angle_bank(tick, animate, record.bank, previous, change_from);
++            word_12.map_or(bank, |word| bank.with_word(0x12, word))
++        };
+         let previous_actors = self
+             .timeline
+             .sample((tick - SHADOW_PROBE_PREVIOUS_TICKS).max(0.0))
+@@ -701,8 +713,7 @@ impl FilmScene {
+                     shadow_only: a.view,
+                     light,
+                     bank: shape.decode().map_or(AngleBank::REST, |decode| {
+-                        angle_bank(tick, a.animate(), record.bank, previous, change_from)
+-                            .only(&decode.bank_operands)
++                        bank(a.animate()).only(&decode.bank_operands)
+                     }),
+                 }
+             })
+@@ -752,13 +763,7 @@ impl FilmScene {
+                 bank: AngleBank::REST,
+             });
+         }
+-        let sprites = self.sprite_draws(
+-            tick,
+-            &record.camera,
+-            &record.actors,
+-            &actors,
+-            [record.bank, previous, change_from],
+-        );
++        let sprites = self.sprite_draws(&record.camera, &record.actors, &actors, bank);
+         SceneFrame {
+             tick,
+             view: ViewCamera::from_authored(&record.camera),
+@@ -777,19 +782,18 @@ impl FilmScene {
+     }
+ 
+     /// The sprite draws of `draws`, the actor draws [`Self::frame`] made from `actors` in
+-    /// order, at `tick`, seen by `camera`.
++    /// order, seen by `camera`.
+     ///
+-    /// Each sprite's frame comes from its bank word ([`angle_bank`], with film variables 10
+-    /// and 12 at this frame, at the previous one and at the one word `0x12` changes from). Only an `Always` or a
++    /// Each sprite's frame comes from its word of `bank`, the bank of an actor with that animate
++    /// value at this frame ([`angle_bank`] as [`Self::frame_banked`] fills it). Only an `Always` or a
+     /// matching `ActorState` gate is evaluated; a sprite under another gate is drawn, since none has
+     /// been seen in a stock shape. A frame whose image the scene lacks is not drawn.
+     fn sprite_draws(
+         &self,
+-        tick: f32,
+         camera: &CameraTransform,
+         actors: &[ActorTransform],
+         draws: &[ActorDraw],
+-        [now, previous, change_from]: [BankVariables; 3],
++        bank: impl Fn(u16) -> AngleBank,
+     ) -> Vec<SpriteDraw> {
+         let drawn = actors
+             .iter()
+@@ -804,8 +808,7 @@ impl FilmScene {
+                 if draw.shadow_only || !sprite_gate_open(sprite, draw.state_mask) {
+                     continue;
+                 }
+-                let phase = angle_bank(tick, actor.animate(), now, previous, change_from)
+-                    .word(sprite.selector);
++                let phase = bank(actor.animate()).word(sprite.selector);
+                 let Some(image_id) = sprite
+                     .frame(phase)
+                     .filter(|id| self.images.contains_key(id))
+@@ -1455,6 +1458,57 @@ mod tests {
+         );
+     }
+ 
++    /// A logged word `0x12` replaces that word in every actor's bank, whatever the bank span;
++    /// `None` draws as [`FilmScene::frame_spanned`].
++    #[test]
++    fn a_logged_word_0x12_replaces_the_word_at_any_span() {
++        use crate::contracts::{ActorTransform, TrajectoryRecord};
++        use crate::flm::SliceKeyframe;
++        use crate::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN, OP_ROTZ, decode_sod};
++
++        let quad = [OP_IPG, 8, 100, 50, 0, OP_POLYZ, 3, 0, 12, 24, OP_RETURN];
++        let words = [[OP_ID, 100, 0, 0, 0, OP_ROTZ, 0x12].as_slice(), &quad].concat();
++        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
++        let rotor = decode_sod(&bytes, "ROTOR", None, DecodeMode::Strict).expect("decode");
++        let slice = |tick: u32, var10: u16| SliceKeyframe {
++            record: TrajectoryRecord {
++                tick,
++                camera: CameraTransform::default(),
++                actors: vec![ActorTransform {
++                    actor_id: 0,
++                    model_name: String::new(),
++                    shape_id: 1,
++                    rotation_quat: [0.0, 0.0, 0.0, 1.0],
++                    position_meters: [0.0; 3],
++                    state_mask: 0,
++                    casts_shadow: false,
++                    view: false,
++                    joint_angles_bam: Vec::new(),
++                }],
++                audio_cues: Vec::new(),
++                palette: PaletteControls::default(),
++                bank: BankVariables { var10, var12: 0 },
++            },
++            tick,
++            tick_duration: 10,
++        };
++        let timeline = FilmTimeline::new(vec![slice(0, 0x0100), slice(10, 0x0200)], Vec::new());
++        let scene = FilmScene::new(timeline, HashMap::from([(1, rotor)]), None);
++        for span in [0, 1] {
++            assert_eq!(
++                scene.frame_banked(8.0, span, None),
++                scene.frame_spanned(8.0, span)
++            );
++            let banked = scene.frame_banked(8.0, span, Some(0x1C00));
++            let spanned = scene.frame_spanned(8.0, span);
++            assert_eq!(banked.actors[0].bank.word(0x12), 0x1C00);
++            assert_eq!(
++                banked.actors[0].bank.with_word(0x12, 0),
++                spanned.actors[0].bank.with_word(0x12, 0)
++            );
++        }
++    }
++
+     /// A view-facing prop whose shape the scene lacks draws nothing, with or without
+     /// [`FilmScene::drawn_only`], and the props with shapes keep their order.
+     #[test]
+diff --git a/crates/stunt-core/src/sod/bank.rs b/crates/stunt-core/src/sod/bank.rs
+index f7fe90f..add8ce9 100644
+--- a/crates/stunt-core/src/sod/bank.rs
++++ b/crates/stunt-core/src/sod/bank.rs
+@@ -38,6 +38,16 @@ impl AngleBank {
+             .unwrap_or(0)
+     }
+ 
++    /// This bank with the word at `operand` set to `value`; unchanged outside `0x10..=0x1A`
++    /// or at an odd operand.
++    #[must_use]
++    pub fn with_word(mut self, operand: u16, value: u16) -> Self {
++        if let Some(word) = slot(operand).and_then(|i| self.0.get_mut(i)) {
++            *word = value;
++        }
++        self
++    }
++
+     /// This bank with every word but those at `operands` cleared.
+     ///
+     /// Two draws of a shape whose `ROT*` read only `operands` decode alike exactly when
+diff --git a/crates/stunt-parity/schema/render.schema.json b/crates/stunt-parity/schema/render.schema.json
+index 4e6b25e..0c62335 100644
+--- a/crates/stunt-parity/schema/render.schema.json
++++ b/crates/stunt-parity/schema/render.schema.json
+@@ -304,6 +304,16 @@
+           "format": "uint32",
+           "minimum": 0
+         },
++        "bank_word_12": {
++          "description": "Bank word `0x12` the frame was drawn with in place of the one its `bank_span` gives\n([`crate::CapturedFrame::arm_word`]); absent when the span gave it.",
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint16",
++          "maximum": 65535,
++          "minimum": 0
++        },
+         "camera": {
+           "description": "Camera the frame was drawn from.",
+           "$ref": "#/$defs/CameraPose"
+diff --git a/crates/stunt-parity/src/capture.rs b/crates/stunt-parity/src/capture.rs
+index 7c97176..e4ac40f 100644
+--- a/crates/stunt-parity/src/capture.rs
++++ b/crates/stunt-parity/src/capture.rs
+@@ -127,6 +127,46 @@ impl CapturedFrame {
+         )
+     }
+ 
++    /// The bank word `0x12` the render tick this page is scored against is drawn with, from the
++    /// words `PLAYONE` logged (`research/playone-exe/angle-bank.md` section 4.1); `None` draws
++    /// the word from the [`bank_span`].
++    ///
++    /// A [stale read](stale_read) takes `bank_word_12`; a page whose composing pass
++    /// (`slot_clock - slot_ticks`) is the previous frame's `slot_clock` takes
++    /// `prev_bank_word_12`; any other page, or one missing a slot word, takes `None`.
++    #[must_use]
++    pub fn arm_word(&self) -> Option<u16> {
++        // DBG_ARM_WORD: temporary sweep switch (#1657, probes.md section 4); remove before
++        // committing. 0 none, 2 `bank_word_12`, 3 `prev_bank_word_12`, else the rule below.
++        match std::env::var("DBG_ARM_WORD").as_deref() {
++            Ok("0") => return None,
++            Ok("2") => return self.bank_word_12,
++            Ok("3") => return self.prev_bank_word_12,
++            _ => {}
++        }
++        // End DBG_ARM_WORD.
++        let (Some(clock), Some(ticks), Some(prev_clock), Some(_)) = (
++            self.slot_clock,
++            self.slot_ticks,
++            self.prev_slot_clock,
++            self.prev_slot_ticks,
++        ) else {
++            return None;
++        };
++        if stale_read(
++            self.slot_clock,
++            self.slot_ticks,
++            self.prev_slot_clock,
++            self.prev_slot_ticks,
++        ) {
++            return self.bank_word_12;
++        }
++        clock
++            .checked_sub(ticks)
++            .filter(|&pass| pass == prev_clock)
++            .and(self.prev_bank_word_12)
++    }
++
+     /// The render-store tick this page is scored against.
+     ///
+     /// The slot pass that composed the page ran one pass before the one the clock words name, so
+diff --git a/crates/stunt-parity/src/render.rs b/crates/stunt-parity/src/render.rs
+index 64701bd..e52980a 100644
+--- a/crates/stunt-parity/src/render.rs
++++ b/crates/stunt-parity/src/render.rs
+@@ -102,6 +102,10 @@ pub struct RenderTick {
+     /// default and what a render made before the field drew, or 1. Written only when not 0.
+     #[serde(default, skip_serializing_if = "is_zero")]
+     pub bank_span: u32,
++    /// Bank word `0x12` the frame was drawn with in place of the one its `bank_span` gives
++    /// ([`crate::CapturedFrame::arm_word`]); absent when the span gave it.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub bank_word_12: Option<u16>,
+ }
+ 
+ /// Whether `value` is 0, so a field at its default is left out of the document.
+diff --git a/crates/stunt-parity/tests/it/capture_test.rs b/crates/stunt-parity/tests/it/capture_test.rs
+index 959737d..f443f30 100644
+--- a/crates/stunt-parity/tests/it/capture_test.rs
++++ b/crates/stunt-parity/tests/it/capture_test.rs
+@@ -239,3 +239,40 @@ fn every_shared_slot_word_case_has_its_render_tick_and_span() {
+         assert_eq!(frame.bank_span(), case.bank_span, "{}", case.why);
+     }
+ }
++
++/// One case of the shared arm-word fixture.
++#[derive(serde::Deserialize)]
++struct ArmWordCase {
++    why: String,
++    slot_clock: Option<u32>,
++    slot_ticks: Option<u32>,
++    prev_slot_clock: Option<u32>,
++    prev_slot_ticks: Option<u32>,
++    bank_word_12: Option<u16>,
++    prev_bank_word_12: Option<u16>,
++    arm_word: Option<u16>,
++}
++
++#[test]
++fn every_shared_arm_word_case_has_its_word() {
++    #[derive(serde::Deserialize)]
++    struct Fixture {
++        cases: Vec<ArmWordCase>,
++    }
++    let path = crate::test_support::workspace_root().join("tests/fixtures/parity/arm_word.json");
++    let text = std::fs::read_to_string(&path).expect("read the fixture");
++    let fixture: Fixture = serde_json::from_str(&text).expect("parse the fixture");
++    assert!(!fixture.cases.is_empty());
++    for case in fixture.cases {
++        let frame = CapturedFrame {
++            slot_clock: case.slot_clock,
++            slot_ticks: case.slot_ticks,
++            prev_slot_clock: case.prev_slot_clock,
++            prev_slot_ticks: case.prev_slot_ticks,
++            bank_word_12: case.bank_word_12,
++            prev_bank_word_12: case.prev_bank_word_12,
++            ..capture().frames[0].clone()
++        };
++        assert_eq!(frame.arm_word(), case.arm_word, "{}", case.why);
++    }
++}
+diff --git a/crates/stunt-parity/tests/it/render_test.rs b/crates/stunt-parity/tests/it/render_test.rs
+index 634987c..4836897 100644
+--- a/crates/stunt-parity/tests/it/render_test.rs
++++ b/crates/stunt-parity/tests/it/render_test.rs
+@@ -17,6 +17,7 @@ fn tick(tick: u32) -> RenderTick {
+         palette_index: 0,
+         credits: false,
+         bank_span: 0,
++        bank_word_12: None,
+     }
+ }
+ 
+@@ -324,3 +325,14 @@ fn a_tick_drawn_at_another_bank_span_says_so_and_span_zero_is_left_out() {
+             .expect("deserialize");
+     assert_eq!(legacy.ticks[0].bank_span, 0);
+ }
++
++#[test]
++fn a_tick_drawn_with_a_logged_word_says_so_and_none_is_left_out() {
++    let mut banked = record(vec![0, 1]);
++    banked.ticks[1].bank_word_12 = Some(0x1C00);
++    let value = serde_json::to_value(&banked).expect("serialize");
++    assert!(value["ticks"][0].get("bank_word_12").is_none(), "{value}");
++    assert_eq!(value["ticks"][1]["bank_word_12"], 0x1C00);
++    let back: RenderRecord = serde_json::from_value(value).expect("deserialize");
++    assert_eq!(back, banked);
++}
+diff --git a/crates/stunt-score/src/parity/compare.rs b/crates/stunt-score/src/parity/compare.rs
+index 6057116..867a85a 100644
+--- a/crates/stunt-score/src/parity/compare.rs
++++ b/crates/stunt-score/src/parity/compare.rs
+@@ -112,7 +112,10 @@ pub(super) fn run_compare(
+         })?;
+         let captured_frame = frames.frame(row)?;
+         let tick = captured_frame.render_tick();
+-        if !before_store.holds(tick, captured_frame.bank_span()) {
++        if !before_store.holds(
++            tick,
++            (captured_frame.bank_span(), captured_frame.arm_word()),
++        ) {
+             println!(
+                 "[compare] {} holds no tick {tick}: {label} sheet skipped",
+                 previous_render.display()
+@@ -186,7 +189,10 @@ fn judge(
+     for entry in &report.per_frame {
+         let captured_frame = frames.frame(entry)?;
+         let tick = captured_frame.render_tick();
+-        if !before_store.holds(tick, captured_frame.bank_span()) {
++        if !before_store.holds(
++            tick,
++            (captured_frame.bank_span(), captured_frame.arm_word()),
++        ) {
+             judged.push(FrameVerdict::missing(entry.film_tick));
+             continue;
+         }
+diff --git a/crates/stunt-score/src/parity/matched.rs b/crates/stunt-score/src/parity/matched.rs
+index 7400faa..a284f9b 100644
+--- a/crates/stunt-score/src/parity/matched.rs
++++ b/crates/stunt-score/src/parity/matched.rs
+@@ -25,20 +25,20 @@ pub(super) struct Matching<'a> {
+ }
+ 
+ /// Pairs each captured frame with the render at its [`CapturedFrame::render_tick`], drawn at
+-/// its [`CapturedFrame::bank_span`].
++/// its [`CapturedFrame::bank_span`] with its [`CapturedFrame::arm_word`].
+ ///
+ /// `has_file` says whether a capture file (a frame or palette file name) is present, and
+-/// `holds` whether the render holds planes for a tick drawn at a bank span. A frame missing
+-/// either is unmatched.
++/// `holds` whether the render holds planes for a tick drawn at a bank span with a word `0x12`.
++/// A frame missing either is unmatched.
+ pub(super) fn pair(
+     frames: &[CapturedFrame],
+     has_file: impl Fn(&str) -> bool,
+-    holds: impl Fn(u32, u32) -> bool,
++    holds: impl Fn(u32, (u32, Option<u16>)) -> bool,
+ ) -> Matching<'_> {
+     let (matched, unmatched): (Vec<_>, Vec<_>) = frames.iter().partition(|frame| {
+         has_file(&frame.frame_file)
+             && has_file(&frame.palette_file)
+-            && holds(frame.render_tick(), frame.bank_span())
++            && holds(frame.render_tick(), (frame.bank_span(), frame.arm_word()))
+     });
+     Matching {
+         matched,
+@@ -148,9 +148,10 @@ mod tests {
+         let matching = pair(
+             &fixture.capture.frames,
+             |name| fixture.files.contains(name),
+-            |tick, span| {
++            |tick, (span, word)| {
+                 fixture.render_ticks.contains(&tick)
+                     && fixture.render_spans.get(&tick).copied().unwrap_or(0) == span
++                    && word.is_none()
+             },
+         );
+         let ordinals: Vec<u32> = matching.matched.iter().map(|f| f.ordinal).collect();
+@@ -199,6 +200,29 @@ mod tests {
+         assert_eq!(matching.unmatched, 3);
+     }
+ 
++    #[test]
++    fn a_frame_with_an_arm_word_is_held_only_by_a_tick_drawn_with_it() {
++        // A stale page: render tick 10, span 0, word 0x12 its own frame's.
++        let stale = CapturedFrame {
++            slot_clock: Some(9),
++            slot_ticks: Some(1),
++            prev_slot_clock: Some(9),
++            prev_slot_ticks: Some(1),
++            bank_word_12: Some(0x1C00),
++            prev_bank_word_12: Some(0),
++            ..frame(1, 9)
++        };
++        let frames = [stale];
++        for (word, matched) in [(Some(0x1C00), 1), (Some(0), 0), (None, 0)] {
++            let matching = pair(
++                &frames,
++                |_| true,
++                |tick, bank| (tick, bank) == (10, (0, word)),
++            );
++            assert_eq!(matching.matched.len(), matched, "{word:?}");
++        }
++    }
++
+     fn row(ordinal: usize, film_tick: u64) -> FrameReport {
+         FrameReport {
+             ordinal,
+diff --git a/crates/stunt-score/src/parity/mod.rs b/crates/stunt-score/src/parity/mod.rs
+index 76186f1..70030d3 100644
+--- a/crates/stunt-score/src/parity/mod.rs
++++ b/crates/stunt-score/src/parity/mod.rs
+@@ -488,7 +488,7 @@ pub fn run(args: &Options) -> Result<(), ParityError> {
+         .filter(|frame| has_file(&frame.frame_file))
+         .collect();
+     let Matching { matched, unmatched } =
+-        matched::pair(frames, has_file, |tick, span| store.holds(tick, span));
++        matched::pair(frames, has_file, |tick, bank| store.holds(tick, bank));
+     let mut sheets = ContactSheets::new(&args.output, frames.len());
+     let scores = score_matched(
+         &args.reference,
+diff --git a/crates/stunt-score/src/parity/test_support.rs b/crates/stunt-score/src/parity/test_support.rs
+index 8e7d037..caade77 100644
+--- a/crates/stunt-score/src/parity/test_support.rs
++++ b/crates/stunt-score/src/parity/test_support.rs
+@@ -170,6 +170,7 @@ pub(super) fn write_render_store(dir: &Path, ticks: &[(u32, u16, Picture)]) {
+             palette_index,
+             credits: false,
+             bank_span: 0,
++            bank_word_12: None,
+         });
+     }
+     let table = writer.finish().unwrap().expect("at least one tick");
+diff --git a/crates/stunt-score/src/parity_artifacts/conformance.rs b/crates/stunt-score/src/parity_artifacts/conformance.rs
+index 70ac7cb..7b55f51 100644
+--- a/crates/stunt-score/src/parity_artifacts/conformance.rs
++++ b/crates/stunt-score/src/parity_artifacts/conformance.rs
+@@ -143,6 +143,7 @@ fn write_v4_render_fixture() {
+             palette_index,
+             credits: tick == V4_CREDITS_TICK,
+             bank_span: 0,
++            bank_word_12: None,
+         });
+     }
+     let table = writer.finish().expect("finish").expect("a store");
+diff --git a/crates/stunt-score/src/parity_artifacts/mod.rs b/crates/stunt-score/src/parity_artifacts/mod.rs
+index 23eac72..4f4f518 100644
+--- a/crates/stunt-score/src/parity_artifacts/mod.rs
++++ b/crates/stunt-score/src/parity_artifacts/mod.rs
+@@ -208,8 +208,8 @@ impl RenderJournal {
+     }
+ 
+     /// Stores the page drawn for film-clock `tick` with `controls` from `camera`; `credits`
+-    /// says whether the film shows credits there, and `bank_span` is the span word `0x12` was
+-    /// drawn at ([`RenderTick::bank_span`]).
++    /// says whether the film shows credits there, and `bank` is the span word `0x12` was drawn
++    /// at and the word that replaced it ([`RenderTick::bank_span`], [`RenderTick::bank_word_12`]).
+     ///
+     /// The page's picture is not kept: it must be `palette[index]` at every pixel for the
+     /// film palette of `controls`, and a page that is not is refused.
+@@ -223,7 +223,7 @@ impl RenderJournal {
+         controls: PaletteControls,
+         camera: ViewCamera,
+         credits: bool,
+-        bank_span: u32,
++        (bank_span, bank_word_12): (u32, Option<u16>),
+         page: PageView<'_>,
+     ) -> Result<(), StoreError> {
+         let palette = controls.film_palette();
+@@ -243,6 +243,7 @@ impl RenderJournal {
+             palette_index,
+             credits,
+             bank_span,
++            bank_word_12,
+         });
+         Ok(())
+     }
+diff --git a/crates/stunt-score/src/parity_artifacts/tests.rs b/crates/stunt-score/src/parity_artifacts/tests.rs
+index ab46ac9..7dff7aa 100644
+--- a/crates/stunt-score/src/parity_artifacts/tests.rs
++++ b/crates/stunt-score/src/parity_artifacts/tests.rs
+@@ -105,7 +105,7 @@ fn journal_writes_the_store_and_the_record_last() {
+             frame.palette,
+             frame.view,
+             true,
+-            0,
++            (0, None),
+             page(frame.palette, false).view(),
+         )
+         .expect("write");
+@@ -141,7 +141,7 @@ fn a_finished_journal_records_the_adapter_it_was_drawn_on() {
+             frame.palette,
+             frame.view,
+             false,
+-            0,
++            (0, None),
+             page(frame.palette, false).view(),
+         )
+         .expect("write");
+@@ -169,7 +169,7 @@ fn a_page_whose_picture_is_not_its_palette_lookup_is_refused() {
+             frame.palette,
+             frame.view,
+             false,
+-            0,
++            (0, None),
+             page(frame.palette, true).view(),
+         )
+         .unwrap_err()
+@@ -188,7 +188,7 @@ fn a_rerender_withdraws_the_previous_record_before_it_writes() {
+             frame.palette,
+             frame.view,
+             true,
+-            0,
++            (0, None),
+             page(frame.palette, false).view(),
+         )
+         .expect("write");
+diff --git a/crates/stunt-score/src/render_store/mod.rs b/crates/stunt-score/src/render_store/mod.rs
+index ca7d6a4..11a4d2e 100644
+--- a/crates/stunt-score/src/render_store/mod.rs
++++ b/crates/stunt-score/src/render_store/mod.rs
+@@ -548,9 +548,9 @@ impl RenderStore {
+         &self.record
+     }
+ 
+-    /// Whether the render holds film tick `tick` drawn at bank span `bank_span`
+-    /// ([`stunt_parity::RenderTick::bank_span`]).
+-    pub(crate) fn holds(&self, tick: u32, bank_span: u32) -> bool {
++    /// Whether the render holds film tick `tick` drawn at bank span `bank_span` with word `0x12`
++    /// `bank_word_12` ([`stunt_parity::RenderTick::bank_span`], `bank_word_12`).
++    pub(crate) fn holds(&self, tick: u32, (bank_span, bank_word_12): (u32, Option<u16>)) -> bool {
+         self.record.locate(tick).is_some()
+             && self
+                 .record
+@@ -558,7 +558,9 @@ impl RenderStore {
+                 .binary_search_by_key(&tick, |entry| entry.tick)
+                 .ok()
+                 .and_then(|row| self.record.ticks.get(row))
+-                .is_some_and(|entry| entry.bank_span == bank_span)
++                .is_some_and(|entry| {
++                    entry.bank_span == bank_span && entry.bank_word_12 == bank_word_12
++                })
+     }
+ 
+     /// The planes and palette of film tick `tick`, decoding its chunk unless it is cached.
+diff --git a/crates/stunt-score/src/render_store/tests.rs b/crates/stunt-score/src/render_store/tests.rs
+index d8c22b9..4553475 100644
+--- a/crates/stunt-score/src/render_store/tests.rs
++++ b/crates/stunt-score/src/render_store/tests.rs
+@@ -56,6 +56,7 @@ fn write_store(dir: &Path) -> Vec<u32> {
+         entries.push(RenderTick {
+             credits: false,
+             bank_span: 0,
++            bank_word_12: None,
+             tick,
+             palette: RenderPalette {
+                 sky: 0,
+@@ -123,7 +124,13 @@ fn every_tick_round_trips_across_seconds_and_an_empty_second() {
+         let row = ticks.iter().position(|&t| t == tick).unwrap();
+         assert_eq!(frame.palette, grey(if row % 2 == 0 { 0 } else { 10 }));
+     }
+-    assert!(store.holds(101, 0) && !store.holds(101, 1) && !store.holds(8, 0));
++    assert!(
++        store.holds(101, (0, None)) && !store.holds(101, (1, None)) && !store.holds(8, (0, None))
++    );
++    assert!(
++        !store.holds(101, (0, Some(0))),
++        "a tick drawn without a logged word"
++    );
+     let error = store.frame(8).unwrap_err().to_string();
+     assert!(error.contains("holds no render of tick 8"), "{error}");
+     assert!(dir.join(PREVIEW_DIR).join("sec_0000.png").is_file());
+@@ -308,6 +315,7 @@ fn write_store_with_shape_bias(dir: &Path, ticks: &[u32], bias: u32) {
+         entries.push(RenderTick {
+             credits: false,
+             bank_span: 0,
++            bank_word_12: None,
+             tick,
+             palette: RenderPalette {
+                 sky: 0,
+@@ -447,6 +455,7 @@ fn write_ticks(dir: &Path, ticks: &[u32]) {
+         entries.push(RenderTick {
+             credits: tick % 2 == 0,
+             bank_span: 0,
++            bank_word_12: None,
+             tick,
+             palette: RenderPalette {
+                 sky: 0,
+diff --git a/python/stunt_reel/matched_frames.py b/python/stunt_reel/matched_frames.py
+index e271ea1..f8f895f 100644
+--- a/python/stunt_reel/matched_frames.py
++++ b/python/stunt_reel/matched_frames.py
+@@ -113,7 +113,7 @@ def pair(directory: Path, store: RenderStore) -> Pairing:
+     """Pairs every captured frame of *directory* with the render, in capture order.
+ 
+     A frame is unmatched when its frame or palette file is missing, or the render holds no
+-    planes for its render tick drawn at its bank span.
++    planes for its render tick drawn at its bank span with its arm word.
+     """
+     reference = Reference(directory, store)
+     matched: list[MatchedFrame] = []
+@@ -123,7 +123,7 @@ def pair(directory: Path, store: RenderStore) -> Pairing:
+         if (
+             found.frame_path.is_file()
+             and found.palette_path.is_file()
+-            and store.holds_at(frame.render_tick, frame.bank_span)
++            and store.holds_at(frame.render_tick, frame.bank_span, frame.arm_word)
+         ):
+             matched.append(found)
+         else:
+diff --git a/python/stunt_reel/parity_artifacts/capture.py b/python/stunt_reel/parity_artifacts/capture.py
+index 7903737..f29cad4 100644
+--- a/python/stunt_reel/parity_artifacts/capture.py
++++ b/python/stunt_reel/parity_artifacts/capture.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ from dataclasses import dataclass
+ from typing import TYPE_CHECKING, Any, cast
+ 
+@@ -126,6 +127,34 @@ class CapturedFrame:
+             self.slot_clock, self.slot_ticks, self.prev_slot_clock, self.prev_slot_ticks
+         )
+ 
++    @property
++    def arm_word(self) -> int | None:
++        """The bank word 0x12 :attr:`render_tick` is drawn with, as ``CapturedFrame::arm_word``.
++
++        A :func:`stale_read` takes ``bank_word_12``; a page whose composing pass
++        (``slot_clock - slot_ticks``) is the previous frame's ``slot_clock`` takes
++        ``prev_bank_word_12``; any other page, or one missing a slot word, takes ``None``.
++        """
++        # DBG_ARM_WORD: temporary sweep switch (#1657, probes.md section 4); remove before
++        # committing. 0 none, 2 bank_word_12, 3 prev_bank_word_12, else the rule below.
++        variant = os.environ.get("DBG_ARM_WORD")
++        if variant == "0":
++            return None
++        if variant == "2":
++            return self.bank_word_12
++        if variant == "3":
++            return self.prev_bank_word_12
++        # End DBG_ARM_WORD.
++        clock, ticks = self.slot_clock, self.slot_ticks
++        prev_clock, prev_ticks = self.prev_slot_clock, self.prev_slot_ticks
++        if clock is None or ticks is None or prev_clock is None or prev_ticks is None:
++            return None
++        if stale_read(clock, ticks, prev_clock, prev_ticks):
++            return self.bank_word_12
++        if ticks <= clock and clock - ticks == prev_clock:
++            return self.prev_bank_word_12
++        return None
++
+ 
+ @dataclass(frozen=True)
+ class CaptureSet:
+diff --git a/python/stunt_reel/parity_artifacts/render.py b/python/stunt_reel/parity_artifacts/render.py
+index 5b9251e..81d7664 100644
+--- a/python/stunt_reel/parity_artifacts/render.py
++++ b/python/stunt_reel/parity_artifacts/render.py
+@@ -23,6 +23,7 @@ from stunt_reel.parity_artifacts._fields import (
+     _error,
+     _optional_int,
+     _optional_string,
++    _optional_unsigned,
+     _read_json,
+     _vector3,
+     _write_json,
+@@ -205,6 +206,9 @@ class RenderTick:
+     #: Film ticks back word ``0x12`` took var 10's change over (``CapturedFrame.bank_span``);
+     #: 0 when ``render.json`` leaves it out, and written only when not 0.
+     bank_span: int = 0
++    #: Bank word ``0x12`` the frame was drawn with in place of the one its ``bank_span`` gives
++    #: (``CapturedFrame.arm_word``); ``None`` when the span gave it, and then not written.
++    bank_word_12: int | None = None
+ 
+ 
+ @dataclass(frozen=True)
+@@ -463,6 +467,9 @@ def _tick_object(value: Any, path: Path | None, field_name: str) -> RenderTick:
+         bank_span=_as_unsigned(
+             raw.get("bank_span", 0), path, f"{field_name}.bank_span", 0xFFFFFFFF
+         ),
++        bank_word_12=_optional_unsigned(
++            raw.get("bank_word_12"), path, f"{field_name}.bank_word_12", 0xFFFF
++        ),
+     )
+ 
+ 
+@@ -538,6 +545,8 @@ def _tick_document(tick: RenderTick) -> dict[str, Any]:
+     }
+     if tick.bank_span:
+         document["bank_span"] = tick.bank_span
++    if tick.bank_word_12 is not None:
++        document["bank_word_12"] = tick.bank_word_12
+     return document
+ 
+ 
+diff --git a/python/stunt_reel/parity_artifacts/store.py b/python/stunt_reel/parity_artifacts/store.py
+index ee665c8..0ec8fdc 100644
+--- a/python/stunt_reel/parity_artifacts/store.py
++++ b/python/stunt_reel/parity_artifacts/store.py
+@@ -135,10 +135,14 @@ class RenderStore:
+         """Whether the render holds film tick *tick*."""
+         return tick in self._rows
+ 
+-    def holds_at(self, tick: int, bank_span: int) -> bool:
+-        """Whether the render holds film tick *tick* drawn at bank span *bank_span*."""
++    def holds_at(self, tick: int, bank_span: int, bank_word_12: int | None = None) -> bool:
++        """Whether the render holds film tick *tick* drawn at bank span *bank_span* with word
++        0x12 *bank_word_12* (``None``: the word the span gives)."""
+         row = self._rows.get(tick)
+-        return row is not None and self.record.ticks[row].bank_span == bank_span
++        if row is None:
++            return False
++        entry = self.record.ticks[row]
++        return (entry.bank_span, entry.bank_word_12) == (bank_span, bank_word_12)
+ 
+     def credits(self, tick: int) -> bool:
+         """Whether the film shows credits at *tick*; ``False`` for a tick the store lacks."""
+diff --git a/python/stunt_reel/parity_pipeline.py b/python/stunt_reel/parity_pipeline.py
+index 1e9fe94..98f55f2 100644
+--- a/python/stunt_reel/parity_pipeline.py
++++ b/python/stunt_reel/parity_pipeline.py
+@@ -353,15 +353,17 @@ def check_render(
+     ticks: Iterable[int],
+     *,
+     spans: Mapping[int, int] | None = None,
++    words: Mapping[int, int] | None = None,
+     waive_archive: bool = False,
+ ) -> FilmCheck:
+     """Refuses a render that cannot be scored against ``reference``, else says how it may be.
+ 
+-    *spans* maps a captured tick to the bank span its page pairs at; a tick it leaves out pairs
+-    at span 0. Raises ``ValueError`` when the render's film identity conflicts with the
+-    capture's (:meth:`FilmId.check`, the rule ``stuntreel parity`` applies: an archive conflict
+-    passes only with ``waive_archive``), when the render holds no planes for a captured tick, or
+-    when it drew one at another bank span.
++    *spans* maps a captured tick to the bank span its page pairs at, and *words* to the word
++    0x12 it is drawn with; a tick they leave out pairs at span 0 with no word. Raises
++    ``ValueError`` when the render's film identity conflicts with the capture's
++    (:meth:`FilmId.check`, the rule ``stuntreel parity`` applies: an archive conflict passes only
++    with ``waive_archive``), when the render holds no planes for a captured tick, or when it drew
++    one at another bank span or word.
+     """
+     capture = read_capture(reference)
+     controls = open_render(render)
+@@ -373,19 +375,19 @@ def check_render(
+             for name in film.fields
+         )
+         raise ValueError(f"the render is not of the captured film: {differences}")
+-    held = {entry.tick: entry.bank_span for entry in controls.record.ticks}
++    held = {entry.tick: (entry.bank_span, entry.bank_word_12) for entry in controls.record.ticks}
+     ticks = list(ticks)
+     missing = [tick for tick in ticks if tick not in held]
+     if missing:
+         raise ValueError(
+             f"{render} has no render planes for {len(missing)} captured tick(s), first {missing[0]}"
+         )
+-    spans = spans or {}
+-    respan = [tick for tick in ticks if held[tick] != spans.get(tick, 0)]
++    spans, words = spans or {}, words or {}
++    respan = [tick for tick in ticks if held[tick] != (spans.get(tick, 0), words.get(tick))]
+     if respan:
+         raise ValueError(
+-            f"{render} drew {len(respan)} captured tick(s) at another bank span than their pages "
+-            f"pair at, first {respan[0]}; re-render"
++            f"{render} drew {len(respan)} captured tick(s) at another bank span or word 0x12 than "
++            f"their pages pair at, first {respan[0]}; re-render"
+         )
+     return film
+ 
+@@ -399,6 +401,29 @@ def bank_span_ticks(capture: Path) -> dict[int, int]:
+     }
+ 
+ 
++def bank_word_ticks(capture: Path) -> dict[int, int]:
++    """The render ticks of *capture*'s pages drawn with a logged word 0x12, with it.
++
++    The word is the page's ``CapturedFrame.arm_word``; pages without one are left out.
++    """
++    return {
++        frame.render_tick: frame.arm_word
++        for frame in read_capture(capture).frames
++        if frame.arm_word is not None
++    }
++
++
++def split_bank_ticks(capture: Path) -> list[int]:
++    """The render ticks *capture*'s pages pair at with different bank spans or words 0x12.
++
++    The render draws each tick once, so at most one of those pages can match it.
++    """
++    needs: dict[int, set[tuple[int, int | None]]] = {}
++    for frame in read_capture(capture).frames:
++        needs.setdefault(frame.render_tick, set()).add((frame.bank_span, frame.arm_word))
++    return sorted(tick for tick, bank in needs.items() if len(bank) > 1)
++
++
+ def check_film(job: FilmJob, render: Path) -> None:
+     """Refuses a render of the job's film that cannot be scored against its capture."""
+     check_render(
+@@ -406,6 +431,7 @@ def check_film(job: FilmJob, render: Path) -> None:
+         render,
+         [frame.render_tick for frame in read_capture(job.capture).frames],
+         spans=bank_span_ticks(job.capture),
++        words=bank_word_ticks(job.capture),
+     )
+ 
+ 
+@@ -428,8 +454,14 @@ def render_film(
+     software adapter even beside a GPU. ``workers`` above 1 splits the render across that many
+     ``stuntreel --workers`` child processes, whose store is the one a single process writes. The
+     render ticks of the capture's pages that pair at bank span 1 are drawn at it
+-    (``--bank-span-ticks``), whichever ticks the run renders.
++    (``--bank-span-ticks``), and those with a logged word 0x12 with it (``--bank-word-12``),
++    whichever ticks the run renders; a render tick whose pages need different ones is named on
++    stderr (:func:`split_bank_ticks`).
+     """
++    # DBG_ARM_WORD: temporary sweep switch (#1657); the capture's arm rule reads os.environ.
++    if env is not None and "DBG_ARM_WORD" in env:
++        os.environ["DBG_ARM_WORD"] = env["DBG_ARM_WORD"]
++    # End DBG_ARM_WORD.
+     link_build = all_archive.link_build_in(REPO_ROOT, build=False)
+     archive = all_archive.resolve_all(
+         job.flm, REPO_ROOT, job.slug, link_build=link_build, pinned=job.all_sha256, data=job.root
+@@ -460,6 +492,15 @@ def render_film(
+     spanned = sorted(bank_span_ticks(job.capture))
+     if spanned:
+         argv += ["--bank-span-ticks", ",".join(str(tick) for tick in spanned)]
++    words = bank_word_ticks(job.capture)
++    if words:
++        argv += ["--bank-word-12", ",".join(f"{tick}:{words[tick]}" for tick in sorted(words))]
++    split = split_bank_ticks(job.capture)
++    if split:
++        sys.stderr.write(
++            f"[parity] {job.slug}: {len(split)} render tick(s) pair pages needing different bank "
++            f"spans or words 0x12, first {split[0]}; only the pages matching the drawn one score\n"
++        )
+     if software_only:
+         argv.append("--software-only")
+     if workers > 1:
+diff --git a/tests/fixtures/README.md b/tests/fixtures/README.md
+index 7c5ba72..8a552a8 100644
+--- a/tests/fixtures/README.md
++++ b/tests/fixtures/README.md
+@@ -253,3 +253,8 @@ A made-up prop graph in the `SCENERY.BIN` layout ([`scenery.bin.ksy`](../../rese
+ - **Block 4**: a second link to the same child (an instanced object), `next = 0`, offset `(-20, 8, 30)`, `owner = 1`.
+ - **Block 5**: a freed block, all zeros.
+ - Built by `tests/test_scenery_bin_schema.py`'s `_fixture()`, which the test compares with the committed bytes; read by that test through the compiled schema.
++
++### 30. `parity/arm_word.json` (arm word rule)
++Made-up slot words of a page and of the emulated frame before it, and the logged bank words `0x12` at both frames (`bank_word_12`, `prev_bank_word_12`, `null` when absent), each case with the arm word both languages must draw the page's render tick with (`null`: from the bank span).
++A stale page takes `bank_word_12`, a one-pass page (`slot_clock - slot_ticks == prev_slot_clock`) `prev_bank_word_12`, and any other page, or one without all four slot words, `null`.
++Read by `every_shared_arm_word_case_has_its_word` in `crates/stunt-parity/tests/it/capture_test.rs` and `test_every_shared_arm_word_case_has_its_word` in `tests/test_parity_artifacts_capture.py`.
+diff --git a/tests/fixtures/parity/arm_word.json b/tests/fixtures/parity/arm_word.json
+new file mode 100644
+index 0000000..c91a339
+--- /dev/null
++++ b/tests/fixtures/parity/arm_word.json
+@@ -0,0 +1,17 @@
++{
++  "about": "Made-up slot words and logged bank words 0x12 (bank_word_12 at the page's emulated frame, prev_bank_word_12 at the frame before) of a page, with the arm word both languages must draw its render tick with (null: the word comes from the bank span). A stale page (its slot words equal the previous frame's) takes bank_word_12; a page whose composing pass slot_clock - slot_ticks is the previous frame's slot_clock takes prev_bank_word_12; any other page, or one missing a slot word, takes null. Each case names the six words (null when absent).",
++  "cases": [
++    {"why": "no words", "slot_clock": null, "slot_ticks": null, "prev_slot_clock": null, "prev_slot_ticks": null, "bank_word_12": null, "prev_bank_word_12": null, "arm_word": null},
++    {"why": "slot words without bank words", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 9, "prev_slot_ticks": 1, "bank_word_12": null, "prev_bank_word_12": null, "arm_word": null},
++    {"why": "bank words without previous slot words", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": null, "prev_slot_ticks": null, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": null},
++    {"why": "one previous slot word missing", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 8, "prev_slot_ticks": null, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": null},
++    {"why": "stale: the page's own frame's word", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 9, "prev_slot_ticks": 1, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": 7168},
++    {"why": "stale with ticks word 0: stale wins over one pass", "slot_clock": 9, "slot_ticks": 0, "prev_slot_clock": 9, "prev_slot_ticks": 0, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": 7168},
++    {"why": "one pass after the previous frame's: the frame before's word", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 8, "prev_slot_ticks": 1, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": 0},
++    {"why": "one pass, two in one tick", "slot_clock": 9, "slot_ticks": 0, "prev_slot_clock": 9, "prev_slot_ticks": 1, "bank_word_12": 0, "prev_bank_word_12": 4608, "arm_word": 4608},
++    {"why": "one pass without the frame before's word", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 8, "prev_slot_ticks": 1, "bank_word_12": 7168, "prev_bank_word_12": null, "arm_word": null},
++    {"why": "extra: two passes since the previous frame", "slot_clock": 9, "slot_ticks": 0, "prev_slot_clock": 8, "prev_slot_ticks": 1, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": null},
++    {"why": "other: the words went back", "slot_clock": 9, "slot_ticks": 1, "prev_slot_clock": 9, "prev_slot_ticks": 0, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": null},
++    {"why": "a ticks word above the clock", "slot_clock": 1, "slot_ticks": 2, "prev_slot_clock": 1, "prev_slot_ticks": 2, "bank_word_12": 7168, "prev_bank_word_12": 0, "arm_word": null}
++  ]
++}
+diff --git a/tests/test_matched_frames.py b/tests/test_matched_frames.py
+index 38501a1..0718cf8 100644
+--- a/tests/test_matched_frames.py
++++ b/tests/test_matched_frames.py
+@@ -46,6 +46,23 @@ def test_a_frame_pairs_only_with_a_tick_drawn_at_its_bank_span(
+     assert [m.ordinal for m in pair(reference, store).matched] == [1]
+ 
+ 
++def test_a_tick_drawn_with_a_logged_word_holds_only_a_page_needing_it(
++    bench_fixture: Path, tmp_path: Path
++) -> None:
++    render = tmp_path / "render"
++    shutil.copytree(bench_fixture / "render", render)
++    document = json.loads((render / "render.json").read_text("utf-8"))
++    for entry in document["ticks"]:
++        if entry["tick"] == 20:
++            entry["bank_word_12"] = 7168
++    (render / "render.json").write_text(json.dumps(document), encoding="utf-8")
++    store = RenderStore(render)
++    assert store.holds_at(20, 0, 7168)
++    assert not store.holds_at(20, 0)
++    assert not store.holds_at(20, 0, 0)
++    assert store.holds_at(10, 0)
++
++
+ def test_a_matched_frame_carries_its_files_and_the_render_page(
+     bench_fixture: Path, reference: Path
+ ) -> None:
+diff --git a/tests/test_parity_artifacts_capture.py b/tests/test_parity_artifacts_capture.py
+index 2179ad5..3098144 100644
+--- a/tests/test_parity_artifacts_capture.py
++++ b/tests/test_parity_artifacts_capture.py
+@@ -275,3 +275,21 @@ def test_every_shared_slot_word_case_has_its_render_tick_and_span() -> None:
+         )
+         assert frame.render_tick == case["render_tick"], case["why"]
+         assert frame.bank_span == case["bank_span"], case["why"]
++
++
++def test_every_shared_arm_word_case_has_its_word() -> None:
++    fixture = Path(__file__).parent / "fixtures" / "parity" / "arm_word.json"
++    cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
++    assert cases
++    base = sample_capture().frames[0]
++    for case in cases:
++        frame = replace(
++            base,
++            slot_clock=case["slot_clock"],
++            slot_ticks=case["slot_ticks"],
++            prev_slot_clock=case["prev_slot_clock"],
++            prev_slot_ticks=case["prev_slot_ticks"],
++            bank_word_12=case["bank_word_12"],
++            prev_bank_word_12=case["prev_bank_word_12"],
++        )
++        assert frame.arm_word == case["arm_word"], case["why"]
+diff --git a/tests/test_parity_artifacts_render.py b/tests/test_parity_artifacts_render.py
+index b05d113..8e65f7a 100644
+--- a/tests/test_parity_artifacts_render.py
++++ b/tests/test_parity_artifacts_render.py
+@@ -243,6 +243,18 @@ def test_a_tick_bank_span_round_trips_and_span_zero_is_left_out(tmp_path: Path)
+     assert read_render(path).ticks[1].bank_span == 0
+ 
+ 
++def test_a_tick_bank_word_round_trips_and_none_is_left_out(tmp_path: Path) -> None:
++    """``bank_word_12`` is written only when set, as ``stunt_parity::RenderTick`` writes it."""
++    path = tmp_path / "render.json"
++    record = sample_record()
++    worded = replace(record, ticks=(record.ticks[0], replace(record.ticks[1], bank_word_12=7168)))
++    write_render(path, worded)
++    assert read_render(path) == worded
++    document = json.loads(path.read_text(encoding="utf-8"))
++    assert "bank_word_12" not in document["ticks"][0]
++    assert document["ticks"][1]["bank_word_12"] == 7168
++
++
+ @pytest.mark.docs
+ def test_layer_ids_mirror_stunt_core() -> None:
+     source = (REPO_ROOT / "crates/stunt-core/src/frame.rs").read_text(encoding="utf-8")
+diff --git a/tests/test_parity_artifacts_round_trip.py b/tests/test_parity_artifacts_round_trip.py
+index 8a3f9de..28dd503 100644
+--- a/tests/test_parity_artifacts_round_trip.py
++++ b/tests/test_parity_artifacts_round_trip.py
+@@ -106,7 +106,12 @@ def _round_trip_report(directory: Path, report: Any) -> Any:
+         ),
+         (
+             _round_trip_render,
+-            lambda: replace(sample_record(), film=_FULL_FILM, adapter=_CPU_ADAPTER),
++            lambda: replace(
++                sample_record(),
++                film=_FULL_FILM,
++                adapter=_CPU_ADAPTER,
++                ticks=tuple(replace(tick, bank_word_12=7168) for tick in sample_record().ticks),
++            ),
+             set(),
+         ),
+         (
+diff --git a/tests/test_parity_conformance.py b/tests/test_parity_conformance.py
+index f1aeb49..67433c2 100644
+--- a/tests/test_parity_conformance.py
++++ b/tests/test_parity_conformance.py
+@@ -332,8 +332,9 @@ NEVER_WRITTEN: dict[str, str] = {}
+ 
+ 
+ def spanned_ticks() -> tuple[RenderTick, ...]:
+-    """The sample record's ticks, drawn at bank span 1, so ``bank_span`` is written."""
+-    return tuple(replace(tick, bank_span=1) for tick in sample_record().ticks)
++    """The sample record's ticks, drawn at bank span 1 with a logged word 0x12, so ``bank_span``
++    and ``bank_word_12`` are written."""
++    return tuple(replace(tick, bank_span=1, bank_word_12=0x1C00) for tick in sample_record().ticks)
+ 
+ 
+ def _written_documents(tmp_path: Path) -> list[tuple[str, dict[str, Any]]]:
+diff --git a/tests/test_parity_pipeline.py b/tests/test_parity_pipeline.py
+index b61ac34..a9dbeae 100644
+--- a/tests/test_parity_pipeline.py
++++ b/tests/test_parity_pipeline.py
+@@ -185,6 +185,41 @@ def test_render_film_names_the_ticks_its_capture_needs_at_bank_span_one(tmp_path
+     assert _after(fake.calls[2], "--bank-span-ticks") == "9"
+ 
+ 
++def test_render_film_draws_a_page_with_an_arm_word_with_it(
++    tmp_path: Path, capsys: pytest.CaptureFixture[str]
++) -> None:
++    """A stale page's logged word reaches ``--bank-word-12``; a capture without words asks nothing,
++    and a render tick two pages need with different words is named on stderr."""
++    root = reference_tree(tmp_path / "plain", [7, 9])
++    fake = FakeRun()
++    with parity_pipeline.reference_job(root, "ctry") as job:
++        parity_pipeline.render_film(job, tmp_path / "plain_out", run=fake)
++    assert "--bank-word-12" not in fake.calls[0]
++    assert capsys.readouterr().err == ""
++    words = {"bank_word_12": 7168, "prev_bank_word_12": 0}
++    # Stale: render tick 9 with the page's own word.
++    stale = {"film_tick": 8, "slot_clock": 8, "slot_ticks": 1}
++    stale |= {"prev_slot_clock": 8, "prev_slot_ticks": 1} | words
++    # One pass after the previous frame's: render tick 9 again, with the frame before's word.
++    one_pass = {"film_tick": 9, "slot_clock": 9, "slot_ticks": 1}
++    one_pass |= {"prev_slot_clock": 8, "prev_slot_ticks": 1} | words
++    split: list[int] = []
++    for name, pages in (("worded", [stale]), ("split", [stale, one_pass])):
++        root = tmp_path / name
++        reference_tree(root, [7, 9], films=())
++        vault = root / "corpus" / "stisldem" / "VAULT"
++        (vault / "CTRY.FLM").write_bytes(b"ctry")
++        (vault / "CTRY.ALL").write_bytes(b"")
++        pin_reference(root, "ctry", [{"film_tick": 7}, *pages])
++        with parity_pipeline.reference_job(root, "ctry") as job:
++            parity_pipeline.render_film(job, tmp_path / f"{name}_out", run=fake)
++            split = parity_pipeline.split_bank_ticks(job.capture)
++    assert _after(fake.calls[1], "--bank-word-12") == "9:7168"
++    assert _after(fake.calls[2], "--bank-word-12") == "9:0"
++    assert split == [9]
++    assert "1 render tick(s)" in capsys.readouterr().err
++
++
+ def test_render_film_puts_software_only_on_the_command_line(tmp_path: Path) -> None:
+     root = reference_tree(tmp_path, [7, 9])
+     fake = FakeRun()
+@@ -531,6 +566,19 @@ def test_check_render_refuses_a_tick_drawn_at_another_bank_span(tmp_path: Path)
+         parity_pipeline.check_render(reference, render, [7, 9])
+ 
+ 
++def test_check_render_refuses_a_tick_drawn_with_another_word(tmp_path: Path) -> None:
++    reference, render = _render_tree(tmp_path, "CTRY.FLM", 100, [7, 9])
++    with pytest.raises(ValueError, match=r"1 captured tick.*word 0x12.*first 9"):
++        parity_pipeline.check_render(reference, render, [7, 9], words={9: 7168})
++    document = json.loads((render / "render.json").read_text(encoding="utf-8"))
++    document["ticks"][1]["bank_word_12"] = 7168
++    (render / "render.json").write_text(json.dumps(document), encoding="utf-8")
++    parity_pipeline.check_render(reference, render, [7, 9], words={9: 7168})
++    for words in ({}, {9: 0}):
++        with pytest.raises(ValueError, match=r"1 captured tick.*word 0x12.*first 9"):
++            parity_pipeline.check_render(reference, render, [7, 9], words=words)
++
++
+ def test_check_render_refuses_a_render_without_planes(tmp_path: Path) -> None:
+     reference, render = _render_tree(tmp_path, "CTRY.FLM", 100, [7])
+     with pytest.raises(ValueError, match=r"no render planes for 1 captured tick.*first 9"):
