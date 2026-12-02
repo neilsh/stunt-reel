@@ -21,7 +21,7 @@
   - The exact points take `PLAYONE`'s own view matrix `0x80C0`, so this compares its integer arithmetic with exact arithmetic on its inputs and does not test our view angle against its.
   - Against the exact points, `PLAYONE`'s sit a mean 0.448 rows up (median 0.382) and 0.342 columns left (median 0.228); of the row, the registers' floors give 0.352 and the origin's 0.097.
     In whole pixels, `PLAYONE`'s point lies a row above the exact point's on 916 of the 2,081 and below on none, a column left on 675 and right on none.
-    Not every floor moves a point left or up: with `PLAYONE`'s depth and the exact `x`, the points move right on 1,818 of the 2,081 (mean +0.037 columns), the 1,818 that lie right of the centre, away from it, and an `INTV` after `NEGV` rounds the negated value.
+    Not every floor moves a point left or up: with `PLAYONE`'s depth and the exact `x`, the points move right on 1,818 of the 2,081 (mean +0.037 columns), the 1,818 that lie right of the centre, away from it, and a floored midpoint that `NEGV` then negates rounds the other way.
 - **Verdict**: control (diagnosis).
   The track sits a row low in ours because `PLAYONE` builds its points by `INTV` midpoints floored in 1/256 m view-space units, which carries them up and left; our decoder takes exact midpoints in model space.
 - **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints), [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator).

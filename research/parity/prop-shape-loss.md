@@ -218,7 +218,7 @@ These stand in for the floors on this one low shot and are no rule: `PLAYONE`'s 
 The comparison takes `PLAYONE`'s own view matrix `0x80C0` for the exact points, so it does not test whether our view angle equals it.
 `[Bounded Observation]`: one shape on one shot of one film, traced on Patch #3; the switches on lavapipe.
 
-On this shape the floors' net effect is up and left, the direction of § 5's lean, but not every floor's: the depth floor alone moves a point away from the screen centre (right, on the 1,818 of the 2,081 points that lie right of it), and an `INTV` after `NEGV` rounds the negated value's other way, so the net direction depends on the shape's ops and view; whether other shapes' floors carry the lean is untested (§ Open questions).
+On this shape the floors' net effect is up and left, the direction of § 5's lean, but not every floor's: the depth floor alone moves a point away from the screen centre (right, on the 1,818 of the 2,081 points that lie right of it), and a floored midpoint that `NEGV` then negates rounds the other way, so the net direction depends on the shape's ops and view; whether other shapes' floors carry the lean is untested (§ Open questions).
 
 _Source: [the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)._
 
