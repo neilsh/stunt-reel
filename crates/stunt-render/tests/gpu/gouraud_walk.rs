@@ -290,6 +290,7 @@ fn pentagon_shape() -> stunt_core::contracts::SodModelIr {
     ir.gouraud.push(GouraudPolygon {
         corners: vec![0, 1, 2, 3, 4],
         values: PENTAGON.iter().map(|&(_, shade)| shade).collect(),
+        normals: Vec::new(),
         indices: 0..9,
     });
     ir

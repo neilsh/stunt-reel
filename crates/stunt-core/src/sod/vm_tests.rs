@@ -1149,6 +1149,67 @@ fn test_gvpoly_on_the_red_ramp_takes_no_adjustment() {
     assert_eq!(gvpoly_values(0x10), vec![0x1000, 0x2FFF, 0x2FFF]);
 }
 
+/// `SHADES` with `normals` written from slot 0, then a `GVPOLY16` triangle whose corners read
+/// the shade words at byte offsets `offsets`, optionally under `PUSHRELMAT; ROTZ 0x14`: the
+/// Gouraud polygon's normals as `bank` decodes them.
+fn gvpoly_normals(
+    normals: &[[i16; 3]],
+    offsets: [u16; 3],
+    rotz: bool,
+    bank: AngleBank,
+) -> Vec<[f32; 3]> {
+    use crate::sod::vm::OP_GVPOLY16;
+    use crate::sod::{OP_PUSHRELMAT, OP_ROTZ};
+    let mut bytes = sort_prelude();
+    if rotz {
+        push_words(&mut bytes, &[OP_PUSHRELMAT, OP_ROTZ, 0x14]);
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a test writes a few normals"
+    )]
+    push_words(&mut bytes, &[0x0156, 0, normals.len() as u16]);
+    for c in normals.iter().flatten() {
+        bytes.extend_from_slice(&c.to_le_bytes());
+    }
+    push_words(&mut bytes, &[OP_GVPOLY16, 3, 0, 12, 24, 0x3003]);
+    push_words(&mut bytes, &offsets);
+    push_words(&mut bytes, &[OP_RETURN]);
+    let ir = decode_posed(&bytes, bank);
+    let [polygon] = ir.gouraud.as_slice() else {
+        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+    };
+    polygon.normals.clone()
+}
+
+/// Each Gouraud corner keeps the `SHADES` normal its shade word was lit by, turned into the
+/// model frame as a vertex is, `(-x, -y, z)`, and of unit length; a slot no `SHADES` wrote
+/// gives zero.
+#[test]
+fn test_gvpoly_keeps_each_vertex_shades_normal() {
+    let normals = gvpoly_normals(
+        &[[0, 32767, 0], [16000, 0, 0]],
+        [0, 2, 8],
+        false,
+        AngleBank::REST,
+    );
+    assert_eq!(normals, vec![[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0; 3]]);
+}
+
+/// A corner's normal turns with its part: under a quarter turn of `ROTZ` the raw +x normal
+/// goes where a raw +x vertex goes (`test_rotz_turns_the_parts_loaded_inside_its_relmat_scope`).
+#[test]
+fn test_gvpoly_normals_turn_with_their_part() {
+    let normals = gvpoly_normals(&[[32767, 0, 0]], [0, 0, 0], true, bank_with(0x14, 0x4000));
+    for n in normals {
+        let expected = [0.0f32, -1.0, 0.0];
+        assert!(
+            n.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-4),
+            "{n:?}"
+        );
+    }
+}
+
 /// A flat polygon and a two-vertex `GVPOLY` (a line) leave the side table empty.
 #[test]
 fn test_flat_polygons_and_gouraud_lines_have_no_gouraud_entry() {
