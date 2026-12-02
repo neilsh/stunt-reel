@@ -22,8 +22,8 @@ pub const SCENERY_PROP: u8 = 3;
 /// `SodVertex::flags` bit of a line vertex, a corner of a one-pixel screen line.
 ///
 /// The renderer draws the segment one Mode 13h pixel wide whatever its distance
-/// (`research/playone-exe/sod-vm-generators.md` section 8.9). The vertex's `position` is its endpoint and
-/// its `normal` the vector to the segment's other endpoint.
+/// (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`). The vertex's `position` is
+/// its endpoint and its `normal` the vector to the segment's other endpoint.
 pub const VERTEX_FLAG_LINE: u8 = 0x08;
 /// `SodVertex::flags` bit of a line vertex on the positive side of its segment, which the
 /// renderer offsets half a pixel along the segment's minor screen axis (negative without it).
@@ -34,7 +34,8 @@ pub const VERTEX_FLAG_LINE_END: u8 = 0x20;
 /// from the vertex to the disc's centre.
 ///
 /// The renderer squeezes the disc along the view's depth about its centre by the lens zoom,
-/// as `PLAYONE`'s outline does (`research/playone-exe/sod-vm-perfdisk.md` section 8.8.1).
+/// as `PLAYONE`'s outline does
+/// (`research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
 pub const VERTEX_FLAG_DISC: u8 = 0x40;
 /// `SodVertex::flags` value, under the mask of the same bits, of an `OP_SPHERE` corner:
 /// [`VERTEX_FLAG_DISC`] with [`VERTEX_FLAG_LINE_SIDE`], a pair no other vertex carries.
@@ -44,8 +45,8 @@ pub const VERTEX_FLAG_DISC: u8 = 0x40;
 /// vertices bound the sphere's box. A corner's `normal` is the vector from it to the centre,
 /// `R·√3` long, and the signs of its `x` and `y` name the corner of the screen square the
 /// renderer moves it to. The renderer draws the sphere as `PLAYONE`'s filled screen disc
-/// (`0x9DB5`, `0xCF39`; `research/playone-exe/sod-vm-generators.md` section 8.8), not as the
-/// tetrahedron.
+/// (`0x9DB5`, `0xCF39`; `research/playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc`),
+/// not as the tetrahedron.
 pub const VERTEX_FLAG_SPHERE: u8 = VERTEX_FLAG_DISC | VERTEX_FLAG_LINE_SIDE;
 /// `SodVertex::flags` value, under the mask of the same bits, of an `OP_BLOCK` corner:
 /// [`VERTEX_FLAG_SPHERE`] with [`VERTEX_FLAG_LINE_END`], a combination no line corner carries.
@@ -55,8 +56,9 @@ pub const VERTEX_FLAG_SPHERE: u8 = VERTEX_FLAG_DISC | VERTEX_FLAG_LINE_SIDE;
 /// the block's `size`, so [`is_sphere_corner`] holds for its corners and the tessellator,
 /// the world mesh and the render mesh treat them as sphere corners. The renderer draws it as
 /// the axis-aligned screen square of half-side `h` pixels about the centre pixel that
-/// `PLAYONE`'s `0x7FFB`/`0xBECE` fill (`research/playone-exe/sod-vm-generators.md` section 8.8),
-/// and glTF export emits a cube of half-side `size`. [`is_block_corner`] tells the two apart.
+/// `PLAYONE`'s `0x7FFB`/`0xBECE` fill
+/// (`research/playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square`), and glTF export
+/// emits a cube of half-side `size`. [`is_block_corner`] tells the two apart.
 pub const VERTEX_FLAG_BLOCK: u8 = VERTEX_FLAG_SPHERE | VERTEX_FLAG_LINE_END;
 
 /// Whether `flags` (`SodVertex::flags`) mark an `OP_SPHERE` corner ([`VERTEX_FLAG_SPHERE`]),
@@ -117,7 +119,7 @@ pub struct SodVertex {
     /// coplanar with a decal that overlaps it within their plane; 0 otherwise. A world prop's
     /// vertex with it slides in its facet's plane where any other world-mesh vertex slides
     /// horizontally, so the decal keeps its tie on a steep facet
-    /// (`research/playone-exe/sod-vm-lines-spans.md` section 8.14).
+    /// (`research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`).
     pub decal_tie: u8,
     /// The vertex's polygon's place in its shape's display list, from 1, when the shape
     /// is drawn in list order ([`SodModelIr::rank_spheres`]); 0, depth-tested by its own
@@ -125,9 +127,9 @@ pub struct SodVertex {
     pub list_rank: u32,
     /// What `PLAYONE`'s integer registers are expected to lose to floors at this vertex, in
     /// the object's register unit: the `OP_INTV` midpoints and `OP_SHRV` shifts that built
-    /// it, and the object origin, from the loaded words (`research/playone-exe/
-    /// sod-vm-execution.md` section 8.2). The renderer moves the vertex that many register
-    /// units left, up and nearer in view space; 0 moves nothing.
+    /// it, and the object origin, from the loaded words
+    /// (`research/playone-exe/sod-vm.md#vector-accumulator`). The renderer moves the vertex that
+    /// many register units left, up and nearer in view space; 0 moves nothing.
     pub floor_bias: f32,
 }
 

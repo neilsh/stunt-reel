@@ -7,7 +7,7 @@ sidebar_label: "Aircraft shading"
 
 `[Bounded Observation]`: ten frames, BOMB 958, 1277, 1585, 1904, 2850 and 3158, LOCATION 134 and 1233, LAND 12 and INTRO 1002, on lavapipe at `main` `b38cb3c` (#1434), after the edge walk at `d27cf3d` (#1497), with the red-ramp fix over `cca8f87` (#1498), the other-group pixels split at `1f885c4` (#1499), the 12-bit camera at `83e580e` (#1553), and BOMB 1277's and LOCATION 1233's traced corners against renders at `e50cefb` (#1594).
 Covers the readouts' "shading differs, shape and place match" notes on aircraft: what the differing pixels are, and the causes tested.
-The rule PLAYONE shades by is [`terrain-shade.md`](../../playone-exe/terrain-shade.md) sections 5-7; how our decoder colours a polygon is [`sod-vm-execution.md` § 8.5](../../playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time); the aircraft's body and place are [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
+The rule PLAYONE shades by is [`terrain-shade.md`](../../playone-exe/terrain-shade.md) sections 5-7; how our decoder colours a polygon is [`sod-vm.md`](../../playone-exe/sod-vm.md#polygon-colour-at-shade-time); the aircraft's body and place are [`hero-aircraft-placement.md`](hero-aircraft-placement.md).
 
 ## 1. What the differing pixels are
 
@@ -34,7 +34,7 @@ The camera took over to 733, under to 676 and creases to 547.
 _Source: [the 12-bit camera](../../../work/2026-12/1552_aircraft-face-corners/journal.md#2026-12-02-the-12-bit-camera-takes-36-of-the-actor-mismatches), [the class split again](../../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-the-class-split-again-with-every-crease-neighbour-counted), [where the silhouette pixels sit](../../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-where-the-silhouette-pixels-sit)._
 
 **No span rule tested on our corners explains them.**
-Drawing every polygon's coverage by `PLAYONE`'s span rule on our corner pixels (left ends by `0xCB18` or `0xCC53`, right ends by `0xCDE6`, both ends and rows inclusive, [`sod-vm-lines-spans.md` §§ 8.11-8.12](../../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)) in place of the rasteriser and outlines fixes 531 of the 2,305 silhouette pixels and breaks 476 agreeing ones near the silhouette, gaining on 8 of 10 frames.
+Drawing every polygon's coverage by `PLAYONE`'s span rule on our corner pixels (left ends by `0xCB18` or `0xCC53`, right ends by `0xCDE6`, both ends and rows inclusive, [`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends), [`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test)) in place of the rasteriser and outlines fixes 531 of the 2,305 silhouette pixels and breaks 476 agreeing ones near the silhouette, gaining on 8 of 10 frames.
 Flooring or rounding the corners, an exclusive right end or bottom row, or the `POLYZ` left walk on Gouraud faces each fix at most 59% and break more than they fix, so none of the eight rules tested, the one as read included, meets the plan's bar of 60% fixed, a tenth as many broken, and 8 of 10 frames.
 These counts are near the silhouette; over whole frames, where it also redraws per-frame scenery, the span rule without outlines loses 373 pixels net.
 The span rule with our outlines kept fixes 494, breaks 208 and gains on all ten frames, taking the class from 1,894 to 1,655.
@@ -43,7 +43,7 @@ The rules that fix most move vertex rows, as the bottom-and-top lean would ask, 
 _Source: [no span rule tested on our corners explains the silhouette pixels](../../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-no-span-rule-tested-on-our-corners-explains-the-silhouette-pixels), [the spans as a render](../../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-playones-spans-as-a-render-flat-faces-included)._
 
 **The red ramp's two steps.**
-`PLAYONE` takes two steps off a `SHADE*` colour on ramp `0x10` but not off a `GVPOLY` or `GVPOLY16` vertex ([`sod-vm-execution.md` § 8.5](../../playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time)); our decoder took them off both until #1498.
+`PLAYONE` takes two steps off a `SHADE*` colour on ramp `0x10` but not off a `GVPOLY` or `GVPOLY16` vertex ([`sod-vm.md`](../../playone-exe/sod-vm.md#polygon-colour-at-shade-time)); our decoder took them off both until #1498.
 That was INTRO 1002's one-way lean (the capture higher, `capture - ours` +1 on 319 pixels and +2 on 259, against 26 and 31 below): without it the frame's actor mismatches fall from 1,186 to 768 and LAND 12's from 400 to 365, with BOMB's and LOCATION's unchanged.
 _Source: [the Gouraud routes add no base-0x10 adjustment](../../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-gouraud-routes-add-no-base-0x10-adjustment)._
 
@@ -102,7 +102,7 @@ BOMB 1585 and INTRO 1002 stay unpaired over eleven runs each: under the plan's b
 _Source: [BOMB 1277 and LOCATION 1233 pair](../../../work/2026-12/1594_retrace-four-aircraft-frames/journal.md#2026-12-02-bomb-1277-and-location-1233-pair-bomb-1585-and-intro-1002-do-not-at-any-arm-tick-tried)._
 
 **The lean was the register floors our walk did not take.**
-Since [#1587](https://github.com/neilsh/stunt-reel/issues/1587) (#1598) each shape vertex is drawn moved by the floors `PLAYONE`'s integer registers are expected to lose ([`sod-vm-execution.md` § 8.2](../../playone-exe/sod-vm-execution.md#82-vector-accumulator)), but the walk projected its corners from the unmoved points until [#1595](https://github.com/neilsh/stunt-reel/issues/1595), though `PLAYONE`'s column and shade passes walk one corner table (section 6 of [`terrain-shade.md`](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
+Since [#1587](https://github.com/neilsh/stunt-reel/issues/1587) (#1598) each shape vertex is drawn moved by the floors `PLAYONE`'s integer registers are expected to lose ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)), but the walk projected its corners from the unmoved points until [#1595](https://github.com/neilsh/stunt-reel/issues/1595), though `PLAYONE`'s column and shade passes walk one corner table (section 6 of [`terrain-shade.md`](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
 On the six paired frames, traced again, without the walk's floors 63 of 452 corners sit off `PLAYONE`'s (rows 22 below and 8 above, columns 27 right and 6 left); with them 45 do, rows 4 below and 18 above, columns 13 right and 10 left, and the ramp-phase pixels fall from 691 to 548 and the shade-choice ones from 342 to 276.
 As the floors only move a corner a row up or a column left and every offset is one, they put 32 of the 63 on `PLAYONE`'s (18 rows, 14 columns) and 14 that agreed off it (10 rows above, 4 columns left), and take the below-and-right lean; the columns left no longer lean, but the rows now lean up, 18 to 4; that the expected quarter unit per `INTV` overshoots some corners' own registers' floors is `[Hypothesis]`: no register was traced per corner.
 `[Bounded Observation]`: six frames on three films, Patch #3 under DOSBox-X 2026.10.01, lavapipe.

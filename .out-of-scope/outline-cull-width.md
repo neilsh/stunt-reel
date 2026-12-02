@@ -1,7 +1,7 @@
 # Outline cull by width
 
 The Mode 13h shader's `is_back_facing` culls a per-frame shape's outline with its back-facing triangle when the triangle covers more than 1 px² of screen.
-`PLAYONE` has no facing test: its fillers skip only the rows whose right end lies left of the left ([`sod-vm-lines-spans.md` § 8.12](../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test)), so a long back-facing sliver under a pixel wide may still draw there.
+`PLAYONE` has no facing test: its fillers skip only the rows whose right end lies left of the left ([`sod-vm-facing.md`](../research/playone-exe/sod-vm-facing.md#back-faces-the-span-test)), so a long back-facing sliver under a pixel wide may still draw there.
 Culling by the triangle's width over its longest edge instead of its area, to match that, is deferred.
 
 ## Why this is out of scope

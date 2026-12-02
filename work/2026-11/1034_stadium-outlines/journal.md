@@ -5,7 +5,7 @@
 - **Question**: how much of the stadium 613's loss on `location` ticks 2586 to 2872 its lines and outlines own, and how much its fills.
 - **Method**: `main` at `1e1d5680` with two temporary switches, on the RTX 4070 (the GPU; at 2729 its 613 loss, 0.057408, is the canonical lavapipe's 0.057405 of [#989's `shape-frames.csv`](../989_props-loss-shapes/shape-frames.csv)).
   The 27 ticks are the frames on which #989 found 613 losing.
-  - [`DBG_LINEMARK=1`](switches/DBG_LINEMARK.diff) tags each pixel's shape word with what drew it last: a `ZLINETO` line quad, an outline quad, or the world's outline line list (`mesh.rs`'s `LineList`, [`sod-vm-lines-spans.md` § 8.11](../../../research/playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)).
+  - [`DBG_LINEMARK=1`](switches/DBG_LINEMARK.diff) tags each pixel's shape word with what drew it last: a `ZLINETO` line quad, an outline quad, or the world's outline line list (`mesh.rs`'s `LineList`, [`sod-vm-lines-spans.md` § 8.11](../../../research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)).
     `mise run frame -- --film location --ticks <the 27> --no-build --var DBG_LINEMARK=0,1` rendered both; the marked render's index and shape planes equal the baseline's at every tick, so the tags move no pixel.
   - [`line_masks.py`](line_masks.py) turns the pair into masks of 613's pixels: `zline` (a `ZLINETO` line drew it), `outline` (an outline drew it), `lines` (either), `fill` (the rest), and `lines_d1` (`lines` grown by one pixel in the four directions, within 613).
     [`mask_classes.py`](mask_classes.py) adds `band` (`lines_d1` less `lines`) and `interior` (613 less `lines_d1`), and [`line_band.py`](line_band.py) splits `band` into `band_z` (beside a `ZLINETO` pixel) and `band_o` (the rest, beside an outline pixel); `zfoot` is `zline` with `band_z`, `ofoot` `outline` with `band_o`.
@@ -50,12 +50,12 @@
 - **Verdict**: control (diagnosis).
   613's lines and outlines own 17% of its loss at 2729 (20% of the mean); with the one-pixel band beside them, 54% (60%).
   The chalk lines alone, with their band, own 16% (18%), so lines in the narrow sense do not carry the loss; the edges, outlines and band, own 38% (42%).
-  The disagreement there lies mostly a pixel toward the projection centre from ours, the direction `PLAYONE`'s truncating projectors move a vertex ([`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)); the next entry scores that rule on these frames.
+  The disagreement there lies mostly a pixel toward the projection centre from ours, the direction `PLAYONE`'s truncating projectors move a vertex ([`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre)); the next entry scores that rule on these frames.
 - **Lives in**: [`prop-shape-loss.md` § 2.5](../../../research/parity/drawing/prop-shape-loss.md#25-one-tick-phase-and-lines).
 
 ## 2026-11-24: the projector truncation prototype on the stadium
 
-- **Question**: does drawing vertices where `PLAYONE`'s projectors truncate them ([`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), [#1064](https://github.com/neilsh/stunt-reel/issues/1064)) remove the stadium's line and edge loss?
+- **Question**: does drawing vertices where `PLAYONE`'s projectors truncate them ([`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), [#1064](https://github.com/neilsh/stunt-reel/issues/1064)) remove the stadium's line and edge loss?
 - **Method**: the shader of `proto/1027-projector-rounding` (`f2e12e39`, the facet-plane form, gate passing, applied as `git diff origin/main...f2e12e39 -- crates/stunt-render/src/shaders/mode13h.wgsl` on `1e1d5680` with the previous entry's switches), the same 27 ticks rendered on the RTX 4070 and scored, 613's loss printed per frame as before ([`oracle.csv`](oracle.csv), `proto_*` columns).
   The prototype's renders were made with `DBG_LINEMARK=0,1` as before, and `line_masks.py` was rerun on that pair, so its masks are the prototype's own, not the baseline's; `mask_classes.py` and `line_band.py` were then rerun on them ([`logs/proto_line_masks.txt`](logs/proto_line_masks.txt), [`logs/proto_mask_classes.txt`](logs/proto_mask_classes.txt), [`logs/proto_line_band.txt`](logs/proto_line_band.txt)).
   These logs are from the first session's surviving prototype stores and are byte for byte those of a second render with the same shader diff.

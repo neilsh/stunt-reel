@@ -178,9 +178,10 @@ impl CameraTransform {
     ///
     /// `BZLT reg, val, rel` (image `0x9BE5`) skips its section while the register's view
     /// depth is at most `val`. Registers hold the zoomed depth row's high word, so depth
-    /// halved and shifted right by `0x229E` (research/playone-exe/sod-vm-execution.md section 8.6):
-    /// the section runs while `true depth / 2^(1 + 0x229E) > depth`, with `depth` the
-    /// threshold `val` in the shape's metres. A camera with no view direction keeps it.
+    /// halved and shifted right by `0x229E`
+    /// (research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis): the section runs
+    /// while `true depth / 2^(1 + 0x229E) > depth`, with `depth` the threshold `val` in the shape's
+    /// metres. A camera with no view direction keeps it.
     #[must_use]
     pub fn view_depth_exceeds(&self, point: [f32; 3], depth: f32) -> bool {
         let (_, shift) = self.lod_lens_words();

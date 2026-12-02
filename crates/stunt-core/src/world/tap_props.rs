@@ -39,12 +39,12 @@ pub struct TapFailure {
 ///
 /// `PLAYONE` (image `0xAD88`) loads a tapped point as the anchor less the shape's origin, so a
 /// point a stream builds from that origin, such as `0x0403`'s `CLRV; SUBV 0`, lands where
-/// the tree puts it (`research/playone-exe/sod-vm.md` section 4). No rotation applies: a
-/// scenery prop that does not face the view is drawn through the matrix the anchors are turned by. Placements are whole tree
-/// units, so the shifted table is exact. A placement for which an anchor the stream taps
-/// overflows, or whose stream fails, is dropped and reported; one whose decode stops early is
-/// drawn and reported. An anchor the stream never taps may overflow: `PLAYONE` subtracts the
-/// origin from tapped anchors only.
+/// the tree puts it (`research/playone-exe/sod-vm-tap.md#register-side-effects`). No rotation
+/// applies: a scenery prop that does not face the view is drawn through the matrix the anchors are
+/// turned by. Placements are whole tree units, so the shifted table is exact. A placement for which
+/// an anchor the stream taps overflows, or whose stream fails, is dropped and reported; one whose
+/// decode stops early is drawn and reported. An anchor the stream never taps may overflow:
+/// `PLAYONE` subtracts the origin from tapped anchors only.
 pub(super) fn anchored_models(
     inputs: &WorldInputs<'_>,
     instances: &[Placement],

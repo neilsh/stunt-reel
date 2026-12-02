@@ -7,4 +7,4 @@ outcome: "Narrowed: no height compare in PLAYONE's shadow draw (display-list run
 
 # Where does PLAYONE hide high actors' shadows (the handbook's altitude cutoff)?
 
-The record is [`journal.md`](journal.md); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw) and [`stunt-exe/shadow.md`](../../../research/stunt-exe/shadow.md).
+The record is [`journal.md`](journal.md); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow) and [`stunt-exe/shadow.md`](../../../research/stunt-exe/shadow.md).

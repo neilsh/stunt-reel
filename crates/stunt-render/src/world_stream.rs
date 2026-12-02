@@ -247,14 +247,14 @@ impl WorldStream {
 
     /// Clips `slice`, the slice just appended, at `clip`'s planes, as `PLAYONE` clips a polygon
     /// in view coordinates before it projects and truncates the result
-    /// (`research/playone-exe/sod-vm-lines-spans.md` sections 8.13 and 8.14): a flat-coloured
-    /// triangle [`EyeClip::cuts`] with a corner outside a plane is cut to the polygon inside
-    /// them all, fanned from its first corner, and one wholly outside is dropped; an outline
-    /// edge is cut or dropped the same way. A crossing is a vertex appended to the stream, on
-    /// the segment between its two ends, a copy of the end inside the plane but for its
-    /// position, and shared by every triangle and edge that cuts that segment at that plane.
-    /// Every other triangle and edge streams as it was. Returns the slice as it now addresses
-    /// the stream.
+    /// (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`, and
+    /// `research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`): a
+    /// flat-coloured triangle [`EyeClip::cuts`] with a corner outside a plane is cut to the polygon
+    /// inside them all, fanned from its first corner, and one wholly outside is dropped; an outline
+    /// edge is cut or dropped the same way. A crossing is a vertex appended to the stream, on the
+    /// segment between its two ends, a copy of the end inside the plane but for its position, and
+    /// shared by every triangle and edge that cuts that segment at that plane. Every other triangle
+    /// and edge streams as it was. Returns the slice as it now addresses the stream.
     fn clip_last(&mut self, slice: GpuMeshSlice, clip: &EyeClip) -> GpuMeshSlice {
         let triangles = self.indices.split_off(slice.index_offset as usize);
         let edges = self.edges.split_off(slice.edge_offset as usize);
@@ -539,7 +539,7 @@ pub(crate) struct EyeClip {
 
 /// How far `PLAYONE`'s side planes, `x' = ±z'` and `y' = ±z'`, lie from the projection
 /// centre in pixels: its projector draws a view point at `x' · 256 / z'`
-/// (`research/playone-exe/sod-vm-lines-spans.md` section 8.13).
+/// (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`).
 pub(crate) const SIDE_PIXELS: f64 = 256.0;
 
 /// How many planes [`EyeClip::sides`] gives.

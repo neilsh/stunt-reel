@@ -867,7 +867,6 @@ WORK_POINTERS: frozenset[tuple[str, str]] = frozenset(
                 "research/parity/measurement/method.md",
                 "research/parity/measurement/probes.md",
                 "research/parity/drawing/render-model.md",
-                "research/playone-exe/sod-vm-execution.md",
             )
         ),
         ("docs/ARCHITECTURE.md", "work/2026-10/architecture-deepening/overview.md"),

@@ -39,7 +39,7 @@
 ## 2026-11-20: actors nearer than a placed sprite drawn after it
 
 - **Question**: the placed sprite is drawn after every actor with no depth test, so it covers an actor in front of it (`intro:2740`, the entry above); does drawing each actor whose view depth is less than the sprite's slot's after the sprite, as `PLAYONE`'s entry sort draws the larger depth first, restore those frames without losing the props' order?
-- **Method**: evidence-backed track: the rule is the entry sort `0x1B8C`, which draws a pending list's entries by their depth word, the larger first ([`scene-walk-actors.md`](../../../research/playone-exe/scene-walk-actors.md) § 2, [`sod-vm-frame.md`](../../../research/playone-exe/sod-vm-frame.md) § 9.1).
+- **Method**: evidence-backed track: the rule is the entry sort `0x1B8C`, which draws a pending list's entries by their depth word, the larger first ([`scene-walk-actors.md`](../../../research/playone-exe/scene-walk-actors.md) § 2, [`sod-vm-frame.md`](../../../research/playone-exe/sod-vm.md) § 9.1).
   It holds for entries that share a list; an actor and a sprite in different leaves are ordered by the planes instead, which this does not model.
   On `54e48d2` plus the entry above's change, adopted, with the `DBG_SPRITE_ORDER` switch removed and a temporary `DBG_SPRITE_ACTORS` in `crates/stunt-render/src/scene_renderer.rs` ([diff](switches/DBG_SPRITE_ACTORS.diff)): 0 the entry above's draw, 1 each actor draw (not its shadow) whose depth along the view axis, taken at its world matrix's origin, is less than a placed sprite's actor's moves from the main pass to that sprite's step, after the props the walk draws after it, in the step of the last such sprite in walk order.
   On lavapipe (llvmpipe, LLVM 20.1.2):

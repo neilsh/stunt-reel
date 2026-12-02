@@ -111,3 +111,18 @@ def test_fill_out_of_byte_range_or_without_inert_is_refused(own: Path, tmp_path:
     assert script.main([str(own), "-o", str(out), "--inert", "1", "1", "--fill", "256"]) == 2
     assert script.main([str(own), "-o", str(out), "--add-from", str(own), "--fill", "1"]) == 2
     assert not out.exists()
+
+
+def test_index_bytes_counts_each_run_of_a_high_byte_to_its_last_low_byte() -> None:
+    assert script.index_bytes([0x0101, 0x0103, 0x0201]) == 2 * 4 + 2 * 2
+    assert script.index_bytes([0x0101, 0x0201, 0x0102]) == 2 * 2 + 2 * 2 + 2 * 3
+    assert script.index_bytes([]) == 0
+
+
+def test_main_prints_the_padded_archives_index_bytes(
+    own: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "OUT.ALL"
+    assert script.main([str(own), "-o", str(out), "--inert", "2", "2"]) == 0
+    # 0x0102, 0x801E, 0xC302 and 0xF001..0xF002: 6 + 62 + 6 + 6.
+    assert "index 80 bytes" in capsys.readouterr().out

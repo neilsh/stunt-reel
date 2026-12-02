@@ -14,7 +14,7 @@
   `0x1B55..0x1B67`: when either screen coordinate lies outside the frustum widened by that radius (`0x22A0`, `0x22A2`, `0x229C`).
   So the cull has no test of `R` over depth, but the `0x1B28` distance is keyed to the shape's scale: a shape's units are `2^-k` m, so its radius is under `2^(16 - k)` m, and at the cut, at the default lens (`[0x229E]` = 1, distance `2^(23 - k)` m), it spans at most about `R / 2^15` pixels.
   A scratch scan of every `.SOD` chunk with magic `0x000C` in the seven reference archives (`k` its byte 6, `R` its word at `+2`, the cut at `2^(23 - k)` m with `[0x229E]` = 1) bounds the effect: over those shapes (`scale_index` 3 to 16), `R / 2^15` is at most 0.68 pixels in six of them and 1.22 in `location`'s; the cut falls inside our 25 km far plane for `scale_index` 9 and above.
-  Past the cull, the display-list run `0x9100` compares the point and the radius only to choose between two polygon-routine sets that both run the stream ([`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw)).
+  Past the cull, the display-list run `0x9100` compares the point and the radius only to choose between two polygon-routine sets that both run the stream ([`sod-vm-frame.md` § 9.1](../../../research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow)).
 - **Verdict**: control (a reading, no score).
   `PLAYONE` does drop far scenery whole, by distance against `scale_index` rather than by projected radius; at the default lens the props it drops are under about a pixel, about the size our half-pixel cull drops.
   A first reading of this entry took `0x31CF`'s `CL` as `s` and so the gap as falling with distance; the fresh review of the commit found the `16 - s`.

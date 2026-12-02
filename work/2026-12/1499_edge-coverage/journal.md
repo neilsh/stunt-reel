@@ -79,7 +79,7 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   Recolouring flat polygons through the walk alone, with coverage unchanged (`base-m0f-`), breaks 9 agreeing pixels near the silhouette and fixes none ([`raw/score-m0f.txt`](raw/score-m0f.txt)).
 - **Verdict**: the span model draws as intended.
   On our corner pixels the span rule already leaves out 30% of the over pixels the fill covers, against 2.2% of agreeing ones.
-- **Lives in**: this journal, which holds the `0xCC53` reading; [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test) points to it.
+- **Lives in**: this journal, which holds the `0xCC53` reading; [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-facing.md#back-faces-the-span-test) points to it.
 
 ## 2026-12-01: No span rule tested on our corners explains the silhouette pixels
 

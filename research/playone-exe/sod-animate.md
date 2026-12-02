@@ -36,7 +36,7 @@ While the shadow mode `work:0x806C` is set, or the register's flag byte (`+0x0A`
 The flag is the clip outcode the projector at `[work:0x8082]` stores for each register it projects.
 The clipping projector (`0x1AFA`, image `0x9D3A`) sets bit 0 when the depth `z + work:0x8088` is at most 0, bits 1 and 2 when `x >= z` or `x < -z`, and bits 3 and 4 likewise for `y`; the other (`0x1AB1`, image `0x9CF1`) stores 0.
 The object-entry routine `0x9100` selects the clipping one (`0x9167`) unless a bounding test (`0x9126..0x914D`) passes.
-`OP_SPHERE` reads the same flag ([`sod-vm-generators.md`](sod-vm-generators.md) § 8.8).
+`OP_SPHERE` reads the same flag ([`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md#op_sphere-the-screen-disc)).
 With the view matrix lens-zoomed ([`lod.md`](lod.md) § 2.2), `|x| < z` is 256 raster pixels from the screen centre, so, in the clipping path, the test skips a sprite whose centre is more than 256 pixels off-centre or behind the eye (the compare adds the origin words `0x8084`/`0x8086` to `x` and `y` first; an object whose depth less its bounding extent is at least `0x200` takes the zero-flag path with no `x`/`y` test, `0x9126..0x9130`); that the register was projected first is `[Supported Inference]` from the handler reading `+6` and `+8` as the screen point.
 
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
@@ -46,7 +46,7 @@ _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/jou
 ## 2. Frame Selection
 
 `[Established]`, static.
-The handler reads `[selector − 0x7EF2]`, which is `work:0x810E + selector`: the same word bank `ROTX`, `ROTY` and `ROTZ` read ([`sod-vm-execution.md`](sod-vm-execution.md) § 8.7).
+The handler reads `[selector − 0x7EF2]`, which is `work:0x810E + selector`: the same word bank `ROTX`, `ROTY` and `ROTZ` read ([`sod-vm-generators.md`](sod-vm-generators.md#model-frame-cube-corners-and-op_vectors)).
 The frame is `resource_ids[(resource_count × word) >> 16]` (`mul` at `0xAA13`, the product's high word as the index), so the word sweeps the table once per 65,536.
 
 | Selector | Bank word | Written by | Value |
@@ -88,7 +88,7 @@ _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/jou
 * **Size.**
   `(size × work:0x8070) >> 8`, the 32-bit product shifted by the byte moves at `0xA9FC`, divided by the register's depth plus `work:0x8088`.
   A size of 0 pixels draws nothing.
-  `OP_SPHERE`'s screen radius is the same expression ([`sod-vm-generators.md`](sod-vm-generators.md) § 8.8), so a sprite of size `p` is as wide on screen as a sphere of radius `p` is in radius.
+  `OP_SPHERE`'s screen radius is the same expression ([`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md#op_sphere-the-screen-disc)), so a sprite of size `p` is as wide on screen as a sphere of radius `p` is in radius.
   Live, it is ours less 0.04 to 0.86 px on 18 of 20 `INTRO` draws and 0.05 and 0.08 px more on two, never larger by a pixel, as the truncating `div` gives; what makes the two larger is unmeasured (`[Bounded Observation]`).
 * **Placement.**
   The handler passes the projected point (`+6`, `+8`), the size and the chosen id to `0x8073`, which looks the id up in the resource cache (`0x4C41`), puts the top-left corner at the point less `size >> 1` on both axes (`0x807E..0x8086`), and calls the blitter through `DS:0x2260` (`0x7DE6`).

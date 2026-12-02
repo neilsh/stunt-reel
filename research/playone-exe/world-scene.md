@@ -8,7 +8,7 @@ sidebar_label: "How the ground is drawn"
 * **Method**: DOSBox-X breakpoint plans in `tools/dosbox-x/plans/` (`ground-colours`, `ground-writer`, `ground-tiles`, `ground-filler`, `terrain-records`, `terrain-tree`, `ground-objects`, `ground-driver`; tool in [`debugger-plans.md`](debugger-plans.md)), iced-x86 disassembly of the unpacked image, byte comparison of the image with `MAP.BIN` and the `RES` shapes, and renderer probes (`DBG_NO_TERRAIN`, `DBG_TERRAIN_DROP`, a biased terrain pass; none committed) and the ground-decal prototype
 * **Scope**: the code that draws the ground, where each ground colour is stored, how the airfield's scenery tiles reach the screen, and the dispatch slots of the display-list VM.
   How SOD polygons are *shaded* is in [`terrain-shade.md`](terrain-shade.md)
-* **Anchors**: none new; the slot table is summarised in [`sod-vm.md`](sod-vm.md) section 1, the anchor table in [`memory-map-vm.md`](memory-map-vm.md) section 3
+* **Anchors**: none new; the slot table is summarised in [`sod-vm.md`](sod-vm.md#dispatch), the anchor table in [`memory-map-vm.md`](memory-map-vm.md) section 3
 
 * **Evidence tier**: `[Established]` for the instruction sequences, the tree's place in the image and its identity with `MAP.BIN` and `SCENERY.scn`; `[Supported Inference]` that `PLAYONE` never draws `MAP.BIN` patches 52 to 55 and 62 to 65; `[Bounded Observation]` for what the live runs drew (one emulator, `CTRY.FLM`, unpatched; each run's ticks are in its journal entry)
 * **Reproducing**: [`docs/howto/check-the-ground-against-playone.md`](../../docs/howto/check-the-ground-against-playone.md)
@@ -117,7 +117,7 @@ _Source: [2026-11-05: walking the tree for the eight sand patches](../../work/20
   It finds none in the 1,047 files under `corpus/stuntisl`, `corpus/stisldem`, `corpus/siarchive/Films` and FreeFlight's `SIDATA` (every `RES` and `.ALL` among them) either, outside `MAP.BIN` itself.
   The image names no `MAP.BIN` file ([`terrain-shade.md`](terrain-shade.md) section 2).
 * **No shape taps their anchors.**
-  A display-list shape reaches the anchor table only through `OP_TAP` ([`sod-vm.md`](sod-vm.md) section 2).
+  A display-list shape reaches the anchor table only through `OP_TAP` ([`sod-vm-tap.md`](sod-vm-tap.md#tap-operand-encoding)).
   The same files hold 4,739 `OP_TAP`-shaped anchor operands (anchors 14 to 201), and none names 19, 20, 21, 22, 69, 72, 73 or 92, the only anchors the patches use.
 * **What `PLAYONE` draws there instead.**
   Under the centroid of every patch but 64 lies the leaf at tree offset `0x00DA`, `MAP.BIN` record 7, colour 195, a quad about 4 km across, crossed by colour-205 leaves (`0x0420` and others).
@@ -207,7 +207,7 @@ The only differences are opcode words the dispatch slots had already patched int
 An `.ALL` id is `(res_index << 8) | (entry + 1)` ([`all.md`](../formats/all.md) section 3.7); `CTRY.ALL` carries every one of these, and FreeFlight's `SCENERY.scn` places them as `SP_LEAF` nodes.
 So the colour of a tile is an operand of its own shape.
 The four `SCENERY3.RES` rows are not tiles, though.
-They are `OP_TAP` shapes, vertical fins standing in hills, coloured like the hill patches they stand in ([`sod-vm.md`](sod-vm.md) section 5).
+They are `OP_TAP` shapes, vertical fins standing in hills, coloured like the hill patches they stand in ([`sod-vm-tap.md`](sod-vm-tap.md#hill-fins)).
 The run shows only that they were drawn in that shot, not where.
 The shape is drawn after the ground leaf it lies on, because the walk paints in order.
 In the capture at ticks 290 and 301, `0xC4`, the colour of `SCENERY2` #157, is 52-57% of the 3D view.
@@ -254,7 +254,7 @@ _Source: found 2026-10-23 at `6ae7b31`; see the [parity log](../../work/2026-10/
 `[Established]` for the layout.
 `0x995C` tests `work:0x806C/0x806B`, then runs the flat route at `0x9982` (`[0x806B]` clear) or the Gouraud route at `0x99A6` (set); `0x9A24` does the same at `0x9A43`.
 The shared tail at `0x996E` is `lodsw; and ax, 0xF; shl ax, 1; add si, ax; lodsw; jmp ax`.
-After the count and register offsets, which the edge builder consumes ([`sod-vm-execution.md` § 8.5](sod-vm-execution.md#85-polygon-colour-at-shade-time)), a record is `w0 = (ramp base << 8) | count` (the Gouraud loop counts the whole low byte with `dec cl`; the skip tail masks it to `& 0x0F`), then `count` indexes into the per-vertex shades `work:0x7468` written by `SHADES`, then the next code address.
+After the count and register offsets, which the edge builder consumes ([`sod-vm.md`](sod-vm.md#polygon-colour-at-shade-time)), a record is `w0 = (ramp base << 8) | count` (the Gouraud loop counts the whole low byte with `dec cl`; the skip tail masks it to `& 0x0F`), then `count` indexes into the per-vertex shades `work:0x7468` written by `SHADES`, then the next code address.
 The flat routes read the base as `mov ch, es:[si+1]` at `0x9988` (or `0x9A50`) after `call [0x8080]`; the Gouraud routes read the whole word with `es lodsw; mov cx, ax` at `0x99C9` (or `0x9A98`); and `0x99E9..0x99F5` builds each vertex's 8.8 index as `base + max(0, (s >> 1) + G)`; `0x9A24` shifts by 2 at `0x9AB8` ([`terrain-shade.md`](terrain-shade.md) section 5).
 The filler is the Gouraud span routine `lcall 0:75DB`, called directly at `0x9A15` and `0x9AE5`, not through the gateway.
 The flat route (`[0x806C]` and `[0x806B]` both clear) also stores the colour at `work:0x41E8` (`0x999C`) and calls `lcall 0:8010` (2026-10-23 static reading, not observed live).
@@ -262,7 +262,7 @@ The flat route (`[0x806C]` and `[0x806B]` both clear) also stores the colour at 
 `[Bounded Observation]` (`ground-objects`, `ground-filler`, `CTRY.FLM`).
 `ground-objects` armed both handlers at tick 270; the `0x9A24` probe spent its 300 hits by tick 313, the `0x995C` probe stayed armed to tick 900, and the filler probe covered ticks 301-354.
 In those spans only object `608A`, the hero aircraft (`PLANES.RES` #54, byte for byte with opcode words masked), reached these handlers: 32 distinct records.
-The probe broke at the handlers' entry, where `ES:SI` is on the `count` word (3 to 6 in every hit), so the `0x00` first read as each record's base was `count`'s high byte; decoded as `count`, registers, then the ramp word ([`sod-vm-execution.md` § 8.5](sod-vm-execution.md#85-polygon-colour-at-shade-time)), the bases are `0x30` (13 records), `0xE0` (10), `0x00` (4), `0x20` (2), `0x29` (2) and `0x40` (1), and each ramp word's low byte equals its `count`, and op `0x0168` fired 4 times, at ticks 695 and 698.
+The probe broke at the handlers' entry, where `ES:SI` is on the `count` word (3 to 6 in every hit), so the `0x00` first read as each record's base was `count`'s high byte; decoded as `count`, registers, then the ramp word ([`sod-vm.md`](sod-vm.md#polygon-colour-at-shade-time)), the bases are `0x30` (13 records), `0xE0` (10), `0x00` (4), `0x20` (2), `0x29` (2) and `0x40` (1), and each ramp word's low byte equals its `count`, and op `0x0168` fired 4 times, at ticks 695 and 698.
 All 300 calls of `0:75DB` from tick 301 came from `0x9AEA` on the same object.
 _Source: [GVPOLY16 reads its ramp after the registers](../../work/2026-11/472_research-contradictions/journal.md#2026-11-14-gvpoly16-shifts-its-shade-by-two-and-reads-its-ramp-after-the-registers)._
 
