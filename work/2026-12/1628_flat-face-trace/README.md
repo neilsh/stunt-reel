@@ -2,7 +2,7 @@
 title: "Trace PLAYONE's flat aircraft faces to explain the over and under pixels off our walked faces"
 started: 2026-12-02
 issue: 1628
-outcome: "with flat faces traced, PLAYONE's actor paint gives the capture on 97.7% to 100% of its pixels on seven paired frames and covers 1 of the 299 over pixels, the rest our walked faces' fragments (245) and outline quads (49); it paints 148 of the 210 under pixels, flat and Gouraud about equally"
+outcome: "with flat faces traced, PLAYONE's actor paint gives the capture on 97.7% to 100% of its pixels on seven paired frames and covers 1 of the 299 over pixels, the rest our walked faces' fragments (245), outline quads (49) and fill of faces not walked (5); it paints 148 of the 210 under pixels, flat and Gouraud about equally"
 ---
 
 # Trace PLAYONE's flat aircraft faces to explain the over and under pixels off our walked faces

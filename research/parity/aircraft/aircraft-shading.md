@@ -101,7 +101,7 @@ BOMB 1585 and INTRO 1002 stay unpaired over eleven runs each: under the plan's b
 `[Bounded Observation]`: two more paired frames, BOMB and LOCATION, Patch #3 under DOSBox-X 2026.10.01, lavapipe at `e50cefb`.
 _Source: [BOMB 1277 and LOCATION 1233 pair](../../../work/2026-12/1594_retrace-four-aircraft-frames/journal.md#2026-12-02-bomb-1277-and-location-1233-pair-bomb-1585-and-intro-1002-do-not-at-any-arm-tick-tried)._
 
-**PLAYONE paints 1 of 299 over pixels; the rest are our walked faces' fragments and outline quads.**
+**PLAYONE paints 1 of 299 over pixels; the rest are our walked faces' fragments, outline quads and fill.**
 Traced with its flat faces too (each table the flat filler `0x7571` is handed through the gateways `0x8010`, `0x8040` and `0x8069`: rows of inclusive `(left, right)` spans, with the colour in `CX`), `PLAYONE`'s actor paint, flat tables and Gouraud polygons in draw order, gives the capture on every pixel it paints on BOMB 958, 1277, 1904, 2850 and 3158 (the Gouraud polygons alone on 91.6% to 95.6% of the pixels they paint), on 97.7% at LOCATION 1233 and 99.8% at LAND 12.
 On those seven frames no flat table or Gouraud polygon of an actor covers 298 of the 299 over pixels, and a flat table covers 1 (lines and dots were not traced); of ours, 245 are fragments of our walked faces, 49 are drawn only by our outline quads and 5 by our fill of a face that is not walked.
 Of the 210 under pixels it paints 148, 72 with a flat face and 76 with a Gouraud polygon, each in the capture's index; no actor primitive covers the other 62, 57 of them at LOCATION 1233.
