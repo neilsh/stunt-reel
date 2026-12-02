@@ -118,8 +118,10 @@ _Source: [the adopted change measured on `main` after #1573](../../work/2026-12/
 
 * **What it leaves.**
   Along `intro`'s shore (1090, −0.0105, and four more frames) a hill's foot line, held in front of the ground plane, covers the flat ground's top row, which the capture draws below the hill's last row: at 1090 a flat prop's outline (green 193, sand 89, read in two columns), and at 2366 a flat prop's outline too by the outline-alone split; on `land` 266 the same hold puts the foot over a flat `MAP.BIN` patch, as the capture does.
-  Which of the two `PLAYONE` paints later at each place, the tree's walk order between props and patches ([`world-scene-ground-pass.md`](../playone-exe/world-scene-ground-pass.md) open question 1), was not read.
+  `PLAYONE` paints every flat sea-level patch before any hill or prop, so the foot over the patch on `land` 266 is its order; along `intro`'s shore at 1090 and 2366 its walk paints the flat `SCENERY2` tiles after the hills beside them, since they lie on the eye's side of the slopes that part them ([`world-scene-ground-pass.md` section 6.10](../playone-exe/world-scene-ground-pass.md#610-flat-sea-level-patches-first-then-hills-and-props-in-walk-order); `[Established]` for the patches, `[Hypothesis]` for the tiles: a static replay of the walk from the frame's eye).
+  So the hold is right over a patch and wrong over a flat prop painted after the hill; reproducing that is [#1603](https://github.com/neilsh/stunt-reel/issues/1603).
   _Source: [which ground a hill's foot line may cover](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)._
+  _Source: [the tree paints flat patches first and the shore's tiles after the hill](../../work/2026-12/1602_shore-hill-paint-order/journal.md#2026-12-02-the-tree-paints-flat-patches-first-and-the-shores-tiles-after-the-hill)._
 
 ## Ruled out
 
@@ -132,6 +134,5 @@ _Source: [the adopted change measured on `main` after #1573](../../work/2026-12/
 
 ## Open questions
 
-1. Which of a flat prop and the hill beside it `PLAYONE`'s tree paints later along `intro`'s shore, and of a flat patch and the hill on `land` 266 (§ 4): neither dropping the hold nor drawing flat props, or their outline alone, 0.2% nearer adopts.
-2. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
-3. Why the lookup raises `land` 628-760 and 771-1071.
+1. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
+2. Why the lookup raises `land` 628-760 and 771-1071.
