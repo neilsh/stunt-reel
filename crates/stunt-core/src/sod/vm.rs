@@ -48,7 +48,7 @@ pub const OP_IPG: u16 = 0x0063;
 /// Batch-upload vectors into consecutive registers (`count, reg, count*3 words`), each stored as
 /// `(-x, -y, z)`, the frame the `OP_IPG` cube and `OP_TAP` write.
 pub const OP_VECTORS: u16 = 0x0075;
-/// Perspective-divide a register range into screen space (`start_reg, count`).
+/// Perspective-divide a register range into screen space (`count, start_reg`).
 pub const OP_PERS: u16 = 0x0099;
 /// Move the pen to vertex `regs[reg_off / 12]` without drawing (`reg_off: u16`).
 pub const OP_MOVETO: u16 = 0x00A2;
@@ -1569,6 +1569,24 @@ impl<'a> Vm<'a> {
         if let Some(target) = target
             && self.subs_run <= MAX_BRANCHES
         {
+            // A forward `GOTO` ending a facing-gated section is the shape assembler's
+            // `ifvis … ifnot … ifend`: `PLAYONE` takes it only after running the section, and
+            // skips the section straight onto the bytes it jumps over, so those bytes are the
+            // else branch, drawn under the opposite gate (`research/formats/sod-opcodes.md`
+            // § 2.5). An ungated section (a flag no `OP_REJ` set) and a `BZLT` section keep the
+            // jump; a `RETURN` inside the else bytes ends the walk before the jump target.
+            if opcode == OP_GOTO
+                && self.r.pos() == self.visibility_scope_end
+                && target > self.visibility_scope_end
+                && matches!(
+                    self.current_visibility,
+                    VisibilityCondition::FacesEye { .. }
+                )
+            {
+                self.current_visibility = facing_away(self.current_visibility);
+                self.visibility_scope_end = target;
+                return Ok(());
+            }
             if opcode == OP_GOSUB {
                 self.branch_resume.push((
                     self.r.pos(),

@@ -9,8 +9,8 @@
 - [`formats/flm.md`](formats/flm.md): `.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header with the 50 Hz `tick_duration`, the end-of-film epilogue, padded and truncated corpus films, and the opcodes.
 - [`formats/res.md`](formats/res.md): `.RES` archive ([FMT-RES-HEADER]): RS magic, `res_index` and `item_count` bytes, u32 offset table; prop archives carry a name table, scenery archives do not; compound keys and the index catalog.
 - [`formats/sod-opcode-coverage.md`](formats/sod-opcode-coverage.md): Census work queue for Partial SOD shapes: what still stops the census since `OP_ANIMATE` sprites and two-vertex lines, the films placing them, and how to regenerate it.
-- [`formats/sod-opcodes.md`](formats/sod-opcodes.md): The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]) in Patch #3 numbering, `OP_TAP` and `OP_ANIMATE` semantics, the facing flags `IFVIS`/`BVIS`/`SORTON`, and si-tools readings as hypotheses.
-- [`formats/sod.md`](formats/sod.md): `.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate.
+- [`formats/sod-opcodes.md`](formats/sod-opcodes.md): The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]), `OP_TAP` and `OP_ANIMATE` semantics, the facing flags, the shape assembler's macro encodings, and si-tools readings as hypotheses.
+- [`formats/sod.md`](formats/sod.md): `.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic and entry offset, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate.
 - [`formats/stock-shapes.md`](formats/stock-shapes.md): Which stock shapes fill the ten vault films' screens: 18 shapes hold half the drawn shape pixels, scenery 87 %; the top 40 by coverage with polygon kinds and colour families.
 
 ## formats/auxiliary

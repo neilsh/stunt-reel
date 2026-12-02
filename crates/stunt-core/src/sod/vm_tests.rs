@@ -1391,6 +1391,40 @@ fn test_rej_face_gates_ifvis_by_the_cross_product_of_its_registers() {
     );
 }
 
+/// The bytes a forward `GOTO` at the end of an `IFVIS` section jumps over are its else branch,
+/// drawn under the opposite facing gate.
+#[test]
+fn test_goto_ending_an_ifvis_section_opens_its_else_branch() {
+    use crate::sod::vm::{OP_GOTO, OP_IFVIS, OP_REJ};
+    // The assembler's `ifvis 1 … ifnot … ifend`: IFVIS 1 over 20 bytes { COLOR 5; POLYZ A;
+    // GOTO +16 }, then the 14-byte else { COLOR 9; POLYZ B } the GOTO skips, then RETURN.
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_REJ, 1, 1, 12, 0, 24]);
+    push_words(&mut bytes, &[OP_IFVIS, 1, 20]);
+    push_words(
+        &mut bytes,
+        &[OP_COLOR, 5, OP_POLYZ, 3, 0, 12, 24, OP_GOTO, 16],
+    );
+    push_words(
+        &mut bytes,
+        &[OP_COLOR, 9, OP_POLYZ, 3, 0, 24, 12, OP_RETURN],
+    );
+
+    let ir = decode(&bytes, "IFVIS-ELSE").expect("decode ifvis else");
+    assert_eq!(indices_with(&ir, PLUS_Z), 3);
+    assert_eq!(
+        indices_with(
+            &ir,
+            VisibilityCondition::FacesEye {
+                point: [0.0, 0.0, 0.0],
+                normal: [0.0, 0.0, -100.0],
+            }
+        ),
+        3
+    );
+    assert_eq!(indices_with(&ir, VisibilityCondition::Always), 0);
+}
+
 /// An `IFVIS` on a flag no `OP_REJ` in the shape set draws its section ungated.
 #[test]
 fn test_ifvis_on_a_flag_no_rej_set_is_ungated() {
