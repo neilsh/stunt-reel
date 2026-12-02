@@ -56,6 +56,7 @@ fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     };
     let mut ir = SodModelIr::new("FACET");
     // Clockwise from the camera, like the SOD models.
@@ -1516,6 +1517,7 @@ pub(crate) fn turned_facet(s: f32, index: u8, degrees: f32) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     };
     let mut ir = SodModelIr::new("FACET");
     ir.vertices = vec![at(-s, -s), at(-s, s), at(s, s), at(s, -s)];

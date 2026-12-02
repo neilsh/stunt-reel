@@ -635,6 +635,7 @@ mod tests {
                         scenery_class: 0,
                         decal_tie: 0,
                         list_rank: 0,
+                        floor_bias: 0.0,
                     });
                 }
                 self.ir.indices.extend([
@@ -1124,6 +1125,7 @@ mod tests {
             scenery_class: stunt_core::contracts::SCENERY_PROP,
             decal_tie: 0,
             list_rank: rank,
+            floor_bias: 0.0,
         }
     }
 
@@ -1446,6 +1448,7 @@ mod tests {
             scenery_class: stunt_core::contracts::SCENERY_TERRAIN,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         }
     }
 

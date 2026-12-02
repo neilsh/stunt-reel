@@ -33,3 +33,23 @@
 - **Verdict**: negative for one shift of the whole picture as the floors' stand-in.
   The floors' size is the shape's own register unit and its ops' depth, so a test of them moves each shape's points by its own floors.
 - **Lives in**: [`prop-shape-loss.md` § Ruled out](../../../research/parity/prop-shape-loss.md#ruled-out).
+
+## 2026-12-02: Each shape drawn with its own expected floors
+
+- **Question**: does moving each polygon vertex of a shape by the floors `PLAYONE`'s integer registers are expected to lose there, in its object's register unit, raise the films?
+- **Method**: the decoder counts each vertex's expected floor deficit in register units (`SodVertex::floor_bias`): a quarter unit per `INTV` (`floor((cur + reg) / 2)` drops half a unit when the sum is odd), carried through later `INTV` (halved), `ADDV`, `SUBV`, `NEGV` and `SHLV`, `(1 - 2^-s) / 2` per `SHRV s`, and half a unit for the floored object origin; loaded registers (`VECTORS`, `IPG`, `TAP`) count from 0, as the step-1 replay seeded them from the traced words.
+  Only the vertices of `POLYZ` and `GVPOLY` polygons carry a count; spheres, discs, dots and the stream's lines carry none, and a polygon's outline corner moves both its ends by its own end's count.
+  The renderer moves the vertex that many units left, up and nearer in view space, with the unit `2^(s - 15)` m from `0x31CF`'s shift `s` (the origin words' `2^(s - 16)` m of § 8.13, halved by the loaders' Q15 rotation, § 8.6) of the object's eye-relative position (a world prop's taken at the vertex), in the parity look's perspective draws.
+  Track: evidence-backed, for the ops' floors (`OP_INTV`'s floor, [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator); the unit, `0x31CF` and the vertex loaders, [`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane) and [`sod-vm-execution.md` § 8.6](../../../research/playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)); the expected sizes of the deficits are the inference.
+  Switch `DBG_SHAPE_FLOOR` (a gain on the step, 0 off), cloud lavapipe, swept with
+  `mise run sweep -- --var DBG_SHAPE_FLOOR=0,1 --track evidence --record work/2026-12/1587_rounded-midpoints --topic 'shape floors' --target bomb:233-420 --target location:4335-4467 --target ctry:430-771 --images work/2026-12/1587_rounded-midpoints/images`.
+  A first run moved the vertex before the parity look's plane slide (`playone_vertex`), so the slide followed the moved point off its polygon's plane; on an edge-on polygon of the hero at `intro` 3048 that drew two lines to the bottom of the view (-0.0428), and `land` fell by 0.0011, though the mean rose to 0.9587 ([`sweeps/shape-floors-slid.toml`](sweeps/shape-floors-slid.toml)).
+  The run below takes the pixel from the moved point and slides it onto the vertex's own plane, and leaves shadow draws, whose matrix's origin is the flattened draw's, unmoved.
+- **Result** ([`sweeps/shape-floors.toml`](sweeps/shape-floors.toml)):
+  - Every film rises: `ctry` 0.9713 to 0.9722, `intro` 0.9556 to 0.9568, `land` 0.9620 to 0.9624, `balloon` 0.9411 to 0.9440, `traintnl` 0.9600 to 0.9605, `bomb` 0.9657 to 0.9658, `location` 0.9471 to 0.9480; mean 0.9575 to 0.9585.
+  - Targets: SSIM +0.0006, index agreement +0.0003 pooled over 63 frames (`ctry` +0.0001, `bomb` +0.0002, `location` +0.0008; attribution); worst target frame `ctry` 771 -0.0121.
+  - 32 frames fall by more than 0.005, the worst `intro` 2388 -0.0131 ([`images/intro-2388-shape-floors-guard.png`](images/intro-2388-shape-floors-guard.png)): edges of the near biplane a pixel to either side; that our camera already sits a pixel off the capture's there is read from this one picture (`[Hypothesis]`).
+  - The sweep's winner line: `winner: DBG_SHAPE_FLOOR=1 adopts (evidence, film means; target idx +0.0003 attribution; worst target frame -0.0121 ctry:771; 32 frames down >0.005, listed)`.
+- **Verdict**: adopted on the evidence-backed track.
+  `[Supported Inference]` for the expected deficits and the unit, which no trace checked: the quarter unit per `INTV` assumes an odd sum half the time, and the loaders' own floors (`VECTORS`, `IPG`, `TAP`), the lens's zoom of the registers and the shadow draw's floors are left out.
+- **Lives in**: [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator), [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints).

@@ -123,6 +123,12 @@ pub struct SodVertex {
     /// is drawn in list order ([`SodModelIr::rank_spheres`]); 0, depth-tested by its own
     /// depth, otherwise.
     pub list_rank: u32,
+    /// What `PLAYONE`'s integer registers are expected to lose to floors at this vertex, in
+    /// the object's register unit: the `OP_INTV` midpoints and `OP_SHRV` shifts that built
+    /// it, and the object origin, from the loaded words (`research/playone-exe/
+    /// sod-vm-execution.md` section 8.2). The renderer moves the vertex that many register
+    /// units left, up and nearer in view space; 0 moves nothing.
+    pub floor_bias: f32,
 }
 
 // Manual bytemuck trait implementations to eliminate mandatory crate dependencies

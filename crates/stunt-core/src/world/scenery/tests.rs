@@ -30,6 +30,7 @@ fn shape(radius: f32) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     });
     ir.allocate_node(
         "BASE",

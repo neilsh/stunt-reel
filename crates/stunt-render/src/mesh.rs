@@ -1048,6 +1048,7 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut ir = SodModelIr::new("QUAD");
         ir.vertices = vec![
@@ -1101,6 +1102,7 @@ mod tests {
                 scenery_class: 0,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
             })
             .collect();
         ir.indices = indices.to_vec();
@@ -1433,6 +1435,7 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut ir = SodModelIr::new("TWO");
         ir.vertices = vec![

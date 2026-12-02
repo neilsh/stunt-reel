@@ -191,12 +191,12 @@ impl RenderPipelines {
     pub(crate) fn vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
         // Assert compile-time layout compatibility with Invariant [I2] / Seam 3
         const _: () = assert!(
-            size_of::<SodVertex>() == 32,
-            "SodVertex is a 32-byte vertex"
+            size_of::<SodVertex>() == 36,
+            "SodVertex is a 36-byte vertex"
         );
         const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
 
-        const ATTRIBUTES: [wgpu::VertexAttribute; 4] = [
+        const ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
             // Location 0: position [x, y, z] in metric meters (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
@@ -220,6 +220,12 @@ impl RenderPipelines {
                 format: wgpu::VertexFormat::Uint32,
                 offset: 28,
                 shader_location: 4,
+            },
+            // Location 6: floor_bias (4 bytes)
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32,
+                offset: 32,
+                shader_location: 6,
             },
         ];
 
@@ -1102,13 +1108,15 @@ mod tests {
     #[test]
     fn test_vertex_buffer_layout_stride_and_offsets() {
         let layout = RenderPipelines::vertex_buffer_layout();
-        assert_eq!(layout.array_stride, 32);
-        assert_eq!(layout.attributes.len(), 4);
+        assert_eq!(layout.array_stride, 36);
+        assert_eq!(layout.attributes.len(), 5);
         assert_eq!(layout.attributes[0].offset, 0);
         assert_eq!(layout.attributes[1].offset, 12);
         assert_eq!(layout.attributes[2].offset, 24);
         assert_eq!(layout.attributes[3].offset, 28);
         assert_eq!(layout.attributes[3].shader_location, 4);
+        assert_eq!(layout.attributes[4].offset, 32);
+        assert_eq!(layout.attributes[4].shader_location, 6);
         let apex = RenderPipelines::apex_buffer_layout();
         assert_eq!(apex.array_stride, 20);
         assert_eq!(apex.attributes[1].offset, 16);

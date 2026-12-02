@@ -37,6 +37,7 @@ fn vertex(x: f32, y: f32, palette_index: u8, flags: u8) -> SodVertex {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     }
 }
 
@@ -549,6 +550,7 @@ fn ground_vertex(x: f32, y: f32, z: f32, palette_index: u8) -> SodVertex {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     }
 }
 

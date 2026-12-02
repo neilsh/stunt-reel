@@ -268,11 +268,11 @@ mod tests {
     #[test]
     fn sections_lie_back_to_back_and_aligned() {
         let layout = layout(&stream(3, 6, 8));
-        assert_eq!(layout.vertices, 0..96);
-        assert_eq!(layout.apex, 96..156);
-        assert_eq!(layout.indices, 156..180);
-        assert_eq!(layout.edges, 180..212);
-        assert_eq!(layout.len, 212);
+        assert_eq!(layout.vertices, 0..108);
+        assert_eq!(layout.apex, 108..168);
+        assert_eq!(layout.indices, 168..192);
+        assert_eq!(layout.edges, 192..224);
+        assert_eq!(layout.len, 224);
         for start in [
             layout.vertices.start,
             layout.apex.start,

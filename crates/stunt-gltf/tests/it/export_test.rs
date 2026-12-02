@@ -423,6 +423,7 @@ fn hierarchy_visibility_and_joints_are_preserved() {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         });
     }
     ir.indices = vec![0, 1, 2];
@@ -861,6 +862,7 @@ fn unbaked_prop_world() -> World {
         scenery_class: SCENERY_PROP,
         decal_tie: 0,
         list_rank,
+        floor_bias: 0.0,
     };
     let identity = Mat4::IDENTITY.to_cols_array();
     let mut ir = SodModelIr::new("WORLD_SCENERY");
@@ -1184,6 +1186,7 @@ fn flagged_vertex(position: [f32; 3], flags: u8) -> SodVertex {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     }
 }
 
@@ -1471,6 +1474,7 @@ fn a_block_exports_as_an_axis_aligned_cube() {
                 scenery_class: 0,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
             }
         })
         .collect();
