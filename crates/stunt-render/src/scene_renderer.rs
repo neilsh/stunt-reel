@@ -50,7 +50,9 @@ use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, World};
 
-use crate::camera::{CameraController, CameraGpuResources, Projection, eye_relative_matrix};
+use crate::camera::{
+    CameraController, CameraGpuResources, Projection, eye_relative_matrix, terrain_ranks,
+};
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
@@ -710,7 +712,8 @@ impl SceneRenderer {
         });
         controller.widen = widen;
         let controller = &controller;
-        let camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
+        let mut camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
+        camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
         camera_resources.upload(queue, &camera_uniform);
         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller);
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
@@ -1539,6 +1542,7 @@ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
     let source = StreamSource {
         unbaked: world.unbaked.clone(),
         unbaked_slices,
+        terrain: world.terrain_runs.clone(),
         ..StreamSource::new(
             world.ir.vertices.clone(),
             world.ir.indices.clone(),

@@ -930,6 +930,8 @@ fn unbaked_prop_world() -> World {
         }],
     };
     World {
+        terrain_runs: Vec::new(),
+        ground_order: stunt_core::world::GroundOrder::default(),
         bounds: props.baked_extent(&ir).unwrap(),
         unbaked: props,
         ir,
@@ -992,6 +994,8 @@ fn view_facing_scene(
     let shapes: HashMap<u16, SodModelIr> =
         shapes.iter().map(|&(id, ir)| (id, ir.clone())).collect();
     let world = World {
+        terrain_runs: Vec::new(),
+        ground_order: stunt_core::world::GroundOrder::default(),
         unbaked: stunt_core::world::UnbakedProps::default(),
         ir: SodModelIr::new("EMPTY"),
         terrain_patches: 0,

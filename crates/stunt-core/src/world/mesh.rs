@@ -1,5 +1,6 @@
 //! World mesh assembly: the `[I2]` arena model, its nodes, and the `[I5]` decal batch.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -13,8 +14,8 @@ use super::map_bin::MapArea;
 use super::placed::{ArenaSpan, MeshSpans};
 use super::scenery::{LodGate, Placement};
 use super::terrain::{
-    Patches, TerrainSurface, ground_decal_vertices, lies_on_ground_plane, prop_overlay_vertices,
-    push_terrain, terrain_overlays,
+    Patches, TerrainRun, TerrainSurface, ground_decal_vertices, lies_on_ground_plane,
+    prop_overlay_vertices, push_terrain, terrain_overlays, with_neighbours,
 };
 use super::unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
 
@@ -118,7 +119,7 @@ pub(super) fn build_world_ir(
     base_y: f32,
     gates: &[Option<VisibilityCondition>],
 ) -> (SodModelIr, Vec<PropRun>, Vec<MeshSpans>) {
-    let (ir, runs, spans, _) = build_world_ir_with(
+    let (ir, runs, spans, _, _) = build_world_ir_with(
         anchors,
         map_areas,
         surface,
@@ -156,12 +157,28 @@ pub(super) fn build_world_ir_with(
     base_y: f32,
     gates: &[Option<VisibilityCondition>],
     bake: Bake,
-) -> (SodModelIr, Vec<PropRun>, Vec<MeshSpans>, UnbakedProps) {
+) -> (
+    SodModelIr,
+    Vec<PropRun>,
+    Vec<MeshSpans>,
+    UnbakedProps,
+    Vec<TerrainRun>,
+) {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let mut prop_runs = Vec::new();
     let overlays = terrain_overlays(anchors, map_areas);
+    let terrain_runs = RefCell::new(Vec::new());
     let terrain = |ir: &mut SodModelIr, patches: Patches, include: &dyn Fn(usize) -> bool| {
-        push_terrain(ir, anchors, map_areas, &overlays, patches, base_y, include);
+        push_terrain(
+            ir,
+            anchors,
+            map_areas,
+            &overlays,
+            patches,
+            base_y,
+            include,
+            &mut terrain_runs.borrow_mut(),
+        );
     };
     let gate_of = |index: usize| gates.get(index).copied().flatten();
     let ungated = |index: usize| gate_of(index).is_none();
@@ -291,7 +308,14 @@ pub(super) fn build_world_ir_with(
         .zip(node_runs)
         .map(|((base, decal), nodes)| MeshSpans { base, decal, nodes })
         .collect();
-    (ir, prop_runs, spans, sharing.map_or_default(|s| s.props))
+    let terrain_runs = with_neighbours(terrain_runs.into_inner(), map_areas);
+    (
+        ir,
+        prop_runs,
+        spans,
+        sharing.map_or_default(|s| s.props),
+        terrain_runs,
+    )
 }
 
 /// The props a [`Bake::Shared`] build keeps out, and its shared meshes by shape and mesh.

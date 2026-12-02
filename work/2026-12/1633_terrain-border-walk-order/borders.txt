@@ -1,0 +1,18 @@
+polygons 158
+flat0-flat0  GROUND   12
+flat0-flat0  chain    47
+flat0-flat0  own-fine 13
+flat0-slope  2NODE    22
+flatR-flatR  GROUND   5
+flatR-flatR  HSLOPE   1
+flatR-flatR  chain    10
+flatR-flatR  own-fine 4
+flatR-slope  GROUND   4
+flatR-slope  HSLOPE   2
+flatR-slope  chain    10
+flatR-slope  own-fine 1
+slope-slope  GROUND   2
+slope-slope  HSLOPE   29
+slope-slope  VSLOPE   30
+slope-slope  chain    40
+slope-slope  own-fine 3
