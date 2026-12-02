@@ -203,6 +203,9 @@ pub struct SceneFrame {
     pub palette: PaletteControls,
     /// Credits text on screen at this tick (`0x99` until `0x98`), drawn over the scene.
     pub credits: Option<CreditLines>,
+    /// Each terrain patch's place in the order the scenery walk from this tick's eye paints
+    /// them, by [`World::terrain_runs`]' areas ([`crate::world::GroundOrder::ranks`]); empty without a world.
+    pub terrain_ranks: Vec<u16>,
 }
 
 /// A film with the shapes and static world it plays against.
@@ -585,6 +588,7 @@ impl FilmScene {
                 view_facing: Vec::new(),
                 palette: PaletteControls::default(),
                 credits: None,
+                terrain_ranks: Vec::new(),
             };
         };
         let eye = record.camera.eye;
@@ -701,6 +705,10 @@ impl FilmScene {
             view_facing,
             palette: record.palette,
             credits: self.timeline.credits_at(tick).cloned(),
+            terrain_ranks: self
+                .world
+                .as_ref()
+                .map_or_default(|w| w.ground_order.ranks(dos_axes(record.camera.eye))),
         }
     }
 
@@ -898,6 +906,8 @@ mod tests {
         });
         let world = World {
             unbaked: UnbakedProps::default(),
+            terrain_runs: Vec::new(),
+            ground_order: crate::world::GroundOrder::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 1,
@@ -1040,6 +1050,8 @@ mod tests {
         );
         let world = World {
             unbaked: UnbakedProps::default(),
+            terrain_runs: Vec::new(),
+            ground_order: crate::world::GroundOrder::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 1,
@@ -1177,6 +1189,8 @@ mod tests {
                 meshes: vec![crate::world::SharedMesh::default()],
                 nodes: Vec::new(),
             },
+            terrain_runs: Vec::new(),
+            ground_order: crate::world::GroundOrder::default(),
             ir: mesh,
             terrain_patches: 0,
             props_placed: 1,
@@ -1408,6 +1422,8 @@ mod tests {
         };
         let world = World {
             unbaked: UnbakedProps::default(),
+            terrain_runs: Vec::new(),
+            ground_order: crate::world::GroundOrder::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 3,
@@ -1476,6 +1492,8 @@ mod tests {
         let timeline = FilmTimeline::new(vec![slice(0, 1), slice(10, 2), slice(20, 7)], Vec::new());
         let world = World {
             unbaked: UnbakedProps::default(),
+            terrain_runs: Vec::new(),
+            ground_order: crate::world::GroundOrder::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 1,
@@ -1569,6 +1587,8 @@ mod tests {
         };
         let world = World {
             unbaked: UnbakedProps::default(),
+            terrain_runs: Vec::new(),
+            ground_order: crate::world::GroundOrder::default(),
             ir: SodModelIr::new("WORLD"),
             terrain_patches: 0,
             props_placed: 7,
