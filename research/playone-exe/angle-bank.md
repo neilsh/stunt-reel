@@ -113,8 +113,8 @@ _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-1
   No stock `ROT*` reads `0x12` (section 5).
 * **The propellers of `0x7F04` and `0x7F1A`.**
   `[Established]` for the gate in the two streams read, static; `[Bounded Observation]` that the fall-through is the solid blade and the jump the flecks, by forced-arm renders of the three pages: the aircraft `0x7F04` (`TRAINTNL.ALL`) turns its propeller by `ROTZ 0x14` at `0x1D0E` and then runs `BVGT 0x12, 0x0FA0` at `0x1D12`, falling through below the threshold to `0x1E72`, the solid blade; `0x7F1A` (`INTRO.ALL`) does the same with `BVGT 0x12, 0x1770` at `0x1C9A`.
-  So these two propellers, like the rotor, draws its solid blade while var 10 moved by less than the threshold since the previous frame (16 on `0x7F04`, 24 on `0x7F1A`), and its other arm, short spin flecks, otherwise; no `ROT*` reads `0x12`, but `BVGT` does; whether every stock aircraft carries the gate was not censused.
-  _Source: [the stock propellers gate their blade on bank word 0x12](../../work/2026-12/1641_propeller-arm/journal.md#2026-12-02-the-stock-propellers-gate-their-blade-on-bank-word-0x12-like-locations-rotor)._
+  So these two propellers, like the rotor, draw their solid blade while var 10 moved by less than the threshold since the previous frame (16 on `0x7F04`, 24 on `0x7F1A`), and their other arm, short spin flecks, otherwise; no `ROT*` reads `0x12`, but `BVGT` does; whether every stock aircraft carries the gate was not censused.
+  _Source: [two stock propellers gate their blade on bank word 0x12](../../work/2026-12/1641_propeller-arm/journal.md#2026-12-02-two-stock-propellers-gate-their-blade-on-bank-word-0x12-like-locations-rotor)._
 * **Live, `LOCATION.FLM`.**
   On Patch #3 under DOSBox-X at 8000 cycles, 30 stops at the bank writer over ticks 836 to 901 had frames 2 or 3 ticks apart and word `0x12` between `0x1D00` and `0x9000`, so every frame took the line arm.
 

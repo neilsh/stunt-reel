@@ -1,6 +1,6 @@
 # Journal: the stock propeller's arm on TRAINTNL and INTRO (#1641)
 
-## 2026-12-02: the stock propellers gate their blade on bank word 0x12 like LOCATION's rotor
+## 2026-12-02: two stock propellers gate their blade on bank word 0x12 like LOCATION's rotor
 
 - **Question**: which branch of the aircraft's stream draws the solid propeller the `propeller-solid` sheets show at TRAINTNL 683 and 1123 and INTRO 3301.
 - **Method**: `main` at `fc49d38`; `target/release/stuntreel sod-trace` on shape `0x7F04` from the TRAINTNL capture's `TRAINTNL.ALL` and `0x7F1A` from the INTRO capture's `INTRO.ALL` (the slot-0 aircraft at those ticks, by `stuntreel film-slots`), each the shape's whole stream.
