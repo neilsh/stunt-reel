@@ -4,7 +4,7 @@
 //! [`WorldSource`], each slice's vertex window, indices, outline indices and apexes back to back,
 //! and rewrites each slice in place to address the stream. An un-baked prop's slice is staged
 //! from its shared mesh, placed as the bake would have placed it. Each streamed vertex's apex
-//! is a 20 B [`ApexVertex`], its prop shape word included, so the stream needs no runs table.
+//! is a 24 B [`ApexVertex`], its prop shape word included, so the stream needs no runs table.
 //! The scene renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer
 //! holds the whole world.
 
@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use stunt_core::contracts::{
     RankSphere, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index,
 };
-use stunt_core::world::{PropRun, UnbakedNode, UnbakedProps, placed_position};
+use stunt_core::world::{PropRun, TerrainRun, UnbakedNode, UnbakedProps, placed_position};
 
-use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, shaped};
+use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, mark_terrain, shaped};
 use crate::outline::{Apex, own_apex, own_apexes_of};
 
 /// What a stream copies from: the world's mesh and its outline list, and the props kept out
@@ -37,6 +37,9 @@ pub(crate) struct WorldSource<'a> {
     /// The model's prop runs, in vertex order: each streamed vertex takes the shape word of the
     /// run that holds its source vertex.
     pub prop_runs: &'a [PropRun],
+    /// The model's terrain patches, in vertex order: each streamed vertex of one takes its
+    /// terrain word ([`crate::mesh::terrain_word`]).
+    pub terrain: &'a [TerrainRun],
     /// The props kept out of `vertices`, drawn from their shared meshes.
     pub unbaked: &'a UnbakedProps,
     /// Their slices and outlines, as the plan numbered them past `indices` and `edges`.
@@ -55,6 +58,8 @@ pub(crate) struct StreamSource {
     pub edges: Vec<u32>,
     /// The model's prop runs, in vertex order.
     pub prop_runs: Vec<PropRun>,
+    /// The model's terrain patches, in vertex order.
+    pub terrain: Vec<TerrainRun>,
     /// The model's rank spheres, ascending by first vertex.
     pub rank_spheres: Vec<RankSphere>,
     /// The props kept out of `vertices`.
@@ -80,6 +85,7 @@ impl StreamSource {
             edges,
             prop_runs,
             rank_spheres,
+            terrain: Vec::new(),
             unbaked: UnbakedProps::default(),
             unbaked_slices: UnbakedSlices::default(),
         }
@@ -94,6 +100,7 @@ impl StreamSource {
             indices: &self.indices,
             edges: &self.edges,
             prop_runs: &self.prop_runs,
+            terrain: &self.terrain,
             unbaked: &self.unbaked,
             unbaked_slices: &self.unbaked_slices,
         }
@@ -247,14 +254,14 @@ impl WorldStream {
 
     /// Clips `slice`, the slice just appended, at `clip`'s planes, as `PLAYONE` clips a polygon
     /// in view coordinates before it projects and truncates the result
-    /// (`research/playone-exe/sod-vm-lines-spans.md` sections 8.13 and 8.14): a flat-coloured
-    /// triangle [`EyeClip::cuts`] with a corner outside a plane is cut to the polygon inside
-    /// them all, fanned from its first corner, and one wholly outside is dropped; an outline
-    /// edge is cut or dropped the same way. A crossing is a vertex appended to the stream, on
-    /// the segment between its two ends, a copy of the end inside the plane but for its
-    /// position, and shared by every triangle and edge that cuts that segment at that plane.
-    /// Every other triangle and edge streams as it was. Returns the slice as it now addresses
-    /// the stream.
+    /// (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`, and
+    /// `research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`): a
+    /// flat-coloured triangle [`EyeClip::cuts`] with a corner outside a plane is cut to the polygon
+    /// inside them all, fanned from its first corner, and one wholly outside is dropped; an outline
+    /// edge is cut or dropped the same way. A crossing is a vertex appended to the stream, on the
+    /// segment between its two ends, a copy of the end inside the plane but for its position, and
+    /// shared by every triangle and edge that cuts that segment at that plane. Every other triangle
+    /// and edge streams as it was. Returns the slice as it now addresses the stream.
     fn clip_last(&mut self, slice: GpuMeshSlice, clip: &EyeClip) -> GpuMeshSlice {
         let triangles = self.indices.split_off(slice.index_offset as usize);
         let edges = self.edges.split_off(slice.edge_offset as usize);
@@ -328,7 +335,16 @@ impl WorldStream {
                         Some((p, self.crossing(&mut crossings, plane, (p, dp), (q, dq))))
                     }
                     (false, true) => {
-                        Some((self.crossing(&mut crossings, plane, (p, dp), (q, dq)), q))
+                        let start = self.crossing(&mut crossings, plane, (p, dp), (q, dq));
+                        // The crossing copies `q`'s apex, but a line's first end names its
+                        // terrain edge (`mark_terrain`), so the new first end keeps `p`'s.
+                        let terrain = self.apex.get(p as usize).map(|a| a.terrain);
+                        if let (Some(terrain), Some(at)) =
+                            (terrain, self.apex.get_mut(start as usize))
+                        {
+                            at.terrain = terrain;
+                        }
+                        Some((start, q))
                     }
                 };
             }
@@ -452,15 +468,19 @@ impl WorldStream {
         self.indices.extend(indices.iter().map(|&at| rebase(at)));
         self.edges.extend(edges.iter().map(|&at| rebase(at)));
         self.vertices.extend_from_slice(vertices);
+        let streamed_apex = self.apex.len();
         match source.apex {
             Some(apex) => self
                 .apex
-                .extend(apex_vertices(apex, range, source.prop_runs)),
+                .extend(apex_vertices(apex, range.clone(), source.prop_runs)),
             None => self.apex.extend(shaped(
                 own_apexes_of(source.vertices, range.clone(), source.rank_spheres),
-                range,
+                range.clone(),
                 source.prop_runs,
             )),
+        }
+        if let Some(stream) = self.apex.get_mut(streamed_apex..) {
+            mark_terrain(stream, range, source.terrain);
         }
         Ok(streamed)
     }
@@ -504,6 +524,7 @@ impl WorldStream {
             self.apex.push(ApexVertex {
                 apex: own_apex(v, position, sphere),
                 prop_shape,
+                terrain: 0,
             });
         }
         Ok(streamed)
@@ -539,7 +560,7 @@ pub(crate) struct EyeClip {
 
 /// How far `PLAYONE`'s side planes, `x' = ±z'` and `y' = ±z'`, lie from the projection
 /// centre in pixels: its projector draws a view point at `x' · 256 / z'`
-/// (`research/playone-exe/sod-vm-lines-spans.md` section 8.13).
+/// (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`).
 pub(crate) const SIDE_PIXELS: f64 = 256.0;
 
 /// How many planes [`EyeClip::sides`] gives.
@@ -737,6 +758,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -775,6 +797,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -872,6 +895,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &runs,
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -906,6 +930,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -946,6 +971,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -992,6 +1018,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -1039,6 +1066,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -1401,6 +1429,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -1549,6 +1578,41 @@ mod tests {
             (x[0] - s).abs() < 1e-6 && (x[1] + 1.0).abs() < 1e-6,
             "{x:?}"
         );
+    }
+
+    #[test]
+    fn a_terrain_line_cut_at_its_first_end_keeps_that_ends_edge() {
+        // A patch of area 2 whose edge from corner 0 (behind the eye) to corner 1 borders
+        // area 9, and whose edge from corner 1 to corner 2 borders area 1.
+        let vertices = vec![
+            ground([0.0, -1.0, 2.0], 7),
+            ground([1.0, -1.0, -5.0], 7),
+            ground([-1.0, -1.0, -5.0], 7),
+        ];
+        let mut source =
+            StreamSource::new(vertices, vec![0, 1, 2], vec![0, 1], Vec::new(), Vec::new());
+        source.terrain = vec![TerrainRun {
+            first_vertex: 0,
+            area: 2,
+            across: vec![Some(9), Some(1), None],
+        }];
+        let slice = GpuMeshSlice {
+            index_offset: 0,
+            index_count: 3,
+            is_decal: false,
+            edge_offset: 0,
+            edge_count: 2,
+        };
+        let mut list = vec![slice];
+        let mut stream = WorldStream::default();
+        stream
+            .restage(&source.source(), &mut [&mut list], &[Some(LOOKING_DOWN_Z)])
+            .expect("the slice is the source's");
+        let edge = list[0].edge_offset as usize;
+        let first = stream.edges[edge] as usize;
+        assert_ne!(first, 0, "the first end behind the eye is replaced");
+        assert_eq!(stream.apex[first].terrain, stream.apex[0].terrain);
+        assert_ne!(stream.apex[first].terrain, stream.apex[1].terrain);
     }
 
     #[test]

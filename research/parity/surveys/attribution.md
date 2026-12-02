@@ -84,8 +84,8 @@ Every placed shape is attributed (section 1), so no reference film has an `unatt
   So most of it lies in windows it shares with the hero aircraft and shadows ([`hero-aircraft-placement.md`](../aircraft/hero-aircraft-placement.md), [`hero-shadow.md`](../aircraft/hero-shadow.md)).
 * **`bomb` 1756 was the street under a missing car.**
   On ticks 1915 to 2048, 47% of its loss, the old 0.5 m near plane cut away the police car's door; the 0.1 m default since [#904](https://github.com/neilsh/stunt-reel/issues/904) draws it, leaving 1756 at 0.0084.
-  `PLAYONE`'s polygon clipper has no near plane ([`sod-vm-lines-spans.md` § 8.13](../../playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane)), but no nearer plane scored clearly better (Ruled out); lowering it against `Depth24Plus`'s precision is [#955](https://github.com/neilsh/stunt-reel/issues/955).
-  Another 3% is tick 3302's camera cut (open question 7).
+  `PLAYONE`'s polygon clipper has no near plane ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), but no nearer plane scored clearly better (Ruled out); lowering it against `Depth24Plus`'s precision is [#955](https://github.com/neilsh/stunt-reel/issues/955).
+  Another 3% was tick 3302's camera cut, which the tag pairing of that run scored against the next shot (open question 7).
 
 _Source: [why the two worst shapes lose, as first written](../../../work/2026-11/distill-attribution/journal.md#2026-11-22-why-the-two-worst-shapes-lose-as-first-written)._
 
@@ -102,7 +102,7 @@ Earlier runs, each on its own `main`, established:
   The tile pixels were most of section 4's off-ramp ground.
   _Source: [loss by class after the ground decals](../../../work/2026-11/distill-attribution/journal.md#2026-11-04-loss-by-class-after-the-ground-decals)._
 * **Props loss is not the in-shape `IFVIS` branch**: the `IFVIS` facing gate of [#74](https://github.com/neilsh/stunt-reel/issues/74) moved props CTRY 0.0793 -> 0.0793 and INTRO 0.0808 -> 0.0806, its INTRO gain falling on the aircraft (actors 0.0439 -> 0.0431).
-  Nor, on the paths the census walks, `BZLT`, `BVIS`, `REJVEC` or `REJ2D` (Ruled out; [`sod-vm-execution.md`](../../playone-exe/sod-vm-execution.md) section 8.6, [#235](https://github.com/neilsh/stunt-reel/issues/235)).
+  Nor, on the paths the census walks, `BZLT`, `BVIS`, `REJVEC` or `REJ2D` (Ruled out; [`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis), [#235](https://github.com/neilsh/stunt-reel/issues/235)).
   _Source: [the IFVIS facing gate and the props class](../../../work/2026-11/distill-attribution/journal.md#2026-11-05-the-ifvis-facing-gate-and-the-props-class)._
 * **Props loss is not the `SHADES` light**: shading scenery alone with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) scores the same as the old stand-in to four decimals.
   The world light and per-vertex `GVPOLY` interpolation of #221 moved props CTRY 0.0793 -> 0.0794 and INTRO 0.0806 -> 0.0770, and actors 0.0133 -> 0.0135 and 0.0431 -> 0.0308; the INTRO props drop is most likely SSIM windows shared with the aircraft (`[Supported Inference]`).
@@ -152,10 +152,10 @@ _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)
 
 ## 5. Coastline and sea
 
-* **The sand band was misplaced before the decals.**
-  At `d90a047` the 20 highest-loss windows in sampled CTRY frames were beach or shoreline in the horizon band, and most capture sand pixels (88 and 91) fell on our colour-195 airfield at a median ray distance of 29 m: a near-field surface the capture painted sand and we painted green.
-  `[Unknown]`: which prop owns the band; the sand tiles have since been drawn as terrain decals (section 4), and the band has not been re-measured.
-  _Source: [the coastline sand band](../../../work/2026-11/distill-attribution/journal.md#2026-10-23-the-coastline-sand-band)._
+* **The coastline sand band is no longer misplaced.**
+  At `d90a047`, before the sand tiles were drawn as terrain decals (section 4), the 20 highest-loss windows in sampled CTRY frames were beach or shoreline in the horizon band, and most capture sand pixels (88 and 91) fell on our colour-195 airfield at a median ray distance of 29 m.
+  `[Bounded Observation]`: on `main` at `dca20cc` (canonical lavapipe, 114 scored frames) 142,023 of the capture's 146,651 sand pixels are sand in ours too; of the 4,628 that are not, 1,095 lie in rows 40 to 64 and 4,256 within one pixel of our sand, so the misses sit mostly at the edges of sand we draw rather than in a band; ours draws props on 3,305 of those 4,628 and terrain on 1,314 (airfield 193, 194 and 196 on 1,683).
+  _Source: [the coastline sand band](../../../work/2026-11/distill-attribution/journal.md#2026-10-23-the-coastline-sand-band); [the coastline sand band is no longer misplaced](../../../work/2026-12/1644_ctry-coastline-sand/journal.md#2026-12-02-the-coastline-sand-band-is-no-longer-misplaced)._
 * **Ocean colour is right; the sea is wrong by coverage.**
   Under our ocean pixels 544,029 of 655,011 INTRO capture pixels are index 208, the colour we draw; only 4,533 CTRY pixels are ocean at all.
   The ocean-class loss on ticks 2790/2800 (0.209) is structural: 50,615 of those pixels are capture sand (91) where we draw sea.
@@ -163,25 +163,25 @@ _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)
   The capture draws ocean where we draw land on 3,699 CTRY pixels (0.05%) and 41,233 INTRO pixels (0.33%); we draw airfield green where the capture is ocean on 1,997 and 8,388.
   A distance cull of terrain patches would move very few pixels and was not attempted.
 
-_Found 2026-10-23 at `d90a047`; see the [parity log](../../../work/2026-10/parity-log/log.md)._
+_Found 2026-10-23 at `d90a047`, the sand band re-measured 2026-12-02 at `dca20cc`; see the [parity log](../../../work/2026-10/parity-log/log.md)._
 
 ## 6. Back faces
 
-The player culls back faces: its polygon fillers skip a row whose right end is left of its left, and the span builder takes the left end from the vertex list walked backward and the right end from it walked forward (`[Established]`, static; none of the polygon routines read computes a facing, [`sod-vm-lines-spans.md` § 8.12](../../playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test)).
+The player culls back faces: its polygon fillers skip a row whose right end is left of its left, and the span builder takes the left end from the vertex list walked backward and the right end from it walked forward (`[Established]`, static; none of the polygon routines read computes a facing, [`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test)).
 So a polygon wound anticlockwise on screen loses its fill and its inclusive ends together, apart from the rows of a lone top or bottom vertex, rows narrower than its edges' runs, and edge-on polygons, which draw as lines (`[Hypothesis]`, read from the instructions, not traced).
 Our renderer culls the same side since 2026-10-24: our models wind clockwise for their outward faces, so it draws with `FrontFace::Cw` and `Face::Back`; the `FrontFace::Ccw` default drew a prop's or the hero aircraft's inside when the camera flew through it.
 `[Bounded Observation]`: culling raised CTRY and INTRO SSIM by 0.0075 and 0.0049, mostly on the actors class (its loss fell 0.0048 and 0.0059), with IoU unchanged; one frame regressed, CTRY tick 832 (0.710 -> 0.681), where the removed interior exposes an actor surface the capture does not show.
 _Source: [the back-face culling sweep](../../../work/2026-11/distill-attribution/journal.md#2026-10-24-the-back-face-culling-sweep)._
-The two-sided flag (`SodVertex::flags` bit 1) has no known writer, so the culling cannot yet exempt a two-sided polygon; it is an open question in [sod-vm.md](../../playone-exe/sod-vm.md), not one here, since the tick-832 regression it was meant to repair is worth about 0.0003 of the film mean.
+The two-sided flag (`SodVertex::flags` bit 1) has no known writer, so the culling cannot yet exempt a two-sided polygon; it is an open question in [sod-vm.md](../../playone-exe/sod-vm.md#open-questions), not one here, since the tick-832 regression it was meant to repair is worth about 0.0003 of the film mean.
 _Source: [the flag moved out](../../../work/2026-11/distill-attribution/journal.md#2026-10-24-the-two-sided-flag-moved-out-of-the-open-questions)._
 
 Per-frame shapes' outlines are culled with their polygon, by the winding of the triangle each outline corner belongs to, taken on the corners' own projections rather than the pixel centres they are drawn at (in the GPU vertex shader; [`lavapipe-pixel-centres.md` § 4](../lavapipe/lavapipe-pixel-centres.md#4-a-placement-the-classes-agree-on), #1241), with two exemptions.
 A triangle under 1 px² of screen area keeps its outline: seen edge-on (a rotor blade, a strut) the exemption removes the dashes and the slivers running to the screen centre that the cull drew on `location:1112` (`[Bounded Observation]`, GPU and lavapipe); that its winding is rounding error, differing between the corners of one outline quad and between its three edges, is the inference those artefacts fit (`[Hypothesis]`, not traced).
-This area test is not `PLAYONE`'s: its fillers keep a back face's row where its edges' runs cross (section 8.12 of the note above, `[Hypothesis]`), so the area test is an approximation of that rule that is not traced against `PLAYONE`.
+This area test is not `PLAYONE`'s: its fillers keep a back face's row where its edges' runs cross ([`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test), `[Hypothesis]`), so the area test is an approximation of that rule that is not traced against `PLAYONE`.
 A width test instead (under 1 px tall over its longest edge) is not told apart from it: on the 135 pixels the two draw differently in the 13 frames searched, the capture sides with each about as often (`[Bounded Observation]`, GPU).
 _Source: [the captures searched for a back-face sliver](../../../work/2026-11/858_outline-cull-width/journal.md#2026-11-20-the-captures-searched-for-a-back-face-sliver)._
 A shadow's outline is not culled: the shadow pipeline culls no face, so its fill shows both windings and a culled outline thinned the rim (`[Bounded Observation]`: `intro:1090`).
-The cull is adopted on the evidence-backed track, citing the fillers' row test at `0x75A1`, `0x7612` and `0x76DC` and the span builder's walk order (`[Established]`, static); that `PLAYONE` culls the outline with the polygon is `[Hypothesis]`, since no routine read computes a facing but the vertex transform and projection were not read ([`sod-vm-lines-spans.md` § 8.12](../../playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test)). It moves no film's mean SSIM by more than 0.000014 on the GPU, under the 0.002 adoption bound, so the score does not attribute it.
+The cull is adopted on the evidence-backed track, citing the fillers' row test at `0x75A1`, `0x7612` and `0x76DC` and the span builder's walk order (`[Established]`, static); that `PLAYONE` culls the outline with the polygon is `[Hypothesis]`, since no routine read computes a facing but the vertex transform and projection were not read ([`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test)). It moves no film's mean SSIM by more than 0.000014 on the GPU, under the 0.002 adoption bound, so the score does not attribute it.
 _Source: [the outline cull judged on the evidence track](../../../work/2026-11/717_outline-cull/journal.md#2026-11-20-the-outline-cull-judged-on-the-evidence-track) and [the two exemptions the fix round added](../../../work/2026-11/717_outline-cull/journal.md#2026-11-20-the-two-exemptions-the-fix-round-added)._
 
 ## 7. BALLOON's mask IoU: two runs of frames
@@ -218,4 +218,4 @@ Priority is by measured loss, not by which item reads easiest.
    It is the one lever left that needs no decode. ([#74](https://github.com/neilsh/stunt-reel/issues/74))
 5. **`balloon`'s straight-down camera** — answered: since [#615](https://github.com/neilsh/stunt-reel/issues/615) a view along ±Y takes up `+Z`, and the 18 frames draw ([`balloon-mask-iou.md`](../film-scenes/balloon-mask-iou.md)).
 6. **The zenith sky and the sun disc** — answered: the zenith sky counts by position ([#718](https://github.com/neilsh/stunt-reel/issues/718), [#745](https://github.com/neilsh/stunt-reel/issues/745)), and the renderer draws the sky bands and the sun disc ([#617](https://github.com/neilsh/stunt-reel/issues/617), [#844](https://github.com/neilsh/stunt-reel/issues/844)); [`balloon-mask-iou.md`](../film-scenes/balloon-mask-iou.md).
-7. **`bomb`'s camera cut at tick 3302** — our camera cuts one captured frame before the capture's; whether `PLAYONE` applies a `view_obj` switch a tick later than our sampler is not read.
+7. **`bomb`'s camera cut at tick 3302** — answered: the tag pairing scored page 3302 against the state after the cut; ADR 0057 dates it to the tick before, whose shot it shows, and `PLAYONE` switches the view at the cut slice's tick, as our sampler does ([`timeline-and-ticks.md` § 3.2](../../formats/concepts/timeline-and-ticks.md#the-view-switches-at-its-slices-tick), [#1624](https://github.com/neilsh/stunt-reel/issues/1624)).

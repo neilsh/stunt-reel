@@ -17,7 +17,7 @@
   So two runs of one window do not catch identical frames at a label, and a frame pairs with our tick by its eye, not by its label.
 - **Verdict**: control, for #1538: the projection step is `PLAYONE`'s integer projector exactly, every register of 38 frames reproduced from its own 16-bit `x, y, z`, the origin and the centre, so a row PLAYONE puts a corner on is decided by those inputs, which the `raw/` summaries now hold per frame with both matrices and the eye; a moved centre adds its register to the origin, as `MOVECENTRE`'s macro reading says.
   `[Bounded Observation]`: one film, one shape, Patch #3.
-- **Lives in**: [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) section 8.14 and [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm-execution.md) section 8.3.
+- **Lives in**: [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) section 8.14 and [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm.md) section 8.3.
 
 ## 2026-12-02: our BOMB hero sits low by the camera's 12-bit angle lookup
 

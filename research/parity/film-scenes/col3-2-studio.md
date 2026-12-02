@@ -9,7 +9,7 @@ sidebar_label: "COL3-2.FLM studio interior"
 This note covers the segment of `COL3-2.FLM` where `PLAYONE.EXE` draws a news studio that `stuntreel` does not.
 The `INTRO.FLM` segments are in [`film-segments.md`](film-segments.md).
 The scoring procedure is in [`method.md`](../measurement/method.md); dated results go in journal entries; earlier ones are rows of the parity log.
-The static frame composition (UI bar, credits text) is in [`../playone-exe/sod-vm-frame.md`](../../playone-exe/sod-vm-frame.md).
+The static frame composition (UI bar, credits text) is in [`../playone-exe/sod-vm.md`](../../playone-exe/sod-vm.md).
 
 ## 1. `COL3-2.FLM`: the studio interior
 
@@ -100,6 +100,7 @@ _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)
 - Visibility gates: every near mesh passes, and all 70 vertices of `15135` are in front of the camera.
 - Pulling the camera back 3 m or 10 m draws some dark furniture-scale blocks, so the near actors render, but not the walls, window or anchorman.
 - Dropped geometry in the display-list decode (section 1.4).
+- A night palette file: `SITools/NIGHT.LBM` is byte-identical to `SITools/PALETTE.LBM`, which matches the committed master palette in all 256 entries, so the file holds no separate night table ([journal](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte)).
 
 ## Open questions
 

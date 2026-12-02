@@ -204,7 +204,7 @@ def test_layout_for_names_each_build_by_hash(
     with pytest.raises(playone.UnknownBuild, match=r"no known PLAYONE\.EXE"):
         playone.layout_for(exe)
     fake = playone.PlayoneLayout(
-        "fake", hashlib.sha256(b"x").hexdigest(), 0x100, 1, 2, 7, 8, 3, (4, 5), 6
+        "fake", hashlib.sha256(b"x").hexdigest(), 0x100, 1, 2, 7, 8, 3, (4, 5), 6, 9, 10
     )
     monkeypatch.setattr(playone, "LAYOUTS", (*playone.LAYOUTS, fake))
     exe.write_bytes(b"x")
@@ -217,6 +217,13 @@ def test_the_patched_layout_moves_every_offset_by_the_same_amount() -> None:
     assert (old.ds, new.ds) == (0x0F46, 0x0E66)
     for field in ("film_clock", "global_tick", "slot_clock", "slot_ticks", "working_palette"):
         assert getattr(old, field) - getattr(new, field) == 0x67A
+
+
+def test_the_work_segment_is_the_load_paragraph_plus_the_image_one() -> None:
+    """DS = 0x17C9 was read live on the unpatched build (capture-dosbox-automation.md 4.3)."""
+    assert playone.UNPATCHED.work_segment == 0x17C9
+    assert playone.PATCH3.work_segment == 0x16B4
+    assert playone.UNPATCHED.previous_var10 - playone.PATCH3.previous_var10 == 0x67A
 
 
 def test_layouts_name_both_composed_pages() -> None:

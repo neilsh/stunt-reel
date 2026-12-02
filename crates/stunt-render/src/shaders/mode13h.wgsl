@@ -29,6 +29,9 @@ struct CameraUniform {
     // One register unit left, up and nearer in view space, eye-relative (camera.rs
     // `floor_step`); zero for a parallel view.
     floor_step: vec4<f32>,
+    // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
+    // `MAP.BIN` area, four to a row (camera.rs `terrain_ranks`); 0 for an area with no place.
+    terrain_ranks: array<vec4<u32>, 64>,
 };
 
 // SodVertex::flags bits of a line corner (contracts/shape/mod.rs VERTEX_FLAG_LINE*).
@@ -80,9 +83,9 @@ fn is_block(flags: u32) -> bool {
 // `camera.disc_depth_scale`, the lens zoom. PLAYONE builds the outline from the centre's depth
 // in the zoomed matrix's depth units (true depth over the zoom) and the normal rescaled to the
 // screen rows' units (0xA08E..0xA106), so the disc it outlines is the true one with every depth
-// offset from the centre times the zoom (research/playone-exe/sod-vm-perfdisk.md section 8.8.1).
-// The projection is symmetric, so clip x and y hold no depth term: the depth offset lives in
-// clip z and w alone.
+// offset from the centre times the zoom
+// (research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc). The projection is symmetric,
+// so clip x and y hold no depth term: the depth offset lives in clip z and w alone.
 fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
     let offset = clip - centre;
     return centre + vec4<f32>(offset.xy, offset.zw * camera.disc_depth_scale);
@@ -90,7 +93,7 @@ fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 
 // Moves a disc's rim vertex at `clip`, whose disc centre is at `centre`, so that the disc's
 // filled triangles, drawn without an outline, cover the pixels 0xD11D fills
-// (research/playone-exe/sod-vm-perfdisk.md section 8.8.1). 0xD11D fills rows y - H to
+// (research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc). 0xD11D fills rows y - H to
 // y + H - 1 and each row from x - w to x + w, with the centre pixel (x, y) the projection's
 // centre plus the offset truncated toward it (0xA235..0xA25E) and H truncated (0xA27B). So
 // the disc is centred on pixel x's centre and on the boundary above row y, and its vertical
@@ -125,7 +128,7 @@ fn snap_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 // side the flags name) and half a pixel past its endpoint along the major one. A steep
 // segment then covers one pixel per row and a shallow one one pixel per column, end pixels
 // included, as PLAYONE's inclusive spans draw a two-vertex polygon
-// (research/playone-exe/sod-vm-generators.md section 8.9). Depth stays the endpoint's.
+// (research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices). Depth stays the endpoint's.
 fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     // The screen direction toward `other`, times clip.w squared (positive), so it holds while
     // `other` is behind the eye; in half-pixel units on each axis.
@@ -197,6 +200,10 @@ struct VertexInput {
     // The register units PLAYONE's integer registers are expected to lose to floors at this
     // vertex (contracts/shape/mod.rs `SodVertex::floor_bias`).
     @location(6) floor_bias: f32,
+    // The same stream's terrain word (mesh.rs `terrain_word`): for a world terrain vertex,
+    // its `MAP.BIN` area + 1 in the low half and, in the high half, + 1 of the area across its
+    // patch's edge from this corner to the next (0 for none); 0 for every other vertex.
+    @location(7) terrain_edge: u32,
 };
 
 struct VertexOutput {
@@ -527,13 +534,14 @@ fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
 // Moves a projected vertex at `clip` (eye-relative position `eye`) to the pixel PLAYONE's
 // register projectors put it on: its offset from the projection centre truncated toward the
 // centre (`idiv`, 0x9CF1 and 0x9D3A), drawn at that pixel's centre, as the inclusive span
-// filler fills the vertex's own pixel (research/playone-exe/sod-vm-lines-spans.md section
-// 8.14). The vertex slides along the ray through that pixel to the plane through it with
-// eye-relative normal `normal` (`slide_normal`), so facets in one plane (a decal and its base,
-// the ground and the ocean) stay coplanar and their depth ties hold. A vertex behind the eye,
-// or whose ray does not meet that plane in front of it, keeps its own projection, as does
-// every vertex of an orthographic view (shape views), whose clip w does not come from depth,
-// and every vertex of the viewer looks (`unsnapped`).
+// filler fills the vertex's own pixel
+// (research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre). The
+// vertex slides along the ray through that pixel to the plane through it with eye-relative normal
+// `normal` (`slide_normal`), so facets in one plane (a decal and its base, the ground and the
+// ocean) stay coplanar and their depth ties hold. A vertex behind the eye, or whose ray does not
+// meet that plane in front of it, keeps its own projection, as does every vertex of an orthographic
+// view (shape views), whose clip w does not come from depth, and every vertex of the viewer looks
+// (`unsnapped`).
 fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
     if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped()) {
         return clip;
@@ -555,8 +563,9 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
 // The size in metres of the integer unit PLAYONE's registers hold for an object at eye-relative
 // `origin`: `0x31CF` shifts the object's 16.16 view position right by `s`, one more than the
 // bit length of the whole metres of its largest coordinate, and the vertex loaders keep half
-// of that unit's rotated words, so a unit is `2^(s - 15)` m (research/playone-exe/
-// sod-vm-lines-spans.md section 8.13, sod-vm-execution.md section 8.6).
+// of that unit's rotated words, so a unit is `2^(s - 15)` m
+// (research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane,
+// research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis).
 fn register_unit(origin: vec3<f32>) -> f32 {
     let largest = max(max(abs(origin.x), abs(origin.y)), abs(origin.z));
     let high = u32(min(floor(largest), 65535.0));
@@ -652,22 +661,21 @@ struct SphereCorner {
 // radii long) to its corner of a screen square about the disc `0x9DB5` draws; an OP_BLOCK's
 // corner (`is_block`) moves the same way, and its `disc` names the square `0xA405` fills
 // (`outside_sphere`)
-// (research/playone-exe/sod-vm-generators.md section 8.8). The disc's centre pixel is the
-// centre's projection truncated toward the projection centre, as `playone_vertex` takes it,
-// and its radius `trunc(focal · R / w)` pixels, `0x9DB5`'s `((R · work:0x8070) >> 8) /
-// (z + work:0x8088)`. The square reaches a pixel past the disc on every side; the fragment
-// stage keeps the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at
-// or behind the eye or, in perspective, 256 or more pixels off the projection centre (the
-// register's outcode, `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s
-// other projector `0x9CF1` stores 0, so there this test is ours alone; the viewer looks
-// (`unsnapped`) skip it, so they draw a sphere centred that far off whose disc reaches into the
-// view, at any width, and a view wider than about 2.13:1 has such centres on screen), nor in
-// shadow mode at a
-// radius of 0 (`0x7FFB`). Its depth is
-// its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in shadow mode
-// and in an orthographic view, and otherwise its centre's moved toward the eye by its radius.
-// In the viewer looks (`unsnapped`) the square stands about the true projected centre instead,
-// so the round disc `modern_disc` centres in the box, or a block's square, is centred on it.
+// (research/playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc). The disc's centre pixel
+// is the centre's projection truncated toward the projection centre, as `playone_vertex` takes it,
+// and its radius `trunc(focal · R / w)` pixels, `0x9DB5`'s `((R · work:0x8070) >> 8) / (z +
+// work:0x8088)`. The square reaches a pixel past the disc on every side; the fragment stage keeps
+// the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at or behind the eye
+// or, in perspective, 256 or more pixels off the projection centre (the register's outcode,
+// `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s other projector `0x9CF1`
+// stores 0, so there this test is ours alone; the viewer looks (`unsnapped`) skip it, so they draw
+// a sphere centred that far off whose disc reaches into the view, at any width, and a view wider
+// than about 2.13:1 has such centres on screen), nor in shadow mode at a radius of 0 (`0x7FFB`).
+// Its depth is its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in
+// shadow mode and in an orthographic view, and otherwise its centre's moved toward the eye by its
+// radius. In the viewer looks (`unsnapped`) the square stands about the true projected centre
+// instead, so the round disc `modern_disc` centres in the box, or a block's square, is centred on
+// it.
 fn sphere_corner(in: VertexInput) -> SphereCorner {
     var out: SphereCorner;
     out.clip = vec4<f32>(0.0, 0.0, 0.0, 1.0);
@@ -730,7 +738,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
 
 // Whether the pixel `d` from a disc's centre pixel lies in the disc of radius `r` pixels that
 // `0xCF39` fills: rows `-r` to `r - 1`, row `i` from the centre spanning `round(sqrt(r^2 - i^2))`
-// either side (research/playone-exe/memory-map-main.md). None for an `r` of 0.
+// either side (research/playone-exe/memory-map-raster.md). None for an `r` of 0.
 fn in_circle(d: vec2<i32>, r: i32) -> bool {
     let i = select(-1 - d.y, d.y, d.y >= 0);
     if (i >= r) {
@@ -782,7 +790,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     var collapsed = false;
     out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
     // OP_PERFDISK skips when shadow mode (work:0x806C) is set
-    // (research/playone-exe/sod-vm-perfdisk.md section 8.8.1).
+    // (research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc).
     if (model.layer.y != 0u && is_perfdisk(in.attr.y)) {
         out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
         collapsed = true;
@@ -800,9 +808,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         // edge's first endpoint to its second and on to the apex; a two-sided polygon's and a
         // shadow's stay. The test takes the three points' own projections, the polygon's true
         // facing, as PLAYONE's facing flags test unplaced points (REJ 0x9567,
-        // research/playone-exe/sod-vm-execution.md section 8.6): placed on their pixels, a
-        // polygon facing away can flatten into a sliver whose outline draws, and a thin one
-        // facing the eye can turn away and lose its outline
+        // research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis): placed on their
+        // pixels, a polygon facing away can flatten into a sliver whose outline draws, and a thin
+        // one facing the eye can turn away and lose its outline
         // (research/parity/lavapipe/lavapipe-pixel-centres.md section 4).
         let apex = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.apex.xyz, 1.0));
         let at_end = (in.attr.y & FLAG_LINE_END) != 0u;
@@ -911,6 +919,9 @@ struct EdgeVertexOutput {
     // The clip position's `x`, `y` and `w`, and the ground's eye-relative height (`vs_terrain`'s
     // `clip_xyw` and `ground_y`).
     @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
+    // The line's first end's terrain word (`VertexInput::terrain_edge`): a terrain line runs
+    // from a corner to the next in its patch's winding, so it names the patches on its sides.
+    @location(12) @interpolate(flat) terrain_edge: u32,
 };
 
 // How much farther than its patch's plane a terrain line's depth lies, as a share of the
@@ -921,6 +932,32 @@ const TERRAIN_EDGE_FARTHER: f32 = 0.25;
 // How far in front of the ground plane, as a share of the same distance, a terrain line's depth
 // is held at most, so that a hill's foot wins over the flat ground under it.
 const TERRAIN_EDGE_OVER_GROUND: f32 = 0.001;
+// How much nearer than its patch's plane a terrain line's depth lies, as a share of the same
+// distance, when its patch is painted after the patch across its edge, so that the line wins
+// the shared row over that patch, as the later polygon's inclusive spans do in PLAYONE
+// (research/playone-exe/world-scene-ground-pass.md section 6.11).
+const TERRAIN_EDGE_NEARER: f32 = 0.05;
+
+// Patch `area`'s place in this frame's paint order (`CameraUniform::terrain_ranks`), 0 for none.
+fn terrain_rank(area: u32) -> u32 {
+    if (area >= 256u) {
+        return 0u;
+    }
+    return camera.terrain_ranks[area / 4u][area % 4u];
+}
+
+// Whether the terrain line with terrain word `edge` belongs to the patch the scenery walk paints
+// after the patch across it, both placed in this frame's order.
+fn painted_after_across(edge: u32) -> bool {
+    let mine = edge & 0xFFFFu;
+    let across = edge >> 16u;
+    if (mine == 0u || across == 0u) {
+        return false;
+    }
+    let a = terrain_rank(mine - 1u);
+    let b = terrain_rank(across - 1u);
+    return a != 0u && b != 0u && a > b;
+}
 
 // `EdgeVertexOutput` as a fragment reads it, without the clip distances.
 struct EdgeFragmentInput {
@@ -937,6 +974,7 @@ struct EdgeFragmentInput {
     @location(9) @interpolate(flat) gouraud: u32,
     @location(10) @interpolate(flat) terrain_plane: vec4<f32>,
     @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
+    @location(12) @interpolate(flat) terrain_edge: u32,
 };
 
 // The `VertexOutput` `main_colour` and `main_plane` read, rebuilt from `in`.
@@ -969,7 +1007,11 @@ fn edge_depth(in: EdgeFragmentInput) -> f32 {
     if (!(t > 0.0)) {
         return in.clip_position.z;
     }
-    t = t * (1.0 + TERRAIN_EDGE_FARTHER);
+    if (painted_after_across(in.terrain_edge)) {
+        t = t * (1.0 - TERRAIN_EDGE_NEARER);
+    } else {
+        t = t * (1.0 + TERRAIN_EDGE_FARTHER);
+    }
     let t_ground = in.clip_ground.w / on_ray.y;
     if (t_ground > 0.0) {
         t = min(t, t_ground * (1.0 - TERRAIN_EDGE_OVER_GROUND));
@@ -1034,6 +1076,7 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
     out.terrain_plane = terrain_plane(in);
     out.clip_ground = vec4<f32>(c.xyw, model.model_matrix[3].y);
+    out.terrain_edge = in.terrain_edge;
     return out;
 }
 

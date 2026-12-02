@@ -36,7 +36,7 @@ Method: [`method.md`](../measurement/method.md).
   No image offset says how `PLAYONE`'s shadow draw treats screen winding; the capture is the evidence (heuristic track).
   _Source: [the ground shadow drawn](../../../work/2026-12/distill-hero-shadow/journal.md#2026-11-05-the-ground-shadow-drawn)._
 * **Facing gates on the flattened face** ([#840](https://github.com/neilsh/stunt-reel/issues/840)).
-  The shape's `REJ` gates test each face as flattened, as `PLAYONE`'s do ([`sod-vm-execution.md` § 8.6](../../playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis), `[Supported Inference]`), not the real face against the real eye.
+  The shape's `REJ` gates test each face as flattened, as `PLAYONE`'s do ([`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis), `[Supported Inference]`), not the real face against the real eye.
   _Source: [the shadow draw's facing gates](../../../work/2026-11/840_brett-view-slot-shadow/journal.md#2026-11-22-the-shadow-draws-facing-gates-test-the-flattened-face)._
 * **The view slot** ([#710](https://github.com/neilsh/stunt-reel/issues/710)).
   The player lists a view slot with `SIF_DRAW`, `SIF_SHADOW` and a nonzero shape as an actor marked `view`, and the scene draws its shadow alone (`ActorDraw::shadow_only`), as `PLAYONE` skips the view slot's actor draw but not its shadow.

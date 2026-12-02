@@ -44,7 +44,7 @@ Method: [`method.md`](../measurement/method.md); score history: journal entries,
   Not adopted: the shape list is picked by eye and no `PLAYONE` rule backs it.
   With variant 1 the CTRY wing stripes (white, index 63) vanish.
   Their polygons (`DECAL_14` and `BASE_70`, at y = 0) store normals pointing decoded -y, which is up once the model is mirrored, but they are wound to face +y, so the mirrored winding culls them.
-  **Cause** (2026-11-06, [`sod-vm-execution.md`](../../playone-exe/sod-vm-execution.md) section 8.7): `vm.rs` turns the `OP_IPG` cube and `TAP` half a turn about z from `PLAYONE`'s raw frame, but stored `OP_VECTORS` data unturned, so the deltas above, and any shape built from `OP_VECTORS` alone, came out upside down.
+  **Cause** (2026-11-06, [`sod-vm-generators.md`](../../playone-exe/sod-vm-generators.md#model-frame-cube-corners-and-op_vectors)): `vm.rs` turns the `OP_IPG` cube and `TAP` half a turn about z from `PLAYONE`'s raw frame, but stored `OP_VECTORS` data unturned, so the deltas above, and any shape built from `OP_VECTORS` alone, came out upside down.
   Storing `(−x, −y, z)` there stands every stock aircraft up and turns no other shape over; it scores CTRY 0.8986 and INTRO 0.8337 and keeps the wing stripes, because the winding is no longer reversed.
   Adopted in `vm.rs`, `[Supported Inference]`.
 * The rotation composition is plausible: at tick 426 the capture shows the biplane from the side with wings edge-on and our unrotated render has the same layout (wing span, tail, strut side).

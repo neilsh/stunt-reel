@@ -4,7 +4,7 @@ summary: "The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]) in Patch #3 numbering,
 # `.SOD` Opcode Reference
 
 This is the opcode-level companion to [`sod.md`](sod.md): the 107-opcode table, the semantics established for individual opcodes, and the community readings of opcodes not yet traced in the binary.
-The general VM model (registers, accumulator, transform stack) is lab-notebook evidence in [`playone-exe/sod-vm-execution.md`](../playone-exe/sod-vm-execution.md), and dispatch in [`playone-exe/sod-vm.md`](../playone-exe/sod-vm.md); the implementation queue for unhandled opcodes is [`sod-opcode-coverage.md`](sod-opcode-coverage.md).
+The general VM model (registers, accumulator, transform stack) is lab-notebook evidence in [`playone-exe/sod-vm.md`](../playone-exe/sod-vm.md#execution-model), with dispatch; the implementation queue for unhandled opcodes is [`sod-opcode-coverage.md`](sod-opcode-coverage.md).
 Byte layouts of the container are in [`sod.ksy`](sod.ksy).
 
 ---
@@ -49,9 +49,9 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **25** | `0x00E1` | 225 | `OP_VOTEHID` | `face: u16` | Vote facet hidden in culling accumulator |
 | **26** | `0x00EA` | 234 | `OP_POLY` | `count: u16, ...regs` | Unsorted flat polygon emission |
 | **27** | `0x00F3` | 243 | `OP_POLYZ` | `count: u16, ...regs` | Depth-sorted flat polygon emission |
-| **28** | `0x00FC` | 252 | `OP_SPHERE` | `center_reg: u16, radius: u16` | Procedural sphere primitive; `radius` is in register (vertex) units. Tree crowns use it: 19 per tree in `CTRY.ALL` `0x0504`/`0x0507` (1,399 and 933 placements), radius 600 to 1,100 at scale index 10 (crowns of about 1.2 to 2.1 m). `FreeFlight/src/siobj.cpp` leaves it unimplemented. `PLAYONE` draws it as a filled screen disc (`0x9DB5`, `0xCF39`), and so does the renderer, from one polygon of four corners the Rust VM emits per sphere ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#op_sphere-the-screen-disc)) |
+| **28** | `0x00FC` | 252 | `OP_SPHERE` | `center_reg: u16, radius: u16` | Procedural sphere primitive; `radius` is in register (vertex) units. Tree crowns use it: 19 per tree in `CTRY.ALL` `0x0504`/`0x0507` (1,399 and 933 placements), radius 600 to 1,100 at scale index 10 (crowns of about 1.2 to 2.1 m). `FreeFlight/src/siobj.cpp` leaves it unimplemented. `PLAYONE` draws it as a filled screen disc (`0x9DB5`, `0xCF39`), and so does the renderer, from one polygon of four corners the Rust VM emits per sphere ([`sod-vm-screen-shapes.md`](../playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc)) |
 | **29** | `0x0105` | 261 | `OP_DISC` | `center_reg: u16, radius: u16` | Flat circular disc primitive |
-| **30** | `0x010E` | 270 | `OP_PERFDISK` | `center_reg: u16, radius: u16, axis_reg: u16` | Two-sided disc of `radius` about `center_reg`, normal `center − axis` (handler `0xA040`, [`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc)) |
+| **30** | `0x010E` | 270 | `OP_PERFDISK` | `center_reg: u16, radius: u16, axis_reg: u16` | Two-sided disc of `radius` about `center_reg`, normal `center − axis` (handler `0xA040`, [`sod-vm-perfdisk.md`](../playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc)) |
 | **31** | `0x0117` | 279 | `OP_SIDE` | `...` | Cylindrical side primitive |
 | **32** | `0x0120` | 288 | `OP_INITDISC` | `...` | Disc rasterizer initialization |
 | **33** | `0x0129` | 297 | `OP_FILLCOL` | `color: u16` | Set active polygon fill color index (`OP_COLOR`) |
@@ -59,7 +59,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **35** | `0x013B` | 315 | `OP_MISTY` | `...` | Distance fog / atmospheric haze attenuation |
 | **36** | `0x0144` | 324 | `OP_SHADE1` | `normal_reg: u16, ramp: u16` | Front-facing directional lighting ramp |
 | **37** | `0x014D` | 333 | `OP_SHADE2` | `normal_reg: u16, ramp: u16` | Back-facing directional lighting ramp |
-| **38** | `0x0156` | 342 | `OP_SHADES` | `count: u16, ...triplets` | Batch upload lighting normal vectors: each writes the shade word `s = -clamp((N . L) >> 16, +-0x3FFF)` (`PLAYONE` `0x9481`) that the `SHADE*` and `GVPOLY*` opcodes read. Applied with the world light `L = (99, 32766, -17)` in the raw model frame (`[Supported Inference]`, [`sod-vm-execution.md` § 8.5](../playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time)); `siobj.cpp` discards them |
+| **38** | `0x0156` | 342 | `OP_SHADES` | `count: u16, ...triplets` | Batch upload lighting normal vectors: each writes the shade word `s = -clamp((N . L) >> 16, +-0x3FFF)` (`PLAYONE` `0x9481`) that the `SHADE*` and `GVPOLY*` opcodes read. Applied with the world light `L = (99, 32766, -17)` in the raw model frame (`[Supported Inference]`, [`sod-vm.md`](../playone-exe/sod-vm.md#polygon-colour-at-shade-time)); `siobj.cpp` discards them |
 | **39** | `0x015F` | 351 | `OP_GOURAUD` | `...` | Smooth Gouraud-shaded polygon |
 | **40** | `0x0168` | 360 | `OP_SHADEPOLY`| `count: u16, regs..., (ramp << 8) \| count: u16, shades...` | Normal-lit shaded polygon (`OP_GVPOLY`) |
 | **41** | `0x0171` | 369 | `OP_AIRBRUSH` | `...` | Dithered / airbrushed soft shadow polygon |
@@ -89,7 +89,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **65** | `0x0249` | 585 | `OP_POLYZSL` | `...` | Depth-sorted sliced polygon |
 | **66** | `0x0252` | 594 | `OP_SPHERESL` | `...` | Sliced sphere primitive |
 | **67** | `0x025B` | 603 | `OP_DISCSL` | `...` | Sliced disc primitive |
-| **68** | `0x0264` | 612 | `OP_PERFDISCSL`| `...` | Sliced disc primitive; traced: the same builder `0xA08E` as `OP_PERFDISK`, storing the span table's start at `work:0x423E + n` instead of filling ([`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc)) |
+| **68** | `0x0264` | 612 | `OP_PERFDISCSL`| `...` | Sliced disc primitive; traced: the same builder `0xA08E` as `OP_PERFDISK`, storing the span table's start at `work:0x423E + n` instead of filling ([`sod-vm-perfdisk.md`](../playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc)) |
 | **69** | `0x026D` | 621 | `OP_SIDESL` | `...` | Sliced cylinder side primitive |
 | **70** | `0x0276` | 630 | `OP_PUSHSL` | `...` | Push slicing plane onto stack |
 | **71** | `0x027F` | 639 | `OP_POPSL` | `...` | Pop slicing plane from stack |
@@ -98,18 +98,18 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **74** | `0x029A` | 666 | `OP_SUBSL` | `...` | Slicing plane subtraction |
 | **75** | `0x02A3` | 675 | `OP_ADDSL` | `...` | Slicing plane addition |
 | **76** | `0x02AC` | 684 | `OP_DUPSL` | `...` | Duplicate slicing plane |
-| **77** | `0x02B5` | 693 | `OP_SHADE16` | `norm: u16, ramp: u16` | 16-level directional lighting ramp sample: sets the polygon colour from the ramp `base` and the per-normal shade `OP_SHADES` wrote (`[Hypothesis]`, [`sod-vm-execution.md` § 8.5](../playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time)) |
+| **77** | `0x02B5` | 693 | `OP_SHADE16` | `norm: u16, ramp: u16` | 16-level directional lighting ramp sample: sets the polygon colour from the ramp `base` and the per-normal shade `OP_SHADES` wrote (`[Hypothesis]`, [`sod-vm.md`](../playone-exe/sod-vm.md#polygon-colour-at-shade-time)) |
 | **78** | `0x02BE` | 702 | `OP_GVPOLY16` | `count: u16, regs..., (ramp << 8) \| count: u16, shades...` | 16-level shaded polygon emission |
 | **79** | `0x02C7` | 711 | `OP_SHADE216` | `norm: u16, ramp: u16` | 16-level back-facing lighting ramp sample |
 | **80** | `0x02D0` | 720 | `OP_DOT` | `reg_off: u16` | Draw single point / pixel dot at `regs[reg]` |
-| **81** | `0x02D9` | 729 | `OP_BLOCK` | `reg_off: u16, size: u16` | Draw a filled screen square about `regs[reg]`, its half-side `size` projected as `OP_SPHERE`'s radius ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators)) |
+| **81** | `0x02D9` | 729 | `OP_BLOCK` | `reg_off: u16, size: u16` | Draw a filled screen square about `regs[reg]`, its half-side `size` projected as `OP_SPHERE`'s radius ([`sod-vm-screen-shapes.md`](../playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square)) |
 | **82** | `0x02E2` | 738 | `OP_ROTX` | `angle_bam: u16` | Rotate around X axis by 16-bit BAM angle |
 | **83** | `0x02EB` | 747 | `OP_ROTZ` | `angle_bam: u16` | Rotate around Z axis by 16-bit BAM angle |
 | **84** | `0x02F4` | 756 | `OP_BVLT` | `reg: u16, val: i16, rel_off: i16` | Branch if vector coordinate is less than threshold |
 | **85** | `0x02FD` | 765 | `OP_BVGT` | `reg: u16, val: i16, rel_off: i16` | Branch if vector coordinate is greater than threshold |
 | **86** | `0x0306` | 774 | `OP_WIDELINE` | `p1: u16, p2: u16, width: u16` | Thick anti-aliased or multi-pixel wire line |
 | **87** | `0x030F` | 783 | `OP_SPLITQUAD`| `...` | Split quadrilateral into two triangles |
-| **88** | `0x0318` | 792 | `OP_BZLT` | `reg_off: u16, val: i16, size: u16` | Run the next `size` bytes, counted from the size word, only while `regs[reg]`'s view depth, halved and lens-shifted as the `SP_1NODE` gate's, exceeds `val` ([`sod-vm-execution.md` § 8.6](../playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)) |
+| **88** | `0x0318` | 792 | `OP_BZLT` | `reg_off: u16, val: i16, size: u16` | Run the next `size` bytes, counted from the size word, only while `regs[reg]`'s view depth, halved and lens-shifted as the `SP_1NODE` gate's, exceeds `val` ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)) |
 | **89** | `0x0321` | 801 | `OP_SCALEIT` | `scale_idx: u16` | Dynamic runtime scale modification |
 | **90** | `0x032A` | 810 | `OP_SPRITE` | `sprite_id: u16, reg: u16` | Billboarding decal sprite billboard |
 | **91** | `0x0333` | 819 | `OP_TEXTURE` | `tex_id: u16, ...coords` | Texture-mapped quad polygon |
@@ -137,7 +137,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 
 ### 2.1 Procedural Primitive Generator (`OP_IPG`, 0x0063)
 
-`[Established]` — handlers `0x965F` and the subtype table at `work:0x1954`, read statically; corner orders and signs in [`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
+`[Established]` — handlers `0x965F` and the subtype table at `work:0x1954`, read statically; corner orders and signs in [`sod-vm-generators.md`](../playone-exe/sod-vm-generators.md#model-frame-the-other-generators).
 
 Writes vertices centred on the local origin:
 - **Type 0 (Cube / Cuboid):** Operands `dx: i16`, `dy: i16`, `dz: i16`, `start_reg: u16`.
@@ -173,7 +173,7 @@ OP_TAP (0x022E)
 - Each `anchor_offset` is a multiple of 28 and points four bytes before the 28-byte record (`record = table + offset + 4`); the table has a four-byte header.
 - Record layout: `x: i16` at `+0`, `y: i16` at `+2`, `z: i16` at `+4`, then runtime transform cache and projection fields through `+0x1B`.
 - `PLAYONE.EXE` transforms the record through the current 3×3 matrix, caches the 32-bit result per frame, shifts by `[0x806E]`, subtracts the view origin, and writes `x/y/z` into `regs[reg_off/12 + i]`.
-- The reconstruction applies the `[I1]` basis mapping `(-x, -y, z)` and treats sentinel elevations `|y| >= 32000` as zero; see [`research/playone-exe/sod-vm.md`](../playone-exe/sod-vm.md).
+- The reconstruction applies the `[I1]` basis mapping `(-x, -y, z)` and treats sentinel elevations `|y| >= 32000` as zero; see [`research/playone-exe/sod-vm-tap.md`](../playone-exe/sod-vm-tap.md).
 - The anchor table is **external** to `.ALL`: it is the same 28-byte record array indexed by `ANCHORPT.DAT` / `MAP.BIN` terrain patches.
   A model that uses TAP cannot decode without it.
 
@@ -202,23 +202,23 @@ It emits a raster draw, not a polygon or a joint rotation.
 
 ### 2.5 BSP Sorting & Two-Sided Visibility Logic (`# [FMT-SOD-IFVIS]`)
 
-`[Established]` for the handlers, static ([`playone-exe/sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) section 8.6, Q-SOD-01 in [`sod.md`](sod.md#4-open-questions--analysis-backlog)); the macro-source reading below agrees with them.
+`[Established]` for the handlers, static ([`playone-exe/sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis), Q-SOD-01 in [`sod.md`](sod.md#4-open-questions--analysis-backlog)); the macro-source reading below agrees with them.
 
 Because 1992 DOS real-mode software lacked hardware depth buffers:
 - `REJ` (`0x01B9`), `REJVEC` (`0x01B0`) and `REJ2D` (`0x01C2`) write one facing flag per face into `work:0x7C68`, starting at byte offset `first`: set when the face points at the eye.
 - `SORTON` (0x018C, operands `first, second, flag`): runs two branches in the order facing flag `flag` picks, then continues at the first operand's address plus `first`.
-  While the flag is set it runs the branch after the operands first, then the one at the second operand's address plus `second`; while clear it runs them in the other order ([`sod-vm-execution.md` § 8.6](../playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)).
-- `OP_IFVIS <face>` (0x017A) / `OP_BVIS <face>` (0x0183): run the section when flag `<face>` is set (`OP_IFVIS`) or clear (`OP_BVIS`); otherwise skip `size` bytes counted from the size word ([`sod-vm-execution.md` § 8.6](../playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)).
+  While the flag is set it runs the branch after the operands first, then the one at the second operand's address plus `second`; while clear it runs them in the other order ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
+- `OP_IFVIS <face>` (0x017A) / `OP_BVIS <face>` (0x0183): run the section when flag `<face>` is set (`OP_IFVIS`) or clear (`OP_BVIS`); otherwise skip `size` bytes counted from the size word ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
   The operand is a flag offset, not a condition code: there is no distance form.
 - `OP_BZLT <reg> <val>` (0x0318): the in-shape depth gate.
   It skips its section, `size` bytes from the size word, while the register's view depth is at most `val` scaled as the `SP_1NODE` gate scales depth, so the section is the far form.
 - The reconstruction decodes every one of these into `VisibilityCondition::FacesEye` or `VisibilityCondition::BeyondDepth`, evaluated per frame.
-  No census walk of a stock shape reaches `REJVEC`, `REJ2D`, `BVIS` or `BZLT` (`sod-vm-execution.md` § 8.6).
+  No census walk of a stock shape reaches `REJVEC`, `REJ2D`, `BVIS` or `BZLT` ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
 
 ### 2.6 `OP_MOVETO` / `OP_ZLINETO` / `OP_LINECOL` / `OP_DOT` in the reconstruction
 
 Each takes a single operand word (confirmed by `FreeFlight/src/siobj.cpp`, which only consumes one word and draws nothing, and by the VM walking whole chunks without desync).
-`MOVETO`, `ZLINETO` and `LINECOL` are read in `PLAYONE` ([`sod-vm-lines-spans.md` § 8.10](../playone-exe/sod-vm-lines-spans.md#810-lines-moveto-zlineto-and-linecol), `[Established]` static, unpatched image): `MOVETO reg_off` makes register `reg_off / 12` the pen, `ZLINETO reg_off` draws a one-pixel Bresenham line from the pen register to that register and makes it the pen, and `LINECOL color` sets the line colour.
+`MOVETO`, `ZLINETO` and `LINECOL` are read in `PLAYONE` ([`sod-vm-lines.md`](../playone-exe/sod-vm-lines.md#lines-moveto-zlineto-and-linecol), `[Established]` static, unpatched image): `MOVETO reg_off` makes register `reg_off / 12` the pen, `ZLINETO reg_off` draws a one-pixel Bresenham line from the pen register to that register and makes it the pen, and `LINECOL color` sets the line colour.
 The VM takes the pen's point at `MOVETO` time and draws each segment as a line the renderer makes one pixel wide on screen, in the line colour (the fill colour until `LINECOL` is seen).
 `DOT reg_off` plots one point `[Hypothesis]`; the VM draws it as a 0.03 m octahedron.
 Whether `LINECOL` is reset per chunk is `[Unknown]`.
@@ -230,7 +230,7 @@ Whether `LINECOL` is reset per chunk is `[Unknown]`.
 `[Hypothesis]`
 
 Alberto Marnetto's MIT-licensed [`si-tools/sod-decoder`](https://github.com/AlbertoMarnetto/si-tools/tree/master/sod-decoder) (2026, a C++ rewrite of FreeFlight's `siobj.cpp`) decodes the opcodes whose geometry it exports and skips the rest by a one-word default.
-Its readings are leads only: confirm each one against the opcode's `PLAYONE.EXE` handler (reached through the dispatch slots in [`sod-vm.md`](../playone-exe/sod-vm.md) section 1) before `vm.rs` implements it.
+Its readings are leads only: confirm each one against the opcode's `PLAYONE.EXE` handler (reached through the dispatch slots in [`sod-vm.md`](../playone-exe/sod-vm.md#dispatch)) before `vm.rs` implements it.
 Where it disagrees with the operand reading assumed for the census skips ([`sod-opcode-coverage.md` § 1](sod-opcode-coverage.md#1-summary)), the disagreement is marked.
 
 Only **stream constraints** are recorded here — readings that must match the byte stream for any parse to succeed.
@@ -241,9 +241,9 @@ A decoder that omits shading, culling or projection says nothing about the engin
 | `PUSHCENTRE` / `POPCENTRE` | Push and pop the relative origin `relpos`, which is added to every emitted vertex | agrees |
 | `MOVECENTRE` | `relpos += register[reg_off / 12]` | agrees |
 | `PUSHRELMAT` / `POPRELMAT` | Push and pop a 3×3 matrix that `VECTORS` applies to raw input points | agrees |
-| `ROTX` / `ROTY` / `ROTZ` | The operand is a **variable byte offset** (`variable[w / 2]`), not an immediate; the variable is a 16-bit angle, 65,536 to a turn, looked up as `angle >> 4` in a 4,096-entry table, its rotation post-multiplied into the matrix ([`sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) § 8.7) | **differs**: coverage § 1 assumes an immediate `angle_bam` |
+| `ROTX` / `ROTY` / `ROTZ` | The operand is a **variable byte offset** (`variable[w / 2]`), not an immediate; the variable is a 16-bit angle, 65,536 to a turn, looked up as `angle >> 4` in a 4,096-entry table, its rotation post-multiplied into the matrix ([`sod-vm-generators.md`](../playone-exe/sod-vm-generators.md#model-frame-cube-corners-and-op_vectors)) | **differs**: coverage § 1 assumes an immediate `angle_bam` |
 | `BVLT` / `BVGT` | `reg` is a **variable byte offset**; branch when `variable <= val` (`BVLT`) or `variable >= val` (`BVGT`), unsigned | **differs**: coverage § 1 reads `reg` as a register. `BVGT` confirmed at its handler `0x9C23`: the variable is the angle-bank word `work:0x810E + reg` ([`angle-bank.md`](../playone-exe/angle-bank.md) § 4) |
-| `BZLT` | Branch when the register's local Z `<= val - relpos.z`; the handler's `shift` scaling is not modelled | not in coverage § 1; the handler (`0x9BE5`) compares view depth, not local Z, with `val >> work:0x806F` ([`sod-vm-execution.md` § 8.6](../playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)) |
+| `BZLT` | Branch when the register's local Z `<= val - relpos.z`; the handler's `shift` scaling is not modelled | not in coverage § 1; the handler (`0x9BE5`) compares view depth, not local Z, with `val >> work:0x806F` ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)) |
 | `GOTO` / `GOSUB` | Target = address of the operand word + `rel_offset` bytes; `GOSUB` runs the target until `RETURN` | agrees; coverage § 1 leaves the base unstated |
 | `SHADE1` | Two operand words, no geometry | agrees |
 | `ANIMATE` | `point_reg`, `radius / 2`, `variable offset`, `count`, then `count` words | agrees with [`sod-animate.md`](../playone-exe/sod-animate.md) |
@@ -262,9 +262,9 @@ None of the opcodes is reached by any of the corpus models in [`sod-opcode-cover
 | `BLOKADD` (`0x0051`), `BLOKNEG` (`0x005A`) | `src, dst, count` | `count, dest/12, src/12` | `siobj_lib.cpp:900-939` |
 | `SHADES` (`0x0156`) | `count, ...triplets` | Two leading words (the first discarded, the second is the count), then 3 words per entry | `siobj_lib.cpp:1235-1244` |
 
-`PERFDISK` (`0x010E`) left this table: si-tools read one radius and an orientation register where § 1 had two radii, and the handler `0xA040` bears it out, with the radius second and the axis register third ([`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc)).
+`PERFDISK` (`0x010E`) left this table: si-tools read one radius and an orientation register where § 1 had two radii, and the handler `0xA040` bears it out, with the radius second and the axis register third ([`sod-vm-perfdisk.md`](../playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc)).
 
-`SORTON` (`0x018C`) left it too: si-tools read a block size and two skipped words where § 1 had a plane and two offsets, and the handler `0x9183` reads `first, second, flag` and orders the two branches by the facing flag `flag` ([`sod-vm-execution.md` § 8.6](../playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)).
+`SORTON` (`0x018C`) left it too: si-tools read a block size and two skipped words where § 1 had a plane and two offsets, and the handler `0x9183` reads `first, second, flag` and orders the two branches by the facing flag `flag` ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
 
 `SHADE2` (`0x014D`) and `SHADE216` (`0x02C7`) have no case at all and take the one-word default, so their silence is not evidence of a one-word operand.
 
@@ -273,10 +273,10 @@ None of the opcodes is reached by any of the corpus models in [`sod-opcode-cover
 `[Hypothesis]` — geometry si-tools generates, not observed in `PLAYONE`:
 
 * `SPHERE` is a 12-vertex, 20-triangle icosahedron at exactly `1.0 × radius`, radius used raw (not multiplied by the shape scale), vertices `centre + trunc(v · radius)`.
-  `vm.rs` no longer builds one: `PLAYONE` draws the sphere as a screen disc, which the renderer reproduces ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#op_sphere-the-screen-disc)).
+  `vm.rs` no longer builds one: `PLAYONE` draws the sphere as a screen disc, which the renderer reproduces ([`sod-vm-screen-shapes.md`](../playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc)).
 * si-tools' `DISC` is a 16-segment fan at parse-time `radius × scale`, and its `PERFDISK` reuses that builder.
   Orientation snaps to the dominant axis of the normal register (`|nz| > 0.9` → XY plane, else `|ny| > 0.9` → XZ, else YZ) with the sign ignored, so its winding is a stand-in rather than a decode.
-  `vm.rs` draws `PERFDISK` as a two-sided 64-gon of `radius` in register units perpendicular to `regs[centre] - regs[axis]`; the handler's conic disc is in [`sod-vm-perfdisk.md` § 8.8.1](../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc).
+  `vm.rs` draws `PERFDISK` as a two-sided 64-gon of `radius` in register units perpendicular to `regs[centre] - regs[axis]`; the handler's conic disc is in [`sod-vm-perfdisk.md`](../playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc).
 * The disc radius is multiplied by scale at parse and again at export, so exported radii come out `scale²`; that is an exporter bug, not a format fact.
 
 ### 3.3 What A Decoder's Silences Are Worth

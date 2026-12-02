@@ -168,9 +168,27 @@ pub(crate) struct Placements {
     pub(crate) steps: Vec<PartitionStep>,
     /// The `SP_GROUND` nodes the walk reached, by node index.
     pub(crate) grounds: Vec<GroundNode>,
+    /// The Ground polygons the walk reached, in walk order.
+    pub(crate) ground_leaves: Vec<GroundLeaf>,
     /// Why the walk ended before the end of the tree, if it did; the props gathered before
     /// the stop are kept.
     pub(crate) stop: Option<ScnStop>,
+}
+
+/// One Ground polygon of the tree: an `SP_GLEAF`'s, or an `SP_GROUND`'s coarse one, which the
+/// tree holds inline after the node's words (`research/playone-exe/world-scene.md` section 2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct GroundLeaf {
+    /// Index into [`Placements::steps`] of the last partition node on the way to the
+    /// polygon; `None` when no partition node lies above it.
+    pub(crate) path: Option<u32>,
+    /// The polygon's colour, the low byte of its colour word.
+    pub(crate) colour: u8,
+    /// The anchor indices of its corners, in order.
+    pub(crate) anchors: Vec<usize>,
+    /// Its plane's normal words and 32-bit distance: `PLAYONE` draws it only from an eye
+    /// with `normal . floor(eye) - distance < 0` (image `0x23C5..0x23EC`).
+    pub(crate) plane: ([i32; 3], i32),
 }
 
 /// One `SP_GROUND` node: a coarse ground patch and the finer ones that replace it within its
@@ -261,9 +279,21 @@ pub(crate) fn place_props(
     max_lod_shift: u8,
     min_corner_depth: f32,
 ) -> Placements {
+    let models: HashSet<u16> = shapes.keys().copied().collect();
+    place_props_among(scenery, &models, view_eyes, max_lod_shift, min_corner_depth)
+}
+
+/// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
+/// shapes exist before it decodes them.
+pub(crate) fn place_props_among(
+    scenery: &[u8],
+    models: &HashSet<u16>,
+    view_eyes: &[[f32; 3]],
+    max_lod_shift: u8,
+    min_corner_depth: f32,
+) -> Placements {
     let (chunks, _) = scenery.as_chunks::<4>();
     let words: Vec<i32> = chunks.iter().map(|c| i32::from_le_bytes(*c)).collect();
-    let models: HashSet<u16> = shapes.keys().copied().collect();
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
         if view_eyes.is_empty() {
             return LodChoice::Near;
@@ -278,7 +308,7 @@ pub(crate) fn place_props(
     };
     let mut walk = ScnWalk {
         words: &words,
-        models: &models,
+        models,
         record_shapes: None,
         near: &near,
         found: Vec::new(),
@@ -293,6 +323,7 @@ pub(crate) fn place_props(
         path: Vec::new(),
         steps: Vec::new(),
         grounds: BTreeMap::new(),
+        ground_leaves: Vec::new(),
     };
     walk.walk_scn(1, (0, 0, 0), 0);
     let ScnWalk {
@@ -301,6 +332,7 @@ pub(crate) fn place_props(
         chains,
         steps,
         grounds,
+        ground_leaves,
         ..
     } = walk;
     Placements {
@@ -308,6 +340,7 @@ pub(crate) fn place_props(
         chains,
         steps,
         grounds: grounds.into_values().collect(),
+        ground_leaves,
         stop,
     }
 }
@@ -338,6 +371,7 @@ pub fn scenery_shape_ids(scenery: &[u8]) -> SceneryShapes {
         path: Vec::new(),
         steps: Vec::new(),
         grounds: BTreeMap::new(),
+        ground_leaves: Vec::new(),
     };
     walk.walk_scn(1, (0, 0, 0), 0);
     let stop = walk.stop;
@@ -519,6 +553,8 @@ struct ScnWalk<'a> {
     steps: Vec<PartitionStep>,
     /// The `SP_GROUND` nodes reached, by node index.
     grounds: BTreeMap<usize, GroundNode>,
+    /// The Ground polygons reached, in walk order.
+    ground_leaves: Vec<GroundLeaf>,
 }
 
 impl ScnWalk<'_> {
@@ -810,6 +846,9 @@ impl ScnWalk<'_> {
                         scn_pointer(ptr),
                     );
                     self.note_dangling(ni, scn_pointer(ptr));
+                    // `PLAYONE` draws this coarse polygon or the finer patches below, never both
+                    // (`0x239C`); both are recorded, and their areas ranked alike.
+                    self.note_ground_leaf(ni.saturating_add(GROUND_COARSE_LEAF));
                     self.push_step(ni, Split::Ground, 0);
                     self.walk_scn(scn_pointer(ptr), (cx, cy, cz), deeper);
                     self.path.pop();
@@ -817,11 +856,12 @@ impl ScnWalk<'_> {
                     ni = scn_pointer(next);
                 }
                 14 => {
-                    // SP_GLEAF
+                    // SP_GLEAF: draws its polygon, then continues (image `0x23F6`, `0x23FC`).
                     let Some([next]) = scn_operands(words, ni) else {
                         self.note(ni, ScnStopReason::Malformed);
                         break;
                     };
+                    self.note_ground_leaf(ni);
                     ni = scn_pointer(next);
                 }
                 20 => {
@@ -863,6 +903,49 @@ impl ScnWalk<'_> {
         }
         // A `next` pointer that left the file ended the loop; a null one is the normal end.
         self.note_dangling(last, ni);
+    }
+
+    /// Records the Ground polygon of the leaf laid out at word `leaf` (an `SP_GLEAF`, or an
+    /// `SP_GROUND`'s coarse leaf), with the current path; a leaf without a polygon (colour
+    /// word 0) or cut off by the end of the file is skipped.
+    fn note_ground_leaf(&mut self, leaf: usize) {
+        if self.record_shapes.is_some() {
+            return;
+        }
+        let word = |k: usize| self.words.get(leaf.checked_add(k)?).copied();
+        let (Some(colour), Some(count)) = (word(LEAF_COLOUR), word(LEAF_COLOUR.saturating_add(1)))
+        else {
+            return;
+        };
+        let colour = scn_u16(colour);
+        let count = usize::from(scn_u16(count));
+        if colour == 0 || count > LEAF_MAX_CORNERS {
+            return;
+        }
+        let Some(anchors) = (0..count)
+            .map(|k| {
+                word(LEAF_COLOUR.saturating_add(2).saturating_add(k))
+                    .map(|w| usize::from(scn_u16(w)) / ANCHOR_STRIDE)
+            })
+            .collect::<Option<Vec<usize>>>()
+        else {
+            return;
+        };
+        let (Some(nx), Some(ny), Some(nz), Some(lo), Some(hi)) =
+            (word(2), word(3), word(4), word(5), word(6))
+        else {
+            return;
+        };
+        let distance = i32::from(scn_u16(lo)) | (i32::from(scn_u16(hi)) << 16);
+        let plane = ([scn_i16(nx), scn_i16(ny), scn_i16(nz)], distance);
+        let path = self.intern_path();
+        let [colour, _] = colour.to_le_bytes();
+        self.ground_leaves.push(GroundLeaf {
+            path,
+            colour,
+            anchors,
+            plane,
+        });
     }
 
     /// Records the `SP_GROUND` node at `ni`, once, with the chain of patches at `first`.
@@ -927,6 +1010,16 @@ fn scn_u16(word: i32) -> u16 {
 fn scn_i16(word: i32) -> i32 {
     i32::from(scn_u16(word).cast_signed())
 }
+
+/// Words from a Ground leaf's type word to its colour word; the count and the anchor
+/// pointers follow it (`research/playone-exe/world-scene.md` section 2: byte `+0x0E`).
+const LEAF_COLOUR: usize = 7;
+/// Words from an `SP_GROUND` node to its coarse leaf (image `0x23BC`: `add bp, 0x0C`).
+const GROUND_COARSE_LEAF: usize = 6;
+/// Bytes per anchor record: a polygon's anchor pointer is this times the anchor's index.
+const ANCHOR_STRIDE: usize = 0x1C;
+/// The most corners a Ground polygon is read with; `MAP.BIN` holds eight slots a record.
+const LEAF_MAX_CORNERS: usize = 8;
 
 #[cfg(test)]
 #[expect(

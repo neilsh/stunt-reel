@@ -4,7 +4,7 @@
 
 accepted 2026-11-28 for [#1197](https://github.com/neilsh/stunt-reel/issues/1197), on the owner's decision, which waives the adoption bar for this change (Consequences), and implemented the same day.
 The prototype is a throwaway switch ([`DBG_FRAG_DEPTH.diff`](../../work/2026-11/1197_ctry-hill-flicker/switches/DBG_FRAG_DEPTH.diff)).
-Departs from the rule of [`sod-vm-lines-spans.md` § 8.14](../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre) that every world-mesh vertex slides in the horizontal plane, for terrain patches.
+Departs from the rule of [`sod-vm-lines-spans.md` § 8.14](../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre) that every world-mesh vertex slides in the horizontal plane, for terrain patches.
 It overrides the adoption rule of [`loop-rules.md`](../../.agents/skills/improving-render-parity/loop-rules.md), under which this change is a recorded negative (below).
 
 ## Context

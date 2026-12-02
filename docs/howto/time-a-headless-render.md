@@ -41,7 +41,7 @@ On the RTX 4070 Laptop GPU loop, the one machine #1227 measured, a rise in `writ
 | Phase | What it times |
 |---|---|
 | `scene_build` | `build_timed_scene`: reading the film, archive and scenery files, decoding the shapes, building the world and attaching the credits font. |
-| `world_build` | Part of `scene_build`: `build_world` alone. Zero for a scene with no archive or game tree. |
+| `world_build` | Part of `scene_build`: building the world alone, its scenery walk included; a `--game` scene walks the scenery while choosing the shapes to decode, and that walk counts here. Zero for a scene with no archive or game tree. |
 | `renderer_open` | `Renderer::offscreen`: the adapter, the device, the pipelines, then the uploads below. |
 | `world_upload` | Part of `renderer_open`: planning the world (its slices and outline list) and copying its mesh for the per-frame stream; nothing of the world is uploaded, and the phase keeps its name. Zero with no world. |
 | `shape_uploads` | Part of `renderer_open`: every shape and sprite image. |

@@ -15,7 +15,7 @@
   - So the clip volume is the pyramid `−z' ≤ x' < z'`, `−z' ≤ y' < z'`, apex at the eye: the cut is at depth 0 whatever `scale_index`, `work:0x806F` or the lens.
     The depth is quantised to one register unit, which `0x31CF` sets from the object's distance (`s` from the largest coordinate's magnitude, `0x31D5..0x3217`): for coordinates each under 16 m, `s ≤ 5` and the origin's unit is at most `2^-11` m before any halving in the rotation and the lens shift.
 - **Verdict**: `PLAYONE`'s polygon clipper has no near plane (its clipping line routine `0xBB83` is unread); the renderer's needs one above 0, so the value is the least the depth buffer tolerates.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane).
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane).
 
 ## 2026-11-22: near planes nearer than 0.1 m on the evidence track
 
@@ -35,4 +35,4 @@
 - **Verdict**: "winner: DBG_NEAR=0.05 adopts (evidence, film means; target idx -0.0000 attribution; worst target frame -0.0000 bomb:2036) (noise floor +/-0.002; winner is ~within noise)".
   Not landed: the coordinator kept 0.1 m, since 0.05 m's largest film change (+0.0002) is a tenth of the 0.002 noise floor and comes from depth ties, while it halves `Depth24Plus`'s precision (1.2 m at 1 km) and ADR 0054 assumes 0.1 m.
   Whether to lower it is [#955](https://github.com/neilsh/stunt-reel/issues/955), for the owner.
-- **Lives in**: [`attribution.md` § 2](../../../research/parity/surveys/attribution.md#2-current-breakdown), [`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane).
+- **Lives in**: [`attribution.md` § 2](../../../research/parity/surveys/attribution.md#2-current-breakdown), [`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane).

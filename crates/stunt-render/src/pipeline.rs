@@ -56,7 +56,7 @@ impl ModelUniform {
     /// A uniform drawing a ground shadow with `model_matrix` into `layer`: every polygon
     /// flat in palette index 0 and `OP_PERFDISK` discs skipped, as PLAYONE draws one with
     /// `work:0x806C` set (`research/playone-exe/actor-shadow.md`,
-    /// `research/playone-exe/sod-vm-perfdisk.md` section 8.8.1).
+    /// `research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
     #[must_use]
     pub(crate) fn shadow(model_matrix: [f32; 16], layer: u32) -> Self {
         Self {
@@ -237,9 +237,10 @@ impl RenderPipelines {
     }
 
     /// Returns the layout of the second vertex stream, [`ApexVertex`]: each vertex's apex
-    /// (`outline::Outlined`) at location 3 and its prop shape word at location 5.
+    /// (`outline::Outlined`) at location 3, its prop shape word at location 5 and its terrain
+    /// word (`mesh::terrain_word`) at location 7.
     pub(crate) fn apex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
-        const ATTRIBUTES: [wgpu::VertexAttribute; 2] = [
+        const ATTRIBUTES: [wgpu::VertexAttribute; 3] = [
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x4,
                 offset: 0,
@@ -249,6 +250,12 @@ impl RenderPipelines {
                 format: wgpu::VertexFormat::Uint32,
                 offset: size_of::<crate::outline::Apex>() as wgpu::BufferAddress,
                 shader_location: 5,
+            },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Uint32,
+                offset: (size_of::<crate::outline::Apex>() + size_of::<u32>())
+                    as wgpu::BufferAddress,
+                shader_location: 7,
             },
         ];
         wgpu::VertexBufferLayout {
@@ -1118,8 +1125,11 @@ mod tests {
         assert_eq!(layout.attributes[4].offset, 32);
         assert_eq!(layout.attributes[4].shader_location, 6);
         let apex = RenderPipelines::apex_buffer_layout();
-        assert_eq!(apex.array_stride, 20);
+        assert_eq!(apex.attributes.len(), 3);
+        assert_eq!(apex.array_stride, 24);
         assert_eq!(apex.attributes[1].offset, 16);
         assert_eq!(apex.attributes[1].shader_location, 5);
+        assert_eq!(apex.attributes[2].offset, 20);
+        assert_eq!(apex.attributes[2].shader_location, 7);
     }
 }

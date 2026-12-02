@@ -10,7 +10,7 @@ the SOD decode does not mark as decals.
 
 amended 2026-11-11 for [#254](https://github.com/neilsh/stunt-reel/issues/254): `SCENERY3.RES`
 #1, 2, 5, 6 are `OP_TAP` hill fins, not tiles
-([`sod-vm.md` section 5](../../research/playone-exe/sod-vm.md#5-hill-fins)), so the rule rightly
+([`sod-vm.md` section 5](../../research/playone-exe/sod-vm-tap.md#hill-fins)), so the rule rightly
 leaves them out and the open item under Consequences is closed.
 
 superseded in part 2026-11-13 by [ADR 0045](0045-flat-ground-is-painted-in-walk-order.md): geometry

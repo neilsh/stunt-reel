@@ -11,7 +11,7 @@ Every run below is on `main` `cca8f87` (after #1502), lavapipe (`--software-only
   The Gouraud loops add only `G` (`add ah, [812Eh]`, `0x99EB` and `0x9ABB`) between the shift and the clamp, then the base (`add ah, ch`, `0x99F3`, `0x9AC3`); nothing in either loop reads the base before that add.
   The flat routes (`0x9988..0x999C`, `0x9A50..0x9A6B`) add no adjustment either.
 - **Verdict**: `[Established]`, static: the base-`0x10` adjustment belongs to `SHADE1`, `SHADE2`, `SHADE16` and `SHADE216` only; a `GVPOLY`/`GVPOLY16` vertex's level is `(s >> 1 >> 8) + G` (`s >> 2` for `GVPOLY16`), whatever its ramp.
-- **Lives in**: [`sod-vm-execution.md` § 8.5](../../../research/playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time).
+- **Lives in**: [`sod-vm-execution.md` § 8.5](../../../research/playone-exe/sod-vm.md#polygon-colour-at-shade-time).
 
 ## 2026-12-01: Sweep of the Gouraud level without the adjustment
 
@@ -26,7 +26,7 @@ Every run below is on `main` `cca8f87` (after #1502), lavapipe (`--software-only
   Every film's gain is under the 0.002 noise floor; on this track the rule is the criterion and the score the guard.
   Pictures, capture, baseline and winner: [`intro-980`](images/intro-980-gouraud-no-base-adjustment.png), [`intro-1013`](images/intro-1013-gouraud-no-base-adjustment.png), [`intro-1046`](images/intro-1046-gouraud-no-base-adjustment.png), [`land-12`](images/land-12-gouraud-no-base-adjustment.png), [`land-45`](images/land-45-gouraud-no-base-adjustment.png); BALLOON 419 and TRAINTNL 1222, the untargeted films' largest movers, by `mise run frame` at `cca8f87` and with the change: [`balloon-419` before](images/balloon-419-gouraud-no-base-adjustment-before.png), [after](images/balloon-419-gouraud-no-base-adjustment-after.png), [`traintnl-1222` before](images/traintnl-1222-gouraud-no-base-adjustment-before.png), [after](images/traintnl-1222-gouraud-no-base-adjustment-after.png).
 - **Verdict**: adopted; `gouraud_level` in `vm.rs` takes no adjustment.
-- **Lives in**: [`sod-vm-execution.md` § 8.5](../../../research/playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time), [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
+- **Lives in**: [`sod-vm-execution.md` § 8.5](../../../research/playone-exe/sod-vm.md#polygon-colour-at-shade-time), [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
 
 ## 2026-12-01: Actor mismatches and vertex levels without the adjustment
 

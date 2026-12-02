@@ -94,6 +94,13 @@ In *Stunt Island* scene packages (`.ALL`), color tables are packaged as raw bina
 | `0x8042` | Master Palette | `+0x0000`–`0x02CF` | $720\text{ bytes}$ | `0`–`239` | 240 RGB triplets forming the base 15 material groups. Bit-exact match with `si.pal`. |
 | `0x801E` | UI / Highlight | `+0x0000`–`0x002F` | $48\text{ bytes}$ | `240`–`255` | 16 RGB triplets defining fixed UI borders, green transparency key, cockpit HUD lines. |
 
+Two loose files in `corpus/siarchive/SITools/` give a second source for the master palette, not the `SODParse` transcription.
+`PALETTE.LBM`'s `CMAP` holds 256 entries in 8-bit form, and 729 of its channel values have the low two bits set.
+At the 6-bit DAC level (`value >> 2`, shifted back left by two, as `tests/fixtures/mode13h_palette.json` stores it), all 256 entries equal the committed table.
+`NIGHT.LBM` is byte-identical to `PALETTE.LBM` (SHA-256 `46bd3b8d…`), so it carries no night palette of its own.
+`[Established]` for the byte and entry comparisons.
+_Source: [Retail shapes match SITools developer files byte for byte](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte)._
+
 ### 2.2 Vertex Palette Index & Decal Flags (`SodVertex`)
 
 In `crates/stunt-core/src/contracts/shape/mod.rs`, vertices emitted by `.SOD` display lists store their authentic Mode 13h palette correspondence in an aligned 28-byte GPU vertex layout:
@@ -117,9 +124,9 @@ pub struct SodVertex {
 - **Bit 2 (`0x04`) — Emissive / Unshaded:** Bypasses directional lighting table; renders at full unshaded diffuse brightness (used for landing lights and muzzle flares).
   The parity look draws every polygon at the full-brightness row whatever this bit says; the modern look lights a bit-2 face by its normal like any other (the world's ground and ocean carry it), exempting only bit 7.
 - **Bits 3..5 (`0x08`, `0x10`, `0x20`) — Screen-space line corner:** a one-pixel line's corner, its side and its end; the vertex's `normal` is then the vector to the segment's other endpoint (`VERTEX_FLAG_LINE`, `VERTEX_FLAG_LINE_SIDE`, `VERTEX_FLAG_LINE_END`).
-- **Bit 6 (`0x40`) — Disc rim vertex:** a vertex of an `OP_PERFDISK` disc's outline; its `normal` is then the vector to the disc's centre, about which the renderer squeezes the disc along the view's depth by the lens zoom and moves it onto the pixels `0xD11D` fills (`VERTEX_FLAG_DISC`, [`sod-vm-perfdisk.md` § 8.8.1](../../playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc)).
+- **Bit 6 (`0x40`) — Disc rim vertex:** a vertex of an `OP_PERFDISK` disc's outline; its `normal` is then the vector to the disc's centre, about which the renderer squeezes the disc along the view's depth by the lens zoom and moves it onto the pixels `0xD11D` fills (`VERTEX_FLAG_DISC`, [`sod-vm-perfdisk.md`](../../playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc)).
 - **Combinations `0x50` and `0x70` — Sphere and block corners:** bit 6 with bit 4 marks a corner of an `OP_SPHERE`'s tetrahedron (`VERTEX_FLAG_SPHERE`), and with bits 4 and 5 one of an `OP_BLOCK`'s (`VERTEX_FLAG_BLOCK`); neither has bit 3, so no line test reads them, and the `normal` is the vector to the centre.
-  The renderer draws the four corners as `0xCF39`'s screen disc or `0xBECE`'s screen square ([`sod-vm-generators.md` § 8.8](../../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators)).
+  The renderer draws the four corners as `0xCF39`'s screen disc or `0xBECE`'s screen square ([`sod-vm-screen-shapes.md`](../../playone-exe/sod-vm-screen-shapes.md)).
 - **Bit 7 (`0x80`) — Pre-shaded:** the vertex's palette index already carries its light, because the decoder coloured it from a `SHADE*` ramp or shaded it per vertex with `GVPOLY`/`GVPOLY16`, or because it belongs to an `OP_ANIMATE` sprite's drawn art (`VERTEX_FLAG_PRESHADED`, [`terrain-shade.md` § 3](../../playone-exe/terrain-shade.md#3-per-vertex-shade-shades-opcode-0x0156)).
   The parity look ignores it and the decoder's weld key leaves it out.
   The viewer-only modern look draws such a vertex unlit, so its light is not applied twice.

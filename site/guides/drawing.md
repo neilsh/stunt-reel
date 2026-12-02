@@ -66,6 +66,6 @@ The palette note records the rule as read from the player's sky drawer, and our 
 ## Read next
 
 - [The model format](../../research/formats/sod.md) — the model file header, how sizes are scaled and how decals are told from base faces
-- [The model machine](../../research/playone-exe/sod-vm.md) — how the original runs a model program, from dispatch to the anchor points that tie some shapes to the terrain
+- [The model machine](../../research/playone-exe/sod-vm.md) — how the original runs a model program, from dispatch to the [anchor points](../../research/playone-exe/sod-vm-tap.md) that tie some shapes to the terrain
 - [Palette and shading](../../research/formats/concepts/palette-and-shading.md) — the colour groups, the shading ramps and how a modern renderer imitates them
 - [The render model](../../research/parity/drawing/render-model.md) — the original's painter set against our depth buffer, stage by stage

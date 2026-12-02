@@ -20,8 +20,8 @@
 - [`formats/auxiliary/pfont.md`](formats/auxiliary/pfont.md): `PFONT.BIN`: 1,152-byte font of a 128-byte width table and 128 8x8 one-bit glyphs, and the `PLAYONE.EXE` credits rule (centring, ink 255, shadow) that reproduces the `INTRO.FLM` title cards.
 - [`formats/auxiliary/scenery-bin.md`](formats/auxiliary/scenery-bin.md): `SCENERY.BIN`, `SD.EXE`'s paged store of the prop graph (64-byte blocks of object and link records), and `SQUISHED.BIN`, its compacted copy; the source of the scenery tree's prop half.
 - [`formats/auxiliary/scenery.md`](formats/auxiliary/scenery.md): `SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree widened to 32-bit words: node types, the `SP_1NODE` level-of-detail rule, and how a prop's height is set.
-- [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md): `.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operand bytes and `change` scales read from `STUNT.EXE`'s printer, and the type-byte codes.
-- [`formats/auxiliary/set.md`](formats/auxiliary/set.md): `.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); printed prop fields; 129 sets close.
+- [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md): `.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operands and `change` scales from `STUNT.EXE`'s printer and rule engine, and type codes.
+- [`formats/auxiliary/set.md`](formats/auxiliary/set.md): `.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39) and slot 1; printed prop fields; 129 sets close.
 - [`formats/auxiliary/sio.md`](formats/auxiliary/sio.md): `.SIO` SLICE modeller format ([FMT-SIO-RECORDS]): `Sds` magic, grid byte, 0x12 vertex and 0x06 midpoint records, `FF FF 00 00` trailer; the tool compiling `.SIO` to `.SOD` is unidentified.
 - [`formats/auxiliary/spr.md`](formats/auxiliary/spr.md): `.SPR` image ([FMT-SPR-HEADER]): width, height, encoding, raw or span-coded rows from byte 6; colour 0 keyed by the scaled blit; `PCX2SPR`'s byte-4 offset; the `MAKESPR` billboard.
 
@@ -38,13 +38,13 @@
 
 ## makeone-exe
 
-- [`makeone-exe/driving.md`](makeone-exe/driving.md): How the harness drives `MAKEONE.EXE` under emulation to make a film's `.ALL`: keys, text-mode return as completion signal, a working mount, output checks, run time per CPU profile and hang policy.
+- [`makeone-exe/driving.md`](makeone-exe/driving.md): How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat-run stability and the archive-stem rule.
 - [`makeone-exe/linking.md`](makeone-exe/linking.md): A film's `.ALL` copies stock items verbatim, id-ordered by `(res_index << 8) | (segment + 1)`, music and common sounds by sound setting; which items a film gets and what stays open.
 - [`makeone-exe/superset.md`](makeone-exe/superset.md): A superset of every stock shape renders CTRY and INTRO like their own archives in our renderer; on PLAYONE some CTRY and TOD pages differ, as with inert padding, once the film runs a film tick late.
 
 ## parity/aircraft
 
-- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; corners off explain much ramp phase; the silhouette is not corners.
+- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; off corners explain ramp phase; PLAYONE paints 1 of 299 over pixels.
 - [`parity/aircraft/hero-aircraft-orientation.md`](parity/aircraft/hero-aircraft-orientation.md): Records the actor orientation fixes for the CTRY.FLM hero aircraft: DOS rotation order, shapes that decode upside down, and the 48 axis-permutation sweep that ruled out other composition orders.
 - [`parity/aircraft/hero-aircraft-placement.md`](parity/aircraft/hero-aircraft-placement.md): Records where the CTRY.FLM hero aircraft (shape 0x7F37) sits and how its body draws: position re-measures, SORTON subtrees, SHADE colour, ground offset, mesh vertices; the residual is open.
 - [`parity/aircraft/hero-shadow.md`](parity/aircraft/hero-shadow.md): Our actor ground shadow against the capture's: the flattened index-0 redraw adopted in #206, its plane, box height, view-slot and facing-gate rules, what each scored, and what is left open.
@@ -56,7 +56,7 @@
 - [`parity/drawing/painter-order.md`](parity/drawing/painter-order.md): Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting.
 - [`parity/drawing/prop-shape-loss.md`](parity/drawing/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column lean on props and actors, the railway's floored midpoints; BOMB's chase shots; held camera, BLOCKs.
 - [`parity/drawing/render-model.md`](parity/drawing/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
-- [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines.
+- [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it; at a border between patches, the one PLAYONE paints later wins the row.
 - [`parity/drawing/truncated-vertices.md`](parity/drawing/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
 
 ## parity/film-scenes
@@ -93,15 +93,17 @@
 ## playone-exe
 
 - [`playone-exe/actor-shadow.md`](playone-exe/actor-shadow.md): How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane and box height, the flattened index-0 redraw under work:0x806C, the view slot's shadow, and the view cull as its altitude cutoff.
-- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x14`, `0x18` and `0x1A`, set per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, a rotor's blade choice by `0x12`, and the `ROT*` census.
+- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census.
 - [`playone-exe/capture-dosbox-automation.md`](playone-exe/capture-dosbox-automation.md): dosbox-automation 0.85.1 as capture emulator: frame-locked capture of `film_tick`, bit-identical `CTRY.FLM` runs, sound samples that make replays differ, torn pages, DAC lag, the Lua budget.
 - [`playone-exe/debugger-plans.md`](playone-exe/debugger-plans.md): How `mise run debug-x` breakpoint plans run on DOSBox-X: boot and key entry, image offset to live `CS:IP` mapping on both builds, the `BPM` watch filter that names a writer, and the hit loop.
-- [`playone-exe/dosbox-x-legacy.md`](playone-exe/dosbox-x-legacy.md): What the retired DOSBox-X capture harness established, for reading old captures: link framing, debugger verbs and crash constraints, the session protocol, late wall-paced tags, speed tests and where a capture ends.
+- [`playone-exe/dosbox-x-legacy.md`](playone-exe/dosbox-x-legacy.md): What the retired DOSBox-X capture harness established, for reading old captures: link framing, debugger verbs and crashes, the session protocol, late wall-paced tags, speed tests and capture ends.
 - [`playone-exe/film-load.md`](playone-exe/film-load.md): `PLAYONE.EXE` loading a film: the `.ALL` read, the LRU chunk cache, each chunk's cost, the film clock's start on the first timer tick after the load, and what a drawn frame steps.
+- [`playone-exe/id-index-limit.md`](playone-exe/id-index-limit.md): What `PLAYONE.EXE` does when an archive's id index fills the 10,000-byte region it shares with the cache nodes: CTRY plays with 3 free nodes, stalls with 2 or 1, and hangs at load with none.
 - [`playone-exe/light.md`](playone-exe/light.md): PLAYONE's light: the world light the var-13 handler writes, its callers, a rotated actor lit by R · L, the tilted light sampled live, and how high the vault films set the sun.
 - [`playone-exe/lod.md`](playone-exe/lod.md): The `SP_1NODE` distance gate at `0x2121`: half the view-space depth, shifted by the lens exponent, against a threshold scaled by `DS:0x22A4`; same code in Patch #3; captures likely at full detail.
-- [`playone-exe/memory-map-main.md`](playone-exe/memory-map-main.md): `PLAYONE.EXE` `DS` data offsets, code addresses and the resident mixer setter: film variables and state, palette build and DAC upload, view setup, world light, matrix and draw routines.
+- [`playone-exe/memory-map-main.md`](playone-exe/memory-map-main.md): `PLAYONE.EXE` `DS` data offsets, code addresses and the resident mixer setter: film variables and state, palette build and DAC upload, view setup, world light, matrix, cull and collision probe.
 - [`playone-exe/memory-map-patch3.md`](playone-exe/memory-map-patch3.md): Patch #3 `PLAYONE.EXE` counterparts of memory-map rows, unmapped ones marked: moved `DGROUP` offsets, unchanged work-segment offsets, and code addresses, paired function by function.
+- [`playone-exe/memory-map-raster.md`](playone-exe/memory-map-raster.md): `PLAYONE.EXE` code addresses of the rasteriser: image blits, line and segment clipping, span builders, polygon vertex copiers and projectors, flat and Gouraud fillers, and the ground-leaf polygon.
 - [`playone-exe/memory-map-runtime.md`](playone-exe/memory-map-runtime.md): `PLAYONE.EXE` runtime capture anchors: the per-frame retrace trap, the 50 Hz tick and film clock, and the unverified camera-rig and actor-table layouts.
 - [`playone-exe/memory-map-vm.md`](playone-exe/memory-map-vm.md): Offsets in the work segment of `PLAYONE.EXE`'s SOD display-list VM: anchor table, sine table, vertex arena, view matrices, lens and bank words, shadow mode, and VM code anchors.
 - [`playone-exe/memory-map.md`](playone-exe/memory-map.md): Index of the `PLAYONE.EXE` memory-map files and the conventions they share, with the `DGROUP` offset table of the unpatched build: strings, flags, clocks, view and slot state.
@@ -112,17 +114,19 @@
 - [`playone-exe/patch3.md`](playone-exe/patch3.md): What Patch #3 changes, the patched `PLAYONE.EXE` offsets mapped by function pairing (one dispatch slot fewer, inferred statically), and which build each tested film needs.
 - [`playone-exe/scene-walk-actors.md`](playone-exe/scene-walk-actors.md): How the scenery walk places actors among world objects: one actor queue split by plane nodes, each entry drawn beside its `SP_LEAF`'s object or inside its display list, checked on CTRY and INTRO.
 - [`playone-exe/sod-animate.md`](playone-exe/sod-animate.md): `OP_ANIMATE` (`0x01F8`) blits frame `(count × bank word) >> 16` of its image table as a square centred on a projected point; selector `0x16` is the slot's animate word, `0x10` the clock.
-- [`playone-exe/sod-vm-execution.md`](playone-exe/sod-vm-execution.md): The SOD VM execution model: the vertex and vector banks, the transform stack, control flow, `SHADE` colour, the facing and depth gates, and the model frame of cube corners and `OP_VECTORS`.
-- [`playone-exe/sod-vm-frame.md`](playone-exe/sod-vm-frame.md): The per-frame routine and scene composition: one 3D scene, then the credits text; the actor shadow draw is in actor-shadow.md.
-- [`playone-exe/sod-vm-generators.md`](playone-exe/sod-vm-generators.md): The SOD VM raw-coordinate generators: the model frames, two-vertex polygons, and the sphere disc and block square; the `PERFDISK` disc, lines and polygon spans are in their own notes.
-- [`playone-exe/sod-vm-lines-spans.md`](playone-exe/sod-vm-lines-spans.md): The SOD VM's `ZLINETO` lines, inclusive polygon spans and their span-test back-face cull, a polygon clipper with no near plane, and projectors that truncate a vertex's offset toward the centre.
+- [`playone-exe/sod-vm-facing.md`](playone-exe/sod-vm-facing.md): The SOD VM's facing flags and gates (`OP_REJ`, `OP_IFVIS`, `BVIS`, `REJ2D`, `REJVEC`, `BZLT`) and the back-face cull that the span fillers make, with no per-polygon facing test.
+- [`playone-exe/sod-vm-generators.md`](playone-exe/sod-vm-generators.md): The SOD VM's model frame: `OP_VECTORS` and the `OP_IPG` cube and quads turned to [I1], the generator table, the `ROT*` angle bank, and view-facing type-8 shapes.
+- [`playone-exe/sod-vm-lines.md`](playone-exe/sod-vm-lines.md): The SOD VM's two-vertex polygons and `ZLINETO` lines: both drawn one pixel wide at any distance with both ends, and how the renderer draws them as screen-space line quads.
 - [`playone-exe/sod-vm-perfdisk.md`](playone-exe/sod-vm-perfdisk.md): The SOD VM's `OP_PERFDISK` disc: the instruction read, the pixels `0xD11D` fills, the sliced ops and the skips, the renderer's disc, the lens squeeze and the disc's pixels.
-- [`playone-exe/sod-vm.md`](playone-exe/sod-vm.md): The SOD display-list VM: self-patching dispatch slots, `OP_TAP` encoding and anchor loading [FMT-SOD-TAP], anchor records, register side effects, hill fins, HUGETAP and the Rust mapping.
+- [`playone-exe/sod-vm-screen-shapes.md`](playone-exe/sod-vm-screen-shapes.md): The SOD VM's `OP_SPHERE` screen disc and `OP_BLOCK` screen square: the handlers read, how the renderer draws each, and the scores that adopted them.
+- [`playone-exe/sod-vm-spans.md`](playone-exe/sod-vm-spans.md): The SOD VM's inclusive polygon spans and our outlines, a polygon clipper with no near plane, and projectors that truncate a vertex's offset toward the centre.
+- [`playone-exe/sod-vm-tap.md`](playone-exe/sod-vm-tap.md): The SOD VM's `OP_TAP` [FMT-SOD-TAP]: its operand encoding, the 28-byte anchor records, what it writes to the vertex registers, the hill fins that use it, `HUGETAP` and the Rust mapping.
+- [`playone-exe/sod-vm.md`](playone-exe/sod-vm.md): The SOD display-list VM: self-patching dispatch slots, the vertex and vector registers, the transform stack, control flow, `SHADE` colour, and the per-frame routine that enters it.
 - [`playone-exe/startup.md`](playone-exe/startup.md): `PLAYONE.EXE` startup: LZEXE 0.91 packing, a command tail that honours only `?` (runs `install.exe`), the `game.cfg`, memory and disk checks, asset paths, and how to reproduce the static analysis.
 - [`playone-exe/static-tooling.md`](playone-exe/static-tooling.md): Which static tool answers which `PLAYONE.EXE` question (`mise run re-tool` verbs, Ghidra, rea), what Ghidra cannot see in the VM handlers, and the address coordinate conversions.
 - [`playone-exe/terrain-shade.md`](playone-exe/terrain-shade.md): `GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index, shaded from `N . L` with the light of light.md, filled by a two-pass edge walk; the ground is unlit.
 - [`playone-exe/video-capture.md`](playone-exe/video-capture.md): Whole-film video capture with dosbox-automation: the per-frame clock log, replay, where the video tears, the composed-buffer stream and its segments, and render_tick pairing on run ends.
-- [`playone-exe/world-scene-ground-pass.md`](playone-exe/world-scene-ground-pass.md): Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, the cases they fix, and the tree painting flat sea-level patches before hills and props.
+- [`playone-exe/world-scene-ground-pass.md`](playone-exe/world-scene-ground-pass.md): Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, the tree painting flat sea-level patches before hills, and the later-painted Ground polygon owning a border's row.
 - [`playone-exe/world-scene-residuals.md`](playone-exe/world-scene-residuals.md): Scenery tiles tie the terrain plane and are drawn as ground decals, later patches overlay earlier ones, and `PLAYONE`'s `0x1B28` distance cut, which the renderer applies per frame.
 - [`playone-exe/world-scene.md`](playone-exe/world-scene.md): `PLAYONE` draws the ground flat from `MAP.BIN`-coloured BSP leaves in walk order, with no depth buffer, and in live CTRY runs paints `SCENERY2.RES` tiles over it; our ground passes follow it in part.
 
@@ -145,5 +149,6 @@
 
 ## stunt-exe
 
-- [`stunt-exe/sets.md`](stunt-exe/sets.md): `STUNT.EXE` evidence on `.SET`: only it names the file; its rule printer's templates and code addresses give the event fields; also the crack stub and TYPESET as dump oracle.
+- [`stunt-exe/cockpit-scripts.md`](stunt-exe/cockpit-scripts.md): `PLANES.RES` items `0x7F39`..`0x7F6F` are per-aircraft cockpit scripts: `STUNT.EXE` runs item `m + 0x37` for the plane `m` at `[0xB6C6]`; each opens with a 46-byte flight block.
+- [`stunt-exe/sets.md`](stunt-exe/sets.md): `STUNT.EXE` evidence on `.SET`: only it names the file; its rule printer and in-flight rule engine give the event and prop fields; also the crack stub and TYPESET as dump oracle.
 - [`stunt-exe/shadow.md`](stunt-exe/shadow.md): `STUNT.EXE`'s film shadow draw is `PLAYONE`'s code at a fixed offset, and the four writers of the slot shadow flag it traces compare no height.

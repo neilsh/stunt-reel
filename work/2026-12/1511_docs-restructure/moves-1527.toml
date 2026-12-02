@@ -1,0 +1,158 @@
+# #1540: the SOD VM notes re-cut by subject (plan: https://github.com/neilsh/stunt-reel/issues/1527#issuecomment-7324515151).
+# Old section numbers map to the new notes in sod-vm.md, "Old section numbers".
+
+[[move]]
+from = "research/playone-exe/sod-vm-lines-spans.md"
+to = "research/playone-exe/sod-vm-spans.md"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#1-dispatch"
+to = "research/playone-exe/sod-vm.md#dispatch"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#2-tap-operand-encoding--fmt-sod-tap"
+to = "research/playone-exe/sod-vm-tap.md#tap-operand-encoding"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#3-anchor-record-layout"
+to = "research/playone-exe/sod-vm-tap.md#anchor-record-layout"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#4-register-side-effects"
+to = "research/playone-exe/sod-vm-tap.md#register-side-effects"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#5-hill-fins"
+to = "research/playone-exe/sod-vm-tap.md#hill-fins"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#6-hugetap"
+to = "research/playone-exe/sod-vm-tap.md#hugetap"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#7-rust-mapping"
+to = "research/playone-exe/sod-vm-tap.md#rust-mapping"
+
+[[split]]
+from = "research/playone-exe/sod-vm.md#10-open-questions"
+to = "research/playone-exe/sod-vm.md#open-questions"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#8-execution-model"
+to = "research/playone-exe/sod-vm.md#execution-model"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#81-vertex-register-bank"
+to = "research/playone-exe/sod-vm.md#vertex-register-bank"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#82-vector-accumulator"
+to = "research/playone-exe/sod-vm.md#vector-accumulator"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#83-transform-stack-and-subobject-articulation"
+to = "research/playone-exe/sod-vm.md#transform-stack-and-subobject-articulation"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#84-control-flow"
+to = "research/playone-exe/sod-vm.md#control-flow"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time"
+to = "research/playone-exe/sod-vm.md#polygon-colour-at-shade-time"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis"
+to = "research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#87-model-frame-cube-corners-and-op_vectors"
+to = "research/playone-exe/sod-vm-generators.md#model-frame-cube-corners-and-op_vectors"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md#10-open-questions"
+to = "research/playone-exe/sod-vm-facing.md#open-questions"
+
+[[split]]
+from = "research/playone-exe/sod-vm-execution.md"
+to = "research/playone-exe/sod-vm.md"
+
+[[split]]
+from = "research/playone-exe/sod-vm-frame.md#9-per-frame-routine-and-scene-composition"
+to = "research/playone-exe/sod-vm.md#per-frame-routine-and-scene-composition"
+
+[[split]]
+from = "research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw"
+to = "research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow"
+
+[[split]]
+from = "research/playone-exe/sod-vm-frame.md"
+to = "research/playone-exe/sod-vm.md"
+
+[[split]]
+from = "research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators"
+to = "research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators"
+
+[[split]]
+from = "research/playone-exe/sod-vm-generators.md#op_sphere-the-screen-disc"
+to = "research/playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc"
+
+[[split]]
+from = "research/playone-exe/sod-vm-generators.md#op_block-the-screen-square"
+to = "research/playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square"
+
+[[split]]
+from = "research/playone-exe/sod-vm-generators.md#89-polygons-of-two-vertices"
+to = "research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices"
+
+[[split]]
+from = "research/playone-exe/sod-vm-generators.md#ruled-out"
+to = "research/playone-exe/sod-vm-screen-shapes.md#ruled-out"
+
+[[split]]
+from = "research/playone-exe/sod-vm-generators.md#10-open-questions"
+to = "research/playone-exe/sod-vm-generators.md#open-questions"
+
+[[split]]
+from = "research/playone-exe/sod-vm-lines-spans.md#810-lines-moveto-zlineto-and-linecol"
+to = "research/playone-exe/sod-vm-lines.md#lines-moveto-zlineto-and-linecol"
+
+[[split]]
+from = "research/playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends"
+to = "research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends"
+
+[[split]]
+from = "research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test"
+to = "research/playone-exe/sod-vm-facing.md#back-faces-the-span-test"
+
+[[split]]
+from = "research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane"
+to = "research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane"
+
+[[split]]
+from = "research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre"
+to = "research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre"
+
+[[split]]
+from = "research/playone-exe/sod-vm-lines-spans.md#ruled-out"
+to = "research/playone-exe/sod-vm-spans.md#ruled-out"
+
+[[split]]
+from = "research/playone-exe/sod-vm-lines-spans.md#10-open-questions"
+to = "research/playone-exe/sod-vm-spans.md#open-questions"
+
+[[split]]
+from = "research/playone-exe/sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc"
+to = "research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc"
+
+[[split]]
+from = "research/playone-exe/sod-vm-perfdisk.md#the-renderers-disc-pixels"
+to = "research/playone-exe/sod-vm-perfdisk.md#the-renderers-disc-pixels"
+
+[[split]]
+from = "research/playone-exe/sod-vm-perfdisk.md#ruled-out"
+to = "research/playone-exe/sod-vm-perfdisk.md#ruled-out"
+
+[[split]]
+from = "research/playone-exe/sod-vm-perfdisk.md#open-questions"
+to = "research/playone-exe/sod-vm-perfdisk.md#open-questions"

@@ -17,7 +17,7 @@
     With `z' < 2^15` (`n = 0`) that is the register projectors' `trunc(256 · x' / z')` exactly; a deeper point loses `z'`'s low `n` bits, and for `n > 8` `x'`'s and `y'`'s low bits, floored, before the same truncating `idiv`.
     So a ground leaf's unclipped vertex and a tapped anchor are truncated toward the centre too.
   - Not read: how the clippers place a vertex where an edge crosses the view's side, `0xC6AF` for the SOD VM and `0xBF82` for a ground leaf.
-  - The fillers take these words as pixel indices: the flat filler `0x7571` fills from the top row to the bottom row inclusive ([`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) section 8.11).
+  - The fillers take these words as pixel indices: the flat filler `0x7571` fills from the top row to the bottom row inclusive ([`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) section 8.11).
     So a vertex PLAYONE puts at pixel `(X, Y)` corresponds, in a renderer that samples pixel centres, to the point `(X + 0.5, Y + 0.5)` pixels from the view's top-left corner.
 - **What it predicts for ours.**
   Our projection puts the optical axis at `(160, 92.5)` pixels from the top-left of the 320 × 185 view (half of each side), so a vertex `o` pixels off the axis lies at `(160 + o.x, 92.5 + o.y)`.
@@ -134,7 +134,7 @@
 
 ## Handoff
 
-- **Established**: the register projectors and the anchor transform `0xAE67` truncate each unclipped vertex's screen offset toward the projection centre (first entry); the clippers' crossing points were not read, now in [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre).
+- **Established**: the register projectors and the anchor transform `0xAE67` truncate each unclipped vertex's screen offset toward the projection centre (first entry); the clippers' crossing points were not read, now in [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre).
 - **Measured**: drawing vertices on those pixels lifts every reference film by 0.005 to 0.011 when coplanar ground keeps its depth tie (`4`); `parity_probe.py register` was not rerun on #990's ticks, since nothing was adopted.
   No form both passed the gate and adopted: the depth buffer has to keep every tie the painter's order makes, on horizontal and tilted facets, decals and outlines alike.
 - **Next**: [#1064](https://github.com/neilsh/stunt-reel/issues/1064), which starts from the prototype branch.

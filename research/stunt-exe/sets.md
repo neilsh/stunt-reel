@@ -1,5 +1,5 @@
 ---
-summary: "`STUNT.EXE` evidence on `.SET`: only it names the file; its rule printer's templates and code addresses give the event fields; also the crack stub and TYPESET as dump oracle."
+summary: "`STUNT.EXE` evidence on `.SET`: only it names the file; its rule printer and in-flight rule engine give the event and prop fields; also the crack stub and TYPESET as dump oracle."
 sidebar_label: "Set engine & event vocabulary"
 ---
 # STUNT.EXE: The Set Engine and Its Event Vocabulary
@@ -140,6 +140,26 @@ That makes a byte-to-field map mechanical: flip one byte, dump again, and diff t
 
 _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records)._
 
+## 7. The rule engine
+
+The rules fire in `STUNT.EXE` itself while flying, from the same events block the editor prints (handle DS `0xC830`, count DS `0xC7EF`), and a placed prop becomes one of 40 actors whose fields the `change` action writes.
+`[Established]`, read with `mise run re-tool -- disasm` on the `--mz` image; what each field means for a set is in [`set-events.md` § 1](../formats/auxiliary/set-events.md#1-file-layout-the-event-table-at-0x54) and [`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40).
+
+| Image offset | What it does |
+|---|---|
+| `0x45E4`, `0x464E` | Flight start (calls `0x3791`, which resets the actors at `0x37C6`, then `0x5330`) and the per-tick step (calls `0x5360`) |
+| `0x5330` | Clears the 16 flags (DS `0x2CF8`), the weapon count (DS `0x2CB4`) and every IF `+3` bit but bit 7 |
+| `0x5360` | Per tick: ages IF `+3` bit 2 into bit 3, runs paused rules (`0x5D79`), counts seconds-elapsed rules down in place |
+| `0x53AB`, `0x53E7`, `0x5415` | Fire crash, weapon count and hits rules, called from the crash (`0x7BB5`, `0xAE1D`), launch (`0x5AB8`) and collision (`0x6C89`) code |
+| `0x5D23` | Fires a rule: the AND tests through DS `0x2C72`, the run-state bits of IF `+3`, a one-shot rule's IF type set to 0, then the THEN slots through DS `0x2C84` |
+| `0x5E98` | `change`: the property through DS `0x5006` to an actor offset, one word written, two for the positions and altitude |
+| `0x5FCD` | A THEN target: the slot's actor from DS `0xB6C6`, or the colliding pair at DS `0x2CF6`–`0x2CF7` |
+| `0x8D17` | Lays out the 40 actors 90 bytes apart |
+| `0xCD61` | Loads each prop record: `+0x02`–`+0x19` to actor `0x00`–`0x17`, `+0x1A`–`+0x3F` to actor `0x36`–`0x5B`, then rebuilds actor `0x01` (`0xDBA8`) |
+| `0x5512` | Per-tick mover: anims and acceleration, then the method's handler through DS `0x2CA6` (six entries, Face to Attach) |
+
+_Source: [the rule engine and the prop loader in STUNT.EXE](../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
+
 ## Ruled out
 
 - *A second `STUNT.EXE` build in `corpus/stuntisl/`*: the extra 1,078 bytes are a stub and padding, and the unpacked images are identical (section 5).
@@ -149,8 +169,6 @@ _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../work/2026-1
 
 ## Open questions
 
-1. ~~**The event formatter.**~~ Answered: section 4.
-   The rule engine that fires rules in flight is unread, and it alone says what the game does with IF `+4` and with zoom's scale.
-2. ~~**Which `PLAYONE` build the `[MEM-*]` offsets describe.**~~ Answered: the retail build.
-   [`../playone-exe/patch3.md`](../playone-exe/patch3.md) maps the capture offsets on the Patch #3 build; the remaining rows are [#78](https://github.com/neilsh/stunt-reel/issues/78).
-3. **`SETS\TEMP.SET` and `SETS\TEMP.$$$.`** The editor writes through temporary files; whether output is atomic, and whether `TEMP.$$$` is a spool like `SPOOL.$$$`, is unestablished.
+1. **`SETS\TEMP.SET` and `SETS\TEMP.$$$.`** The editor writes through temporary files; whether output is atomic, and whether `TEMP.$$$` is a spool like `SPOOL.$$$`, is unestablished.
+2. **How the editor restores the rules after a flight.**
+   The engine counts seconds-elapsed and `wait` times down in the records and sets a one-shot rule's IF type to 0 (section 7), and only the run-state bits are cleared at the next flight start; whether the editor reloads the set (perhaps from `TEMP.SET`) was not read.

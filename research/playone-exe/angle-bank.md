@@ -1,12 +1,12 @@
 ---
-summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, set per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, a rotor's blade choice by `0x12`, and the `ROT*` census."
+summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census."
 sidebar_label: "Angle bank & film variables"
 ---
 # `PLAYONE.EXE`: the Angle Bank and Film Variables 10 and 12
 
 * **Binary**: `PLAYONE.EXE`, the unpatched load image (`build/re/playone.img` in the data root).
 * **Method**: Static reading with `mise run re-tool -- disasm` and `mise run re-tool -- xref`; live breakpoints and watches on DOSBox-X ([ADR 0034](../../docs/adr/0034-breakpoints-run-on-dosbox-x.md)) with the plan [`film-vars-10-12.toml`](../../tools/dosbox-x/plans/film-vars-10-12.toml) on `INTRO.FLM`.
-* **Scope**: what writes the bank words `ROTX`, `ROTY`, `ROTZ` ([`sod-vm-execution.md`](sod-vm-execution.md) § 8.7) and `OP_ANIMATE` ([`sod-animate.md`](sod-animate.md) § 2) read, when, and from what.
+* **Scope**: what writes the bank words `ROTX`, `ROTY`, `ROTZ` ([`sod-vm-generators.md`](sod-vm-generators.md#model-frame-cube-corners-and-op_vectors)) and `OP_ANIMATE` ([`sod-animate.md`](sod-animate.md) § 2) read, when, and from what.
 
 Offsets are load-image offsets; `DS:` offsets are `DGROUP`-relative and `work:` offsets are in the VM work segment (`0x15D4` in the image, `ES` at the writer).
 
@@ -75,7 +75,7 @@ _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-1
 * The renderer fills the bank this way per actor and tick ([`angle_bank`](../../crates/stunt-core/src/scene/bank.rs)), taking `p10` as var 10 [`PREVIOUS_FRAME_TICKS`](../../crates/stunt-core/src/scene/bank.rs) = 0 ticks earlier, so word `0x12` is 0 at bank span 0 (section 4.1 gives span 1's) and `0x14` takes this frame's var 10.
   Of 0, 1 and 3, 0 gave the best mean over the reference films; 1 scored above 0 on `intro` alone, the film with the larger share of 1-tick frames above.
   A frame the original drew 1 tick after the one before has its propeller phase off by var 10's rate in a tick, and since `BVGT` reads the bank (#624) the constant 0 drew a rotor's solid arm on every tick until #1353 (now on every span-0 page), while the capture draws the line arm on 771 of 2,384 labelled pictures of LOCATION's recording; which arm a picture shows follows the slot pass that composed it, which the film tick does not name (section 4).
-* `[Supported Inference]` that var 10's low byte is a propeller phase in 1/256 turns: [`sod-vm-execution.md`](sod-vm-execution.md) § 8.7 has stock propellers turning by `ROTZ` on operand `0x14`, and `(p10 & 0xFF) << 8` sweeps the 16-bit angle once every 256 units of var 10.
+* `[Supported Inference]` that var 10's low byte is a propeller phase in 1/256 turns: [`sod-vm-generators.md`](sod-vm-generators.md#model-frame-cube-corners-and-op_vectors) has stock propellers turning by `ROTZ` on operand `0x14`, and `(p10 & 0xFF) << 8` sweeps the 16-bit angle once every 256 units of var 10.
 
 _Source: [drawn frames are mostly 0 or 1 tick apart under the capture profile](../../work/2026-11/693_frame-spacing/journal.md#2026-11-18-drawn-frames-are-mostly-0-or-1-tick-apart-under-the-capture-profile), [`PREVIOUS_FRAME_TICKS` swept at 3, 0 and 1](../../work/2026-11/693_frame-spacing/journal.md#2026-11-18-previous_frame_ticks-swept-at-3-0-and-1)._
 
@@ -111,6 +111,10 @@ _Source: [the bank writer read and broken on](../../work/2026-11/456_film-vars-1
   The tail rotor (`0x0E76`) repeats the pattern with `ROTX`.
   So the solid blades are drawn when var 10 moved by less than 16 since the previous frame, and the line blades otherwise.
   No stock `ROT*` reads `0x12` (section 5).
+* **The propellers of `0x7F04` and `0x7F1A`.**
+  `[Established]` for the gate in the two streams read, static; `[Bounded Observation]` that the fall-through is the solid blade and the jump the flecks, by forced-arm renders of the three pages: the aircraft `0x7F04` (`TRAINTNL.ALL`) turns its propeller by `ROTZ 0x14` at `0x1D0E` and then runs `BVGT 0x12, 0x0FA0` at `0x1D12`, falling through below the threshold to `0x1E72`, the solid blade; `0x7F1A` (`INTRO.ALL`) does the same with `BVGT 0x12, 0x1770` at `0x1C9A`.
+  So these two propellers, like the rotor, draw their solid blade while var 10 moved by less than the threshold since the previous frame (16 on `0x7F04`, 24 on `0x7F1A`), and their other arm, short spin flecks, otherwise; no `ROT*` reads `0x12`, but `BVGT` does; whether every stock aircraft carries the gate was not censused.
+  _Source: [two stock propellers gate their blade on bank word 0x12](../../work/2026-12/1641_propeller-arm/journal.md#2026-12-02-two-stock-propellers-gate-their-blade-on-bank-word-0x12-like-locations-rotor)._
 * **Live, `LOCATION.FLM`.**
   On Patch #3 under DOSBox-X at 8000 cycles, 30 stops at the bank writer over ticks 836 to 901 had frames 2 or 3 ticks apart and word `0x12` between `0x1D00` and `0x9000`, so every frame took the line arm.
 
@@ -146,6 +150,9 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_
   A page's *bank span* (`CapturedFrame::bank_span`) is 1 when its words and the previous emulated frame's (`prev_slot_clock`, `prev_slot_ticks`, [`page-timing.md` § 2](page-timing.md#2-the-slot-words-date-a-page)) show neither a stale read nor one pass since that frame, and 0 otherwise or without the words; at span 1 its render tick is drawn with word `0x12` from var 10 at `slot_clock - slot_ticks` (the composing pass's clock, the state the render tick draws) minus var 10 at the tick before it, and at span 0 with word `0x12` = 0; word `0x14` is unchanged.
   On LOCATION's promoted capture 164 of 745 pages take span 1 and no render tick is needed at both spans; the recorded words give #1167's rule on the 174 scored pages its arm table covers, its 55 line pages being the moving span-1 pages there.
   Rendered so, `LOCATION` rises by +0.0028714 on Windows lavapipe, no scored frame falling by more than 0.025; the four that fall by more than 0.005 (507, 452, 551, 496) are line pages the table labels solid.
+  The propellers of `TRAINTNL` 683 and 1123 and `INTRO` 3301 (#1641) are one-pass rows (683 and 1123 ticks word 1 after 1, the class above; 3301 1 after 2, a class with 3 pages on these films and 12 on LOCATION's scored pages), so their recorded words give span 0 and the solid arm, where the capture draws the flecks and the line arm scores higher on each of the three.
+  In the "1 after 1" class the line arm scores higher on 22 `TRAINTNL` pages and the solid on 4, on 36 and 19 `INTRO` pages, and on 14 and 16 of `LOCATION`'s scored pages; promoting the two films' words changes none of the three pages, and a rule drawing the class line is estimated at under +0.001 on each film and -0.0001095 on `LOCATION`, so it was not tried (`[Bounded Observation]`, canonical lavapipe).
+  _Source: [the recorded words leave all three pages at span 0](../../work/2026-12/1641_propeller-arm/journal.md#2026-12-02-the-recorded-words-leave-all-three-pages-at-span-0)._
   None of the other six reference captures `references.toml` pins carries the words (checked on 2026-11-29, 0 of their frames), so their renders are unchanged; the canonical lavapipe repin left their scores equal.
   _Source: [the recorded previous-frame words give #1167's `W`](../../work/2026-11/1353_rotor-arm-per-page/journal.md#2026-11-29-the-recorded-previous-frame-words-give-1167s-w-on-every-scored-page), [LOCATION drawn with the arm its words name](../../work/2026-11/1353_rotor-arm-per-page/journal.md#2026-11-29-location-drawn-with-the-arm-its-words-name-rises-by-00028714)._
 
@@ -195,7 +202,7 @@ _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x
 * **A per-actor value for operands `0x10`..`0x14`, `0x18`, `0x1A`.**
   One caller per frame, before the object loop; `BX = 0x4888` on every stop; no writer but `0x1D96` in the bank watch. [Journal](../../work/2026-11/456_film-vars-10-12/journal.md#2026-11-13-the-bank-writer-read-and-broken-on).
 * **`0x8120` as the sign of var 10's change** ([`palette-fade.md`](palette-fade.md) § 3.2 before this note): it is the change itself, saturated at 255; the live stops show `0x7F00`, `0xA000`, `0x4800` and others.
-* **`0x8122` as `(var 10 & 0xFF) << 8` of the current frame** ([`sod-vm-execution.md`](sod-vm-execution.md) § 8.7 before this note): it is the previous call's var 10; at tick 1342 var 10 is 12928 (`0x3280`) and the word is `0x0100`, from 12801 (`0x3201`) one frame earlier.
+* **`0x8122` as `(var 10 & 0xFF) << 8` of the current frame** ([`sod-vm-generators.md`](sod-vm-generators.md#model-frame-cube-corners-and-op_vectors) before this note): it is the previous call's var 10; at tick 1342 var 10 is 12928 (`0x3280`) and the word is `0x0100`, from 12801 (`0x3201`) one frame earlier.
 * **Any `ROT*` reading `0x12`, `0x16` or `0x10`, or any scenery or view-facing shape executing `ROT*`, in the 31 retail, demo and FreeFlight archives** (`[Bounded Observation]`, section 5): all `54` `ROT*` models are aircraft (`0x7Fxx`, `0x3E57`) or military vehicles (`0x3E39`), none has `HEADER_FACES_VIEW`, and none of `SCENERY1`..`SCENERY6.RES` or `SCENERY.scn` runs `ROT*`.
   [Journal](../../work/2026-11/681_sod-rot-census/journal.md#2026-11-19-corpus-rot-census-finds-no-scenery-or-view-facing-reader-and-no-0x12-rotation).
 * **Word `0x12` taken from var 10 one tick back, the film-only rule tried for LOCATION's rotor arm** (section 4.1, [#1167](https://github.com/neilsh/stunt-reel/issues/1167)): on LOCATION's pinned pages (Windows lavapipe) it gains +0.0012414, under the one-film bar, and six pages in #1167's target ranges (815, 837, 881, 1013, 1068, 1090) fall by more than the 0.025 per-frame guard, so a sweep could only reject it and it was not run; it beats the constant solid arm on agreement there (53.6% against 46.4% of the moving pinned pages), while on the moving pictures it is the constant line arm by definition. [Journal](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-what-each-arm-rule-would-score-on-locations-pinned-pages).
@@ -207,5 +214,7 @@ _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x
 1. The watch on `work:0x811E..0x8129` never named the `0x811E` store at `0x1DD0`, though the break stops show the word following the clock; why the watch misses it is not known.
 2. Why `0x136F` writes var 10 in the `DS:0x4888` struct during playback while the `DS:0x474A` copy stays still, given [`palette-fade.md`](palette-fade.md) § 3.2's copy from `0x47C8` to `0x4906`.
 3. Which slot pass composed a page, when the words do not say (section 4.1: one-pass rows with ticks word 1 after another with 1 split 108 to 103; section 2, tick 881).
+   `TRAINTNL` and `INTRO` lean line in that class (58 to 23 pages, #1641) where `LOCATION` splits, so the class's arm is not one rule over the films.
    Logging bank word `0x12` (`work:0x8120`) and `p10` (`DS:0x1C42` on Patch #3) with the slot words in the video log, or a DOSBox-X break at the end of the `A000` copy, would tell.
+   Since [#1657](https://github.com/neilsh/stunt-reel/issues/1657) the video log carries both (`bank_word_12`, `previous_var10`) and `video-derive bank-words` reads them at the pinned pages.
 4. Closed 2026-11-29: a page's render takes its arm from the capture's words (section 4.1), amending ADR 0057's pairing and the render store's key ([#1353](https://github.com/neilsh/stunt-reel/issues/1353)).

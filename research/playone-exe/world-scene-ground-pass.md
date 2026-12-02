@@ -1,5 +1,5 @@
 ---
-summary: "Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, the cases they fix, and the tree painting flat sea-level patches before hills and props."
+summary: "Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, the tree painting flat sea-level patches before hills, and the later-painted Ground polygon owning a border's row."
 sidebar_label: "Ground pass residuals"
 ---
 # `PLAYONE.EXE`: The Ground Pass and Flat-Ground Painting Order
@@ -38,7 +38,7 @@ The ocean-coloured props at the eye include the town-block tiles `0x03E4` to `0x
   At `LOCATION` tick 2124 the snapped `0x06D5` roads and `0x068F` lawns now draw where the capture shows them (SSIM 0.6185 to 0.6641).
   _Source: [2026-11-13: A WORLD_GROUND painter pass whose outlines stay off line runs](../../work/2026-11/446_world-ground-pass/journal.md#2026-11-13-a-world_ground-painter-pass-whose-outlines-stay-off-line-runs)._ _Source: [2026-11-13: Snapped decals lost their lift twice and missed the ground pass](../../work/2026-11/446_world-ground-pass/journal.md#2026-11-13-snapped-decals-lost-their-lift-twice-and-missed-the-ground-pass)._
 * **Adopted: a line on a decal is a decal ([#448](https://github.com/neilsh/stunt-reel/issues/448)).**
-  `PLAYONE` draws a `ZLINETO` segment when it runs, with no depth test ([`sod-vm-lines-spans.md`](sod-vm-lines-spans.md) section 8.10), so a line after the decal it lies on covers it.
+  `PLAYONE` draws a `ZLINETO` segment when it runs, with no depth test ([`sod-vm-lines.md`](sod-vm-lines.md#lines-moveto-zlineto-and-linecol)), so a line after the decal it lies on covers it.
   `identify_coplanar_decals` (`sod/decal.rs`) now flags a `MOVETO`/`ZLINETO` segment as a decal when both its ends lie within 0.1 mm of an earlier decal's plane and their bounds meet, and the ordered decal pass and the ground pass draw it after that decal in stream order.
   At `LOCATION` tick 4665, after the ground pass had landed, `0x037C`'s yard lines were still missing: the line's classification, not the ground pass, buried them.
   With the rule they draw (SSIM 0.7977 to 0.8094), as do `TRAINTNL`'s rails on their `132` ties (tick 12: 0.8210 to 0.8348).
@@ -138,6 +138,25 @@ Hills and props then interleave in the walk's own order, which at a plane or slo
 
 Our renderer holds a hill's foot line in front of all flat ground ([`terrain-loss.md` § 4](../parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)): `PLAYONE`'s order for a patch, the reverse for a prop painted after the hill.
 Dropping the hold over every flat prop was not adopted (#1603: no film down, the gain under the heuristic bars); a form that follows the walk's order per prop was not tried.
+
+### 6.11 The later of two Ground polygons owns their shared row
+
+`[Established]` for the handlers, read in the unpatched build (`mise run re-tool -- disasm 0x2360 0x2410`); `[Bounded Observation]` for the census of borders (one tree) and for `balloon` 1090's border pixels.
+_Source: [2026-12-02: the walk's order at terrain borders, and terrain lines that follow it](../../work/2026-12/1633_terrain-border-walk-order/journal.md#2026-12-02-the-walks-order-at-terrain-borders-and-terrain-lines-that-follow-it)._
+
+`PLAYONE` fills each Ground polygon when the walk reaches it, with no depth test and spans that include both ends ([`sod-vm-spans.md`](sod-vm-spans.md#polygon-spans-include-both-ends)), so where two polygons share an edge the one painted later owns the shared row.
+The handlers fix that order:
+
+* **`SP_GLEAF` (`0x23BF`)** tests its facing (`0x23C5..0x23EC`), draws its polygon through `lcall 0824:3CE3` (`0x23F6`), then jumps to its `next` (`0x23FC..0x2406`): a chain paints in chain order, and a polygon facing away is not drawn at all.
+* **`SP_GROUND` (`0x2360`)** draws nothing when its bounds test fails (`0x238A..0x239A`); otherwise it draws its coarse polygon through the leaf code (`0x23BC`: `add bp, 0x0C`, so the polygon continues at the node's `next`), or calls its finer chain (`0x23A1..0x23A8`) and then continues at `next` (`0x23AD..0x23B7`), never both (`0x239C`).
+* With `SP_2NODE`'s `ptr` before `next` (section 6.6) and a plane's or slope's far side first, two polygons are painted in the order of the node where their tree paths part, or in chain order when one path holds the other.
+
+Of the 214 pairs of Ground polygons that share an edge and can be drawn together (21 more pair an `SP_GROUND`'s coarse polygon with one of its own finer patches), 62 part at a plane or slope, so their order turns with the eye (59 between two sloped polygons, 3 with a raised flat one), and 152 have one order from every eye: 22 pairs of a sea-level patch and a hill, parting at an `SP_2NODE` (the patch first), and 130 along one chain or across an `SP_GROUND` (42 of them between two sloped polygons).
+`[Bounded Observation]`, `balloon` 1090 (lavapipe, `b7c2039` with the line rule below off): of the 397 terrain pixels our render gets wrong where the capture shows the neighbouring patch's index, the neighbour is the later-painted patch at all 397, and at 86 of them the neighbour is a hill and ours the flat sea-level patch below its foot.
+
+**Our renderer follows the order** (adopted, evidence-backed on the offsets above): `GroundOrder` (`crates/stunt-core/src/world/ground_order.rs`) ranks each `MAP.BIN` area by this walk from each frame's eye, leaving a polygon that faces away unranked, and a terrain line whose patch ranks after the patch across its edge takes its plane's depth pulled 5% nearer, so it wins the shared row; every other terrain line keeps [`terrain-loss.md` § 4](../parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)'s push.
+`[Bounded Observation]`, lavapipe, every reference film rises (mean 0.9586 to 0.9596, `balloon` +0.0025, `location` +0.0011) and no frame falls by more than 0.005; the same rule with the order reversed lowers every film.
+The gains at `ctry`, `traintnl` and `bomb` (+0.0003 to +0.0004) lie inside the sweep's ±0.002 noise floor.
 
 ## Ruled out
 

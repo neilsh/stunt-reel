@@ -1,5 +1,5 @@
 ---
-summary: "`.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operand bytes and `change` scales read from `STUNT.EXE`'s printer, and the type-byte codes."
+summary: "`.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operands and `change` scales from `STUNT.EXE`'s printer and rule engine, and type codes."
 sidebar_label: ".SET events"
 ---
 # .SET Event Table and Operators
@@ -39,8 +39,8 @@ The values tried on one `DUCK.SET` record print the same under `TYPESET`, except
 | | `+1` | hits, crashes: first object, signed: −1 any object, −2 any weapon, else a 0-based prop slot |
 | | `+2` | hits: the object hit, as `+1` |
 | | `+1`–`+2` | seconds elapsed: time in 50 Hz ticks; weapon count: the count |
-| | `+3` | bit 7 set clears the editor's One Shot box; the editor writes `0x80` or `0` |
-| | `+4` | not read by the printer or the editor code read; 0 in all 675 retail records |
+| | `+3` | bit 7 set clears the editor's One Shot box, so the rule repeats; the editor writes `0x80` or `0`; bits 0–3 are the game's run state (below) |
+| | `+4` | read by none of the printer, the editor code read and the rule engine; 0 in all 675 retail records |
 | AND | `+0` | qualifier type |
 | | `+1`–`+2` | before, after: time in ticks; event happened or not: the event number; speed: `word × 5454 / 65536` mph |
 | | `+1`, `+2` | flag `=`, flag `<>`: the flag number and the value, signed bytes |
@@ -76,7 +76,7 @@ The printer converts the 32-bit value per property:
 | method | `Face`, `Free`, `Seek`, `Spot`, `Follow`, `Attach`, empty, `Pilot CP`, `Pilot no CP`, `Left side`, `Right side`, `Rear`, `Bomb`, `Spotter` (0–13) |
 | shape | the shape's name |
 
-So positions and altitude carry the prop record's 16.16 coordinates ([`set.md` § 3.1](set.md#31-prop-record-table-exact-64-byte-stride-0x40)), watch obj and method obj print `+5`–`+6` as a high word too (0 in all 13 retail slots), and the other properties read only `+3`–`+4`; the retail sets leave stale nonzero `+5`–`+6` in 63 of their 405 non-position `change` slots.
+So positions and altitude carry the prop record's 16.16 coordinates ([`set.md` § 3.1](set.md#31-prop-record-table-exact-64-byte-stride-0x40)), watch obj and method obj print `+5`–`+6` as a high word too (0 in all 13 retail slots), and the other properties read only `+3`–`+4`.
 Speed, acceleration and distance share the prop record's scales.
 
 **Where `TYPESET` differs.**
@@ -84,6 +84,31 @@ It prints zoom `0x4000` as 2.5 where `STUNT.EXE`'s printer gives 2, which is the
 `[Bounded Observation]`: one set and one `TYPESET` build.
 
 _Source: [the rule formatter in STUNT.EXE and a TYPESET check](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)._
+
+**What the game does with a rule.**
+`STUNT.EXE` fires the rules itself while flying ([`sets.md` § 7](../../stunt-exe/sets.md#7-the-rule-engine)), from the records in memory, and changes them as it goes:
+
+- **IF `+3` holds the rule's run state.**
+  Bit 0 is set when the rule fires and is what `event #N has happened` tests; bit 1 marks a rule paused on a `wait`; bit 2 is set on the tick it fires and moves to bit 3 on the next, so a collision that lasts does not fire a repeating rule again.
+  The flight start clears bits 0–6, so the stored ones have no effect: 4 retail records store `0x01`, a has-happened bit left from a flight.
+- **A one-shot rule switches itself off** by setting its own IF type to 0, `never`; with bit 7 set the rule stays armed.
+- **A seconds-elapsed rule counts its `+1`–`+2` down** by the ticks elapsed and fires when it goes negative; a `wait` copies its ticks to its own `+5`–`+6` and counts them down, then runs the slots after it.
+- **`change` writes one word of the target's actor**, the word at `+3`, except that WE, altitude and SN write `+3`–`+6`; the actor offset per property is the prop record's own field for that property, so speed and distance are one field.
+  Visibility, collideability and auto zoom combine the value as bits: the bits in the high byte are cleared, then those in the low byte set, so the retail values `0x0202` and `0x0200` show and hide a prop, and `0x0808` and `0x0800` switch its collision on and off.
+  A watch obj change also turns the prop's watch switch on, or off when bit 1 of the value's high byte is set, as it is for −1.
+- **The game reads only the low word for every property but the positions and altitude.**
+  The 63 retail non-position `change` slots with nonzero `+5`–`+6` hold the high word of a 32-bit value: a negative value's sign in 51, and in 12 a yaw or heading yaw whose 32-bit value lies below −32,768, the same angle once truncated.
+- **Zoom is 8192 per unit.**
+  `change zoom` writes the actor word the prop record's zoom (`+0x20`) loads into, which the editor's prop panel prints and parses at 8192 per unit, the scale `STUNT.EXE`'s rule printer uses; `TYPESET`'s 2.5 for `0x4000` is its printer's error.
+  In flight a camera's zoom is copied from that word at the flight start, except the stunt plane's, which starts at 1.0, and auto zoom caps the zoom it computes at it each tick.
+- **Method 7 is not a prop method.**
+  The per-tick mover has handlers for methods 0–5 only, and `change method` turns a value above 5 into 1, Free, on every prop but the stunt plane (slot 0); the loader copies a stored method word unchanged, so a prop record with method 7 would jump through a word that is not a handler.
+  `STUNT.EXE`'s names for 7–13 (`Pilot CP` to `Spotter`) are the views `TYPESET` lists as `Pilot w/Cockpit` to `Spotter`; `TYPESET`'s `general failure` comes from its method names `Face` to `Attach` running on into the finish results, the next strings in its image.
+  No retail prop record or `change method` slot uses a method above 5.
+
+`[Established]` for the code's reading; the corpus counts are over the 36 retail sets.
+
+_Source: [the rule engine and the prop loader in STUNT.EXE](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
 
 **The header's `0x52` byte is the THEN slot count.**
 `STUNT.EXE`'s loader reads it as the THEN slots per record, 0 read as 4, and reads `11 + 7 × slots` bytes per record into a 67-byte stride; it reads a `num_events` of 0 as 16.
@@ -135,11 +160,15 @@ A `change` action carries its property in `secondary_operand` and its new value 
 - *The IF time or count at `+3`*: `STUNT.EXE` reads it at `+1`, the retail sets store it there, and writing `+3` or `+4` changes no printed time ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
 - *A 16-bit `change` operand*: positions and altitude print from all 32 bits of `+3`–`+6` ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
 - *`+5` and `+6` as a sound volume and a routing byte*: `+5` packs loop, channel and volume, and `+6` the pilot-only and tape-only switches ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
+- *Zoom at `TYPESET`'s scale*: the game stores the change in the prop's zoom word, which `STUNT.EXE` prints and parses at 8192 per unit ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
+- *Method 7 as a finish result or a valid prop method*: `TYPESET` reads past its method names, the per-tick mover has handlers for 0–5 only, and `change method` turns a prop's method above 5 into Free ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
+- *The stale `+5`–`+6` as a second operand*: the game reads only the low word for those properties, and the bytes are the value's high word ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
 - *Header `0x52` as a magic constant*: the loader reads it as the THEN slot count ([journal](../../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)).
 
 ## Open questions
 
-1. **What the game does with each field.**
-   This note maps what `STUNT.EXE` prints; the rule engine that fires the rules, in `STUNT.EXE` while flying, was not read, so IF `+4` and the stale `change` bytes are unexplained.
-2. **Zoom's scale.**
-   `STUNT.EXE` prints and parses a `change zoom` value at 8192 per unit and `TYPESET` prints 2.5 for `0x4000`; the rule engine decides which the game applies (`[BK-SET-03]` in [`set.md` § 4](set.md#4-open-questions--analysis-backlog)).
+1. **Whether a mid-flight `change zoom` shows on a camera without auto zoom.**
+   It writes the actor's zoom word, and no in-flight copy of that word to the camera's zoom was found other than the flight start and auto zoom's cap; a DOSBox-X run on a set that changes a camera's zoom would show it.
+2. **What methods 6–13 do on the stunt plane**, the one actor that keeps them; no retail set uses them.
+3. **What IF `+4` is for.**
+   No code found reads it, and every retail record stores 0.

@@ -213,7 +213,7 @@ Relocated immediates (`mov ax, seg`) pair the data segments: `DGROUP` `0x0D51` â
 ### 4.1 The Patched Build Has One Dispatch Slot Fewer
 
 `[Supported Inference]`, static.
-`mise run pair-builds -- --slots 0x824` reads the 9-byte dispatch slots at the start of each VM segment ([`sod-vm.md`](sod-vm.md) section 1) and pairs them through their handlers.
+`mise run pair-builds -- --slots 0x824` reads the 9-byte dispatch slots at the start of each VM segment ([`sod-vm.md`](sod-vm.md#dispatch)) and pairs them through their handlers.
 The unpatched image has 108 slots (opcodes `0x0000..0x03C3`), the patched 107 (`0x0000..0x03BA`).
 Slots 0â€“91 (opcodes up to `0x0333`) jump to paired handlers at the same index.
 Unpatched slot 92, opcode `0x033C`, jumps to `0x988F` (`cmp byte [0x806B], 0` / `cmp byte [0x806C], 0` / `call [0x8080]`), and no patched slot jumps to code paired with it.

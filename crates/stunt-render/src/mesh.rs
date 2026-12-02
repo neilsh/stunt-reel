@@ -19,7 +19,7 @@ use stunt_core::contracts::{
     VisibilityCondition, arena_index,
 };
 use stunt_core::scene::GateView;
-use stunt_core::world::{GROUND_NODE, PropRun, UnbakedProps, placed_position};
+use stunt_core::world::{GROUND_NODE, PropRun, TerrainRun, UnbakedProps, placed_position};
 
 /// One vertex of the second vertex stream, which follows the first vertex for vertex.
 ///
@@ -32,6 +32,48 @@ use stunt_core::world::{GROUND_NODE, PropRun, UnbakedProps, placed_position};
 pub(crate) struct ApexVertex {
     pub(crate) apex: Apex,
     pub(crate) prop_shape: u32,
+    /// For a world terrain vertex, [`terrain_word`]; 0 for every other vertex.
+    pub(crate) terrain: u32,
+}
+
+/// The terrain word of corner `corner` of the patch `run`: `area + 1` in the low half and
+/// `across + 1` in the high half, `across` the patch across its edge from this corner to the
+/// next ([`TerrainRun::across`]), 0 in the high half when there is none. A terrain line's
+/// first end is its edge's first corner, so its word names the patch on each side of the
+/// line (`edge_depth` in `mode13h.wgsl`).
+pub(crate) fn terrain_word(run: &TerrainRun, corner: usize) -> u32 {
+    let across = run
+        .across
+        .get(corner)
+        .copied()
+        .flatten()
+        .map_or(0, |a| u32::from(a).saturating_add(1));
+    (u32::from(run.area).saturating_add(1) & 0xFFFF) | (across << 16)
+}
+
+/// Sets the terrain word of each of `stream`'s vertices, which are the source vertices of
+/// `range` in order, that lies in one of `runs` (in vertex order, each run as long as its
+/// [`TerrainRun::across`]).
+pub(crate) fn mark_terrain(stream: &mut [ApexVertex], range: Range<usize>, runs: &[TerrainRun]) {
+    let first = runs.partition_point(|run| {
+        (run.first_vertex as usize).saturating_add(run.across.len()) <= range.start
+    });
+    for run in runs.get(first..).unwrap_or_default() {
+        let start = run.first_vertex as usize;
+        if start >= range.end {
+            break;
+        }
+        for corner in 0..run.across.len() {
+            let source = start.saturating_add(corner);
+            if let Some(v) = source
+                .checked_sub(range.start)
+                .filter(|_| range.contains(&source))
+                .and_then(|at| stream.get_mut(at))
+            {
+                v.terrain = terrain_word(run, corner);
+            }
+        }
+    }
 }
 
 /// Cached node data inside GPU model representation.
@@ -861,7 +903,11 @@ pub(crate) fn shaped<'a>(
             .get(run)
             .filter(|r| r.first as usize <= source)
             .map_or(0, |r| u32::from(r.shape).saturating_add(1));
-        ApexVertex { apex, prop_shape }
+        ApexVertex {
+            apex,
+            prop_shape,
+            terrain: 0,
+        }
     })
 }
 
@@ -890,10 +936,11 @@ struct VisibleWalk<'a> {
 ///
 /// `PLAYONE`'s `REJ` computes the face normal `(a - b) x (c - b)` from the vertex registers,
 /// which hold the points the draw matrix produced, and tests it against `b` plus the object's
-/// origin relative to the eye (`research/playone-exe/sod-vm-execution.md` section 8.6). In a
-/// shadow draw that matrix flattens the shape onto the ground plane (`0x1C0D`), so a face is
-/// tested where the shadow puts it: the normal is `shadow`'s linear part's cofactor matrix
-/// times the model-space normal, the point is the flattened one, and the eye is the origin.
+/// origin relative to the eye
+/// (`research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis`). In a shadow draw
+/// that matrix flattens the shape onto the ground plane (`0x1C0D`), so a face is tested where the
+/// shadow puts it: the normal is `shadow`'s linear part's cofactor matrix times the model-space
+/// normal, the point is the flattened one, and the eye is the origin.
 fn faces_flattened(shadow: &Mat4, point: Vec3, normal: Vec3) -> bool {
     let linear = glam::Mat3::from_mat4(*shadow);
     let cofactor = glam::Mat3::from_cols(
@@ -1012,6 +1059,21 @@ impl VisibleWalk<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stream window from source vertex 2 marks the corners of the patch it holds with
+    /// their area and the area across each edge, and leaves every other vertex unmarked.
+    #[test]
+    fn a_terrain_corner_carries_its_area_and_the_area_across_its_edge() {
+        let runs = [TerrainRun {
+            first_vertex: 3,
+            area: 4,
+            across: vec![Some(9), None, Some(0)],
+        }];
+        let mut stream = vec![ApexVertex::default(); 5];
+        mark_terrain(&mut stream, 2..7, &runs);
+        let words: Vec<u32> = stream.iter().map(|v| v.terrain).collect();
+        assert_eq!(words, [0, 5 | (10 << 16), 5, 5 | (1 << 16), 0]);
+    }
 
     #[test]
     fn a_flattened_face_faces_the_eye_by_its_vertical_normal() {

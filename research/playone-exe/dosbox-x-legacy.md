@@ -1,5 +1,5 @@
 ---
-summary: "What the retired DOSBox-X capture harness established, for reading old captures: link framing, debugger verbs and crash constraints, the session protocol, late wall-paced tags, speed tests and where a capture ends."
+summary: "What the retired DOSBox-X capture harness established, for reading old captures: link framing, debugger verbs and crashes, the session protocol, late wall-paced tags, speed tests and capture ends."
 sidebar_label: "Retired DOSBox-X harness"
 ---
 # `PLAYONE.EXE`: The Retired DOSBox-X Capture Harness

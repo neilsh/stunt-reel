@@ -289,9 +289,16 @@
       ]
     },
     "LayoutOffsets": {
-      "description": "The `DGROUP` offsets the log read, as `0x` and four upper-case hex digits.",
+      "description": "The `DGROUP` offsets the log read, as `0x` and four upper-case hex digits; `work_segment` is\nthe runtime work segment and `bank_word_12` the offset read in it.",
       "type": "object",
       "properties": {
+        "bank_word_12": {
+          "description": "Work-segment offset of bank word `0x12`; present when the log carries `bank_word_12`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "film_clock": {
           "description": "Film clock word.",
           "type": "string"
@@ -307,6 +314,13 @@
             "type": "string"
           }
         },
+        "previous_var10": {
+          "description": "Previous frame's var 10 (`p10`); present when the log carries `previous_var10`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "slot_clock": {
           "description": "Slot pass clock word; present when the log carries `slot_clock`.",
           "type": [
@@ -316,6 +330,13 @@
         },
         "slot_ticks": {
           "description": "Ticks word of the slot pass; present when the log carries `slot_ticks`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "work_segment": {
+          "description": "Runtime work segment; present when the log carries `bank_word_12`.",
           "type": [
             "string",
             "null"
@@ -407,6 +428,19 @@
       "description": "Per-frame clocks, one entry per recorded video frame, as parallel columns.",
       "type": "object",
       "properties": {
+        "bank_word_12": {
+          "description": "Angle-bank word `0x12` (`work:0x8120`) at the frame, which picks a rotor's arm; present\nwith `previous_var10` or not at all.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0
+          }
+        },
         "film_tick": {
           "description": "Film clock the frame shows.",
           "type": "array",
@@ -431,6 +465,19 @@
           "items": {
             "type": "integer",
             "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "previous_var10": {
+          "description": "Var 10 at the previous bank write (`p10`) at the frame; present with `bank_word_12` or not\nat all.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint16",
+            "maximum": 65535,
             "minimum": 0
           }
         },

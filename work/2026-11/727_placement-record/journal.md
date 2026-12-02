@@ -59,4 +59,4 @@ A third run, with a line appended to a scratch file for each probe, was stopped 
 **Verdict**: the probe is a faithful read of the static rule and moves no reference film; the `evidence` track's film-mean branch has no film that rises, so by [`loop-rules.md`](../../../.agents/skills/improving-render-parity/loop-rules.md) it is not an adoption on score.
 The issue's own acceptance is a test and no regression, which hold; no film in the reference set shows the case (#499's triage said the same of the corpus films with an archive).
 
-**Lives in**: [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw) and the probe rows of [`memory-map-main.md`](../../../research/playone-exe/memory-map-main.md).
+**Lives in**: [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow) and the probe rows of [`memory-map-main.md`](../../../research/playone-exe/memory-map-main.md).
