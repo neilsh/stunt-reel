@@ -4,7 +4,7 @@
 //! [`WorldSource`], each slice's vertex window, indices, outline indices and apexes back to back,
 //! and rewrites each slice in place to address the stream. An un-baked prop's slice is staged
 //! from its shared mesh, placed as the bake would have placed it. Each streamed vertex's apex
-//! is a 20 B [`ApexVertex`], its prop shape word included, so the stream needs no runs table.
+//! is a 24 B [`ApexVertex`], its prop shape word included, so the stream needs no runs table.
 //! The scene renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer
 //! holds the whole world.
 
@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use stunt_core::contracts::{
     RankSphere, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index,
 };
-use stunt_core::world::{PropRun, UnbakedNode, UnbakedProps, placed_position};
+use stunt_core::world::{PropRun, TerrainRun, UnbakedNode, UnbakedProps, placed_position};
 
-use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, shaped};
+use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, mark_terrain, shaped};
 use crate::outline::{Apex, own_apex, own_apexes_of};
 
 /// What a stream copies from: the world's mesh and its outline list, and the props kept out
@@ -37,6 +37,9 @@ pub(crate) struct WorldSource<'a> {
     /// The model's prop runs, in vertex order: each streamed vertex takes the shape word of the
     /// run that holds its source vertex.
     pub prop_runs: &'a [PropRun],
+    /// The model's terrain patches, in vertex order: each streamed vertex of one takes its
+    /// terrain word ([`crate::mesh::terrain_word`]).
+    pub terrain: &'a [TerrainRun],
     /// The props kept out of `vertices`, drawn from their shared meshes.
     pub unbaked: &'a UnbakedProps,
     /// Their slices and outlines, as the plan numbered them past `indices` and `edges`.
@@ -55,6 +58,8 @@ pub(crate) struct StreamSource {
     pub edges: Vec<u32>,
     /// The model's prop runs, in vertex order.
     pub prop_runs: Vec<PropRun>,
+    /// The model's terrain patches, in vertex order.
+    pub terrain: Vec<TerrainRun>,
     /// The model's rank spheres, ascending by first vertex.
     pub rank_spheres: Vec<RankSphere>,
     /// The props kept out of `vertices`.
@@ -80,6 +85,7 @@ impl StreamSource {
             edges,
             prop_runs,
             rank_spheres,
+            terrain: Vec::new(),
             unbaked: UnbakedProps::default(),
             unbaked_slices: UnbakedSlices::default(),
         }
@@ -94,6 +100,7 @@ impl StreamSource {
             indices: &self.indices,
             edges: &self.edges,
             prop_runs: &self.prop_runs,
+            terrain: &self.terrain,
             unbaked: &self.unbaked,
             unbaked_slices: &self.unbaked_slices,
         }
@@ -452,15 +459,19 @@ impl WorldStream {
         self.indices.extend(indices.iter().map(|&at| rebase(at)));
         self.edges.extend(edges.iter().map(|&at| rebase(at)));
         self.vertices.extend_from_slice(vertices);
+        let streamed_apex = self.apex.len();
         match source.apex {
             Some(apex) => self
                 .apex
-                .extend(apex_vertices(apex, range, source.prop_runs)),
+                .extend(apex_vertices(apex, range.clone(), source.prop_runs)),
             None => self.apex.extend(shaped(
                 own_apexes_of(source.vertices, range.clone(), source.rank_spheres),
-                range,
+                range.clone(),
                 source.prop_runs,
             )),
+        }
+        if let Some(stream) = self.apex.get_mut(streamed_apex..) {
+            mark_terrain(stream, range, source.terrain);
         }
         Ok(streamed)
     }
@@ -504,6 +515,7 @@ impl WorldStream {
             self.apex.push(ApexVertex {
                 apex: own_apex(v, position, sphere),
                 prop_shape,
+                terrain: 0,
             });
         }
         Ok(streamed)
@@ -737,6 +749,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -775,6 +788,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -872,6 +886,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &runs,
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -906,6 +921,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -946,6 +962,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -992,6 +1009,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -1039,6 +1057,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };
@@ -1401,6 +1420,7 @@ mod tests {
             indices: &ir.indices,
             edges: &edges,
             prop_runs: &[],
+            terrain: &[],
             unbaked: &NO_PROPS,
             unbaked_slices: &NO_SLICES,
         };

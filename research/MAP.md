@@ -55,7 +55,7 @@
 - [`parity/drawing/painter-order.md`](parity/drawing/painter-order.md): Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting.
 - [`parity/drawing/prop-shape-loss.md`](parity/drawing/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column lean on props and actors, the railway's floored midpoints; BOMB's chase shots; held camera, BLOCKs.
 - [`parity/drawing/render-model.md`](parity/drawing/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
-- [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines.
+- [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; at a border between patches, the one PLAYONE paints later wins the row.
 - [`parity/drawing/truncated-vertices.md`](parity/drawing/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
 
 ## parity/film-scenes
@@ -124,7 +124,7 @@
 - [`playone-exe/static-tooling.md`](playone-exe/static-tooling.md): Which static tool answers which `PLAYONE.EXE` question (`mise run re-tool` verbs, Ghidra, rea), what Ghidra cannot see in the VM handlers, and the address coordinate conversions.
 - [`playone-exe/terrain-shade.md`](playone-exe/terrain-shade.md): `GVPOLY`/`GVPOLY16` shade as a Gouraud ramp on the palette index, shaded from `N . L` with the light of light.md, filled by a two-pass edge walk; the ground is unlit.
 - [`playone-exe/video-capture.md`](playone-exe/video-capture.md): Whole-film video capture with dosbox-automation: the per-frame clock log, replay, where the video tears, the composed-buffer stream and its segments, and render_tick pairing on run ends.
-- [`playone-exe/world-scene-ground-pass.md`](playone-exe/world-scene-ground-pass.md): Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, the cases they fix, and the tree painting flat sea-level patches before hills and props.
+- [`playone-exe/world-scene-ground-pass.md`](playone-exe/world-scene-ground-pass.md): Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, the tree painting flat sea-level patches before hills, and the later-painted Ground polygon owning a border's row.
 - [`playone-exe/world-scene-residuals.md`](playone-exe/world-scene-residuals.md): Scenery tiles tie the terrain plane and are drawn as ground decals, later patches overlay earlier ones, and `PLAYONE`'s `0x1B28` distance cut, which the renderer applies per frame.
 - [`playone-exe/world-scene.md`](playone-exe/world-scene.md): `PLAYONE` draws the ground flat from `MAP.BIN`-coloured BSP leaves in walk order, with no depth buffer, and in live CTRY runs paints `SCENERY2.RES` tiles over it; our ground passes follow it in part.
 
