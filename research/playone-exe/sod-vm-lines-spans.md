@@ -158,7 +158,7 @@ _Source: [the polygon clipper read for a near plane](../../work/2026-11/907_play
 
 ### 8.14 Projected Points Are Truncated Toward the Centre
 
-`[Established]`, static, for the instructions, in the unpatched image (`mise run re-tool -- disasm 0x9CF1 0x9DB5`, `0xAE67 0xB011` and `0xB80E 0xB83A`; the Patch #3 image not read, nothing traced live).
+`[Established]`, static, for the instructions, in the unpatched image (`mise run re-tool -- disasm 0x9CF1 0x9DB5`, `0xAE67 0xB011` and `0xB80E 0xB83A`; the Patch #3 image not read).
 Both register projectors (section 8.13) form a screen word the same way: `DX:AX` is the view coordinate shifted left 8, `idiv bp` divides it by the depth `z'`, and the projection centre is added to the quotient with nothing in between (`0x9CF1`: column `0x9D05..0x9D13`, row `0x9D16..0x9D2B`; `0x9D3A`: column `0x9D69..0x9D77`, row `0x9D7A..0x9D88`).
 `idiv` truncates toward zero, so a register's screen point is `(trunc(256 · x' / z') + work:0x41C8, trunc(256 · y' / z') + work:0x41CA)`: its offset from the centre (160, 92) truncated toward that centre, as the disc generator does ([`sod-vm-perfdisk.md`](sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc) section 8.8.1).
 The anchor transform `0xAE67`, which projects the anchors a ground leaf (`0xBF23`, [`world-scene.md`](world-scene.md) section 2) and `OP_TAP` ([`sod-vm.md`](sod-vm.md) section 4) read, ends the same way when the anchor's outcode is 0: `0xB80E` shifts the 32-bit `z'` right by the fewest bits `n` that leave it under 2^15, `x'` and `y'` are shifted left `8 − n` bits (right `n − 8`, arithmetically, for `n ≥ 8`), and `idiv` divides each, the centre added to the quotient (`0xAFA7`, `0xAFC5`, `0xAFE8`, `0xB006`).
@@ -169,6 +169,9 @@ So every vertex that reaches the fillers unclipped, of a SOD VM polygon or a gro
 The polygon walks and line routines read these words as pixel indices, and the flat filler fills a vertex's own row and column (section 8.11).
 
 _Source: [the register projectors truncate toward the centre](../../work/2026-11/1027_projection-truncation/journal.md#2026-11-24-the-register-projectors-truncate-toward-the-centre)._
+
+Traced live on Patch #3, BOMB's hero aircraft (`0x7F0E`) registers sit on that point exactly, computed in integers from each one's 16-bit `x, y, z`, the object's origin `work:0x8084..0x8088` (moved by `MOVECENTRE`, [section 8.3](sod-vm-execution.md#83-transform-stack-and-subobject-articulation)) and the centre: registers 0 to 51, the ones it loads below its scratch registers, on each of 38 frames (`[Bounded Observation]`, one film and shape).
+_Source: [every register of BOMB's hero projects by the integer gate](../../work/2026-12/1532_bomb-hero-projection/journal.md#2026-12-02-every-register-of-bombs-hero-projects-by-the-integer-gate)._
 
 The renderer draws each vertex so: `playone_vertex` in `mode13h.wgsl` puts it at that pixel's centre and slides it along the pixel's ray to a plane through the vertex, the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (`SodVertex::decal_tie`).
 Terrain in the world's base slice instead takes each fragment's depth from its patch's own plane, no farther than the ground plane's along the pixel's ray ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
