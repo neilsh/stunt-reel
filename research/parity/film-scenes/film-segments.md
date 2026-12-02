@@ -42,6 +42,7 @@ Not a Ground patch (§ 2.1-2.3 there) and not the view.
 On `48f5d49` (CTRY 0.8725, INTRO 0.8273) the 11 frames the issue named lose 0.000 to terrain (ticks 1306-1372, 1506, 2687-2775) or at most 0.025 (1086, 1097); the largest terrain loss on any `INTRO` frame is 0.135 (tick 2147).
 What these frames still lose is in the props class, whose layer now holds the sand: at 1506 (0.382), 2731 (0.328) and 2742 (0.280) the capture draws a large fireball over the sand.
 `[Bounded Observation]`, two pages of `INTRO` on lavapipe: the explosion is an `OP_ANIMATE` image ([#222](https://github.com/neilsh/stunt-reel/issues/222)), and the render draws the capture's cel at the paired tick: slot 12 (shape `0x0106`) on capture page 1508, and slot 16 (shape `0x0107`) on page 2740 at paired tick 2738 ([`sod-animate.md`](../../playone-exe/sod-animate.md) § 2).
+`[Hypothesis]`: the fireball at 2731 and 2742 is the same explosion's frames; no page there is checked.
 At 1350 (0.246) the hero biplane is drawn smaller and at another attitude than the capture's.
 
 The 2026-10-22 held shot does not recur in this reference, so why that capture held it is moot here: its frame at 2797 is slot 4's 500 m view.
@@ -83,7 +84,7 @@ The rule that a record without the slot separates a destroy from its create does
 `FilmTimeline::sample` at ticks 1350-1360 confirms it: every `0x101` slot steps evenly, and a slot appears only at the start of the line.
 
 Slot 16's re-create (shape `0x0107`, `SIF_ANIMATES`) at the end of the slice that keys its explosion does not reset its frame word to 0 ([`sod-animate.md`](../../playone-exe/sod-animate.md) § 2; one slot, one film).
-Slot 15's re-create, which draws the hit flash, is not observed in that section.
+Slot 15's re-create is not observed in that section, so whether it restarts its frame is open (below).
 The burst the capture draws by the red biplane from tick 1383 is shape `0x0105`'s `OP_ANIMATE` explosion, which the render now draws ([`sod-animate.md`](../../playone-exe/sod-animate.md) § 4).
 
 **The montage shows no growing lag: the best-matching render tick follows the capture tick at slope 0.99.**
@@ -150,4 +151,6 @@ The scores did not move (CTRY 0.7843, INTRO 0.6902), because every title-card fr
 
 1. Why does `PLAYONE` fill INTRO's first title-card view (slot 3, ticks 0–759) with index 193 where the render writes sky indices (section 2.4)?
    The black of that view is answered there; the indices are not.
-2. Does `PLAYONE` restart the frame of slot 15 (shape `0x0105`, `SIF_ANIMATES`) when it is re-created at ticks 1383, 1388 and 1392, which draw the hit flash of section 2.3? Slot 16 does not restart (section 2.3).
+2. Does `PLAYONE` restart the frame of slot 15 (shape `0x0105`, `SIF_ANIMATES`) when it is re-created at ticks 1383, 1388 and 1392?
+   Those re-creates are the hit-flash candidate of section 2.3.
+   Slot 16 does not restart (section 2.3).
