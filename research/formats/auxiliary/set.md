@@ -11,8 +11,8 @@ It is the primary scene definition format, written and read only by the Set Desi
 Neither `makeone.img` nor `playone.img` contains the `.SET` string — both reference only `VAULT\*.TKE`, `VAULT\*.FLM`, `VAULT\SPOOL.$$$` and `VAULT\*.*` — so the film linker and the player reach a set through the `.ALL` archive rather than by opening the file.
 
 - **File Extension:** `.SET`
-- **Magic Bytes:** None in the initial header word.
-  Instead, `.SET` files begin with an ASCII stunt name string (`0x00`–`0x1D`) and contain a structural magic constant `0x08` at byte offset `0x52`.
+- **Magic Bytes:** None.
+  `.SET` files begin with an ASCII stunt name string (`0x00`–`0x1D`), and every known set stores `0x08` at byte offset `0x52`, the THEN slot count (§ 2.1).
 - **Typical Container / Storage:** Loose files in `SETS\` or `VAULT\` directories, or packed as raw byte stream resources inside custom `.RES` archives (e.g. `SETS.RES`).
 - **Byte Endianness:** Little-endian (standard x86 16-bit real mode).
 - **Engine Lifecycle Role:**
@@ -53,8 +53,8 @@ Offsets and widths live in [`set.ksy`](set.ksy); the table gives each field's me
 | `reserved_settings` | Camera rig tuning and sensitivity parameters | `[Bounded Observation]` |
 | `initial_view_mode` | Initial viewpoint mode index (see § 2.3) | `[Established]` |
 | `reserved4` | Reserved alignment and internal runtime pointers | `[Bounded Observation]` |
-| `magic` | Structural validation constant `0x08` | `[Established]` |
-| `num_events` | Number of event records. Agrees with the printed event count of six of the seven sets that have a dump (1, 1, 8, 2, 2, 10); `REMOTE.SET` stores 1, an all-zero record, and its dump prints no event | `[Bounded Observation]` |
+| `then_slot_count` | THEN slots per event record, 8 in every known set; `STUNT.EXE`'s loader reads 0 as 4 and sizes a record `11 + 7 × slots` ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)) | `[Established]` |
+| `num_events` | Number of event records; the loader reads 0 as 16. Agrees with the printed event count of six of the seven sets that have a dump (1, 1, 8, 2, 2, 10); `REMOTE.SET` stores 1, an all-zero record, and its dump prints no event | `[Bounded Observation]` |
 
 `num_events` is a single byte at `0x53`, so the encoding admits 255 events while the authoring tools expose 64: an **authored limit**, not a field bound ([`GLOSSARY.md`](../../../GLOSSARY.md)).
 The prop count is not stored in a dedicated header byte at all — the seven dumped sets carry 3 to 39 props and no header byte matches them; [`set.ksy`](set.ksy) derives it from the remaining length.
@@ -250,9 +250,9 @@ $$Z_{\text{world}} = \frac{Z_{\text{editor}} - 100000}{10.0} \quad (\text{meters
 | :--- | :--- | :--- | :--- |
 | `[BK-SET-01]` | Vehicle Tuning Bytes (`reserved_settings`) | Precise aerodynamic scalar mappings governing flight control sensitivity and elevator response in Set Designer. | `[Unknown]` |
 | `[BK-SET-02]` | Unknown Prop Bytes | Narrowed: `TYPESET` flips on four props named the bytes it prints as the anims and as Acceleration or Distance Anim, the method word's high byte, and Locked; Placed was flipped on one prop (§ 3.1). Still unknown, and printing nothing when flipped: `+0x18`–`+0x19`, `+0x35`–`+0x3D`, bit 0 of `+0x02`, and bits 1, 3 and 4 of `+0x03`. Naming them needs the game's own reads, in `STUNT.EXE` or `PLAYONE.EXE`, not the printer. | `[Bounded Observation]` |
-| `[BK-SET-03]` | `change` Operand Scales | The 16-bit `change` operand is BAM for angles and ×50 for anim properties ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)); only `zoom` is pinned among the scalar properties, and `speed`'s 1364 for `0x4000` matches the prop record's 12.01 per printed unit (§ 3.1), while `zoom`'s 2.5 differs from the record's 8192 per unit. | `[Bounded Observation]` |
+| `[BK-SET-03]` | `change` Operand Scales | Narrowed: `STUNT.EXE`'s printer gives every property's scale ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)), and speed, acceleration, distance, positions and zoom share the prop record's (§ 3.1). Open: `TYPESET` prints zoom `0x4000` as 2.5 where `STUNT.EXE` prints and parses 8192 per unit, and only the in-flight rule engine says which the game applies. | `[Bounded Observation]` |
 | `[BK-SET-04]` | Prop Record Field Map | Closed: the leading word is the 0-based prop slot, stored only for occupied slots, and the trailing word copies the next slot's flags, on all 129 sets and 2,032 records; the printed dumps name most other fields, and every byte is named or marked unknown with a count (§ 3.1). The unknown bytes are `[BK-SET-02]`. | `[Supported Inference]` |
-| `[BK-SET-05]` | Event Action-Code Catalogue | Map the handbook's THEN actions (*handbook* pp.92–95) onto `action_type` values. Progress: `num_events` at `0x53` enumerates a set's rules, [`set-events.md` § 3](set-events.md#3-encoding) fixes codes `0`–`16`, and the record is 67 bytes; open is whether every handbook action has exactly one code. | `[Hypothesis]` |
+| `[BK-SET-05]` | Event Action-Code Catalogue | Closed: `STUNT.EXE` picks each template by its type byte, its menus offer THEN `0`–`16`, and each handbook action matches one code by name ([`set-events.md` § 3](set-events.md#3-encoding)). | `[Supported Inference]` |
 
 ---
 
@@ -282,7 +282,7 @@ The technical specifications for the `.SET` format are synthesized from the foll
 
 ## Open questions
 
-The backlog in § 4 is this note's open work, in its order there; `[BK-SET-04]` is closed.
+The backlog in § 4 is this note's open work, in its order there; `[BK-SET-04]` and `[BK-SET-05]` are closed.
 `[BK-SET-02]`'s remaining bytes print nothing under `TYPESET`, so naming them needs the game's own reads of the prop record.
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
-The anim sign flip's open question is in [`set-events.md` § Open questions](set-events.md#open-questions).
+The event record's open questions are in [`set-events.md` § Open questions](set-events.md#open-questions).

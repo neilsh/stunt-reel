@@ -79,7 +79,4 @@ The support FAQ's advice on detail levels is superseded by [`playone-exe/lod.md`
 2. **Are flags the film's variable registers?**
    The handbook's flags are -128 to 127, a signed byte, while film variables are 16-bit.
    The "16 flags, 16 slots" reading in `Q-FLM-10` survives only as `[Hypothesis]`.
-3. **Can the action codes be named?**
-   The THEN list (pp.92–95) is the candidate catalogue for `action_code`, and the corpus offers 92 `.SET` files under `corpus/siarchive/Misc/Sets/`, 22 with a printed `.TXT`.
-   Those prints are tutorial articles rather than one-to-one dumps and disagree with their binaries on at least two header fields, so they are a lead and not an oracle.
-   See `[BK-SET-05]` in [`formats/auxiliary/set.md`](formats/auxiliary/set.md).
+3. ~~**Can the action codes be named?**~~ Answered: each THEN action on pp.92–95 matches one `action_type` code by name, and `STUNT.EXE` picks each printed action by its code ([`formats/auxiliary/set-events.md` § 3](formats/auxiliary/set-events.md#3-encoding)).
