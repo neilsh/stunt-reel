@@ -1,7 +1,7 @@
 ---
 title: "Distill research/parity/drawing/truncated-vertices.md"
 started: 2026-12-02
-outcome: ""
+outcome: "Merged in #1647: the Ruled out detail, an open question and § 2's eye-plane figures moved verbatim to journal.md; the note is back under its 32 KiB budget."
 ---
 # Distill `truncated-vertices.md`
 

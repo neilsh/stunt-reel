@@ -1,7 +1,7 @@
 ---
 title: "Distill research/parity/drawing/prop-shape-loss.md"
 started: 2026-12-02
-outcome: ""
+outcome: "Merged in #1647: § 2 and the Ruled out detail moved verbatim to journal.md; the note is back under its 32 KiB budget, § 2's headings kept."
 ---
 # Distill `prop-shape-loss.md`
 
