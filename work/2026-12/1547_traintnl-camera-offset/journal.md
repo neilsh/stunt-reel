@@ -15,7 +15,7 @@
   - `shift` puts our actor silhouette's best offset at `dy` 10 (tick 232) and 20, the probe's reach (243, 254), and 0 at every other captured tick from 155 to 353; the flat ground gives the world shift nothing to hold on to, so the probe cannot split camera from actor here.
   - The frame panels show the train and its track moving together, and the camera turning fast to follow the train past it: the `shift` probe puts our silhouette high (`dy` 10 to 20) from 232 to 254 and nowhere else from 155 to 353, the three captured ticks in #1072's traintnl slice pairs 221 to 257, where the census found our lerped look-at direction up to 2.13 degrees off the per-word one (slice 233 to 245, which holds 243).
     At the 256 px focal length 2.13 degrees is `256 * tan(2.13°)` = 9.5 px.
-  - With the switch, tick 243's index mismatch on the `mise run frame -- --var DBG_CAM_PERWORD=0,1` sheet falls from 28.2 % to 5.4 %, and the frames from 232 to 254 rise; 221 and 265, outside the census's slice pairs, are listed for comparison (BALLOON 221 and both films' 265, not in the table, rise too, which the census does not explain):
+  - With the switch, tick 243's index mismatch on the `mise run frame -- --var DBG_CAM_PERWORD=0,1` sheet falls from 28.2 % to 5.4 %, and the frames from 232 to 254 rise; tick 221 of each film is listed for comparison (TRAINTNL 221 is the first tick of the census pair 221 to 233; BALLOON 221 lies before balloon's pairs, which start at 223):
 
     | Film | Tick | SSIM before | after | Index agreement before | after |
     |---|---|---|---|---|---|
@@ -28,6 +28,7 @@
     | balloon | 243 | 0.6582 | 0.9172 | 0.8254 | 0.9707 |
     | balloon | 254 | 0.7684 | 0.9227 | 0.8651 | 0.9742 |
 
+    Both films' 265 rise too (TRAINTNL 0.8657 to 0.9352, BALLOON 0.8924 to 0.9234); the census explains neither those nor BALLOON 221's rise.
     BALLOON 232 was the lowest-SSIM scored frame of the 2026-12-01 worst-frame survey, and TRAINTNL 243 its fourth.
   - Film SSIM: ctry 0.9505 to 0.9492, intro 0.9270 to 0.9271, land 0.9443 to 0.9428, balloon 0.9146 to 0.9225, traintnl 0.9222 to 0.9273, bomb 0.9334 to 0.9335, location 0.9249 to 0.9238.
   - TRAINTNL 221, the first captured tick of the target pairs, falls by 0.0268; a slice start should agree under both rules, so this is unexplained (the capture's pairing may put it inside the slice).
@@ -38,6 +39,6 @@
 - **Pictures** (capture, then `f264cd5`, then `f264cd5` with the switch; written by the sweep's `--images`):
   [`traintnl-221`](images/traintnl-221-camera-per-word.png) shows the target frame that fails the guard;
   [`traintnl-254`](images/traintnl-254-camera-per-word.png) and [`balloon-254`](images/balloon-254-camera-per-word.png) show target frames realigned;
-  [`balloon-1046`](images/balloon-1046-camera-per-word-guard.png), [`ctry-276`](images/ctry-276-camera-per-word-guard.png), [`intro-2454`](images/intro-2454-camera-per-word-guard.png), [`land-683`](images/land-683-camera-per-word-guard.png), [`bomb-2983`](images/bomb-2983-camera-per-word-guard.png) and [`location-1542`](images/location-1542-camera-per-word-guard.png) show each film's largest faller outside the targets.
+  [`balloon-1046`](images/balloon-1046-camera-per-word-guard.png), [`ctry-276`](images/ctry-276-camera-per-word-guard.png), [`intro-2454`](images/intro-2454-camera-per-word-guard.png), [`land-683`](images/land-683-camera-per-word-guard.png), [`bomb-2983`](images/bomb-2983-camera-per-word-guard.png) and [`location-1542`](images/location-1542-camera-per-word-guard.png) show each other film's largest faller outside the targets (TRAINTNL's, 298 at -0.0100, has no picture).
 - **Verdict**: the offset is the camera, not the train's placement: our player lerps the look-at point across a slice where `PLAYONE` lerps each angle word, and in the three traintnl slice pairs where the camera turns fastest the two directions part by up to 2.13 degrees.
   The approximating switch fixes TRAINTNL and BALLOON 232 to 254 but fails the adoption rule's per-frame guard on target frame TRAINTNL 221 (-0.0269), so it is not adopted; that fall and the 124 listed fallers may be the approximation's, not per-word interpolation's; a fix interpolates the slot's raw words, with #1553's quantisation, in a follow-up.
