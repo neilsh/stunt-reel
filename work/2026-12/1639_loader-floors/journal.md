@@ -15,18 +15,18 @@
 - **Method**: `mise run re-tool -- disasm` on the unpacked load image (`mise run unlzexe`) over `0x9C51..0x9CDD` (`OP_VECTORS`), `0xB275..0xB41E` (cube), `0xB41E..0xB4B5` (ground quad, type 2), `0xB4B5..0xB54C` (vertical quad, type 8) and `0xAD88..0xADF8` (`OP_TAP`).
 - **Result**:
   - `OP_VECTORS` multiplies each stream word by a Q15 row of `0x808A` (`imul`), sums the three 32-bit products exactly (`add`/`adc`), keeps the high word `DX` and shifts it right arithmetically by `work:0x806F` (`sar dx, cl` at `0x9C7C`, `0x9CA3`, `0x9CCA`): the register word is `floor(Σ / 2^(16+s))`, about half a unit below the exact value.
-  - The cube pushes the nine 32-bit products, then for corners 0..3 sums three exactly, keeps the high word and `sar`s it (`0xB2E7` and the five like it), stores it and stores its negation as the opposite corner (`neg ax` at `0xB2EA`, `mov [di+46h], ax`; `[di+16h]` for corners 2 and 3): corners 4..7 are `−floor(·)`, a ceiling of their own exact value.
+  - The cube pushes the nine 32-bit products, then for corners 0..3 sums three exactly, keeps the high word and `sar`s it (`0xB2E7` and the eleven like it), stores it and stores its negation as the opposite corner (`neg ax` at `0xB2EA`, `mov [di+46h], ax`; `[di+16h]` for corners 2 and 3): corners 4..7 are `−floor(·)`, a ceiling of their own exact value.
   - The ground quad keeps each product's high word apart (`mov si, dx` at `0xB435`), takes their difference for corner 0 and their sum for corner 1 (`sub si, dx` at `0xB43F`, `add ax, dx` at `0xB44D`), `sar`s each and stores corners 2 and 3 as their negations; the vertical quad stores the sum as corner 0 and the difference as corner 3, and their negations as corners 2 and 1.
     Two separate floors then `sar` leave a sum about `(1 + 2^−s) / 2` units low and a difference about `(1 − 2^−s) / 2`.
   - `OP_TAP` shifts its cached 32-bit point right by `16 − work:0x806E` (`shr ax, cl` over the low word plus `shl dx` of the high, `0xADBC..0xADC2`: a floor) and subtracts the floored origin `0x8084..0x8088`, so its register is `floor(A) − floor(O)`, about 0 units off on average, as the decoder counts it; the origin's own half unit is `ORIGIN_FLOOR`.
 - **Verdict**: `[Established]`, static, for the instructions; the expected sizes assume the dropped fraction is spread evenly.
-  A loaded point carries about +0.5 unit (left, up and nearer), a negated corner about −0.5: over a cube or a quad the corners' terms cancel, so only shapes built from `OP_VECTORS` points can lean on average.
+  A loaded point carries about +0.5 unit (left, up and nearer), a negated corner about −0.5: over a cube or a quad, when all its corners are drawn, the corners' terms tend to cancel, so a net lean is expected mainly from `OP_VECTORS` points (the quads' `2^−s` asymmetry aside).
   In `BOMB.ALL` 7 of its 207 shapes run `OP_VECTORS` (`stuntreel sod-trace` of each).
 - **Lives in**: [`sod-vm.md` § Vector Accumulator](../../../research/playone-exe/sod-vm.md#vector-accumulator).
 
 ## 2026-12-02: The loaders' rule reproduces 98% of BOMB's traced scenery draws
 
-- **Question**: does the static rounding rule give `PLAYONE`'s loaded registers, and with them how many of `BOMB`'s traced scenery draws does the integer replay reproduce (#1587's, which seeded loaded registers from the trace and skipped shapes with no `PUTV`, reproduced 16%)?
+- **Question**: does the static rounding rule give `PLAYONE`'s loaded registers, and with them how many of `BOMB`'s traced scenery draws does the integer replay reproduce (#1587's, which seeded loaded registers from the trace and skipped shapes with no `PUTV`, reproduced 16% of the draws in this window and a later one)?
 - **Method**: #1587's plan [`prop-registers.toml`](../../../tools/dosbox-x/plans/prop-registers.toml) re-run in the cloud on Patch #3 (`mise run dosbox-x-build`, then `mise run debug-x -- --plan <copy> --film <dir>/BOMB.FLM --build patch3`, the pinned `BOMB.ALL` beside it), film ticks 200 to 300: 887 `SP_LEAF` and 1,694 stand-in draws.
   [`loader_floors.py`](loader_floors.py) extends #1587's [`prop_floors.py`](../1587_rounded-midpoints/prop_floors.py): it computes the `OP_VECTORS` and `OP_IPG` cube and quad registers from the stream (`stuntreel sod-trace` per chunk), the traced draw matrix `0x808A` and shift `0x806F` by [the static rule](#2026-12-02-how-the-vertex-loaders-round), seeds only `OP_TAP`'s registers from the trace, replays the vector ops, and checks every written register the trace holds (registers 0 to 159 and the scratch registers); the exact replay drops every floor and adds the fitted exact origin, as `prop_floors.py` does.
 - **Result** ([`raw/bomb-200-300.txt`](raw/bomb-200-300.txt)):
@@ -36,7 +36,7 @@
     In whole pixels its point lies a column left of the exact one on 756 and right on 16, a row up on 260 and down on none.
   - The fire station 1650 (`0x672`) leans most again, 0.088 columns and 0.067 rows over 915 points.
 - **Verdict**: `[Bounded Observation]`, one window of one film: the loaders round as read, and the integer replay now reproduces nearly every scenery draw of the window.
-  With the loaders included, the floors still move `BOMB`'s props a few hundredths of a pixel left and up, and the negated corners' half unit the other way nearly cancels their origin's, so the floors stay too small to be the column lean.
+  With the loaders included, the floors still move `BOMB`'s props a few hundredths of a pixel left and up, and the negated corners' half unit the other way nearly cancels their origin's (computed corners 0.033 columns left, negated 0.006), so on this window the floors are a few hundredths of a pixel against the roughly 0.1 px that balances the lean.
 - **Lives in**: [`sod-vm.md` § Vector Accumulator](../../../research/playone-exe/sod-vm.md#vector-accumulator).
 
 ## 2026-12-02: Each vertex drawn with its loader's floor

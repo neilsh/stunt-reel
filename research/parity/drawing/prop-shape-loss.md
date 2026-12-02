@@ -144,7 +144,7 @@ So the switch balanced the lean by turning the view about half a 12-bit step one
 
 _Source: [the column bias follows the blended view angle's low bits](../../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits), [`PLAYONE`'s per-word blend leaves the lean](../../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-playones-per-word-blend-leaves-the-lean)._
 
-On `main` `fad9ca3`, with #1573 merged, the lean is the same (props 1.61, 2.69 and 1.70 to 1, actors 1.94, 2.02 and 2.13), and on `33c2e1d`, with #1587's floors, props 1.52, 2.54 and 1.59, actors 1.76, 1.85 and 1.40.
+On `main` `fad9ca3`, with #1573 merged, the lean is the same (props 1.61, 2.69 and 1.70 to 1, actors 1.94, 2.02 and 2.13), and on `33c2e1d`, with #1587's floors, smaller but still left: props 1.52, 2.54 and 1.59, actors 1.76, 1.85 and 1.40.
 It is not the actors' fill, not the view's yaw and pitch on `BOMB`'s traced hero shots, and not a whole-picture column shift of 0.1 or 0.15 px, which brings it toward 1 to 1 on `bomb` and `location` but lowers their SSIM (§ Ruled out).
 What is left, by elimination and untested, is a per-point term (§ Open questions).
 `[Bounded Observation]`: one render of each film and variant on lavapipe; the view on one traced shape of one film.
@@ -200,7 +200,7 @@ Each entry in full is in [the Ruled out entries in full](../../../work/2026-12/d
 * **The view's yaw and pitch as the column lean on `BOMB`'s traced hero shots** (2026-12-02): within 0.3 BAM of `0x80C0`'s on all 37 traced frames; `location` and `ctry` not traced ([journal](../../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
 * **A coarse view eye as `location` 1745's row** (2026-12-02): the traced view eye `0x2A68` keeps the film's 16.16 words ([journal](../../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)).
 * **One view-space shift of every point as a stand-in for the floors** (2026-12-02): k = 0.5/256 m raises the target frames but lowers `bomb` by 0.0103 and `traintnl` by 0.0039 ([journal](../../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-a-view-space-shift-of-the-whole-picture-does-not-stand-in-for-the-floors)).
-* **The vertex loaders' floors as the column lean** (2026-12-02): counted, props still lean 1.51, 2.55 and 1.60 to 1 on `bomb`, `ctry` and `location`; a cube's or quad's negated corners round the other way ([journal](../../../work/2026-12/1639_loader-floors/journal.md#2026-12-02-each-vertex-drawn-with-its-loaders-floor)).
+* **The vertex loaders' floors as the column lean** (2026-12-02): counted, props still lean 1.51, 2.55 and 1.60 to 1 on `bomb`, `ctry` and `location`; on `bomb`'s traced scenery (ticks 200 to 300) the floors move points 0.026 px left; others not traced ([journal](../../../work/2026-12/1639_loader-floors/journal.md#2026-12-02-each-vertex-drawn-with-its-loaders-floor)).
 * **Our rasteriser against `PLAYONE`'s span walks as the actors' column lean on `bomb` and `location`** (2026-12-02): the walks' own rule on our corner pixels keeps it (2.09 and 2.00 to 1) ([journal](../../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
 
 ## Open questions
