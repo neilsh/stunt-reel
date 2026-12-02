@@ -1,0 +1,48 @@
+diff --git a/crates/stunt-core/src/flm/interpolate/mod.rs b/crates/stunt-core/src/flm/interpolate/mod.rs
+index 8171776..829947f 100644
+--- a/crates/stunt-core/src/flm/interpolate/mod.rs
++++ b/crates/stunt-core/src/flm/interpolate/mod.rs
+@@ -239,9 +239,41 @@ pub(crate) fn interpolate_trajectory(
+         alpha_clamped
+     };
+ 
++    let dbg_eye = lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha);
++    let dbg_perword = std::env::var("DBG_CAM_PERWORD")
++        .ok()
++        .and_then(|v| v.parse::<u8>().ok())
++        .unwrap_or(0);
++    let dbg_target = if dbg_perword == 1 {
++        let fa = [
++            record_a.camera.target[0] - record_a.camera.eye[0],
++            record_a.camera.target[1] - record_a.camera.eye[1],
++            record_a.camera.target[2] - record_a.camera.eye[2],
++        ];
++        let fb = [
++            record_b.camera.target[0] - record_b.camera.eye[0],
++            record_b.camera.target[1] - record_b.camera.eye[1],
++            record_b.camera.target[2] - record_b.camera.eye[2],
++        ];
++        let sph = |f: [f32; 3]| {
++            let n = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
++            (f[0].atan2(f[2]), (f[1] / n).asin(), n)
++        };
++        let (ya, pa, n) = sph(fa);
++        let (yb, pb, _) = sph(fb);
++        let y = lerp_angle(ya, yb, eff_alpha);
++        let p = pa + (pb - pa) * eff_alpha;
++        [
++            dbg_eye[0] + n * p.cos() * y.sin(),
++            dbg_eye[1] + n * p.sin(),
++            dbg_eye[2] + n * p.cos() * y.cos(),
++        ]
++    } else {
++        lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha)
++    };
+     let camera = CameraTransform {
+-        eye: lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha),
+-        target: lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha),
++        eye: dbg_eye,
++        target: dbg_target,
+         fov_degrees: lerp_f32(
+             record_a.camera.fov_degrees,
+             record_b.camera.fov_degrees,
