@@ -7,4 +7,4 @@ outcome: "Settled live: PLAYONE queues and draws the view slot's shadow when its
 
 # No reference film exercises the view slot's shadow; does PLAYONE draw it?
 
-The record is [`journal.md`](journal.md); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw) and [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md). The `BRETT.FLM` capture and archive stay in the data root, `captures/vault-brett/`, and the archive's manifest is [`manifests/all/vault-brett.toml`](../../../manifests/all/vault-brett.toml).
+The record is [`journal.md`](journal.md); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow) and [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md). The `BRETT.FLM` capture and archive stay in the data root, `captures/vault-brett/`, and the archive's manifest is [`manifests/all/vault-brett.toml`](../../../manifests/all/vault-brett.toml).

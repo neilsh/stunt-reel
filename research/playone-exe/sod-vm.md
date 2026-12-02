@@ -1,21 +1,21 @@
 ---
-summary: "The SOD display-list VM: self-patching dispatch slots, `OP_TAP` encoding and anchor loading [FMT-SOD-TAP], anchor records, register side effects, hill fins, HUGETAP and the Rust mapping."
-sidebar_label: "SOD display-list VM & OP_TAP"
+summary: "The SOD display-list VM: self-patching dispatch slots, the vertex and vector registers, the transform stack, control flow, `SHADE` colour, and the per-frame routine that enters it."
+sidebar_label: "SOD display-list VM"
 ---
 
-# `PLAYONE.EXE`: SOD Display-List VM & `OP_TAP` Semantics
+# `PLAYONE.EXE`: SOD Display-List VM
 
 * **Binary**: `PLAYONE.EXE` (LZEXE 0.91; unpacked EXE 201,548 bytes, i.e. the 200,524-byte load image plus its 1,024-byte MZ header)
 * **Method**: DOSBox-X `MEMDUMPBIN` of the unpacked image after the LOAD FILM dialog settles; Capstone 16-bit disassembly
-* **Scope**: `OP_TAP` (`0x022E`) operand encoding and register side effects; the VM execution model is in [`sod-vm-execution.md`](sod-vm-execution.md).
-* **Anchor**: `# [FMT-SOD-TAP]`, `# [MEM-SOD-VM]`
+* **Scope**: dispatch, the state the opcodes act on, polygon colour, and where the VM is entered; [the SOD VM notes](#the-sod-vm-notes) below list the other subjects.
+* **Anchor**: `# [MEM-SOD-VM]`
 
 Runtime segments in the captured session: `CS = 0x0F17`, `DS = 0x1575` for the main data segment, and a fixed display-list work segment at `0x1DF8` holding both the anchor table and the 1024-entry vertex register arena.
 The memory image was dumped starting at segment `0x0D51`.
 
 ---
 
-## 1. Dispatch
+## Dispatch
 
 The VM does not compare opcodes one by one.
 A dispatch table at `CS:0x1316` contains a 3-byte near jump at every opcode value multiple of 9.
@@ -47,212 +47,175 @@ flowchart LR
 The slot for opcode `0x022E` was observed as `E9 rel16` at `CS:0x1544`.
 `[Established]` _Source: [108 dispatch slots is the unpatched count](../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-108-dispatch-slots-is-the-unpatched-count)._
 
----
+## Execution Model
 
-## 2. TAP Operand Encoding (`# [FMT-SOD-TAP]`)
+The VM is a stack-based, register-oriented geometry engine.
+Opcode semantics and operand widths are in [`formats/sod-opcodes.md`](../formats/sod-opcodes.md); this section holds the state the opcodes act on.
+Dispatch is [above](#dispatch).
+Each claim carries its tier.
 
-```text
-OP_TAP (0x022E)
-  reg_off : u16      ; byte offset into the 12-byte vertex arena
-  count   : u16      ; number of anchor records to copy
-  anchors : u16[count]; byte offsets into the 28-byte anchor table
-```
+### Vertex Register Bank
 
-The operand width is **variable**: `2 + count` words.
-The handler reads the first anchor inside the loop and the next bytecode opcode after the final iteration.
+`[Established]` for the 12-byte stride, the 1024-entry arena at `DS:0x4450` and the `x/y/z` words ([register side effects](sod-vm-tap.md#register-side-effects) step 4).
+`[Supported Inference]` for the index mask.
 
-```asm
-3E58  lodsw                  ; reg_off
-3E5A  mov di, 0x4450
-3E5D  add di, ax
-3E5F  lodsw                  ; count -> [0x41B8]
-3E64  lodsw                  ; first anchor offset -> SI
-...
-3F25  pop si
-3F26  add di, 0x0C           ; next vertex register
-3F29  dec word [0x41B8]
-3F2D  je 3F32
-3F2F  jmp 3E64               ; next anchor offset
-3F32  lodsw                  ; next opcode
-3F34  jmp ax
-```
+- The VM keeps 1024 vertex registers (`regs[0..1023]`).
+  In `PLAYONE.EXE` each is 12 bytes: three signed 16-bit coordinate words plus projection and flag words at `+6`, `+8` and `+0xA` ([anchor records](sod-vm-tap.md#anchor-record-layout)).
+- Bytecode operands address a register by **byte offset** (a multiple of 12).
+  The reconstruction decodes `reg_index = (reg_off / 12) & 1023`; the mask keeps a bad operand inside the bank.
+- The reconstruction stores each register as three floating-point metres `[x, y, z]`, scaled by the header scale table ([`sod.md`](../formats/sod.md) section 2); the original holds raw 16-bit units.
+- Whether `PLAYONE.EXE` paged the bank or kept it in the work segment is Q-SOD-06 in [`sod.md`](../formats/sod.md).
+  The captured session holds it in the work segment `0x1DF8`.
 
-`[Established]`
+### Vector Accumulator
 
-Corpus evidence (`python` scan of every `.ALL`/`.RES`/`.SOD` chunk):
+`[Supported Inference]` — operand semantics from `SOD.H`, FreeFlight and the assembler macros; handlers other than `TAP` are not traced, except `INTV`'s rounding, below.
 
-| Fact | Value |
+The VM keeps one 3D accumulator, `cur_vert = [x, y, z]`, which the vector opcodes read and write:
+
+- `OP_CLRV` zeroes it; `OP_GETV reg` loads `regs[reg]`; `OP_PUTV reg` stores it into `regs[reg]`.
+- `OP_ADDV reg` and `OP_SUBV reg` add or subtract `regs[reg]`; `OP_NEGV` negates; `OP_INTV reg` sets it to the midpoint of `cur_vert` and `regs[reg]`, floored (below).
+- `OP_SHLV n` and `OP_SHRV n` multiply or divide by `2^n`.
+- `OP_BLOKADD` and `OP_BLOKNEG` apply the accumulator or a negation across a register range.
+
+The CTRY hill example in [hill fins](sod-vm-tap.md#hill-fins) uses this pattern: `GETV 511; SHLV 1; PUTV 510`.
+
+`[Bounded Observation]`, live on Patch #3, one shape: the registers hold integers in view space, and `OP_INTV` floors the midpoint, `floor((cur_vert + regs[reg]) / 2)` per component.
+On `LOCATION`'s railway track `0x06D1` (scale index 9), whose 80 registers are an `OP_IPG` cube's corners and 52 `INTV`, 36 `ADDV` and 2 `NEGV` from them, an integer replay so gives all 3,360 register words of 42 draws (film ticks 4400 to 4423); the registers are in 1/256 m, half the shape's unit, as is the object's origin `0x8084..0x8088`.
+On that shape they move the projected points a mean 0.45 rows up and 0.34 columns left of the exact ones; the depth floor alone moves a point away from the screen centre, and a floored midpoint that `NEGV` then negates rounds the other way, so the net direction depends on the shape ([`prop-shape-loss.md` § 6](../parity/drawing/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints)).
+The reconstruction takes exact midpoints in model space and draws each polygon vertex moved by its expected floors instead: the decoder counts, per vertex, a quarter register unit for each `INTV` (an odd sum half the time), carried through the later vector ops, `(1 − 2^−s) / 2` per `SHRV s`, and half a unit for the floored object origin (`SodVertex::floor_bias`), and the renderer moves the vertex that many units left, up and nearer in view space, a unit being `2^(s − 15)` m for `0x31CF`'s shift `s` of the object's eye-relative position (the origin words' `2^(s − 16)` m, [`sod-vm-spans.md`](sod-vm-spans.md#the-clip-volume-has-no-near-plane), halved by the loaders' rotation, [facing flags](sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
+That raised every reference film on lavapipe (mean SSIM 0.9575 to 0.9585).
+`[Supported Inference]` for the expected count and the unit; the loaders' own floors (`VECTORS`, `IPG`, `TAP`), spheres, discs, dots and lines, the lens's zoom of the registers and the shadow draw's floors are left out.
+_Source: [each shape drawn with its own expected floors](../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-each-shape-drawn-with-its-own-expected-floors)._
+_Source: [the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)._
+
+### Transform Stack and Subobject Articulation
+
+`[Supported Inference]` — from the assembler macro sources (`SABRE.SOD`, `CURTISS.SOD`) and FreeFlight's `siobj.cpp`; the handlers are not disassembled.
+
+Moving parts (propellers, landing gear, rudders) are subobjects drawn under a hierarchical stack, so they stay attached to the body:
+
+1. `OP_PUSHCENTRE` (`0x007E`) pushes the current rotation origin onto the centre stack.
+2. `OP_PUSHRELMAT` (`0x01E6`) pushes the current 3x3 local orientation matrix.
+3. `OP_MOVECENTRE reg` (`0x0090`) translates the origin to `regs[reg]`, for example a landing-gear hinge.
+4. `OP_ROTX` (`0x02E2`), `OP_ROTY` (`0x01DD`) and `OP_ROTZ` (`0x02EB`) rotate about one axis by a 16-bit BAM angle driven by an animation variable (`undercarriage1`, `rudder`).
+   The si-tools reading of the operand differs ([`sod-opcodes.md`](../formats/sod-opcodes.md) section 3).
+5. `OP_GOSUB target` (`0x01A7`) evaluates the articulated subobject geometry (for example `sabre_uc`).
+6. `OP_POPRELMAT` (`0x01EF`) restores the parent matrix.
+7. `OP_POPCENTRE` (`0x0087`) restores the parent rotation centre.
+
+Traced live on Patch #3, a register loaded under `MOVECENTRE reg` projects from the object's origin plus `regs[reg]`: BOMB's hero propeller, registers 42 to 51 under `MOVECENTRE 0x00F0`, lands on its screen words on 38 of 38 frames with register 20 added and on none without it (`[Bounded Observation]`, one film and shape).
+_Source: [every register of BOMB's hero projects by the integer gate](../../work/2026-12/1532_bomb-hero-projection/journal.md#2026-12-02-every-register-of-bombs-hero-projects-by-the-integer-gate)._
+
+### Control Flow
+
+`[Supported Inference]`
+
+`OP_GOTO` jumps and `OP_GOSUB` calls by a relative word offset; `OP_RETURN` (`OP_END`) ends the list or returns from a subroutine.
+`OP_SORTON` and the conditional branches `OP_IFVIS`/`OP_BVIS`, `OP_BVLT`, `OP_BVGT` and `OP_BZLT` choose which subtree runs; the visibility and BSP behaviour is in [`sod-opcodes.md`](../formats/sod-opcodes.md) section 2.5.
+The branch targets are relative, so a walk that mis-sizes one operand desynchronises (see [`sod-opcode-coverage.md`](../formats/sod-opcode-coverage.md) section 4).
+
+### Polygon Colour at `SHADE` Time
+
+`[Established]` for the `SHADE*` level law, static, read in #1498 (below); `[Supported Inference]` for the light, measured below.
+Polygon colour is a running word at `[0x41E8]` that `OP_COLOR` and the four shade opcodes all write.
+`SHADE1` (`0x0144`), `SHADE2` (`0x014D`), `SHADE16` (`0x02B5`) and `SHADE216` (`0x02C7`) take `norm, base` (handlers at image `0xA526`, `0xA519`, `0xA550`, `0xA55D`, shared tail `0xA52F`): they load `s = word[0x7468 + norm]`, the per-normal shade that `SHADES` (`0x9481`) wrote as `-clamp(N.L >> 16)`, halve it (twice for the 16-level forms; the `2` forms negate it first), and store `base + max(0, (s >> 8) + adj)`, with `adj = -2` when `base == 0x10` (`0xA531..0xA53F`: `sub ah, 10h; neg ah; cmc; sbb ah, ah; shl ah, 1`, `[Established]`, static).
+The `GVPOLY` and `GVPOLY16` loops have no such term: between the shift and the clamp they add only `G` (`0x99EB`, `0x9ABB`), so a Gouraud vertex on the `0x10` ramp is two steps above a `SHADE*` colour from the same shade word (`[Established]`, static).
+_Source: [the Gouraud routes add no base-0x10 adjustment](../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-gouraud-routes-add-no-base-0x10-adjustment)._
+`base` is a ramp start: in the `INTRO.FLM` palette `0x10` is red 16..29, `0x30` grey 48..53, `0x40` brown 64..79, the ramps the capture's triplane uses.
+FreeFlight discards the operands and paints with the last `OP_COLOR`.
+The light vector `L` is passed in registers to the display-list entry `0x9100` by its caller: scenery gets the world light `DS:0x49EC..0x49F0` unchanged, a rotated object that light turned by its rotation and the view and doubled (caller `0x1CFB`; [`light.md` § 1.2](light.md#12-who-hands-it-the-light)).
+`GVPOLY`/`GVPOLY16` give each vertex its own index, which the filler interpolates (below).
+Their word after the register list is `(ramp_base << 8) | count` (`0x3004` in `CTRY.FLM`'s `0x7F37`, `0x1004` on the triplane), not a normal register, and `count` shade offsets into the `SHADES` words follow, one per vertex.
+`[Established]`, static, for the Gouraud route: `0x9A24` calls the edge builder `0xC9D4` (`0x9A7E`), which reads `count` and then `count` register offsets, and only then reads this word (`es lodsw; mov cx, ax` at `0x9A98`: `CH` is the ramp base, `CL` the loop count) and the shade offsets (`0x9AB0`); `0x995C` does the same at `0x99AF`/`0x99C9`.
+The flat routes take their base as `es:[si+1]` after `call [0x8080]`, which is `0xC9D4` or the clipping variant `0xC50E`; `0xC50E` also leaves `SI` on that word (`[Established]`, static): it reads `count` into `work:0x41AC` (`0xC523`), and each register `es lodsw` (`0xC556`, `0xC589`) is paired with one `dec word [0x41AC]` (`0xC561`, `0xC57F`, `0xC59C`), so it reads exactly `count` register offsets; `0xC60C`/`0xC656` push and pop `SI` around their own use of it, `0xC6AF` and `0xC88E` push and pop it, `0xC65A` does not touch it, and the shared tail `0xCA5E` leaves it alone on its reject exits (`0xCAB3`, `0xCACF`) and on the accept path pushes it at `0xCAD7` (and `0xCADA`) and pops both before each `ret` (`0xCB95`/`0xCC4F`, `0xCDAD`/`0xCF1F`).
+The Gouraud loop counts its shade offsets with `dec cl` over the ramp word's whole low byte (`0x99FF`, `0x9ACF`); only the skip tail masks it with `and ax, 0Fh` (`0x9970`, `0x9A38`).
+_Source: [the clipping edge builder and the Gouraud loop count](../../work/2026-11/472_research-contradictions/journal.md#2026-11-14-the-clipping-edge-builder-and-the-gouraud-loop-count)._ The live probe `ground-objects` broke at the handlers' entry, where `ES:SI` is on `count`, so the base `0x00` it logged ([`world-scene.md` § 4.1](world-scene.md#41-the-gouraud-records-ops-0x0168-0x02be)) is `count`'s high byte, not the ramp. _Source: [GVPOLY16 reads its ramp after the registers](../../work/2026-11/472_research-contradictions/journal.md#2026-11-14-gvpoly16-shifts-its-shade-by-two-and-reads-its-ramp-after-the-registers)._ A flat paint of each such polygon at `base` plus the mean of its vertices' levels moved grey-ramp pixels toward the capture's without raising SSIM. _Source: [GVPOLY polygons painted flat, and the triplane before the ramp word](../../work/2026-11/distill-sod-vm/journal.md#2026-11-01-gvpoly-polygons-painted-flat-and-the-triplane-before-the-ramp-word)._
+
+**The light** (2026-11-05, [#221](https://github.com/neilsh/stunt-reel/issues/221)).
+`SHADES` dots `L` with the shape's raw normal words, and an unrotated object is handed the world light as stored, so `L` is in the raw model frame and needs no game-to-`[I1]` axis mapping: the decoder keeps the normals in that frame too.
+The mapping is derived, not chosen by score.
+The decoded model frame is +Y up ([`coordinates-and-units.md` § 1.2](../formats/concepts/coordinates-and-units.md#12-right-handed-metric-basis-i1)), so `(99, 32766, -17)` points up, and `s = -(N . L)` leaves an upward face at its ramp base and lifts a downward one.
+The old stand-in `SHADE_LIGHT = (0, -32767, 0)` had the opposite sign.
+Both films set film variable 13 to `0x2D` at tick 0 (`mise run flm-events`), so both get `(99, 32766, -17)`; [`ShadeLight::world`](../../crates/stunt-core/src/sod/light.rs) computes the light from any value as `0x196C` does ([`light.md` § 1.2](light.md#12-who-hands-it-the-light)).
+Measured with `DBG_SHADE_LIGHT`, every shape under one light: the world light scored 0.8641 / 0.8128 (`CTRY` / `INTRO`) against the stand-in's 0.8646 / 0.7986, and its negation `(-99, -32766, 17)` and the 180-degree-about-Z form `(-99, -32766, -17)` both scored as the stand-in, so the 99 and 17 move no shade across a ramp step and only the sign of y matters.
+The world light for scenery with the stand-in for actors scored as the stand-in exactly, so no scenery shade that reaches the screen moves and the whole gain is on the aircraft.
+_Source: [the SHADE light swept with DBG_SHADE_LIGHT](../../work/2026-11/distill-sod-vm/journal.md#2026-11-05-the-shade-light-swept-with-dbg_shade_light)._
+Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`light.md` § 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)), whenever its pose changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
+
+**Interpolation.**
+The `GVPOLY` handlers write `(index << 8) | fraction` per vertex and the filler `0x75DB` steps it down the polygon's edges and across each span ([`terrain-shade.md`](terrain-shade.md) sections 5-6).
+The decoder keeps that 8.8 value per corner in `SodModelIr::gouraud` (`vm.rs` `shade_value`, the fraction the low byte of `s >> 1`, `s` halved first for `GVPOLY16`, and 0 for a negative level), and each vertex's palette index is its high byte.
+Beside it the decoder keeps the `SHADES` normal each corner's shade word was lit by, turned into the model frame as its vertex is (`GouraudPolygon::normals`); only the modern look reads it, for an actor's highlight, so the parity path is unchanged.
+The renderer fills a per-frame shape's Gouraud polygons by that walk and the world's by a triangle fan interpolated in screen space and rounded per fragment ([ADR 0062](../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md), [`aircraft-shading.md` § 2](../parity/aircraft/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction)).
+
+Before the ramp word was read, `INTRO.FLM` tick 1009 drew the triplane in the wrong colours where the capture has a red fuselage and dark red wings (capture above, ours below): [`intro-1009-gvpoly-running-colour.png`](../../work/2026-11/aircraft-render/images/intro-1009-gvpoly-running-colour.png).
+
+_Found 2026-11-01 by the aircraft render round 2; see the [parity log](../../work/2026-10/parity-log/log.md)._
+
+## Per-Frame Routine and Scene Composition
+
+`[Supported Inference]`, static.
+The per-frame routine at `0x0EE9` (entered from `0x4A35` with `BX = 0x4888`, the snapshot copy of the film state made at `0x39B0`) builds the sun vector (`0x196C`), sets the view matrix (`0x11FC`), makes one 3D scene draw through `0x824:0x0A05`, then draws the credits string at `+0xFE` with `0x58BD`.
+There is no second view or window pass, so a scene the evaluator does not place has no extra layer to supply it.
+
+`DS:0x2275`, which selects `0x824:0x07DC` with `AX = 0xE8`, `CX = 0xD0`, is a video-mode flag set next to an `int 10h` mode change (`0x6E1B`, `0x737B`), not a window compositor.
+The window in the `COL3-2.FLM` reference is therefore part of the one scene, not a composited inset.
+
+_Found 2026-10-22 at `ff274e7`; see the [parity log](../../work/2026-10/parity-log/log.md)._
+
+**The credits text.**
+`[Established]`, static, and pixel-exact on the `INTRO.FLM` title cards of two captures ([`pfont.md` § 3.2](../formats/auxiliary/pfont.md#32-drawing-the-credits)).
+After the scene, `0x0F7B` skips the text when its first byte at `state + 0xFE` is negative, measures each line with `0x58D0` (the sum of `PFONT.BIN` widths at `DS:0x4F02`), centres it in the clip rectangle at `DS:0x2294..0x229A` as `left + ((right - left - width) >> 1)`, puts line 1 at `top + ((bottom - top - 28) >> 1)` and line 2 twenty rows lower (skipped when empty), and calls `0x58BD` with colour `0xFF`.
+`0x58BD` draws the string through the text driver slot `[0x225A]` twice: at `x + 1` in colour 0, then at `x` in the given colour, so the shadow lies under the ink.
+The font layout and the whole rule are in [`pfont.md`](../formats/auxiliary/pfont.md); the renderer draws it over offscreen pages ([`credits.rs`](../../crates/stunt-core/src/credits.rs)).
+
+_Found 2026-11-01 for [#75](https://github.com/neilsh/stunt-reel/issues/75); see the [parity log](../../work/2026-10/parity-log/log.md)._
+
+The scene walk `0x1DD5`, which queues each drawn actor and, for a slot with `SIF_SHADOW`, its ground shadow, and the shadow draw itself are in [`actor-shadow.md`](actor-shadow.md).
+
+## The SOD VM Notes
+
+| Note | Holds |
 |---|---|
-| Stop sites | 2,413 |
-| Unique TAP model payloads | 14 |
-| `count` values | 2 and 3 |
-| Anchor-offset alignment | every operand is `n * 28` |
-| Maximum anchor index | 193 (CTRY hills) |
+| [`sod-vm.md`](sod-vm.md) | Dispatch, the execution model (registers, accumulator, transform stack, control flow), `SHADE` colour, and the per-frame routine that enters the VM |
+| [`sod-vm-tap.md`](sod-vm-tap.md) | `OP_TAP`: operand encoding, anchor records, register side effects, hill fins, `HUGETAP` and the Rust mapping |
+| [`sod-vm-generators.md`](sod-vm-generators.md) | The model frame: cube corners, `OP_VECTORS`, the `OP_IPG` quads and the generator table, and view-facing type-8 shapes |
+| [`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md) | `OP_SPHERE`'s screen disc and `OP_BLOCK`'s screen square |
+| [`sod-vm-perfdisk.md`](sod-vm-perfdisk.md) | The `OP_PERFDISK` disc |
+| [`sod-vm-facing.md`](sod-vm-facing.md) | The facing flags and gates (`OP_REJ`, `OP_IFVIS`, `BZLT`) and the back-face span test |
+| [`sod-vm-lines.md`](sod-vm-lines.md) | Two-vertex polygons and `ZLINETO` lines |
+| [`sod-vm-spans.md`](sod-vm-spans.md) | Inclusive polygon spans and outlines, the clipper with no near plane, and truncated projected points |
 
-The ticket's original "operand width is 4 words" holds only for `count = 2`.
-`CTRY.ALL` chunk `0x0204` in `BOB1.ALL` uses `count = 3`, so a fixed four-word skip desynchronizes the stream.
+## Old Section Numbers
 
-`[Established]`
+Until 2026-12 these notes ran one section numbering across six files, which dated records still cite.
+Each old number is now at:
 
----
-
-## 3. Anchor Record Layout
-
-TAP reads a 28-byte record from the display-list work segment (`DS = 0x1DF8` in the captured run):
-
-| Record offset | Type | Meaning |
-|---|---|---|
-| `+0x00` | `i16` | Raw island X |
-| `+0x02` | `i16` | Raw island Y (elevation, non-positive) |
-| `+0x04` | `i16` | Raw island Z |
-| `+0x06` | `i32` | Cached transformed X (written by TAP) |
-| `+0x0A` | `i32` | Cached transformed Y |
-| `+0x0E` | `i32` | Cached transformed Z |
-| `+0x12` | `u16` | Copied to vertex `+6` (projection/ordering field) |
-| `+0x16` | `u16` | Copied to vertex `+8` |
-| `+0x1A` | `u8` | Vertex flag copied to `+0xA` |
-| `+0x1B` | `u8` | Per-frame transform cache stamp |
-
-TAP operand values point **four bytes before** the record (`record = table + operand + 4`); the table begins with a four-byte header, so record 0 lives at `table + 4` and the first operand is `0`.
-All corpus operands are `n * 28`.
-
-- The per-frame stamp at `+0x1B` is invalidated by `CS:0x492D`:
-  - `mov ax,0x1DF8; mov ds,ax; mov cx,0xE7; mov si,0x1F; loop { [si]=0; si += 0x1C }`
-  - 231 records (`0xE7`) confirm the table length and 28-byte stride.
-- The runtime table's `x/y/z` match `ANCHORPT.DAT` records at the same indices; 145 of the 150 reachable records matched exactly, and the five mismatches were `y = -32768` sentinels stored as `0`.
-- `ANCHORPT.DAT` record layout is `x,y,z,f[11]`; the in-memory record keeps `x/y/z` at `+0/+2/+4` and reuses `f[0..]` as transform/cache scratch.
-
-`[Established]` for layout and cache loop; `[Bounded Observation]` for the source that populates the 231-entry table (embedded in `PLAYONE.EXE` for the demo; retail loading path not disassembled).
-
----
-
-## 4. Register Side Effects
-
-For each anchor record (handler image `0xAD88`, transform `0xAE67`):
-
-1. If the cached stamp `+0x1B` differs from `[0x19A8]` (frame counter), transform the raw point through the 3×3 matrix at `[0x80C0..0x80CA]`, add the translation `[0x41D4..0x41DF]`, cache the 32-bit results at record `+0x06/+0x0A/+0x0E`, and store the stamp.
-2. Shift each cached 32-bit component right by `16 - [0x806E]` to a 16-bit value (`0xADAC..0xADF1`).
-3. Subtract the object's origin words `[0x8084]`, `[0x8086]`, `[0x8088]`.
-4. Write `x, y, z` into the 12-byte vertex register `0x4450 + reg_off + i*12`.
-5. Write `+6` and `+8` from anchor fields `+0x16`/`+0x1A`, or projected screen coordinates when `[0x8082] == 0x1AB1`; write the record flag to vertex `+0xA`.
-
-`[Established]` for the instructions.
-What the words hold is read from their writers.
-The scene walk normalises the object's 32-bit view position at `0x31CF`, which returns 16-bit words and the shift `CL`.
-`0x21B2..0x21BC` stores those words, rotated by `0x0824:06B0`, at `[0x8084..0x8088]`.
-The light setup `0x9100`, called from `0x21F9`, stores that `CL` at `[0x806E]` (`0x9113`).
-So a register holds the anchor's view-space position less the object's origin, in the units that origin was shifted to.
-Vertices loaded by `VECTORS` share those units.
-The cache is one per frame and shared by every object: anchors 156, 157 and 160 are each tapped by two shapes (section 5).
-So `0x80C0` and `0x41D4` must be the camera's rotation and translation, not an object's (`[Supported Inference]`).
-
-The **geometry** effect is therefore: *load a terrain anchor point, relative to the shape's own origin, into the SOD vertex register bank*.
-`[Supported Inference]` for the units: that `[0x806E]` and the header's `scale_index` (`[es:8]`, taken into `CH` at `0x21D8` and kept as `[0x806F]`) put tapped and `VECTORS` points in one unit is read from the two writers, not from a trace.
-On that reading, in the shape's frame, an unrotated scenery shape placed at `p` and lifted by `ground_y_offset >> scale_index` gets `(anchor - p) << scale_index - ground_y_offset`.
-Its tapped points then land on the anchors wherever it is placed.
-A point the stream builds from the origin itself, such as `CLRV; PUTV` or `CLRV; SUBV 0`, depends on the placement.
-Subsequent `POLYZ` reads those registers exactly like `VECTORS`-populated vertices.
-
-_Source: [2026-11-11: how OP_TAP places its points](../../work/2026-11/254_tap-anchors/journal.md#2026-11-11-how-op_tap-places-its-points)._
-
-**No rotation term for scenery.**
-`PLAYONE` does not rotate a scenery prop.
-Both scenery draw branches were read: the `SP_1NODE` far stand-in (`0x2152..0x220A`) and `SP_LEAF` (`0x220B..0x235F`, jump-table type 10), the leaf branch that places the `OP_TAP` shapes the walk reaches.
-Each rotates the tree position `[0x49F2..0x49FC]` by `0x80C0` (`0x2195..0x2198`; `0x225F..0x2262`) and culls it in `0x1B0C`, which reads the header's `[es:8]`, `[es:4]` and `[es:9]` and no angle.
-Each then copies the draw matrix `0x808A` from `0x80C0`, or from `0x809C` when header bit 0 is set (`0x21A8`, `0x21C2..0x21D0`; `SP_LEAF` after drawing the pending objects it sorts in front, `0x2276`, `0x2302..0x2317`), and stores the rotated position in the origin words `[0x8084..0x8088]` (`0x21B2..0x21BC`; `0x231A..0x2324`).
-Neither branch reads a per-prop angle, and no `SCENERY.scn` node carries one ([`scenery.md`](../formats/auxiliary/scenery.md) section 3.1).
-The anchor translation `0x41D4` is written by `0x0824:03F5` (image `0x8635..0x8724`, called at `0x1DF0` with the view eye `[0x2A68..0x2A72]`): the eye negated, times `0x80C0` through `0x88FB`.
-So with `R` the matrix at `0x80C0`, `p` the placement with the header lift added ([`scenery.md`](../formats/auxiliary/scenery.md) section 3.3) and the walk's position relative to the eye, a tapped register holds `R (anchor − eye) − R (p − eye) = R (anchor − p)` and a `VECTORS` point `R v`; in the shape's frame the tapped point is `anchor − p`, the translation-only load `anchored_models` makes.
-`[Established]` for the instructions; `[Supported Inference]` for the conclusion, since `0x41D4` is the 16.16 eye shifted right by 16 and turned by `R` (`0x867F..0x8702` correct the signed multiply of the low words), and that `ANCHORPT.DAT` units equal the eye's whole-metre unit is not checked; no frame was traced live.
-A view-facing (bit 0) shape would draw through `0x809C` with its anchors still through `0x80C0`, so a tapped point would not land at `anchor − p` in its frame; no view-facing shape in `INTRO.ALL` or `CTRY.ALL` runs `OP_TAP` ([section 8.8](sod-vm-generators.md#88-model-frame-the-other-generators), `[Bounded Observation]`).
-
-_Source: [2026-11-13: whether PLAYONE turns a scenery prop's tapped anchors](../../work/2026-11/476_op-tap-anchors/journal.md#2026-11-13-whether-playone-turns-a-scenery-props-tapped-anchors)._
-
-```mermaid
-flowchart TD
-    A["TAP operand: anchor byte offset"] --> B["anchor record DS:offset+4"]
-    B --> C{"stamp == frame?"}
-    C -- no --> D["3x3 matrix + translation<br/>cache 32-bit xyz"]
-    C -- yes --> E["cached xyz"]
-    D --> E
-    E --> F["shift right 16 - [0x806E]<br/>subtract object origin [0x8084..0x8088]"]
-    F --> G["vertex register<br/>DS:0x4450 + reg_off + i*12"]
-```
-
----
-
-## 5. Hill Fins
-
-`CTRY.ALL` chunks `0x0202`–`0x0208` and `0x0402`–`0x0408` are the 14 TAP shapes (`SCENERY1.RES` and `SCENERY3.RES` #0–6, replicated across the corpus).
-Example `0x0402`:
-
-| Field | Value |
+| Old section | Now at |
 |---|---|
-| Header | `bounding=0x3971`, `yoff=0`, `scale_index=6` |
-| TAP | `reg_off=0`, `count=2`, anchors `141`, `157` (`0x0F6C`, `0x112C`) |
-| Follow-up | `VECTORS` reg 511 = `(0, -4928, 0)`; `GETV 511; SHLV 1; PUTV 510` |
-| Derived vertex | `reg2 = reg1 - reg510`: 9,856 units, 154 m at scale 6, below the second anchor |
-| Emit | `POLYZ 3` over regs `0,1,2`, one colour per side (`REJ`, `IFVIS 0` / `IFVIS 1`) |
+| 1 | [Dispatch](#dispatch) |
+| 2 to 7 | [`sod-vm-tap.md`](sod-vm-tap.md): [TAP operand encoding](sod-vm-tap.md#tap-operand-encoding), [anchor records](sod-vm-tap.md#anchor-record-layout), [register side effects](sod-vm-tap.md#register-side-effects), [hill fins](sod-vm-tap.md#hill-fins), [HUGETAP](sod-vm-tap.md#hugetap), [Rust mapping](sod-vm-tap.md#rust-mapping) |
+| 8, 8.1 to 8.5 | [Execution model](#execution-model) to [polygon colour at `SHADE` time](#polygon-colour-at-shade-time) |
+| 8.6 | [`sod-vm-facing.md`](sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis) |
+| 8.7, 8.8 | [`sod-vm-generators.md`](sod-vm-generators.md); `OP_SPHERE` and `OP_BLOCK` in [`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md) |
+| 8.8.1 | [`sod-vm-perfdisk.md`](sod-vm-perfdisk.md#op_perfdisk-and-the-disc) |
+| 8.9, 8.10 | [`sod-vm-lines.md`](sod-vm-lines.md) |
+| 8.11, 8.13, 8.14 | [`sod-vm-spans.md`](sod-vm-spans.md) |
+| 8.12 | [`sod-vm-facing.md`](sod-vm-facing.md#back-faces-the-span-test) |
+| 9 | [Per-frame routine and scene composition](#per-frame-routine-and-scene-composition); 9.1 in [`actor-shadow.md`](actor-shadow.md) |
+| 10 | Each note's Open questions |
 
-`0x0204` uses `count=3` (anchors `14`, `185`, `193`) and emits four triangles over registers `0`–`3`, the fourth register being the origin (`CLRV; PUTV`).
-
-`[Established]` for the streams and anchors, `[Bounded Observation]` for the shapes they make.
-Each was resolved as section 4 describes, at the image tree's one placement of it.
-Thirteen of the 14 are one vertical triangle each, from an anchor at sea level up to a ridge anchor 58 to 293 m high, with the third corner within 1 m of sea level.
-On the seven `0x04xx` fins the third corner is directly under the ridge anchor, at the same plan position.
-On the six `0x02xx` triangles it lies in plan on the line between the two anchors.
-`0x0204` is the exception: four triangles over anchors at 0, 115 and 148 m and its origin at sea level.
-The ridge and foot anchors of each `0x04xx` fin are corners of the same `MAP.BIN` hill patches.
-`0x0402` and `0x0406` take anchors 141–157–158 (peak 155 m), shared by patches 109, 110, 113 and 114.
-`0x0403`/`0x0407` take 154–156–159 (196 m), `0x0404`/`0x0408` take 155–160–161 (293 m), and `0x0405` takes 149–151 (82 m).
-Their colours, `0xC0`–`0xC6`, are the colours of the hill patches on those anchors (192–198).
-
-Verdict: TAP is **not** a debug marker and **not** a no-op.
-It loads terrain anchors.
-The shapes that use it are vertical fins standing in the hills, not ground patches or airfield tiles.
-
-_Source: [2026-11-11: what the 14 TAP shapes are](../../work/2026-11/254_tap-anchors/journal.md#2026-11-11-what-the-14-tap-shapes-are)._
-
----
-
-## 6. HUGETAP
-
-`OP_HUGETAP` (`0x0237`) dispatches to `CS:0x3F36`, which is a single `int3` byte.
-The demo engine does not implement it.
-Do not model HUGETAP until a build with a real handler is found.
-
-`[Established]`
-
----
-
-## 7. Rust Mapping
-
-| Original | Reconstruction |
-|---|---|
-| 28-byte anchor table | `stunt_core::anchor::AnchorPoint` slice |
-| TAP operand loop | `OP_TAP` arm in [`crates/stunt-core/src/sod/vm.rs`](../../crates/stunt-core/src/sod/vm.rs) |
-| Work-segment transform/cache | Not modelled. TAP writes the anchor's `[-x, -y, z]` in shape units, less the header lift; `world/tap_props.rs` decodes each TAP shape again against the table shifted by its placement (`anchored_models`) |
-| Vertex arena write | `regs[(reg_off/12 + i) & 1023]` |
-| Anchor source | `ANCHORPT.DAT` located by [`crates/stunt-cli/src/scene/mod.rs`](../../crates/stunt-cli/src/scene/mod.rs); raw records supplied to the VM |
-
-Open items:
-
-- A TAP shape drawn rotated: `vm.rs` loads the anchor unrotated, which holds for non-view-facing scenery (section 4).
-  An actor (draw matrix `0x80C0 · R`, [`memory-map-vm.md`](memory-map-vm.md) `0x808A`) or a view-facing shape running `OP_TAP` would need the inverse turn; none is known in `INTRO.ALL` or `CTRY.ALL`.
-- Retail `PLAYONE.EXE` anchor-table population path `[Bounded Observation]`.
-- HUGETAP semantics `[Unknown]`.
-
-The execution model (section 8.1 to 8.7) is in [`sod-vm-execution.md`](sod-vm-execution.md#8-execution-model).
-The model frames and two-vertex polygons (sections 8.8 and 8.9) are in [`sod-vm-generators.md`](sod-vm-generators.md#88-model-frame-the-other-generators).
-The `OP_PERFDISK` disc (section 8.8.1) is in [`sod-vm-perfdisk.md`](sod-vm-perfdisk.md#881-op_perfdisk-and-the-disc).
-Lines, polygon spans, the back-face span test and the polygon clipper (sections 8.10 to 8.13) are in [`sod-vm-lines-spans.md`](sod-vm-lines-spans.md#810-lines-moveto-zlineto-and-linecol).
-The per-frame routine and scene composition (section 9) is in [`sod-vm-frame.md`](sod-vm-frame.md#9-per-frame-routine-and-scene-composition).
-
----
-
-## 10. Open questions
+## Open questions
 
 * **Who sets `SodVertex::flags` bit 1 (two-sided).**
   The field is documented as bit 1 in [`SodVertex`](../../crates/stunt-core/src/contracts/shape/mod.rs), but nothing is known to write it: the decal path sets bit 0, and no handler or SOD stream field is known to carry bit 1.
   The renderer now culls back faces on a clockwise winding, so a facet the player draws two-sided would be dropped.
   The only frame identified as affected is `CTRY.FLM` tick 832, worth about 0.0003 of the film mean, so this is a correctness question about a contract field rather than a parity lever.
+
+* **The `SHADE` light vector and the `GVPOLY16` colour path** ([`SHADE` colour](#polygon-colour-at-shade-time)).
+  Closed: the callers that hand `0x9100` its light are the three call sites of [`light.md` § 1.2](light.md#12-who-hands-it-the-light), and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers ([`SHADE` colour](#polygon-colour-at-shade-time)).
+  Closed: the vertex fraction and the edge walk, drawn on per-frame shapes since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) ([`aircraft-shading.md`](../parity/aircraft/aircraft-shading.md) section 2).
+  Closed: the base-`0x10` adjustment is the `SHADE*` tail's alone; `vm.rs` no longer applies it to `GVPOLY`/`GVPOLY16` vertices ([`SHADE` colour](#polygon-colour-at-shade-time), [#1498](https://github.com/neilsh/stunt-reel/issues/1498)).
+  Open: the light for a film-variable-13 value other than `0x2D`.
+  It and the other shade rules decide the colour of the aircraft parts a full `SORTON` walk would reach ([`hero-aircraft-placement.md`](../parity/aircraft/hero-aircraft-placement.md) section 1).

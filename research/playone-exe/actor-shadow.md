@@ -6,7 +6,7 @@ summary: "How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane a
 
 `[Established]` for the instruction sequences and the `work:0x806C` readers and writer listed here (disassembled, not run); `[Hypothesis]` for what they draw at run time (the shadow is the actor flattened onto the plane and filled in index 0: no live check, no render scored against the capture); live breaks and captures since are marked where they are given.
 Static, read from `build/re/playone.img` (2026-11-05, [#99](https://github.com/neilsh/stunt-reel/issues/99)).
-The scene walk that calls the shadow queue is part of the per-frame routine in [`sod-vm-frame.md` § 9](sod-vm-frame.md#9-per-frame-routine-and-scene-composition); how our render compares is in [`hero-shadow.md`](../parity/aircraft/hero-shadow.md).
+The scene walk that calls the shadow queue is part of the per-frame routine in [`sod-vm.md`](sod-vm.md#per-frame-routine-and-scene-composition); how our render compares is in [`hero-shadow.md`](../parity/aircraft/hero-shadow.md).
 
 _Found 2026-11-05 for [#99](https://github.com/neilsh/stunt-reel/issues/99); see the [parity log](../../work/2026-10/parity-log/log.md)._
 
@@ -28,7 +28,7 @@ The hero shape draws no shadow of its own: `CTRY.ALL` chunk `0x7F37` (7,604 byte
 ## 2. Shadow mode: `work:0x806C`
 
 `work:0x806C` is read at least at `0x7FD2`, `0x7FFB`, `0x8015`, `0x8040`, `0x92B2`, `0x93C2`, `0x97B1`, `0x9896`, `0x995C`, `0x9A24`, `0x9EC5`, `0x9F29`, `0xA040`, `0xA05C` and `0xA9DC`.
-Nonzero changes the VM as follows, reader by reader (handler = the opcode's nine-byte slot `imm16 + 0x8240`, [`sod-vm.md` § 1](sod-vm.md#1-dispatch)).
+Nonzero changes the VM as follows, reader by reader (handler = the opcode's nine-byte slot `imm16 + 0x8240`, [`sod-vm.md`](sod-vm.md#dispatch)).
 The far gateways, which are not opcodes: the line gateway `0x7FD2` loads `DI = 0` instead of `work:0x41EA` before driver slot `[0x2244]`; `0x7FFB` returns without calling driver slot `[0x2248]`, so the one-pixel draws that call it draw nothing: the radius-0 branch of `OP_SPHERE` (`0x0FC`, `0x9E21`) and of opcode `0x2D9` (`0xA476`), and all of opcode `0x2D0` (`0xA3FC`); the flat-polygon gateways `0x8010` (test at `0x8015`) and `0x8040` load `CX = 0` instead of `work:0x41E8` before driver slot `[0x2246]`.
 The polygon handlers take the flat branch (`call [0x8080]`, then `lcall 0:8010`) instead of the Gouraud filler: `GVPOLY` (`0x168`, `0x995C`) and `GVPOLY16` (`0x2BE`, `0x9A24`) then step over their shade words; opcodes `0x333` (handler `0x97AA`, test `0x97B1`) and `0x33C` (handler `0x988F`, test `0x9896`), which act only while `work:0x806B` is set (else `0x333` skips ten bytes and `0x33C` eight), go straight to the next opcode, with no shade words to step over.
 These skip their work: the normal builders `0x15F` (`0x92B2`) and `0x132` (`0x93C2`), which skip `4 + 6·count` bytes and do not rewrite their opcode word to the `0x156` handler as a first normal run does; `OP_DISC` (`0x105`, handler `0x9EBF`, test `0x9EC5`), which draws no disc in the shadow (`OP_SPHERE`'s fill at `0x9DF3`, opcode `0x2D9`'s at `0xA448` and opcode `0x252`'s span table do not test the mode, so they still draw, in index 0); `OP_PERFDISK` (`0x10E`, `0xA040`); `OP_ANIMATE` (`0x1F8`, `0xA9DC`); and the sliced discs `OP_DISCSL` (`0x25B`, `0x9F29`) and `OP_PERFDISCSL` (`0x264`, `0xA05C`).
@@ -82,7 +82,7 @@ The breaks cover only the second span (armed from tick 600); the first rests on 
 `TERMIN.FLM` (`OldPLAY/Vault/`) ticks 840 to 897, view slot 2 (a prop 3.3 m up, no `SIF_MOVES`): the point (0, 8446, −14 or −8) is outside the cull's `y` limit of 2348, so the shadow is not queued.
 On `INTRO.FLM` the two view slots read live (slot 1 at ticks 2678 to 2766, slot 4 at 2801) have flag byte `0x19` and shape 0, so neither reaches the shadow queue ([`memory-map.md`](memory-map.md) § 1).
 The `NEWFX.FLM` run also showed slot 8 (flags `0x17`, no `SIF_MOVES`, never probed) with `+0x1E` = `0x0320`, a level plane, left in its record by a writer not traced.
-The view slot's eye sits inside its shape, and the shadow draw's `REJ` gates test the flattened faces ([`sod-vm-execution.md` § 8.6](sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis)), so its up-facing faces draw: the capture's band is the car's flattened footprint (`[Supported Inference]`), and a renderer that tests the faces unflattened draws none of it ([#840](https://github.com/neilsh/stunt-reel/issues/840)).
+The view slot's eye sits inside its shape, and the shadow draw's `REJ` gates test the flattened faces ([`sod-vm-facing.md`](sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)), so its up-facing faces draw: the capture's band is the car's flattened footprint (`[Supported Inference]`), and a renderer that tests the faces unflattened draws none of it ([#840](https://github.com/neilsh/stunt-reel/issues/840)).
 
 _Source: [the view slot's shadow, live](../../work/2026-11/510_view-slot-shadow/journal.md#2026-11-16-the-view-slots-shadow-live-and-a-reference-film-for-it)._
 

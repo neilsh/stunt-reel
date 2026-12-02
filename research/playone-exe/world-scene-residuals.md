@@ -44,7 +44,7 @@ The gap between the groups is wide: the largest offset of anything it picks is 3
 
 The rule does not pick `SCENERY3.RES` #1, 2, 5 and 6 (`0x0402`, `0x0403`, `0x0406`, `0x0407`), and should not.
 They are not tiles but vertical fins standing in the hills.
-`OP_TAP` loads each anchor less the shape's origin, and our decode first got this wrong ([`sod-vm.md`](sod-vm.md) sections 4 and 5).
+`OP_TAP` loads each anchor less the shape's origin, and our decode first got this wrong ([`sod-vm-tap.md`](sod-vm-tap.md#register-side-effects), [hill fins](sod-vm-tap.md#hill-fins)).
 _Source: [2026-11-11: what the 14 TAP shapes are](../../work/2026-11/254_tap-anchors/journal.md#2026-11-11-what-the-14-tap-shapes-are)._
 
 In `CTRY`'s airfield shot no fin showed through the hill patches in front of it, in the capture or in ours, at the captured ticks checked before #1064.
@@ -161,7 +161,7 @@ Moved to [`world-scene-ground-pass.md` section 6.9](world-scene-ground-pass.md#6
    What is open is whether `PLAYONE` ever draws a leaf *after* a tile lying on it, which would hide the tile again; the order of the airfield leaves in the tree, read from the image, would say.
    The tie was not a gap (section 6.1): the tiles are on the plane to a millimetre.
 2. **Hill fins in other shots.**
-   The `OP_TAP` fins (`0x0202`–`0x0208`, `0x0402`–`0x0408`) stand in hills ([`sod-vm.md`](sod-vm.md) section 5).
+   The `OP_TAP` fins (`0x0202`–`0x0208`, `0x0402`–`0x0408`) stand in hills ([`sod-vm-tap.md`](sod-vm-tap.md#hill-fins)).
    In `CTRY`'s airfield shot none shows through the hill patches at the ticks checked (287, 298 and 309 in ours, 287 and 309 in the capture; section 6.2).
    `INTRO`'s walk places `0x0402`–`0x0404` too; no other shot has been compared with a capture.
    _Source: [2026-11-11: do the CTRY hill fins show through the hills](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-do-the-ctry-hill-fins-show-through-the-hills)._

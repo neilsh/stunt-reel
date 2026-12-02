@@ -1,7 +1,7 @@
 //! Verifies that an `OP_PERFDISK` disc covers the pixels `0xD11D` fills: rows `y - H` to
 //! `y + H - 1` and, at its centre rows, `x - A` to `x + A`, about the pixel `(160, 92)` for a
-//! disc on the view's axis (`research/playone-exe/sod-vm-perfdisk.md` section 8.8.1). The
-//! viewer looks draw the true disc instead, at the page's resolution (#1488).
+//! disc on the view's axis (`research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
+//! The viewer looks draw the true disc instead, at the page's resolution (#1488).
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).

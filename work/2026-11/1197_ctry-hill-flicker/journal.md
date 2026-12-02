@@ -147,7 +147,7 @@
   - `SP_GROUND` (`0x2360`) is a level-of-detail switch that our renderer does not draw: it draws its own coarse polygon when its depth word exceeds `splitdist` (`0x239C`), else its finer patches. Neither 46 nor 50 lies under one, so it does not bear on this frame; filed as #1207.
 - **Verdict**: no far-terrain rule; the issue's premise was wrong.
   The fault is the horizontal slide of a raised patch that is not steep, which pulls a far foot nearer as #1197's pushes one back.
-- **Lives in**: [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) section 8.14, [`world-scene.md`](../../../research/playone-exe/world-scene.md) section 2.
+- **Lives in**: [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) section 8.14, [`world-scene.md`](../../../research/playone-exe/world-scene.md) section 2.
 
 ## 2026-11-27: every raised terrain patch slides in its own plane
 

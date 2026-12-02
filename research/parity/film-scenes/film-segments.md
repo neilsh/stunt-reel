@@ -8,7 +8,7 @@ sidebar_label: "Film segments we do not show"
 `[Bounded Observation]` unless a claim says otherwise.
 This note covers the segments of `INTRO.FLM` (the `COL3-2.FLM` studio is in [`col3-2-studio.md`](col3-2-studio.md)) where `PLAYONE.EXE` draws a scene (held sand-field shots, a montage, title cards) that `stuntreel` does not.
 The scoring procedure is in [`method.md`](../measurement/method.md); dated results go in journal entries; earlier ones are rows of the [parity log](../../../work/2026-10/parity-log/log.md).
-The static frame composition (UI bar, credits text) is in [`../playone-exe/sod-vm-frame.md`](../../playone-exe/sod-vm-frame.md).
+The static frame composition (UI bar, credits text) is in [`../playone-exe/sod-vm.md`](../../playone-exe/sod-vm.md).
 
 ## 2. `INTRO.FLM`: segments that do not match
 
@@ -116,7 +116,7 @@ The static read of `0x3A88` is not triggered by this result.
 View slot 3 is a static rig (eye 3.2 m, rotation only) that frames nothing: it points about 89 degrees away from every drawn slot.
 It is the view for three shots, ticks 0–760, 1519–2055 and 3641–3822, which hold 134 of the 346 frames in the `vault-intro` reference.
 Over the first two, `credits_set` (`0x99`) counts down `DISNEY INTRO REEL` / `15` to `1` every 50 ticks, and `credits_clear` (`0x98`) ends each run at ticks 759 and 1519 (`mise run flm-events`).
-The capture is a black screen with that two-line text centred (tick 103: `DISNEY INTRO REEL` over `13`); until 2026-11-01 `stuntreel` drew this view without the text, because nothing in the renderer drew the credits string that `PLAYONE.EXE` draws after the 3D scene (`0x58BD`, [`../playone-exe/sod-vm-frame.md`](../../playone-exe/sod-vm-frame.md)), and over sky rather than black (below).
+The capture is a black screen with that two-line text centred (tick 103: `DISNEY INTRO REEL` over `13`); until 2026-11-01 `stuntreel` drew this view without the text, because nothing in the renderer drew the credits string that `PLAYONE.EXE` draws after the 3D scene (`0x58BD`, [`../playone-exe/sod-vm.md`](../../playone-exe/sod-vm.md)), and over sky rather than black (below).
 Per-shot mean SSIM over those 134 frames is 0.485 on `fix/gvpoly-colour`, the film's lowest-scoring group by far, and it does not move with the camera height (§ Ruled out in [`framing-and-actors.md`](../drawing/framing-and-actors.md#ruled-out)).
 
 **The text is drawn; the background is what scores.**

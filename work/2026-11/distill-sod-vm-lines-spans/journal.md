@@ -1,6 +1,6 @@
 # Journal: distilling `sod-vm-lines-spans.md`
 
-The superseded measurements and closed history of [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) as of commit `17b1d60`, moved here verbatim when the note was distilled to current truth.
+The superseded measurements and closed history of [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) as of commit `17b1d60`, moved here verbatim when the note was distilled to current truth.
 Only relative link paths changed.
 
 ## 2026-11-24: the first projector-rounding prototype scored
@@ -10,7 +10,7 @@ Drawing each vertex at that pixel raised all seven films by 0.005 to 0.011 SSIM 
 
 From [with an unsnapped fallback](../1027_projection-truncation/journal.md#2026-11-24-the-projector-rounding-with-an-unsnapped-fallback).
 
-**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 8.14, which states the shipped rule and its score.
+**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) § 8.14, which states the shipped rule and its score.
 
 ## 2026-11-27: the slide planes tried for raised terrain
 
@@ -23,7 +23,7 @@ The same depth per fragment without the clamp loses the strip as the plain raise
 
 From [#1197's journal](../1197_ctry-hill-flicker/journal.md): its entries of 2026-11-27 and 2026-11-28.
 
-**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 8.14, the terrain limit, and Ruled out.
+**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) § 8.14, the terrain limit, and Ruled out.
 
 ## 2026-11-28: the ruled-out entries in full
 
@@ -109,7 +109,7 @@ The entries as they stood on 2026-11-28, from rounds of 2026-11-11 to 2026-11-28
 * **Non-planar 4+ vertex polygon triangulation, not adopted (`DBG_NONPLANAR_QUAD=1,2`, section 8.12, #1278).**
   On canonical lavapipe (`--track heuristic --target location:7085-7097`, [`nonplanar-quad.toml`](../1278_nonplanar-quads/sweeps/nonplanar-quad.toml)), fanning `195` non-planar stock shapes (`> 1%` off first-3 plane) from vertex `1` raises `location:7097` (+0.0298 to `0.9426`, `location:7085` unchanged at `0.9529`), but misses adoption (`mean 0.9264` vs baseline `0.9264`, target has `2` scored frames below the `3`-frame bar, `intro:1387` `-0.0144` and `intro:2619` `-0.0072` from an `idx = 109` diagonal actor streak seen on `llvmpipe` on two frames and absent on RTX 4070, whose `MODEL_7F19.SOD` `poly 12` outline mechanism is `[Hypothesis]`), and dropping them (`2`) lowers `mean` to `0.9243` (`land` `0.9418 -> 0.9343`, `188` frames down `> 0.005`, worst `-0.1178`) ([round 1 sweep](../1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
 
-**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) Ruled out, one line per entry.
+**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) Ruled out, one line per entry.
 
 ## 2026-11-28: the owner stops non-planar polygons at per-frame shapes
 
@@ -122,4 +122,4 @@ The entries as they stood on 2026-11-28, from rounds of 2026-11-11 to 2026-11-28
   Still open: whether a tessellation fan change (a separate decision) or a live trace of what `PLAYONE` draws for the quad would change this.
   _Source: [the owner stops Round 2 at per-frame shapes](../1278_nonplanar-quads/journal.md#2026-11-28-the-owner-stops-round-2-at-per-frame-shapes)._
 
-**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 10, *Non-planar 4+ vertex polygons*.
+**Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) § 10, *Non-planar 4+ vertex polygons*.

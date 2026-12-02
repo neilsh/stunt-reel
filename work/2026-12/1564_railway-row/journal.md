@@ -24,4 +24,4 @@
     Not every floor moves a point left or up: with `PLAYONE`'s depth and the exact `x`, the points move right on 1,818 of the 2,081 (mean +0.037 columns), the 1,818 that lie right of the centre, away from it, and a floored midpoint that `NEGV` then negates rounds the other way.
 - **Verdict**: control (diagnosis).
   The track sits a row low in ours because `PLAYONE` builds its points by `INTV` midpoints floored in 1/256 m view-space units, which carries them up and left; our decoder takes exact midpoints in model space.
-- **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/drawing/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints), [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator).
+- **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/drawing/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints), [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm.md#vector-accumulator).

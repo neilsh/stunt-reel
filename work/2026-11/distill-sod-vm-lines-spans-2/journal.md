@@ -1,6 +1,6 @@
 # Journal: distilling `sod-vm-lines-spans.md`, second pass
 
-Text of [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) as of commit `76d14299` that the second distillation condensed, moved here verbatim.
+Text of [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) as of commit `76d14299` that the second distillation condensed, moved here verbatim.
 Only relative link paths changed.
 
 ## 2026-11-24: the summary before the second distillation

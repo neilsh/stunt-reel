@@ -11,11 +11,11 @@
   `0xBECE` sets `ES = 0x0D51` and `DI = [work:0x1952]`, clamps `BX` up to `work:0x41C4`, `DX` down to `0x41C6`, `AX` up to `0x41C0` and `CX` down to `0x41C2`, and writes the header `x0, x1, y0, y1` and a zero word.
   It returns carry when the clamped `y1 − y0` is negative (`0xBF06`, a rectangle wholly above or below the view); it makes no such test on `x`, so a rectangle wholly left or right of the view writes rows whose left word exceeds the right.
   Otherwise it writes `y1 − y0 + 1` rows from `[work:0x1952] + 0x0A`, each the pair `x0, x1`, by storing the first pair and copying it forward with an overlapping `rep movsw` (`0xBF0C`..`0xBF1B`).
-  The flat filler's spans are inclusive ([`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md)), so the square is columns `sx − h..sx + h` by rows `sy − h..sy + h`, `2h + 1` of each, clipped to the view; `0xCF39`'s disc has `2r` rows.
+  The flat filler's spans are inclusive ([`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md)), so the square is columns `sx − h..sx + h` by rows `sy − h..sy + h`, `2h + 1` of each, clipped to the view; `0xCF39`'s disc has `2r` rows.
   Neither `0xA405` nor `0xBECE` reads the shadow mode `work:0x806C`; `0x8010` fills in index 0 when it is set and `0x7FFB` draws nothing ([`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md), `0x806C`), so a shadow draws the square at `h ≥ 1` and nothing at `h = 0`.
-  `0x8010` reaches the flat filler `0x7571` through driver slot `DGROUP:[0x2246]`, which skips a row whose right word is less than its left (`0x75A1`, [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md)), so such a square draws nothing.
+  `0x8010` reaches the flat filler `0x7571` through driver slot `DGROUP:[0x2246]`, which skips a row whose right word is less than its left (`0x75A1`, [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md)), so such a square draws nothing.
 - **Verdict**: the issue's rule holds as read.
-- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
+- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators).
 
 ## 2026-12-01: which models and films hold an `OP_BLOCK`
 
@@ -37,7 +37,7 @@
 
   The town stand-ins `0x0669`..`0x066F` hold 23 to 93 each (`0x066E` 41, `0x0669` 44, `0x066B` 43); `0x073D` (in `LAND` and `LOCATION`) 50 and `0x036F` (`INTRO`, `LAND`) 18.
 - **Verdict**: `balloon` and `ctry` hold no `BLOCK` in their `.ALL` archives, so the square should not move them, which [the sweep](#2026-12-01-the-block-square-swept-over-the-seven-films) confirms (both bit-identical); an archive holding a model does not show that the film places it, which the sweep's per-film table does.
-- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
+- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators).
 
 ## 2026-12-01: the block square swept over the seven films
 
@@ -66,4 +66,4 @@
 - **Verdict**: `winner: DBG_BLOCK_SQUARE=1 adopts (evidence, film means; target idx +0.0081 attribution; worst target frame +0.0000 bomb:1915)`.
   Evidence-backed: `0xA405` and `0xBECE`, read at their image offsets ([the first entry](#2026-12-01-0xa405-and-0xbece-read)).
   The square is now the only path; the switch and the cube are gone, and glTF export still writes a cube.
-- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
+- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators).

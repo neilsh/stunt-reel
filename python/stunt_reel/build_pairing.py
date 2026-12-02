@@ -633,7 +633,7 @@ def map_code(pairing: Pairing, addr: int) -> CodeMapping:
 
 
 #: The first six bytes of a display-list dispatch slot, `mov word es:[si-2], imm16`; a `jmp
-#: rel16` (`E9`) to the handler follows (`research/playone-exe/sod-vm.md` section 1).
+#: rel16` (`E9`) to the handler follows (`research/playone-exe/sod-vm.md#dispatch`).
 SLOT_PREFIX: bytes = bytes.fromhex("26c744fe")
 SLOT_BYTES: int = 9
 

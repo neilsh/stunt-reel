@@ -4,7 +4,7 @@
 //! at `h` of 0; nothing when the centre is 256 or more pixels off the projection centre; and in
 //! a shadow, the square in index 0, `h` that of the shadow's own depth, for `h` of 1 or more and
 //! nothing at 0
-//! (`research/playone-exe/sod-vm-generators.md` section 8.8).
+//! (`research/playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square`).
 //! The modern and diagnostic looks cover the same square in one colour.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under

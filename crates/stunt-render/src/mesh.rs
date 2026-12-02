@@ -890,10 +890,11 @@ struct VisibleWalk<'a> {
 ///
 /// `PLAYONE`'s `REJ` computes the face normal `(a - b) x (c - b)` from the vertex registers,
 /// which hold the points the draw matrix produced, and tests it against `b` plus the object's
-/// origin relative to the eye (`research/playone-exe/sod-vm-execution.md` section 8.6). In a
-/// shadow draw that matrix flattens the shape onto the ground plane (`0x1C0D`), so a face is
-/// tested where the shadow puts it: the normal is `shadow`'s linear part's cofactor matrix
-/// times the model-space normal, the point is the flattened one, and the eye is the origin.
+/// origin relative to the eye
+/// (`research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis`). In a shadow draw
+/// that matrix flattens the shape onto the ground plane (`0x1C0D`), so a face is tested where the
+/// shadow puts it: the normal is `shadow`'s linear part's cofactor matrix times the model-space
+/// normal, the point is the flattened one, and the eye is the origin.
 fn faces_flattened(shadow: &Mat4, point: Vec3, normal: Vec3) -> bool {
     let linear = glam::Mat3::from_mat4(*shadow);
     let cofactor = glam::Mat3::from_cols(

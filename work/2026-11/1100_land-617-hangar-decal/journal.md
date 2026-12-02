@@ -12,7 +12,7 @@
   - Shape 522 draws its long walls (`z = ±12`, normal along z, so vertical) in 149 and, after them, two stripes in 162 on each long wall, `y` 1.947 to 3.896 and 5.195 to 6.495, flagged decal (`flags` bit 0); the decoder flags them coplanar with the wall drawn before them.
   - So the band is the lower 162 stripe, a decal on a vertical facet of a world prop: the case #1099's shader slides horizontally because its vertex is a world-mesh vertex (`slide_normal` returns world up for any `scenery_class` other than 0), so each vertex of the wall and of the stripe leaves the wall's plane by its own amount and the depth tie between them breaks, as it did for #1027's horizontal-plane form.
 - **Verdict**: control; it decides the next entry's hypothesis.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre).
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre).
 
 ## 2026-11-26: a world prop's steep facet slides in its own plane
 
@@ -39,7 +39,7 @@
     `[Inference]`: a steep facet's foot, slid in the facet's plane, no longer lies in the horizontal plane its ground-level neighbours slid in, so the flat prop under it covers or uncovers its lowest row; the pixels were not traced to single facets.
   - Pictures (capture, `main`, `1`) of each film's worst frame, as the sweep drew them: [`location` 2059](images/location-2059-prop-facets-in-their-plane-guard.png), [`bomb` 2949](images/bomb-2949-prop-facets-in-their-plane-guard.png), [`ctry` 826](images/ctry-826-prop-facets-in-their-plane-guard.png), [`land` 837](images/land-837-prop-facets-in-their-plane-guard.png), [`traintnl` 1145](images/traintnl-1145-prop-facets-in-their-plane-guard.png).
 - **Verdict**: rejected by the film-mean guard (`location` −0.0022).
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), Ruled out.
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), Ruled out.
 
 ## 2026-11-26: only a decal's plane slides in its own plane
 
@@ -64,7 +64,7 @@
     `[Inference]`: with the decal and wall sliding in their plane, the decal's foot no longer lies in the horizontal plane the flat polygon at `y = 3` slid in, and that polygon wins the row, as a steep facet's foot did in the entry above.
   - Pictures (capture, `main`, `2`) of the other films' worst frames: [`ctry` 848](images/ctry-848-decal-planes-in-their-plane-guard.png), [`location` 2927](images/location-2927-decal-planes-in-their-plane-guard.png), [`land` 837](images/land-837-decal-planes-in-their-plane-guard.png), [`traintnl` 1145](images/traintnl-1145-decal-planes-in-their-plane-guard.png).
 - **Verdict**: adopts by the rule, but not shipped: it lowers `bomb`, `traintnl` and `intro`.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), Ruled out.
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), Ruled out.
 
 ## 2026-11-26: only a decal that overlaps its base
 
@@ -88,7 +88,7 @@
   - On `traintnl` 1145 (a `mise run frame` render of both variants), 264 pixels differ; `main` matches the capture on 246 and `3` on 15; 255 of the 264 are shape 1523's in `main`, a structure behind the biplane whose front wall (index 148, the plane `x = −2`) carries an arch decal (index 3) that overlaps it, between two side walls (73 and 77) whose normals lie 57 degrees from the front wall's, steep and undecorated.
     176 of the lost pixels are the front wall's 148 drawn as a side wall's 73 or 77: with the front wall sliding in its plane and the side walls horizontally, the corners they share slide to different depths, and the side walls cover the front wall's edges.
 - **Verdict**: adopts by the rule, but not shipped: it lowers `traintnl` and `intro`, which #1100 does not allow.
-- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), section 10.
+- **Lives in**: [`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), section 10.
 
 ## Handoff
 

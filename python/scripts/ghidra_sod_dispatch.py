@@ -2,11 +2,11 @@
 
 The display-list VM dispatches an opcode through a 9-byte slot at image `0x8240` in the
 unpatched build, or `0x7540` in Patch #3: `26 C7 44 FE imm16` followed by `E9 rel16`, where
-`imm16` plus the slot run's image offset is the handler (`research/playone-exe/sod-vm.md`
-section 1). This driver unpacks the executable, reads that run, writes the slot list, and runs
-Ghidra's `analyzeHeadless` on `tools/ghidra/SodDispatchTable.java`, which creates a function at
-each handler and names it from `research/formats/sod-opcodes.md`. Ghidra saves the project under
-`build/re/ghidra/` when the session ends.
+`imm16` plus the slot run's image offset is the handler
+(`research/playone-exe/sod-vm.md#dispatch`). This driver unpacks the executable, reads that run,
+writes the slot list, and runs Ghidra's `analyzeHeadless` on `tools/ghidra/SodDispatchTable.java`,
+which creates a function at each handler and names it from `research/formats/sod-opcodes.md`. Ghidra
+saves the project under `build/re/ghidra/` when the session ends.
 
 The slot count comes from the run itself, never a constant: 108 in the unpatched executable and
 107 in Patch #3 (issue #480). The names apply the table's rows by slot index in the loaded

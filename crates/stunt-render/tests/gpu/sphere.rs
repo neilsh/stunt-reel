@@ -3,8 +3,8 @@
 //! row `i` from the centre spanning `round(sqrt(r² - i²))` either side, or the centre pixel alone
 //! at a radius of 0; nothing when the centre is 256 or more pixels off the projection centre; and
 //! in a shadow, the disc in index 0 for a radius of 1 or more and nothing at 0
-//! (`research/playone-exe/sod-vm-generators.md` section 8.8). The viewer-only modern look
-//! draws it instead as a round disc at the page's resolution, lit as a sphere.
+//! (`research/playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc`). The viewer-only
+//! modern look draws it instead as a round disc at the page's resolution, lit as a sphere.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).

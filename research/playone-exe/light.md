@@ -159,4 +159,4 @@ The shade array (`work:0x7468`) changes with the tilt (negative entries at clock
    The walk that reaches it (`0x1BE6..0x1C0A`, through `0x1C00`) leaves `AX` 0 or what its walk of the slot's subtree left, and does not write `BX` or `DX`, so the light is what earlier code left in them, not a computed light.
    `[Supported Inference]`: no hero aircraft takes this branch, since their drawn shapes turn with their slot angles; which slots set the flag is not known.
    _Source: [the stored-matrix branch read](../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-stored-matrix-branch-does-not-light-the-hero-aircraft)._
-   (Which way a sub-model's `ROT*` turns `L` is answered: `ROTZ` turns it by `Rz(a)ᵀ`, the inverse of the vertices' turn, and `ROTX` and `ROTY` leave it, [`sod-vm-execution.md`](sod-vm-execution.md) § 8.7.)
+   (Which way a sub-model's `ROT*` turns `L` is answered: `ROTZ` turns it by `Rz(a)ᵀ`, the inverse of the vertices' turn, and `ROTX` and `ROTY` leave it, [`sod-vm-generators.md`](sod-vm-generators.md#model-frame-cube-corners-and-op_vectors).)

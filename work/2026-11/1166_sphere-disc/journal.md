@@ -29,7 +29,7 @@
 - **Verdict**: none here; [the sweep](#2026-11-30-the-sphere-disc-swept-over-the-seven-films) judges it.
   Its flags, quoted before it ran: `mise run sweep -- --var DBG_SPHERE_DISC=0,1 --track evidence --record work/2026-11/1166_sphere-disc --topic sphere-disc --images work/2026-11/1166_sphere-disc/images --target location:1651-1772 --target bomb:2070-2179 --target bomb:2289-2388`.
   Evidence-backed: `0x9DB5` and `0xCF39`, read at their image offsets.
-- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
+- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators).
 
 ## 2026-11-30: the sphere disc swept over the seven films
 
@@ -55,7 +55,7 @@
 - **Verdict**: `winner: DBG_SPHERE_DISC=1 adopts (evidence, film means; target idx +0.0549 attribution; worst target frame +0.0114 bomb:2135)`.
   Evidence-backed: `0x9DB5` and `0xCF39`, read at their image offsets (entry above).
   The disc is now the only path; the switch is gone.
-- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators).
+- **Lives in**: [`sod-vm-generators.md` § 8.8](../../../research/playone-exe/sod-vm-generators.md#model-frame-the-other-generators).
 
 ## 2026-11-30: the disc's cost on `CTRY`, lavapipe and the GPU
 
