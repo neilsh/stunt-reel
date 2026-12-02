@@ -1276,7 +1276,8 @@ fn modern_normal(in: VertexInput) -> vec3<f32> {
 // The eye-relative unit authored normal of a Gouraud polygon's corner of a shape drawn per frame,
 // the `SHADES` normal its shade was lit by (gouraud.rs `GpuCorner`); zero for any other vertex,
 // for a shadow, and for a corner with no normal. An outline corner carries its end vertex's word,
-// so a Gouraud polygon's edge pixels take the same highlight as its fill.
+// so a Gouraud polygon's edge pixels take a highlight too, their normal interpolated between the
+// edge's end corners.
 fn modern_gloss_normal(in: VertexInput) -> vec3<f32> {
     if (model.layer.y != 0u || in.attr.z == SCENERY_PROP || in.prop_shape == 0u) {
         return vec3<f32>(0.0);

@@ -20,7 +20,7 @@ The modern look's highlight on aircraft and vehicles ([#1476](https://github.com
 
 Rendered at 640x480 with `stuntreel --look modern --headless`, the left panel with both strengths set to 0 (the modern look as on `main`, since the normals are read nowhere else), the right with the constants above.
 
-- [`bomb-1585-without-vs-with-highlight.png`](images/bomb-1585-without-vs-with-highlight.png): BOMB tick 1585, whole view; 183 pixels differ, all on the hero's grey body.
+- [`bomb-1585-without-vs-with-highlight.png`](images/bomb-1585-without-vs-with-highlight.png): BOMB tick 1585, whole view; 183 pixels differ, on the hero's grey body.
 - [`bomb-1585-intro-1002-crops-without-vs-with-highlight.png`](images/bomb-1585-intro-1002-crops-without-vs-with-highlight.png): the same and INTRO tick 1002 cropped and enlarged 6x; INTRO's red triplane takes none by the family rule, and 32 pixels on its grey nose cap change.
 
 ## Handoff
