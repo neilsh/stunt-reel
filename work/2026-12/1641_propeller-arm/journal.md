@@ -12,7 +12,7 @@
 - **Verdict**: control; the solid propeller is the slow arm, drawn because word `0x12` is 0 on every page of a capture without previous-frame words.
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.
 
-## 2026-12-02: the recorded words put all three pages at span 0, where they cannot name the arm
+## 2026-12-02: the recorded words leave all three pages at span 0
 
 - **Question**: do TRAINTNL's and INTRO's recorded previous-frame words give the three pages bank span 1 (the line arm under #1353's rule), and what does each arm score per page.
 - **Method**: `main` at `fc49d38`, canonical lavapipe in a cloud session (`llvmpipe (LLVM 20.1.2, 256 bits)` in every report), `--software-only`.
@@ -29,5 +29,6 @@
   - "1 after 0" leans solid: INTRO 34 to 1, TRAINTNL 3 to 1, LOCATION 27 to 2.
   - The line arm on every page moves TRAINTNL from 0.9605414 to 0.9608230 (+0.0002816) and INTRO from 0.9568537 to 0.9572541 (+0.0004004).
     Drawing the "1 after 1" class line, with every other page as today, is estimated at +0.0004698 on TRAINTNL, +0.0007985 on INTRO and -0.0001095 on LOCATION, from the per-page SSIMs; its worst page falls by 0.009222 (TRAINTNL) and 0.007699 (INTRO).
-- **Verdict**: negative; no change. The words cannot name the arm on these pages, and a per-class line rule would be heuristic, under the heuristic film-mean bar on every film, falling on LOCATION, and would need both captures promoted to carry the words.
+  - 3301's "1 after 2" class is rare: its line arm scores higher on 1 TRAINTNL and 2 INTRO pages (none solid), and on LOCATION's scored pages 2 line, 1 solid, 9 equal; the "1 after 1" rule above does not reach it.
+- **Verdict**: negative; no change. The words cannot name the arm on 683 and 1123, 3301's class has too few pages to call, and a per-class line rule would be heuristic, under the heuristic film-mean bar on every film, falling on LOCATION, and would need both captures promoted to carry the words.
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1 and Open questions.

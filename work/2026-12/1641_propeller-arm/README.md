@@ -2,7 +2,7 @@
 title: "TRAINTNL 683 and 1123 and INTRO 3301 draw a solid propeller where the capture shows flecks or none"
 started: 2026-12-02
 issue: 1641
-outcome: "Explained, no change: the stock propeller picks its arm by `BVGT` on bank word `0x12` like LOCATION's rotor, and all three pages are one-pass rows the recorded previous-frame words leave at bank span 0 (solid), the class whose arm the words cannot name."
+outcome: "Explained, no change: the propellers of `0x7F04` and `0x7F1A` pick their arm by `BVGT` on bank word `0x12` like LOCATION's rotor, and the recorded previous-frame words leave all three pages at bank span 0 (solid): 683 and 1123 in the "1 after 1" class, whose arm the words cannot name, and 3301 in the "1 after 2" class, too rare to call."
 ---
 
 # TRAINTNL 683 and 1123 and INTRO 3301 draw a solid propeller where the capture shows flecks or none

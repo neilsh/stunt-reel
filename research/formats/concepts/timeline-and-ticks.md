@@ -224,6 +224,7 @@ See [`film-segments.md` § 2.3](../../parity/film-scenes/film-segments.md#23-mon
 2. **`[BK-TIME-02]` Variable Table Register Depth** (`[Supported Inference]`): Slices update `nextvar[0..15]` registers via opcodes `0x80`–`0x8F`.
    Whether more than 16 registers exist in `PLAYONE.EXE`'s runtime state table remains under investigation.
 3. **`[BK-TIME-03]` Propeller Subobject Blur Transition Threshold** (`[Established]`): Confirmed from Adrian Stephens' 1997 notes that parameter `9` controls propeller angular velocity, triggering visual substitution of 3D blades with a semi-transparent disc when speed exceeds threshold.
+   The two stock propeller streams read since (`0x7F04`, `0x7F1A`) switch on bank word `0x12`, var 10's change since the previous frame, and their fast arm draws spin flecks, not a disc ([`angle-bank.md`](../../playone-exe/angle-bank.md) § 4); how the notes' parameter 9 and disc map onto that is not read.
 4. **`[BK-TIME-04]` Render Frame Drops Do Not Slow Simulation** (`[Supported Inference]`): The 50 Hz PIT interrupt continues to advance the tick counters while the VGA-synchronized render loop draws; a slow renderer therefore advances several simulation ticks between frames rather than reducing the tick rate.
    Direct measurement of ticks-per-rendered-frame under emulated load remains open.
 
