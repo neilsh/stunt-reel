@@ -208,4 +208,5 @@ _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x
 2. Why `0x136F` writes var 10 in the `DS:0x4888` struct during playback while the `DS:0x474A` copy stays still, given [`palette-fade.md`](palette-fade.md) § 3.2's copy from `0x47C8` to `0x4906`.
 3. Which slot pass composed a page, when the words do not say (section 4.1: one-pass rows with ticks word 1 after another with 1 split 108 to 103; section 2, tick 881).
    Logging bank word `0x12` (`work:0x8120`) and `p10` (`DS:0x1C42` on Patch #3) with the slot words in the video log, or a DOSBox-X break at the end of the `A000` copy, would tell.
+   Since [#1657](https://github.com/neilsh/stunt-reel/issues/1657) the video log carries both (`bank_word_12`, `previous_var10`) and `video-derive bank-words` reads them at the pinned pages.
 4. Closed 2026-11-29: a page's render takes its arm from the capture's words (section 4.1), amending ADR 0057's pairing and the render store's key ([#1353](https://github.com/neilsh/stunt-reel/issues/1353)).

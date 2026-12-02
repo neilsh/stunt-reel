@@ -277,20 +277,23 @@ class PreviousWords:
         return len(self.words) + len(self.missing) + len(self.mismatched)
 
 
-def previous_slot_words(capture: VideoCapture, reference: Path) -> PreviousWords:
-    """The words the log *capture* read one emulated frame before each kept page of *reference*.
+def _page_rows(
+    capture: VideoCapture, reference: Path
+) -> tuple[dict[int, tuple[int, int]], list[int], list[int]]:
+    """Each kept page's log rows ``(at emu_frame, at emu_frame - 1)``, and the missing and mismatched.
 
-    Raises VideoCheckError when the log has no slot columns.
+    See :class:`PreviousWords` for what makes a page missing or mismatched. Raises
+    VideoCheckError when the log has no slot columns or a page has no ``emu_frame``.
     """
     log = capture.log
     if log.slot_clock is None or log.slot_ticks is None:
         raise VideoCheckError(
-            "the log has no slot_clock and slot_ticks columns; the previous words cannot be derived"
+            "the log has no slot_clock and slot_ticks columns, so its rows cannot be matched to pages"
         )
     kept = read_capture(reference)
     meta = json.loads((reference / CAPTURE_META).read_text(encoding="utf-8"))
     row = {frame: index for index, frame in enumerate(log.frame)}
-    words: dict[int, tuple[int, int]] = {}
+    rows: dict[int, tuple[int, int]] = {}
     missing: list[int] = []
     mismatched: list[int] = []
     for frame in kept.frames:
@@ -311,8 +314,69 @@ def previous_slot_words(capture: VideoCapture, reference: Path) -> PreviousWords
         ):
             mismatched.append(frame.ordinal)
         else:
-            words[frame.ordinal] = (log.slot_clock[before], log.slot_ticks[before])
+            rows[frame.ordinal] = (index, before)
+    return rows, missing, mismatched
+
+
+def previous_slot_words(capture: VideoCapture, reference: Path) -> PreviousWords:
+    """The words the log *capture* read one emulated frame before each kept page of *reference*.
+
+    Raises VideoCheckError when the log has no slot columns.
+    """
+    rows, missing, mismatched = _page_rows(capture, reference)
+    clock, ticks = capture.log.slot_clock or (), capture.log.slot_ticks or ()
+    words = {ordinal: (clock[before], ticks[before]) for ordinal, (_, before) in rows.items()}
     return PreviousWords(words=words, missing=tuple(missing), mismatched=tuple(mismatched))
+
+
+@dataclass(frozen=True)
+class BankWords:
+    """Angle-bank word 0x12 at each kept page's emulated frame and the one before, from a video log."""
+
+    #: Capture ordinal to ``(bank_word_12, prev_bank_word_12)``.
+    words: dict[int, tuple[int, int]]
+    #: As in :class:`PreviousWords`.
+    missing: tuple[int, ...]
+    mismatched: tuple[int, ...]
+    #: Log rows where ``p10`` moved but word 0x12 is not its change since the row before: more
+    #: than one bank write fell between the two samples.
+    off_step: int
+
+    @property
+    def pages(self) -> int:
+        """Pages considered."""
+        return len(self.words) + len(self.missing) + len(self.mismatched)
+
+
+def bank_word_of_change(previous: int, current: int) -> int:
+    """Word 0x12 as ``0x1D96`` writes it from var 10's previous and current values (angle-bank.md § 1)."""
+    change = (current - previous) & 0xFFFF
+    return change << 8 if change < 0x100 else 0xFF00
+
+
+def bank_words(capture: VideoCapture, reference: Path) -> BankWords:
+    """Word 0x12 as the log *capture* read it at each kept page of *reference* and one frame before.
+
+    Raises VideoCheckError when the log has no slot or no bank columns.
+    """
+    log = capture.log
+    if log.bank_word_12 is None or log.previous_var10 is None:
+        raise VideoCheckError(
+            "the log has no bank_word_12 and previous_var10 columns; record it again (#1657)"
+        )
+    rows, missing, mismatched = _page_rows(capture, reference)
+    word, var10 = log.bank_word_12, log.previous_var10
+    off_step = sum(
+        var10[index] != var10[index - 1]
+        and word[index] != bank_word_of_change(var10[index - 1], var10[index])
+        for index in range(1, len(word))
+    )
+    return BankWords(
+        words={ordinal: (word[at], word[before]) for ordinal, (at, before) in rows.items()},
+        missing=tuple(missing),
+        mismatched=tuple(mismatched),
+        off_step=off_step,
+    )
 
 
 def summarise(

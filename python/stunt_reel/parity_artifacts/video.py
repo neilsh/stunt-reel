@@ -91,6 +91,10 @@ class TickLog:
     #: Slot pass clock and ticks word per frame (ADR 0057); both or neither.
     slot_clock: tuple[int, ...] | None = None
     slot_ticks: tuple[int, ...] | None = None
+    #: Angle-bank word 0x12 (``work:0x8120``) and ``p10``, var 10 at the previous bank write,
+    #: per frame; both or neither.
+    bank_word_12: tuple[int, ...] | None = None
+    previous_var10: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -134,13 +138,19 @@ class EmulatorInfo:
 
 @dataclass(frozen=True)
 class LayoutOffsets:
-    """The DGROUP offsets the log read, as ``0x`` plus four upper-case hex digits."""
+    """The DGROUP offsets the log read, as ``0x`` plus four upper-case hex digits.
+
+    ``work_segment`` is the runtime work segment and ``bank_word_12`` the offset read in it.
+    """
 
     film_clock: str
     global_tick: str
     working_palette: str
     slot_clock: str | None = None
     slot_ticks: str | None = None
+    previous_var10: str | None = None
+    work_segment: str | None = None
+    bank_word_12: str | None = None
     #: Names of the offsets above that were inferred, not read from the build's code (ADR 0057).
     inferred: tuple[str, ...] = ()
 
@@ -222,6 +232,18 @@ class VideoCapture:
             raise _video_error(
                 f"log columns differ in length: frame {rows}, slot_clock "
                 f"{len(log.slot_clock)}, slot_ticks {len(log.slot_ticks)}",
+                path,
+            )
+        if (log.bank_word_12 is None) != (log.previous_var10 is None):
+            raise _video_error("bank_word_12 and previous_var10 must come together", path)
+        if (
+            log.bank_word_12 is not None
+            and log.previous_var10 is not None
+            and (len(log.bank_word_12) != rows or len(log.previous_var10) != rows)
+        ):
+            raise _video_error(
+                f"log columns differ in length: frame {rows}, bank_word_12 "
+                f"{len(log.bank_word_12)}, previous_var10 {len(log.previous_var10)}",
                 path,
             )
         for index in range(1, rows):
@@ -381,6 +403,9 @@ def _layout_object(value: Any, path: Path | None) -> LayoutOffsets:
         working_palette=_as_string(entry.get("working_palette"), path, "layout.working_palette"),
         slot_clock=_optional_string(entry.get("slot_clock"), path, "layout.slot_clock"),
         slot_ticks=_optional_string(entry.get("slot_ticks"), path, "layout.slot_ticks"),
+        previous_var10=_optional_string(entry.get("previous_var10"), path, "layout.previous_var10"),
+        work_segment=_optional_string(entry.get("work_segment"), path, "layout.work_segment"),
+        bank_word_12=_optional_string(entry.get("bank_word_12"), path, "layout.bank_word_12"),
         inferred=()
         if inferred is None
         else tuple(
@@ -431,6 +456,8 @@ def _video_object(document: Mapping[str, Any], path: Path | None) -> VideoCaptur
             global_tick=_column(log.get("global_tick"), path, "log.global_tick", _U32),
             slot_clock=_optional_column(log, path, "slot_clock"),
             slot_ticks=_optional_column(log, path, "slot_ticks"),
+            bank_word_12=_optional_column(log, path, "bank_word_12"),
+            previous_var10=_optional_column(log, path, "previous_var10"),
         ),
         palettes=PaletteLog(
             initial=_rgb_entries(palettes.get("initial"), path, "palettes.initial"),
@@ -462,6 +489,10 @@ def _log_document(log: TickLog) -> dict[str, Any]:
         document["slot_clock"] = list(log.slot_clock)
     if log.slot_ticks is not None:
         document["slot_ticks"] = list(log.slot_ticks)
+    if log.bank_word_12 is not None:
+        document["bank_word_12"] = list(log.bank_word_12)
+    if log.previous_var10 is not None:
+        document["previous_var10"] = list(log.previous_var10)
     return document
 
 
@@ -540,6 +571,9 @@ def _summary_document(capture: VideoCapture) -> dict[str, Any]:
             "working_palette": layout.working_palette,
             "slot_clock": layout.slot_clock,
             "slot_ticks": layout.slot_ticks,
+            "previous_var10": layout.previous_var10,
+            "work_segment": layout.work_segment,
+            "bank_word_12": layout.bank_word_12,
         }
         document["layout"] = {k: v for k, v in offsets.items() if v is not None}
         if layout.inferred:

@@ -27,6 +27,8 @@ fn capture() -> VideoCapture {
             global_tick: vec![0, 1, 2, 3],
             slot_clock: Some(vec![5, 5, 6, 7]),
             slot_ticks: Some(vec![0, 1, 2, 1]),
+            bank_word_12: None,
+            previous_var10: None,
         },
         palettes: PaletteLog {
             initial: vec![[0, 0, 0]; 256],

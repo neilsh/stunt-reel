@@ -18,11 +18,13 @@ Subcommands, each on one video capture directory (``<data root>/captures-video/<
 * ``whole [film]``: test whether the stream's per-frame ``A000`` flag predicts that an AVI frame is a
   whole picture, over a row range. Reads ``stream.mkv`` and the AVI; writes nothing.
 * ``prev-words <film>``: derive each pinned page's previous-frame slot words (``prev_slot_clock``, ``prev_slot_ticks``) from the video log, checking each page's own words against the log's row at its ``emu_frame``. Prints the counts; with ``--out DIR``, writes a copy of the pinned capture with the words set, and with ``--replace`` swaps that copy into the capture store in its place (ADR 0028), as ``capture-ref --replace`` does; either is refused unless every page got them.
+* ``bank-words <film>``: read angle-bank word 0x12 at each pinned page's ``emu_frame`` and the frame before from a log that carries it (#1657), matching pages as ``prev-words`` does, and count the log rows where ``p10`` moved but the word is not its change since the row before. Prints the counts and how many pages have each word zero; with ``--table FILE``, writes the words per page as JSON, refused unless every page got them.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from dataclasses import replace
@@ -111,6 +113,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--rows",
         default=f"{video_check.REFERENCE_ROWS[0]},{video_check.REFERENCE_ROWS[1]}",
         help="inclusive row range compared (default 0,184)",
+    )
+    bank = commands.add_parser("bank-words", help="read word 0x12 at the pinned pages")
+    add_target(bank, film=True)
+    bank.add_argument(
+        "--table",
+        type=Path,
+        default=None,
+        help="write the words per page as JSON; FILE must not exist",
     )
     prev = commands.add_parser(
         "prev-words", help="derive the pinned pages' previous-frame slot words"
@@ -266,6 +276,49 @@ def run_prev_words(
     return 0
 
 
+def run_bank_words(directory: Path, reference: Path, table: Path | None) -> int:
+    """Report word 0x12 at *reference*'s pages from *directory*'s log; with *table*, write them.
+
+    0 done, 2 refused.
+    """
+    bank = video_check.bank_words(load_video_capture(directory), reference)
+    report(
+        f"{len(bank.words)} of {bank.pages} pages derived, "
+        f"{len(bank.missing)} without a log row, "
+        f"{len(bank.mismatched)} whose own words differ from the log, "
+        f"{bank.off_step} log rows where p10 moved but word 0x12 is not its change"
+    )
+    for label, ordinals in (
+        ("without a log row", bank.missing),
+        ("whose own words differ", bank.mismatched),
+    ):
+        if ordinals:
+            report(f"{label}: {', '.join(str(ordinal) for ordinal in ordinals[:10])}")
+    zero = sum(word == 0 for word, _ in bank.words.values())
+    prev_zero = sum(prev == 0 for _, prev in bank.words.values())
+    report(f"word 0x12 zero on {zero} pages, and one frame before on {prev_zero}")
+    if table is None:
+        return 0
+    if table.exists():
+        print(f"video-derive: {table} already exists", file=sys.stderr)
+        return 2
+    if bank.missing or bank.mismatched:
+        print(
+            f"video-derive: {len(bank.missing)} pages have no log row and "
+            f"{len(bank.mismatched)} differ; refusing to write {table}",
+            file=sys.stderr,
+        )
+        return 2
+    rows = [
+        {"ordinal": ordinal, "bank_word_12": word, "prev_bank_word_12": prev}
+        for ordinal, (word, prev) in sorted(bank.words.items())
+    ]
+    document = {"capture_digest": references.capture_digest(reference), "pages": rows}
+    table.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+    report(f"wrote {table}: {len(rows)} pages")
+    return 0
+
+
 def run_pairing(
     directory: Path,
     render: Path | None,
@@ -374,6 +427,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 store = root / parity_layout.frames_path(slug)
             with references.open_reference(root, args.film) as pinned:
                 return run_prev_words(directory, pinned, args.out, store=store)
+        if args.command == "bank-words":
+            with references.open_reference(root, args.film) as pinned:
+                return run_bank_words(directory, pinned, args.table)
         if args.command == "derive":
             return run_derive(directory)
         if args.command == "reference-check":

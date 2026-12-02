@@ -18,6 +18,8 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from stunt_reel.tac.playone import BANK_WORD_12_OFFSET
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -429,11 +431,13 @@ def video_script(
     """The Lua for a video capture: boot with *keys*, record the screen, log clocks and palette.
 
     The AVI starts once the boot keys are done. For at most *cap* frames the script logs
-    ``frame:film_tick:global_tick:slot_clock:slot_ticks`` and, when the working palette changed, ``frame:band:hex``
+    ``frame:film_tick:global_tick:slot_clock:slot_ticks:bank_word_12:previous_var10`` (bank word
+    0x12 read in the layout's work segment) and, when the working palette changed, ``frame:band:hex``
     for each of the :data:`PALETTE_BANDS` bands that differ; it stops early once the film clock
     (above zero) has held for *end_hold* frames. Outputs: ``cs`` (the frame recording began),
-    ``pal0`` (the palette then), ``log``, ``pal`` and ``end`` (``hold`` or ``capped``), each
-    string behind an ``x`` so it stays a string. With *stream_token* (hex or letters) each frame
+    ``pal0`` (the palette then), ``log``, ``pal``, ``end`` (``hold`` or ``capped``) and ``ws`` (the
+    work segment the program points at, read after the loop), each string behind an ``x`` so it
+    stays a string. With *stream_token* (hex or letters) each frame
     also goes through ``dosbox.debugmsg``: ``h<token>`` opens the stream (the script's first statement, so the emulator's log carries it near the top), ``p<f>:<flags>:<hex>``
     is the composed picture (flags 1: A000 equals the first buffer only, which is logged; 2: the
     second only; 3: both; 0: neither, the second is logged) and ``e<end>`` closes it (``exhold`` or
@@ -455,6 +459,7 @@ def video_script(
         stream_end = 'dosbox.debugmsg("e" .. out["end"])\n'
     return (
         stream_start + f"local DS = 0x{layout.ds:04X}\n"
+        f"local WS = 0x{layout.work_segment:04X}\n"
         "local out = dosbox.output\n"
         "local function wait_until(f) while dosbox.frame() < f do dosbox.wait_frames(1) end end\n"
         "local H = {}\n"
@@ -472,7 +477,9 @@ def video_script(
         f"local g = dosbox.mem_read_word(DS, 0x{layout.global_tick:04X})\n"
         f"  local sc = dosbox.mem_read_word(DS, 0x{layout.slot_clock:04X}); "
         f"local st = dosbox.mem_read_word(DS, 0x{layout.slot_ticks:04X})\n"
-        '  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st\n'
+        f"  local bw = dosbox.mem_read_word(WS, 0x{BANK_WORD_12_OFFSET:04X}); "
+        f"local pv = dosbox.mem_read_word(DS, 0x{layout.previous_var10:04X})\n"
+        '  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv\n'
         f"  local pal = {palette_read}\n"
         "  if pal ~= ppal then\n"
         f"    for b = 0, {PALETTE_BANDS - 1} do\n"
@@ -487,6 +494,7 @@ def video_script(
         "end\n" + stream_end + "dosbox.capture_stop()\n"
         'out.log = "x" .. table.concat(tr, ",")\n'
         'out.pal = "x" .. table.concat(pl, ",")\n'
+        f'out.ws = "x" .. dosbox.mem_read_word(DS, 0x{layout.work_segment_pointer:04X})\n'
         "out.done = true\n"
     )
 

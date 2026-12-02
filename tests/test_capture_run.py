@@ -36,12 +36,18 @@ FRAMES = "capture_playone_reference"
 VIDEO = "capture_video"
 VIDEO_LOG = {
     "cs": "x100",
-    "log": "x101:7:0:5:0,102:7:1:5:1,103:8:2:6:2",
+    "log": "x101:7:0:5:0:0:3,102:7:1:5:1:256:4,103:8:2:6:2:0:4",
     "pal0": "x" + "00" * 768,
     "pal": "x",
     "end": "xhold",
     "done": True,
 }
+
+
+def _video_log(lua: str) -> dict[str, Any]:
+    """:data:`VIDEO_LOG` with the work segment the script *lua* reads the bank word in."""
+    segment = re.search(r"local WS = 0x([0-9A-F]{4})", lua)
+    return {**VIDEO_LOG, "ws": f"x{int(segment.group(1), 16)}" if segment else "x0"}
 
 
 pytestmark = [pytest.mark.windows, pytest.mark.usefixtures("rows")]
@@ -81,12 +87,12 @@ class Emulator:
         """The engines staged, in order, once each (a capture launches once per pass)."""
         return list(dict.fromkeys(self.engines))
 
-    def _video(self, _lua: str) -> dict[str, Any]:
+    def _video(self, lua: str) -> dict[str, Any]:
         recording = Path(re.search(r"capture_dir = (.+)", self.confs[-1]).group(1))  # type: ignore[union-attr]
         recording.mkdir(exist_ok=True)
         frames = [bytes([n]) * 3 for n in range(3)]
         (recording / "capture-0001.avi").write_bytes(build_avi(frames, [b"s" * 5] * 3))
-        return dict(VIDEO_LOG)
+        return _video_log(lua)
 
     @contextmanager
     def launch(self, write_conf: Callable[[int], Path]) -> Iterator[automation.MockAutomation]:
@@ -868,7 +874,7 @@ def test_a_video_run_files_the_stripped_avi_and_a_meta_naming_the_film(
 def test_a_video_run_with_a_recording_that_cannot_be_used_fails_cleanly(
     staged_repo: StagedRepo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    emulator = Emulator(VIDEO, lambda _lua: dict(VIDEO_LOG))  # no .avi is ever written
+    emulator = Emulator(VIDEO, _video_log)  # no .avi is ever written
 
     tree = dataroot.data_root() / "builds" / "patch3"
     assert _run(VIDEO, staged_repo, monkeypatch, emulator, "--game-root", str(tree)) == 1

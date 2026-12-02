@@ -22,6 +22,8 @@ fn capture() -> VideoCapture {
             global_tick: vec![0, 1, 2, 3],
             slot_clock: None,
             slot_ticks: None,
+            bank_word_12: None,
+            previous_var10: None,
         },
         palettes: PaletteLog {
             initial: vec![[0, 0, 0]; 256],
@@ -49,6 +51,13 @@ fn with_slots() -> VideoCapture {
     let mut document = capture();
     document.log.slot_clock = Some(vec![5, 5, 6, 7]);
     document.log.slot_ticks = Some(vec![0, 1, 2, 1]);
+    document
+}
+
+fn with_bank() -> VideoCapture {
+    let mut document = with_slots();
+    document.log.bank_word_12 = Some(vec![0, 0x0100, 0, 0x7F00]);
+    document.log.previous_var10 = Some(vec![3, 4, 4, 0x83]);
     document
 }
 
@@ -80,6 +89,9 @@ fn described() -> VideoCapture {
         working_palette: "0x20EE".to_string(),
         slot_clock: Some("0x4220".to_string()),
         slot_ticks: Some("0x1C62".to_string()),
+        previous_var10: None,
+        work_segment: None,
+        bank_word_12: None,
         inferred: vec!["slot_clock".to_string(), "slot_ticks".to_string()],
     });
     document.film_ticks = Some([7, 9]);
@@ -221,6 +233,31 @@ fn the_slot_columns_match_the_log_length() {
     let mut short = with_slots();
     short.log.slot_ticks.as_mut().expect("ticks").pop();
     assert!(reason(short.validate().expect_err("columns")).contains("slot_ticks"));
+}
+
+#[test]
+fn bank_columns_are_optional_and_round_trip() {
+    let without = serde_json::to_value(with_slots()).expect("serialise");
+    assert!(without["log"].get("bank_word_12").is_none());
+    let named = with_bank();
+    named.validate().expect("valid");
+    let json = serde_json::to_value(&named).expect("serialise");
+    assert_eq!(
+        json["log"]["bank_word_12"],
+        serde_json::json!([0, 256, 0, 32512])
+    );
+    let back: VideoCapture = serde_json::from_value(json).expect("read");
+    assert_eq!(back, named);
+}
+
+#[test]
+fn the_bank_columns_come_together_and_match_the_log_length() {
+    let mut word_only = with_bank();
+    word_only.log.previous_var10 = None;
+    assert!(reason(word_only.validate().expect_err("pair")).contains("together"));
+    let mut short = with_bank();
+    short.log.bank_word_12.as_mut().expect("word").pop();
+    assert!(reason(short.validate().expect_err("columns")).contains("bank_word_12"));
 }
 
 #[test]
