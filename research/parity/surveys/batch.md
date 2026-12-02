@@ -38,6 +38,8 @@ Since 2026-11-03 the `render` and `score` stages are the film parity operation o
 The `score` stage refuses a render whose film identity conflicts with the capture's (the `.FLM` name, size or hash, or, since #361, the archive hash when both sides record one; a render or capture made before either recorded it skips the archive check silently), or that holds no planes for a captured tick, and records an `error` naming the cause instead of a score.
 The results below predate the check, so a rescore can turn a row from a score into an error; a score of a render the check refuses was not parity evidence.
 
+A run that renders or scores builds `target\release\stuntreel.exe` first, and `--force STAGE` reruns a stage and every later one.
+
 ## 2. Results
 
 By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL`), no errors; capture 80 ok and 5 errors; render and score 79 ok. 79 films scored.
@@ -69,6 +71,10 @@ By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL
 * **Frame sampling did not work.**
   An experimental `--sample-frames K` (a stride in trap hits between dumps, removed again) announced a stride of 2 on `vault-balloon` yet captured 112 frames either way, 10 to 11 ticks apart: guest time follows the host clock, so skipped dumps do not widen the spacing ([`../playone-exe/dosbox-x-legacy.md`](../../playone-exe/dosbox-x-legacy.md#5-measured-behaviour) § 5).
 
+The suspects rescored: `vault-balloon` scores 0.678 over 108 frames ([section 5](batch-vault-films.md#5-retail-vault-films-on-the-render-store)), and the four below 0.05 score 0.535 to 0.807 over hundreds of frames ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).
+The stalls at the dialog were the DOSBox-X debugger harness, not the films: on dosbox-automation `collage4-exit`, `collage4-exit2` and `flmonly-count` capture whole on either build ([#28](https://github.com/neilsh/stunt-reel/pull/28), [#29](https://github.com/neilsh/stunt-reel/pull/29)), and only `flmonly-bigman` stays on the known-stalls list ([#77](https://github.com/neilsh/stunt-reel/issues/77)).
+The heavy-load dips under `--jobs 8` were the same harness ([#83](https://github.com/neilsh/stunt-reel/issues/83)).
+
 ## 3. Cost
 
 Median stage times, from the ledger: archive 68 s (mixed settings; 7 to 27 s at `cycles = max`), capture 200 s (mean 229, 90th percentile 460, max 722), render 16 s, score 1.2 s.
@@ -82,13 +88,6 @@ Eight captures at once on an idle machine finished in 64 s with the tick spread 
   The same film appears under several folders (`NewPLAY`, `OldPLAY`, `Morganroth`); only the content hash identifies it.
 - **Keeping per-tick rendered frames.**
   Gigabytes per film before the render store; the compact store ([ADR 0027](../../../docs/adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)) is now kept with the report and contact sheets.
-
-## Settled
-
-- **Rescore of the suspects:** `vault-balloon` scores 0.678 over 108 frames ([section 5](batch-vault-films.md#5-retail-vault-films-on-the-render-store)), and the four below 0.05 score 0.535 to 0.807 over hundreds of frames ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).
-- **Stalls at the dialog** were the DOSBox-X debugger harness, not the films. On dosbox-automation `collage4-exit`, `collage4-exit2` and `flmonly-count` capture whole on either build ([#28](https://github.com/neilsh/stunt-reel/pull/28), [#29](https://github.com/neilsh/stunt-reel/pull/29)); only `flmonly-bigman` stays on the known-stalls list ([#77](https://github.com/neilsh/stunt-reel/issues/77)).
-- **Heavy-load dips** under `--jobs 8` were the DOSBox-X harness too, so a full `--jobs 8` survey under load is moot ([#83](https://github.com/neilsh/stunt-reel/issues/83)).
-- **Binary rebuild:** a run that renders or scores builds `target\release\stuntreel.exe` first, and `--force STAGE` reruns a stage and every later one (section 1).
 
 ## Open questions
 

@@ -30,6 +30,8 @@ Nothing in it describes a byte layout.
 **Reliable for structure.**
 Which options exist, what they are called, and what a numbered slot means: "Prop slots 1 through 8 are slots that record film" (p.62); "8 possible camera shots: one from the stunt aircraft (prop slot 1), one from the spotter plane (prop slot 2), and six from other positions" (p.78); the IF/AND/THEN operator names (pp.88–95); Global-Rec Off/Auto/On (p.97).
 
+Action codes: each THEN action on pp.92–95 matches one `action_type` code by name (`[Supported Inference]`, by wording), and `STUNT.EXE` picks each printed action by its code ([`formats/auxiliary/set-events.md` § 3](formats/auxiliary/set-events.md#3-encoding)).
+
 **Not reliable for numbers.**
 The text is OCR of a scan and corrupts digits and letters — `15,4Sifeet`, `Jill I feet`, `Flaps: les` (Yes), `Global-Ret` (Global-Rec).
 Two specific traps:
@@ -69,10 +71,6 @@ The support FAQ's advice on detail levels is superseded by [`playone-exe/lod.md`
 - *Handbook as corroboration for `[I4]` or `[I3]`*: it states no frame rate, tick rate, resolution or palette data.
 - *Handbook units as a measurement basis*: the "feet" grid contradicts the `.SET` scale by 3.048×, and parity keeps the metric reading.
 - *`SPOOL.$$$` as a playback artifact*: the 64 KB flight-data buffer and its 1 MB cap belong to recording in `STUNT.EXE`, not to `PLAYONE.EXE` playback.
-
-## Settled
-
-- **Action codes can be named:** each THEN action on pp.92–95 matches one `action_type` code by name (`[Supported Inference]`, by wording), and `STUNT.EXE` picks each printed action by its code ([`formats/auxiliary/set-events.md` § 3](formats/auxiliary/set-events.md#3-encoding)).
 
 ## Open questions
 

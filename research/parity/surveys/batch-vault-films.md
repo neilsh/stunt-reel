@@ -37,6 +37,9 @@ Twelve frames per film over its whole length; the table lists the categories gra
 
 The survey then deleted each render after scoring it; the readout needs the render's planes, so the seven were rendered again with the survey's own render stage and kept (about 260 MB each, before the render store).
 
+The capture's end tick does not differ by 100 to 400 ticks between runs: section 4's column was the readout's picked span, not the capture's ([`../playone-exe/dosbox-x-legacy.md`](../../playone-exe/dosbox-x-legacy.md#6-where-a-capture-ends) § 6).
+The error readout was rerun on 2026-11-16 for all seven pinned Patch #3 references, against their reference captures ([`reference-readouts.md`](reference-readouts.md)).
+
 ## 5. Retail vault films on the render store
 
 `[Bounded Observation]`, 2026-11-01, commit `f0e4300` (PR #44, render store, [ADR 0027](../../../docs/adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)).
@@ -91,6 +94,7 @@ Three things stood in the way before any of them scored:
 * **The instruction budget.**
   Four of the five are longer than the roughly 7,800 ticks one dense trace script can follow (a length census put 40% of the corpus past it).
   Capture now samples the clock in one pass and reads short windows in later passes ([`capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md) § 4.8).
+On the Patch #3 build `TOD.FLM` and `INTRO.FLM` stall, from `siarchive/Films/NewPLAY/`, while the unpatched build or a `make-all` archive plays both; `--game-root builds/unpatched` captured them (`vault-tod/frames/001`, `vault-intro/frames/006`). `LOCATION.FLM` plays but, at 8,266 ticks, was too long for one trace script, and on the clock and window passes it captures.
 
 | Film | Frames | Scored | `film_tick` | SSIM | IoU | Index agreement | Capture s |
 |---|---|---|---|---|---|---|---|
@@ -112,13 +116,6 @@ Three things stood in the way before any of them scored:
 
 None recorded here.
 Rejected survey approaches are in [`batch.md`](batch.md#ruled-out).
-
-## Settled
-
-- **Single-frame film with IoU 0.83 and index agreement 0.001:** the one frame was not a film frame. Recaptured whole, the films score normally (section 6).
-- **Capture end tick differing by 100 to 400 ticks between runs:** it does not. Section 4's column was the readout's picked span, not the capture's ([`../playone-exe/dosbox-x-legacy.md`](../../playone-exe/dosbox-x-legacy.md#6-where-a-capture-ends) § 6).
-- **Section 4's error readout:** rerun on 2026-11-16 for all seven pinned Patch #3 references, against their reference captures ([`reference-readouts.md`](reference-readouts.md)).
-- **`instruction limit exceeded` on `vault-intro`, `vault-location` and `vault-tod`:** the trace script has a fixed budget of one million Lua instructions and ends only once the film clock holds above 0. `TOD.FLM` and `INTRO.FLM` come from `siarchive/Films/NewPLAY/`, whose folder ships Patch #3's `PLAYONE.EXE`. That build stalls on those two archives, while the unpatched build or a `make-all` archive plays both; `--game-root builds/unpatched` captured them (`vault-tod/frames/001`, `vault-intro/frames/006`). `LOCATION.FLM` plays but, at 8,266 ticks, was too long for one trace script; on the clock and window passes it captures (section 6).
 
 ## Open questions
 

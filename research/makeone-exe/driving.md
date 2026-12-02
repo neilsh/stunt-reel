@@ -127,6 +127,7 @@ No dialog-settle wait was needed: frame 1200 is past the requester on both CPU p
 Both match the DOSBox-X archive `captures/flmonly-747land/archives/001` byte for byte, so the emulator change does not change the archive.
 The `archive` run is about 3 times slower than DOSBox-X's 13 to 17 s at the same setting; the boot to frame 1200 alone is 17 s of emulated time, which the key script waits through on either profile.
 Twelve stale `dosbox-x.exe` processes from earlier sessions were running throughout, so the seconds are indicative.
+`BIGMAN` (900 KB of `.FLM`), a film over 300 KB that timed out at 900 s before, archives in 476 to 514 s on the Patch #3 build ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3); no other film over 300 KB has been re-run at this speed.
 
 ## 10. Repeat Runs and the Archive's Name
 
@@ -156,12 +157,6 @@ _Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026
   `BALLOON` converted without its take file.
 - **`autotype` at boot as the primary route.**
   It works only with a long wait and cannot tell completion from a stall; it is the fallback if a film breaks the controller.
-
-## Settled
-
-- **Films over 300 KB** that timed out at 900 s: `make-all` runs on the `archive` profile (section 9), and `BIGMAN` (900 KB of `.FLM`) archives in 476 to 514 s ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
-- **Byte-stability** of a `.ALL` made from one `.FLM`: stable for nine more retail films on the Patch #3 build (section 10); the unpatched `MAKEONE` was not repeated.
-- **Stem rule:** when `CTRY.FLM` was staged beside `CTRX.ALL` (one run), the unpatched `PLAYONE` shows "That film does not have a matching .ALL file." (section 10); the Patch #3 `PLAYONE` was not run.
 
 ## Open questions
 
