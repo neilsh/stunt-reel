@@ -15,6 +15,7 @@
   - Targets: SSIM +0.0000, index agreement +0.0006 pooled over the six frames (attribution); worst target frame `bomb` 1904 -0.0001.
   - No frame falls by more than 0.005; the worst frame anywhere falls 0.0023.
   - Pictures, capture, baseline and the change from `f384c1d`'s tree with the switch: [`images/bomb-958-walk-floors.png`](images/bomb-958-walk-floors.png), [`images/bomb-1904-walk-floors.png`](images/bomb-1904-walk-floors.png), [`images/bomb-2850-walk-floors.png`](images/bomb-2850-walk-floors.png), [`images/bomb-3158-walk-floors.png`](images/bomb-3158-walk-floors.png), [`images/location-134-walk-floors.png`](images/location-134-walk-floors.png), [`images/land-12-walk-floors.png`](images/land-12-walk-floors.png).
+  - The two films the sweep did not picture, at their most-raised frames, drawn by `mise run frame -- --film <film> --ticks <t> --var DBG_WALK_FLOOR=0,1 --software-only` on the same tree: [`images/balloon-617-walk-floors.png`](images/balloon-617-walk-floors.png) (+0.0048; the balloon's actor mismatches 2,836 to 2,073) and [`images/intro-3235-walk-floors.png`](images/intro-3235-walk-floors.png) (+0.0016).
   - The sweep's winner line: `winner: DBG_WALK_FLOOR=1 adopts (evidence, film means; target idx +0.0006 attribution; worst target frame -0.0001 bomb:1904)`.
 - **Verdict**: adopted on the evidence-backed track; the gain is under the 0.002 noise floor, so the corners below are its evidence, not the scores.
 - **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are).
