@@ -39,7 +39,7 @@ A session built lavapipe from Mesa's source, allowed per issue: [Build Mesa in a
 The repo's SessionStart hook (`.claude/settings.json`) runs `mise run cloud-session-start` on every session start and resume.
 Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run game-builds` and `mise run superset-all`, with the environment variables set.
 `game-builds` makes `builds/unpatched` and `builds/patch3` from `corpus/stuntisl` and `corpus/patches`, the builds the reference rows name.
-The unpatched tree lacks the music files the corpus archive leaves out, and the Patch 3 tree lacks its six `.XMI`/`.XMM`/`.XMP` files; otherwise each has a full-corpus build's file list _Source: [the builds' file lists](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-the-cloud-builds-file-lists)._
+The unpatched tree lacks the music files the corpus archive leaves out, and the Patch 3 tree lacks its six `.XMI`/`.XMM`/`.XMP` files; otherwise each has a full-corpus build's file list, and Patch 3's five replaced files are byte-identical to it _Source: [the builds' file lists](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-the-cloud-builds-file-lists)._
 The setup script's cache outlives a pin change, so the rerun is what brings a new pin; work already done costs nothing, and its kache warm step runs on this rerun only when the store has no `.warmed` marker, which counts against the hook's 600 s budget ([The Rust build cache](cloud-rust-build-cache.md)).
 A new session can find an earlier session's archive folders already in its data root (mechanism unknown), so fetch replaces each one that holds another pin ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
 The hook prints one line to the session, `ready` or `FAILED`, and appends the rest to `/tmp/cloud-session-start.log` under a `== <UTC time> <commit> ==` line per run, so a rerun keeps the startup run's output.
@@ -53,7 +53,7 @@ Nothing is fetched there and no line is printed; run `CLAUDE_CODE_REMOTE=true mi
 
 The harness's `/etc/profile.d/ccr-agent-proxy-ca.sh` exports `UV_NATIVE_TLS=true` when it is unset or empty, so uv trusts the proxy CA (`/root/.ccr/ca-bundle.crt`). uv 0.11 deprecates that variable and warns on every call: use `UV_SYSTEM_CERTS`.
 The hook's `cloud-session-start` task (cloud only; never `mise.toml` `[env]`, which applies on every machine) therefore unsets `UV_NATIVE_TLS`, exports `UV_SYSTEM_CERTS=true` for its own run, and appends the same two lines to `$CLAUDE_ENV_FILE`, which Claude Code sources before each later command.
-Only an unset `UV_NATIVE_TLS` silences the warning, and a shell you start by hand gets it back from the profile script, so `unset UV_NATIVE_TLS` there _Source: [uv 0.11.32 through the proxy](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-09-uv-01132-through-the-proxy)._
+On uv 0.11.32 only an unset `UV_NATIVE_TLS` silences the warning (`false` still warns, an empty value is a parse error), and a shell you start by hand gets it back from the profile script, so `unset UV_NATIVE_TLS` there _Source: [uv 0.11.32 through the proxy](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-09-uv-01132-through-the-proxy)._
 The real fix is upstream: the harness exporting `UV_SYSTEM_CERTS` instead (issue #320); drop this once it does.
 
 ## Fetching
@@ -84,11 +84,12 @@ Its output is working output only: a cloud capture or archive is never promoted 
 - **Headless.**
   On Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, the launcher sets `SDL_VIDEODRIVER=offscreen` and `SDL_AUDIODRIVER=dummy` unless they are already set (`headless_env` in `python/stunt_reel/tac/automation.py`), which boots PLAYONE and MAKEONE to Mode 13h with no Xvfb.
 - **The data root must lie outside `/root`.**
-  dosbox-automation's mount policy refuses a mount under `/root` as a system path, and no config setting tried lifted it _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
+  dosbox-automation's mount policy refuses a mount under `/root` as a system path, and `mount_allowed_bases`, tried in the `-conf` file's `[webserver]` and `[dosbox]` sections, did not lift it _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
   Staging refuses a stage under `/root` before it copies anything (`mount_refusal` in `python/stunt_reel/tac/staging.py`), so `capture-ref` and `make-all` fail at once with an error that names the mount policy and `STUNT_DATA_ROOT`; `/root` is the only refused base observed.
   So the environment's `STUNT_DATA_ROOT` names a path such as `/home/user/stunt-reel.data`.
 - **Music files.**
-  PLAYONE and MAKEONE ran CTRY on the Patch 3 tree, the build its `references.toml` row names, which holds `MUSIC1.ESS` and `MUSIC2.ESS`; whether the unpatched tree, which lacks the `.ESS` files the corpus archive leaves out (`manifests/cloud-assets.toml`), boots is untested.
+  The corpus archive leaves out `RES/MUSIC?.ESS`, `.XMI`, `.XMM` and `.XMP` and holds `MUSIC1.XMA` and `MUSIC2.XMA` (`manifests/cloud-assets.toml`); the Patch 3 tree also holds `MUSIC1.ESS` and `MUSIC2.ESS`.
+  PLAYONE and MAKEONE ran CTRY on the Patch 3 tree, the build its `references.toml` row names; whether the unpatched tree, which lacks the `.ESS` files, boots is untested.
 
 ## Running DOSBox-X's debugger
 
@@ -100,7 +101,7 @@ How it is built and runs headless, and the runs that checked it against the lapt
 Each limit below was observed in a session _Source: [what a cloud session could not do](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-what-a-cloud-session-could-not-do)._
 
 - **Attach a picture to a pull request.**
-  The image's `gh` is older than the 2.103 that `--attach` needs, and its `gh` reaches GitHub only through REST (see GraphQL below); the session's own GitHub tools upload no files.
+  The image's `gh` is older than the 2.103 that `--attach` needs, and its `gh` reaches GitHub only through REST: `gh api` lists, opens and reads pull requests, but GraphQL is refused (below); the session's own GitHub tools upload no files.
   So a cloud PR commits its pictures instead, as comparison sheets under its issue's work folder, each cited by a journal entry there ([`NOTICE.md`](../NOTICE.md), [`pr-evidence.md`](../.agents/skills/improving-render-parity/pr-evidence.md) step 6), and its body links each at its commit (`https://github.com/<owner>/<repo>/blob/<commit>/<path>?raw=true`), as #264 did.
 - **Measure the GPU.**
   The renderer runs on lavapipe, which scored within 0.002 of the GPU on all seven reference films on the `crates` tree it measured ([`lavapipe.md` § 4](../research/parity/lavapipe/lavapipe.md#4-lavapipe-beside-the-gpu-on-one-crates-tree)), so an adoption decision stands on lavapipe's scores, except for a change where its residues lie ([`cloud.md` § Rendering](../.agents/skills/working-in-an-environment/cloud.md#rendering)); GPU timing still needs the GPU.
@@ -112,18 +113,18 @@ Each limit below was observed in a session _Source: [what a cloud session could 
   GitHub's next-page links name the repository by id (`repositories/<id>/...`), and the proxy refuses those with 403 ("Numeric-ID repository paths ... are not supported"), so a list longer than one page fails on its second page.
   Ask for each page by number instead (`...?per_page=100&page=2`), as `work_items.issue_list` does.
 - **Force-push or delete a remote ref.**
-  The auto mode's permission classifier refuses `git push --force-with-lease`, so a pushed branch takes a merge of `origin/main` instead; the proxy refuses ref deletes.
+  The auto mode's permission classifier refused `git push --force-with-lease` to a rebased branch, so a pushed branch takes a merge of `origin/main` instead; the proxy refused deleting a probe branch.
 - **Arm auto-merge on every PR.**
-  The MCP `enable_pr_auto_merge` arms a PR whose checks are pending, but refuses one whose merge state is `clean` ("merge directly") or `unstable` from a stale cancelled check run.
+  The MCP `enable_pr_auto_merge` armed PRs whose checks were pending, but refused one whose merge state was `clean` ("merge directly") and one that was `unstable` from a stale cancelled check run.
 - **Merge a stacked pull request.**
   GitHub's REST merge endpoint answers a stacked PR with 403 (`Merging stacked PRs via this endpoint is not supported`), it refuses auto-merge on one, and `gh stack` needs GraphQL, so the owner runs `gh stack merge`.
 - **Install a newer `gh`.**
-  The image's `gh` is 2.89.0; Ubuntu's apt package is older, and the proxy refuses `cli.github.com` and GitHub's release downloads.
+  The image's `gh` is 2.89.0; Ubuntu's apt package is 2.45.0, older, and the proxy refuses `cli.github.com` and GitHub's release downloads.
   A newer `gh` would still meet the GraphQL refusal above.
 
 ## Container limits
 
-A cloud session's container has 4 CPUs and 15 GB RAM and, at session start, about 28 GB of free disk, which one session's builds cut to 11 GB within about an hour _Source: [disk and load in one container](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-disk-and-load-in-one-container)._
+A cloud session's container has 4 CPUs and 15 GB RAM and, at session start, about 28 GB of free disk; one session's free disk fell to 11 GB within 71 minutes _Source: [disk and load in one container](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-disk-and-load-in-one-container)._
 Each worktree builds its own `target/`, so run at most about two Rust builds at once there and give anything heavier a child session of its own ([`running-unattended`](../.agents/skills/running-unattended/SKILL.md)).
 
 ## Antigravity cloud

@@ -512,7 +512,8 @@ def _download(
     part.parent.mkdir(parents=True, exist_ok=True)
     if key_pair is None:
         # The proxy signs no SigV4 for a host outside amazonaws.com, so this mode reads R2's
-        # REST API, whose Bearer token the proxy attaches (docs/howto/set-up-the-cloud-environment.md).
+        # REST API, whose Bearer token the proxy attaches
+        # (docs/howto/set-up-the-cloud-environment.md).
         url = f"https://{REST_HOST}/client/v4/accounts/{account}/r2/buckets/{manifest.bucket}/"
         url += f"objects/{key}"
     else:
