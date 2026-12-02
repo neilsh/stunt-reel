@@ -2,7 +2,7 @@
 title: "Find why BOMB's hero corners project a row below PLAYONE's"
 started: 2026-12-02
 issue: 1532
-outcome: "the camera, not the placement: PLAYONE builds its view from 12-bit angle words (low 4 bits cleared) and we from 16-bit ones, which on BOMB's hero is the whole row bias (ours 0.05 to 0.45 rows low, mean 0.30, on all 34 hull registers with a vertex of ours over 37 traced frames); placement, attitude, eye and the 16-bit registers each move a row less than 0.1 either way and decide face 13's corners, which PLAYONE puts within 0.02 of a row boundary; the fix is #1553"
+outcome: "the camera, not the placement: PLAYONE builds its view from 12-bit angle words (low 4 bits cleared) and we from 16-bit ones, which on BOMB's hero is nearly all the row bias (mean +0.30 to +0.02 rows) (ours 0.05 to 0.45 rows low, mean 0.30, on all 34 hull registers with a vertex of ours over 37 traced frames); placement, attitude, eye and the 16-bit registers each move a row less than 0.1 either way and decide face 13's corners, which PLAYONE puts within 0.02 of a row boundary; the fix is #1553"
 ---
 
 # Find why BOMB's hero corners project a row below PLAYONE's
