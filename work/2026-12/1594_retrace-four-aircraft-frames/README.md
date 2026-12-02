@@ -2,7 +2,7 @@
 title: "Four aircraft shading frames do not pair with a traced PLAYONE frame"
 started: 2026-12-02
 issue: 1594
-outcome: "traced at other arm ticks and past the capture, BOMB 1277 (91.6%) and LOCATION 1233 (98.9%) pair and match the six frames' result, LOCATION's shade choice being its 8.8 levels; BOMB 1585 and INTRO 1002 stay unpaired over eleven runs each, the debugger drawing no frame at their tick"
+outcome: "traced at other arm ticks and past the capture, BOMB 1277 (91.6%) and LOCATION 1233 (98.9%) pair and match the six frames' result, LOCATION's shade choice being its 8.8 levels; BOMB 1585 and INTRO 1002 stay unpaired over eleven runs each, no run of this plan drawing a frame at their tick"
 ---
 
 # Four aircraft shading frames do not pair with a traced PLAYONE frame
