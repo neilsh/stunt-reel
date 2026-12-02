@@ -42,7 +42,7 @@ One 10,000-byte region, `DS:0x58DC..0x7FEB`, holds both the id index and the cac
 | `0x57C6` | Head of the free node list |
 | `0x57C8`, `0x57D2` | Sentinel nodes at the two ends of the MRU list; their links `0x57D0` and `0x57D8` point to the most and the least recently used node |
 
-So the node pool is `(10,000 - index bytes) / 10` nodes, set by how the archive's ids fill the index rather than by its chunk count; `0x4C0F` takes it from the immediate `0x7FEC`, so it is 0 from 9,992 index bytes, and what a full index does is section 7.
+So the node pool is `(10,000 - index bytes) / 10` nodes, set by how the archive's ids fill the index rather than by its chunk count; `0x4C0F` takes it from the immediate `0x7FEC`, so it is 0 from 9,992 index bytes, and what a full index does is [`id-index-limit.md`](id-index-limit.md).
 
 The lookup `0x4C41` takes the id in `AX` and returns the chunk's segment in `ES`:
 
@@ -212,36 +212,8 @@ A Lua script read `DS:0x22B8`, `0x2272`, `0x4896`, `0x22BA` and `0x7FEC` on ever
 
 _Source: [archives that draw alike start the film clock on the same timer interrupt](../../work/2026-11/722_playone-start-timer-tick/journal.md#2026-11-18-archives-that-draw-alike-start-the-film-clock-on-the-same-timer-interrupt)._
 
-## 7. An Index That Fills the Region
-
-`[Established]` for the code; `[Bounded Observation]` for `CTRY.FLM`, unpatched build, the own `CTRY.ALL` padded with `pad-all --inert N N` (one-byte chunks from `0xF001`), one run per arm on dosbox-automation in a cloud session, 2026-12-02 ([#1610](https://github.com/neilsh/stunt-reel/issues/1610)).
-
-* **The build keeps its count.**
-  `0x4BB5` reads `0x7FEC` once and the run loop keeps it in `CX` around each `rep stosw`, so a slot array written over the count word does not shorten the build.
-* **No free node from 9,992 bytes.**
-  The node count is `(0x7FEC - [0x0BD8]) / 10` with `0x7FEC` an immediate (`0x4C13`), so an index of 9,992 to 10,000 bytes leaves 0 nodes and `loop` runs 65,536 times, writing `[di+8] = di + 10` every 10 bytes through the whole segment.
-  From 10,002 bytes the build also zeroes the count word, from 10,004 the word `0x7FEE` (the byte `0x024B` takes in `BL` and the path's first byte at `0x7FEF`), and the node count wraps to about 6,550.
-* **A miss waits for a free node.**
-  It reads the chunk, then loops at `0x4CEF..0x4CFA` on the evictor `0x4DAD`, which skips locked nodes and returns with carry set, freeing nothing, when every node is locked; the loop ignores the carry.
-  `0x4D39` locks the most recently used node, and two of its five callers (`0x1D86`, `0x21F2`) hold a chunk locked across a far call to `0824:0EC0` before unlocking it (`0x4D45`).
-
-| Index bytes | Nodes | What `PLAYONE` did |
-|---|---|---|
-| 8,210 to 9,970 (8 arms) | 179 to 3 | Played to the end: the clock held at 1,342 |
-| 9,980 | 2 | Drew until film tick about 850, then no page to frame 8,975, the last sample, while the film clock ran on past the film's end |
-| 9,990 | 1 | Started the film clock but drew no page |
-| 9,992, 9,998, 10,000 | 0 | Hung at load with the timer stopped; the DS words read held their offset + 2, the free-list loop's writes, or + 3 (the two tick counters), except the film clock (18,656) |
-| 10,002, 10,006, 11,324 | wrapped | Hung at load with the timer running: the count word read 0, the film flag `0x2272` never set, no page drawn |
-
-For CTRY padded this way the limit is the free nodes the film needs, not the 10,000 bytes: it plays with 3 and stalls with 2.
-That the 1- and 2-node stalls are the miss loop spinning on a fully locked pool is `[Supported Inference]`: the timer and film clock run on, and only the drawing stops.
-
-_Source: [a film needs a few free cache nodes, and an index that leaves none hangs the load](../../work/2026-12/1610_playone-index-overflow/journal.md#2026-12-02-a-film-needs-a-few-free-cache-nodes-and-an-index-that-leaves-none-hangs-the-load)._
-
 ## Ruled out
 
-- **The count word's overwrite shortening the index build.**
-  The build keeps its count in `CX` (section 7).
 - **A sort of the directory at load.**
   The index is built from runs in file order (section 1; [journal](../../work/2026-11/609_archive-load-start/journal.md#2026-11-18-the-loader-preloads-every-chunk-and-the-film-clock-starts-on-the-next-timer-tick)).
 - **The interpolation fraction `0x22E0` as the carrier of the start's phase, at speed `0x100`.**
@@ -269,5 +241,3 @@ _Source: [a film needs a few free cache nodes, and an index that leaves none han
 2. What does the 63-chunk 4 MB arm's later start come from, given its small scan and walk counts: the emulator's charge for DOS reads, the allocator's evictions, or the heap's limit?
    Its load ends 5 frames after the own archive's and starts the film 3 ticks later (section 6).
 3. Do the own chunks the `0x5B01` arm evicts at load, 8 by the node pool and any more for want of heap, change its pages beyond its start?
-4. What do the arms whose index reaches 10,002 bytes spin on (section 7), and how many free nodes do other films need?
-   The zeroed count makes the preload run 65,536 times and, from 10,004 bytes, the zeroed path likely makes `0x024B`'s open fail; neither was traced, nor why the timer stops counting in the 0-node arms.
