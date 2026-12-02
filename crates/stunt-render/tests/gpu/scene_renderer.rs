@@ -1131,6 +1131,12 @@ fn ground_vertex(x: f32, z: f32, palette_index: u8, flags: u8, class: u8) -> Sod
 /// A world of an empty root and one `GROUND_NODE` child per `(vertices, indices)` part, in
 /// order; each part's indices count from its own first vertex.
 fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
+    world_of_parts(GROUND_NODE, false, parts)
+}
+
+/// [`ground_world`] with each part a child named `node`: `GROUND_NODE` draws it in the ground
+/// slices, any other mesh name in the world's base slice, or its decals when `decal`.
+fn world_of_parts(node: &str, decal: bool, parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let root = ir.allocate_node(
         "WORLD_BASE",
@@ -1145,7 +1151,7 @@ fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
         ir.indices
             .extend(indices.iter().map(|&i| i + vertex_offset));
         ir.allocate_node(
-            GROUND_NODE,
+            node,
             Some(root),
             glam::Mat4::IDENTITY.to_cols_array(),
             VisibilityCondition::Always,
@@ -1154,7 +1160,7 @@ fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
                 vertex_count: u32::try_from(vertices.len()).unwrap(),
                 index_offset,
                 index_count: u32::try_from(indices.len()).unwrap(),
-                is_decal: false,
+                is_decal: decal,
             },
         );
         ir.vertices.extend(vertices);
@@ -1212,75 +1218,100 @@ fn a_later_ground_slice_wins_every_pixel_of_the_plane() {
 /// eye, and the edge would land rows off near the bottom of the view.
 #[test]
 fn a_ground_edge_reaching_behind_the_eye_keeps_its_true_line() {
-    common::gpu_test(|| {
-        let probe = ground_world(Vec::new());
-        let mut controller = CameraController::default();
-        controller.set_authored_transform(probe.frame(0.0).view);
-        let uniform = controller.build_uniform();
-        let rotation_proj = glam::Mat4::from_cols_array(&uniform.rotation_proj);
-        let eye = controller.eye_position();
-        let clip = |p: glam::Vec3| rotation_proj * (p - eye).extend(1.0);
-        // The far-left corner: 10.9 Mode 13h pixels left of the projection centre, which
-        // truncates to 10, a 0.9-pixel move.
-        let far_z = -1500.0;
-        let half_columns = 0.5 / uniform.line_half_ndc[0];
-        let ndc_x = |x: f32| {
-            let c = clip(glam::Vec3::new(x, 0.0, far_z));
-            c.x / c.w
-        };
-        let far_x = (-10.9 / half_columns - ndc_x(0.0)) / (ndc_x(1.0) - ndc_x(0.0));
-        let far = glam::Vec3::new(far_x, 0.0, far_z);
-        // Behind the eye, placed so the edge meets the bottom rows near the middle.
-        let behind = glam::Vec3::new(far.x + 76.0, 0.0, 300.0);
-        assert!(clip(behind).w < 0.0, "the near corner lies behind the eye");
-        // Clockwise from above: far-left, far-right, behind.
-        let scene = ground_world(vec![(
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line(GROUND_NODE, false));
+}
+
+/// The same triangle as terrain in the world's base slice, which `vs_terrain` snaps as the
+/// ground's shader does, is cut the same way.
+#[test]
+fn a_base_terrain_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", false));
+}
+
+/// The same triangle as a world decal is cut the same way.
+#[test]
+fn a_world_decal_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", true));
+}
+
+/// The body of the three tests above, with the triangle a child named `node` of the world, a
+/// decal when `decal`.
+fn edge_reaching_behind_the_eye_keeps_its_true_line(node: &str, decal: bool) {
+    let probe = ground_world(Vec::new());
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(probe.frame(0.0).view);
+    let uniform = controller.build_uniform();
+    let rotation_proj = glam::Mat4::from_cols_array(&uniform.rotation_proj);
+    let eye = controller.eye_position();
+    let clip = |p: glam::Vec3| rotation_proj * (p - eye).extend(1.0);
+    // The far-left corner: 10.9 Mode 13h pixels left of the projection centre, which
+    // truncates to 10, a 0.9-pixel move.
+    let far_z = -1500.0;
+    let half_columns = 0.5 / uniform.line_half_ndc[0];
+    let ndc_x = |x: f32| {
+        let c = clip(glam::Vec3::new(x, 0.0, far_z));
+        c.x / c.w
+    };
+    let far_x = (-10.9 / half_columns - ndc_x(0.0)) / (ndc_x(1.0) - ndc_x(0.0));
+    let far = glam::Vec3::new(far_x, 0.0, far_z);
+    // Behind the eye, placed so the edge meets the bottom rows near the middle.
+    let behind = glam::Vec3::new(far.x + 76.0, 0.0, 300.0);
+    assert!(clip(behind).w < 0.0, "the near corner lies behind the eye");
+    // Clockwise from above: far-left, far-right, behind.
+    let scene = world_of_parts(
+        node,
+        decal,
+        vec![(
             vec![
                 ground_vertex(far.x, far.z, FIRST, UNSHADED, SCENERY_TERRAIN),
                 ground_vertex(500.0, far_z, FIRST, UNSHADED, SCENERY_TERRAIN),
                 ground_vertex(behind.x, behind.z, FIRST, UNSHADED, SCENERY_TERRAIN),
             ],
             vec![0, 1, 2],
-        )]);
-        let Some(mut test) = common::gpu_or_skip(&scene) else {
-            return;
-        };
-        let page = test.draw(&scene.frame(0.0));
-        let (width, height) = (page.width(), page.height());
-        let (a, b) = (clip(far), clip(behind));
-        let scale = width as f32 / 320.0;
-        let mut rows = 0;
-        for row in (height * 3 / 4)..height {
-            // Where the true segment from `far` to `behind` crosses this row's pixel centres.
-            let v = 1.0 - 2.0 * (row as f32 + 0.5) / height as f32;
-            let (fa, fb) = (a.y - v * a.w, b.y - v * b.w);
-            let s = fa / (fa - fb);
-            let p = a + s * (b - a);
-            if !(s > 0.0 && s < 1.0 && p.w > 0.0) {
-                continue;
-            }
-            let x_true = (p.x / p.w + 1.0) * width as f32 / 2.0;
-            if !(2.0..width as f32 - 2.0).contains(&x_true) {
-                continue;
-            }
-            let start = (row * width) as usize;
-            let Some(left) = page.indices()[start..start + width as usize]
-                .iter()
-                .zip(&page.layers()[start..start + width as usize])
-                .position(|(&index, &layer)| layer != LAYER_NONE && index == FIRST)
-            else {
-                continue;
-            };
-            // The far corner's own snap, 1.4 Mode 13h pixels, shifts the edge by up to that.
-            let off = (left as f32 + 0.5 - x_true).abs();
-            assert!(
-                off <= 2.0 * scale + 1.0,
-                "row {row}: the edge starts at column {left}, its true line at {x_true:.1}"
-            );
-            rows += 1;
+        )],
+    );
+    let Some(mut test) = common::gpu_or_skip(&scene) else {
+        return;
+    };
+    let page = test.draw(&scene.frame(0.0));
+    let (width, height) = (page.width(), page.height());
+    let (a, b) = (clip(far), clip(behind));
+    let scale = width as f32 / 320.0;
+    let mut rows = 0;
+    for row in (height * 3 / 4)..height {
+        // Where the true segment from `far` to `behind` crosses this row's pixel centres.
+        let v = 1.0 - 2.0 * (row as f32 + 0.5) / height as f32;
+        let (fa, fb) = (a.y - v * a.w, b.y - v * b.w);
+        let s = fa / (fa - fb);
+        let p = a + s * (b - a);
+        if !(s > 0.0 && s < 1.0 && p.w > 0.0) {
+            continue;
         }
-        assert!(rows > 10, "the edge crosses only {rows} of the lowest rows");
-    });
+        let x_true = (p.x / p.w + 1.0) * width as f32 / 2.0;
+        if !(2.0..width as f32 - 2.0).contains(&x_true) {
+            continue;
+        }
+        let at = (row * width) as usize..((row + 1) * width) as usize;
+        let (Some(indices), Some(layers)) = (page.indices().get(at.clone()), page.layers().get(at))
+        else {
+            continue;
+        };
+        let Some(left) = indices
+            .iter()
+            .zip(layers)
+            .position(|(&index, &layer)| layer != LAYER_NONE && index == FIRST)
+        else {
+            continue;
+        };
+        // The far corner's own snap, 1.4 Mode 13h pixels, shifts the edge by up to that.
+        let off = (left as f32 + 0.5 - x_true).abs();
+        assert!(
+            off <= 2.0 * scale + 1.0,
+            "row {row}: the edge starts at column {left}, its true line at {x_true:.1}"
+        );
+        rows += 1;
+    }
+    assert!(rows > 10, "the edge crosses only {rows} of the lowest rows");
 }
 
 /// A prop's line drawn after its fill keeps every pixel it draws alone, although the

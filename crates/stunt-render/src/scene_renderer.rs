@@ -61,7 +61,7 @@ use crate::pipeline::{
 };
 use crate::renderer::{Look, UploadTimes};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
-use crate::world_stream::{EyeClip, StreamSource, WorldStream};
+use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
@@ -937,22 +937,29 @@ impl SceneRenderer {
             }
         }
         self.place_sprites(placed, world_slices, &actor_draws);
-        // The parity look cuts the ground at the eye plane before the shader snaps it
-        // (`EyeClip`); the viewer looks snap nothing, so they draw the ground as it is.
-        let ground_clip = (camera_resources.look() == Look::Mode13h
+        // The parity look cuts the world draw at the eye plane and `PLAYONE`'s side planes
+        // before the shader snaps it (`EyeClip`); the viewer looks snap nothing, so they draw the world as it is.
+        let eye_clip = (camera_resources.look() == Look::Mode13h
             && controller.projection == Projection::Perspective)
             .then(|| EyeClip {
                 eye: eye.to_array().map(f64::from),
                 w_row: rotation_proj.row(3).to_array().map(f64::from),
                 near: f64::from(controller.near_clip),
+                x_row: rotation_proj.row(0).to_array().map(f64::from),
+                y_row: rotation_proj.row(1).to_array().map(f64::from),
+                side: controller
+                    .build_uniform()
+                    .line_half_ndc
+                    .map(|half| f64::from(half) * 2.0 * SIDE_PIXELS),
             });
-        self.stream_world(device, queue, ground_clip);
+        self.stream_world(device, queue, eye_clip);
         self.uniforms.upload(device, queue, &self.model_layout);
     }
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream. The ground is cut at `ground_clip`'s plane when it is `Some` ([`EyeClip`]).
+    /// the stream. The world draw's ground, base and decals are cut at `eye_clip`'s plane when it
+    /// is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
     /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
     /// frame draws no world, and the failure is reported once.
@@ -964,7 +971,7 @@ impl SceneRenderer {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        ground_clip: Option<EyeClip>,
+        eye_clip: Option<EyeClip>,
     ) {
         let Some(streamed) = &mut self.world else {
             return;
@@ -974,7 +981,7 @@ impl SceneRenderer {
         for draw in &mut self.prepared {
             if matches!(draw.target, Target::World { .. }) {
                 lists.extend([&mut draw.ground, &mut draw.base, &mut draw.decals]);
-                clips.extend([ground_clip, None, None]);
+                clips.extend([eye_clip; 3]);
             }
         }
         for step in &mut self.steps {
