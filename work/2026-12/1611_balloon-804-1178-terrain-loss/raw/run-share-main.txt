@@ -1,0 +1,4 @@
+film: frames 107 terrain loss sum 1.9897
+804-1178: frames 35 share 45.4% sum 0.9039 actor 32% prop 17% sky 3% ocean 1% patch-edge 29% shade-edge 18% flat 0%
+804-1012: frames 19 share 18.7% sum 0.3726 actor 38% prop 23% sky 2% ocean 0% patch-edge 25% shade-edge 12% flat 0%
+1013-1178: frames 16 share 26.7% sum 0.5313 actor 28% prop 12% sky 4% ocean 2% patch-edge 31% shade-edge 23% flat 0%
