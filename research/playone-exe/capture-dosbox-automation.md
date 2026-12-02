@@ -103,6 +103,11 @@ _Source: [fourth round](../../work/2026-11/distill-capture-dosbox-automation/jou
   With it a pair of captures of each of the seven reference films replayed page for page (2026-11-09); on 2026-11-28 six films' recaptures replayed their pins, and `LOCATION`'s took 59 of 745 pages 1 to 4 emulated frames later (a second recapture matched all 745) ([`metric-bench.md`](../parity/measurement/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
   Not known: what the game does with the byte; a zero-length payload and a minimal well-formed sample were not tried.
   _Source: [sound samples](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-09-sound-samples-in-the-archive-and-the-stub)._
+* **On `CTRY.FLM`, the slot words part pages with one `film_tick` by one tick** (`[Bounded Observation]`, one unpatched, sound-stubbed capture each of its own and #348's padded archive, [`film-load.md` § 5](film-load.md#5-what-a-drawn-frame-steps)).
+  Dated by `slot_clock - slot_ticks`, the film step's own clock in DOSBox-X's runs, the two captures' states are one tick apart on all 23 viewpoint pages and equal at the 88 other shared tags; equal state is not an equal picture, since 28 of those 88 differ at the propeller.
+  The HUD clock does not date a page: 15 of the 23 viewpoint pairs show one HUD clock in the 2026-11-24 captures (the recaptures' HUD rows were not compared).
+  Films captured before the slot words were logged stay open (open question 14).
+  _Source: [pages with one tag](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback), [the slot words part the viewpoint pages by one tick](../../work/2026-11/distill-film-load/journal.md#2026-11-28-the-slot-words-part-the-viewpoint-pages-by-one-tick)._
 * **The mouse cursor is parked** below the 3D view by `dosbox.mouse_move(-2000, 2000)`, lighting no button; captures before 2026-10-31 show it at screen centre. `[Bounded Observation]`
 
 _Source: [production harness](../../work/2026-11/distill-capture-dosbox-automation/journal.md#2026-10-30-production-harness)._
@@ -151,10 +156,6 @@ _Source: [instruction budget](../../work/2026-11/distill-capture-dosbox-automati
 * **Two passes cost per kept frame** ([`plan.run_stride_plan`](../../python/stunt_reel/tac/plan.py)).
   The clock pass reads only the film clock every 6 frames (`CLOCK_EVERY`); one window opens after the last sample below each stride goal; window passes, up to 40 windows each and eight at a time, dump the first frame at or past the goal that is changed, composed and outside a palette step.
   The dense trace stays for the light probe.
-* **Two pages with one `film_tick` show the same moment where their `slot_clock - slot_ticks` agree, and not otherwise** (`[Bounded Observation]`, `CTRY.FLM`, one unpatched, sound-stubbed capture each of its own and #348's padded archive, [`film-load.md`](film-load.md) § 5).
-  15 of the 23 viewpoint pages show one HUD clock in both captures, which are a tick apart, so the HUD clock does not date a page.
-  Films captured before the slot words were logged stay open (open question 14).
-  _Source: [pages with one tag](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
 * **Drift between boots reached 5 ticks on `Act1.flm`** (`[Bounded Observation]`): 217 of 1,363 windows were more than 2 ticks off the clock pass, at most 5.
   A window labels its page with its own clock; a pass fails only past `MAX_WINDOW_SKEW_TICKS`.
 * **Cost** (`[Bounded Observation]`): `Act1.flm` captured 1,341 frames, ticks 12 to 14,994, in 21 minutes (35 passes).
@@ -212,7 +213,7 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
     `Act1.flm`'s (tick 1) was left out, so its capture starts at tick 12.
 13. Is drift between boots (§ 4.8, up to 5 ticks on `Act1.flm`) a property of film length, the film, or host load?
     Two clock passes of one film, alone and under `--jobs 3`, would tell.
-14. Do two pages labelled with one `film_tick` show the same moment on films captured before the slot words were logged (CTRY: § 4.8)?
+14. Do two pages labelled with one `film_tick` show the same moment on films captured before the slot words were logged (CTRY: § 4.4)?
     On LOCATION a stubbed Patch 3 reference is index-identical with captures of other settings at 277 to 406 of 625 to 645 shared tags (a stubbed repeat: 745 of 745), and on `vault-balloon` tick 265 a reference and a recapture page agree best with renders 3 ticks apart.
     Matching pages to render ticks cannot settle it at today's render fidelity (Ruled out).
     _Source: [pages with one tag](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
