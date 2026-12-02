@@ -16,6 +16,7 @@ The switches: #1552's `DBG_CORNER.diff` (its `tessellate.rs` hunk by `normals` r
   So of #1628's 245 walked-fragment pixels nearly all are outline quads, not the rasteriser's fill: on these frames the fill of a walked face never leaves the walk's span.
   The clip, over the whole page against `clip0`: variants 1 (fill and outlines) and 3 (outlines only) are identical, fixing 376 pixels (228 of them over pixels; the rest are not split, and that they are where an outline crossed a neighbouring face is `[Hypothesis]`) and breaking 10, gaining on all seven frames; variant 2 (fill only) changes no pixel.
   At LOCATION 134, left out, variant 1 fixes 67 and breaks 10.
+  [`pictures.py`](pictures.py) draws the capture, `clip0` and `clip1` side by side on four of the frames, the actors' box six pixels wider, four times: [BOMB 1277](images/bomb-1277-walked-face-clip.png), [BOMB 2850](images/bomb-2850-walked-face-clip.png), [LOCATION 1233](images/location-1233-walked-face-clip.png), [LAND 12](images/land-12-walked-face-clip.png).
 - **Verdict**: the walked faces' over pixels are their outline quads past `PLAYONE`'s span; clipping a walked polygon's fragments to its span, the rule as read, fixes them at a cost of 10 pixels on seven frames.
   `[Bounded Observation]`: seven frames on three films, lavapipe at `761241c`.
 - **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1.
