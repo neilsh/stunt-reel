@@ -199,14 +199,10 @@ So the switch balanced the lean by turning the view about half a 12-bit step one
 
 _Source: [the column bias follows the blended view angle's low bits](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits), [`PLAYONE`'s per-word blend leaves the lean](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-playones-per-word-blend-leaves-the-lean)._
 
-On `main` `fad9ca3`, with #1573 merged, the lean is the same (props 1.61, 2.69 and 1.70 to 1, actors 1.94, 2.02 and 2.13), and it is not one offset of the whole picture.
-Adding -0.1 px to every snapped vertex's column offset before its truncation, as a yaw or a column centre that far off would, brings the props toward 1 to 1 on `bomb` and `location` (0.86, 0.91) and partly on `ctry` (1.28), actors 0.83, 1.14 and 1.13, but lowers `bomb`'s SSIM by 0.0007 and `location`'s by 0.0012 (`ctry` +0.0002) and their share of prop edges in place by 1 and 2 points; -0.15 px lowers all three.
-On `6055472` the same shift brings `bomb`'s and `location`'s terrain edges toward 1 to 1 too (1.33 and 1.69 to 0.96 and 1.06), while `ctry`'s, which lean right (0.56), lean further.
-So at the shifts tried (0.1 and 0.15 px, columns only) one offset of the whole picture does not raise the score.
-Nor is it the view's angle where it was traced: on the 37 `BOMB` hero frames #1537 caught, our yaw and pitch lie within 0.3 BAM of `PLAYONE`'s view matrix `0x80C0` on `fad9ca3`, and the hero's registers sit a mean 0.023 px right of `PLAYONE`'s, -0.20 to +0.24 per frame, a spread `split.py` gives to the eye and the object's origin.
-Nor the fill, for actors: drawing each actor polygon with `PLAYONE`'s span rule on our corner pixels (#1499's M0) keeps their lean on `bomb` and `location` (2.09 and 2.00 to 1), while `ctry`'s falls to 1.35 (2.08 with our outlines kept); the world's props are not walked by that switch, so their fill is untested.
-What is left, by elimination and untested, is a per-point term: where objects and the eye stand, or a rounding of `PLAYONE`'s integer object origin (§ Open questions).
-`[Bounded Observation]`: one render of each film and variant on lavapipe; the view and origin on one traced shape of one film.
+On `main` `fad9ca3`, with #1573 merged, the lean is the same (props 1.61, 2.69 and 1.70 to 1, actors 1.94, 2.02 and 2.13).
+It is not the actors' fill, not the view's yaw and pitch on `BOMB`'s traced hero shots, and not a whole-picture column shift of 0.1 or 0.15 px, which brings it toward 1 to 1 on `bomb` and `location` but lowers their SSIM (§ Ruled out).
+What is left, by elimination and untested, is a per-point term (§ Open questions).
+`[Bounded Observation]`: one render of each film and variant on lavapipe; the view on one traced shape of one film.
 
 _Source: [the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)._
 
@@ -233,7 +229,7 @@ _Source: [the column lean is neither the fill, a whole-picture offset nor the vi
 
 In order of the loss each would explain:
 
-1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, § 5): a column lean left on props and actors that neither the span walks, the view angle nor one offset of the whole picture explains, so a per-point term: where objects and the eye stand, or a rounding of `PLAYONE`'s integer origin `0x8084..0x8088`, which on the traced `BOMB` hero lies a mean 0.040 px left of ours, less than half the 0.1 px shift that balances the lean, so not the whole of it alone (`[Hypothesis]`); tracing a world prop's origin on a still shot (`bomb` 233 to 420) would test it; the row, which differs by shape; and what `PLAYONE`'s truncation toward the centre leaves on `bomb` 1756's dashes (§ 2.5, § 2.6).
+1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, § 5): a column lean left on props and actors that neither the span walks, the view angle nor one offset of the whole picture explains, so a per-point term: where objects and the eye stand, or a rounding of `PLAYONE`'s integer origin `0x8084..0x8088`: on the traced `BOMB` hero, `split.py`'s placement step (the origin, with our lift and attitude handling) moves ours a mean 0.040 px left, under half the 0.1 px that balances the lean (`[Hypothesis]`); tracing a world prop's origin on a still shot (`bomb` 233 to 420) would test it; the row, which differs by shape; and what `PLAYONE`'s truncation toward the centre leaves on `bomb` 1756's dashes (§ 2.5, § 2.6).
 2. **Why `location`'s railway track 1745 sits a row low in ours** on 4335 to 4467, 26.4% of its pixels differing (§ 3, [#1564](https://github.com/neilsh/stunt-reel/issues/1564)).
 3. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
 4. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.
