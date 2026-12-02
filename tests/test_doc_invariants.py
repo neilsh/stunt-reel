@@ -128,7 +128,8 @@ LINK_SKIPPED_DIRS = SKIPPED_DIRS | {".git", "corpus", "worktrees", ".superpowers
 CODE_DOC_PATH_REGEX = re.compile(
     r"(?<![\w./-])(?<!dest = \")((?:research|docs|work)/[\w./-]+?\.md)\b"
 )
-CODE_SUFFIXES = frozenset({".rs", ".py", ".wgsl", ".toml"})
+#: Kaitai schemas and Ghidra scripts cite notes as surely as the crates and tools do.
+CODE_SUFFIXES = frozenset({".rs", ".py", ".wgsl", ".toml", ".ksy", ".java"})
 
 #: Work folders. Only its month directories (``work/<YYYY-MM>/``) hold dated records, frozen once
 #: their work lands and not a source of truth; the README beside them is evergreen.
@@ -902,15 +903,40 @@ def test_a_code_citation_with_a_heading_is_found() -> None:
     assert _heading_citations(f"// see {cited}#goals, then {cited}.") == [f"{cited}#goals"]
 
 
-def test_code_citations_name_no_heading() -> None:
-    """Code cites a document by path or anchor token, never by heading, so distilling breaks none."""
+def _unresolved_heading_citations(text: str, root: Path = REPO_ROOT) -> list[str]:
+    """Each ``path#heading`` in *text* whose file exists but has no such heading (ADR 0064).
+
+    A missing file is ``test_code_cited_docs_exist``'s to report.
+    """
+    unresolved: list[str] = []
+    for citation in _heading_citations(text):
+        cited, _, fragment = citation.partition("#")
+        target = root / cited
+        if target.is_file() and not anchor_matches(fragment, anchors_of(target)):
+            unresolved.append(citation)
+    return unresolved
+
+
+def test_a_code_heading_citation_resolves_against_the_file(tmp_path: Path) -> None:
+    """A cited heading must be one of the file's anchors; a bare ``#`` names none."""
+    # Built at run time so this file does not itself cite these paths.
+    note, gone = (f"research/{name}" for name in ("n.md", "gone.md"))
+    _write(tmp_path / note, "# Note\n\n## 8.8.1 The disk cache\n")
+    text = f"// {note}#881-the-disk-cache, {note}#the-disk-cache, {note}#, {gone}#x"
+    assert _unresolved_heading_citations(text, tmp_path) == [f"{note}#the-disk-cache", f"{note}#"]
+
+
+def test_code_heading_citations_resolve() -> None:
+    """Every ``path#heading`` code cites names a heading of that file (ADR 0064)."""
     found = [
         f"{path.relative_to(REPO_ROOT).as_posix()}: {citation}"
         for path in _code_files()
-        for citation in _heading_citations(path.read_text(encoding="utf-8", errors="replace"))
+        for citation in _unresolved_heading_citations(
+            path.read_text(encoding="utf-8", errors="replace")
+        )
     ]
     assert not found, (
-        "Code cites a document by heading; cite the path, or a registered anchor token:\n"
+        "Code cites a heading the document does not have; fix the fragment:\n"
         + "\n".join(sorted(set(found)))
     )
 
