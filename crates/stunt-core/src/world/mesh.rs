@@ -411,6 +411,7 @@ fn push_flat_quad(ir: &mut SodModelIr, y: f32, color: u8, scenery_class: u8) {
             scenery_class,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         });
     }
     ir.indices
@@ -781,6 +782,7 @@ fn push_prop_mesh(
                     scenery_class: SCENERY_PROP,
                     decal_tie: v.decal_tie,
                     list_rank: v.list_rank,
+                    floor_bias: v.floor_bias,
                 });
                 arena_index(ir.vertices.len() - 1)
             });
@@ -882,6 +884,7 @@ mod tests {
                 scenery_class: 0,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
             },
         );
         prop_ir.indices = vec![0, 1, 2, 0, 1, 2];
@@ -1263,6 +1266,7 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         prop.vertices.extend([
             line(-2.0, 0),

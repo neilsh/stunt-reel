@@ -353,6 +353,7 @@ pub(super) fn push_terrain(
                 scenery_class: SCENERY_TERRAIN,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
             });
         }
         for k in 1..(arena_index(area.verts.len()) - 1) {

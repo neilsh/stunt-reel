@@ -263,6 +263,10 @@ pub struct CameraUniform {
     pub sun_disc: [i32; 4],
     /// Each drawn band edge's clipped segment (`sky.rs` `SkyLayout::spans`), then padding.
     pub sky_spans: [[i32; 4]; 16],
+    /// The eye-relative direction a shape vertex moves by per register unit of its
+    /// `SodVertex::floor_bias`, `[x, y, z, 0]`: one unit left, one up and one nearer in view
+    /// space, as `PLAYONE`'s floors move its integer registers; zero for a parallel view.
+    pub floor_step: [f32; 4],
 }
 
 /// Half a Mode 13h pixel in NDC, `[x, y]`, for a view `320 * widen` raster pixels wide
@@ -293,6 +297,7 @@ impl Default for CameraUniform {
             sky_colours: [238; 16],
             sun_disc: [0; 4],
             sky_spans: [[0; 4]; 16],
+            floor_step: [0.0; 4],
         }
     }
 }
@@ -627,6 +632,18 @@ impl CameraController {
         })
     }
 
+    /// One register unit left, up and nearer in view space, in eye-relative world axes
+    /// (`CameraUniform::floor_step`); zero for a parallel projection.
+    fn floor_step(&self) -> [f32; 4] {
+        if !matches!(self.projection, Projection::Perspective) {
+            return [0.0; 4];
+        }
+        let view = self.compute_view_rotation();
+        // The view's rows are its right, up and backward axes in eye-relative world space.
+        let step = view.row(1).truncate() + view.row(2).truncate() - view.row(0).truncate();
+        [step.x, step.y, step.z, 0.0]
+    }
+
     /// Builds the `CameraUniform` data ready for GPU buffer upload, the sun at film variable
     /// 13 = `0x002D` (the observed films' value).
     #[must_use]
@@ -677,6 +694,7 @@ impl CameraController {
             sky_colours,
             sun_disc,
             sky_spans,
+            floor_step: self.floor_step(),
         }
     }
 }
@@ -1173,11 +1191,11 @@ mod tests {
         assert_eq!(size_of::<ModernUniform>(), 13 * 16);
     }
 
-    /// The layout `mode13h.wgsl` declares: 432 bytes, with each member at the offset its WGSL
+    /// The layout `mode13h.wgsl` declares: 448 bytes, with each member at the offset its WGSL
     /// alignment gives it.
     #[test]
     fn test_camera_uniform_size_and_alignment() {
-        assert_eq!(size_of::<CameraUniform>(), 432);
+        assert_eq!(size_of::<CameraUniform>(), 448);
         assert_eq!(size_of::<CameraUniform>() % 16, 0);
         assert_eq!(std::mem::offset_of!(CameraUniform, rotation_proj), 0);
         assert_eq!(std::mem::offset_of!(CameraUniform, line_half_ndc), 64);
@@ -1189,6 +1207,26 @@ mod tests {
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_colours), 96);
         assert_eq!(std::mem::offset_of!(CameraUniform, sun_disc), 160);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_spans), 176);
+        assert_eq!(std::mem::offset_of!(CameraUniform, floor_step), 432);
+    }
+
+    /// A perspective view's floor step is one unit along its left, up and backward axes; a
+    /// parallel view has none.
+    #[test]
+    fn the_floor_step_points_left_up_and_toward_the_eye() {
+        let camera = CameraController::default();
+        let view = camera.compute_view_rotation();
+        let step = Vec3::from_slice(&camera.build_uniform().floor_step[..3]);
+        let in_view = view.transform_vector3(step);
+        assert!(
+            (in_view - Vec3::new(-1.0, 1.0, 1.0)).length() < 1e-5,
+            "{in_view}"
+        );
+        let parallel = CameraController {
+            projection: Projection::Orthographic { half_height: 10.0 },
+            ..CameraController::default()
+        };
+        assert_eq!(parallel.build_uniform().floor_step, [0.0; 4]);
     }
 
     #[test]

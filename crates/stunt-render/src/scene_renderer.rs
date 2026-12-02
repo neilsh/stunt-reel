@@ -1474,6 +1474,7 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
                 scenery_class: 0,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
             });
         }
         ir.indices
@@ -1544,6 +1545,7 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut ir = SodModelIr::new("QUAD");
         ir.vertices = vec![
@@ -1794,6 +1796,7 @@ mod tests {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut shape = SodModelIr::new("PROP");
         shape.vertices = vec![
@@ -1890,6 +1893,7 @@ mod tests {
                         scenery_class,
                         decal_tie,
                         list_rank,
+                        floor_bias,
                     } = *v;
                     (
                         position.map(f32::to_bits),
@@ -1899,6 +1903,7 @@ mod tests {
                         scenery_class,
                         decal_tie,
                         list_rank,
+                        floor_bias.to_bits(),
                     )
                 })
                 .collect::<Vec<_>>()
@@ -1951,6 +1956,7 @@ mod tests {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut shape = SodModelIr::new("PROP");
         shape.vertices = vec![

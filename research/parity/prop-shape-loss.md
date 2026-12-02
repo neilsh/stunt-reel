@@ -229,6 +229,11 @@ One view-space shift of the whole picture in 1/256 m does not stand in for them 
 
 _Source: [the floors lean BOMB's props left and up by a few hundredths of a pixel](../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-the-floors-lean-bombs-props-left-and-up-by-a-few-hundredths-of-a-pixel)._
 
+The renderer now draws each shape vertex moved by its expected floors, in its object's register unit ([`sod-vm-execution.md` § 8.2](../playone-exe/sod-vm-execution.md#82-vector-accumulator)); on lavapipe every reference film rose, by 0.0001 (`bomb`) to 0.0029 (`balloon`), and the targeted props' frames (`bomb` 233 to 420, `location` 4335 to 4467, `ctry` 430 to 771) by 0.0003 in index agreement.
+`[Bounded Observation]`: one sweep on lavapipe.
+
+_Source: [each shape drawn with its own expected floors](../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-each-shape-drawn-with-its-own-expected-floors)._
+
 ## Ruled out
 
 * **Windows straddling the edges of the shapes on `bomb`'s street 1756 as most of its loss in place** (2026-11-24): giving the capture our index on every pixel but the street's removes 11% of its loss on ticks 2036 to 2740 and 26% on 3312 to 3477 ([the street's own pixels own its loss, its dashes most of it](../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-streets-own-pixels-own-its-loss-its-dashes-most-of-it)).
@@ -255,7 +260,7 @@ _Source: [the floors lean BOMB's props left and up by a few hundredths of a pixe
 In order of the loss each would explain:
 
 1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, § 5): a column lean left on props and actors that neither the span walks, the view angle nor one offset of the whole picture explains, so a per-point term.
-   The lead is § 6's floors, which move `location` 1745's points left and up, and the reproduced `bomb` scenery draws' points left and, on all shapes but one, up: whether drawing each shape with its own floors recovers its edges ([#1587](https://github.com/neilsh/stunt-reel/issues/1587)), and whether actors' floors lean them too (`[Hypothesis]`).
+   § 6's floors move `location` 1745's points left and up, and the reproduced `bomb` scenery draws' points left and, on all shapes but one, up; drawing each shape with its expected floors raised every film but moved the targeted props' frames by only 0.0003 in index agreement, so most of the lean is still unexplained, and the loaders' own floors, left out, are the next term.
    On the traced `BOMB` hero, `split.py`'s placement step (the origin, with our lift and attitude handling) moves ours a mean 0.040 px left, under half the 0.1 px that balances the lean; also open are the row, which differs by shape, and what `PLAYONE`'s truncation toward the centre leaves on `bomb` 1756's dashes (§ 2.5, § 2.6).
 2. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
 3. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.

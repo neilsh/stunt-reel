@@ -535,6 +535,37 @@ fn test_sod_vm_vector_arithmetic_operations() {
     assert_eq!(ir.indices.len(), 3);
 }
 
+/// A vertex's `floor_bias` counts what `PLAYONE`'s integer registers lose to floors: a
+/// quarter unit for each `INTV`, carried through later midpoints, negations and shifts, and
+/// half a unit for the object origin.
+#[test]
+fn test_floor_bias_counts_the_registers_floors() {
+    let mut bytes = make_sod_header(50, 0, 0, 0);
+    let op = |bytes: &mut Vec<u8>, words: &[u16]| {
+        for w in words {
+            bytes.extend_from_slice(&w.to_le_bytes());
+        }
+    };
+    op(&mut bytes, &[OP_VECTORS, 2, 0]);
+    for w in [-10i16, -20, 30, -4, -6, 8] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    // reg 2 = INTV(reg 0, reg 1): a quarter unit.
+    op(&mut bytes, &[OP_GETV, 0, OP_INTV, 12, OP_PUTV, 24]);
+    // reg 3 = INTV(reg 2, reg 0): half of it, and a quarter.
+    op(&mut bytes, &[OP_INTV, 0, OP_PUTV, 36]);
+    // reg 4 = -reg 3, shifted right 2: a negated deficit, a quarter of it, and 3/8 for the shift.
+    op(&mut bytes, &[OP_NEGV, OP_SHRV, 2, OP_PUTV, 48]);
+    op(
+        &mut bytes,
+        &[OP_COLOR, 10, OP_POLYZ, 4, 0, 24, 36, 48, OP_RETURN],
+    );
+
+    let ir = decode(&bytes, "FLOORS").expect("decode floors");
+    let bias: Vec<f32> = ir.vertices.iter().map(|v| v.floor_bias).collect();
+    assert_eq!(bias, [0.5, 0.75, 0.875, 0.5 + (-0.375 / 4.0 + 0.375)]);
+}
+
 #[test]
 fn test_sod_normal_computation_fallback() {
     // Collinear points

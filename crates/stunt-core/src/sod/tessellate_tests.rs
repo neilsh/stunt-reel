@@ -33,6 +33,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri1 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -46,6 +47,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri2 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -59,6 +61,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri3 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, -2.0, 0.0]],
         palette_index: 20,
         normal: [0.0, 0.0, 1.0],
@@ -72,6 +75,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     let tri4 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 2.0], [2.0, 0.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 1.0, 0.0],
@@ -111,6 +115,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     let base = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![
             [-10.0, -10.0, 0.0],
             [10.0, -10.0, 0.0],
@@ -129,6 +134,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     let decal1 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
         normal: [0.0, 0.0, 1.0],
@@ -142,6 +148,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     let decal2 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
         normal: [0.0, 0.0, 1.0],
@@ -186,6 +193,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_a = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -197,6 +205,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_b = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![
             [0.00004, 0.0, 0.0],
             [1.00004, 0.0, 0.0],
@@ -221,6 +230,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_c = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -232,6 +242,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     let poly_d = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0003, 0.0, 0.0], [1.0003, 0.0, 0.0], [0.0, 1.0003, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -255,6 +266,7 @@ fn test_attribute_preserving_vertex_welding() {
     let p1 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -270,6 +282,7 @@ fn test_attribute_preserving_vertex_welding() {
     let p3 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 1.0, 0.0],
@@ -283,6 +296,7 @@ fn test_attribute_preserving_vertex_welding() {
     let p4 = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 25,
         normal: [0.0, 0.0, 1.0],
@@ -356,6 +370,7 @@ fn internal_defects_are_refused_loudly() {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         },
     );
     ir.indices = vec![0, 1, 2];
@@ -438,6 +453,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
     let decal = |palette_index: u8, visibility| RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index,
         normal: [0.0, 0.0, 1.0],
@@ -478,6 +494,7 @@ fn a_tied_polygon_keeps_its_own_vertices() {
     let square = |x0: f32, x1: f32| RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![
             [x0, 1.0, 0.0],
             [x1, 1.0, 0.0],
@@ -504,6 +521,7 @@ fn ranked_face(y: f32, palette: u8, sphere: bool) -> RawPolygon {
     RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, y, 0.0], [2.0, y, 0.0], [0.0, y, 2.0]],
         palette_index: palette,
         normal: [0.0, 1.0, 0.0],
@@ -669,6 +687,7 @@ fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
     let flat = RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -688,6 +707,7 @@ fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
     let pentagon = RawPolygon {
         vertex_shade: shades.clone(),
         vertex_normal: normals.clone(),
+        floor_bias: Vec::new(),
         vertices: vec![
             [0.0, 0.0, 5.0],
             [2.0, 0.0, 5.0],

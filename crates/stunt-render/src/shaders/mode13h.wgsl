@@ -26,6 +26,9 @@ struct CameraUniform {
     // Each drawn edge's segment clipped to the view: its upper end's column and row, then its
     // lower end's row.
     sky_spans: array<vec4<i32>, 16>,
+    // One register unit left, up and nearer in view space, eye-relative (camera.rs
+    // `floor_step`); zero for a parallel view.
+    floor_step: vec4<f32>,
 };
 
 // SodVertex::flags bits of a line corner (contracts/shape/mod.rs VERTEX_FLAG_LINE*).
@@ -191,6 +194,9 @@ struct VertexInput {
     // belongs to (stunt_core::world::PropRun); for a Gouraud polygon's corner of a shape
     // drawn per frame, `corner + 1` in `gouraud_corners` (gouraud.rs); 0 for any other vertex.
     @location(5) prop_shape: u32,
+    // The register units PLAYONE's integer registers are expected to lose to floors at this
+    // vertex (contracts/shape/mod.rs `SodVertex::floor_bias`).
+    @location(6) floor_bias: f32,
 };
 
 struct VertexOutput {
@@ -544,6 +550,32 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
 }
 
+// The size in metres of the integer unit PLAYONE's registers hold for an object at eye-relative
+// `origin`: `0x31CF` shifts the object's 16.16 view position right by `s`, one more than the
+// bit length of the whole metres of its largest coordinate, and the vertex loaders keep half
+// of that unit's rotated words, so a unit is `2^(s - 15)` m (research/playone-exe/
+// sod-vm-lines-spans.md section 8.13, sod-vm-execution.md section 8.6).
+fn register_unit(origin: vec3<f32>) -> f32 {
+    let largest = max(max(abs(origin.x), abs(origin.y)), abs(origin.z));
+    let high = u32(min(floor(largest), 65535.0));
+    let s = 33u - countLeadingZeros(high);
+    return exp2(f32(s) - 15.0);
+}
+
+// Eye-relative `eye_pos` of vertex `in` moved by what PLAYONE's integer registers lose to
+// floors: `in.floor_bias` register units left, up and nearer in view space (`floor_step`), in
+// the unit of the vertex's object, a world prop's taken at the vertex. A parallel view and the
+// viewer looks (`unsnapped`) keep it.
+fn floored(in: VertexInput, eye_pos: vec4<f32>) -> vec4<f32> {
+    if (in.floor_bias == 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped()
+        || model.layer.y != 0u) {
+        return eye_pos;
+    }
+    let origin = select(model.model_matrix[3].xyz, eye_pos.xyz, in.attr.z == SCENERY_PROP);
+    let shift = in.floor_bias * register_unit(origin) * camera.floor_step.xyz;
+    return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
+}
+
 // The depth one place in a display list adds: eight steps of the 24-bit depth buffer. Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
 // 100 m, 5 m at 1 km).
@@ -734,8 +766,11 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     // Model space to eye-relative space to clip space.
     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
     let projected = camera.rotation_proj * eye_pos;
+    // The pixel is the floored point's; the slide keeps the vertex's own plane, which a point
+    // moved off it would turn about the eye on an edge-on polygon.
+    let placed = camera.rotation_proj * floored(in, eye_pos);
     let plane = slide_normal(in);
-    out.clip_position = playone_vertex(projected, eye_pos, plane);
+    out.clip_position = playone_vertex(placed, eye_pos, plane);
     var collapsed = false;
     out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
     // OP_PERFDISK skips when shadow mode (work:0x806C) is set
@@ -752,7 +787,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     } else if ((in.attr.y & FLAG_LINE) != 0u) {
         let other_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
         let other_projected = camera.rotation_proj * other_eye;
-        let other = playone_vertex(other_projected, other_eye, plane);
+        let other = playone_vertex(camera.rotation_proj * floored(in, other_eye), other_eye, plane);
         // An outline corner culls with the triangle its edge bounds, which winds from the
         // edge's first endpoint to its second and on to the apex; a two-sided polygon's and a
         // shadow's stay. The test takes the three points' own projections, the polygon's true
