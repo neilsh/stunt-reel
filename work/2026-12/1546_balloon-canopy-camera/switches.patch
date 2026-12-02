@@ -1,0 +1,88 @@
+diff --git a/crates/stunt-cli/src/film_slots.rs b/crates/stunt-cli/src/film_slots.rs
+index 2a971c4..56ddb2e 100644
+--- a/crates/stunt-cli/src/film_slots.rs
++++ b/crates/stunt-cli/src/film_slots.rs
+@@ -59,6 +59,8 @@ fn slots_json(record: &TrajectoryRecord) -> Value {
+                 "position": dos(actor.position_meters),
+                 "view": actor.view,
+                 "shadow": actor.casts_shadow,
++                "quat": actor.rotation_quat,
++                "animate": actor.animate(),
+             })
+         })
+         .collect();
+diff --git a/crates/stunt-core/src/flm/timeline.rs b/crates/stunt-core/src/flm/timeline.rs
+index bf1bd4c..81e8bfe 100644
+--- a/crates/stunt-core/src/flm/timeline.rs
++++ b/crates/stunt-core/src/flm/timeline.rs
+@@ -155,6 +155,40 @@ impl FilmTimeline {
+         reason = "an exact keyframe or endpoint hit is a sentinel, not a computed result"
+     )]
+     pub fn sample(&self, tick: f32) -> Option<TrajectoryRecord> {
++        let env = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
++        let mut rec = self.sample_raw(tick)?;
++        let dt = env("DBG_ACT_DT");
++        if dt != 0.0 {
++            if let Some(other) = self.sample_raw(tick + dt) {
++                rec.actors = other.actors;
++            }
++        }
++        let cdt = env("DBG_CAM_DT");
++        if cdt != 0.0 {
++            if let Some(other) = self.sample_raw(tick + cdt) {
++                rec.camera = other.camera;
++            }
++        }
++        rec.camera.roll_radians += env("DBG_CAMROLL").to_radians();
++        let (px, py, pz) = (env("DBG_AX").to_radians(), env("DBG_AY").to_radians(), env("DBG_AZ").to_radians());
++        if px != 0.0 || py != 0.0 || pz != 0.0 {
++            let mul = |a: [f32; 4], b: [f32; 4]| -> [f32; 4] {
++                let [ax, ay, az, aw] = a; let [bx, by, bz, bw] = b;
++                [aw*bx + ax*bw + ay*bz - az*by, aw*by - ax*bz + ay*bw + az*bx, aw*bz + ax*by - ay*bx + az*bw, aw*bw - ax*bx - ay*by - az*bz]
++            };
++            for a in &mut rec.actors {
++                if a.shape_id != 0x7F08 { continue; }
++                let mut q = a.rotation_quat;
++                q = mul(q, [(px/2.0).sin(), 0.0, 0.0, (px/2.0).cos()]);
++                q = mul(q, [0.0, (py/2.0).sin(), 0.0, (py/2.0).cos()]);
++                q = mul(q, [0.0, 0.0, (pz/2.0).sin(), (pz/2.0).cos()]);
++                a.rotation_quat = q;
++            }
++        }
++        Some(rec)
++    }
++
++    fn sample_raw(&self, tick: f32) -> Option<TrajectoryRecord> {
+         let first = self.slices.first()?;
+         if !tick.is_finite() || tick < first.tick as f32 {
+             return Some(first.record.clone());
+@@ -190,6 +224,29 @@ impl FilmTimeline {
+         };
+ 
+         let mut record = interpolate_trajectory(&previous.record, &next.record, alpha);
++        if std::env::var("DBG_PERWORD").is_ok_and(|v| v == "1") && !next.record.camera.cut_from_previous {
++            let dir = |c: &crate::contracts::trajectory::CameraTransform| {
++                let d = [c.target[0] - c.eye[0], c.target[1] - c.eye[1], c.target[2] - c.eye[2]];
++                let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
++                let yaw = d[0].atan2(d[2]);
++                let pitch = (d[1] / n).asin();
++                (yaw, pitch, n)
++            };
++            let (ya, pa, na) = dir(&previous.record.camera);
++            let (yb, pb, nb) = dir(&next.record.camera);
++            let mut dy = yb - ya;
++            while dy > std::f32::consts::PI { dy -= std::f32::consts::TAU; }
++            while dy < -std::f32::consts::PI { dy += std::f32::consts::TAU; }
++            let yaw = ya + dy * alpha;
++            let pitch = pa + (pb - pa) * alpha;
++            let n = na + (nb - na) * alpha;
++            let e = record.camera.eye;
++            record.camera.target = [
++                e[0] + n * pitch.cos() * yaw.sin(),
++                e[1] + n * pitch.sin(),
++                e[2] + n * pitch.cos() * yaw.cos(),
++            ];
++        }
+         #[expect(
+             clippy::cast_possible_truncation,
+             clippy::cast_sign_loss,

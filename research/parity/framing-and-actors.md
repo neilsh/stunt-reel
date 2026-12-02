@@ -140,6 +140,10 @@ Nothing below was adopted.
 * **A montage tick-skipping rule** (2026-11-05, `[Bounded Observation]`, [#73](https://github.com/neilsh/stunt-reel/issues/73)).
   Offset search over -200..+10 on `captures/vault-intro`: the best-matching render tick follows the capture tick at slope 0.99 (largest deviation 7 ticks), so the 0.9-lag reading was a search saturating at -180.
   See [`film-segments.md`](film-segments.md#23-montage-frames).
+* **BALLOON 232's "envelope" error as the canopy's own: a tick offset of the actors, a turn of the canopy or camera roll** (2026-12-02, `[Bounded Observation]`, [#1546](https://github.com/neilsh/stunt-reel/issues/1546)): the striped canopy is the paraglider's, slot 0, shape `0x7F08`, one rigid body with its pilot (no rotation or animate op), and the pilot sits 9 rows low of the capture's with it.
+  Moving the actors alone by −2 to +2 ticks leaves index agreement at or below its 0.716 at every offset, and turning `0x7F08` about its own x axis by ±3 or ±6 degrees lowers it; turning it about its own z axis lines the stripes up but drops the pilot further.
+  Lerping the view's heading and elevation instead of the look-at point takes index agreement to 0.973, the canopy's IoU from 0.764 to 0.970 and the pilot's centroid to 0.1 px across and 0.2 px down from the capture's, so the camera's fast turn accounts for tick 232's canopy and pilot offsets, and the fix is [#1556](https://github.com/neilsh/stunt-reel/issues/1556) (open question 7).
+  [Journal](../../work/2026-12/1546_balloon-canopy-camera/journal.md#2026-12-02-the-canopy-is-the-cameras-per-word-turn).
 
 **Vertical placement, CTRY-only gains** (2026-10-22, [log row](../../work/2026-10/parity-log/log.md)).
 Each helps CTRY and costs INTRO, so no global rule:
