@@ -34,7 +34,7 @@
   `mise run judge -- --recheck` reproduces the winner line.
 - **Verdict**: adopted by the evidence track's film-mean branch.
   The rule replaces the line test with no switch: `SkyLayout` holds each drawn edge's clipped span and the walk, the uniform carries them, and `beyond_sky_edge` in `mode13h.wgsl` splits the rows; `a_banked_view_splits_the_rows_where_the_walk_reaches` pins edge 12's span and eight of the capture's first rows at 485.
-  `mise run parity` on the committed tree (`e4e168b`, lavapipe) reproduces the switched row on every film, and `expected/lavapipe.toml` is repinned on it.
+  `mise run parity` on the committed tree (`e4e168b`, lavapipe) reproduces the switched row on every film, and `expected/lavapipe.toml` is repinned on it; after a doc-comment fix in `f32e125` it is rerun, unchanged on every film, and repinned again.
   The switch is kept as [`switches/DBG_SKY_SPAN.diff`](switches/DBG_SKY_SPAN.diff), against `e50cefb`.
 - **Pictures for the films the sweep did not picture**: each film's frame that rose most, capture, `DBG_SKY_SPAN=0`, `1`: [CTRY 56](images/ctry-56-sky-edge-span-walk.png) (+0.0160), [INTRO 2872](images/intro-2872-sky-edge-span-walk.png) (+0.0302), [BALLOON 529](images/balloon-529-sky-edge-span-walk.png) (+0.0088), [TRAINTNL 1211](images/traintnl-1211-sky-edge-span-walk.png) (+0.0062) and [LOCATION 7745](images/location-7745-sky-edge-span-walk.png) (+0.0292, uncovered pixels 1,256 to 69).
 - **Lives in**: [`palette-and-shading.md`, Sky Bands](../../../research/formats/concepts/palette-and-shading.md#sky-bands); `0xBBF3`, `0x8C45` and `work:0x41E0` in the memory map.
