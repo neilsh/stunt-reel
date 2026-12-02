@@ -49,7 +49,7 @@ Pictures: `mise run frame` on each tree for the ticks with the largest SSIM gain
 | this change | 0.9676 | 0.9539 | 0.9619 | 0.9407 | 0.9586 | 0.9650 | 0.9458 | 0.9562 |
 
 Winner line: `run=candidate adopts (evidence, film means; target idx +0.0027 attribution; worst target frame +0.0006 land:210; 12 frames down >0.005, listed)`; target dSSIM +0.0068.
-The terrain class's loss falls on every film (`location` −0.0025, `balloon` −0.0023, `intro` −0.0020, `land` −0.0017, `traintnl` −0.0016, `bomb` −0.0004, `ctry` −0.0003), and sky and ocean fall a little too.
+The terrain class's loss falls on every film (from the two runs' `loss_by_class`, the same as the repinned `expected/lavapipe.toml` against the old pins: `location` −0.0025, `balloon` −0.0023, `intro` −0.0020, `land` −0.0017, `traintnl` −0.0016, `bomb` −0.0004, `ctry` −0.0003), and sky and ocean fall too (`location`'s ocean most, 0.0047 to 0.0034).
 The 12 frames down more than 0.005: `intro` 1090 (−0.0105), 2366, 1079, 2278, 2377, `ctry` 804, 793, 771, 1057, 683, `land` 628 and `location` 7437 (−0.0050).
 On `intro` 1090 ([picture](images/intro-1090-capture-before-after.png)) the flat ground's far edge, where the capture shows a one-row strip of the hills' feet and the ocean beyond, is now drawn a row higher across the view: the flat ground's outline (`ground_edge_pipeline`, depth `Always`) covers the row on both sides of the edge, where the span rule adds the far row only once.
 `[Hypothesis]`, not tested, for the other `intro` frames, which look along the same shore.

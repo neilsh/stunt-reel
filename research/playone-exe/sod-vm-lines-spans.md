@@ -209,7 +209,7 @@ Each entry in full, with its scores, is in [the journal](../../work/2026-11/dist
   _Source: [the owner stops Round 2 at per-frame shapes](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-the-owner-stops-round-2-at-per-frame-shapes); the reasoning in full: [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-owner-stops-non-planar-polygons-at-per-frame-shapes)._
 
 * **Polygon outlines** (section 8.11).
-  Open: how `0xC9D4` rounds a row's ends, so whether the outline matches the inclusive spans pixel for pixel; and whether the world's line-list outline drops end pixels a line quad draws.
+  Open: how `0xC9D4` rounds a row's ends, so whether the outline matches the inclusive spans pixel for pixel; whether `PLAYONE` fills terrain through `0x7571` beyond unpatched `CTRY` ticks 280-293 ([`world-scene.md` § 2.2](world-scene.md#22-the-driver-slot-live)), on which terrain's outline now rests; and whether the world's line-list outline drops end pixels a line quad draws.
   On `location`'s stadium, #1027's truncation prototype lowers the index disagreement of the pixels beside the outlines but raises that of the outline pixels themselves ([`prop-shape-loss.md` § 2.5](../parity/prop-shape-loss.md#25-one-tick-phase-and-lines)), so these questions are what that rule leaves at a polygon's edge.
 
 * **Lines** (section 8.10).

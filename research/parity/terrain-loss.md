@@ -106,12 +106,13 @@ Pasting the capture's pixels into ours one mask at a time removes this share of 
 
 _Source: [the run's terrain loss is at the borders of terrain polygons](../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)._
 
-**The renderer outlines terrain with lines that take their patch's depth** (adopted, evidence-backed on `0x7571`, which fills the Ground's polygons: [`world-scene.md` § 2.2](../playone-exe/world-scene.md#22-the-driver-slot-live)).
+**The renderer outlines terrain with lines that take their patch's depth** (adopted, evidence-backed on `0x7571`, which filled the Ground's polygons on unpatched `CTRY` ticks 280-293, `[Bounded Observation]`: [`world-scene.md` § 2.2](../playone-exe/world-scene.md#22-the-driver-slot-live); `LAND` and the Patch #3 build were not traced).
 Terrain patches join the world's line-list outline (`outlines_in_world`, `scene_renderer.rs`), and in the parity look a terrain line's fragment writes the depth of its patch's plane along the pixel's ray (`fs_edge`, `mode13h.wgsl`), as `fs_terrain` does for the fill ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)), pushed 25% farther and then held no farther than 0.1% in front of the ground plane.
-So a line widens its patch only over what lies well behind it: the sky, the flat ground under a hill's foot and farther terrain, not the neighbouring patch across a ridge, where its plane runs just in front.
+So a line widens its patch only over the sky, the flat ground under a hill's foot and whatever lies at least 25% farther along the ray, not over the neighbouring patch across a ridge, where its plane runs just in front.
 Each `MAP.BIN` area is one patch with vertices of its own, so the outline is the area's polygon border, not its fan's diagonals.
 The viewer looks drop terrain lines.
-`[Bounded Observation]`, lavapipe, `main` at `fad9ca3`: every reference film rises (mean 0.9534 to 0.9562, `location` +0.0049, `intro` +0.0038), the terrain loss falls on every film, and the run's frames rise by +0.0068; any push from 1% to 25% scores alike, and none (lines at their plane's depth) puts 25 frames down more than 0.005 rather than 15 or 16.
+`[Bounded Observation]`, lavapipe, `main` at `fad9ca3`: every reference film rises (mean 0.9534 to 0.9562, `location` +0.0049, `intro` +0.0038), the terrain class's loss falls on every film (the `[<film>.loss]` tables of [`expected/lavapipe.toml`](expected/lavapipe.toml)), and the run's frames rise by +0.0068.
+In the sweep on `79d8ca0`, pushes of 1% to 25% gave film means within 0.0004 of each other, and no push (lines at their plane's depth) put 25 frames down more than 0.005 rather than 15 or 16.
 _Source: [terrain outlines that take their patch's depth](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-terrain-outlines-that-take-their-patchs-depth)._
 _Source: [the adopted change measured on `main` after #1573](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-the-adopted-change-measured-on-main-after-1573)._
 

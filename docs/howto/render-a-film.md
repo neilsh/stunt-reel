@@ -46,7 +46,7 @@ Each filled object's colour (not the overlay, a shadow or an outline) is its bas
 | Overlay and credits | white |
 | Decal tie (a decal and the polygon it lies on, `SodVertex::decal_tie`) | its object's colour, every other 4-pixel diagonal screen stripe mixed 35% toward white |
 | Shadow | 0.2 of its actor's colour with a 1-pixel cross-hatch every 6 pixels mixed 30% toward it; a shadow is the actor's shape drawn again, so it shares the actor's layer |
-| Outline | 0.25 of its object's colour: every per-frame shape's and world prop's polygon edges (terrain has no edge list, hence the grid) |
+| Outline | 0.25 of its object's colour: every per-frame shape's and world prop's polygon edges (this look drops terrain's edges, which only the parity look draws, hence the grid) |
 
 The grid is in world x and z: a minor line every 100 m (25% toward `(170, 200, 255)`) and a major line every 1000 m (another 50% on top), each about one pixel wide and faded out where a cell is a few pixels across.
 The world defines no terrain cell size, so the spacings are fixed.
