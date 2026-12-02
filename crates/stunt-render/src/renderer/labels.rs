@@ -35,7 +35,6 @@ impl LabelPass {
     /// built.
     pub(super) fn open(
         device: &wgpu::Device,
-        cache: Option<&wgpu::PipelineCache>,
         color_format: wgpu::TextureFormat,
         plane_format: Option<wgpu::TextureFormat>,
         camera_resources: &CameraGpuResources,
@@ -50,7 +49,6 @@ impl LabelPass {
         Some(Self::new(
             [columns, rows],
             device,
-            cache,
             color_format,
             plane_format,
             camera_resources,
@@ -63,7 +61,6 @@ impl LabelPass {
     fn new(
         [columns, rows]: [u32; 2],
         device: &wgpu::Device,
-        cache: Option<&wgpu::PipelineCache>,
         color_format: wgpu::TextureFormat,
         plane_format: Option<wgpu::TextureFormat>,
         camera_resources: &CameraGpuResources,
@@ -86,7 +83,6 @@ impl LabelPass {
         let (texture, bind_group) = image(device, &layout, columns, rows);
         let pipeline = label_pipeline(
             device,
-            cache,
             color_format,
             plane_format,
             DEPTH_FORMAT,

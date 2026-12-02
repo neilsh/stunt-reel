@@ -36,7 +36,6 @@ mod credits;
 mod labels;
 mod letterbox;
 mod offscreen;
-mod pipeline_cache;
 mod post;
 mod readback;
 mod shadow;
@@ -51,7 +50,6 @@ use adapter::{acquire, create_instance, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
-use pipeline_cache::DiskPipelineCache;
 use post::PostChain;
 use shadow::{ShadowMask, ShadowTarget};
 use surface::SurfaceTarget;
@@ -524,13 +522,10 @@ impl Renderer {
         };
         let adapter = offscreen_adapter(options)?;
         let (device, queue) = open_device(&adapter)?;
-        let pipeline_cache = DiskPipelineCache::open(&adapter, &device);
-        let cache = pipeline_cache.as_ref().map(DiskPipelineCache::get);
         let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
         let palette_lut = PaletteLut::new(&device, &queue);
         let pipelines = RenderPipelines::new_with_plane(
             &device,
-            cache,
             COLOR_FORMAT,
             DEPTH_FORMAT,
             &camera_resources.bind_group_layout,
@@ -541,7 +536,6 @@ impl Renderer {
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,
-                cache,
                 &sun.layout,
                 &pipelines.model_bind_group_layout,
             )
@@ -549,7 +543,6 @@ impl Renderer {
         let rows = view_rows(target.frame()[3], target.viewport_rows);
         let labels = LabelPass::open(
             &device,
-            cache,
             COLOR_FORMAT,
             Some(PLANE_FORMAT),
             &camera_resources,
@@ -560,10 +553,7 @@ impl Renderer {
         if let Some(labels) = &labels {
             scene_pass.enable_labels(scene, labels.columns, labels.rows);
         }
-        let post = PostChain::open(&device, cache, COLOR_FORMAT, options);
-        if let Some(pipeline_cache) = pipeline_cache {
-            pipeline_cache.save_or_warn();
-        }
+        let post = PostChain::open(&device, COLOR_FORMAT, options);
         let destination =
             Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
         Ok(Self {
@@ -611,14 +601,7 @@ impl Renderer {
         let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
         let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
         let palette_lut = PaletteLut::new(&device, &queue);
-        let pipeline_cache = DiskPipelineCache::open(&adapter, &device);
-        let cache = pipeline_cache.as_ref().map(DiskPipelineCache::get);
-        let post = PostChain::open(
-            &device,
-            cache,
-            SurfaceTarget::format(&surface, &adapter)?,
-            options,
-        );
+        let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
         let surface_target = SurfaceTarget::new(
             surface,
             &adapter,
@@ -628,7 +611,6 @@ impl Renderer {
         )?;
         let pipelines = RenderPipelines::new(
             &device,
-            cache,
             surface_target.config.format,
             DEPTH_FORMAT,
             &camera_resources.bind_group_layout,
@@ -639,14 +621,12 @@ impl Renderer {
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,
-                cache,
                 &sun.layout,
                 &pipelines.model_bind_group_layout,
             )
         });
         let labels = LabelPass::open(
             &device,
-            cache,
             surface_target.config.format,
             None,
             &camera_resources,
@@ -656,9 +636,6 @@ impl Renderer {
         );
         if let Some(labels) = &labels {
             scene_pass.enable_labels(scene, labels.columns, labels.rows);
-        }
-        if let Some(pipeline_cache) = pipeline_cache {
-            pipeline_cache.save_or_warn();
         }
         Ok(Self {
             adapter: AdapterIdentity::of(&adapter),
