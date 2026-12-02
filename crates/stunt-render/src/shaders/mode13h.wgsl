@@ -1199,12 +1199,27 @@ struct ModernUniform {
     // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
     // pixels, 0 for 320 (`raster_columns`); z, w unused.
     raster: vec4<f32>,
+    // The sun shadow maps' matrices, near then far (camera.rs `SunShadows::view_matrix`):
+    // eye-relative position to each map's clip space; zero when sun shadows are off.
+    sun_view: array<mat4x4<f32>, 2>,
+    // The sun shadows: x is 1 when on and 0 when off, where they are skipped; y: the share of the
+    // colour a full shadow keeps; z: the maps' depth per metre toward the sun; w unused.
+    sun_shadow: vec4<f32>,
+    // x, y: each sun map's texel in metres, near then far; z, w unused.
+    sun_texel: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
 };
 
 @group(0) @binding(1) var<uniform> modern: ModernUniform;
+// The sun shadow maps (spike for #1478, `DBG_SUN_SHADOWS=1`), near then far: depth along the
+// sun, less toward it, from `vs_sun_depth`; and their comparison sampler, which passes where a
+// reference is less. `sun_cascade` is the matrix of the map a depth pass draws, bound in that
+// pass alone.
+@group(0) @binding(2) var sun_map: texture_depth_2d_array;
+@group(0) @binding(3) var sun_sampler: sampler_comparison;
+@group(0) @binding(4) var<uniform> sun_cascade: mat4x4<f32>;
 
 // SodVertex::flags bit 7 (contracts/shape/mod.rs VERTEX_FLAG_PRESHADED): the palette index
 // already carries the light, so Lambert would light it twice.
@@ -1676,6 +1691,58 @@ fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
     return strength * peak * modern_tint(modern_palette(239));
 }
 
+// The sun shadow map's depth pass: a vertex where the sun's orthographic view puts it, unsnapped.
+// A line, a disc, a sphere, a block and a ground shadow cast nothing (each vertex sent behind the
+// map, so their triangles are clipped).
+@vertex
+fn vs_sun_depth(in: VertexInput) -> @builtin(position) vec4<f32> {
+    let flags = in.attr.y;
+    if ((flags & FLAG_LINE) != 0u || (flags & FLAG_DISC) != 0u || model.layer.y != 0u) {
+        return vec4<f32>(0.0, 0.0, -1.0, 1.0);
+    }
+    return sun_cascade * model.model_matrix * vec4<f32>(in.position, 1.0);
+}
+
+// The sun's PCF taps: a 3x3 grid one texel apart, each a 2x2 linear comparison.
+const SUN_TAPS: i32 = 1;
+
+// How much sun map `cascade` shadows the eye-relative point `p` on a facet of unit normal `n`
+// facing the sun, in `0..1`, and where `p` lies in the map, the larger of its clip `x` and `y`
+// magnitudes: the point is moved a texel and a half off its facet and a texel toward the sun
+// first, so a facet does not shadow itself.
+fn sun_cascade_occlusion(cascade: u32, p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
+    let texel = modern.sun_texel[cascade];
+    let q = modern.sun_view[cascade] * vec4<f32>(p + n * (1.5 * texel), 1.0);
+    let edge = max(abs(q.x), abs(q.y));
+    if (edge >= 1.0) {
+        return vec2<f32>(0.0, edge);
+    }
+    let uv = vec2<f32>(0.5 + 0.5 * q.x, 0.5 - 0.5 * q.y);
+    let reference = q.z - texel * modern.sun_shadow.z;
+    let step = 1.0 / vec2<f32>(textureDimensions(sun_map));
+    var lit = 0.0;
+    for (var i = -SUN_TAPS; i <= SUN_TAPS; i = i + 1) {
+        for (var j = -SUN_TAPS; j <= SUN_TAPS; j = j + 1) {
+            lit = lit + textureSampleCompareLevel(sun_map, sun_sampler, uv + vec2<f32>(f32(i), f32(j)) * step, cascade, reference);
+        }
+    }
+    let taps = f32((2 * SUN_TAPS + 1) * (2 * SUN_TAPS + 1));
+    return vec2<f32>(1.0 - lit / taps, edge);
+}
+
+// How much the sun maps shadow the eye-relative point `p` on a facet of unit normal `n` facing
+// the sun, in `0..1`: the near map's, blended into the far map's over the near map's outer fifth,
+// and the far map's faded to none over its own outer fifth.
+fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let near = sun_cascade_occlusion(0u, p, n);
+    if (near.y < 0.8) {
+        return near.x;
+    }
+    let far = sun_cascade_occlusion(1u, p, n);
+    let far_occlusion = far.x * (1.0 - smoothstep(0.8, 1.0, far.y));
+    return mix(near.x, far_occlusion, smoothstep(0.8, 1.0, near.y));
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -1696,6 +1763,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
+    var shadowed = 0.0;
     let n = modern_light_normal(in);
     if (dot(n, n) > 0.0) {
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
@@ -1707,8 +1775,13 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         );
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+        if (modern.sun_shadow.x != 0.0 && lambert > 0.0) {
+            // Faded in over the first 0.2 of the facet's lambert, so the terminator is soft.
+            shadowed = sun_occlusion(surface, n) * smoothstep(0.0, 0.2, lambert);
+            base = base * mix(1.0, modern.sun_shadow.y, shadowed);
+        }
     }
-    base = min(base + modern_specular(in), vec3<f32>(1.0));
+    base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);

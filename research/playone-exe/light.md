@@ -1,5 +1,5 @@
 ---
-summary: "PLAYONE's light: the world light the var-13 handler writes, the three callers that hand it to the per-object entry 0x9100, a rotated actor lit by R · L, and the tilted light sampled live."
+summary: "PLAYONE's light: the world light the var-13 handler writes, its callers, a rotated actor lit by R · L, the tilted light sampled live, and how high the vault films set the sun."
 sidebar_label: "Light"
 ---
 # `PLAYONE.EXE`: The Light
@@ -109,6 +109,22 @@ The one object on the `0x1CFB` path is the biplane, actor 0, shape `0x7F37`, pit
 So `PLAYONE` shades a rotated actor as if it were turned the opposite way, and a faithful renderer lights an actor's shape with `R · L`, `R` its slot rotation in DOS axes.
 Our evaluator's slot rotation reproduces the handed-on light to within about 120 per component at film ticks 166, 175 and 186.
 _Source: [the actor light observed live](../../work/2026-11/474_actor-light/journal.md#2026-11-16-the-actor-light-is-r--l-live)._
+
+### 1.4 How high the films set the sun
+
+The light's `y` is `-sin(var 13 - 0x4000)`, so the sun stands `asin(cos(var 13 · 2π / 65536))` above the horizon, whatever the fixed tilt `b`.
+`[Bounded Observation]` over the 13 `.FLM` files of the demo's and the full game's vaults (11 distinct films), keys interpolated tick by tick:
+
+| Films | Sun elevation |
+|---|---|
+| `CTRY`, `INTRO`, `BOMB`, `HIGHWAY`, `HIGHWAYD`, `LAND`, `PLANES`, `TRAINTNL` | 89.8 degrees throughout (`var 13 = 0x002D`) |
+| `BALLOON` | 67.7 degrees throughout (`0xF02D`) |
+| `LOCATION` | 90 down to 14.0 degrees; 31% of its 8266 ticks below 30 |
+| `TOD` | below the horizon for 46% of its 1417 ticks; 0.1 to 89.8 degrees in daylight |
+
+Over the community films the night-term count of [`palette-fade.md` § 5](palette-fade.md#5-corpus-cross-check) applies: 224 of 561 drive `|var 13|` past `0x2000`, a sun below 45 degrees or under the horizon, at some tick; their elevations over time are not tabulated.
+
+_Source: [How high the vault films set the sun](../../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-how-high-the-vault-films-set-the-sun)._
 
 ## 2. Measured light at `work:0x8072`
 

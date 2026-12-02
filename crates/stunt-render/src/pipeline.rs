@@ -928,6 +928,43 @@ pub(crate) fn bloom_pipelines(
     })
 }
 
+/// The modern look's sun shadow map pass (spike for #1478): `vs_sun_depth` into a
+/// [`crate::camera::SUN_MAP_FORMAT`] target with no colour, nearer the sun winning, no face
+/// culled so an open shape still casts. `@group(0)` is `sun_layout`, the modern uniform alone;
+/// `@group(2)` the per-draw model uniform.
+pub(crate) fn sun_depth_pipeline(
+    device: &wgpu::Device,
+    sun_layout: &wgpu::BindGroupLayout,
+    model_layout: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_sun_depth_pipeline_layout"),
+        bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
+        immediate_size: 0,
+    });
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
+    let buffers = [
+        Some(RenderPipelines::vertex_buffer_layout()),
+        Some(RenderPipelines::apex_buffer_layout()),
+    ];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("stunt_sun_depth_pipeline"),
+        layout: Some(&layout),
+        vertex: vertex_state(&shader, "vs_sun_depth", &buffers),
+        fragment: None,
+        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        depth_stencil: Some(depth_stencil(
+            crate::camera::SUN_MAP_FORMAT,
+            true,
+            wgpu::CompareFunction::Less,
+            wgpu::DepthBiasState::default(),
+        )),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
 /// carries one. Mode 13h flat rendering writes opaque colours, so neither state blends.
 fn color_targets(
