@@ -535,9 +535,9 @@ fn test_sod_vm_vector_arithmetic_operations() {
     assert_eq!(ir.indices.len(), 3);
 }
 
-/// A vertex's `floor_bias` counts what `PLAYONE`'s integer registers lose to floors: a
-/// quarter unit for each `INTV`, carried through later midpoints, negations and shifts, and
-/// half a unit for the object origin.
+/// A vertex's `floor_bias` counts what `PLAYONE`'s integer registers lose to floors: half a
+/// unit for each `VECTORS` point, a quarter for each `INTV`, carried through later midpoints,
+/// negations and shifts, and half a unit for the object origin.
 #[test]
 fn test_floor_bias_counts_the_registers_floors() {
     let mut bytes = make_sod_header(50, 0, 0, 0);
@@ -550,9 +550,9 @@ fn test_floor_bias_counts_the_registers_floors() {
     for w in [-10i16, -20, 30, -4, -6, 8] {
         bytes.extend_from_slice(&w.to_le_bytes());
     }
-    // reg 2 = INTV(reg 0, reg 1): a quarter unit.
+    // reg 2 = INTV(reg 0, reg 1): their mean, and a quarter unit.
     op(&mut bytes, &[OP_GETV, 0, OP_INTV, 12, OP_PUTV, 24]);
-    // reg 3 = INTV(reg 2, reg 0): half of it, and a quarter.
+    // reg 3 = INTV(reg 2, reg 0): the mean, and a quarter.
     op(&mut bytes, &[OP_INTV, 0, OP_PUTV, 36]);
     // reg 4 = -reg 3, shifted right 2: a negated deficit, a quarter of it, and 3/8 for the shift.
     op(&mut bytes, &[OP_NEGV, OP_SHRV, 2, OP_PUTV, 48]);
@@ -563,7 +563,25 @@ fn test_floor_bias_counts_the_registers_floors() {
 
     let ir = decode(&bytes, "FLOORS").expect("decode floors");
     let bias: Vec<f32> = ir.vertices.iter().map(|v| v.floor_bias).collect();
-    assert_eq!(bias, [0.5, 0.75, 0.875, 0.5 + (-0.375 / 4.0 + 0.375)]);
+    assert_eq!(bias, [1.0, 1.25, 1.375, 0.5 + (-0.875 / 4.0 + 0.375)]);
+}
+
+/// The `OP_IPG` cube's corners 0..3 carry the loader's half-unit floor and corners 4..7, which
+/// `PLAYONE` stores as their negations, the negated one; each with the origin's half unit.
+#[test]
+fn test_floor_bias_of_cube_corners_follows_their_negation() {
+    let mut bytes = make_sod_header(50, 0, 0, 0);
+    for w in [OP_IPG, 0, 10, 20, 30, 0, OP_COLOR, 10, OP_POLYZ, 8] {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    for reg in 0..8u16 {
+        bytes.extend_from_slice(&(reg * 12).to_le_bytes());
+    }
+    bytes.extend_from_slice(&OP_RETURN.to_le_bytes());
+
+    let ir = decode(&bytes, "CUBE_FLOORS").expect("decode cube");
+    let bias: Vec<f32> = ir.vertices.iter().map(|v| v.floor_bias).collect();
+    assert_eq!(bias, [1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
 }
 
 #[test]
