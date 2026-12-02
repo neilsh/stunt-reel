@@ -2,7 +2,7 @@
 title: "Round shape midpoints as PLAYONE does and test whether it is the props' column lean"
 started: 2026-12-02
 issue: 1587
-outcome: "Adopted: each shape vertex is drawn moved by its expected PLAYONE floors in its object's register unit; every reference film rose on lavapipe (mean SSIM 0.9575 to 0.9585)."
+outcome: "Adopted: each shape's polygon vertices are drawn moved by its expected PLAYONE floors in its object's register unit; every reference film rose on lavapipe (mean SSIM 0.9575 to 0.9585)."
 ---
 
 # Round shape midpoints as PLAYONE does and test whether it is the props' column lean

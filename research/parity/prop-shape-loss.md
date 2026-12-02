@@ -229,7 +229,7 @@ One view-space shift of the whole picture in 1/256 m does not stand in for them 
 
 _Source: [the floors lean BOMB's props left and up by a few hundredths of a pixel](../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-the-floors-lean-bombs-props-left-and-up-by-a-few-hundredths-of-a-pixel)._
 
-The renderer now draws each shape vertex moved by its expected floors, in its object's register unit ([`sod-vm-execution.md` § 8.2](../playone-exe/sod-vm-execution.md#82-vector-accumulator)); on lavapipe every reference film rose, by 0.0001 (`bomb`) to 0.0029 (`balloon`), and the targeted props' frames (`bomb` 233 to 420, `location` 4335 to 4467, `ctry` 430 to 771) by 0.0003 in index agreement.
+The renderer now draws each shape's polygon vertices moved by their expected floors, in its object's register unit ([`sod-vm-execution.md` § 8.2](../playone-exe/sod-vm-execution.md#82-vector-accumulator)); on lavapipe every reference film rose, by 0.0001 (`bomb`) to 0.0029 (`balloon`), and the targeted props' frames (`bomb` 233 to 420, `location` 4335 to 4467, `ctry` 430 to 771) by 0.0003 in index agreement pooled (`ctry` 0.0001, `bomb` 0.0002, `location` 0.0008).
 `[Bounded Observation]`: one sweep on lavapipe.
 
 _Source: [each shape drawn with its own expected floors](../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-each-shape-drawn-with-its-own-expected-floors)._
