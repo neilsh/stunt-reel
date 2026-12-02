@@ -1,0 +1,20 @@
+166 ground 195 gtop d(cap-ours): {-4: 3, -3: 13, -2: 12, -1: 39, 0: 250}  skyline: {-1: 88, 0: 201}
+177 ground 195 gtop d(cap-ours): {-2: 5, -1: 51, 0: 140, 1: 76}  skyline: {-1: 98, 0: 190}
+188 ground 195 gtop d(cap-ours): {-4: 5, -3: 13, -2: 10, -1: 38, 0: 172, 1: 77}  skyline: {-1: 67, 0: 220}
+199 ground 195 gtop d(cap-ours): {-4: 22, -3: 21, -2: 15, -1: 89, 0: 92, 1: 66}  skyline: {-2: 23, -1: 87, 0: 149}
+210 ground 195 gtop d(cap-ours): {-4: 4, -1: 25, 0: 291}  skyline: {-2: 17, -1: 86, 0: 213}
+221 ground 195 gtop d(cap-ours): {-1: 19, 0: 123, 1: 177}  skyline: {-2: 16, -1: 104, 0: 200}
+233 ground 195 gtop d(cap-ours): {-1: 23, 0: 107, 1: 174, 3: 14}  skyline: {-2: 58, -1: 127, 0: 124, 1: 11}
+243 ground 195 gtop d(cap-ours): {0: 82, 1: 186, 2: 36, 3: 15}  skyline: {-2: 6, -1: 159, 0: 155}
+255 ground 195 gtop d(cap-ours): {0: 99, 1: 203, 2: 16}  skyline: {-1: 169, 0: 136, 1: 15}
+266 ground 195 gtop d(cap-ours): {-1: 6, 0: 77, 1: 217, 2: 17}  skyline: {-2: 33, -1: 176, 0: 109, 1: 2}
+276 ground 195 gtop d(cap-ours): {0: 47, 1: 246, 2: 19, 3: 1}  skyline: {-2: 21, -1: 134, 0: 165}
+288 ground 195 gtop d(cap-ours): {0: 49, 1: 184, 2: 54, 51: 6}  skyline: {-2: 57, -1: 160, 0: 103}
+298 ground 195 gtop d(cap-ours): {-1: 5, 0: 70, 1: 147}  skyline: {-2: 56, -1: 233, 0: 31}
+310 ground 195 gtop d(cap-ours): {0: 67, 1: 228, 42: 1}  skyline: {-2: 13, -1: 176, 0: 131}
+320 ground 195 gtop d(cap-ours): {-2: 15, -1: 17, 0: 129, 1: 126}  skyline: {-3: 7, -2: 32, -1: 96, 0: 153}
+331 ground 195 gtop d(cap-ours): {-2: 24, -1: 25, 0: 134, 1: 86}  skyline: {-2: 24, -1: 132, 0: 86}
+343 ground 195 gtop d(cap-ours): {-2: 17, -1: 10, 0: 55, 1: 204, 32: 2}  skyline: {-2: 22, -1: 118, 0: 123}
+353 ground 195 gtop d(cap-ours): {-1: 5, 0: 9, 1: 186}  skyline: {-1: 101, 0: 105}
+364 ground 195 gtop d(cap-ours): {-1: 12, 0: 10, 1: 158}  skyline: {-2: 9, -1: 74, 0: 108}
+375 ground 195 gtop d(cap-ours): {-2: 1, -1: 29, 0: 32, 1: 89}  skyline: {-3: 2, -2: 48, -1: 85, 0: 44}
