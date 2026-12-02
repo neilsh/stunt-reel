@@ -986,7 +986,10 @@ impl Renderer {
         shadow::encode(
             &mut encoder,
             device,
-            pipelines.shadows.as_ref(),
+            pipelines
+                .shadows
+                .as_ref()
+                .filter(|_| camera_resources.sun.is_none()),
             shadow_mask,
             &ShadowTarget {
                 color: scene_view,

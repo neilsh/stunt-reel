@@ -2,7 +2,7 @@
 
 ## 2026-12-02: How high the vault films set the sun
 
-**Question**: does any film set a sun low enough for sun-cast shadows to show, or do nearly all keep the near-zenith `0x002D` (the plan's step-1 gate on #1478)?
+**Question**: does any film set a sun low enough for sun-cast shadows to show, or do most keep the near-zenith `0x002D` (the plan's step-1 gate on #1478)?
 
 **Method**: [`sun_census.py`](sun_census.py) over the 13 `.FLM` files under the cloud data root's `corpus/` (`stisldem/VAULT` and `stuntisl/VAULT`, and `stuntisl/SIFILMS/VAULT/HIGHWAYD.FLM`; `CTRY` and `INTRO` are in both vaults, so 11 distinct films), on `main` at `e54ab13`.
 It reads each film's `var_set 13` keys with `flm_events.film_events`, interpolates them linearly tick by tick, and takes the sun's elevation as `asin(cos(var13 · 2π / 65536))`, the angle above the horizon of the light `ShadeLight::world` computes, whose `y` is `-sin(var13 - 0x4000)` exactly.
@@ -16,7 +16,7 @@ Ten of the 13 files hold 89.8 degrees throughout (`var 13 = 45`).
 Tick-weighted over all 13 files, 71.6% of ticks have the sun above 85 degrees, 2.5% at 75–85, 7.6% at 60–75, 3.6% at 45–60, 3.4% at 30–45, 9.0% below 30 and 2.1% at night.
 [`palette-fade.md` § 5](../../../research/playone-exe/palette-fade.md#5-corpus-cross-check) already counts 224 of the 561 community films that decode driving `var 13` past `0x2000` (the night term's threshold, `|var 13| - 0x2000`), so with a sun below 45 degrees, or below the horizon, at some tick.
 
-**Verdict**: the gate passes: not nearly every film keeps a sun above 80 degrees, so the spike goes on to the prototype.
+**Verdict**: the gate passes: of the vault films, `LOCATION` and `TOD` set suns far below 80 degrees and `BALLOON` one at 67.7, and the community count above is larger, so the spike goes on to the prototype.
 
 **Lives in**: [`light.md` § 1.4](../../../research/playone-exe/light.md#14-how-high-the-films-set-the-sun).
 
@@ -27,13 +27,14 @@ Tick-weighted over all 13 files, 71.6% of ticks have the sun above 85 degrees, 2
 **Method**: the switch `DBG_SUN_SHADOWS=1` on this branch (spike; read once at open, ignored outside `--look modern`).
 Before the frame's passes, `vs_sun_depth` draws the base slices the frame's `prepare` chose (world, props and actor bodies, unsnapped; no ground shadow, decal, sprite, line, disc or sphere) into `Depth32Float` maps from an orthographic camera along the film's sun, centred on the eye with texels snapped to the world.
 Every lit modern fragment facing the sun (`modern_colour`, terrain included) takes a 3x3 PCF of 2x2 linear comparisons at the point its pixel shows, moved 1.5 texels off its facet and one texel toward the sun, and keeps `mix(1, 0.5, occlusion · smoothstep(0, 0.2, lambert))` of its lit colour; the highlight of #1476 is scaled by the light left.
-With the switch on, #1473's soft polygon composite is skipped, so PLAYONE's shadow polygon still writes its index and layer to the plane but darkens nothing.
+Below a sun of about 2.9 degrees (sine 0.05) the maps are off.
+With the switch on, #1473's soft polygon composite is skipped (in the window and headless), so PLAYONE's shadow polygon still writes its index and layer to the plane but darkens nothing.
 Stills at 640x480 from the release binary on lavapipe (`stuntreel --look modern --headless --width 640 --height 480 --tick-range T..=T -o …`, switch off then on, `--sidata` the FreeFlight `SIDATA`).
 
 **Result**: first with one 2048-texel map 400 m either side of the eye (0.39 m texels): the island of `LOCATION`'s carrier shadows its deck and the hull the sea, terrain shadows terrain, but `CTRY.FLM` tick 444's biplane, about 8 m across, cast a blur in place of PLAYONE's crisp polygon, and 100 m (0.1 m texels) was still soft at the camera's distance.
-With a second, near map 40 m either side (0.04 m texels), blended into the 400 m map over its outer fifth, the biplane's shadow is a sharp silhouette.
+With a second, near map 40 m either side (0.04 m texels), blended into the 400 m map over its outer fifth, the biplane's shadow is a sharp silhouette in the still.
 Pictures, switch off left and on right: [`ctry-444`](images/ctry-444-sun-shadows.png) (89.8 degree sun, where the sun shadow replaces PLAYONE's polygon), and `LOCATION` at [4200](images/location-4200-sun-shadows.png) (oil rig over the sea), [5000](images/location-5000-sun-shadows.png) (trees), [6000](images/location-6000-sun-shadows.png) (standing stones), [6300](images/location-6300-sun-shadows.png) (carrier) and [6900](images/location-6900-sun-shadows.png) (canyon), suns of 53, 40, 25, 24 and 19 degrees (`var 13` interpolated between its keys).
-A 400-tick clip of `LOCATION` 6200–6600 side by side showed no acne or crawl on the sea, deck or hull.
+In a 400-tick clip of `LOCATION` 6200–6600 side by side, looked at by eye, no acne or crawl showed on the sea, deck or hull.
 
 **Verdict**: control; the two-map layout is the one to plan on, pending the owner's sign-off.
 
@@ -56,6 +57,6 @@ A 400-tick clip of `LOCATION` 6200–6600 side by side showed no acne or crawl o
 
 The casters are the view-culled slices only; no second world walk ran.
 
-**Verdict**: control; at 1280x960 the maps cost 11–21%, and 1024 texels cost about two thirds of 2048's increase there.
+**Verdict**: control; at 1280x960 the maps cost 11–21%, and 1024 texels cost two thirds to three quarters of 2048's increase there.
 
 **Lives in**: not yet; the implementation PR reports its own cost.
