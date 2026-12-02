@@ -117,7 +117,7 @@ _Source: [terrain outlines that take their patch's depth](../../work/2026-12/157
 _Source: [the adopted change measured on `main` after #1573](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-the-adopted-change-measured-on-main-after-1573)._
 
 * **What it leaves.**
-  Along `intro`'s shore (1090, −0.0105, and four more frames) a hill's foot line, held in front of the ground plane, covers the flat ground's top row, at the three ticks read a flat prop's outline (green 193, sand 89), which the capture draws below the hill's last row; on `land` 266 the same hold puts the foot over a flat `MAP.BIN` patch, as the capture does.
+  Along `intro`'s shore (1090, −0.0105, and four more frames) a hill's foot line, held in front of the ground plane, covers the flat ground's top row, which the capture draws below the hill's last row: at 1090 a flat prop's outline (green 193, sand 89, read in two columns), and at 2366 a flat prop's outline too by the outline-alone split; on `land` 266 the same hold puts the foot over a flat `MAP.BIN` patch, as the capture does.
   Which of the two `PLAYONE` paints later at each place, the tree's walk order between props and patches ([`world-scene-ground-pass.md`](../playone-exe/world-scene-ground-pass.md) open question 1), was not read.
   _Source: [which ground a hill's foot line may cover](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)._
 

@@ -31,7 +31,7 @@ Sweep, flags quoted before it runs: `mise run sweep -- --var DBG_EDGE_HOLD=0,1,2
 Winner line: `winner: none adopts (best DBG_EDGE_HOLD=1: film-mean guard balloon -0.0044)`.
 Without the hold every film falls (`balloon` −0.0044, `traintnl` −0.0020, `bomb` only −0.0001; 187 frames down more than 0.005), consistent with the hold putting a hill's foot over the flat patch under it, as on `land` 266.
 Drawing flat props nearer lifts `intro` by 0.0003 and the target frames by +0.0075 but costs `bomb` 0.0009, `land` 0.0006, `ctry` 0.0005 and `location` 0.0004: the nudge moves the props' fill too, which then beats terrain fills clamped to the ground plane and raised geometry standing on the props.
-At `intro` 1090, 2366 and `land` 266 nudging the flat props' outline alone (`3`) gives the whole of `2`'s change and nudging their fill alone (`4`) none of it (index mismatches 1330, 1214, 1189 for `3`; 1550, 1433, 1186 for `4`), so the row the capture shows is the flat prop's outline.
+At `intro` 1090, 2366 and `land` 266 nudging the flat props' outline alone (`3`) gives the whole of `2`'s change and nudging their fill alone (`4`) none of it (index mismatches 1330, 1214, 1189 for `3`; 1550, 1433, 1186 for `4`), so on `intro` 1090 and 2366 the row the capture shows is the flat prop's outline; `land` 266, where the ground is a flat patch, does not change under either.
 
 **Verdict**: rejected, by the winner line: `1` fails the film-mean guard, and `2` fails the heuristic track's bars (no film above +0.002, target index +0.0020 under +0.010) with the film mean down.
 The hold stays.
