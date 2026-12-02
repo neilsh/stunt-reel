@@ -61,7 +61,8 @@ bin_path = "bin"
 
 # DOSBox-X, for its built-in debugger link only: `mise run debug-x` runs breakpoint plans on it
 # (ADR 0034); capture stays on dosbox-automation. The SDL1 build is the one the 2026-11-04 spike
-# ran; the old pin chose SDL2 for OpenGL output, which this tool never uses.
+# ran; the old pin chose SDL2 for OpenGL output, which this tool never uses. Upstream ships no
+# Linux binary: on Linux `mise run dosbox-x-build` builds the same tag from source (#1543).
 [tools."github:joncampbell123/dosbox-x"]
 version = "dosbox-x-v2026.10.01"
 os = ["windows"]
@@ -360,6 +361,10 @@ run = "uv run python python/scripts/ghidra_sod_dispatch.py"
 [tasks.debug-x]
 description = "Run a breakpoint plan on DOSBox-X's debugger (mise run debug-x -- --plan tools/dosbox-x/plans/smoke.toml [--film F] [--build patch3])"
 run = "uv run python python/scripts/debug_x.py"
+
+[tasks.dosbox-x-build]
+description = "Build the pinned DOSBox-X with its debugger for Linux into the tool cache, for debug-x in a cloud session; skips a current build, about 6 minutes on 4 CPUs (mise run dosbox-x-build [-- --force])"
+run = "uv run python python/scripts/dosbox_x_build.py"
 
 [tasks.gvpoly-stream]
 description = "List the GVPOLY polygons in a debug-x JSONL by object and ramp base (mise run gvpoly-stream -- <jsonl> [--handlers 0x995C,0x9A24] [--json out.json])"

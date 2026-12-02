@@ -80,12 +80,36 @@ class Listener:
 
 
 class Link:
-    """Requests over one connection; dumps go to files in *dump_dir*."""
+    """Requests over one connection; dumps go to files in *dump_dir*.
 
-    def __init__(self, sock: socket.socket, dump_dir: Path, *, timeout: float = 20.0) -> None:
-        if " " in dump_dir.as_posix():
+    With *cwd*, the emulator's working directory, `MEMDUMPBIN` names the dump file relative to
+    it: the debugger upper-cases its command line, so on a case-sensitive host an absolute path
+    reaches the wrong directory, and *dump_dir* relative to *cwd* must be upper case.
+    """
+
+    def __init__(
+        self,
+        sock: socket.socket,
+        dump_dir: Path,
+        *,
+        timeout: float = 20.0,
+        cwd: Path | None = None,
+    ) -> None:
+        if cwd is not None:
+            try:
+                ref = dump_dir.relative_to(cwd).as_posix()
+            except ValueError as exc:
+                msg = f"dump directory {dump_dir} is not inside {cwd}"
+                raise LinkError(msg) from exc
+            if ref != ref.upper():
+                msg = f"dump directory {ref} is not upper case; the debugger upper-cases paths"
+                raise LinkError(msg)
+            self._dump_ref = Path(ref)
+        else:
+            self._dump_ref = dump_dir
+        if " " in self._dump_ref.as_posix():
             # MEMDUMPBIN takes the path unquoted, so a space would end it.
-            msg = f"dump directory {dump_dir} contains a space"
+            msg = f"dump directory {self._dump_ref} contains a space"
             raise LinkError(msg)
         if not dump_dir.is_dir():
             msg = f"dump directory {dump_dir} does not exist"
@@ -150,7 +174,8 @@ class Link:
         self._dumps += 1
         path = self._dump_dir / f"D{self._dumps:07d}.BIN"
         path.unlink(missing_ok=True)
-        self.ex(f"MEMDUMPBIN {seg:04X}:{off:04X} {length:X} {path.as_posix()}")
+        ref = (self._dump_ref / path.name).as_posix()
+        self.ex(f"MEMDUMPBIN {seg:04X}:{off:04X} {length:X} {ref}")
         deadline = time.monotonic() + DUMP_WAIT
         while True:
             if path.exists() and path.stat().st_size >= length:
