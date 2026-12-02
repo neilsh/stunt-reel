@@ -35,12 +35,12 @@ _Source: [the props loss re-ranked on the current tree](../../../work/2026-12/15
 
 ## 2. The causes found on earlier trees
 
-Each section's figures are of the tree it names, and the per-tree measurements are in the journal it cites; § 3 remeasures the shapes that still rank.
+Each section's figures are of an earlier tree, named with the measurements in the journal it cites; § 3 remeasures the shapes that still rank.
 
 ### 2.1 The camera held through far-moving slices (fixed)
 
 Our player held a view slot's old pose through any slice whose eye moved more than 50 m ([#1031](https://github.com/neilsh/stunt-reel/issues/1031)), where `PLAYONE` interpolates a slot across a slice whatever the distance ([`timeline-and-ticks.md` § 3.2](../../formats/concepts/timeline-and-ticks.md#32-director-cut-suppression)).
-On `location` that stepped the canyon run (ticks 6713 to 7150) 1 to 3 ticks after the capture and froze the camera on the crater 1150 at 2201 to 2212.
+On `location` that stepped the canyon run (ticks 6713 to 7150) 1 to 3 ticks after the capture and froze the camera on the crater 1150 at 2201 to 2212; it cost the canyon rocks 1145, 1164, 1179 and 1162.
 Interpolating those slices raised the 64 scored frames from 6700 to 7400 from 0.8312 to 0.9421 (GPU, `bc166452`) and 2212 from 0.6201 to 0.8698; pairing each page by `slot_clock - slot_ticks + 1` ([#1163](https://github.com/neilsh/stunt-reel/issues/1163)) then removed the strip of canyon rock 1145 left at 7019 (§ 2.3).
 `[Bounded Observation]`: one render of each variant; the old cut code is gone, so the held pose itself is not observed.
 
@@ -48,7 +48,7 @@ _Source: [the camera held through far-moving slices](../../../work/2026-12/disti
 
 ### 2.2 The frame is off on the opening shot and while the camera moves
 
-`bomb`'s buildings and lots 1648, 1650, 1737 and 1654 are drawn in the capture's colours (0.89 to 0.95 of their pixels match in place at the ticks examined), so their loss sits at their edges, and the offset follows no camera input as a per-shot rule ([`framing-and-actors.md` § 4](framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift)).
+`bomb`'s buildings and lots 1648, 1650, 1737 and 1654 and the road 1754 are drawn in the capture's colours (0.89 to 0.95 of their pixels match in place at the ticks examined), so their loss sits at their edges, and, searched on every scored `bomb` frame, the offset follows no camera input as a per-shot rule ([`framing-and-actors.md` § 4](framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift)).
 On the static opening shots (ticks 12 to 420) the props sat a row low below the projection centre and level or a row high above it, as truncating toward the centre places them; the rule is drawn since [#1064](https://github.com/neilsh/stunt-reel/issues/1064) and these shots were not remeasured on it.
 The frames 2 to 4 px off (2961, 3191, 3268) are frames where the camera turns or moves fast, and a render tick or two either way matches them about as well as a page shift does ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)).
 
@@ -59,14 +59,15 @@ _Source: [the frame off on the opening shot and while the camera moves](../../..
 `PLAYONE` paints a shape's polygons in display-list order ([`render-model.md`](render-model.md) § 2).
 A CPU painter in that order carries the capture's index on 0.85 to 0.91 of `bomb`'s autumn trees 542 and 545 at ticks 2080 and 2300, against 0.59 to 0.69 for our render (`[Bounded Observation]`: two trees at two ticks of one film); the renderer draws such sphere shapes in list order since [#1066](https://github.com/neilsh/stunt-reel/issues/1066) ([ADR 0056](../../../docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md)), which raised `bomb` by 0.0027 SSIM on lavapipe.
 Our VM still runs a `SORTON`'s inline branch first: branches in facing order fixed the aircraft's propeller at `intro` 2718 in a prototype but lowered every film.
-List order does not explain canyon rock 1145 at `location` 7019; the held camera and one-tick pairing do (§ 2.1), raising its index agreement from 0.3644 on a stand-in for the held pose to 0.9876, its differing pixels each at most 1 px from an index edge, and its worst mismatch over the 69 captured frames in `6700..7450` is 717 of 50,109 pixels.
+List order does not explain canyon rock 1145 at `location` 7019; on that frame the held camera and one-tick pairing do (§ 2.1; `[Bounded Observation]`, RTX 4070 GPU at `e86905ac`), raising its index agreement from 0.3644 on a stand-in for the held pose to 0.9876, its differing pixels each at most 1 px from an index edge, and its worst mismatch over the 69 captured frames in `6700..7450` is 717 of 50,109 pixels.
+`[Established]`, static: 1145 sits under four `SP_1NODE` ancestors in `SCENERY.scn`, and `MODEL_0479` carries no cut-out or `BZLT`.
 Canyon rock 1167's wedge at `location` 7097, crossed non-planar quad `0x0204`, stays by the owner's decision of 2026-11-28 ([`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)).
 
 _Source: [in-shape cover order, canyon camera pairing and crossed-quad triangulation](../../../work/2026-12/distill-prop-shape-loss/journal.md#2026-11-28-in-shape-cover-order-canyon-camera-pairing-and-crossed-quad-triangulation-as-section-23-held-it)._
 
 ### 2.4 The far town drew no houses (fixed)
 
-At `bomb` ticks 1585 and 1904 the level-of-detail gate ([`lod.md`](../../playone-exe/lod.md)) draws the far town's city-block stand-ins, which hold its houses as `OP_BLOCK`s, and `vm.rs` drew no `BLOCK`, so the town showed lots, roads and trees where the capture shows houses.
+At `bomb` ticks 1585 and 1904 our town showed lots, roads and trees where the capture shows houses: at 1904 the level-of-detail gate ([`lod.md`](../../playone-exe/lod.md)) draws the city blocks' stand-ins, which hold the houses as `OP_BLOCK`s, and `vm.rs` drew no `BLOCK`.
 The renderer drew a `BLOCK` as a cube from [#1032](https://github.com/neilsh/stunt-reel/issues/1032) and now draws `PLAYONE`'s screen square ([`sod-vm-screen-shapes.md`](../../playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square)), which raised `bomb` 1574..1915 by 0.0118 SSIM over the cube.
 
 _Source: [the far town drew no houses](../../../work/2026-12/distill-prop-shape-loss/journal.md#2026-12-01-the-far-town-drew-no-houses-as-section-24-held-it)._
@@ -74,9 +75,9 @@ _Source: [the far town drew no houses](../../../work/2026-12/distill-prop-shape-
 ### 2.5 One-tick phase and lines
 
 On `location` a tick either way raises single runs (the railway track 1745 over 4330 to 4470 from 0.8939 to 0.9076 one tick later, the town lots 996 over 2040 to 2140 from 0.7887 to 0.8044 one tick earlier), but offset 0 keeps the film's best mean ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)).
-The stadium 613 is drawn in place, and its loss sits at its edges (`[Bounded Observation]`, its 27 frames 2586 to 2872 on the GPU): giving the capture our index on its lines and the one-pixel band beside them ([`probes.md` § 7](../measurement/probes.md#7-no-rebuild-experiments-on-the-capture)) removes 60% of its mean loss, on its chalk lines and their band 18%.
+The stadium 613 is drawn in place, and its loss sits at its edges (`[Bounded Observation]`, its 27 frames 2586 to 2872 on the GPU): giving the capture our index on its lines and the one-pixel band beside them ([`probes.md` § 7](../measurement/probes.md#7-no-rebuild-experiments-on-the-capture)) removes 60% of its mean loss, its chalk lines and their band 18%, and its interior, more than a pixel from any line, 17%.
 958 of the 1,003 differing chalk pixels have the capture's line a pixel away, and on the lines and outlines the capture's pixel lies mostly a pixel toward the projection centre, where `PLAYONE`'s projectors truncate a vertex ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre)).
-#1027's prototype of that rule cut 613's loss by 29% over the 27 frames but raised the outline pixels' own index disagreement from 17.1% to 23.2%; the rule is drawn since #1064 in another form, and the per-shape losses were not remeasured on it.
+#1027's prototype of that rule cut 613's loss by 29% over the 27 frames and its index disagreement from 8.9% to 5.9%, but raised the outline pixels' own from 17.1% to 23.2%; the rule is drawn since #1064 in another form, and the per-shape losses were not remeasured on it.
 
 _Source: [one-tick phase and lines](../../../work/2026-12/distill-prop-shape-loss/journal.md#2026-11-24-one-tick-phase-and-lines-as-section-25-held-it)._
 
@@ -84,7 +85,7 @@ _Source: [one-tick phase and lines](../../../work/2026-12/distill-prop-shape-los
 
 About 88% of `bomb` street 1756's loss falls on ticks 2036 to 2740 and 3312 to 3477, where it is drawn in place with 0.95 to 0.98 of its pixels in the capture's colour; 7% falls on the opening shot (§ 2.2) and 4% at the 3302 cut ([`attribution.md`](../surveys/attribution.md) open question 7).
 On those ranges' 81 frames (GPU, `4d5c01b0`) its lane dashes own most of it: giving the capture our index where it and we swap the dash grey (index 52) and the street grey (14), 1.6% of the street's pixels, removes 74% and 48% of its loss on the two ranges, and every pixel not the street's 11% and 26%.
-The dashes are outline lines ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)), and the capture's dash lies mostly a row higher, toward the projection centre, and a column right on both sides of it.
+The dashes are outline lines ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)), and the capture's dash lies mostly a row higher, toward the projection centre (7,374 pixels against 496), and a column right on both sides of it.
 #1027's truncation prototype cut 1756's loss by 37% and 22%; the rule is drawn since #1064 in another form, and the per-shape losses were not remeasured on it.
 The horizontal offset and the rest of the dash mismatch are open with the outline pixels of [`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#open-questions).
 
@@ -181,19 +182,20 @@ _Source: [each shape drawn with its own expected floors](../../../work/2026-12/1
 
 Each entry in full is in [the Ruled out entries in full](../../../work/2026-12/distill-prop-shape-loss/journal.md#2026-12-02-the-ruled-out-entries-in-full).
 
-* **Windows straddling the edges of the shapes on `bomb`'s street 1756 as most of its loss in place** (2026-11-24): every pixel but the street's removes 11% and 26% of it ([journal](../../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-streets-own-pixels-own-its-loss-its-dashes-most-of-it)).
-* **The stadium 613's chalk lines as most of its loss** (2026-11-24): with their band they own 16% at 2729 and 18% of its mean ([journal](../../../work/2026-11/1034_stadium-outlines/journal.md#2026-11-24-the-stadiums-loss-split-by-line-outline-and-fill)).
-* **The `scale_index` distance cut as the cause of `bomb`'s missing far houses** (2026-11-23): keeping what it drops draws the same picture ([journal](../../../work/2026-11/989_props-loss-shapes/journal.md#2026-11-23-the-bomb-far-town-is-the-level-of-detail-gate)).
+* **Other depths for a sphere shape's primitives** (2026-11-27): the placement's foot, a fixed 15 m pull toward the eye, and ranking every shape with a sphere each lost frames elsewhere ([journal](../../../work/2026-11/1066_sphere-list-order/journal.md#2026-11-27-ranking-only-shapes-mostly-of-spheres-clears-every-frame-adopted)).
+* **Windows straddling the edges of the shapes on `bomb`'s street 1756 as most of its loss in place** (2026-11-24): every pixel but the street's removes 11% and 26% of it on § 2.6's ranges ([journal](../../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-streets-own-pixels-own-its-loss-its-dashes-most-of-it)).
+* **The stadium 613's chalk lines as most of its loss** (2026-11-24): with their band they own 16% at 2729 and 18% of its mean over 2586 to 2872 ([journal](../../../work/2026-11/1034_stadium-outlines/journal.md#2026-11-24-the-stadiums-loss-split-by-line-outline-and-fill)).
+* **The `scale_index` distance cut as the cause of `bomb`'s missing far houses** (2026-11-23): keeping every object it drops draws the same picture at 1585 and 1904 ([journal](../../../work/2026-11/989_props-loss-shapes/journal.md#2026-11-23-the-bomb-far-town-is-the-level-of-detail-gate)).
 * **The near branch of every `SP_1NODE`** (2026-11-23): it draws the far houses but lowers `bomb` by 0.0118 and `location` by 0.0178 ([journal](../../../work/2026-11/989_props-loss-shapes/journal.md#2026-11-23-the-bomb-far-town-is-the-level-of-detail-gate)).
 * **The `SP_1NODE` gate's choice as the cause of `bomb`'s missing far houses** (2026-11-24): its stand-ins hold the houses as `OP_BLOCK`s, then undrawn ([journal](../../../work/2026-11/1032_block-stand-ins/journal.md#2026-11-24-the-far-towns-stand-ins-draw-no-op_block)).
 * **In-shape paint order for canyon rock 1145 at `location` 7019** (2026-11-24): list order with `SORTON` swaps changes 20 of its 49,095 pixels ([journal](../../../work/2026-11/1030_close-shape-order/journal.md#2026-11-24-list-order-explains-the-bomb-trees-not-the-canyon-rock)).
 * **Timing as the whole of the canyon run's loss** (2026-11-23): 7019 and 7317 rise by no more than 0.05 at any offset from -10 to +12; the held camera was the rest ([journal](../../../work/2026-11/989_props-loss-shapes/journal.md#2026-11-23-the-location-canyon-run-steps-late)).
 * **A per-shot camera offset on `bomb`** (2026-11-24): no shot's offset follows the view slot, the eye or the lens ([journal](../../../work/2026-11/1031_bomb-world-offset/journal.md#2026-11-24-the-offset-per-shot-against-the-camera)).
-* **A shape-1145 rendering defect at `location` 7019** (2026-11-28): with the held camera removed and tag 7019 paired to `render_tick = 7020`, no differing pixel of 1145 is strictly interior ([journal](../../../work/2026-11/1030_close-shape-order/journal.md#2026-11-28-canyon-rock-1145-at-location-7019-was-the-held-camera-plus-one-tick-pairing)).
+* **A shape-1145 rendering defect at `location` 7019** (2026-11-28): with the held camera removed and tag 7019 paired to `render_tick = 7020`, none of 1145's 587 differing pixels is strictly interior on that frame; `SORTON` order, clipping and LOD were not exercised there and are not needed to explain it ([journal](../../../work/2026-11/1030_close-shape-order/journal.md#2026-11-28-canyon-rock-1145-at-location-7019-was-the-held-camera-plus-one-tick-pairing)).
 * **A whole-frame shift or one sub-tick phase as the loss of `bomb`'s chase frames 2927 to 3059** (2026-12-02): no shift in -3..3 px adds more than 0.023 of matching pixels, and the best phase differs between frames ([journal](../../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)).
-* **The span walks, the projectors' column formula or a timing phase as the cause of the column lean** (2026-12-02): the walks are symmetric, truncation mirrors about column 160, and the lean holds whichever way the picture moves ([journal](../../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits)).
+* **The span walks, the projectors' column formula or a timing phase as the cause of the column lean** (2026-12-02): the walks are symmetric about an edge and truncation mirrors about column 160, while the lean is left on both sides and holds whichever way the picture moves ([journal](../../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits)).
 * **The look-at lerp between keyframes as the column lean** (2026-12-02): #1573's per-word blend leaves it ([journal](../../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-playones-per-word-blend-leaves-the-lean)).
-* **Whole-tick timing as the main loss of the costliest shapes on the current tree** (2026-12-02): a tick either way carries at most 14% of each, except `location` 525 and 996 (27%, 24%) ([journal](../../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)).
+* **Whole-tick timing as the main loss of the costliest shapes on the current tree** (2026-12-02): frames a tick either way scores better carry at most 14% of each, except `location` 525 and 996 (27%, 24%) ([journal](../../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)).
 * **A constant column offset of 0.1 or 0.15 px as the column lean** (2026-12-02): -0.1 px nears 1 to 1 on `bomb` and `location` but lowers their SSIM, and -0.15 px lowers every film ([journal](../../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
 * **The view's yaw and pitch as the column lean on `BOMB`'s traced hero shots** (2026-12-02): within 0.3 BAM of `0x80C0`'s on all 37 traced frames; `location` and `ctry` not traced ([journal](../../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
 * **A coarse view eye as `location` 1745's row** (2026-12-02): the traced view eye `0x2A68` keeps the film's 16.16 words ([journal](../../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)).
