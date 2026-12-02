@@ -141,7 +141,7 @@ A Python docstring or Rust `///` comment states the contract a caller needs, in 
 - Further lines carry only what the signature hides: units and coordinate frame, constraints on inputs, what is raised or returned on failure, side effects (files written, processes started, caches reused), and the anchor, ADR or research note that owns the reasoning.
 - Parameters are named inline (*flm*, `data`); their types live in the annotations.
 - The why, the history and the alternatives ruled out live in the owning research note or ADR.
-  Code cites a document by its path or a registered anchor token (`[MEM-*]`, `[FMT-*]`, `[I*]`), never by a heading, so rewriting a note's headings breaks no citation.
+  Code cites a document by its path, a registered anchor token (`[MEM-*]`, `[FMT-*]`, `[I*]`), or a heading as `<path>.md#<heading>`, never by a section number, which no check reads; the gate fails a heading the file lacks ([ADR 0064](adr/0064-code-cites-a-notes-heading-by-a-checked-link.md)).
 - Rust keeps the `# Errors` and `# Panics` sections clippy's pedantic lints require, one line per case.
 
 Most land under 60 words.
