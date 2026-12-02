@@ -152,10 +152,10 @@ _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)
 
 ## 5. Coastline and sea
 
-* **The sand band was misplaced before the decals.**
-  At `d90a047` the 20 highest-loss windows in sampled CTRY frames were beach or shoreline in the horizon band, and most capture sand pixels (88 and 91) fell on our colour-195 airfield at a median ray distance of 29 m: a near-field surface the capture painted sand and we painted green.
-  `[Unknown]`: which prop owns the band; the sand tiles have since been drawn as terrain decals (section 4), and the band has not been re-measured.
-  _Source: [the coastline sand band](../../../work/2026-11/distill-attribution/journal.md#2026-10-23-the-coastline-sand-band)._
+* **The coastline sand band is no longer misplaced.**
+  At `d90a047`, before the sand tiles were drawn as terrain decals (section 4), the 20 highest-loss windows in sampled CTRY frames were beach or shoreline in the horizon band, and most capture sand pixels (88 and 91) fell on our colour-195 airfield at a median ray distance of 29 m.
+  On `main` at `dca20cc` (canonical lavapipe, 114 scored frames) 142,023 of the capture's 146,651 sand pixels are sand in ours too; of the 4,628 that are not, 1,095 lie in rows 40 to 64 and 4,256 within one pixel of our sand, so the misses sit mostly at the edges of sand we draw rather than in a band; ours draws props on 3,305 of those 4,628 and terrain on 1,314 (airfield 193, 194 and 196 on 1,683).
+  _Source: [the coastline sand band](../../../work/2026-11/distill-attribution/journal.md#2026-10-23-the-coastline-sand-band); [the coastline sand band is no longer misplaced](../../../work/2026-12/1644_ctry-coastline-sand/journal.md#2026-12-02-the-coastline-sand-band-is-no-longer-misplaced)._
 * **Ocean colour is right; the sea is wrong by coverage.**
   Under our ocean pixels 544,029 of 655,011 INTRO capture pixels are index 208, the colour we draw; only 4,533 CTRY pixels are ocean at all.
   The ocean-class loss on ticks 2790/2800 (0.209) is structural: 50,615 of those pixels are capture sand (91) where we draw sea.

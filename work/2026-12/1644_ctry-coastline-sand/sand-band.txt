@@ -1,0 +1,6 @@
+totals {'capture': 146651, 'ours': 145868, 'both': 142023, 'miss': 4628, 'miss_band': 1095, 'miss_beyond_1px': 372, 'ours_only': 3845, 'frames': 114}
+our index where the capture is sand and ours is not: [(163, 1219), (193, 734), (196, 700), (14, 689), (194, 249), (198, 154), (72, 128), (199, 110), (38, 108), (162, 90), (77, 76), (89, 68)]
+our layer there (16 = any actor): [(0, 2), (2, 1314), (3, 3305), (16, 7)]
+those pixels by 10-row band: [(0, 67), (10, 48), (20, 214), (30, 303), (40, 446), (50, 426), (60, 489), (70, 266), (80, 241), (90, 862), (100, 242), (110, 334), (120, 302), (130, 150), (140, 45), (150, 37), (160, 68), (170, 71), (180, 17)]
+frames with the most misses beyond 1 px of our sand: [(12, 1167), (13, 1212), (14, 716), (16, 1113), (16, 1145)]
+frame with the most misses: {'tick': 771, 'capture': 1367, 'ours': 1258, 'both': 1079, 'miss': 288, 'miss_band': 156, 'miss_beyond_1px': 3, 'ours_only': 179}
