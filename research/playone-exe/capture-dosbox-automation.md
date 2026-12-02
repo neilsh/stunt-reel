@@ -96,7 +96,7 @@ _Source: [fourth round](../../work/2026-11/distill-capture-dosbox-automation/jou
   The demo's `CTRY.ALL`, which shortens its samples and keeps music `0xC010` whole, agreed on 121 of 121 across three captures.
   On the unpatched build with a `MAKEONE` `COUNT.ALL`, ten `COUNT.FLM` traces with its 12-byte sample `0xC31E` stubbed were identical; ten with it kept gave five variants, never a different `film_tick`; the stub shifts the windows' ticks.
   That the 157-frame `COUNT.FLM` jitter above has this cause is `[Supported Inference]`: that harness was not rerun stubbed.
-  Which chunk matters is not isolated; stubbing also changes the pictures (stubbed `BALLOON` differs from the with-sound reference on 66 of 96 pages), and `vault-location` replays nearly bit for bit with a sample-like chunk (open question 16).
+  Which chunk matters is not isolated; stubbing also changes the pictures (stubbed `BALLOON` differs from the with-sound reference on 66 of 96 pages), and `vault-location` replays nearly bit for bit with a sample-like chunk (open question 15).
   _Source: [sound samples](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-09-sound-samples-in-the-archive-and-the-stub), [COUNT.FLM stubbed](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-13-countflm-with-its-sound-sample-stubbed)._
 * **Captures play the film with its sound samples stubbed** ([ADR 0043](../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md)): staging replaces each payload in `0xC000`–`0xCFFF` with the one byte `0x04`, the demo `CTRY.ALL`'s stub in `0xC302`; `--sound-samples kept` plays the archive as is, and `meta.json` records which.
   The range holds sample-like chunks (first byte `0x00` or `0x02`; the source of those under `0xC4` and `0xC5` is unchecked) and music (`03 'FORM'` under `0xC0` and `0xC1`, [`linking.md`](../makeone-exe/linking.md) § 5); the stub replaces both, so the stubbed archive is not the demo's: it also replaces music `0xC010`. `[Bounded Observation]`
@@ -137,6 +137,7 @@ Its log, replay, tears, stream and pairing results are in [`video-capture.md`](v
 * **Patch #3's `PLAYONE.EXE` stalls on the retail `NewPLAY` archives of `TOD.FLM` and `INTRO.FLM`** (`[Supported Inference]`, one run per pairing): `TOD.FLM`'s clock falls to 0 near tick 200, `INTRO.FLM` holds its title card, so the trace spends its budget waiting for a held clock.
   Changing only the executable or only the archive makes each play; the engine files did not matter on `TOD.FLM`.
   Compare `BIGMAN` in [`patch3.md` § 3](patch3.md#3-which-build-each-film-needs).
+  Such a film needs a pairing that plays, not an end test, which would turn a stall into a valid-looking capture of the wrong picture.
 * **`LOCATION.FLM` failed on length** (`[Supported Inference]`): it plays, but its 8,266 ticks outlast one per-frame trace; it captures on § 4.8's passes.
 * **Build choice** (`[Established]` from the code): [`staging._engine_root`](../../python/stunt_reel/tac/staging.py) uses a film's own `PLAYONE.EXE`, and [`capture_run`](../../python/stunt_reel/capture_run.py) retries a stalled patch3 capture on the unpatched build.
   `meta.json` records `playone_build` and `playone_sha256` ([`playone.layout_for`](../../python/stunt_reel/tac/playone.py)).
@@ -150,6 +151,10 @@ _Source: [instruction budget](../../work/2026-11/distill-capture-dosbox-automati
 * **Two passes cost per kept frame** ([`plan.run_stride_plan`](../../python/stunt_reel/tac/plan.py)).
   The clock pass reads only the film clock every 6 frames (`CLOCK_EVERY`); one window opens after the last sample below each stride goal; window passes, up to 40 windows each and eight at a time, dump the first frame at or past the goal that is changed, composed and outside a palette step.
   The dense trace stays for the light probe.
+* **Two pages with one `film_tick` show the same moment where their `slot_clock - slot_ticks` agree, and not otherwise** (`[Bounded Observation]`, `CTRY.FLM`, one unpatched, sound-stubbed capture each of its own and #348's padded archive, [`film-load.md`](film-load.md) § 5).
+  15 of the 23 viewpoint pages show one HUD clock in both captures, which are a tick apart, so the HUD clock does not date a page.
+  Films captured before the slot words were logged stay open (open question 14).
+  _Source: [pages with one tag](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
 * **Drift between boots reached 5 ticks on `Act1.flm`** (`[Bounded Observation]`): 217 of 1,363 windows were more than 2 ticks off the clock pass, at most 5.
   A window labels its page with its own clock; a pass fails only past `MAX_WINDOW_SKEW_TICKS`.
 * **Cost** (`[Bounded Observation]`): `Act1.flm` captured 1,341 frames, ticks 12 to 14,994, in 21 minutes (35 passes).
@@ -201,21 +206,19 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
    Scoring the ten `004` picks that were torn against their `005` replacements, tick by tick, would show whether the tear or the render dominates.
 10. What in the retail `NewPLAY` archives of `TOD.FLM` and `INTRO.FLM` stalls the patched `PLAYONE.EXE` (§ 4.7), which `MAKEONE` built them, and what does the patched build do at the stall?
     The retail `TOD.ALL` is 140,260 bytes and the patched `MAKEONE`'s 49,732, so a resource-by-resource diff would show the first; after the stall the working palette at `0x20EE` reads values above 63.
-11. Answered for `TOD.FLM` and `INTRO.FLM`: a stalled film needs a playing pairing (§ 4.7), not an end test that would turn a stall into a valid-looking capture of the wrong picture.
-12. Which other `NewPLAY` films stall on the patched build?
+11. Which other `NewPLAY` films stall on the patched build?
     Five played on it in the batch (`CTRY`, `HIGHWAYS`, `SPLANES`, `BALLOON`, `TRAINTNL`); the rest were not surveyed on both builds.
-13. Should a film whose clock already runs at the clock pass's first sample keep its first goal?
+12. Should a film whose clock already runs at the clock pass's first sample keep its first goal?
     `Act1.flm`'s (tick 1) was left out, so its capture starts at tick 12.
-14. Is drift between boots (§ 4.8, up to 5 ticks on `Act1.flm`) a property of film length, the film, or host load?
+13. Is drift between boots (§ 4.8, up to 5 ticks on `Act1.flm`) a property of film length, the film, or host load?
     Two clock passes of one film, alone and under `--jobs 3`, would tell.
-15. Do two pages labelled with one `film_tick` show the same moment?
-    Answered on CTRY by the slot words, on one unpatched, sound-stubbed capture each of its own and #348's padded archive ([`film-load.md`](film-load.md) § 5): where their `slot_clock - slot_ticks` agree, and not otherwise; 15 of the 23 viewpoint pages show one HUD clock in both captures, which are a tick apart, so the HUD clock does not date a page.
-    Open on films captured before the words were logged: on LOCATION a stubbed Patch 3 reference is index-identical with captures of other settings at 277 to 406 of 625 to 645 shared tags (a stubbed repeat: 745 of 745), and on `vault-balloon` tick 265 a reference and a recapture page agree best with renders 3 ticks apart.
+14. Do two pages labelled with one `film_tick` show the same moment on films captured before the slot words were logged (CTRY: § 4.8)?
+    On LOCATION a stubbed Patch 3 reference is index-identical with captures of other settings at 277 to 406 of 625 to 645 shared tags (a stubbed repeat: 745 of 745), and on `vault-balloon` tick 265 a reference and a recapture page agree best with renders 3 ticks apart.
     Matching pages to render ticks cannot settle it at today's render fidelity (Ruled out).
     _Source: [pages with one tag](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
-16. Why does `vault-location` replay nearly bit for bit when its archive holds a sample-like chunk (`0xC447`) and six music chunks (§ 4.4)?
+15. Why does `vault-location` replay nearly bit for bit when its archive holds a sample-like chunk (`0xC447`) and six music chunks (§ 4.4)?
     The film may never play `0xC447`; its `0x9C` cues are not checked.
-17. How does sound playback move the picture (§ 4.4): the render loop's pacing, the tick a page's render starts from, or something else?
+16. How does sound playback move the picture (§ 4.4): the render loop's pacing, the tick a page's render starts from, or something else?
     A page captured without samples does not show its labelled tick measurably more often on LOCATION (one capture per setting: an off-lag best render offset on 168 of 732 frames stubbed and 172 of 733 with sound on Patch 3, 161 of 732 and 162 of 732 unpatched).
     _Source: [sound playback](../../work/2026-11/distill-capture-dosbox-automation-2/journal.md#2026-11-23-pages-with-one-tag-and-sound-playback)._
-18. Likely answered (`[Supported Inference]`): `vault-location`'s 2 to 3 differing pages per with-sound pair came from its sound-range chunks; a stubbed pair agreed on 745 of 745.
+17. Likely answered (`[Supported Inference]`): `vault-location`'s 2 to 3 differing pages per with-sound pair came from its sound-range chunks; a stubbed pair agreed on 745 of 745.
