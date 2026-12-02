@@ -100,6 +100,8 @@ One task per file in [`docs/howto/`](howto/):
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films
 - [Validate the format catalog against the corpus](howto/validate-formats-against-the-corpus.md)
 - [Run the GPU tests](howto/run-the-gpu-tests.md) under the per-test hang deadline
+- [Set up the cloud environment](howto/set-up-the-cloud-environment.md): the R2 read token, the setup script and rotating the token
+- [Publish cloud archives](howto/publish-cloud-archives.md): pack and upload the pinned game archives
 - [Build Mesa in a cloud session](howto/build-mesa-in-a-cloud-session.md)
 - [Render on lavapipe beside a GPU](howto/render-on-lavapipe.md): name the mesa-dist-win ICD and pass `--software-only`
 - [Run the class agreement batch](howto/run-the-agreement-batch.md): measure and pin where lavapipe and the GPU differ

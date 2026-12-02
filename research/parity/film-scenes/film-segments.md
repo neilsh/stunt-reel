@@ -40,11 +40,12 @@ The current reference (`vault-intro`, `ac93c3ba`, pinned 2026-10-31) shows exact
 The sand was a surface we built but hid: `PLAYONE` draws it as `SCENERY` tiles over the Ground, which our depth test hid under coplanar terrain until the ground-decal change ([#69](https://github.com/neilsh/stunt-reel/issues/69), [`world-scene-residuals.md`](../../playone-exe/world-scene-residuals.md) § 6).
 Not a Ground patch (§ 2.1-2.3 there) and not the view.
 On `48f5d49` (CTRY 0.8725, INTRO 0.8273) the 11 frames the issue named lose 0.000 to terrain (ticks 1306-1372, 1506, 2687-2775) or at most 0.025 (1086, 1097); the largest terrain loss on any `INTRO` frame is 0.135 (tick 2147).
-What these frames still lose is in the props class, whose layer now holds the sand: at 1506 (0.382), 2731 (0.328) and 2742 (0.280) the capture draws a large fireball over the sand and we draw nothing.
-`[Hypothesis]`: it is an `OP_ANIMATE` image ([#222](https://github.com/neilsh/stunt-reel/issues/222)) of the slots created with flags `0x23` from tick 2710 (slots 10 and 16), like the hit flash of § 2.3.
+What these frames still lose is in the props class, whose layer now holds the sand: at 1506 (0.382), 2731 (0.328) and 2742 (0.280) the capture draws a large fireball over the sand.
+`[Bounded Observation]`, two pages of `INTRO` on lavapipe: the explosion is an `OP_ANIMATE` image ([#222](https://github.com/neilsh/stunt-reel/issues/222)), and the render draws the capture's cel at the paired tick: slot 12 (shape `0x0106`) on capture page 1508, and slot 16 (shape `0x0107`) on page 2740 at paired tick 2738 ([`sod-animate.md`](../../playone-exe/sod-animate.md) § 2).
+`[Hypothesis]`: the fireball at 2731 and 2742 is the same explosion's frames; no page there is checked.
 At 1350 (0.246) the hero biplane is drawn smaller and at another attitude than the capture's.
 
-The 2026-10-22 held shot does not recur in this reference: its frame at 2797 is slot 4's 500 m view.
+The 2026-10-22 held shot does not recur in this reference, so why that capture held it is moot here: its frame at 2797 is slot 4's 500 m view.
 Under the debugger only one view setup ran between ticks 2766 and 2870 (at 2801), and its slot-4 pose is the one our timeline gives at about tick 2788.
 `[Hypothesis]`: the first 500 m frame, which sees most of the island, is slow to draw at the debugger's 8,000 cycles, and the old capture held slot 1's last sand frame on screen while it drew; its "22 degrees down" assumed the default lens, but camera 1's lens is 44236 (an 8.3 degree field of view, [`lod.md`](../../playone-exe/lod.md) § 2.1), so at 11 degrees of pitch no horizon is in frame and the edge read as one was the grass-sand boundary.
 
@@ -61,7 +62,7 @@ Scoring the 19 frames at ticks 1290-1500 against our renders at several offsets 
 
 The capture shows four large aircraft resting on a sand flat (one red biplane, grey and dark-airframe models in the foreground).
 Our scene at tick 1352 holds twelve actors of 8-97 triangles placed 16-90 m away, and the render covers only 58 actor pixels, so the large parked aircraft are not where our slot data puts them.
-`[Unknown]`: whether the montage places those actors through a path we do not model (the captured page is not an earlier scene: its best-matching render tick lies within 7 ticks, below).
+The montage places them through the ordinary slot path (answered 2026-11-04, below), which settles the 2026-10-22 question about a path we do not model; the captured page is not an earlier scene, since its best-matching render tick lies within 7 ticks, below.
 
 _Found 2026-10-22; see the [parity log](../../../work/2026-10/parity-log/log.md)._
 
@@ -82,7 +83,8 @@ Over all 538 `INTRO.FLM` slices, 283 interpolated spans hold a slot that was cre
 The rule that a record without the slot separates a destroy from its create does not cover a create on a live slot (the pool's create at the parked line, slot 15 at 1383, 1388 and 1392): those spans do lerp the old instance to the new one, and are safe only because the two positions coincide, which the 18.5 m maximum move bounds.
 `FilmTimeline::sample` at ticks 1350-1360 confirms it: every `0x101` slot steps evenly, and a slot appears only at the start of the line.
 
-Still `[Unknown]`: whether `PLAYONE` restarts an animated shape's frame on such a re-create (slot 15, `SIF_ANIMATES`).
+Slot 16's re-create (shape `0x0107`, `SIF_ANIMATES`) at the end of the slice that keys its explosion does not reset its frame word to 0 ([`sod-animate.md`](../../playone-exe/sod-animate.md) § 2; one slot, one film).
+Slot 15's re-create is not observed in that section, so whether it restarts its frame is open (below).
 The burst the capture draws by the red biplane from tick 1383 is shape `0x0105`'s `OP_ANIMATE` explosion, which the render now draws ([`sod-animate.md`](../../playone-exe/sod-animate.md) § 4).
 
 **The montage shows no growing lag: the best-matching render tick follows the capture tick at slope 0.99.**
@@ -129,6 +131,14 @@ The black is the film's Fade: `INTRO.FLM` first keys brightness (var 14) at tick
 With brightness starting at 0 the 69 frames render black with the text and score SSIM 1.000, and fall below the fade floor like the other title cards.
 Under the black, `PLAYONE` still writes index 193 where the render writes sky indices, so index agreement on those frames stays 0.003.
 
+**The UI-overlay mask no longer hides the credits ink.**
+`[Bounded Observation]`, 2026-11-01 to 2026-11-02.
+The credits ink is palette index 255, as the cursor is, so until 2026-11-01 the overlay mask hid it.
+From 2026-11-02 the mask drops index 255 only on ticks where the film shows no credits, by the render record's per-tick `credits` flag.
+It first keyed on the render's `LAYER_OVERLAY` pixels, which let a render that lost its credits mask the captured ink.
+So misplaced or missing credits ink counts against the render.
+The scores did not move (CTRY 0.7843, INTRO 0.6902), because every title-card frame is below the fade floor and unscored.
+
 ## Ruled out
 
 - A single global tick offset for the INTRO montage (section 2.3).
@@ -139,18 +149,8 @@ Under the black, `PLAYONE` still writes index 193 where the render writes sky in
 
 ## Open questions
 
-1. Find the INTRO ticks 2690-2850 view: slot selection, aim-at target or Euler composition (section 2.1). ([#70](https://github.com/neilsh/stunt-reel/issues/70))
-   Answered 2026-11-06: `PLAYONE`'s live view slot, eye and angles match ours; the sand is `SCENERY` tiles, drawn since the ground-decal change.
-   Still open there: the fireball at ticks 1506 and 2731-2742 ([#222](https://github.com/neilsh/stunt-reel/issues/222)), and why the old capture held a sand frame through 2850.
-2. Find which path places the parked aircraft in the INTRO montage (section 2.3). ([#72](https://github.com/neilsh/stunt-reel/issues/72))
-   Answered 2026-11-04: the ordinary slot path; they draw where the capture does at ticks 1350 and 1383.
-   Still open there: the sand ground (section 2.2) and the hit flash of slot 15, shape `0x105`.
-3. Draw the credits overlay (`0x99` lines, cleared by `0x98`) for the INTRO title cards (section 2.4).
-   Answered 2026-11-01: drawn from `PFONT.BIN` by the rule at `0x0F7B`, pixel-exact on the capture ([`pfont.md`](../../formats/auxiliary/pfont.md)). ([#75](https://github.com/neilsh/stunt-reel/issues/75))
-4. Why does `PLAYONE` fill INTRO's first title-card view (slot 3, ticks 0–759) with black where the render drew sky (section 2.4)?
-   Answered 2026-11-01: brightness (var 14) starts at 0 and the film first keys it at 760.
-   Still open: why the view's indices are 193 rather than sky indices.
-5. Does the UI-overlay mask hide the credits ink, which is palette index 255 like the cursor (section 2.4)?
-   Answered 2026-11-01: it did.
-   The mask now drops index 255 only on ticks where the film shows no credits, by the render record's per-tick `credits` flag (2026-11-02; it first keyed on the render's `LAYER_OVERLAY` pixels, which let a render that lost its credits mask the captured ink), so credits ink is scored and misplaced or missing ink counts against the render.
-   Scores did not move (CTRY 0.7843, INTRO 0.6902) because every title-card frame is below the fade floor and unscored.
+1. Why does `PLAYONE` fill INTRO's first title-card view (slot 3, ticks 0–759) with index 193 where the render writes sky indices (section 2.4)?
+   The black of that view is answered there; the indices are not.
+2. Does `PLAYONE` restart the frame of slot 15 (shape `0x0105`, `SIF_ANIMATES`) when it is re-created at ticks 1383, 1388 and 1392?
+   Those re-creates are the hit-flash candidate of section 2.3.
+   Slot 16 does not restart (section 2.3).

@@ -161,12 +161,22 @@ Our player holds every actor with it (`eff_alpha` in `interpolate_trajectory`), 
 The film step's call to the snapshot copy `0x39AE` (at `0x3B71`) reads `view_obj` (`0x39DB`), but each of the fraction's five writers (`0x3AE0`, `0x3AF7`, `0x3B66`, `0x3BA5`, `0x3BE7`) stores a constant or the slice-state quotient DX:AX = (`[bx+0Eh]`-`[bx+16h]`):`[bx+10h]` over the slice length `[bx+18h]`, so the fraction depends on no view.
 So a cut holds no slot in `PLAYONE`: each slot that `0x1423` passes to `0x3E63` (byte `+0` bit 7) interpolates across the slice by that one fraction, on the channels its flag byte `+1` names (`0x08`, `0x10`, `0x20`; `CS:0x3E6C` in [`memory-map-main.md`](../../playone-exe/memory-map-main.md)), whether or not the view switches.
 A change that moves our actors through a cut slice, keeping the camera, the `view` flag and a slot that one record alone holds until the cut tick, waits on [#1317](https://github.com/neilsh/stunt-reel/issues/1317).
-Which slot `PLAYONE` takes as the camera through a cut slice (the snapshot `view_obj`, copied at `0x39DE`) is unread.
+Which view `PLAYONE` draws through a cut is below, under The View Switches at Its Slice's Tick.
 _Source: [the slot interpolation reads no view](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-the-slot-interpolation-reads-no-view)._
 
 `[Bounded Observation]`, a census of the 529 distinct corpus films: all 14,274 cuts our player flags (`cut_from_previous`, a `view_obj` change between decoded slices), in 478 films, sit on a zero-duration slice, which shares its tick with the slice before it, so neither our camera hold nor our actor hold acts on any tick of a corpus film.
 Each flagged corpus cut lands on its tick because the film puts the switch in a zero-duration slice; whether the original switches views where our player flags none is `[BK-TIME-07]`.
 _Source: [every cut our player flags is on a zero-duration slice](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-every-cut-our-player-flags-is-on-a-zero-duration-slice)._
+
+#### The View Switches at Its Slice's Tick
+`[Established]` for the path read statically, with two gated copies unread; `[Bounded Observation]` for the pages, seven pages on three reference films, Linux lavapipe, 2026-12-02 ([#1624](https://github.com/neilsh/stunt-reel/issues/1624)).
+The per-frame call `0x49F9` runs the film step `0x3A72` on the record `0x4888` itself (`BX` set at `0x49FE`), then the slot pass `0x13EA` on it, then hands the render step `0x0EE9` the view `[0x4888 + 0x1A]` (`0x4A32`).
+The film step's record decode `0x3C94` writes a `0x90..0x97` opcode's view to `[bx + 0x1A]` at `0x3D7F` when the word `[bx + 0x1C]` is nonzero, and the step decodes every record whose tick the clock has reached, a zero-duration slice's included (`0x3B29` back to `0x3A88`).
+Two calls on that path can overwrite the view with `0x474A`'s through the snapshot copy `0x39AE`: the slot pass's at `0x1401` while byte `DS:0x2276` is set, and the film step's at `0x3B71` while byte `DS:0x2281` is set; neither byte's value in playback was read.
+Where neither copy runs, a cut switches the view in the film step that reaches its tick, with the slots placed by that step's fraction, which is our sampler's rule: the new shot from the cut slice's tick.
+The seven captured pages whose ADR 0057 state is a cut's tick or the tick before it each match our render of that state at index agreement 0.960 to 0.999, against 0.000 to 0.426 a tick across the cut: INTRO 760, 2630 and 3081, LAND 419, BOMB 221, 2751 and 3302.
+What `[bx + 0x1C]` holds was not read.
+_Source: [the view switches in the film step that decodes it](../../../work/2026-12/1624_camera-cut-tick/journal.md#2026-12-02-the-view-switches-in-the-film-step-that-decodes-it-and-the-two-cut-mismatches-were-the-tag-pairing)._
 
 ### 3.3 Audio Cue Event Synchronization
 
@@ -239,6 +249,9 @@ See [`film-segments.md` § 2.3](../../parity/film-scenes/film-segments.md#23-mon
 
 ## Ruled out
 
+- **A view switch a tick after, or before, the slots of the slice that carries it.**
+  The four witness pages at a cut's tick show the new shot and the three a tick before it the old one, and on the path the per-frame call takes when neither gated copy runs, it reads the view the same film step decoded (§ 3.2).
+  _Source: [the view switches in the film step that decodes it](../../../work/2026-12/1624_camera-cut-tick/journal.md#2026-12-02-the-view-switches-in-the-film-step-that-decodes-it-and-the-two-cut-mismatches-were-the-tag-pairing)._
 - **That the cut hold #1317 reports costs the reference films' parity.**
   Every corpus cut our player flags is on a zero-duration slice, and a sweep that moved the actors through cut slices changed no reference film's score.
   _Source: [actors interpolate through a cut slice](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-actors-interpolate-through-a-cut-slice)._

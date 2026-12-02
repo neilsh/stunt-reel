@@ -738,7 +738,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
 
 // Whether the pixel `d` from a disc's centre pixel lies in the disc of radius `r` pixels that
 // `0xCF39` fills: rows `-r` to `r - 1`, row `i` from the centre spanning `round(sqrt(r^2 - i^2))`
-// either side (research/playone-exe/memory-map-main.md). None for an `r` of 0.
+// either side (research/playone-exe/memory-map-raster.md). None for an `r` of 0.
 fn in_circle(d: vec2<i32>, r: i32) -> bool {
     let i = select(-1 - d.y, d.y, d.y >= 0);
     if (i >= r) {
