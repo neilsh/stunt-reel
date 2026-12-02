@@ -241,9 +241,9 @@ impl ModernUniform {
 }
 
 /// The sun shadow maps of the modern look (`--sun-shadows`, [`ModernEffects::sun_shadows`]): three
-/// orthographic depth maps from the film's sun, each reaching half its width ahead of the eye
-/// along the view, a near one for the actors the camera follows, a middle one and a far one for
-/// hills and buildings.
+/// orthographic depth maps from the film's sun, each centred half its range (a quarter of its
+/// width) ahead of the eye along the view, a near one for the actors the camera follows, a middle
+/// one and a far one for hills and buildings.
 ///
 /// Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 #[derive(Clone, Copy, Debug, PartialEq)]

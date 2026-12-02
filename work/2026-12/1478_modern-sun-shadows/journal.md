@@ -26,7 +26,8 @@ Tick-weighted over all 13 files, 71.6% of ticks have the sun above 85 degrees, 2
 
 **Method**: the switch `DBG_SUN_SHADOWS=1` on this branch (spike; read once at open, ignored outside `--look modern`).
 Before the frame's passes, `vs_sun_depth` draws the base slices the frame's `prepare` chose (world, props and actor bodies, unsnapped; no ground shadow, decal, sprite, line, disc or sphere) into `Depth32Float` maps from an orthographic camera along the film's sun, centred on the eye with texels snapped to the world.
-Every lit modern fragment facing the sun (`modern_colour`, terrain included) takes a 3x3 PCF of 2x2 linear comparisons at the point its pixel shows, moved 1.5 texels off its facet and one texel toward the sun, and keeps `mix(1, 0.5, occlusion · smoothstep(0, 0.2, lambert))` of its lit colour; the highlight of #1476 is scaled by the light left.
+Every lit modern fragment facing the sun (`modern_colour`, terrain included) takes a 3x3 PCF of 2x2 linear comparisons at the point its pixel shows, moved 1.5 texels off its facet and one texel toward the sun, and keeps `mix(1, 0.5, occlusion · smoothstep(0, 0.2, lambert))` of its lit colour.
+A pre-shaded fragment (every Gouraud polygon, so every highlight of #1476) takes no Lambert normal, so it skipped this and took no cast shadow; the implementation's review found it (see the owner's go entry).
 Below a sun of about 2.9 degrees (sine 0.05) the maps are off.
 With the switch on, #1473's soft polygon composite is skipped (in the window and headless), so PLAYONE's shadow polygon still writes its index and layer to the plane but darkens nothing.
 Stills at 640x480 from the release binary on lavapipe (`stuntreel --look modern --headless --width 640 --height 480 --tick-range T..=T -o …`, switch off then on, `--sidata` the FreeFlight `SIDATA`).
@@ -88,6 +89,7 @@ Cost ([`timing-v2.csv`](timing-v2.csv), as the cost entry but 1280x960 and 2048 
 
 **Result**: the owner answered "Go" (2026-12-02), taking the recommendations: go ahead; keep the film's sun, with no artistic tilt; off by default behind `--sun-shadows`; with it on, the sun shadow replaces PLAYONE's flat one.
 The switch became `--sun-shadows` (`ModernEffects::sun_shadows`), refused without `--look modern`, with the second version's maps fixed at 2048 texels and 30, 150 and 750 m.
+The PR's review found that pre-shaded fragments (Gouraud polygons, `SHADE*` fills) took no cast shadow; they now darken to the same 0.6 in one, about their screen-space facet normal, and an actor's highlight goes out there (`a_slab_shadows_a_preshaded_ground_too`).
 
 **Verdict**: adopted.
 

@@ -1898,6 +1898,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
     let fw = fwidth(surface);
+    let facet = cross(dpdx(surface), dpdy(surface));
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
@@ -1923,6 +1924,19 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             }
             shadowed = 1.0 - direct;
             base = base * mix(modern.sun_shadow.y, 1.0, direct);
+        }
+    } else if (modern.sun_shadow.x != 0.0 && dot(facet, facet) > 0.0) {
+        // A pre-shaded fragment (a Gouraud polygon, a `SHADE*` fill) already carries the sun's
+        // lambert, so only a cast shadow darkens it, by the share a lit facet keeps, about the
+        // facet's screen-space normal; one turned from the sun keeps its colour.
+        var f = normalize(facet);
+        if (dot(f, in.eye_pos) > 0.0) {
+            f = -f;
+        }
+        let lambert = max(dot(f, modern.sun.xyz), 0.0);
+        if (lambert > 0.0) {
+            shadowed = smoothstep(0.0, 0.25, lambert) * sun_occlusion(surface, f);
+            base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
     }
     base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));

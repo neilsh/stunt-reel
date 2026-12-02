@@ -1,6 +1,6 @@
 //! Pins the modern look's sun-cast shadows (`--sun-shadows`): a slab 3 m up casts onto the
 //! ground where the film's sun puts its shadow, darkening it to 0.6 of its colour and leaving
-//! the sunlit ground as it is; a near-zenith sun casts nothing beside the slab; a lone ground
+//! the sunlit ground as it is, a pre-shaded ground as well as a lit one; a near-zenith sun casts nothing beside the slab; a lone ground
 //! shadows nothing (no acne); an actor's flat PLAYONE shadow, kept in the planes, darkens
 //! nothing; and under a sun too low to cast the page is the one without the flag.
 //!
@@ -17,7 +17,7 @@ use crate::draw_order::{film_looking_at, push_mesh, vertex};
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{ActorTransform, SodModelIr, SodVertex};
+use stunt_core::contracts::{ActorTransform, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
 use stunt_render::{CameraController, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
@@ -41,20 +41,26 @@ const SUN_ZENITH: u16 = 0x002D;
 /// The share of its colour the ground keeps in a full sun shadow (`SunShadows::KEEP`).
 const KEEP: f64 = 0.6;
 
-/// A vertex on a horizontal face at `(x, y, z)` in `index`, facing up.
-fn flat(x: f32, y: f32, z: f32, index: u8) -> SodVertex {
-    vertex([x, y, z], [0.0, 1.0, 0.0], index, 0)
+/// A vertex on a horizontal face at `(x, y, z)` in `index`, facing up, pre-shaded when
+/// `preshaded`.
+fn flat(x: f32, y: f32, z: f32, index: u8, preshaded: bool) -> SodVertex {
+    let mut v = vertex([x, y, z], [0.0, 1.0, 0.0], index, 0);
+    if preshaded {
+        v.flags = VERTEX_FLAG_PRESHADED;
+        v.normal = [0.0; 3];
+    }
+    v
 }
 
 /// A horizontal square `half` metres either side of its origin in `index`, wound clockwise from
-/// above.
-fn square(name: &str, half: f32, index: u8) -> SodModelIr {
+/// above, pre-shaded when `preshaded`.
+fn square(name: &str, half: f32, index: u8, preshaded: bool) -> SodModelIr {
     let mut ir = SodModelIr::new(name);
     ir.vertices = vec![
-        flat(-half, 0.0, half, index),
-        flat(-half, 0.0, -half, index),
-        flat(half, 0.0, -half, index),
-        flat(half, 0.0, half, index),
+        flat(-half, 0.0, half, index, preshaded),
+        flat(-half, 0.0, -half, index, preshaded),
+        flat(half, 0.0, -half, index, preshaded),
+        flat(half, 0.0, half, index, preshaded),
     ];
     push_mesh(&mut ir, name, 4, &[0, 1, 2, 0, 2, 3], false);
     ir
@@ -78,6 +84,11 @@ fn actor(id: u32, shape_id: u16, position: [f32; 3], casts_shadow: bool) -> Acto
 /// A 3 m slab [`HEIGHT`] up over the origin, when `slab`, over a 40 m ground, under the sun of
 /// variable 13 `sun`; the slab casts PLAYONE's flat shadow when `flat_shadow`.
 fn scene(slab: bool, flat_shadow: bool, sun: u16) -> FilmScene {
+    scene_on(slab, flat_shadow, sun, false)
+}
+
+/// [`scene`], its ground pre-shaded when `preshaded`.
+fn scene_on(slab: bool, flat_shadow: bool, sun: u16, preshaded: bool) -> FilmScene {
     let mut actors = vec![actor(0, GROUND, [0.0; 3], false)];
     if slab {
         actors.push(actor(1, SLAB, [0.0, HEIGHT, 0.0], flat_shadow));
@@ -86,8 +97,8 @@ fn scene(slab: bool, flat_shadow: bool, sun: u16) -> FilmScene {
     FilmScene::new(
         film,
         HashMap::from([
-            (SLAB, square("SLAB", 1.5, SLAB_INDEX)),
-            (GROUND, square("GROUND", 20.0, GROUND_INDEX)),
+            (SLAB, square("SLAB", 1.5, SLAB_INDEX, false)),
+            (GROUND, square("GROUND", 20.0, GROUND_INDEX, preshaded)),
         ]),
         None,
     )
@@ -181,6 +192,24 @@ fn a_slab_shadows_the_ground_where_the_sun_puts_it() {
 }
 
 #[test]
+fn a_slab_shadows_a_preshaded_ground_too() {
+    common::gpu_test(|| {
+        let scene = scene_on(true, false, SUN_45, true);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let [x, _, z] = shadow_centre(SUN_45);
+        let shadowed = pixel(&scene, &on, [x, 0.0, z]);
+        assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
+        let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
+        assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+    });
+}
+
+#[test]
 fn a_zenith_sun_shadows_nothing_beside_the_slab() {
     common::gpu_test(|| {
         let scene = scene(true, false, SUN_ZENITH);
@@ -199,25 +228,32 @@ fn a_zenith_sun_shadows_nothing_beside_the_slab() {
 #[test]
 fn a_lone_ground_shadows_nothing() {
     common::gpu_test(|| {
-        let scene = scene(false, false, SUN_45);
-        let (Some(on), Some(off)) = (
-            shoot(&scene, Look::Modern, true),
-            shoot(&scene, Look::Modern, false),
-        ) else {
-            return;
-        };
-        let ground: Vec<usize> = (0..on.indices().len())
-            .filter(|&n| on.indices()[n] == GROUND_INDEX)
-            .collect();
-        assert!(
-            ground.len() > 1000,
-            "the ground covers {} pixels",
-            ground.len()
-        );
-        for n in ground {
-            assert_share(&on, &off, n, 1.0, "a lone ground");
+        for preshaded in [false, true] {
+            lone_ground(preshaded);
         }
     });
+}
+
+/// Asserts a lone ground, pre-shaded when `preshaded`, is the same with sun shadows on.
+fn lone_ground(preshaded: bool) {
+    let scene = scene_on(false, false, SUN_45, preshaded);
+    let (Some(on), Some(off)) = (
+        shoot(&scene, Look::Modern, true),
+        shoot(&scene, Look::Modern, false),
+    ) else {
+        return;
+    };
+    let ground: Vec<usize> = (0..on.indices().len())
+        .filter(|&n| on.indices()[n] == GROUND_INDEX)
+        .collect();
+    assert!(
+        ground.len() > 1000,
+        "the ground covers {} pixels",
+        ground.len()
+    );
+    for n in ground {
+        assert_share(&on, &off, n, 1.0, "a lone ground");
+    }
 }
 
 #[test]

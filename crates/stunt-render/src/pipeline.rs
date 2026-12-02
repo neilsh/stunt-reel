@@ -951,8 +951,8 @@ pub(crate) fn bloom_pipelines(
 
 /// The modern look's sun shadow map pass (`--sun-shadows`): `vs_sun_depth` into a
 /// [`crate::camera::SUN_MAP_FORMAT`] target with no colour, nearer the sun winning, no face
-/// culled so an open shape still casts. `@group(0)` is `sun_layout`, the modern uniform alone;
-/// `@group(2)` the per-draw model uniform.
+/// culled so an open shape still casts. `@group(0)` is `sun_layout`, the cascade's matrix alone
+/// (binding 4); `@group(2)` the per-draw model uniform.
 pub(crate) fn sun_depth_pipeline(
     device: &wgpu::Device,
     sun_layout: &wgpu::BindGroupLayout,
