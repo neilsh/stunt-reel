@@ -127,6 +127,7 @@ No dialog-settle wait was needed: frame 1200 is past the requester on both CPU p
 Both match the DOSBox-X archive `captures/flmonly-747land/archives/001` byte for byte, so the emulator change does not change the archive.
 The `archive` run is about 3 times slower than DOSBox-X's 13 to 17 s at the same setting; the boot to frame 1200 alone is 17 s of emulated time, which the key script waits through on either profile.
 Twelve stale `dosbox-x.exe` processes from earlier sessions were running throughout, so the seconds are indicative.
+`BIGMAN` (900 KB of `.FLM`) archived in 476 s and 514 s, one run on each build; `MAKEONE` returned to DOS on both, and which time came from which build is not recorded ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
 
 ## 10. Repeat Runs and the Archive's Name
 
@@ -159,19 +160,16 @@ _Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026
 
 ## Open questions
 
-1. ~~Films over 300 KB that timed out at 900 s are not yet re-run at the new speed.~~ Answered on dosbox-automation: `make-all` runs on the `archive` profile (section 9), and `BIGMAN` (900 KB of `.FLM`) archives in 476 to 514 s ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
-2. ~~Is a `.ALL` made from one `.FLM` byte-stable across runs for films other than `BALLOON`?~~ Answered for nine more retail films on the Patch #3 build (section 10); the unpatched `MAKEONE` was not repeated.
-3. Films that need more than the shipped `RES\` (community films with custom sounds) and films whose `.FLM` references takes: untested.
-4. Does a `.ALL` made under DOSBox-X carry the sound set-up of the machine that ran `MAKEONE` (`corpus/siarchive/Films/Playing_Films.txt`)?
+1. Films that need more than the shipped `RES\` (community films with custom sounds) and films whose `.FLM` references takes: untested.
+2. Does a `.ALL` made under DOSBox-X carry the sound set-up of the machine that ran `MAKEONE` (`corpus/siarchive/Films/Playing_Films.txt`)?
    Frames are unaffected.
-5. A film whose name starts with a digit: `KBD_7` passes [`luagen.py`](../../python/stunt_reel/tac/luagen.py)'s `KBD_[a-z0-9_]+` check, but whether dosbox-automation maps it is untested.
+3. A film whose name starts with a digit: `KBD_7` passes [`luagen.py`](../../python/stunt_reel/tac/luagen.py)'s `KBD_[a-z0-9_]+` check, but whether dosbox-automation maps it is untested.
    A first character outside that set is refused before the run.
-6. ~~Does `PLAYONE` require the archive's stem to equal the film's?~~ Answered for the unpatched build: it shows "That film does not have a matching .ALL file." otherwise (section 10); the Patch #3 `PLAYONE` was not run.
-7. Can the key script start earlier than frame 1200 on the `archive` profile?
+4. Can the key script start earlier than frame 1200 on the `archive` profile?
    Every run pays about 17 s of emulated boot; the requester's first frame was not measured on dosbox-automation.
-8. Patch #3's `MAKEONE.EXE` writes the same `.ALL` as the unpatched one for `COUNT`, `EXIT` and `EXIT2`, and a different one for `BIGMAN` (1,429,089 bytes against 1,425,743), which only the patched `PLAYONE` plays ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
+5. Patch #3's `MAKEONE.EXE` writes the same `.ALL` as the unpatched one for `COUNT`, `EXIT` and `EXIT2`, and a different one for `BIGMAN` (1,429,089 bytes against 1,425,743), which only the patched `PLAYONE` plays ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
    Which other films differ is open.
-9. `MAKEONE` sometimes writes the archive and never leaves graphics mode (`COUNT` on both builds, `EXIT` and `EXIT2` on the patched one), so `make-all` timed out on a good archive.
+6. `MAKEONE` sometimes writes the archive and never leaves graphics mode (`COUNT` on both builds, `EXIT` and `EXIT2` on the patched one), so `make-all` timed out on a good archive.
    A **MAKEONE hang** is now handled by policy: when the timeout passes and the `.ALL` is non-empty and its size and mtime have stayed unchanged for 60 s, `make-all` accepts it on either build, kills MAKEONE, logs a warning, runs `check_archive` and records `returned_to_dos: false` in `meta.json`; an archive still changing, or empty, is refused.
    What MAKEONE waits for is still unknown ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3). ([#76](https://github.com/neilsh/stunt-reel/issues/76))
    `TOD.FLM` on Patch 3 stalled once more, on 2026-11-09 (two 600 s attempts, no `.ALL` written, the log never shows the switch back to mode 03h); 4 of 4 reruns the same evening finished in 24 to 28 s with one identical `TOD.ALL`, so the stall did not recur in those 4 reruns (it is not a deterministic hang on TOD plus Patch 3), and no guest screenshot of a stall exists.
