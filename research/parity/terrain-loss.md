@@ -52,7 +52,7 @@ Runs holding at least 10% of a film's terrain loss:
 | `land` | 518-617 | 20% | the runway decals and the jet, a row low (§ 3) |
 | `land` | 771-1071 | 11% | decals and patch edges |
 | `traintnl` | 12-199 | 29% | the track and scenery, patch edges |
-| `traintnl` | 210-276 | 13% | the train and its track, 10 px off at 243 ([#1547](https://github.com/neilsh/stunt-reel/issues/1547)) |
+| `traintnl` | 210-276 | 13% | the train and its track, 10 px off at 243 before the per-word camera blend of [#1556](https://github.com/neilsh/stunt-reel/issues/1556) |
 | `traintnl` | 287-617 | 27% | scenery and the track |
 | `traintnl` | 628-716 | 14% | the train |
 | `traintnl` | 727-1002 | 10% | patch edges, the track, the train |
@@ -77,6 +77,9 @@ _Source: [what lies under the terrain loss](../../work/2026-12/1551_terrain-loss
 Of the levers measured on these films (it and the one-pixel page shift), it is the larger; [#1553](https://github.com/neilsh/stunt-reel/issues/1553) adopted it at each slice keyframe, for the view and the actors ([`coordinates-and-units.md` § 3.4](../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
 
 _Source: [the 12-bit angle lookup removes the row-low run](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-the-12-bit-angle-lookup-removes-the-row-low-run)._
+
+`[Bounded Observation]`, 2026-12-02, canonical lavapipe: `traintnl` 243's train and track were the camera's fast turn, which our look-at blend missed; with the view's words blended one by one and then masked ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)), 243 goes from 0.7339 to 0.9480 and `land` 562, which the keyframe mask had dropped, from 0.7966 to 0.9358.
+_Source: [the view's words blended per word, then through the 12-bit lookup](../../work/2026-12/1556_camera-per-word/journal.md#2026-12-02-the-views-words-blended-per-word-then-through-the-12-bit-lookup)._
 
 ## 4. `land` 166-375: terrain polygons a row narrower than `PLAYONE`'s spans
 
@@ -113,6 +116,5 @@ _Source: [the run's terrain loss is at the borders of terrain polygons](../../wo
 ## Open questions
 
 1. How to draw terrain's borders a row wider, as `PLAYONE`'s spans do (§ 4), without the line outline's facet lines and its hill feet, which lose to the ground (`[Hypothesis]`: a line takes its depth from the vertex shader, not from `fs_terrain`'s patch plane, [ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
-2. Why `traintnl` 243's train and track sit 10 px off ([#1547](https://github.com/neilsh/stunt-reel/issues/1547)).
-3. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
-4. Why the lookup raises `land` 628-760 and 771-1071; its drop of `land` 562 is the mask applied at keyframes rather than to the per-word blend ([`coordinates-and-units.md` § 3.4](../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
+2. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
+3. Why the lookup raises `land` 628-760 and 771-1071.

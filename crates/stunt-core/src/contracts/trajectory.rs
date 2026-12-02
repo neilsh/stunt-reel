@@ -16,6 +16,7 @@ use crate::contracts::palette::PaletteControls;
 /// - `roll_radians`: View roll angle in radians (BAM conversion)
 /// - `lens`: The view camera's zoom word, film variable `view_obj`
 /// - `cut_from_previous`: Instantaneous camera cut flag suppressing sub-tick lerp `[I4]`
+/// - `view_bam`: The view slot's raw angle words, when a film slot drives the camera
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CameraTransform {
@@ -34,6 +35,11 @@ pub struct CameraTransform {
     /// (research/playone-exe/lod.md section 2). It sets [`Self::lens_zoom`].
     #[cfg_attr(feature = "serde", serde(default = "default_camera_lens"))]
     pub lens: u16,
+    /// The view slot's angle words `[rz, rx, ry]` in `.FLM` order, before the 12-bit lookup;
+    /// `None` for a camera no slot drives. Sub-tick interpolation blends these word by word,
+    /// as `PLAYONE` does (research/formats/concepts/timeline-and-ticks.md § 3.2).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub view_bam: Option<[u16; 3]>,
 }
 
 /// Lens word `CTRY.FLM` and `INTRO.FLM` give every camera before any zoom.
@@ -223,6 +229,7 @@ impl Default for CameraTransform {
             roll_radians: 0.0,
             cut_from_previous: false,
             lens: DEFAULT_CAMERA_LENS,
+            view_bam: None,
         }
     }
 }

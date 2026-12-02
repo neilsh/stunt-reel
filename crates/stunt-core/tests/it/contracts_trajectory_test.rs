@@ -184,6 +184,7 @@ fn test_contracts_serde_roundtrip() {
             roll_radians: 0.1,
             cut_from_previous: true,
             lens: 20480,
+            view_bam: Some([0x000F, 0xF51E, 0x8000]),
         },
         actors: vec![ActorTransform {
             actor_id: 1,
@@ -229,9 +230,15 @@ fn test_contracts_serde_roundtrip() {
         .as_object_mut()
         .expect("actor object")
         .remove("view");
+    // ... and a camera written before `view_bam` existed has no slot words.
+    legacy["camera"]
+        .as_object_mut()
+        .expect("camera object")
+        .remove("view_bam");
     let legacy: TrajectoryRecord = serde_json::from_value(legacy).expect("legacy record loads");
     assert_eq!(legacy.bank, BankVariables::default());
     assert!(!legacy.actors[0].view);
+    assert_eq!(legacy.camera.view_bam, None);
 
     // Test FilmCapture roundtrip
     let capture = FilmCapture {
