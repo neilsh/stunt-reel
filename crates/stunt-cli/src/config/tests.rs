@@ -369,6 +369,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             detail: false,
             antialias: true,
             bloom: false,
+            sun_shadows: false,
         }
     );
     assert_eq!(
@@ -379,6 +380,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             detail: false,
             antialias: true,
             bloom: false,
+            sun_shadows: false,
         }
     );
     assert_eq!(
@@ -397,6 +399,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             detail: false,
             antialias: true,
             bloom: false,
+            sun_shadows: false,
         }
     );
 }
@@ -413,6 +416,7 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
             detail: true,
             antialias: true,
             bloom: false,
+            sun_shadows: false,
         }
     );
     assert!(!effects(&["--look", "modern", "x.FLM"]).detail);
@@ -426,6 +430,7 @@ fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
         "--detail",
         "--no-antialias",
         "--bloom",
+        "--sun-shadows",
     ] {
         for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
             let mut args = look.to_vec();
@@ -549,4 +554,24 @@ fn test_viewport_rows_must_fit_the_height() {
     // A tall page's 4:3 frame is 240 rows of its 400.
     parse(&["--viewport-rows", "240", "--height", "400", "--headless"]).expect("fits the frame");
     parse(&["--viewport-rows", "241", "--height", "400", "--headless"]).unwrap_err();
+}
+
+#[test]
+fn test_sun_shadows_are_off_by_default_and_reach_the_render_options() {
+    let sun = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .sun_shadows
+    };
+    assert!(!sun(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(sun(&[
+        "--look",
+        "modern",
+        "--sun-shadows",
+        "-o",
+        "s.png",
+        "x.FLM"
+    ]));
 }

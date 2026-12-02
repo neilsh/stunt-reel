@@ -83,7 +83,7 @@ pub struct ModernUniform {
     /// them; then the view's width in raster columns, `320 * widen`
     /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then padding.
     pub raster: [f32; 4],
-    /// The sun shadow maps' matrices (spike, `DBG_SUN_SHADOWS`), near to far: eye-relative
+    /// The sun shadow maps' matrices (`--sun-shadows`), near to far: eye-relative
     /// position to each map's clip space, columns, orthographic along the sun, its texels
     /// snapped to the world (`SunShadows::view_matrix`); zero when sun shadows are off.
     pub sun_view: [[[f32; 4]; 4]; SUN_CASCADES],
@@ -240,7 +240,7 @@ impl ModernUniform {
     }
 }
 
-/// The sun shadow maps of the modern look (spike for #1478, `DBG_SUN_SHADOWS=1`): three
+/// The sun shadow maps of the modern look (`--sun-shadows`, [`ModernEffects::sun_shadows`]): three
 /// orthographic depth maps from the film's sun, each reaching half its width ahead of the eye
 /// along the view, a near one for the actors the camera follows, a middle one and a far one for
 /// hills and buildings.
@@ -271,28 +271,19 @@ impl SunShadows {
     /// How far ahead of the eye along the view each map's centre stands, a share of its range.
     const AHEAD: f32 = 0.5;
 
-    /// The spike's switch, read once: `DBG_SUN_SHADOWS=1`, with `DBG_SUN_SHADOW_SIZE` texels
-    /// (default 2048) and the near map's range `DBG_SUN_SHADOW_NEAR` metres (default 30); the
-    /// middle and far maps reach 5 and 25 times as far.
+    /// Each map's width and height in texels.
+    const SIZE: u32 = 2048;
+    /// Half the near map's width in metres; the middle and far maps reach 5 and 25 times as far.
+    const NEAR: f32 = 30.0;
+
+    /// The maps `--sun-shadows` draws: [`Self::SIZE`] texels, reaching [`Self::NEAR`] and 5 and
+    /// 25 times as far.
     #[must_use]
-    pub(crate) fn from_env() -> Option<Self> {
-        if std::env::var("DBG_SUN_SHADOWS").ok().as_deref() != Some("1") {
-            return None;
+    pub(crate) fn new() -> Self {
+        Self {
+            size: Self::SIZE,
+            ranges: [Self::NEAR, 5.0 * Self::NEAR, 25.0 * Self::NEAR],
         }
-        let read = |name: &str| std::env::var(name).ok()?.parse::<f32>().ok();
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a texel count the spike's caller picks, clamped to a texture's range"
-        )]
-        let size = read("DBG_SUN_SHADOW_SIZE")
-            .unwrap_or(2048.0)
-            .clamp(16.0, 8192.0) as u32;
-        let near = read("DBG_SUN_SHADOW_NEAR").unwrap_or(30.0).max(1.0);
-        Some(Self {
-            size,
-            ranges: [near, 5.0 * near, 25.0 * near],
-        })
     }
 
     /// Map `cascade`'s texel size in metres.
@@ -826,7 +817,7 @@ pub(crate) struct CameraGpuResources {
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group containing the buffer.
     pub(crate) bind_group: wgpu::BindGroup,
-    /// The sun shadow map when the spike's switch is on in the modern look (`DBG_SUN_SHADOWS`).
+    /// The sun shadow maps when the modern look has `--sun-shadows` ([`ModernEffects::sun_shadows`]).
     pub(crate) sun: Option<SunMap>,
 }
 
@@ -845,6 +836,8 @@ pub(crate) struct SunMap {
     pub(crate) layout: wgpu::BindGroupLayout,
     /// Each map's bind group of [`Self::layout`].
     pub(crate) bind_groups: [wgpu::BindGroup; SUN_CASCADES],
+    /// Whether the last [`CameraGpuResources::upload_look`] had a sun high enough to cast.
+    casting: std::cell::Cell<bool>,
 }
 
 /// The sun shadow map's format.
@@ -926,7 +919,7 @@ impl CameraGpuResources {
             .copy_from_slice(bytemuck::bytes_of(&ModernUniform::default()));
         modern_buffer.unmap();
 
-        let shadows = (look == Look::Modern).then(SunShadows::from_env).flatten();
+        let shadows = (look == Look::Modern && effects.sun_shadows).then(SunShadows::new);
         // One-texel maps stand in when sun shadows are off, which no shader samples.
         let size = shadows.map_or(1, |shadows| shadows.size);
         let map = device.create_texture(&wgpu::TextureDescriptor {
@@ -1025,6 +1018,7 @@ impl CameraGpuResources {
                 buffers,
                 layout,
                 bind_groups,
+                casting: std::cell::Cell::new(false),
             }
         });
 
@@ -1067,6 +1061,7 @@ impl CameraGpuResources {
                 for (buffer, matrix) in sun.buffers.iter().zip(&uniform.sun_view) {
                     queue.write_buffer(buffer, 0, bytemuck::bytes_of(matrix));
                 }
+                sun.casting.set(uniform.sun_shadow[0] != 0.0);
             }
             #[expect(
                 clippy::indexing_slicing,
@@ -1075,6 +1070,12 @@ impl CameraGpuResources {
             let bytes = &bytemuck::bytes_of(&uniform)[..offset_of!(ModernUniform, view)];
             queue.write_buffer(&self.modern_buffer, 0, bytes);
         }
+    }
+
+    /// The sun maps when the last [`Self::upload_look`] had a sun high enough to cast; `None`
+    /// without `--sun-shadows` or under a lower sun, when the flat shadows draw as before.
+    pub(crate) fn casting_sun(&self) -> Option<&SunMap> {
+        self.sun.as_ref().filter(|sun| sun.casting.get())
     }
 
     /// Uploads the view rectangle `[x, y, width, height]` in target pixels that the frame about

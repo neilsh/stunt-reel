@@ -79,3 +79,16 @@ Cost ([`timing-v2.csv`](timing-v2.csv), as the cost entry but 1280x960 and 2048 
 **Verdict**: control; the second version goes to the owner.
 
 **Lives in**: not yet; the implementation PR documents the look.
+
+## 2026-12-02: The owner's go, and the flag
+
+**Question**: does the owner sign off on the second version, and on the open decisions?
+
+**Method**: the second version's stills, posted to the owner with the recommendations of the issue's plan.
+
+**Result**: the owner answered "Go" (2026-12-02), taking the recommendations: go ahead; keep the film's sun, with no artistic tilt; off by default behind `--sun-shadows`; with it on, the sun shadow replaces PLAYONE's flat one.
+The switch became `--sun-shadows` (`ModernEffects::sun_shadows`), refused without `--look modern`, with the second version's maps fixed at 2048 texels and 30, 150 and 750 m.
+
+**Verdict**: adopted.
+
+**Lives in**: [Render the modern look § Sun shadows](../../../docs/howto/render-the-modern-look.md#sun-shadows).

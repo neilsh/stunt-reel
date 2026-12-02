@@ -237,6 +237,9 @@ pub struct ModernEffects {
     pub antialias: bool,
     /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
     pub bloom: bool,
+    /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
+    /// flat ground shadows are not darkened (`camera::SunShadows`).
+    pub sun_shadows: bool,
 }
 
 /// What every open renderer does identically for both destinations.
@@ -480,7 +483,7 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
-    /// The sun shadow map's depth pipeline, when the camera has a sun map (spike for #1478).
+    /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
     sun_depth: Option<wgpu::RenderPipeline>,
 }
 
@@ -840,7 +843,7 @@ impl Renderer {
                     pipelines
                         .shadows
                         .as_ref()
-                        .filter(|_| camera_resources.sun.is_none()),
+                        .filter(|_| camera_resources.casting_sun().is_none()),
                     shadow_mask,
                     shadow_target,
                     scene_pass,
@@ -989,7 +992,7 @@ impl Renderer {
             pipelines
                 .shadows
                 .as_ref()
-                .filter(|_| camera_resources.sun.is_none()),
+                .filter(|_| camera_resources.casting_sun().is_none()),
             shadow_mask,
             &ShadowTarget {
                 color: scene_view,
@@ -1012,10 +1015,8 @@ impl Renderer {
     }
 }
 
-/// The rectangle the credits' 320x200 raster is painted into: `frame`, or, widened `widen` times
-/// past 4:3 (Hor+), its centred 4:3 rectangle, so the credits keep their size and centring.
-/// Draws the frame's sun shadow maps (spike for #1478) and submits it ahead of the frame's own
-/// passes, when the camera has a sun map; otherwise does nothing.
+/// Draws the frame's sun shadow maps (`--sun-shadows`) and submits them ahead of the frame's own
+/// passes, when the camera has sun maps and a sun high enough to cast; otherwise does nothing.
 fn encode_sun_map(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -1023,7 +1024,7 @@ fn encode_sun_map(
     pipeline: Option<&wgpu::RenderPipeline>,
     scene: &SceneRenderer,
 ) {
-    let (Some(sun), Some(pipeline)) = (camera_resources.sun.as_ref(), pipeline) else {
+    let (Some(sun), Some(pipeline)) = (camera_resources.casting_sun(), pipeline) else {
         return;
     };
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1050,6 +1051,8 @@ fn encode_sun_map(
     queue.submit(std::iter::once(encoder.finish()));
 }
 
+/// The rectangle the credits' 320x200 raster is painted into: `frame`, or, widened `widen` times
+/// past 4:3 (Hor+), its centred 4:3 rectangle, so the credits keep their size and centring.
 fn credits_rect(frame: [u32; 4], widen: f32) -> [u32; 4] {
     if widen > 1.0 {
         let [x, y, width, height] = frame;

@@ -130,6 +130,10 @@ struct Options {
     /// With --look modern: let the sun's glow and near-white surfaces bleed light
     #[arg(long)]
     bloom: bool,
+    /// With --look modern: cast shadows from the film's sun (buildings, terrain and
+    /// actors), in place of the actors' flat shadows
+    #[arg(long)]
+    sun_shadows: bool,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -212,7 +216,7 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (`--grade`, `--vignette`, `--detail`, `--bloom`, and
+    /// The finish `--look modern` adds (`--grade`, `--vignette`, `--detail`, `--bloom`, `--sun-shadows`, and
     /// antialiasing unless `--no-antialias`); all off for any other look.
     pub effects: ModernEffects,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
@@ -288,6 +292,7 @@ impl CliConfig {
             detail,
             no_antialias,
             bloom,
+            sun_shadows,
             no_labels,
             headless,
             report_memory,
@@ -425,6 +430,7 @@ impl CliConfig {
             ("--detail", detail),
             ("--no-antialias", no_antialias),
             ("--bloom", bloom),
+            ("--sun-shadows", sun_shadows),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -487,6 +493,7 @@ impl CliConfig {
                 detail,
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom,
+                sun_shadows,
             },
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,

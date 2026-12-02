@@ -1214,7 +1214,7 @@ struct ModernUniform {
 };
 
 @group(0) @binding(1) var<uniform> modern: ModernUniform;
-// The sun shadow maps (spike for #1478, `DBG_SUN_SHADOWS=1`), near to far: depth along the
+// The sun shadow maps (`--sun-shadows`, camera.rs `SunShadows`), near to far: depth along the
 // sun, less toward it, from `vs_sun_depth`; and their comparison sampler, which passes where a
 // reference is less. `sun_cascade` is the matrix of the map a depth pass draws, bound in that
 // pass alone.

@@ -19,7 +19,7 @@ Interactive playback follows the authored 50 Hz timeline and interpolates betwee
 stuntreel --look modern <film and flags as above>
 ```
 
-`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, and smooths polygon edges; `--grade`, `--vignette`, `--bloom` and `--detail` add to it.
+`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, and smooths polygon edges; `--grade`, `--vignette`, `--bloom`, `--detail` and `--sun-shadows` add to it.
 [Render the modern look](render-the-modern-look.md) covers each part and flag.
 
 ## See what each pixel is

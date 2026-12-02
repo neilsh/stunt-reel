@@ -1,0 +1,263 @@
+//! Pins the modern look's sun-cast shadows (`--sun-shadows`): a slab 3 m up casts onto the
+//! ground where the film's sun puts its shadow, darkening it to 0.6 of its colour and leaving
+//! the sunlit ground as it is; a near-zenith sun casts nothing beside the slab; a lone ground
+//! shadows nothing (no acne); an actor's flat PLAYONE shadow, kept in the planes, darkens
+//! nothing; and under a sun too low to cast the page is the one without the flag.
+//!
+//! Skips when no GPU adapter is available (see common); fails instead of skipping under
+//! `STUNT_REQUIRE_GPU=1` (ADR 0006).
+
+#![expect(
+    clippy::indexing_slicing,
+    reason = "test helpers outside #[test]: an out-of-range index is the assertion failure"
+)]
+
+use crate::common;
+use crate::draw_order::{film_looking_at, push_mesh, vertex};
+
+use std::collections::HashMap;
+
+use stunt_core::contracts::{ActorTransform, SodModelIr, SodVertex};
+use stunt_core::scene::FilmScene;
+use stunt_core::sod::ShadeLight;
+use stunt_render::{CameraController, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
+
+/// The slab's palette index.
+const SLAB_INDEX: u8 = 45;
+/// The ground's palette index.
+const GROUND_INDEX: u8 = 40;
+/// The slab's shape id.
+const SLAB: u16 = 1;
+/// The ground's shape id.
+const GROUND: u16 = 2;
+/// The slab's height above the ground in metres.
+const HEIGHT: f32 = 3.0;
+/// Where the camera stands, looking at the origin.
+const EYE: [f32; 3] = [0.0, 12.0, 14.0];
+/// Variable 13 for a sun 45 degrees up.
+const SUN_45: u16 = 0x2000;
+/// Variable 13 for `CTRY.FLM`'s sun, 89.8 degrees up.
+const SUN_ZENITH: u16 = 0x002D;
+/// The share of its colour the ground keeps in a full sun shadow (`SunShadows::KEEP`).
+const KEEP: f64 = 0.6;
+
+/// A vertex on a horizontal face at `(x, y, z)` in `index`, facing up.
+fn flat(x: f32, y: f32, z: f32, index: u8) -> SodVertex {
+    vertex([x, y, z], [0.0, 1.0, 0.0], index, 0)
+}
+
+/// A horizontal square `half` metres either side of its origin in `index`, wound clockwise from
+/// above.
+fn square(name: &str, half: f32, index: u8) -> SodModelIr {
+    let mut ir = SodModelIr::new(name);
+    ir.vertices = vec![
+        flat(-half, 0.0, half, index),
+        flat(-half, 0.0, -half, index),
+        flat(half, 0.0, -half, index),
+        flat(half, 0.0, half, index),
+    ];
+    push_mesh(&mut ir, name, 4, &[0, 1, 2, 0, 2, 3], false);
+    ir
+}
+
+/// An actor drawing `shape_id` at `position`.
+fn actor(id: u32, shape_id: u16, position: [f32; 3], casts_shadow: bool) -> ActorTransform {
+    ActorTransform {
+        actor_id: id,
+        model_name: String::new(),
+        shape_id,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters: position,
+        state_mask: 0,
+        casts_shadow,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    }
+}
+
+/// A 3 m slab [`HEIGHT`] up over the origin, when `slab`, over a 40 m ground, under the sun of
+/// variable 13 `sun`; the slab casts PLAYONE's flat shadow when `flat_shadow`.
+fn scene(slab: bool, flat_shadow: bool, sun: u16) -> FilmScene {
+    let mut actors = vec![actor(0, GROUND, [0.0; 3], false)];
+    if slab {
+        actors.push(actor(1, SLAB, [0.0, HEIGHT, 0.0], flat_shadow));
+    }
+    let film = film_looking_at(EYE, [0.0; 3], actors, sun);
+    FilmScene::new(
+        film,
+        HashMap::from([
+            (SLAB, square("SLAB", 1.5, SLAB_INDEX)),
+            (GROUND, square("GROUND", 20.0, GROUND_INDEX)),
+        ]),
+        None,
+    )
+}
+
+/// `scene` drawn in `look` on a 320x240 page, with sun shadows when `sun_shadows`.
+fn shoot(scene: &FilmScene, look: Look, sun_shadows: bool) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::new(320, 240),
+        RenderOptions {
+            look,
+            effects: ModernEffects {
+                sun_shadows,
+                ..ModernEffects::default()
+            },
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The pixel index where the world point `point` projects on `page`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    reason = "a point on a 320x240 page"
+)]
+fn pixel(scene: &FilmScene, page: &RenderedPage, point: [f32; 3]) -> usize {
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(scene.frame(0.0).view);
+    let ndc = controller
+        .world_view_proj()
+        .project_point3(glam::Vec3::from_array(point));
+    let (width, height) = (page.width() as f32, page.height() as f32);
+    let col = (f32::midpoint(ndc.x, 1.0) * width) as usize;
+    let row = ((1.0 - ndc.y) * 0.5 * height) as usize;
+    row * page.width() as usize + col
+}
+
+/// The ground point at the middle of the slab's shadow under the sun of variable 13 `sun`.
+fn shadow_centre(sun: u16) -> [f32; 3] {
+    let [x, y, z] = ShadeLight::world(sun).sun_direction();
+    let along = HEIGHT / y;
+    [-x * along, 0.0, -z * along]
+}
+
+fn rgb(page: &RenderedPage, n: usize) -> [f64; 3] {
+    let [r, g, b, _] = page.rgba()[n * 4..n * 4 + 4] else {
+        unreachable!("four bytes")
+    };
+    [f64::from(r), f64::from(g), f64::from(b)]
+}
+
+/// Asserts pixel `n` of `page` is `share` of its colour in `plain`, within 3% and a level.
+fn assert_share(page: &RenderedPage, plain: &RenderedPage, n: usize, share: f64, what: &str) {
+    let (got, full) = (rgb(page, n), rgb(plain, n));
+    assert!(
+        full.iter().sum::<f64>() > 60.0,
+        "{what}: the ground at {n} is too dark to test: {full:?}"
+    );
+    for (g, f) in got.iter().zip(full) {
+        assert!(
+            (g - share * f).abs() <= 0.03 * f + 1.0,
+            "{what}: pixel {n} is {got:?} over {full:?}, not {share} of it"
+        );
+    }
+}
+
+#[test]
+fn a_slab_shadows_the_ground_where_the_sun_puts_it() {
+    common::gpu_test(|| {
+        let scene = scene(true, false, SUN_45);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let [x, _, z] = shadow_centre(SUN_45);
+        assert!(
+            x.hypot(z) > 2.5,
+            "the shadow lies beside the slab: {x}, {z}"
+        );
+        let shadowed = pixel(&scene, &on, [x, 0.0, z]);
+        assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
+        let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
+        assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+    });
+}
+
+#[test]
+fn a_zenith_sun_shadows_nothing_beside_the_slab() {
+    common::gpu_test(|| {
+        let scene = scene(true, false, SUN_ZENITH);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let [x, _, z] = shadow_centre(SUN_45);
+        let beside = pixel(&scene, &on, [x, 0.0, z]);
+        assert_share(&on, &off, beside, 1.0, "where a 45 degree sun would shadow");
+    });
+}
+
+#[test]
+fn a_lone_ground_shadows_nothing() {
+    common::gpu_test(|| {
+        let scene = scene(false, false, SUN_45);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let ground: Vec<usize> = (0..on.indices().len())
+            .filter(|&n| on.indices()[n] == GROUND_INDEX)
+            .collect();
+        assert!(
+            ground.len() > 1000,
+            "the ground covers {} pixels",
+            ground.len()
+        );
+        for n in ground {
+            assert_share(&on, &off, n, 1.0, "a lone ground");
+        }
+    });
+}
+
+#[test]
+fn the_flat_shadow_stays_in_the_planes_and_darkens_nothing() {
+    common::gpu_test(|| {
+        let flat = scene(true, true, SUN_45);
+        let none = scene(true, false, SUN_45);
+        let (Some(on), Some(plain), Some(parity)) = (
+            shoot(&flat, Look::Modern, true),
+            shoot(&none, Look::Modern, true),
+            shoot(&flat, Look::Mode13h, false),
+        ) else {
+            return;
+        };
+        common::assert_planes_match_off_edges(&parity, &on);
+        // On PLAYONE's shadow straight under the slab, clear of the sun shadow.
+        let under = pixel(&flat, &on, [0.8, 0.0, 0.8]);
+        assert_eq!(
+            on.indices()[under],
+            0,
+            "PLAYONE's shadow is in the index plane"
+        );
+        assert_share(&on, &plain, under, 1.0, "on PLAYONE's flat shadow");
+    });
+}
+
+#[test]
+fn a_sun_too_low_to_cast_leaves_the_flat_shadow() {
+    common::gpu_test(|| {
+        // About 1.4 degrees up, below the lowest sun the maps cast from.
+        let scene = scene(true, true, 0x3F00);
+        let (Some(on), Some(off)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        assert!(
+            on.rgba() == off.rgba(),
+            "the page with --sun-shadows differs under a sun too low to cast"
+        );
+    });
+}

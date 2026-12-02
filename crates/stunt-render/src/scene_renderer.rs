@@ -1320,7 +1320,7 @@ impl SceneRenderer {
     }
 
     /// Encodes the modern look's sun shadow casters into `rpass`, the sun map's depth pass
-    /// (spike for #1478), through `pipeline` with `sun_bind_group` at `@group(0)`: the base
+    /// (`--sun-shadows`), through `pipeline` with `sun_bind_group` at `@group(0)`: the base
     /// and decal slices the last [`Self::prepare`] chose, the world's (culled to the view), the
     /// props' and the actors'; no ground shadow or sprite.
     pub(crate) fn draw_sun_depth(

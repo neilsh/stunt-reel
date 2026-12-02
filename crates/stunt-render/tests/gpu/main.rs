@@ -22,6 +22,7 @@ mod lines;
 mod modern;
 mod modern_shadow;
 mod modern_specular;
+mod modern_sun_shadow;
 mod renderer;
 mod scene_renderer;
 mod sphere;
