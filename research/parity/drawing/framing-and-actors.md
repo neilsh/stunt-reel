@@ -66,31 +66,38 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../../work/2026-11/5
 
 ## 4. Background misregistration is neither one time offset nor one page shift
 
-`[Bounded Observation]`, 2026-11-23, the twelve readout ticks of each of the seven reference films (84), GPU render of `3e53f767`, `parity_probe.py register` ([`probes.md` § 11](../measurement/probes.md#11-backdrop-registration-register)) ([#990](https://github.com/neilsh/stunt-reel/issues/990)).
+`[Bounded Observation]`, 2026-12-02, the twelve readout ticks of each of the seven reference films (84), canonical lavapipe render of `fc49d38`, `parity_probe.py register` ([`probes.md` § 11](../measurement/probes.md#11-backdrop-registration-register)), each captured tick paired with the page ADR 0057 dates it to ([#1638](https://github.com/neilsh/stunt-reel/issues/1638)).
 The error readout's `background-misregistration` grade rises under both a planted frame advance and a planted page shift, so the grade alone cannot say which one our render has.
-Searching render ticks `t - 4` to `t + 4` and page shifts up to 6 px on our backdrop's edge pixels (sky, ocean and terrain away from props and actors) gives, per film:
+Searching render ticks `t - 4` to `t + 4` and page shifts up to 6 px on our backdrop's edge pixels (sky, ocean and terrain away from props and actors) gives, per film, with the 2026-11-23 counts (GPU render of `3e53f767`, ticks paired by tag, [#990](https://github.com/neilsh/stunt-reel/issues/990)) in brackets:
 
-| Film | Ticks compared | Neither (both gains under 0.02) | Time wins | Page wins | Tie | Grade 2+ ticks, 2026-11-22 baseline |
-|---|---|---|---|---|---|---|
-| ctry | 11 | 7 | 1 | 3 | 0 | none |
-| intro | 9 | 4 | 2 | 2 | 1 | 1355 no backdrop edge; 2597 page, `dx` -2 |
-| land | 9 | 4 | 3 | 1 | 1 | 419 time: a cut |
-| balloon | 10 | 5 | 0 | 5 | 0 | none |
-| traintnl | 8 | 3 | 0 | 2 | 3 | 123 tie; 1013 too few pixels |
-| bomb | 11 | 7 | 0 | 3 | 1 | 2850 neither |
-| location | 11 | 10 | 0 | 1 | 0 | 5611 neither |
+| Film | Ticks compared | Neither (both gains under 0.02) | Time wins | Page wins | Tie |
+|---|---|---|---|---|---|
+| ctry | 11 | 11 (7) | 0 (1) | 0 (3) | 0 (0) |
+| intro | 9 | 6 (4) | 1 (2) | 1 (2) | 1 (1) |
+| land | 9 | 9 (4) | 0 (3) | 0 (1) | 0 (1) |
+| balloon | 10 | 9 (5) | 0 (0) | 1 (5) | 0 (0) |
+| traintnl | 8 | 8 (3) | 0 (0) | 0 (2) | 0 (3) |
+| bomb | 11 | 10 (7) | 0 (0) | 1 (3) | 0 (1) |
+| location | 11 | 10 (10) | 1 (0) | 0 (1) | 0 (0) |
 
-No film's backdrop error is one time offset or one page shift: where one wins, its size and sign change from tick to tick.
-`neither` mixes two cases the table does not separate: 16 of its 40 ticks already agree at 0.95 or more as rendered, and 14 sit below 0.90 where no single time offset or page shift gains 0.02 or more (only the `joint` search, set aside as overfitting, gains 0.02 or more on two of them: BALLOON 331 +0.044, TRAINTNL 793 +0.020), an error this probe does not account for.
-The two `neither` grade 2+ ticks of the 2026-11-22 baseline, BOMB 2850 and LOCATION 5611, agree at 0.988 and 0.997 as rendered, so the probe sees almost no backdrop misregistration there and does not explain their grade.
-Two parts recur:
+On current `main` 53 of the 69 ticks agree at 0.95 or more as rendered (16 on 2026-11-23) and 6 sit below 0.90 (41); BOMB 2850 and LOCATION 5611, the 2026-11-22 baseline's two grade 2+ `neither` ticks, agree at 1.000.
+Only 3 of the 63 `neither` ticks sit below 0.90 (LAND 584 0.870, BALLOON 1068 0.883, LOCATION 3972 0.892), where no single time offset or page shift gains 0.02.
+The six ticks a move helps share no sign: INTRO 3125 ties a page shift of `dx` -5, `dy` -3 (+0.112) with a render tick 2 on (+0.101), INTRO 3477 takes `dx` +2, `dy` -1 (+0.145), BALLOON 441 and BOMB 331 a column (+0.027, +0.020), INTRO 1002 a tick back (+0.020) and LOCATION 3422 two on (+0.042).
+With props, 79 of 81 ticks gain from neither; INTRO 1355 takes a page shift of `dx` +4, `dy` -4 (+0.216) and TRAINTNL 1013 a column (+0.108).
+_Source: [a page shift no longer wins the one-row-low shift](../../../work/2026-12/1638_backdrop-row-shift/journal.md#2026-12-02-a-page-shift-no-longer-wins-the-one-row-low-shift-on-the-readout-ticks)._
 
-* **A one-row vertical shift, ours low.**
-  On 13 of the 23 ticks a page shift helps, the capture's edges sit one row above ours; 3 sit one row below, and the horizontal shift has no common sign.
-  That is what truncating projected coordinates toward the projection centre gives, which `PLAYONE`'s register projectors and its anchor transform `0xAE67` do for every vertex of a SOD VM polygon or a ground leaf that is not clipped (a clipped crossing was not read) ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre)); the renderer has drawn vertices so since [#1064](https://github.com/neilsh/stunt-reel/issues/1064), which raised every reference film's SSIM, and the backdrop's one-row shift was not remeasured on it (open question 5).
-  _Source: [the register projectors truncate toward the centre](../../../work/2026-11/1027_projection-truncation/journal.md#2026-11-24-the-register-projectors-truncate-toward-the-centre)._
+On 2026-11-23 `neither` held 40 of the 69 ticks, 14 of them below 0.90, and two parts recurred:
+
+* **A one-row vertical shift, ours low, no longer won by a page shift on current `main`.**
+  On 13 of the 23 ticks a page shift helped on 2026-11-23, the capture's edges sat one row above ours; 3 sat one row below, and the horizontal shift had no common sign.
+  On current `main` a page shift wins or ties on 4 ticks, `dy` -1 on one (INTRO 3477), and with props on 2, against 23 with `dy` -1 on 12 on 2026-11-23.
+  The run does not separate which change ended the page-shift wins: the renderer draws vertices truncated toward the projection centre as `PLAYONE` does ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), since [#1064](https://github.com/neilsh/stunt-reel/issues/1064)), #1553 and #1556 changed how the camera's angles are computed, [ADR 0057](../../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md) changed the pairing, and the render moved from the GPU to lavapipe.
+  Per half of the frame (`parity_probe.py edges`, which applies no pad, on the 84 ticks plus LAND 540 and BOMB 2971), the vertical four-neighbours where the capture shows our index lie away from the centre on both halves for the backdrop (0.61 above, 0.57 below), the reverse of truncation's toward-the-centre flip, and below ours on both for the props (0.65, 0.60); a whole-class shift a row up gains 0.02 or more only on 10 class lines of 1 to 145 mismatched pixels, 255 in all.
+  The edge mismatches still lean ours-low: 0.56 of the backdrop's four-neighbours put ours a row low, 0.74 on CTRY and 0.68 on INTRO.
+  On LAND 540, a row low in #1168's run, the padded backdrop agrees at 0.990 as rendered and no page shift or render tick gains on it, though its sky's 23 mismatched edge pixels all find the capture's index a row above; BOMB 2971 has no backdrop edge beyond the 8 px pad, and with props no move gains on it either.
+  _Source: [a page shift no longer wins the one-row-low shift](../../../work/2026-12/1638_backdrop-row-shift/journal.md#2026-12-02-a-page-shift-no-longer-wins-the-one-row-low-shift-on-the-readout-ticks); [the register projectors truncate toward the centre](../../../work/2026-11/1027_projection-truncation/journal.md#2026-11-24-the-register-projectors-truncate-toward-the-centre)._
 * **Per-tick time offsets of either sign.**
-  The best render tick on the 12 ticks where time wins or ties lies before the captured tick on 5 and after it on 7, up to the search's reach of 4 either way (LAND 177's wider profile peaks 7 after); only LAND's four all fall after.
+  The best render tick on the 12 ticks where time won or tied lay before the captured tick on 5 and after it on 7, up to the search's reach of 4 either way (LAND 177's wider profile peaks 7 after); only LAND's four all fall after.
   LAND 419 sits on a cut: paired by its tag, as this 2026-11-23 measurement was, the capture already showed the next shot, which our render reached at 420 (agreement 0.437 to 0.438 for every earlier tick, 0.963 to 0.965 from one tick later).
   ADR 0057's slot words date that page to state 419, the cut's tick, where our render shows the new shot too.
   They date BOMB 3302 to 3300, the tick before its cut at 3301, where our render shows the old shot the capture shows; its tag paired it with 3301 ([`timeline-and-ticks.md` § 3.2](../../formats/concepts/timeline-and-ticks.md#the-view-switches-at-its-slices-tick)).
@@ -102,7 +109,7 @@ _Source: [time offset against page shift on the readout ticks](../../../work/202
 **Every BOMB frame, by shot** (`[Bounded Observation]`, 2026-11-24, all 316 scored `bomb` ticks, GPU render of `bc166452`, `register --with-props`, [#1031](https://github.com/neilsh/stunt-reel/issues/1031)).
 Joined to the camera at each tick, the best page shift follows no camera input as a per-shot rule: every frame has the default lens and no roll, and shots with the same eye height (0.2 m on ticks 12 to 420, 0.2 to 1 m on 1915 to 2740) take different shifts.
 * **The two static opening shots** (ticks 12 to 420, eye 0.2 m above the ground, pitched 13° and 17° up) shift a row on all 38 frames and gain nothing from any render tick.
-  Searched per layer and per half of the frame, the props below the projection centre sit a row low while those above it sit level or a row high, the sign flip that truncation toward the centre gives (open question 5).
+  Searched per layer and per half of the frame, the props below the projection centre sit a row low while those above it sit level or a row high, the sign flip that truncation toward the centre gives (on 2026-11-24; see the row shift above).
   The sky's band edges sit a row low on both halves at tick 155 and on the upper half at 320; the lower half at 320 is level.
 * **The larger offsets** (2961, 3191, 3268, and 1013 to 1200, from 2 to 4 px) fall on frames where the camera turns or moves fast, and a render tick or two either way gains about as much as the page shift (2961: +0.266 at one tick back against +0.197; 3191: +0.209 at one tick on against +0.129), while the shot's neighbouring frames gain from neither: the per-page lag above, not the camera.
 
@@ -204,6 +211,6 @@ _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../../wor
    Second, the finite ground: at a 500 m eye height our sea edge sits about 5 px below PLAYONE's horizon, which is at infinity.
    That accounts for about half of the INTRO slot 4 offset.
 4. Closed 2026-11-29: under the capture profile `PLAYONE` draws the solid arm on 1,613 of 2,384 labelled `location` pictures, 837 and 881 among them; see § 3 and [`angle-bank.md`](../../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1. ([#1167](https://github.com/neilsh/stunt-reel/issues/1167))
-5. Whether drawing polygon vertices on the pixels `PLAYONE` truncates them to ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), drawn since #1064) removes § 4's one-row backdrop shift: `parity_probe.py register` was not rerun on #990's ticks; on `land` 540, since #1064, every world layer still sits a row low (§ 4).
+5. Closed 2026-12-02: § 4's one-row backdrop shift no longer wins a page shift on current `main`'s readout ticks (a page shift wins or ties on 4 of 69, `dy` -1 on one, against 23 of 69, `dy` -1 on 13, on 2026-11-23), and LAND 540's padded backdrop agrees at 0.990; which of #1064, #1553, #1556, ADR 0057's pairing or the move to lavapipe ended those wins is not separated, and the edge mismatches still lean ours-low on CTRY and INTRO (§ 4). ([#1638](https://github.com/neilsh/stunt-reel/issues/1638))
 6. Closed 2026-12-02: LAND 419's and BOMB 3302's opposite cut mismatches (§ 4) were the tag pairing; ADR 0057 dates each page to a state whose shot it shows, and `PLAYONE` switches the view at the cut slice's tick, as our sampler does ([`timeline-and-ticks.md` § 3.2](../../formats/concepts/timeline-and-ticks.md#the-view-switches-at-its-slices-tick)). ([#1624](https://github.com/neilsh/stunt-reel/issues/1624))
 7. Closed 2026-12-02: per-word slot-angle interpolation of the view, as `0x3E6C` does, is built (§ 5, [#1556](https://github.com/neilsh/stunt-reel/issues/1556)); actor slots still slerp.
