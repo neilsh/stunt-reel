@@ -2,7 +2,7 @@
 title: "Find why LOCATION's railway track 1745 sits a row below the capture's"
 started: 2026-12-02
 issue: 1564
-outcome: "The track sits a row low in ours because PLAYONE builds its points by INTV midpoints floored on integer view-space registers of 1/256 m (an integer replay gives all 3,360 traced register words), moving them a mean 0.45 rows up and 0.34 columns left of the exact points our decoder draws; pitch, a coarse eye and the eye's place along the track are ruled out"
+outcome: "The track sits a row low in ours because PLAYONE builds its points by INTV midpoints floored on integer view-space registers of 1/256 m (an integer replay gives all 3,360 traced register words), moving them a mean 0.45 rows up and 0.34 columns left of the exact points our decoder draws; a coarse PLAYONE eye is ruled out, and our eye 1 cm lower stands in for the floors on this shot"
 ---
 
 # Find why LOCATION's railway track 1745 sits a row below the capture's

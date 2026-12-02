@@ -13,12 +13,15 @@
 - **Result**:
   - The track's edges are drawn about 1% too steep in ours: the ballast edges' slopes are 0.982 to 1.003 of the capture's per frame, both edges alike, and the agreement on track pixels is 0.7523 ([`raw/eye-sweeps.txt`](raw/eye-sweeps.txt)).
   - Our eye 1 cm lower and 0.5 to 1 cm farther from the track sideways puts it back: `DBG_EYE_DY=-0.010` with `DBG_EYE_DZ=-0.005` takes track agreement to 0.8933 and index agreement from 0.9419 to 0.9727, and every row band from 30 to 184 is best at -0.008 to -0.0125 m.
-    Pitching the view to move the picture instead lowers it (0.8665 to 0.7915 at 0.4 px), and moving the eye 2 cm along the track does (0.8915 to 0.8179 and 0.7770).
+    From the baseline, pitching the view 0.4 px down raises it to 0.8352 (0.4 px up lowers it to 0.6684), and moving the eye 2 cm along the track to 0.7845 (the other way 0.6655); on top of the eye 1 cm lower, both lower it (pitch 0.4 px 0.8665 to 0.7915; along the track 0.8915 to 0.8179 and 0.7770).
+    Each stands in for the floors below; none is a rule found in `PLAYONE`.
   - Truncating our eye to 1/64 m in DOS axes gives 0.8867 (1/32 m 0.7629, 1/128 m 0.8157, flooring to 1/64 m 0.7841), but `PLAYONE`'s eye is not truncated: the traced eye `0x2A68` holds the film's full 16.16 words (`y` = -78643, -1.19999695 m).
   - The integer replay equals `PLAYONE`'s registers on all 3,360 (80 registers in each of 42 draws of `0x06D1`, film ticks 4400 to 4423), and `PLAYONE`'s projection rule gives its traced screen point on all 2,081 on-screen points.
     The registers are in 1/256 m, half the shape's 1/512 m unit; the object's origin `0x8084..0x8088` is in the same unit, -1.06 to +0.04 units from the exact rotated placement and lift (mean -0.51, 126 components).
+  - The exact points take `PLAYONE`'s own view matrix `0x80C0`, so this compares its integer arithmetic with exact arithmetic on its inputs and does not test our view angle against its.
   - Against the exact points, `PLAYONE`'s sit a mean 0.448 rows up (median 0.382) and 0.342 columns left (median 0.228); of the row, the registers' floors give 0.352 and the origin's 0.097.
     In whole pixels, `PLAYONE`'s point lies a row above the exact point's on 916 of the 2,081 and below on none, a column left on 675 and right on none.
+    Not every floor moves a point left or up: with `PLAYONE`'s depth and the exact `x`, the points move right on 1,818 of the 2,081 (mean +0.037 columns), the 1,818 that lie right of the centre, away from it, and an `INTV` after `NEGV` rounds the negated value.
 - **Verdict**: control (diagnosis).
   The track sits a row low in ours because `PLAYONE` builds its points by `INTV` midpoints floored in 1/256 m view-space units, which carries them up and left; our decoder takes exact midpoints in model space.
 - **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints), [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator).

@@ -28,12 +28,12 @@ Each claim carries its tier.
 
 ### 8.2 Vector Accumulator
 
-`[Supported Inference]` — operand semantics from `SOD.H`, FreeFlight and the assembler macros; handlers other than `TAP` are not traced.
+`[Supported Inference]` — operand semantics from `SOD.H`, FreeFlight and the assembler macros; handlers other than `TAP` are not traced, except `INTV`'s rounding, below.
 
 The VM keeps one 3D accumulator, `cur_vert = [x, y, z]`, which the vector opcodes read and write:
 
 - `OP_CLRV` zeroes it; `OP_GETV reg` loads `regs[reg]`; `OP_PUTV reg` stores it into `regs[reg]`.
-- `OP_ADDV reg` and `OP_SUBV reg` add or subtract `regs[reg]`; `OP_NEGV` negates; `OP_INTV reg` sets it to the midpoint `(cur_vert + regs[reg]) * 0.5`.
+- `OP_ADDV reg` and `OP_SUBV reg` add or subtract `regs[reg]`; `OP_NEGV` negates; `OP_INTV reg` sets it to the midpoint of `cur_vert` and `regs[reg]`, floored (below).
 - `OP_SHLV n` and `OP_SHRV n` multiply or divide by `2^n`.
 - `OP_BLOKADD` and `OP_BLOKNEG` apply the accumulator or a negation across a register range.
 
@@ -41,7 +41,7 @@ The CTRY hill example in [section 5](sod-vm.md#5-hill-fins) uses this pattern: `
 
 `[Bounded Observation]`, live on Patch #3, one shape: the registers hold integers in view space, and `OP_INTV` floors the midpoint, `floor((cur_vert + regs[reg]) / 2)` per component.
 On `LOCATION`'s railway track `0x06D1` (scale index 9), whose 80 registers are an `OP_IPG` cube's corners and 52 `INTV`, 36 `ADDV` and 2 `NEGV` from them, an integer replay so gives all 3,360 register words of 42 draws (film ticks 4400 to 4423); the registers are in 1/256 m, half the shape's unit, as is the object's origin `0x8084..0x8088`.
-The floors carry the points toward `-x`, `-y` and the eye, left and up on screen: 0.45 rows and 0.34 columns on average on that shape ([`prop-shape-loss.md` § 6](../parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints)).
+On that shape they move the projected points a mean 0.45 rows up and 0.34 columns left of the exact ones; the depth floor alone moves a point away from the screen centre, and a floor after `NEGV` rounds the other way, so the net direction depends on the shape ([`prop-shape-loss.md` § 6](../parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints)).
 The reconstruction takes exact midpoints in model space.
 _Source: [the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)._
 

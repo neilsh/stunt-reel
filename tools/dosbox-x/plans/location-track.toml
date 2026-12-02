@@ -1,4 +1,4 @@
-# #1564: the registers PLAYONE computes for LOCATION's railway track 0x06D1 at ticks 4399 to 4402,
+# #1564: the registers PLAYONE computes for LOCATION's railway track 0x06D1 from film tick 4385 to 4425 (draws traced at 4400 to 4423),
 # with its placement, origin, shift and view matrix, to compare with the exact values.
 [run]
 stop_tick = 4425

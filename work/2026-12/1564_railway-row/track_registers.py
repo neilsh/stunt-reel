@@ -53,6 +53,8 @@ CORNERS = [[1024, 2560, -512], [1024, 2560, 512], [-1024, 2560, 512], [-1024, 25
 match = total = 0
 cols, rows_, from_regs, from_origin = [], [], [], []
 screen_ok = 0
+depth_cols = []
+right_of_centre = 0
 delta = Counter()
 for d in draws:
     replay = run(d["cube"], floor=True)
@@ -73,6 +75,9 @@ for d in draws:
             continue
         xs = (160 + 256 * x[0] / x[2], 92 + 256 * x[1] / x[2])
         q = [a + b for a, b in zip(reg[:3], o)]
+        zonly = 160 + 256 * x[0] / p[2] - xs[0]  # PLAYONE's depth with the exact x
+        depth_cols.append(zonly)
+        right_of_centre += xs[0] > 160
         cols.append(ps[0] - xs[0]); rows_.append(ps[1] - xs[1])
         from_regs.append(92 + 256 * q[1] / q[2] - xs[1]); from_origin.append(ps[1] - (92 + 256 * q[1] / q[2]))
         # PLAYONE's screen: 160 + trunc(256 x / z), 92 + trunc(256 y / z)
@@ -84,6 +89,7 @@ print(f"integer replay (INTV = floor((cur + reg) / 2)) equals PLAYONE's register
 print(f"on-screen points: {n}; PLAYONE's screen = 160 + trunc(256 x / z), 92 + trunc(256 y / z) on {screen_ok}")
 print(f"PLAYONE minus exact, unrounded: column mean {st.mean(cols):+.3f} median {st.median(cols):+.3f}; row mean {st.mean(rows_):+.3f} median {st.median(rows_):+.3f}")
 print(f"row, split: register floors {st.mean(from_regs):+.3f}, origin {st.mean(from_origin):+.3f}")
+print(f"depth floor alone (PLAYONE's z, exact x): column mean {st.mean(depth_cols):+.3f}, right on {sum(c > 0 for c in depth_cols)}; exact points right of column 160: {right_of_centre}")
 up = sum(v for k, v in delta.items() if k[1] < 0); down = sum(v for k, v in delta.items() if k[1] > 0)
 left = sum(v for k, v in delta.items() if k[0] < 0); right = sum(v for k, v in delta.items() if k[0] > 0)
 print(f"integer screen, PLAYONE minus exact truncated: rows up {up}, down {down}; columns left {left}, right {right}; of {n}")

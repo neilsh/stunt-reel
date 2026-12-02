@@ -4,7 +4,7 @@
 # side draws other than the ground green (195), rows 20..184; slopeL/R: our ballast edge's dx/dy over
 # the capture's; dVP: our edges' vanishing row minus the capture's.
 
-## baseline line fit (edges.py, per frame): our vanishing row 0.0 to 1.9 below the capture's, slopes 0.982 to 1.003 of the capture's
+## baseline line fit (an earlier per-frame form of edge_fit.py): our vanishing row 0.0 to 1.9 below the capture's, slopes 0.982 to 1.003 of the capture's
 
 ## DBG_EYE_DY (metres, [I1] y up)
 store_0_0                    n14 idx 0.9419 track 0.7523 slopeL 0.9908 slopeR 0.9941 dVP +0.69
@@ -37,10 +37,30 @@ store_2_0.01                 n14 idx 0.9547 track 0.8121 slopeL 0.9928 slopeR 0.
 store_3_-0.02                n14 idx 0.9572 track 0.8233 slopeL 1.0090 slopeR 1.0291 dVP +0.59
 store_4_0.02                 n14 idx 0.9383 track 0.7395 slopeL 0.9865 slopeR 0.9724 dVP +0.79
 
-## DBG_EYE_DY x DBG_EYE_DZ
-dy -0.006: dz -0.005 track 0.8687, -0.010 0.8789, -0.015 0.8723
-dy -0.010: dz -0.005 track 0.8933, -0.010 0.8915, -0.015 0.8629
-dy -0.014: dz -0.005 track 0.8412, -0.010 0.8270, -0.015 0.7975
+## DBG_EYE_DY x DBG_EYE_DZ (rerun 2026-12-02 for the review, same tree)
+## DBG_EYE_DY=-0.006, DBG_EYE_DZ
+store_0_-0.005               n14 idx 0.9674 track 0.8687 slopeL 0.9986 slopeR 1.0041 dVP +0.94
+store_1_-0.010               n14 idx 0.9697 track 0.8789 slopeL 0.9992 slopeR 1.0123 dVP +0.58
+store_2_-0.015               n14 idx 0.9681 track 0.8723 slopeL 1.0054 slopeR 1.0152 dVP +0.84
+## DBG_EYE_DY=-0.010, DBG_EYE_DZ
+store_0_-0.005               n14 idx 0.9727 track 0.8933 slopeL 1.0031 slopeR 1.0067 dVP +1.06
+store_1_-0.010               n14 idx 0.9722 track 0.8915 slopeL 1.0054 slopeR 1.0155 dVP +0.78
+store_2_-0.015               n14 idx 0.9660 track 0.8629 slopeL 1.0056 slopeR 1.0207 dVP +0.53
+## DBG_EYE_DY=-0.014, DBG_EYE_DZ
+store_0_-0.005               n14 idx 0.9614 track 0.8412 slopeL 1.0053 slopeR 1.0092 dVP +0.93
+store_1_-0.010               n14 idx 0.9582 track 0.8270 slopeL 1.0059 slopeR 1.0165 dVP +0.66
+store_2_-0.015               n14 idx 0.9516 track 0.7975 slopeL 1.0091 slopeR 1.0237 dVP +0.54
+
+## DBG_PITCH_PX from the baseline (rerun for the review)
+store_0_0                    n14 idx 0.9419 track 0.7523 slopeL 0.9908 slopeR 0.9941 dVP +0.69
+store_1_-0.4                 n14 idx 0.9048 track 0.6684 slopeL 0.9903 slopeR 0.9948 dVP +1.07
+store_2_0.4                  n14 idx 0.9551 track 0.8352 slopeL 0.9905 slopeR 0.9953 dVP +0.22
+store_3_-0.7                 n14 idx 0.8942 track 0.6303 slopeL 0.9918 slopeR 0.9943 dVP +1.45
+
+## DBG_EYE_DX from the baseline (rerun for the review)
+store_0_0                    n14 idx 0.9419 track 0.7523 slopeL 0.9908 slopeR 0.9941 dVP +0.69
+store_1_-0.02                n14 idx 0.9230 track 0.6655 slopeL 0.9907 slopeR 0.9916 dVP +0.84
+store_2_0.02                 n14 idx 0.9489 track 0.7845 slopeL 0.9908 slopeR 0.9926 dVP +0.68
 
 ## DBG_EYE_DX (along the track) with DBG_EYE_DY=-0.010 DBG_EYE_DZ=-0.010
 store_0_0                    n14 idx 0.9722 track 0.8915
