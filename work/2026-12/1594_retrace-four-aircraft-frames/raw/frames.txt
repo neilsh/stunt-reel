@@ -137,6 +137,44 @@ bomb 1585 frame 1574: 782/1820 agree (43.0%); one off 599, further 217, other gr
 bomb 1585 frame 1578: 1060/1862 agree (56.9%); one off 450, further 143, other group 209; best shift (+0,+0) 1060
 bomb 1585 frame 1582: 1396/1827 agree (76.4%); one off 256, further 56, other group 119; best shift (+0,+0) 1396
 bomb 1585 frame 1585: 1615/1815 agree (89.0%); one off 87, further 19, other group 94; best shift (+0,+0) 1615
+# plan-bomb-1585-patch3-20261202T091345Z.jsonl: armed at 1531, stop tick 1591, ended stop_tick
+bomb 1585 frame 1572: 645/1787 agree (36.1%); one off 639, further 277, other group 226; best shift (+1,+0) 653
+bomb 1585 frame 1576: 848/1812 agree (46.8%); one off 538, further 227, other group 199; best shift (+0,+0) 848
+bomb 1585 frame 1579: 1070/1851 agree (57.8%); one off 444, further 139, other group 198; best shift (+0,+0) 1070
+bomb 1585 frame 1583: 1558/1822 agree (85.5%); one off 146, further 9, other group 109; best shift (+0,+0) 1558
+bomb 1585 frame 1587: 1426/1716 agree (83.1%); one off 160, further 10, other group 120; best shift (+0,+0) 1426
+# plan-bomb-1585-patch3-20261202T091544Z.jsonl: armed at 1529, stop tick 1591, ended stop_tick
+bomb 1585 frame 1572: 613/1840 agree (33.3%); one off 640, further 302, other group 285; best shift (+1,+0) 619
+bomb 1585 frame 1574: 782/1820 agree (43.0%); one off 599, further 217, other group 222; best shift (+0,+0) 782
+bomb 1585 frame 1578: 1060/1862 agree (56.9%); one off 450, further 143, other group 209; best shift (+0,+0) 1060
+bomb 1585 frame 1582: 1396/1827 agree (76.4%); one off 256, further 56, other group 119; best shift (+0,+0) 1396
+bomb 1585 frame 1585: 1615/1815 agree (89.0%); one off 87, further 19, other group 94; best shift (+0,+0) 1615
+# plan-bomb-1585-patch3-20261202T091755Z.jsonl: armed at 1528, stop tick 1591, ended stop_tick
+bomb 1585 frame 1561: 422/1883 agree (22.4%); one off 537, further 486, other group 438; best shift (+0,-1) 429
+bomb 1585 frame 1563: 413/1773 agree (23.3%); one off 573, further 442, other group 345; best shift (+1,-1) 475
+bomb 1585 frame 1567: 428/1834 agree (23.3%); one off 709, further 379, other group 318; best shift (-1,-1) 535
+bomb 1585 frame 1571: 613/1840 agree (33.3%); one off 640, further 302, other group 285; best shift (+1,+0) 619
+bomb 1585 frame 1574: 782/1820 agree (43.0%); one off 599, further 217, other group 222; best shift (+0,+0) 782
+bomb 1585 frame 1578: 1060/1862 agree (56.9%); one off 450, further 143, other group 209; best shift (+0,+0) 1060
+bomb 1585 frame 1582: 1396/1827 agree (76.4%); one off 256, further 56, other group 119; best shift (+0,+0) 1396
+bomb 1585 frame 1585: 1615/1815 agree (89.0%); one off 87, further 19, other group 94; best shift (+0,+0) 1615
+# plan-bomb-1585-patch3-20261202T092052Z.jsonl: armed at 1526, stop tick 1591, ended stop_tick
+bomb 1585 frame 1563: 413/1773 agree (23.3%); one off 573, further 442, other group 345; best shift (+1,-1) 475
+bomb 1585 frame 1567: 428/1834 agree (23.3%); one off 709, further 379, other group 318; best shift (-1,-1) 535
+bomb 1585 frame 1571: 613/1840 agree (33.3%); one off 640, further 302, other group 285; best shift (+1,+0) 619
+bomb 1585 frame 1574: 782/1820 agree (43.0%); one off 599, further 217, other group 222; best shift (+0,+0) 782
+bomb 1585 frame 1578: 1060/1862 agree (56.9%); one off 450, further 143, other group 209; best shift (+0,+0) 1060
+bomb 1585 frame 1582: 1396/1827 agree (76.4%); one off 256, further 56, other group 119; best shift (+0,+0) 1396
+bomb 1585 frame 1585: 1615/1815 agree (89.0%); one off 87, further 19, other group 94; best shift (+0,+0) 1615
+# plan-bomb-1585-patch3-20261202T092335Z.jsonl: armed at 1525, stop tick 1591, ended stop_tick
+bomb 1585 frame 1561: 395/1854 agree (21.3%); one off 608, further 449, other group 402; best shift (-2,-1) 436
+bomb 1585 frame 1565: 406/1777 agree (22.8%); one off 619, further 439, other group 313; best shift (+1,-1) 482
+bomb 1585 frame 1569: 445/1834 agree (24.3%); one off 725, further 351, other group 313; best shift (-1,-1) 561
+bomb 1585 frame 1572: 645/1787 agree (36.1%); one off 639, further 277, other group 226; best shift (+1,+0) 653
+bomb 1585 frame 1576: 848/1812 agree (46.8%); one off 538, further 227, other group 199; best shift (+0,+0) 848
+bomb 1585 frame 1579: 1070/1851 agree (57.8%); one off 444, further 139, other group 198; best shift (+0,+0) 1070
+bomb 1585 frame 1583: 1558/1822 agree (85.5%); one off 146, further 9, other group 109; best shift (+0,+0) 1558
+bomb 1585 frame 1587: 1426/1716 agree (83.1%); one off 160, further 10, other group 120; best shift (+0,+0) 1426
 # plan-location-1233-patch3-20261202T074145Z.jsonl: armed at 1193, stop tick 1248, ended stop_tick
 location 1233 frame 1241: 2593/3402 agree (76.2%); one off 589, further 101, other group 119; best shift (-1,+0) 2658
 # plan-location-1233-patch3-20261202T075210Z.jsonl: armed at 1181, stop tick 1239, ended stop_tick
@@ -165,6 +203,30 @@ location 1233 frame 1215: 2085/4122 agree (50.6%); one off 841, further 360, oth
 location 1233 frame 1220: 2384/4002 agree (59.6%); one off 735, further 233, other group 650; best shift (+2,+0) 2582
 location 1233 frame 1225: 2559/3853 agree (66.4%); one off 673, further 198, other group 423; best shift (+2,+0) 2686
 location 1233 frame 1230: 2910/3698 agree (78.7%); one off 408, further 139, other group 241; best shift (+1,+0) 3062
+# plan-location-1233-patch3-20261202T092620Z.jsonl: armed at 1183, stop tick 1248, ended stop_tick
+location 1233 frame 1225: 2454/3916 agree (62.7%); one off 719, further 229, other group 514; best shift (+2,+0) 2648
+location 1233 frame 1230: 2877/3765 agree (76.4%); one off 451, further 135, other group 302; best shift (+1,+0) 2928
+location 1233 frame 1235: 3215/3621 agree (88.8%); one off 248, further 67, other group 91; best shift (+0,+0) 3215
+location 1233 frame 1240: 2837/3463 agree (81.9%); one off 485, further 54, other group 87; best shift (+0,+0) 2837
+# plan-location-1233-patch3-20261202T092828Z.jsonl: armed at 1180, stop tick 1248, ended stop_tick
+location 1233 frame 1215: 2085/4122 agree (50.6%); one off 841, further 360, other group 836; best shift (+2,+0) 2243
+location 1233 frame 1220: 2384/4002 agree (59.6%); one off 735, further 233, other group 650; best shift (+2,+0) 2582
+location 1233 frame 1225: 2559/3853 agree (66.4%); one off 673, further 198, other group 423; best shift (+2,+0) 2686
+location 1233 frame 1230: 2910/3698 agree (78.7%); one off 408, further 139, other group 241; best shift (+1,+0) 3062
+location 1233 frame 1235: 3515/3553 agree (98.9%); one off 10, further 26, other group 2; best shift (+0,+0) 3515
+location 1233 frame 1241: 2593/3402 agree (76.2%); one off 589, further 101, other group 119; best shift (-1,+0) 2658
+# plan-location-1233-patch3-20261202T093118Z.jsonl: armed at 1177, stop tick 1248, ended stop_tick
+location 1233 frame 1220: 2334/4035 agree (57.8%); one off 773, further 237, other group 691; best shift (+2,+0) 2548
+location 1233 frame 1225: 2479/3848 agree (64.4%); one off 702, further 215, other group 452; best shift (+2,+0) 2640
+location 1233 frame 1230: 2908/3746 agree (77.6%); one off 422, further 137, other group 279; best shift (+1,+0) 3013
+location 1233 frame 1235: 3340/3594 agree (92.9%); one off 154, further 52, other group 48; best shift (+0,+0) 3340
+location 1233 frame 1240: 2759/3441 agree (80.2%); one off 488, further 61, other group 133; best shift (-1,+0) 2759
+# plan-location-1233-patch3-20261202T093347Z.jsonl: armed at 1174, stop tick 1248, ended stop_tick
+location 1233 frame 1220: 2334/4035 agree (57.8%); one off 773, further 237, other group 691; best shift (+2,+0) 2548
+location 1233 frame 1225: 2454/3916 agree (62.7%); one off 719, further 229, other group 514; best shift (+2,+0) 2648
+location 1233 frame 1230: 2877/3765 agree (76.4%); one off 451, further 135, other group 302; best shift (+1,+0) 2928
+location 1233 frame 1235: 3215/3621 agree (88.8%); one off 248, further 67, other group 91; best shift (+0,+0) 3215
+location 1233 frame 1240: 2837/3463 agree (81.9%); one off 485, further 54, other group 87; best shift (+0,+0) 2837
 # plan-intro-1002-patch3-20261202T074312Z.jsonl: armed at 962, stop tick 1017, ended stop_tick
 intro 1002 frame 1004: 1032/1393 agree (74.1%); one off 41, further 194, other group 126; best shift (+0,+0) 1032
 intro 1002 frame 1008: 808/1419 agree (56.9%); one off 261, further 185, other group 165; best shift (+1,+0) 822
@@ -204,3 +266,38 @@ intro 1002 frame 992: 682/1327 agree (51.4%); one off 225, further 160, other gr
 intro 1002 frame 996: 707/1340 agree (52.8%); one off 227, further 162, other group 244; best shift (-1,+0) 745
 intro 1002 frame 1000: 811/1373 agree (59.1%); one off 163, further 191, other group 208; best shift (+0,+0) 811
 intro 1002 frame 1004: 1032/1393 agree (74.1%); one off 41, further 194, other group 126; best shift (+0,+0) 1032
+# plan-intro-1002-patch3-20261202T093630Z.jsonl: armed at 957, stop tick 1017, ended stop_tick
+intro 1002 frame 996: 710/1345 agree (52.8%); one off 229, further 162, other group 244; best shift (-1,+0) 749
+intro 1002 frame 1000: 892/1383 agree (64.5%); one off 111, further 190, other group 190; best shift (+0,+0) 892
+intro 1002 frame 1004: 1069/1392 agree (76.8%); one off 36, further 185, other group 102; best shift (+0,+0) 1069
+intro 1002 frame 1008: 745/1424 agree (52.3%); one off 314, further 184, other group 181; best shift (+1,+0) 914
+intro 1002 frame 1012: 816/1460 agree (55.9%); one off 186, further 176, other group 282; best shift (+0,+0) 816
+# plan-intro-1002-patch3-20261202T094146Z.jsonl: armed at 954, stop tick 1017, ended stop_tick
+intro 1002 frame 996: 710/1345 agree (52.8%); one off 229, further 162, other group 244; best shift (-1,+0) 749
+intro 1002 frame 1000: 892/1383 agree (64.5%); one off 111, further 190, other group 190; best shift (+0,+0) 892
+intro 1002 frame 1004: 1069/1392 agree (76.8%); one off 36, further 185, other group 102; best shift (+0,+0) 1069
+intro 1002 frame 1008: 745/1424 agree (52.3%); one off 314, further 184, other group 181; best shift (+1,+0) 914
+intro 1002 frame 1012: 816/1460 agree (55.9%); one off 186, further 176, other group 282; best shift (+0,+0) 816
+# plan-intro-1002-patch3-20261202T094701Z.jsonl: armed at 951, stop tick 1017, ended stop_tick
+intro 1002 frame 996: 710/1345 agree (52.8%); one off 229, further 162, other group 244; best shift (-1,+0) 749
+intro 1002 frame 1000: 892/1383 agree (64.5%); one off 111, further 190, other group 190; best shift (+0,+0) 892
+intro 1002 frame 1004: 1069/1392 agree (76.8%); one off 36, further 185, other group 102; best shift (+0,+0) 1069
+intro 1002 frame 1008: 745/1424 agree (52.3%); one off 314, further 184, other group 181; best shift (+1,+0) 914
+intro 1002 frame 1012: 816/1460 agree (55.9%); one off 186, further 176, other group 282; best shift (+0,+0) 816
+# plan-intro-1002-patch3-20261202T095217Z.jsonl: armed at 948, stop tick 1017, ended stop_tick
+intro 1002 frame 984: 594/1308 agree (45.4%); one off 257, further 151, other group 306; best shift (-2,-1) 612
+intro 1002 frame 988: 601/1318 agree (45.6%); one off 270, further 158, other group 289; best shift (+0,+0) 601
+intro 1002 frame 992: 682/1327 agree (51.4%); one off 225, further 160, other group 260; best shift (-1,+0) 696
+intro 1002 frame 996: 710/1345 agree (52.8%); one off 229, further 162, other group 244; best shift (-1,+0) 749
+intro 1002 frame 1000: 892/1383 agree (64.5%); one off 111, further 190, other group 190; best shift (+0,+0) 892
+intro 1002 frame 1004: 1069/1392 agree (76.8%); one off 36, further 185, other group 102; best shift (+0,+0) 1069
+intro 1002 frame 1008: 745/1424 agree (52.3%); one off 314, further 184, other group 181; best shift (+1,+0) 914
+intro 1002 frame 1012: 816/1460 agree (55.9%); one off 186, further 176, other group 282; best shift (+0,+0) 816
+# plan-intro-1002-patch3-20261202T100004Z.jsonl: armed at 945, stop tick 1017, ended stop_tick
+intro 1002 frame 988: 601/1318 agree (45.6%); one off 270, further 158, other group 289; best shift (+0,+0) 601
+intro 1002 frame 992: 682/1327 agree (51.4%); one off 225, further 160, other group 260; best shift (-1,+0) 696
+intro 1002 frame 996: 710/1345 agree (52.8%); one off 229, further 162, other group 244; best shift (-1,+0) 749
+intro 1002 frame 1000: 892/1383 agree (64.5%); one off 111, further 190, other group 190; best shift (+0,+0) 892
+intro 1002 frame 1004: 1069/1392 agree (76.8%); one off 36, further 185, other group 102; best shift (+0,+0) 1069
+intro 1002 frame 1008: 745/1424 agree (52.3%); one off 314, further 184, other group 181; best shift (+1,+0) 914
+intro 1002 frame 1012: 816/1460 agree (55.9%); one off 186, further 176, other group 282; best shift (+0,+0) 816

@@ -7,7 +7,9 @@ replayed pixels that agree with the capture, and the disagreeing ones split into
 index one off in the same colour group, further off in the same group, and another group; then
 the best whole-replay shift within 2 pixels and its agreement.
 """
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -19,6 +21,26 @@ from tracefile import frames  # noqa: E402
 _cov = sys.modules["classes"]._cov
 
 
+def readable(path):
+    """`path`, or a copy without the shade-pass hits before its first column-pass hit (a run armed
+    mid-polygon), which #1552's reader refuses."""
+    lines = open(path).read().splitlines(keepends=True)
+    keep, seen = [], False
+    for line in lines:
+        r = json.loads(line)
+        probe = r.get("probe") if r.get("type") == "hit" else None
+        if probe in ("gv-cols", "gv16-cols"):
+            seen = True
+        if probe in ("gv-levels", "gv16-levels") and not seen:
+            continue
+        keep.append(line)
+    if len(keep) == len(lines):
+        return path
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as out:
+        out.writelines(keep)
+    return out.name
+
+
 def main(tagdir, capdir, film, tick, paths):
     tick = int(tick)
     fm = Film(tagdir, film, capdir)
@@ -26,7 +48,7 @@ def main(tagdir, capdir, film, tick, paths):
     h, w = cap.shape
     grp = _cov.group
     for p in paths.split(","):
-        for fr in frames(p)[:-1]:
+        for fr in frames(readable(p))[:-1]:
             rep = replay(fr["polys"])
             if not rep:
                 continue
