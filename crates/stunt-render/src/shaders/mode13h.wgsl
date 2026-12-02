@@ -274,11 +274,16 @@ fn fragment_index(in: VertexOutput) -> u32 {
 }
 
 // The parity look's palette index of a fragment: a walked Gouraud polygon's by
-// `gouraud_index`, else `fragment_index`'s. The modern and diagnostic looks, exempt from [I3],
+// `gouraud_index`, else `fragment_index`'s. A walked polygon's fragment, outline quads'
+// included, outside the span PLAYONE's filler writes is discarded, so the walk decides the
+// polygon's coverage as well as its colour. The modern and diagnostic looks, exempt from [I3],
 // interpolate the fan.
 fn drawn_index(in: VertexOutput) -> u32 {
     if (in.gouraud != 0u) {
         let walked = gouraud_index(in.gouraud, in.pix);
+        if (walked == OFF_SPAN) {
+            discard;
+        }
         if (walked != NO_WALK) {
             return walked;
         }
@@ -289,6 +294,8 @@ fn drawn_index(in: VertexOutput) -> u32 {
 // `gouraud_index`'s answer when PLAYONE's walk is not reproduced, and `fragment_index`
 // interpolates the fan instead.
 const NO_WALK: u32 = 0xFFFFFFFFu;
+// `gouraud_index`'s answer for a fragment outside the span PLAYONE's filler writes.
+const OFF_SPAN: u32 = 0xFFFFFFFEu;
 // The most corners `gouraud_index` walks; a polygon with more interpolates its fan.
 const MAX_WALK_CORNERS: u32 = 16u;
 
@@ -296,9 +303,10 @@ const MAX_WALK_CORNERS: u32 = 16u;
 // from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
 // is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
 // specification this follows integer for integer; research/playone-exe/terrain-shade.md
-// section 6). `NO_WALK` when the polygon has more than `MAX_WALK_CORNERS` corners or a
-// corner behind the eye or off the view (which PLAYONE's clipper would cut and its Gouraud
-// route draw flat), in an orthographic view, or when `pix` is not finite.
+// section 6). `OFF_SPAN` when the filler does not write `pix` (`walk_covers`). `NO_WALK` when
+// the polygon has more than `MAX_WALK_CORNERS` corners or a corner behind the eye or off the
+// view (which PLAYONE's clipper would cut and its Gouraud route draw flat), in an orthographic
+// view, or when `pix` is not finite.
 fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
     let own = gouraud_corners[gouraud - 1u].info;
     let count = own.z;
@@ -324,8 +332,13 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
         columns[i] = vec2<i32>(p.y, p.x);
         shades[i] = vec2<i32>(p.y, i32(corner.info.x));
     }
-    let shade = walk_shade(&columns, &shades, i32(count), vec2<i32>(floor(pix)));
-    if (shade == NO_WALK) {
+    let pixel = vec2<i32>(floor(pix));
+    let covers = walk_covers(&columns, i32(count), pixel);
+    if (covers == 0u) {
+        return OFF_SPAN;
+    }
+    let shade = walk_shade(&columns, &shades, i32(count), pixel);
+    if (covers == NO_WALK || shade == NO_WALK) {
         return NO_WALK;
     }
     return (shade >> 8u) & 255u;
@@ -373,6 +386,41 @@ fn walk_shade(columns: ptr<function, array<vec2<i32>, 16>>, shades: ptr<function
         ends = vec4<i32>(left_x.x, right_x.x, left_v.x, right_v.x);
     }
     return span_value(ends, pixel.x);
+}
+
+// `stunt_core::sod::gouraud::walk_covers`: 1 when PLAYONE's filler writes `pixel` of the
+// polygon whose corners are at `columns[i] = (row, column)`, `i < count` (its row from the top
+// corner's to the bottom's and its column from the row's left end to its right, all
+// inclusive), 0 when it does not, `NO_WALK` when a walk does not reach the bottom row.
+fn walk_covers(columns: ptr<function, array<vec2<i32>, 16>>, count: i32, pixel: vec2<i32>) -> u32 {
+    var top = 0x7FFFFFFF;
+    var bottom = -0x7FFFFFFF;
+    var least = 0x7FFFFFFF;
+    var greatest = -0x7FFFFFFF;
+    var first = -1;
+    for (var i = 0; i < count; i++) {
+        let row = (*columns)[i].x;
+        if (row < top) {
+            top = row;
+            first = i;
+        }
+        bottom = max(bottom, row);
+        least = min(least, (*columns)[i].y);
+        greatest = max(greatest, (*columns)[i].y);
+    }
+    let row = clamp(pixel.y, top, bottom);
+    var left = least;
+    var right = greatest;
+    if (top != bottom) {
+        let l = walk_side(columns, count, first, true, row, bottom);
+        let r = walk_side(columns, count, first, false, row, bottom);
+        if (l.y == 0 || r.y == 0) {
+            return NO_WALK;
+        }
+        left = l.x;
+        right = r.x;
+    }
+    return select(0u, 1u, pixel.y == row && pixel.x >= left && pixel.x <= right);
 }
 
 // The low word of `v` as a signed word.

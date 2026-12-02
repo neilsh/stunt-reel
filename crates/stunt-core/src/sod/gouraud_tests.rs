@@ -84,3 +84,33 @@ fn a_one_pixel_span_takes_its_left_end() {
     let corners = [([2, 0], 0x2000), ([4, 2], 0x3000), ([0, 2], 0x2000)];
     assert_eq!(walk_value(&corners, [2, 0]), Some(0x2000));
 }
+
+#[test]
+fn the_filler_covers_both_ends_of_every_row_and_nothing_past_them() {
+    // Rows 0 to 4; row 2 spans columns 0 to 2 (`a_rising_right_edge_runs_half_a_step_ahead`).
+    for pixel in [[0, 0], [0, 2], [2, 2], [0, 4], [4, 4]] {
+        assert_eq!(walk_covers(&RISING, pixel), Some(true), "{pixel:?}");
+    }
+    for pixel in [[3, 2], [-1, 2], [0, -1], [0, 5], [1, 0]] {
+        assert_eq!(walk_covers(&RISING, pixel), Some(false), "{pixel:?}");
+    }
+}
+
+#[test]
+fn a_polygon_on_one_row_covers_its_columns() {
+    let corners = [([3, 7], 0x1000), ([6, 7], 0x2000), ([4, 7], 0x1800)];
+    assert_eq!(walk_covers(&corners, [3, 7]), Some(true));
+    assert_eq!(walk_covers(&corners, [6, 7]), Some(true));
+    assert_eq!(walk_covers(&corners, [7, 7]), Some(false));
+    assert_eq!(walk_covers(&corners, [4, 8]), Some(false));
+}
+
+#[test]
+fn a_row_whose_span_is_empty_covers_nothing() {
+    // Wound the other way: the right walk (forward) runs down the left side and the left
+    // walk (backward) down the right, so row 1's right end lies left of its left end.
+    let corners = [([10, 0], 0x1000), ([2, 2], 0x1000), ([18, 2], 0x1000)];
+    let (l, r, _, _) = row_ends(&corners, 1).unwrap();
+    assert!(r < l, "row 1 spans {l}..={r}");
+    assert!((0..=20).all(|x| walk_covers(&corners, [x, 1]) == Some(false)));
+}

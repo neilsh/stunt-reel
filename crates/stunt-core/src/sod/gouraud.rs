@@ -15,40 +15,68 @@ pub type WalkCorner = ([i32; 2], u16);
 /// bottom row, which a polygon whose corners run round its outline always does.
 ///
 /// A row above or below the polygon is taken as its nearest row, and a pixel left or right
-/// of its row's span as the span's nearer end, so a pixel the rasteriser covers outside
-/// `PLAYONE`'s span gets the nearest value `PLAYONE` writes. A row whose span is empty
-/// (its right end left of its left end, which `PLAYONE` skips) gives its left end's value.
+/// of its row's span as the span's nearer end; [`walk_covers`] says which pixels the
+/// filler writes. A row whose span is empty (its right end left of its left end, which
+/// `PLAYONE` skips) gives its left end's value.
 #[must_use]
 pub fn walk_value(corners: &[WalkCorner], pixel: [i32; 2]) -> Option<u16> {
-    let rows: Vec<i32> = corners.iter().map(|&([_, y], _)| y).collect();
-    let top = *rows.iter().min()?;
-    let bottom = *rows.iter().max()?;
-    let row = pixel[1].clamp(top, bottom);
-    let (left_x, right_x, left_v, right_v) = if top == bottom {
+    let row = pixel[1].clamp(top_row(corners)?, bottom_row(corners)?);
+    let (left_x, right_x, left_v, right_v) = row_ends(corners, row)?;
+    Some(span_value(left_x, right_x, left_v, right_v, pixel[0]))
+}
+
+/// Whether `PLAYONE`'s filler writes `pixel` of the polygon `corners`.
+///
+/// It does when the row lies between the top and bottom corners' rows and the column between
+/// the row's span ends, all inclusive ([`walk_value`]'s walks;
+/// `research/playone-exe/sod-vm-spans.md`, polygon spans include both ends). `None` when
+/// [`walk_value`] is `None`.
+#[must_use]
+pub fn walk_covers(corners: &[WalkCorner], pixel: [i32; 2]) -> Option<bool> {
+    let [x, y] = pixel;
+    let (top, bottom) = (top_row(corners)?, bottom_row(corners)?);
+    let (left_x, right_x, _, _) = row_ends(corners, y.clamp(top, bottom))?;
+    Some((top..=bottom).contains(&y) && (left_x..=right_x).contains(&x))
+}
+
+/// The least row of `corners`.
+fn top_row(corners: &[WalkCorner]) -> Option<i32> {
+    corners.iter().map(|&([_, y], _)| y).min()
+}
+
+/// The greatest row of `corners`.
+fn bottom_row(corners: &[WalkCorner]) -> Option<i32> {
+    corners.iter().map(|&([_, y], _)| y).max()
+}
+
+/// The left and right columns and shades `0xCA5D`'s walks write at `row`, which lies between
+/// the polygon's top and bottom rows.
+fn row_ends(corners: &[WalkCorner], row: i32) -> Option<(i32, i32, i32, i32)> {
+    let top = top_row(corners)?;
+    let bottom = bottom_row(corners)?;
+    if top == bottom {
         // `0xCAB4`: one span from the least to the greatest column. The shade pass reuses
         // the column bounds `[0x41CC]`/`[0x41CE]` as its two ends.
         let columns = corners.iter().map(|&([x, _], _)| x);
         let least = columns.clone().min()?;
         let greatest = columns.max()?;
-        (least, greatest, least, greatest)
-    } else {
-        // The column pass starts at the first topmost corner (`0xC9D4` keeps the first
-        // strictly lesser row), the shade pass at the last (`0x99DD` overwrites on equal).
-        let first = rows.iter().position(|&y| y == top)?;
-        let last = rows.iter().rposition(|&y| y == top)?;
-        let columns: Vec<[i32; 2]> = corners.iter().map(|&([x, y], _)| [y, x]).collect();
-        let shades: Vec<[i32; 2]> = corners
-            .iter()
-            .map(|&([_, y], v)| [y, i32::from(v)])
-            .collect();
-        (
-            walk(&columns, first, Side::Left, row, bottom)?,
-            walk(&columns, first, Side::Right, row, bottom)?,
-            walk(&shades, last, Side::Left, row, bottom)?,
-            walk(&shades, last, Side::Right, row, bottom)?,
-        )
-    };
-    Some(span_value(left_x, right_x, left_v, right_v, pixel[0]))
+        return Some((least, greatest, least, greatest));
+    }
+    // The column pass starts at the first topmost corner (`0xC9D4` keeps the first
+    // strictly lesser row), the shade pass at the last (`0x99DD` overwrites on equal).
+    let first = corners.iter().position(|&([_, y], _)| y == top)?;
+    let last = corners.iter().rposition(|&([_, y], _)| y == top)?;
+    let columns: Vec<[i32; 2]> = corners.iter().map(|&([x, y], _)| [y, x]).collect();
+    let shades: Vec<[i32; 2]> = corners
+        .iter()
+        .map(|&([_, y], v)| [y, i32::from(v)])
+        .collect();
+    Some((
+        walk(&columns, first, Side::Left, row, bottom)?,
+        walk(&columns, first, Side::Right, row, bottom)?,
+        walk(&shades, last, Side::Left, row, bottom)?,
+        walk(&shades, last, Side::Right, row, bottom)?,
+    ))
 }
 
 /// The filler `0x75DB` at column `x` of the span from `left_x` to `right_x` whose ends
