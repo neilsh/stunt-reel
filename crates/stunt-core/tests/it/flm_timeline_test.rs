@@ -198,4 +198,21 @@ fn test_view_words_interpolate_per_word() {
     for i in 0..3 {
         assert!((d[i] / n - want[i]).abs() < 1e-4, "forward {d:?}");
     }
+    // The chord between the keyframes' look-at points points elsewhere by more than 0.5 degrees.
+    let keyframe_dirs: Vec<Vec<f32>> = timeline
+        .slices()
+        .iter()
+        .map(|slice| {
+            let c = slice.record.camera;
+            let v: Vec<f32> = (0..3).map(|i| c.target[i] - c.eye[i]).collect();
+            let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            v.iter().map(|x| x / n).collect()
+        })
+        .collect();
+    let chord: Vec<f32> = (0..3)
+        .map(|i| keyframe_dirs[0][i] + keyframe_dirs[1][i])
+        .collect();
+    let cn = (chord[0] * chord[0] + chord[1] * chord[1] + chord[2] * chord[2]).sqrt();
+    let cos = (0..3).map(|i| chord[i] / cn * want[i]).sum::<f32>();
+    assert!(cos.acos().to_degrees() > 0.5, "chord {chord:?}");
 }
