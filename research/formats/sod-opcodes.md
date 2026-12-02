@@ -213,7 +213,7 @@ Because 1992 DOS real-mode software lacked hardware depth buffers:
 - `OP_BZLT <reg> <val>` (0x0318): the in-shape depth gate.
   It skips its section, `size` bytes from the size word, while the register's view depth is at most `val` scaled as the `SP_1NODE` gate scales depth, so the section is the far form.
 - The shape assembler's `ifvis f` … `ifnot` … `ifend` ends the first branch with a forward `GOTO` over the second, inside the `IFVIS` section ([§ 2.7](#27-the-shape-assemblers-macros)).
-  `PLAYONE` reaches the second branch only by skipping the section, so `vm.rs` decodes the bytes a forward `GOTO` ending a facing-gated section jumps over under the opposite gate (`[Supported Inference]`); a `BZLT` section and a flag no `REJ` set keep the jump, and no shape in `SUPERSET.ALL` or the loose SITools BINs has one.
+  `PLAYONE` reaches the second branch only by skipping the section, so `vm.rs` decodes the bytes a forward `GOTO` ending a facing-gated section jumps over under the opposite gate (`[Supported Inference]`); a `BZLT` section and a flag no `REJ` set keep the jump, and no shape in `SUPERSET.ALL` has one; of the loose SITools BINs only `TESTTEXT.BIN` does, and its walk stops at `TEXTURE` first.
   _Source: [the else branch the decoder dropped](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-else-branch-the-decoder-dropped)._
 - The reconstruction decodes every one of these into `VisibilityCondition::FacesEye` or `VisibilityCondition::BeyondDepth`, evaluated per frame.
   No census walk of a stock shape reaches `REJVEC`, `REJ2D`, `BVIS` or `BZLT` ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).

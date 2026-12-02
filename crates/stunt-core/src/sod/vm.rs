@@ -1574,7 +1574,8 @@ impl<'a> Vm<'a> {
             // skips the section straight onto the bytes it jumps over, so those bytes are the
             // else branch, drawn under the opposite gate (`research/formats/sod-opcodes.md`
             // § 2.5). An ungated section (a flag no `OP_REJ` set) and a `BZLT` section keep the
-            // jump; a `RETURN` inside the else bytes ends the walk before the jump target.
+            // jump; a `RETURN` inside the else bytes ends the walk before the jump target, and an
+            // inner section ending with its outer one gets only the inner gate's opposite.
             if opcode == OP_GOTO
                 && self.r.pos() == self.visibility_scope_end
                 && target > self.visibility_scope_end
