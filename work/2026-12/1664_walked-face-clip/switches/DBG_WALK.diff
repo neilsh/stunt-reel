@@ -1,0 +1,216 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 7bf8c1d..a99b923 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -400,7 +400,7 @@ impl RenderPipelines {
+         });
+ 
+         let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++            device.create_shader_module(dbg_mode13h());
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+@@ -976,7 +976,7 @@ pub(crate) fn sun_depth_pipeline(
+         bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
+         immediate_size: 0,
+     });
+-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++    let shader = device.create_shader_module(dbg_mode13h());
+     let buffers = [
+         Some(RenderPipelines::vertex_buffer_layout()),
+         Some(RenderPipelines::apex_buffer_layout()),
+@@ -1133,3 +1133,17 @@ mod tests {
+         assert_eq!(apex.attributes[2].shader_location, 7);
+     }
+ }
++
++/// #1664 scratch: `mode13h.wgsl` with `DBG_WALK_SPAN` and `DBG_WALK_CLIP` from the environment.
++fn dbg_mode13h() -> wgpu::ShaderModuleDescriptor<'static> {
++    let mut source = include_str!("shaders/mode13h.wgsl").to_owned();
++    for name in ["DBG_WALK_SPAN", "DBG_WALK_CLIP"] {
++        if let Some(v) = std::env::var(name).ok().and_then(|v| v.parse::<i32>().ok()) {
++            source = source.replace(&format!("const {name}: i32 = 0;"), &format!("const {name}: i32 = {v};"));
++        }
++    }
++    wgpu::ShaderModuleDescriptor {
++        label: Some("mode13h.wgsl"),
++        source: wgpu::ShaderSource::Wgsl(source.into()),
++    }
++}
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 0c69615..dfa71d9 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -277,6 +277,14 @@ fn fragment_index(in: VertexOutput) -> u32 {
+ // `gouraud_index`, else `fragment_index`'s. The modern and diagnostic looks, exempt from [I3],
+ // interpolate the fan.
+ fn drawn_index(in: VertexOutput) -> u32 {
++    if (DBG_WALK_SPAN == 1 && in.gouraud != 0u) {
++        let m = walk_member(in.gouraud, in.pix);
++        let line = select(0u, 2u, (in.light_level & DBG_LINE_BIT) != 0u);
++        if (m < 0) {
++            return 5u;
++        }
++        return select(2u, 1u, m == 1) + line;
++    }
+     if (in.gouraud != 0u) {
+         let walked = gouraud_index(in.gouraud, in.pix);
+         if (walked != NO_WALK) {
+@@ -292,6 +300,84 @@ const NO_WALK: u32 = 0xFFFFFFFFu;
+ // The most corners `gouraud_index` walks; a polygon with more interpolates its fan.
+ const MAX_WALK_CORNERS: u32 = 16u;
+ 
++// #1664 scratch switches. DBG_WALK_SPAN=1 draws each walked fragment's membership code
++// (1 fill in span, 2 fill past span, 3 outline in span, 4 outline past span, 5 no walk).
++// DBG_WALK_CLIP discards a walked fragment past its walk's span: 1 fill and outlines,
++// 2 fill only, 3 outlines only.
++const DBG_WALK_SPAN: i32 = 0;
++const DBG_WALK_CLIP: i32 = 0;
++// Set in `light_level` by the vertex stage on an outline quad's corner under either switch.
++const DBG_LINE_BIT: u32 = 0x10000u;
++
++// Whether the fragment at `pix` of the walked polygon `gouraud` lies inside the span PLAYONE's
++// Gouraud filler writes (rows top..bottom, columns left..right of 0xCA5D's table, both
++// inclusive): 1 inside, 0 outside, -1 when the walk does not run (gouraud_index's NO_WALK).
++fn walk_member(gouraud: u32, pix: vec2<f32>) -> i32 {
++    let own = gouraud_corners[gouraud - 1u].info;
++    let count = own.z;
++    if (count < 1u || count > MAX_WALK_CORNERS || camera.rotation_proj[3][3] != 0.0
++        || is_non_finite(pix.x) || is_non_finite(pix.y)) {
++        return -1;
++    }
++    let view = vec2<i32>(round(1.0 / camera.line_half_ndc));
++    var columns: array<vec2<i32>, 16>;
++    var top = 0x7FFFFFFF;
++    var bottom = -0x7FFFFFFF;
++    var least = 0x7FFFFFFF;
++    var greatest = -0x7FFFFFFF;
++    for (var i = 0u; i < count; i++) {
++        let corner = gouraud_corners[own.y + i];
++        let eye = model.model_matrix * vec4<f32>(corner.position.xyz, 1.0);
++        let clip = camera.rotation_proj * floor_moved(corner.position.w, eye, model.model_matrix[3].xyz);
++        if (!(clip.w > 0.0)) {
++            return -1;
++        }
++        let p = vec2<i32>(playone_pixel(clip));
++        if (any(p < vec2<i32>(0)) || any(p >= view)) {
++            return -1;
++        }
++        columns[i] = vec2<i32>(p.y, p.x);
++        top = min(top, p.y);
++        bottom = max(bottom, p.y);
++        least = min(least, p.x);
++        greatest = max(greatest, p.x);
++    }
++    let px = vec2<i32>(floor(pix));
++    if (px.y < top || px.y > bottom) {
++        return 0;
++    }
++    var l = least;
++    var r = greatest;
++    if (top != bottom) {
++        var first = -1;
++        for (var i = 0; i < i32(count); i++) {
++            if (columns[i].x == top && first < 0) {
++                first = i;
++            }
++        }
++        let left_x = walk_side(&columns, i32(count), first, true, px.y, bottom);
++        let right_x = walk_side(&columns, i32(count), first, false, px.y, bottom);
++        if (left_x.y == 0 || right_x.y == 0) {
++            return -1;
++        }
++        l = left_x.x;
++        r = right_x.x;
++    }
++    return select(0, 1, px.x >= l && px.x <= r);
++}
++
++// Whether the #1664 clip drops this fragment.
++fn dbg_clipped(in: VertexOutput) -> bool {
++    if (DBG_WALK_CLIP == 0 || in.gouraud == 0u) {
++        return false;
++    }
++    let line = (in.light_level & DBG_LINE_BIT) != 0u;
++    if ((DBG_WALK_CLIP == 2 && line) || (DBG_WALK_CLIP == 3 && !line)) {
++        return false;
++    }
++    return walk_member(in.gouraud, in.pix) == 0;
++}
++
+ // The palette index PLAYONE's Gouraud filler writes at the fragment at `pix` (Mode 13h pixels
+ // from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
+ // is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
+@@ -324,6 +410,21 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
+         columns[i] = vec2<i32>(p.y, p.x);
+         shades[i] = vec2<i32>(p.y, i32(corner.info.x));
+     }
++    // DBG_CORNER: a 0xF000 marker in the value selects corner k's column or row as the index.
++    let marker = shades[0].y;
++    if ((marker & 0xF000) == 0xF000) {
++        let k = u32((marker & 0xFF) >> 2u);
++        if (k >= count) {
++            return 255u;
++        }
++        if ((marker & 3) == 0) {
++            return u32(columns[k].y) & 255u;
++        }
++        if ((marker & 3) == 2) {
++            return u32(columns[k].y) >> 8u;
++        }
++        return u32(columns[k].x) & 255u;
++    }
+     let shade = walk_shade(&columns, &shades, i32(count), vec2<i32>(floor(pix)));
+     if (shade == NO_WALK) {
+         return NO_WALK;
+@@ -776,6 +877,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
+ }
+ 
+ // `vs_main`'s work, callable from the other vertex entry points.
++const DBG_NOOUTLINE: i32 = 0;
++
+ fn vertex_output(in: VertexInput) -> VertexOutput {
+     var out: VertexOutput;
+ 
+@@ -851,6 +954,10 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+         out.gouraud = in.prop_shape;
+         out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x) / 256.0;
+     }
++    // DBG_NOOUTLINE (#1628 scratch switch, never committed): 1 drops the outline quads.
++    if (DBG_NOOUTLINE == 1 && (in.attr.y & FLAG_LINE) != 0u && any(in.apex.xyz != in.position)) {
++        out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
++    }
+     let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
+     out.pix = 0.5 / camera.line_half_ndc + out.clip_position.xy / out.clip_position.w * to_pixels;
+     // `shade * w` and `w` at the vertex. `widen_line` keeps `clip.w`, so `w` is the vertex's
+@@ -866,6 +973,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+     // (research/formats/concepts/palette-and-shading.md), and the original picks shades with explicit
+     // palette offsets (OP_SHADES, OP_SHADE16), not a sun vector. Row 31 is full brightness.
+     out.light_level = 31u;
++    if ((DBG_WALK_SPAN != 0 || DBG_WALK_CLIP != 0) && (in.attr.y & FLAG_LINE) != 0u) {
++        out.light_level = out.light_level | DBG_LINE_BIT;
++    }
+ 
+     return out;
+ }
+@@ -1082,6 +1192,9 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
+ 
+ @fragment
+ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
++    if (dbg_clipped(in)) {
++        discard;
++    }
+     let colour = main_colour(in);
+     if (outside_sphere(in.disc)) {
+         discard;
+@@ -1097,6 +1210,9 @@ fn main_colour(in: VertexOutput) -> vec4<f32> {
+ 
+ @fragment
+ fn fs_main_plane(in: VertexOutput) -> PlaneOutput {
++    if (dbg_clipped(in)) {
++        discard;
++    }
+     let out = main_plane(in);
+     if (outside_sphere(in.disc)) {
+         discard;

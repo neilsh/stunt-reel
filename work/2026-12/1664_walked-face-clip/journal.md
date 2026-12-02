@@ -1,0 +1,36 @@
+# Journal: walked faces' over pixels (#1664)
+
+Every run below is on `main` `761241c` plus uncommitted switches, lavapipe (`llvmpipe`), the cloud `captures` archive.
+The switches: #1552's `DBG_CORNER.diff` (its `tessellate.rs` hunk by `normals` resolved by hand, keeping both), #1628's `DBG_NOOUTLINE.diff`, and this folder's [`switches/DBG_WALK.diff`](switches/DBG_WALK.diff) (the whole shader and `pipeline.rs` diff, the other two's shader parts included), which adds `DBG_WALK_SPAN` and `DBG_WALK_CLIP`, read from the environment by `pipeline.rs`.
+
+## 2026-12-02: the walked faces' over pixels are their outline quads past the walk's span
+
+- **Question**: of the over pixels #1628 counted (245 on walked faces, 49 outline quads only and 5 fill on seven frames at `c1e0ff4`), which lie past the span `PLAYONE`'s Gouraud filler writes, and which does each of our primitives draw ([`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) open question 3)?
+- **Method**: `DBG_WALK_SPAN=1` draws each walked fragment's membership as its index: 1 fill inside its polygon's walk span (rows `top..bottom`, columns `left..right` of the column walk `walk_shade` runs, both inclusive, [`sod-vm-spans.md`](../../../research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)), 2 fill past it, 3 and 4 the same for an outline quad's fragment (the vertex stage marks a `FLAG_LINE` corner), 5 a polygon the walk does not run on.
+  An outline quad carries its edge ends' shape word (`outline.rs` `outlined_with_words`), so a walked face's outline is walked too.
+  `DBG_WALK_CLIP` discards a walked fragment past its span: 1 fill and outlines, 2 fill only, 3 outlines only.
+  [`render.sh`](render.sh) `main` renders the eight frames' stores (base, face, `c0h`, `nol`, `span`, `clip0..3`), and [`split.py`](split.py) splits #1552's over set ([`classes.py`](../1552_aircraft-face-corners/classes.py)) by the fragment our render leaves on each pixel and scores each clip variant against `clip0` over the page; output [`raw/split-main.txt`](raw/split-main.txt).
+  BOMB 958, 1277, 1904, 2850, 3158, LOCATION 1233 and LAND 12 are summed; LOCATION 134 (paired at only 94.1% by #1628) is printed apart.
+- **Result**: at `761241c` the seven frames have 302 over pixels (299 at `c1e0ff4`).
+  229 are a walked face's outline quad past the walk's span, 15 a walked face's outline inside it, 2 a walked face's fill inside it, 50 an outline quad of a face not walked, and 6 the fill of a face not walked; no over pixel is a walked face's fill past its span.
+  So of #1628's 245 walked-fragment pixels nearly all are outline quads, not the rasteriser's fill: on these frames the fill of a walked face never leaves the walk's span.
+  The clip, over the whole page against `clip0`: variants 1 (fill and outlines) and 3 (outlines only) are identical, fixing 376 pixels (228 of them over pixels, the rest where an outline crossed a neighbouring face) and breaking 10, gaining on all seven frames; variant 2 (fill only) changes no pixel.
+  At LOCATION 134, left out, variant 1 fixes 67 and breaks 10.
+- **Verdict**: the walked faces' over pixels are their outline quads past `PLAYONE`'s span; clipping a walked polygon's fragments to its span, the rule as read, fixes them at a cost of 10 pixels on seven frames.
+  `[Bounded Observation]`: seven frames on three films, lavapipe at `761241c`.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1.
+
+## 2026-12-02: the clip over every reference film
+
+- **Question**: does clipping each walked polygon's fragments to its walk span (`DBG_WALK_CLIP=1`) adopt by the adoption rule?
+- **Method**: evidence track (the filler `0x75DB` writes only the span-table builder `0xCA5D`'s rows and inclusive spans, [`terrain-shade.md` § 6](../../../research/playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
+  Target frames, #1465's: `--target bomb:950-1300 --target bomb:1580-1910 --target bomb:2840-3160 --target location:130-1240 --target land:0-20 --target intro:1000-1005`.
+  Variant 3 is left out of the sweep: on the seven frames it draws what variant 1 does, and variant 1 needs no line mark.
+  `mise run sweep -- --var DBG_WALK_CLIP=0,1 --track evidence --record work/2026-12/1664_walked-face-clip --topic walked-face-clip <targets> --jobs 2`.
+- **Result**: `winner: DBG_WALK_CLIP=1 adopts (evidence, film means; target idx +0.0008 attribution; worst target frame -0.0006 bomb:1299)`, and `mise run judge -- --recheck` on [`sweeps/walked-face-clip.toml`](sweeps/walked-face-clip.toml) gives the same line.
+  Mean SSIM over the seven films rises from 0.9599 to 0.9610, and every film rises: `balloon` 0.9470 to 0.9502, `land` 0.9638 to 0.9656, `bomb` 0.9662 to 0.9674, `intro` 0.9590 to 0.9599, `ctry` 0.9729 to 0.9732, `location` 0.9492 to 0.9495, `traintnl` 0.9613 to 0.9615.
+  No frame falls by more than 0.005; the target frames gain 0.0024 SSIM on average and the worst falls 0.0006 (BOMB 1299).
+- **Verdict**: adopted.
+  The clip is unconditional since `6c558df`, the lavapipe tables repinned in the next commit: `gouraud_index` returns `OFF_SPAN` for a fragment `walk_covers` leaves out, and `drawn_index` discards it.
+  `[Bounded Observation]`: seven reference films, lavapipe at `761241c`.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1 and [`render-model.md` § 2](../../../research/parity/drawing/render-model.md).
