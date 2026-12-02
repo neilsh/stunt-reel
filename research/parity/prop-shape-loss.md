@@ -67,39 +67,41 @@ _Source: [the opening shot and moving-camera offset, as § 2.2 held it](../../wo
 `PLAYONE` paints a shape's polygons in display-list order ([`render-model.md`](render-model.md) § 2), its `SORTON` branches in the order their facing flag picks ([`sod-vm-execution.md`](../playone-exe/sod-vm-execution.md) § 8.6).
 
 * **The `bomb` autumn trees 542 and 545** lose to list order: each later `SPHERE` covers the earlier ones and the trunk whatever its depth.
-  A CPU painter in that order carries the capture's index on 0.85 to 0.91 of the trees' pixels at ticks 2080 and 2300, against 0.59 to 0.69 for our render (`[Bounded Observation]`: two trees at two ticks of one film).
-  The renderer draws such shapes in list order since [#1066](https://github.com/neilsh/stunt-reel/issues/1066) ([ADR 0056](../../docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md)), which raised `bomb` by 0.0027 SSIM on lavapipe.
+  A CPU painter in that order, checked against a CPU z-buffer that reproduces our render (within 0.022 on the same discs), carries the capture's index on 0.85 to 0.91 of the trees' pixels at ticks 2080 and 2300, against 0.59 to 0.69 for our render (`[Bounded Observation]`: two trees at two ticks of one film).
+  The renderer draws a shape whose display-list places are at least a tenth spheres in list order since [#1066](https://github.com/neilsh/stunt-reel/issues/1066) ([ADR 0056](../../docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md)), which raised `bomb` by 0.0027 SSIM on lavapipe.
   Our VM still runs a `SORTON`'s inline branch first; branches in facing order fixed `intro` 2718's propeller in a prototype but lowered every film (`land` by 0.0028).
-* **The canyon rock 1145 at `location` 7019** was the held camera (§ 2.1) and one-tick pairing, not paint order: with both fixed its index agreement is 0.9876, its 587 differing pixels each at most 1 px from an index edge, and across the 69 captured frames in `6700..7450` its worst mismatch is 717 of 50,109 pixels.
-  `[Established]`, static: it sits at `SP_LEAF` `(4864, 0, -5376)` under four `SP_1NODE` ancestors, and `MODEL_0479` carries no cut-out or `BZLT`; at `render_tick = 7020` each gate keeps the near branch (`[Bounded Observation]`, [`lod.md` § 1.1 and § 2.2](../playone-exe/lod.md#11-it-is-the-sp_1node-handler-and-obj-is-a-far-stand-in)).
+* **The canyon rock 1145 at `location` 7019** was the held camera (§ 2.1) and one-tick pairing, not paint order: on that one frame (RTX 4070 GPU at `e86905ac`), with both fixed, its index agreement was 0.9876, its 587 differing pixels each at most 1 px from an index edge, and across the 69 captured frames in `6700..7450` its worst mismatch is 717 of 50,109 pixels.
+  `[Established]`, static: it sits at `SP_LEAF` `(4864, 0, -5376)` under four `SP_1NODE` ancestors, and `MODEL_0479` carries no cut-out or `BZLT`; at `render_tick = 7020` each ancestor's halved view-axis depth sits far below its threshold, so each gate keeps the near branch (`[Bounded Observation]`, [`lod.md` § 1.1 and § 2.2](../playone-exe/lod.md#11-it-is-the-sp_1node-handler-and-obj-is-a-far-stand-in)).
 * **Canyon rock 1167 at `location` 7097**: crossed non-planar quad `0x0204` draws a wedge over the canyon floor and wall, and stays on the world path's vertex-0 fan by the owner's decision of 2026-11-28 ([`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)).
 
 _Source: [in-shape cover order and the canyon rock, as § 2.3 held it](../../work/2026-12/distill-prop-shape-loss/journal.md#2026-12-02-in-shape-cover-order-and-the-canyon-rock-as--23-held-it)._
 
 ### 2.4 The far town drew no houses (fixed)
 
-At `bomb` 1585 and 1904 the gate ([`lod.md`](../playone-exe/lod.md)) draws the town's city-block stand-ins, `SP_1NODE`s of `splitdist` 100 between 222 and 468 m of view depth, which hold the houses as `OP_BLOCK`s beside the trees; `vm.rs` drew no `BLOCK`, so the stand-ins drew trees alone.
+At `bomb` 1585 and 1904 the capture draws the distant town's houses where ours drew lots, roads and trees.
+At 1904 the gate ([`lod.md`](../playone-exe/lod.md)) draws the town's city-block stand-ins (`0x0669`, `0x066B`, `0x066E` among them), `SP_1NODE`s of `splitdist` 100 between 222 and 468 m of view depth, which hold the houses as `OP_BLOCK`s beside the trees; `vm.rs` drew no `BLOCK`, so the stand-ins drew trees alone.
+Drawn as cubes, the blocks showed red and white houses where the capture does, so the gate is not shown wrong.
 The renderer draws each as `PLAYONE`'s screen square ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#op_block-the-screen-square)), which raised the far-town ticks `bomb` 1574..1915 by 0.0118 SSIM over a cube.
 
 _Source: [the far town's houses, as § 2.4 held it](../../work/2026-12/distill-prop-shape-loss/journal.md#2026-12-02-the-far-towns-houses-as--24-held-it)._
 
 ### 2.5 One-tick phase and lines
 
-On `location` the railway track 1745 scores higher one tick later over ticks 4330 to 4470 and the town lots 996 one tick earlier over 2040 to 2140; over the film a one-tick offset helps frames both ways while offset 0 keeps the best mean ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)).
+On `location` at `3e53f767` (lavapipe) the railway track 1745 scored higher one tick later over ticks 4330 to 4470 and the town lots 996 one tick earlier over 2040 to 2140; over the film a one-tick offset helped frames both ways while offset 0 kept the best mean ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)).
 The stadium 613 is drawn in place, and its loss sits at its edges, not its chalk lines alone: giving the capture our index (the capture-side oracle of [`probes.md` § 7](probes.md#7-no-rebuild-experiments-on-the-capture)) on its `ZLINETO` chalk and outline lines ([`sod-vm-lines-spans.md` § 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)) and the band beside them removes 54% of its loss at 2729 and 60% of its mean over the 27 frames it loses on, the chalk and its band alone 16% and 18%.
 The chalk lines are a pixel off rather than missing (958 of the 1,003 differing chalk pixels have the capture's line a pixel away), and on lines and outlines the capture's pixel lies mostly a pixel toward the projection centre ([`sod-vm-lines-spans.md` § 8.14](../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)).
 #1027's prototype of that truncation cut 613's loss by 39% at 2729 and 29% over the 27 frames, and its index disagreement from 8.9% to 5.9%, though it raised the outline pixels' own from 17.1% to 23.2%; the rule is drawn since #1064 in another form, and these losses were not remeasured on it.
-`[Bounded Observation]`: one film's frames on the GPU.
+`[Bounded Observation]`, for 613: one film's 27 frames on the GPU.
 
 _Source: [one-tick phase and the stadium's lines, as § 2.5 held it](../../work/2026-12/distill-prop-shape-loss/journal.md#2026-12-02-one-tick-phase-and-the-stadiums-lines-as--25-held-it)._
 
 ### 2.6 The street's dashes are drawn a pixel off
 
-About 88% of `bomb` 1756's loss falls on ticks 2036 to 2740 and 3312 to 3477, where the street is drawn in place with 0.95 to 0.98 of its pixels in the capture's colour; the opening shot holds 7% and the cut at 3302 4%.
-There its loss is its own lane dashes: given our index, the dash pixels where the capture and we swap the dash grey (index 52) and the street grey (14), 1.6% of its pixels, remove 74% and 48% of its loss on the two ranges, its neighbours' pixels 11% and 26%, so [#1035](https://github.com/neilsh/stunt-reel/issues/1035)'s straddling windows hold for that part only.
-The dashes are outline lines ([`sod-vm-lines-spans.md` § 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)): the capture's dash lies mostly a row higher, toward the projection centre (7,374 pixels against 496), and a column to the right on both sides of the centre.
+On canonical lavapipe at `3e53f767`, about 88% of `bomb` 1756's loss fell on ticks 2036 to 2740 and 3312 to 3477, where the street is drawn in place with 0.95 to 0.98 of its pixels in the capture's colour; the opening shot held 7% and the cut at 3302 4%.
+On the GPU at `4d5c01b0` (1756's film mean there rounds to the lavapipe figure), its loss on those ranges is its own lane dashes: given our index, the dash pixels where the capture and we swap the dash grey (index 52) and the street grey (14), 1.6% of its pixels, remove 74% and 48% of its loss on the two ranges, its neighbours' pixels 11% and 26%, so [#1035](https://github.com/neilsh/stunt-reel/issues/1035)'s straddling windows hold for that part only.
+The dashes are outline lines: every line pixel of 1756 comes from the world's outline line list ([`sod-vm-lines-spans.md` § 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), and the capture's dash lies mostly a row higher, toward the projection centre (7,374 pixels against 496 below the centre), and a column to the right on both sides of the centre.
 #1027's truncation prototype cut 1756's loss by 37% and 22%; the rule is drawn since #1064 in another form, not remeasured here, and the horizontal offset is open with [`sod-vm-lines-spans.md` § 10](../playone-exe/sod-vm-lines-spans.md#10-open-questions).
-`[Bounded Observation]`: one film's 81 scored frames on the GPU at `4d5c01b0`.
+`[Bounded Observation]`: one film's 81 scored frames on those ranges.
 
 _Source: [the street's dashes, as § 2.6 held it](../../work/2026-12/distill-prop-shape-loss/journal.md#2026-12-02-the-streets-dashes-as--26-held-it)._
 
@@ -144,10 +146,10 @@ _Source: [the view's words blended per word, then through the 12-bit lookup](../
 
 _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)._
 
-## 5. A column lean on props and actors
+## 5. A column lean on props and actors, left by the camera blend
 
 On `main` `fad9ca3`, prop edges whose capture edge lies a column left outnumber those a column right 1.61, 2.69 and 1.70 to 1 on `bomb`, `ctry` and `location`, actor edges 1.94, 2.02 and 2.13.
-On `83e580e`, before #1573, it leaned left on both sides of column 160 and whichever way the picture moved (`bomb` 2.71, 1.97 and 1.79 to 1 where content moves left, right or barely), more on moving frames than still ones.
+On `83e580e`, before #1573, it leaned left on both sides of column 160 and whichever way the picture moved (`bomb` 2.71, 1.97 and 1.79 to 1 where content moves left, right or barely), more on moving frames than still ones; the fire station 1650's opening-shot figures of § 3 (on `f264cd5`, before #1553) fell to 1.2% of its pixels, 396 near-misses left against 96 right.
 `PLAYONE`'s span walks cannot make it: along shallow edges they widen a polygon on both sides alike, along steep ones they take the nearest column ([`sod-vm-lines-spans.md` § 8.12](../playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test)).
 A temporary switch that blends angle words from our look direction and clears their low 4 bits balanced it, by turning the view about half a 12-bit step one way, and lowered `location` and `ctry`; [#1573](https://github.com/neilsh/stunt-reel/pull/1573)'s blend of the slot's own words ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)) leaves it.
 It is not the actors' fill, not the view's yaw and pitch on `BOMB`'s traced hero shots, and not a whole-picture column shift of 0.1 or 0.15 px (§ Ruled out); what is left, by elimination and untested, is a per-point term (§ 6, § Open questions).
@@ -201,9 +203,9 @@ Each line's evidence, in full, is in [the Ruled out entries as the note held the
 * **The look-at lerp between keyframes as the column lean** (2026-12-02): #1573's per-word blend leaves it (§ 5).
 * **Whole-tick timing as the main loss of the costliest shapes on the current tree** (2026-12-02): it carries at most 14% of each but `location` 525 and 996 (§ 3).
 * **A constant column offset of 0.1 or 0.15 px as the column lean** (2026-12-02): -0.1 px brings it toward 1 to 1 on `bomb` and `location` but lowers their SSIM by 0.0007 and 0.0012 on `fad9ca3`, and -0.15 px lowers every film.
-* **The view's yaw and pitch as the column lean on `BOMB`'s traced hero shots** (2026-12-02): they lie within 0.3 BAM of `0x80C0`'s on all 37 traced frames; `location` and `ctry` were not traced.
+* **The view's yaw and pitch as the column lean on `BOMB`'s traced hero shots** (2026-12-02): on `fad9ca3` they lie within 0.3 BAM of `0x80C0`'s on all 37 traced frames; `location` and `ctry` were not traced.
 * **A coarse view eye as `location` 1745's row** (2026-12-02): truncating ours to 1/64 m raises the track's agreement, but the traced view eye `0x2A68` keeps the film's 16.16 words (§ 6).
-* **One view-space shift of every point, k/256 m, as a stand-in for the floors** (2026-12-02): at k = 0.5 the target frames rise but `bomb` falls by 0.0103 and `traintnl` by 0.0039, and larger k lowers them more.
+* **One view-space shift of every point, k/256 m left, up and nearer, as a stand-in for the floors** (2026-12-02): at k = 0.5 the target frames rise but `bomb` falls by 0.0103 and `traintnl` by 0.0039, and k = 1 and 2 lower `bomb` and `traintnl` more.
 * **Our rasteriser against `PLAYONE`'s span walks as the actors' column lean on `bomb` and `location`** (2026-12-02): the walks' own rule on our corner pixels keeps it (2.09 and 2.00 to 1).
 
 ## Open questions
