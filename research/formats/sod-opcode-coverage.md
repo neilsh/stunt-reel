@@ -59,7 +59,7 @@ Film counts are from the 2026-11-01 census (§ 3) and, for shapes it does not li
 | `0x3A80` | `PRODTOOL.RES` item `0x80` | none: walks to `RETURN` (was `0x0058`, `OP_ANIMATE`) | as `0x010D`; was group A | 114 (census before #222; not listed now) |
 | `0x07C6` | `SCENERY6.RES` item `0xC6` | none: walks to `RETURN` | was empty before [#392](https://github.com/neilsh/stunt-reel/issues/392): its only drawing opcode is `OP_PERFDISK` (`0x000C 0x2400 0x0000`), now drawn by `vm.rs` as a two-sided 16-gon disc ([`sod-vm-generators.md` § 8.8](../playone-exe/sod-vm-generators.md#88-model-frame-the-other-generators)) | none seen in the 22 local films; the census lists film use only for blocked models |
 | `0x3C01` | `LETTERS.RES` item 1 (`SUPERSET.ALL` holds it as chunk id `0x3C01`, named `RES_3C01.BIN`) | not a shape | the chunk does not start with `0x000C`, so it is no `.SOD`; its bytes begin `Letters and Numbers` and then 16-bit values (`0x0021`, `0x0023`, `0x0024`, ...), read as a name and character-code table (`[Hypothesis]`) | none seen in the 22 local films; the census does not list it |
-| `0x7F4B` | `PLANES.RES` item `0x4B` (chunk named `RES_7F4B.BIN`) | not a shape | the chunk does not start with `0x000C`; this item is 400 bytes of unread table data, one of 55 non-model items `0x7F39`..`0x7F6F` (models are `0x7F02`..`0x7F38`); `[Hypothesis]` that item `m + 0x37` belongs to model `m`, not checked | none seen in the 22 local films; the census does not list it |
+| `0x7F4B` | `PLANES.RES` item `0x4B` (chunk named `RES_7F4B.BIN`) | not a shape | the chunk does not start with `0x000C`; this item is the `Messer. BF109G`'s 400-byte cockpit script, one of 55 that `STUNT.EXE` runs as item `m + 0x37` for model `m` ([`cockpit-scripts.md`](../stunt-exe/cockpit-scripts.md)) | none seen in the 22 local films; the census does not list it |
 
 **A two-vertex polygon does not desynchronise the walk of `0x7F24` and `0x7F34`.**
 `[Supported Inference]`, from these two shapes only.
@@ -176,6 +176,5 @@ When an opcode gets a real handler in `vm.rs`, mark its `OP_SPECS` entry handled
 
 1. Is a two-vertex polygon one screen pixel wide in a capture, as the static reading says ([`sod-vm-generators.md` § 8.9](../playone-exe/sod-vm-generators.md#89-polygons-of-two-vertices))?
    None of the seven parity references is known to place one.
-2. Which films place `0x07C6`, `0x3C01` and `0x7F4B`?
-   The census prints film use only for blocked models.
-3. What the `PLANES.RES` tables `0x7F39`..`0x7F6F` hold, and whether item `m + 0x37` belongs to model `m`.
+2. Which films place `0x07C6` and `0x3C01`?
+   The census prints film use only for blocked models; `0x7F4B` is a cockpit script that `STUNT.EXE` runs, held by none of the 13 `.ALL` files in the data root ([`cockpit-scripts.md`](../stunt-exe/cockpit-scripts.md) § 3).

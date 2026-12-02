@@ -144,5 +144,6 @@
 
 ## stunt-exe
 
+- [`stunt-exe/cockpit-scripts.md`](stunt-exe/cockpit-scripts.md): `PLANES.RES` items `0x7F39`..`0x7F6F` are per-aircraft cockpit scripts: `STUNT.EXE` runs item `m + 0x37` for the player's plane `m`; each opens with a 46-byte flight block.
 - [`stunt-exe/sets.md`](stunt-exe/sets.md): `STUNT.EXE` evidence on `.SET`: neither `MAKEONE` nor `PLAYONE` names it, its display templates give the IF/AND/THEN vocabulary with operand widths; also the crack stub and TYPESET as dump oracle.
 - [`stunt-exe/shadow.md`](stunt-exe/shadow.md): `STUNT.EXE`'s film shadow draw is `PLAYONE`'s code at a fixed offset, and the four writers of the slot shadow flag it traces compare no height.
