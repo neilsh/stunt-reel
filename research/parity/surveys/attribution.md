@@ -154,7 +154,7 @@ _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)
 
 * **The coastline sand band is no longer misplaced.**
   At `d90a047`, before the sand tiles were drawn as terrain decals (section 4), the 20 highest-loss windows in sampled CTRY frames were beach or shoreline in the horizon band, and most capture sand pixels (88 and 91) fell on our colour-195 airfield at a median ray distance of 29 m.
-  On `main` at `dca20cc` (canonical lavapipe, 114 scored frames) 142,023 of the capture's 146,651 sand pixels are sand in ours too; of the 4,628 that are not, 1,095 lie in rows 40 to 64 and 4,256 within one pixel of our sand, so the misses sit mostly at the edges of sand we draw rather than in a band; ours draws props on 3,305 of those 4,628 and terrain on 1,314 (airfield 193, 194 and 196 on 1,683).
+  `[Bounded Observation]`: on `main` at `dca20cc` (canonical lavapipe, 114 scored frames) 142,023 of the capture's 146,651 sand pixels are sand in ours too; of the 4,628 that are not, 1,095 lie in rows 40 to 64 and 4,256 within one pixel of our sand, so the misses sit mostly at the edges of sand we draw rather than in a band; ours draws props on 3,305 of those 4,628 and terrain on 1,314 (airfield 193, 194 and 196 on 1,683).
   _Source: [the coastline sand band](../../../work/2026-11/distill-attribution/journal.md#2026-10-23-the-coastline-sand-band); [the coastline sand band is no longer misplaced](../../../work/2026-12/1644_ctry-coastline-sand/journal.md#2026-12-02-the-coastline-sand-band-is-no-longer-misplaced)._
 * **Ocean colour is right; the sea is wrong by coverage.**
   Under our ocean pixels 544,029 of 655,011 INTRO capture pixels are index 208, the colour we draw; only 4,533 CTRY pixels are ocean at all.
@@ -163,7 +163,7 @@ _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)
   The capture draws ocean where we draw land on 3,699 CTRY pixels (0.05%) and 41,233 INTRO pixels (0.33%); we draw airfield green where the capture is ocean on 1,997 and 8,388.
   A distance cull of terrain patches would move very few pixels and was not attempted.
 
-_Found 2026-10-23 at `d90a047`; see the [parity log](../../../work/2026-10/parity-log/log.md)._
+_Found 2026-10-23 at `d90a047`, the sand band re-measured 2026-12-02 at `dca20cc`; see the [parity log](../../../work/2026-10/parity-log/log.md)._
 
 ## 6. Back faces
 
