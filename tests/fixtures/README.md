@@ -211,8 +211,11 @@ A made-up shape with a collision list of every record type and box code, for the
 - **List at file offset 104 (segment `0x6A`)**: a box over −2..2, −2..0, −2..2 coded 1; then `0xFFFF`.
 - Used by `collision_fixture_decodes_every_record_type` in `crates/stunt-core/tests/it/contracts_shape_test.rs`, the world's placement-record test in `crates/stunt-core/tests/it/world_test.rs`, and `tests/test_sod_schema.py`, which parses it with `sod.ksy`.
 
-### 26. `parity/bank_span.json` (bank span rule)
-Made-up slot words of a page and of the emulated frame before it (`slot_clock`, `slot_ticks`, `prev_slot_clock`, `prev_slot_ticks`, `null` when absent), each case with the bank span both languages must give: 0 without all four words, with a ticks word above the clock, on a stale page (the previous frame's words) or a one-pass page (`slot_clock - slot_ticks == prev_slot_clock`), else 1. Read by `every_shared_bank_span_case_has_its_span` in `crates/stunt-parity/tests/it/capture_test.rs` and `test_every_shared_bank_span_case_has_its_span` in `tests/test_parity_artifacts_capture.py`.
+### 26. `parity/bank_span.json` (render tick and bank span rules)
+Made-up slot words of a page tagged 9 and of the emulated frame before it (`slot_clock`, `slot_ticks`, `prev_slot_clock`, `prev_slot_ticks`, `null` when absent), each case with the render tick and bank span both languages must give.
+The render tick is `slot_clock + 1` on a stale page (the previous frame's words, the ticks word not above the clock), `slot_clock - slot_ticks + 1` on any other, and the tag without both words or with a ticks word above the clock.
+The bank span is 0 without all four words, with a ticks word above the clock, on a stale page or a one-pass page (`slot_clock - slot_ticks == prev_slot_clock`), else 1.
+Read by `every_shared_slot_word_case_has_its_render_tick_and_span` in `crates/stunt-parity/tests/it/capture_test.rs` and `test_every_shared_slot_word_case_has_its_render_tick_and_span` in `tests/test_parity_artifacts_capture.py`.
 
 ### 27. `synthetic_sphere.sod` (34 bytes)
 One `OP_SPHERE`, the stream a tree crown is drawn from. Seventeen little-endian words; no byte is the game's.

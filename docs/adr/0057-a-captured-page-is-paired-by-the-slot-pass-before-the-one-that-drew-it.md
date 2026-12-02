@@ -5,6 +5,7 @@
 accepted 2026-11-27 for [#1163](https://github.com/neilsh/stunt-reel/issues/1163); the owner approved the build on 2026-11-27 after the plan's pass bar held on all seven films.
 Amends the pairing step of [ADR 0028](0028-a-film-has-one-capture-of-each-kind.md) and the `meta.json` fields of [ADR 0048](0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md): a frame may carry two more words, and the score reads them.
 Amended 2026-11-29 for [#1353](https://github.com/neilsh/stunt-reel/issues/1353): a page also pairs by its bank span; see the amendment after Considered Options.
+Amended 2026-12-02 for [#1555](https://github.com/neilsh/stunt-reel/issues/1555), as the owner adopted on [#1232](https://github.com/neilsh/stunt-reel/issues/1232) on 2026-11-29: a stale page pairs at its slot clock; see the second amendment.
 
 ## Context
 
@@ -55,3 +56,14 @@ The rule was fixed before the three held-out films were recaptured, and held on 
   LOCATION's reference is promoted to a capture carrying the words, derived from its full-rate video log (`video-derive prev-words --replace`), and rises by +0.0028714 on Windows lavapipe ([the journal](../../work/2026-11/1353_rotor-arm-per-page/journal.md)); the `lavapipe` expected scores are repinned and the `captures` bundle repacked.
   A render made before the amendment pairs with a span-1 page no longer, so it is re-rendered, which `check_render` asks for.
   Two pages needing one render tick at two spans could not both be scored; none of LOCATION's do.
+
+## Amendment 2026-12-02: a stale page pairs at its slot clock
+
+* **A page whose words repeat the previous frame's pairs at `slot_clock + 1`.**
+  A frame is a *stale read* when `slot_clock`, `slot_ticks`, `prev_slot_clock` and `prev_slot_ticks` are all present, the ticks word does not exceed the clock, and `(slot_clock, slot_ticks)` equals `(prev_slot_clock, prev_slot_ticks)` (`stale_read` in `stunt-parity` and the Python adapter).
+  Its `render_tick` is `slot_clock + 1`, the state of the pass the words name: no slot pass ran between the two reads, so the page was read after that pass's own copy ([`page-timing.md` § 3](../../research/playone-exe/page-timing.md#3-a-read-after-its-own-passs-copy)).
+  Any other frame keeps the rule above, and a stale read's bank span stays 0.
+* **Consequences.**
+  Only a capture with the previous words moves, and on it only the stale pages with a nonzero ticks word: with ticks word 0 the two rules name one tick.
+  Of the seven references only LOCATION carries the words, and its stale pages with a nonzero ticks word are 1321, 2003 and 2080; LOCATION rises by +0.0005403 on Linux lavapipe (0.9252341 to 0.9257744), its `lavapipe` expected score is repinned, and the other six films score as before.
+  A render made before the amendment may lack a stale page's new tick, so it is re-rendered, which `check_render` asks for.
