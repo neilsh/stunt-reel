@@ -1,5 +1,5 @@
 ---
-summary: "Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, and the `TRAINTNL`, infield and castle-moat cases they fix."
+summary: "Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, the cases they fix, and the tree painting flat sea-level patches before hills and props."
 sidebar_label: "Ground pass residuals"
 ---
 # `PLAYONE.EXE`: The Ground Pass and Flat-Ground Painting Order
@@ -116,6 +116,29 @@ On the GPU 14 `LOCATION` frames rise and none falls (3862 by 0.0090); lavapipe, 
 The difference [`lavapipe-depth-ties.md`](../parity/lavapipe-depth-ties.md) names at `LOCATION` 3815 (index 193 against 136) was this tie: on `main` 325 of its 335 differing pixels are that pair, and with the rule none are.
 _Source: [2026-11-22: A flat prop lying on an earlier flat prop is a decal of it](../../work/2026-11/966_moat-walk-order/journal.md#2026-11-22-a-flat-prop-lying-on-an-earlier-flat-prop-is-a-decal-of-it)._
 
+### 6.10 Flat sea-level patches first, then hills and props in walk order
+
+`[Established]` for the tree's shape, read from the unpatched image, whose tree the Patch #3 image holds word for word at image `0x20730`, and so for the sea-level patches coming first; `[Hypothesis]` for the order at `intro` 1090 and 2366 (one eye), a static replay of the walk from the frame's eye with no breakpoint run, which takes an `SP_1NODE` as far past twice its `splitdist`.
+The walk's handlers were read in the unpatched build only; in Patch #3 the leaf handler sits at `0x24D2` and differs only in its `DS` offsets and call target, and the plane and slope handlers were not compared.
+_Source: [2026-12-02: the tree paints flat patches first and the shore's tiles after the hill](../../work/2026-12/1602_shore-hill-paint-order/journal.md#2026-12-02-the-tree-paints-flat-patches-first-and-the-shores-tiles-after-the-hill)._
+
+The root `SP_2NODE` (`0x0000`) splits the Ground in two.
+Its `ptr` subtree (`0x0006`) holds only `SP_GLEAF` and `SP_GROUND` nodes, and their 56 polygons are every Ground polygon flat at height 0.
+Its `next` subtree (`0x0622`) holds the other 102, 13 flat but raised and 89 sloped, with every `SP_LEAF` and every plane and slope.
+`SP_2NODE` visits `ptr` first with no eye test (section 6.6), so `PLAYONE` paints every flat sea-level patch before any hill or prop, from any eye, as our ground pass paints them before hills and props (its order among the 56, `MAP.BIN`'s, was not compared with the tree's; [ADR 0045](../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md)).
+The 13 raised flat polygons are painted in walk order with the hills.
+Hills and props then interleave in the walk's own order, which at a plane or slope visits the far side first and the eye's side last.
+
+* **`land` 266.**
+  Under the hills' feet lies a flat patch (`MAP.BIN` 25, 28 or 1), painted before the hills (26, 3, 2) by the root split, so a hill's foot over it is `PLAYONE`'s order.
+* **`intro` 1090 and 2366.**
+  Under the feet of hills `MAP.BIN` 46 and 5, between them and the eye, lie the flat `SCENERY2` tiles `0x0395`, `0x0398`, `0x039B`, `0x039F` and `0x03A0`.
+  They part from hill 5 at `SP_VSLOPE` `0x75E8` and from hill 46 at `SP_HSLOPE` `0x062C`, on the side the eye is on, so `PLAYONE` paints them after the hills.
+  `[Hypothesis]` that the capture's flat row under the hill's last row is these tiles' top row, drawn by their outline in ours (#1592's outline-alone split).
+
+Our renderer holds a hill's foot line in front of all flat ground ([`terrain-loss.md` § 4](../parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)): `PLAYONE`'s order for a patch, the reverse for a prop painted after the hill.
+Reproducing it is [#1603](https://github.com/neilsh/stunt-reel/issues/1603).
+
 ## Ruled out
 
 * **`SP_2NODE` BSP order reversal on eye side** (section 6.6): `0x1EC0..0x1EEE` unconditionally visits `[bp+2]` then `[bp+4]`, never swapping on eye position.
@@ -139,9 +162,9 @@ _Source: [2026-11-22: A flat prop lying on an earlier flat prop is a decal of it
 
 ## Open questions
 
-1. **Flat patches against props in `PLAYONE`'s tree order** (section 6.6, [ADR 0045](../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md)).
-   The pass paints every flat `MAP.BIN` patch, in `MAP.BIN` order, before any prop; `PLAYONE`'s tree interleaves them.
-   `INTRO` tick 936 falls by 0.015 with the pass, where sand covers more of the capture's green; whether that sand is a patch or a prop, and where the tree puts it, was not read.
+1. **`INTRO` tick 936's sand** (section 6.6, [ADR 0045](../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md)).
+   The order of flat sea-level patches and props is settled: every such patch comes first (section 6.10); raised flat patches against props were not read.
+   `INTRO` tick 936 falls by 0.015 with the pass, where sand covers more of the capture's green; whether that sand is a patch or a prop, and what is painted over it, was not read.
    _Source: [2026-11-13: A WORLD_GROUND painter pass whose outlines stay off line runs](../../work/2026-11/446_world-ground-pass/journal.md#2026-11-13-a-world_ground-painter-pass-whose-outlines-stay-off-line-runs)._
 2. **`BOMB`'s near white wall at ticks 2652 to 2740.**
    On `main` a grey roof outline shows over it where the capture shows bare wall, and flagging every line on a facet as a decal adds red segments there (Ruled out).
