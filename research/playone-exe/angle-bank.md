@@ -216,4 +216,5 @@ _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x
 3. Which slot pass composed a page, when the words do not say (section 4.1: one-pass rows with ticks word 1 after another with 1 split 108 to 103; section 2, tick 881).
    `TRAINTNL` and `INTRO` lean line in that class (58 to 23 pages, #1641) where `LOCATION` splits, so the class's arm is not one rule over the films.
    Logging bank word `0x12` (`work:0x8120`) and `p10` (`DS:0x1C42` on Patch #3) with the slot words in the video log, or a DOSBox-X break at the end of the `A000` copy, would tell.
+   Since [#1657](https://github.com/neilsh/stunt-reel/issues/1657) the video log carries both (`bank_word_12`, `previous_var10`) and `video-derive bank-words` reads them at the pinned pages.
 4. Closed 2026-11-29: a page's render takes its arm from the capture's words (section 4.1), amending ADR 0057's pairing and the render store's key ([#1353](https://github.com/neilsh/stunt-reel/issues/1353)).

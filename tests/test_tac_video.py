@@ -48,10 +48,11 @@ def _script(**kwargs: object) -> str:
 def _output(**overrides: object) -> dict[str, object]:
     out: dict[str, object] = {
         "cs": "x100",
-        "log": "x101:7:0:5:0,102:7:1:5:1,103:8:2:6:2",
+        "log": "x101:7:0:5:0:0:3,102:7:1:5:1:256:4,103:8:2:6:2:0:4",
         "pal0": "x" + "00" * 768,
         "pal": "x",
         "end": "xhold",
+        "ws": "x6089",
         "done": True,
     }
     out.update(overrides)
@@ -66,7 +67,11 @@ def test_video_script_logs_rows_and_palette_bands() -> None:
     assert f"0x{playone.UNPATCHED.film_clock:04X}" in text
     assert f"0x{playone.UNPATCHED.slot_clock:04X}" in text
     assert f"0x{playone.UNPATCHED.slot_ticks:04X}" in text
-    assert '":" .. sc .. ":" .. st' in text
+    assert '":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv' in text
+    assert "local WS = 0x17C9" in text
+    assert "dosbox.mem_read_word(WS, 0x8120)" in text
+    assert "dosbox.mem_read_word(DS, 0x22BC)" in text
+    assert 'out.ws = "x" .. dosbox.mem_read_word(DS, 0x0542)' in text
     assert "for b = 0, 7 do" in text
     assert "for i = 1, 500 do" in text
     assert "hold >= 30" in text
@@ -92,6 +97,9 @@ def test_decode_video_log_reads_rows() -> None:
     assert decoded.log.global_tick == (0, 1, 2)
     assert decoded.log.slot_clock == (5, 5, 6)
     assert decoded.log.slot_ticks == (0, 1, 2)
+    assert decoded.log.bank_word_12 == (0, 256, 0)
+    assert decoded.log.previous_var10 == (3, 4, 4)
+    assert decoded.work_segment == 0x17C9
     assert decoded.end == "hold"
     assert decoded.palettes.changes == ()
     assert len(decoded.palettes.initial) == 256
@@ -196,8 +204,25 @@ def test_record_video_writes_meta_last_and_strips_audio(tmp_path: Path) -> None:
     assert loaded.emulator is None
 
 
+def test_a_recording_in_another_work_segment_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(video.VideoCaptureError, match="work segment is 0x16B4"):
+        _record(tmp_path, output=_output(ws="x5812"), video_frames=3)
+
+
+def test_the_patched_script_reads_the_bank_in_the_patched_work_segment() -> None:
+    text = _script(layout=playone.PATCH3)
+    assert "local WS = 0x16B4" in text
+    assert "dosbox.mem_read_word(DS, 0x1C42)" in text
+    assert "dosbox.mem_read_word(DS, 0x05BE)" in text
+
+
 def test_layout_offsets_name_the_inferred_words() -> None:
     patch3 = video.layout_offsets(playone.PATCH3)
+    assert (patch3.work_segment, patch3.bank_word_12, patch3.previous_var10) == (
+        "0x16B4",
+        "0x8120",
+        "0x1C42",
+    )
     assert (patch3.slot_clock, patch3.slot_ticks) == ("0x4220", "0x1C62")
     assert patch3.film_clock == "0x421C"
     assert patch3.inferred == ("slot_clock", "slot_ticks")
@@ -221,7 +246,9 @@ def test_emulator_info_reads_the_version_and_the_stage_conf(
 
 
 def test_record_video_refuses_a_frame_count_mismatch(tmp_path: Path) -> None:
-    output = _output(log="x101:7:0:5:0,102:7:1:5:1,103:8:2:6:2,104:8:3:6:1,105:9:4:7:1")
+    output = _output(
+        log="x101:7:0:5:0:0:0,102:7:1:5:1:0:0,103:8:2:6:2:0:0,104:8:3:6:1:0:0,105:9:4:7:1:0:0"
+    )
 
     with pytest.raises(video.VideoCaptureError, match="3 video frames"):
         _record(tmp_path, output=output, video_frames=3)
@@ -240,12 +267,13 @@ def test_record_video_refuses_no_recording(tmp_path: Path) -> None:
         ({"end": "xunknown"}, "expected 'hold' or 'capped'"),
         ({"log": "x101:7"}, "malformed entry"),
         ({"log": "x101:7:0"}, "malformed entry"),
+        ({"log": "x101:7:0:5:0"}, "malformed entry"),
         ({"pal0": "x00"}, "initial palette"),
         ({"pal": "x103:8:" + "00" * 96}, "palette band"),
         ({"pal": "x103:0:00"}, "palette band"),
         ({"cs": "xabc"}, "'cs'.*not a number"),
-        ({"log": "x101:x:0:5:0"}, "'log'.*not a number"),
-        ({"log": "x101:7:0:5:x"}, "'log'.*not a number"),
+        ({"log": "x101:x:0:5:0:0:0"}, "'log'.*not a number"),
+        ({"log": "x101:7:0:5:0:x:0"}, "'log'.*not a number"),
         ({"pal0": "x0"}, "'pal0'.*not hex"),
         ({"pal": "x103:1:" + "zz" * 96}, "'pal'.*not hex"),
     ],
@@ -305,8 +333,8 @@ def test_a_stream_log_may_carry_emulator_lines_after_the_trailer(
 @pytest.mark.parametrize(
     ("log", "message"),
     [
-        ("x101:7:0:5:0,103:8:1:6:1,104:9:2:7:1", "ascend by one"),
-        ("x101:7:0:5:0,102:8:1:6:1,103:2:2:7:1", "film_tick falls"),
+        ("x101:7:0:5:0:0:0,103:8:1:6:1:0:0,104:9:2:7:1:0:0", "ascend by one"),
+        ("x101:7:0:5:0:0:0,102:8:1:6:1:0:0,103:2:2:7:1:0:0", "film_tick falls"),
     ],
 )
 def test_record_video_reports_an_invalid_log_as_a_capture_error(
@@ -504,8 +532,9 @@ def test_record_video_with_a_stream_runs_in_debug_and_files_the_log(
     assert (out_dir / "meta.json").exists()
 
 
-#: The single-pass scripts as they were before the segment refactor; their text must not change.
+#: The single-pass scripts, unchanged by the segment refactor; #1657 added the bank word reads.
 _GOLDEN_PLAIN = r"""local DS = 0x0F46
+local WS = 0x17C9
 local out = dosbox.output
 local function wait_until(f) while dosbox.frame() < f do dosbox.wait_frames(1) end end
 local H = {}
@@ -525,7 +554,8 @@ for i = 1, 500 do
   local f = dosbox.frame()
   local t = dosbox.mem_read_word(DS, 0x4896); local g = dosbox.mem_read_word(DS, 0x22B8)
   local sc = dosbox.mem_read_word(DS, 0x489A); local st = dosbox.mem_read_word(DS, 0x22DC)
-  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st
+  local bw = dosbox.mem_read_word(WS, 0x8120); local pv = dosbox.mem_read_word(DS, 0x22BC)
+  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv
   local pal = dosbox.mem_read(DS, 0x2768, 768)
   if pal ~= ppal then
     for b = 0, 7 do
@@ -540,10 +570,12 @@ end
 dosbox.capture_stop()
 out.log = "x" .. table.concat(tr, ",")
 out.pal = "x" .. table.concat(pl, ",")
+out.ws = "x" .. dosbox.mem_read_word(DS, 0x0542)
 out.done = true
 """
 _GOLDEN_STREAMED = r"""dosbox.debugmsg("hab12:patch3:1")
 local DS = 0x0E66
+local WS = 0x16B4
 local out = dosbox.output
 local function wait_until(f) while dosbox.frame() < f do dosbox.wait_frames(1) end end
 local H = {}
@@ -568,7 +600,8 @@ for i = 1, 500 do
   dosbox.debugmsg("p" .. f .. ":" .. fl .. ":" .. (fl == 1 and b0 or b1):gsub(".", H))
   local t = dosbox.mem_read_word(DS, 0x421C); local g = dosbox.mem_read_word(DS, 0x1C3E)
   local sc = dosbox.mem_read_word(DS, 0x4220); local st = dosbox.mem_read_word(DS, 0x1C62)
-  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st
+  local bw = dosbox.mem_read_word(WS, 0x8120); local pv = dosbox.mem_read_word(DS, 0x1C42)
+  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv
   local pal = dosbox.mem_read(DS, 0x20EE, 768)
   if pal ~= ppal then
     for b = 0, 7 do
@@ -584,6 +617,7 @@ dosbox.debugmsg("e" .. out["end"])
 dosbox.capture_stop()
 out.log = "x" .. table.concat(tr, ",")
 out.pal = "x" .. table.concat(pl, ",")
+out.ws = "x" .. dosbox.mem_read_word(DS, 0x05BE)
 out.done = true
 """
 
@@ -735,7 +769,7 @@ class _SegmentRunner:
 
 
 def _pass0(frames: int) -> dict[str, object]:
-    rows = ",".join(f"{101 + n}:{7 if n == 0 else 8}:{n}:5:{n}" for n in range(frames))
+    rows = ",".join(f"{101 + n}:{7 if n == 0 else 8}:{n}:5:{n}:0:0" for n in range(frames))
     return _output(log=f"x{rows}")
 
 

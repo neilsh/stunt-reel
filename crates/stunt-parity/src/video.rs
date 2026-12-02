@@ -49,6 +49,14 @@ pub struct TickLog {
     /// Ticks since the previous slot pass at the frame; present with `slot_clock` or not at all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot_ticks: Option<Vec<u16>>,
+    /// Angle-bank word `0x12` (`work:0x8120`) at the frame, which picks a rotor's arm; present
+    /// with `previous_var10` or not at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bank_word_12: Option<Vec<u16>>,
+    /// Var 10 at the previous bank write (`p10`) at the frame; present with `bank_word_12` or not
+    /// at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_var10: Option<Vec<u16>>,
 }
 
 /// A run of palette entries the game rewrote at one frame.
@@ -99,7 +107,8 @@ pub struct EmulatorInfo {
     pub cpu_cycles: String,
 }
 
-/// The `DGROUP` offsets the log read, as `0x` and four upper-case hex digits.
+/// The `DGROUP` offsets the log read, as `0x` and four upper-case hex digits; `work_segment` is
+/// the runtime work segment and `bank_word_12` the offset read in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LayoutOffsets {
     /// Film clock word.
@@ -114,6 +123,15 @@ pub struct LayoutOffsets {
     /// Ticks word of the slot pass; present when the log carries `slot_ticks`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot_ticks: Option<String>,
+    /// Previous frame's var 10 (`p10`); present when the log carries `previous_var10`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_var10: Option<String>,
+    /// Runtime work segment; present when the log carries `bank_word_12`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_segment: Option<String>,
+    /// Work-segment offset of bank word `0x12`; present when the log carries `bank_word_12`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bank_word_12: Option<String>,
     /// Names of the offsets above that were inferred, not read from this build's code (ADR 0057).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inferred: Vec<String>,
@@ -257,6 +275,23 @@ impl VideoCapture {
             _ => {
                 return Err(ArtifactError::video_log(
                     "slot_clock and slot_ticks must come together",
+                ));
+            }
+        }
+        match (&log.bank_word_12, &log.previous_var10) {
+            (None, None) => {}
+            (Some(word), Some(var10)) => {
+                if word.len() != rows || var10.len() != rows {
+                    return Err(ArtifactError::video_log(format!(
+                        "log columns differ in length: frame {rows}, bank_word_12 {}, previous_var10 {}",
+                        word.len(),
+                        var10.len()
+                    )));
+                }
+            }
+            _ => {
+                return Err(ArtifactError::video_log(
+                    "bank_word_12 and previous_var10 must come together",
                 ));
             }
         }

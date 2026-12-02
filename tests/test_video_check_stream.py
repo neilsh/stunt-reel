@@ -29,6 +29,7 @@ from stunt_reel.parity_artifacts import (
     load_video_capture,
     read_capture,
     write_capture,
+    write_video_capture,
 )
 from stunt_reel.tac import stream
 from stunt_reel.video_check import StreamPageMatch, StreamRun, VideoCheckError
@@ -479,3 +480,49 @@ def test_prev_words_writes_a_copy_only_when_every_page_is_derived(tmp_path: Path
     assert script.run_prev_words(video_dir, reference, None, store=store) == 0
     assert [frame.prev_slot_clock for frame in read_capture(store).frames] == [5, 6]
     assert sorted(path.name for path in store.parent.iterdir()) == ["frames", "frames.lock"]
+
+
+def test_bank_words_write_a_table_only_when_every_page_is_derived(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = load_video_derive()
+    plain = load_video_capture(FIXTURES / "with-slots")
+    banked = replace(
+        plain, log=replace(plain.log, bank_word_12=(0, 0, 256, 0), previous_var10=(3, 3, 4, 4))
+    )
+    video_dir = tmp_path / "video"
+    video_dir.mkdir()
+    write_video_capture(video_dir, banked, diagnostics={})
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    page = CapturedFrame(
+        ordinal=1,
+        film_tick=8,
+        frame_file="tick_1.idx",
+        palette_file="p.json",
+        slot_clock=6,
+        slot_ticks=2,
+    )
+    write_capture(
+        reference,
+        CaptureSet(1, plain.film, Geometry(width=4, height=2), (page,)),
+        frame_diagnostics=[{"emu_frame": 103}],
+    )
+
+    table = tmp_path / "bank.json"
+    assert script.run_bank_words(video_dir, reference, table) == 0
+    written = json.loads(table.read_text(encoding="utf-8"))
+    assert written["pages"] == [{"ordinal": 1, "bank_word_12": 256, "prev_bank_word_12": 0}]
+    assert "1 of 1 pages derived" in capsys.readouterr().out
+    assert script.run_bank_words(video_dir, reference, table) == 2
+
+    unlogged = tmp_path / "unlogged"
+    shutil.copytree(reference, unlogged)
+    write_capture(
+        unlogged,
+        CaptureSet(1, plain.film, Geometry(width=4, height=2), (page,)),
+        frame_diagnostics=[{"emu_frame": 101}],
+    )
+    refused = tmp_path / "refused.json"
+    assert script.run_bank_words(video_dir, unlogged, refused) == 2
+    assert not refused.exists()

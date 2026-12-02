@@ -234,6 +234,8 @@ def _twelve_row_capture(rows: int = 12) -> VideoCapture:
             global_tick=tuple(range(rows)),
             slot_clock=tuple(i // 2 for i in range(rows)),
             slot_ticks=(0,) * rows,
+            bank_word_12=None,
+            previous_var10=None,
         ),
         palettes=replace(capture.palettes, changes=()),
     )
@@ -309,6 +311,68 @@ def test_previous_slot_words_refuse_a_log_without_columns_or_a_frame_without_emu
     )
     with pytest.raises(video_check.VideoCheckError, match="no emu_frame"):
         video_check.previous_slot_words(capture, no_emu)
+
+
+def _banked_reference(tmp_path: Path, capture: VideoCapture) -> Path:
+    """A pinned capture of three pages at emulated frames 105, 108 and 101 (the last has no row before)."""
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    pages = [(105, 14, 2), (108, 17, 3), (101, 10, 0)]
+    frames = tuple(
+        CapturedFrame(
+            ordinal=index + 1,
+            film_tick=film_tick,
+            frame_file=f"tick_{index + 1}.idx",
+            palette_file="p.json",
+            slot_clock=clock,
+            slot_ticks=0,
+        )
+        for index, (_, film_tick, clock) in enumerate(pages)
+    )
+    write_capture(
+        reference,
+        CaptureSet(1, capture.film, Geometry(width=4, height=2), frames),
+        frame_diagnostics=[{"emu_frame": emu_frame} for emu_frame, _, _ in pages],
+    )
+    return reference
+
+
+def test_bank_words_come_from_the_page_row_and_the_row_before(tmp_path: Path) -> None:
+    capture = _twelve_row_capture()
+    # p10 steps by 1 each row, so each row's word is 0x100, except row 7 (frame 108), whose 0
+    # says two bank writes fell between rows 6 and 7, and the fall at row 11, saturated.
+    var10 = (*range(1, 12), 0)
+    word = (*(0 if index in (0, 7) else 0x100 for index in range(11)), 0xFF00)
+    banked = replace(capture, log=replace(capture.log, bank_word_12=word, previous_var10=var10))
+
+    bank = video_check.bank_words(banked, _banked_reference(tmp_path, capture))
+
+    assert bank.words == {1: (0x100, 0x100), 2: (0, 0x100)}
+    assert bank.missing == (3,)
+    assert bank.mismatched == ()
+    assert bank.off_step == 1
+    assert bank.pages == 3
+
+
+def test_bank_words_refuse_a_log_without_bank_columns(tmp_path: Path) -> None:
+    capture = _twelve_row_capture()
+    with pytest.raises(video_check.VideoCheckError, match="bank_word_12"):
+        video_check.bank_words(capture, _banked_reference(tmp_path, capture))
+
+
+@pytest.mark.parametrize(
+    ("previous", "current", "word"),
+    [
+        (4, 5, 0x100),
+        (4, 4, 0),
+        (0, 255, 0xFF00),
+        (0, 256, 0xFF00),
+        (5, 4, 0xFF00),
+        (0xFFFF, 1, 0x200),
+    ],
+)
+def test_the_bank_word_is_var_10s_change_saturated(previous: int, current: int, word: int) -> None:
+    assert video_check.bank_word_of_change(previous, current) == word
 
 
 @needs_ffmpeg

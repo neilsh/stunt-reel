@@ -38,6 +38,7 @@ from stunt_reel.parity_artifacts import (
 )
 from stunt_reel.tac import automation, luagen, plan, staging
 from stunt_reel.tac.framebuffer import END_HOLD_FRAMES
+from stunt_reel.tac.playone import BANK_WORD_12_OFFSET
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -109,6 +110,8 @@ class VideoLog:
     end: str
     log: TickLog
     palettes: PaletteLog
+    #: The work segment the program pointed at when the recording ended.
+    work_segment: int
 
 
 def _text(output: Mapping[str, Any], key: str) -> str:
@@ -186,13 +189,17 @@ def decode_video_log(output: Mapping[str, Any]) -> VideoLog:
     ticks: list[int] = []
     slot_clock: list[int] = []
     slot_ticks: list[int] = []
+    bank_word_12: list[int] = []
+    previous_var10: list[int] = []
     for item in filter(None, _text(output, "log").split(",")):
-        f, t, g, sc, st = _fields(item, 5, "log")
+        f, t, g, sc, st, bw, pv = _fields(item, 7, "log")
         frames.append(_number(f, "log"))
         film.append(_number(t, "log"))
         ticks.append(_number(g, "log"))
         slot_clock.append(_number(sc, "log"))
         slot_ticks.append(_number(st, "log"))
+        bank_word_12.append(_number(bw, "log"))
+        previous_var10.append(_number(pv, "log"))
     pal0 = _hex(_text(output, "pal0"), "pal0")
     if len(pal0) != plan.PALETTE_BYTES:
         raise VideoCaptureError(f"the initial palette holds {len(pal0)} bytes")
@@ -206,10 +213,13 @@ def decode_video_log(output: Mapping[str, Any]) -> VideoLog:
             global_tick=tuple(ticks),
             slot_clock=tuple(slot_clock),
             slot_ticks=tuple(slot_ticks),
+            bank_word_12=tuple(bank_word_12),
+            previous_var10=tuple(previous_var10),
         ),
         palettes=PaletteLog(
             initial=initial, changes=_decode_changes(_text(output, "pal"), initial)
         ),
+        work_segment=_number(_text(output, "ws"), "ws"),
     )
 
 
@@ -230,6 +240,9 @@ def layout_offsets(layout: PlayoneLayout) -> LayoutOffsets:
         "working_palette": layout.working_palette,
         "slot_clock": layout.slot_clock,
         "slot_ticks": layout.slot_ticks,
+        "previous_var10": layout.previous_var10,
+        "work_segment": layout.work_segment,
+        "bank_word_12": BANK_WORD_12_OFFSET,
     }
     return LayoutOffsets(
         **{name: f"0x{offset:04X}" for name, offset in read.items()},
@@ -468,7 +481,8 @@ def record_video(
     *open_segment* (given an empty capture directory it writes into), and the pictures are merged
     into *stream_to* (see :func:`_record_segments`). *progress* receives a line per segment.
 
-    Raises ``VideoCaptureError`` for an unusable recording: no or several ``.avi``, an AVI
+    Raises ``VideoCaptureError`` for an unusable recording: a work segment other than the
+    layout's (so bank word 0x12 was read elsewhere), no or several ``.avi``, an AVI
     parsing error, a frame-count mismatch, a log the capture document refuses (frames that
     skip, a film clock that falls), a stream log that is missing or does not match, a segment
     that does not match the recording, or a failed ``meta.json`` write. Runner and other
@@ -489,6 +503,11 @@ def record_video(
             streaming = cast("StreamScriptRunner", runner)
             output = streaming.run_script(script, timeout=VIDEO_TIMEOUT_SECONDS, debug=True)
     decoded = decode_video_log(output)
+    if decoded.work_segment != layout.work_segment:
+        raise VideoCaptureError(
+            f"the program's work segment is 0x{decoded.work_segment:04X}, not the "
+            f"0x{layout.work_segment:04X} the log read bank word 0x12 in"
+        )
     recordings = sorted(recording_dir.glob("*.avi"))
     if len(recordings) != 1:
         raise VideoCaptureError(
