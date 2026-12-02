@@ -117,15 +117,7 @@ impl SlotState {
     /// (research/formats/concepts/coordinates-and-units.md § 3.4).
     #[must_use]
     pub fn rotation_quat_dos(&self) -> [f32; 4] {
-        let words = self.rot_bam.map(angle12);
-        if words == [0, 0, 0] {
-            [0.0, 0.0, 0.0, 1.0]
-        } else {
-            let rz_rad = bam_to_radians(words[0]);
-            let rx_rad = bam_to_radians(words[1]);
-            let ry_rad = bam_to_radians(words[2]);
-            quat_from_euler(ry_rad, -rx_rad, rz_rad)
-        }
+        rotation_quat_dos_from_bam(self.rot_bam)
     }
 
     /// Slot position in right-handed metric meters `[I1]`: the DOS-axes position through
@@ -151,6 +143,36 @@ impl SlotState {
     pub fn actor_rotation_quat(&self) -> [f32; 4] {
         dos_to_i1_actor_quat(self.rotation_quat_dos())
     }
+}
+
+/// Slot angle words `[rz, rx, ry]` as a DOS-axes unit quaternion: [`SlotState::rotation_quat_dos`].
+fn rotation_quat_dos_from_bam(rot_bam: [u16; 3]) -> [f32; 4] {
+    let words = rot_bam.map(angle12);
+    if words == [0, 0, 0] {
+        [0.0, 0.0, 0.0, 1.0]
+    } else {
+        let rz_rad = bam_to_radians(words[0]);
+        let rx_rad = bam_to_radians(words[1]);
+        let ry_rad = bam_to_radians(words[2]);
+        quat_from_euler(ry_rad, -rx_rad, rz_rad)
+    }
+}
+
+/// The camera a view slot's angle words `[rz, rx, ry]` give at `eye`: its look-at point
+/// [`CAMERA_LOOKAHEAD_METERS`] ahead and its roll in radians, both through the 12-bit lookup.
+///
+/// Every conversion from view words to a camera goes through here, keyframe or blended.
+pub(crate) fn view_from_words(eye: [f32; 3], words: [u16; 3]) -> ([f32; 3], f32) {
+    let forward = rotate_quat(
+        dos_to_i1_quat(rotation_quat_dos_from_bam(words)),
+        CAMERA_FORWARD,
+    );
+    let target = [
+        eye[0] + forward[0] * CAMERA_LOOKAHEAD_METERS,
+        eye[1] + forward[1] * CAMERA_LOOKAHEAD_METERS,
+        eye[2] + forward[2] * CAMERA_LOOKAHEAD_METERS,
+    ];
+    (target, bam_to_radians(angle12(words[0])))
 }
 
 /// Film variable 10: the angle bank's part phase (`research/playone-exe/angle-bank.md`).
@@ -530,21 +552,13 @@ impl<'a> FlmPlayer<'a> {
         // Camera evaluation
         let view_idx = self.view_obj as usize;
         let view_slot = self.slots.get(view_idx).filter(|slot| slot.active);
-        let (eye, target) = if let Some(view_slot) = view_slot {
+        let (eye, target, roll) = if let Some(view_slot) = view_slot {
             let eye = view_slot.position_meters();
-            let forward = rotate_quat(view_slot.rotation_quat(), CAMERA_FORWARD);
-            (
-                eye,
-                [
-                    eye[0] + forward[0] * CAMERA_LOOKAHEAD_METERS,
-                    eye[1] + forward[1] * CAMERA_LOOKAHEAD_METERS,
-                    eye[2] + forward[2] * CAMERA_LOOKAHEAD_METERS,
-                ],
-            )
+            let (target, roll) = view_from_words(eye, view_slot.rot_bam);
+            (eye, target, roll)
         } else {
-            ([0.0, 10.0, 50.0], self.default_camera_target)
+            ([0.0, 10.0, 50.0], self.default_camera_target, 0.0)
         };
-        let roll = view_slot.map_or(0.0, |slot| bam_to_radians(angle12(slot.rot_bam[0])));
 
         let cut = detect_camera_cut(self.view_obj, self.last_view_obj);
         self.last_view_obj = Some(self.view_obj);
@@ -566,6 +580,7 @@ impl<'a> FlmPlayer<'a> {
             roll_radians: roll,
             cut_from_previous: cut,
             lens,
+            view_bam: view_slot.map(|slot| slot.rot_bam),
         };
 
         // Every active slot, and the view slot only for its shadow: PLAYONE's scene walk

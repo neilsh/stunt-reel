@@ -262,6 +262,7 @@ pub(crate) fn interpolate_trajectory(
         ),
         cut_from_previous: record_b.camera.cut_from_previous && alpha_clamped >= 1.0,
         lens: lerp_variable(record_a.camera.lens, record_b.camera.lens, eff_alpha),
+        view_bam: None,
     };
 
     // Interpolate actors

@@ -136,6 +136,7 @@ fn camera_at(point: [f32; 3], depth: f32) -> CameraTransform {
         roll_radians: 0.0,
         cut_from_previous: false,
         lens: DEFAULT_CAMERA_LENS,
+        view_bam: None,
     }
 }
 
