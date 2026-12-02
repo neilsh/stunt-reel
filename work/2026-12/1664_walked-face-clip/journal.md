@@ -36,3 +36,12 @@ The switches: #1552's `DBG_CORNER.diff` (its `tessellate.rs` hunk by `normals` r
   A later commit on the branch runs the shade walk before the coverage test, so a failed shade walk falls back to the fan instead of clipping; the repin after it moved no score.
   `[Bounded Observation]`: seven reference films, lavapipe at `761241c`.
 - **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1 and [`render-model.md` § 2](../../../research/parity/drawing/render-model.md).
+
+## 2026-12-02: pictures of the clip on the other four films
+
+- **Question**: on the films the sweep moved without a paired frame (CTRY, INTRO, BALLOON, TRAINTNL), what does the clip change?
+- **Method**: `mise run parity -- --software-only` with `crates/` at `761241c` (before) beside the branch's run (after, `crates/` tree `324db2a`), each film's two renders linked as `clip0` and `clip1`; [`films.py`](films.py) picks the matched frame with the most changed pixels and draws capture, before and after, cropped to the change twelve pixels wider, four times.
+- **Result**: CTRY 353 (61 pixels changed), INTRO 2410 (98), BALLOON 749 (122), TRAINTNL 1189 (78): [CTRY](images/ctry-353-walked-face-clip.png), [INTRO](images/intro-2410-walked-face-clip.png), [BALLOON](images/balloon-749-walked-face-clip.png), [TRAINTNL](images/traintnl-1189-walked-face-clip.png).
+  On BALLOON 749 the clip removes a column of outline pixels along the flag's right side that the capture does not show.
+- **Verdict**: control (pictures for the pull request); no figure here is a finding.
+- **Lives in**: this journal.
