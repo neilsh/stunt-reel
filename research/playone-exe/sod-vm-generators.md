@@ -42,7 +42,7 @@ The actor entry (`0x1C00` → `0x1CFB`) builds its matrix from the slot's three 
 **The `ROT*` angle bank.**
 `ROTZ` (`0xA807`), `ROTX` (`0xA8F3`) and `ROTY` (`0xA906`) take their angle from the word at `work:0x810E + operand` and skip a zero.
 The draw path fills that bank: operand `0x16` is slot `+0x16` (`0x1D5F`), and `0x1D96` writes the rest once per frame for the whole film, never per actor: `0x10` the film clock `<< 12`, `0x12` var 10's change since the previous frame saturated at 255 `<< 8`, `0x14` the previous frame's `(var 10 & 0xFF) << 8`, and `0x18`/`0x1A` `±var 12` ([`angle-bank.md`](angle-bank.md), `[Established]`, static and by breakpoint).
-The stock aircraft use `0x14` with `ROTZ` on propellers, and `0x18`/`0x1A` with `ROTX` and `ROTZ`.
+The stock aircraft use `0x14` with `ROTZ` on propellers, `0x12` with `BVGT` to pick the propeller's solid or spinning arm ([`angle-bank.md`](angle-bank.md) § 4), and `0x18`/`0x1A` with `ROTX` and `ROTZ`.
 `PUSHRELMAT` (`0xA99A`) pushes the nine words at `0x808A` and the light at `0x8072..0x8076` ([`memory-map-vm.md`](memory-map-vm.md)); `POPRELMAT` (`0xA9B8`) restores them.
 
 **How each `ROT*` turns.**

@@ -48,6 +48,7 @@ _Source: [error readout on the Patch 3 references](../../../work/2026-11/477_vau
 BOMB's `background-misregistration` reaches 3 of 12, a lead by the 3-frame threshold, but only through the tie-break: the first DSH pass graded the error clear (2 or more) on all 12 sheets and the second on none (0 on 10 sheets and 1 on 2), and Sonnet kept ticks 1585, 1904 and 2850.
 The 12-frame pass-to-pass difference exceeds `min_change` 4, which was set from two Haiku passes and is not established as a bound for DSH.
 TRAINTNL's `propeller-solid` reaches 2 (ticks 683 and 1123), and no other category reaches 2: CTRY and INTRO reach 1 on `background-misregistration` (INTRO also 1 on `propeller-solid`), and LAND reaches 1 on each of `aircraft-misplaced`, `scenery-missing`, `ground-shade-edges` and `background-misregistration`, all on tick 419.
+The solid propeller is the slow `BVGT 0x12` arm, which the recorded slot words cannot rule out on those pages ([`angle-bank.md`](../../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1, #1641).
 BALLOON, BOMB's other categories and LOCATION reach 0.
 The 2026-11-22 baseline graded 18 categories at `b9441a06`; its digest (`f442f579…`) differs from this readout's (`5f8b01d6…`), so `errors-score --against` refuses a comparison across the two series and their counts are not paired.
 The refresh also changes the renderer build (LLVM 21.1.7 to 20.1.2) and the fast grader (Haiku to DSH), so it is not a taxonomy-only delta.
