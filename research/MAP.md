@@ -19,7 +19,7 @@
 - [`formats/auxiliary/map.md`](formats/auxiliary/map.md): `MAP.BIN` ([FMT-MAP-AREA]) patch pool and `REGIONS.BIN` block tree from `SD.EXE`: fields as list links and split distance, how `SD.EXE` compiles them into the scenery tree, eight unlinked patches.
 - [`formats/auxiliary/pfont.md`](formats/auxiliary/pfont.md): `PFONT.BIN`: 1,152-byte font of a 128-byte width table and 128 8x8 one-bit glyphs, and the `PLAYONE.EXE` credits rule (centring, ink 255, shadow) that reproduces the `INTRO.FLM` title cards.
 - [`formats/auxiliary/scenery.md`](formats/auxiliary/scenery.md): `SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree widened to 32-bit words: node types, the `SP_1NODE` level-of-detail rule, and how a prop's height is set.
-- [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md): `.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operand bytes and `change` scales read from `STUNT.EXE`'s printer, and the type-byte codes.
+- [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md): `.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operands and `change` scales from `STUNT.EXE`'s printer and rule engine, and type codes.
 - [`formats/auxiliary/set.md`](formats/auxiliary/set.md): `.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); printed prop fields; 129 sets close.
 - [`formats/auxiliary/sio.md`](formats/auxiliary/sio.md): `.SIO` SLICE modeller format ([FMT-SIO-RECORDS]): `Sds` magic, grid byte, 0x12 vertex and 0x06 midpoint records, `FF FF 00 00` trailer; the tool compiling `.SIO` to `.SOD` is unidentified.
 - [`formats/auxiliary/spr.md`](formats/auxiliary/spr.md): `.SPR` image ([FMT-SPR-HEADER]): width, height, encoding, raw or span-coded rows from byte 6; colour 0 keyed by the scaled blit; `PCX2SPR`'s byte-4 offset; the `MAKESPR` billboard.
@@ -144,5 +144,5 @@
 
 ## stunt-exe
 
-- [`stunt-exe/sets.md`](stunt-exe/sets.md): `STUNT.EXE` evidence on `.SET`: only it names the file; its rule printer's templates and code addresses give the event fields; also the crack stub and TYPESET as dump oracle.
+- [`stunt-exe/sets.md`](stunt-exe/sets.md): `STUNT.EXE` evidence on `.SET`: only it names the file; its rule printer and in-flight rule engine give the event and prop fields; also the crack stub and TYPESET as dump oracle.
 - [`stunt-exe/shadow.md`](stunt-exe/shadow.md): `STUNT.EXE`'s film shadow draw is `PLAYONE`'s code at a fixed offset, and the four writers of the slot shadow flag it traces compare no height.

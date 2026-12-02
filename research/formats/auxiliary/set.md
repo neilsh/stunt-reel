@@ -110,8 +110,12 @@ This explains the sweep's 427 words at or above their set's record count and its
 `mise run verify-corpus -- --schema set --strict` checks the start, the order, the range and the trailing word below, and passes on all 129 sets.
 
 **The trailing word belongs to the next slot.**
-Bytes `+0x3E`–`+0x3F` equal bytes `+0x02`–`+0x03` of the record for the next slot number in 1,725 of 1,725 records whose next slot is present, which reads as the editor writing 62 bytes from a table of 60-byte entries.
-`[Supported Inference]` for the equality; the write itself has not been read in `STUNT.EXE`.
+Bytes `+0x3E`–`+0x3F` equal bytes `+0x02`–`+0x03` of the record for the next slot number in 1,725 of 1,725 records whose next slot is present.
+`STUNT.EXE` keeps each slot as a 90-byte actor, 40 of them in a row, and its loader and saver move a record's `+0x02`–`+0x19` to and from actor `0x00`–`0x17` and its `+0x1A`–`+0x3F` to and from actor `0x36`–`0x5B`, whose last two bytes are the next actor's `0x00`–`0x01`.
+The saver writes every slot with a nonzero shape and slot 1 whatever its shape, so all 36 retail sets store slot 1, each with shape 0.
+`[Established]` for the loader's and saver's reads ([`sets.md` § 7](../../stunt-exe/sets.md#7-the-rule-engine)).
+
+_Source: [the rule engine and the prop loader in STUNT.EXE](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
 
 _Source: [prop slot words and per-offset columns on the retail sets](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)._
 _Source: [prop slot rules and columns on all 129 sets](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-20-prop-slot-rules-and-columns-on-all-129-sets)._
@@ -141,11 +145,11 @@ A field named *unknown* has no reading yet.
 | `+0x12` | 2 | `i16` (LE) | `roll_bam` | Roll orientation angle in 16-bit BAM ($0..65535 \equiv 0..2\pi$) | varies | `[Established]` |
 | `+0x14` | 2 | `i16` (LE) | `pitch_bam` | Pitch orientation angle in 16-bit BAM | varies | `[Established]` |
 | `+0x16` | 2 | `i16` (LE) | `yaw_bam` | Yaw (heading) orientation angle in 16-bit BAM; printed Yaw is its negation | varies | `[Established]` |
-| `+0x18` | 2 | `u16` (LE) | `unknown_18` | Unknown; never nonzero; flipped, no printed change | 0 in 2,032 | `[Bounded Observation]` |
+| `+0x18` | 2 | `u16` (LE) | `unknown_18` | Loads into actor `0x16`, a state word the game's explosion and spawn handlers set and step, the drawing code reads and the recorder tapes; what it draws is unread; flipped, no printed change | 0 in 2,032 | `[Supported Inference]` |
 | `+0x1A` | 2 | `i16` (LE) | `watch_object` | Slot the prop watches (printed Watch Object − 1); the watch switch is § 3.2's bit 1 | −1 in 306, all with watch off; positive values name a slot present in the same set in 126 of 130, never the prop's own | `[Supported Inference]` |
 | `+0x1C` | 2 | `i16` (LE) | `method_object` | Slot a Seek, Spot, Follow or Attach prop acts on (printed Method Object − 1) | −1 in 27; positive values name a slot present in the same set in 313 of 319, never the prop's own | `[Supported Inference]` |
 | `+0x1E` | 2 | `u16` (LE) | `speed` | Face, Free and Seek props: speed, about 12.01 per printed unit ([`set-events.md`](set-events.md#1-file-layout-the-event-table-at-0x54) `change speed` scale). Spot, Follow and Attach: printed Distance × 51.2 | varies | `[Supported Inference]` |
-| `+0x20` | 2 | `u16` (LE) | `zoom` | Camera zoom × 8192, so `0x2000` is 1.0; printed for slots 0–7 only | `0x2000` in 1,390 of 1,390 in slots 8–39; 0.20 to 7.99 | `[Bounded Observation]` |
+| `+0x20` | 2 | `u16` (LE) | `zoom` | Camera zoom × 8192, so `0x2000` is 1.0; printed for slots 0–7 only; the word `change zoom` writes, and the ceiling of auto zoom in flight | `0x2000` in 1,390 of 1,390 in slots 8–39; 0.20 to 7.99 | `[Bounded Observation]` |
 | `+0x22` | 2 | `i16` (LE) | `roll_anim` | Printed Roll Anim, in degrees per second | `+0x22`–`+0x27` nonzero in 103 (50 in slots 0–7) | `[Bounded Observation]` |
 | `+0x24` | 2 | `i16` (LE) | `pitch_anim` | Printed Pitch Anim | see `+0x22` | `[Bounded Observation]` |
 | `+0x26` | 2 | `i16` (LE) | `yaw_anim` | Printed Yawing Anim, negated | see `+0x22` | `[Bounded Observation]` |
@@ -157,8 +161,8 @@ A field named *unknown* has no reading yet.
 | `+0x31` | 1 | `u8` | `method_high` | High byte of the method word `TYPESET` reads at `+0x30`; every nonzero value tried changes the prop's printed lines or its method name, except `0x40` on the Spot prop | 0 in 2,032 | `[Bounded Observation]` |
 | `+0x32` | 2 | `i16` (LE) | `acceleration` | Printed Acceleration on the Free props, Distance Anim on the Spot prop, as about 0.2601 × the word (`0x4000` prints 4261, the `change acceleration` scale in [`set-events.md`](set-events.md#1-file-layout-the-event-table-at-0x54)) | `+0x32`–`+0x33` 0 in 2,009 | `[Bounded Observation]` |
 | `+0x34` | 1 | `u8` | `display_flags` | Bitfield; bit 6 set hides the prop (see § 3.4) | `0x00`, `0x40`, `0x80` or `0xC0` in 2,029 of 2,032 | `[Bounded Observation]` |
-| `+0x35`–`+0x3D` | 9 | `u8[9]` | `unknown_35` | Unknown; not padding; flipped, no printed change | nonzero in 607 | `[Bounded Observation]` |
-| `+0x3E`–`+0x3F` | 2 | `u8[2]` | `next_slot_flags` | Copy of the next slot's `+0x02`–`+0x03` | equal in 1,725 of 1,725 where that slot is present | `[Supported Inference]` |
+| `+0x35`–`+0x3D` | 9 | `u8[9]` | `unknown_35` | Unknown; loads into actor `0x51`–`0x59`, which no instruction found reads by offset and the film-replay code overwrites through a pointer; flipped, no printed change | nonzero in 607 | `[Bounded Observation]` |
+| `+0x3E`–`+0x3F` | 2 | `u8[2]` | `next_slot_flags` | Copy of the next slot's `+0x02`–`+0x03`: the next actor's first word, which the saver writes with this one | equal in 1,725 of 1,725 where that slot is present | `[Established]` |
 
 The dumps print every Anim value, Acceleration and Distance Anim as 0 in the 7 sets the corpus holds.
 The sweep flipped `+0x22`–`+0x27`, `+0x2C`–`+0x2F`, `+0x31` and `+0x32` on four `BOMBING.SET` prop records (Face, Spot and two Free) and compared the resulting `TYPESET` dumps.
@@ -179,9 +183,9 @@ _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../../work/202
 ```
 Bit:   7   6   5   4   3   2   1   0
      +---+---+---+---+---+---+---+---+
-     | - | - | E | - | C | A | W | ? |
+     | - | - | E | - | C | A | W | T |
      +---+---+---+---+---+---+---+---+
-               |       |   |   |   +-- Unknown; set in 2,028 of 2,032 records; no printed change
+               |       |   |   |   +-- Moved this tick: game state, rewritten every tick
                |       |   |   +------ Watch: track the watch object (+0x1A)
                |       |   +---------- Autozoom
                |       +-------------- Collision
@@ -191,22 +195,35 @@ Bit:   7   6   5   4   3   2   1   0
 Bits 1, 2, 3 and 5 each match one printed switch, Watch, Autozoom, Collision and Explosion, in every printed prop of the 7 dumped sets the corpus holds. `[Supported Inference]`
 Bits 4, 6 and 7 are never set in the 2,032 records. `[Bounded Observation]`
 Flipping bit 0 on four `BOMBING.SET` props, and bits 4, 6 and 7 on one, changes no printed line (§ 3.1). `[Bounded Observation]`
+In `STUNT.EXE`, bit 0 is the mark the game clears on every active actor each tick and sets when it moves one, so a set stores whatever it held when saved; set in 2,028 of 2,032 records.
+`change collideability` and `change auto zoom` write bits 3 and 2, and auto zoom runs in flight while bit 2 is set. `[Established]`
+
+_Source: [the rule engine and the prop loader in STUNT.EXE](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
 
 ### 3.3 Prop Placement Flags (`placement_flags`, `+0x03`)
 
 ```
 Bit:   7   6   5   4   3   2   1   0
      +---+---+---+---+---+---+---+---+
-     | - | - | - | ? | ? | S | ? | P |
+     | - | - | - | A | M | S | V | P |
      +---+---+---+---+---+---+---+---+
-                           |       +-- Placed in world (1 = active entity, 0 = empty)
-                           +---------- Shadow: cast a ground shadow
+                   |   |   |   |   +-- Placed in world (1 = active entity, 0 = empty)
+                   |   |   |   +------ Visible in flight; set by the loader
+                   |   |   +---------- Shadow: cast a ground shadow
+                   |   +-------------- Moves: rebuilt by the loader
+                   +------------------ Turns or watches: rebuilt by the loader
 ```
 
 Bit 2 matches the printed Shadow switch in every dumped prop. `[Supported Inference]`
 Bit 0 is set in 2,030 of the 2,032 records, and every dumped prop prints `Placed :On`; clearing it on a `BOMBING.SET` prop prints `Placed :Off` and changes nothing else. `[Bounded Observation]`
 Bit 1 is set in 1,991 records, bit 3 in 882 and bit 4 in 1,810; bits 5 to 7 are never set. `[Bounded Observation]`
 Flipping bits 1, 3 and 4 on four `BOMBING.SET` props, and bits 5 to 7 on one, changes no printed line (§ 3.1). `[Bounded Observation]`
+`STUNT.EXE`'s loader keeps only bits 0 and 2 of the stored byte and rebuilds the rest, so bits 1, 3 and 4 are the game's state when the set was saved. `[Established]`
+It sets bit 1, which the flight start clears for a prop whose `+0x34` bit 6 hides it, and which `change visibility` sets and clears.
+It sets bits 3 and 4 and clears bits 5 to 7; then, for every prop but slot 0's, it clears bit 3 of a Face or Free prop when speed (`+0x1E`) and acceleration (`+0x32`) are both 0, and bit 4 when the watch object (`+0x1A`) is negative and the three anims (`+0x22`–`+0x27`) are 0, and clears bits 1 and 2 when the shape is 0, though the loader sets bit 1 again afterwards.
+Recomputed this way, bits 3 and 4 match the stored bits in all 679 records of the 36 retail sets outside slot 0. `[Supported Inference]`
+
+_Source: [the rule engine and the prop loader in STUNT.EXE](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
 
 ### 3.4 Prop Display Flags (`display_flags`, `+0x34`)
 
@@ -249,8 +266,8 @@ $$Z_{\text{world}} = \frac{Z_{\text{editor}} - 100000}{10.0} \quad (\text{meters
 | Item ID | Topic | Description | Evidentiary Tier |
 | :--- | :--- | :--- | :--- |
 | `[BK-SET-01]` | Vehicle Tuning Bytes (`reserved_settings`) | Precise aerodynamic scalar mappings governing flight control sensitivity and elevator response in Set Designer. | `[Unknown]` |
-| `[BK-SET-02]` | Unknown Prop Bytes | Narrowed: `TYPESET` flips on four props named the bytes it prints as the anims and as Acceleration or Distance Anim, the method word's high byte, and Locked; Placed was flipped on one prop (§ 3.1). Still unknown, and printing nothing when flipped: `+0x18`–`+0x19`, `+0x35`–`+0x3D`, bit 0 of `+0x02`, and bits 1, 3 and 4 of `+0x03`. Naming them needs the game's own reads, in `STUNT.EXE` or `PLAYONE.EXE`, not the printer. | `[Bounded Observation]` |
-| `[BK-SET-03]` | `change` Operand Scales | Narrowed: `STUNT.EXE`'s printer gives every property's scale ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)), and speed, acceleration, distance, positions and zoom share the prop record's (§ 3.1). Open: `TYPESET` prints zoom `0x4000` as 2.5 where `STUNT.EXE` prints and parses 8192 per unit, and only the in-flight rule engine says which the game applies. | `[Bounded Observation]` |
+| `[BK-SET-02]` | Unknown Prop Bytes | Narrowed: `STUNT.EXE`'s loader and rule engine name bit 0 of `+0x02` (moved this tick) and bits 1, 3 and 4 of `+0x03` (rebuilt on load), and put `+0x18` in an actor state word the explosion and spawn handlers set (§ 3.1–3.3). Still unknown: what `+0x18` draws, and `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset. | `[Bounded Observation]` |
+| `[BK-SET-03]` | `change` Operand Scales | Closed: `STUNT.EXE`'s printer gives every property's scale, and its rule engine writes each `change` into the prop's own field for that property, so every scale is the prop record's; zoom is 8192 per unit, and `TYPESET`'s 2.5 for `0x4000` is its printer's error ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)). | `[Established]` |
 | `[BK-SET-04]` | Prop Record Field Map | Closed: the leading word is the 0-based prop slot, stored only for occupied slots, and the trailing word copies the next slot's flags, on all 129 sets and 2,032 records; the printed dumps name most other fields, and every byte is named or marked unknown with a count (§ 3.1). The unknown bytes are `[BK-SET-02]`. | `[Supported Inference]` |
 | `[BK-SET-05]` | Event Action-Code Catalogue | Closed: `STUNT.EXE` picks each template by its type byte, its menus offer THEN `0`–`16`, and each handbook action matches one code by name ([`set-events.md` § 3](set-events.md#3-encoding)). | `[Supported Inference]` |
 
@@ -280,9 +297,12 @@ The technical specifications for the `.SET` format are synthesized from the foll
 - *0 at `+0x1A` or `+0x1C` as "no slot"*: the dumps print it as object 1, slot 0 ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-20-printed-set-dumps-against-the-prop-bytes)).
 - *`+0x18`–`+0x19` or `+0x35`–`+0x3D` as a printed setting*: no flip of them tried on four `BOMBING.SET` props changes any line `TYPESET` prints, while the printed anims, Acceleration, Distance Anim, Locked and Placed each sit elsewhere ([journal](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records)).
 
+- *The trailing word as the editor writing 62 bytes from a table of 60-byte entries*: the actors are 90 bytes apart, and the loader and saver move the record in two runs, the second ending on the next actor's first word ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
+- *Bits 1, 3 and 4 of `+0x03` as stored settings*: the loader rebuilds them from the visibility, motion and watch fields ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
+
 ## Open questions
 
-The backlog in § 4 is this note's open work, in its order there; `[BK-SET-04]` and `[BK-SET-05]` are closed.
-`[BK-SET-02]`'s remaining bytes print nothing under `TYPESET`, so naming them needs the game's own reads of the prop record.
+The backlog in § 4 is this note's open work, in its order there; `[BK-SET-03]`, `[BK-SET-04]` and `[BK-SET-05]` are closed.
+`[BK-SET-02]`'s remaining bytes are `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset, and what `+0x18` draws; `PLAYONE.EXE`'s reads of a film's actors may name them.
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
 The event record's open questions are in [`set-events.md` § Open questions](set-events.md#open-questions).

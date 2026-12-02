@@ -88,9 +88,13 @@ types:
         doc: Hits only, the object hit.
       - id: if_flags
         type: u1
-        doc: Bit 7 set clears the editor's One Shot box.
+        doc: |
+          Bit 7 set clears the editor's One Shot box, so the rule repeats.
+          Bits 0-3 are the game's run state (fired, paused on a wait,
+          fired this tick, fired last tick), cleared at the flight start.
       - id: if_reserved
         type: u1
+        doc: Read by no code found in STUNT.EXE; 0 in every retail record.
       - id: and_clauses
         size: 3
         type: and_clause
@@ -145,4 +149,7 @@ types:
       change_value:
         pos: 3
         type: s4
-        doc: "`change`: the new value, 32 bits over `operand` and the sound bytes."
+        doc: |
+          `change`: the new value, 32 bits over `operand` and the sound
+          bytes. The game uses all 32 only for WE, altitude and SN, and
+          only `operand` for every other property.
