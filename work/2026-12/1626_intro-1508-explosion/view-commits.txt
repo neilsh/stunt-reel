@@ -1,0 +1,17 @@
+# INTRO pages 1497 and 1508 (per-frame SSIM) and #1548 cel_fit.py 137 12 at e2914ba (after #1555, before #1553), 83e580e (#1553) and fad9ca3 (#1556); lavapipe, mise run parity -- --films intro
+# A commit line prints the film SSIM blank: the script read a key the report does not hold.
+e2914ba  [(1497, 0.8842), (1508, 0.7678)]
+capture: cel 0x1f09 (index 8) match 1.000 size 218 at (54,-9)
+ours store tick 1507: cel 0x1f08 (index 7) match 0.899 size 215 at (58,-6); index agreement 0.6339, outside the capture's square 0.9966
+ours store tick 1508: cel 0x1f09 (index 8) match 0.896 size 216 at (57,-7); index agreement 0.8188, outside the capture's square 0.9966
+ours store tick 1509: cel 0x1f09 (index 8) match 0.899 size 219 at (55,-9); index agreement 0.8747, outside the capture's square 0.9966
+83e580e  [(1497, 0.9425), (1508, 0.8547)]
+capture: cel 0x1f09 (index 8) match 1.000 size 218 at (54,-9)
+ours store tick 1507: cel 0x1f08 (index 7) match 0.899 size 215 at (57,-8); index agreement 0.6290, outside the capture's square 0.9966
+ours store tick 1508: cel 0x1f09 (index 8) match 0.900 size 215 at (56,-8); index agreement 0.8913, outside the capture's square 0.9966
+ours store tick 1509: cel 0x1f09 (index 8) match 0.906 size 218 at (54,-10); index agreement 0.9056, outside the capture's square 0.9966
+fad9ca3  [(1497, 0.9425), (1508, 0.8932)]
+capture: cel 0x1f09 (index 8) match 1.000 size 218 at (54,-9)
+ours store tick 1507: cel 0x1f08 (index 7) match 0.899 size 215 at (57,-8); index agreement 0.6290, outside the capture's square 0.9966
+ours store tick 1508: cel 0x1f09 (index 8) match 0.939 size 216 at (55,-8); index agreement 0.9211, outside the capture's square 0.9966
+ours store tick 1509: cel 0x1f09 (index 8) match 0.909 size 219 at (53,-9); index agreement 0.9280, outside the capture's square 0.9966
