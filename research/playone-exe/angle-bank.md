@@ -1,5 +1,5 @@
 ---
-summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, set per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and stock propellers' blade choice by `0x12`, and the `ROT*` census."
+summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census."
 sidebar_label: "Angle bank & film variables"
 ---
 # `PLAYONE.EXE`: the Angle Bank and Film Variables 10 and 12
