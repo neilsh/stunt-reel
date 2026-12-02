@@ -8,7 +8,7 @@
 `mise run frame -- --film intro --ticks 1090 --software-only` on `main` at `66b4174`, the pixels read from the capture and the render store (index, layer).
 In columns 20 and 280 the capture draws rows 77 to 79 as hill (index 164, 163) and row 80 as the flat ground's top row: green 193 in column 20, sand 89 in column 280; row 81 on is green.
 Ours draws hill on rows 77 to 80 and green from row 81, so the hill reaches a row lower, not the ground a row higher.
-With terrain left out of the world's line list (a throwaway switch), row 80 is green and sand again, as in the capture: the row is the hill's foot line, which `fs_edge` holds 0.1% in front of the ground plane (`TERRAIN_EDGE_OVER_GROUND`), not the flat ground's outline, which #1584's journal named.
+With terrain left out of the world's line list (a throwaway switch), row 80 is green and sand again, as in the capture: the row is the hill's foot line, which `fs_edge` holds 0.1% in front of the ground plane (`TERRAIN_EDGE_OVER_GROUND`), not the flat ground's outline, which #1584's journal ([`1578_terrain-borders`](../1578_terrain-borders/journal.md#2026-12-02-the-adopted-change-measured-on-main-after-1573)) named.
 The green and the sand there are flat props in the ground pass (layer 3).
 On `land` 266, where the hold helps, the ground under the hills' feet is a flat `MAP.BIN` patch (index 195, layer 2).
 So `PLAYONE` draws a hill's bottom row over a flat patch there and under a flat prop here; [`world-scene-ground-pass.md`](../../../research/playone-exe/world-scene-ground-pass.md) open question 1 says its tree interleaves patches and props, and which comes first at these two places was not read.
@@ -29,7 +29,7 @@ Sweep, flags quoted before it runs: `mise run sweep -- --var DBG_EDGE_HOLD=0,1,2
 | `2` (flat props nearer) | 0.9717 | 0.9572 | 0.9618 | 0.9444 | 0.9604 | 0.9649 | 0.9476 | 0.9583 | +0.0075 | 20 |
 
 Winner line: `winner: none adopts (best DBG_EDGE_HOLD=1: film-mean guard balloon -0.0044)`.
-Without the hold every film falls (`balloon` −0.0044, `traintnl` −0.0020, 187 frames down more than 0.005), so the hold is what lets a hill's foot cover the flat patch under it, on most films.
+Without the hold every film falls (`balloon` −0.0044, `traintnl` −0.0020, `bomb` only −0.0001; 187 frames down more than 0.005), consistent with the hold putting a hill's foot over the flat patch under it, as on `land` 266.
 Drawing flat props nearer lifts `intro` by 0.0003 and the target frames by +0.0075 but costs `bomb` 0.0009, `land` 0.0006, `ctry` 0.0005 and `location` 0.0004: the nudge moves the props' fill too, which then beats terrain fills clamped to the ground plane and raised geometry standing on the props.
 At `intro` 1090, 2366 and `land` 266 nudging the flat props' outline alone (`3`) gives the whole of `2`'s change and nudging their fill alone (`4`) none of it (index mismatches 1330, 1214, 1189 for `3`; 1550, 1433, 1186 for `4`), so the row the capture shows is the flat prop's outline.
 
