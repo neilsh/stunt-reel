@@ -55,7 +55,7 @@
     - **`location` `7085` `0x0204`**: `97` inverted rows (`y = 0..96`) and `1` apex pixel (`(162, 97)` at `16/m` and `32/m`, `(161, 97)` at `1/m`).
     - **`location` `7085` `0x0205` (`COLOR 004F`) and `0x0202` (`COLOR 0051`)** (`32/m`): both share the edge to behind-the-eye `V` (`z = -6.11 m`), crossing bottom side `3` at `(row=348, col=192)` cleanly (`0x0205`: `12,339` px in `x = 52..233, y = 0..184`; `0x0202`: `16,652` px in `x = 0..126, y = 0..184`, inserting CW corner `(348, -96)`).
 - **Verdict**: `[Established]` for the static `0x9D3A`/`0xC50E`/`0xC65A`/`0xC6AF`/`0xCA5D` rules and memory locations (`0x41AC`, `0x41CC..0x41D2`, `0x812A..0x812C`); `[Hypothesis]` that integer half-step rounding on `0x0204` leaves only `0` upper-left pixels and `16` `V0`-apex pixels occluded by `0x0205` at `location` `7097`.
-- **Lives in**: [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 8.12, § 10; [`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md) § 3.
+- **Lives in**: [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) § 8.12, § 10; [`memory-map-vm.md`](../../../research/playone-exe/memory-map-vm.md) § 3.
 
 ## 2026-11-28: round 1 triangulation sweep on non-planar polygons
 
@@ -82,7 +82,7 @@
     `[Hypothesis]`: fanning `poly 12` from vertex `1` gives boundary edges `(3, 0)` and `(0, 1)` the `50:1` sliver triangle `(1, 3, 0)` as their outline apex in `crates/stunt-render/src/outline.rs`, where `crates/stunt-render/src/shaders/mode13h.wgsl` (`slide_normal`, `playone_vertex`, `is_back_facing`) evaluates each endpoint independently and collapses a back-facing corner to `vec4(0.0, 0.0, 0.0, 1.0)` (screen centre `(160, 92.5)`), so one-endpoint collapse disagreement on `llvmpipe` stretches the outline edge along the ray toward `(160, 92.5)`.
 - **Verdict**: rejected (`none adopts`); reverted `crates/stunt-core/src/sod/tessellate.rs` and stopped before Round 2 pending the owner's decision (the plan's open question 1): add a per-vertex polygon index (a storage buffer of polygon corners on the world stream and its shared meshes and on per-frame shapes, changing `SodVertex` and the `[I2]` flat-arena layout) so a fragment test fills each non-planar polygon by the row test of § 8.12, or apply that test only to per-frame shapes, leaving the world path on its tessellation fan; the options, their costs and the Round 1 evidence are in this folder's [`README.md`](README.md) Decision (Round 1 was measured at `bbab7d2a`, before #1291; the owner's decision follows in the 2026-11-28 entry below).
 - **Render provenance**: the first entry's Method line names the RTX 4070 release build (`target/release/stuntreel.exe`); `attr_7097_7085.py` prints no render, so [`attribution-7097-7085.txt`](attribution-7097-7085.txt) carries a hand-added header line saying so.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) Ruled out, § 10.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) Ruled out, § 10.
 
 ## 2026-11-28: the owner stops Round 2 at per-frame shapes
 
@@ -92,4 +92,4 @@
   The world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan from `tessellate.rs`, so rock `1167` keeps its wedge at `location` `7097`; Round 1's vertex-1 fan stays not adopted, and a change to the tessellation fan would be a separate decision.
   Round 2 is not built and `crates/` is unchanged.
 - **Verdict**: decision (the owner's, not a finding); the `location` `7097` wedge stays as a known residual, with the Round 1 figures above (`+0.0298` SSIM on `7097` under the vertex-1 fan, `intro:1387` `-0.0144`) as the record of what a fan change gave and cost.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 10.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-spans.md) § 10.

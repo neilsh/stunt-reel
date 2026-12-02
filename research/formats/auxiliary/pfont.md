@@ -42,7 +42,7 @@ The capital letters are 7 rows tall with row 7 blank, and `I` is 2 wide (1 pixel
 ### 3.2 Drawing the Credits
 
 `[Established]`, static at the image offsets below and pixel-exact on the capture.
-The per-frame routine draws the credits after the 3D scene (`0x0F7B`, [`sod-vm-frame.md` § 9](../../playone-exe/sod-vm-frame.md#9-per-frame-routine-and-scene-composition)):
+The per-frame routine draws the credits after the 3D scene (`0x0F7B`, [`sod-vm.md`](../../playone-exe/sod-vm.md#per-frame-routine-and-scene-composition)):
 
 | Step | Rule | Offset |
 |---|---|---|

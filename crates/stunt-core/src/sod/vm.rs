@@ -145,7 +145,7 @@ pub const OP_BLOCK: u16 = 0x02D9;
 
 /// The expected floor deficit, in register units, of the object origin `PLAYONE` adds to every
 /// register it projects: the origin words are the object's view position shifted and rotated
-/// to integers, floored (`research/playone-exe/sod-vm-execution.md` section 8.2).
+/// to integers, floored (`research/playone-exe/sod-vm.md#vector-accumulator`).
 const ORIGIN_FLOOR: f32 = 0.5;
 
 /// Power-of-2 scaling multiplier table: `sod_scale_table` from the community
@@ -351,8 +351,8 @@ pub(crate) fn sphere_polygon(
 /// An `OP_BLOCK` of `size` about `center` drawn as its screen square: the same tetrahedron
 /// as [`sphere_polygon`] over `size`, flagged [`VERTEX_FLAG_BLOCK`], which the renderer draws
 /// as the square of half-side `size`'s screen radius (`0xA405`, the block's `h`;
-/// `research/playone-exe/sod-vm-generators.md` section 8.8). Not a sphere: `sphere: false`, so
-/// it takes no list rank and no decal match.
+/// `research/playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square`). Not a sphere:
+/// `sphere: false`, so it takes no list rank and no decal match.
 pub(crate) fn block_polygon(
     center: [f32; 3],
     size: f32,
@@ -377,7 +377,8 @@ pub(crate) fn block_polygon(
 
 /// Outline vertices of an `OP_PERFDISK` disc. `PLAYONE` steps an ellipse's row spans
 /// (`0xD11D`); with 64, the free ends of `LOCATION`'s ground disc land within a pixel of the
-/// capture's, where 16 fell up to 3 px short (`sod-vm-perfdisk.md` § 8.8.1).
+/// capture's, where 16 fell up to 3 px short
+/// (`research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
 const DISC_SEGMENTS: usize = 64;
 
 /// Builds an `OP_PERFDISK` disc: `DISC_SEGMENTS` vertices on a circle of `radius` about
@@ -461,8 +462,8 @@ const DOT_RADIUS_M: f32 = 0.03;
 /// Builds the line a `MOVETO`/`ZLINETO` segment or a two-vertex polygon draws, from `a` to `b`
 /// in metres: one polygon of the two endpoints flagged [`VERTEX_FLAG_LINE`], which
 /// tessellation turns into a quad the renderer draws one pixel wide at any distance
-/// (`sod-vm-generators.md` § 8.9). Its zero normal keeps it out of decal matching. `None` when the
-/// endpoints coincide.
+/// (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`). Its zero normal keeps it out
+/// of decal matching. `None` when the endpoints coincide.
 fn line_polygons(
     a: [f32; 3],
     b: [f32; 3],
@@ -1354,7 +1355,8 @@ impl<'a> Vm<'a> {
         }
 
         if let [a, b] = poly_verts[..] {
-            // PLAYONE draws two vertices as a thin line, not an error (`sod-vm-generators.md` § 8.9).
+            // PLAYONE draws two vertices as a thin line, not an error
+            // (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`).
             self.polygons
                 .extend(line_polygons(a, b, self.cur_color, self.current_visibility));
         } else {

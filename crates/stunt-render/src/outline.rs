@@ -5,12 +5,13 @@
 //! polygon draws at least a pixel on every row it crosses, however thin it is. A rasteriser
 //! that samples pixel centres can cover a pixel less per row and per column, and drops a
 //! sliver under a pixel wide altogether: in `INTRO.FLM` the light half of each distant pine
-//! (`research/playone-exe/sod-vm-lines-spans.md` section 8.11). [`outlined`] gives the renderer those
-//! pixels back by drawing each polygon's outline as one-pixel screen lines, the same lines
-//! a `ZLINETO` draws (section 8.10). An outline costs four vertices and twelve indices an
-//! edge, so it is drawn this way on the shapes the renderer places per frame; the world
-//! draws the [`numbered_boundary_edges`] of its props as a line list over its own vertices
-//! instead (`GpuModel::plan_outlined`), at two indices an edge.
+//! (`research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends`). [`outlined`] gives the
+//! renderer those pixels back by drawing each polygon's outline as one-pixel screen lines, the same
+//! lines a `ZLINETO` draws (`research/playone-exe/sod-vm-lines.md#lines-moveto-zlineto-and-linecol`).
+//! An outline costs four vertices and twelve indices an edge, so it is drawn this way on the
+//! shapes the renderer places per frame; the world draws the [`numbered_boundary_edges`] of its
+//! props as a line list over its own vertices instead (`GpuModel::plan_outlined`), at two
+//! indices an edge.
 
 use std::collections::HashMap;
 
@@ -24,7 +25,8 @@ const LINE_FLAGS: u8 = VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LI
 
 /// Whether a triangle with the corner `vertex` is outlined: a filled polygon's, not a line's
 /// and not an `OP_PERFDISK` disc's, whose rows and spans `0xD11D` sets exactly and the vertex
-/// shader reproduces (`snap_disc`; `sod-vm-perfdisk.md` § 8.8.1).
+/// shader reproduces (`snap_disc`;
+/// `research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
 pub(crate) fn outlines(vertex: &SodVertex) -> bool {
     vertex.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC) == 0
 }

@@ -7,5 +7,5 @@ outcome: "THE.FLM's capture shows a shadow mark on a hillside at ticks 837 to 89
 
 # research: do THE.FLM's high-actor shadows show in a captured frame (#512 pixels)
 
-The record is [`journal.md`](journal.md), with the control script [`shadow_control.py`](shadow_control.py); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw), [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) question 8 and [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) Ruled out.
-Left open: a shadow in view above about 270 m or in a second film, and whether the cull ends the mark after tick 892 ([`sod-vm-frame.md` § 10](../../../research/playone-exe/sod-vm-frame.md)).
+The record is [`journal.md`](journal.md), with the control script [`shadow_control.py`](shadow_control.py); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow), [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) question 8 and [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md) Ruled out.
+Left open: a shadow in view above about 270 m or in a second film, and whether the cull ends the mark after tick 892 ([`sod-vm-frame.md` § 10](../../../research/playone-exe/sod-vm.md)).

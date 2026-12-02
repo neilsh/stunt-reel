@@ -22,4 +22,4 @@
   The probe's results, the only inputs the sweep changes, stayed the same at every probed frame of both runs (own: ticks 52 to 849; padded: 5 to 850, its tick-0 hit before any probe excluded), and no differing page differs at the shadow alone, so the sweep does not explain CTRY's padded-archive pages.
   The propeller pages fit the angle bank's word `0x14`, the previous drawn frame's var 10 ([`angle-bank.md`](../../../research/playone-exe/angle-bank.md)), which is per-frame state too, if the biplane's propeller is a stock `ROTZ` on operand `0x14` (not checked).
   Why the viewpoint differs on 23 pages, 15 of them at an equal HUD clock, is open.
-- **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5 and its Ruled out and Open questions; [`sod-vm-frame.md`](../../../research/playone-exe/sod-vm-frame.md) § 9.1.
+- **Lives in**: [`film-load.md`](../../../research/playone-exe/film-load.md) § 5 and its Ruled out and Open questions; [`sod-vm-frame.md`](../../../research/playone-exe/sod-vm.md) § 9.1.

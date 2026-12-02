@@ -357,7 +357,7 @@ fn a_shadow_casting_actor_draws_its_flattened_shape_in_index_0() {
 
 /// An `OP_PERFDISK` disc draws on the actor's body and is skipped in its ground shadow,
 /// while non-disc triangles on the same shape still cast their shadow
-/// (`0xA045`, `research/playone-exe/sod-vm-perfdisk.md` section 8.8.1).
+/// (`0xA045`, `research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
 #[test]
 fn a_shadow_casting_actor_skips_its_perfdisk_discs_in_the_shadow() {
     use stunt_core::sod::{
@@ -889,8 +889,9 @@ fn a_ground_polygon_under_a_low_eye_keeps_its_index() {
 
 /// Where `playone_vertex` (`mode13h.wgsl`) draws a vertex that projects to NDC `ndc` in front of
 /// the eye: the centre of the Mode 13h pixel its offset from the projection centre truncates
-/// to, as `PLAYONE`'s projectors do (`sod-vm-lines-spans.md` section 8.14), as an NDC point.
-/// `half_pixel` is the camera uniform's `line_half_ndc`, so the Mode 13h grid is
+/// to, as `PLAYONE`'s projectors do
+/// (`research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`), as an
+/// NDC point. `half_pixel` is the camera uniform's `line_half_ndc`, so the Mode 13h grid is
 /// `0.5 / half_pixel` pixels from the centre to each edge, whatever the page's size.
 fn playone_pixel_ndc(ndc: [f32; 2], half_pixel: [f32; 2]) -> [f32; 2] {
     let half = [0.5 / half_pixel[0], 0.5 / half_pixel[1]];

@@ -176,7 +176,7 @@ From section 2 of the note, as it stood at `f95ec4a`:
 The `IFVIS` facing gate of [#74](https://github.com/neilsh/stunt-reel/issues/74) (2026-11-05, [log row](../../2026-10/parity-log/log.md)) leaves the props class where the breakdown above has it, CTRY 0.0793 -> 0.0793 and INTRO 0.0808 -> 0.0806; its INTRO gain is on the aircraft (actors 0.0439 -> 0.0431).
 Props loss is therefore not the in-shape `IFVIS` branch.
 On the paths the census walks, it is not `BZLT`, `BVIS`, `REJVEC` or `REJ2D` either: no census walk reaches them, and correcting where sections end left the seven reference films' scores unchanged to four decimals.
-A gate behind a `BVLT` branch, which the census does not follow, or in code no branch reaches is not ruled out ([`sod-vm-execution.md`](../../../research/playone-exe/sod-vm-execution.md) section 8.6, [#235](https://github.com/neilsh/stunt-reel/issues/235)).
+A gate behind a `BVLT` branch, which the census does not follow, or in code no branch reaches is not ruled out ([`sod-vm-execution.md`](../../../research/playone-exe/sod-vm.md) section 8.6, [#235](https://github.com/neilsh/stunt-reel/issues/235)).
 
 **Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2, What earlier runs established, and Ruled out.
 
@@ -251,7 +251,7 @@ From section 2 of the note, as `main` added it at `0f0eed8` and before the secon
 * **`bomb` 1756 is the street under a missing car.**
   47% of its loss lies on ticks 1915 to 2048, where the camera rides beside the police car: the car's door lies nearer the eye than our 0.5 m near plane (it draws at 0.1 m and not at 0.5 m), so the plane cuts it away, so our render shows the street behind it where the capture shows the door.
   A near plane of 0.1 m draws the door as the capture does and adopted on the heuristic track (`bomb` +0.0170, `traintnl` +0.0037, where it also restores the tunnel wall at ticks 1013 to 1101; no frame falls by more than 0.005); it is the renderer's default since [#904](https://github.com/neilsh/stunt-reel/issues/904), and 1756's loss is 0.0084 with it.
-  `PLAYONE`'s polygon clipper has no near plane (its clipping line routine `0xBB83` is unread): it cuts only at the view pyramid's sides, which meet at the eye ([`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane)), so for polygons a nearer plane is closer to its rule.
+  `PLAYONE`'s polygon clipper has no near plane (its clipping line routine `0xBB83` is unread): it cuts only at the view pyramid's sides, which meet at the eye ([`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), so for polygons a nearer plane is closer to its rule.
   On the evidence track 0.05 m's largest film-mean change against 0.1 m was `balloon`'s +0.0002, from depth ties on its flag, not cut geometry, with no frame down by more than 0.005, and 0.01 m lowered all seven films (`location` −0.0007, 39 frames down by more than 0.005); the car frames score the same at every value.
   The default stays 0.1 m; lowering it against `Depth24Plus`'s precision is [#955](https://github.com/neilsh/stunt-reel/issues/955).
   Another 3% of the shape's loss is tick 3302, where our camera has already cut to the next shot and the capture still shows the previous one.

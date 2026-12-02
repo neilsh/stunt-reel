@@ -150,3 +150,15 @@ to = "research/parity/film-scenes/col3-2-studio.md"
 [[redirect]]
 from = "research/parity/balloon-mask-iou.md"
 to = "research/parity/film-scenes/balloon-mask-iou.md"
+
+[[redirect]]
+from = "research/playone-exe/sod-vm-lines-spans.md"
+to = "research/playone-exe/sod-vm-spans.md"
+
+[[redirect]]
+from = "research/playone-exe/sod-vm-execution.md"
+to = "research/playone-exe/sod-vm.md"
+
+[[redirect]]
+from = "research/playone-exe/sod-vm-frame.md"
+to = "research/playone-exe/sod-vm.md"

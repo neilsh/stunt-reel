@@ -557,8 +557,8 @@ def tap_anchors(data: bytes) -> Counter[int]:
     """Anchors referenced by anything shaped like ``OP_TAP`` in ``data``, at any byte offset.
 
     ``OP_TAP`` is ``0x022E, reg_off, count, count * (28 * k)`` with ``count`` 2 or 3
-    (``sod-vm.md`` section 2). Matching at every offset over-counts, which is safe for proving
-    that an anchor is never tapped.
+    (``research/playone-exe/sod-vm-tap.md#tap-operand-encoding``). Matching at every offset
+    over-counts, which is safe for proving that an anchor is never tapped.
     """
     found: Counter[int] = Counter()
     for at in find_all(data, struct.pack("<H", OP_TAP)):

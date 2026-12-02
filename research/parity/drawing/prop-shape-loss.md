@@ -67,7 +67,7 @@ _Source: [what the canyon and BOMB frames show](../../../work/2026-11/989_props-
 
 ### 2.3 In-shape cover order, canyon camera pairing, and crossed-quad triangulation
 
-`PLAYONE` paints a shape's polygons in display-list order ([`render-model.md`](render-model.md) § 2), its `SORTON` branches in the order their facing flag picks ([`sod-vm-execution.md`](../../playone-exe/sod-vm-execution.md) § 8.6).
+`PLAYONE` paints a shape's polygons in display-list order ([`render-model.md`](render-model.md) § 2), its `SORTON` branches in the order their facing flag picks ([`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
 A CPU painter in that order, checked against a CPU z-buffer that reproduces our render, splits the two cases:
 
 * **The `bomb` autumn trees 542 and 545** lose to list order: each later `SPHERE` covers the earlier ones and the trunk whatever its depth.
@@ -92,7 +92,7 @@ At `bomb` ticks 1585 and 1904 the capture draws the distant town's houses; ours 
 At 1904 the gate ([`lod.md`](../../playone-exe/lod.md)) draws the stand-ins of the town's city blocks, `SP_1NODE`s of `splitdist` 100 between 222 and 468 m of view depth.
 Those stand-ins (`0x0669`, `0x066B`, `0x066E` among them) hold the block's houses as `OP_BLOCK`s beside its trees, and `vm.rs` read each `BLOCK` and drew nothing, so the stand-ins drew trees alone.
 `vm.rs` drew a `BLOCK` as a cube from #1032, and the town then showed red and white houses where the capture does ([sheet](../../../work/2026-11/1032_block-stand-ins/images/bomb-1904-block-cube.png)), so the gate is not shown wrong.
-The renderer now draws each as `PLAYONE`'s screen square ([`sod-vm-generators.md` § 8.8](../../playone-exe/sod-vm-generators.md#op_block-the-screen-square)), which raised the far-town ticks `bomb` 1574..1915 by 0.0118 SSIM over the cube ([sheet](../../../work/2026-12/1425_block-square/images/bomb-1596-block-square.png)).
+The renderer now draws each as `PLAYONE`'s screen square ([`sod-vm-screen-shapes.md`](../../playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square)), which raised the far-town ticks `bomb` 1574..1915 by 0.0118 SSIM over the cube ([sheet](../../../work/2026-12/1425_block-square/images/bomb-1596-block-square.png)).
 
 _Source: [the far town's stand-ins draw no `OP_BLOCK`](../../../work/2026-11/1032_block-stand-ins/journal.md#2026-11-24-the-far-towns-stand-ins-draw-no-op_block), [`OP_BLOCK` drawn as a cube](../../../work/2026-11/1032_block-stand-ins/journal.md#2026-11-24-op_block-drawn-as-a-cube), [the block square swept](../../../work/2026-12/1425_block-square/journal.md#2026-12-01-the-block-square-swept-over-the-seven-films)._
 
@@ -110,14 +110,14 @@ Giving the capture our index on a set of 613's pixels (a capture-side oracle, [`
 | 613's pixels given our index | At 2729 | Mean |
 |---|---|---|
 | every pixel of 613 | 68% | 81% |
-| lines drawn by `ZLINETO` (the chalk) and by the outline ([`sod-vm-lines-spans.md` § 8.11](../../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)) | 17% | 20% |
+| lines drawn by `ZLINETO` (the chalk) and by the outline ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)) | 17% | 20% |
 | those lines and the one-pixel band beside them | 54% | 60% |
 | the chalk lines and their band | 16% | 18% |
 | the interior, more than a pixel from any line | 13% | 17% |
 
 The 32% (19%) that no pixel of 613 removes is the loss of windows over 613 whose other pixels, of the shapes, ground or sky beside it, still differ.
 The chalk lines are drawn a pixel off rather than missing: 958 of the 1,003 chalk pixels whose index differs have the capture's line a pixel away.
-On the lines and outlines the capture's matching pixel lies mostly a pixel toward the projection centre, the direction `PLAYONE`'s projectors truncate a vertex ([`sod-vm-lines-spans.md` § 8.14](../../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)).
+On the lines and outlines the capture's matching pixel lies mostly a pixel toward the projection centre, the direction `PLAYONE`'s projectors truncate a vertex ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre)).
 #1027's prototype of that rule (its facet-plane form) cuts 613's loss by 39% at 2729 and 29% over the 27 frames, and its index disagreement from 8.9% to 5.9%, though it raises the outline pixels' own from 17.1% to 23.2%; the rule is drawn since #1064, in a form that differs from the prototype's (the world mesh and near-horizontal shape facets slide horizontally), and the per-shape losses here were not remeasured on it ([#1064](https://github.com/neilsh/stunt-reel/issues/1064)).
 
 _Source: [the stadium's loss split by line, outline and fill](../../../work/2026-11/1034_stadium-outlines/journal.md#2026-11-24-the-stadiums-loss-split-by-line-outline-and-fill), [the projector truncation prototype on the stadium](../../../work/2026-11/1034_stadium-outlines/journal.md#2026-11-24-the-projector-truncation-prototype-on-the-stadium)._
@@ -141,9 +141,9 @@ Giving the capture our index on a set of pixels (the capture-side oracle of 2.5)
 | every pixel not 1756's: the lots, trees, buildings, actors and ground beside it | 11% | 26% |
 
 So windows straddling the street's edges charge it part of its neighbours' loss, 11% and 26% of its own: [#1035](https://github.com/neilsh/stunt-reel/issues/1035)'s hypothesis holds for that part and not for the bulk.
-The dashes are outline lines: every line pixel of 1756 comes from the world's outline line list ([`sod-vm-lines-spans.md` § 8.11](../../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), and among its disagreeing outline pixels, the capture's dash lies mostly a row higher, toward the projection centre (7,374 against 496 below the centre), and a column to the right on both sides of the centre ([sheet](../../../work/2026-11/1035_bomb-street-loss/images/bomb-2520-street-dashes.png)).
+The dashes are outline lines: every line pixel of 1756 comes from the world's outline line list ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)), and among its disagreeing outline pixels, the capture's dash lies mostly a row higher, toward the projection centre (7,374 against 496 below the centre), and a column to the right on both sides of the centre ([sheet](../../../work/2026-11/1035_bomb-street-loss/images/bomb-2520-street-dashes.png)).
 #1027's prototype of the truncation rule of 2.5 cuts 1756's loss by 37% on 2036 to 2740 and 22% on 3312 to 3477, about half of what the dashes own, and raises 71 of the 81 frames; the rule is drawn since #1064, in a form that differs from the prototype's (the world mesh and near-horizontal shape facets slide horizontally), and the per-shape losses here were not remeasured on it ([#1064](https://github.com/neilsh/stunt-reel/issues/1064)).
-The horizontal offset, which is not toward the centre, and the rest of the dash mismatch are open with the outline pixels of [`sod-vm-lines-spans.md` § 10](../../playone-exe/sod-vm-lines-spans.md#10-open-questions).
+The horizontal offset, which is not toward the centre, and the rest of the dash mismatch are open with the outline pixels of [`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#open-questions).
 
 _Source: [the street's loss is in windows it fills alone](../../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-streets-loss-is-in-windows-it-fills-alone), [the street's own pixels own its loss, its dashes most of it](../../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-streets-own-pixels-own-its-loss-its-dashes-most-of-it), [the dashes are outline lines a pixel off](../../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-dashes-are-outline-lines-a-pixel-off), [the projector truncation prototype on the street](../../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-projector-truncation-prototype-on-the-street)._
 
@@ -193,7 +193,7 @@ _Source: [BOMB's chase frames lose a sub-pixel registration](../../../work/2026-
 On `main` `83e580e`, prop edges whose capture edge lies a column left outnumber those a column right 2.08, 2.38 and 1.59 to 1 on `bomb`, `ctry` and `location`, actor edges 2.04, 2.06 and 1.87.
 It leans left on both sides of column 160 and whichever way the picture moves (`bomb` 2.71, 1.97 and 1.79 to 1 where content moves left, right or barely), mostly on moving frames (`bomb` 12.4% left and 5.6% right) and less on still ones (6.4% and 4.1%).
 On the opening shot the fire station 1650 now differs on 1.2% of its pixels, 396 near-misses left against 96 right (3.7% and 4,428 against 48 on `f264cd5`, § 3, before #1553).
-`PLAYONE`'s span walks cannot make it: along shallow edges they widen a polygon on both sides alike, along steep ones they take the nearest column ([`sod-vm-lines-spans.md` § 8.12](../../playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test)).
+`PLAYONE`'s span walks cannot make it: along shallow edges they widen a polygon on both sides alike, along steep ones they take the nearest column ([`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test)).
 A temporary switch that blends angle words taken from our look direction and clears their low 4 bits balances it (1.01, 1.21, 1.01; actors 1.15, 1.12, 1.15), the same blend unmasked does not (1.73, 2.20, 1.54), and the masked form lowers `location` and `ctry`; but [#1556](https://github.com/neilsh/stunt-reel/issues/1556)'s blend of the slot's own words ([#1573](https://github.com/neilsh/stunt-reel/pull/1573)'s head `c94e6bc`), which raises SSIM to 0.9641, 0.9409 and 0.9666, leaves it (1.61, 2.69, 1.70; actors 1.94, 2.02, 2.13).
 So the switch balanced the lean by turning the view about half a 12-bit step one way.
 `[Bounded Observation]`: one render of each film and variant on lavapipe.
@@ -209,7 +209,7 @@ _Source: [the column lean is neither the fill, a whole-picture offset nor the vi
 
 ## 6. The railway track's points are `PLAYONE`'s floored midpoints
 
-`location`'s railway track 1745 (shape `0x06D1`) builds its 80 points from an `OP_IPG` cube by 52 `INTV` midpoints, 36 `ADDV` and 2 `NEGV`, which `PLAYONE` runs in view space each frame on integer registers of 1/256 m, flooring each midpoint ([`sod-vm-execution.md` § 8.2](../../playone-exe/sod-vm-execution.md#82-vector-accumulator)); our decoder takes exact midpoints in model space.
+`location`'s railway track 1745 (shape `0x06D1`) builds its 80 points from an `OP_IPG` cube by 52 `INTV` midpoints, 36 `ADDV` and 2 `NEGV`, which `PLAYONE` runs in view space each frame on integer registers of 1/256 m, flooring each midpoint ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)); our decoder takes exact midpoints in model space.
 On 42 traced draws (film ticks 4400 to 4423) an integer replay with `INTV` as `floor((cur + reg) / 2)` gives all 3,360 of `PLAYONE`'s register words, and `160 + trunc(256 x / z)`, `92 + trunc(256 y / z)` all 2,081 of its on-screen points.
 Against the exact points, `PLAYONE`'s sit a mean 0.45 rows up and 0.34 columns left, 0.35 of the row from the registers' floors and 0.10 from the object's origin, floored to the same unit; in whole pixels its point lies a row above the exact one on 916 of the 2,081 and below on none, a column left on 675 and right on none.
 Our decoder's midpoints are exact, so our points sit with the exact ones, below and right of `PLAYONE`'s: the track's row, and column, of § 3.
@@ -229,7 +229,7 @@ One view-space shift of the whole picture in 1/256 m does not stand in for them 
 
 _Source: [the floors lean BOMB's props left and up by a few hundredths of a pixel](../../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-the-floors-lean-bombs-props-left-and-up-by-a-few-hundredths-of-a-pixel)._
 
-The renderer now draws each shape's polygon vertices moved by their expected floors, in its object's register unit ([`sod-vm-execution.md` § 8.2](../../playone-exe/sod-vm-execution.md#82-vector-accumulator)); on lavapipe every reference film rose, by 0.0001 (`bomb`) to 0.0029 (`balloon`), and the targeted props' frames (`bomb` 233 to 420, `location` 4335 to 4467, `ctry` 430 to 771) by 0.0003 in index agreement pooled (`ctry` 0.0001, `bomb` 0.0002, `location` 0.0008).
+The renderer now draws each shape's polygon vertices moved by their expected floors, in its object's register unit ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)); on lavapipe every reference film rose, by 0.0001 (`bomb`) to 0.0029 (`balloon`), and the targeted props' frames (`bomb` 233 to 420, `location` 4335 to 4467, `ctry` 430 to 771) by 0.0003 in index agreement pooled (`ctry` 0.0001, `bomb` 0.0002, `location` 0.0008).
 `[Bounded Observation]`: one sweep on lavapipe.
 
 _Source: [each shape drawn with its own expected floors](../../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-each-shape-drawn-with-its-own-expected-floors)._

@@ -5,9 +5,9 @@
 //! unchanged; the film-variable-13 handler `0x196C` writes it
 //! (`research/playone-exe/light.md` § 1.2). `OP_SHADES` dots `L` with the raw
 //! normal words of the shape, so `L` is in the shape's raw model frame and needs no axis
-//! mapping: the decoder reads both in that frame (`research/playone-exe/sod-vm-execution.md` section 8.5).
-//! A rotated actor gets the world light turned by its own rotation `R`, as `R · L`
-//! ([`ShadeLight::for_actor`]).
+//! mapping: the decoder reads both in that frame
+//! (`research/playone-exe/sod-vm.md#polygon-colour-at-shade-time`). A rotated actor gets the world
+//! light turned by its own rotation `R`, as `R · L` ([`ShadeLight::for_actor`]).
 
 use crate::flm::{dos_to_i1_actor_quat, rotate_quat};
 

@@ -103,7 +103,7 @@ Turning the placement off lowers every film's SSIM and index agreement on both c
 ## 2026-11-28: A bias up and left of the pixel centre, and an x-major diagonal
 
 **Question**: placed vertices put triangle edges through pixel centres, where coverage follows each rasterizer's tie rule.
-`PLAYONE`'s flat filler fills both ends of every span and row ([`sod-vm-lines-spans.md` section 8.11](../../../research/playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), which our outlines stand in for, and its edge walkers take the outer pixel of each row's run (section 8.12); a pixel centre on an edge is a tie only for our sampling rasterizers, and how far a wide polygon's fill matches `PLAYONE`'s pixel for pixel was not compared (section 8.11).
+`PLAYONE`'s flat filler fills both ends of every span and row ([`sod-vm-lines-spans.md` section 8.11](../../../research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)), which our outlines stand in for, and its edge walkers take the outer pixel of each row's run (section 8.12); a pixel centre on an edge is a tie only for our sampling rasterizers, and how far a wide polygon's fill matches `PLAYONE`'s pixel for pixel was not compared (section 8.11).
 Does drawing each vertex a fraction of a pixel up and left of its pixel's centre, which settles an edge's tie as the top-left convention does for every non-horizontal edge when the shift is purely left, restore class agreement without moving our render against the capture?
 And since `PLAYONE`'s line `0x7511` is x-major when `|dx| >= |dy|` (section 8.10), does a 45-degree outline between two pixel centres, which `widen_line` (`mode13h.wgsl`) orients by comparing `|dx|` and `|dy|` after float rounding, split the classes?
 

@@ -57,7 +57,7 @@
 
 ## 2026-11-24: the projector truncation prototype on the street
 
-- **Question**: does drawing vertices where `PLAYONE`'s projectors truncate them ([`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), [#1064](https://github.com/neilsh/stunt-reel/issues/1064)) remove the street's dash loss, as it removed about a third of the stadium's (#1034)?
+- **Question**: does drawing vertices where `PLAYONE`'s projectors truncate them ([`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), [#1064](https://github.com/neilsh/stunt-reel/issues/1064)) remove the street's dash loss, as it removed about a third of the stadium's (#1034)?
 - **Method**: the shader of `proto/1027-projector-rounding` (`f2e12e39`), applied as `git diff origin/main...f2e12e39 -- crates/stunt-render/src/shaders/mode13h.wgsl` on `4d5c01b0` with the scorer switch, then `mise run frame -- --film bomb --ticks <the 81>` on the GPU.
   The baseline frame store of the previous entry (`DBG_LINEMARK=0`) and the prototype's were each scored with `DBG_WINDUMP_DIR` and split by `window_split.py` ([`logs/proto_window_split.txt`](logs/proto_window_split.txt)); frame SSIM by a comparison of the two reports ([`logs/proto_frame_ssim.txt`](logs/proto_frame_ssim.txt)); disagreement by `pure_windows.py` on the prototype ([`logs/proto_pure_windows.txt`](logs/proto_pure_windows.txt)).
   This is an attribution on one shape's frames, not a sweep: adopting the rule is #1064's.

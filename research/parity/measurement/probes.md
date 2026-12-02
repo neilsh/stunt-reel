@@ -206,6 +206,6 @@ Last comes the best whole-class shift in ±`--reach` at 1 px steps, as `dx dy ag
 Below it a `region` line gives the class's 4-connected region with the most mismatched pixels: its box, that count, its centroid's offset from the view centre, whether it touches the view's border, and its own best shift.
 Touching shapes of one class are one region, since the probe reads no shape plane.
 `shift` (section 2) tries even offsets only, so it cannot tell a one-pixel move from none; this probe can.
-A move toward the centre on both sides is truncation's signature ([`sod-vm-lines-spans.md` § 8.14](../../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)); one sign on both sides with a whole-class gain is a page or camera offset.
+A move toward the centre on both sides is truncation's signature ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre)); one sign on both sides with a whole-class gain is a page or camera offset.
 `--offset k` reads our page `k` ticks after the one the scorer pairs, to separate a timing error from an edge's placement.
 What it found on #1168's frames is [`framing-and-actors.md` § 4](../drawing/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift).

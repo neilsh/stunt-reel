@@ -153,7 +153,7 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
 ### 2.2 How The Lens Scales The Projection
 
 * **The view matrix is zoomed.**
-  After `0x11FC` normalises the lens, `0x1260..0x12D2` builds the camera rotation at `work:0x80D2` (`lcall 0x0824:0x04E5`) and transposes it into `0x80AE` (`lcall 0x0824:0x0681`), then builds it again with the yaw word zeroed (`xor si,si` at `0x12C2`) and transposes that into `0x809C`, the matrix of shapes that face the view ([`sod-vm-generators.md`](sod-vm-generators.md) section 8.8).
+  After `0x11FC` normalises the lens, `0x1260..0x12D2` builds the camera rotation at `work:0x80D2` (`lcall 0x0824:0x04E5`) and transposes it into `0x80AE` (`lcall 0x0824:0x0681`), then builds it again with the yaw word zeroed (`xor si,si` at `0x12C2`) and transposes that into `0x809C`, the matrix of shapes that face the view ([`sod-vm-generators.md`](sod-vm-generators.md#model-frame-the-other-generators)).
   `0x12DC` then rescales the copy in the work segment: the first six words (`0x12E3..0x12F3`) are multiplied by `work:0x8108 = 0x229C` as a Q15 factor (`imul bx; shl ax,1; rcl ax,1`, so `w × m / 0x8000`), and the last three (`0x12F5..0x1303`) are shifted right arithmetically by `work:0x810C = 0x229E` (`sar ax, cl`).
   The first call writes `0x80C0` from `0x80AE`; the second rescales `0x809C` in place. `[Established]`.
 * **Rows 0 and 1 are the screen axes, row 2 is depth.**
@@ -203,7 +203,7 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
   Its threshold is the node's size term scaled by `0x22A4`, not a fixed distance.
   A renderer that always draws the finest representation will over-draw distant objects compared with the captures.
 * This gate is separate from the model bytecode's own `iftrue complex1..3` branches and from its `BZLT` depth branches.
-  `OP_IFVIS` is not a distance gate: it tests a facing flag ([`sod-vm-execution.md`](sod-vm-execution.md) section 8.6; [`sod.md`](../formats/sod.md) section 4, Q-SOD-01 and Q-SOD-05).
+  `OP_IFVIS` is not a distance gate: it tests a facing flag ([`sod-vm-facing.md`](sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis); [`sod.md`](../formats/sod.md) section 4, Q-SOD-01 and Q-SOD-05).
 
 ### 4.1 Per-Frame `SP_1NODE` Gate (adopted)
 
@@ -231,7 +231,7 @@ The fins are consistent with section 2.2's reading of `CX` and rule out the unha
 Drawn, they still did not show through the hill patches in front of them before #1064's truncated vertices, in ours at ticks 287, 298 and 309 or in the capture at 287 and 309 ([`world-scene-residuals.md`](world-scene-residuals.md) section 6.2).
 
 A second, renderer-only cause hid them on both films: `world/mod.rs` dropped any `OP_TAP` placement whose anchor table, less the placement, left `i16` at **any** anchor.
-Anchor 81 does for all three placed fins `0x0402`–`0x0404`, though none of them taps it (`0x0402` taps 141 and 157, [`sod-vm.md`](sod-vm.md) section 5), so `INTRO`'s walk placed them and drew none.
+Anchor 81 does for all three placed fins `0x0402`–`0x0404`, though none of them taps it (`0x0402` taps 141 and 157, [`sod-vm-tap.md`](sod-vm-tap.md#hill-fins)), so `INTRO`'s walk placed them and drew none.
 `PLAYONE` subtracts the origin from the anchors a stream taps (section 4 of that note), so the world now drops a placement for an anchor overflow only when a tapped anchor overflows.
 
 _Source: [2026-11-11: why CTRY drew no hill fins](../../work/2026-11/255_sp1node-lens/journal.md#2026-11-11-why-ctry-drew-no-hill-fins)._

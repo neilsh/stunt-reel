@@ -4,8 +4,8 @@
 //! Each `ROT*` reads its angle from the word at `work:0x810E + operand` and, when it is
 //! nonzero, post-multiplies the draw matrix `work:0x808A` that the vertex loaders apply, so a
 //! part loaded after it turns about the shape's current origin
-//! (`research/playone-exe/sod-vm-execution.md` section 8.7). The bank's words are filled per
-//! frame and per actor (`research/playone-exe/angle-bank.md`).
+//! (`research/playone-exe/sod-vm-generators.md#model-frame-cube-corners-and-op_vectors`). The
+//! bank's words are filled per frame and per actor (`research/playone-exe/angle-bank.md`).
 
 /// First operand the bank defines, `work:0x811E`.
 const FIRST: u16 = 0x10;

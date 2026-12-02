@@ -593,7 +593,7 @@ impl SceneRenderer {
         // Shapes drawn per frame (actors and view-facing props such as the flat trees) take
         // their polygon outlines as line quads; the world mesh takes its props' outlines as a
         // line list over its own vertices, which quads would multiply about five times
-        // (research/playone-exe/sod-vm-lines-spans.md section 8.11).
+        // (research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends).
         let shapes_started = Instant::now();
         let shapes = scene
             .shapes()

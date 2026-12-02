@@ -45,7 +45,7 @@
   Our near face is drawn whichever order is used, so 7019 needs another cause.
   `[Hypothesis]`, not tested here: the rock's own placement or geometry, the camera, or `PLAYONE` dropping a polygon that crosses the eye plane, since it has no near-plane clipper.
   The issue's step 3, a renderer that draws a shape's spheres in list order, scored on all seven films, is [#1066](https://github.com/neilsh/stunt-reel/issues/1066).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3, [`render-model.md`](../../../research/parity/drawing/render-model.md) § 2, [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm-execution.md) § 8.6.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3, [`render-model.md`](../../../research/parity/drawing/render-model.md) § 2, [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm.md) § 8.6.
 
 ## 2026-11-28: canyon rock 1145 at location 7019 was the held camera plus one-tick pairing
 
