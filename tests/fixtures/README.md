@@ -243,3 +243,13 @@ One `OP_BLOCK`, the stream a solid stand-in (a block of scenery) is drawn from. 
   - `OP_BLOCK` (`0x02d9`): register offset 12, `size = 5`.
   - `OP_RETURN` (`0x0195`).
 - Used by `block_fixture_decodes_to_one_square_corner_polygon` in `crates/stunt-core/tests/it/contracts_shape_test.rs` to prove the block's Seam 3 form: four `VERTEX_FLAG_BLOCK` corners at `(2, 3, 4) + 5 · (±1, ±1, ±1)`, each `normal` the vector to the centre.
+
+### 29. `synthetic_scenery.bin` (384 bytes)
+A made-up prop graph in the `SCENERY.BIN` layout ([`scenery.bin.ksy`](../../research/formats/auxiliary/scenery.bin.ksy)): six 64-byte blocks, each record padded with zeros; no byte is the game's.
+- **Block 0**: header, `0xFF` then zeros, as `SD.EXE` creates it.
+- **Block 1**: the root object, a group: `first_link = 2`, no name, `shape_header_cache = 0xFFFF`.
+- **Block 2**: a link, `child = 3`, `next = 4`, offset `(100, 0, -50)`, `owner = 1`.
+- **Block 3**: a named object, `flags = 1`, `first_link = 0`, `split_distance = 400`, name `box`.
+- **Block 4**: a second link to the same child (an instanced object), `next = 0`, offset `(-20, 8, 30)`, `owner = 1`.
+- **Block 5**: a freed block, all zeros.
+- Built by `tests/test_scenery_bin_schema.py`'s `_fixture()`, which the test compares with the committed bytes; read by that test through the compiled schema.

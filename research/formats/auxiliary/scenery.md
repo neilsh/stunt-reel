@@ -11,7 +11,7 @@ The renderer walks it in `world/scenery/mod.rs` for prop placements.
 
 - **Origin.**
   The game does not ship this file.
-  `SITools/SD.EXE`, the developers' scenery compiler, writes the tree as assembler source (`\stunt\landscape.asm`) from `MAP.BIN` and `REGIONS.BIN`, and the game assembles it in ([`map.md`](map.md) section 3.2).
+  `SITools/SD.EXE`, the developers' scenery compiler, writes the tree as assembler source (`\stunt\landscape.asm`), the ground from `MAP.BIN` and `REGIONS.BIN` ([`map.md`](map.md) section 3.2) and the props from `SCENERY.BIN` (`[Supported Inference]`, [`scenery-bin.md`](scenery-bin.md)), and the game assembles it in.
 - **Copy in `PLAYONE.EXE`** (`[Established]`, byte comparison of the unpacked load image, 2026-10-23).
   The tree is the start of the stack segment: MZ `SS = 0x2286`, image offset `0x22860`, running to the image's end (29,558 words).
   Patch #3 `PLAYONE.EXE` holds it too ([`world-scene.md`](../../playone-exe/world-scene.md) section 2), and both `STUNT.EXE` builds hold its ground polygons.
@@ -132,6 +132,7 @@ _Source: [2026-11-11: how PLAYONE gives an SP_POSXZ prop its height](../../../wo
 ### 4.1 Ruled out
 
 - **`SCENERY.scn` made from `SITools/SCENERY.BIN` or `SQUISHED.BIN`** (2026-11-06): none of 200 probes of 32 bytes each, taken from the tree in 16-bit or 32-bit form, occurs in either file.
+  They hold `SD.EXE`'s prop graph, the source of the tree's prop half (`[Supported Inference]`, [`scenery-bin.md`](scenery-bin.md)).
 - **Signed words** (section 1): sign-extending the image's words leaves 3,654 of them different from the file.
 - **`PLAYONE` grounds `SP_POSXZ` props on the terrain at their `(x, z)`** (`[BK-MAP-07]`, 2026-11-11): neither scene walker reads the terrain or the anchors, and `SP_LEAF` adds only the header lift ([journal](../../../work/2026-11/253_posxz-prop-height/journal.md#2026-11-11-how-playone-gives-an-sp_posxz-prop-its-height)).
 
