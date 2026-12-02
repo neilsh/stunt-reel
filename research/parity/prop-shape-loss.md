@@ -5,13 +5,13 @@ sidebar_label: "Costliest prop shapes"
 # Parity: The Prop Shapes That Cost LOCATION, BOMB and CTRY
 
 * **Scope**: which prop shapes carry the `props` class of [`attribution.md`](attribution.md) on `location`, `bomb` and `ctry`, three of the five films where it is the largest class, and why each loses.
-* **Sources**: § 1, § 3 and § 4: one render of each film on cloud lavapipe at `main` `f264cd5`, whose SSIM and IoU equal `expected/lavapipe.toml` (crates `79b2b09`) to the seventh decimal on every film rendered; `mean_loss_by_shape_scored` ([`report-fields.md`](report-fields.md)), a per-frame print of it, `--retime` rescoring, each shape's pixels from the render's shape plane, `mise run frame` panels and temporary switches.
+* **Sources**: § 1, § 3 and § 4: one render of each film on cloud lavapipe at `main` `f264cd5`, whose SSIM and IoU lie within 0.0000001 of `expected/lavapipe.toml` (crates `79b2b09`) on every film rendered; `mean_loss_by_shape_scored` ([`report-fields.md`](report-fields.md)), a per-frame print of it, `--retime` rescoring, each shape's pixels from the render's shape plane, `mise run frame` panels and temporary switches.
   § 2: earlier trees, as each section says (#989's ranking was on `3e53f767`).
 * **Evidence tier**: `[Bounded Observation]` throughout, one render of each film, unless a finding says otherwise.
 
 ## 1. The ranking
 
-Each value is the shape's `mean_loss_by_shape_scored` and its share of the film's `props` loss; no film has an `unattributed` share.
+Each value is the shape's `mean_loss_by_shape_scored` and its share of the film's `props` loss; no film rendered has an `unattributed` share, and `props` is the largest class on each.
 
 | Rank | `location` shape | Loss (share) | `bomb` shape | Loss (share) | `ctry` shape | Loss (share) |
 |---|---|---|---|---|---|---|
@@ -46,10 +46,11 @@ Their per-shape figures are of the trees each section names; § 3 remeasures the
 
 ### 2.1 The camera held through far-moving slices (fixed)
 
-Between `location` ticks 6713 and 7150 our render changed on a 10-tick cadence and, on the frames that straddle a step, the capture already showed the next one, 1 to 3 ticks before we did.
+Between `location` ticks 6713 and 7150 our render changed on a 10-tick cadence, plus the short-slice steps at 6772, 6892, 6893, 7012 and 7013, and, on the frames that straddle a step, the capture already showed the next one, 1 to 3 ticks before we did.
 The canyon run's view slot moves about 59 m in each 10-tick slice and 104.88 m in the 18-tick slice `7012..7030`, so our player flagged a cut whenever the eye moved more than 50 m between slices and held the old pose for the whole slice; `PLAYONE` interpolates a slot across a slice whatever the distance ([`timeline-and-ticks.md` § 3.2](../formats/concepts/timeline-and-ticks.md#32-director-cut-suppression)).
 The same hold froze the camera on `location` 2201 to 2212, where the crater 1150's near rim differed in outline.
 Interpolating those slices raised the 64 scored frames from 6700 to 7400 from 0.8312 to 0.9421 (GPU, `bc166452`) and 2212 from 0.6201 to 0.8698; pairing each page by `slot_clock - slot_ticks + 1` ([#1163](https://github.com/neilsh/stunt-reel/issues/1163)) then removed the strip of canyon rock 1145 left at 7019 (SSIM 0.9588 on canonical lavapipe at `4488532d`; § 2.3).
+`[Bounded Observation]`: one render of each variant; the old cut code is gone, so the held pose itself is not observed.
 
 _Source: [the LOCATION canyon run steps late](../../work/2026-11/989_props-loss-shapes/journal.md#2026-11-23-the-location-canyon-run-steps-late), [PLAYONE interpolates a slot across any distance](../../work/2026-11/1031_bomb-world-offset/journal.md#2026-11-24-playone-interpolates-a-slot-across-any-distance), [canyon rock 1145 at location 7019 was the held camera plus one-tick pairing](../../work/2026-11/1030_close-shape-order/journal.md#2026-11-28-canyon-rock-1145-at-location-7019-was-the-held-camera-plus-one-tick-pairing)._
 
@@ -75,9 +76,10 @@ A CPU painter in that order, checked against a CPU z-buffer that reproduces our 
   Three forms that lost frames elsewhere were ruled out: the placement's foot as the depth (the ground covers the near half of `location`'s forest canopies), a fixed 15 m pull toward the eye (far shapes cover nearer ones), and ranking every shape with a sphere (`location`'s bridge deck slab `MODEL_023D`, one sphere among 92 places, covers the deck's road markings).
   Our VM still runs a `SORTON`'s inline branch first; the aircraft in `intro` 2718, ranked in a prototype, drew its propeller over its fuselage that way, and branches in facing order fixed that frame but, as prototyped, lowered every film (`land` by 0.0028).
 * **The canyon rock 1145** does not: at `location` 7019 the painter, `SORTON` swaps included, shows another polygon than the z-buffer on 20 of the rock's 49,095 pixels ([sheet](../../work/2026-11/1030_close-shape-order/images/location-7019-inshape.png)).
-  The camera accounts for it ([progression sheet](../../work/2026-11/1030_close-shape-order/images/location-7019-camera-progression.png), RTX 4070 GPU at `e86905ac`): removing the 50 m displacement cut (2.1) raised 1145's index agreement from 0.3644 to 0.8524, and pairing tag 7019 to `render_tick = 7020` (#1163) to 0.9876, its 587 differing pixels each at most 1 px from an index edge.
+  The camera accounts for it ([progression sheet](../../work/2026-11/1030_close-shape-order/images/location-7019-camera-progression.png), RTX 4070 GPU at `e86905ac`): stepping from a `render_tick = 7013` stand-in for the held slice start (the held pose itself is not observed) to `render_tick = 7019` raised 1145's index agreement from 0.3644 to 0.8524, and pairing tag 7019 to `render_tick = 7020` (#1163) to 0.9876, its 587 differing pixels each at most 1 px from an index edge; on that one frame, `SORTON` branch order, clipping and LOD are not needed to explain 1145.
   Across the 69 captured frames in `6700..7450` shape 1145's worst mismatch is 717 of 50,109 pixels, and each of the 21 `#989` shape-1145 frames scores 0.9330..0.9741 SSIM on canonical lavapipe (`4488532d`).
-  `[Established]`, static: in `SCENERY.scn`, 1145 sits at `SP_LEAF` `(4864, 0, -5376)` under four `SP_1NODE` ancestors, and at `render_tick = 7020` each ancestor's halved view-axis depth sits far below its threshold, so each gate keeps the near branch ([`lod.md` § 1.1 and § 2.2](../playone-exe/lod.md#11-it-is-the-sp_1node-handler-and-obj-is-a-far-stand-in)); `MODEL_0479` carries no cut-out or `BZLT`.
+  `[Established]`, static: in `SCENERY.scn`, 1145 sits at `SP_LEAF` `(4864, 0, -5376)` under four `SP_1NODE` ancestors, and `MODEL_0479` carries no cut-out or `BZLT`.
+  `[Bounded Observation]`: at `render_tick = 7020` each ancestor's halved view-axis depth sits far below its threshold, so each gate keeps the near branch ([`lod.md` § 1.1 and § 2.2](../playone-exe/lod.md#11-it-is-the-sp_1node-handler-and-obj-is-a-far-stand-in)).
 * **Canyon rock 1167 at `location` 7097**: in our render, crossed non-planar quad `0x0204` draws a wedge over the canyon floor and wall (`[Bounded Observation]`); the attribution, static census, clipper hypothesis, Round 1 fan sweep and the owner's decision of 2026-11-28 (the crossed quad stays on the world path's vertex-0 fan) are in [`crossed-quad-0204.md`](crossed-quad-0204.md) ([#1278](https://github.com/neilsh/stunt-reel/issues/1278)).
 
 _Source: [list order explains the BOMB trees, not the canyon rock](../../work/2026-11/1030_close-shape-order/journal.md#2026-11-24-list-order-explains-the-bomb-trees-not-the-canyon-rock), [the list-order prototype's sweep](../../work/2026-11/1066_sphere-list-order/journal.md#2026-11-26-a-shapes-primitives-at-their-placements-depth-one-rank-step-apart-in-list-order), [the causes of its falls](../../work/2026-11/1066_sphere-list-order/journal.md#2026-11-26-the-location-falls-are-ground-covering-flattened-canopies-intro-2718-is-the-aircrafts-sort-order), [near-side depth and facing order](../../work/2026-11/1066_sphere-list-order/journal.md#2026-11-27-near-side-depth-clears-locations-forest-sort-in-facing-order-fixes-the-propeller-but-costs-every-film), [the sphere share and the adopted form](../../work/2026-11/1066_sphere-list-order/journal.md#2026-11-27-ranking-only-shapes-mostly-of-spheres-clears-every-frame-adopted), [canyon rock 1145 at location 7019 was the held camera plus one-tick pairing](../../work/2026-11/1030_close-shape-order/journal.md#2026-11-28-canyon-rock-1145-at-location-7019-was-the-held-camera-plus-one-tick-pairing)._
@@ -152,33 +154,33 @@ Per shape: the share of its loss on frames whose picture moves (a frame's SSIM f
 | `bomb` | 1737 red lot | 73% | 2% | 1.6% | 92% | a row up, a column left |
 | `bomb` | 1756 street | 50% | 5% | 1.6% | 80% | a row up, toward the centre |
 | `bomb` | 1650 fire station | 27% | 1% | 3.7% | 97% | a column left |
-| `bomb` | 1754 red road | 89% | 0% | 7.2% | 99% | a row down |
+| `bomb` | 1754 red road | 89% | 0% | 7.2% | 99% | a row down, a column left |
 | `bomb` | 1648 church | 32% | 0% | 4.7% | 93% | a row up, a column left |
-| `ctry` | 926 airfield grass | 40% | 7% | 0.7% | 78% | a column left |
+| `ctry` | 926 airfield grass | 40% | 7% | 0.7% | 78% | a row up, a column left |
 | `ctry` | 917 | 20% | 5% | 0.6% | 80% | a row up, a column left |
-| `ctry` | 610 | 42% | 1% | 3.0% | 79% | a column left |
+| `ctry` | 610 | 42% | 1% | 3.0% | 79% | a row down, a column left |
 | `location` | 1745 railway track | 13% | 7% | 26.4% | 88% | a row up, a column left |
 | `location` | 1835 | 64% | 0% | 4.9% | 87% | a row up, a column left |
-| `location` | 613 stadium | 90% | 0% | 6.5% | 90% | a column left |
+| `location` | 613 stadium | 90% | 0% | 6.5% | 90% | a row up, a column left |
 | `location` | 525 | 26% | 27% | 2.3% | 62% | a row up |
 
-* **Whole-tick timing is no longer a main cause**: frames a tick either way scores better carry 0% to 5% of each of `bomb`'s eight costliest shapes, 1% to 14% of `ctry`'s five and 0% to 7% of `location`'s eight, except 525 (27%) and 996 (24%).
+* **Whole-tick timing is no longer a main cause**: frames a tick either way scores better carry 0% to 5% of each of `bomb`'s eight costliest shapes, 1% to 14% of `ctry`'s eight and 0% to 7% of `location`'s eight, except 525 (27%) and 996 (24%).
 * **Motion carries `bomb`'s loss**: the half of its frames whose picture moves most carries 72% of its `props` loss, 0.0414 to 0.0569 a frame against 0.0194 to 0.0199 on the still half; on `location` and `ctry` the halves carry about half each.
   The opening-shot buildings 1650 and 1648 lose mostly still (§ 2.2), the chase-shot road 1754 and building 1654 (90%) mostly moving (§ 4).
 * **The costliest shapes lose at their edges**, a pixel off: on 18 of the 21 shapes measured, 78% to 99% of their differing pixels are near-misses (the others: `ctry` 915 36%, `location` 525 62%, `bomb` 1637 68%).
-  The capture's edge lies a column left of ours on 20 of the 21, while the row is per shot: up on `bomb` 1737 (3,200 pixels against 559) and `location` 1745 (18,598 against 2,289), down on `bomb` 1754 (2,949 against 152).
-  `ctry` 926 differs on only 0.7% of its own pixels: its loss is still in windows it shares with the actors ([`attribution.md` § 2](attribution.md#2-current-breakdown)).
-* **`location` 1745**, the railway track the camera rides along at 4335 to 4467, differs on 26.4% of its pixels, its sleepers and rails a row low in ours.
+  The capture's edge lies a column left of ours on 20 of the 21 (on `bomb` 1756 and 1754 by a narrow margin), while the row differs by shape, within a film too: up on `bomb` 1737 (3,200 pixels against 559) and `location` 1745 (18,598 against 2,289), down on `bomb` 1754 (2,949 against 152) and `ctry` 610.
+  On its 12 costliest frames `ctry` 926 differs on only 0.7% of its own pixels: its loss is still in windows it shares with the actors ([`attribution.md` § 2](attribution.md#2-current-breakdown)).
+* **`location` 1745**, the railway track the camera rides along at 4335 to 4467, differs on 26.4% of its pixels on its 12 costliest frames, mostly with the capture's edge a row up (18,598 against 2,289); at 4401 the mismatch lies along its sleepers and rails.
 
 _Source: [the props loss re-ranked on the current tree](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)._
 
 ## 4. BOMB's chase frames lose a sub-pixel registration
 
-`bomb` 2927, 2971, 3015 and 3059, among the film's lowest scored frames (0.812 to 0.868), score far worse a tick either way (2971: 0.576 and 0.619 against 0.812), so their picture moves several pixels a tick.
+`bomb` 2927, 2971, 3015 and 3059, among the film's lowest scored frames (0.812 to 0.868), score far worse a tick either way in the 2026-12-01 worst-frame survey (2971: 0.576 and 0.619 against 0.812; 2927: 0.538 and 0.587 against 0.868), so their picture moves fast.
 `props` is most of their loss (2971: 0.1664 of 0.1876), led on all four by the red road 1754, whose differing pixels there are 99% near-misses with the capture's road a row lower than ours.
 No whole-frame shift in -3..3 px recovers them (the best adds 0 to 0.023 of matching pixels), and per region the best shift differs.
-Rendering a fraction of a tick off the paired tick lowers every frame at a quarter tick either way; at finer steps 2927 peaks at +0.10 tick (matching pixels 0.9192 to 0.9455) and 2971 at +0.15 (0.9040 to 0.9155), while 3015 and 3059 peak at 0 to +0.05 and 0 to -0.05.
-`bomb`'s moving frames score no better on a slice's keyframe than between keyframes, so our interpolation within a slice is not shown to cost.
+Rendering a fraction of a tick off the paired tick lowers every frame at a quarter tick either way; at finer steps 2927 peaks at +0.10 tick (matching pixels 0.9192 to 0.9455), 2971 rises to +0.15 (0.9040 to 0.9155, its peak between +0.15 and +0.25 not located), 3015 spreads 0.0066 with its best at +0.05, and 3059 is best at -0.05 to 0.
+`bomb`'s moving frames score no better on a slice's keyframe (3 frames) than between keyframes, though their mean falls from 0.9359 to 0.9136 across a slice's quarters, so our interpolation within a slice is neither shown to cost nor ruled out.
 Clearing the low 4 bits of every angle word at the slice keyframes (the 12-bit lookup of [#1553](https://github.com/neilsh/stunt-reel/issues/1553), but not per tick) raises 2927 by 0.0234 and lowers the other three by 0.0103 to 0.0120, so it neither supports nor rules out #1553's per-tick form.
 
 _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)._
@@ -194,14 +196,14 @@ _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/
 * **Timing as the whole of the canyon run's loss** (2026-11-23): frames such as 7019 and 7317 rise by no more than 0.05 at any offset from -10 to +12 ([the LOCATION canyon run steps late](../../work/2026-11/989_props-loss-shapes/journal.md#2026-11-23-the-location-canyon-run-steps-late)); the held camera of 2.1 was the rest (7317 from 0.6509 to 0.9152).
 * **A per-shot camera offset on `bomb`** (2026-11-24): no shot's offset follows the view slot, the eye or the lens; the opening shot's row flips sign about the projection centre, and the larger offsets are pages a tick or two off ours ([the offset per shot, against the camera](../../work/2026-11/1031_bomb-world-offset/journal.md#2026-11-24-the-offset-per-shot-against-the-camera)).
 * **A shape-1145 rendering defect as the cause of the lower-left near face at `location` 7019** (2026-11-28): removing the held camera (`#1031`) and pairing tag 7019 to `render_tick = 7020` (`#1163`) moves the near face out of the lower-left view and leaves 587 edge-adjacent differing pixels on 1145 (0 strictly interior, 0.9876 agreement; worst 1145 mismatch in the 69-frame canyon scan is 717 of 50,109 px at tag 6975); `#1030`'s remaining candidates (`SORTON` branch order, back-face/near-plane clipping, and LOD or cut-outs) were not exercised at `7020` and are not needed to explain 1145 there ([canyon rock 1145 at location 7019 was the held camera plus one-tick pairing](../../work/2026-11/1030_close-shape-order/journal.md#2026-11-28-canyon-rock-1145-at-location-7019-was-the-held-camera-plus-one-tick-pairing)).
-* **A whole-frame shift, one sub-tick phase, or our within-slice interpolation as the loss of `bomb`'s chase frames 2927 to 3059** (2026-12-02): no shift in -3..3 px adds more than 0.023 of matching pixels, the best phase differs between frames (+0.15 tick to -0.05), and the film's moving frames score no better on slice keyframes ([BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)).
+* **A whole-frame shift or one sub-tick phase as the loss of `bomb`'s chase frames 2927 to 3059** (2026-12-02): on our unmodified render no shift in -3..3 px adds more than 0.023 of matching pixels, and the best phase differs between frames (+0.15 tick or beyond to -0.05) ([BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)).
 * **Whole-tick timing as the main loss of the costliest shapes on the current tree** (2026-12-02): frames a tick either way scores better carry at most 14% of each, except `location` 525 and 996 (27%, 24%) ([the props loss re-ranked on the current tree](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)).
 
 ## Open questions
 
 In order of the loss each would explain:
 
-1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3): a column left on 20 of 21 shapes and a row per shot, on `bomb`'s chase frames growing with motion (§ 4); the view's 12-bit angle lookup ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)) is the open candidate for the camera's share, and `PLAYONE`'s truncation toward the projection centre, drawn since [#1064](https://github.com/neilsh/stunt-reel/issues/1064), is what the still shots' edges and `bomb` 1756's dashes leave (§ 2.5, § 2.6).
-2. **Why `location`'s railway track 1745 sits a row low in ours** on 4335 to 4467, 26.4% of its pixels differing (§ 3).
+1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, column bias: [#1563](https://github.com/neilsh/stunt-reel/issues/1563)): a column left on 20 of 21 shapes and a row that differs by shape, with `bomb`'s `props` loss concentrated on its moving frames (§ 3, § 4); the view's 12-bit angle lookup ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)) is an open candidate for the camera's share, and what `PLAYONE`'s truncation toward the projection centre, drawn since [#1064](https://github.com/neilsh/stunt-reel/issues/1064), leaves on the still shots' edges and `bomb` 1756's dashes is not remeasured (§ 2.5, § 2.6).
+2. **Why `location`'s railway track 1745 sits a row low in ours** on 4335 to 4467, 26.4% of its pixels differing (§ 3, [#1564](https://github.com/neilsh/stunt-reel/issues/1564)).
 3. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
 4. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.
