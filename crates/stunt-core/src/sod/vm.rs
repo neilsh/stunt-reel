@@ -148,6 +148,11 @@ pub const OP_BLOCK: u16 = 0x02D9;
 /// to integers, floored (`research/playone-exe/sod-vm.md#vector-accumulator`).
 const ORIGIN_FLOOR: f32 = 0.5;
 
+/// The expected floor deficit, in register units, of a point a vertex loader (`OP_VECTORS`
+/// `0x9C51`, the `OP_IPG` cube and quads) computes: the high word of `M · v`, shifted right
+/// arithmetically. A corner stored as another's negation carries the negated deficit.
+const LOADED_FLOOR: f32 = 0.5;
+
 /// Power-of-2 scaling multiplier table: `sod_scale_table` from the community
 /// `SODParse/SOD.H` (Dave Palmowski), 18 entries; `5 / 2^(k-1)` for `k >= 2`.
 pub const SOD_SCALE_TABLE: [f32; 18] = [
@@ -1076,11 +1081,11 @@ impl<'a> Vm<'a> {
         Ok(((reg_off / 12) & 1023) as usize)
     }
 
-    /// Stores a loaded point in register `reg_idx` (modulo 1024), with no floor deficit: a
-    /// loader's word is what the deficits are counted from.
-    fn load_reg(&mut self, reg_idx: usize, value: [f32; 3]) {
+    /// Stores a loaded point in register `reg_idx` (modulo 1024) with the loader's expected
+    /// floor deficit `floor`, in register units.
+    fn load_reg(&mut self, reg_idx: usize, value: [f32; 3], floor: f32) {
         self.regs.set(reg_idx & 1023, value);
-        self.floors.set(reg_idx & 1023, 0.0);
+        self.floors.set(reg_idx & 1023, floor);
     }
 
     /// The expected floor deficit of register `reg_idx`'s point as a polygon draws it, in
@@ -1187,7 +1192,9 @@ impl<'a> Vm<'a> {
                     [-dx, -dy, dz],
                     [-dx, -dy, -dz],
                 ];
-                self.load_run(start_reg, &corners);
+                // `0xB275` floors corners 0..3 and stores corners 4..7 as their negations.
+                let f = LOADED_FLOOR;
+                self.load_run(start_reg, &corners, &[f, f, f, f, -f, -f, -f, -f]);
             }
             2 => {
                 // Ground quad: `0xB41E` stores raw `(+dx, 0, -dz)`, `(+dx, 0, +dz)`,
@@ -1203,7 +1210,9 @@ impl<'a> Vm<'a> {
                     [-dx, -0.0, dz],
                     [-dx, -0.0, -dz],
                 ];
-                self.load_run(start_reg, &corners);
+                // `0xB41E` floors corners 0 and 1 and stores 2 and 3 as their negations.
+                let f = LOADED_FLOOR;
+                self.load_run(start_reg, &corners, &[f, f, -f, -f]);
             }
             8 => {
                 // Vertical quad: `0xB4B5` stores raw `(+dx, +dy, 0)`, `(-dx, +dy, 0)`,
@@ -1218,7 +1227,9 @@ impl<'a> Vm<'a> {
                     [-dx, -dy, 0.0],
                     [dx, -dy, 0.0],
                 ];
-                self.load_run(start_reg, &corners);
+                // `0xB4B5` floors corners 0 and 3 and stores 2 and 1 as their negations.
+                let f = LOADED_FLOOR;
+                self.load_run(start_reg, &corners, &[f, -f, -f, f]);
             }
             4 => {
                 // Object bucket (`0xB54C`): one word, the offset of a pending-object
@@ -1252,7 +1263,11 @@ impl<'a> Vm<'a> {
             // Turned half a turn about z, as the `OP_IPG` cube and `TAP` are: `PLAYONE`
             // stores both loaders in one raw frame (`0x9C51`, `0xB275`).
             // Register numbers wrap modulo 1024, as `PLAYONE` masks them.
-            self.load_reg(start_reg.wrapping_add(i as usize), self.load([vx, vy, vz]));
+            self.load_reg(
+                start_reg.wrapping_add(i as usize),
+                self.load([vx, vy, vz]),
+                LOADED_FLOOR,
+            );
         }
         Ok(())
     }
@@ -1276,11 +1291,12 @@ impl<'a> Vm<'a> {
         }
     }
 
-    /// Loads `raw` vectors into consecutive registers from `start_reg`, as [`Self::load`] does.
-    fn load_run(&mut self, start_reg: usize, raw: &[[f32; 3]]) {
-        for (i, &v) in raw.iter().enumerate() {
+    /// Loads `raw` vectors into consecutive registers from `start_reg`, as [`Self::load`] does,
+    /// each with its corner's floor deficit from `floors`.
+    fn load_run(&mut self, start_reg: usize, raw: &[[f32; 3]], floors: &[f32]) {
+        for (i, (&v, &floor)) in raw.iter().zip(floors).enumerate() {
             let loaded = self.load(v);
-            self.load_reg(start_reg.wrapping_add(i), loaded);
+            self.load_reg(start_reg.wrapping_add(i), loaded, floor);
         }
     }
 
@@ -1866,6 +1882,8 @@ impl<'a> Vm<'a> {
                     y * units - f32::from(self.header.ground_y_offset),
                     z * units,
                 ],
+                // `floor(A) − floor(origin)`: the origin's own floor is `ORIGIN_FLOOR`'s.
+                0.0,
             );
         }
         Ok(())
