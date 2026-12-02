@@ -1,0 +1,12 @@
+== land backdrop
+tick pixels base | time: k dx dy agree gain | page: k dx dy agree gain | joint: k dx dy agree gain
+540 1778 0.990 | +0 +0 +0 0.990 +0.000 | +0 +0 +0 0.990 +0.000 | +0 +0 +0 0.990 +0.000
+== land with-props
+tick pixels base | time: k dx dy agree gain | page: k dx dy agree gain | joint: k dx dy agree gain
+540 5566 0.940 | +0 +0 +0 0.940 +0.000 | +0 +0 +0 0.940 +0.000 | +0 +0 +0 0.940 +0.000
+== bomb backdrop
+tick pixels base | time: k dx dy agree gain | page: k dx dy agree gain | joint: k dx dy agree gain
+2971 0 no backdrop edges
+== bomb with-props
+tick pixels base | time: k dx dy agree gain | page: k dx dy agree gain | joint: k dx dy agree gain
+2971 26647 0.927 | +0 +0 +0 0.927 +0.000 | +0 +0 +0 0.927 +0.000 | +0 +0 +0 0.927 +0.000

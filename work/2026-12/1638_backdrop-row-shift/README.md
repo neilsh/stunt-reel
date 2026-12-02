@@ -2,7 +2,7 @@
 title: "Our backdrop's one-row-low shift is unmeasured since #1064, #1553 and #1556"
 started: 2026-12-02
 issue: 1638
-outcome: "control: on current main (fc49d38, canonical lavapipe) a page shift wins or ties on 4 of 69 readout ticks, against 23 on 2026-11-23, and the one-row-low shift no longer recurs (dy -1 on 1 tick, against 13); open question 5 closed"
+outcome: "control: on current main (fc49d38, canonical lavapipe) a page shift wins or ties on 4 of 69 readout ticks, against 23 on 2026-11-23, so a page shift no longer wins the one-row-low shift (dy -1 on 1 tick, against 13); open question 5 closed"
 ---
 
 # Our backdrop's one-row-low shift is unmeasured since #1064, #1553 and #1556
