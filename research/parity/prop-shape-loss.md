@@ -194,10 +194,17 @@ It leans left on both sides of column 160 and whichever way the picture moves (`
 On the opening shot the fire station 1650 now differs on 1.2% of its pixels, 396 near-misses left against 96 right (3.7% and 4,428 against 48 on `f264cd5`, § 3, before #1553).
 `PLAYONE`'s span walks cannot make it: along shallow edges they widen a polygon on both sides alike, along steep ones they take the nearest column ([`sod-vm-lines-spans.md` § 8.12](../playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test)).
 A temporary switch that blends angle words taken from our look direction and clears their low 4 bits balances it (1.01, 1.21, 1.01; actors 1.15, 1.12, 1.15), the same blend unmasked does not (1.73, 2.20, 1.54), and the masked form lowers `location` and `ctry`; but [#1556](https://github.com/neilsh/stunt-reel/issues/1556)'s blend of the slot's own words ([#1573](https://github.com/neilsh/stunt-reel/pull/1573)'s head `c94e6bc`), which raises SSIM to 0.9641, 0.9409 and 0.9666, leaves it (1.61, 2.69, 1.70; actors 1.94, 2.02, 2.13).
-So the switch balanced the lean by turning the view about half a 12-bit step one way, and the lean is a sub-pixel horizontal offset common to props and actors whose source is open (§ Open questions).
+So the switch balanced the lean by turning the view about half a 12-bit step one way.
 `[Bounded Observation]`: one render of each film and variant on lavapipe.
 
 _Source: [the column bias follows the blended view angle's low bits](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits), [`PLAYONE`'s per-word blend leaves the lean](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-playones-per-word-blend-leaves-the-lean)._
+
+On `main` `fad9ca3`, with #1573 merged, the lean is the same (props 1.61, 2.69 and 1.70 to 1, actors 1.94, 2.02 and 2.13).
+It is not the actors' fill, not the view's yaw and pitch on `BOMB`'s traced hero shots, and not a whole-picture column shift of 0.1 or 0.15 px, which brings it toward 1 to 1 on `bomb` and `location` but lowers their SSIM (§ Ruled out).
+What is left, by elimination and untested, is a per-point term (§ Open questions).
+`[Bounded Observation]`: one render of each film and variant on lavapipe; the view on one traced shape of one film.
+
+_Source: [the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)._
 
 ## Ruled out
 
@@ -214,12 +221,15 @@ _Source: [the column bias follows the blended view angle's low bits](../../work/
 * **The span walks, the projectors' column formula or a timing phase as the cause of the column lean** (2026-12-02): the walks are symmetric about an edge, truncation toward column 160 mirrors about it while the lean is left on both sides, and the lean holds whichever way the picture moves ([the column bias follows the blended view angle's low bits](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-the-column-bias-follows-the-blended-view-angles-low-bits)).
 * **The look-at lerp between keyframes as the column lean** (2026-12-02): #1573's per-word blend of the slot's words leaves it ([`PLAYONE`'s per-word blend leaves the lean](../../work/2026-12/1563_prop-edge-columns/journal.md#2026-12-02-playones-per-word-blend-leaves-the-lean)).
 * **Whole-tick timing as the main loss of the costliest shapes on the current tree** (2026-12-02): frames a tick either way scores better carry at most 14% of each, except `location` 525 and 996 (27%, 24%) ([the props loss re-ranked on the current tree](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)).
+* **A constant column offset of 0.1 or 0.15 px (a yaw, or the projection's column centre) as the column lean** (2026-12-02): -0.1 px before the truncation brings the lean toward 1 to 1 on `bomb` and `location` but lowers their SSIM by 0.0007 and 0.0012 on `fad9ca3`, and -0.15 px lowers every film ([the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
+* **The view's yaw and pitch (their words, blend or Q15 lookup) as the column lean on `BOMB`'s traced hero shots** (2026-12-02): on `fad9ca3` they lie within 0.3 BAM of `0x80C0`'s on all 37 traced frames; `location` and `ctry` were not traced ([the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
+* **Our rasteriser against `PLAYONE`'s span walks as the actors' column lean on `bomb` and `location`** (2026-12-02): the walks' own rule on our corner pixels keeps it there (2.09 and 2.00 to 1) ([the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
 
 ## Open questions
 
 In order of the loss each would explain:
 
-1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, § 5): a column lean left on props and actors that neither the span walks nor #1556's camera blend explain, perhaps a yaw or column-centre offset of a fraction of a pixel (a half 12-bit angle step is about 0.2 px); the row, which differs by shape; and what `PLAYONE`'s truncation toward the centre leaves on `bomb` 1756's dashes (§ 2.5, § 2.6).
+1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, § 5): a column lean left on props and actors that neither the span walks, the view angle nor one offset of the whole picture explains, so a per-point term: where objects and the eye stand, or a rounding of `PLAYONE`'s integer origin `0x8084..0x8088`: on the traced `BOMB` hero, `split.py`'s placement step (the origin, with our lift and attitude handling) moves ours a mean 0.040 px left, under half the 0.1 px that balances the lean (`[Hypothesis]`); tracing a world prop's origin on a still shot (`bomb` 233 to 420) would test it; the row, which differs by shape; and what `PLAYONE`'s truncation toward the centre leaves on `bomb` 1756's dashes (§ 2.5, § 2.6).
 2. **Why `location`'s railway track 1745 sits a row low in ours** on 4335 to 4467, 26.4% of its pixels differing (§ 3, [#1564](https://github.com/neilsh/stunt-reel/issues/1564)).
 3. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
 4. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.
