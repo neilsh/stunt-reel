@@ -9,8 +9,8 @@ The retail manual describes it as a DOS program that opens a Load File requester
 This note records what it does when the capture harness drives it, so a film without an `.ALL` can be given one.
 The harness itself is in [`dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md); the design is in [`work/2026-10/make-all/spec.md`](../../work/2026-10/make-all/spec.md) and [ADR 0023](../../docs/adr/0023-make-all-generates-archives-with-makeone.md).
 
-Every observation below is `[Bounded Observation]`: `BALLOON.FLM` from the full game in a spike on 2026-10-29 (and `TRAINTNL.FLM` in section 7), `dosbox-x-v2026.10.01`, the parity profile (`core = normal`, `output = surface`).
-The tier of a statement is repeated in its section's first line.
+Every observation in sections 1 to 8 is `[Bounded Observation]`: `BALLOON.FLM` from the full game in a spike on 2026-10-29 (and `TRAINTNL.FLM` in section 7), `dosbox-x-v2026.10.01`, the parity profile (`core = normal`, `output = surface`).
+Sections 9 and 10 name their own runs in their first line, and the tier of a statement is repeated there.
 
 ---
 
@@ -134,6 +134,7 @@ Twelve stale `dosbox-x.exe` processes from earlier sessions were running through
 
 **Repeat runs.**
 `mise run make-all` on its default (Patch #3) build wrote one `.ALL` per film for each of the nine retail films in `stuntisl/VAULT` other than `BALLOON` (`BOMB`, `CTRY`, `HIGHWAY`, `INTRO`, `LAND`, `LOCATION`, `PLANES`, `TOD`, `TRAINTNL`), each run twice and `CTRY` three times, every run on a fresh stage; all 19 runs returned to DOS in 22 to 53 s.
+For the six of them with a `manifests/all/vault-<film>.toml` record (`BOMB`, `CTRY`, `INTRO`, `LAND`, `LOCATION`, `TRAINTNL`), the size and sha256 also equal the record's, an earlier `make-all` run on the same build.
 With `BALLOON` (section 5, DOSBox-X) that is ten films whose repeat runs agree byte for byte; the unpatched `MAKEONE` was not repeated here.
 `TRAINTNL`'s archive is 109,062 bytes here against section 7's 107,816 from DOSBox-X, whose build that section does not record; the gap was not looked into.
 _Source: [MAKEONE writes the same archive on every run for nine retail films](../../work/2026-12/1622_makeone-stability/journal.md#2026-12-02-makeone-writes-the-same-archive-on-every-run-for-nine-retail-films)._

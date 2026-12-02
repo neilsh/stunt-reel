@@ -21,6 +21,7 @@
   | `TRAINTNL` | 28,517 | 109,062 | `a649413eafce` | 2 |
 
   Wall time was 22.4 to 52.6 s per run (`LOCATION` the longest).
+  The six films with a `manifests/all/vault-<film>.toml` record (`BOMB`, `CTRY`, `INTRO`, `LAND`, `LOCATION`, `TRAINTNL`) have that record's `all_bytes` and `all_sha256`, from an earlier `make-all` on the same `makeone_sha256`.
   `CTRY` and `INTRO` match the sizes [`patch3.md`](../../../research/playone-exe/patch3.md) § 3 records for the patched `MAKEONE`.
   `TRAINTNL` is 109,062 bytes here against 107,816 in [`driving.md`](../../../research/makeone-exe/driving.md) § 7, a DOSBox-X run whose build that section does not record; the cause of the gap was not looked into.
 - **Verdict**: control.
