@@ -1,5 +1,5 @@
 ---
-summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines."
+summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; at a border between patches, the one PLAYONE paints later wins the row."
 sidebar_label: "Terrain loss on three films"
 ---
 
@@ -127,7 +127,7 @@ _Source: [the adopted change measured on `main` after #1573](../../../work/2026-
 
 ## 5. `balloon` 804-1178: terrain borders a row short on one side
 
-`[Bounded Observation]`, lavapipe, `main` at `0a58eec`, the run's 35 scored frames, where it holds 45.4% of `balloon`'s terrain loss; the mechanism, the later-painted polygon owning the shared row, is `[Hypothesis]`: it fits the edges' directions in the upper half of the page, where nearly all of them lie; the camera rides above the balloon, looking over its crown at the parachutist and the hills beyond.
+`[Bounded Observation]`, lavapipe, `main` at `0a58eec`, the run's 35 scored frames, where it holds 45.4% of `balloon`'s terrain loss; the mechanism, the later-painted polygon owning the shared row, is read from `PLAYONE`'s handlers ([`world-scene-ground-pass.md` § 6.11](../../playone-exe/world-scene-ground-pass.md#611-the-later-of-two-ground-polygons-owns-their-shared-row)) and fits the edges' directions in the upper half of the page, where nearly all of them lie; the camera rides above the balloon, looking over its crown at the parachutist and the hills beyond.
 Pasting the capture's pixels into ours one mask at a time removes this share of the run's terrain loss:
 
 | Pasted from the capture | Share removed |
@@ -140,15 +140,22 @@ Pasting the capture's pixels into ours one mask at a time removes this share of 
 
 * **The edges are a row short on one side, the side the later-painted polygon would own.**
   Where terrain meets the frame's flat ground index, the region above reaches a row lower in the capture at 88% of our mismatched edge pixels; where two hills or two facets of one range meet, the lower one on the page (the nearer at 1090, from the picture) reaches a row higher at 74% (different ramps) and 98% (one ramp), in both upper quadrants, which hold all but 729 of the 7,994 pixels (the flat-ground lower left is mixed).
-  A page or camera offset, which would move every edge one way, does not fit the upper half; truncation toward the centre, which would flip at the centre row, is barely tested there; the later polygon owning the shared row is what `PLAYONE`'s inclusive spans ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)) and its paint order ([`world-scene-ground-pass.md` § 6.10](../../playone-exe/world-scene-ground-pass.md#610-flat-sea-level-patches-first-then-hills-and-props-in-walk-order)) would give; where the region above the ground's edge is a farther flat patch rather than a hill's foot, that order does not explain it, and the script did not tell the two apart.
+  A page or camera offset, which would move every edge one way, does not fit the upper half; truncation toward the centre, which would flip at the centre row, is barely tested there; the later polygon owning the shared row is what `PLAYONE`'s inclusive spans ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)) and its paint order ([`world-scene-ground-pass.md` § 6.10](../../playone-exe/world-scene-ground-pass.md#610-flat-sea-level-patches-first-then-hills-and-props-in-walk-order)) would give; the region above the ground's edge is a hill's foot, not a farther flat patch (below).
 * **Two other pushes of the terrain line do not move it.**
   With `TERRAIN_EDGE_FARTHER` at 0 or −1%, so a line can win over the patch across a ridge, the run's terrain loss falls 3.0% and 4.8%, the facet edges keep their direction, and `balloon` falls by 0.00005 and 0.00002 (Ruled out): at 1090 the capture's hill starts a row above ours with either push (#1611 read this as the row lying outside the pixels the line covers, a reading the side rule below makes doubtful).
 * **The patch below the edge winning the row raises every film, short of the bars.**
   `[Hypothesis]`, from the planes' geometry, not measured: at a ridge each patch's plane runs in front of the other past the shared edge, so with a push of 0 or −1% either patch's line can win the edge's pixel, not only the patch's below it, which would fit #1611's pushes leaving the facet edges' direction as it was; the rule below, which reaches the capture's row in most of the columns it samples, makes #1611's reading (the row lies outside the pixels the line covers) doubtful.
   `[Bounded Observation]`, lavapipe, `main` at `7910b71`: a terrain line whose patch lies below a shallow edge on the page (told from the line's first end, since a world outline keeps its triangle's winding) taking its plane's depth pulled 5% nearer, every other line unchanged, raises every film (+0.0003 `traintnl` to +0.0017 `balloon`, mean 0.9586 to 0.9595) and the run's target index +0.0016; with no film at +0.002 and the target under +0.010 it fails the heuristic bars (Ruled out).
   At 1090 it puts the region below the uppermost border on the capture's row in 8 of 12 sampled columns where `main` has it a row low; it cannot move a border where the upper patch reaches lower, and on `location` 4995-5149, the eye a few metres up looking along the hills, it puts 13 frames down 0.005 to 0.0105.
-  `[Hypothesis]`: the page side matches the patch `PLAYONE`'s walk paints later when the eye looks down on the hills and not when it looks along them; the walk's order at these borders was not read.
+  `[Hypothesis]`: the page side matches the patch `PLAYONE`'s walk paints later when the eye looks down on the hills and not when it looks along them.
   _Source: [a terrain line wins its border row when its patch lies below the edge](../../../work/2026-12/1613_terrain-line-side/journal.md#2026-12-02-a-terrain-line-wins-its-border-row-when-its-patch-lies-below-the-edge)._
+* **The patch the walk paints later wins the row** (adopted, evidence-backed: [`world-scene-ground-pass.md` § 6.11](../../playone-exe/world-scene-ground-pass.md#611-the-later-of-two-ground-polygons-owns-their-shared-row)).
+  At 1090, at every mismatched border pixel where the capture shows a neighbouring patch's index, that neighbour is the patch the walk paints later (397 of 397), and where ours is the flat sea-level patch that neighbour is a hill's foot, not a farther flat patch (86 of 86).
+  A terrain line whose patch the walk from the frame's eye paints after the patch across its edge takes its plane's depth pulled 5% nearer.
+  `[Bounded Observation]`, lavapipe, `b7c2039`: every film rises (+0.0003 `traintnl` and `ctry` to +0.0025 `balloon`, mean 0.9586 to 0.9596; the smallest gains lie inside the sweep's ±0.002 noise floor), no frame falls by more than 0.005 (`location` 4995-5149, which the page side put down to −0.0105, rises), the run's target index +0.0018; at 1090 the wrong pixels where the capture shows the later patch fall from 397 to 193, and 10 now show ours a row too far.
+  A pull of 0.5% gains less (mean 0.9593), and the order reversed lowers every film (mean 0.9576, 65 frames down more than 0.005).
+  `[Hypothesis]`, not measured: what it leaves may be steep edges where the capture's span reaches past our one-pixel line, and edges whose neighbour shares only part of them, which the rule does not pair.
+  _Source: [the walk's order at terrain borders, and terrain lines that follow it](../../../work/2026-12/1633_terrain-border-walk-order/journal.md#2026-12-02-the-walks-order-at-terrain-borders-and-terrain-lines-that-follow-it)._
 * **Pixels within 2 px of an actor** (the balloon, the parachutist and the parachute lines) carry a third; the actor's outline is [`framing-and-actors.md`](framing-and-actors.md)'s.
 
 _Source: [what lies under balloon 804-1178's terrain loss](../../../work/2026-12/1611_balloon-804-1178-terrain-loss/journal.md#2026-12-02-what-lies-under-balloon-804-1178s-terrain-loss)._
@@ -167,5 +174,5 @@ _Source: [what lies under balloon 804-1178's terrain loss](../../../work/2026-12
 
 ## Open questions
 
-1. Which patch `PLAYONE`'s walk paints later at each terrain border, read so that an evidence-backed rule can give that patch's line the row (§ 5: a page-side rule, `[Hypothesis]` a stand-in for that order, raised every film but missed the bars), and whether the region above the flat ground's edges on `balloon` 804-1178 is a hill's foot or a farther flat patch.
-2. Why the lookup raises `land` 628-760 and 771-1071.
+1. Why the lookup raises `land` 628-760 and 771-1071.
+2. What gives `balloon` 1090's remaining 193 border pixels to the later patch in the capture but not in ours: a steep edge's span end past our one-pixel line, or a neighbour sharing only part of the edge (§ 5).

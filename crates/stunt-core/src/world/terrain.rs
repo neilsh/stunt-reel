@@ -1,5 +1,7 @@
 //! Terrain: `MAP.BIN` patch geometry, the terrain surface queries and the ground plane.
 
+use std::collections::HashMap;
+
 use crate::anchor::AnchorPoint;
 use crate::contracts::{SCENERY_TERRAIN, SodModelIr, SodVertex, arena_index};
 
@@ -299,6 +301,10 @@ pub(super) enum Patches {
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
 )]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the patch build's inputs and the run list it appends to"
+)]
 pub(super) fn push_terrain(
     ir: &mut SodModelIr,
     anchors: &[AnchorPoint],
@@ -307,6 +313,7 @@ pub(super) fn push_terrain(
     patches: Patches,
     base_y: f32,
     include: &dyn Fn(usize) -> bool,
+    runs: &mut Vec<TerrainRun>,
 ) {
     let pts: Vec<[f32; 3]> = anchors.iter().map(AnchorPoint::register_position).collect();
     for (index, (area, &is_overlay)) in map_areas.iter().zip(overlays).enumerate() {
@@ -344,6 +351,13 @@ pub(super) fn push_terrain(
         };
 
         let start = arena_index(ir.vertices.len());
+        if let Ok(area) = u16::try_from(index) {
+            runs.push(TerrainRun {
+                first_vertex: start,
+                area,
+                across: Vec::new(),
+            });
+        }
         for p in corners {
             ir.vertices.push(SodVertex {
                 position: [p[0], p[1] + base_y, p[2]],
@@ -361,6 +375,56 @@ pub(super) fn push_terrain(
                 .extend_from_slice(&[start, start + k, start + k + 1]);
         }
     }
+}
+
+/// One terrain patch's vertices in the world mesh: a run of its corners, in the order of its
+/// `MAP.BIN` area's anchors.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TerrainRun {
+    /// The patch's first vertex in the world mesh; its corners follow it.
+    pub first_vertex: u32,
+    /// The patch's area: its index among the world's `MAP.BIN` areas.
+    pub area: u16,
+    /// For each corner `k`, the area across the patch's edge from corner `k` to corner
+    /// `k + 1` (the last to the first): another area with both those anchors, or `None`.
+    pub across: Vec<Option<u16>>,
+}
+
+/// `area`'s edges as anchor pairs, from each corner to the next and the last to the first.
+fn corners(area: &MapArea) -> impl Iterator<Item = (usize, usize)> + '_ {
+    let n = area.verts.len();
+    (0..n).filter_map(move |k| {
+        let next = k.saturating_add(1).checked_rem(n)?;
+        Some((*area.verts.get(k)?, *area.verts.get(next)?))
+    })
+}
+
+/// `runs` with each run's [`TerrainRun::across`] filled in from `map_areas`: the first other
+/// area, in area order, whose polygon has both anchors of the edge.
+pub(super) fn with_neighbours(mut runs: Vec<TerrainRun>, map_areas: &[MapArea]) -> Vec<TerrainRun> {
+    let edge = |a: usize, b: usize| (a.min(b), a.max(b));
+    let mut by_edge: HashMap<(usize, usize), Vec<u16>> = HashMap::new();
+    for (index, area) in map_areas.iter().enumerate() {
+        let Ok(index) = u16::try_from(index) else {
+            break;
+        };
+        for (a, b) in corners(area) {
+            by_edge.entry(edge(a, b)).or_default().push(index);
+        }
+    }
+    for run in &mut runs {
+        let Some(area) = map_areas.get(usize::from(run.area)) else {
+            continue;
+        };
+        run.across = corners(area)
+            .map(|(a, b)| {
+                by_edge
+                    .get(&edge(a, b))
+                    .and_then(|areas| areas.iter().copied().find(|&other| other != run.area))
+            })
+            .collect();
+    }
+    runs
 }
 
 /// A prop whose vertices all lie in one horizontal plane no more than this far apart (metres)
@@ -484,6 +548,30 @@ pub(super) fn ground_decal_vertices(
 mod tests {
     use super::super::test_support::{sloped_terrain, square_prop};
     use super::*;
+
+    /// Two patches sharing the edge between anchors 1 and 2 name each other across it, and
+    /// nothing across their other edges.
+    #[test]
+    fn a_patch_names_the_patch_across_each_shared_edge() {
+        let areas = [
+            MapArea {
+                color: 1,
+                verts: vec![0, 1, 2],
+            },
+            MapArea {
+                color: 2,
+                verts: vec![2, 1, 3],
+            },
+        ];
+        let run = |area: u16| TerrainRun {
+            first_vertex: 3 * u32::from(area),
+            area,
+            across: Vec::new(),
+        };
+        let runs = with_neighbours(vec![run(0), run(1)], &areas);
+        assert_eq!(runs[0].across, [None, Some(1), None]);
+        assert_eq!(runs[1].across, [Some(0), None, None]);
+    }
 
     /// `square_prop` scaled by `scale` in plan.
     fn wide_square(scale: f32, peak: Option<f32>) -> SodModelIr {
@@ -645,6 +733,7 @@ mod tests {
             Patches::Flat,
             2.0,
             &|_| true,
+            &mut Vec::new(),
         );
         assert_eq!(ir.vertices.len(), 4);
         assert_eq!(ir.indices, [0, 1, 2, 0, 2, 3]);

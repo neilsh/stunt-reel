@@ -29,6 +29,9 @@ struct CameraUniform {
     // One register unit left, up and nearer in view space, eye-relative (camera.rs
     // `floor_step`); zero for a parallel view.
     floor_step: vec4<f32>,
+    // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
+    // `MAP.BIN` area, four to a row (camera.rs `terrain_ranks`); 0 for an area with no place.
+    terrain_ranks: array<vec4<u32>, 64>,
 };
 
 // SodVertex::flags bits of a line corner (contracts/shape/mod.rs VERTEX_FLAG_LINE*).
@@ -197,6 +200,10 @@ struct VertexInput {
     // The register units PLAYONE's integer registers are expected to lose to floors at this
     // vertex (contracts/shape/mod.rs `SodVertex::floor_bias`).
     @location(6) floor_bias: f32,
+    // The same stream's terrain word (mesh.rs `terrain_word`): for a world terrain vertex,
+    // its `MAP.BIN` area + 1 in the low half and, in the high half, + 1 of the area across its
+    // patch's edge from this corner to the next (0 for none); 0 for every other vertex.
+    @location(7) terrain_edge: u32,
 };
 
 struct VertexOutput {
@@ -912,6 +919,9 @@ struct EdgeVertexOutput {
     // The clip position's `x`, `y` and `w`, and the ground's eye-relative height (`vs_terrain`'s
     // `clip_xyw` and `ground_y`).
     @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
+    // The line's first end's terrain word (`VertexInput::terrain_edge`): a terrain line runs
+    // from a corner to the next in its patch's winding, so it names the patches on its sides.
+    @location(12) @interpolate(flat) terrain_edge: u32,
 };
 
 // How much farther than its patch's plane a terrain line's depth lies, as a share of the
@@ -922,6 +932,32 @@ const TERRAIN_EDGE_FARTHER: f32 = 0.25;
 // How far in front of the ground plane, as a share of the same distance, a terrain line's depth
 // is held at most, so that a hill's foot wins over the flat ground under it.
 const TERRAIN_EDGE_OVER_GROUND: f32 = 0.001;
+// How much nearer than its patch's plane a terrain line's depth lies, as a share of the same
+// distance, when its patch is painted after the patch across its edge, so that the line wins
+// the shared row over that patch, as the later polygon's inclusive spans do in PLAYONE
+// (research/playone-exe/world-scene-ground-pass.md section 6.11).
+const TERRAIN_EDGE_NEARER: f32 = 0.05;
+
+// Patch `area`'s place in this frame's paint order (`CameraUniform::terrain_ranks`), 0 for none.
+fn terrain_rank(area: u32) -> u32 {
+    if (area >= 256u) {
+        return 0u;
+    }
+    return camera.terrain_ranks[area / 4u][area % 4u];
+}
+
+// Whether the terrain line with terrain word `edge` belongs to the patch the scenery walk paints
+// after the patch across it, both placed in this frame's order.
+fn painted_after_across(edge: u32) -> bool {
+    let mine = edge & 0xFFFFu;
+    let across = edge >> 16u;
+    if (mine == 0u || across == 0u) {
+        return false;
+    }
+    let a = terrain_rank(mine - 1u);
+    let b = terrain_rank(across - 1u);
+    return a != 0u && b != 0u && a > b;
+}
 
 // `EdgeVertexOutput` as a fragment reads it, without the clip distances.
 struct EdgeFragmentInput {
@@ -938,6 +974,7 @@ struct EdgeFragmentInput {
     @location(9) @interpolate(flat) gouraud: u32,
     @location(10) @interpolate(flat) terrain_plane: vec4<f32>,
     @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
+    @location(12) @interpolate(flat) terrain_edge: u32,
 };
 
 // The `VertexOutput` `main_colour` and `main_plane` read, rebuilt from `in`.
@@ -970,7 +1007,11 @@ fn edge_depth(in: EdgeFragmentInput) -> f32 {
     if (!(t > 0.0)) {
         return in.clip_position.z;
     }
-    t = t * (1.0 + TERRAIN_EDGE_FARTHER);
+    if (painted_after_across(in.terrain_edge)) {
+        t = t * (1.0 - TERRAIN_EDGE_NEARER);
+    } else {
+        t = t * (1.0 + TERRAIN_EDGE_FARTHER);
+    }
     let t_ground = in.clip_ground.w / on_ray.y;
     if (t_ground > 0.0) {
         t = min(t, t_ground * (1.0 - TERRAIN_EDGE_OVER_GROUND));
@@ -1035,6 +1076,7 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
     out.terrain_plane = terrain_plane(in);
     out.clip_ground = vec4<f32>(c.xyw, model.model_matrix[3].y);
+    out.terrain_edge = in.terrain_edge;
     return out;
 }
 

@@ -1,0 +1,12 @@
+== rule off (DBG_WALK=6) 
+  397 neighbour painted later
+   95 capture shows no neighbour patch
+  311 ours slope, capture slope, painted later
+   86 ours flat0, capture slope, painted later
+== rule on, 5% (DBG_WALK=5)
+  193 neighbour painted later
+   96 capture shows no neighbour patch
+   10 neighbour painted earlier
+  146 ours slope, capture slope, painted later
+   47 ours flat0, capture slope, painted later
+   10 ours slope, capture slope, painted earlier
