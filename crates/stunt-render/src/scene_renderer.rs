@@ -937,8 +937,8 @@ impl SceneRenderer {
             }
         }
         self.place_sprites(placed, world_slices, &actor_draws);
-        // The parity look cuts the world draw at the eye plane before the shader snaps it
-        // (`EyeClip`); the viewer looks snap nothing, so they draw the world as it is.
+        // The parity look cuts the world draw at the eye plane and `PLAYONE`'s side planes
+        // before the shader snaps it (`EyeClip`); the viewer looks snap nothing, so they draw the world as it is.
         let eye_clip = (camera_resources.look() == Look::Mode13h
             && controller.projection == Projection::Perspective)
             .then(|| EyeClip {

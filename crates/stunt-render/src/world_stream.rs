@@ -517,9 +517,10 @@ impl WorldStream {
 /// The GPU would clip a snapped vertex's edge to a vertex behind the eye: a far vertex's
 /// sub-pixel snap is metres sideways, which turns the near part of the edge by many rows
 /// (`research/parity/truncated-vertices.md` section 2). Cut first, the snap moves only vertices
-/// in front of the eye, by under a pixel. The side planes keep the crossings off the eye: a
-/// crossing on the near plane, a tenth of a metre ahead, is stored in `f32` world coordinates
-/// and can draw a ragged edge; one on a side plane lies off the view, where `PLAYONE`'s own do.
+/// in front of the eye, by under a pixel. The side planes keep most crossings off the eye:
+/// crossings on the near plane, a tenth of a metre ahead, drew a ragged edge on `intro` 2432
+/// (`research/parity/truncated-vertices.md` section 2; the mechanism is inferred), and one on a
+/// side plane lies off the view, where `PLAYONE`'s own do.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct EyeClip {
     /// The eye, in world coordinates.
