@@ -83,6 +83,16 @@ pub struct ModernUniform {
     /// them; then the view's width in raster columns, `320 * widen`
     /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then padding.
     pub raster: [f32; 4],
+    /// The sun shadow maps' matrices (`--sun-shadows`), near to far: eye-relative
+    /// position to each map's clip space, columns, orthographic along the sun, its texels
+    /// snapped to the world (`SunShadows::view_matrix`); zero when sun shadows are off.
+    pub sun_view: [[[f32; 4]; 4]; SUN_CASCADES],
+    /// The sun shadows: 1 when on and 0 when off, where the shader skips them; then the share
+    /// of the colour a facet with no direct sun keeps; then the maps' depth per metre toward the sun; then
+    /// padding.
+    pub sun_shadow: [f32; 4],
+    /// Each sun map's texel size in metres, near to far, then padding.
+    pub sun_texel: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -168,6 +178,9 @@ impl ModernUniform {
             eye: [0.0; 4],
             detail: [0.0, Self::DETAIL_SCALE, 0.0, Self::glint_sun()],
             raster: [0.0; 4],
+            sun_view: [[[0.0; 4]; 4]; SUN_CASCADES],
+            sun_shadow: [0.0; 4],
+            sun_texel: [0.0; 4],
             view: [0.0; 4],
         }
     }
@@ -224,6 +237,120 @@ impl ModernUniform {
             uniform.sky_ray = [row(origin, 1.0), row(step_x, 0.0), row(step_y, 0.0)];
         }
         uniform
+    }
+}
+
+/// The sun shadow maps of the modern look (`--sun-shadows`, [`ModernEffects::sun_shadows`]): three
+/// orthographic depth maps from the film's sun, each centred half its range (a quarter of its
+/// width) ahead of the eye along the view, a near one for the actors the camera follows, a middle
+/// one and a far one for hills and buildings.
+///
+/// Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SunShadows {
+    /// Each map's width and height in texels.
+    pub(crate) size: u32,
+    /// Half each map's width in metres, near to far.
+    pub(crate) ranges: [f32; SUN_CASCADES],
+}
+
+/// How many sun maps there are, near to far.
+pub(crate) const SUN_CASCADES: usize = 3;
+
+/// Each sun map's layer of the maps' texture, near to far.
+const SUN_LAYERS: [u32; SUN_CASCADES] = [0, 1, 2];
+
+impl SunShadows {
+    /// How far toward or away from the sun the maps hold casters and receivers, in metres either
+    /// side of the eye.
+    const DEPTH_RANGE: f32 = 4_000.0;
+    /// The share of the colour a facet keeps with no direct sun: in a cast shadow or turned away.
+    const KEEP: f32 = 0.6;
+    /// The lowest sun, as the sine of its elevation, that casts: below it the maps are off.
+    const LOWEST_SUN: f32 = 0.05;
+    /// How far ahead of the eye along the view each map's centre stands, a share of its range.
+    const AHEAD: f32 = 0.5;
+
+    /// Each map's width and height in texels.
+    const SIZE: u32 = 2048;
+    /// Half the near map's width in metres; the middle and far maps reach 5 and 25 times as far.
+    const NEAR: f32 = 30.0;
+
+    /// The maps `--sun-shadows` draws: [`Self::SIZE`] texels, reaching [`Self::NEAR`] and 5 and
+    /// 25 times as far.
+    #[must_use]
+    pub(crate) fn new() -> Self {
+        Self {
+            size: Self::SIZE,
+            ranges: [Self::NEAR, 5.0 * Self::NEAR, 25.0 * Self::NEAR],
+        }
+    }
+
+    /// Map `cascade`'s texel size in metres.
+    #[must_use]
+    pub(crate) fn texel(self, cascade: usize) -> f32 {
+        #[expect(clippy::cast_precision_loss, reason = "a texel count far below 2^24")]
+        let size = self.size as f32;
+        2.0 * self.ranges.get(cascade).copied().unwrap_or(1.0) / size
+    }
+
+    /// The matrix from eye-relative position to map `cascade`'s clip space for a sun toward
+    /// `sun` (unit, `[I1]` axes), an eye at `eye` and a view toward `forward` (unit), or `None`
+    /// when the sun is too low to cast. Clip `x` runs along the map's right axis, `y` its up
+    /// axis, both `-1..1` over its range either side of its centre, [`Self::AHEAD`] of its range
+    /// along `forward`, offset by under a texel so that texels keep their place in the world as
+    /// the eye moves; depth is `0.5` at the eye's height along the sun, less toward it.
+    #[must_use]
+    pub(crate) fn view_matrix(
+        self,
+        cascade: usize,
+        sun: [f32; 3],
+        eye: Vec3,
+        forward: Vec3,
+    ) -> Option<Mat4> {
+        let s = DVec3::from(Vec3::from_array(sun)).normalize_or_zero();
+        if s.y < f64::from(Self::LOWEST_SUN) {
+            return None;
+        }
+        let travel = -s;
+        let hint = if travel.y.abs() > 0.99 {
+            DVec3::Z
+        } else {
+            DVec3::Y
+        };
+        let right = travel.cross(hint).normalize();
+        let up = right.cross(travel).normalize();
+        let texel = f64::from(self.texel(cascade));
+        let r = f64::from(*self.ranges.get(cascade)?);
+        let centre = DVec3::from(forward) * r * f64::from(Self::AHEAD);
+        let eye = DVec3::from(eye);
+        // `axis · p` less the centre's, plus the world offset that puts texel edges on whole
+        // multiples of a texel in the world.
+        let shift = |axis: DVec3| (axis.dot(eye + centre).rem_euclid(texel) - axis.dot(centre)) / r;
+        let z = 2.0 * f64::from(Self::DEPTH_RANGE);
+        let matrix = DMat4::from_cols(
+            [right.x / r, up.x / r, -s.x / z, 0.0].into(),
+            [right.y / r, up.y / r, -s.y / z, 0.0].into(),
+            [right.z / r, up.z / r, -s.z / z, 0.0].into(),
+            [shift(right), shift(up), 0.5, 1.0].into(),
+        );
+        Some(matrix.as_mat4())
+    }
+
+    /// `uniform` with these shadows for a view from `eye` toward `forward`: its matrices and
+    /// switch, left off when the sun is too low.
+    pub(crate) fn apply(self, uniform: &mut ModernUniform, eye: Vec3, forward: Vec3) {
+        let [x, y, z, _] = uniform.sun;
+        let mut views = [[[0.0; 4]; 4]; SUN_CASCADES];
+        for (cascade, view) in views.iter_mut().enumerate() {
+            let Some(matrix) = self.view_matrix(cascade, [x, y, z], eye, forward) else {
+                return;
+            };
+            *view = matrix.to_cols_array_2d();
+        }
+        uniform.sun_view = views;
+        uniform.sun_shadow = [1.0, Self::KEEP, 1.0 / (2.0 * Self::DEPTH_RANGE), 0.0];
+        uniform.sun_texel = [self.texel(0), self.texel(1), self.texel(2), 0.0];
     }
 }
 
@@ -694,27 +821,72 @@ pub(crate) struct CameraGpuResources {
     look: Look,
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
-    /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`.
+    /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, and the sun shadow map
+    /// and its comparison sampler at `@binding(2)` and `@binding(3)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group containing the buffer.
     pub(crate) bind_group: wgpu::BindGroup,
+    /// The sun shadow maps when the modern look has `--sun-shadows` ([`ModernEffects::sun_shadows`]).
+    pub(crate) sun: Option<SunMap>,
 }
+
+/// The sun shadow maps' depth targets and the bind groups their depth passes draw with, near
+/// to far.
+#[derive(Debug)]
+pub(crate) struct SunMap {
+    /// Their size and reach.
+    pub(crate) shadows: SunShadows,
+    /// Each map, a layer of one texture, as its depth pass's attachment.
+    pub(crate) views: [wgpu::TextureView; SUN_CASCADES],
+    /// Each map's matrix, `sun_cascade` in `mode13h.wgsl`.
+    buffers: [wgpu::Buffer; SUN_CASCADES],
+    /// The depth passes' `@group(0)`: a map's matrix alone at `@binding(4)`, so a pass never
+    /// binds the maps it draws into.
+    pub(crate) layout: wgpu::BindGroupLayout,
+    /// Each map's bind group of [`Self::layout`].
+    pub(crate) bind_groups: [wgpu::BindGroup; SUN_CASCADES],
+    /// Whether the last [`CameraGpuResources::upload_look`] had a sun high enough to cast.
+    casting: std::cell::Cell<bool>,
+}
+
+/// The sun shadow map's format.
+pub(crate) const SUN_MAP_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 impl CameraGpuResources {
     /// Creates the bind group layout for `@group(0) @binding(0) var<uniform> camera: CameraUniform;`.
     pub(crate) fn create_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        let [camera, modern] = [0, 1].map(|binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        });
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("stunt_camera_uniform_layout"),
-            entries: &[0, 1].map(|binding| wgpu::BindGroupLayoutEntry {
-                binding,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+            entries: &[
+                camera,
+                modern,
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                count: None,
-            }),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+            ],
         })
     }
 
@@ -756,6 +928,37 @@ impl CameraGpuResources {
             .copy_from_slice(bytemuck::bytes_of(&ModernUniform::default()));
         modern_buffer.unmap();
 
+        let shadows = (look == Look::Modern && effects.sun_shadows).then(SunShadows::new);
+        // One-texel maps stand in when sun shadows are off, which no shader samples.
+        let size = shadows.map_or(1, |shadows| shadows.size);
+        let map = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("stunt_sun_map"),
+            size: wgpu::Extent3d {
+                width: size,
+                height: size,
+                depth_or_array_layers: u32::try_from(SUN_CASCADES).unwrap_or(1),
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: SUN_MAP_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let map_view = map.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("stunt_sun_map_sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            compare: Some(wgpu::CompareFunction::Less),
+            ..Default::default()
+        });
+
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("stunt_camera_bind_group"),
             layout: &bind_group_layout,
@@ -768,7 +971,64 @@ impl CameraGpuResources {
                     binding: 1,
                     resource: modern_buffer.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&map_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
             ],
+        });
+        let sun = shadows.map(|shadows| {
+            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("stunt_sun_depth_layout"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+            let buffers = [(); SUN_CASCADES].map(|()| {
+                device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("stunt_sun_cascade_buffer"),
+                    size: size_of::<[[f32; 4]; 4]>() as u64,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                })
+            });
+            let bind_groups = buffers.each_ref().map(|buffer| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("stunt_sun_depth_bind_group"),
+                    layout: &layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: buffer.as_entire_binding(),
+                    }],
+                })
+            });
+            let views = SUN_LAYERS.map(|layer| {
+                map.create_view(&wgpu::TextureViewDescriptor {
+                    dimension: Some(wgpu::TextureViewDimension::D2),
+                    base_array_layer: layer,
+                    array_layer_count: Some(1),
+                    ..Default::default()
+                })
+            });
+            SunMap {
+                shadows,
+                views,
+                buffers,
+                layout,
+                bind_groups,
+                casting: std::cell::Cell::new(false),
+            }
         });
 
         Self {
@@ -778,6 +1038,7 @@ impl CameraGpuResources {
             effects,
             bind_group_layout,
             bind_group,
+            sun,
         }
     }
 
@@ -797,7 +1058,20 @@ impl CameraGpuResources {
         controller: &CameraController,
     ) {
         if self.look != Look::Mode13h {
-            let uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
+            let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
+            if let Some(sun) = &self.sun {
+                let rotation = controller.compute_view_rotation();
+                let forward = -Vec3::new(rotation.x_axis.z, rotation.y_axis.z, rotation.z_axis.z);
+                sun.shadows.apply(
+                    &mut uniform,
+                    controller.eye_position(),
+                    forward.normalize_or_zero(),
+                );
+                for (buffer, matrix) in sun.buffers.iter().zip(&uniform.sun_view) {
+                    queue.write_buffer(buffer, 0, bytemuck::bytes_of(matrix));
+                }
+                sun.casting.set(uniform.sun_shadow[0] != 0.0);
+            }
             #[expect(
                 clippy::indexing_slicing,
                 reason = "the view rectangle is a field, so its offset is inside the uniform"
@@ -805,6 +1079,12 @@ impl CameraGpuResources {
             let bytes = &bytemuck::bytes_of(&uniform)[..offset_of!(ModernUniform, view)];
             queue.write_buffer(&self.modern_buffer, 0, bytes);
         }
+    }
+
+    /// The sun maps when the last [`Self::upload_look`] had a sun high enough to cast; `None`
+    /// without `--sun-shadows` or under a lower sun, when the flat shadows draw as before.
+    pub(crate) fn casting_sun(&self) -> Option<&SunMap> {
+        self.sun.as_ref().filter(|sun| sun.casting.get())
     }
 
     /// Uploads the view rectangle `[x, y, width, height]` in target pixels that the frame about
@@ -1156,7 +1436,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows twelve
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows twenty-six
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -1169,8 +1449,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 12 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 13 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 26 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 27 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 432 bytes, with each member at the offset its WGSL

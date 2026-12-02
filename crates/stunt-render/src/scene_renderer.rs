@@ -1319,6 +1319,35 @@ impl SceneRenderer {
         }
     }
 
+    /// Encodes the modern look's sun shadow casters into `rpass`, the sun map's depth pass
+    /// (`--sun-shadows`), through `pipeline` with `sun_bind_group` at `@group(0)`: the base
+    /// and decal slices the last [`Self::prepare`] chose, the world's (culled to the view), the
+    /// props' and the actors'; no ground shadow or sprite.
+    pub(crate) fn draw_sun_depth(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        sun_bind_group: &wgpu::BindGroup,
+    ) {
+        rpass.set_pipeline(pipeline);
+        rpass.set_bind_group(0, sun_bind_group, &[]);
+        let casts =
+            |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
+        for draw in self.prepared.iter().filter(casts) {
+            self.encode_slices(rpass, draw, &draw.base);
+            self.encode_slices(rpass, draw, &draw.decals);
+        }
+        for step in &self.steps {
+            for draw in std::iter::once(&step.props)
+                .chain(&step.actors)
+                .filter(casts)
+            {
+                self.encode_slices(rpass, draw, &draw.base);
+                self.encode_slices(rpass, draw, &draw.decals);
+            }
+        }
+    }
+
     /// Encodes `meshes` of `draw` through the pipeline `rpass` has set.
     fn encode_slices(
         &self,
