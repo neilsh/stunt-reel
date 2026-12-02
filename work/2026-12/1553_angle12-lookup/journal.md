@@ -28,7 +28,7 @@
   `mise run parity` on the committed code reproduces the both-switches row to four places, and `expected/lavapipe.toml` is repinned on it.
 - **Lives in**: [`coordinates-and-units.md` § 3.4](../../../research/formats/concepts/coordinates-and-units.md).
 
-## 2026-12-02: the falls are the mask applied to keyframes, not to the per-word blend
+## 2026-12-02: most falls are the mask applied to keyframes, not to the per-word blend
 
 - **Question**: why do 103 frames fall when the view's words are masked, though `PLAYONE` masks them?
 - **Method**: on `e2914ba` with the switches of the entry above, three probes.
@@ -51,7 +51,9 @@
      Blending per word without the mask (`3`) reaches only 0.9333, with 97 frames falling and the worst at -0.0367.
      On #1556's frames, blending per word then masking moves TRAINTNL 221 by +0.0183, BOMB 2983 by +0.0463, BOMB 2961 by +0.0635, BOMB 2927 by +0.0612, LOCATION 1542 by +0.0140, TRAINTNL 243 by +0.2124 and BALLOON 232 by +0.3469; without the mask they move by -0.0235, -0.0367, -0.0362, -0.0328, -0.0247, +0.1723 and +0.3344.
 - **Verdict**: control.
-  The falls belong to the keyframe-masking class the plan on #1553 named: between keyframes `PLAYONE` masks the blended word, and our player blends masked keyframes.
-  Neither change is right alone: each of the two candidate rules, per-word blending (#1556) and the 12-bit mask (#1553), fails the per-frame bound on its own, and together they pass it with the largest gain either has shown.
+  Most of the falls belong to the keyframe-masking class the plan on #1553 named: between keyframes `PLAYONE` masks the blended word, and our player blends masked keyframes.
+  Blending per word before masking clears 93 of the 103 and shrinks the rest; ten still fall by more than 0.005 under it, none by more than 0.025 (keyframe mask, then per word then mask): INTRO 2729 -0.1017, -0.0175; LAND 749 -0.0356, -0.0123; LOCATION 562 -0.0208, -0.0091; LAND 320 -0.0143, -0.0113; INTRO 2333 -0.0132, -0.0077; LOCATION 3752 -0.0128, -0.0190; LAND 771 -0.0091, -0.0079; BALLOON 188 -0.0076, -0.0071; INTRO 1211 -0.0072, -0.0072; INTRO 2509 -0.0066, -0.0066.
+  On INTRO 2729 (an explosion over the desert, no backdrop edge for the register probe) the masked keyframe blend already matches `PLAYONE`'s view in the census, so what its remaining fall is stays open, as do the other nine.
+  No guard frame is left unexplained by more than 0.025 once the mask goes where `PLAYONE` applies it; neither change is right alone: each of the two candidate rules, per-word blending (#1556) and the 12-bit mask (#1553), fails the per-frame bound on its own, and together they pass it with the largest gain either has shown.
   #1553 lands the keyframe mask; #1556 moves the mask into the per-word blend once the camera record carries the words.
 - **Lives in**: [`coordinates-and-units.md` § 3.4](../../../research/formats/concepts/coordinates-and-units.md), [`timeline-and-ticks.md` § 3.2](../../../research/formats/concepts/timeline-and-ticks.md).

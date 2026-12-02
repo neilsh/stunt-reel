@@ -146,7 +146,7 @@ The gate count of #1072 (slices turning two or more words by more than 3 degrees
 _Source: [The slot-angle census for per-word interpolation](../../../work/2026-11/1072_slot-angle-interpolation/journal.md#2026-11-26-the-slot-angle-census-for-per-word-interpolation); [the offset is the camera's turn, interpolated per word](../../../work/2026-12/1547_traintnl-camera-offset/journal.md#2026-12-02-the-offset-is-the-cameras-turn-interpolated-per-word)._
 `[Bounded Observation]`, 2026-12-02, canonical lavapipe ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)): that guard fall is gone once the switch also applies the builder's 12-bit lookup to each blended word ([`coordinates-and-units.md` § 3.4](coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
 A switch that blends the view's words per word, rebuilt from each keyframe's look-at direction and roll, and then masks them raises the seven-film mean SSIM from 0.9314 to 0.9514 and moves TRAINTNL 221 by +0.0183, BOMB 2983 by +0.0463 and TRAINTNL 243 by +0.2124; without the mask the same switch moves them by -0.0235, -0.0367 and +0.1723.
-_Source: [the falls are the mask applied to keyframes, not to the per-word blend](../../../work/2026-12/1553_angle12-lookup/journal.md#2026-12-02-the-falls-are-the-mask-applied-to-keyframes-not-to-the-per-word-blend)._
+_Source: [most falls are the mask applied to keyframes, not to the per-word blend](../../../work/2026-12/1553_angle12-lookup/journal.md#2026-12-02-most-falls-are-the-mask-applied-to-keyframes-not-to-the-per-word-blend)._
 
 #### Suppression Enforcement
 When `cut_from_previous == true`:
