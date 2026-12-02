@@ -1,0 +1,15 @@
+# balloon mean_ssim_scored (report.json), pin 0.9444064
+balloon_main 0.9444064
+balloon_te1 0.9443533
+balloon_te2 0.9443857
+# mise run frame --ticks 1090 --var DBG_TE_FARTHER=0,1,2 legend: terrain index mismatch 814 | 851 | 847 pixels
+# tick 1090 column 250 rows 24-31: row capture main DBG_TE_FARTHER=1 DBG_TE_FARTHER=2
+x 250
+24 162 162 162 162
+25 162 162 162 162
+26 162 162 162 162
+27 193 162 162 162
+28 193 193 193 193
+29 197 193 193 193
+30 197 197 193 193
+31 197 197 197 197

@@ -1,0 +1,27 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index b40fe09..82c8275 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -392,8 +392,20 @@ impl RenderPipelines {
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        let farther = match std::env::var("DBG_TE_FARTHER").ok().as_deref() {
++            Some("1") => "0.0",
++            Some("2") => "-0.01",
++            Some("3") => "-0.05",
++            _ => "0.25",
++        };
++        let source = include_str!("shaders/mode13h.wgsl").replace(
++            "const TERRAIN_EDGE_FARTHER: f32 = 0.25;",
++            &format!("const TERRAIN_EDGE_FARTHER: f32 = {farther};"),
++        );
++        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("mode13h.wgsl"),
++            source: wgpu::ShaderSource::Wgsl(source.into()),
++        });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),

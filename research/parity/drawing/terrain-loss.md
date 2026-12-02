@@ -58,7 +58,7 @@ Runs holding at least 10% of a film's terrain loss:
 | `traintnl` | 727-1002 | 10% | patch edges, the track, the train |
 | `balloon` | 265-452 | **36%** | the balloon's ropes |
 | `balloon` | 463-595 | 15% | patch edges, props |
-| `balloon` | 804-1178 | **42%** | the balloon, patch edges, props |
+| `balloon` | 804-1178 | **42%** | the balloon, patch edges, props (§ 5; 45% on `0a58eec`) |
 
 `traintnl` 1013-1101 and `balloon` 12-254 hold no terrain.
 
@@ -125,6 +125,28 @@ _Source: [the adopted change measured on `main` after #1573](../../../work/2026-
   _Source: [which ground a hill's foot line may cover](../../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)._
   _Source: [the tree paints flat patches first and the shore's tiles after the hill](../../../work/2026-12/1602_shore-hill-paint-order/journal.md#2026-12-02-the-tree-paints-flat-patches-first-and-the-shores-tiles-after-the-hill)._
 
+## 5. `balloon` 804-1178: terrain borders a row short on one side
+
+`[Bounded Observation]`, lavapipe, `main` at `0a58eec`, the run's 35 scored frames, where it holds 45.4% of `balloon`'s terrain loss; the mechanism, the later-painted polygon owning the shared row, is `[Hypothesis]`: it fits the edges' directions in the upper half of the page, where nearly all of them lie; the camera rides above the balloon, looking over its crown at the parachutist and the hills beyond.
+Pasting the capture's pixels into ours one mask at a time removes this share of the run's terrain loss:
+
+| Pasted from the capture | Share removed |
+|---|---|
+| on an edge between terrain polygons, of different ramps or of one | **53%** |
+| within 2 px of an actor's fill (the balloon, the parachutist's body) | 24% |
+| within 2 px of thin actor parts (ropes, parachute lines) | 8% |
+| within 2 px of a prop, not an actor | 12% |
+| a row either side of the skyline | 2% |
+
+* **The edges are a row short on one side, the side the later-painted polygon would own.**
+  Where terrain meets the frame's flat ground index, the region above reaches a row lower in the capture at 88% of our mismatched edge pixels; where two hills or two facets of one range meet, the lower one on the page (the nearer at 1090, from the picture) reaches a row higher at 74% (different ramps) and 98% (one ramp), in both upper quadrants, which hold all but 729 of the 7,994 pixels (the flat-ground lower left is mixed).
+  A page or camera offset, which would move every edge one way, does not fit the upper half; truncation toward the centre, which would flip at the centre row, is barely tested there; the later polygon owning the shared row is what `PLAYONE`'s inclusive spans ([`sod-vm-lines-spans.md` § 8.11](../../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)) and its paint order ([`world-scene-ground-pass.md` § 6.10](../../playone-exe/world-scene-ground-pass.md#610-flat-sea-level-patches-first-then-hills-and-props-in-walk-order)) would give; where the region above the ground's edge is a farther flat patch rather than a hill's foot, that order does not explain it, and the script did not tell the two apart.
+* **Two other pushes of the terrain line do not move it.**
+  With `TERRAIN_EDGE_FARTHER` at 0 or −1%, so a line can win over the patch across a ridge, the run's terrain loss falls 3.0% and 4.8%, the facet edges keep their direction, and `balloon` falls by 0.00005 and 0.00002 (Ruled out): at 1090 the capture's hill starts a row above ours with either push, because the line covers the pixels its edge crosses, not the row the capture adds outside them.
+* **Pixels within 2 px of an actor** (the balloon, the parachutist and the parachute lines) carry a third; the actor's outline is [`framing-and-actors.md`](framing-and-actors.md)'s.
+
+_Source: [what lies under balloon 804-1178's terrain loss](../../../work/2026-12/1611_balloon-804-1178-terrain-loss/journal.md#2026-12-02-what-lies-under-balloon-804-1178s-terrain-loss)._
+
 ## Ruled out
 
 * Flat ground shade as a share of the terrain loss: windows without an edge hold at most 0.00003 of it ([entry](../../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
@@ -133,9 +155,10 @@ _Source: [the adopted change measured on `main` after #1573](../../../work/2026-
 * A terrain line without the hold in front of the ground plane, for `intro`'s shore (2026-12-02, `66b4174`): every film falls, `balloon` −0.0044, 187 frames down more than 0.005 ([entry](../../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)).
 * Flat props drawn in front of a held terrain line, fill and outline or the outline alone (2026-12-02, `66b4174`): `intro` +0.0003 and +0.0006 and the shore's target frames +0.0075 and +0.0082, but `bomb` −0.0009 and −0.0007 and the mean down; neither meets the heuristic bars ([entry](../../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-a-flat-props-outline-over-a-hills-foot-line)).
 * No hold over any flat prop's pixels, every flat prop treated as painted after the hill beside it (2026-12-02, `c49c342`): `intro` +0.0009, `ctry` +0.0004, no film down and no frame down more than 0.005, but the heuristic bars unmet (target index +0.0010, `bomb` 2730-2795 unchanged) ([entry](../../../work/2026-12/1603_prop-hold/journal.md#2026-12-02-no-hold-over-a-flat-props-pixels)).
+* A terrain line pushed 0 or −1% rather than 25% beyond its plane, so the nearer facet's line wins across a ridge, for `balloon` 804-1178 (2026-12-02, `0a58eec`): the run's terrain loss −3.0% and −4.8%, `balloon` −0.00005 and −0.00002, the facet edges still a row short; no sweep ([entry](../../../work/2026-12/1611_balloon-804-1178-terrain-loss/journal.md#2026-12-02-what-lies-under-balloon-804-1178s-terrain-loss)).
 * Terrain (and ocean) triangles outlined in the world's line list at the lines' own depth, as props are, for `PLAYONE`'s inclusive spans (2026-12-02, `83e580e`): mean SSIM 0.9449 to 0.9443, `ctry` −0.0025, `bomb` −0.0024, `balloon` −0.0017, `land` 166-375 −0.0006, 191 frames down more than 0.005 ([entry](../../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)); #430 rejected the same on 2026-11-12.
 
 ## Open questions
 
-1. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
+1. Where a terrain line must lie so that the later-painted polygon gains the row the capture gives it on `balloon` 804-1178 (§ 5), and whether the region above the flat ground's edges there is a hill's foot or a farther flat patch.
 2. Why the lookup raises `land` 628-760 and 771-1071.
