@@ -52,6 +52,7 @@ The remaining 193 pixels at 1090 were not split between a steep edge's span end 
 
 **After review**: the sweep measured a build in which a terrain line cut at its first end, by the eye's near or side planes, took the word of its other end, so it compared its patch with the patch across the next edge; the cut end now keeps the first end's word (`world_stream.rs`, with a test).
 `mise run parity` at the fixed head (lavapipe): `balloon` 0.9473 (0.9469 before the fix), every other film as in the `0` row above at four decimals, mean 0.9596.
+Pictures of each other film at its most raised frame in the sweep, capture | `main` at `fc49d38` | the fixed head, from `mise run frame`: [`ctry` 309](images/ctry-309-terrain-border-walk-order.png), [`intro` 2916](images/intro-2916-terrain-border-walk-order.png), [`land` 298](images/land-298-terrain-border-walk-order.png), [`traintnl` 56](images/traintnl-56-terrain-border-walk-order.png), [`bomb` 2256](images/bomb-2256-terrain-border-walk-order.png), [`location` 562](images/location-562-terrain-border-walk-order.png).
 
 **Departures from [the plan](plan.md)**: the pixel check ran on `balloon` 1090 alone, not on the looking-along frames (`location` 5127, `land` 320, `intro` 1090), and the renderer was built before it; the sweep's rise at all 15 `location` 4995-5149 frames stands in for the looking-along check.
 The neighbour travels on the second vertex stream (`ApexVertex`, location 7), not `GpuCorner`, and the ranks ride in the camera uniform (64 rows, +1,024 B), not a storage buffer.
