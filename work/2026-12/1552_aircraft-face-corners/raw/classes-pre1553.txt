@@ -1,0 +1,11 @@
+bomb 958 {'actor': 990, 'mismatch': 406, 'ramp phase': 198, 'shade choice': 98, 'other group': 110, 'over': 73, 'under': 31, 'crease': 32, 'crease_other': 0, 'unexplained': 5, 'ramp phase d1': 140}
+bomb 1277 {'actor': 2235, 'mismatch': 881, 'ramp phase': 385, 'shade choice': 341, 'other group': 155, 'over': 103, 'under': 74, 'crease': 50, 'crease_other': 0, 'unexplained': 2, 'ramp phase d1': 321}
+bomb 1585 {'actor': 1955, 'mismatch': 585, 'ramp phase': 286, 'shade choice': 116, 'other group': 183, 'over': 88, 'under': 96, 'crease': 79, 'crease_other': 0, 'unexplained': 16, 'ramp phase d1': 210}
+bomb 1904 {'actor': 1902, 'mismatch': 397, 'ramp phase': 199, 'shade choice': 62, 'other group': 136, 'over': 84, 'under': 82, 'crease': 41, 'crease_other': 0, 'unexplained': 11, 'ramp phase d1': 187}
+bomb 2850 {'actor': 2553, 'mismatch': 281, 'ramp phase': 150, 'shade choice': 8, 'other group': 123, 'over': 89, 'under': 13, 'crease': 26, 'crease_other': 0, 'unexplained': 8, 'ramp phase d1': 139}
+bomb 3158 {'actor': 1191, 'mismatch': 540, 'ramp phase': 243, 'shade choice': 217, 'other group': 80, 'over': 49, 'under': 66, 'crease': 28, 'crease_other': 0, 'unexplained': 3, 'ramp phase d1': 201}
+location 134 {'actor': 3510, 'mismatch': 612, 'ramp phase': 237, 'shade choice': 40, 'other group': 335, 'over': 225, 'under': 256, 'crease': 21, 'crease_other': 13, 'unexplained': 76, 'ramp phase d1': 163}
+location 1233 {'actor': 5758, 'mismatch': 876, 'ramp phase': 572, 'shade choice': 29, 'other group': 275, 'over': 210, 'under': 349, 'crease': 47, 'crease_other': 9, 'unexplained': 9, 'ramp phase d1': 527}
+land 12 {'actor': 2971, 'mismatch': 365, 'ramp phase': 82, 'shade choice': 150, 'other group': 133, 'over': 49, 'under': 18, 'crease': 77, 'crease_other': 0, 'unexplained': 7, 'ramp phase d1': 29}
+intro 1002 {'actor': 6759, 'mismatch': 768, 'ramp phase': 227, 'shade choice': 177, 'other group': 364, 'over': 98, 'under': 252, 'crease': 193, 'crease_other': 1, 'unexplained': 72, 'ramp phase d1': 126}
+TOTAL {'actor': 29824, 'mismatch': 5711, 'ramp phase': 2579, 'shade choice': 1238, 'other group': 1894, 'over': 1068, 'under': 1237, 'crease': 594, 'crease_other': 23, 'unexplained': 209, 'ramp phase d1': 2043}

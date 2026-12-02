@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, SCENERY_OCEAN, SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex,
+    CameraTransform, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
@@ -1549,13 +1549,12 @@ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
     (model, source)
 }
 
-/// Whether a world triangle with the corner `vertex` is outlined: a prop's filled polygon
-/// ([`crate::outline::outlines`]), not terrain or ocean. Outlining terrain and ocean as well
-/// scored lower on `LAND` and `BALLOON` (`work/2026-11/430_world-mesh-slivers/journal.md`).
+/// Whether a world triangle with the corner `vertex` is outlined: a prop's or a terrain
+/// patch's filled polygon ([`crate::outline::outlines`]), not the ocean's. A terrain line takes
+/// its patch's plane depth in the parity look (`fs_edge` in `mode13h.wgsl`), and the viewer
+/// looks drop it (`research/parity/terrain-loss.md` § 4).
 fn outlines_in_world(vertex: &SodVertex) -> bool {
-    crate::outline::outlines(vertex)
-        && vertex.scenery_class != SCENERY_TERRAIN
-        && vertex.scenery_class != SCENERY_OCEAN
+    crate::outline::outlines(vertex) && vertex.scenery_class != SCENERY_OCEAN
 }
 
 #[cfg(test)]
@@ -1781,6 +1780,7 @@ mod tests {
             target: [0.0; 3],
             fov_degrees: 60.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         let view = camera.compute_view_matrix();
         let sprite = SpriteDraw {

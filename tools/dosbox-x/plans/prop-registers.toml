@@ -1,0 +1,42 @@
+# #1587: the registers PLAYONE computes for every scenery shape it draws (SP_LEAF and the
+# SP_1NODE stand-in), with the walk position, origin, shift and view matrix, to replay each
+# shape's vector ops exactly and in integers. Move the arm and stop ticks per window; the
+# hits budgets let a window end at its stop tick; the first hits come some ticks after the arm
+# tick (arm 300 gave none before 326). Offsets are unpatched.
+[run]
+stop_tick = 300
+
+# Before the VM run: ES the shape segment (header), the walk's eye-relative position, the eye.
+[[probe]]
+name = "leaf-pre"
+kind = "break"
+at = 0x234B
+arm = { tick = 200 }
+hits = 6000
+capture = ["mem:ES:0:10", "mem:DS:0x49F2:12", "mem:DS:0x2A68:12"]
+
+# After it: registers 0 to 159 (work:0x4450), the scratch registers at 0x1740..0x17FF,
+# work:0x806E..0x80D1 (shift, origin 0x8084, view matrix 0x80C0).
+[[probe]]
+name = "leaf-post"
+kind = "break"
+at = 0x2350
+arm = { tick = 200 }
+hits = 6000
+capture = ["lin:0x21280:1920", "lin:0x229C0:192", "lin:0x24E9E:100"]
+
+[[probe]]
+name = "stand-pre"
+kind = "break"
+at = 0x21F9
+arm = { tick = 200 }
+hits = 6000
+capture = ["mem:ES:0:10", "mem:DS:0x49F2:12", "mem:DS:0x2A68:12"]
+
+[[probe]]
+name = "stand-post"
+kind = "break"
+at = 0x21FE
+arm = { tick = 200 }
+hits = 6000
+capture = ["lin:0x21280:1920", "lin:0x229C0:192", "lin:0x24E9E:100"]

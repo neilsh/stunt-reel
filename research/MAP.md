@@ -43,7 +43,7 @@
 
 ## parity
 
-- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): Where aircraft shading differs from PLAYONE with shape and place matching: no dither, the edge walk's 41% and red-ramp fix's 7% cuts, a silhouette residue no span rule tested on our corners explains.
+- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): Where aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix and 12-bit camera cut it; corners a row or column off explain most ramp phase; the silhouette is not corners.
 - [`parity/attribution.md`](parity/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
 - [`parity/backdrop-bands.md`](parity/backdrop-bands.md): The rule that sets each film's backdrop index bands (`background` in `references.toml`) for the `iou` and `shift` probes, how to re-derive them, and what the strict rule and per-index tolerances cost.
 - [`parity/balloon-mask-iou.md`](parity/balloon-mask-iou.md): Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed.
@@ -73,11 +73,11 @@
 - [`parity/metric-bench.md`](parity/metric-bench.md): Records how the parity metrics behave: the planted-fault metric bench and recapture noise of the reference films (with and without sound).
 - [`parity/painter-order.md`](parity/painter-order.md): Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting.
 - [`parity/probes.md`](parity/probes.md): Procedures for diagnosing one parity discrepancy: `parity_probe.py` modes, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls.
-- [`parity/prop-shape-loss.md`](parity/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, an open column lean on props and actors; BOMB's chase shots; held camera, list order, BLOCKs.
+- [`parity/prop-shape-loss.md`](parity/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column lean on props and actors, the railway's floored midpoints; BOMB's chase shots; held camera, BLOCKs.
 - [`parity/reference-readouts.md`](parity/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
 - [`parity/render-model.md`](parity/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
 - [`parity/report-fields.md`](parity/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
-- [`parity/terrain-loss.md`](parity/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges, not flat ground; the 12-bit angle lookup cuts it 9-18%; LAND 166-375's is terrain borders a row narrower than PLAYONE's.
+- [`parity/terrain-loss.md`](parity/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines.
 - [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
 
 ## playone-exe

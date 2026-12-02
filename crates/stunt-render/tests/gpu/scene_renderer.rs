@@ -210,6 +210,7 @@ fn facing_gate_follows_the_override_cameras_eye() {
             target: [0.0, 0.0, 0.0],
             fov_degrees: 45.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         assert_eq!(
             drawn(&test.draw_with(&frame, Some(&camera))),
@@ -701,20 +702,18 @@ fn sliver_rows(class: u8) -> Option<(usize, usize)> {
     Some((rows, h))
 }
 
-/// A prop polygon of the world under a pixel wide still draws a pixel on every row it
-/// spans, as `PLAYONE`'s inclusive spans do; terrain is not outlined.
+/// A prop or terrain polygon of the world under a pixel wide still draws a pixel on every row
+/// it spans, as `PLAYONE`'s inclusive spans do.
 #[test]
-fn a_world_props_sliver_draws_on_every_row() {
+fn a_world_sliver_draws_on_every_row() {
     common::gpu_test(|| {
-        let Some((rows, h)) = sliver_rows(SCENERY_PROP) else {
-            return;
-        };
-        // The sliver spans about 30% of the view's rows.
-        assert!(rows > h / 4, "prop sliver drew {rows} of {h} rows");
-        let Some((rows, h)) = sliver_rows(SCENERY_TERRAIN) else {
-            return;
-        };
-        assert!(rows < h / 10, "terrain sliver drew {rows} of {h} rows");
+        for class in [SCENERY_PROP, SCENERY_TERRAIN] {
+            let Some((rows, h)) = sliver_rows(class) else {
+                return;
+            };
+            // The sliver spans about 30% of the view's rows.
+            assert!(rows > h / 4, "class {class} sliver drew {rows} of {h} rows");
+        }
     });
 }
 

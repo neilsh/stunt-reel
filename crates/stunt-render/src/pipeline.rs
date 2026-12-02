@@ -510,11 +510,32 @@ impl RenderPipelines {
             edge_primitive,
             ground_depth_stencil,
         );
-        let edge_pipeline = scene_pipeline(
-            "stunt_edge_pipeline",
-            edge_primitive,
-            base_depth_stencil.clone(),
-        );
+        // The parity look's world outlines write each terrain line's depth from its patch's
+        // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
+        let edge_pipeline = match look {
+            Look::Mode13h => create_pipeline(
+                device,
+                "stunt_edge_pipeline",
+                Some(&pipeline_layout),
+                vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
+                fragment_state(
+                    &shader_module,
+                    if plane_format.is_some() {
+                        "fs_edge_plane"
+                    } else {
+                        "fs_edge"
+                    },
+                    &targets,
+                ),
+                edge_primitive,
+                base_depth_stencil.clone(),
+            ),
+            Look::Modern | Look::Diagnostic => scene_pipeline(
+                "stunt_edge_pipeline",
+                edge_primitive,
+                base_depth_stencil.clone(),
+            ),
+        };
         let edge_decal_pipeline = scene_pipeline(
             "stunt_edge_decal_pipeline",
             edge_primitive,

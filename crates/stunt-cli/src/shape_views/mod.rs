@@ -140,6 +140,7 @@ impl View {
             target: centre.to_array(),
             fov_degrees: 0.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         camera.projection = Projection::Orthographic { half_height };
         camera.aspect_ratio = 1.0;

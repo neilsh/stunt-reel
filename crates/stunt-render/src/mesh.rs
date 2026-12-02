@@ -1307,6 +1307,7 @@ mod tests {
             target: [0.0, 0.0, -1.0],
             fov_degrees: 45.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         // With the eye at the origin the world's eye-relative matrix is the identity.
         Mat4::from_cols_array(&controller.build_uniform().rotation_proj)

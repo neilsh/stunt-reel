@@ -1,0 +1,37 @@
+# mise run parity -- --films bomb,location,ctry --software-only per variant (tags as in lean-totals.txt): each film's SSIM and its delta from expected/lavapipe.toml at that main.
+## b0
+  bomb ssim 0.9577 delta +0.0000000
+  location ssim 0.9377 delta -0.0000000
+  ctry ssim 0.9610 delta +0.0000000
+## xm1
+  bomb ssim 0.9578 delta +0.0001383
+  location ssim 0.9369 delta -0.0008607
+  ctry ssim 0.9616 delta +0.0005932
+## xm2
+  bomb ssim 0.9569 delta -0.0007789
+  location ssim 0.9343 delta -0.0033958
+  ctry ssim 0.9613 delta +0.0002562
+## base
+  bomb ssim 0.9576 delta -0.0000900
+  location ssim 0.9377 delta -0.0000544
+  ctry ssim 0.9610 delta -0.0000089
+## m0
+  bomb ssim 0.9574 delta -0.0003055
+  location ssim 0.9378 delta +0.0000399
+  ctry ssim 0.9599 delta -0.0010814
+## m0o
+  bomb ssim 0.9574 delta -0.0003396
+  location ssim 0.9380 delta +0.0002678
+  ctry ssim 0.9624 delta +0.0013782
+## p0
+  bomb ssim 0.9641 delta +0.0000000
+  location ssim 0.9409 delta +0.0000000
+  ctry ssim 0.9666 delta +0.0000000
+## pxm1
+  bomb ssim 0.9634 delta -0.0006596
+  location ssim 0.9397 delta -0.0011735
+  ctry ssim 0.9668 delta +0.0002006
+## pxm15
+  bomb ssim 0.9624 delta -0.0016660
+  location ssim 0.9382 delta -0.0026924
+  ctry ssim 0.9662 delta -0.0004528
