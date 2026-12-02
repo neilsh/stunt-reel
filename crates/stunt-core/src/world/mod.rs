@@ -21,6 +21,7 @@
 //! (props' coplanar decals go into a separate batch so renderers can depth-bias them).
 
 mod assemble;
+mod ground_order;
 mod ground_split;
 mod map_bin;
 mod mesh;
@@ -33,6 +34,7 @@ mod terrain;
 mod unbaked;
 
 pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world, build_world_as};
+pub use ground_order::GroundOrder;
 pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
 pub use probe::ProbeActor;
@@ -41,7 +43,7 @@ pub use scenery::{
 };
 pub use slot_order::SlotEntry;
 pub use tap_props::{TapFailure, TapFailureReason};
-pub use terrain::{GroundPlane, TerrainSurface};
+pub use terrain::{GroundPlane, TerrainRun, TerrainSurface};
 pub use unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
 
 #[cfg(test)]

@@ -30,6 +30,7 @@ fn frame() -> SceneFrame {
             saturation: 0x8000,
         },
         credits: None,
+        terrain_ranks: Vec::new(),
     }
 }
 

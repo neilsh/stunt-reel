@@ -1,0 +1,109 @@
+--- crates/stunt-render/src/pipeline.rs	2026-12-02 16:44:06.570355088 +0000
++++ build/scratch/dbg/pipeline.rs	2026-12-02 16:44:06.545700643 +0000
+@@ -398,8 +398,7 @@
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        let shader_module = dbg_walk_shader(device);
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+@@ -975,7 +974,7 @@
+         bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
+         immediate_size: 0,
+     });
+-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++    let shader = dbg_walk_shader(device);
+     let buffers = [
+         Some(RenderPipelines::vertex_buffer_layout()),
+         Some(RenderPipelines::apex_buffer_layout()),
+@@ -1129,3 +1128,24 @@
+         assert_eq!(apex.attributes[1].shader_location, 5);
+     }
+ }
++
++fn dbg_walk_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
++    let side = std::env::var("DBG_WALK").ok().unwrap_or_default();
++    let (mode, pull) = match side.as_str() {
++        "1" => ("1u", "0.05"),
++        "2" => ("2u", "0.05"),
++        "3" => ("0u", "0.005"),
++        "4" => ("0u", "0.25"),
++        "5" => ("5u", "0.05"),
++        "6" => ("6u", "0.05"),
++        "7" => ("5u", "0.005"),
++        _ => ("0u", "0.05"),
++    };
++    let source = include_str!("shaders/mode13h.wgsl")
++        .replace("const DBG_WALK_MODE: u32 = 0u;", &format!("const DBG_WALK_MODE: u32 = {mode};"))
++        .replace("const TERRAIN_EDGE_NEARER: f32 = 0.05;", &format!("const TERRAIN_EDGE_NEARER: f32 = {pull};"));
++    device.create_shader_module(wgpu::ShaderModuleDescriptor {
++        label: Some("mode13h.wgsl"),
++        source: wgpu::ShaderSource::Wgsl(source.into()),
++    })
++}
+--- crates/stunt-render/src/shaders/mode13h.wgsl	2026-12-02 16:44:06.571875326 +0000
++++ build/scratch/dbg/mode13h.wgsl	2026-12-02 16:44:06.545737811 +0000
+@@ -937,6 +937,9 @@
+ // the shared row over that patch, as the later polygon's inclusive spans do in PLAYONE
+ // (research/playone-exe/world-scene-ground-pass.md section 6.11).
+ const TERRAIN_EDGE_NEARER: f32 = 0.05;
++// Sweep switch (never committed): 0 the walk-order rule, 1 its control with the order reversed,
++// 2 the rule off.
++const DBG_WALK_MODE: u32 = 0u;
+ 
+ // Patch `area`'s place in this frame's paint order (`CameraUniform::terrain_ranks`), 0 for none.
+ fn terrain_rank(area: u32) -> u32 {
+@@ -956,7 +959,13 @@
+     }
+     let a = terrain_rank(mine - 1u);
+     let b = terrain_rank(across - 1u);
+-    return a != 0u && b != 0u && a > b;
++    if (a == 0u || b == 0u || DBG_WALK_MODE == 2u || DBG_WALK_MODE == 6u) {
++        return false;
++    }
++    if (DBG_WALK_MODE == 1u) {
++        return a < b;
++    }
++    return a > b;
+ }
+ 
+ // `EdgeVertexOutput` as a fragment reads it, without the clip distances.
+@@ -1077,6 +1086,9 @@
+     out.terrain_plane = terrain_plane(in);
+     out.clip_ground = vec4<f32>(c.xyw, model.model_matrix[3].y);
+     out.terrain_edge = in.terrain_edge;
++    if ((DBG_WALK_MODE == 5u || DBG_WALK_MODE == 6u) && (in.terrain_edge & 0xFFFFu) != 0u) {
++        out.shape = 0x8000u | (in.terrain_edge & 0xFFFFu);
++    }
+     return out;
+ }
+ 
+@@ -1217,6 +1229,9 @@
+     out.shade_w = v.shade_w;
+     out.w = v.w;
+     out.shape = v.shape;
++    if ((DBG_WALK_MODE == 5u || DBG_WALK_MODE == 6u) && (in.terrain_edge & 0xFFFFu) != 0u) {
++        out.shape = 0x8000u | (in.terrain_edge & 0xFFFFu);
++    }
+     out.disc = v.disc;
+     out.plane = vec4<f32>(0.0);
+     // The world's model matrix is a translation by minus the eye (camera.rs
+--- crates/stunt-core/src/scene/film.rs	2026-12-02 16:44:06.573059138 +0000
++++ build/scratch/dbg/film.rs	2026-12-02 16:44:06.545784297 +0000
+@@ -706,7 +706,12 @@
+             palette: record.palette,
+             credits: self.timeline.credits_at(tick).cloned(),
+             terrain_ranks: self.world.as_ref().map_or_default(|w| {
+-                w.ground_order.ranks(dos_axes(record.camera.eye))
++                let r = w.ground_order.ranks(dos_axes(record.camera.eye));
++                if std::env::var("DBG_RANKS").ok().and_then(|v| v.parse::<f32>().ok()).is_some_and(|t| (t - tick).abs() < 1.0) {
++                    eprintln!("DBG_RANKS eye {:?} ranks {:?}", dos_axes(record.camera.eye), r);
++                    for run in &w.terrain_runs { eprintln!("DBG_RUN {} {:?}", run.area, run.across); }
++                }
++                r
+             }),
+         }
+     }

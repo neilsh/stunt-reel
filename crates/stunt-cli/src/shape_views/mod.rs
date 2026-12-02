@@ -433,6 +433,7 @@ fn draw_shapes(
                     view_facing: Vec::new(),
                     palette: PaletteControls::default(),
                     credits: None,
+                    terrain_ranks: Vec::new(),
                 };
                 renderer
                     .draw(&frame, Some(&camera))
