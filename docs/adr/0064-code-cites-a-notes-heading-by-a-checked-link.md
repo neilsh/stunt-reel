@@ -20,16 +20,16 @@ Its code scan read `.rs`, `.py`, `.wgsl` and `.toml` only, so Kaitai schemas and
 
 * **Code may cite a heading.**
   A comment, docstring or string in code may cite `<path>.md#<heading>`, repo-relative, as well as the path alone or a registered anchor token (`[MEM-*]`, `[FMT-*]`, `[I*]`).
-  A section number in prose is not a citation a check reads; cite the heading instead.
+  A section number in prose is not a citation any check reads, so code cites the heading instead; nothing enforces this, and the [#1540](https://github.com/neilsh/stunt-reel/issues/1540) sweep removes the existing ones.
 * **The heading must resolve.**
   `test_code_heading_citations_resolve` fails any such citation whose file exists but has no anchor matching the fragment, by the rules Markdown links use; `test_code_cited_docs_exist` still fails a missing file.
-* **Every code file is scanned.**
+* **Schemas and Ghidra scripts are scanned too.**
   The citation checks read `.ksy` and `.java` as well as `.rs`, `.py`, `.wgsl` and `.toml`, outside dated records as before.
 
 ## Considered Options
 
 * **Keep the ban and cite by section number.** Rejected: nothing checks the number, which is how the stale citations behind #1527 arose.
-* **Cite only the path.** Rejected: a 20 KB note leaves the reader to find the part that matters, and the section number crept in to fill that gap.
+* **Cite only the path.** Rejected: a long note leaves the reader to find the part that matters, and the section number crept in to fill that gap.
 * **Register an anchor token per cited section.** Rejected: tokens are for facts many files cite ([`doc_anchors.py`](../../python/stunt_reel/doc_anchors.py)); one per section would grow the registry by dozens of entries a single comment uses.
 
 ## Consequences
