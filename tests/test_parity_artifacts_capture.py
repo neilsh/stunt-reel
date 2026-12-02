@@ -200,6 +200,11 @@ def test_the_previous_frame_words_round_trip_and_are_omitted_when_absent(tmp_pat
     # Words other than the previous frame's keep ADR 0057's tick; a stale page shows its own.
     assert back.frames[0].render_tick == 9
     assert replace(back.frames[0], prev_slot_clock=9).render_tick == 10
+    largest = 2**32 - 1
+    stale_at_largest = replace(
+        back.frames[0], slot_clock=largest, prev_slot_clock=largest, slot_ticks=1, prev_slot_ticks=1
+    )
+    assert stale_at_largest.render_tick == back.frames[0].film_tick
 
 
 def test_set_previous_slot_words_keeps_the_diagnostics(tmp_path: Path) -> None:

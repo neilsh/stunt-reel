@@ -111,7 +111,8 @@ class CapturedFrame:
         if self.slot_clock is not None and stale_read(
             self.slot_clock, self.slot_ticks, self.prev_slot_clock, self.prev_slot_ticks
         ):
-            return self.slot_clock + 1
+            # A u32 clock cannot add its one in Rust, which keeps the tag.
+            return self.slot_clock + 1 if self.slot_clock < 2**32 - 1 else self.film_tick
         return render_tick(self.film_tick, self.slot_clock, self.slot_ticks)
 
     @property
