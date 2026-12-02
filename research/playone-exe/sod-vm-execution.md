@@ -54,6 +54,9 @@ Moving parts (propellers, landing gear, rudders) are subobjects drawn under a hi
 6. `OP_POPRELMAT` (`0x01EF`) restores the parent matrix.
 7. `OP_POPCENTRE` (`0x0087`) restores the parent rotation centre.
 
+Traced live on Patch #3, a register loaded under `MOVECENTRE reg` projects from the object's origin plus `regs[reg]`: BOMB's hero propeller, registers 42 to 51 under `MOVECENTRE 0x00F0`, lands on its screen words on 38 of 38 frames with register 20 added and on none without it (`[Bounded Observation]`, one film and shape).
+_Source: [every register of BOMB's hero projects by the integer gate](../../work/2026-12/1532_bomb-hero-projection/journal.md#2026-12-02-every-register-of-bombs-hero-projects-by-the-integer-gate)._
+
 ### 8.4 Control Flow
 
 `[Supported Inference]`
