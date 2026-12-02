@@ -45,6 +45,6 @@
     By film, the backdrop's share of four-neighbours that put ours a row low is 0.74 on CTRY and 0.68 on INTRO, and 0.46 to 0.56 on the other five.
 - **Verdict**: control.
   The one-row-low shift no longer wins a page shift on current `main`'s readout ticks: a page shift wins or ties on 4 of 69 backdrop ticks, with `dy` -1 on one.
-  Which change removed it (#1064's truncation, #1553, #1556, ADR 0057's pairing, or the move from the GPU to lavapipe) this run does not separate.
-  What remains on the readout ticks is INTRO 3125 and 3477 and the props of INTRO 1355 and TRAINTNL 1013, each a single tick.
+  Which change ended the page-shift wins (#1064's truncation, #1553, #1556, ADR 0057's pairing, or the move from the GPU to lavapipe) this run does not separate.
+  The ticks a whole-page move still helps are INTRO 3125 and 3477 and, with props, INTRO 1355 and TRAINTNL 1013; the unpadded edge mismatches still lean ours-low (0.56, CTRY 0.74, INTRO 0.68).
 - **Lives in**: [`framing-and-actors.md` § 4](../../../research/parity/drawing/framing-and-actors.md#4-background-misregistration-is-neither-one-time-offset-nor-one-page-shift) and its open question 5.
