@@ -105,7 +105,7 @@ Where its pixels then differ from `PLAYONE`'s, the slide planes' scores and limi
 
 ## Ruled out
 
-Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full), and five as this note last held them in [another](../../work/2026-12/distill-sod-vm-lines-spans/journal.md#2026-11-30-five-ruled-out-entries-as-the-note-held-them).
+Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full), and five as the old `sod-vm-lines-spans.md` held them in [another](../../work/2026-12/distill-sod-vm-lines-spans/journal.md#2026-11-30-five-ruled-out-entries-as-the-note-held-them).
 
 * **Conservative rasterization for the world mesh's slivers** ([inclusive spans](#polygon-spans-include-both-ends)): drawn that way the world lowered `CTRY` and `LOCATION`, and with the shapes too every film fell ([world-mesh slivers](../../work/2026-11/430_world-mesh-slivers/journal.md#2026-11-12-world-mesh-slivers-by-conservative-rasterization-and-by-a-line-list-outline)).
 * **Outlining terrain and ocean at the lines' own depth** ([inclusive spans](#polygon-spans-include-both-ends)): their line-list outline lowered `LAND` and `BALLOON`, which props' outlines alone raised ([world-mesh slivers](../../work/2026-11/430_world-mesh-slivers/journal.md#2026-11-12-world-mesh-slivers-by-conservative-rasterization-and-by-a-line-list-outline)).

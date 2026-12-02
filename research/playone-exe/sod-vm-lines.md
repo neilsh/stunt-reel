@@ -81,7 +81,7 @@ _Source: [the ZLINETO draw path read statically](../../work/2026-11/415_screen-s
 
 ## Ruled out
 
-Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full), and five as this note last held them in [another](../../work/2026-12/distill-sod-vm-lines-spans/journal.md#2026-11-30-five-ruled-out-entries-as-the-note-held-them).
+Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full).
 
 * **SOD lines as 0.03 m world ribbons** ([lines](#lines-moveto-zlineto-and-linecol)): they vanish far away and swell up close; one-pixel screen lines score higher on all seven reference films ([one-pixel screen lines scored](../../work/2026-11/415_screen-space-lines/journal.md#2026-11-11-one-pixel-screen-lines-scored-on-the-seven-reference-films)).
 

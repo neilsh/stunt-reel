@@ -141,7 +141,7 @@ _Source: [the polygon span builder read for a facing test](../../work/2026-11/85
 
 ## Ruled out
 
-Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full), and five as this note last held them in [another](../../work/2026-12/distill-sod-vm-lines-spans/journal.md#2026-11-30-five-ruled-out-entries-as-the-note-held-them).
+Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full).
 
 * **A per-polygon facing test in `PLAYONE`** ([the span test](#back-faces-the-span-test)): none of the routines [the span test](#back-faces-the-span-test) lists computes a normal or a signed area; the authored facing flags gate sections ([the span builder read](../../work/2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)).
 * **Non-planar 4+ vertex polygon triangulation (`DBG_NONPLANAR_QUAD=1,2`)** ([the span test](#back-faces-the-span-test), #1278): on lavapipe neither a vertex-1 fan of the `195` shapes nor dropping their polygons was adopted ([`crossed-quad-0204.md`](../parity/drawing/crossed-quad-0204.md); [round 1 sweep](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).

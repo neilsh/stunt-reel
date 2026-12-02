@@ -204,7 +204,7 @@ Each old number is now at:
 | 8.11, 8.13, 8.14 | [`sod-vm-spans.md`](sod-vm-spans.md) |
 | 8.12 | [`sod-vm-facing.md`](sod-vm-facing.md#back-faces-the-span-test) |
 | 9 | [Per-frame routine and scene composition](#per-frame-routine-and-scene-composition); 9.1 in [`actor-shadow.md`](actor-shadow.md) |
-| 10 | Each note's Open questions |
+| 10 | The Open questions of `sod-vm.md`, `-generators`, `-perfdisk`, `-facing`, `-lines` and `-spans`; `OP_TAP`'s open items close [Rust mapping](sod-vm-tap.md#rust-mapping) |
 
 ## Open questions
 
