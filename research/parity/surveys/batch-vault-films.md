@@ -94,7 +94,9 @@ Three things stood in the way before any of them scored:
 * **The instruction budget.**
   Four of the five are longer than the roughly 7,800 ticks one dense trace script can follow (a length census put 40% of the corpus past it).
   Capture now samples the clock in one pass and reads short windows in later passes ([`capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md) § 4.8).
-On the Patch #3 build `TOD.FLM` and `INTRO.FLM` stall, from `siarchive/Films/NewPLAY/`, while the unpatched build or a `make-all` archive plays both; `--game-root builds/unpatched` captured them (`vault-tod/frames/001`, `vault-intro/frames/006`). `LOCATION.FLM` plays but, at 8,266 ticks, was too long for one trace script, and on the clock and window passes it captures.
+  On the Patch #3 build `TOD.FLM` and `INTRO.FLM` stall, from `siarchive/Films/NewPLAY/`, while the unpatched build or a `make-all` archive plays both.
+  `--game-root builds/unpatched` captured them (`vault-tod/frames/001`, `vault-intro/frames/006`).
+  `LOCATION.FLM` plays but, at 8,266 ticks, was too long for one trace script; on the clock and window passes it captures.
 
 | Film | Frames | Scored | `film_tick` | SSIM | IoU | Index agreement | Capture s |
 |---|---|---|---|---|---|---|---|
@@ -119,5 +121,7 @@ Rejected survey approaches are in [`batch.md`](batch.md#ruled-out).
 
 ## Open questions
 
-1. What stalls the patched build on `INTRO.FLM` and `TOD.FLM`? The batch's hand-kept capture list covers those two. The capture lifecycle's stall fallback has run only against a mock emulator, and it does not see `TOD.FLM`, since the trace script ends only once the film clock holds above 0 ([`../playone-exe/capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives) § 4.7).
+1. What stalls the patched build on `INTRO.FLM` and `TOD.FLM`?
+   The batch's hand-kept capture list covers those two.
+   The capture lifecycle's stall fallback has run only against a mock emulator, and it does not see `TOD.FLM`, since the trace script ends only once the film clock holds above 0 ([`../playone-exe/capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives) § 4.7).
 2. Should the error readout be rerun on the three films that are not references (`vault-highways`, `vault-splanes`, `vault-tod`)?
