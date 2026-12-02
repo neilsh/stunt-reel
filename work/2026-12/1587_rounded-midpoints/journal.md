@@ -7,14 +7,16 @@
   Two windows: film ticks 224 to 300 (armed at 200; the opening shot, where the fire station 1650 has its costliest frames) and 326 to 329 (armed at 300).
   A third probe pair on the rotated-object call `0x1D8D` had no hits in `BOMB` and is left out of the plan.
   [`prop_floors.py`](prop_floors.py) takes each draw's shape as the archive chunk whose header matches and whose integer replay (`INTV` as `floor((cur + reg) / 2)`, `SHRV` floored) reproduces every register the draw writes, seeds the registers it reads before writing from the trace, replays the same ops exactly, adds the exact origin (the walk position through `0x80C0`, in the unit fitted per draw) and projects both with `160 + trunc(256 x / z)`, `92 + trunc(256 y / z)`, keeping the points whose traced screen point that rule reproduces.
-  Draws whose fitted exact origin lies over 2 units from the traced one (202, on 7 small shapes, all in the first window) are left out as fits that failed, and so are draws whose header matches no chunk whose replay reproduces their registers (2,011 in the first window, mostly the `0x6D3` group whose candidates reproduce none of their registers).
+  Draws whose fitted exact origin lies over 2 units from the traced one (202, on 7 small shapes, all in the first window) are left out as fits that failed, and so are draws whose header matches no chunk whose replay reproduces their registers (2,011 in the first window and 42 in the second; the largest group, 346, matches the `0x6D3` headers, whose candidates reproduce none of their registers).
+  Points nearer than 64 units or off the screen, and draws whose unit cannot be fitted, are left out too.
 - **Result** ([`raw/bomb-200-300.txt`](raw/bomb-200-300.txt), [`raw/bomb-300-330.txt`](raw/bomb-300-330.txt)):
-  - The integer replay reproduces every register word of every kept draw: 328 draws of 11 shapes in the first window, 114 of 49 in the second.
+  - Kept, so reproduced in every register word by the integer replay: 328 draws of 11 shapes in the first window and 114 of 49 in the second, 442 of the 2,746 scenery draws traced (16%).
   - Against the exact points, `PLAYONE`'s sit a mean 0.032 columns left and 0.027 rows up over the 6,389 kept points of ticks 224 to 300, and 0.025 and 0.019 over the 779 of 326 to 329.
     In whole pixels its point lies a column left of the exact one on 121 and 21 points and right on none, a row up on 242 and 7 and down on none.
   - Per shape the mean lies between 0.006 and 0.08 columns left and up to 0.077 rows up (one shape 0.001 down); the fire station 1650 (`0x672`, 15 draws, 840 points) is the largest, 0.080 columns left and 0.077 rows up, a column left on 30 of its points and a row up on 75; the red lot 1737 (`0x6C9`) 0.018 and 0.024.
 - **Verdict**: control (diagnosis), `[Bounded Observation]` on two windows of one film.
-  The floors move every traced `BOMB` scenery shape's points left and up, the way of the lean, never right or down in whole pixels, but by 0.006 to 0.08 px against the railway's 0.34; the fire station's 0.08 is near the 0.1 px whole-picture shift that balances the lean (§ 5), most shapes' a quarter of it.
+  On the kept draws the floors move each shape's points left and up, the way of the lean, never right or down in whole pixels, but by 0.006 to 0.08 px against the railway's 0.34; the fire station's 0.08 is near the 0.1 px whole-picture shift that balances the lean ([§ Ruled out](../../../research/parity/prop-shape-loss.md#ruled-out)), most shapes' about a quarter of it.
+  The other 84% of the draws are untested.
   Actors (drawn by another call) and `location`'s and `ctry`'s props were not traced.
 - **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints).
 
