@@ -1,5 +1,5 @@
 ---
-summary: "How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; corners off explain most ramp phase; the silhouette is not corners."
+summary: "How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; corners off explain much ramp phase; the silhouette is not corners."
 sidebar_label: "Aircraft shading"
 ---
 
@@ -83,7 +83,7 @@ _Source: [our BOMB hero sits low by the camera's 12-bit angle lookup](../../work
 On the ten frames the 12-bit camera took 2,046 of the 5,711 actor mismatches (36%): 1,006 ramp phase, 634 shade choice and 406 other group, nearly all on BOMB and LOCATION, with BOMB 2850 alone rising, 281 to 288.
 _Source: [the 12-bit camera](../../work/2026-12/1552_aircraft-face-corners/journal.md#2026-12-02-the-12-bit-camera-takes-36-of-the-actor-mismatches)._
 
-**On six paired frames, corners a row or column off are most of the ramp phase, not the silhouette.**
+**On six paired frames, corners a row or column off were most of the ramp phase, not the silhouette.**
 Every Gouraud polygon's corners (each one the corner copier `0xC9D4` passes unclipped; a clipped one is skipped or drawn flat, and flat polygons are not traced) and 8.8 levels, traced as `GVPOLY` and `GVPOLY16` hand them to the span builder, replayed in draw order through the walk give the capture on 92.5% to 99.0% of the pixels they cover on six frames (BOMB 958, 1904, 2850 and 3158, LOCATION 134, LAND 12), each traced frame paired with the capture by that share and the six kept by a floor of 90%; the other four agree on at most 89.7%, likely because `PLAYONE` drew a frame only every one to four ticks under the debugger, and are left out.
 Our faces match a traced polygon with the same corner count and every corner within 4 pixels.
 On the six, 124 of our 125 walked faces match a traced polygon, and of their 460 corners 394 agree, 33 sit a row off (25 below `PLAYONE`'s, 8 above) and 33 a column off (27 right), each by one; before the camera 89 of 466 sat a row below and none above, and 57 a column right and none left.
@@ -93,11 +93,11 @@ The silhouette is not walked-face corners: `PLAYONE` covers 2 of the 478 over pi
 _Source: [PLAYONE's traced corners and levels give the capture](../../work/2026-12/1552_aircraft-face-corners/journal.md#2026-12-02-playones-traced-corners-and-levels-give-the-capture-our-corners-are-most-of-the-ramp-phase)._
 
 **The lean was the register floors our walk did not take.**
-Since [#1587](https://github.com/neilsh/stunt-reel/issues/1587) each shape vertex is drawn moved by the floors `PLAYONE`'s integer registers are expected to lose ([`sod-vm-execution.md` § 8.2](../playone-exe/sod-vm-execution.md#82-vector-accumulator)), but the walk projected its corners from the unmoved points until [#1595](https://github.com/neilsh/stunt-reel/issues/1595), though `PLAYONE`'s column and shade passes walk one corner table (section 6 of [`terrain-shade.md`](../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
+Since [#1587](https://github.com/neilsh/stunt-reel/issues/1587) (#1598) each shape vertex is drawn moved by the floors `PLAYONE`'s integer registers are expected to lose ([`sod-vm-execution.md` § 8.2](../playone-exe/sod-vm-execution.md#82-vector-accumulator)), but the walk projected its corners from the unmoved points until [#1595](https://github.com/neilsh/stunt-reel/issues/1595), though `PLAYONE`'s column and shade passes walk one corner table (section 6 of [`terrain-shade.md`](../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
 On the six paired frames, traced again, without the walk's floors 63 of 452 corners sit off `PLAYONE`'s (rows 22 below and 8 above, columns 27 right and 6 left); with them 45 do, rows 4 below and 18 above, columns 13 right and 10 left, and the ramp-phase pixels fall from 691 to 548 and the shade-choice ones from 342 to 276.
-That the 45 left are corners whose own registers' floors differ from the expected quarter unit per `INTV` is `[Hypothesis]`: no register was traced per corner.
+So the floors account for 18 of the 63 and for the below-and-right lean; the columns left no longer lean, but the rows now lean up, 18 to 4; that the expected quarter unit per `INTV` overshoots some corners' own registers' floors is `[Hypothesis]`: no register was traced per corner.
 `[Bounded Observation]`: six frames on three films, Patch #3 under DOSBox-X 2026.10.01, lavapipe.
-_Source: [the floored walk corners](../../work/2026-12/1595_walk-corner-floors/journal.md#2026-12-02-the-floored-walk-corners-take-a-third-of-the-corners-off-playones-and-the-lean)._
+_Source: [the floored walk corners](../../work/2026-12/1595_walk-corner-floors/journal.md#2026-12-02-with-the-floored-walk-corners-off-playones-fall-from-63-to-45)._
 
 ## 2. The edge walk and the vertex fraction
 
@@ -134,7 +134,7 @@ The walk does not change the vertex levels themselves; section 1 gives what the 
 ## Open questions
 
 1. Whether the 2 corners the walk refit passes as level differences, by 1.64 and 1.24 levels, are real ones (section 1).
-2. Whether the 45 corners still a row or column off `PLAYONE`'s on the six paired frames, with no lean left since the walk takes the floors (section 1), are each corner's own register floors against the expected ones, or the eye's, position's and vertex's hundredths, as on BOMB ordinal 13 (section 1).
+2. Whether the 45 corners still a row or column off `PLAYONE`'s on the six paired frames since the walk takes the floors (section 1), their rows now leaning up 18 to 4, are each corner's own register floors against the expected ones, or the eye's, position's and vertex's hundredths, as on BOMB ordinal 13 (section 1).
 3. Why our outline quads and rasteriser cover the 414 over pixels the walk's span does not, and what `PLAYONE` draws on the 206 of the 265 under pixels its traced Gouraud polygons do not give (flat faces and lines are not traced); how many of the 547 crease pixels both faces' spans cover is not measured.
 4. Which 8.8 levels differ under one step on the 249 ramp-phase and 127 shade-choice pixels `PLAYONE`'s levels and ramp base fix on our corners through the ported walk.
 5. The corners on BOMB 1277 and 1585, LOCATION 1233 and INTRO 1002, where no traced frame agrees with the capture on 90% of its pixels (`PLAYONE` drew a frame every one to four ticks under the debugger, the likely cause), and whether flat faces' coverage explains the over pixels walked faces do not.

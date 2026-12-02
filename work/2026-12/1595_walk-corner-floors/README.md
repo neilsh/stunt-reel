@@ -15,4 +15,4 @@ Then `each.sh <tag> > raw/compare-<tag>.txt` and #1552's `summary.py raw/compare
 
 ## Handoff
 
-The 45 corners still off lean neither way; telling whether each is its own registers' floors against the expected quarter unit needs a trace of the hero's registers per corner (#1537's `bomb-hero-projection.toml` reads them for one shape).
+Of the 45 corners still off, the columns lean neither way and the rows lean up (18 above, 4 below); telling whether each is its own registers' floors against the expected quarter unit needs a trace of the hero's registers per corner (#1537's `bomb-hero-projection.toml` reads them for one shape).
