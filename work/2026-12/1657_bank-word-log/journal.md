@@ -72,3 +72,18 @@ Variant 0 equals `main`'s render on the promoted captures to the digit (`expecte
 
 Not adopted: the render keeps #1353's span rule; the captures keep their logged words, and `expected/lavapipe.toml` is repinned for their new digests with every score unchanged.
 
+
+## 2026-12-02: the per-frame log misses the pass that drew LOCATION's rotor
+
+Neil asked why the LOCATION pages fell.
+The three recordings' full logs (one row per emulated frame: `slot_clock`, `slot_ticks`, `bank_word_12`, `previous_var10`) were set against #1167's arm labels, the 2,384 pictures of LOCATION's recording its [arm table](../../2026-11/1167_rotor-arm/arm-table.csv) labels solid or line (same emulated frames: the recordings replay byte for byte, and all 2,384 rows' slot words agree).
+
+* **No row's word names the arm.**
+  The arm the word logged *k* rows before the picture names agrees with the label on 61.1% (k = 0), 57.9% (1), 69.7% (2), 70.8% (3) and 57.9% (4) of the pictures; the smallest word over rows 0..2 agrees on 70.8%.
+  The constant solid arm agrees on 67.7%, and #1167's `H1` (var 10's change between the composing passes the slot words name) on 79.5% of them, so the logged word does worse than the slot words it was meant to replace.
+* **More than one bank write between two reads.**
+  On 1,239 of the 4,159 rows where `p10` moved since the row before, word `0x12` is 0.
+  A write sets `p10` to var 10 and the word to their difference, so a moved `p10` with word 0 takes at least two writes since the last read, the last at an unchanged var 10.
+  So a pass the log never samples can write the word a page is drawn with, and pages whose rows are alike draw opposite arms: at 815, 837 and 969 (own row ticks 0 and word 0, the row before ticks 1 and word about `0x1700`) the capture shows the solid blades, at 1178, 1200, 1354, 1376 and 1387 (the same rows) the line blades.
+* **What would tell.**
+  A log of every bank write (`0x1D96`, the word and the clock) and every page copy to `A000`, in order, under the capture profile; the video harness reads memory once per emulated frame and has no execution hook, and DOSBox-X breaks ([ADR 0034](../../../docs/adr/0034-breakpoints-run-on-dosbox-x.md)) run another emulator, whose pass spacing need not match the capture's.
