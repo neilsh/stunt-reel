@@ -13,7 +13,7 @@ use super::map_bin::parse_map_bin_linked;
 use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
 use super::placed::PlacementRecords;
 use super::scenery::{
-    LodGate, Placement, ScnStop, place_props, reaches_a_pixel, scale_reach_may_drop,
+    LodGate, Placement, Placements, ScnStop, place_props, reaches_a_pixel, scale_reach_may_drop,
 };
 use super::tap_props::{TapFailure, anchored_models};
 use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
@@ -181,6 +181,17 @@ pub fn build_world_as(
     shapes: &HashMap<u16, SodModelIr>,
     bake: Bake,
 ) -> Option<World> {
+    build_world_placed(inputs, shapes, bake, None)
+}
+
+/// [`build_world_as`] with the scenery's `placements` when the caller walked it already, with
+/// the keys of `shapes` placeable; `None` walks it here.
+pub(crate) fn build_world_placed(
+    inputs: &WorldInputs<'_>,
+    shapes: &HashMap<u16, SodModelIr>,
+    bake: Bake,
+    placements: Option<Placements>,
+) -> Option<World> {
     let pts = inputs.anchors;
     let (map_areas, map_links) = inputs
         .map
@@ -190,14 +201,16 @@ pub fn build_world_as(
         return None;
     }
 
-    let mut placements = inputs.scenery.map_or_default(|bytes| {
-        place_props(
-            bytes,
-            shapes,
-            inputs.view_eyes,
-            inputs.max_lod_shift,
-            inputs.min_corner_depth,
-        )
+    let mut placements = placements.unwrap_or_else(|| {
+        inputs.scenery.map_or_default(|bytes| {
+            place_props(
+                bytes,
+                shapes,
+                inputs.view_eyes,
+                inputs.max_lod_shift,
+                inputs.min_corner_depth,
+            )
+        })
     });
     // `PLAYONE` drops a far prop on a frame by distance against its scale; only a prop that
     // some eye puts past that cut carries the per-frame test.
