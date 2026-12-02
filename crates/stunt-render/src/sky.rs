@@ -3,8 +3,9 @@
 //! section 3.2).
 //!
 //! `PLAYONE` projects 15 points straight ahead in heading, `j · 1024` out and `2048 - 128 j` up
-//! (`j = 0` at the zenith), and draws each band edge as a straight screen line through one,
-//! parallel to the horizon. It walks them from the zenith down: the screen up to the first
+//! (`j = 0` at the zenith), and draws each band edge as a screen segment through one, parallel
+//! to the horizon, clipped to the view; each band's rows split at the columns a walk along the
+//! clipped segment reaches (`0x8E6C`). It walks them from the zenith down: the screen up to the first
 //! edge on screen takes colour `224 + j` of that edge, each later edge starts colour `224 + j`,
 //! and the first edge off screen ends the walk, its colour filling the rest; an edge past
 //! `j = 14` is never drawn, so a walk that reaches the end fills the rest with `0xD0`. With no
@@ -59,13 +60,14 @@ pub(crate) struct SunDisc {
     pub under_last_band: bool,
 }
 
-/// The sky of one view: band `i + 1` lies where `normal · pixel >= thresholds[i]`.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// The sky of one view: band `i + 1` lies past edge `i` ([`SkyWalk::past`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SkyLayout {
-    /// The screen direction of world down, in `PLAYONE`'s edge units.
-    pub normal: [f32; 2],
-    /// Each drawn edge's `normal · point`, nearest the zenith first.
-    pub thresholds: [f32; SKY_EDGES],
+    /// How the band fills split the rows along the edges.
+    pub walk: SkyWalk,
+    /// Each drawn edge's segment clipped to the view, nearest the zenith first: the column
+    /// and row of its upper end, then the row of its lower end.
+    pub spans: [[i32; 3]; SKY_EDGES],
     /// The index above the first edge, then below each drawn edge.
     pub colours: [u32; SKY_EDGES + 1],
     /// How many edges are drawn.
@@ -74,12 +76,58 @@ pub(crate) struct SkyLayout {
     pub disc: Option<SunDisc>,
 }
 
+/// The band fills' walk along an edge (`0x8E6C`): on each row an edge spans, a span ends at
+/// the column `floor(column ± k · step)`, `k` rows below the edge's upper end, and the band
+/// past the edge, drawn after the one before it, takes that column.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct SkyWalk {
+    /// Columns a row in 16.16 (`work:0x41E2:0x41E0`).
+    pub step: u32,
+    /// The band past an edge lies left of the walk's column (`work:0x80C2` negative), else
+    /// right of it.
+    pub past_left: bool,
+    /// The view is upside down (`work:0x80C8` negative): the walk climbs the screen, and the
+    /// band past an edge lies above it.
+    pub upside_down: bool,
+}
+
+impl SkyWalk {
+    /// Whether pixel `[x, y]` lies past the edge whose clipped segment is `span`
+    /// ([`SkyLayout::spans`]); `mode13h.wgsl`'s `beyond_sky_edge` is the same test.
+    #[cfg(test)]
+    fn past(self, [column, top, bottom]: [i32; 3], [x, y]: [i32; 2]) -> bool {
+        let k = i64::from(y - top);
+        let travel = k * i64::from(self.step);
+        // The walk runs right when the band past the edge lies on its left, below it, or on
+        // its right, above it.
+        let reached = if self.past_left == self.upside_down {
+            i64::from(column) - ((travel + 0xFFFF) >> 16)
+        } else {
+            i64::from(column) + (travel >> 16)
+        };
+        let side = if self.past_left {
+            i64::from(x) <= reached
+        } else {
+            i64::from(x) >= reached
+        };
+        if self.upside_down {
+            y < top || (y < bottom && side)
+        } else {
+            y >= bottom || (y >= top && side)
+        }
+    }
+}
+
 impl SkyLayout {
     /// One fill of `index`, no edge and no sun.
     pub(crate) const fn fill(index: u32) -> Self {
         Self {
-            normal: [0.0; 2],
-            thresholds: [0.0; SKY_EDGES],
+            walk: SkyWalk {
+                step: 0,
+                past_left: false,
+                upside_down: false,
+            },
+            spans: [[0; 3]; SKY_EDGES],
             colours: [index; SKY_EDGES + 1],
             edge_count: 0,
             disc: None,
@@ -200,14 +248,18 @@ impl SkyCamera {
         // The two screen rows' world-down components (0x80C2, 0x80C8), halved until the larger
         // is at most 0x200 (0x8C6D): the screen normal of the edges.
         let down = [rows.0[0][1], rows.0[1][1]];
+        let mut walk = SkyWalk {
+            step: 0,
+            past_left: down[0] < 0,
+            upside_down: down[1] < 0,
+        };
         // 0x8DDE: the view looks up when the depth row's vertical word is negative.
         let looking_up = rows.0[2][1] < 0;
         let largest = down[0].abs().max(down[1].abs());
-        // Each drawn edge's threshold and the colour below it, zenith first, and the colour
-        // above the first.
-        let mut edges: Vec<(f32, u32)> = Vec::with_capacity(SKY_EDGES);
+        // Each drawn edge's clipped segment and the colour below it, zenith first, and the
+        // colour above the first.
+        let mut edges: Vec<([i32; 3], u32)> = Vec::with_capacity(SKY_EDGES);
         let mut above = SKY_ZENITH_INDEX;
-        let mut normal = [0.0; 2];
         let mut last_drawn = None;
         if largest != 0 {
             let mut halves = 1;
@@ -215,12 +267,10 @@ impl SkyCamera {
                 halves += 1;
             }
             let [ux, uy] = down.map(|c| c >> halves);
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "a half-vector component is at most 0x200"
-            )]
-            {
-                normal = [ux as f32, uy as f32];
+            // 0x8C88: the walk's 16.16 step, |uy| / |ux|, left as it was when ux is 0, where
+            // no edge spans more than one row.
+            if ux != 0 {
+                walk.step = (uy.unsigned_abs() << 16) / ux.unsigned_abs();
             }
             let [step_x, step_z] = rows.heading_step();
             for j in 0..=LAST_EDGE {
@@ -230,11 +280,11 @@ impl SkyCamera {
                 match (self.edge(&rows, point, [ux, uy]), edges.is_empty()) {
                     (None, true) => {}
                     (None, false) => break,
-                    (Some(threshold), first) => {
+                    (Some(span), first) => {
                         if first {
                             above = SKY_ZENITH_INDEX + j;
                         }
-                        edges.push((threshold, SKY_ZENITH_INDEX + j + 1));
+                        edges.push((span, SKY_ZENITH_INDEX + j + 1));
                         last_drawn = Some(j);
                     }
                 }
@@ -248,28 +298,29 @@ impl SkyCamera {
             return SkyLayout::fill(SKY_GROUND_INDEX);
         }
         let mut layout = SkyLayout::fill(above);
-        layout.normal = normal;
+        layout.walk = walk;
         layout.edge_count = u32::try_from(edges.len()).unwrap_or_default();
-        for ((threshold, colour), (slot, below)) in edges.iter().zip(
+        for ((span, colour), (slot, below)) in edges.iter().zip(
             layout
-                .thresholds
+                .spans
                 .iter_mut()
                 .zip(layout.colours.iter_mut().skip(1)),
         ) {
-            *slot = *threshold;
+            *slot = *span;
             *below = *colour;
         }
         layout.disc = sun.and_then(|sun| self.disc(sun, scale, drawn_to_end));
         layout
     }
 
-    /// The threshold of the edge through `point` (`DOS` axes, `0x8E02`), or `None` when it is
-    /// too near the eye's plane (depth word under `0x100`) or its segment misses the raster
-    /// (`0xBBF3`).
+    /// The segment of the edge through `point` (`DOS` axes, `0x8E02`) clipped to the view
+    /// (`0xBBF3`), as [`SkyLayout::spans`] holds it, or `None` when the point is too near the
+    /// eye's plane (depth word under `0x100`) or the segment misses the view.
     ///
     /// `0x8E02` projects in integers: each screen word is `256` times the row's high word,
-    /// divided by the depth word with `idiv`, which truncates, plus the centre.
-    fn edge(&self, rows: &ZoomedRows, point: [i32; 3], [ux, uy]: [i32; 2]) -> Option<f32> {
+    /// divided by the depth word with `idiv`, which truncates, plus the centre. The segment
+    /// runs from `point`'s pixel `(-uy, ux)` to `(uy, -ux)`.
+    fn edge(&self, rows: &ZoomedRows, point: [i32; 3], [ux, uy]: [i32; 2]) -> Option<[i32; 3]> {
         let [across, down, depth] = rows.transform(point);
         if depth < 0x100 {
             return None;
@@ -279,13 +330,15 @@ impl SkyCamera {
             (down, self.focal[1], self.centre[1]),
         ]
         .map(|(word, focal, centre)| screen_pixel(word, depth, focal / self.zoom, centre));
-        let ends = [[x - uy, y + ux], [x + uy, y - ux]].map(|p| p.map(f64::from));
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the raster's size in pixels fits in i32"
+        )]
+        let [columns, rows] = self.size.map(|s| s.round() as i32);
         // The band loop raised the bottom bound by one row (0x8D0D).
-        let bounds = [0.0, self.size[0] - 1.0, 0.0, self.size[1]];
-        if !segment_meets_rect(ends, bounds) {
-            return None;
-        }
-        Some((ux * x + uy * y) as f32)
+        let [x0, y0, x1, y1] =
+            clip_segment([x - uy, y + ux, x + uy, y - ux], [0, columns - 1, 0, rows])?;
+        Some(if y0 <= y1 { [x0, y0, y1] } else { [x1, y1, y0] })
     }
 
     /// The sun disc at `sun` (`0x908E`), unless culled.
@@ -347,23 +400,42 @@ fn screen_pixel(word: i32, depth: i32, unit: f64, centre: f64) -> i32 {
     centre + offset
 }
 
-/// Whether the segment `ends` meets the rectangle `[x0, x1, y0, y1]`, edges included.
-fn segment_meets_rect(ends: [[f64; 2]; 2], [x0, x1, y0, y1]: [f64; 4]) -> bool {
-    let [p, q] = ends;
-    let d = [q[0] - p[0], q[1] - p[1]];
-    let (mut lo, mut hi) = (0.0f64, 1.0f64);
-    for (delta, near, far) in [(d[0], x0 - p[0], x1 - p[0]), (d[1], y0 - p[1], y1 - p[1])] {
-        if delta == 0.0 {
-            if near > 0.0 || far < 0.0 {
-                return false;
+/// The segment `[x0, y0, x1, y1]` clipped to the rectangle `[left, right, top, bottom]`, edges
+/// included, as `0xBBF3` clips it: to the left and right columns, then to the top and bottom
+/// rows, each cut point's other coordinate moved by a quotient `idiv` truncates; `None` when
+/// the segment misses.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "band edge ends and view bounds are within a few thousand pixels, so each product fits in i32"
+)]
+fn clip_segment(
+    [mut x0, mut y0, mut x1, mut y1]: [i32; 4],
+    [left, right, top, bottom]: [i32; 4],
+) -> Option<[i32; 4]> {
+    // One bound: `inside(a)` holds on its kept side; `a` is the coordinate tested, `b` the other.
+    let clip =
+        |a0: &mut i32, b0: &mut i32, a1: &mut i32, b1: &mut i32, bound: i32, keep_above: bool| {
+            let inside = |a: i32| if keep_above { a >= bound } else { a <= bound };
+            match (inside(*a0), inside(*a1)) {
+                (false, false) => false,
+                (false, true) => {
+                    *b0 += (*b1 - *b0) * (*a0 - bound) / (*a0 - *a1);
+                    *a0 = bound;
+                    true
+                }
+                (true, false) => {
+                    *b1 -= (*b1 - *b0) * (*a1 - bound) / (*a1 - *a0);
+                    *a1 = bound;
+                    true
+                }
+                (true, true) => true,
             }
-        } else {
-            let (a, b) = (near / delta, far / delta);
-            lo = lo.max(a.min(b));
-            hi = hi.min(a.max(b));
-        }
-    }
-    lo <= hi
+        };
+    let kept = clip(&mut x0, &mut y0, &mut x1, &mut y1, left, true)
+        && clip(&mut x0, &mut y0, &mut x1, &mut y1, right, false)
+        && clip(&mut y0, &mut x0, &mut y1, &mut x1, top, true)
+        && clip(&mut y0, &mut x0, &mut y1, &mut x1, bottom, false);
+    kept.then_some([x0, y0, x1, y1])
 }
 
 /// Half the width of row `i` of a disc of radius `r`: `0xCF39`'s span generator, which is
@@ -440,16 +512,17 @@ mod tests {
         );
         let layout = view.layout(None);
         let n = layout.edge_count as usize;
-        let rows: Vec<f32> = layout.thresholds[..n]
-            .iter()
-            .map(|t| t / layout.normal[1])
-            .collect();
-        assert_eq!(layout.normal[0], 0.0);
+        assert!(
+            layout.spans[..n]
+                .iter()
+                .all(|&[_, top, bottom]| top == bottom)
+        );
         assert_eq!(
-            rows,
-            [
-                28.0, 64.0, 87.0, 103.0, 114.0, 123.0, 131.0, 136.0, 141.0, 145.0, 149.0, 152.0
-            ]
+            layout.spans[..n]
+                .iter()
+                .map(|span| span[1])
+                .collect::<Vec<_>>(),
+            [28, 64, 87, 103, 114, 123, 131, 136, 141, 145, 149, 152]
         );
         assert_eq!(
             layout.colours[..=n],
@@ -471,11 +544,11 @@ mod tests {
         let layout = view.layout(None);
         let n = layout.edge_count as usize;
         assert_eq!(
-            layout.thresholds[..n]
+            layout.spans[..n]
                 .iter()
-                .map(|t| t / layout.normal[1])
+                .map(|span| span[1])
                 .collect::<Vec<_>>(),
-            [27.0, 154.0]
+            [27, 154]
         );
         assert_eq!(layout.colours[..=n], [224, 225, 226]);
     }
@@ -494,8 +567,50 @@ mod tests {
         let layout = view.layout(None);
         let n = layout.edge_count as usize;
         assert_eq!(n, 1, "edges 0 to 13 lie above the view");
-        assert_eq!(layout.thresholds[0] / layout.normal[1], 6.0);
+        assert_eq!(layout.spans[0], [0, 6, 6]);
         assert_eq!(layout.colours[..=n], [238, 0xD0]);
+    }
+
+    /// `CTRY.FLM` tick 485, a banked view (the matrix `view_matrix` builds for it): each band
+    /// edge's rows split where `0x8E6C`'s walk from the clipped segment's upper end reaches,
+    /// `7 + 38,817 / 65,536` columns a row (`494 / 65`), not where the line through the edge
+    /// point crosses them. Edge 12 is clipped to `(0, 0)` and `(319, 43)`; the capture starts
+    /// the band below it, index 237, on these rows.
+    #[test]
+    fn a_banked_view_splits_the_rows_where_the_walk_reaches() {
+        let view = live(
+            [
+                -24389, -4103, -21491, -7878, 31669, 2895, 20410, 7325, -24561,
+            ],
+            32767.0,
+            0,
+        );
+        let layout = view.layout(None);
+        assert_eq!(
+            layout.walk,
+            SkyWalk {
+                step: (494 << 16) / 65,
+                past_left: true,
+                upside_down: false
+            }
+        );
+        assert_eq!(layout.colours[0], 231);
+        let edge_12 = layout.spans[5];
+        assert_eq!(edge_12, [0, 0, 43]);
+        let first_row = |x| (0..185).find(|&y| layout.walk.past(edge_12, [x, y]));
+        // The capture's first row of index 237, by column.
+        for (x, row) in [
+            (0, 0),
+            (1, 1),
+            (7, 1),
+            (8, 2),
+            (15, 2),
+            (16, 3),
+            (190, 26),
+            (198, 27),
+        ] {
+            assert_eq!(first_row(x), Some(row), "column {x}");
+        }
     }
 
     /// Looking down with no edge on screen fills `0xD0` and draws no sun.
@@ -529,17 +644,25 @@ mod tests {
         );
         let layout = view.layout(None);
         let n = layout.edge_count as usize;
-        assert_eq!(layout.normal, [-497.0, 0.0]);
         assert_eq!(
-            layout.thresholds[..n]
+            layout.walk,
+            SkyWalk {
+                step: 0,
+                past_left: true,
+                upside_down: false
+            }
+        );
+        assert_eq!(
+            layout.spans[..n]
                 .iter()
-                .map(|t| t / layout.normal[0])
+                .map(|span| span[0])
                 .collect::<Vec<_>>(),
             [
-                290.0, 224.0, 188.0, 165.0, 149.0, 138.0, 129.0, 121.0, 116.0, 111.0, 107.0, 103.0,
-                100.0
+                290, 224, 188, 165, 149, 138, 129, 121, 116, 111, 107, 103, 100
             ]
         );
+        assert!(layout.walk.past(layout.spans[0], [290, 50]));
+        assert!(!layout.walk.past(layout.spans[0], [291, 50]));
         assert_eq!(
             layout.colours[..=n],
             [
