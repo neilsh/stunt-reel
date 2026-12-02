@@ -7,7 +7,7 @@
   The ranking is each report's `mean_loss_by_shape_scored` ([`ranking.csv`](ranking.csv)); each film's largest classes and its `unattributed` key are in [`ranking-classes.txt`](ranking-classes.txt).
   [`DBG_SHAPE_DUMP_FILE`](switches/DBG_SHAPE_DUMP_FILE.diff) appends every frame's per-shape loss to a CSV when the render is rescored with `--no-render --no-build`.
   `--retime -1` and `--retime +1` rescored `bomb`, `location` and `ctry`; a frame's "±1-tick drop" (its SSIM minus the mean of the two retimed SSIMs) measures how far its picture moves in a tick ([`motion.txt`](motion.txt)).
-  A scratch script read each render's `shapes.zst`, index plane and the capture at the scorer's pairing, and split each costliest shape's disagreeing pixels on its 12 costliest frames into near-miss and real, with the near-miss direction ([`edges.txt`](edges.txt)).
+  [`edges_split.py`](edges_split.py) read each render's `shapes.zst`, index plane and the capture at the scorer's pairing, and split each costliest shape's disagreeing pixels on its 12 costliest frames into near-miss and real, with the near-miss direction ([`edges.txt`](edges.txt)).
 - **Result**:
   - `location`: SSIM 0.9249, `props` 0.03942 (52% of `1 - SSIM`) over 1,019 shapes; the worst, the railway track 1745, holds 0.00157 (4.0%), the ten worst 21.6%.
     `bomb`: SSIM 0.9334, `props` 0.03462 (52%) over 137 shapes; 1737 0.00448 (12.9%) and 1756 0.00443 (12.8%) lead, the ten worst hold 64.5%.
@@ -18,7 +18,7 @@
   - Motion carries `bomb`'s: the half of its scored frames whose picture moves most in a tick carries 72% of its `props` loss (0.0414 and 0.0569 a frame against 0.0199 and 0.0194 for the still half); on `location` the halves carry 52% and 48% of it, on `ctry` 50% and 50%.
     By shape, frames with a drop above 0.02 carry 89% of `bomb` 1754's loss, 90% of 1654's and 73% of 1737's, against 27% of 1650's and 32% of 1648's (the static opening shots).
   - The costliest shapes lose at their edges: on each one's 12 costliest frames, 0.4% to 9.2% of its own pixels differ from the capture (`location` 1745: 26.4%), and the capture's index lies in one of our 8 neighbours on 78% to 99% of those for 18 of the 21 shapes (the others: `ctry` 915 36%, `location` 525 62%, `bomb` 1637 68%).
-    The row direction differs by shape, within a film too: the capture sits a row up on `bomb` 1737 (3,200 up against 559 down), 1648, 545, 1654 and `location` 1745 (18,598 against 2,289) and 1835, a row down on `bomb` 1754 (2,949 against 152), and a column left on 20 of the 21 (narrowly on `bomb` 1756, 868 against 1,073, and 1754) (`bomb` 1650 4,500 against 72).
+    Counting each axis apart and leaving out ties (the capture's index in ours on both sides, common on one-pixel lines: 3,036 row ties on `bomb` 1754), the row direction differs by shape, within a film too: the capture sits a row up on `bomb` 1737 (4,495 up against 803 down), 1648, 545, 1654 and `location` 1745 (22,880 against 1,416) and 1835, a row down on `bomb` 1754 (3,126 against 847) and `ctry` 610; it sits a column left on 20 of the 21, by 1.5 to 1 or more on 16 (`bomb` 1650 4,428 against 48; narrowly on `bomb` 1756, 963 against 751, and 1754, 2,323 against 1,562; `location` 525 is even).
 - **Verdict**: control (diagnosis).
 - **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 1 and § 2.
 
@@ -30,10 +30,10 @@
   `DBG_SLICE_TICKS` wrote the film's slice ticks.
 - **Result**:
   - In the same survey 2927 scores 0.538 and 0.587 at -1 and +1.
-  - `props` is 0.0998 to 0.1664 of each frame's loss (2971: 0.1664 of 0.1876), led by the red road 1754 on all four (0.0164 to 0.0560); 1754's differing pixels on them are 99% near-miss, the capture's road a row lower than ours (1,594 against 27).
+  - `props` is 0.0998 to 0.1664 of each frame's loss (2971: 0.1664 of 0.1876), led by the red road 1754 on all four (0.0164 to 0.0560); 1754's differing pixels on them are 99% near-miss, the capture's road a row lower than ours (1,638 against 93, with 1,426 ties).
   - No whole-frame shift recovers them: the best shift adds nothing on 2927 and 3015, 0.0096 on 2971 (one column) and 0.0232 on 3059 (a column and a row); per region the best shift is (0,0) or one pixel and differs between regions.
   - Sub-tick phase in ±0.5 tick: a quarter tick either way lowers each frame (2927 0.9192 at 0, 0.8444 and 0.9101 at -0.25 and +0.25); at finer steps 2927 peaks at +0.10 (0.9455) and 2971 rises to the grid's end at +0.15 (0.9155, against 0.9040; +0.25 gives 0.8961), while 3015 spreads 0.0066 (best +0.05) and 3059 is best at -0.05 to 0.
-    The four lie 0.4 to 0.8 of the way through 10- to 14-tick slices (2923..2933, 2965..2976, 3008..3018, 3048..3062), and over `bomb`'s moving frames (drop above 0.02) the mean SSIM by position in the slice runs 0.9248 on keyframes (3 frames), 0.9359, 0.9229, 0.9172, 0.9136 by quarter: no keyframe advantage on 3 keyframe frames, though the mean falls across the slice.
+    The four lie 0.4 to 0.8 of the way through 10- to 14-tick slices (2923..2933, 2965..2976, 3008..3018, 3048..3062), and over `bomb`'s moving frames (drop above 0.02) the mean SSIM by position in the slice runs 0.9248 on keyframes (3 frames), 0.9359, 0.9229, 0.9172, 0.9136 by quarter: the keyframe figure, above three quarters and below the first, rests on 3 frames, too few to compare.
   - `DBG_BAM12=1` raises 2927 from 0.9192 to 0.9426 and lowers 2971, 3015 and 3059 by 0.0112, 0.0120 and 0.0103.
 - **Verdict**: control (diagnosis).
   The four frames lose a sub-pixel registration of the world that varies across the frame and between frames, in a shot whose picture moves several pixels a tick; neither a whole-frame shift, a single sub-tick phase nor 12-bit keyframe angles removes it.

@@ -30,8 +30,8 @@ bomb_3059.png top 0.933->0.955@(1,-1) mid 0.905->0.936@(1,-1) bot 0.974->0.989@(
 2971 ssim 0.812379 props 0.1664 [(1754, 0.056), (996, 0.0169), (1648, 0.0167), (1737, 0.0123), (1758, 0.0085), (1716, 0.0063)]
 3015 ssim 0.867563 props 0.1096 [(1754, 0.0434), (1716, 0.013), (1648, 0.0125), (1650, 0.0087), (996, 0.0071), (1753, 0.0045)]
 3059 ssim 0.85594 props 0.1206 [(1754, 0.0517), (1650, 0.0208), (1648, 0.0162), (1737, 0.0122), (1671, 0.0101), (1749, 0.0042)]
-## near-miss split of 1754 on these four frames
-bomb 1754: 4 worst frames 2971..3059, own px 38845, differ 8.6%, of them near-miss 99%; rows toward:away 155:1466, cols toward:away 1069:722, right:left 778:1013, down:up 1594:27
+## near-miss split of 1754 on these four frames (edges_split.py; ties counted apart)
+bomb 1754: 4 worst frames 2971..3059, own px 38845, differ 8.6%, of them near-miss 99%; rows toward:away 306:1425, cols toward:away 965:661, right:left 684:942, down:up 1638:93, ties col 70 row 1426
 ## bomb moving frames (±1-tick drop above 0.02; retimed reports as in motion.txt) by position in their slice: mean SSIM and props
 alpha =0: n=3 ssim 0.9248 props 0.0563
 alpha 0.00-0.25: n=10 ssim 0.9359 props 0.0487

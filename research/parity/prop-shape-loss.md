@@ -147,14 +147,14 @@ _Source: [the street's loss is in windows it fills alone](../../work/2026-11/103
 
 ## 3. How the costliest shapes lose on the current tree
 
-Per shape: the share of its loss on frames whose picture moves (a frame's SSIM falls by more than 0.02 on average at `--retime -1` and `+1`) and on frames a whole tick either way scores more than 0.005 better; then, on its 12 costliest frames, the share of its own pixels whose index differs from the capture's, the share of those whose capture index lies in one of our 8 neighbours (near-miss), and where the capture's edge lies against ours.
+Per shape: the share of its loss on frames whose picture moves (a frame's SSIM falls by more than 0.02 on average at `--retime -1` and `+1`) and on frames a whole tick either way scores more than 0.005 better; then, on its 12 costliest frames, the share of its own pixels whose index differs from the capture's, the share of those whose capture index lies in one of our 8 neighbours (near-miss), and where the capture's edge lies against ours: a side is named when its near-misses outnumber the other side's 1.5 to 1 or more, counting each axis apart and leaving out the ties, pixels whose capture index lies in ours on both sides.
 
 | Film | Shape | Moving | ±1 tick better | Own pixels differing | Near-miss | Capture's edge |
 |---|---|---|---|---|---|---|
 | `bomb` | 1737 red lot | 73% | 2% | 1.6% | 92% | a row up, a column left |
 | `bomb` | 1756 street | 50% | 5% | 1.6% | 80% | a row up, toward the centre |
 | `bomb` | 1650 fire station | 27% | 1% | 3.7% | 97% | a column left |
-| `bomb` | 1754 red road | 89% | 0% | 7.2% | 99% | a row down, a column left |
+| `bomb` | 1754 red road | 89% | 0% | 7.2% | 99% | a row down |
 | `bomb` | 1648 church | 32% | 0% | 4.7% | 93% | a row up, a column left |
 | `ctry` | 926 airfield grass | 40% | 7% | 0.7% | 78% | a row up, a column left |
 | `ctry` | 917 | 20% | 5% | 0.6% | 80% | a row up, a column left |
@@ -168,9 +168,9 @@ Per shape: the share of its loss on frames whose picture moves (a frame's SSIM f
 * **Motion carries `bomb`'s loss**: the half of its frames whose picture moves most carries 72% of its `props` loss, 0.0414 to 0.0569 a frame against 0.0194 to 0.0199 on the still half; on `location` and `ctry` the halves carry about half each.
   The opening-shot buildings 1650 and 1648 lose mostly still (§ 2.2), the chase-shot road 1754 and building 1654 (90%) mostly moving (§ 4).
 * **The costliest shapes lose at their edges**, a pixel off: on 18 of the 21 shapes measured, 78% to 99% of their differing pixels are near-misses (the others: `ctry` 915 36%, `location` 525 62%, `bomb` 1637 68%).
-  The capture's edge lies a column left of ours on 20 of the 21 (on `bomb` 1756 and 1754 by a narrow margin), while the row differs by shape, within a film too: up on `bomb` 1737 (3,200 pixels against 559) and `location` 1745 (18,598 against 2,289), down on `bomb` 1754 (2,949 against 152) and `ctry` 610.
-  On its 12 costliest frames `ctry` 926 differs on only 0.7% of its own pixels: its loss is still in windows it shares with the actors ([`attribution.md` § 2](attribution.md#2-current-breakdown)).
-* **`location` 1745**, the railway track the camera rides along at 4335 to 4467, differs on 26.4% of its pixels on its 12 costliest frames, mostly with the capture's edge a row up (18,598 against 2,289); at 4401 the mismatch lies along its sleepers and rails.
+  The capture's edge lies a column left of ours on 20 of the 21, by 1.5 to 1 or more on 16 (`bomb` 1650: 4,428 pixels against 48), while the row differs by shape, within a film too: up on `bomb` 1737 (4,495 against 803) and `location` 1745 (22,880 against 1,416), down on `bomb` 1754 (3,126 against 847, with 3,036 ties) and `ctry` 610.
+  On its 12 costliest frames `ctry` 926 differs on only 0.7% of its own pixels, so its loss lies mostly in windows it shares with other pixels; on 2026-11-21 those were the actors' ([`attribution.md` § 2](attribution.md#2-current-breakdown)), not remeasured here.
+* **`location` 1745**, the railway track the camera rides along at 4335 to 4467, differs on 26.4% of its pixels on its 12 costliest frames, mostly with the capture's edge a row up (22,880 against 1,416).
 
 _Source: [the props loss re-ranked on the current tree](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)._
 
@@ -180,7 +180,7 @@ _Source: [the props loss re-ranked on the current tree](../../work/2026-12/1550_
 `props` is most of their loss (2971: 0.1664 of 0.1876), led on all four by the red road 1754, whose differing pixels there are 99% near-misses with the capture's road a row lower than ours.
 No whole-frame shift in -3..3 px recovers them (the best adds 0 to 0.023 of matching pixels), and per region the best shift differs.
 Rendering a fraction of a tick off the paired tick lowers every frame at a quarter tick either way; at finer steps 2927 peaks at +0.10 tick (matching pixels 0.9192 to 0.9455), 2971 rises to +0.15 (0.9040 to 0.9155, its peak between +0.15 and +0.25 not located), 3015 spreads 0.0066 with its best at +0.05, and 3059 is best at -0.05 to 0.
-`bomb`'s moving frames score no better on a slice's keyframe (3 frames) than between keyframes, though their mean falls from 0.9359 to 0.9136 across a slice's quarters, so our interpolation within a slice is neither shown to cost nor ruled out.
+Over `bomb`'s moving frames the mean SSIM is 0.9248 on a slice's keyframe and 0.9359, 0.9229, 0.9172 and 0.9136 by quarter of the slice; the keyframe figure rests on 3 frames, too few to compare, so our interpolation within a slice is neither shown to cost nor ruled out.
 Clearing the low 4 bits of every angle word at the slice keyframes (the 12-bit lookup of [#1553](https://github.com/neilsh/stunt-reel/issues/1553), but not per tick) raises 2927 by 0.0234 and lowers the other three by 0.0103 to 0.0120, so it neither supports nor rules out #1553's per-tick form.
 
 _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)._
@@ -203,7 +203,7 @@ _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/
 
 In order of the loss each would explain:
 
-1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, column bias: [#1563](https://github.com/neilsh/stunt-reel/issues/1563)): a column left on 20 of 21 shapes and a row that differs by shape, with `bomb`'s `props` loss concentrated on its moving frames (§ 3, § 4); the view's 12-bit angle lookup ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)) is an open candidate for the camera's share, and what `PLAYONE`'s truncation toward the projection centre, drawn since [#1064](https://github.com/neilsh/stunt-reel/issues/1064), leaves on the still shots' edges and `bomb` 1756's dashes is not remeasured (§ 2.5, § 2.6).
+1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, column bias: [#1563](https://github.com/neilsh/stunt-reel/issues/1563)): a column left on 20 of 21 shapes (by 1.5 to 1 or more on 16) and a row that differs by shape, with `bomb`'s `props` loss concentrated on its moving frames (§ 3, § 4); the view's 12-bit angle lookup ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)) is an open candidate for the camera's share, and what `PLAYONE`'s truncation toward the projection centre, drawn since [#1064](https://github.com/neilsh/stunt-reel/issues/1064), leaves on the still shots' edges and `bomb` 1756's dashes is not remeasured (§ 2.5, § 2.6).
 2. **Why `location`'s railway track 1745 sits a row low in ours** on 4335 to 4467, 26.4% of its pixels differing (§ 3, [#1564](https://github.com/neilsh/stunt-reel/issues/1564)).
 3. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
 4. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.
