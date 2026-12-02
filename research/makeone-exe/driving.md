@@ -1,5 +1,5 @@
 ---
-summary: "How the harness drives `MAKEONE.EXE` under emulation to make a film's `.ALL`: keys, text-mode return as completion signal, a working mount, output checks, run time per CPU profile and hang policy."
+summary: "How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat-run stability and the archive-stem rule."
 sidebar_label: "Driving the film linker"
 ---
 # `MAKEONE.EXE`: Driving the Film Linker Under DOSBox-X
@@ -69,7 +69,7 @@ A mount that already held an `.ALL` (copied from an earlier run) made the output
 `BALLOON.ALL` appears in the mount's `VAULT\`, beside the `.FLM`: 46,702 bytes, md5 `1db59e1edd4d3debaca5e6188ead38df`, identical in all five harness runs and the run with no controller.
 It parses as [`all.ksy`](../formats/all.ksy): 62 chunk ids, a 378-byte header, the first offset 378, offsets increasing, the last offset equal to the file size.
 `PLAYONE` plays it: `capture-ref` captured 30 frames (film ticks about 10 to 345, 43 to 72 distinct indices each) in 12.6 s.
-Whether `PLAYONE` insists that the archive's stem equals the film's was not tested; every pair in the corpus matches.
+The unpatched `PLAYONE` refused an archive under another stem than the film's (section 10).
 
 ## 6. Routes
 
@@ -128,6 +128,23 @@ Both match the DOSBox-X archive `captures/flmonly-747land/archives/001` byte for
 The `archive` run is about 3 times slower than DOSBox-X's 13 to 17 s at the same setting; the boot to frame 1200 alone is 17 s of emulated time, which the key script waits through on either profile.
 Twelve stale `dosbox-x.exe` processes from earlier sessions were running throughout, so the seconds are indicative.
 
+## 10. Repeat Runs and the Archive's Name
+
+`[Bounded Observation]`, 2026-12-02, dosbox-automation 0.85.1 in a cloud session.
+
+**Repeat runs.**
+`mise run make-all` on its default (Patch #3) build wrote one `.ALL` per film for each of the nine retail films in `stuntisl/VAULT` other than `BALLOON` (`BOMB`, `CTRY`, `HIGHWAY`, `INTRO`, `LAND`, `LOCATION`, `PLANES`, `TOD`, `TRAINTNL`), each run twice and `CTRY` three times, every run on a fresh stage; all 19 runs returned to DOS in 22 to 53 s.
+With `BALLOON` (section 5, DOSBox-X) that is ten films whose repeat runs agree byte for byte; the unpatched `MAKEONE` was not repeated here.
+`TRAINTNL`'s archive is 109,062 bytes here against section 7's 107,816 from DOSBox-X, whose build that section does not record; the gap was not looked into.
+_Source: [MAKEONE writes the same archive on every run for nine retail films](../../work/2026-12/1622_makeone-stability/journal.md#2026-12-02-makeone-writes-the-same-archive-on-every-run-for-nine-retail-films)._
+
+**The archive's stem.**
+The unpatched `PLAYONE` refused `CTRY.FLM` staged beside `CTRX.ALL`: the film clock stayed 0 and the screen showed "That film does not have a matching .ALL file.", as [`film-load.md`](../playone-exe/film-load.md) § 1 reads from the code.
+`XTRY.FLM` beside `XTRY.ALL`, the same pair renamed together, played: its film clock and page hash matched the unrenamed control's.
+One run per arm, one film and one wrong stem; the Patch #3 `PLAYONE` was not run.
+So an archive kept under another name is staged as `<film stem>.ALL`, which [`staging.py`](../../python/stunt_reel/tac/staging.py) `stage_play` already does.
+_Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026-12/1622_makeone-stability/journal.md#2026-12-02-playone-refuses-a-film-whose-archive-has-another-stem)._
+
 ## Ruled out
 
 - **Running without `RES\`.**
@@ -142,14 +159,13 @@ Twelve stale `dosbox-x.exe` processes from earlier sessions were running through
 ## Open questions
 
 1. ~~Films over 300 KB that timed out at 900 s are not yet re-run at the new speed.~~ Answered on dosbox-automation: `make-all` runs on the `archive` profile (section 9), and `BIGMAN` (900 KB of `.FLM`) archives in 476 to 514 s ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
-2. Is a `.ALL` made from one `.FLM` byte-stable across runs for films other than `BALLOON`?
-   Only that one was repeated.
+2. ~~Is a `.ALL` made from one `.FLM` byte-stable across runs for films other than `BALLOON`?~~ Answered for nine more retail films on the Patch #3 build (section 10); the unpatched `MAKEONE` was not repeated.
 3. Films that need more than the shipped `RES\` (community films with custom sounds) and films whose `.FLM` references takes: untested.
 4. Does a `.ALL` made under DOSBox-X carry the sound set-up of the machine that ran `MAKEONE` (`corpus/siarchive/Films/Playing_Films.txt`)?
    Frames are unaffected.
 5. A film whose name starts with a digit: `KBD_7` passes [`luagen.py`](../../python/stunt_reel/tac/luagen.py)'s `KBD_[a-z0-9_]+` check, but whether dosbox-automation maps it is untested.
    A first character outside that set is refused before the run.
-6. Does `PLAYONE` require the archive's stem to equal the film's?
+6. ~~Does `PLAYONE` require the archive's stem to equal the film's?~~ Answered for the unpatched build: it shows "That film does not have a matching .ALL file." otherwise (section 10); the Patch #3 `PLAYONE` was not run.
 7. Can the key script start earlier than frame 1200 on the `archive` profile?
    Every run pays about 17 s of emulated boot; the requester's first frame was not measured on dosbox-automation.
 8. Patch #3's `MAKEONE.EXE` writes the same `.ALL` as the unpatched one for `COUNT`, `EXIT` and `EXIT2`, and a different one for `BIGMAN` (1,429,089 bytes against 1,425,743), which only the patched `PLAYONE` plays ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
