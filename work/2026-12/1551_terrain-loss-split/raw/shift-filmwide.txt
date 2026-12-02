@@ -1,0 +1,16 @@
+film shift(dx,dy) mean_ssim mean_terrain  (one-pixel shift of our whole page over every scored frame; 0,0 is as drawn)
+land 0,0 0.9452 0.01942
+land 0,-1 0.8996 0.03481
+land 0,1 0.8781 0.04094
+land -1,0 0.9362 0.02104
+land 1,0 0.9286 0.02425
+traintnl 0,0 0.9221 0.027
+traintnl 0,-1 0.9021 0.03285
+traintnl 0,1 0.8744 0.03833
+traintnl -1,0 0.914 0.02843
+traintnl 1,0 0.8891 0.03352
+balloon 0,0 0.9147 0.02819
+balloon 0,-1 0.8874 0.04049
+balloon 0,1 0.8669 0.0492
+balloon -1,0 0.9046 0.03321
+balloon 1,0 0.8722 0.0448
