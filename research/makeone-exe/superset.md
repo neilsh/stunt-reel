@@ -221,7 +221,8 @@ _Source: [archives that draw alike start the film clock on the same timer interr
 
 1. Up to what size does `PLAYONE` play an archive padded with unused chunks?
    It played own archives padded to about 4.2 MB with some 2,500 to 2,600 inert chunks in ids `0xF001` or `0x5B01` upward (section 3), drawing some pages differently; larger archives are untested.
-   The id index shares 10,000 bytes with the cache nodes, so an archive whose index needs more than that overruns it ([`film-load.md`](../playone-exe/film-load.md) section 2).
+   Narrowed by [#1610](https://github.com/neilsh/stunt-reel/issues/1610): the id index bounds it, through the cache nodes it leaves ([`film-load.md`](../playone-exe/film-load.md) section 7); CTRY padded with one-byte chunks from `0xF001` plays with 3,405 added (index 9,970 bytes, 3 nodes), stalls part way with 3,410 (2 nodes), and hung at load in the six arms tried with an index of 9,992 to 11,324 bytes.
+   Open: the limit for padding in other ids, which fill the index differently, and for other films, whose need for nodes was not measured.
 2. What is left of `--game`'s extra cost now that only drawn shapes are uploaded (section 2)?
    Median one-tick renders still take about 0.3 s (CTRY) and 1.0 s (INTRO) longer than from an archive timed on the earlier commit, possibly from decoding all 2,516 shapes, untested.
    Decoding only the ids a film references is harder, since the scenery walk decides its props from the whole set.
