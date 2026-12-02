@@ -1,0 +1,18 @@
+film: 97 frames, terrain 0.01174 -> 0.01163 (-0.9%)
+    12- 155  14 frames  share  22.4%  change   +0.0%
+   166- 375  20 frames  share  37.2%  change   -1.6%
+   386- 507  12 frames  share   7.0%  change   -5.2%
+   518- 617  10 frames  share  12.9%  change   +0.4%
+   628- 760  13 frames  share  10.3%  change   +0.0%
+   771-1071  28 frames  share  10.2%  change   +0.0%
+  most raised by the candidate:
+    199: terrain 0.02543 -> 0.02642, ssim 0.9530 -> 0.9521
+    243: terrain 0.01860 -> 0.01953, ssim 0.9620 -> 0.9600
+    562: terrain 0.01118 -> 0.01196, ssim 0.9475 -> 0.9458
+    177: terrain 0.02064 -> 0.02100, ssim 0.9537 -> 0.9538
+    518: terrain 0.00384 -> 0.00409, ssim 0.9697 -> 0.9704
+    298: terrain 0.02730 -> 0.02752, ssim 0.9538 -> 0.9543
+    266: terrain 0.01630 -> 0.01639, ssim 0.9691 -> 0.9688
+    617: terrain 0.01475 -> 0.01476, ssim 0.9576 -> 0.9576
+    551: terrain 0.00882 -> 0.00883, ssim 0.9701 -> 0.9701
+    12: terrain 0.01674 -> 0.01674, ssim 0.9651 -> 0.9651
