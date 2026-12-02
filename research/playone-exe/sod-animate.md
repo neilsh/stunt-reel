@@ -10,7 +10,7 @@ sidebar_label: "OP_ANIMATE resource-draw"
 * **Anchor**: `# [FMT-SOD-ANIMATE]`, `# [MEM-SOD-VM]`
 
 Image offsets below are the unpatched load image's; the notebook offsets of the first session are the VM segment's (`CS:0x3AAC` is image `0xA9DC`).
-Nothing here was observed live: a breakpoint on the handler in the first session never stopped.
+A breakpoint on the handler in the first session never stopped; the live observations below are #1566's DOSBox-X trace of `INTRO`, Patch #3.
 
 ---
 
@@ -73,6 +73,8 @@ The single-frame ones (`MINE`, `DAVEFIRE`, the Death Star, the `MAC` logos, the 
 At page 2740 slot 16 (shape `0x0107`, re-created with `SIF_ANIMATES` in the slice that keys 4096) falls from 51200 at tick 2736 to 4096 at 2744; at the paired state, 2738, the word is 39424 and the frame `(12 × 39424) >> 16` = 7, cel `0x1F08`, which the capture draws (97.3% of its opaque pixels on the capture's indices when stretched as `0x7DE6` does); a fall that wrapped up through 65536 would give frame 10.
 That is § 2's reading of `0x3EF8..0x3F13`: the fall does not wrap, and the re-create at the slice's end does not reset the word to 0, which would give frame 0.
 At page 1508 slot 12 (shape `0x0106`) rises from 43008 to 63488 and the capture draws cel `0x1F09`, frame 8, as our render does at the paired tick.
+Live, on 20 draws at 18 slot clocks of `INTRO` (1487 to 1516, 2716 to 2741), `work:0x8124` at the draw is the slot record's `+0x16`, the keys interpolated at the slot pass's clock `DS:0x489A` by the fraction `0x22E0` that clock gives in its slice; the drawn id is the frame our render picks at that clock, and the view eye `DS:0x2A68` is ours there to 0.2 mm; the explosions do not move, so their squares move by the camera alone, at the word's clock: the cel does not lag the square (`[Bounded Observation]`, one film).
+_Source: [PLAYONE's explosion square is its own view's](../../work/2026-12/1566_explosion-square-trace/journal.md#2026-12-02-playones-explosion-square-is-its-own-views-at-a-slot-clock-with-no-lag)._
 _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_intro-2740-explosion-cel/journal.md#2026-12-02-the-paired-render-draws-the-captures-cel-the-square-is-about-a-tick-later)._
 
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
@@ -87,8 +89,10 @@ _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/jou
   `(size × work:0x8070) >> 8`, the 32-bit product shifted by the byte moves at `0xA9FC`, divided by the register's depth plus `work:0x8088`.
   A size of 0 pixels draws nothing.
   `OP_SPHERE`'s screen radius is the same expression ([`sod-vm-generators.md`](sod-vm-generators.md) § 8.8), so a sprite of size `p` is as wide on screen as a sphere of radius `p` is in radius.
+  Live, it is ours less 0.04 to 0.86 px on 18 of 20 `INTRO` draws and 0.05 and 0.08 px more on two, never larger by a pixel, as the truncating `div` gives; what makes the two larger is unmeasured (`[Bounded Observation]`).
 * **Placement.**
-  The handler passes the projected point (`+6`, `+8`), the size and the chosen id to `0x8073`, which looks the id up in the resource cache (`0x4C41`), puts the top-left corner at the point less half the size on both axes, and calls the blitter through `DS:0x2260` (`0x7DE6`).
+  The handler passes the projected point (`+6`, `+8`), the size and the chosen id to `0x8073`, which looks the id up in the resource cache (`0x4C41`), puts the top-left corner at the point less `size >> 1` on both axes (`0x807E..0x8086`), and calls the blitter through `DS:0x2260` (`0x7DE6`).
+  On the explosions' shapes the register is 0, `(0, 0, 0)`, so the point is the projected origin, `160 + trunc(256 x / z)` and `92 + trunc(256 y / z)` of `work:0x8084..0x8088`, truncated toward the view centre (all 20 `INTRO` draws, `[Bounded Observation]`).
 * **Blit.**
   `0x7DE6` stretches the image to a square `size` pixels on a side, stepping the source by `width / size` and `height / size` in 16.16, clips it to the view rectangle `[0x2294..0x229A]`, and stores every non-zero byte; index 0 is transparent.
   There is no depth test: the sprite lands in the object's place in the painter's order.
@@ -99,6 +103,7 @@ _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/jou
   All 2,815 frame chunks the corpus's tables name and its archives hold (144 named frames are absent) are `width × height + 6` bytes with a zero encoding word and zero last two pixels (`[Bounded Observation]`; other raw images end in non-zero pixels, so this is not a trailer); the layout is [`spr.ksy`](../formats/auxiliary/spr.ksy).
 
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
+_Source: [PLAYONE's explosion square is its own view's](../../work/2026-12/1566_explosion-square-trace/journal.md#2026-12-02-playones-explosion-square-is-its-own-views-at-a-slot-clock-with-no-lag)._
 
 ---
 
@@ -110,6 +115,10 @@ _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/jou
 * `scene/film.rs` picks each sprite's frame from the word `angle_bank(..).word(selector)` reads (`scene/bank.rs`; the words are in [`angle-bank.md`](angle-bank.md)) and `scene/sprite.rs` places it at its anchor taken through the actor's world matrix; a frame the archive lacks is not drawn.
   Images are read from the `.ALL` chunks or `RES` items the tables name (`sprite.rs`); `sprite.rs` decodes a span-coded image, which `0x7DE6` would read as raw rows, but no frame the corpus's tables name that its archives hold is span-coded (§ 3).
 * `stunt-render` draws each sprite as a camera-facing square `size` metres across at its centre, so its screen size comes from the perspective divide rather than `PLAYONE`'s fixed-point formula; one quad per run of equal pixels, in its actor's layer, with no shadow draw.
+  Against `PLAYONE` at the same slot clock (§ 3), on 20 `INTRO` draws the square sits 0.16 to 2.67 px left and 0.18 to 2.65 px up of ours at 1487 to 1516, and from 1.16 left to 1.39 right and 0.45 to 2.76 up at 2716 to 2741 (`[Bounded Observation]`, one film).
+  Most of it is the view: `PLAYONE`'s `0x80C0` turns from ours by -0.3 to +12.7 BAM in yaw and -1.0 to +14.2 in pitch, mostly the low 4 bits its 12-bit angle lookup clears ([#1553](https://github.com/neilsh/stunt-reel/issues/1553); about 1 BAM, nearly always one way, is unexplained), and `INTRO`'s zoomed lens makes each BAM 0.13 px; the point truncated toward the view centre, the half row (centre 92 against our 92.5) and the truncated size do the rest ([#1569](https://github.com/neilsh/stunt-reel/issues/1569)).
+  On the explosion's path that offset is where our square is a tick later, which is what #1548's fit saw.
+  _Source: [PLAYONE's explosion square is its own view's](../../work/2026-12/1566_explosion-square-trace/journal.md#2026-12-02-playones-explosion-square-is-its-own-views-at-a-slot-clock-with-no-lag)._
 * `scene/film.rs` gives each sprite the drawn props the scenery walk puts after its slot's entry (`SpriteDraw::after`, from `PlacementRecords::slot_order`, [`scene-walk-actors.md`](scene-walk-actors.md) § 4).
   `stunt-render` draws such a sprite after the depth-tested world, with no depth test or write, then those props again from their own runs of the world mesh (`MeshSpans`), depth-tested, and the actors whose slots lie nearer the eye along the view axis than its own slot (`ActorDraw::position`, not the model matrix's origin, [`scene-walk-actors.md`](scene-walk-actors.md) § 6); the world's main draw leaves those props out, and the world stays depth-tested otherwise.
   Two placed sprites go in walk order, the one with more props after it first, then the one whose centre is farther from the eye, and a prop goes after as many of them as the walk puts it after; that is the walk's order when the sprites' sets of props after them nest, as for sprites of one slot, and an approximation of it for sprites of different slots, which the sweeps did not test.
@@ -149,17 +158,16 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 
 * **A wrong cel at `INTRO` 2740** (#1548): at the paired render tick our render draws the capture's cel, `0x1F08`; the worst-frame sheet that showed `0x1F07` drew our render at the page's tag, a tick after the paired one ([the paired render draws the capture's cel](../../work/2026-12/1548_intro-2740-explosion-cel/journal.md#2026-12-02-the-paired-render-draws-the-captures-cel-the-square-is-about-a-tick-later)).
 
+* **A cel word that lags the slot's position by a tick** (#1566), and **a size formula that draws the square larger than ours**: the word and the eye come from one slot clock, the explosions do not move, and the size is ours less under a pixel (twice more, by under 0.1 px) (§ 2, § 3; [PLAYONE's explosion square is its own view's](../../work/2026-12/1566_explosion-square-trace/journal.md#2026-12-02-playones-explosion-square-is-its-own-views-at-a-slot-clock-with-no-lag)).
+
 * **Ordering two placed sprites with as many props after them by their slot's view depth**, which ties two sprites of one slot and keeps them in the shape's stream order, instead of farther centre first: it lowered `intro:2718` by 0.0143 and moved no other scored frame (lavapipe, one run, measured as the unplanned difference between two sweeps' baselines; [the first actors sweep](../../work/2026-11/737_sprite-partition-order/journal.md#2026-11-20-actors-nearer-than-a-placed-sprite-drawn-after-it)).
 
 ## Open questions
 
 * **Placement rounding.**
-  On `intro` 1508, at the page two ticks past the paired one where its props match the capture's (36 mismatched pixels), the explosion's mismatched pixels lie a column left in the capture on both sides of the projection centre (1,257 four-neighbours against 206 left of it, 1,421 against 47 right; 5,481 actor pixels mismatched), `[Bounded Observation]`, one frame on lavapipe.
-  How `0x8073` rounds the top-left corner (the projected point less half the size) and how `0x7DE6` steps the image against our square at its centre was not compared.
-  _Source: [the worst frames lose to the page they are paired with](../../work/2026-11/1168_edge-offsets/journal.md#2026-11-28-the-worst-frames-lose-to-the-page-they-are-paired-with-not-to-edge-placement)._
-  At the paired render tick of `intro` pages 2740 and 1508, where our cel is the capture's, the capture's square is 1 to 2 px larger and its centre 1.5 to 2 px left and 0.5 to 1 px up of ours; ours a tick later puts its corner and size within a pixel of the capture's (its centre 1.5 px right at 1508), and at 2740 the rest of the page also agrees better with that later tick (0.9362 against 0.9187 index agreement outside the square), `[Bounded Observation]`, two pages on lavapipe.
-  Either the cel's word lags the slot's position by a tick in `PLAYONE`, or `0x8073`'s rounding and the fixed-point size draw the square larger and further left than our quad; a trace at the blit settles which ([#1566](https://github.com/neilsh/stunt-reel/issues/1566)).
-  _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_intro-2740-explosion-cel/journal.md#2026-12-02-the-paired-render-draws-the-captures-cel-the-square-is-about-a-tick-later)._
+  `PLAYONE` puts the square by integers (§ 3) and our quad at the exact projection (§ 4); whether drawing `PLAYONE`'s integer square, after the 12-bit view of [#1553](https://github.com/neilsh/stunt-reel/issues/1553), raises the films is [#1569](https://github.com/neilsh/stunt-reel/issues/1569).
+  #1548's fit measured our drawn square 1 to 2 px smaller than its geometry (171 px at `INTRO` state 2738, where the quad is 172.72; 216 at 1507, where it is 217.99): whether our filtered quad loses edge texels or the fit is a pixel short is unchecked (`[Hypothesis]`).
+  _Source: [PLAYONE's explosion square is its own view's](../../work/2026-12/1566_explosion-square-trace/journal.md#2026-12-02-playones-explosion-square-is-its-own-views-at-a-slot-clock-with-no-lag)._
 
 * **Draw order.**
   `PLAYONE` blits the sprite with no depth test, in the painter's order (§ 3); that this is its actor's place in the entry sort of [`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow) is `[Supported Inference]`, not traced through `0x1C00`.
@@ -179,4 +187,4 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 * **Visibility gates.**
   Only an `ActorState` gate is evaluated for a sprite; no gated `OP_ANIMATE` was seen in the corpus's shapes (`[Bounded Observation]`, not counted by a tool).
 * **Live check.**
-  No breakpoint has confirmed the frame index or the image's pixel offset at run time.
+  The frame index is confirmed live (§ 2); no breakpoint has confirmed the image's pixel offset at run time.

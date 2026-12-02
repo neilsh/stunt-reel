@@ -1,0 +1,37 @@
+# #1566 (from #1548): the explosion sprite PLAYONE draws at INTRO pages 2740 (slot 16, shape
+# 0x0107) and 1508 (slot 12, shape 0x0106), whose captured square is 1 to 2 px larger and 1.5 to
+# 2 px further left than ours at the paired tick: does the cel's word lag the slot's position, or
+# does 0x8073 place and size the square differently from our quad (sod-animate.md section 3)?
+# Run: --build patch3 --film <INTRO.FLM beside its pinned INTRO.ALL>, once per window: arm 2696
+# and stop 2760 as written (2713 caught other slot clocks), then arm 1460 and stop 1530. The
+# clock runs while the controller reads, so a run catches a draw every 2 to 5 film ticks. Offsets
+# are unpatched; debug-x maps them to Patch #3.
+[run]
+stop_tick = 2760
+
+# Each actor draw, as 0x1D66 copies the slot record's animate word (+0x16) to work:0x8124: the
+# slot record at DS:SI (shape id +2, position +4..+0x0F, angles +0x10..+0x14, word +0x16), the
+# view eye DS:0x2A68, the film clock DS:0x4896, the slot pass's clock DS:0x489A and its ticks
+# DS:0x22DC, and the interpolation fraction DS:0x22E0.
+[[probe]]
+name = "actor-word"
+kind = "break"
+at = 0x1D66
+arm = { tick = 2696 }
+hits = 3000
+capture = ["mem:DS:SI:24", "mem:DS:0x2A68:12", "mem:DS:0x4896:2", "mem:DS:0x489A:2", "mem:DS:0x22DC:2", "mem:DS:0x22E0:2"]
+
+# OP_ANIMATE's call of 0x8073: AX the chosen id, DX the size in pixels, CX and BX the projected
+# point. The lin: addresses are on the work segment 0x1CE3 seen live on Patch #3 under DOSBox-X
+# 2026.10.01 (#1518): work:0x806E..0x80D1 (the shift 0x806E, the size scale 0x8070, the
+# projector 0x8082, the origin 0x8084..0x8088, the draw matrix 0x808A, the view matrix 0x80C0),
+# work:0x41C8..0x41DF (the centre 0x41C8/0x41CA and the anchor translation 0x41D4), the bank
+# work:0x810E..0x812B (0x8124 at +0x16) and the register table work:0x4450 (12 bytes each: x, y,
+# z, screen x, screen y, outcode), registers 0 to 31.
+[[probe]]
+name = "animate-blit"
+kind = "break"
+at = 0xAA2D
+arm = { tick = 2696 }
+hits = 400
+capture = ["lin:0x24E9E:100", "lin:0x20FF8:24", "lin:0x24F3E:30", "lin:0x21280:384"]
