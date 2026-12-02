@@ -70,9 +70,9 @@ _Source: [2026-11-13: dropping undrawn shapes before the upload](../../work/2026
 What was left of the extra start-up was decoding every shape.
 `[Bounded Observation]`, 2026-12-02, `c1e0ff4` with `--sidata`, one-tick renders on a 4-core cloud container on lavapipe: under Callgrind the main thread runs 5.32 G instructions on CTRY from `--game` against 2.04 G from the archive, and `decode_res_shapes` takes 3.30 G of them, decoding all 2,516 shapes, against 0.06 G decoding the archive's 127; on INTRO, 7.87 G against 3.91 G with the same 3.30 G decoding.
 A `--game` scene now decodes only the shapes its actors draw and those its scenery walk places when every `RES` shape counts as placeable, and the world takes that walk's placements (`wanted_shapes` in [`scene/film.rs`](../../crates/stunt-core/src/scene/film.rs)): 155 shapes on CTRY and 683 on INTRO.
-The walk asks of a shape only whether it is placeable, so when every chosen shape decodes it places the same props; the scene decodes every shape when the walk stops early or a chosen shape fails to decode.
+The walk asks of a shape only whether it is placeable, so when every chosen shape decodes it places the same props; the scene decodes every shape when the walk records a stop or a chosen shape fails to decode.
 The hashes of the `frames.zst`, `layers.zst`, `palettes.zst` and `shapes.zst` stores of CTRY, INTRO and BALLOON, from `--game` and from the archive, are identical before and after (`render.json` and `preview/` not hashed).
-The load report's model count now counts the decoded shapes only.
+The load report's model count, skipped list and partial list now cover the decoded shapes only.
 The main thread falls to 2.07 G on CTRY and 5.06 G on INTRO, and median one-tick renders from 0.68 to 0.42 s on CTRY (archive 0.40 s) and from 1.07 to 0.82 s on INTRO (archive 0.71 s).
 INTRO's remaining gap is mostly the larger world: `--game` places 29,454 static props against the archive's 26,386, and decodes 683 shapes against 250.
 _Source: [2026-12-02: where `--game`'s extra start-up goes, and decoding only placed shapes](../../work/2026-12/1629_game-decode-placed/journal.md#2026-12-02-where---games-extra-start-up-goes-and-decoding-only-placed-shapes)._

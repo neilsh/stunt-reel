@@ -105,7 +105,7 @@ pub struct SceneReport {
 /// The shapes a `--game` scene decodes, among the `present` ids of its `RES` items, and the
 /// placements of the walk that chose them: its actors' shapes and those the scenery walk
 /// `place` places when every present shape counts as placeable, or `None` (all of them) when
-/// that walk stops early.
+/// that walk records a stop.
 ///
 /// The world places only shapes the walk places, and nothing else draws a shape, so the rest
 /// would be decoded for nothing: decoding all 2,516 of the game's shapes was most of
@@ -258,7 +258,8 @@ pub struct FilmScene {
     images: HashMap<u16, SpriteImage>,
     /// The actors' shape streams, to decode again under each actor's light.
     relit: RelitShapes,
-    /// Wall-clock time [`Self::load_with_timeline`] spent in [`crate::world::build_world`]; zero for a scene
+    /// Wall-clock time [`Self::load_with_timeline`] spent building the world, the scenery walk
+    /// included even when choosing the shapes to decode ran it; zero for a scene
     /// built any other way. Read by `stuntreel --report-timing` only.
     world_build: Duration,
 }
@@ -460,14 +461,17 @@ impl FilmScene {
             .max()
             .unwrap_or(1);
         let min_corner_depth = min_corner_depth(&cameras);
-        // The scenery's placements when choosing the shapes walked it already.
+        // The scenery's placements when choosing the shapes walked it already, and how long
+        // that walk took, which counts toward the world build.
         let mut placements = None;
+        let mut walk_time = Duration::ZERO;
         let decoded = match inputs.shapes {
             Some(ShapeSource::Archive(bytes)) => {
                 decode_archive_shapes(bytes, &anchors, light).map_err(SceneError::Archive)?
             }
             Some(ShapeSource::Res(files)) => {
                 let wanted = |present: &HashSet<u16>| {
+                    let walk_started = Instant::now();
                     let (wanted, placed) =
                         wanted_shapes(present, &actor_shapes, inputs.scenery, |scenery, models| {
                             place_props_among(
@@ -479,6 +483,7 @@ impl FilmScene {
                             )
                         });
                     placements = placed;
+                    walk_time = walk_started.elapsed();
                     wanted
                 };
                 let decoded = decode_res_shapes_among(files, &anchors, light, wanted)
@@ -488,6 +493,7 @@ impl FilmScene {
                 } else {
                     // A shape that fails to decode is not placed, which may change the walk.
                     placements = None;
+                    walk_time = Duration::ZERO;
                     decode_res_shapes(files, &anchors, light).map_err(SceneError::Res)?
                 }
             }
@@ -511,7 +517,7 @@ impl FilmScene {
             Bake::Shared,
             placements,
         );
-        let world_build = world_started.elapsed();
+        let world_build = walk_time.saturating_add(world_started.elapsed());
         let report = SceneReport {
             skipped: decoded.skipped,
             anchors_loaded: !anchors.is_empty(),
