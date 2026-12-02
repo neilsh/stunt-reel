@@ -90,7 +90,7 @@ Evidence and sources: [the research note](../work/2026-11/windows-sandbox-integr
 
 ## Antigravity
 
-What it confines, the shell it gives you and where its settings live, on `local-windows` and on a Debian 12 cloud VM, are on its own page, [`harness/antigravity.md`](harness/antigravity.md).
+What it confines, the shell it gives you and where its settings live, on `local-windows` and on an Ubuntu 24.04 cloud VM, are on its own page, [`harness/antigravity.md`](harness/antigravity.md).
 
 ## Codex
 

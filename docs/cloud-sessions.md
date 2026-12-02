@@ -183,8 +183,7 @@ Each worktree builds its own `target/`: about six Rust-building subagents plus a
 
 ## Antigravity cloud
 
-An Antigravity VM runs `.claude/cloud-setup.sh --antigravity` via [`.agents/environment.json`](../.agents/environment.json), putting `mise`, `RUSTUP_HOME` and lavapipe in `~/.local` and env in `~/.bashrc`.
-Its lavapipe is Debian bookworm-backports' LLVM 15 build, not the canonical Ubuntu package: that package's driver and LLVM library need glibc 2.38, past the VM's 2.36 ([`lavapipe-builds.md` § Ruled out](../research/parity/lavapipe-builds.md#ruled-out)), so a check that needs `expected.lavapipe` stays on the Claude cloud or local-windows (WSL) until #806 changes the image or ships a bookworm build.
+An Antigravity VM (Ubuntu 24.04 with passwordless `sudo`) runs `.claude/cloud-setup.sh --antigravity` via [`.agents/environment.json`](../.agents/environment.json), putting `mise` and `RUSTUP_HOME`/`CARGO_HOME` in `~/.local`, env in `~/.bashrc`, and the canonical Ubuntu lavapipe (`LAVAPIPE_VERSION` and `LAVAPIPE_LLVM_VERSION`) via `sudo apt-get` — the same package `--cloud` and CI install (#806).
 `/home/antigravity/env-setup.sh` fetches archives via `gdrive` and runs `game-builds` and `superset-all` ([`cloud-antigravity.md`](../.agents/skills/working-in-an-environment/cloud-antigravity.md), [`harness/antigravity.md`](harness/antigravity.md)).
 
 ## Rotating the token

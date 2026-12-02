@@ -11,9 +11,9 @@ Observed on `local-windows`, 2026-11-13:
 * **Approvals and settings:** Project skills under [`.agents/skills/`](../../.agents/skills/) and [`AGENTS.md`](../../AGENTS.md) ship with the checkout.
   Model selection, sandbox mode, and command allowlists live in `~/.gemini/antigravity` on the host and cannot be committed.
 
-Observed on a Debian 12 cloud VM, 2026-11-18 ([`cloud-antigravity.md`](../../.agents/skills/working-in-an-environment/cloud-antigravity.md)):
+Observed on an Ubuntu 24.04.5 LTS cloud VM, 2026-12-01 ([`cloud-antigravity.md`](../../.agents/skills/working-in-an-environment/cloud-antigravity.md)):
 
-* **What it confines:** Runs as non-root `antigravity` (`uid=1000`) with `/` read-only (`RUSTUP_HOME=/usr/local/rustup`, `/usr/local/bin/uv` `0.13.8`); writable storage includes `/home/antigravity` (19 GB XFS, persists across sleep/wake) and `/tmp` (overlay, resets on sleep/wake).
-* **The shell and setup:** Each `run_command` starts a fresh non-interactive `bash` sourcing `~/.bashrc` via `BASH_ENV`.
+* **What it confines:** Runs as non-root `antigravity` (`uid=1000`) with a writable `/` overlay (98 GB), passwordless `sudo`, 2 vCPUs, and 7.8 GiB RAM (`RUSTUP_HOME=/opt/rustup`, `CARGO_HOME=/opt/cargo`, `/opt/pipx/bin/uv` `0.13.9`).
+* **The shell and setup:** Each `run_command` starts a fresh non-interactive login `bash` sourcing `~/.profile` and `~/.bashrc`.
   [`.agents/environment.json`](../../.agents/environment.json) runs `bash .claude/cloud-setup.sh --antigravity`, and project-local `/home/antigravity/env-setup.sh` fetches archives and builds the game trees; `.claude/settings.json` `SessionStart` hooks do not run.
 * **Proxy and plugins:** Outbound HTTPS goes through `agy-plugin-proxy` (`gh` GraphQL commands work; `gdrive` reads Drive resources).

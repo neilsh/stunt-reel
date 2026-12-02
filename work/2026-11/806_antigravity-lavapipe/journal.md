@@ -11,4 +11,17 @@
 - **Verdict**: rejected as a drop-in for the current Antigravity install, on the dependency and not on a score.
   Three routes were not tried: running the renderer under a separate, newer glibc (Ubuntu's `ld-linux-x86-64.so.2 --library-path …`); an Antigravity base image whose glibc is 2.38 or newer, where the canonical package can load; and a lavapipe built on bookworm against LLVM 20.1.2 and hosted as a pinned artifact (the #877 plan, which used LLVM 21.1.7), which could report the pinned adapter string while running under glibc 2.36.
   The owner chose the Ubuntu package on 2026-11-21, so that choice needs revisiting before the setup script can change.
-- **Lives in**: [`lavapipe.md` § Ruled out](../../../research/parity/lavapipe.md#ruled-out), [`cloud-antigravity.md` § Rendering](../../../.agents/skills/working-in-an-environment/cloud-antigravity.md#rendering).
+- **Lives in**: [`lavapipe-builds.md` § Ruled out](../../../research/parity/lavapipe-builds.md#ruled-out), [`cloud-antigravity.md` § Rendering](../../../.agents/skills/working-in-an-environment/cloud-antigravity.md#rendering).
+
+## 2026-12-01: Antigravity cloud VM upgraded to Ubuntu 24.04.5 LTS
+
+- **Observation**: a fresh Antigravity cloud VM on 2026-12-01 boots Ubuntu 24.04.5 LTS (`noble`, glibc 2.39) with a writable `/` overlay (98 GB), passwordless `sudo`, 2 vCPUs, and 7.8 GiB RAM, with `libllvm20` `1:20.1.2-0ubuntu1~24.04.3` and `libvulkan1` `1.3.275.0-1build1` preinstalled and `mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5` in `noble-updates/main`.
+  The old `.claude/cloud-setup.sh --antigravity` Debian `bookworm-backports` unpack failed on boot (`exit 100`, `NO_PUBKEY` for Debian's archive).
+- **Change**: `.claude/cloud-setup.sh --antigravity` now shares the canonical Ubuntu 24.04 `apt-get` install path with `--cloud` (using `sudo env DEBIAN_FRONTEND=noninteractive apt-get`), strips any stale `VK_DRIVER_FILES` / `VK_ICD_FILENAMES` exports from `~/.bashrc`, and exports `STUNT_GPU_TEST_DEADLINE_S="${STUNT_GPU_TEST_DEADLINE_S:-180}"` so 2-vCPU GPU tests clear the 60 s default watchdog.
+- **Verification**:
+  - `bash .claude/cloud-setup.sh --antigravity` exits 0; fresh `run_command` shells pick up `mise` shims and env vars via `~/.profile` → `~/.bashrc`.
+  - `./target/release/stuntreel` renders `CTRY.FLM` (all 1,343 ticks in ~16 s) reporting `"adapter": { "name": "llvmpipe (LLVM 20.1.2, 256 bits)", "class": "cpu" }`, matching `research/parity/expected/lavapipe.toml`.
+  - `mise run test-gpu`: on 2 vCPUs, `modern::a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle` took 79.96 s solo in an unoptimized debug build (exceeding the 60 s default watchdog) and passes with `STUNT_GPU_TEST_DEADLINE_S=180`.
+  - Full `mise run parity` against `expected/lavapipe.toml` could not run end-to-end on this VM because the Google Drive `v2/` folder holds `captures-f9644d05c11857b6.tar.zst` (2026-11-18) rather than the `v2/captures-08307708de886a7f.tar.zst` pinned in `manifests/cloud-assets.toml`; `stuntreel parity` against a local `dosbox-automation` recapture of `CTRY` succeeded cleanly.
+- **Verdict**: no Debian 12 LLVM 20.1.2 / Mesa 25.2.8 source build or second pinned artifact is needed; Antigravity now runs the exact canonical Ubuntu 24.04 lavapipe package.
+- **Lives in**: [`cloud-antigravity.md`](../../../.agents/skills/working-in-an-environment/cloud-antigravity.md), [`docs/cloud-sessions.md`](../../../docs/cloud-sessions.md#antigravity-cloud), [`docs/harness/antigravity.md`](../../../docs/harness/antigravity.md), [`lavapipe-builds.md` § Ruled out](../../../research/parity/lavapipe-builds.md#ruled-out).

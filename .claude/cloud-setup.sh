@@ -34,15 +34,14 @@ MISE_VERSION=2026.10.12
 MISE_SHA256=aa5f8fbbb942296bbeea3769abf56c6f4ee37da4d203f0044b227cac4d929a87
 # The canonical lavapipe, an Ubuntu 24.04 package, and the LLVM it links (research/parity/lavapipe.md
 # section 6); ci.yml pins the same versions. Install fails once Ubuntu supersedes them; moving
-# them moves every lavapipe pixel, so repin research/parity/expected/ with them. The
-# --antigravity branch below installs Debian's Mesa instead, which is not the canonical lavapipe.
+# them moves every lavapipe pixel, so repin research/parity/expected/ with them.
 LAVAPIPE_VERSION=25.2.8-0ubuntu0.24.04.5
 LAVAPIPE_LLVM_VERSION=1:20.1.2-0ubuntu1~24.04.3
 if [ "$MODE" = --antigravity ]; then
     MISE_BIN="${HOME}/.local/bin/mise"
     mkdir -p "${HOME}/.local/bin"
-    # The Antigravity base image sets RUSTUP_HOME=/usr/local/rustup on a read-only root
-    # filesystem; point rustup at user space so mise can install the pinned toolchain.
+    # The Antigravity base image sets RUSTUP_HOME=/opt/rustup and CARGO_HOME=/opt/cargo;
+    # point rustup and cargo at user space so mise can install the pinned toolchain without root.
     export RUSTUP_HOME="${HOME}/.local/share/mise/rustup"
     export CARGO_HOME="${HOME}/.local/share/mise/cargo"
 else
@@ -137,65 +136,41 @@ if [ "$MODE" = --cloud ]; then
     "$KACHE_BIN" daemon stop || true
 fi
 
-if [ "$MODE" = --antigravity ]; then
-    # Antigravity runs as a non-root user with a read-only /, so unpack Debian's lavapipe driver
-    # from bookworm-backports into ~/.local/share/lavapipe and point the Vulkan loader at its ICD.
-    LVP_ROOT="${HOME}/.local/share/lavapipe"
-    LVP_SO="${LVP_ROOT}/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so"
-    LVP_ICD="${LVP_ROOT}/lvp_icd.json"
-    if [ ! -f "$LVP_SO" ] || [ ! -f "$LVP_ICD" ]; then
-        lvp_tmp=$(mktemp -d)
-        mkdir -p "$lvp_tmp/lists/partial" "$lvp_tmp/archives/partial" "$lvp_tmp/apt.conf.d" "$LVP_ROOT"
-        touch "$lvp_tmp/status"
-        printf 'deb http://deb.debian.org/debian bookworm main\ndeb http://deb.debian.org/debian bookworm-backports main\n' >"$lvp_tmp/sources.list"
-        apt_opts=(
-            -o APT::Sandbox::User=root
-            -o Dir::Etc::sourcelist="$lvp_tmp/sources.list"
-            -o Dir::Etc::sourceparts=-
-            -o Dir::Etc::Parts="$lvp_tmp/apt.conf.d"
-            -o Dir::State="$lvp_tmp"
-            -o Dir::State::status="$lvp_tmp/status"
-            -o Dir::State::lists="$lvp_tmp/lists"
-            -o Dir::Cache="$lvp_tmp"
-            -o Dir::Cache::archives="$lvp_tmp/archives"
-        )
-        apt-get "${apt_opts[@]}" update </dev/null
-        (
-            cd "$lvp_tmp/archives"
-            apt-get "${apt_opts[@]}" -t bookworm-backports download mesa-vulkan-drivers </dev/null
-        )
-        for deb in "$lvp_tmp/archives"/*.deb; do
-            dpkg -x "$deb" "$LVP_ROOT"
-        done
-        printf '{\n  "file_format_version": "1.0.0",\n  "ICD": {\n    "api_version": "1.4.305",\n    "library_path": "%s"\n  }\n}\n' "$LVP_SO" >"$LVP_ICD"
-        rm -rf "$lvp_tmp"
+if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAVAPIPE_VERSION" ] ||
+    [ "$(dpkg-query -W -f '${Version}' libllvm20 2>/dev/null)" != "$LAVAPIPE_LLVM_VERSION" ] ||
+    ! dpkg -s libvulkan1 >/dev/null 2>&1; then
+    # Lavapipe, as CI renders (ADR 0006), at the canonical version CI pins too
+    # (research/parity/lavapipe.md section 6). Inside the hook stdin is the hook's JSON, so apt
+    # reads /dev/null and never prompts.
+    if [ "$(id -u)" -eq 0 ]; then
+        apt_cmd=(env DEBIAN_FRONTEND=noninteractive apt-get)
+    elif [ "$MODE" = --antigravity ] && command -v sudo >/dev/null; then
+        apt_cmd=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
+    else
+        need_root "install lavapipe"
     fi
+    "${apt_cmd[@]}" update </dev/null
+    "${apt_cmd[@]}" install -y --no-install-recommends --allow-downgrades \
+        "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" libvulkan1 </dev/null
+fi
 
-    # Each Antigravity run_command starts a non-interactive bash shell that sources ~/.bashrc via
-    # BASH_ENV: put mise's shims ahead of /usr/local/bin (whose preinstalled uv and read-only
-    # rustup would otherwise shadow mise's pins) and export the cloud session settings.
+if [ "$MODE" = --antigravity ]; then
+    # Each Antigravity run_command starts a fresh non-interactive login bash shell that sources
+    # ~/.profile -> ~/.bashrc: drop the interactive-only guard, put mise's shims ahead of the
+    # preinstalled tools (which would otherwise shadow mise's pins), and export the session
+    # settings. Also remove any stale VK_* exports left by the old Debian bookworm unpack.
     bashrc="${HOME}/.bashrc"
     touch "$bashrc"
     sed -i '/case \$- in/,/esac/d' "$bashrc" 2>/dev/null || true
+    sed -i '/^export VK_DRIVER_FILES="\$HOME\/\.local\/share\/lavapipe\/lvp_icd\.json"$/d' "$bashrc" 2>/dev/null || true
+    sed -i '/^export VK_ICD_FILENAMES="\$HOME\/\.local\/share\/lavapipe\/lvp_icd\.json"$/d' "$bashrc" 2>/dev/null || true
     for line in \
         'export RUSTUP_HOME="$HOME/.local/share/mise/rustup"' \
         'export CARGO_HOME="$HOME/.local/share/mise/cargo"' \
         'export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"' \
         'export MISE_AUTO_INSTALL=false MISE_USE_VERSIONS_HOST=false MISE_LOCKED=1' \
         'export STUNT_DATA_ROOT="${STUNT_DATA_ROOT:-$HOME/stunt-reel.data}"' \
-        'export VK_DRIVER_FILES="$HOME/.local/share/lavapipe/lvp_icd.json"' \
-        'export VK_ICD_FILENAMES="$HOME/.local/share/lavapipe/lvp_icd.json"'; do
+        'export STUNT_GPU_TEST_DEADLINE_S="${STUNT_GPU_TEST_DEADLINE_S:-180}"'; do
         grep -qxF "$line" "$bashrc" || printf '%s\n' "$line" >>"$bashrc"
     done
-elif [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAVAPIPE_VERSION" ] ||
-    [ "$(dpkg-query -W -f '${Version}' libllvm20 2>/dev/null)" != "$LAVAPIPE_LLVM_VERSION" ] ||
-    ! dpkg -s libvulkan1 >/dev/null 2>&1; then
-    # Lavapipe, as CI renders (ADR 0006), at the canonical version CI pins too
-    # (research/parity/lavapipe.md section 6). Inside the hook stdin is the hook's JSON, so apt
-    # reads /dev/null and never prompts.
-    need_root "install lavapipe"
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update </dev/null
-    apt-get install -y --no-install-recommends --allow-downgrades \
-        "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" libvulkan1 </dev/null
 fi
