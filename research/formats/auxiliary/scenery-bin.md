@@ -15,7 +15,8 @@ It holds the island's props as a graph: **objects**, which are a named shape or 
 
 - `SD.EXE` opens `SCENERY.BIN` for reading and writing at startup (`0xE984`, called from `0x08C4`), creating it when missing, and closes it at exit (`0xEA37`, from `0x09EC`).
 - It creates and writes `SQUISHED.BIN` in one routine (`0xECA8`) and never opens it to read.
-- The compiler reads the graph to emit the **prop half** of the scenery tree; the ground half comes from [`MAP.BIN`](map.md) under `REGIONS.BIN` (map.md section 3.2).
+
+The compiler reads the graph to emit the **prop half** of the scenery tree, while the ground half comes from [`MAP.BIN`](map.md) under `REGIONS.BIN` (map.md section 3.2): `[Supported Inference]`, since the compiler's reads are code (section 3) and the match with the tree is by value.
 
 ```mermaid
 flowchart LR
@@ -30,7 +31,7 @@ flowchart LR
 - **Magic bytes:** none.
   Each file is a whole number of 64-byte blocks.
 - **Byte order:** little-endian words.
-- **Copies:** one each, in `corpus/siarchive/SITools/` (342,848 and 342,272 bytes).
+- **Copies:** two each, in `corpus/siarchive/SITools/` (342,848 and 342,272 bytes) and `SITools/OBJECTS/Dean/`, a different `SCENERY.BIN` (MD5 `459e598e…`) and `SQUISHED.BIN`; `mise run verify-corpus` parses both `SCENERY.BIN` copies, and the same schema parses both `SQUISHED.BIN` copies to their end.
 - **Not in the game** (`[Established]` for the search, 2026-12-02): no unpacked `PLAYONE.EXE`, `STUNT.EXE` or `MAKEONE.EXE` image names either file, so the game reads them only through the tree compiled into it ([`scenery.md`](scenery.md)).
   A name built at run time is not excluded.
 
@@ -81,17 +82,19 @@ The loaders (`0xEB3D`, `0xEC2A`) overwrite `+0x02`, `+0x04` and `+0x05` after re
 | Offset | Size | Meaning | Tier |
 | :--- | :--- | :--- | :--- |
 | `+0x06` | u16 | First link of this object's list, 0 for none | `[Established]` |
-| `+0x08`, `+0x0A`, `+0x0C` | u16 × 3 | Zeroed on creation; powers of two in the shipped file, `+0x0A` always 0; role `[Unknown]` | `[Bounded Observation]` |
+| `+0x08`, `+0x0A`, `+0x0C` | u16 × 3 | Zeroed on creation; role unknown | `[Unknown]` |
 | `+0x0E` | u16 | When non-zero, the object compiles to an `SP_1NODE` (`0xCA9B`); 64 of its 133 distinct values occur as an `SP_1NODE` split distance in `SCENERY.scn` | `[Supported Inference]` |
 | `+0x10` | u16 | Compile pass stamp, set by the reset pass (`0xEE17`) | `[Established]` |
 | `+0x12` | u16 | Output offset of the node already emitted, so an object shared by several links compiles once (`0xCA4B`–`0xCA8E`); 0 before the pass | `[Supported Inference]` |
 | `+0x14` | u8 | Zeroed on creation | `[Unknown]` |
-| `+0x1D` | 9 bytes | Shape name, up to 8 characters and a NUL; looked up in `SD.EXE`'s `shapes\--------.bin` table to give shape id `0x0201 + (slot << 8)` (`0xCE87`) | `[Established]` |
+| `+0x15` | 8 bytes | Role unknown | `[Unknown]` |
+| `+0x1D` | 9 bytes | Shape name, up to 8 characters and a NUL; looked up in `SD.EXE`'s `shapes\--------.bin` table to give shape id `0x0201 + (slot << 8)` (`0xCE87`) | `[Supported Inference]` |
 | `+0x26`, `+0x28`, `+0x2A` | i16 × 3 | Zeroed on creation; position-like | `[Hypothesis]` |
-| `+0x2E` | u16 | Value cached from the shape file's 8-byte header, `0xFFFF` until read (`0xC8D4`) | `[Established]` |
+| `+0x2C` | u16 | Role unknown | `[Unknown]` |
+| `+0x2E` | u16 | Value cached from the shape file's 8-byte header, `0xFFFF` until read (`0xC8D4`); `0xFFFF` is set by the reset pass (`0xEE17`) | `[Supported Inference]` |
 
 No record holds a shape id.
-The id comes from the slot the name takes in the table, and the shipped image's 255 slots are all the placeholder `shapes\--------.bin`; a name missing from the table takes a free slot.
+The id comes from the slot the name takes in the table: the lookup scans 254 slots, the shipped image's table holds only the placeholder `shapes\--------.bin` ([`image.md`](../../sd-exe/image.md) section 3 counts 255), and a name missing from the table takes a free slot.
 So the ids depend on the order the compiler meets the names, and the file checks a shape-id mapping (such as `SODParse`'s header names) only if that order is replayed (`[Supported Inference]`).
 
 ### 3.2 Link Record (`0x16` bytes)
@@ -101,16 +104,16 @@ So the ids depend on the order the compiler meets the names, and the file checks
 | `+0x06` | u16 | Child object; a link with 0 here is dropped by the squish | `[Established]` |
 | `+0x08` | u16 | Next link in the owner's list, 0 at the end | `[Established]` |
 | `+0x0A`, `+0x0C`, `+0x0E` | i16 × 3 | The child's `(x, y, z)` offset, emitted as a position node when any is non-zero (`0xCA3A` → `0xD515`) | `[Supported Inference]` |
-| `+0x10` | u16 | Compiler scratch (`0xCAD9`) | `[Established]` |
+| `+0x10` | u16 | Compiler scratch (`0xCAD9`) | `[Supported Inference]` |
 | `+0x12` | u16 | `[Unknown]` | `[Unknown]` |
-| `+0x14` | u16 | Owner: the object whose list holds this link | `[Established]` |
+| `+0x14` | u16 | A block reference (the squish renumbers it); names the object whose list holds the link for 3,636 of the 3,637 list entries | `[Bounded Observation]` |
 
-The offsets match the tree: 1,703 of `SCENERY.BIN`'s 1,738 distinct non-zero link `(x, z)` pairs are `SP_POSXZ` nodes of `SCENERY.scn`, and all 43 links with `y ≠ 0` are `SP_POS` nodes.
+The offsets match the tree: 1,703 of `SCENERY.BIN`'s 1,738 distinct non-zero link `(x, z)` pairs are `SP_POSXZ` nodes of `SCENERY.scn`, and all 43 distinct link `(x, y, z)` with `y ≠ 0` are `SP_POS` nodes.
 
 ### 3.3 The Graph
 
 Walking `SCENERY.BIN` from block 1 reaches 1,713 objects and 3,636 links; 7 blocks are unreachable (`[Established]`, the walk).
-445 objects have more than one incoming link, up to 120, so a group such as a building block is placed many times: the graph is a directed acyclic graph of instanced groups, and the compiler emits each shared object once (section 3.1, `+0x12`).
+445 objects have more than one incoming link, up to 120, so a group such as a building block is placed many times: the graph is one of instanced groups, and the compiler emits each shared object once (section 3.1, `+0x12`).
 
 ### 3.4 `SQUISHED.BIN`
 
@@ -132,8 +135,8 @@ _Source: [2026-12-02: reading SD.EXE's SCENERY.BIN and SQUISHED.BIN code](../../
 
 ### 4.1 Ruled out
 
-- **Either file as the compiled scenery tree** (2026-11-06): no 32-byte probe of the tree occurs in either file ([`scenery.md`](scenery.md) section 4.1); they hold the source graph the tree is compiled from (`[Established]`, section 3).
-- **`SQUISHED.BIN` as a packed form of `SCENERY.BIN`**, or as a file `SD.EXE` reads back (2026-12-02): it is a renumbered subset of the same blocks, and the only `SQUISHED.BIN` calls are create and write (`[Established]`, [journal](../../../work/2026-12/1619_sd-scenery-bin/journal.md#2026-12-02-reading-sdexes-scenerybin-and-squishedbin-code)).
+- **Either file as the compiled scenery tree** (2026-11-06): no 32-byte probe of the tree occurs in either file ([`scenery.md`](scenery.md) section 4.1); they hold the source graph the tree's props are compiled from (`[Supported Inference]`, section 1).
+- **`SQUISHED.BIN` as a packed form of `SCENERY.BIN`**, or as a file `SD.EXE` reads back (2026-12-02): it is a renumbered subset of the same blocks, and nothing opens it to read (`[Established]`, [journal](../../../work/2026-12/1619_sd-scenery-bin/journal.md#2026-12-02-reading-sdexes-scenerybin-and-squishedbin-code)).
 - **Bytes shared with `MAP.BIN`, `REGIONS.BIN` or `ANCHORPT.DAT`** (2026-12-02): none of 1,275 probes of 8 bytes occurs in them (`[Established]` for the probes, [journal](../../../work/2026-12/1619_sd-scenery-bin/journal.md#2026-12-02-reading-sdexes-scenerybin-and-squishedbin-code)).
 
 ### 4.2 Open questions
@@ -144,7 +147,7 @@ _Source: [2026-12-02: reading SD.EXE's SCENERY.BIN and SQUISHED.BIN code](../../
    Its values match no write in segment 0; segment `0x0F7F` is unsearched.
 3. **Which shape id each name received.**
    Replaying the compiler's slot assignment over the graph would give it, and with it a check of `SODParse`'s id-keyed header names.
-4. **Whether the prop half of `SCENERY.scn` rebuilds from `SCENERY.BIN`**, alongside map.md section 4.2 question 2 for the ground half.
+4. **Whether the prop half of `SCENERY.scn` rebuilds from `SCENERY.BIN`**, alongside map.md section 4.2 question 1 for the ground half.
 
 ---
 

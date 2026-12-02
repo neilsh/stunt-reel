@@ -1,5 +1,5 @@
 ---
-summary: "Reading the `SD.EXE` scenery designer image: MZ header and load-image offset rule, segments and DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN`, the `REGIONS.BIN` block tree and the `SCENERY.BIN` prop store."
+summary: "The `SD.EXE` scenery designer image: MZ header, load-image offset rule, segments, DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN`, `REGIONS.BIN` and the `SCENERY.BIN` prop store."
 ---
 # SD.EXE: Image Layout and Routines
 

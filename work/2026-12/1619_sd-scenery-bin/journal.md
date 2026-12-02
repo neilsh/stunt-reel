@@ -43,7 +43,7 @@
     The load sites sit in the editor (`0x91F7`–`0xB0D2`) and the compiler (`0xC952`–`0xCFC9`, `0xD5ED`, `0xD5F7`).
     `0xCE0A` is also read at `0x8F25`, `0x92AA`, `0x92D0`, `0x9347`, `0x9FD7`, `0xAE80`, `0xCFBA` and `0xD5E7`.
   - **Every DOS write** (`int 21h`, `AH=40h`) in the module: `0xE9E9` (`SCENERY.BIN`, `0x30` bytes from `DS:0xE964`, block 0, only on creation), `0xEAAF` (`SCENERY.BIN`, 64 zero bytes, block allocation), `0xEBA5` (`SCENERY.BIN`, `0x30` bytes from a cache-A slot), `0xEC92` (`SCENERY.BIN`, `0x16` bytes from a cache-B slot) and `0xED9A` (`SQUISHED.BIN`, 64 bytes from `DS:0xE964` per kept block).
-    Reads (`AH=3Fh`): `0xEB6A` (`0x30` bytes), `0xEC57` (`0x16` bytes), `0xED37` (64 bytes per block, during the squish) and `0xEE57` (`0xC02` bytes of `REGIONS.BIN`).
+    Reads (`AH=3Fh`): `0xEB6A` (`0x30` bytes), `0xEC57` (`0x16` bytes), `0xED37` (64 bytes per block, during the squish) and `0xEE57` (`0xC02` bytes of `REGIONS.BIN` into `DS:0xE9C2`).
     `SQUISHED.BIN` is only created (`AH=3Ch` at `0xED24`) and written; nothing opens it for reading.
   - **The squish** (`0xECA8`–`0xEDBB`): flush and empty both caches; allocate a table of 4 bytes per block (`0xF6C5`, freed by `0xF75D`); from the root, mark reachable objects `+1` and links `−1`, following object `+6` → link list through link `+8`, and link `+6` → child object; a link whose child is 0 stays unmarked.
     Marked blocks get new numbers 1, 2, … in file order.
@@ -72,10 +72,12 @@
     No object name occurs in `SCENERY.scn`, which names shapes by id.
   - **Game images**: none of the six strings occurs, in any case, in the five unpacked images; the packed files are not a meaningful negative.
     `research/`, `docs/` and `work/` mention neither file outside `map.md`, `scenery.md` and `sd-exe/image.md`.
+  - **Corpus sweep** (local-windows, `mise run verify-corpus` at `17093ed`): exit 0, `[scenery_store] 2/2 parsed`, the two being `SITools/SCENERY.BIN` and `SITools/OBJECTS/Dean/SCENERY.BIN` (MD5 `459e598efa57a9d8483b2ce5b5673644`).
+    The same compiled schema read `SITools/SQUISHED.BIN` and `SITools/OBJECTS/Dean/SQUISHED.BIN` (MD5 `dc59f339e5af3ff06eb03c0be26efe4b`, 342,272 bytes, root stamp 2,526) to their ends, block 1 naming itself in each.
 - **Verdict**: adopted.
   `SCENERY.BIN` is `SD.EXE`'s paged store of the prop graph: 64-byte blocks, block 0 a header, block 1 the root object, each other block a `0x30`-byte object or a `0x16`-byte link record saved straight from its cache slot (`[Established]`).
   `SQUISHED.BIN` is the output of the squish command: the reachable blocks, renumbered, written once and never read back (`[Established]`).
-  It was made from an earlier `SCENERY.BIN`, about 5 compile passes before the shipped one (`[Supported Inference]`: the stamps differ by 5 and 5,302 of 5,349 blocks match outside the rewritten bytes).
+  It was made from an earlier `SCENERY.BIN`, about 5 compile passes before the shipped one (`[Supported Inference]`: the stamps differ by 5 and 5,302 of its 5,347 blocks match outside the rewritten bytes).
   The compiler turns the graph into the prop half of the scenery tree (link offsets → `SP_POS`/`SP_POSXZ`, object `+0x0E` → `SP_1NODE`, names → shape ids), while `MAP.BIN` under `REGIONS.BIN` gives the ground half (`[Supported Inference]`: the reads are `[Established]`, the node match is by value).
   No game executable names either file (`[Established]` for the string search; a name built at run time is not excluded).
 - **Lives in**: [`scenery-bin.md`](../../../research/formats/auxiliary/scenery-bin.md), [`scenery.bin.ksy`](../../../research/formats/auxiliary/scenery.bin.ksy), [`map.md`](../../../research/formats/auxiliary/map.md) and [`sd-exe/image.md`](../../../research/sd-exe/image.md).

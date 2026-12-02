@@ -39,7 +39,7 @@ flowchart LR
   Six `MAP.BIN` copies: `Developer/FreeFlight/SIDATA/`, `Developer/SIRes/SiData/`, `Developer/SODParse/`, `SITools/` and `SITools/OBJECTS/Dean/Egalloc/` are byte-identical.
   `SITools/OBJECTS/Dean/MAP.BIN` is a community edit: six records differ, and patch 22 counts 2 vertices.
   `REGIONS.BIN`, `SCENERY.BIN` and `SQUISHED.BIN` exist only in `SITools/`.
-  `SCENERY.BIN` is the prop graph the tree's prop half is compiled from, and `SQUISHED.BIN` its compacted copy ([`scenery-bin.md`](scenery-bin.md)).
+  `SCENERY.BIN` is `SD.EXE`'s prop graph, the source of the tree's prop half (`[Supported Inference]`), and `SQUISHED.BIN` its compacted copy ([`scenery-bin.md`](scenery-bin.md)).
 - **Not in the game** (`[Established]` for the search, 2026-11-06).
   The unpacked `PLAYONE.EXE` (both builds) and `STUNT.EXE` (both copies, searched: the retail copy is the OldPLAY build with an entry stub appended, and both unpack to the same 248,460-byte image) hold the compiled ground: 158 of the 166 active patches as polygons with `MAP.BIN`'s colours ([`world-scene.md`](../../playone-exe/world-scene.md) section 2.1).
   Patches 52–55 and 62–65 appear in neither pointer nor index form in those four images or in any of the 3,844 corpus files that are not a `MAP.BIN` copy.

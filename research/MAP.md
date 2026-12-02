@@ -141,7 +141,7 @@
 
 ## sd-exe
 
-- [`sd-exe/image.md`](sd-exe/image.md): Reading the `SD.EXE` scenery designer image: MZ header and load-image offset rule, segments and DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN`, the `REGIONS.BIN` block tree and the `SCENERY.BIN` prop store.
+- [`sd-exe/image.md`](sd-exe/image.md): The `SD.EXE` scenery designer image: MZ header, load-image offset rule, segments, DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN`, `REGIONS.BIN` and the `SCENERY.BIN` prop store.
 
 ## stunt-exe
 
