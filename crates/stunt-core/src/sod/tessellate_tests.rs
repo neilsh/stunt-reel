@@ -32,6 +32,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     // Base triangle
     let tri1 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -44,6 +45,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     // tri2 shares vertices 0 and 1 with tri1, identical normal and palette -> those 2 MUST weld
     let tri2 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -56,6 +58,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     // tri3 shares vertices [0.0, 0.0, 0.0] and [2.0, 0.0, 0.0], but different palette index 20 -> MUST NOT weld
     let tri3 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, -2.0, 0.0]],
         palette_index: 20,
         normal: [0.0, 0.0, 1.0],
@@ -68,6 +71,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
     // tri4 shares vertex [0.0, 0.0, 0.0], but normal is [0, 1, 0] -> MUST NOT weld
     let tri4 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 2.0], [2.0, 0.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 1.0, 0.0],
@@ -106,6 +110,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     // Base quad at z=0 (Palette 10)
     let base = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![
             [-10.0, -10.0, 0.0],
             [10.0, -10.0, 0.0],
@@ -123,6 +128,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     // Decal triangle 1: vertices (0,0), (2,0), (0,2) at z=0
     let decal1 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
         normal: [0.0, 0.0, 1.0],
@@ -135,6 +141,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
     // Decal triangle 2: vertices (2,0), (2,2), (0,2) at z=0 (shares edge with decal1)
     let decal2 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
         normal: [0.0, 0.0, 1.0],
@@ -178,6 +185,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     // Sub-threshold separation (0.00004 m < 1e-4 tolerance) -> MUST WELD
     let poly_a = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -188,6 +196,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     };
     let poly_b = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![
             [0.00004, 0.0, 0.0],
             [1.00004, 0.0, 0.0],
@@ -211,6 +220,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     // Super-threshold separation (0.0003 m > 1e-4 tolerance) -> MUST NOT WELD
     let poly_c = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -221,6 +231,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
     };
     let poly_d = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0003, 0.0, 0.0], [1.0003, 0.0, 0.0], [0.0, 1.0003, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -243,6 +254,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
 fn test_attribute_preserving_vertex_welding() {
     let p1 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -257,6 +269,7 @@ fn test_attribute_preserving_vertex_welding() {
     // p3: same positions, but different normal -> distinct vertices
     let p3 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 1.0, 0.0],
@@ -269,6 +282,7 @@ fn test_attribute_preserving_vertex_welding() {
     // p4: same positions, but different palette index -> distinct vertices
     let p4 = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 25,
         normal: [0.0, 0.0, 1.0],
@@ -423,6 +437,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
     };
     let decal = |palette_index: u8, visibility| RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index,
         normal: [0.0, 0.0, 1.0],
@@ -462,6 +477,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
 fn a_tied_polygon_keeps_its_own_vertices() {
     let square = |x0: f32, x1: f32| RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![
             [x0, 1.0, 0.0],
             [x1, 1.0, 0.0],
@@ -487,6 +503,7 @@ fn a_tied_polygon_keeps_its_own_vertices() {
 fn ranked_face(y: f32, palette: u8, sphere: bool) -> RawPolygon {
     RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, y, 0.0], [2.0, y, 0.0], [0.0, y, 2.0]],
         palette_index: palette,
         normal: [0.0, 1.0, 0.0],
@@ -646,11 +663,12 @@ fn a_block_corner_reaches_the_rank_sphere_by_its_size() {
 }
 
 /// A Gouraud pentagon after a flat triangle: one side-table entry naming its five welded
-/// corners in stream order, their shades and its nine-index fan.
+/// corners in stream order, their shades and normals and its nine-index fan.
 #[test]
 fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
     let flat = RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
         normal: [0.0, 0.0, 1.0],
@@ -660,8 +678,16 @@ fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
         sphere: false,
     };
     let shades = vec![0x1000, 0x1180, 0x1201, 0x13FF, 0x1400];
+    let normals = vec![
+        [0.0, 0.0, 1.0],
+        [0.6, 0.0, 0.8],
+        [0.0, 0.6, 0.8],
+        [0.0, 0.0, 0.0],
+        [-0.6, 0.0, 0.8],
+    ];
     let pentagon = RawPolygon {
         vertex_shade: shades.clone(),
+        vertex_normal: normals.clone(),
         vertices: vec![
             [0.0, 0.0, 5.0],
             [2.0, 0.0, 5.0],
@@ -678,6 +704,7 @@ fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
     };
     assert_eq!(polygon.corners, vec![3, 4, 5, 6, 7]);
     assert_eq!(polygon.values, shades);
+    assert_eq!(polygon.normals, normals);
     assert_eq!(polygon.indices, 3..12);
     assert_eq!(ir.indices[3..12], [3, 4, 5, 3, 5, 6, 3, 6, 7]);
     let palette: Vec<u8> = polygon

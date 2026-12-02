@@ -276,6 +276,10 @@ pub(crate) struct RawPolygon {
     /// renderer interpolates it across the polygon; empty for a flat polygon, which is drawn
     /// at `palette_index` throughout.
     pub vertex_shade: Vec<u16>,
+    /// The `SHADES` normal each vertex of a Gouraud polygon names, one per entry of
+    /// `vertices`, in the model frame and of unit length; zero where no `SHADES` wrote the
+    /// slot. Empty for a flat polygon. Only the modern look reads it (`[I3]` exempt).
+    pub vertex_normal: Vec<[f32; 3]>,
     /// Outward unit surface normal `[nx, ny, nz]`.
     pub normal: [f32; 3],
     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
@@ -323,6 +327,7 @@ pub(crate) fn sphere_polygon(
         .collect();
     RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices,
         palette_index,
         normal: [0.0; 3],
@@ -427,6 +432,7 @@ fn disc_polygons(
         .into_iter()
         .map(|(vertices, normal)| RawPolygon {
             vertex_shade: Vec::new(),
+            vertex_normal: Vec::new(),
             vertices,
             palette_index,
             normal,
@@ -458,6 +464,7 @@ fn line_polygons(
     }
     Some(RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
         vertices: vec![a, b],
         palette_index,
         normal: [0.0; 3],
@@ -491,6 +498,7 @@ fn dot_polygons(
             let normal = compute_polygon_normal(&verts);
             out.push(RawPolygon {
                 vertex_shade: Vec::new(),
+                vertex_normal: Vec::new(),
                 vertices: verts,
                 palette_index,
                 normal,
@@ -755,6 +763,9 @@ struct Vm<'a> {
     cur_color_preshaded: bool,
     // Per-normal shade words (`PLAYONE` `work:0x7468`), indexed by byte offset / 2.
     shade_words: WrapTable<i32, 2048>,
+    /// The raw stream normal `SHADES` dotted for each shade word, in the shape's raw frame;
+    /// zero for a slot no `SHADES` wrote.
+    shade_normals: WrapTable<[i16; 3], 2048>,
     // Line colour (`OP_LINECOL`); falls back to the fill colour until first set.
     line_color: Option<u8>,
     // Pen position in metres for `OP_MOVETO` / `OP_ZLINETO`.
@@ -849,6 +860,7 @@ impl<'a> Vm<'a> {
             cur_color: 0u8,
             cur_color_preshaded: false,
             shade_words: WrapTable([0i32; 2048]),
+            shade_normals: WrapTable([[0i16; 3]; 2048]),
             line_color: None,
             pen: [0.0f32; 3],
             polygons: Vec::new(),
@@ -1207,6 +1219,18 @@ impl<'a> Vm<'a> {
         [-x, -y, z]
     }
 
+    /// A raw `SHADES` normal turned into the model frame as [`Self::load`] turns a vertex,
+    /// of unit length; zero for a zero normal.
+    fn model_normal(&self, raw: [i16; 3]) -> [f32; 3] {
+        let [x, y, z] = self.load(raw.map(f32::from));
+        let len = (x * x + y * y + z * z).sqrt();
+        if len > 0.0 {
+            [x / len, y / len, z / len]
+        } else {
+            [0.0; 3]
+        }
+    }
+
     /// Loads `raw` vectors into consecutive registers from `start_reg`, as [`Self::load`] does.
     fn load_run(&mut self, start_reg: usize, raw: &[[f32; 3]]) {
         for (i, &v) in raw.iter().enumerate() {
@@ -1291,6 +1315,7 @@ impl<'a> Vm<'a> {
             let norm = compute_polygon_normal(&poly_verts);
             self.polygons.push(RawPolygon {
                 vertex_shade: Vec::new(),
+                vertex_normal: Vec::new(),
                 vertices: poly_verts,
                 palette_index: self.cur_color,
                 normal: norm,
@@ -1361,6 +1386,12 @@ impl<'a> Vm<'a> {
             .zip(&levels)
             .map(|(&s, &l)| shade_value(s, base, l))
             .collect();
+        // The normal each vertex's shade was lit by, turned into the model frame as its
+        // position was; the modern look's highlight follows it.
+        let vertex_normal: Vec<[f32; 3]> = vertex_shades
+            .iter()
+            .map(|&off| self.model_normal(self.shade_normals.get((off / 2) & 2047)))
+            .collect();
         if let [a, b] = poly_verts[..] {
             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
             // one colour, the mean level, stands for its shade.
@@ -1369,6 +1400,7 @@ impl<'a> Vm<'a> {
         } else {
             self.polygons.push(RawPolygon {
                 vertex_shade,
+                vertex_normal,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
                 palette_index,
@@ -1795,11 +1827,12 @@ impl<'a> Vm<'a> {
         let count = self.r.read_u16_le()? as usize;
         let light = self.light;
         for i in 0..count {
-            let n = [
-                i64::from(self.r.read_i16_le()?),
-                i64::from(self.r.read_i16_le()?),
-                i64::from(self.r.read_i16_le()?),
+            let raw = [
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
             ];
+            let n = raw.map(i64::from);
             #[expect(
                 clippy::arithmetic_side_effects,
                 reason = "each n[k] and light[k] is an i16, so the i64 sum cannot overflow"
@@ -1808,8 +1841,9 @@ impl<'a> Vm<'a> {
             #[expect(clippy::cast_possible_truncation, reason = "clamped to +-0x3FFF")]
             let shade = dot.clamp(-0x3FFF, 0x3FFF) as i32;
             // Shade offsets wrap modulo 2048, as `PLAYONE` masks them.
-            self.shade_words
-                .set((first / 2).wrapping_add(i) & 2047, neg_shade(shade));
+            let slot = (first / 2).wrapping_add(i) & 2047;
+            self.shade_words.set(slot, neg_shade(shade));
+            self.shade_normals.set(slot, raw);
         }
         Ok(())
     }

@@ -322,6 +322,7 @@ fn process_polygon_batch(
             ir.gouraud.push(GouraudPolygon {
                 corners: poly_indices,
                 values: poly.vertex_shade.clone(),
+                normals: poly.vertex_normal.clone(),
                 indices: fan_start..arena_index(ir.indices.len()),
             });
         }
