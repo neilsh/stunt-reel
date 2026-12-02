@@ -1,0 +1,41 @@
+# #1643: the engine flag bytes after the facing-flag table work:0x7C68..0x8067. Startup writes
+# 0xFF to work:0x8068..0x806A (image 0x0DFF..0x0E0B) and masks the Gouraud byte work:0x806B with
+# GAME.VAR byte 3 (0x0E14); 0x806C is the shadow-mode byte. 0x1DD4 is the bank writer's ret,
+# where ES is the work segment, once per frame; each probe reads the sixteen bytes
+# work:0x8060..0x806F there at one stretch of the film. Run on Patch #3 reference films.
+[run]
+stop_tick = 1100
+
+[[probe]]
+name = "flags-early"
+kind = "break"
+at = 0x1DD4
+arm = { tick = 20 }
+hits = 3
+capture = ["mem:ES:0x8060:16"]
+
+[[probe]]
+name = "flags-mid"
+kind = "break"
+at = 0x1DD4
+arm = { tick = 700 }
+hits = 3
+capture = ["mem:ES:0x8060:16"]
+
+[[probe]]
+name = "flags-late"
+kind = "break"
+at = 0x1DD4
+arm = { tick = 1000 }
+hits = 3
+capture = ["mem:ES:0x8060:16"]
+
+# Every changing write to work:0x8068..0x806A from the film dialog to stop_tick. Patch #3 only: the
+# work segment was 0x1CE3 under DOSBox-X (ES at 0x1DD4 on BOMB.FLM and CTRY.FLM), so the bytes sit
+# at linear 0x24E98.
+[[probe]]
+name = "complex-watch"
+kind = "watch"
+linear = 0x24E98
+size = 3
+hits = 20
