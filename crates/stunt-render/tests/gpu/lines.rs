@@ -11,8 +11,8 @@ use crate::scene_renderer::world_of;
 use std::collections::{BTreeSet, HashMap};
 
 use stunt_core::contracts::{
-    ActorTransform, CameraTransform, DecodeMode, NodeKind, SCENERY_PROP, SCENERY_TERRAIN,
-    SodModelIr, SodVertex, VisibilityCondition,
+    ActorTransform, CameraTransform, DecodeMode, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SodModelIr,
+    SodVertex, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{
@@ -300,6 +300,7 @@ fn triangle(corners: [[f32; 3]; 3], indices: [u32; 3]) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     };
     let mut ir = SodModelIr::new("TRI");
     ir.vertices = corners.map(vertex).to_vec();
@@ -406,21 +407,20 @@ fn an_edge_on_polygon_draws_its_outline_unbroken() {
 
 /// A triangle lying on the ground 10 m below an eye 100 m along +Z, whose third corner is 50 m
 /// behind the eye, so the plane crosses the near plane. Drawn as an actor it is outlined; drawn
-/// as terrain in the world mesh it is not, so the world render is the same triangle's fill
-/// alone.
+/// as ocean in the world mesh it is not, so the world render is the same triangle's fill alone.
 const NEAR_PLANE_CORNERS: [[f32; 3]; 3] =
     [[-30.0, -10.0, 0.0], [30.0, -10.0, 0.0], [0.0, -10.0, 150.0]];
 
 /// A set of covered pixels as (column, row).
 type Pixels = BTreeSet<(usize, usize)>;
 
-/// The pixels `corners` wound as `indices` cover as the fill of a terrain triangle, which has
+/// The pixels `corners` wound as `indices` cover as the fill of an ocean triangle, which has
 /// no outline, and as an actor's outlined polygon, in that order.
 fn fill_and_outlined(corners: [[f32; 3]; 3], indices: [u32; 3]) -> Option<(Pixels, Pixels)> {
     let timeline = || common::still_timeline(camera_at(100.0));
     let mut ground = triangle(corners, indices);
     for vertex in &mut ground.vertices {
-        vertex.scenery_class = SCENERY_TERRAIN;
+        vertex.scenery_class = SCENERY_OCEAN;
     }
     let fill = covered_by(&FilmScene::new(
         timeline(),
@@ -597,6 +597,7 @@ fn a_near_cut_ground_outline_draws_only_beside_its_polygon() {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut ir = SodModelIr::new("WORLD_SCENERY");
         ir.vertices = NEAR_CUT_CORNERS.map(vertex).to_vec();

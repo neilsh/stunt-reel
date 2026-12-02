@@ -371,3 +371,44 @@ fn dos_math_matches_shared_goldens() {
         );
     }
 }
+
+#[test]
+fn lerp_angle_word_follows_playone_fixed_point_blend() {
+    assert_eq!(lerp_angle_word(0x1234, 0x5678, 0.0), 0x1234);
+    assert_eq!(lerp_angle_word(0x1234, 0x5678, 1.0), 0x5678);
+    // The short way across the wrap.
+    assert_eq!(lerp_angle_word(0xF000, 0x1000, 0.5), 0x0000);
+    assert_eq!(lerp_angle_word(0x0010, 0x0000, 0.5), 0x0008);
+    // A negative odd difference floors: (-1 * 0x4000) >> 15 is -1.
+    assert_eq!(lerp_angle_word(0x0001, 0x0000, 0.5), 0x0000);
+    // A half-turn difference is i16::MIN, so it turns downward.
+    assert_eq!(lerp_angle_word(0x8000, 0x0000, 0.5), 0x4000);
+}
+
+#[test]
+fn a_camera_without_words_keeps_the_look_at_blend() {
+    let mut a = record(0, [0.0; 3], false, Vec::new());
+    let mut b = record(1, [0.0; 3], false, Vec::new());
+    a.camera.target = [0.0, 0.0, 0.0];
+    b.camera.target = [10.0, 0.0, 0.0];
+    a.camera.roll_radians = 0.2;
+    b.camera.roll_radians = 0.4;
+    b.camera.view_bam = Some([0, 0x1000, 0]);
+    let mid = interpolate_trajectory(&a, &b, 0.5).camera;
+    assert_eq!(mid.view_bam, None);
+    assert!((mid.target[0] - 5.0).abs() < 1e-5);
+    assert!((mid.roll_radians - 0.3).abs() < 1e-5);
+}
+
+#[test]
+fn a_cut_holds_the_first_records_view_words() {
+    let mut a = record(0, [0.0; 3], false, Vec::new());
+    let mut b = record(1, [0.0; 3], false, Vec::new());
+    a.camera.view_bam = Some([0, 0x0800, 0x1000]);
+    b.camera.view_bam = Some([0, 0x4000, 0x8000]);
+    b.camera.cut_from_previous = true;
+    assert_eq!(
+        interpolate_trajectory(&a, &b, 0.5).camera.view_bam,
+        a.camera.view_bam
+    );
+}

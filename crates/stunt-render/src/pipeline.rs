@@ -191,12 +191,12 @@ impl RenderPipelines {
     pub(crate) fn vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
         // Assert compile-time layout compatibility with Invariant [I2] / Seam 3
         const _: () = assert!(
-            size_of::<SodVertex>() == 32,
-            "SodVertex is a 32-byte vertex"
+            size_of::<SodVertex>() == 36,
+            "SodVertex is a 36-byte vertex"
         );
         const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
 
-        const ATTRIBUTES: [wgpu::VertexAttribute; 4] = [
+        const ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
             // Location 0: position [x, y, z] in metric meters (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
@@ -220,6 +220,12 @@ impl RenderPipelines {
                 format: wgpu::VertexFormat::Uint32,
                 offset: 28,
                 shader_location: 4,
+            },
+            // Location 6: floor_bias (4 bytes)
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32,
+                offset: 32,
+                shader_location: 6,
             },
         ];
 
@@ -510,11 +516,32 @@ impl RenderPipelines {
             edge_primitive,
             ground_depth_stencil,
         );
-        let edge_pipeline = scene_pipeline(
-            "stunt_edge_pipeline",
-            edge_primitive,
-            base_depth_stencil.clone(),
-        );
+        // The parity look's world outlines write each terrain line's depth from its patch's
+        // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
+        let edge_pipeline = match look {
+            Look::Mode13h => create_pipeline(
+                device,
+                "stunt_edge_pipeline",
+                Some(&pipeline_layout),
+                vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
+                fragment_state(
+                    &shader_module,
+                    if plane_format.is_some() {
+                        "fs_edge_plane"
+                    } else {
+                        "fs_edge"
+                    },
+                    &targets,
+                ),
+                edge_primitive,
+                base_depth_stencil.clone(),
+            ),
+            Look::Modern | Look::Diagnostic => scene_pipeline(
+                "stunt_edge_pipeline",
+                edge_primitive,
+                base_depth_stencil.clone(),
+            ),
+        };
         let edge_decal_pipeline = scene_pipeline(
             "stunt_edge_decal_pipeline",
             edge_primitive,
@@ -928,6 +955,43 @@ pub(crate) fn bloom_pipelines(
     })
 }
 
+/// The modern look's sun shadow map pass (`--sun-shadows`): `vs_sun_depth` into a
+/// [`crate::camera::SUN_MAP_FORMAT`] target with no colour, nearer the sun winning, no face
+/// culled so an open shape still casts. `@group(0)` is `sun_layout`, the cascade's matrix alone
+/// (binding 4); `@group(2)` the per-draw model uniform.
+pub(crate) fn sun_depth_pipeline(
+    device: &wgpu::Device,
+    sun_layout: &wgpu::BindGroupLayout,
+    model_layout: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_sun_depth_pipeline_layout"),
+        bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
+        immediate_size: 0,
+    });
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
+    let buffers = [
+        Some(RenderPipelines::vertex_buffer_layout()),
+        Some(RenderPipelines::apex_buffer_layout()),
+    ];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("stunt_sun_depth_pipeline"),
+        layout: Some(&layout),
+        vertex: vertex_state(&shader, "vs_sun_depth", &buffers),
+        fragment: None,
+        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        depth_stencil: Some(depth_stencil(
+            crate::camera::SUN_MAP_FORMAT,
+            true,
+            wgpu::CompareFunction::Less,
+            wgpu::DepthBiasState::default(),
+        )),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
 /// carries one. Mode 13h flat rendering writes opaque colours, so neither state blends.
 fn color_targets(
@@ -1044,13 +1108,15 @@ mod tests {
     #[test]
     fn test_vertex_buffer_layout_stride_and_offsets() {
         let layout = RenderPipelines::vertex_buffer_layout();
-        assert_eq!(layout.array_stride, 32);
-        assert_eq!(layout.attributes.len(), 4);
+        assert_eq!(layout.array_stride, 36);
+        assert_eq!(layout.attributes.len(), 5);
         assert_eq!(layout.attributes[0].offset, 0);
         assert_eq!(layout.attributes[1].offset, 12);
         assert_eq!(layout.attributes[2].offset, 24);
         assert_eq!(layout.attributes[3].offset, 28);
         assert_eq!(layout.attributes[3].shader_location, 4);
+        assert_eq!(layout.attributes[4].offset, 32);
+        assert_eq!(layout.attributes[4].shader_location, 6);
         let apex = RenderPipelines::apex_buffer_layout();
         assert_eq!(apex.array_stride, 20);
         assert_eq!(apex.attributes[1].offset, 16);

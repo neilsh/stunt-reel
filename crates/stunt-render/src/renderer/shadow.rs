@@ -11,7 +11,9 @@
 //! (`fs_modern_shadow_mask` and `fs_modern_shadow_clear` in `mode13h.wgsl`); and two passes over that box, widened by the filter's reach, filter the mask with a
 //! small tent spaced in Mode 13h pixels, along x into a second mask and then along y, the second
 //! multiplying the colour by `1 - 0.5 m` except on a caster's own pixels (`shadow.wgsl`). The box keeps their cost to the
-//! shadows' share of the view. A frame with no shadow encodes none of the passes.
+//! shadows' share of the view. A frame with no shadow encodes none of the passes, and none run
+//! under `--sun-shadows` ([`crate::ModernEffects::sun_shadows`]), whose sun maps shade the
+//! ground in the main pass instead.
 //!
 //! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 

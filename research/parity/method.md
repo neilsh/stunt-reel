@@ -26,7 +26,7 @@ Metric behaviour and recapture noise are in [`metric-bench.md`](metric-bench.md)
 1. **Capture on the film clock.**
    Each captured frame is tagged in `meta.json` with `film_tick` (the film clock: the tick the frame shows) and `global_tick`.
    Matching keys on the film clock because a captured frame is a distinct rendered page grabbed at retrace, so capture ordinals do not map to ticks (`[Supported Inference]`; § 4.2).
-   A frame also carries `slot_clock` and `slot_ticks` when the harness read them, and the score pairs it with the render at the state `slot_clock - slot_ticks`, else at `film_tick - 1`; `film_tick` stays its tag, the key reports and `--compare` join on ([ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)).
+   A frame also carries `slot_clock` and `slot_ticks` when the harness read them, and the score pairs it with the render at the state `slot_clock - slot_ticks`, or at `slot_clock` when its words repeat the previous emulated frame's (ADR 0057's 2026-12-02 amendment), else at `film_tick - 1`; `film_tick` stays its tag, the key reports and `--compare` join on ([ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)).
 2. **Keep the previous render** to compare against (`build/parity/previous/<film>`, or a pinned `_base` tree).
 3. **Render every tick a captured page is paired with** into a render store ([ADR 0027](../../docs/adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)).
    It holds each tick's index plane, layer plane and palette, and its picture is its palette over its index plane (unlit palette index; layer ids 0 none, 1 ocean, 2 terrain, 3 props, 16+n for actor draw n of the frame).

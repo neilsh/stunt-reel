@@ -18,10 +18,14 @@ use crate::outline::{Outlined, outlined_with_words};
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct GpuCorner {
-    /// The corner's position in the shape's frame; `w` is 1.
+    /// The corner's position in the shape's frame; `w` its vertex's
+    /// [`SodVertex::floor_bias`](stunt_core::contracts::SodVertex::floor_bias).
     pub(crate) position: [f32; 4],
     /// `x` the corner's 8.8 shade; `y` the polygon's first corner in the buffer; `z` its
-    /// corner count; `w` 0, unused.
+    /// corner count; `w` its authored normal ([`GouraudPolygon::normals`]) as WGSL's
+    /// `pack4x8snorm` packs it, 0 when it has none. Only the modern look reads `w`.
+    ///
+    /// [`GouraudPolygon::normals`]: stunt_core::contracts::GouraudPolygon::normals
     pub(crate) info: [u32; 4],
 }
 
@@ -75,12 +79,13 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
             let Some(&vertex) = ir.vertices.get(corner as usize) else {
                 continue;
             };
+            let normal = polygon.normals.get(k).map_or(0, |&n| pack_snorm8(n));
             out.vertices.push(vertex);
             word.push(first + arena_index(k) + 1);
             let [x, y, z] = vertex.position;
             corners.push(GpuCorner {
-                position: [x, y, z, 1.0],
-                info: [u32::from(value), first, arena_index(count), 0],
+                position: [x, y, z, vertex.floor_bias],
+                info: [u32::from(value), first, arena_index(count), normal],
             });
         }
         // The fan the decoder laid down, (0, 1, 2), (0, 2, 3), ..., over the copies.
@@ -100,6 +105,20 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
         word,
         corners,
     }
+}
+
+/// `n` as WGSL's `pack4x8snorm(vec4(n, 0))` packs it: each component clamped to -1..=1,
+/// times 127, rounded half up (`floor(x + 0.5)`), one byte each from the low end.
+fn pack_snorm8(n: [f32; 3]) -> u32 {
+    let [x, y, z] = n.map(|c| {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "clamped to -127..=127, inside i8"
+        )]
+        let b = (c.clamp(-1.0, 1.0) * 127.0 + 0.5).floor() as i8;
+        u32::from(b.to_le_bytes()[0])
+    });
+    x | (y << 8) | (z << 16)
 }
 
 /// `ir`, a shape the renderer places per frame, [`walked`] and outlined, with its corner
@@ -162,6 +181,7 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         }
     }
 
@@ -186,6 +206,7 @@ mod tests {
         ir.gouraud.push(GouraudPolygon {
             corners: vec![0, 1, 2, 3, 4],
             values: vec![0x1000, 0x1140, 0x1280, 0x13C0, 0x1400],
+            normals: Vec::new(),
             indices: 0..9,
         });
         ir
@@ -202,14 +223,28 @@ mod tests {
 
     #[test]
     fn a_walked_polygon_draws_its_own_corners_numbered_in_its_words() {
-        let w = walked(&pentagon());
+        let mut ir = pentagon();
+        ir.vertices[3].floor_bias = 0.75;
+        let w = walked(&ir);
         assert_eq!(w.ir.vertices.len(), 10);
         assert_eq!(w.ir.indices, vec![5, 6, 7, 5, 7, 8, 5, 8, 9]);
         assert_eq!(w.word, vec![0, 0, 0, 0, 0, 1, 2, 3, 4, 5]);
         assert_eq!(w.corners.len(), 5);
         assert_eq!(w.corners[3].info, [0x13C0, 0, 5, 0]);
-        assert_eq!(w.corners[3].position, [3.0, 0.0, 0.0, 1.0]);
+        assert_eq!(w.corners[3].position, [3.0, 0.0, 0.0, 0.75]);
         assert!(w.ir.gouraud.is_empty());
+    }
+
+    #[test]
+    fn a_corner_carries_its_normal_packed_as_wgsl_unpacks_it() {
+        let mut ir = pentagon();
+        ir.gouraud[0].normals = vec![[0.0, 0.0, 1.0], [1.0, -1.0, 0.5], [0.0; 3], [0.0; 3]];
+        let w = walked(&ir);
+        assert_eq!(w.corners[0].info[3], 0x007F_0000);
+        // 127, -127 (0x81) and 63.5 rounded half up (64).
+        assert_eq!(w.corners[1].info[3], 0x0040_817F);
+        // A corner past the normals listed has none.
+        assert_eq!(w.corners[4].info[3], 0);
     }
 
     #[test]

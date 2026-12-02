@@ -37,6 +37,7 @@ fn vertex(x: f32, y: f32, palette_index: u8, flags: u8) -> SodVertex {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     }
 }
 
@@ -302,6 +303,7 @@ fn pipelined_submits_hand_pages_back_in_submission_order() {
                 target: [0.0, 0.0, 0.0],
                 fov_degrees: 45.0,
                 roll_radians: 0.0,
+                view_matrix: None,
             });
             camera
         };
@@ -519,6 +521,7 @@ fn interval_samples_are_accepted_once_each() {
                 target: [0.0, 0.0, 0.0],
                 fov_degrees: 45.0,
                 roll_radians: 0.0,
+                view_matrix: None,
             });
             let page = test.draw_with(&scene.frame(tick as f32), Some(&camera));
             assert_eq!(page.size(), PageSize::default());
@@ -547,6 +550,7 @@ fn ground_vertex(x: f32, y: f32, z: f32, palette_index: u8) -> SodVertex {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     }
 }
 

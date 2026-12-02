@@ -1,0 +1,11 @@
+bomb 958 {'actor': 993, 'mismatch': 174, 'ramp phase': 67, 'shade choice': 15, 'other group': 92, 'over': 54, 'under': 10, 'crease': 32, 'crease_other': 0, 'unexplained': 6, 'ramp phase d1': 13}
+bomb 1277 {'actor': 2220, 'mismatch': 379, 'ramp phase': 303, 'shade choice': 9, 'other group': 67, 'over': 44, 'under': 34, 'crease': 23, 'crease_other': 0, 'unexplained': 0, 'ramp phase d1': 212}
+bomb 1585 {'actor': 1985, 'mismatch': 240, 'ramp phase': 126, 'shade choice': 1, 'other group': 113, 'over': 49, 'under': 32, 'crease': 51, 'crease_other': 0, 'unexplained': 13, 'ramp phase d1': 106}
+bomb 1904 {'actor': 1961, 'mismatch': 254, 'ramp phase': 75, 'shade choice': 50, 'other group': 129, 'over': 69, 'under': 14, 'crease': 52, 'crease_other': 0, 'unexplained': 8, 'ramp phase d1': 62}
+bomb 2850 {'actor': 2542, 'mismatch': 288, 'ramp phase': 93, 'shade choice': 70, 'other group': 125, 'over': 80, 'under': 15, 'crease': 39, 'crease_other': 0, 'unexplained': 6, 'ramp phase d1': 89}
+bomb 3158 {'actor': 1212, 'mismatch': 258, 'ramp phase': 202, 'shade choice': 7, 'other group': 49, 'over': 31, 'under': 26, 'crease': 17, 'crease_other': 0, 'unexplained': 1, 'ramp phase d1': 171}
+location 134 {'actor': 3579, 'mismatch': 557, 'ramp phase': 191, 'shade choice': 59, 'other group': 307, 'over': 195, 'under': 185, 'crease': 25, 'crease_other': 13, 'unexplained': 74, 'ramp phase d1': 120}
+location 1233 {'actor': 5818, 'mismatch': 417, 'ramp phase': 211, 'shade choice': 75, 'other group': 131, 'over': 82, 'under': 178, 'crease': 39, 'crease_other': 6, 'unexplained': 4, 'ramp phase d1': 167}
+land 12 {'actor': 2972, 'mismatch': 344, 'ramp phase': 72, 'shade choice': 147, 'other group': 125, 'over': 49, 'under': 15, 'crease': 72, 'crease_other': 0, 'unexplained': 4, 'ramp phase d1': 22}
+intro 1002 {'actor': 6825, 'mismatch': 754, 'ramp phase': 233, 'shade choice': 171, 'other group': 350, 'over': 80, 'under': 167, 'crease': 197, 'crease_other': 1, 'unexplained': 72, 'ramp phase d1': 132}
+TOTAL {'actor': 30107, 'mismatch': 3665, 'ramp phase': 1573, 'shade choice': 604, 'other group': 1488, 'over': 733, 'under': 676, 'crease': 547, 'crease_other': 20, 'unexplained': 188, 'ramp phase d1': 1094}

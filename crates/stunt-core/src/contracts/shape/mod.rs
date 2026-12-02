@@ -123,6 +123,12 @@ pub struct SodVertex {
     /// is drawn in list order ([`SodModelIr::rank_spheres`]); 0, depth-tested by its own
     /// depth, otherwise.
     pub list_rank: u32,
+    /// What `PLAYONE`'s integer registers are expected to lose to floors at this vertex, in
+    /// the object's register unit: the `OP_INTV` midpoints and `OP_SHRV` shifts that built
+    /// it, and the object origin, from the loaded words (`research/playone-exe/
+    /// sod-vm-execution.md` section 8.2). The renderer moves the vertex that many register
+    /// units left, up and nearer in view space; 0 moves nothing.
+    pub floor_bias: f32,
 }
 
 // Manual bytemuck trait implementations to eliminate mandatory crate dependencies
@@ -489,14 +495,19 @@ pub struct RankSphere {
     pub radius: f32,
 }
 
-/// One Gouraud polygon of a shape, as decoded: its corners, their shades and its fan.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One Gouraud polygon of a shape, as decoded: its corners, their shades and normals, and
+/// its fan.
+#[derive(Debug, Clone, PartialEq)]
 pub struct GouraudPolygon {
     /// The corners in stream order, as indices into [`SodModelIr::vertices`]; welded
     /// vertices may be shared with other polygons.
     pub corners: Vec<u32>,
     /// Each corner's 8.8 shade, `(palette index << 8) | fraction`.
     pub values: Vec<u16>,
+    /// Each corner's authored normal, the `SHADES` normal its shade was lit by, in the model
+    /// frame and of unit length (zero where none was written); empty when not decoded.
+    /// Only the modern look reads it, for its highlight (`[I3]` exempt).
+    pub normals: Vec<[f32; 3]>,
     /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
     pub indices: std::ops::Range<u32>,
 }

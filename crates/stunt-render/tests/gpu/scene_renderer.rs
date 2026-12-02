@@ -41,6 +41,7 @@ fn triangle(name: &str, visibility: VisibilityCondition) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     };
     let mut ir = SodModelIr::new(name);
     ir.vertices = vec![vertex(-1.0, -1.0), vertex(1.0, -1.0), vertex(0.0, 1.0)];
@@ -210,6 +211,7 @@ fn facing_gate_follows_the_override_cameras_eye() {
             target: [0.0, 0.0, 0.0],
             fov_degrees: 45.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         assert_eq!(
             drawn(&test.draw_with(&frame, Some(&camera))),
@@ -701,20 +703,18 @@ fn sliver_rows(class: u8) -> Option<(usize, usize)> {
     Some((rows, h))
 }
 
-/// A prop polygon of the world under a pixel wide still draws a pixel on every row it
-/// spans, as `PLAYONE`'s inclusive spans do; terrain is not outlined.
+/// A prop or terrain polygon of the world under a pixel wide still draws a pixel on every row
+/// it spans, as `PLAYONE`'s inclusive spans do.
 #[test]
-fn a_world_props_sliver_draws_on_every_row() {
+fn a_world_sliver_draws_on_every_row() {
     common::gpu_test(|| {
-        let Some((rows, h)) = sliver_rows(SCENERY_PROP) else {
-            return;
-        };
-        // The sliver spans about 30% of the view's rows.
-        assert!(rows > h / 4, "prop sliver drew {rows} of {h} rows");
-        let Some((rows, h)) = sliver_rows(SCENERY_TERRAIN) else {
-            return;
-        };
-        assert!(rows < h / 10, "terrain sliver drew {rows} of {h} rows");
+        for class in [SCENERY_PROP, SCENERY_TERRAIN] {
+            let Some((rows, h)) = sliver_rows(class) else {
+                return;
+            };
+            // The sliver spans about 30% of the view's rows.
+            assert!(rows > h / 4, "class {class} sliver drew {rows} of {h} rows");
+        }
     });
 }
 
@@ -776,6 +776,7 @@ fn ground_gradient(half: f32, west: u8, east: u8) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     };
     let mut ir = SodModelIr::new("GROUND");
     ir.vertices = vec![
@@ -1125,12 +1126,19 @@ fn ground_vertex(x: f32, z: f32, palette_index: u8, flags: u8, class: u8) -> Sod
         scenery_class: class,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     }
 }
 
 /// A world of an empty root and one `GROUND_NODE` child per `(vertices, indices)` part, in
 /// order; each part's indices count from its own first vertex.
 fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
+    world_of_parts(GROUND_NODE, false, parts)
+}
+
+/// [`ground_world`] with each part a child named `node`: `GROUND_NODE` draws it in the ground
+/// slices, any other mesh name in the world's base slice, or its decals when `decal`.
+fn world_of_parts(node: &str, decal: bool, parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let root = ir.allocate_node(
         "WORLD_BASE",
@@ -1145,7 +1153,7 @@ fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
         ir.indices
             .extend(indices.iter().map(|&i| i + vertex_offset));
         ir.allocate_node(
-            GROUND_NODE,
+            node,
             Some(root),
             glam::Mat4::IDENTITY.to_cols_array(),
             VisibilityCondition::Always,
@@ -1154,7 +1162,7 @@ fn ground_world(parts: Vec<(Vec<SodVertex>, Vec<u32>)>) -> FilmScene {
                 vertex_count: u32::try_from(vertices.len()).unwrap(),
                 index_offset,
                 index_count: u32::try_from(indices.len()).unwrap(),
-                is_decal: false,
+                is_decal: decal,
             },
         );
         ir.vertices.extend(vertices);
@@ -1204,6 +1212,110 @@ fn a_later_ground_slice_wins_every_pixel_of_the_plane() {
     });
 }
 
+/// A ground triangle reaching from about 1.5 km ahead to 300 m behind the eye keeps its true
+/// near edge in the lowest rows, although its far corner's truncated pixel lies most of a
+/// Mode 13h pixel off its own: the ground is cut at the eye plane before its vertices are
+/// snapped, as `PLAYONE` clips before it projects (`research/parity/truncated-vertices.md`
+/// section 2). Snapped first, the GPU would clip a segment turned about the corner behind the
+/// eye, and the edge would land rows off near the bottom of the view.
+#[test]
+fn a_ground_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line(GROUND_NODE, false));
+}
+
+/// The same triangle as terrain in the world's base slice, which `vs_terrain` snaps as the
+/// ground's shader does, is cut the same way.
+#[test]
+fn a_base_terrain_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", false));
+}
+
+/// The same triangle as a world decal is cut the same way.
+#[test]
+fn a_world_decal_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| edge_reaching_behind_the_eye_keeps_its_true_line("WORLD_TERRAIN", true));
+}
+
+/// The body of the three tests above, with the triangle a child named `node` of the world, a
+/// decal when `decal`.
+fn edge_reaching_behind_the_eye_keeps_its_true_line(node: &str, decal: bool) {
+    let probe = ground_world(Vec::new());
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(probe.frame(0.0).view);
+    let uniform = controller.build_uniform();
+    let rotation_proj = glam::Mat4::from_cols_array(&uniform.rotation_proj);
+    let eye = controller.eye_position();
+    let clip = |p: glam::Vec3| rotation_proj * (p - eye).extend(1.0);
+    // The far-left corner: 10.9 Mode 13h pixels left of the projection centre, which
+    // truncates to 10, a 0.9-pixel move.
+    let far_z = -1500.0;
+    let half_columns = 0.5 / uniform.line_half_ndc[0];
+    let ndc_x = |x: f32| {
+        let c = clip(glam::Vec3::new(x, 0.0, far_z));
+        c.x / c.w
+    };
+    let far_x = (-10.9 / half_columns - ndc_x(0.0)) / (ndc_x(1.0) - ndc_x(0.0));
+    let far = glam::Vec3::new(far_x, 0.0, far_z);
+    // Behind the eye, placed so the edge meets the bottom rows near the middle.
+    let behind = glam::Vec3::new(far.x + 76.0, 0.0, 300.0);
+    assert!(clip(behind).w < 0.0, "the near corner lies behind the eye");
+    // Clockwise from above: far-left, far-right, behind.
+    let scene = world_of_parts(
+        node,
+        decal,
+        vec![(
+            vec![
+                ground_vertex(far.x, far.z, FIRST, UNSHADED, SCENERY_TERRAIN),
+                ground_vertex(500.0, far_z, FIRST, UNSHADED, SCENERY_TERRAIN),
+                ground_vertex(behind.x, behind.z, FIRST, UNSHADED, SCENERY_TERRAIN),
+            ],
+            vec![0, 1, 2],
+        )],
+    );
+    let Some(mut test) = common::gpu_or_skip(&scene) else {
+        return;
+    };
+    let page = test.draw(&scene.frame(0.0));
+    let (width, height) = (page.width(), page.height());
+    let (a, b) = (clip(far), clip(behind));
+    let scale = width as f32 / 320.0;
+    let mut rows = 0;
+    for row in (height * 3 / 4)..height {
+        // Where the true segment from `far` to `behind` crosses this row's pixel centres.
+        let v = 1.0 - 2.0 * (row as f32 + 0.5) / height as f32;
+        let (fa, fb) = (a.y - v * a.w, b.y - v * b.w);
+        let s = fa / (fa - fb);
+        let p = a + s * (b - a);
+        if !(s > 0.0 && s < 1.0 && p.w > 0.0) {
+            continue;
+        }
+        let x_true = (p.x / p.w + 1.0) * width as f32 / 2.0;
+        if !(2.0..width as f32 - 2.0).contains(&x_true) {
+            continue;
+        }
+        let at = (row * width) as usize..((row + 1) * width) as usize;
+        let (Some(indices), Some(layers)) = (page.indices().get(at.clone()), page.layers().get(at))
+        else {
+            continue;
+        };
+        let Some(left) = indices
+            .iter()
+            .zip(layers)
+            .position(|(&index, &layer)| layer != LAYER_NONE && index == FIRST)
+        else {
+            continue;
+        };
+        // The far corner's own snap, 1.4 Mode 13h pixels, shifts the edge by up to that.
+        let off = (left as f32 + 0.5 - x_true).abs();
+        assert!(
+            off <= 2.0 * scale + 1.0,
+            "row {row}: the edge starts at column {left}, its true line at {x_true:.1}"
+        );
+        rows += 1;
+    }
+    assert!(rows > 10, "the edge crosses only {rows} of the lowest rows");
+}
+
 /// A prop's line drawn after its fill keeps every pixel it draws alone, although the
 /// fill's outline crosses it: the outline is drawn with its own slice, before the line's.
 #[test]
@@ -1235,6 +1347,7 @@ fn a_ground_outline_does_not_cover_the_line_after_it() {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         })
         .to_vec();
         let rail_indices = vec![0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2];
@@ -1371,6 +1484,7 @@ fn push_mesh(ir: &mut SodModelIr, name: &str, triangles: &[[[f32; 3]; 3]], class
                 scenery_class: class,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
             });
         }
         // Clockwise, as the pipeline culls back faces.
@@ -1647,6 +1761,7 @@ fn unbaked_props_world() -> World {
         scenery_class: SCENERY_PROP,
         decal_tie: 0,
         list_rank,
+        floor_bias: 0.0,
     };
     let quad = SharedMesh {
         shape: 0x31,

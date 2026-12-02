@@ -57,3 +57,9 @@ names a watch stop's writer ([ADR 0033](0033-build-pairing-decodes-with-iced-x86
   probe's `spurious` total and its spurious records.
 - The layout differs from dosbox-automation's (load paragraph `0x0824` against `0x01F5`); the
   tool reads it from `DOS MCBS` each run.
+
+## Amendment 2026-12-01: Linux builds from source
+
+DOSBox-X is no longer Windows only: on Linux, `mise run dosbox-x-build` builds the same tag from source, pinned by its commit, since upstream ships no Linux binary to pin by checksum ([#1543](https://github.com/neilsh/stunt-reel/issues/1543), [`cloud-sessions.md`](../cloud-sessions.md#running-dosbox-xs-debugger)).
+A cloud session runs breakpoint plans with it, so a trace no longer waits on the owner's machine.
+The Linux debugger needs a terminal on its standard streams and upper-cases its command line, so the launcher runs it on a pseudo-terminal and names each dump file relative to the stage.

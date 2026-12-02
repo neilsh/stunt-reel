@@ -3,7 +3,7 @@
 //! `PLAYONE` hands the display-list entry `0x9100` a light vector `L` in `AX/BX/DX` for each
 //! object it draws. Scenery, which has no rotation, gets the world light `DS:0x49EC..0x49F0`
 //! unchanged; the film-variable-13 handler `0x196C` writes it
-//! (`research/playone-exe/terrain-shade.md` section 4.2). `OP_SHADES` dots `L` with the raw
+//! (`research/playone-exe/light.md` § 1.2). `OP_SHADES` dots `L` with the raw
 //! normal words of the shape, so `L` is in the shape's raw model frame and needs no axis
 //! mapping: the decoder reads both in that frame (`research/playone-exe/sod-vm-execution.md` section 8.5).
 //! A rotated actor gets the world light turned by its own rotation `R`, as `R · L`
@@ -18,7 +18,7 @@ pub struct ShadeLight(pub [i16; 3]);
 impl ShadeLight {
     /// `PLAYONE`'s world light for film variable 13 = `0x002D`, read at `DS:0x49EC` on every
     /// entry of `0x196C` over the whole of `CTRY.FLM` and at three `INTRO.FLM` samples
-    /// (`[Bounded Observation]`, `research/playone-exe/terrain-shade.md` section 4.2).
+    /// (`[Bounded Observation]`, `research/playone-exe/light.md` § 1.2).
     pub const WORLD_0X2D: Self = Self([99, 32766, -17]);
 
     /// The world light `PLAYONE` derives from film variable 13, as the handler `0x196C`
@@ -29,7 +29,7 @@ impl ShadeLight {
     /// product floored as `imul; shl ax, 1; rcl dx, 1` does: variable 13 is the sun's angle
     /// from the zenith, turned about 10 degrees out of the `x`-`y` plane. A live break matched
     /// it on `CTRY.FLM` (`0x002D`) and `BALLOON.FLM` (`0xF02D`)
-    /// (`research/playone-exe/terrain-shade.md` section 4.2).
+    /// (`research/playone-exe/light.md` § 1.2).
     #[must_use]
     pub fn world(variable_13: u16) -> Self {
         const SECOND_ANGLE: u16 = 0x71C;
@@ -65,7 +65,7 @@ impl ShadeLight {
     /// The actor path `0x1CFB` builds the actor's rotation `R` from its slot angles and hands
     /// on `R · L` (`0824:071D` at `0x1D44`), not the object-frame `Rᵀ · L`; a live break shows
     /// `OP_SHADES` dotting the actor's normals with it unchanged
-    /// (`research/playone-exe/terrain-shade.md` section 4.3). `R` is in DOS axes, the shape's
+    /// (`research/playone-exe/light.md` § 1.3). `R` is in DOS axes, the shape's
     /// raw model frame, so the `[I1]` quaternion is taken back through the 180 degree `Z`
     /// conjugation first. Components are rounded and clamped to `i16`.
     #[must_use]
@@ -82,10 +82,10 @@ impl ShadeLight {
 
 /// `PLAYONE`'s sine table at `work:0x19AA`, 4096 steps to the turn, `1.0 = 32767`: the
 /// first half (`0..=2048`) is `32767 sin` rounded, the second half one more than the
-/// first's negation, read from the image (`research/playone-exe/terrain-shade.md` section 4.2).
+/// first's negation, read from the image (`research/playone-exe/light.md` § 1.2).
 /// The cosine is the table a quarter turn on (`work:0x21AA`). `index` wraps at 4096.
 #[must_use]
-fn sin_q15(index: u16) -> i16 {
+pub(super) fn sin_q15(index: u16) -> i16 {
     let index = index % 4096;
     let half = |i: u16| (32767.0 * (f64::from(i) * std::f64::consts::TAU / 4096.0).sin()).round();
     #[expect(

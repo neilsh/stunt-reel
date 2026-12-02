@@ -237,6 +237,9 @@ pub struct ModernEffects {
     pub antialias: bool,
     /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
     pub bloom: bool,
+    /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
+    /// flat ground shadows are not darkened (`camera::SunShadows`).
+    pub sun_shadows: bool,
 }
 
 /// What every open renderer does identically for both destinations.
@@ -480,6 +483,8 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
+    /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
+    sun_depth: Option<wgpu::RenderPipeline>,
 }
 
 impl fmt::Debug for Renderer {
@@ -528,6 +533,13 @@ impl Renderer {
             options.look,
         );
         let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
+            crate::pipeline::sun_depth_pipeline(
+                &device,
+                &sun.layout,
+                &pipelines.model_bind_group_layout,
+            )
+        });
         let rows = view_rows(target.frame()[3], target.viewport_rows);
         let labels = LabelPass::open(
             &device,
@@ -557,6 +569,7 @@ impl Renderer {
             font: scene.font().cloned(),
             labels,
             shadow_mask: None,
+            sun_depth,
         })
     }
 
@@ -605,6 +618,13 @@ impl Renderer {
             options.look,
         );
         let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
+            crate::pipeline::sun_depth_pipeline(
+                &device,
+                &sun.layout,
+                &pipelines.model_bind_group_layout,
+            )
+        });
         let labels = LabelPass::open(
             &device,
             surface_target.config.format,
@@ -631,6 +651,7 @@ impl Renderer {
             font: None,
             labels,
             shadow_mask: None,
+            sun_depth,
         })
     }
 
@@ -741,6 +762,7 @@ impl Renderer {
             font,
             labels,
             shadow_mask,
+            sun_depth,
         } = self;
         let Destination::Offscreen(target) = destination else {
             return Ok(());
@@ -760,6 +782,13 @@ impl Renderer {
             frame,
             camera.or(squeezed.as_ref()),
             target.widen,
+        );
+        encode_sun_map(
+            device,
+            queue,
+            camera_resources,
+            sun_depth.as_ref(),
+            scene_pass,
         );
         let view = target.view_rect();
         camera_resources.upload_view(queue, view);
@@ -811,7 +840,10 @@ impl Renderer {
                 shadow::encode(
                     encoder,
                     device,
-                    pipelines.shadows.as_ref(),
+                    pipelines
+                        .shadows
+                        .as_ref()
+                        .filter(|_| camera_resources.casting_sun().is_none()),
                     shadow_mask,
                     shadow_target,
                     scene_pass,
@@ -837,6 +869,7 @@ impl Renderer {
             font: _,
             labels,
             shadow_mask,
+            sun_depth,
         } = self;
         let Destination::Surface(target) = destination else {
             return;
@@ -852,6 +885,13 @@ impl Renderer {
             scene_pass.set_label_columns(labels.columns);
         }
         scene_pass.prepare(device, queue, camera_resources, frame, camera, widen);
+        encode_sun_map(
+            device,
+            queue,
+            camera_resources,
+            sun_depth.as_ref(),
+            scene_pass,
+        );
 
         let surface_texture = match target.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(texture)
@@ -949,7 +989,10 @@ impl Renderer {
         shadow::encode(
             &mut encoder,
             device,
-            pipelines.shadows.as_ref(),
+            pipelines
+                .shadows
+                .as_ref()
+                .filter(|_| camera_resources.casting_sun().is_none()),
             shadow_mask,
             &ShadowTarget {
                 color: scene_view,
@@ -970,6 +1013,42 @@ impl Renderer {
         queue.submit(Some(encoder.finish()));
         queue.present(surface_texture);
     }
+}
+
+/// Draws the frame's sun shadow maps (`--sun-shadows`) and submits them ahead of the frame's own
+/// passes, when the camera has sun maps and a sun high enough to cast; otherwise does nothing.
+fn encode_sun_map(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    camera_resources: &CameraGpuResources,
+    pipeline: Option<&wgpu::RenderPipeline>,
+    scene: &SceneRenderer,
+) {
+    let (Some(sun), Some(pipeline)) = (camera_resources.casting_sun(), pipeline) else {
+        return;
+    };
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("stunt_sun_map_encoder"),
+    });
+    for (view, bind_group) in sun.views.iter().zip(&sun.bind_groups) {
+        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("stunt_sun_map_pass"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        scene.draw_sun_depth(&mut rpass, pipeline, bind_group);
+    }
+    queue.submit(std::iter::once(encoder.finish()));
 }
 
 /// The rectangle the credits' 320x200 raster is painted into: `frame`, or, widened `widen` times

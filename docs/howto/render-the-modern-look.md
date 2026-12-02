@@ -9,6 +9,7 @@ stuntreel --look modern <film and flags>
 stuntreel --look modern --headless <film and flags> --video film.mp4
 stuntreel --look modern --headless <film and flags> -o still.png
 stuntreel --look modern --grade --vignette --bloom --detail <film and flags>
+stuntreel --look modern --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
 ```
 
@@ -18,6 +19,7 @@ stuntreel --look modern --no-antialias <film and flags>
 | [`--vignette`](#grade-vignette-and-bloom) | off | darkens the view's corners |
 | [`--bloom`](#grade-vignette-and-bloom) | off | the sun's glow and near-white surfaces bleed light |
 | [`--detail`](#surface-detail) | off | grain on the ground; ripples and a sun glint on the ocean |
+| [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
 
 Each is refused without `--look modern`.
@@ -34,6 +36,8 @@ On a page or window wider than 4:3, other than a 16:10 page, they draw edge to e
 A facet takes `min(SUN * lambert + fill, 1)` per channel of its palette colour at full brightness: the fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky, so a wall turned from the sun keeps about four fifths of its colour where it once fell to half (`ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN` and `FILL_TINT` in `camera.rs`).
 A Gouraud ramp (`GVPOLY`) is smooth: the fragment blends the palette entries either side of its fractional index where Mode 13h steps by whole entries; a flat polygon is one index and stays a single colour, faceted from its neighbours.
 Polygons whose colour already carries `OP_SHADES` light keep their palette colour, ramp smoothed, with no sun and no fill, so nothing is lit twice, and so do `OP_PERFDISK` discs and facet-less lines, which have no normal to light; a letterbox, on a page taller than 4:3, is the Mode 13h look's.
+The one exception: an actor's Gouraud polygon in the grey/white ramp (palette 32–63) or the slate grey/steel group (144–159) also takes a highlight: Blinn–Phong against the sun about the `OP_SHADES` normals its corners were shaded by, interpolated across the polygon, in the sun's colour and capped at white, its outline along with it (`modern_specular` and its `SPECULAR_*` constants in `mode13h.wgsl`, [#1476](https://github.com/neilsh/stunt-reel/issues/1476)).
+Scenery, other colours and flat polygons take none, nor does a pixel whose interpolated normal is turned from the sun.
 An `OP_SPHERE`, such as a tree crown, is a round disc at the page's resolution, not the Mode 13h look's disc of 320x200 pixels: it is centred on the sphere's projected centre, at the projected radius unfloored, so it grows smoothly as it nears, and it is lit as a sphere seen along the view axis, its top brighter under a high sun (`modern_disc` and `modern_light_normal` in `mode13h.wgsl`); a sphere of a pre-shaded colour and a sphere's shadow keep their flat colour.
 
 The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`); a pre-shaded polygon, an `OP_PERFDISK` or `OP_SPHERE` disc, a shadow and a facet-less line take the interpolated position.
@@ -45,6 +49,17 @@ The main pass writes a shadow to the planes alone, so the index, layer and shape
 The mask also marks the pixels of each actor that casts a shadow, which no shadow darkens, and under them the filter reads the shadow's whole footprint, hidden or not, so a plane standing on its shadow keeps its wheels' colour, with no lit fringe in the shadow round them.
 Anything else beside a visible part of a shadow, such as a prop, a sprite or an actor that casts none, can still take about 1 to 2 Mode 13h pixels of the filtered darkening, and so can the outlines the main pass strokes over a shadow.
 The mask carries the share of the shadow the fog leaves, so a far shadow fades with its ground, and a frame with no shadow runs none of these passes.
+
+### Sun shadows
+
+`--sun-shadows` casts shadows from the film's sun, the direction film variable 13 sets ([`light.md` § 1.4](../../research/playone-exe/light.md#14-how-high-the-films-set-the-sun) lists how high the vault films set it), in place of the flat shadow above: the main pass still writes an actor's flat shadow to the planes, but the mask and filter passes do not run, so it darkens nothing.
+Before each frame three depth maps of 2048x2048 texels are drawn from the sun, orthographic and reaching 30, 150 and 750 m either side of a centre half that far ahead of the camera, their texels fixed in the world so edges hold still as the camera moves (`SunShadows` in `camera.rs`, `vs_sun_depth` in `mode13h.wgsl`).
+They hold what the frame draws: the world's base and decal slices in view, props and actors; lines, discs, spheres (so a tree's round crown), blocks, sprites and the flat shadows cast nothing, and neither does a hill outside the view.
+A lit facet keeps `mix(0.6, 1, direct)` of its colour, where `direct` rises from 0 at a grazing sun to 1 from a lambert of 0.25 and is cut by how much the maps hide the point (a 3x3 filtered lookup in the nearest map that holds it, blended into the next over each map's outer fifth and faded out at the far map's edge): a wall turned from the sun and the ground in a cast shadow take the same 0.6 share.
+A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), whose colour already carries the sun, darkens only in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; a line with no facet (a `ZLINETO`) takes no cast shadow.
+Under a sun below about 3 degrees the maps are not drawn and the flat shadows darken as without the flag.
+On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.
+_Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-why-the-owner-found-ctrys-plane-and-locations-canyon-odd)._
 
 ## Sky
 

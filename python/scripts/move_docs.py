@@ -16,6 +16,13 @@ a second run, seen as a link it would change that already resolves from the new 
 Both print the old-to-new table in Markdown for the PR body, then the files written;
 ``--dry-run`` prints the same and changes nothing.
 
+The move phase keeps the research site's old URLs working: for each moved ``.md`` whose page URL
+the move changes (``site/published.toml`` before and after it), it appends a ``[[redirect]]``
+to ``site/redirects.toml`` and lists it, and it lists each published note the move takes off
+the site, whose old URL will 404, and each older entry still pointing at one. In that file it
+rewrites only ``to`` paths, so an older entry follows its note when it moves again and each
+``from`` keeps the path it records; an entry whose ``from`` a note moves back onto is removed.
+
 Rewriting a file (``rewrite_text``): a Markdown file's links outside code (inline, image and
 reference definitions) follow their target, fragment kept; and a file that is not a dated record
 (under ``work/<YYYY-MM>/``) has each repo-root-relative path in the map replaced wherever it
@@ -48,6 +55,7 @@ command, ``2`` for bad arguments.
 from __future__ import annotations
 
 import argparse
+import json
 import posixpath
 import re
 import shutil
@@ -55,7 +63,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -71,6 +79,7 @@ from stunt_reel.markdown_links import (
     prose,
     slug,
 )
+from stunt_reel.site_pages import content_path, load_sections, page_url
 from stunt_reel.work_items import WorkFolderError, is_dated, parse_folder, readme_text
 
 type Edit = tuple[int, int, str]
@@ -92,6 +101,14 @@ class Split:
 _MOVE_KEYS = frozenset(("from", "to"))
 _SPLIT_KEYS = frozenset(("from", "to"))
 _FOLDER_KEYS = frozenset(("path", "title", "started", "issue", "status", "outcome", "state_source"))
+#: The site's sections and redirects, repo-relative.
+_PUBLISHED = "site/published.toml"
+_REDIRECTS = "site/redirects.toml"
+#: A ``to`` key of a redirects file: group 2 is its path.
+_REDIRECT_TO = re.compile(r'^(to *= *")([^"\n]*)(")', re.MULTILINE)
+_REDIRECT_FROM = re.compile(r'^from *= *"([^"\n]*)"', re.MULTILINE)
+#: Where each ``[[redirect]]`` table of a redirects file starts.
+_REDIRECT_BLOCK = re.compile(r"^(?=\[\[redirect\]\])", re.MULTILINE)
 #: Where a link target's path ends and its query or fragment begins.
 _QUERY_OR_FRAGMENT = re.compile(r"[?#]")
 
@@ -183,12 +200,18 @@ def main(argv: list[str] | None = None) -> int:
         _check_phase(root, tracked, moves, moving=moving)
         unmapped: list[str] = []
         warnings: list[str] = []
+        redirects: list[tuple[str, str]] = []
+        dropped: list[str] = []
+        stale: list[str] = []
         if moving:
             readmes = _readmes(data, root, tracked, moves)
-            skipped = {old for old, _ in files} | {_relative(args.moves, root)}
+            skipped = {old for old, _ in files} | {_relative(args.moves, root), _REDIRECTS}
             stay = [(path, path) for path in sorted(tracked - skipped)]
             rewrites, untouched = _rewrites(root, stay, mapping, splits, unmapped, warnings)
             unmapped += _unmapped_in_moved(root, files, mapping, splits, warnings)
+            redirects, dropped = _site_moves(root, files, mapping)
+            redirect_rewrite, stale = _redirects_rewrite(root, files, mapping, redirects, dropped)
+            rewrites += redirect_rewrite
         else:
             _check_not_relinked(root, tracked, files, mapping)
             readmes = []
@@ -207,6 +230,16 @@ def main(argv: list[str] | None = None) -> int:
     verb = ("Would write", "Would rewrite") if args.dry_run else ("Wrote", "Rewrote")
     _print_list(f"{verb[0]} {len(readmes)} README file(s)", [path for path, _ in readmes])
     _print_list(f"{verb[1]} {len(rewrites)} file(s)", [path for path, _ in rewrites])
+    if redirects:
+        _print_list(
+            f"Site redirects added to {_REDIRECTS}", [f"{old} -> {new}" for old, new in redirects]
+        )
+    if dropped:
+        _print_list("Published notes moved off the site; their old URLs will 404", dropped)
+    if stale:
+        _print_list(
+            "Redirects to a note moved off the site; site-prep fails until each is removed", stale
+        )
     if warnings:
         _print_list(
             "Self-links in the split note that point at moved sections; "
@@ -605,6 +638,73 @@ def _rewrites(
             if text != contents:
                 rewrites.append((path, text))
     return rewrites, untouched
+
+
+def _site_moves(
+    root: Path, files: list[tuple[str, str]], mapping: dict[str, str]
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """The (old, new) moves of *files* whose site page URL the move changes, and the old paths of
+    the published files it takes off the site; both empty without ``site/published.toml``."""
+    published = root / _PUBLISHED
+    if not published.is_file():
+        return [], []
+    try:
+        sections = load_sections(published.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeDecodeError) as error:
+        raise MovesError(f"{_PUBLISHED}: {error}") from error
+    dirs = {section.source for section in sections if (root / section.source).is_dir()}
+    after = [replace(s, source=_moved(s.source, mapping) or s.source) for s in sections]
+    after_dirs = {_moved(path, mapping) or path for path in dirs}
+    redirects: list[tuple[str, str]] = []
+    dropped: list[str] = []
+    for old, new in files:
+        before = content_path(old, sections, dirs)
+        if before is None:
+            continue
+        now = content_path(new, after, after_dirs)
+        try:
+            if now is None:
+                dropped.append(old)
+            elif page_url(now) != page_url(before):
+                redirects.append((old, new))
+        except ValueError as error:
+            raise MovesError(str(error)) from error
+    return redirects, dropped
+
+
+def _redirects_rewrite(
+    root: Path,
+    files: list[tuple[str, str]],
+    mapping: dict[str, str],
+    added: list[tuple[str, str]],
+    dropped: list[str],
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """``site/redirects.toml`` as (path, new text), empty when nothing changes, and the entries
+    left pointing at a note the move takes off the site (*dropped*, old paths).
+
+    Each ``to`` that *mapping* moves is retargeted, an entry whose ``from`` one of *files* moves
+    onto is removed (its page is live again), and an entry is appended for each of *added*.
+    """
+    path = root / _REDIRECTS
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    revived = {new for _, new in files}
+    gone = {_moved(old, mapping) or old for old in dropped}
+    blocks = _REDIRECT_BLOCK.split(text)
+    kept = [
+        block
+        for block in blocks
+        if not ((found := _REDIRECT_FROM.search(block)) and found[1] in revived)
+    ]
+    new = "".join(kept)
+    if len(kept) < len(blocks):
+        new = new.rstrip("\n") + "\n" if new.strip() else ""
+    new = _REDIRECT_TO.sub(lambda m: m[1] + (_moved(m[2], mapping) or m[2]) + m[3], new)
+    stale = [f"{m[2]} (in {_REDIRECTS})" for m in _REDIRECT_TO.finditer(new) if m[2] in gone]
+    for old, moved in added:
+        if new and not new.endswith("\n"):
+            new += "\n"
+        new += f"\n[[redirect]]\nfrom = {json.dumps(old)}\nto = {json.dumps(moved)}\n"
+    return ([(_REDIRECTS, new)] if new != text else []), stale
 
 
 def _write(root: Path, files: list[tuple[str, str]], texts: list[tuple[str, str]]) -> None:

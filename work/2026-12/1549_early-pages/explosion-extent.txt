@@ -1,0 +1,21 @@
+capture 1508: x 58..265 y 9..178 area 25993
+ours store tick 1506: x 68..260 y 8..178 area 24760
+ours store tick 1507: x 68..262 y 7..178 area 25131
+ours store tick 1508: x 60..266 y 10..178 area 25608
+ours store tick 1509: x 59..266 y 9..178 area 26057
+ours store tick 1510: x 57..267 y 8..178 area 26482
+ours store tick 1511: x 74..240 y 20..178 area 20490
+capture 1497: x 74..222 y 23..174 area 15516
+ours store tick 1495: x 85..211 y 39..167 area 11502
+ours store tick 1496: x 85..213 y 39..169 area 11703
+ours store tick 1497: x 76..223 y 23..174 area 15294
+ours store tick 1498: x 74..223 y 22..174 area 15602
+ours store tick 1499: x 73..223 y 21..175 area 16004
+ours store tick 1500: x 62..240 y 12..178 area 20138
+capture 1486: x 129..166 y 79..113 area 1052
+ours store tick 1484: x 104..192 y 75..146 area 3654
+ours store tick 1485: x 104..193 y 75..147 area 3732
+ours store tick 1486: x 130..166 y 79..112 area 1003
+ours store tick 1487: x 129..166 y 79..112 area 1025
+ours store tick 1488: x 128..165 y 78..112 area 1050
+ours store tick 1489: x 111..179 y 64..130 area 3257

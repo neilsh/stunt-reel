@@ -49,8 +49,9 @@ pub struct CapturedFrame {
     pub palette_file: String,
 }
 
-/// The render-store tick ADR 0057 pairs a frame with: `slot_clock - slot_ticks + 1`, or
-/// `film_tick` without both words or with a ticks word above the clock.
+/// The render-store tick ADR 0057 pairs a frame that is not a [`stale_read`] with:
+/// `slot_clock - slot_ticks + 1`, or `film_tick` without both words or with a ticks word above
+/// the clock.
 #[must_use]
 pub fn render_tick(film_tick: u32, slot_clock: Option<u32>, slot_ticks: Option<u32>) -> u32 {
     match (slot_clock, slot_ticks) {
@@ -76,7 +77,7 @@ pub fn bank_span(
     prev_slot_clock: Option<u32>,
     prev_slot_ticks: Option<u32>,
 ) -> u32 {
-    let (Some(clock), Some(ticks), Some(prev_clock), Some(prev_ticks)) =
+    let (Some(clock), Some(ticks), Some(prev_clock), Some(_)) =
         (slot_clock, slot_ticks, prev_slot_clock, prev_slot_ticks)
     else {
         return 0;
@@ -84,8 +85,27 @@ pub fn bank_span(
     let Some(pass) = clock.checked_sub(ticks) else {
         return 0;
     };
-    let stale = (clock, ticks) == (prev_clock, prev_ticks);
+    let stale = stale_read(slot_clock, slot_ticks, prev_slot_clock, prev_slot_ticks);
     u32::from(!stale && pass != prev_clock)
+}
+
+/// Whether a page's slot words repeat the previous emulated frame's: a read after its own pass's
+/// copy (`research/playone-exe/page-timing.md` section 3).
+///
+/// False when any word is missing or the ticks word exceeds the clock.
+#[must_use]
+pub fn stale_read(
+    slot_clock: Option<u32>,
+    slot_ticks: Option<u32>,
+    prev_slot_clock: Option<u32>,
+    prev_slot_ticks: Option<u32>,
+) -> bool {
+    match (slot_clock, slot_ticks) {
+        (Some(clock), Some(ticks)) => {
+            ticks <= clock && (prev_slot_clock, prev_slot_ticks) == (Some(clock), Some(ticks))
+        }
+        _ => false,
+    }
 }
 
 impl CapturedFrame {
@@ -104,11 +124,21 @@ impl CapturedFrame {
     ///
     /// The slot pass that composed the page ran one pass before the one the clock words name, so
     /// the page shows the state at `slot_clock - slot_ticks`, which the store keys one above
-    /// (store tick `T` draws state `T - 1`). A frame without both words, or whose ticks word
-    /// exceeds its clock, takes its tag: the state at `film_tick - 1`.
+    /// (store tick `T` draws state `T - 1`). A [stale read](stale_read) shows the named pass's
+    /// own state, `slot_clock`, so it takes `slot_clock + 1`. A frame without both words, or whose
+    /// ticks word exceeds its clock, takes its tag: the state at `film_tick - 1`.
     #[must_use]
     pub fn render_tick(&self) -> u32 {
-        render_tick(self.film_tick, self.slot_clock, self.slot_ticks)
+        let stale = stale_read(
+            self.slot_clock,
+            self.slot_ticks,
+            self.prev_slot_clock,
+            self.prev_slot_ticks,
+        );
+        match self.slot_clock {
+            Some(clock) if stale => clock.checked_add(1).unwrap_or(self.film_tick),
+            _ => render_tick(self.film_tick, self.slot_clock, self.slot_ticks),
+        }
     }
 }
 

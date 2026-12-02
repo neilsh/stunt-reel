@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, SCENERY_OCEAN, SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex,
+    CameraTransform, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
@@ -50,7 +50,7 @@ use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, World};
 
-use crate::camera::{CameraController, CameraGpuResources, eye_relative_matrix};
+use crate::camera::{CameraController, CameraGpuResources, Projection, eye_relative_matrix};
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
@@ -59,9 +59,9 @@ use crate::palette::PaletteLut;
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines,
 };
-use crate::renderer::UploadTimes;
+use crate::renderer::{Look, UploadTimes};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
-use crate::world_stream::{StreamSource, WorldStream};
+use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
@@ -937,13 +937,29 @@ impl SceneRenderer {
             }
         }
         self.place_sprites(placed, world_slices, &actor_draws);
-        self.stream_world(device, queue);
+        // The parity look cuts the world draw at the eye plane and `PLAYONE`'s side planes
+        // before the shader snaps it (`EyeClip`); the viewer looks snap nothing, so they draw the world as it is.
+        let eye_clip = (camera_resources.look() == Look::Mode13h
+            && controller.projection == Projection::Perspective)
+            .then(|| EyeClip {
+                eye: eye.to_array().map(f64::from),
+                w_row: rotation_proj.row(3).to_array().map(f64::from),
+                near: f64::from(controller.near_clip),
+                x_row: rotation_proj.row(0).to_array().map(f64::from),
+                y_row: rotation_proj.row(1).to_array().map(f64::from),
+                side: controller
+                    .build_uniform()
+                    .line_half_ndc
+                    .map(|half| f64::from(half) * 2.0 * SIDE_PIXELS),
+            });
+        self.stream_world(device, queue, eye_clip);
         self.uniforms.upload(device, queue, &self.model_layout);
     }
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream.
+    /// the stream. The world draw's ground, base and decals are cut at `eye_clip`'s plane when it
+    /// is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
     /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
     /// frame draws no world, and the failure is reported once.
@@ -951,21 +967,28 @@ impl SceneRenderer {
         clippy::print_stderr,
         reason = "the renderer has no logger; a bug here must show in a store check"
     )]
-    fn stream_world(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    fn stream_world(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        eye_clip: Option<EyeClip>,
+    ) {
         let Some(streamed) = &mut self.world else {
             return;
         };
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
+        let mut clips = Vec::new();
         for draw in &mut self.prepared {
             if matches!(draw.target, Target::World { .. }) {
                 lists.extend([&mut draw.ground, &mut draw.base, &mut draw.decals]);
+                clips.extend([eye_clip; 3]);
             }
         }
         for step in &mut self.steps {
             lists.extend([&mut step.props.base, &mut step.props.decals]);
         }
         let source = streamed.source.source();
-        if streamed.stream.restage(&source, &mut lists).is_ok() {
+        if streamed.stream.restage(&source, &mut lists, &clips).is_ok() {
             streamed.buffers.write(device, queue, &streamed.stream);
             return;
         }
@@ -1296,6 +1319,35 @@ impl SceneRenderer {
         }
     }
 
+    /// Encodes the modern look's sun shadow casters into `rpass`, the sun map's depth pass
+    /// (`--sun-shadows`), through `pipeline` with `sun_bind_group` at `@group(0)`: the base
+    /// and decal slices the last [`Self::prepare`] chose, the world's (culled to the view), the
+    /// props' and the actors'; no ground shadow or sprite.
+    pub(crate) fn draw_sun_depth(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        sun_bind_group: &wgpu::BindGroup,
+    ) {
+        rpass.set_pipeline(pipeline);
+        rpass.set_bind_group(0, sun_bind_group, &[]);
+        let casts =
+            |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
+        for draw in self.prepared.iter().filter(casts) {
+            self.encode_slices(rpass, draw, &draw.base);
+            self.encode_slices(rpass, draw, &draw.decals);
+        }
+        for step in &self.steps {
+            for draw in std::iter::once(&step.props)
+                .chain(&step.actors)
+                .filter(casts)
+            {
+                self.encode_slices(rpass, draw, &draw.base);
+                self.encode_slices(rpass, draw, &draw.decals);
+            }
+        }
+    }
+
     /// Encodes `meshes` of `draw` through the pipeline `rpass` has set.
     fn encode_slices(
         &self,
@@ -1451,6 +1503,7 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
                 scenery_class: 0,
                 decal_tie: 0,
                 list_rank: 0,
+                floor_bias: 0.0,
             });
         }
         ir.indices
@@ -1497,13 +1550,12 @@ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
     (model, source)
 }
 
-/// Whether a world triangle with the corner `vertex` is outlined: a prop's filled polygon
-/// ([`crate::outline::outlines`]), not terrain or ocean. Outlining terrain and ocean as well
-/// scored lower on `LAND` and `BALLOON` (`work/2026-11/430_world-mesh-slivers/journal.md`).
+/// Whether a world triangle with the corner `vertex` is outlined: a prop's or a terrain
+/// patch's filled polygon ([`crate::outline::outlines`]), not the ocean's. A terrain line takes
+/// its patch's plane depth in the parity look (`fs_edge` in `mode13h.wgsl`), and the viewer
+/// looks drop it (`research/parity/terrain-loss.md` § 4).
 fn outlines_in_world(vertex: &SodVertex) -> bool {
-    crate::outline::outlines(vertex)
-        && vertex.scenery_class != SCENERY_TERRAIN
-        && vertex.scenery_class != SCENERY_OCEAN
+    crate::outline::outlines(vertex) && vertex.scenery_class != SCENERY_OCEAN
 }
 
 #[cfg(test)]
@@ -1522,6 +1574,7 @@ mod tests {
             scenery_class: 0,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut ir = SodModelIr::new("QUAD");
         ir.vertices = vec![
@@ -1729,6 +1782,7 @@ mod tests {
             target: [0.0; 3],
             fov_degrees: 60.0,
             roll_radians: 0.0,
+            view_matrix: None,
         });
         let view = camera.compute_view_matrix();
         let sprite = SpriteDraw {
@@ -1771,6 +1825,7 @@ mod tests {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut shape = SodModelIr::new("PROP");
         shape.vertices = vec![
@@ -1839,7 +1894,7 @@ mod tests {
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
-                .restage(&source.source(), &mut [&mut list])
+                .restage(&source.source(), &mut [&mut list], &[])
                 .expect("every slice is held");
             (model, stream, list)
         };
@@ -1867,6 +1922,7 @@ mod tests {
                         scenery_class,
                         decal_tie,
                         list_rank,
+                        floor_bias,
                     } = *v;
                     (
                         position.map(f32::to_bits),
@@ -1876,6 +1932,7 @@ mod tests {
                         scenery_class,
                         decal_tie,
                         list_rank,
+                        floor_bias.to_bits(),
                     )
                 })
                 .collect::<Vec<_>>()
@@ -1928,6 +1985,7 @@ mod tests {
             scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
+            floor_bias: 0.0,
         };
         let mut shape = SodModelIr::new("PROP");
         shape.vertices = vec![
@@ -2044,7 +2102,7 @@ mod tests {
         list.extend(steps[0].iter().copied());
         let mut stream = WorldStream::default();
         stream
-            .restage(&cut_source, &mut [&mut list])
+            .restage(&cut_source, &mut [&mut list], &[])
             .expect("every piece is the source's");
 
         let at = |vertices: &[SodVertex], pairs: &[[u32; 2]]| -> Vec<([u32; 3], [u32; 3])> {

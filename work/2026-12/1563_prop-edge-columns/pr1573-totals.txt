@@ -1,0 +1,10 @@
+# frame_bias.py totals on PR #1573's head (crates diff of origin/main...claude/project-thread-zt413g applied to main 62df9c0), then static_split.py. SSIM: bomb 0.9641, location 0.9409, ctry 0.9666.
+fb1573-bomb-actor.txt: frames 339; cols -1 18550 0 99546 +1 9553 (-1:+1 1.94, in place 63%); rows up 14670 0 199695 down 15103 (0.97); frames col net < -0.02: 67, > +0.02: 159; median net +0.0100
+fb1573-bomb-prop.txt: frames 339; cols -1 34454 0 327386 +1 21377 (-1:+1 1.61, in place 75%); rows up 33233 0 607446 down 45779 (0.73); frames col net < -0.02: 28, > +0.02: 116; median net +0.0134
+fb1573-ctry-actor.txt: frames 121; cols -1 5292 0 22433 +1 2614 (-1:+1 2.02, in place 56%); rows up 4540 0 41243 down 4888 (0.93); frames col net < -0.02: 7, > +0.02: 66; median net +0.0298
+fb1573-ctry-prop.txt: frames 121; cols -1 15175 0 61397 +1 5648 (-1:+1 2.69, in place 57%); rows up 10660 0 189193 down 17113 (0.62); frames col net < -0.02: 1, > +0.02: 117; median net +0.0881
+fb1573-location-actor.txt: frames 745; cols -1 11205 0 58521 +1 5261 (-1:+1 2.13, in place 44%); rows up 15212 0 135765 down 7713 (1.97); frames col net < -0.02: 17, > +0.02: 96; median net +0.0000
+fb1573-location-prop.txt: frames 745; cols -1 158495 0 812080 +1 93499 (-1:+1 1.70, in place 62%); rows up 147940 0 1233870 down 210123 (0.70); frames col net < -0.02: 78, > +0.02: 444; median net +0.0378
+fb1573-bomb-prop.txt static 131 n=112302 -1=7173 (6.4%) +1=4646 (4.1%) | other 208 n=326390 -1=27281 (8.4%) +1=16731 (5.1%)
+fb1573-ctry-prop.txt static 0 n=0 -1=0 (0.0%) +1=0 (0.0%) | other 121 n=106919 -1=15175 (14.2%) +1=5648 (5.3%)
+fb1573-location-prop.txt static 68 n=1808 -1=156 (8.6%) +1=124 (6.9%) | other 677 n=1312877 -1=158339 (12.1%) +1=93375 (7.1%)

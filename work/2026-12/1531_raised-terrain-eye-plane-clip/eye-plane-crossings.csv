@@ -1,0 +1,19 @@
+# Eye-plane crossings per film, Mode 13h look, lavapipe, on d2687bb with a temporary DBG_EYE_COUNT switch (not committed).
+# Each rendered frame (every film tick, not only the scored ones) counted, per world-draw list, the flat-coloured triangles
+# EyeClip would cut: 'cross' has a corner on each side of w = near, 'behind' lies wholly behind it.
+# class = all: every flat-coloured triangle; class = terrain: scenery class 2 only in base and decals (the ground columns count every class in both). frames_with = frames where the count is above 0.
+film,class,frames,ground_cross,ground_behind,base_cross,base_behind,decal_cross,decal_behind,frames_with_base_cross,frames_with_decal_cross
+bomb,all,3719,51322,54701,15681,146922,51,0,2400,26
+ctry,all,1320,20337,27223,10866,62807,0,0,1187,0
+location,all,8252,97516,487066,56722,365083,1122,13516,7293,327
+intro,all,3807,36116,46743,127178,121270,0,0,3669,0
+traintnl,all,1221,11639,16689,13742,42123,0,0,1146,0
+balloon,all,1180,14465,22456,20824,47567,0,0,1180,0
+land,all,1122,16050,50377,4322,19864,0,0,737,0
+location,terrain,8252,97516,487066,53402,361532,0,0,7243,0
+ctry,terrain,1320,20337,27223,10566,62807,0,0,1187,0
+intro,terrain,3807,36116,46743,127178,121270,0,0,3669,0
+bomb,terrain,3719,51322,54701,15681,146922,0,0,2400,0
+traintnl,terrain,1221,11639,16689,13631,42123,0,0,1146,0
+balloon,terrain,1180,14465,22456,20824,47567,0,0,1180,0
+land,terrain,1122,16050,50377,4322,19864,0,0,737,0

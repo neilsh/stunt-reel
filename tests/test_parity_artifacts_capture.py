@@ -197,8 +197,14 @@ def test_the_previous_frame_words_round_trip_and_are_omitted_when_absent(tmp_pat
     assert (back.frames[0].prev_slot_clock, back.frames[0].prev_slot_ticks) == (8, 1)
     assert back.frames[1].prev_slot_clock is None
     assert back.frames[1].prev_slot_ticks is None
-    # The previous words never move the tick the page is scored at.
+    # Words other than the previous frame's keep ADR 0057's tick; a stale page shows its own.
     assert back.frames[0].render_tick == 9
+    assert replace(back.frames[0], prev_slot_clock=9).render_tick == 10
+    largest = 2**32 - 1
+    stale_at_largest = replace(
+        back.frames[0], slot_clock=largest, prev_slot_clock=largest, slot_ticks=1, prev_slot_ticks=1
+    )
+    assert stale_at_largest.render_tick == back.frames[0].film_tick
 
 
 def test_set_previous_slot_words_keeps_the_diagnostics(tmp_path: Path) -> None:
@@ -235,7 +241,7 @@ def test_set_previous_slot_words_keeps_the_diagnostics(tmp_path: Path) -> None:
     assert (tmp_path / "meta.json").read_text(encoding="utf-8") == text
 
 
-def test_every_shared_bank_span_case_has_its_span() -> None:
+def test_every_shared_slot_word_case_has_its_render_tick_and_span() -> None:
     fixture = Path(__file__).parent / "fixtures" / "parity" / "bank_span.json"
     cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
     assert cases
@@ -248,4 +254,5 @@ def test_every_shared_bank_span_case_has_its_span() -> None:
             prev_slot_clock=case["prev_slot_clock"],
             prev_slot_ticks=case["prev_slot_ticks"],
         )
+        assert frame.render_tick == case["render_tick"], case["why"]
         assert frame.bank_span == case["bank_span"], case["why"]

@@ -19,7 +19,7 @@ Interactive playback follows the authored 50 Hz timeline and interpolates betwee
 stuntreel --look modern <film and flags as above>
 ```
 
-`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, and smooths polygon edges; `--grade`, `--vignette`, `--bloom` and `--detail` add to it.
+`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, and smooths polygon edges; `--grade`, `--vignette`, `--bloom`, `--detail` and `--sun-shadows` add to it.
 [Render the modern look](render-the-modern-look.md) covers each part and flag.
 
 ## See what each pixel is
@@ -46,7 +46,7 @@ Each filled object's colour (not the overlay, a shadow or an outline) is its bas
 | Overlay and credits | white |
 | Decal tie (a decal and the polygon it lies on, `SodVertex::decal_tie`) | its object's colour, every other 4-pixel diagonal screen stripe mixed 35% toward white |
 | Shadow | 0.2 of its actor's colour with a 1-pixel cross-hatch every 6 pixels mixed 30% toward it; a shadow is the actor's shape drawn again, so it shares the actor's layer |
-| Outline | 0.25 of its object's colour: every per-frame shape's and world prop's polygon edges (terrain has no edge list, hence the grid) |
+| Outline | 0.25 of its object's colour: every per-frame shape's and world prop's polygon edges (this look drops terrain's edges, which only the parity look draws, hence the grid) |
 
 The grid is in world x and z: a minor line every 100 m (25% toward `(170, 200, 255)`) and a major line every 1000 m (another 50% on top), each about one pixel wide and faded out where a cell is a few pixels across.
 The world defines no terrain cell size, so the spacings are fixed.

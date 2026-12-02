@@ -1,0 +1,35 @@
+bomb 1277: drawing frame 1278 (1887/2059 agree), 15 polygons, render tick 1278
+  corner exact: 48
+  corners: 56
+  crease corners explain: 5
+  crease n: 22
+  crease on face with corner off: 8
+  crease on matched: 22
+  crease our corners: 13
+  crease traced: 18
+  dx +0: 49
+  dx +1: 7
+  dy +0: 55
+  dy -1: 1
+  faces: 15
+  faces with a corner off: 6
+  faces with a row off: 1
+  matched: 15
+  over corners explain: 13
+  over n: 43
+  over on face with corner off: 16
+  over on matched: 31
+  over our corners: 30
+  over traced: 43
+  ramp phase corners explain: 166
+  ramp phase n: 289
+  ramp phase on face with corner off: 192
+  ramp phase on matched: 264
+  ramp phase our corners: 93
+  ramp phase traced: 259
+  under corners explain: 0
+  under n: 26
+  under on matched: 12
+  under our corners: 12
+  under traced: 12
+{"film": "bomb", "tick": 1277, "frame": 1278, "agree": 1887, "drawn": 2059, "faces": 15, "matched": 15, "corners": 56, "dy +0": 55, "dx +0": 49, "corner exact": 48, "faces with a corner off": 6, "faces with a row off": 1, "dx +1": 7, "dy -1": 1, "ramp phase n": 289, "ramp phase on matched": 264, "ramp phase traced": 259, "ramp phase our corners": 93, "ramp phase corners explain": 166, "ramp phase on face with corner off": 192, "over n": 43, "over on matched": 31, "over traced": 43, "over our corners": 30, "over corners explain": 13, "over on face with corner off": 16, "under n": 26, "under on matched": 12, "under traced": 12, "under our corners": 12, "under corners explain": 0, "crease n": 22, "crease on matched": 22, "crease traced": 18, "crease our corners": 13, "crease corners explain": 5, "crease on face with corner off": 8}

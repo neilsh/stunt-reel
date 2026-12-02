@@ -1,0 +1,137 @@
+---
+summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines."
+sidebar_label: "Terrain loss on three films"
+---
+
+# Terrain Loss on `traintnl`, `land` and `balloon`
+
+Terrain is about a third of the loss on three films: 34.7% of `traintnl`'s `1 - SSIM`, 35.4% of `land`'s and 33.0% of `balloon`'s (the `[<film>.loss]` tables of [`expected/lavapipe.toml`](expected/lavapipe.toml) at `crates` `51c262b`).
+This note says where that loss lies and what puts it there.
+How the class is measured is [`attribution.md` § 1](attribution.md#1-method-loss-by-render-layer); the projection rules it tests against are [`truncated-vertices.md`](truncated-vertices.md).
+
+## 1. The loss is at edges, not in the ground's shade
+
+`[Bounded Observation]`, lavapipe, `main` at `87f76b8`, the 97, 112 and 107 scored frames of the three films.
+Each SSIM window's terrain share, grouped by what the whole window holds (first match wins):
+
+| Window holds | `land` | `traintnl` | `balloon` |
+|---|---|---|---|
+| a props pixel (scenery or a ground decal) | **43%** | **48%** | 18% |
+| an actor pixel | 15% | 25% | **43%** |
+| a terrain edge between ramps (patch edge) | 21% | 22% | 21% |
+| a terrain edge within one ramp (shade step) | 11% | 2% | 12% |
+| sky | 9% | 2% | 5% |
+| ocean | 2% | 0% | 1% |
+| no edge at all | 0% | 0% | 0% |
+
+* **Flat ground costs almost nothing.**
+  Windows without an edge hold 0.00001 to 0.00003 of the 0.019 to 0.028 terrain loss, and the terrain pixels more than 2 px from an edge or another class take the capture's palette index on all but a rounding 0% of pixels.
+  Split by pixel instead of by window, those flat pixels carry 44% to 48% of the class, because a window's loss is shared among all its pixels; the window split says what the loss comes from.
+  The ground's colour and shade inside a patch match `PLAYONE`'s ([`terrain-shade.md`](../playone-exe/terrain-shade.md)); the class's loss is where it borders something else.
+* **Props and actors, not terrain, draw most of those edges.**
+  On `land` and `traintnl` nearly half sits in windows holding a props pixel (on `land` 606 the runway decals), and on `balloon` 43% in windows holding the balloon or its ropes.
+  The split is by what our render draws and says where the loss is, not what is wrong (attribution.md § 1): these windows' terrain loss may come from the prop or actor edge, the terrain edge beside it, or both.
+* **Truncation toward the centre is rarely the clear signature.**
+  Frames whose terrain edges move toward the centre on both sides, the edge probe's signature for it ([`probes.md` § 12](probes.md#12-edge-offsets-edges)), hold 3.8% of `land`'s terrain loss, 0.9% of `balloon`'s and none of `traintnl`'s.
+  Frames whose capture edges sit a row above ours on one or both sides hold 41% (`land`), 34% (`traintnl`) and 23% (`balloon`), and a row below 8%, 12% and 1%; the rest is mixed.
+  These are buckets of a heuristic on the probe's neighbour counts, and a one-sided bucket can hold truncation below the centre ([`truncated-vertices.md` § 1](truncated-vertices.md#1-where-our-pixels-and-playones-differ)), so the 3.8% is not a bound on it.
+* **No single page shift fits.**
+  The best one-pixel shift of our page, chosen per frame, removes 10%, 11% and 5% of the terrain loss; of the 108 frames one helps, 107 want ours moved up or left, never right, and each of the four one-pixel shifts applied to a whole film scores worse than none.
+
+_Source: [what lies under the terrain loss](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)._
+
+## 2. Where it lies by frame run
+
+`[Bounded Observation]`, as § 1; runs are stretches whose leading window kind and level hold, read off the per-frame table, not shots from the film.
+Runs holding at least 10% of a film's terrain loss:
+
+| Film | Ticks | Share | What borders the ground there |
+|---|---|---|---|
+| `land` | 12-155 | 20% | the runway decals, patch and shade edges |
+| `land` | 166-375 | **36%** | the hills' and the ground's borders, the jet, props (§ 4; 38% on `83e580e`) |
+| `land` | 518-617 | 20% | the runway decals and the jet, a row low (§ 3) |
+| `land` | 771-1071 | 11% | decals and patch edges |
+| `traintnl` | 12-199 | 29% | the track and scenery, patch edges |
+| `traintnl` | 210-276 | 13% | the train and its track, 10 px off at 243 before the per-word camera blend of [#1556](https://github.com/neilsh/stunt-reel/issues/1556) |
+| `traintnl` | 287-617 | 27% | scenery and the track |
+| `traintnl` | 628-716 | 14% | the train |
+| `traintnl` | 727-1002 | 10% | patch edges, the track, the train |
+| `balloon` | 265-452 | **36%** | the balloon's ropes |
+| `balloon` | 463-595 | 15% | patch edges, props |
+| `balloon` | 804-1178 | **42%** | the balloon, patch edges, props |
+
+`traintnl` 1013-1101 and `balloon` 12-254 hold no terrain.
+
+_Source: [what lies under the terrain loss](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)._
+
+## 3. `PLAYONE`'s 12-bit angle lookup cuts the terrain loss
+
+`PLAYONE` builds the view's and each actor's rotation from the angle words with their low 4 bits dropped ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)); our rotations used all 16 bits before #1553, so each of our angles was up to 15 BAM (0.08 degrees) larger than `PLAYONE`'s, never smaller.
+`[Bounded Observation]`, lavapipe, `87f76b8`, a switch clearing the low 4 bits of every angle word before it becomes radians:
+
+* It raises every film: mean SSIM 0.9313 to 0.9448 over the seven, from `land` +0.0044 to `bomb` +0.0242 (`balloon` +0.0110, `traintnl` +0.0161); 101 frames fall by more than 0.005, the worst `land` 562 (−0.1205).
+* It cuts the terrain loss by 8.7% on `land` (0.01942 to 0.01773), 15.1% on `traintnl` and 17.6% on `balloon`, most on the runs a row off: `land` 518-617 −27% (540 SSIM 0.806 to 0.906, 606 0.862 to 0.947), `balloon` 265-452 −25% (298 0.868 to 0.917, the ropes landing on the capture's) and `traintnl` 287-617 −23%.
+* So `land` 540 and 606's runway and hill, a row off and best paired at the current tick in #1551's retime survey, are mostly this lookup: 606's index mismatch falls from 7.2% to 2.1% of the page.
+* It leaves `land` 166-375 and `traintnl` 210-276 within 2% of where they were, and raises `land` 628-760 (+11%) and 771-1071 (+8%).
+
+Of the levers measured on these films (it and the one-pixel page shift), it is the larger; [#1553](https://github.com/neilsh/stunt-reel/issues/1553) adopted it at each slice keyframe, for the view and the actors ([`coordinates-and-units.md` § 3.4](../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
+
+_Source: [the 12-bit angle lookup removes the row-low run](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-the-12-bit-angle-lookup-removes-the-row-low-run)._
+
+`[Bounded Observation]`, 2026-12-02, canonical lavapipe: `traintnl` 243's train and track were the camera's fast turn, which our look-at blend missed; with the view's words blended one by one and then masked ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)), 243 goes from 0.7339 to 0.9480 and `land` 562, which the keyframe mask had dropped, from 0.7966 to 0.9358.
+_Source: [the view's words blended per word, then through the 12-bit lookup](../../work/2026-12/1556_camera-per-word/journal.md#2026-12-02-the-views-words-blended-per-word-then-through-the-12-bit-lookup)._
+
+## 4. `land` 166-375: terrain polygons a row narrower than `PLAYONE`'s spans
+
+`[Bounded Observation]`, lavapipe, `main` at `83e580e` (#1553 merged), the run's 20 scored frames, where it holds 38.4% of `land`'s terrain loss; the mechanism, `PLAYONE`'s inclusive spans, is `[Hypothesis]`: it fits the three edges' directions on this run, a line outline at the vertex shader's depth did not raise the score, and one at the patch's plane depth raises every film (below).
+Pasting the capture's pixels into ours one mask at a time removes this share of the run's terrain loss:
+
+| Pasted from the capture | Share removed |
+|---|---|
+| a row either side of the flat ground's top edge (the hills' feet and the shore) | **26%** |
+| a row either side of the skyline | 12% |
+| both edges together | **37%** |
+| within 2 px of the jet | 21% |
+| within 2 px of a prop and not of the jet (runway decals, hangar) | 21% |
+| everywhere else | 20% |
+
+* **Down the runway (166-221) it is the jet and the decals**; from 255 on, with hills and shore behind the jet, the ground's top edge alone takes 14% to 62% of a frame's (320: 62%, 343: 50%).
+* **The capture's terrain covers about a row more at each border.**
+  Its skyline lies a row or two above ours in 46% of the run's columns (same row 53%); under a hill its ground starts a row or more below ours in 73% (the hill's foot reaching lower; same row 27%); under the ocean, a row or more above in 50% (same row 47%, below 4%).
+  A page or camera offset would move all three one way, and truncation toward the centre ([`truncated-vertices.md` § 1](truncated-vertices.md#1-where-our-pixels-and-playones-differ)) would move each down, since all lie above row 92 (our ground's top edge at median rows 30 to 76 over the run, the skyline above it), which fits only the hills' feet.
+  `PLAYONE`'s flat filler fills every polygon's top and bottom rows and both ends of every span ([`sod-vm-lines-spans.md` § 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), which predicts all three; our terrain and ocean triangles cover only the pixel centres inside them and, unlike props and actors, drew no outline in its stead until the change below.
+* **#1553's 12-bit lookup does not move it**: with the angle words' 16 bits restored the run's terrain loss is 1.6% higher, the three edges' offsets within 10 points of these, and the two edges' share 34%.
+* **A line-list outline is the wrong form of the rule for terrain.**
+  Outlining terrain triangles as props are puts the skyline on the capture's row in 83% of columns and the shore in 75%, but the hills' feet move further off (82%), the facets' shared edges draw as lines inside each hill, the run's terrain loss rises 9%, and `ctry`, `bomb` and `balloon` fall by 0.0017 to 0.0025 (Ruled out).
+
+_Source: [the run's terrain loss is at the borders of terrain polygons](../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)._
+
+**The renderer outlines terrain with lines that take their patch's depth** (adopted, evidence-backed on `0x7571`, which filled the Ground's polygons on unpatched `CTRY` ticks 280-293, `[Bounded Observation]`: [`world-scene.md` § 2.2](../playone-exe/world-scene.md#22-the-driver-slot-live); `LAND` and the Patch #3 build were not traced).
+Terrain patches join the world's line-list outline (`outlines_in_world`, `scene_renderer.rs`), and in the parity look a terrain line's fragment writes the depth of its patch's plane along the pixel's ray (`fs_edge`, `mode13h.wgsl`), as `fs_terrain` does for the fill ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)), pushed 25% farther and then held no farther than 0.1% in front of the ground plane.
+So a line widens its patch only over the sky, the flat ground under a hill's foot and whatever lies at least 25% farther along the ray, not over the neighbouring patch across a ridge, where its plane runs just in front.
+Each `MAP.BIN` area is one patch with vertices of its own, so the outline is the area's polygon border, not its fan's diagonals.
+The viewer looks drop terrain lines.
+`[Bounded Observation]`, lavapipe, `main` at `fad9ca3`: every reference film rises (mean 0.9534 to 0.9562, `location` +0.0049, `intro` +0.0038), the terrain class's loss falls on every film (the `[<film>.loss]` tables of [`expected/lavapipe.toml`](expected/lavapipe.toml)), and the run's frames rise by +0.0068.
+In the sweep on `79d8ca0`, pushes of 1% to 25% gave film means within 0.0004 of each other, and no push (lines at their plane's depth) put 25 frames down more than 0.005 rather than 15 or 16.
+_Source: [terrain outlines that take their patch's depth](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-terrain-outlines-that-take-their-patchs-depth)._
+_Source: [the adopted change measured on `main` after #1573](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-the-adopted-change-measured-on-main-after-1573)._
+
+* **What it leaves.**
+  Along `intro`'s shore (1090, −0.0105, and four more frames) a hill's foot line, held in front of the ground plane, covers the flat ground's top row, which the capture draws below the hill's last row: at 1090 a flat prop's outline (green 193, sand 89, read in two columns), and at 2366 a flat prop's outline too by the outline-alone split; on `land` 266 the same hold puts the foot over a flat `MAP.BIN` patch, as the capture does.
+  Which of the two `PLAYONE` paints later at each place, the tree's walk order between props and patches ([`world-scene-ground-pass.md`](../playone-exe/world-scene-ground-pass.md) open question 1), was not read.
+  _Source: [which ground a hill's foot line may cover](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)._
+
+## Ruled out
+
+* Flat ground shade as a share of the terrain loss: windows without an edge hold at most 0.00003 of it ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
+* Truncation toward the centre as the main edge offset: its clear two-sided signature holds at most 3.8% of a film's terrain loss ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
+* A constant one-pixel page offset over a film: each of the four film-wide shifts scores worse than none ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
+* A terrain line without the hold in front of the ground plane, for `intro`'s shore (2026-12-02, `66b4174`): every film falls, `balloon` −0.0044, 187 frames down more than 0.005 ([entry](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)).
+* Flat props drawn in front of a held terrain line, fill and outline or the outline alone (2026-12-02, `66b4174`): `intro` +0.0003 and +0.0006 and the shore's target frames +0.0075 and +0.0082, but `bomb` −0.0009 and −0.0007 and the mean down; neither meets the heuristic bars ([entry](../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-a-flat-props-outline-over-a-hills-foot-line)).
+* Terrain (and ocean) triangles outlined in the world's line list at the lines' own depth, as props are, for `PLAYONE`'s inclusive spans (2026-12-02, `83e580e`): mean SSIM 0.9449 to 0.9443, `ctry` −0.0025, `bomb` −0.0024, `balloon` −0.0017, `land` 166-375 −0.0006, 191 frames down more than 0.005 ([entry](../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)); #430 rejected the same on 2026-11-12.
+
+## Open questions
+
+1. Which of a flat prop and the hill beside it `PLAYONE`'s tree paints later along `intro`'s shore, and of a flat patch and the hill on `land` 266 (§ 4): neither dropping the hold nor drawing flat props, or their outline alone, 0.2% nearer adopts.
+2. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
+3. Why the lookup raises `land` 628-760 and 771-1071.

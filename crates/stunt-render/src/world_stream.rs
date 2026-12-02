@@ -8,7 +8,11 @@
 //! The scene renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer
 //! holds the whole world.
 
-use stunt_core::contracts::{RankSphere, SodVertex, arena_index};
+use std::collections::HashMap;
+
+use stunt_core::contracts::{
+    RankSphere, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index,
+};
 use stunt_core::world::{PropRun, UnbakedNode, UnbakedProps, placed_position};
 
 use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, shaped};
@@ -199,6 +203,9 @@ impl WorldStream {
     /// replacing the last frame's and keeping its allocations, and replaces each slice with the
     /// one that addresses the stream.
     ///
+    /// Each slice of the list `lists[i]` is clipped at `clips[i]`'s plane when that is `Some`
+    /// ([`EyeClip`]); a list past the end of `clips` is not clipped.
+    ///
     /// On an error the stream is left empty and the lists as they were.
     ///
     /// # Errors
@@ -208,18 +215,22 @@ impl WorldStream {
         &mut self,
         source: &WorldSource<'_>,
         lists: &mut [&mut Vec<GpuMeshSlice>],
+        clips: &[Option<EyeClip>],
     ) -> Result<(), SliceOutsideSource> {
         self.clear();
         let mut streamed = std::mem::take(&mut self.scratch);
         streamed.clear();
-        let staged = lists
-            .iter()
-            .flat_map(|list| list.iter().copied())
-            .try_for_each(|slice| {
-                let slice = self.append(source, slice)?;
+        let staged = lists.iter().enumerate().try_for_each(|(at, list)| {
+            let clip = clips.get(at).copied().flatten();
+            list.iter().try_for_each(|&slice| {
+                let mut slice = self.append(source, slice)?;
+                if let Some(clip) = clip {
+                    slice = self.clip_last(slice, &clip);
+                }
                 streamed.push(slice);
                 Ok(())
-            });
+            })
+        });
         if staged.is_ok() {
             let mut next = streamed.iter().copied();
             for list in lists.iter_mut() {
@@ -232,6 +243,154 @@ impl WorldStream {
         }
         self.scratch = streamed;
         staged
+    }
+
+    /// Clips `slice`, the slice just appended, at `clip`'s planes, as `PLAYONE` clips a polygon
+    /// in view coordinates before it projects and truncates the result
+    /// (`research/playone-exe/sod-vm-lines-spans.md` sections 8.13 and 8.14): a flat-coloured
+    /// triangle [`EyeClip::cuts`] with a corner outside a plane is cut to the polygon inside
+    /// them all, fanned from its first corner, and one wholly outside is dropped; an outline
+    /// edge is cut or dropped the same way. A crossing is a vertex appended to the stream, on
+    /// the segment between its two ends, a copy of the end inside the plane but for its
+    /// position, and shared by every triangle and edge that cuts that segment at that plane.
+    /// Every other triangle and edge streams as it was. Returns the slice as it now addresses
+    /// the stream.
+    fn clip_last(&mut self, slice: GpuMeshSlice, clip: &EyeClip) -> GpuMeshSlice {
+        let triangles = self.indices.split_off(slice.index_offset as usize);
+        let edges = self.edges.split_off(slice.edge_offset as usize);
+        let mut crossings = HashMap::new();
+        for &[a, b, c] in triangles.as_chunks::<3>().0 {
+            let corners = [a, b, c].map(|at| self.vertices.get(at as usize));
+            let [Some(va), Some(vb), Some(vc)] = corners else {
+                self.indices.extend([a, b, c]);
+                continue;
+            };
+            if !EyeClip::cuts(va)
+                || !EyeClip::cuts(vb)
+                || !EyeClip::cuts(vc)
+                || va.palette_index != vb.palette_index
+                || va.palette_index != vc.palette_index
+                || [va, vb, vc].iter().all(|v| clip.inside(v.position))
+            {
+                self.indices.extend([a, b, c]);
+                continue;
+            }
+            // Sutherland-Hodgman against each plane in turn: each corner inside, then each
+            // crossing, in winding order, so the fan from the first keeps the winding.
+            let mut polygon = vec![a, b, c];
+            for plane in 0..PLANES {
+                let mut next = Vec::with_capacity(polygon.len() + 1);
+                for (at, &p) in polygon.iter().enumerate() {
+                    let q = polygon
+                        .get(at + 1)
+                        .or_else(|| polygon.first())
+                        .copied()
+                        .unwrap_or(p);
+                    let (dp, dq) = (self.side(clip, plane, p), self.side(clip, plane, q));
+                    if dp >= 0.0 {
+                        next.push(p);
+                    }
+                    if (dp >= 0.0) != (dq >= 0.0) {
+                        next.push(self.crossing(&mut crossings, plane, (p, dp), (q, dq)));
+                    }
+                }
+                polygon = next;
+            }
+            if let [first, rest @ ..] = polygon.as_slice() {
+                for pair in rest.windows(2) {
+                    if let &[b, c] = pair {
+                        self.indices.extend([*first, b, c]);
+                    }
+                }
+            }
+        }
+        for &[p, q] in edges.as_chunks::<2>().0 {
+            let ends = [p, q].map(|at| self.vertices.get(at as usize));
+            let [Some(vp), Some(vq)] = ends else {
+                self.edges.extend([p, q]);
+                continue;
+            };
+            if !EyeClip::cuts(vp)
+                || !EyeClip::cuts(vq)
+                || (clip.inside(vp.position) && clip.inside(vq.position))
+            {
+                self.edges.extend([p, q]);
+                continue;
+            }
+            let mut segment = Some((p, q));
+            for plane in 0..PLANES {
+                let Some((p, q)) = segment else { break };
+                let (dp, dq) = (self.side(clip, plane, p), self.side(clip, plane, q));
+                segment = match (dp >= 0.0, dq >= 0.0) {
+                    (true, true) => Some((p, q)),
+                    (false, false) => None,
+                    (true, false) => {
+                        Some((p, self.crossing(&mut crossings, plane, (p, dp), (q, dq))))
+                    }
+                    (false, true) => {
+                        Some((self.crossing(&mut crossings, plane, (p, dp), (q, dq)), q))
+                    }
+                };
+            }
+            if let Some((p, q)) = segment {
+                self.edges.extend([p, q]);
+            }
+        }
+        GpuMeshSlice {
+            index_count: arena_index(self.indices.len()) - slice.index_offset,
+            edge_count: arena_index(self.edges.len()) - slice.edge_offset,
+            ..slice
+        }
+    }
+
+    /// Which side of `clip`'s plane `plane` ([`EyeClip::sides`]) the stream's vertex `at` lies
+    /// on: inside at 0 or above.
+    fn side(&self, clip: &EyeClip, plane: usize, at: u32) -> f64 {
+        self.vertices
+            .get(at as usize)
+            .and_then(|v| clip.sides(v.position).get(plane).copied())
+            .unwrap_or(0.0)
+    }
+
+    /// The stream's vertex where the segment between `a` and `b` (each a streamed vertex and
+    /// its [`EyeClip::sides`] value for `plane`), one on each side of that plane, crosses it;
+    /// appended the first time that segment is asked for, from either end.
+    fn crossing(
+        &mut self,
+        crossings: &mut HashMap<(u32, u32, usize), u32>,
+        plane: usize,
+        a: (u32, f64),
+        b: (u32, f64),
+    ) -> u32 {
+        let ((inside, d_in), (outside, d_out)) = if a.1 >= 0.0 { (a, b) } else { (b, a) };
+        if let Some(&at) = crossings.get(&(inside, outside, plane)) {
+            return at;
+        }
+        let at = arena_index(self.vertices.len());
+        let (Some(&front), Some(&behind)) = (
+            self.vertices.get(inside as usize),
+            self.vertices.get(outside as usize),
+        ) else {
+            return inside;
+        };
+        let s = d_in / (d_in - d_out);
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a world position is an f32"
+        )]
+        let lerp = |p: f32, q: f32| (f64::from(p) + s * (f64::from(q) - f64::from(p))) as f32;
+        let ([px, py, pz], [qx, qy, qz]) = (front.position, behind.position);
+        let position = [lerp(px, qx), lerp(py, qy), lerp(pz, qz)];
+        // A list-ranked vertex's apex is its rank sphere's, which the crossing shares; any
+        // other vertex's is its own position (`own_apex`).
+        let mut apex = self.apex.get(inside as usize).copied().unwrap_or_default();
+        if front.list_rank == 0 || front.flags & VERTEX_FLAG_LINE != 0 {
+            apex.apex = own_apex(&front, position, None);
+        }
+        self.vertices.push(SodVertex { position, ..front });
+        self.apex.push(apex);
+        crossings.insert((inside, outside, plane), at);
+        at
     }
 
     /// Empties every list, keeping the allocations.
@@ -351,6 +510,78 @@ impl WorldStream {
     }
 }
 
+/// The planes [`WorldStream::restage`] cuts the world at on the CPU before the shader snaps
+/// its vertices to their pixels, for the world's own vertices (world coordinates): the GPU's
+/// own near plane, `w = near` in clip space, and `PLAYONE`'s four side planes.
+///
+/// The GPU would clip a snapped vertex's edge to a vertex behind the eye: a far vertex's
+/// sub-pixel snap is metres sideways, which turns the near part of the edge by many rows
+/// (`research/parity/truncated-vertices.md` section 2). Cut first, the snap moves only vertices
+/// in front of the eye, by under a pixel. The side planes keep most crossings off the eye:
+/// crossings on the near plane, a tenth of a metre ahead, drew a ragged edge on `intro` 2432
+/// (`research/parity/truncated-vertices.md` section 2; the mechanism is inferred), and one on a
+/// side plane lies off the view, where `PLAYONE`'s own do.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct EyeClip {
+    /// The eye, in world coordinates.
+    pub eye: [f64; 3],
+    /// The projection's `w` row over eye-relative coordinates (`rotation_proj`'s fourth row).
+    pub w_row: [f64; 4],
+    /// The near plane's `w` (`CameraController::near_clip`).
+    pub near: f64,
+    /// The projection's `x` row over eye-relative coordinates (`rotation_proj`'s first row).
+    pub x_row: [f64; 4],
+    /// The projection's `y` row over eye-relative coordinates (`rotation_proj`'s second row).
+    pub y_row: [f64; 4],
+    /// Where the side planes lie, as `x / w` and `y / w` ([`SIDE_PIXELS`] from the centre).
+    pub side: [f64; 2],
+}
+
+/// How far `PLAYONE`'s side planes, `x' = ±z'` and `y' = ±z'`, lie from the projection
+/// centre in pixels: its projector draws a view point at `x' · 256 / z'`
+/// (`research/playone-exe/sod-vm-lines-spans.md` section 8.13).
+pub(crate) const SIDE_PIXELS: f64 = 256.0;
+
+/// How many planes [`EyeClip::sides`] gives.
+const PLANES: usize = 5;
+
+impl EyeClip {
+    /// The clip coordinate `row` gives world point `position`.
+    fn row(&self, row: [f64; 4], position: [f32; 3]) -> f64 {
+        let [a, b, c, d] = row;
+        let [x, y, z] = position.map(f64::from);
+        a * (x - self.eye[0]) + b * (y - self.eye[1]) + c * (z - self.eye[2]) + d
+    }
+
+    /// Where world point `position` lies against each plane the cut takes, inside at 0 or
+    /// above: first the eye plane, `w = near`, then `PLAYONE`'s four side planes (`side`).
+    fn sides(&self, position: [f32; 3]) -> [f64; PLANES] {
+        let w = self.row(self.w_row, position);
+        let x = self.row(self.x_row, position);
+        let y = self.row(self.y_row, position);
+        let [gx, gy] = self.side;
+        [
+            w - self.near,
+            gx * w - x,
+            gx * w + x,
+            gy * w - y,
+            gy * w + y,
+        ]
+    }
+
+    /// Whether world point `position` lies inside every plane [`Self::sides`] gives.
+    fn inside(&self, position: [f32; 3]) -> bool {
+        self.sides(position).iter().all(|&d| d >= 0.0)
+    }
+
+    /// Whether a triangle or edge with vertex `v` may be cut: not a screen-space line corner
+    /// or disc, whose vertices place one another.
+    #[must_use]
+    fn cuts(v: &SodVertex) -> bool {
+        v.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC) == 0
+    }
+}
+
 /// `source[offset..offset + count]`, or an error when it leaves `source`.
 fn window(source: &[u32], offset: u32, count: u32) -> Result<&[u32], SliceOutsideSource> {
     let start = offset as usize;
@@ -404,6 +635,7 @@ mod tests {
                         scenery_class: 0,
                         decal_tie: 0,
                         list_rank: 0,
+                        floor_bias: 0.0,
                     });
                 }
                 self.ir.indices.extend([
@@ -474,7 +706,7 @@ mod tests {
             base.into_iter().collect(),
             decals.into_iter().collect(),
         );
-        stream.restage(source, &mut [&mut lists.0, &mut lists.1, &mut lists.2])?;
+        stream.restage(source, &mut [&mut lists.0, &mut lists.1, &mut lists.2], &[])?;
         Ok(lists)
     }
 
@@ -773,7 +1005,7 @@ mod tests {
         ];
         let mut stream = WorldStream::default();
         let mut refs: Vec<&mut Vec<GpuMeshSlice>> = lists.iter_mut().collect();
-        stream.restage(&source, &mut refs).expect("held");
+        stream.restage(&source, &mut refs, &[]).expect("held");
 
         let all: Vec<GpuMeshSlice> = [1, 3, 2, 4, 2, 4, 4].map(|n| slices[n]).to_vec();
         let mut once = WorldStream::default();
@@ -818,7 +1050,10 @@ mod tests {
         let before = lists.clone();
         let mut stream = WorldStream::default();
         let mut refs: Vec<&mut Vec<GpuMeshSlice>> = lists.iter_mut().collect();
-        assert_eq!(stream.restage(&source, &mut refs), Err(SliceOutsideSource));
+        assert_eq!(
+            stream.restage(&source, &mut refs, &[]),
+            Err(SliceOutsideSource)
+        );
         assert!(stream.vertices.is_empty() && stream.indices.is_empty());
         assert_eq!(lists, before);
     }
@@ -890,6 +1125,7 @@ mod tests {
             scenery_class: stunt_core::contracts::SCENERY_PROP,
             decal_tie: 0,
             list_rank: rank,
+            floor_bias: 0.0,
         }
     }
 
@@ -1130,7 +1366,7 @@ mod tests {
             let before = lists.clone();
             let mut refs: Vec<&mut Vec<GpuMeshSlice>> = lists.iter_mut().collect();
             assert_eq!(
-                stream.restage(&owned.source(), &mut refs),
+                stream.restage(&owned.source(), &mut refs, &[]),
                 Err(SliceOutsideSource),
                 "{part:?}"
             );
@@ -1190,5 +1426,226 @@ mod tests {
         assert_eq!(piece(0, 19), None, "the run leaves the slice");
         assert_eq!(piece(2, 9), None, "an edge crosses the piece's window");
         assert_eq!(piece(12, 6), None, "the run is reversed");
+    }
+
+    /// A clip at `w = 0.1` for an eye at the origin looking down `-z` (`w = -z`).
+    const LOOKING_DOWN_Z: EyeClip = EyeClip {
+        eye: [0.0; 3],
+        w_row: [0.0, 0.0, -1.0, 0.0],
+        near: 0.1,
+        x_row: [0.0; 4],
+        y_row: [0.0; 4],
+        side: [1.0; 2],
+    };
+
+    /// A flat vertex of terrain at `position`, of palette index `index`.
+    fn ground(position: [f32; 3], index: u8) -> SodVertex {
+        SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: index,
+            flags: 0,
+            scenery_class: stunt_core::contracts::SCENERY_TERRAIN,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+        }
+    }
+
+    /// `vertices` streamed as one slice of triangles `indices` and outline `edges`, clipped at
+    /// `clip`: the stream, and the slice that addresses it.
+    fn clipped(
+        vertices: Vec<SodVertex>,
+        indices: Vec<u32>,
+        edges: Vec<u32>,
+        clip: Option<EyeClip>,
+    ) -> (WorldStream, GpuMeshSlice) {
+        let slice = GpuMeshSlice {
+            index_offset: 0,
+            index_count: arena_index(indices.len()),
+            is_decal: false,
+            edge_offset: 0,
+            edge_count: arena_index(edges.len()),
+        };
+        let source = StreamSource::new(vertices, indices, edges, Vec::new(), Vec::new());
+        let mut list = vec![slice];
+        let mut stream = WorldStream::default();
+        stream
+            .restage(&source.source(), &mut [&mut list], &[clip])
+            .expect("the slice is the source's");
+        (stream, list[0])
+    }
+
+    /// The streamed triangles of `slice`, as their corners' positions.
+    fn triangles(stream: &WorldStream, slice: GpuMeshSlice) -> Vec<[[f32; 3]; 3]> {
+        let at = slice.index_offset as usize..(slice.index_offset + slice.index_count) as usize;
+        stream.indices[at]
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|t| t.map(|i| stream.vertices[i as usize].position))
+            .collect()
+    }
+
+    /// Twice the signed area of `t` seen from above (`+y`), whose sign is its winding.
+    fn winding(t: [[f32; 3]; 3]) -> f32 {
+        let [a, b, c] = t;
+        (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])
+    }
+
+    #[test]
+    fn a_triangle_in_front_of_the_eye_streams_as_it_was() {
+        let vertices = vec![
+            ground([0.0, -1.0, -1.0], 7),
+            ground([1.0, -1.0, -5.0], 7),
+            ground([-1.0, -1.0, -5.0], 7),
+        ];
+        let (plain, plain_slice) = clipped(vertices.clone(), vec![0, 1, 2], vec![0, 1], None);
+        let (cut, cut_slice) = clipped(vertices, vec![0, 1, 2], vec![0, 1], Some(LOOKING_DOWN_Z));
+        assert_eq!(cut.vertices, plain.vertices);
+        assert_eq!(cut.indices, plain.indices);
+        assert_eq!(cut.edges, plain.edges);
+        assert_eq!(cut_slice, plain_slice);
+    }
+
+    #[test]
+    fn a_triangle_with_one_corner_behind_the_eye_is_cut_into_two_on_the_plane() {
+        let vertices = vec![
+            ground([0.0, -1.0, 2.0], 7),
+            ground([1.0, -1.0, -5.0], 7),
+            ground([-1.0, -1.0, -5.0], 7),
+        ];
+        let before = winding([
+            vertices[0].position,
+            vertices[1].position,
+            vertices[2].position,
+        ]);
+        let (stream, slice) = clipped(vertices, vec![0, 1, 2], vec![], Some(LOOKING_DOWN_Z));
+        let cut = triangles(&stream, slice);
+        assert_eq!(cut.len(), 2, "a quad in front of the plane");
+        for t in &cut {
+            assert!(winding(*t) * before > 0.0, "the winding is kept: {t:?}");
+            for p in t {
+                assert!(-p[2] >= 0.1 - 1e-6, "{p:?} lies behind the plane");
+            }
+        }
+        let crossings = &stream.vertices[3..];
+        assert_eq!(crossings.len(), 2, "one crossing per cut edge");
+        for v in crossings {
+            assert!(
+                (-v.position[2] - 0.1).abs() < 1e-6,
+                "{v:?} is not on the plane"
+            );
+            assert_eq!(v.palette_index, 7);
+        }
+        // The crossing of the edge from (0, -1, 2) to (1, -1, -5) lies on that segment.
+        let x = crossings
+            .iter()
+            .map(|v| v.position)
+            .find(|p| p[0] > 0.0)
+            .expect("a crossing on the right edge");
+        let s = (2.0 - x[2]) / 7.0;
+        assert!(
+            (x[0] - s).abs() < 1e-6 && (x[1] + 1.0).abs() < 1e-6,
+            "{x:?}"
+        );
+    }
+
+    #[test]
+    fn a_triangle_with_two_corners_behind_the_eye_keeps_one_triangle() {
+        let vertices = vec![
+            ground([0.0, -1.0, -5.0], 7),
+            ground([1.0, -1.0, 2.0], 7),
+            ground([-1.0, -1.0, 2.0], 7),
+        ];
+        let (stream, slice) = clipped(vertices, vec![0, 1, 2], vec![], Some(LOOKING_DOWN_Z));
+        let cut = triangles(&stream, slice);
+        assert_eq!(cut.len(), 1);
+        assert_eq!(cut[0][0], [0.0, -1.0, -5.0]);
+    }
+
+    #[test]
+    fn a_triangle_is_cut_at_the_side_planes_too() {
+        // Side planes at |x| = w and |y| = w for an eye looking down -z.
+        let clip = EyeClip {
+            x_row: [1.0, 0.0, 0.0, 0.0],
+            y_row: [0.0, 1.0, 0.0, 0.0],
+            ..LOOKING_DOWN_Z
+        };
+        let inside = |p: [f32; 3]| {
+            let w = -p[2];
+            w >= 0.1 - 1e-5 && p[0].abs() <= w + 1e-4 && p[1].abs() <= w + 1e-4
+        };
+        // One corner behind the eye and one far out to the right; then one wholly in front
+        // that leaves the view on the right.
+        for corners in [
+            [[0.0, -1.0, -5.0], [20.0, -1.0, -5.0], [0.0, -1.0, 2.0]],
+            [[0.0, -1.0, -5.0], [20.0, -1.0, -5.0], [0.0, -1.0, -8.0]],
+        ] {
+            let vertices = corners.map(|p| ground(p, 7)).to_vec();
+            let (stream, slice) = clipped(vertices, vec![0, 1, 2], vec![], Some(clip));
+            let cut = triangles(&stream, slice);
+            assert!(!cut.is_empty(), "{corners:?} keeps its part in the view");
+            for p in cut.iter().flatten() {
+                assert!(inside(*p), "{p:?} of {corners:?} lies outside the planes");
+            }
+        }
+    }
+
+    #[test]
+    fn a_triangle_wholly_behind_the_eye_is_dropped() {
+        let vertices = vec![
+            ground([0.0, -1.0, 5.0], 7),
+            ground([1.0, -1.0, 2.0], 7),
+            ground([-1.0, -1.0, 2.0], 7),
+        ];
+        let (stream, slice) = clipped(vertices, vec![0, 1, 2], vec![0, 1], Some(LOOKING_DOWN_Z));
+        assert_eq!(slice.index_count, 0);
+        assert_eq!(slice.edge_count, 0);
+        assert_eq!(stream.vertices.len(), 3, "no crossing is added");
+    }
+
+    #[test]
+    fn a_gouraud_triangle_is_left_to_the_gpu() {
+        let gouraud = vec![
+            ground([0.0, -1.0, 2.0], 7),
+            ground([1.0, -1.0, -5.0], 8),
+            ground([-1.0, -1.0, -5.0], 7),
+        ];
+        let (stream, slice) = clipped(gouraud, vec![0, 1, 2], vec![], Some(LOOKING_DOWN_Z));
+        assert_eq!((slice.index_count, stream.vertices.len()), (3, 3));
+    }
+
+    #[test]
+    fn a_cut_outline_edge_ends_at_its_triangles_crossing() {
+        let vertices = vec![
+            ground([0.0, -1.0, 2.0], 7),
+            ground([1.0, -1.0, -5.0], 7),
+            ground([-1.0, -1.0, -5.0], 7),
+        ];
+        let (stream, slice) = clipped(
+            vertices,
+            vec![0, 1, 2],
+            vec![0, 1, 1, 2, 2, 0],
+            Some(LOOKING_DOWN_Z),
+        );
+        let edges = &stream.edges[slice.edge_offset as usize..][..slice.edge_count as usize];
+        assert_eq!(
+            slice.edge_count, 6,
+            "each edge keeps its part in front of the plane"
+        );
+        let indices = &stream.indices[..slice.index_count as usize];
+        for &end in edges {
+            assert!(end != 0, "no edge reaches the corner behind the eye");
+            assert!(
+                indices.contains(&end),
+                "edge end {end} is not a triangle's vertex"
+            );
+        }
+        assert_eq!(
+            stream.vertices.len(),
+            5,
+            "the edges share the triangles' crossings"
+        );
     }
 }

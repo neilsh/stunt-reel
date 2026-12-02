@@ -28,16 +28,25 @@ Each claim carries its tier.
 
 ### 8.2 Vector Accumulator
 
-`[Supported Inference]` — operand semantics from `SOD.H`, FreeFlight and the assembler macros; handlers other than `TAP` are not traced.
+`[Supported Inference]` — operand semantics from `SOD.H`, FreeFlight and the assembler macros; handlers other than `TAP` are not traced, except `INTV`'s rounding, below.
 
 The VM keeps one 3D accumulator, `cur_vert = [x, y, z]`, which the vector opcodes read and write:
 
 - `OP_CLRV` zeroes it; `OP_GETV reg` loads `regs[reg]`; `OP_PUTV reg` stores it into `regs[reg]`.
-- `OP_ADDV reg` and `OP_SUBV reg` add or subtract `regs[reg]`; `OP_NEGV` negates; `OP_INTV reg` sets it to the midpoint `(cur_vert + regs[reg]) * 0.5`.
+- `OP_ADDV reg` and `OP_SUBV reg` add or subtract `regs[reg]`; `OP_NEGV` negates; `OP_INTV reg` sets it to the midpoint of `cur_vert` and `regs[reg]`, floored (below).
 - `OP_SHLV n` and `OP_SHRV n` multiply or divide by `2^n`.
 - `OP_BLOKADD` and `OP_BLOKNEG` apply the accumulator or a negation across a register range.
 
 The CTRY hill example in [section 5](sod-vm.md#5-hill-fins) uses this pattern: `GETV 511; SHLV 1; PUTV 510`.
+
+`[Bounded Observation]`, live on Patch #3, one shape: the registers hold integers in view space, and `OP_INTV` floors the midpoint, `floor((cur_vert + regs[reg]) / 2)` per component.
+On `LOCATION`'s railway track `0x06D1` (scale index 9), whose 80 registers are an `OP_IPG` cube's corners and 52 `INTV`, 36 `ADDV` and 2 `NEGV` from them, an integer replay so gives all 3,360 register words of 42 draws (film ticks 4400 to 4423); the registers are in 1/256 m, half the shape's unit, as is the object's origin `0x8084..0x8088`.
+On that shape they move the projected points a mean 0.45 rows up and 0.34 columns left of the exact ones; the depth floor alone moves a point away from the screen centre, and a floored midpoint that `NEGV` then negates rounds the other way, so the net direction depends on the shape ([`prop-shape-loss.md` § 6](../parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints)).
+The reconstruction takes exact midpoints in model space and draws each polygon vertex moved by its expected floors instead: the decoder counts, per vertex, a quarter register unit for each `INTV` (an odd sum half the time), carried through the later vector ops, `(1 − 2^−s) / 2` per `SHRV s`, and half a unit for the floored object origin (`SodVertex::floor_bias`), and the renderer moves the vertex that many units left, up and nearer in view space, a unit being `2^(s − 15)` m for `0x31CF`'s shift `s` of the object's eye-relative position (the origin words' `2^(s − 16)` m, [`sod-vm-lines-spans.md` § 8.13](sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane), halved by the loaders' rotation, § 8.6).
+That raised every reference film on lavapipe (mean SSIM 0.9575 to 0.9585).
+`[Supported Inference]` for the expected count and the unit; the loaders' own floors (`VECTORS`, `IPG`, `TAP`), spheres, discs, dots and lines, the lens's zoom of the registers and the shadow draw's floors are left out.
+_Source: [each shape drawn with its own expected floors](../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-each-shape-drawn-with-its-own-expected-floors)._
+_Source: [the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)._
 
 ### 8.3 Transform Stack and Subobject Articulation
 
@@ -53,6 +62,9 @@ Moving parts (propellers, landing gear, rudders) are subobjects drawn under a hi
 5. `OP_GOSUB target` (`0x01A7`) evaluates the articulated subobject geometry (for example `sabre_uc`).
 6. `OP_POPRELMAT` (`0x01EF`) restores the parent matrix.
 7. `OP_POPCENTRE` (`0x0087`) restores the parent rotation centre.
+
+Traced live on Patch #3, a register loaded under `MOVECENTRE reg` projects from the object's origin plus `regs[reg]`: BOMB's hero propeller, registers 42 to 51 under `MOVECENTRE 0x00F0`, lands on its screen words on 38 of 38 frames with register 20 added and on none without it (`[Bounded Observation]`, one film and shape).
+_Source: [every register of BOMB's hero projects by the integer gate](../../work/2026-12/1532_bomb-hero-projection/journal.md#2026-12-02-every-register-of-bombs-hero-projects-by-the-integer-gate)._
 
 ### 8.4 Control Flow
 
@@ -71,7 +83,7 @@ The `GVPOLY` and `GVPOLY16` loops have no such term: between the shift and the c
 _Source: [the Gouraud routes add no base-0x10 adjustment](../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-the-gouraud-routes-add-no-base-0x10-adjustment)._
 `base` is a ramp start: in the `INTRO.FLM` palette `0x10` is red 16..29, `0x30` grey 48..53, `0x40` brown 64..79, the ramps the capture's triplane uses.
 FreeFlight discards the operands and paints with the last `OP_COLOR`.
-The light vector `L` is passed in registers to the display-list entry `0x9100` by its caller: scenery gets the world light `DS:0x49EC..0x49F0` unchanged, a rotated object that light turned by its rotation and the view and doubled (caller `0x1CFB`; [`terrain-shade.md`](terrain-shade.md) section 4.2).
+The light vector `L` is passed in registers to the display-list entry `0x9100` by its caller: scenery gets the world light `DS:0x49EC..0x49F0` unchanged, a rotated object that light turned by its rotation and the view and doubled (caller `0x1CFB`; [`light.md` § 1.2](light.md#12-who-hands-it-the-light)).
 `GVPOLY`/`GVPOLY16` give each vertex its own index, which the filler interpolates (below).
 Their word after the register list is `(ramp_base << 8) | count` (`0x3004` in `CTRY.FLM`'s `0x7F37`, `0x1004` on the triplane), not a normal register, and `count` shade offsets into the `SHADES` words follow, one per vertex.
 `[Established]`, static, for the Gouraud route: `0x9A24` calls the edge builder `0xC9D4` (`0x9A7E`), which reads `count` and then `count` register offsets, and only then reads this word (`es lodsw; mov cx, ax` at `0x9A98`: `CH` is the ramp base, `CL` the loop count) and the shade offsets (`0x9AB0`); `0x995C` does the same at `0x99AF`/`0x99C9`.
@@ -84,15 +96,16 @@ _Source: [the clipping edge builder and the Gouraud loop count](../../work/2026-
 The mapping is derived, not chosen by score.
 The decoded model frame is +Y up ([`coordinates-and-units.md` § 1.2](../formats/concepts/coordinates-and-units.md#12-right-handed-metric-basis-i1)), so `(99, 32766, -17)` points up, and `s = -(N . L)` leaves an upward face at its ramp base and lifts a downward one.
 The old stand-in `SHADE_LIGHT = (0, -32767, 0)` had the opposite sign.
-Both films set film variable 13 to `0x2D` at tick 0 (`mise run flm-events`), so both get `(99, 32766, -17)`; [`ShadeLight::world`](../../crates/stunt-core/src/sod/light.rs) computes the light from any value as `0x196C` does ([`terrain-shade.md`](terrain-shade.md) section 4.2).
+Both films set film variable 13 to `0x2D` at tick 0 (`mise run flm-events`), so both get `(99, 32766, -17)`; [`ShadeLight::world`](../../crates/stunt-core/src/sod/light.rs) computes the light from any value as `0x196C` does ([`light.md` § 1.2](light.md#12-who-hands-it-the-light)).
 Measured with `DBG_SHADE_LIGHT`, every shape under one light: the world light scored 0.8641 / 0.8128 (`CTRY` / `INTRO`) against the stand-in's 0.8646 / 0.7986, and its negation `(-99, -32766, 17)` and the 180-degree-about-Z form `(-99, -32766, -17)` both scored as the stand-in, so the 99 and 17 move no shade across a ramp step and only the sign of y matters.
 The world light for scenery with the stand-in for actors scored as the stand-in exactly, so no scenery shade that reaches the screen moves and the whole gain is on the aircraft.
 _Source: [the SHADE light swept with DBG_SHADE_LIGHT](../../work/2026-11/distill-sod-vm/journal.md#2026-11-05-the-shade-light-swept-with-dbg_shade_light)._
-Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`terrain-shade.md`](terrain-shade.md) section 4.3), whenever its pose changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
+Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`light.md` § 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)), whenever its pose changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
 
 **Interpolation.**
 The `GVPOLY` handlers write `(index << 8) | fraction` per vertex and the filler `0x75DB` steps it down the polygon's edges and across each span ([`terrain-shade.md`](terrain-shade.md) sections 5-6).
 The decoder keeps that 8.8 value per corner in `SodModelIr::gouraud` (`vm.rs` `shade_value`, the fraction the low byte of `s >> 1`, `s` halved first for `GVPOLY16`, and 0 for a negative level), and each vertex's palette index is its high byte.
+Beside it the decoder keeps the `SHADES` normal each corner's shade word was lit by, turned into the model frame as its vertex is (`GouraudPolygon::normals`); only the modern look reads it, for an actor's highlight, so the parity path is unchanged.
 The renderer fills a per-frame shape's Gouraud polygons by that walk and the world's by a triangle fan interpolated in screen space and rounded per fragment ([ADR 0062](../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md), [`aircraft-shading.md` § 2](../parity/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction)).
 
 Before the ramp word was read, `INTRO.FLM` tick 1009 drew the triplane in the wrong colours where the capture has a red fuselage and dark red wings (capture above, ours below): [`intro-1009-gvpoly-running-colour.png`](../../work/2026-11/aircraft-render/images/intro-1009-gvpoly-running-colour.png).
@@ -244,7 +257,7 @@ _Found 2026-11-06; see the [parity log](../../work/2026-10/parity-log/log.md)._
   The `INTRO.FLM` "conifers drawn as round bushes" grader note (tick 3295, not in the current capture) no longer shows at ticks 3290 and 3301, where ours draws conifers since [#399](https://github.com/neilsh/stunt-reel/issues/399); the capture's conifer field there is denser than ours ([#426](https://github.com/neilsh/stunt-reel/issues/426)).
 
 * **The `SHADE` light vector and the `GVPOLY16` colour path** (section 8.5).
-  Closed: the callers that hand `0x9100` its light are the three call sites of [`terrain-shade.md`](terrain-shade.md) section 4.2, and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers (section 8.5).
+  Closed: the callers that hand `0x9100` its light are the three call sites of [`light.md` § 1.2](light.md#12-who-hands-it-the-light), and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers (section 8.5).
   Closed: the vertex fraction and the edge walk, drawn on per-frame shapes since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) ([`aircraft-shading.md`](../parity/aircraft-shading.md) section 2).
   Closed: the base-`0x10` adjustment is the `SHADE*` tail's alone; `vm.rs` no longer applies it to `GVPOLY`/`GVPOLY16` vertices (section 8.5, [#1498](https://github.com/neilsh/stunt-reel/issues/1498)).
   Open: the light for a film-variable-13 value other than `0x2D`.

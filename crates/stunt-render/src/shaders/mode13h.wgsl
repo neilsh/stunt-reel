@@ -13,16 +13,22 @@ struct CameraUniform {
     // view's depth (`squeeze_disc`).
     disc_depth_scale: f32,
     _pad1: f32,
-    // PLAYONE's sky for this view (sky.rs `SkyLayout`): band i + 1 lies where
-    // `dot(sky_normal, pixel) >= sky_thresholds[i]`.
-    sky_normal: vec2<f32>,
+    // PLAYONE's sky for this view (sky.rs `SkyLayout`): band i + 1 lies past edge i
+    // (`beyond_sky_edge`). The walk's step in columns a row, integer and 16-bit fraction.
+    sky_step: vec2<u32>,
     sky_edge_count: u32,
-    // Bit 0: the sun disc is drawn; bit 1: the last band fill covers it.
+    // Bit 0: the sun disc is drawn; bit 1: the last band fill covers it; bit 2: the band past
+    // an edge lies left of the walk; bit 3: the view is upside down.
     sky_flags: u32,
-    sky_thresholds: array<vec4<f32>, 4>,
     sky_colours: array<vec4<u32>, 4>,
     // The sun disc's centre pixel and radius.
     sun_disc: vec4<i32>,
+    // Each drawn edge's segment clipped to the view: its upper end's column and row, then its
+    // lower end's row.
+    sky_spans: array<vec4<i32>, 16>,
+    // One register unit left, up and nearer in view space, eye-relative (camera.rs
+    // `floor_step`); zero for a parallel view.
+    floor_step: vec4<f32>,
 };
 
 // SodVertex::flags bits of a line corner (contracts/shape/mod.rs VERTEX_FLAG_LINE*).
@@ -160,10 +166,11 @@ struct ModelUniform {
 
 // One corner of a Gouraud polygon of a shape drawn per frame (gouraud.rs `GpuCorner`).
 struct GouraudCorner {
-    // The corner in the shape's frame; w is 1.
+    // The corner in the shape's frame; w its `SodVertex::floor_bias`.
     position: vec4<f32>,
     // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
-    // z: the polygon's corner count; w: unused.
+    // z: the polygon's corner count; w: its authored normal in the shape's frame, as
+    // `pack4x8snorm` packs it (0 for none), which only the modern look's highlight reads.
     info: vec4<u32>,
 };
 
@@ -187,6 +194,9 @@ struct VertexInput {
     // belongs to (stunt_core::world::PropRun); for a Gouraud polygon's corner of a shape
     // drawn per frame, `corner + 1` in `gouraud_corners` (gouraud.rs); 0 for any other vertex.
     @location(5) prop_shape: u32,
+    // The register units PLAYONE's integer registers are expected to lose to floors at this
+    // vertex (contracts/shape/mod.rs `SodVertex::floor_bias`).
+    @location(6) floor_bias: f32,
 };
 
 struct VertexOutput {
@@ -294,7 +304,9 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
     var shades: array<vec2<i32>, 16>;
     for (var i = 0u; i < count; i++) {
         let corner = gouraud_corners[own.y + i];
-        let clip = camera.rotation_proj * (model.model_matrix * vec4<f32>(corner.position.xyz, 1.0));
+        // The corner's pixel is its floored point's, as its fan vertex's is (`floored`).
+        let eye = model.model_matrix * vec4<f32>(corner.position.xyz, 1.0);
+        let clip = camera.rotation_proj * floor_moved(corner.position.w, eye, model.model_matrix[3].xyz);
         if (!(clip.w > 0.0)) {
             return NO_WALK;
         }
@@ -540,6 +552,38 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
 }
 
+// The size in metres of the integer unit PLAYONE's registers hold for an object at eye-relative
+// `origin`: `0x31CF` shifts the object's 16.16 view position right by `s`, one more than the
+// bit length of the whole metres of its largest coordinate, and the vertex loaders keep half
+// of that unit's rotated words, so a unit is `2^(s - 15)` m (research/playone-exe/
+// sod-vm-lines-spans.md section 8.13, sod-vm-execution.md section 8.6).
+fn register_unit(origin: vec3<f32>) -> f32 {
+    let largest = max(max(abs(origin.x), abs(origin.y)), abs(origin.z));
+    let high = u32(min(floor(largest), 65535.0));
+    let s = 33u - countLeadingZeros(high);
+    return exp2(f32(s) - 15.0);
+}
+
+// Eye-relative `eye_pos` of vertex `in` moved by what PLAYONE's integer registers lose to
+// floors: `in.floor_bias` register units left, up and nearer in view space (`floor_step`), in
+// the unit of the vertex's object, a world prop's taken at the vertex. A parallel view and the
+// viewer looks (`unsnapped`) keep it.
+fn floored(in: VertexInput, eye_pos: vec4<f32>) -> vec4<f32> {
+    let origin = select(model.model_matrix[3].xyz, eye_pos.xyz, in.attr.z == SCENERY_PROP);
+    return floor_moved(in.floor_bias, eye_pos, origin);
+}
+
+// Eye-relative `eye_pos` moved `bias` register units left, up and nearer in view space, in the
+// unit of an object at eye-relative `origin` (`floored`); a parallel view, the viewer looks and
+// a shadow draw keep it.
+fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
+    if (bias == 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped() || model.layer.y != 0u) {
+        return eye_pos;
+    }
+    let shift = bias * register_unit(origin) * camera.floor_step.xyz;
+    return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
+}
+
 // The depth one place in a display list adds: eight steps of the 24-bit depth buffer. Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
 // 100 m, 5 m at 1 km).
@@ -730,8 +774,11 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     // Model space to eye-relative space to clip space.
     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
     let projected = camera.rotation_proj * eye_pos;
+    // The pixel is the floored point's; the slide keeps the vertex's own plane, which a point
+    // moved off it would turn about the eye on an edge-on polygon.
+    let placed = camera.rotation_proj * floored(in, eye_pos);
     let plane = slide_normal(in);
-    out.clip_position = playone_vertex(projected, eye_pos, plane);
+    out.clip_position = playone_vertex(placed, eye_pos, plane);
     var collapsed = false;
     out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
     // OP_PERFDISK skips when shadow mode (work:0x806C) is set
@@ -748,7 +795,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     } else if ((in.attr.y & FLAG_LINE) != 0u) {
         let other_eye = model.model_matrix * vec4<f32>(in.position + in.normal, 1.0);
         let other_projected = camera.rotation_proj * other_eye;
-        let other = playone_vertex(other_projected, other_eye, plane);
+        let other = playone_vertex(camera.rotation_proj * floored(in, other_eye), other_eye, plane);
         // An outline corner culls with the triangle its edge bounds, which winds from the
         // edge's first endpoint to its second and on to the apex; a two-sided polygon's and a
         // shadow's stay. The test takes the three points' own projections, the polygon's true
@@ -859,7 +906,112 @@ struct EdgeVertexOutput {
     @location(8) @interpolate(linear) pix: vec2<f32>,
     @location(9) @interpolate(flat) gouraud: u32,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
+    // A terrain line's patch plane as `vs_terrain` passes it, zero for any other line.
+    @location(10) @interpolate(flat) terrain_plane: vec4<f32>,
+    // The clip position's `x`, `y` and `w`, and the ground's eye-relative height (`vs_terrain`'s
+    // `clip_xyw` and `ground_y`).
+    @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
 };
+
+// How much farther than its patch's plane a terrain line's depth lies, as a share of the
+// distance along the pixel's ray, so that a line loses to the neighbouring patch across a ridge,
+// where its plane runs just in front, and draws over the sky, the ground and farther terrain.
+// 0.01 to 0.25 scored alike (work/2026-12/1578_terrain-borders/journal.md).
+const TERRAIN_EDGE_FARTHER: f32 = 0.25;
+// How far in front of the ground plane, as a share of the same distance, a terrain line's depth
+// is held at most, so that a hill's foot wins over the flat ground under it.
+const TERRAIN_EDGE_OVER_GROUND: f32 = 0.001;
+
+// `EdgeVertexOutput` as a fragment reads it, without the clip distances.
+struct EdgeFragmentInput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) palette_index: u32,
+    @location(1) @interpolate(flat) light_level: u32,
+    @location(2) @interpolate(flat) layer: u32,
+    @location(3) @interpolate(linear) shade: f32,
+    @location(4) @interpolate(perspective) shade_w: f32,
+    @location(5) @interpolate(perspective) w: f32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) disc: vec4<f32>,
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    @location(9) @interpolate(flat) gouraud: u32,
+    @location(10) @interpolate(flat) terrain_plane: vec4<f32>,
+    @location(11) @interpolate(perspective) clip_ground: vec4<f32>,
+};
+
+// The `VertexOutput` `main_colour` and `main_plane` read, rebuilt from `in`.
+fn edge_input(in: EdgeFragmentInput) -> VertexOutput {
+    var v: VertexOutput;
+    v.clip_position = in.clip_position;
+    v.palette_index = in.palette_index;
+    v.light_level = in.light_level;
+    v.layer = in.layer;
+    v.shade = in.shade;
+    v.shade_w = in.shade_w;
+    v.w = in.w;
+    v.shape = in.shape;
+    v.disc = in.disc;
+    v.pix = in.pix;
+    v.gouraud = in.gouraud;
+    return v;
+}
+
+// A line fragment's depth: for a terrain line, its patch's plane along the pixel's ray pushed
+// `TERRAIN_EDGE_FARTHER` farther, then no farther than just in front of the ground plane, so the
+// line widens the patch by the row `PLAYONE`'s inclusive spans add only over what lies behind it
+// (research/parity/terrain-loss.md § 4); the rasteriser's depth for any other line.
+fn edge_depth(in: EdgeFragmentInput) -> f32 {
+    if (dot(in.terrain_plane.xyz, in.terrain_plane.xyz) == 0.0) {
+        return in.clip_position.z;
+    }
+    let on_ray = pixel_ray(in.clip_ground.xy / in.clip_ground.z);
+    var t = in.terrain_plane.w / dot(in.terrain_plane.xyz, on_ray);
+    if (!(t > 0.0)) {
+        return in.clip_position.z;
+    }
+    t = t * (1.0 + TERRAIN_EDGE_FARTHER);
+    let t_ground = in.clip_ground.w / on_ray.y;
+    if (t_ground > 0.0) {
+        t = min(t, t_ground * (1.0 - TERRAIN_EDGE_OVER_GROUND));
+    }
+    let p = camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
+    return clamp(p.z / p.w, 0.0, 1.0);
+}
+
+struct EdgeOutput {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+struct EdgePlaneOutput {
+    @location(0) color: vec4<f32>,
+    @location(1) plane: vec2<u32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+@fragment
+fn fs_edge(in: EdgeFragmentInput) -> EdgeOutput {
+    var out: EdgeOutput;
+    out.color = main_colour(edge_input(in));
+    out.depth = edge_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+@fragment
+fn fs_edge_plane(in: EdgeFragmentInput) -> EdgePlaneOutput {
+    let base = main_plane(edge_input(in));
+    var out: EdgePlaneOutput;
+    out.color = base.color;
+    out.plane = base.plane;
+    out.depth = edge_depth(in);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
 
 // `vs_main` for the outline line lists, clipped to `EDGE_CLIP_BAND` times the view on each side.
 @vertex
@@ -880,6 +1032,8 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+    out.terrain_plane = terrain_plane(in);
+    out.clip_ground = vec4<f32>(c.xyw, model.model_matrix[3].y);
     return out;
 }
 
@@ -949,9 +1103,12 @@ struct TerrainVertexOutput {
     @location(11) @interpolate(flat) normal: vec3<f32>,
     // `x` the decal tie; `y` the vertex's scenery class (the base slice holds world props as
     // well as terrain, and the diagnostic look tints a flat prop by it); `z` nonzero for a
-    // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` fits the device's 15.
+    // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` and `facet` fit the
+    // device's 15.
     @location(12) @interpolate(flat) tie_class_shadow: vec3<u32>,
     @location(13) disc: vec4<f32>,
+    // `modern_facet_normal`, for a pre-shaded world polygon's cast sun shadow.
+    @location(14) @interpolate(flat) facet: vec3<f32>,
 };
 
 // Scenery class of a terrain vertex (contracts/shape/mod.rs SCENERY_TERRAIN).
@@ -977,6 +1134,34 @@ fn snap_edges(clip: vec4<f32>, eye_y: f32) -> vec4<f32> {
     return vec4<f32>(ndc * clip.w, clip.z, clip.w);
 }
 
+// The eye-relative plane of the terrain patch `in` belongs to, `xyz` its unit normal and `w` its
+// offset, for a world terrain vertex drawn in perspective in the parity look; zero otherwise.
+fn terrain_plane(in: VertexInput) -> vec4<f32> {
+    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    if (!is_world_terrain(in) || camera.rotation_proj[3][3] != 0.0
+        || (in.attr.y & (FLAG_LINE | FLAG_DISC)) != 0u || dot(eye_n, eye_n) == 0.0
+        || unsnapped()) {
+        return vec4<f32>(0.0);
+    }
+    let n = normalize(eye_n);
+    let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
+    return vec4<f32>(n, dot(n, eye_pos.xyz));
+}
+
+// Whether `in` is a terrain vertex of the world's own draw, not a shadow's.
+fn is_world_terrain(in: VertexInput) -> bool {
+    return in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u;
+}
+
+// The clip distances that drop a terrain outline from a viewer look, which draws terrain
+// without the parity look's widened borders; `band`'s own for any other line.
+fn viewer_edge_clip(in: VertexInput, band: array<f32, 4>) -> array<f32, 4> {
+    if (is_world_terrain(in)) {
+        return array<f32, 4>(-1.0, -1.0, -1.0, -1.0);
+    }
+    return band;
+}
+
 @vertex
 fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     let v = vertex_output(in);
@@ -995,17 +1180,14 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     // `eye_relative_matrix`), so its `y` is the ground's height relative to the eye.
     out.ground_y = model.model_matrix[3].y;
     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
-    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
-    if (in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u && camera.rotation_proj[3][3] == 0.0
-        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0
-        && !unsnapped()) {
-        let n = normalize(eye_n);
-        out.plane = vec4<f32>(n, dot(n, eye_pos.xyz));
+    out.plane = terrain_plane(in);
+    if (dot(out.plane.xyz, out.plane.xyz) != 0.0) {
         out.clip_position = snap_edges(camera.rotation_proj * eye_pos, eye_pos.y);
     }
     out.clip_xyw = out.clip_position.xyw;
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
+    out.facet = modern_facet_normal(in);
     out.tie_class_shadow = vec3<u32>(in.attr.w, in.attr.z, model.layer.y);
     return out;
 }
@@ -1115,6 +1297,29 @@ fn in_sun_disc(pixel: vec2<i32>) -> bool {
     return in_circle(pixel - camera.sun_disc.xy, camera.sun_disc.z);
 }
 
+// Whether `pixel` lies past band edge `span` (sky.rs `SkyWalk::past`): `0x8E6C` ends each
+// row's span where its walk along the clipped edge reaches, `floor(column ± k * step)` on the
+// row `k` below the upper end, and the band past the edge, drawn after the one before, takes
+// that column.
+fn beyond_sky_edge(span: vec4<i32>, pixel: vec2<i32>) -> bool {
+    let past_left = (camera.sky_flags & 4u) != 0u;
+    let upside_down = (camera.sky_flags & 8u) != 0u;
+    let k = pixel.y - span.y;
+    let whole = k * i32(camera.sky_step.x);
+    let part = k * i32(camera.sky_step.y);
+    // The walk runs right when the band past the edge lies on its left, below it, or on its
+    // right, above it.
+    var reached = span.x + whole + (part >> 16u);
+    if (past_left == upside_down) {
+        reached = span.x - whole + ((-part) >> 16u);
+    }
+    let side = select(pixel.x >= reached, pixel.x <= reached, past_left);
+    if (upside_down) {
+        return pixel.y < span.y || (pixel.y < span.z && side);
+    }
+    return pixel.y >= span.z || (pixel.y >= span.y && side);
+}
+
 fn sky_index(ndc: vec2<f32>) -> u32 {
     // The Mode 13h pixel under the fragment: line_half_ndc is half a pixel in NDC.
     let raster = vec2<f32>(
@@ -1122,10 +1327,9 @@ fn sky_index(ndc: vec2<f32>) -> u32 {
         (1.0 - ndc.y) * 0.5 / camera.line_half_ndc.y,
     );
     let pixel = floor(raster);
-    let side = dot(camera.sky_normal, pixel);
     var band = 0u;
     for (var i = 0u; i < camera.sky_edge_count; i = i + 1u) {
-        if (side >= camera.sky_thresholds[i / 4u][i % 4u]) {
+        if (beyond_sky_edge(camera.sky_spans[i], vec2<i32>(pixel))) {
             band = i + 1u;
         }
     }
@@ -1198,12 +1402,28 @@ struct ModernUniform {
     // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
     // pixels, 0 for 320 (`raster_columns`); z, w unused.
     raster: vec4<f32>,
+    // The sun shadow maps' matrices, near to far (camera.rs `SunShadows::view_matrix`):
+    // eye-relative position to each map's clip space; zero when sun shadows are off.
+    sun_view: array<mat4x4<f32>, 3>,
+    // The sun shadows: x is 1 when on and 0 when off, where they are skipped; y: the share of the
+    // colour a facet with no direct sun keeps; z: the maps' depth per metre toward the sun; w
+    // unused.
+    sun_shadow: vec4<f32>,
+    // x, y, z: each sun map's texel in metres, near to far; w unused.
+    sun_texel: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
 };
 
 @group(0) @binding(1) var<uniform> modern: ModernUniform;
+// The sun shadow maps (`--sun-shadows`, camera.rs `SunShadows`), near to far: depth along the
+// sun, less toward it, from `vs_sun_depth`; and their comparison sampler, which passes where a
+// reference is less. `sun_cascade` is the matrix of the map a depth pass draws, bound in that
+// pass alone.
+@group(0) @binding(2) var sun_map: texture_depth_2d_array;
+@group(0) @binding(3) var sun_sampler: sampler_comparison;
+@group(0) @binding(4) var<uniform> sun_cascade: mat4x4<f32>;
 
 // SodVertex::flags bit 7 (contracts/shape/mod.rs VERTEX_FLAG_PRESHADED): the palette index
 // already carries the light, so Lambert would light it twice.
@@ -1228,6 +1448,12 @@ struct ModernVertexOutput {
     // The eye-relative unit facet normal; zero where the fragment takes no Lambert light.
     @location(8) @interpolate(flat) normal: vec3<f32>,
     @location(9) disc: vec4<f32>,
+    // The eye-relative authored normal of a Gouraud corner of a shape drawn per frame
+    // (`modern_gloss_normal`), interpolated across the polygon; zero for any other vertex.
+    @location(10) @interpolate(perspective) gloss: vec3<f32>,
+    // `modern_facet_normal`: the facet normal, a pre-shaded polygon's too; zero for a shadow, a
+    // disc and a line with no facet.
+    @location(11) @interpolate(flat) facet: vec3<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -1242,14 +1468,24 @@ struct ModernEdgeVertexOutput {
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     @location(8) @interpolate(flat) normal: vec3<f32>,
     @location(9) disc: vec4<f32>,
+    @location(10) @interpolate(perspective) gloss: vec3<f32>,
+    @location(11) @interpolate(flat) facet: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
 // The eye-relative unit normal of the surface `in` lights, zero when it takes no Lambert light:
 // a pre-shaded vertex, a shadow, a disc's rim, and a line with no facet (a ZLINETO).
 fn modern_normal(in: VertexInput) -> vec3<f32> {
-    if ((in.attr.y & FLAG_PRESHADED) != 0u || model.layer.y != 0u
-        || (in.attr.y & FLAG_DISC) != 0u) {
+    if ((in.attr.y & FLAG_PRESHADED) != 0u) {
+        return vec3<f32>(0.0);
+    }
+    return modern_facet_normal(in);
+}
+
+// `modern_normal`, a pre-shaded vertex's facet included: the facet a cast sun shadow
+// (`--sun-shadows`) darkens a pre-shaded polygon about.
+fn modern_facet_normal(in: VertexInput) -> vec3<f32> {
+    if (model.layer.y != 0u || (in.attr.y & FLAG_DISC) != 0u) {
         return vec3<f32>(0.0);
     }
     var n = in.normal;
@@ -1260,6 +1496,24 @@ fn modern_normal(in: VertexInput) -> vec3<f32> {
     }
     // Turned by the model matrix itself, not its inverse transpose: right for the rotations and
     // uniform scales of an actor's or the world's matrix.
+    let eye_n = (model.model_matrix * vec4<f32>(n, 0.0)).xyz;
+    let len = length(eye_n);
+    if (len == 0.0) {
+        return vec3<f32>(0.0);
+    }
+    return eye_n / len;
+}
+
+// The eye-relative unit authored normal of a Gouraud polygon's corner of a shape drawn per frame,
+// the `SHADES` normal its shade was lit by (gouraud.rs `GpuCorner`); zero for any other vertex,
+// for a shadow, and for a corner with no normal. An outline corner carries its end vertex's word,
+// so a Gouraud polygon's edge pixels take a highlight too, their normal interpolated between the
+// edge's end corners.
+fn modern_gloss_normal(in: VertexInput) -> vec3<f32> {
+    if (model.layer.y != 0u || in.attr.z == SCENERY_PROP || in.prop_shape == 0u) {
+        return vec3<f32>(0.0);
+    }
+    let n = unpack4x8snorm(gouraud_corners[in.prop_shape - 1u].info.w).xyz;
     let eye_n = (model.model_matrix * vec4<f32>(n, 0.0)).xyz;
     let len = length(eye_n);
     if (len == 0.0) {
@@ -1286,6 +1540,8 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     }
     out.normal = modern_normal(in);
     out.disc = v.disc;
+    out.gloss = modern_gloss_normal(in);
+    out.facet = modern_facet_normal(in);
     return out;
 }
 
@@ -1310,9 +1566,11 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
     out.disc = v.disc;
+    out.gloss = v.gloss;
+    out.facet = v.facet;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
-    out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+    out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
     return out;
 }
 
@@ -1620,6 +1878,95 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
     return n;
 }
 
+// The highlight on an actor's Gouraud polygon (#1476): Blinn-Phong against the sun about the
+// polygon's interpolated authored normal (`gloss`), for the grey/white ramp (palette 32-63) and the
+// slate grey/steel group (144-159) only, by the provoking vertex's index. Each family takes a
+// strength (the share of full brightness the highlight's peak adds) and an exponent. An actor is a
+// draw at layer 16 or more (stunt_core::frame); scenery, other colours and flat polygons take none.
+const SPECULAR_GREY: f32 = 0.35;
+const SPECULAR_GREY_POWER: f32 = 24.0;
+const SPECULAR_STEEL: f32 = 0.5;
+const SPECULAR_STEEL_POWER: f32 = 48.0;
+const ACTOR_LAYER: u32 = 16u;
+
+// The highlight `modern_colour` adds to an actor's Gouraud fragment, in RGB; zero elsewhere.
+fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
+    let index = in.palette_index;
+    let grey = index >= 32u && index <= 63u;
+    let steel = index >= 144u && index <= 159u;
+    if (in.layer < ACTOR_LAYER || !(grey || steel) || dot(in.gloss, in.gloss) == 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let n = normalize(in.gloss);
+    let sun = modern.sun.xyz;
+    if (dot(n, sun) <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let half_way = normalize(sun - normalize(in.eye_pos));
+    let strength = select(SPECULAR_GREY, SPECULAR_STEEL, steel);
+    let power = select(SPECULAR_GREY_POWER, SPECULAR_STEEL_POWER, steel);
+    let peak = pow(max(dot(n, half_way), 0.0), power);
+    return strength * peak * modern_tint(modern_palette(239));
+}
+
+// The sun shadow map's depth pass: a vertex where the sun's orthographic view puts it, unsnapped.
+// A line, a disc, a sphere, a block and a ground shadow cast nothing (each vertex sent behind the
+// map, so their triangles are clipped).
+@vertex
+fn vs_sun_depth(in: VertexInput) -> @builtin(position) vec4<f32> {
+    let flags = in.attr.y;
+    if ((flags & FLAG_LINE) != 0u || (flags & FLAG_DISC) != 0u || model.layer.y != 0u) {
+        return vec4<f32>(0.0, 0.0, -1.0, 1.0);
+    }
+    return sun_cascade * model.model_matrix * vec4<f32>(in.position, 1.0);
+}
+
+// The sun's PCF taps: a 3x3 grid one texel apart, each a 2x2 linear comparison.
+const SUN_TAPS: i32 = 1;
+
+// How much sun map `cascade` shadows the eye-relative point `p` on a facet of unit normal `n`
+// facing the sun, in `0..1`, and where `p` lies in the map, the larger of its clip `x` and `y`
+// magnitudes: the point is moved a texel and a half off its facet and a texel toward the sun
+// first, so a facet does not shadow itself.
+fn sun_cascade_occlusion(cascade: u32, p: vec3<f32>, n: vec3<f32>) -> vec2<f32> {
+    let texel = modern.sun_texel[cascade];
+    let q = modern.sun_view[cascade] * vec4<f32>(p + n * (1.5 * texel), 1.0);
+    let edge = max(abs(q.x), abs(q.y));
+    if (edge >= 1.0) {
+        return vec2<f32>(0.0, edge);
+    }
+    let uv = vec2<f32>(0.5 + 0.5 * q.x, 0.5 - 0.5 * q.y);
+    let reference = q.z - texel * modern.sun_shadow.z;
+    let step = 1.0 / vec2<f32>(textureDimensions(sun_map));
+    var lit = 0.0;
+    for (var i = -SUN_TAPS; i <= SUN_TAPS; i = i + 1) {
+        for (var j = -SUN_TAPS; j <= SUN_TAPS; j = j + 1) {
+            lit = lit + textureSampleCompareLevel(sun_map, sun_sampler, uv + vec2<f32>(f32(i), f32(j)) * step, cascade, reference);
+        }
+    }
+    let taps = f32((2 * SUN_TAPS + 1) * (2 * SUN_TAPS + 1));
+    return vec2<f32>(1.0 - lit / taps, edge);
+}
+
+// How much the sun maps shadow the eye-relative point `p` on a facet of unit normal `n` facing
+// the sun, in `0..1`: the nearest map that holds it, blended into the next over its outer fifth,
+// and the far map's faded to none over its own outer fifth.
+fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let near = sun_cascade_occlusion(0u, p, n);
+    if (near.y < 0.8) {
+        return near.x;
+    }
+    let middle = sun_cascade_occlusion(1u, p, n);
+    var outer = middle.x;
+    var edge = middle.y;
+    if (middle.y >= 0.8) {
+        let far = sun_cascade_occlusion(2u, p, n);
+        let far_occlusion = far.x * (1.0 - smoothstep(0.8, 1.0, far.y));
+        outer = mix(middle.x, far_occlusion, smoothstep(0.8, 1.0, middle.y));
+    }
+    return mix(near.x, outer, smoothstep(0.8, 1.0, near.y));
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -1628,7 +1975,10 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
 // its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
-// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed. Distance, measured to the point the pixel
+// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
+// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
+// `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
+// cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
 // `modern_finish` ends it.
@@ -1639,6 +1989,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
+    var shadowed = 0.0;
     let n = modern_light_normal(in);
     if (dot(n, n) > 0.0) {
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
@@ -1650,7 +2001,32 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         );
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+        if (modern.sun_shadow.x != 0.0) {
+            // The direct sun a facet takes: none turned away or in a cast shadow, all from a
+            // lambert of 0.25 up, so a shadow on the ground is as dark as a wall turned from the
+            // sun, and the terminator is soft.
+            var direct = smoothstep(0.0, 0.25, lambert);
+            if (direct > 0.0) {
+                direct = direct * (1.0 - sun_occlusion(surface, n));
+            }
+            shadowed = 1.0 - direct;
+            base = base * mix(modern.sun_shadow.y, 1.0, direct);
+        }
+    } else if (modern.sun_shadow.x != 0.0 && dot(in.facet, in.facet) > 0.0) {
+        // A pre-shaded fragment (a Gouraud polygon and its outline, a `SHADE*` fill) already
+        // carries the sun's lambert, so only a cast shadow darkens it, by the share a lit facet
+        // keeps, about its facet (`in.facet`); one turned from the sun keeps its colour.
+        var f = in.facet;
+        if (dot(f, in.eye_pos) > 0.0) {
+            f = -f;
+        }
+        let lambert = max(dot(f, modern.sun.xyz), 0.0);
+        if (lambert > 0.0) {
+            shadowed = smoothstep(0.0, 0.25, lambert) * sun_occlusion(surface, f);
+            base = base * mix(1.0, modern.sun_shadow.y, shadowed);
+        }
     }
+    base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
@@ -1877,7 +2253,7 @@ fn vs_diagnostic_edge(in: VertexInput, @builtin(instance_index) instance: u32) -
     out.edge = 1u;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
-    out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
+    out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
     return out;
 }
 
@@ -2082,6 +2458,7 @@ fn modern_terrain_input(in: TerrainVertexOutput) -> ModernVertexOutput {
     m.eye_pos = in.eye_pos;
     m.normal = in.normal;
     m.disc = in.disc;
+    m.facet = in.facet;
     return m;
 }
 

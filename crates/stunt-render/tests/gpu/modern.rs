@@ -56,6 +56,7 @@ fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     };
     let mut ir = SodModelIr::new("FACET");
     // Clockwise from the camera, like the SOD models.
@@ -722,6 +723,7 @@ const GRADE: ModernEffects = ModernEffects {
     detail: false,
     antialias: false,
     bloom: false,
+    sun_shadows: false,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
@@ -729,6 +731,7 @@ const VIGNETTE: ModernEffects = ModernEffects {
     detail: false,
     antialias: false,
     bloom: false,
+    sun_shadows: false,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -856,6 +859,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 detail: false,
                 antialias: true,
                 bloom: true,
+                sun_shadows: false,
             }),
         ) else {
             return;
@@ -1252,6 +1256,7 @@ const DETAIL: ModernEffects = ModernEffects {
     detail: true,
     antialias: false,
     bloom: false,
+    sun_shadows: false,
 };
 
 /// Ground and an actor under a level camera, over the sky.
@@ -1298,6 +1303,7 @@ fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
         detail: false,
         antialias: false,
         bloom: false,
+        sun_shadows: false,
     };
     let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
         shoot_scene(scene, Look::Modern, ModernEffects::default()),
@@ -1496,6 +1502,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     detail: false,
     antialias: true,
     bloom: false,
+    sun_shadows: false,
 };
 
 /// A pre-shaded square of half-width `s` in palette `index`, facing the camera at `+z` and turned
@@ -1510,6 +1517,7 @@ pub(crate) fn turned_facet(s: f32, index: u8, degrees: f32) -> SodModelIr {
         scenery_class: 0,
         decal_tie: 0,
         list_rank: 0,
+        floor_bias: 0.0,
     };
     let mut ir = SodModelIr::new("FACET");
     ir.vertices = vec![at(-s, -s), at(-s, s), at(s, s), at(s, -s)];
@@ -1954,35 +1962,36 @@ fn facet_on(look: Look, page: Offscreen) -> Option<RenderedPage> {
 
 #[test]
 fn a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle() {
+    // Small 4:3 and 16:9 pages keep the run short under coverage instrumentation (#1591).
     common::gpu_test(|| {
         for look in [Look::Modern, Look::Diagnostic] {
             let (Some(four_three), Some(wide)) = (
-                facet_on(look, Offscreen::new(960, 720)),
-                facet_on(look, Offscreen::new(1280, 720)),
+                facet_on(look, Offscreen::new(480, 360)),
+                facet_on(look, Offscreen::new(640, 360)),
             ) else {
                 return;
             };
-            // Hor+: the 4:3 view's pixels are the 16:9 one's middle 960 columns, one for one.
+            // Hor+: the 4:3 view's pixels are the 16:9 one's middle 480 columns, one for one.
             let mut differ = 0;
             let mut facet = 0;
-            for y in 0..720 {
-                for x in 0..960 {
-                    let (narrow, wide_at) = (y * 960 + x, y * 1280 + x + 160);
+            for y in 0..360 {
+                for x in 0..480 {
+                    let (narrow, wide_at) = (y * 480 + x, y * 640 + x + 80);
                     let index = four_three.indices()[narrow];
                     facet += usize::from(index == darkest_index());
                     differ += usize::from(index != wide.indices()[wide_at]);
                 }
             }
-            assert!(facet > 10_000, "{look:?}: the facet covers {facet} pixels");
+            assert!(facet > 2_500, "{look:?}: the facet covers {facet} pixels");
             assert!(differ <= 8, "{look:?}: {differ} middle pixels differ");
             // Edge to edge: the side columns hold the sky, as the 4:3 view's edge columns do, not
             // the clear colour's index a bar keeps.
-            for y in [0, 100, 300] {
-                for (x, edge) in [(0, 0), (1279, 959)] {
-                    let index = wide.indices()[y * 1280 + x];
+            for y in [0, 50, 150] {
+                for (x, edge) in [(0, 0), (639, 479)] {
+                    let index = wide.indices()[y * 640 + x];
                     assert_eq!(
                         index,
-                        four_three.indices()[y * 960 + edge],
+                        four_three.indices()[y * 480 + edge],
                         "{look:?} ({x}, {y})"
                     );
                     assert_ne!(

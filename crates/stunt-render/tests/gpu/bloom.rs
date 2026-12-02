@@ -25,12 +25,14 @@ const BLOOM: ModernEffects = ModernEffects {
     detail: false,
     antialias: false,
     bloom: true,
+    sun_shadows: false,
 };
 
 /// `effects` with bloom on as well.
 fn with_bloom(effects: ModernEffects) -> ModernEffects {
     ModernEffects {
         bloom: true,
+        sun_shadows: false,
         ..effects
     }
 }
@@ -179,6 +181,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     detail: false,
     antialias: true,
     bloom: false,
+    sun_shadows: false,
 };
 
 #[test]

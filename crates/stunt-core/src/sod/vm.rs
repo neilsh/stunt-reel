@@ -143,6 +143,11 @@ pub const OP_DOT: u16 = 0x02D0;
 /// Draw a solid rectangular block (`reg_off, size`).
 pub const OP_BLOCK: u16 = 0x02D9;
 
+/// The expected floor deficit, in register units, of the object origin `PLAYONE` adds to every
+/// register it projects: the origin words are the object's view position shifted and rotated
+/// to integers, floored (`research/playone-exe/sod-vm-execution.md` section 8.2).
+const ORIGIN_FLOOR: f32 = 0.5;
+
 /// Power-of-2 scaling multiplier table: `sod_scale_table` from the community
 /// `SODParse/SOD.H` (Dave Palmowski), 18 entries; `5 / 2^(k-1)` for `k >= 2`.
 pub const SOD_SCALE_TABLE: [f32; 18] = [
@@ -276,6 +281,14 @@ pub(crate) struct RawPolygon {
     /// renderer interpolates it across the polygon; empty for a flat polygon, which is drawn
     /// at `palette_index` throughout.
     pub vertex_shade: Vec<u16>,
+    /// The `SHADES` normal each vertex of a Gouraud polygon names, one per entry of
+    /// `vertices`, in the model frame and of unit length; zero where no `SHADES` wrote the
+    /// slot. Empty for a flat polygon. Only the modern look reads it (`[I3]` exempt).
+    pub vertex_normal: Vec<[f32; 3]>,
+    /// The expected floor deficit of each vertex, one per entry of `vertices`, in register
+    /// units ([`SodVertex::floor_bias`](crate::contracts::SodVertex::floor_bias)); empty
+    /// for none.
+    pub floor_bias: Vec<f32>,
     /// Outward unit surface normal `[nx, ny, nz]`.
     pub normal: [f32; 3],
     /// Bitflags (e.g. `0x01` for coplanar decal `[I5]`).
@@ -323,6 +336,8 @@ pub(crate) fn sphere_polygon(
         .collect();
     RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices,
         palette_index,
         normal: [0.0; 3],
@@ -427,6 +442,8 @@ fn disc_polygons(
         .into_iter()
         .map(|(vertices, normal)| RawPolygon {
             vertex_shade: Vec::new(),
+            vertex_normal: Vec::new(),
+            floor_bias: Vec::new(),
             vertices,
             palette_index,
             normal,
@@ -458,6 +475,8 @@ fn line_polygons(
     }
     Some(RawPolygon {
         vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
         vertices: vec![a, b],
         palette_index,
         normal: [0.0; 3],
@@ -491,6 +510,8 @@ fn dot_polygons(
             let normal = compute_polygon_normal(&verts);
             out.push(RawPolygon {
                 vertex_shade: Vec::new(),
+                vertex_normal: Vec::new(),
+                floor_bias: Vec::new(),
                 vertices: verts,
                 palette_index,
                 normal,
@@ -749,12 +770,19 @@ struct Vm<'a> {
     header: SodHeader,
     // 1024 3D vector registers per specification
     regs: WrapTable<[f32; 3], 1024>,
+    // Each register's expected floor deficit in register units, and the current vertex's
+    // (`ORIGIN_FLOOR` aside): what `PLAYONE`'s integer registers lose to `INTV` and `SHRV`.
+    floors: WrapTable<f32, 1024>,
+    cur_floor: f32,
     cur_vert: [f32; 3],
     cur_color: u8,
     // Whether `cur_color` came from a `SHADE*` opcode, and so already carries the light.
     cur_color_preshaded: bool,
     // Per-normal shade words (`PLAYONE` `work:0x7468`), indexed by byte offset / 2.
     shade_words: WrapTable<i32, 2048>,
+    /// The raw stream normal `SHADES` dotted for each shade word, in the shape's raw frame;
+    /// zero for a slot no `SHADES` wrote.
+    shade_normals: WrapTable<[i16; 3], 2048>,
     // Line colour (`OP_LINECOL`); falls back to the fill colour until first set.
     line_color: Option<u8>,
     // Pen position in metres for `OP_MOVETO` / `OP_ZLINETO`.
@@ -776,7 +804,9 @@ struct Vm<'a> {
     branch_resume: Vec<(usize, VisibilityCondition, usize)>,
     // Rotation-centre origin (raw units) added to every emitted vertex, and its stack.
     relpos: [f32; 3],
-    centre_stack: Vec<[f32; 3]>,
+    centre_stack: Vec<([f32; 3], f32)>,
+    // The rotation-centre origin's expected floor deficit, as `floors`.
+    relpos_floor: f32,
     // Branches taken (SORT pushes, GOTO, GOSUB); every target lies ahead except a GOTO or
     // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon
     // budget ends one that does).
@@ -845,10 +875,13 @@ impl<'a> Vm<'a> {
             walk_all_bvgt,
             header,
             regs: WrapTable([[0.0f32; 3]; 1024]),
+            floors: WrapTable([0.0f32; 1024]),
+            cur_floor: 0.0,
             cur_vert: [0.0f32; 3],
             cur_color: 0u8,
             cur_color_preshaded: false,
             shade_words: WrapTable([0i32; 2048]),
+            shade_normals: WrapTable([[0i16; 3]; 2048]),
             line_color: None,
             pen: [0.0f32; 3],
             polygons: Vec::new(),
@@ -862,6 +895,7 @@ impl<'a> Vm<'a> {
             branch_resume: Vec::new(),
             relpos: [0.0f32; 3],
             centre_stack: Vec::new(),
+            relpos_floor: 0.0,
             subs_run: 0usize,
             polygon_budget: data.len().saturating_mul(POLYGONS_PER_BYTE),
             flow: Flow::default(),
@@ -1041,6 +1075,19 @@ impl<'a> Vm<'a> {
         Ok(((reg_off / 12) & 1023) as usize)
     }
 
+    /// Stores a loaded point in register `reg_idx` (modulo 1024), with no floor deficit: a
+    /// loader's word is what the deficits are counted from.
+    fn load_reg(&mut self, reg_idx: usize, value: [f32; 3]) {
+        self.regs.set(reg_idx & 1023, value);
+        self.floors.set(reg_idx & 1023, 0.0);
+    }
+
+    /// The expected floor deficit of register `reg_idx`'s point as a polygon draws it, in
+    /// register units: the register's own, the rotation centre's and the object origin's.
+    fn point_floor(&self, reg_idx: usize) -> f32 {
+        self.floors.get(reg_idx) + self.relpos_floor + ORIGIN_FLOOR
+    }
+
     /// Register `reg_idx` with the rotation-centre origin added, in `[I1]` metres.
     fn metric_vertex(&self, reg_idx: usize) -> [f32; 3] {
         metric_point(
@@ -1055,14 +1102,17 @@ impl<'a> Vm<'a> {
         match opcode {
             OP_CLRV => {
                 self.cur_vert = [0.0, 0.0, 0.0];
+                self.cur_floor = 0.0;
             }
             OP_GETV => {
                 let reg_idx = self.read_reg_index()?;
                 self.cur_vert = self.regs.get(reg_idx);
+                self.cur_floor = self.floors.get(reg_idx);
             }
             OP_PUTV => {
                 let reg_idx = self.read_reg_index()?;
                 self.regs.set(reg_idx, self.cur_vert);
+                self.floors.set(reg_idx, self.cur_floor);
             }
             OP_INTV => {
                 let reg_idx = self.read_reg_index()?;
@@ -1073,33 +1123,42 @@ impl<'a> Vm<'a> {
                     f32::midpoint(cur[1], target[1]),
                     f32::midpoint(cur[2], target[2]),
                 ];
+                // `floor((cur + reg) / 2)` drops half a unit when the sum is odd.
+                self.cur_floor = f32::midpoint(self.cur_floor, self.floors.get(reg_idx)) + 0.25;
             }
             OP_ADDV => {
                 let reg_idx = self.read_reg_index()?;
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [cur[0] + target[0], cur[1] + target[1], cur[2] + target[2]];
+                self.cur_floor += self.floors.get(reg_idx);
             }
             OP_SUBV => {
                 let reg_idx = self.read_reg_index()?;
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [cur[0] - target[0], cur[1] - target[1], cur[2] - target[2]];
+                self.cur_floor -= self.floors.get(reg_idx);
             }
             OP_NEGV => {
                 let cur = self.cur_vert;
                 self.cur_vert = [-cur[0], -cur[1], -cur[2]];
+                self.cur_floor = -self.cur_floor;
             }
             OP_SHLV => {
                 let shift = self.r.read_u16_le()?;
                 let s = u32::from(shift) & 31;
                 self.cur_vert = shift_vertex(self.cur_vert, |c| c.wrapping_shl(s));
+                self.cur_floor *= 2.0f32.powi(s.cast_signed());
             }
             _ => {
                 // `OP_SHRV`
                 let shift = self.r.read_u16_le()?;
                 let s = u32::from(shift) & 31;
                 self.cur_vert = shift_vertex(self.cur_vert, |c| c.wrapping_shr(s));
+                // An arithmetic shift floors: it drops `(1 - 2^-s) / 2` units on average.
+                let kept = 0.5f32.powi(s.cast_signed());
+                self.cur_floor = self.cur_floor * kept + (1.0 - kept) / 2.0;
             }
         }
         Ok(())
@@ -1192,10 +1251,7 @@ impl<'a> Vm<'a> {
             // Turned half a turn about z, as the `OP_IPG` cube and `TAP` are: `PLAYONE`
             // stores both loaders in one raw frame (`0x9C51`, `0xB275`).
             // Register numbers wrap modulo 1024, as `PLAYONE` masks them.
-            self.regs.set(
-                start_reg.wrapping_add(i as usize) & 1023,
-                self.load([vx, vy, vz]),
-            );
+            self.load_reg(start_reg.wrapping_add(i as usize), self.load([vx, vy, vz]));
         }
         Ok(())
     }
@@ -1207,11 +1263,23 @@ impl<'a> Vm<'a> {
         [-x, -y, z]
     }
 
+    /// A raw `SHADES` normal turned into the model frame as [`Self::load`] turns a vertex,
+    /// of unit length; zero for a zero normal.
+    fn model_normal(&self, raw: [i16; 3]) -> [f32; 3] {
+        let [x, y, z] = self.load(raw.map(f32::from));
+        let len = (x * x + y * y + z * z).sqrt();
+        if len > 0.0 {
+            [x / len, y / len, z / len]
+        } else {
+            [0.0; 3]
+        }
+    }
+
     /// Loads `raw` vectors into consecutive registers from `start_reg`, as [`Self::load`] does.
     fn load_run(&mut self, start_reg: usize, raw: &[[f32; 3]]) {
         for (i, &v) in raw.iter().enumerate() {
             let loaded = self.load(v);
-            self.regs.set(start_reg.wrapping_add(i) & 1023, loaded);
+            self.load_reg(start_reg.wrapping_add(i), loaded);
         }
     }
 
@@ -1277,10 +1345,12 @@ impl<'a> Vm<'a> {
         }
 
         let mut poly_verts = Vec::with_capacity(count as usize);
+        let mut floor_bias = Vec::with_capacity(count as usize);
         for _ in 0..count {
             let reg_idx = self.read_reg_index()?;
             // Convert to metric coordinates per Invariant [I1]
             poly_verts.push(self.metric_vertex(reg_idx));
+            floor_bias.push(self.point_floor(reg_idx));
         }
 
         if let [a, b] = poly_verts[..] {
@@ -1291,6 +1361,8 @@ impl<'a> Vm<'a> {
             let norm = compute_polygon_normal(&poly_verts);
             self.polygons.push(RawPolygon {
                 vertex_shade: Vec::new(),
+                vertex_normal: Vec::new(),
+                floor_bias,
                 vertices: poly_verts,
                 palette_index: self.cur_color,
                 normal: norm,
@@ -1334,6 +1406,7 @@ impl<'a> Vm<'a> {
         for &r_idx in &reg_indices {
             poly_verts.push(self.metric_vertex(r_idx));
         }
+        let floor_bias = reg_indices.iter().map(|&r| self.point_floor(r)).collect();
 
         // Each vertex gets its own 8.8 shade, index and fraction, which the renderer
         // interpolates in screen space as the filler `0x75DB` does (`research/playone-exe/
@@ -1361,6 +1434,12 @@ impl<'a> Vm<'a> {
             .zip(&levels)
             .map(|(&s, &l)| shade_value(s, base, l))
             .collect();
+        // The normal each vertex's shade was lit by, turned into the model frame as its
+        // position was; the modern look's highlight follows it.
+        let vertex_normal: Vec<[f32; 3]> = vertex_shades
+            .iter()
+            .map(|&off| self.model_normal(self.shade_normals.get((off / 2) & 2047)))
+            .collect();
         if let [a, b] = poly_verts[..] {
             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
             // one colour, the mean level, stands for its shade.
@@ -1369,6 +1448,8 @@ impl<'a> Vm<'a> {
         } else {
             self.polygons.push(RawPolygon {
                 vertex_shade,
+                vertex_normal,
+                floor_bias,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
                 palette_index,
@@ -1456,16 +1537,18 @@ impl<'a> Vm<'a> {
     /// `OP_PUSHCENTRE`, `OP_POPCENTRE` and `OP_MOVECENTRE`: the rotation-centre origin.
     fn centre_op(&mut self, opcode: u16) -> Result<(), SodError> {
         match opcode {
-            OP_PUSHCENTRE => self.centre_stack.push(self.relpos),
+            OP_PUSHCENTRE => self.centre_stack.push((self.relpos, self.relpos_floor)),
             OP_POPCENTRE => {
-                if let Some(c) = self.centre_stack.pop() {
+                if let Some((c, floor)) = self.centre_stack.pop() {
                     self.relpos = c;
+                    self.relpos_floor = floor;
                 }
             }
             _ => {
                 // `OP_MOVECENTRE`
                 let reg_idx = self.read_reg_index()?;
                 self.relpos = add3(self.relpos, self.regs.get(reg_idx));
+                self.relpos_floor += self.floors.get(reg_idx);
             }
         }
         Ok(())
@@ -1774,8 +1857,8 @@ impl<'a> Vm<'a> {
             // at the island origin that is the anchor in shape units less the lift;
             // `world/mod.rs` shifts the table by the placement.
             let [x, y, z] = anchor.register_position();
-            self.regs.set(
-                start_reg.wrapping_add(i) & 1023, // register numbers wrap modulo 1024
+            self.load_reg(
+                start_reg.wrapping_add(i), // register numbers wrap modulo 1024
                 [
                     x * units,
                     y * units - f32::from(self.header.ground_y_offset),
@@ -1795,11 +1878,12 @@ impl<'a> Vm<'a> {
         let count = self.r.read_u16_le()? as usize;
         let light = self.light;
         for i in 0..count {
-            let n = [
-                i64::from(self.r.read_i16_le()?),
-                i64::from(self.r.read_i16_le()?),
-                i64::from(self.r.read_i16_le()?),
+            let raw = [
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
             ];
+            let n = raw.map(i64::from);
             #[expect(
                 clippy::arithmetic_side_effects,
                 reason = "each n[k] and light[k] is an i16, so the i64 sum cannot overflow"
@@ -1808,8 +1892,9 @@ impl<'a> Vm<'a> {
             #[expect(clippy::cast_possible_truncation, reason = "clamped to +-0x3FFF")]
             let shade = dot.clamp(-0x3FFF, 0x3FFF) as i32;
             // Shade offsets wrap modulo 2048, as `PLAYONE` masks them.
-            self.shade_words
-                .set((first / 2).wrapping_add(i) & 2047, neg_shade(shade));
+            let slot = (first / 2).wrapping_add(i) & 2047;
+            self.shade_words.set(slot, neg_shade(shade));
+            self.shade_normals.set(slot, raw);
         }
         Ok(())
     }

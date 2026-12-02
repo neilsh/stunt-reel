@@ -105,6 +105,7 @@ _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../work/2
 ## Open questions
 
 1. The hero's vertical residual (since #47 about 8 to 10 rows high, while since #132 the world needs no shift) was the shape's `ground_y_offset` applied to actors (section 1, adopted 2026-11-02); after it the `shift` residual is dy -4, dx +2 on current `main`, against a world optimum of 0, so about 4 rows remain (CTRY alone prefers half an offset).
+   The camera's 12-bit angle lookup, which put BOMB's hero 0.3 rows lower in ours until [#1553](https://github.com/neilsh/stunt-reel/issues/1553) drew it ([`aircraft-shading.md`](aircraft-shading.md) section 1), moves the world with it and is at most 15 BAM, about 0.37 rows, so it is not this residual.
    Still open: the `PLAYONE.EXE` rule behind it (where header word `+4` is read, and for which objects), which would move the change from the heuristic to the evidence-backed track, and the hero's attitude at ticks like 587.
    The fuselage question is answered in section 1 (`SORTON` subtrees); the shading it draws with is [`aircraft-shading.md`](aircraft-shading.md), where per-vertex Gouraud levels stay open. ([#67](https://github.com/neilsh/stunt-reel/issues/67))
 2. The montage's parked aircraft (four large airframes on a sand flat in the capture) are not where our slot data puts the actors; the placement rule in (1) may explain both. ([#72](https://github.com/neilsh/stunt-reel/issues/72))

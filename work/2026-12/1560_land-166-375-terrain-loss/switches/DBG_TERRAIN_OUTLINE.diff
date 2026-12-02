@@ -1,0 +1,20 @@
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 47706ff..508df7d 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -1524,9 +1524,13 @@ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
+ /// ([`crate::outline::outlines`]), not terrain or ocean. Outlining terrain and ocean as well
+ /// scored lower on `LAND` and `BALLOON` (`work/2026-11/430_world-mesh-slivers/journal.md`).
+ fn outlines_in_world(vertex: &SodVertex) -> bool {
++    static DBG: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++    let v = *DBG.get_or_init(|| {
++        std::env::var("DBG_TERRAIN_OUTLINE").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
++    });
+     crate::outline::outlines(vertex)
+-        && vertex.scenery_class != SCENERY_TERRAIN
+-        && vertex.scenery_class != SCENERY_OCEAN
++        && (v >= 1 || vertex.scenery_class != SCENERY_TERRAIN)
++        && (v >= 2 || vertex.scenery_class != SCENERY_OCEAN)
+ }
+ 
+ #[cfg(test)]
