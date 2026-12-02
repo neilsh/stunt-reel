@@ -1,0 +1,24 @@
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index d050c00..08eca5c 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -769,6 +769,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
+ }
+ 
+ // `vs_main`'s work, callable from the other vertex entry points.
++const DBG_NOOUTLINE: i32 = 0;
++
+ fn vertex_output(in: VertexInput) -> VertexOutput {
+     var out: VertexOutput;
+ 
+@@ -844,6 +846,10 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+         out.gouraud = in.prop_shape;
+         out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x) / 256.0;
+     }
++    // DBG_NOOUTLINE (#1628 scratch switch, never committed): 1 drops the outline quads.
++    if (DBG_NOOUTLINE == 1 && (in.attr.y & FLAG_LINE) != 0u && any(in.apex.xyz != in.position)) {
++        out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
++    }
+     let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
+     out.pix = 0.5 / camera.line_half_ndc + out.clip_position.xy / out.clip_position.w * to_pixels;
+     // `shade * w` and `w` at the vertex. `widen_line` keeps `clip.w`, so `w` is the vertex's

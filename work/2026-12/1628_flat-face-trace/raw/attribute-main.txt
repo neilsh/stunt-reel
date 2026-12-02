@@ -1,0 +1,203 @@
+== bomb 958 plan-bomb-958-patch3-20261202T164217Z.jsonl
+bomb 958: drawing frame 957 (950/950 agree, 100.0%; Gouraud only 866/907), Counter({'gouraud': 19, 'flat': 6}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 55
+  flat fill only: ours past right end: 2
+  flat with outlines: PLAYONE's shown pixels ours lacks: 34
+  flat with outlines: ours past left end: 1
+  flat with outlines: ours past right end: 7
+  our flat faces: 6
+  our flat faces matched: 6
+  over PLAYONE nothing: 35
+  over n: 35
+  over ours fill: 1
+  over ours fill PLAYONE nothing: 1
+  over ours outline only: 6
+  over ours outline only PLAYONE nothing: 6
+  over ours walked: 28
+  over ours walked PLAYONE nothing: 28
+  traced flat tables: 6
+  traced flat tables unmatched: 0
+  under PLAYONE flat: 3
+  under PLAYONE flat gives capture: 3
+  under PLAYONE gouraud: 6
+  under PLAYONE gouraud gives capture: 6
+  under n: 9
+{"film": "bomb", "tick": 958, "frame": 957, "agree": 950, "painted": 950, "gouraud_agree": 866, "gouraud_painted": 907, "over n": 35, "over PLAYONE nothing": 35, "over ours walked": 28, "over ours walked PLAYONE nothing": 28, "over ours outline only": 6, "over ours outline only PLAYONE nothing": 6, "over ours fill": 1, "over ours fill PLAYONE nothing": 1, "under n": 9, "under PLAYONE gouraud": 6, "under PLAYONE gouraud gives capture": 6, "under PLAYONE flat": 3, "under PLAYONE flat gives capture": 3, "our flat faces": 6, "our flat faces matched": 6, "flat with outlines: ours past right end": 7, "flat fill only: PLAYONE's shown pixels ours lacks": 55, "flat with outlines: ours past left end": 1, "flat fill only: ours past right end": 2, "flat with outlines: PLAYONE's shown pixels ours lacks": 34, "traced flat tables": 6, "traced flat tables unmatched": 0}
+== bomb 1277 plan-bomb-1277-patch3-20261202T161013Z.jsonl plan-bomb-1277-patch3-20261202T161101Z.jsonl plan-bomb-1277-patch3-20261202T161137Z.jsonl plan-bomb-1277-patch3-20261202T162406Z.jsonl plan-bomb-1277-patch3-20261202T162457Z.jsonl
+bomb 1277: drawing frame 1278 (2211/2211 agree, 100.0%; Gouraud only 1887/2059), Counter({'gouraud': 15, 'flat': 8}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 109
+  flat fill only: ours past right end: 1
+  flat with outlines: PLAYONE's shown pixels ours lacks: 48
+  flat with outlines: ours on a row PLAYONE lacks: 3
+  flat with outlines: ours past right end: 9
+  our flat faces: 8
+  our flat faces matched: 8
+  over PLAYONE nothing: 44
+  over n: 44
+  over ours fill: 1
+  over ours fill PLAYONE nothing: 1
+  over ours outline only: 11
+  over ours outline only PLAYONE nothing: 11
+  over ours walked: 32
+  over ours walked PLAYONE nothing: 32
+  traced flat tables: 8
+  traced flat tables unmatched: 0
+  under PLAYONE flat: 14
+  under PLAYONE flat gives capture: 14
+  under PLAYONE gouraud: 12
+  under PLAYONE gouraud gives capture: 12
+  under n: 26
+{"film": "bomb", "tick": 1277, "frame": 1278, "agree": 2211, "painted": 2211, "gouraud_agree": 1887, "gouraud_painted": 2059, "over n": 44, "over PLAYONE nothing": 44, "over ours outline only": 11, "over ours outline only PLAYONE nothing": 11, "over ours walked": 32, "over ours walked PLAYONE nothing": 32, "over ours fill": 1, "over ours fill PLAYONE nothing": 1, "under n": 26, "under PLAYONE gouraud": 12, "under PLAYONE gouraud gives capture": 12, "under PLAYONE flat": 14, "under PLAYONE flat gives capture": 14, "our flat faces": 8, "our flat faces matched": 8, "flat with outlines: PLAYONE's shown pixels ours lacks": 48, "flat fill only: PLAYONE's shown pixels ours lacks": 109, "flat with outlines: ours on a row PLAYONE lacks": 3, "flat with outlines: ours past right end": 9, "flat fill only: ours past right end": 1, "traced flat tables": 8, "traced flat tables unmatched": 0}
+== bomb 1904 plan-bomb-1904-patch3-20261202T165209Z.jsonl
+bomb 1904: drawing frame 1886 (1841/1841 agree, 100.0%; Gouraud only 1679/1761), Counter({'gouraud': 16, 'flat': 4}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 60
+  flat with outlines: PLAYONE's shown pixels ours lacks: 4
+  flat with outlines: ours past left end: 1
+  flat with outlines: ours past right end: 2
+  our flat face pixels unmatched: 68
+  our flat faces: 10
+  our flat faces matched: 4
+  our flat faces unmatched: 6
+  over PLAYONE nothing: 58
+  over n: 58
+  over ours fill: 1
+  over ours fill PLAYONE nothing: 1
+  over ours outline only: 7
+  over ours outline only PLAYONE nothing: 7
+  over ours walked: 50
+  over ours walked PLAYONE nothing: 50
+  traced flat tables: 4
+  traced flat tables unmatched: 0
+  under PLAYONE flat: 3
+  under PLAYONE flat gives capture: 3
+  under PLAYONE gouraud: 9
+  under PLAYONE gouraud gives capture: 9
+  under PLAYONE nothing: 1
+  under n: 13
+{"film": "bomb", "tick": 1904, "frame": 1886, "agree": 1841, "painted": 1841, "gouraud_agree": 1679, "gouraud_painted": 1761, "over n": 58, "over PLAYONE nothing": 58, "over ours fill": 1, "over ours fill PLAYONE nothing": 1, "over ours outline only": 7, "over ours outline only PLAYONE nothing": 7, "over ours walked": 50, "over ours walked PLAYONE nothing": 50, "under n": 13, "under PLAYONE gouraud": 9, "under PLAYONE gouraud gives capture": 9, "under PLAYONE flat": 3, "under PLAYONE flat gives capture": 3, "under PLAYONE nothing": 1, "our flat faces": 10, "our flat faces matched": 4, "flat with outlines: PLAYONE's shown pixels ours lacks": 4, "flat fill only: PLAYONE's shown pixels ours lacks": 60, "flat with outlines: ours past right end": 2, "our flat faces unmatched": 6, "our flat face pixels unmatched": 68, "flat with outlines: ours past left end": 1, "traced flat tables": 4, "traced flat tables unmatched": 0}
+== bomb 2850 plan-bomb-2850-patch3-20261202T172159Z.jsonl
+bomb 2850: drawing frame 2834 (2402/2402 agree, 100.0%; Gouraud only 2199/2301), Counter({'flat': 73, 'gouraud': 18}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 72
+  flat with outlines: PLAYONE's shown pixels ours lacks: 7
+  flat with outlines: ours past left end: 1
+  our flat face pixels unmatched: 72
+  our flat faces: 6
+  our flat faces matched: 4
+  our flat faces unmatched: 2
+  over PLAYONE nothing: 58
+  over n: 58
+  over ours outline only: 2
+  over ours outline only PLAYONE nothing: 2
+  over ours walked: 56
+  over ours walked PLAYONE nothing: 56
+  traced flat tables: 73
+  traced flat tables unmatched: 69
+  under PLAYONE flat: 4
+  under PLAYONE flat gives capture: 4
+  under PLAYONE gouraud: 11
+  under PLAYONE gouraud gives capture: 11
+  under PLAYONE nothing: 3
+  under n: 18
+{"film": "bomb", "tick": 2850, "frame": 2834, "agree": 2402, "painted": 2402, "gouraud_agree": 2199, "gouraud_painted": 2301, "over n": 58, "over PLAYONE nothing": 58, "over ours walked": 56, "over ours walked PLAYONE nothing": 56, "over ours outline only": 2, "over ours outline only PLAYONE nothing": 2, "under n": 18, "under PLAYONE gouraud": 11, "under PLAYONE gouraud gives capture": 11, "under PLAYONE nothing": 3, "under PLAYONE flat": 4, "under PLAYONE flat gives capture": 4, "our flat faces": 6, "our flat faces matched": 4, "flat with outlines: PLAYONE's shown pixels ours lacks": 7, "flat fill only: PLAYONE's shown pixels ours lacks": 72, "flat with outlines: ours past left end": 1, "our flat faces unmatched": 2, "our flat face pixels unmatched": 72, "traced flat tables": 73, "traced flat tables unmatched": 69}
+== bomb 3158 plan-bomb-3158-patch3-20261202T173907Z.jsonl
+bomb 3158: drawing frame 3137 (1208/1208 agree, 100.0%; Gouraud only 1092/1180), Counter({'gouraud': 18, 'flat': 8}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 41
+  flat fill only: ours past left end: 1
+  flat with outlines: PLAYONE's shown pixels ours lacks: 21
+  flat with outlines: ours past left end: 2
+  our flat faces: 5
+  our flat faces matched: 5
+  over PLAYONE nothing: 23
+  over n: 23
+  over ours outline only: 1
+  over ours outline only PLAYONE nothing: 1
+  over ours walked: 22
+  over ours walked PLAYONE nothing: 22
+  traced flat tables: 8
+  traced flat tables unmatched: 3
+  under PLAYONE flat: 5
+  under PLAYONE flat gives capture: 5
+  under PLAYONE gouraud: 17
+  under PLAYONE gouraud gives capture: 17
+  under n: 22
+{"film": "bomb", "tick": 3158, "frame": 3137, "agree": 1208, "painted": 1208, "gouraud_agree": 1092, "gouraud_painted": 1180, "over n": 23, "over PLAYONE nothing": 23, "over ours walked": 22, "over ours walked PLAYONE nothing": 22, "over ours outline only": 1, "over ours outline only PLAYONE nothing": 1, "under n": 22, "under PLAYONE gouraud": 17, "under PLAYONE gouraud gives capture": 17, "under PLAYONE flat": 5, "under PLAYONE flat gives capture": 5, "our flat faces": 5, "our flat faces matched": 5, "flat with outlines: PLAYONE's shown pixels ours lacks": 21, "flat fill only: PLAYONE's shown pixels ours lacks": 41, "flat with outlines: ours past left end": 2, "flat fill only: ours past left end": 1, "traced flat tables": 8, "traced flat tables unmatched": 3}
+== location 134 plan-location-134-patch3-20261202T164217Z.jsonl plan-location-134-patch3-20261202T172518Z.jsonl
+location 134: drawing frame 140 (2523/2680 agree, 94.1%; Gouraud only 1784/1866), Counter({'flat': 59, 'gouraud': 28}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 304
+  flat fill only: ours on a row PLAYONE lacks: 1
+  flat fill only: ours past left end: 2
+  flat with outlines: PLAYONE's shown pixels ours lacks: 88
+  flat with outlines: ours on a row PLAYONE lacks: 2
+  flat with outlines: ours past left end: 4
+  flat with outlines: ours past right end: 2
+  our flat face pixels unmatched: 30
+  our flat faces: 36
+  our flat faces matched: 33
+  our flat faces unmatched: 3
+  over PLAYONE flat: 90
+  over PLAYONE nothing: 111
+  over n: 201
+  over ours fill: 21
+  over ours fill PLAYONE flat: 21
+  over ours outline only: 75
+  over ours outline only PLAYONE flat: 69
+  over ours outline only PLAYONE nothing: 6
+  over ours walked: 105
+  over ours walked PLAYONE nothing: 105
+  traced flat tables: 59
+  traced flat tables unmatched: 26
+  under PLAYONE flat: 20
+  under PLAYONE flat gives capture: 20
+  under PLAYONE gouraud: 2
+  under PLAYONE gouraud gives capture: 2
+  under PLAYONE nothing: 133
+  under n: 155
+{"film": "location", "tick": 134, "frame": 140, "agree": 2523, "painted": 2680, "gouraud_agree": 1784, "gouraud_painted": 1866, "over n": 201, "over PLAYONE flat": 90, "over ours outline only": 75, "over ours outline only PLAYONE flat": 69, "over ours fill": 21, "over ours fill PLAYONE flat": 21, "over PLAYONE nothing": 111, "over ours outline only PLAYONE nothing": 6, "over ours walked": 105, "over ours walked PLAYONE nothing": 105, "under n": 155, "under PLAYONE nothing": 133, "under PLAYONE flat": 20, "under PLAYONE flat gives capture": 20, "under PLAYONE gouraud": 2, "under PLAYONE gouraud gives capture": 2, "our flat faces": 36, "our flat faces matched": 33, "flat with outlines: PLAYONE's shown pixels ours lacks": 88, "flat fill only: PLAYONE's shown pixels ours lacks": 304, "flat with outlines: ours past right end": 2, "flat with outlines: ours past left end": 4, "our flat faces unmatched": 3, "our flat face pixels unmatched": 30, "flat fill only: ours past left end": 2, "flat with outlines: ours on a row PLAYONE lacks": 2, "flat fill only: ours on a row PLAYONE lacks": 1, "traced flat tables": 59, "traced flat tables unmatched": 26}
+== location 1233 plan-location-1233-patch3-20261202T165104Z.jsonl
+location 1233: drawing frame 1236 (4515/4620 agree, 97.7%; Gouraud only 3515/3553), Counter({'flat': 44, 'gouraud': 22}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 241
+  flat with outlines: PLAYONE's shown pixels ours lacks: 166
+  flat with outlines: ours past left end: 4
+  flat with outlines: ours past right end: 5
+  our flat face pixels unmatched: 1342
+  our flat faces: 32
+  our flat faces matched: 23
+  our flat faces unmatched: 9
+  over PLAYONE nothing: 33
+  over n: 33
+  over ours outline only: 22
+  over ours outline only PLAYONE nothing: 22
+  over ours walked: 11
+  over ours walked PLAYONE nothing: 11
+  traced flat tables: 44
+  traced flat tables unmatched: 21
+  under PLAYONE flat: 43
+  under PLAYONE flat gives capture: 43
+  under PLAYONE gouraud: 9
+  under PLAYONE gouraud gives capture: 9
+  under PLAYONE nothing: 57
+  under n: 109
+{"film": "location", "tick": 1233, "frame": 1236, "agree": 4515, "painted": 4620, "gouraud_agree": 3515, "gouraud_painted": 3553, "over n": 33, "over PLAYONE nothing": 33, "over ours outline only": 22, "over ours outline only PLAYONE nothing": 22, "over ours walked": 11, "over ours walked PLAYONE nothing": 11, "under n": 109, "under PLAYONE nothing": 57, "under PLAYONE flat": 43, "under PLAYONE flat gives capture": 43, "under PLAYONE gouraud": 9, "under PLAYONE gouraud gives capture": 9, "our flat faces": 32, "our flat faces matched": 23, "flat with outlines: ours past left end": 4, "flat with outlines: PLAYONE's shown pixels ours lacks": 166, "flat fill only: PLAYONE's shown pixels ours lacks": 241, "our flat faces unmatched": 9, "our flat face pixels unmatched": 1342, "flat with outlines: ours past right end": 5, "traced flat tables": 44, "traced flat tables unmatched": 21}
+== land 12 plan-land-12-patch3-20261202T170752Z.jsonl plan-land-12-patch3-20261202T171238Z.jsonl
+land 12: drawing frame 112 (2905/2910 agree, 99.8%; Gouraud only 2770/2797), Counter({'gouraud': 36, 'flat': 10}), 0 linked tables, 0 tables without rows
+  flat fill only: PLAYONE's shown pixels ours lacks: 28
+  flat with outlines: PLAYONE's shown pixels ours lacks: 18
+  our flat face pixels unmatched: 42
+  our flat faces: 47
+  our flat faces matched: 5
+  our flat faces unmatched: 42
+  over PLAYONE flat: 1
+  over PLAYONE nothing: 47
+  over n: 48
+  over ours fill: 2
+  over ours fill PLAYONE nothing: 2
+  over ours walked: 46
+  over ours walked PLAYONE flat: 1
+  over ours walked PLAYONE nothing: 45
+  traced flat tables: 10
+  traced flat tables unmatched: 5
+  under PLAYONE gouraud: 12
+  under PLAYONE gouraud gives capture: 12
+  under PLAYONE nothing: 1
+  under n: 13
+{"film": "land", "tick": 12, "frame": 112, "agree": 2905, "painted": 2910, "gouraud_agree": 2770, "gouraud_painted": 2797, "over n": 48, "over PLAYONE nothing": 47, "over ours fill": 2, "over ours fill PLAYONE nothing": 2, "over ours walked": 46, "over ours walked PLAYONE nothing": 45, "over PLAYONE flat": 1, "over ours walked PLAYONE flat": 1, "under n": 13, "under PLAYONE nothing": 1, "under PLAYONE gouraud": 12, "under PLAYONE gouraud gives capture": 12, "our flat faces": 47, "our flat faces matched": 5, "flat with outlines: PLAYONE's shown pixels ours lacks": 18, "flat fill only: PLAYONE's shown pixels ours lacks": 28, "our flat faces unmatched": 42, "our flat face pixels unmatched": 42, "traced flat tables": 10, "traced flat tables unmatched": 5}
