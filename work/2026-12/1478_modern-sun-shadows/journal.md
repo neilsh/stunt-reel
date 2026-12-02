@@ -60,3 +60,22 @@ The casters are the view-culled slices only; no second world walk ran.
 **Verdict**: control; at 1280x960 the maps cost 11–21%, and 1024 texels cost two thirds to three quarters of 2048's increase there.
 
 **Lives in**: not yet; the implementation PR reports its own cost.
+
+## 2026-12-02: Why the owner found CTRY's plane and LOCATION's canyon odd
+
+**Question**: the owner found the sun shadow of `CTRY.FLM` 444's biplane and `LOCATION.FLM` 6900's canyon odd; what made them so?
+
+**Method**: the stills of the prototype entry, then `LOCATION` 6900 rendered with the near map at 40, 120 and 400 m, at 8192 texels, and with the far map at 3000 m (`DBG_SUN_SHADOW_NEAR`, `DBG_SUN_SHADOW_SIZE`, `DBG_SUN_SHADOW_RANGE` of that commit).
+
+**Result**:
+- **The biplane had no tailplane.** The depth pass drew base slices only; drawing the frames' decal slices too gives the shadow its tailplane, so those polygons are among the biplane's decal slices.
+- **The canyon's shadows were darker than its shade.** A fragment in a cast shadow kept 0.5 of its colour while a wall turned from the sun kept its sky fill, so a shadowed floor was darker than the cliff casting it.
+- **A soft band crossed the canyon floor.** It stayed at every near range and at 8192 texels, and went with the far map at 3000 m, where the whole floor is in shadow: it was the far map's fade over its outer fifth, the map being centred on the eye, so half of it lay behind the camera.
+
+The second version: decal slices cast; a lit facet keeps `mix(0.6, 1, direct)` of its colour, `direct` being `smoothstep(0, 0.25, lambert)` times the light the maps leave, so a facet turned from the sun and one in a cast shadow are equally dark (walls turned from a high sun darken too); three maps of 30, 150 and 750 m either side, each centred half its range ahead of the eye along the view, each blended into the next over its outer fifth.
+Pictures, switch off left and on right: [`ctry-444`](images/ctry-444-sun-shadows-v2.png), `LOCATION` [4200](images/location-4200-sun-shadows-v2.png), [5000](images/location-5000-sun-shadows-v2.png), [6000](images/location-6000-sun-shadows-v2.png), [6300](images/location-6300-sun-shadows-v2.png) and [6900](images/location-6900-sun-shadows-v2.png).
+Cost ([`timing-v2.csv`](timing-v2.csv), as the cost entry but 1280x960 and 2048 texels only): median frame loops `CTRY` 22271 ms off and 28913 ms on (+30%), `LOCATION` 21816 ms and 28463 ms (+30%).
+
+**Verdict**: control; the second version goes to the owner.
+
+**Lives in**: not yet; the implementation PR documents the look.

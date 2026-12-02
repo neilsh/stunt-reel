@@ -12,9 +12,9 @@ struct CameraLine {
     line_half_ndc: vec2<f32>,
 };
 
-// camera.rs `ModernUniform`: twenty-two vec4 fields, then the view rectangle `x, y, width, height`.
+// camera.rs `ModernUniform`: twenty-six vec4 fields, then the view rectangle `x, y, width, height`.
 struct ModernView {
-    before_view: array<vec4<f32>, 22>,
+    before_view: array<vec4<f32>, 26>,
     view: vec4<f32>,
 };
 

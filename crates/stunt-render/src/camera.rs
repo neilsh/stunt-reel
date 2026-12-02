@@ -83,15 +83,15 @@ pub struct ModernUniform {
     /// them; then the view's width in raster columns, `320 * widen`
     /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then padding.
     pub raster: [f32; 4],
-    /// The sun shadow maps' matrices (spike, `DBG_SUN_SHADOWS`), near then far: eye-relative
+    /// The sun shadow maps' matrices (spike, `DBG_SUN_SHADOWS`), near to far: eye-relative
     /// position to each map's clip space, columns, orthographic along the sun, its texels
     /// snapped to the world (`SunShadows::view_matrix`); zero when sun shadows are off.
-    pub sun_view: [[[f32; 4]; 4]; 2],
+    pub sun_view: [[[f32; 4]; 4]; SUN_CASCADES],
     /// The sun shadows: 1 when on and 0 when off, where the shader skips them; then the share
-    /// of the colour a full shadow keeps; then the maps' depth per metre toward the sun; then
+    /// of the colour a facet with no direct sun keeps; then the maps' depth per metre toward the sun; then
     /// padding.
     pub sun_shadow: [f32; 4],
-    /// Each sun map's texel size in metres, near then far, then padding.
+    /// Each sun map's texel size in metres, near to far, then padding.
     pub sun_texel: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
@@ -178,7 +178,7 @@ impl ModernUniform {
             eye: [0.0; 4],
             detail: [0.0, Self::DETAIL_SCALE, 0.0, Self::glint_sun()],
             raster: [0.0; 4],
-            sun_view: [[[0.0; 4]; 4]; 2],
+            sun_view: [[[0.0; 4]; 4]; SUN_CASCADES],
             sun_shadow: [0.0; 4],
             sun_texel: [0.0; 4],
             view: [0.0; 4],
@@ -240,32 +240,40 @@ impl ModernUniform {
     }
 }
 
-/// The sun shadow maps of the modern look (spike for #1478, `DBG_SUN_SHADOWS=1`): two
-/// orthographic depth maps from the film's sun, centred on the eye, a near one for the actors
-/// the camera follows and a far one for hills and buildings.
+/// The sun shadow maps of the modern look (spike for #1478, `DBG_SUN_SHADOWS=1`): three
+/// orthographic depth maps from the film's sun, each reaching half its width ahead of the eye
+/// along the view, a near one for the actors the camera follows, a middle one and a far one for
+/// hills and buildings.
 ///
 /// Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SunShadows {
     /// Each map's width and height in texels.
     pub(crate) size: u32,
-    /// Half each map's width in metres, near then far: it covers this far either side of the
-    /// eye, across the sun.
-    pub(crate) ranges: [f32; 2],
+    /// Half each map's width in metres, near to far.
+    pub(crate) ranges: [f32; SUN_CASCADES],
 }
+
+/// How many sun maps there are, near to far.
+pub(crate) const SUN_CASCADES: usize = 3;
+
+/// Each sun map's layer of the maps' texture, near to far.
+const SUN_LAYERS: [u32; SUN_CASCADES] = [0, 1, 2];
 
 impl SunShadows {
     /// How far toward or away from the sun the maps hold casters and receivers, in metres either
     /// side of the eye.
     const DEPTH_RANGE: f32 = 4_000.0;
-    /// The share of the colour a full sun shadow keeps.
-    const KEEP: f32 = 0.5;
+    /// The share of the colour a facet keeps with no direct sun: in a cast shadow or turned away.
+    const KEEP: f32 = 0.6;
     /// The lowest sun, as the sine of its elevation, that casts: below it the maps are off.
     const LOWEST_SUN: f32 = 0.05;
+    /// How far ahead of the eye along the view each map's centre stands, a share of its range.
+    const AHEAD: f32 = 0.5;
 
     /// The spike's switch, read once: `DBG_SUN_SHADOWS=1`, with `DBG_SUN_SHADOW_SIZE` texels
-    /// (default 2048), `DBG_SUN_SHADOW_NEAR` metres (default 40) and `DBG_SUN_SHADOW_RANGE`
-    /// metres (default 400).
+    /// (default 2048) and the near map's range `DBG_SUN_SHADOW_NEAR` metres (default 30); the
+    /// middle and far maps reach 5 and 25 times as far.
     #[must_use]
     pub(crate) fn from_env() -> Option<Self> {
         if std::env::var("DBG_SUN_SHADOWS").ok().as_deref() != Some("1") {
@@ -280,11 +288,10 @@ impl SunShadows {
         let size = read("DBG_SUN_SHADOW_SIZE")
             .unwrap_or(2048.0)
             .clamp(16.0, 8192.0) as u32;
-        let near = read("DBG_SUN_SHADOW_NEAR").unwrap_or(40.0).max(1.0);
-        let far = read("DBG_SUN_SHADOW_RANGE").unwrap_or(400.0).max(near);
+        let near = read("DBG_SUN_SHADOW_NEAR").unwrap_or(30.0).max(1.0);
         Some(Self {
             size,
-            ranges: [near, far],
+            ranges: [near, 5.0 * near, 25.0 * near],
         })
     }
 
@@ -297,12 +304,19 @@ impl SunShadows {
     }
 
     /// The matrix from eye-relative position to map `cascade`'s clip space for a sun toward
-    /// `sun` (unit, `[I1]` axes) and an eye at `eye`, or `None` when the sun is too low to cast.
-    /// Clip `x` runs along the map's right axis, `y` its up axis, both `-1..1` over its range
-    /// either side of the eye, offset by under a texel so that texels keep their place in the
-    /// world as the eye moves; depth is `0.5` at the eye's height along the sun, less toward it.
+    /// `sun` (unit, `[I1]` axes), an eye at `eye` and a view toward `forward` (unit), or `None`
+    /// when the sun is too low to cast. Clip `x` runs along the map's right axis, `y` its up
+    /// axis, both `-1..1` over its range either side of its centre, [`Self::AHEAD`] of its range
+    /// along `forward`, offset by under a texel so that texels keep their place in the world as
+    /// the eye moves; depth is `0.5` at the eye's height along the sun, less toward it.
     #[must_use]
-    pub(crate) fn view_matrix(self, cascade: usize, sun: [f32; 3], eye: Vec3) -> Option<Mat4> {
+    pub(crate) fn view_matrix(
+        self,
+        cascade: usize,
+        sun: [f32; 3],
+        eye: Vec3,
+        forward: Vec3,
+    ) -> Option<Mat4> {
         let s = DVec3::from(Vec3::from_array(sun)).normalize_or_zero();
         if s.y < f64::from(Self::LOWEST_SUN) {
             return None;
@@ -316,30 +330,36 @@ impl SunShadows {
         let right = travel.cross(hint).normalize();
         let up = right.cross(travel).normalize();
         let texel = f64::from(self.texel(cascade));
-        let eye = DVec3::from(eye);
-        let snap = |axis: DVec3| axis.dot(eye).rem_euclid(texel);
         let r = f64::from(*self.ranges.get(cascade)?);
+        let centre = DVec3::from(forward) * r * f64::from(Self::AHEAD);
+        let eye = DVec3::from(eye);
+        // `axis · p` less the centre's, plus the world offset that puts texel edges on whole
+        // multiples of a texel in the world.
+        let shift = |axis: DVec3| (axis.dot(eye + centre).rem_euclid(texel) - axis.dot(centre)) / r;
         let z = 2.0 * f64::from(Self::DEPTH_RANGE);
         let matrix = DMat4::from_cols(
             [right.x / r, up.x / r, -s.x / z, 0.0].into(),
             [right.y / r, up.y / r, -s.y / z, 0.0].into(),
             [right.z / r, up.z / r, -s.z / z, 0.0].into(),
-            [snap(right) / r, snap(up) / r, 0.5, 1.0].into(),
+            [shift(right), shift(up), 0.5, 1.0].into(),
         );
         Some(matrix.as_mat4())
     }
 
-    /// `uniform` with these shadows for a view from `eye`: its matrices and switch, left off
-    /// when the sun is too low.
-    pub(crate) fn apply(self, uniform: &mut ModernUniform, eye: Vec3) {
+    /// `uniform` with these shadows for a view from `eye` toward `forward`: its matrices and
+    /// switch, left off when the sun is too low.
+    pub(crate) fn apply(self, uniform: &mut ModernUniform, eye: Vec3, forward: Vec3) {
         let [x, y, z, _] = uniform.sun;
-        let near = self.view_matrix(0, [x, y, z], eye);
-        let far = self.view_matrix(1, [x, y, z], eye);
-        if let (Some(near), Some(far)) = (near, far) {
-            uniform.sun_view = [near.to_cols_array_2d(), far.to_cols_array_2d()];
-            uniform.sun_shadow = [1.0, Self::KEEP, 1.0 / (2.0 * Self::DEPTH_RANGE), 0.0];
-            uniform.sun_texel = [self.texel(0), self.texel(1), 0.0, 0.0];
+        let mut views = [[[0.0; 4]; 4]; SUN_CASCADES];
+        for (cascade, view) in views.iter_mut().enumerate() {
+            let Some(matrix) = self.view_matrix(cascade, [x, y, z], eye, forward) else {
+                return;
+            };
+            *view = matrix.to_cols_array_2d();
         }
+        uniform.sun_view = views;
+        uniform.sun_shadow = [1.0, Self::KEEP, 1.0 / (2.0 * Self::DEPTH_RANGE), 0.0];
+        uniform.sun_texel = [self.texel(0), self.texel(1), self.texel(2), 0.0];
     }
 }
 
@@ -811,20 +831,20 @@ pub(crate) struct CameraGpuResources {
 }
 
 /// The sun shadow maps' depth targets and the bind groups their depth passes draw with, near
-/// then far.
+/// to far.
 #[derive(Debug)]
 pub(crate) struct SunMap {
     /// Their size and reach.
     pub(crate) shadows: SunShadows,
     /// Each map, a layer of one texture, as its depth pass's attachment.
-    pub(crate) views: [wgpu::TextureView; 2],
+    pub(crate) views: [wgpu::TextureView; SUN_CASCADES],
     /// Each map's matrix, `sun_cascade` in `mode13h.wgsl`.
-    buffers: [wgpu::Buffer; 2],
+    buffers: [wgpu::Buffer; SUN_CASCADES],
     /// The depth passes' `@group(0)`: a map's matrix alone at `@binding(4)`, so a pass never
     /// binds the maps it draws into.
     pub(crate) layout: wgpu::BindGroupLayout,
     /// Each map's bind group of [`Self::layout`].
-    pub(crate) bind_groups: [wgpu::BindGroup; 2],
+    pub(crate) bind_groups: [wgpu::BindGroup; SUN_CASCADES],
 }
 
 /// The sun shadow map's format.
@@ -914,7 +934,7 @@ impl CameraGpuResources {
             size: wgpu::Extent3d {
                 width: size,
                 height: size,
-                depth_or_array_layers: 2,
+                depth_or_array_layers: u32::try_from(SUN_CASCADES).unwrap_or(1),
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -973,7 +993,7 @@ impl CameraGpuResources {
                     count: None,
                 }],
             });
-            let buffers = [0, 1].map(|_| {
+            let buffers = [(); SUN_CASCADES].map(|()| {
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("stunt_sun_cascade_buffer"),
                     size: size_of::<[[f32; 4]; 4]>() as u64,
@@ -991,7 +1011,7 @@ impl CameraGpuResources {
                     }],
                 })
             });
-            let views = [0, 1].map(|layer| {
+            let views = SUN_LAYERS.map(|layer| {
                 map.create_view(&wgpu::TextureViewDescriptor {
                     dimension: Some(wgpu::TextureViewDimension::D2),
                     base_array_layer: layer,
@@ -1037,7 +1057,13 @@ impl CameraGpuResources {
         if self.look != Look::Mode13h {
             let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
             if let Some(sun) = &self.sun {
-                sun.shadows.apply(&mut uniform, controller.eye_position());
+                let rotation = controller.compute_view_rotation();
+                let forward = -Vec3::new(rotation.x_axis.z, rotation.y_axis.z, rotation.z_axis.z);
+                sun.shadows.apply(
+                    &mut uniform,
+                    controller.eye_position(),
+                    forward.normalize_or_zero(),
+                );
                 for (buffer, matrix) in sun.buffers.iter().zip(&uniform.sun_view) {
                     queue.write_buffer(buffer, 0, bytemuck::bytes_of(matrix));
                 }
@@ -1396,7 +1422,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows twenty-two
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows twenty-six
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -1409,8 +1435,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 22 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 23 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 26 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 27 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 240 bytes, with each member at the offset its WGSL

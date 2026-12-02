@@ -1199,13 +1199,14 @@ struct ModernUniform {
     // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
     // pixels, 0 for 320 (`raster_columns`); z, w unused.
     raster: vec4<f32>,
-    // The sun shadow maps' matrices, near then far (camera.rs `SunShadows::view_matrix`):
+    // The sun shadow maps' matrices, near to far (camera.rs `SunShadows::view_matrix`):
     // eye-relative position to each map's clip space; zero when sun shadows are off.
-    sun_view: array<mat4x4<f32>, 2>,
+    sun_view: array<mat4x4<f32>, 3>,
     // The sun shadows: x is 1 when on and 0 when off, where they are skipped; y: the share of the
-    // colour a full shadow keeps; z: the maps' depth per metre toward the sun; w unused.
+    // colour a facet with no direct sun keeps; z: the maps' depth per metre toward the sun; w
+    // unused.
     sun_shadow: vec4<f32>,
-    // x, y: each sun map's texel in metres, near then far; z, w unused.
+    // x, y, z: each sun map's texel in metres, near to far; w unused.
     sun_texel: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
@@ -1213,7 +1214,7 @@ struct ModernUniform {
 };
 
 @group(0) @binding(1) var<uniform> modern: ModernUniform;
-// The sun shadow maps (spike for #1478, `DBG_SUN_SHADOWS=1`), near then far: depth along the
+// The sun shadow maps (spike for #1478, `DBG_SUN_SHADOWS=1`), near to far: depth along the
 // sun, less toward it, from `vs_sun_depth`; and their comparison sampler, which passes where a
 // reference is less. `sun_cascade` is the matrix of the map a depth pass draws, bound in that
 // pass alone.
@@ -1731,16 +1732,22 @@ fn sun_cascade_occlusion(cascade: u32, p: vec3<f32>, n: vec3<f32>) -> vec2<f32> 
 }
 
 // How much the sun maps shadow the eye-relative point `p` on a facet of unit normal `n` facing
-// the sun, in `0..1`: the near map's, blended into the far map's over the near map's outer fifth,
+// the sun, in `0..1`: the nearest map that holds it, blended into the next over its outer fifth,
 // and the far map's faded to none over its own outer fifth.
 fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
     let near = sun_cascade_occlusion(0u, p, n);
     if (near.y < 0.8) {
         return near.x;
     }
-    let far = sun_cascade_occlusion(1u, p, n);
-    let far_occlusion = far.x * (1.0 - smoothstep(0.8, 1.0, far.y));
-    return mix(near.x, far_occlusion, smoothstep(0.8, 1.0, near.y));
+    let middle = sun_cascade_occlusion(1u, p, n);
+    var outer = middle.x;
+    var edge = middle.y;
+    if (middle.y >= 0.8) {
+        let far = sun_cascade_occlusion(2u, p, n);
+        let far_occlusion = far.x * (1.0 - smoothstep(0.8, 1.0, far.y));
+        outer = mix(middle.x, far_occlusion, smoothstep(0.8, 1.0, middle.y));
+    }
+    return mix(near.x, outer, smoothstep(0.8, 1.0, near.y));
 }
 
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
@@ -1775,10 +1782,16 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         );
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
-        if (modern.sun_shadow.x != 0.0 && lambert > 0.0) {
-            // Faded in over the first 0.2 of the facet's lambert, so the terminator is soft.
-            shadowed = sun_occlusion(surface, n) * smoothstep(0.0, 0.2, lambert);
-            base = base * mix(1.0, modern.sun_shadow.y, shadowed);
+        if (modern.sun_shadow.x != 0.0) {
+            // The direct sun a facet takes: none turned away or in a cast shadow, all from a
+            // lambert of 0.25 up, so a shadow on the ground is as dark as a wall turned from the
+            // sun, and the terminator is soft.
+            var direct = smoothstep(0.0, 0.25, lambert);
+            if (direct > 0.0) {
+                direct = direct * (1.0 - sun_occlusion(surface, n));
+            }
+            shadowed = 1.0 - direct;
+            base = base * mix(modern.sun_shadow.y, 1.0, direct);
         }
     }
     base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
