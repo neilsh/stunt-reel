@@ -1,5 +1,5 @@
 ---
-summary: "Which film state a captured `PLAYONE.EXE` page shows: the one-tick page lag, pairing by the slot words (ADR 0057), stale reads after a pass's copy (#1232), and offsets set by the capture's settings."
+summary: "Which film state a captured `PLAYONE.EXE` page shows: the one-tick lag, pairing by the slot words (ADR 0057), stale reads (#1232), offsets set by capture settings, and retime outliers (#1549)."
 sidebar_label: "Captured page timing"
 ---
 # `PLAYONE.EXE`: Which Film State a Captured Page Shows
@@ -47,7 +47,7 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
   INTRO's 1343, 1508 and 2696 are not stale.
   1343 and 2696 lie in ticks 1300..1349 and 2650..2799, where most new pictures with a peaked score curve match our render a tick or more later at either ticks word (0 or 1), so the offset there lies between the slot clock and our scene ([`film-segments.md` § 2.3](../parity/film-segments.md#23-montage-frames)), not in which pass the words name.
   1508 does not: in ticks 1500..1549 7 of 12 such pictures match best at ADR 0057's tick; the words' dating is ruled out for it on one ground, that its best state, tick 1509, is one no slot pass had reached when it was read, so it is late against our render at that frame, cause open.
-  A pairing that uses the previous frame's words is proposed against ADR 0057 in [#1232](https://github.com/neilsh/stunt-reel/issues/1232), not adopted.
+  The owner adopted a pairing that uses the previous frame's words (a page whose words equal them pairs at `slot_clock + 1`) as an ADR 0057 amendment on 2026-11-29 ([#1232](https://github.com/neilsh/stunt-reel/issues/1232)); it is not built yet ([#1555](https://github.com/neilsh/stunt-reel/issues/1555)).
   _Source: [a page read after its own pass's copy shows the slot clock](../../work/2026-11/1232_slot-page-offset/journal.md#2026-11-29-a-page-read-after-its-own-passs-copy-shows-the-slot-clock-and-intros-1343-and-2696-lie-in-runs-our-render-dates-late)._
 
 ## 4. Offsets that follow the capture's settings
@@ -65,6 +65,20 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
   LOCATION's frames were not dated this way.
   _Source: [a frame's off-model tick changes with the capture's settings](../../work/2026-11/1033_per-frame-time-offsets/journal.md#2026-11-23-a-frames-off-model-tick-changes-with-the-captures-settings), [the offset's sign follows the frame's phase within its tick](../../work/2026-11/1033_per-frame-time-offsets/journal.md#2026-11-23-the-offsets-sign-follows-the-frames-phase-within-its-tick) and [rendering each frame at its emulator-time phase](../../work/2026-11/1033_per-frame-time-offsets/journal.md#2026-11-23-rendering-each-frame-at-its-emulator-time-phase)._
 
+## 5. Pages that match a tick or two off the rule
+
+* **The pages that gain most from a retime share no one cause (`[Bounded Observation]`, seven films, one Linux lavapipe render at `f264cd5`, 2026-12-02, [#1549](https://github.com/neilsh/stunt-reel/issues/1549)).**
+  Retimed by -2..+2, 11 scored pages gain 0.05 SSIM or more over ADR 0057's tick: INTRO 1310, 1321, 1343, 1508 and 2685, LOCATION 188, 243, 287, 2003 and 2080, and TRAINTNL 441; CTRY, LAND, BALLOON and BOMB have none.
+  157 of LOCATION's bank-span-1 pages are not in that count: a retimed store holds no render of the shifted tick at their span, so they score at offset 0 only.
+  * LOCATION 2003 and 2080 (+0.203 and +0.201 at +1) are § 3's stale reads; of the word classes, only the stale rows with a nonzero ticks word gain on the class mean, and they are the pages the unbuilt stale-page pairing moves.
+  * LOCATION 188, 243 and 287 (+0.053 to +0.076 at -1) are rows with ticks word 0 after a row at the same clock with ticks word 1.
+    That class holds at ADR 0057's tick on 251 of its 256 retimed pages, but on LOCATION's full-rate recording, rows with ticks word 0 match best a tick earlier on 49 of 50 in ticks 0..249, 69 of 182 in 250..499 and 179 of 437 in 7500..7999, against 22 to 43 in each bin from 750 to 1499 and at most 11 of a bin from 1500 to 7499, while ticks-1 rows in those runs rarely do; what sets the runs apart is not found.
+  * INTRO 1310, 1321 and 1343 lie in the montage and 2685 in the held sand shots, where § 3 found most pictures match our render later; their best offsets differ page to page (+2, -1, +1 and +2), 1321's against that run's direction.
+  * INTRO 1508 (+0.099 at +2) is the last page of an approach into an explosion: on the approach's three pinned pages (1486, 1497, 1508) the capture's explosion covers about as many non-background pixels as ours one to two ticks after the paired tick (a bounding-area proxy), and the loss that falls with the offset at 1508 is the explosion's, not the props'.
+    The full-rate frames just before it match best at -1, so a page-timing cause is not shown; the explosion's own drawing ([#1548](https://github.com/neilsh/stunt-reel/issues/1548)) is the other candidate.
+  * TRAINTNL 441 (+0.054 at -1) loses at its paired tick to the horizon band (`reference_only` and sky), not examined further.
+  _Source: [the pages that pair a tick or two early](../../work/2026-12/1549_early-pages/journal.md#2026-12-02-the-pages-that-pair-a-tick-or-two-early-and-the-other-gainers-on-the-seven-films)._
+
 ## Ruled out
 
 - **A second slot pass after the words are read, as the cause of LOCATION 2003's and 2080's later state.**
@@ -78,10 +92,11 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
 
 ## Open questions
 
-1. Whether the stale-page pairing proposed on [#1232](https://github.com/neilsh/stunt-reel/issues/1232) amends ADR 0057 (the owner's call).
-2. What puts INTRO's scene a tick or more ahead of our render at ticks 1300..1349 and 2650..2799 ([`film-segments.md`](../parity/film-segments.md) § 2.3 and § 2.1), and at INTRO 1508, where its neighbours do not share the offset.
-3. Whether `DS:0x488A` is ever zero during playback, sending a frame down the `0x4A05` branch.
-4. Whether a read after the copy can follow another such read, which the words cannot tell from ADR 0057's case.
-5. The cause of the one-tick page lag before the slot words (§ 1).
+1. What puts INTRO's scene a tick or more ahead of our render at ticks 1300..1349 and 2650..2799 ([`film-segments.md`](../parity/film-segments.md) § 2.3 and § 2.1).
+2. Whether INTRO 1508's explosion is larger than ours by page timing or by how the explosion is drawn (§ 5, [#1548](https://github.com/neilsh/stunt-reel/issues/1548)).
+3. What makes LOCATION's ticks-0 rows in ticks 0..499 and 7500..7999 (and less often 750..1499) often show the state a tick before ADR 0057's (§ 5).
+4. Whether `DS:0x488A` is ever zero during playback, sending a frame down the `0x4A05` branch.
+5. Whether a read after the copy can follow another such read, which the words cannot tell from ADR 0057's case.
+6. The cause of the one-tick page lag before the slot words (§ 1).
    A retime (`--retime -1/0/+1`, [`probes.md` § 6](../parity/probes.md#6-timing-hypotheses-post-hoc-retime)) against the frame-locked dosbox-automation references would separate the two readings: a peak still at one tick counts against the debugger's late tags.
    A read of when the frame step takes the clock relative to its draw would decide the other; matching each page to the render tick it agrees with best cannot resolve one tick ([`capture-dosbox-automation.md`, Ruled out](capture-dosbox-automation.md#ruled-out)).

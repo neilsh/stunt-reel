@@ -1,0 +1,105 @@
+location 188
+  -2  ssim 0.916  props 0.044  terrain 0.021  actors 0.019
+  -1  ssim 0.961  props 0.019  terrain 0.010  actors 0.010
+  +0  ssim 0.907  props 0.051  actors 0.023  terrain 0.019
+  +1  ssim 0.879  props 0.064  actors 0.032  terrain 0.025
+  +2  ssim 0.873  props 0.068  actors 0.030  terrain 0.029
+  +3  ssim 0.870  props 0.069  terrain 0.031  actors 0.029
+location 243
+  -2  ssim 0.883  props 0.053  terrain 0.033  actors 0.031
+  -1  ssim 0.938  props 0.032  actors 0.015  terrain 0.014
+  +0  ssim 0.862  props 0.066  terrain 0.038  actors 0.033
+  +1  ssim 0.838  props 0.079  terrain 0.044  actors 0.039
+  +2  ssim 0.843  props 0.077  terrain 0.041  actors 0.039
+  +3  ssim 0.841  props 0.082  terrain 0.039  actors 0.037
+location 287
+  -2  ssim 0.898  props 0.039  terrain 0.034  actors 0.029
+  -1  ssim 0.956  terrain 0.016  props 0.015  actors 0.013
+  +0  ssim 0.899  props 0.043  terrain 0.032  actors 0.025
+  +1  ssim 0.856  props 0.054  terrain 0.054  actors 0.036
+  +2  ssim 0.841  props 0.064  terrain 0.056  actors 0.038
+  +3  ssim 0.834  props 0.066  terrain 0.058  actors 0.042
+location 2003
+  -2  ssim 0.538  props 0.406  terrain 0.051  ocean 0.004
+  -1  ssim 0.553  props 0.403  terrain 0.040  ocean 0.004
+  +0  ssim 0.692  props 0.274  terrain 0.029  ocean 0.005
+  +1  ssim 0.896  props 0.090  terrain 0.009  ocean 0.005
+  +2  ssim 0.690  props 0.263  terrain 0.043  ocean 0.004
+  +3  ssim 0.542  props 0.386  terrain 0.067  ocean 0.005
+location 2080
+  -2  ssim 0.599  props 0.394  ocean 0.004  terrain 0.003
+  -1  ssim 0.633  props 0.360  ocean 0.004  terrain 0.002
+  +0  ssim 0.696  props 0.298  ocean 0.004  terrain 0.002
+  +1  ssim 0.897  props 0.097  ocean 0.004  terrain 0.002
+  +2  ssim 0.756  props 0.235  ocean 0.005  terrain 0.004
+  +3  ssim 0.628  props 0.360  ocean 0.006  terrain 0.005
+intro 1310
+  -2  ssim 0.854  props 0.111  actors 0.036  ocean 0.000
+  -1  ssim 0.771  props 0.170  actors 0.059  ocean 0.000
+  +0  ssim 0.805  props 0.143  actors 0.052  ocean 0.000
+  +1  ssim 0.838  props 0.119  actors 0.043  ocean 0.000
+  +2  ssim 0.871  props 0.091  actors 0.038  ocean 0.000
+  +3  ssim 0.847  props 0.113  actors 0.039  ocean 0.000
+intro 1321
+  -2  ssim 0.846  props 0.120  actors 0.034  ocean 0.000
+  -1  ssim 0.871  props 0.097  actors 0.033  ocean 0.000
+  +0  ssim 0.818  props 0.136  actors 0.046  ocean 0.000
+  +1  ssim 0.866  props 0.096  actors 0.039  ocean 0.000
+  +2  ssim 0.851  props 0.112  actors 0.037  ocean 0.000
+  +3  ssim 0.828  props 0.132  actors 0.041  ocean 0.000
+intro 1333
+  -2  ssim 0.763  props 0.172  actors 0.066  ocean 0.000
+  -1  ssim 0.756  props 0.176  actors 0.068  ocean 0.000
+  +0  ssim 0.872  props 0.101  actors 0.028  ocean 0.000
+  +1  ssim 0.921  props 0.061  actors 0.019  ocean 0.000
+  +2  ssim 0.828  props 0.128  actors 0.043  ocean 0.000
+  +3  ssim 0.747  props 0.190  actors 0.063  ocean 0.000
+intro 1343
+  -2  ssim 0.667  props 0.260  actors 0.073  ocean 0.000
+  -1  ssim 0.685  props 0.237  actors 0.078  ocean 0.000
+  +0  ssim 0.777  props 0.167  actors 0.057  ocean 0.000
+  +1  ssim 0.901  props 0.072  actors 0.027  ocean 0.000
+  +2  ssim 0.769  props 0.173  actors 0.059  ocean 0.000
+  +3  ssim 0.678  props 0.243  actors 0.079  ocean 0.000
+intro 1486
+  -2  ssim 0.896  actors 0.060  props 0.042  props_and_actors_render_only 0.001
+  -1  ssim 0.894  actors 0.061  props 0.044  props_and_actors_render_only 0.001
+  +0  ssim 0.989  props 0.008  actors 0.003  props_and_actors_render_only 0.000
+  +1  ssim 0.989  props 0.007  actors 0.003  props_and_actors_render_only 0.000
+  +2  ssim 0.986  props 0.008  actors 0.006  props_and_actors_render_only 0.000
+  +3  ssim 0.935  actors 0.049  props 0.015  props_and_actors_render_only 0.001
+intro 1497
+  -2  ssim 0.758  actors 0.158  props 0.084  props_and_actors_render_only 0.001
+  -1  ssim 0.758  actors 0.161  props 0.080  props_and_actors_render_only 0.001
+  +0  ssim 0.884  actors 0.097  props 0.018  props_and_actors_render_only 0.000
+  +1  ssim 0.914  actors 0.073  props 0.013  props_and_actors_render_only 0.000
+  +2  ssim 0.921  actors 0.064  props 0.015  props_and_actors_render_only 0.001
+  +3  ssim 0.691  actors 0.286  props 0.022  props_and_actors_render_only 0.001
+intro 1508
+  -2  ssim 0.595  actors 0.353  props 0.051  props_and_actors_render_only 0.002
+  -1  ssim 0.594  actors 0.356  props 0.049  props_and_actors_render_only 0.002
+  +0  ssim 0.768  actors 0.208  props 0.024  props_and_actors_render_only 0.001
+  +1  ssim 0.830  actors 0.155  props 0.014  props_and_actors_render_only 0.001
+  +2  ssim 0.867  actors 0.115  props 0.016  props_and_actors_render_only 0.001
+  +3  ssim 0.573  actors 0.306  props 0.118  props_and_actors_render_only 0.002
+intro 2685
+  -2  ssim 0.796  props 0.150  actors 0.054  ocean 0.000
+  -1  ssim 0.804  props 0.144  actors 0.052  ocean 0.000
+  +0  ssim 0.845  props 0.115  actors 0.040  ocean 0.000
+  +1  ssim 0.889  props 0.081  actors 0.030  ocean 0.000
+  +2  ssim 0.901  props 0.071  actors 0.028  ocean 0.000
+  +3  ssim 0.840  props 0.117  actors 0.044  ocean 0.000
+intro 2696
+  -2  ssim 0.772  props 0.172  actors 0.055  props_and_actors_render_only 0.000
+  -1  ssim 0.792  props 0.156  actors 0.052  props_and_actors_render_only 0.000
+  +0  ssim 0.811  props 0.142  actors 0.047  props_and_actors_render_only 0.000
+  +1  ssim 0.817  props 0.129  actors 0.054  props_and_actors_render_only 0.000
+  +2  ssim 0.853  props 0.100  actors 0.047  props_and_actors_render_only 0.000
+  +3  ssim 0.881  props 0.076  actors 0.043  props_and_actors_render_only 0.000
+traintnl 441
+  -2  ssim 0.935  props 0.033  terrain 0.019  sky 0.005
+  -1  ssim 0.941  props 0.025  terrain 0.019  sky 0.005
+  +0  ssim 0.888  reference_only 0.034  sky 0.027  terrain 0.024
+  +1  ssim 0.875  reference_only 0.035  sky 0.031  terrain 0.029
+  +2  ssim 0.864  reference_only 0.036  sky 0.033  terrain 0.032
+  +3  ssim 0.844  props 0.042  reference_only 0.037  terrain 0.034
