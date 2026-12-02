@@ -1,5 +1,5 @@
 ---
-summary: "Where the terrain loss of TRAINTNL, LAND and BALLOON lies: in windows holding an edge (props, actors, patch edges), not flat ground; PLAYONE's 12-bit angle lookup cuts it 9-18%."
+summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges, not flat ground; the 12-bit angle lookup cuts it 9-18%; LAND 166-375's is terrain borders a row narrower than PLAYONE's."
 sidebar_label: "Terrain loss on three films"
 ---
 
@@ -80,7 +80,7 @@ _Source: [the 12-bit angle lookup removes the row-low run](../../work/2026-12/15
 
 ## 4. `land` 166-375: terrain polygons a row narrower than `PLAYONE`'s spans
 
-`[Bounded Observation]`, lavapipe, `main` at `83e580e` (#1553 merged), the run's 20 scored frames, where it holds 38.4% of `land`'s terrain loss; the mechanism is `[Supported Inference]`.
+`[Bounded Observation]`, lavapipe, `main` at `83e580e` (#1553 merged), the run's 20 scored frames, where it holds 38.4% of `land`'s terrain loss; the mechanism, `PLAYONE`'s inclusive spans, is `[Hypothesis]`: it fits the three edges' directions on this run alone, and the one form of it tested (a line outline) did not raise the score.
 Pasting the capture's pixels into ours one mask at a time removes this share of the run's terrain loss:
 
 | Pasted from the capture | Share removed |
