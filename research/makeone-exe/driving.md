@@ -159,7 +159,7 @@ _Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026
 
 ## Settled
 
-- **Films over 300 KB** that timed out at 900 s: `make-all` runs on the `archive` profile (section 9), and `BIGMAN` (900 KB of `.FLM`), the one such film re-run, archives in 476 to 514 s ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
+- **Films over 300 KB** that timed out at 900 s: `make-all` runs on the `archive` profile (section 9), and `BIGMAN` (900 KB of `.FLM`) archives in 476 to 514 s ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
 - **Byte-stability** of a `.ALL` made from one `.FLM`: stable for nine more retail films on the Patch #3 build (section 10); the unpatched `MAKEONE` was not repeated.
 - **Stem rule:** when `CTRY.FLM` was staged beside `CTRX.ALL` (one run), the unpatched `PLAYONE` shows "That film does not have a matching .ALL file." (section 10); the Patch #3 `PLAYONE` was not run.
 

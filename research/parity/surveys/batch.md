@@ -85,7 +85,8 @@ Eight captures at once on an idle machine finished in 64 s with the tick spread 
 
 ## Settled
 
-- **Rescore of the suspects:** `vault-balloon` scores 0.678 over 108 frames ([section 5](batch-vault-films.md#5-retail-vault-films-on-the-render-store)), and the four below 0.05 score 0.535 to 0.807 over hundreds of frames ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).- **Stalls at the dialog** were the DOSBox-X debugger harness, not the films. On dosbox-automation `collage4-exit`, `collage4-exit2` and `flmonly-count` capture whole on either build ([#28](https://github.com/neilsh/stunt-reel/pull/28), [#29](https://github.com/neilsh/stunt-reel/pull/29)); only `flmonly-bigman` stays on the known-stalls list ([#77](https://github.com/neilsh/stunt-reel/issues/77)).
+- **Rescore of the suspects:** `vault-balloon` scores 0.678 over 108 frames ([section 5](batch-vault-films.md#5-retail-vault-films-on-the-render-store)), and the four below 0.05 score 0.535 to 0.807 over hundreds of frames ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).
+- **Stalls at the dialog** were the DOSBox-X debugger harness, not the films. On dosbox-automation `collage4-exit`, `collage4-exit2` and `flmonly-count` capture whole on either build ([#28](https://github.com/neilsh/stunt-reel/pull/28), [#29](https://github.com/neilsh/stunt-reel/pull/29)); only `flmonly-bigman` stays on the known-stalls list ([#77](https://github.com/neilsh/stunt-reel/issues/77)).
 - **Heavy-load dips** under `--jobs 8` were the DOSBox-X harness too, so a full `--jobs 8` survey under load is moot ([#83](https://github.com/neilsh/stunt-reel/issues/83)).
 - **Binary rebuild:** a run that renders or scores builds `target\release\stuntreel.exe` first, and `--force STAGE` reruns a stage and every later one (section 1).
 

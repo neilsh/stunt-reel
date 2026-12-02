@@ -118,7 +118,7 @@ Film lengths are the authored totals from `mise run flm-events`.
   It wrote `COUNT.ALL` within a minute but neither build left graphics mode in 15 minutes.
   The patched build never returned on `EXIT` or `EXIT2` (4 runs, the archive complete and unchanged for 60 s); the unpatched one returned on `EXIT` (27 s) and on one of two `EXIT2` runs (29 s).
   Both returned on `BIGMAN` (476 s, 514 s).
-  `make-all` waits for text mode, so before the hang policy it reported these as timeouts and discarded a good archive ([`../makeone-exe/driving.md`](../makeone-exe/driving.md) § 9).
+  `make-all` waits for text mode, so before the hang policy it reported these as timeouts and discarded a good archive ([`../makeone-exe/driving.md`](../makeone-exe/driving.md) item 6).
 
 * **Two retail films play only on the unpatched build with their shipped archive.**
   `[Bounded Observation]`, 2026-11-01.
