@@ -89,7 +89,7 @@ Cost ([`timing-v2.csv`](timing-v2.csv), as the cost entry but 1280x960 and 2048 
 
 **Result**: the owner answered "Go" (2026-12-02), taking the recommendations: go ahead; keep the film's sun, with no artistic tilt; off by default behind `--sun-shadows`; with it on, the sun shadow replaces PLAYONE's flat one.
 The switch became `--sun-shadows` (`ModernEffects::sun_shadows`), refused without `--look modern`, with the second version's maps fixed at 2048 texels and 30, 150 and 750 m.
-The PR's review found that pre-shaded fragments (Gouraud polygons, `SHADE*` fills) took no cast shadow; they now darken to the same 0.6 in one, about their screen-space facet normal, and an actor's highlight goes out there (`a_slab_shadows_a_preshaded_ground_too`).
+The PR's review found that pre-shaded fragments (Gouraud polygons, `SHADE*` fills) took no cast shadow; they now darken to the same 0.6 in one, about their facet normal passed from the vertex stage (a screen-space normal left their outlines lit), and an actor's highlight goes out there (`a_slab_shadows_a_preshaded_ground_too`, `a_preshaded_seam_in_the_shadow_is_shadowed_too`).
 
 **Verdict**: adopted.
 

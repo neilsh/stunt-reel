@@ -47,7 +47,6 @@ fn flat(x: f32, y: f32, z: f32, index: u8, preshaded: bool) -> SodVertex {
     let mut v = vertex([x, y, z], [0.0, 1.0, 0.0], index, 0);
     if preshaded {
         v.flags = VERTEX_FLAG_PRESHADED;
-        v.normal = [0.0; 3];
     }
     v
 }
@@ -63,6 +62,23 @@ fn square(name: &str, half: f32, index: u8, preshaded: bool) -> SodModelIr {
         flat(half, 0.0, half, index, preshaded),
     ];
     push_mesh(&mut ir, name, 4, &[0, 1, 2, 0, 2, 3], false);
+    ir
+}
+
+/// A pre-shaded ground `half` metres either side of its origin in `index`, two polygons meeting along `x = seam`, so the seam's outline lies across the ground.
+fn seamed_ground(half: f32, index: u8, seam: f32) -> SodModelIr {
+    let mut ir = SodModelIr::new("GROUND");
+    for [left, right] in [[-half, seam], [seam, half]] {
+        ir.vertices.extend([
+            flat(left, 0.0, half, index, true),
+            flat(left, 0.0, -half, index, true),
+            flat(right, 0.0, -half, index, true),
+            flat(right, 0.0, half, index, true),
+        ]);
+        let first = u32::try_from(ir.vertices.len() - 4).unwrap_or(0);
+        let quad = [0, 1, 2, 0, 2, 3].map(|i| first + i);
+        push_mesh(&mut ir, "GROUND", 4, &quad, false);
+    }
     ir
 }
 
@@ -89,6 +105,16 @@ fn scene(slab: bool, flat_shadow: bool, sun: u16) -> FilmScene {
 
 /// [`scene`], its ground pre-shaded when `preshaded`.
 fn scene_on(slab: bool, flat_shadow: bool, sun: u16, preshaded: bool) -> FilmScene {
+    scene_over(
+        slab,
+        flat_shadow,
+        sun,
+        square("GROUND", 20.0, GROUND_INDEX, preshaded),
+    )
+}
+
+/// [`scene`] over `ground`.
+fn scene_over(slab: bool, flat_shadow: bool, sun: u16, ground: SodModelIr) -> FilmScene {
     let mut actors = vec![actor(0, GROUND, [0.0; 3], false)];
     if slab {
         actors.push(actor(1, SLAB, [0.0, HEIGHT, 0.0], flat_shadow));
@@ -98,7 +124,7 @@ fn scene_on(slab: bool, flat_shadow: bool, sun: u16, preshaded: bool) -> FilmSce
         film,
         HashMap::from([
             (SLAB, square("SLAB", 1.5, SLAB_INDEX, false)),
-            (GROUND, square("GROUND", 20.0, GROUND_INDEX, preshaded)),
+            (GROUND, ground),
         ]),
         None,
     )
@@ -206,6 +232,37 @@ fn a_slab_shadows_a_preshaded_ground_too() {
         assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
         let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
         assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+    });
+}
+
+#[test]
+fn a_preshaded_seam_in_the_shadow_is_shadowed_too() {
+    common::gpu_test(|| {
+        let [x, _, z] = shadow_centre(SUN_45);
+        let seamed = scene_over(true, false, SUN_45, seamed_ground(20.0, GROUND_INDEX, x));
+        let (Some(on), Some(off)) = (
+            shoot(&seamed, Look::Modern, true),
+            shoot(&seamed, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let centre = pixel(&seamed, &on, [x, 0.0, z]);
+        let width = on.width() as usize;
+        let (row, col) = (centre / width, centre % width);
+        let mut checked = 0;
+        for r in row - 6..=row + 6 {
+            for c in col - 6..=col + 6 {
+                let n = r * width + c;
+                if on.indices()[n] == GROUND_INDEX {
+                    assert_share(&on, &off, n, KEEP, "on the seam under the slab's shadow");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(
+            checked > 100,
+            "{checked} ground pixels round the shadow's centre"
+        );
     });
 }
 

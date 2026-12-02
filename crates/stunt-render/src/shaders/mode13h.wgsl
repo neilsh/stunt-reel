@@ -1379,6 +1379,9 @@ struct ModernVertexOutput {
     // The eye-relative authored normal of a Gouraud corner of a shape drawn per frame
     // (`modern_gloss_normal`), interpolated across the polygon; zero for any other vertex.
     @location(10) @interpolate(perspective) gloss: vec3<f32>,
+    // `modern_facet_normal`: the facet normal, a pre-shaded polygon's too; zero for a shadow, a
+    // disc and a line with no facet.
+    @location(11) @interpolate(flat) facet: vec3<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -1394,14 +1397,23 @@ struct ModernEdgeVertexOutput {
     @location(8) @interpolate(flat) normal: vec3<f32>,
     @location(9) disc: vec4<f32>,
     @location(10) @interpolate(perspective) gloss: vec3<f32>,
+    @location(11) @interpolate(flat) facet: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
 // The eye-relative unit normal of the surface `in` lights, zero when it takes no Lambert light:
 // a pre-shaded vertex, a shadow, a disc's rim, and a line with no facet (a ZLINETO).
 fn modern_normal(in: VertexInput) -> vec3<f32> {
-    if ((in.attr.y & FLAG_PRESHADED) != 0u || model.layer.y != 0u
-        || (in.attr.y & FLAG_DISC) != 0u) {
+    if ((in.attr.y & FLAG_PRESHADED) != 0u) {
+        return vec3<f32>(0.0);
+    }
+    return modern_facet_normal(in);
+}
+
+// `modern_normal`, a pre-shaded vertex's facet included: the facet a cast sun shadow
+// (`--sun-shadows`) darkens a pre-shaded polygon about.
+fn modern_facet_normal(in: VertexInput) -> vec3<f32> {
+    if (model.layer.y != 0u || (in.attr.y & FLAG_DISC) != 0u) {
         return vec3<f32>(0.0);
     }
     var n = in.normal;
@@ -1457,6 +1469,7 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     out.normal = modern_normal(in);
     out.disc = v.disc;
     out.gloss = modern_gloss_normal(in);
+    out.facet = modern_facet_normal(in);
     return out;
 }
 
@@ -1482,6 +1495,7 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     out.normal = v.normal;
     out.disc = v.disc;
     out.gloss = v.gloss;
+    out.facet = v.facet;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
@@ -1890,7 +1904,9 @@ fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
 // its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
 // ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
-// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Distance, measured to the point the pixel
+// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
+// `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
+// cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
 // `modern_finish` ends it.
@@ -1898,7 +1914,6 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
     let fw = fwidth(surface);
-    let facet = cross(dpdx(surface), dpdy(surface));
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
@@ -1925,11 +1940,11 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             shadowed = 1.0 - direct;
             base = base * mix(modern.sun_shadow.y, 1.0, direct);
         }
-    } else if (modern.sun_shadow.x != 0.0 && dot(facet, facet) > 0.0) {
-        // A pre-shaded fragment (a Gouraud polygon, a `SHADE*` fill) already carries the sun's
-        // lambert, so only a cast shadow darkens it, by the share a lit facet keeps, about the
-        // facet's screen-space normal; one turned from the sun keeps its colour.
-        var f = normalize(facet);
+    } else if (modern.sun_shadow.x != 0.0 && dot(in.facet, in.facet) > 0.0) {
+        // A pre-shaded fragment (a Gouraud polygon and its outline, a `SHADE*` fill) already
+        // carries the sun's lambert, so only a cast shadow darkens it, by the share a lit facet
+        // keeps, about its facet (`in.facet`); one turned from the sun keeps its colour.
+        var f = in.facet;
         if (dot(f, in.eye_pos) > 0.0) {
             f = -f;
         }
