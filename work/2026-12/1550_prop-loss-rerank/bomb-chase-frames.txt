@@ -1,0 +1,40 @@
+# bomb worst frames: share of 6..170 x 6..314 pixels whose RGB equals the capture's, per mise run frame panel (main f264cd5 + switches, lavapipe)
+# slices around them (DBG_SLICE_TICKS): 2917 2923 2933 2944 2955 2965 2976 2987 2997 3008 3018 3028 3038 3048 3062 
+## --var DBG_TICK_FRAC=-0.5,-0.25,0,0.25,0.5
+bomb_2927.png 0.7887 0.8444 0.9192 0.9101 0.8403
+bomb_2971.png 0.8157 0.8629 0.9040 0.8961 0.8519
+bomb_3015.png 0.9024 0.9238 0.9378 0.9243 0.9075
+bomb_3059.png 0.9203 0.9291 0.9352 0.9154 0.8927
+## --var DBG_TICK_FRAC=-0.1,-0.05,0,0.05,0.1,0.15
+bomb_2927.png 0.8852 0.8998 0.9192 0.9348 0.9455 0.9425
+bomb_2971.png 0.8917 0.8999 0.9040 0.9113 0.9131 0.9155
+bomb_3015.png 0.9377 0.9358 0.9378 0.9411 0.9345 0.9385
+bomb_3059.png 0.9359 0.9363 0.9352 0.9324 0.9311 0.9244
+## --var DBG_BAM12=0,1
+bomb_2927.png 0.9192 0.9426
+bomb_2971.png 0.9040 0.8928
+bomb_3015.png 0.9378 0.9258
+bomb_3059.png 0.9352 0.9249
+## best whole-frame shift of the DBG_BAM12=0,1 panels (dx,dy in -3..3; ours[y+dy,x+dx] vs capture[y,x])
+bomb_2927.png (185, 320, 3) panel0: shift0 0.9182 best 0.9182 at dx=0,dy=0 | panel1: shift0 0.9421 best 0.9421 at dx=0,dy=0
+bomb_2971.png (185, 320, 3) panel0: shift0 0.9030 best 0.9126 at dx=1,dy=0 | panel1: shift0 0.8916 best 0.8970 at dx=1,dy=0
+bomb_3015.png (185, 320, 3) panel0: shift0 0.9368 best 0.9368 at dx=0,dy=0 | panel1: shift0 0.9245 best 0.9245 at dx=0,dy=0
+bomb_3059.png (185, 320, 3) panel0: shift0 0.9344 best 0.9576 at dx=1,dy=-1 | panel1: shift0 0.9240 best 0.9669 at dx=0,dy=-1
+## per region, DBG_BAM12=0 panel
+bomb_2927.png top 0.898->0.898@(0,0) mid 0.900->0.900@(0,0) bot 0.965->0.965@(0,0) left 0.932->0.932@(0,0) right 0.907->0.907@(0,0)
+bomb_2971.png top 0.875->0.875@(0,0) mid 0.890->0.906@(1,0) bot 0.952->0.966@(1,0) left 0.902->0.908@(1,0) right 0.906->0.919@(1,0)
+bomb_3015.png top 0.922->0.926@(1,0) mid 0.935->0.935@(0,0) bot 0.958->0.958@(0,0) left 0.927->0.927@(0,0) right 0.949->0.949@(0,0)
+bomb_3059.png top 0.933->0.955@(1,-1) mid 0.905->0.936@(1,-1) bot 0.974->0.989@(0,-1) left 0.938->0.961@(1,-1) right 0.933->0.955@(1,-1)
+## per-frame shape loss (scorer), top six
+2927 ssim 0.868387 props 0.0998 [(1754, 0.0164), (1737, 0.0153), (1716, 0.0082), (996, 0.0067), (1758, 0.0055), (1654, 0.0051)]
+2971 ssim 0.812379 props 0.1664 [(1754, 0.056), (996, 0.0169), (1648, 0.0167), (1737, 0.0123), (1758, 0.0085), (1716, 0.0063)]
+3015 ssim 0.867563 props 0.1096 [(1754, 0.0434), (1716, 0.013), (1648, 0.0125), (1650, 0.0087), (996, 0.0071), (1753, 0.0045)]
+3059 ssim 0.85594 props 0.1206 [(1754, 0.0517), (1650, 0.0208), (1648, 0.0162), (1737, 0.0122), (1671, 0.0101), (1749, 0.0042)]
+## near-miss split of 1754 on these four frames
+bomb 1754: 4 worst frames 2971..3059, own px 38845, differ 8.6%, of them near-miss 99%; rows toward:away 155:1466, cols toward:away 1069:722, right:left 778:1013, down:up 1594:27
+## bomb moving frames (±1-tick drop above 0.02; retimed reports as in motion.txt) by position in their slice: mean SSIM and props
+alpha =0: n=3 ssim 0.9248 props 0.0563
+alpha 0.00-0.25: n=10 ssim 0.9359 props 0.0487
+alpha 0.25-0.50: n=40 ssim 0.9229 props 0.0451
+alpha 0.50-0.75: n=41 ssim 0.9172 props 0.0542
+alpha 0.75-1.00: n=22 ssim 0.9136 props 0.0552

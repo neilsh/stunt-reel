@@ -1,0 +1,24 @@
+# Per shape, its 12 costliest scored frames (render paired as the scorer pairs it): pixels our shape plane gives the shape (2 px border and clock rows left out), the share whose index differs from the capture's, and of those the share "near-miss" (the capture's index is in one of our 8 neighbours).
+# Directions: the capture's content sits one row/column that way of ours; "toward"/"away" are relative to the projection centre (160, 92).
+# A near-miss takes the first neighbour that matches, in the order left, right, up, down, then the diagonals, so a pixel matching both ways counts as a column.
+bomb 1737: 12 worst frames 2256..3191, own px 435020, differ 1.6%, of them near-miss 92%; rows toward:away 1757:2002, cols toward:away 1010:1989, right:left 280:2719, down:up 559:3200
+bomb 1756: 12 worst frames 2377..2740, own px 225447, differ 1.6%, of them near-miss 80%; rows toward:away 989:156, cols toward:away 661:1280, right:left 868:1073, down:up 156:989
+bomb 1650: 12 worst frames 233..420, own px 243636, differ 3.7%, of them near-miss 97%; rows toward:away 2484:1776, cols toward:away 3180:1392, right:left 72:4500, down:up 1740:2520
+bomb 1754: 12 worst frames 2949..3092, own px 103157, differ 7.2%, of them near-miss 99%; rows toward:away 472:2629, cols toward:away 2597:1862, right:left 2009:2450, down:up 2949:152
+bomb 1648: 12 worst frames 12..133, own px 114684, differ 4.7%, of them near-miss 93%; rows toward:away 2304:900, cols toward:away 552:1488, right:left 216:1824, down:up 576:2628
+bomb 545: 12 worst frames 2278..2454, own px 58219, differ 7.4%, of them near-miss 95%; rows toward:away 74:1419, cols toward:away 2324:554, right:left 554:2324, down:up 53:1440
+bomb 1654: 12 worst frames 2740..3280, own px 186001, differ 2.2%, of them near-miss 92%; rows toward:away 1212:816, cols toward:away 681:1080, right:left 419:1342, down:up 340:1688
+bomb 1637: 12 worst frames 2201..3092, own px 36210, differ 9.2%, of them near-miss 68%; rows toward:away 425:629, cols toward:away 702:637, right:left 470:869, down:up 582:472
+ctry 926: 12 worst frames 430..771, own px 484636, differ 0.7%, of them near-miss 78%; rows toward:away 585:468, cols toward:away 727:900, right:left 503:1124, down:up 288:765
+ctry 917: 12 worst frames 89..331, own px 421027, differ 0.6%, of them near-miss 80%; rows toward:away 421:367, cols toward:away 640:579, right:left 422:797, down:up 102:686
+ctry 610: 12 worst frames 826..969, own px 166647, differ 3.0%, of them near-miss 79%; rows toward:away 1014:497, cols toward:away 977:1885, right:left 749:2113, down:up 1076:435
+ctry 880: 12 worst frames 892..1025, own px 181707, differ 2.6%, of them near-miss 86%; rows toward:away 936:1056, cols toward:away 1320:880, right:left 953:1247, down:up 1062:930
+ctry 915: 12 worst frames 1014..1222, own px 234139, differ 0.4%, of them near-miss 36%; rows toward:away 134:62, cols toward:away 69:65, right:left 4:130, down:up 196:0
+location 1745: 12 worst frames 4335..4467, own px 142639, differ 26.4%, of them near-miss 88%; rows toward:away 15017:5870, cols toward:away 9497:8368, right:left 4412:13453, down:up 2289:18598
+location 1835: 12 worst frames 3092..3279, own px 236487, differ 4.9%, of them near-miss 87%; rows toward:away 800:3821, cols toward:away 2801:3581, right:left 683:5699, down:up 435:4186
+location 613: 12 worst frames 2586..2784, own px 141949, differ 6.5%, of them near-miss 90%; rows toward:away 2303:2092, cols toward:away 2180:2195, right:left 1093:3282, down:up 1454:2941
+location 525: 12 worst frames 124..320, own px 330267, differ 2.3%, of them near-miss 62%; rows toward:away 2344:1264, cols toward:away 887:738, right:left 843:782, down:up 781:2827
+location 1150: 12 worst frames 2201..2322, own px 339427, differ 3.1%, of them near-miss 78%; rows toward:away 2077:1085, cols toward:away 3501:2379, right:left 1897:3983, down:up 2049:1113
+location 1610: 12 worst frames 2586..2872, own px 183593, differ 3.8%, of them near-miss 90%; rows toward:away 705:2857, cols toward:away 1005:2051, right:left 645:2411, down:up 1633:1929
+location 996: 12 worst frames 2037..2190, own px 235107, differ 4.5%, of them near-miss 80%; rows toward:away 2009:3751, cols toward:away 1324:1595, right:left 1197:1722, down:up 3042:2718
+location 889: 12 worst frames 4665..4830, own px 177022, differ 3.3%, of them near-miss 94%; rows toward:away 296:868, cols toward:away 1075:3756, right:left 1004:3827, down:up 375:789
