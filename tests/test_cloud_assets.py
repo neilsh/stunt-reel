@@ -138,6 +138,8 @@ def test_committed_manifest_names_the_spec_archives() -> None:
             [
                 "captures",
                 "corpus-freeflight",
+                "corpus-sitools",
+                "corpus-sodparse",
                 "corpus-patches",
                 "corpus-stisldem",
                 "corpus-stuntisl",

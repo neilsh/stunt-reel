@@ -29,6 +29,22 @@ key = "v1/corpus-freeflight-c22ecb5595cc6580.tar.zst"
 sha256 = "c22ecb5595cc658078c9638a64b331ac4e1864e168bc938a7ecd31b9067cc6e8"
 bytes = 548332
 
+[corpus-sitools]
+into = "corpus/siarchive/SITools"
+include = ["**"]
+exclude = ["**/*.??_"]
+key = "v2/corpus-sitools-238b5bc5f080562b.tar.zst"
+sha256 = "238b5bc5f080562b0d9ba85bc75aba0ca184eca652dde791d8eef748b2d06233"
+bytes = 1859626
+
+[corpus-sodparse]
+into = "corpus/siarchive/Developer/SODParse"
+include = ["**"]
+exclude = []
+key = "v2/corpus-sodparse-834403a76a4dadce.tar.zst"
+sha256 = "834403a76a4dadce12e441c4053e2d89179808d6f5bec2e9c31e26f4d4675e62"
+bytes = 94321
+
 [corpus-patches]
 into = "corpus/patches"
 include = ["**"]
