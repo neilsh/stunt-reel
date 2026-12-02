@@ -356,6 +356,8 @@ def test_a_named_model_parses_as_its_own_group() -> None:
     assert match.group("named") == " (named)"
 
     plain = "Route: built by dsh · model-tier:medium · escalated: no · refactor: none"
+    tier_only = "Route: built by Claude · light tier · escalated: no · refactor: none"
+    assert pr_lint.route_match(tier_only + "\n") is not None
     match = pr_lint.route_match(plain + "\n")
     assert match is not None
     assert match.group("model") == "dsh"

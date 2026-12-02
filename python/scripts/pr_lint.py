@@ -102,7 +102,7 @@ ROUTE_TEMPLATE = (
 #: model and its ``(named)`` mark, the tier, and the escalation's model, reason and clause.
 _ROUTE = re.compile(
     r"^Route: built by (?P<model>[^·]+?)(?P<named> \(named\))? · "
-    r"(?P<tier>model-tier:(?:light|medium|heavy)|no tier) · "
+    r"(?P<tier>model-tier:(?:light|medium|heavy)|(?:light|medium|heavy) tier|no tier) · "
     r"escalated: (?P<escalated>no|from (?P<from>[^·(]+?) "
     r"\((?P<reason>gate|unplanned|context|review): (?P<clause>[^·\s][^·]*)\)) · "
     r"refactor: (?P<refactor>none|small|reviewed)$"
