@@ -1,0 +1,28 @@
+# #1640 census, DBG_WORLD_WALK prototype on 70a6292 (crates/ as main fc49d38) (switches/DBG_WORLD_WALK.diff), lavapipe
+# Per film, one render at DBG_WORLD_WALK=1 (mise run frame, tick 100): the static world's shapes with Gouraud polygons
+# as id:polygons:placements:fixed:view-facing, then the polygons the bake walked and left welded.
+balloon shapes with Gouraud (id polygons placements fixed facing): 0x412d:57:0:0:0 0x7f08:135:0:0:0 own-decode-polys 0 world polygons 0 shared 0 walked 0 welded 0 shape-polys 192 shapes-with 2 
+bomb shapes with Gouraud (id polygons placements fixed facing): 0x010e:50:0:0:0 0x4142:4:0:0:0 0x7f0e:36:0:0:0 own-decode-polys 0 world polygons 0 shared 0 walked 0 welded 0 shape-polys 90 shapes-with 3 
+ctry shapes with Gouraud (id polygons placements fixed facing): 0x7f37:44:0:0:0 own-decode-polys 0 world polygons 0 shared 0 walked 0 welded 0 shape-polys 44 shapes-with 1 
+intro shapes with Gouraud (id polygons placements fixed facing): 0x7f04:108:0:0:0 0x7f09:62:0:0:0 0x7f19:43:0:0:0 0x7f1a:141:0:0:0 own-decode-polys 0 world polygons 0 shared 0 walked 0 welded 0 shape-polys 354 shapes-with 4 
+land shapes with Gouraud (id polygons placements fixed facing): 0x7f09:62:0:0:0 own-decode-polys 0 world polygons 0 shared 0 walked 0 welded 0 shape-polys 62 shapes-with 1 
+location shapes with Gouraud (id polygons placements fixed facing): 0x03f7:1:3:3:0 0x057a:2:1:1:0 0x3e57:49:0:0:0 own-decode-polys 0 world polygons 0 shared 3 walked 3 welded 0 shape-polys 52 shapes-with 3 
+traintnl shapes with Gouraud (id polygons placements fixed facing): 0x413a:2:0:0:0 0x7f04:108:0:0:0 own-decode-polys 0 world polygons 0 shared 0 walked 0 welded 0 shape-polys 110 shapes-with 2 
+
+# LOCATION, every captured tick (8252), DBG_WORLD_WALK=0, 1 and 2 (2 paints each world Gouraud fragment index 255):
+ticks 8252, pixels 2 changes against 0: 0, pixels 1 changes against 0: 0
+# frames whose stream holds a walked corner (rows 5353-5354, 5356-5362 of the per-frame log at DBG_WORLD_WALK=2: streamed vertices, walked corners, polygons, vertex bytes, apex bytes, corner bytes):
+5428 3 1 195408 108560 173696
+5411 3 1 194796 108220 173152
+5388 3 1 193968 107760 172416
+5326 3 1 191736 106520 170432
+5216 3 1 187776 104320 166912
+5232 3 1 188352 104640 167424
+5161 3 1 185796 103220 165152
+5114 3 1 184104 102280 163648
+5059 3 1 182124 101180 161888
+# stream per frame at DBG_WORLD_WALK=2:
+frames 8252, vertices mean 3013 max 12737, vertex+apex bytes mean 168703 max 713272, corner bytes mean 96402 max 407584
+
+# Positive control: DBG_WORLD_WALK_CONTROL=1 makes every streamed vertex a corner; at DBG_WORLD_WALK=2 LOCATION ticks 1991, 1992 and 5352 change 12533, 12760 and 1292 pixels, all to index 255.
+# Negative control: CTRY ticks 300, 700, 1100 at DBG_WORLD_WALK=0 and 1: index and layer planes byte-identical.
