@@ -91,8 +91,10 @@ Two parts recur:
   _Source: [the register projectors truncate toward the centre](../../../work/2026-11/1027_projection-truncation/journal.md#2026-11-24-the-register-projectors-truncate-toward-the-centre)._
 * **Per-tick time offsets of either sign.**
   The best render tick on the 12 ticks where time wins or ties lies before the captured tick on 5 and after it on 7, up to the search's reach of 4 either way (LAND 177's wider profile peaks 7 after); only LAND's four all fall after.
-  LAND 419 is a cut: the capture already shows the next shot, which our render reaches at 420 (agreement 0.437 to 0.438 for every earlier tick, 0.963 to 0.965 from one tick later).
-  BOMB cuts the other way at 3302 ([`attribution.md`](../surveys/attribution.md#open-questions) open question 7), and #826 asks why CTRY's pages are drawn at a varying tick, so the time side is a per-page lag, not a film-wide one.
+  LAND 419 sits on a cut: paired by its tag, as this 2026-11-23 measurement was, the capture already showed the next shot, which our render reached at 420 (agreement 0.437 to 0.438 for every earlier tick, 0.963 to 0.965 from one tick later).
+  ADR 0057's slot words date that page to state 419, the cut's tick, where our render shows the new shot too.
+  They date BOMB 3302 to 3300, the tick before its cut at 3301, where our render shows the old shot the capture shows; its tag paired it with 3301 ([`timeline-and-ticks.md` § 3.2](../../formats/concepts/timeline-and-ticks.md#the-view-switches-at-its-slices-tick)).
+  #826 asks why CTRY's pages are drawn at a varying tick, so the time side is a per-page lag, not a film-wide one.
   On LOCATION, where a capture with other settings holds a page differing by over 100 pixels at the same tag, a frame's best offset in -2..+2 recurs on few such frames outside the canyon run (4 of 32, 4 of 61, 4 of 53), so those offsets follow the capture's settings ([`page-timing.md` § 4](../../playone-exe/page-timing.md#4-offsets-that-follow-the-captures-settings)).
 
 _Source: [time offset against page shift on the readout ticks](../../../work/2026-11/990_bg-misregistration/journal.md#2026-11-23-time-offset-against-page-shift-on-the-readout-ticks)._
@@ -203,5 +205,5 @@ _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../../wor
    That accounts for about half of the INTRO slot 4 offset.
 4. Closed 2026-11-29: under the capture profile `PLAYONE` draws the solid arm on 1,613 of 2,384 labelled `location` pictures, 837 and 881 among them; see § 3 and [`angle-bank.md`](../../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1. ([#1167](https://github.com/neilsh/stunt-reel/issues/1167))
 5. Whether drawing polygon vertices on the pixels `PLAYONE` truncates them to ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre), drawn since #1064) removes § 4's one-row backdrop shift: `parity_probe.py register` was not rerun on #990's ticks; on `land` 540, since #1064, every world layer still sits a row low (§ 4).
-6. Why LAND's capture cuts at tick 419, one tick before our render (§ 4), when BOMB's cuts one captured frame after ours at 3302 ([`attribution.md`](../surveys/attribution.md#open-questions) open question 7).
+6. Closed 2026-12-02: LAND 419's and BOMB 3302's opposite cut mismatches (§ 4) were the tag pairing; ADR 0057 dates each page to a state whose shot it shows, and `PLAYONE` switches the view at the cut slice's tick, as our sampler does ([`timeline-and-ticks.md` § 3.2](../../formats/concepts/timeline-and-ticks.md#the-view-switches-at-its-slices-tick)). ([#1624](https://github.com/neilsh/stunt-reel/issues/1624))
 7. Closed 2026-12-02: per-word slot-angle interpolation of the view, as `0x3E6C` does, is built (§ 5, [#1556](https://github.com/neilsh/stunt-reel/issues/1556)); actor slots still slerp.

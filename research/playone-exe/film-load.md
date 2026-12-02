@@ -54,7 +54,7 @@ The lookup `0x4C41` takes the id in `AX` and returns the chunk's segment in `ES`
 * **Eviction** (`0x4DAD`) walks from the tail past locked nodes, frees the chunk (`0x81A3`), clears its slot, and returns the node to the free list; carry when nothing is left.
 * **Allocation** (`0x4E05`) retries the heap allocator `0x8111` after each eviction and, with nothing left to evict, frees the block at `DS:0x474C` once before failing.
 
-A linear scan of the code finds fifteen other call sites of `0x4C41`, among them the `OP_ANIMATE` draw entry (`0x8079`, [`memory-map-main.md`](memory-map-main.md)), so a chunk the preload evicted is read from disk when the film first asks for it.
+A linear scan of the code finds fifteen other call sites of `0x4C41`, among them the `OP_ANIMATE` draw entry (`0x8079`, [`memory-map-raster.md`](memory-map-raster.md)), so a chunk the preload evicted is read from disk when the film first asks for it.
 
 _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-start/journal.md#2026-11-18-the-loader-preloads-every-chunk-and-the-film-clock-starts-on-the-next-timer-tick)._
 

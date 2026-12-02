@@ -1,0 +1,24 @@
+film cut page clock ticks state shot
+intro 760 760 760 1 759 old witness
+intro 1519 1521 1521 0 1521 new
+intro 2055 2058 2057 0 2057 new
+intro 2511 2509 2508 0 2508 old
+intro 2630 2630 2629 0 2629 old witness
+intro 2786 2784 2784 0 2784 old
+intro 3078 3081 3081 3 3078 new witness
+intro 3641 3642 3641 2 3639 old
+land 419 419 419 0 419 new witness
+balloon 450 452 452 0 452 new
+traintnl 822 826 826 1 825 new
+traintnl 945 948 947 0 947 new
+traintnl 1009 1013 1013 1 1012 new
+traintnl 1103 1101 1100 0 1100 old
+bomb 219 221 220 1 219 new witness
+bomb 604 606 606 0 606 new
+bomb 2750 2751 2751 1 2750 new witness
+bomb 3301 3302 3301 1 3300 old witness
+location 1415 1420 1419 1 1418 new
+location 1779 1783 1783 1 1782 new
+location 1780 1783 1783 1 1782 new
+location 7154 7151 7151 0 7151 old
+location 7578 7580 7580 0 7580 new
