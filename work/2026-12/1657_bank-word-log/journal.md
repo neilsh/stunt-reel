@@ -16,4 +16,4 @@ mise run video-derive -- replay <data root>/captures-video/vault-<film> <out>
 mise run video-derive -- bank-words <film> --dir <out> --table <out>/bank-words.json
 ```
 
-`replay` exits 1 because `meta.json` gains columns; the pass is no `differs: log.*` line for the shared columns and `bank-words` deriving every page with none missing or differing.
+`replay` exits 1 because `meta.json` gains columns, and names `log.bank_word_12` and `log.previous_var10` (the old log lacks them); the pass is no other `differs: log.*` line and `bank-words` deriving every page with none missing or differing.

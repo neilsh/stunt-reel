@@ -339,7 +339,7 @@ class BankWords:
     missing: tuple[int, ...]
     mismatched: tuple[int, ...]
     #: Log rows where ``p10`` moved but word 0x12 is not its change since the row before: more
-    #: than one bank write fell between the two samples.
+    #: than one bank write fell between the two samples, or ``previous_var10`` reads the wrong word.
     off_step: int
 
     @property
@@ -885,7 +885,15 @@ def replay_report(first: Path, second: Path) -> Replay:
     video_identical = (first / VIDEO_FILE).read_bytes() == (second / VIDEO_FILE).read_bytes()
     meta_identical = (first / CAPTURE_META).read_bytes() == (second / CAPTURE_META).read_bytes()
     a, b = load_video_capture(first), load_video_capture(second)
-    columns = ("frame", "film_tick", "global_tick", "slot_clock", "slot_ticks")
+    columns = (
+        "frame",
+        "film_tick",
+        "global_tick",
+        "slot_clock",
+        "slot_ticks",
+        "bank_word_12",
+        "previous_var10",
+    )
     differing: dict[str, int | None] = {}
     for name in columns:
         left, right = getattr(a.log, name), getattr(b.log, name)
