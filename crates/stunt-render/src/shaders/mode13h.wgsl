@@ -303,8 +303,8 @@ const MAX_WALK_CORNERS: u32 = 16u;
 // from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
 // is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
 // specification this follows integer for integer; research/playone-exe/terrain-shade.md
-// section 6). `OFF_SPAN` when the filler does not write `pix` (`walk_covers`). `NO_WALK` when
-// the polygon has more than `MAX_WALK_CORNERS` corners or a corner behind the eye or off the
+// section 6). `OFF_SPAN` when the walk runs and the filler does not write `pix`
+// (`walk_covers`). `NO_WALK` when the polygon has more than `MAX_WALK_CORNERS` corners or a corner behind the eye or off the
 // view (which PLAYONE's clipper would cut and its Gouraud route draw flat), in an orthographic
 // view, or when `pix` is not finite.
 fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
@@ -333,13 +333,12 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
         shades[i] = vec2<i32>(p.y, i32(corner.info.x));
     }
     let pixel = vec2<i32>(floor(pix));
-    let covers = walk_covers(&columns, i32(count), pixel);
-    if (covers == 0u) {
-        return OFF_SPAN;
-    }
     let shade = walk_shade(&columns, &shades, i32(count), pixel);
-    if (covers == NO_WALK || shade == NO_WALK) {
+    if (shade == NO_WALK) {
         return NO_WALK;
+    }
+    if (walk_covers(&columns, i32(count), pixel) == 0u) {
+        return OFF_SPAN;
     }
     return (shade >> 8u) & 255u;
 }

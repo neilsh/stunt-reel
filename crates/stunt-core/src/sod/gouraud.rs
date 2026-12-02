@@ -28,15 +28,26 @@ pub fn walk_value(corners: &[WalkCorner], pixel: [i32; 2]) -> Option<u16> {
 /// Whether `PLAYONE`'s filler writes `pixel` of the polygon `corners`.
 ///
 /// It does when the row lies between the top and bottom corners' rows and the column between
-/// the row's span ends, all inclusive ([`walk_value`]'s walks;
-/// `research/playone-exe/sod-vm-spans.md`, polygon spans include both ends). `None` when
-/// [`walk_value`] is `None`.
+/// the row's span ends, all inclusive (the column walks of [`walk_value`];
+/// `research/playone-exe/sod-vm-spans.md`, polygon spans include both ends). `None` when a
+/// column walk does not reach the bottom row.
 #[must_use]
 pub fn walk_covers(corners: &[WalkCorner], pixel: [i32; 2]) -> Option<bool> {
     let [x, y] = pixel;
     let (top, bottom) = (top_row(corners)?, bottom_row(corners)?);
-    let (left_x, right_x, _, _) = row_ends(corners, y.clamp(top, bottom))?;
-    Some((top..=bottom).contains(&y) && (left_x..=right_x).contains(&x))
+    let row = y.clamp(top, bottom);
+    let (left_x, right_x) = if top == bottom {
+        let columns = corners.iter().map(|&([x, _], _)| x);
+        (columns.clone().min()?, columns.max()?)
+    } else {
+        let first = corners.iter().position(|&([_, y], _)| y == top)?;
+        let columns: Vec<[i32; 2]> = corners.iter().map(|&([x, y], _)| [y, x]).collect();
+        (
+            walk(&columns, first, Side::Left, row, bottom)?,
+            walk(&columns, first, Side::Right, row, bottom)?,
+        )
+    };
+    Some(row == y && (left_x..=right_x).contains(&x))
 }
 
 /// The least row of `corners`.

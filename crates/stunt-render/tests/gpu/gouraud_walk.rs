@@ -367,8 +367,8 @@ fn a_pentagon_actor_is_filled_by_the_walk_at_every_pixel() {
             assert_eq!(index, expected, "pixel {pixel:?}");
         }
         assert!(covered > 1000, "the pentagon covers {covered} pixels");
-        // The rasteriser and the outline quads leave a few span pixels uncovered (24 of 2,711
-        // on lavapipe), which the clip cannot give back.
+        // The rasteriser and the outline quads can leave a few span pixels uncovered, which
+        // the clip cannot give back.
         assert!(
             covered * 20 >= spanned * 19,
             "the pentagon covers {covered} of its {spanned} span pixels"
