@@ -21,6 +21,7 @@ mod gouraud_walk;
 mod lines;
 mod modern;
 mod modern_shadow;
+mod modern_specular;
 mod renderer;
 mod scene_renderer;
 mod sphere;

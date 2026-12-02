@@ -163,7 +163,8 @@ struct GouraudCorner {
     // The corner in the shape's frame; w is 1.
     position: vec4<f32>,
     // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
-    // z: the polygon's corner count; w: unused.
+    // z: the polygon's corner count; w: its authored normal in the shape's frame, as
+    // `pack4x8snorm` packs it (0 for none), which only the modern look's highlight reads.
     info: vec4<u32>,
 };
 
@@ -1228,6 +1229,9 @@ struct ModernVertexOutput {
     // The eye-relative unit facet normal; zero where the fragment takes no Lambert light.
     @location(8) @interpolate(flat) normal: vec3<f32>,
     @location(9) disc: vec4<f32>,
+    // The eye-relative authored normal of a Gouraud corner of a shape drawn per frame
+    // (`modern_gloss_normal`), interpolated across the polygon; zero for any other vertex.
+    @location(10) @interpolate(perspective) gloss: vec3<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -1242,6 +1246,7 @@ struct ModernEdgeVertexOutput {
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     @location(8) @interpolate(flat) normal: vec3<f32>,
     @location(9) disc: vec4<f32>,
+    @location(10) @interpolate(perspective) gloss: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -1268,6 +1273,23 @@ fn modern_normal(in: VertexInput) -> vec3<f32> {
     return eye_n / len;
 }
 
+// The eye-relative unit authored normal of a Gouraud polygon's corner of a shape drawn per frame,
+// the `SHADES` normal its shade was lit by (gouraud.rs `GpuCorner`); zero for any other vertex,
+// for a shadow, and for a corner with no normal. An outline corner carries its end vertex's word,
+// so a Gouraud polygon's edge pixels take the same highlight as its fill.
+fn modern_gloss_normal(in: VertexInput) -> vec3<f32> {
+    if (model.layer.y != 0u || in.attr.z == SCENERY_PROP || in.prop_shape == 0u) {
+        return vec3<f32>(0.0);
+    }
+    let n = unpack4x8snorm(gouraud_corners[in.prop_shape - 1u].info.w).xyz;
+    let eye_n = (model.model_matrix * vec4<f32>(n, 0.0)).xyz;
+    let len = length(eye_n);
+    if (len == 0.0) {
+        return vec3<f32>(0.0);
+    }
+    return eye_n / len;
+}
+
 fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     let v = vertex_output(in);
     var out: ModernVertexOutput;
@@ -1286,6 +1308,7 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     }
     out.normal = modern_normal(in);
     out.disc = v.disc;
+    out.gloss = modern_gloss_normal(in);
     return out;
 }
 
@@ -1310,6 +1333,7 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
     out.disc = v.disc;
+    out.gloss = v.gloss;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
@@ -1628,10 +1652,42 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
 // its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
-// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed. Distance, measured to the point the pixel
+// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
+// Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
 // `modern_finish` ends it.
+// The highlight on an actor's Gouraud polygon (#1476): Blinn-Phong against the sun about the
+// polygon's interpolated authored normal (`gloss`), for the grey/white ramp (palette 32-63) and the
+// slate grey/steel group (144-159) only, by the provoking vertex's index. Each family takes a
+// strength (the share of full brightness the highlight's peak adds) and an exponent. An actor is a
+// draw at layer 16 or more (stunt_core::frame); scenery, other colours and flat polygons take none.
+const SPECULAR_GREY: f32 = 0.35;
+const SPECULAR_GREY_POWER: f32 = 24.0;
+const SPECULAR_STEEL: f32 = 0.5;
+const SPECULAR_STEEL_POWER: f32 = 48.0;
+const ACTOR_LAYER: u32 = 16u;
+
+// The highlight `modern_colour` adds to an actor's Gouraud fragment, in RGB; zero elsewhere.
+fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
+    let index = in.palette_index;
+    let grey = index >= 32u && index <= 63u;
+    let steel = index >= 144u && index <= 159u;
+    if (in.layer < ACTOR_LAYER || !(grey || steel) || dot(in.gloss, in.gloss) == 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let n = normalize(in.gloss);
+    let sun = modern.sun.xyz;
+    if (dot(n, sun) <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let half_way = normalize(sun - normalize(in.eye_pos));
+    let strength = select(SPECULAR_GREY, SPECULAR_STEEL, steel);
+    let power = select(SPECULAR_GREY_POWER, SPECULAR_STEEL_POWER, steel);
+    let peak = pow(max(dot(n, half_way), 0.0), power);
+    return strength * peak * modern_tint(modern_palette(239));
+}
+
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
@@ -1651,6 +1707,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
     }
+    base = min(base + modern_specular(in), vec3<f32>(1.0));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);

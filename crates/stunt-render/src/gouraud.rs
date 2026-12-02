@@ -115,7 +115,7 @@ fn pack_snorm8(n: [f32; 3]) -> u32 {
             reason = "clamped to -127..=127, inside i8"
         )]
         let b = (c.clamp(-1.0, 1.0) * 127.0).round() as i8;
-        u32::from(b.to_ne_bytes()[0])
+        u32::from(b.to_le_bytes()[0])
     });
     x | (y << 8) | (z << 16)
 }
