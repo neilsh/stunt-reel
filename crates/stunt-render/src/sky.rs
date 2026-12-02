@@ -86,7 +86,7 @@ pub(crate) struct SkyWalk {
     /// The band past an edge lies left of the walk's column (`work:0x80C2` negative), else
     /// right of it.
     pub past_left: bool,
-    /// The view is upside down (`work:0x80C8` negative): the walk climbs the screen, and the
+    /// The view is upside down (`work:0x80C8` negative): the bands climb the screen, and the
     /// band past an edge lies above it.
     pub upside_down: bool,
 }
@@ -573,7 +573,7 @@ mod tests {
 
     /// `CTRY.FLM` tick 485, a banked view (the matrix `view_matrix` builds for it): each band
     /// edge's rows split where `0x8E6C`'s walk from the clipped segment's upper end reaches,
-    /// `7 + 38,817 / 65,536` columns a row (`494 / 65`), not where the line through the edge
+    /// `7 + 39,321 / 65,536` columns a row (`494 / 65`), not where the line through the edge
     /// point crosses them. Edge 12 is clipped to `(0, 0)` and `(319, 43)`; the capture starts
     /// the band below it, index 237, on these rows.
     #[test]
