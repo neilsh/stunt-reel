@@ -1,5 +1,5 @@
 ---
-summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges, not flat ground; the 12-bit angle lookup cuts it 9-18%; LAND 166-375's is terrain borders a row narrower than PLAYONE's."
+summary: "Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines."
 sidebar_label: "Terrain loss on three films"
 ---
 
@@ -83,7 +83,7 @@ _Source: [the view's words blended per word, then through the 12-bit lookup](../
 
 ## 4. `land` 166-375: terrain polygons a row narrower than `PLAYONE`'s spans
 
-`[Bounded Observation]`, lavapipe, `main` at `83e580e` (#1553 merged), the run's 20 scored frames, where it holds 38.4% of `land`'s terrain loss; the mechanism, `PLAYONE`'s inclusive spans, is `[Hypothesis]`: it fits the three edges' directions on this run alone, and the one form of it tested (a line outline) did not raise the score.
+`[Bounded Observation]`, lavapipe, `main` at `83e580e` (#1553 merged), the run's 20 scored frames, where it holds 38.4% of `land`'s terrain loss; the mechanism, `PLAYONE`'s inclusive spans, is `[Hypothesis]`: it fits the three edges' directions on this run, a line outline at the vertex shader's depth did not raise the score, and one at the patch's plane depth raises every film (below).
 Pasting the capture's pixels into ours one mask at a time removes this share of the run's terrain loss:
 
 | Pasted from the capture | Share removed |
@@ -99,22 +99,34 @@ Pasting the capture's pixels into ours one mask at a time removes this share of 
 * **The capture's terrain covers about a row more at each border.**
   Its skyline lies a row or two above ours in 46% of the run's columns (same row 53%); under a hill its ground starts a row or more below ours in 73% (the hill's foot reaching lower; same row 27%); under the ocean, a row or more above in 50% (same row 47%, below 4%).
   A page or camera offset would move all three one way, and truncation toward the centre ([`truncated-vertices.md` § 1](truncated-vertices.md#1-where-our-pixels-and-playones-differ)) would move each down, since all lie above row 92 (our ground's top edge at median rows 30 to 76 over the run, the skyline above it), which fits only the hills' feet.
-  `PLAYONE`'s flat filler fills every polygon's top and bottom rows and both ends of every span ([`sod-vm-lines-spans.md` § 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), which predicts all three; our terrain and ocean triangles cover only the pixel centres inside them and, unlike props and actors, draw no outline in its stead.
+  `PLAYONE`'s flat filler fills every polygon's top and bottom rows and both ends of every span ([`sod-vm-lines-spans.md` § 8.11](../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)), which predicts all three; our terrain and ocean triangles cover only the pixel centres inside them and, unlike props and actors, drew no outline in its stead until the change below.
 * **#1553's 12-bit lookup does not move it**: with the angle words' 16 bits restored the run's terrain loss is 1.6% higher, the three edges' offsets within 10 points of these, and the two edges' share 34%.
 * **A line-list outline is the wrong form of the rule for terrain.**
   Outlining terrain triangles as props are puts the skyline on the capture's row in 83% of columns and the shore in 75%, but the hills' feet move further off (82%), the facets' shared edges draw as lines inside each hill, the run's terrain loss rises 9%, and `ctry`, `bomb` and `balloon` fall by 0.0017 to 0.0025 (Ruled out).
 
 _Source: [the run's terrain loss is at the borders of terrain polygons](../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)._
 
+**The renderer outlines terrain with lines that take their patch's depth** (adopted, evidence-backed on `0x7571`, which fills the Ground's polygons: [`world-scene.md` § 2.2](../playone-exe/world-scene.md#22-the-driver-slot-live)).
+Terrain patches join the world's line-list outline (`outlines_in_world`, `scene_renderer.rs`), and in the parity look a terrain line's fragment writes the depth of its patch's plane along the pixel's ray (`fs_edge`, `mode13h.wgsl`), as `fs_terrain` does for the fill ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)), pushed 25% farther and then held no farther than 0.1% in front of the ground plane.
+So a line widens its patch only over what lies well behind it: the sky, the flat ground under a hill's foot and farther terrain, not the neighbouring patch across a ridge, where its plane runs just in front.
+Each `MAP.BIN` area is one patch with vertices of its own, so the outline is the area's polygon border, not its fan's diagonals.
+The viewer looks drop terrain lines.
+`[Bounded Observation]`, lavapipe, `main` at `fad9ca3`: every reference film rises (mean 0.9534 to 0.9562, `location` +0.0049, `intro` +0.0038), the terrain loss falls on every film, and the run's frames rise by +0.0068; any push from 1% to 25% scores alike, and none (lines at their plane's depth) puts 25 frames down more than 0.005 rather than 15 or 16.
+_Source: [terrain outlines that take their patch's depth](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-terrain-outlines-that-take-their-patchs-depth)._
+_Source: [the adopted change measured on `main` after #1573](../../work/2026-12/1578_terrain-borders/journal.md#2026-12-02-the-adopted-change-measured-on-main-after-1573)._
+
+* **What it leaves.**
+  The flat ground's outline, drawn with its fill before the rest of the world (depth `Always`), covers the row on both sides of its far edge, so along `intro`'s shore (1090, −0.0105, and four more frames) the ground reaches a row higher than the capture's, over the strip of hills' feet and ocean the capture draws there.
+
 ## Ruled out
 
 * Flat ground shade as a share of the terrain loss: windows without an edge hold at most 0.00003 of it ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
 * Truncation toward the centre as the main edge offset: its clear two-sided signature holds at most 3.8% of a film's terrain loss ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
 * A constant one-pixel page offset over a film: each of the four film-wide shifts scores worse than none ([entry](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-what-lies-under-the-terrain-loss)).
-* Terrain (and ocean) triangles outlined in the world's line list, as props are, for `PLAYONE`'s inclusive spans (2026-12-02, `83e580e`): mean SSIM 0.9449 to 0.9443, `ctry` −0.0025, `bomb` −0.0024, `balloon` −0.0017, `land` 166-375 −0.0006, 191 frames down more than 0.005 ([entry](../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)); #430 rejected the same on 2026-11-12.
+* Terrain (and ocean) triangles outlined in the world's line list at the lines' own depth, as props are, for `PLAYONE`'s inclusive spans (2026-12-02, `83e580e`): mean SSIM 0.9449 to 0.9443, `ctry` −0.0025, `bomb` −0.0024, `balloon` −0.0017, `land` 166-375 −0.0006, 191 frames down more than 0.005 ([entry](../../work/2026-12/1560_land-166-375-terrain-loss/journal.md#2026-12-02-the-runs-terrain-loss-is-at-the-borders-of-terrain-polygons-the-jet-and-the-props)); #430 rejected the same on 2026-11-12.
 
 ## Open questions
 
-1. How to draw terrain's borders a row wider, as `PLAYONE`'s spans do (§ 4), without the line outline's facet lines and its hill feet, which lose to the ground (`[Hypothesis]`: a line takes its depth from the vertex shader, not from `fs_terrain`'s patch plane, [ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
+1. Why the flat ground's far edge draws a row high along `intro`'s shore with terrain outlined (§ 4): whether the ground's outline should take the far row only, as the span rule's top row does.
 2. What remains on `balloon` 804-1178 (42% of its terrain loss, −15% with the lookup): the balloon's outline and patch edges, not yet probed.
 3. Why the lookup raises `land` 628-760 and 771-1071.

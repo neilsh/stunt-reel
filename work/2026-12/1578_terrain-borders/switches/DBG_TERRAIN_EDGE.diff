@@ -1,0 +1,214 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 1d26176..998e47f 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -386,8 +386,20 @@ impl RenderPipelines {
+             immediate_size: 0,
+         });
+ 
+-        let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++        let delta = match dbg_terrain_edge() {
++            2 => "0.01",
++            3 => "0.05",
++            4 => "0.25",
++            _ => "0.0",
++        };
++        let source = include_str!("shaders/mode13h.wgsl").replace(
++            "const DBG_TE_DELTA: f32 = 0.0;",
++            &format!("const DBG_TE_DELTA: f32 = {delta};"),
++        );
++        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("mode13h.wgsl"),
++            source: wgpu::ShaderSource::Wgsl(source.into()),
++        });
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+@@ -510,11 +522,31 @@ impl RenderPipelines {
+             edge_primitive,
+             ground_depth_stencil,
+         );
+-        let edge_pipeline = scene_pipeline(
+-            "stunt_edge_pipeline",
+-            edge_primitive,
+-            base_depth_stencil.clone(),
+-        );
++        let edge_pipeline = if look == Look::Mode13h && dbg_terrain_edge() >= 1 {
++            create_pipeline(
++                device,
++                "stunt_edge_pipeline",
++                Some(&pipeline_layout),
++                vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
++                fragment_state(
++                    &shader_module,
++                    if plane_format.is_some() {
++                        "fs_dbg_edge_plane"
++                    } else {
++                        "fs_dbg_edge"
++                    },
++                    &targets,
++                ),
++                edge_primitive,
++                base_depth_stencil.clone(),
++            )
++        } else {
++            scene_pipeline(
++                "stunt_edge_pipeline",
++                edge_primitive,
++                base_depth_stencil.clone(),
++            )
++        };
+         let edge_decal_pipeline = scene_pipeline(
+             "stunt_edge_decal_pipeline",
+             edge_primitive,
+@@ -1057,3 +1089,11 @@ mod tests {
+         assert_eq!(apex.attributes[1].shader_location, 5);
+     }
+ }
++
++/// DBG_TERRAIN_EDGE: 0 off; 1 to 4 outline terrain with plane depth (never committed).
++pub(crate) fn dbg_terrain_edge() -> u32 {
++    std::env::var("DBG_TERRAIN_EDGE")
++        .ok()
++        .and_then(|v| v.parse().ok())
++        .unwrap_or(0)
++}
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 47706ff..4064006 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -1525,7 +1525,7 @@ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
+ /// scored lower on `LAND` and `BALLOON` (`work/2026-11/430_world-mesh-slivers/journal.md`).
+ fn outlines_in_world(vertex: &SodVertex) -> bool {
+     crate::outline::outlines(vertex)
+-        && vertex.scenery_class != SCENERY_TERRAIN
++        && (crate::pipeline::dbg_terrain_edge() >= 1 || vertex.scenery_class != SCENERY_TERRAIN)
+         && vertex.scenery_class != SCENERY_OCEAN
+ }
+ 
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index ae74a57..9714d36 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -859,8 +859,103 @@ struct EdgeVertexOutput {
+     @location(8) @interpolate(linear) pix: vec2<f32>,
+     @location(9) @interpolate(flat) gouraud: u32,
+     @builtin(clip_distances) clip_distances: array<f32, 4>,
++    // DBG_TERRAIN_EDGE: a terrain line's patch plane, and its clip xyw with the ground's height.
++    @location(10) @interpolate(flat) dbg_plane: vec4<f32>,
++    @location(11) @interpolate(perspective) dbg_clip_ground: vec4<f32>,
+ };
+ 
++// DBG_TERRAIN_EDGE: how much farther than its own plane a terrain line's depth lies, as a share
++// of the ray's length; replaced at pipeline build.
++const DBG_TE_DELTA: f32 = 0.0;
++const DBG_TE_EPS: f32 = 0.001;
++
++struct DbgEdgeIn {
++    @builtin(position) clip_position: vec4<f32>,
++    @location(0) @interpolate(flat) palette_index: u32,
++    @location(1) @interpolate(flat) light_level: u32,
++    @location(2) @interpolate(flat) layer: u32,
++    @location(3) @interpolate(linear) shade: f32,
++    @location(4) @interpolate(perspective) shade_w: f32,
++    @location(5) @interpolate(perspective) w: f32,
++    @location(6) @interpolate(flat) shape: u32,
++    @location(7) disc: vec4<f32>,
++    @location(8) @interpolate(linear) pix: vec2<f32>,
++    @location(9) @interpolate(flat) gouraud: u32,
++    @location(10) @interpolate(flat) dbg_plane: vec4<f32>,
++    @location(11) @interpolate(perspective) dbg_clip_ground: vec4<f32>,
++};
++
++fn dbg_edge_vertex(in: DbgEdgeIn) -> VertexOutput {
++    var v: VertexOutput;
++    v.clip_position = in.clip_position;
++    v.palette_index = in.palette_index;
++    v.light_level = in.light_level;
++    v.layer = in.layer;
++    v.shade = in.shade;
++    v.shade_w = in.shade_w;
++    v.w = in.w;
++    v.shape = in.shape;
++    v.disc = in.disc;
++    v.pix = in.pix;
++    v.gouraud = in.gouraud;
++    return v;
++}
++
++// A terrain line fragment's depth: its plane's along the pixel's ray, pushed DBG_TE_DELTA
++// farther, then no farther than just in front of the ground plane.
++fn dbg_edge_depth(in: DbgEdgeIn) -> f32 {
++    if (dot(in.dbg_plane.xyz, in.dbg_plane.xyz) == 0.0) {
++        return in.clip_position.z;
++    }
++    let on_ray = pixel_ray(in.dbg_clip_ground.xy / in.dbg_clip_ground.z);
++    var t = in.dbg_plane.w / dot(in.dbg_plane.xyz, on_ray);
++    if (!(t > 0.0)) {
++        return in.clip_position.z;
++    }
++    t = t * (1.0 + DBG_TE_DELTA);
++    let t_ground = in.dbg_clip_ground.w / on_ray.y;
++    if (t_ground > 0.0) {
++        t = min(t, t_ground * (1.0 - DBG_TE_EPS));
++    }
++    let p = camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
++    return clamp(p.z / p.w, 0.0, 1.0);
++}
++
++struct DbgEdgeOut {
++    @location(0) color: vec4<f32>,
++    @builtin(frag_depth) depth: f32,
++};
++
++struct DbgEdgePlaneOut {
++    @location(0) color: vec4<f32>,
++    @location(1) plane: vec2<u32>,
++    @builtin(frag_depth) depth: f32,
++};
++
++@fragment
++fn fs_dbg_edge(in: DbgEdgeIn) -> DbgEdgeOut {
++    var out: DbgEdgeOut;
++    out.color = main_colour(dbg_edge_vertex(in));
++    out.depth = dbg_edge_depth(in);
++    if (outside_sphere(in.disc)) {
++        discard;
++    }
++    return out;
++}
++
++@fragment
++fn fs_dbg_edge_plane(in: DbgEdgeIn) -> DbgEdgePlaneOut {
++    let base = main_plane(dbg_edge_vertex(in));
++    var out: DbgEdgePlaneOut;
++    out.color = base.color;
++    out.plane = base.plane;
++    out.depth = dbg_edge_depth(in);
++    if (outside_sphere(in.disc)) {
++        discard;
++    }
++    return out;
++}
++
+ // `vs_main` for the outline line lists, clipped to `EDGE_CLIP_BAND` times the view on each side.
+ @vertex
+ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVertexOutput {
+@@ -880,6 +975,16 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
+     let c = out.clip_position;
+     let band = EDGE_CLIP_BAND * c.w;
+     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
++    out.dbg_plane = vec4<f32>(0.0);
++    out.dbg_clip_ground = vec4<f32>(c.xyw, model.model_matrix[3].y);
++    let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
++    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
++    if (in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u && camera.rotation_proj[3][3] == 0.0
++        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0
++        && !unsnapped()) {
++        let n = normalize(eye_n);
++        out.dbg_plane = vec4<f32>(n, dot(n, eye_pos.xyz));
++    }
+     return out;
+ }
+ 
