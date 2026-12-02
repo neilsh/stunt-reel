@@ -1,5 +1,5 @@
 scenery draws traced: 2581; reproduced in every checked register word: 2536
-register words by writer (writer, reproduced): ('computed', True): 7138, ('negated', True): 7138, ('putv', True): 22527
+registers by writer (writer, reproduced): ('computed', True): 7138, ('negated', True): 7138, ('putv', True): 22527
 ALL (draws 2536)
   any: points 24217 col -0.026 row -0.021; whole px left 756 right 16 up 260 down 0
   computed: points 4414 col -0.033 row -0.025; whole px left 144 right 0 up 0 down 0

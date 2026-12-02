@@ -777,7 +777,8 @@ struct Vm<'a> {
     // 1024 3D vector registers per specification
     regs: WrapTable<[f32; 3], 1024>,
     // Each register's expected floor deficit in register units, and the current vertex's
-    // (`ORIGIN_FLOOR` aside): what `PLAYONE`'s integer registers lose to `INTV` and `SHRV`.
+    // (`ORIGIN_FLOOR` aside): what `PLAYONE`'s integer registers lose to the loaders, `INTV` and
+    // `SHRV`.
     floors: WrapTable<f32, 1024>,
     cur_floor: f32,
     cur_vert: [f32; 3],

@@ -126,8 +126,8 @@ pub struct SodVertex {
     /// depth, otherwise.
     pub list_rank: u32,
     /// What `PLAYONE`'s integer registers are expected to lose to floors at this vertex, in
-    /// the object's register unit: the `OP_INTV` midpoints and `OP_SHRV` shifts that built
-    /// it, and the object origin, from the loaded words
+    /// the object's register unit: the vertex loader's own floor, the `OP_INTV` midpoints and
+    /// `OP_SHRV` shifts that built it, and the object origin
     /// (`research/playone-exe/sod-vm.md#vector-accumulator`). The renderer moves the vertex that
     /// many register units left, up and nearer in view space; 0 moves nothing.
     pub floor_bias: f32,

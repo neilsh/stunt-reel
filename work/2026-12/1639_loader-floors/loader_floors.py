@@ -219,7 +219,7 @@ for a, b in pairs:
                 S["D"] += t[4] > ex[1]
 
 print(f"scenery draws traced: {len(pairs)}; reproduced in every checked register word: {sum(draws.values())}")
-print("register words by writer (writer, reproduced): " + ", ".join(f"{k}: {n}" for k, n in sorted(words.items())))
+print("registers by writer (writer, reproduced): " + ", ".join(f"{k}: {n}" for k, n in sorted(words.items())))
 
 
 def line(name, S):

@@ -52,5 +52,5 @@
   - The sweep's winner line: `winner: DBG_LOADER_FLOOR=1 adopts (evidence, film means; target idx +0.0002 attribution; worst target frame -0.0022 ctry:496; 16 frames down >0.005, listed)`.
   - The lean stays: props 1.51, 2.55 and 1.60 to 1 on `bomb`, `ctry` and `location` (1.52, 2.54, 1.59 before), actors 1.99, 1.79 and 1.47 (1.76, 1.85, 1.40).
 - **Verdict**: adopted on the evidence-backed track, `[Supported Inference]` for the expected sizes; negative as the column lean.
-  As the static read predicts, a cube's or quad's corners move half a unit each way, so the loaders add no net lean except on `OP_VECTORS` shapes, which few props are.
+  As the static read predicts, a cube's or quad's corners move half a unit each way, so the loaders add no net lean except on `OP_VECTORS` shapes, 7 of `BOMB.ALL`'s 207.
 - **Lives in**: [`sod-vm.md` § Vector Accumulator](../../../research/playone-exe/sod-vm.md#vector-accumulator), [`prop-shape-loss.md` § Ruled out](../../../research/parity/drawing/prop-shape-loss.md#ruled-out).
