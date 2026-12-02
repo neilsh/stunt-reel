@@ -9,5 +9,4 @@ ours store tick 1508: cel 0x1f09 (index 8) match 0.939 size 216 at (55,-8); inde
 ours store tick 1509: cel 0x1f09 (index 8) match 0.909 size 219 at (53,-9); index agreement 0.9280, outside the capture's square 0.9966
 ours store tick 1510: cel 0x1f09 (index 8) match 0.890 size 221 at (51,-12); index agreement 0.8199, outside the capture's square 0.9966
 ours store tick 1511: cel 0x1f0a (index 9) match 0.917 size 223 at (50,-12); index agreement 0.6069, outside the capture's square 0.9966
-99:## 6. Timing hypotheses (post-hoc retime)
 

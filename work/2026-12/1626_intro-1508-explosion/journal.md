@@ -19,7 +19,7 @@ On `main` `c1e0ff4`, Linux lavapipe in a cloud container: `mise run parity -- --
 | 1497 | 0.7559 | 0.7547 | 0.9425 | 0.9466 | 0.9286 | 0.884 → 0.921 |
 | 1508 | 0.5904 | 0.5883 | 0.8932 | 0.8962 | 0.7688 | 0.768 → 0.867 |
 
-At the paired tick 1508 scores 0.893, against 0.768 at `f264cd5`; its best offset, +1, gains 0.003, and 1497's, +1, gains 0.004, both inside the 0.05 cut #1549 used and near the 0.002 noise floor.
+At the paired tick 1508 scores 0.893, against 0.768 at `f264cd5`; its best offset, +1, gains 0.003, and 1497's, +1, gains 0.004, both far inside the 0.05 cut #1549 used.
 
 *Our square moved onto the capture's.*
 The capture's square is cel `0x1F09`, 218 px at (54, -9) (match 1.000, as #1548 found).
@@ -39,10 +39,10 @@ Rendering INTRO at the commits around the view changes and fitting each ([`view-
 *What is left is a pixel on each side.*
 The extent proxy at 1508 now spans x 59..264, y 10..178 against the capture's 58..265, 9..178 (area 25,657 against 25,993; ours at 1509 is 57..265, 9..178, 26,026); at 1497, 74..221, 23..173 against 74..222, 23..174; at 1486 ours matches to a pixel.
 So the capture's explosion is still a pixel or two wider than ours at the paired tick, as the fit's 216 against 218 px says: the capture's square spans x 54..271 and ours 55..270, the same centre, ours a pixel short on each side.
-The opaque extent agrees: the capture's 208 columns are 0.954 of its 218 px square, and ours, 206 columns, are that share of 216 px, so the shortfall is in our drawing, not the fit; #1566's dump put our quad at 217.99 px at this state (its size comes from the eye's distance, which #1553 and #1556 do not change), so our raster draws about 2 px less than its geometry, the open "size against its geometry" question.
+The opaque extent agrees: the capture's 208 columns are 0.954 of its 218 px square, and ours, 206 columns, are that share of 216 px, so the shortfall is in our drawing, not the fit; #1566's dump put our quad at 217.99 px at this state (its size should come from the eye's distance, which #1553 and #1556 do not change, `[Hypothesis]`: no dump on the current view was made), so our raster draws about 2 px less than its geometry, the open "size against its geometry" question.
 
 **Verdict.**
-Drawing, not page timing: on main the page pairs best at ADR 0057's tick or one after it within noise, and its cel is the one `PLAYONE` drew at that slot clock (#1566).
+Drawing, not page timing, at this page (`[Bounded Observation]`, one approach of one film): on main the page gains at most 0.003 off ADR 0057's tick, and its cel is the one `PLAYONE` drew at that slot clock (#1566).
 The late-looking explosion was the square's place on our view, which #1553 and #1556 corrected (+0.125 SSIM on the page); a 2 px size gap at the same centre remains, the "size against its geometry" question of [`sod-animate.md`](../../../research/playone-exe/sod-animate.md) Open questions.
 
 **Lives in.**
@@ -61,8 +61,8 @@ Evidence-backed (`--track evidence`), `0x7DE6`'s rule as #1569 read it; #1569's 
 
 **Result.**
 Sweep [`sweeps/integer-square-and-phase.toml`](sweeps/integer-square-and-phase.toml), lavapipe, every reference film, on `c1e0ff4` with the switch applied.
-None adopts; the guard frame is `intro:1508` again, at the same figures as #1569: `1` -0.0284, `2` -0.0382, `3` -0.0369, with target-frame SSIM -0.0042, +0.0025 and +0.0043.
-They repeat because #1569 already ran on this view: its baseline row for `intro:1508` is 0.8932202, this round's too, which is `fad9ca3`'s score (entry above), so #1553 and #1556 were in its build.
+None adopts; the guard frame is `intro:1508` again, falling as it did under #1569: `1` -0.0284, `2` -0.0382, `3` -0.0369, with target-frame SSIM -0.0042, +0.0025 and +0.0043.
+Target-frame SSIM is #1569's to 0.0001 and the film scores moved with main (INTRO 0.9501 there, 0.9569 here), but at 1508 the figures repeat: #1569's baseline row for `intro:1508` is 0.8932202, this round's too, which is `fad9ca3`'s score (entry above), so #1569's build appears to have held #1553 and #1556 (inferred from that one frame).
 #1569's journal placed our paired quad at (56.13, -7.06) from #1566's dump, which predates #1553; on the view both sweeps ran on, our square at 1508 is 216 px at (55, -8), the capture's 218 at (54, -9), one centre.
 On that geometry the half-pixel phase shifts our 2 px smaller square right and down inside the capture's, and the integer square truncates our size rather than adding the missing 2 px, so neither closes the size gap that costs the page; the pictures are #1569's ([intro 1508](../1569_explosion-integer-square/images/intro-1508-sampling-phase.png)).
 
