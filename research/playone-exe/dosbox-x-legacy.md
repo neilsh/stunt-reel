@@ -126,7 +126,7 @@ Items below are `[Bounded Observation]` unless tagged otherwise.
 
 `[Supported Inference]`, 2026-11-01.
 A capture does not stop early or drop its tail: the listed `vault-ctry` runs end at ticks 1332 to 1342, within 10 ticks of `CTRY.FLM`'s last tick (1,342); `vault-splanes` ends at 1235 to 1240 and `vault-bomb` at 3725 to 3730, inside their fade tails.
-The "1001 against 1335" gap in [`batch-vault-films.md`](../parity/batch-vault-films.md) § 4 and § 5 compares two quantities: § 4's `Ticks` column is the span of the 12 frames the error readout picked (`pick_ticks` in [`errors.py`](../../python/stunt_reel/bench/errors.py): scored, `fade_level >= 0.95`, spread evenly), § 5 the capture's own first and last `film_tick`.
+The "1001 against 1335" gap in [`batch-vault-films.md`](../parity/surveys/batch-vault-films.md) § 4 and § 5 compares two quantities: § 4's `Ticks` column is the span of the 12 frames the error readout picked (`pick_ticks` in [`errors.py`](../../python/stunt_reel/bench/errors.py): scored, `fade_level >= 0.95`, spread evenly), § 5 the capture's own first and last `film_tick`.
 Both surveys score the same fade-excluded span (`vault-ctry` excludes 7 fade frames, ticks 1263 to 1335, `vault-bomb` 23), so their SSIM agreeing within 0.005 is expected; the picked-span ends differ by 5 to 11 ticks, inferred rather than measured because § 4's capture was not preserved.
 _Source: [where a capture ends](../../work/2026-12/1504_dosbox-x-notes/capture-speed.md#3-where-a-capture-ends-the-1001-against-1335-gap)._
 

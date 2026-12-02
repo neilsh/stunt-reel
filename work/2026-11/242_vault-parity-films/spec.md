@@ -5,7 +5,7 @@ Status: design under review; tickets filed (#242, § 8); implementation plan in 
 ## 1. Why
 
 The parity loop scores two films, `CTRY.FLM` and `INTRO.FLM`. The retail `VAULT` films show
-errors those two rarely or never show ([`research/parity/batch.md`](../../../research/parity/batch.md)
+errors those two rarely or never show ([`research/parity/batch.md`](../../../research/parity/surveys/batch.md)
 § 4): the sea band wrong on every graded `SPLANES.FLM` frame, the aircraft not drawn on 11 of 12
 `LAND.FLM` frames, and the balloon's sky, sun and parachute. Adding films gives rounds work that
 changes the picture where CTRY and INTRO cannot see it.
@@ -96,7 +96,7 @@ Data only. `--films` already defaults to every row `references.toml` pins
 ([`cli.py`](../../../python/stunt_reel/parity_cli.py) `parity_options`), so once a row lands, `parity` and
 `sweep` score that film without any code change.
 
-**Blocker: archive provenance** ([`method.md`](../../../research/parity/method.md) § 3, 2026-11-06).
+**Blocker: archive provenance** ([`method.md`](../../../research/parity/measurement/method.md) § 3, 2026-11-06).
 `reference_job` plays the first non-duplicate copy of a slug in sorted path order
 (`batch_films.find`), with the `.ALL` beside it. `capture-ref` resolves its archive the same way
 from whatever `--film` path it is given:
@@ -205,9 +205,9 @@ a tree.
   * "Score both films" becomes "Score every film".
   * The baseline step expects one line per film.
   * The cost rules mention `--jobs`.
-* **[`research/parity/probes.md`](../../../research/parity/probes.md) § 4 and the `mise.toml`
+* **[`research/parity/probes.md`](../../../research/parity/measurement/probes.md) § 4 and the `mise.toml`
   descriptions of `parity` and `sweep`** stop saying "CTRY and INTRO" and "both films".
-* **[`research/parity/method.md`](../../../research/parity/method.md)** records the facts about
+* **[`research/parity/method.md`](../../../research/parity/measurement/method.md)** records the facts about
   the loop: renders use the high-performance GPU adapter; each costs about 180 MiB of RAM and
   200 MiB of VRAM, whatever the film's length (figures after D8); and the throughput by jobs.
 
@@ -257,7 +257,7 @@ Live check: with CTRY and INTRO pinned, `mise run parity` still prints 0.8725 an
 
 Live check (not in `tests/`): run `mise run parity -- --jobs 1` and `mise run parity -- --jobs 8`
 on the same binary. Both must print identical score lines, since identical builds render
-identically ([`method.md`](../../../research/parity/method.md) § 3).
+identically ([`method.md`](../../../research/parity/measurement/method.md) § 3).
 
 ## 6. Order of work
 
@@ -275,12 +275,12 @@ identically ([`method.md`](../../../research/parity/method.md) § 3).
 ## 7. Out of scope (later specs or later steps)
 
 * **A fade floor for night films**, which `vault-tod` needs. The fade floor drops most frames of a
-  night film ([`method.md`](../../../research/parity/method.md) § 2.1).
+  night film ([`method.md`](../../../research/parity/measurement/method.md) § 2.1).
 * **Drawing only the captured ticks.** Parity renders draw every tick in the capture's range.
   Drawing only the scored ones (`--at-ticks`) would make each render cheaper, but retime needs the
   neighbouring ticks, so it would have to be optional.
 * **`noise_sigma` for each new film.** Measured 2026-11-07 for the five `VAULT` films (#299;
-  [`method.md`](../../../research/parity/method.md) § 2.2.1); only `vault-location` gets one, the
+  [`method.md`](../../../research/parity/measurement/method.md) § 2.2.1); only `vault-location` gets one, the
   other four being heavy-tailed (#305). CTRY and INTRO wait for #300.
 * **One process rendering several jobs.** It would share one GPU instance and device, so it would
   save the per-process start-up (about 0.7 s once D8 lands) and most of the roughly 180 MiB of RAM

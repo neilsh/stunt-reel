@@ -52,7 +52,7 @@ _CAPTURE = Path("python/scripts/capture_playone_reference.py")
 #: Sidecar in a render tree naming the capture digest its film ticks were taken from.
 RENDER_CAPTURE_FILE = "capture.sha256"
 #: Films the survey skips by default because their capture cannot succeed. Of the four DOSBox-X
-#: stalls (research/parity/batch.md), collage4-exit, collage4-exit2 and flmonly-count capture
+#: stalls (research/parity/surveys/batch.md), collage4-exit, collage4-exit2 and flmonly-count capture
 #: whole on dosbox-automation with either PLAYONE build; flmonly-bigman replays a tick apart
 #: from boot to boot on both builds, so a dump pass disagrees with the trace
 #: (research/playone-exe/patch3.md section 3).

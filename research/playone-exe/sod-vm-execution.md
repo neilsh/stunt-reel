@@ -41,7 +41,7 @@ The CTRY hill example in [section 5](sod-vm.md#5-hill-fins) uses this pattern: `
 
 `[Bounded Observation]`, live on Patch #3, one shape: the registers hold integers in view space, and `OP_INTV` floors the midpoint, `floor((cur_vert + regs[reg]) / 2)` per component.
 On `LOCATION`'s railway track `0x06D1` (scale index 9), whose 80 registers are an `OP_IPG` cube's corners and 52 `INTV`, 36 `ADDV` and 2 `NEGV` from them, an integer replay so gives all 3,360 register words of 42 draws (film ticks 4400 to 4423); the registers are in 1/256 m, half the shape's unit, as is the object's origin `0x8084..0x8088`.
-On that shape they move the projected points a mean 0.45 rows up and 0.34 columns left of the exact ones; the depth floor alone moves a point away from the screen centre, and a floored midpoint that `NEGV` then negates rounds the other way, so the net direction depends on the shape ([`prop-shape-loss.md` § 6](../parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints)).
+On that shape they move the projected points a mean 0.45 rows up and 0.34 columns left of the exact ones; the depth floor alone moves a point away from the screen centre, and a floored midpoint that `NEGV` then negates rounds the other way, so the net direction depends on the shape ([`prop-shape-loss.md` § 6](../parity/drawing/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints)).
 The reconstruction takes exact midpoints in model space and draws each polygon vertex moved by its expected floors instead: the decoder counts, per vertex, a quarter register unit for each `INTV` (an odd sum half the time), carried through the later vector ops, `(1 − 2^−s) / 2` per `SHRV s`, and half a unit for the floored object origin (`SodVertex::floor_bias`), and the renderer moves the vertex that many units left, up and nearer in view space, a unit being `2^(s − 15)` m for `0x31CF`'s shift `s` of the object's eye-relative position (the origin words' `2^(s − 16)` m, [`sod-vm-lines-spans.md` § 8.13](sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane), halved by the loaders' rotation, § 8.6).
 That raised every reference film on lavapipe (mean SSIM 0.9575 to 0.9585).
 `[Supported Inference]` for the expected count and the unit; the loaders' own floors (`VECTORS`, `IPG`, `TAP`), spheres, discs, dots and lines, the lens's zoom of the registers and the shadow draw's floors are left out.
@@ -106,7 +106,7 @@ Scenery is decoded under the world light; an actor's shape is decoded again unde
 The `GVPOLY` handlers write `(index << 8) | fraction` per vertex and the filler `0x75DB` steps it down the polygon's edges and across each span ([`terrain-shade.md`](terrain-shade.md) sections 5-6).
 The decoder keeps that 8.8 value per corner in `SodModelIr::gouraud` (`vm.rs` `shade_value`, the fraction the low byte of `s >> 1`, `s` halved first for `GVPOLY16`, and 0 for a negative level), and each vertex's palette index is its high byte.
 Beside it the decoder keeps the `SHADES` normal each corner's shade word was lit by, turned into the model frame as its vertex is (`GouraudPolygon::normals`); only the modern look reads it, for an actor's highlight, so the parity path is unchanged.
-The renderer fills a per-frame shape's Gouraud polygons by that walk and the world's by a triangle fan interpolated in screen space and rounded per fragment ([ADR 0062](../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md), [`aircraft-shading.md` § 2](../parity/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction)).
+The renderer fills a per-frame shape's Gouraud polygons by that walk and the world's by a triangle fan interpolated in screen space and rounded per fragment ([ADR 0062](../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md), [`aircraft-shading.md` § 2](../parity/aircraft/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction)).
 
 Before the ramp word was read, `INTRO.FLM` tick 1009 drew the triplane in the wrong colours where the capture has a red fuselage and dark red wings (capture above, ours below): [`intro-1009-gvpoly-running-colour.png`](../../work/2026-11/aircraft-render/images/intro-1009-gvpoly-running-colour.png).
 
@@ -190,7 +190,7 @@ No opcode at a true end draws by itself, though the targets of the 3 `GOSUB` and
 A sweep of the old end against the corrected one scored the seven reference films identically to four decimals.
 `[Bounded Observation]` for this walk: `BVLT`'s branch is not followed, and code no branch reaches is not walked.
 A raw byte scan for `0x0318` finds hundreds of matches in the `.RES` files, but they are register offsets, since `0x0318` is register 66, not opcodes.
-So, on the paths the census walks, the props loss the seven reference films measure ([`attribution.md`](../parity/attribution.md) section 2) does not come from `BZLT`, `BVIS`, `REJVEC` or `REJ2D`.
+So, on the paths the census walks, the props loss the seven reference films measure ([`attribution.md`](../parity/surveys/attribution.md) section 2) does not come from `BZLT`, `BVIS`, `REJVEC` or `REJ2D`.
 A gate behind a `BVLT` branch or in code no branch reaches is not covered.
 
 _Source: [the gate handlers](../../work/2026-11/235_sod-gates/journal.md#2026-11-12-the-gate-handlers), [which stock shapes reach the gates](../../work/2026-11/235_sod-gates/journal.md#2026-11-12-which-stock-shapes-reach-the-gates), [scoring the section end](../../work/2026-11/235_sod-gates/journal.md#2026-11-12-scoring-the-section-end-and-the-gates)._
@@ -213,7 +213,7 @@ Both vertex loaders store `M · v` into a register, with `M` the 3×3 matrix at 
 So the reconstruction's model frame is the raw frame turned 180 degrees about z, which puts the shapes' raw −y, up in their authoring, at `[I1]` +y.
 `OP_VECTORS` was the exception: it stored `(x, y, z)` unturned.
 A shape that adds `OP_VECTORS` deltas to cube corners then decodes with those parts turned over, and one built from `OP_VECTORS` alone decodes wholly upside down.
-That is the "construction delta" correlate in [`hero-aircraft-orientation.md`](../parity/hero-aircraft-orientation.md) section 1.
+That is the "construction delta" correlate in [`hero-aircraft-orientation.md`](../parity/aircraft/hero-aircraft-orientation.md) section 1.
 
 **Adopted: `OP_VECTORS` turned the same way** (store `(−x, −y, z)`; measured first with the temporary switch `DBG_VECNEG`).
 All 14 inverted stock `0x7Fxx` aircraft stand upright, as do the two unclear ones (`0x7F18`, `0x7F21`); the 9 that were upright, and the `OP_IPG`-led aircraft, are unchanged.
@@ -258,7 +258,7 @@ _Found 2026-11-06; see the [parity log](../../work/2026-10/parity-log/log.md)._
 
 * **The `SHADE` light vector and the `GVPOLY16` colour path** (section 8.5).
   Closed: the callers that hand `0x9100` its light are the three call sites of [`light.md` § 1.2](light.md#12-who-hands-it-the-light), and the renderer shades scenery with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) and an actor with `R · L` ([#474](https://github.com/neilsh/stunt-reel/issues/474)); `GVPOLY16` reads its ramp from the word after its registers (section 8.5).
-  Closed: the vertex fraction and the edge walk, drawn on per-frame shapes since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) ([`aircraft-shading.md`](../parity/aircraft-shading.md) section 2).
+  Closed: the vertex fraction and the edge walk, drawn on per-frame shapes since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) ([`aircraft-shading.md`](../parity/aircraft/aircraft-shading.md) section 2).
   Closed: the base-`0x10` adjustment is the `SHADE*` tail's alone; `vm.rs` no longer applies it to `GVPOLY`/`GVPOLY16` vertices (section 8.5, [#1498](https://github.com/neilsh/stunt-reel/issues/1498)).
   Open: the light for a film-variable-13 value other than `0x2D`.
-  It and the other shade rules decide the colour of the aircraft parts a full `SORTON` walk would reach ([`hero-aircraft-placement.md`](../parity/hero-aircraft-placement.md) section 1).
+  It and the other shade rules decide the colour of the aircraft parts a full `SORTON` walk would reach ([`hero-aircraft-placement.md`](../parity/aircraft/hero-aircraft-placement.md) section 1).

@@ -17,12 +17,12 @@
     Index 14 is the street's grey, 52 the lane dashes' light grey ([sheet](images/bomb-2520-street-dashes.png)).
 - **Verdict**: control (diagnosis); #1035's hypothesis is the smaller part.
   Windows straddling the street's edges carry a third of its loss on 2036 to 2740 and half on 3312 to 3477; the rest is in windows inside the street, over its lane dashes.
-- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
+- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/drawing/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
 
 ## 2026-11-24: the street's own pixels own its loss, its dashes most of it
 
 - **Question**: how much of 1756's loss its own pixels, its dash pixels and the pixels around it own.
-- **Method**: the capture-side oracle of #1034 ([`probes.md` § 7](../../../research/parity/probes.md#7-no-rebuild-experiments-on-the-capture)) on the previous entry's render: `DBG_ORACLE_DIR` copies our index into the capture on a mask's pixels before scoring.
+- **Method**: the capture-side oracle of #1034 ([`probes.md` § 7](../../../research/parity/measurement/probes.md#7-no-rebuild-experiments-on-the-capture)) on the previous entry's render: `DBG_ORACLE_DIR` copies our index into the capture on a mask's pixels before scoring.
   [`street_masks.py`](street_masks.py) (`<capture frames> <render store> <mask dir> 1756 52,14 2036-2740,3312-3477`, [`logs/base_street_masks.txt`](logs/base_street_masks.txt)) wrote four masks per tick: `all` (1756's pixels, 1,154,443 over the two ranges), `others` (every other pixel), `swap` (1756's pixels where the capture and we disagree as 52 and 14 either way, 18,319, 1.6% of the street) and `rest` (1756's other disagreeing pixels, 13,735).
   Each was scored with `DBG_ORACLE_DIR=<mask dir> DBG_WINDUMP_DIR=<dump dir> target/release/stuntreel.exe parity --reference <data root>/captures/vault-bomb/frames --test build/parity/ours/bomb_current --output <dir>`, then split by `window_split.py` ([`logs/oracle_window_split.txt`](logs/oracle_window_split.txt)); the loss a mask removes is 1756's summed loss without the oracle minus its loss with it.
 - **Result**: loss removed, as a share of 1756's summed loss on each range:
@@ -37,7 +37,7 @@
   With `all`, what is left lies in mixed windows, and the kind of their other pixels most charged is `actors` (0.1280 of the 0.2402 left on 2036 to 2740, 0.0666 of 0.0945 on 3312 to 3477), apportioned by pixel count, which says what shares the window, not what caused its loss.
 - **Verdict**: control (attribution).
   The neighbours own 11% of the street's loss on 2036 to 2740 and 26% on 3312 to 3477, so #1035's hypothesis is recorded as a negative for the bulk; the street's own pixels own 88% and 74%, and its lane dashes, 1.6% of its pixels, 74% and 48%.
-- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
+- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/drawing/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
 
 ## 2026-11-24: the dashes are outline lines a pixel off
 
@@ -53,7 +53,7 @@
   - [Sheet](images/bomb-2520-street-dashes.png), tick 2520 (`street_sheet.py <capture frames> build/parity/ours/bomb_current 1756 52,14 2520 <png>`): the capture, our render, and 1756's pixels (grey where our index matches the capture's, red where the capture shows 52 and we 14, blue the reverse, yellow any other disagreement, among them the capture's clock digits).
 - **Verdict**: control (diagnosis).
   The dashes are outlines drawn a pixel off: the capture's lie a row higher, toward the projection centre, and a column to the right on both sides of the centre, so the horizontal offset is not toward the centre.
-- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
+- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/drawing/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
 
 ## 2026-11-24: the projector truncation prototype on the street
 
@@ -68,4 +68,4 @@
 - **Verdict**: control (attribution), evidence-backed by the rule § 8.14 cites; not adopted here.
   The truncation rule removes about a third of the street's loss on 2036 to 2740 and a fifth on 3312 to 3477, about half of what its dashes own; #1064 is the follow-up.
   The rest of the dash mismatch, and the column to the right on both sides of the centre, are left for the outline-pixel question of `sod-vm-lines-spans.md` § 10 that #1034 also pointed at.
-- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).
+- **Lives in**: [`prop-shape-loss.md` § 2.6](../../../research/parity/drawing/prop-shape-loss.md#26-the-streets-dashes-are-drawn-a-pixel-off).

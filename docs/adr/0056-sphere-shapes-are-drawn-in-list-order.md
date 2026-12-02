@@ -8,9 +8,9 @@ Amended 2026-11-30 for [#1166](https://github.com/neilsh/stunt-reel/issues/1166)
 
 ## Context
 
-`PLAYONE` paints a shape's polygons and `OP_SPHERE` discs in display-list order, so a later primitive covers an earlier one whatever its depth ([`render-model.md`](../../research/parity/render-model.md) § 2).
+`PLAYONE` paints a shape's polygons and `OP_SPHERE` discs in display-list order, so a later primitive covers an earlier one whatever its depth ([`render-model.md`](../../research/parity/drawing/render-model.md) § 2).
 We draw a sphere as an icosahedron in the depth buffer, so the nearer primitive wins instead.
-On `bomb`'s autumn trees that loses the capture's look: a later leaf cluster should cover the trunk and the earlier clusters, and a CPU painter in list order carries the capture's index on 0.85 to 0.91 of the trees' pixels against 0.59 to 0.69 for our render ([`prop-shape-loss.md`](../../research/parity/prop-shape-loss.md) § 2.3).
+On `bomb`'s autumn trees that loses the capture's look: a later leaf cluster should cover the trunk and the earlier clusters, and a CPU painter in list order carries the capture's index on 0.85 to 0.91 of the trees' pixels against 0.59 to 0.69 for our render ([`prop-shape-loss.md`](../../research/parity/drawing/prop-shape-loss.md) § 2.3).
 
 The prototypes and sweeps are in the [work folder's journal](../../work/2026-11/1066_sphere-list-order/journal.md).
 Flattening every shape with a sphere to its placement's depth raised `bomb`'s target frames but let the ground cover the near half of `location`'s forest canopies; taking the depth from the shape's near side fixed that, and left `location`'s bridge deck (a slab holding one small sphere) covering the road's markings.

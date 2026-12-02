@@ -7,7 +7,7 @@ outcome: "Terrain patches are outlined with lines that take their patch's plane 
 
 # Draw terrain borders as PLAYONE's inclusive spans do
 
-The finding is [`research/parity/terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans); the measurements are in [`journal.md`](journal.md), the sweep's figures in `sweeps/`, the pictures in `images/`.
+The finding is [`research/parity/terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans); the measurements are in [`journal.md`](journal.md), the sweep's figures in `sweeps/`, the pictures in `images/`.
 [`switches/DBG_TERRAIN_EDGE.diff`](switches/DBG_TERRAIN_EDGE.diff) is the sweep's switch, which applies at `79d8ca0` and is never committed.
 
 Handoff: done in one PR. Open: the flat ground's outline draws its far edge a row high along `intro`'s shore (the note's open questions).

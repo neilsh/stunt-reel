@@ -33,4 +33,4 @@ Scores: `mise run parity -- --jobs 4` on `main`'s `crates/` (stashed change) and
 **Verdict**: adopted on the evidence track (the `REJ` reading at `0x9567` is the rule; the judge's film-mean branch has films that rise on the GPU and on lavapipe, and no guard fires).
 The `lavapipe` expected table was not repinned: the canonical lavapipe is the WSL one ([`render-on-lavapipe.md` § 5](../../../docs/howto/render-on-lavapipe.md#5-render-the-canonical-lavapipe-under-wsl)) and this session ran the local build only; the `gpu` table was repinned.
 
-**Lives in**: [`hero-shadow.md`](../../../research/parity/hero-shadow.md) question 10, [`sod-vm-execution.md` § 8.6](../../../research/playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis).
+**Lives in**: [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) question 10, [`sod-vm-execution.md` § 8.6](../../../research/playone-exe/sod-vm-execution.md#86-facing-flags-op_rej-and-op_ifvis).

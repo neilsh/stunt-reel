@@ -7,7 +7,7 @@ outcome: "Terrain loss on the three films is all at edges (props, actors, patch 
 
 # Split the terrain loss on TRAINTNL, LAND and BALLOON
 
-The finding is [`research/parity/terrain-loss.md`](../../../research/parity/terrain-loss.md); the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
+The finding is [`research/parity/terrain-loss.md`](../../../research/parity/drawing/terrain-loss.md); the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
 
 [`terrain_split.py`](terrain_split.py) takes a `report.json`, the capture's `frames` directory, the render store and an output CSV (and optionally a `dx,dy` page shift); [`shift_oracle.py`](shift_oracle.py), [`runs_tab.py`](runs_tab.py) and [`edges_tab.py`](edges_tab.py) read its CSVs and the edge probe's output from `build/scratch/` (`ts-<film>.csv`, `ts12-<film>.csv`, `ts-<film>-<dx,dy>.csv`, `edges-<film>.txt`).
 Run each with `mise exec -- uv run python -I`.

@@ -292,7 +292,7 @@ pub(crate) fn run_headless(
     timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
     memory.stage("renderer opened");
     // The renderer holds its own copy of the world mesh for the stream now, so the scene's is
-    // freed before the first frame (research/parity/lavapipe-render-workers.md section 3).
+    // freed before the first frame (research/render-perf/lavapipe-render-workers.md section 3).
     scene.release_world_mesh();
     memory.stage("world mesh released");
     println!(

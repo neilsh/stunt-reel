@@ -39,7 +39,7 @@ The frames are #1434's ten: BOMB 958, 1277, 1585, 1904, 2850 and 3158, LOCATION 
   `balloon`, which the sweep did not picture, at its most-raised frame 1123 (SSIM +0.011; capture, `main` `c4f596b`, this branch, by `mise run frame -- --film balloon --ticks 1123 --software-only` on each): the frame's index mismatch falls from 13.7% to 6.8%, most of it on the balloon ([`balloon-1123-gouraud-edge-walk.png`](images/balloon-1123-gouraud-edge-walk.png)).
 - **Verdict**: adopted, variant 3: every Gouraud polygon of a per-frame shape is filled by the walk, hard-wired; the switch is kept as [`switches/DBG_GOURAUD_WALK.diff`](switches/DBG_GOURAUD_WALK.diff).
   The gain is small against the noise floor, as the rule's "~within noise" note says; it is adopted on the evidence track because it is the rule read from the binary and it moves no film down.
-- **Lives in**: [`aircraft-shading.md` § 2](../../../research/parity/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction), [`render-model.md`](../../../research/parity/render-model.md), [ADR 0062](../../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md).
+- **Lives in**: [`aircraft-shading.md` § 2](../../../research/parity/aircraft/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction), [`render-model.md`](../../../research/parity/drawing/render-model.md), [ADR 0062](../../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md).
 
 ## 2026-12-01: What the walk costs and how many corners it meets
 

@@ -90,7 +90,7 @@ pub(crate) fn dos_to_i1_quat(q: [f32; 4]) -> [f32; 4] {
 /// slot rotation acts in DOS axes, so the rotation is carried into `[I1]` on both sides.
 /// Left-multiplying alone (`dos_to_i1_quat`, right for the view) rolls every shape 180°
 /// about Z, upside down and mirrored (`INTRO.FLM` tick 1009: the triplane's stacked wings sank
-/// below the ground; research/parity/framing-and-actors.md § 1).
+/// below the ground; research/parity/drawing/framing-and-actors.md § 1).
 #[inline]
 pub(crate) fn dos_to_i1_actor_quat(q: [f32; 4]) -> [f32; 4] {
     let [x, y, z, w] = q;

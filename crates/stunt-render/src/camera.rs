@@ -24,14 +24,14 @@ pub const ASPECT_4_3: f32 = 4.0 / 3.0;
 ///
 /// Square pixels on the $320 \times 200$ raster, so equal horizontal and vertical focal lengths in
 /// raster pixels. The CRT's 1.2x vertical stretch happens after projection, at presentation
-/// (research/parity/framing-and-actors.md section 2).
+/// (research/parity/drawing/framing-and-actors.md section 2).
 pub const MODE13H_PROJECTION_ASPECT: f32 = 320.0 / 200.0;
 
 /// Free-Cam vertical field of view in degrees: PLAYONE's default lens, as authored cameras.
 pub const DEFAULT_FOV_DEGREES: f32 = PLAYONE_FOV_Y_DEGREES;
 
 /// Near clipping plane distance in meters: a sweep pick that keeps a car beside the camera
-/// drawn, not a value read from PLAYONE (`research/parity/attribution.md`).
+/// drawn, not a value read from PLAYONE (`research/parity/surveys/attribution.md`).
 pub const DEFAULT_NEAR_CLIP: f32 = 0.1;
 
 /// Far clipping plane distance in meters, for the orthographic projection only: the perspective
@@ -435,7 +435,7 @@ impl Default for CameraUniform {
 /// The camera uniform's `rotation_proj` then takes the result to clip space. The only
 /// world-scale arithmetic left on the GPU is a world vertex's `position - eye`, whose identity
 /// matrix rounds it once in any evaluation order; every other step works on values on the
-/// scale of the vertex's distance from the eye (`research/parity/lavapipe-depth-ties.md`).
+/// scale of the vertex's distance from the eye (`research/parity/lavapipe/lavapipe-depth-ties.md`).
 #[must_use]
 pub fn eye_relative_matrix(eye: Vec3, model: &[f32; 16]) -> [f32; 16] {
     let model = DMat4::from_cols_array(&model.map(f64::from));

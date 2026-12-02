@@ -208,7 +208,7 @@ Each palette step therefore leaves two frames whose DAC is not their working pal
 
 * Variables 0–3 have no reader; vars 10 and 12 feed the angle bank ([`angle-bank.md`](angle-bank.md)); var 11 is stored in an audio-mixer channel field that nothing reads (section 3.2).
   Var 10's steady climb in `CTRY.FLM` fits a propeller phase ([`angle-bank.md`](angle-bank.md) § 2).
-  `COL3-2.FLM` moves vars 2–7, 10 and 11 at tick 198 (`COL3-2` studio, see [`film-segments.md`](../parity/col3-2-studio.md#1-col3-2flm-the-studio-interior)); that is the only film lead, and no reader ties any of them to the studio.
+  `COL3-2.FLM` moves vars 2–7, 10 and 11 at tick 198 (`COL3-2` studio, see [`film-segments.md`](../parity/film-scenes/col3-2-studio.md#1-col3-2flm-the-studio-interior)); that is the only film lead, and no reader ties any of them to the studio.
 * `[Supported Inference]` A film that never sets var 14 plays with its scene colours black in `PLAYONE`.
   Every film start (`0x3F24` → `0x3A11` → `0x37AA`) zeroes the 64 words at `+0x7E` of the `0x474A` structure: the live values and the `before`, start and end buffers of all 16 variables.
   `0x3723` zeroes the live values only once, at program start (`0x0E27`).

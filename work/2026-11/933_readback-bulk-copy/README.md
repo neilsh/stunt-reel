@@ -12,4 +12,4 @@ outcome: "read_back copies each readback row whole instead of byte by byte, cutt
 
 - Probe: [#931's `probe.patch`](../931_post-914-render-profile/probe.patch), `git apply` on the control; the change's `read_back` body is rewritten from the patch by hand (`strip_pitch_padding` inside `t_copy`, with `drop(_unmap)` as the probe has it), as [the journal](journal.md#2026-11-22-row-wise-readback-copy-on-windows-lavapipe-and-the-rtx-4070) records.
 - Journal: [journal.md](journal.md), the timing sweep and the seven-film store check on both adapters.
-- Next: nothing from this item; [open question 1](../../../research/parity/lavapipe-render-time.md#open-questions) keeps only the `FilmScene::frame` half.
+- Next: nothing from this item; [open question 1](../../../research/render-perf/lavapipe-render-time.md#open-questions) keeps only the `FilmScene::frame` half.

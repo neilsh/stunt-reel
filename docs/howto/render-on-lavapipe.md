@@ -50,7 +50,7 @@ Both halves are needed, and `mise run frame` records the adapter each render use
 With the flag but no `VK_DRIVER_FILES`, Vulkan has no CPU driver and the run fails with `no compatible GPU adapter (one with clip distances)`: the all-backends attempt finds WARP, which lacks the clip distances the renderer requires ([ADR 0054](../adr/0054-depth-is-reversed-and-infinite.md)), and passes it over.
 
 `--no-build` renders with whatever `target/release/stuntreel.exe` holds.
-Rebuild after any temporary renderer edit, such as removing the NaN-shade guard to test it: a guard-removed binary left there by #265's byte-identity check rendered a lavapipe LOCATION run 0.19 below the GPU ([`lavapipe.md`](../../research/parity/lavapipe.md) section 4).
+Rebuild after any temporary renderer edit, such as removing the NaN-shade guard to test it: a guard-removed binary left there by #265's byte-identity check rendered a lavapipe LOCATION run 0.19 below the GPU ([`lavapipe.md`](../../research/parity/lavapipe/lavapipe.md) section 4).
 
 ## 4. Check the adapter
 
@@ -82,7 +82,7 @@ The first is the likely case here, since #455's cloud rows come from Ubuntu's Me
 
 ## 5. Render the canonical lavapipe under WSL
 
-The lavapipe `expected/lavapipe.toml` is pinned on is Ubuntu 24.04's `mesa-vulkan-drivers` at the version `.claude/cloud-setup.sh` and CI pin, which draws the same pixels under WSL 2 on this machine as in the cloud ([`lavapipe-builds.md`](../../research/parity/lavapipe-builds.md#one-build-on-two-machines)); mesa-dist-win does not, so its runs judge verdicts between local runs but never repin `lavapipe`.
+The lavapipe `expected/lavapipe.toml` is pinned on is Ubuntu 24.04's `mesa-vulkan-drivers` at the version `.claude/cloud-setup.sh` and CI pin, which draws the same pixels under WSL 2 on this machine as in the cloud ([`lavapipe-builds.md`](../../research/parity/lavapipe/lavapipe-builds.md#one-build-on-two-machines)); mesa-dist-win does not, so its runs judge verdicts between local runs but never repin `lavapipe`.
 Install the distro without the first-launch user prompt, and work in it as root:
 
 ```powershell

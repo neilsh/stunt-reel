@@ -15,7 +15,7 @@ Stores and switch are as the [README](README.md) says; raw output is under [`raw
   INTRO 1002's differences lean one way: of its mismatches 319 are `capture - ours` = +1 against 26 at -1, and 259 at +2 against 31 at -2.
 - **Verdict**: ramp phase now leads (40%), mostly one index; over the ten frames the walk took most of the face shifts (5,008 to 1,793; INTRO 1002's mismatches rose, 1,151 to 1,186) and left the other-group pixels as they were (1,893 to 1,894).
   65% of the mismatches (4,024) sit at a face edge.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are).
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
 
 ## 2026-12-01: Single-corner renders through the walk are not weights
 
@@ -44,4 +44,4 @@ Stores and switch are as the [README](README.md) says; raw output is under [`raw
 - **Verdict**: 70% of graded vertices agree within half a level (184 of 261; 80% of all fitted vertices, 329 of 409).
   #1434 had 110 of 229 Gouraud vertices within the dropped fraction, but its classes (decoded kind) and window (0 to 1) differ, so the two shares are not like for like, and how much of the change the walk made is not measured.
   Of the 36 vertices shown beyond 1.5 levels, 25 are within 3.5 and 11 more (up to 22.9), in both directions on BOMB, LOCATION and LAND and upward on INTRO but one corner.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are) and open question 1.
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are) and open question 1.

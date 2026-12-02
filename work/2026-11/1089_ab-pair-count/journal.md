@@ -11,4 +11,4 @@
   Pairs for 90% pass: ±1% `42`, `82`, `192` and ±2% `10`, `20`, `48` (95%: `58`, `116`, `272` and `14`, `28`, `68`); bootstrap `35`, `56`, `14`, `18`.
   The standard deviation of the 4-pair median change is `1.71%`, `2.40%`, `3.68%`.
 - **Verdict**: control; a calculation on committed data, `[Bounded Observation]` on 2 to 8 runs a file, one machine, Span B, under `#1089`'s two-sided rule with a direction clause (not `#999`'s whole-film one-sided gate).
-- **Lives in**: [`lavapipe-ab-pair-count.md`](../../../research/parity/lavapipe-ab-pair-count.md).
+- **Lives in**: [`lavapipe-ab-pair-count.md`](../../../research/render-perf/lavapipe-ab-pair-count.md).

@@ -76,7 +76,7 @@ The stream must hold every one of them, and each list must then address the stre
 - [ ] Test: a slice of chunk 1 in the last list leaves the stream empty and every list unchanged.
 - [ ] Commit `feat(render): restage the world stream from the renderer's slice lists (#1092)`.
 
-Note on cuts: [#1090](https://github.com/neilsh/stunt-reel/issues/1090) found no placement cut out of the shared `WORLD_BASE` and `WORLD_DECAL` slices on the seven reference films ([`lavapipe-world-draws.md`](../../../research/parity/lavapipe-world-draws.md)); a cut slice still streams like any other (its own index and edge range), so the stream does not depend on that finding, but the seven-film store check (Task 7) exercises cuts only where a film has them.
+Note on cuts: [#1090](https://github.com/neilsh/stunt-reel/issues/1090) found no placement cut out of the shared `WORLD_BASE` and `WORLD_DECAL` slices on the seven reference films ([`lavapipe-world-draws.md`](../../../research/render-perf/lavapipe-world-draws.md)); a cut slice still streams like any other (its own index and edge range), so the stream does not depend on that finding, but the seven-film store check (Task 7) exercises cuts only where a film has them.
 Cite that in the PR as #1092 asks.
 
 ## Task 3: plan the world without device buffers

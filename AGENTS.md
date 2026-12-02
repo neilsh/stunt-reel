@@ -34,7 +34,7 @@ Cite these; never restate them:
 | **Knowledge Map** | [`research/MAP.md`](research/MAP.md) | Each research note's summary. |
 | **Binary Disassembly** | [`research/playone-exe/`](research/playone-exe/) | Evidence for `PLAYONE.EXE`. |
 | **Format Specs & Byte Layouts** | [`research/formats/INDEX.md`](research/formats/INDEX.md) | Format catalog; byte layouts only in `.ksy` schemas. |
-| **Parity** | [`research/parity/`](research/parity/) | Method, attribution and render-model notes. |
+| **Parity** | [`research/parity/`](research/parity/) | By subject; speed: `research/render-perf/`. |
 | **Work Items** | GitHub issues, [`work/README.md`](work/README.md) | Issue status; layout; searching it. |
 | **How-to Guides** | `docs/howto/` | One task per file. |
 | **Issues & skill configuration** | [`docs/agents/`](docs/agents/) | GitHub Issues via `gh`, triage labels, domain docs, review threads. |

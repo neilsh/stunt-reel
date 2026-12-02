@@ -46,4 +46,4 @@
   On the corrected reading the change has no `PLAYONE` rule behind it, so its track is heuristic: the committed figures, `sweeps/size-cull.toml`, judged with `track = "heuristic"` (an uncommitted copy with only that line changed, through `mise run judge -- --recheck`) give `winner: none adopts (best DBG_MIN_PROP_PIXELS=0: film means short of +0.002 each or +0.004 on one)`.
 - **Verdict**: rejected on either track, since no film moves; the cull stays at 0.5, and only its comment, which still cited the 11 million vertices, is corrected.
   No one-pixel stand-in was built: `INTRO.FLM` never nears the buffer limit, and there is no culled prop to stand in for.
-- **Lives in**: [`world-scene-residuals.md` § Ruled out](../../../research/playone-exe/world-scene-residuals.md#ruled-out), [`attribution.md` § Ruled out](../../../research/parity/attribution.md#ruled-out).
+- **Lives in**: [`world-scene-residuals.md` § Ruled out](../../../research/playone-exe/world-scene-residuals.md#ruled-out), [`attribution.md` § Ruled out](../../../research/parity/surveys/attribution.md#ruled-out).

@@ -142,7 +142,7 @@ _Source: [PLAYONE interpolates a slot across any distance](../../../work/2026-11
 
 `[Bounded Observation]`, a census of the seven reference films' slice pairs (3 degrees per word, `view_obj` never switching): per-word angles instead of our slerp and lerped look-at point move the view direction by at most 0.38 degrees on five films, and, in three slice pairs each, by at most 2.69 degrees (balloon, ticks 223 to 255) and 2.13 degrees (traintnl, ticks 221 to 257); drawn actors move by at most 0.78 degrees (`location`, two slot-slice pairs) and by 0.06 or less elsewhere.
 The gate count of #1072 (slices turning two or more words by more than 3 degrees) is not zero: intro 1, balloon 4, traintnl 8, bomb 1, location 5 (view) and 13 (actors).
-`[Bounded Observation]`, 2026-12-02, canonical lavapipe ([#1547](https://github.com/neilsh/stunt-reel/issues/1547)): a switch that lerps the view's heading and elevation, read back from the look-at point, raises those captured ticks (TRAINTNL 243 from SSIM 0.7356 to 0.9075, BALLOON 232 from 0.6014 to 0.9359) but fails the per-frame guard on TRAINTNL 221, the first tick of those pairs ([#1556](https://github.com/neilsh/stunt-reel/issues/1556), [`framing-and-actors.md` § 5](../../parity/framing-and-actors.md#5-a-fast-camera-turn-our-look-at-point-against-playones-per-word-angles)).
+`[Bounded Observation]`, 2026-12-02, canonical lavapipe ([#1547](https://github.com/neilsh/stunt-reel/issues/1547)): a switch that lerps the view's heading and elevation, read back from the look-at point, raises those captured ticks (TRAINTNL 243 from SSIM 0.7356 to 0.9075, BALLOON 232 from 0.6014 to 0.9359) but fails the per-frame guard on TRAINTNL 221, the first tick of those pairs ([#1556](https://github.com/neilsh/stunt-reel/issues/1556), [`framing-and-actors.md` § 5](../../parity/drawing/framing-and-actors.md#5-a-fast-camera-turn-our-look-at-point-against-playones-per-word-angles)).
 _Source: [The slot-angle census for per-word interpolation](../../../work/2026-11/1072_slot-angle-interpolation/journal.md#2026-11-26-the-slot-angle-census-for-per-word-interpolation); [the offset is the camera's turn, interpolated per word](../../../work/2026-12/1547_traintnl-camera-offset/journal.md#2026-12-02-the-offset-is-the-cameras-turn-interpolated-per-word)._
 `[Bounded Observation]`, 2026-12-02, canonical lavapipe ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)): that guard fall is gone once the switch also applies the builder's 12-bit lookup to each blended word ([`coordinates-and-units.md` § 3.4](coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
 A switch that blends the view's words per word, rebuilt from each keyframe's look-at direction and roll, and then masks them raises the seven-film mean SSIM from 0.9314 to 0.9514 and moves TRAINTNL 221 by +0.0183, BOMB 2983 by +0.0463 and TRAINTNL 243 by +0.2124; without the mask the same switch moves them by -0.0235, -0.0367 and +0.1723.
@@ -203,7 +203,7 @@ _Found 2026-10-22; see the [parity log](../../../work/2026-10/parity-log/log.md)
 
 **Refuted 2026-11-05** (`[Bounded Observation]`): redone over -200..+10 on the current capture, the best-matching render tick follows the capture tick at slope 0.99 over the 18 determined frames, with a largest deviation of 7 ticks (frame 1495 is flat and determines no offset); the -72..-180 matches above were a search saturating at its limit.
 The film clock follows the global counter.
-See [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames).
+See [`film-segments.md` § 2.3](../../parity/film-scenes/film-segments.md#23-montage-frames).
 
 ---
 
@@ -218,10 +218,10 @@ See [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames)
    Direct measurement of ticks-per-rendered-frame under emulated load remains open.
 
 5. **`[BK-TIME-05]` Montage Scene Clock** (`[Bounded Observation]`): `[Superseded]` 2026-11-05: no tick-skipping rule is needed to explain this montage; single-tick skipping is not excluded by these captures.
-   The montage's scene clock does not run behind the film clock (§ 3.4, refuted; [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames)).
+   The montage's scene clock does not run behind the film clock (§ 3.4, refuted; [`film-segments.md` § 2.3](../../parity/film-scenes/film-segments.md#23-montage-frames)).
 
 6. **`[BK-TIME-06]` Actors Through a Cut Slice** (`[Established]` for `PLAYONE`, § 3.2): our player holds every actor with the camera through a cut slice and `PLAYONE` does not; every cut our player flags in a corpus film is on a zero-duration slice, so the sweep could not adopt the change, and adopting it waits on [#1317](https://github.com/neilsh/stunt-reel/issues/1317); `[BK-TIME-07]` can reopen it.
-7. **`[BK-TIME-07]` INTRO's Montage Cuts** (`[Bounded Observation]`): our player flags one `view_obj` switch in ticks 1261 to 1485 (tick 1290) and 10 in the whole film, where § 3.4 and [`film-segments.md` § 2.3](../../parity/film-segments.md#23-montage-frames) say the montage switches almost every slice; why they disagree was not read.
+7. **`[BK-TIME-07]` INTRO's Montage Cuts** (`[Bounded Observation]`): our player flags one `view_obj` switch in ticks 1261 to 1485 (tick 1290) and 10 in the whole film, where § 3.4 and [`film-segments.md` § 2.3](../../parity/film-scenes/film-segments.md#23-montage-frames) say the montage switches almost every slice; why they disagree was not read.
    _Source: [every cut our player flags is on a zero-duration slice](../../../work/2026-11/1317_cut-actor-motion/journal.md#2026-11-29-every-cut-our-player-flags-is-on-a-zero-duration-slice)._
 
 ---

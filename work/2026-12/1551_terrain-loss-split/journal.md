@@ -63,7 +63,7 @@ Runs ([`raw/runs.txt`](raw/runs.txt); share of the film's terrain loss, then its
 **Verdict**: control (a measurement; nothing to adopt).
 The one-sided pattern, ours low or right and almost never the other way, is the sign #1553 predicts from `PLAYONE`'s 12-bit angle lookup; the next entry tests it.
 
-**Lives in**: [`research/parity/terrain-loss.md`](../../../research/parity/terrain-loss.md).
+**Lives in**: [`research/parity/terrain-loss.md`](../../../research/parity/drawing/terrain-loss.md).
 
 ## 2026-12-02: the 12-bit angle lookup removes the row-low run
 
@@ -94,4 +94,4 @@ It leaves `land` 166-375 (−2%) and `traintnl` 210-276 (−2%, #1547's train) n
 **Verdict**: control here, not adopted: #1553 owns the change, and this research issue files no fix.
 The figures are evidence for #1553: the lookup is most of what puts `land` 540 and 606 a row off, and it is the largest single lever on the terrain class found on these films.
 
-**Lives in**: [`research/parity/terrain-loss.md`](../../../research/parity/terrain-loss.md).
+**Lives in**: [`research/parity/terrain-loss.md`](../../../research/parity/drawing/terrain-loss.md).

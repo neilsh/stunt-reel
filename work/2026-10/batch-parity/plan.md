@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, pytest, `uv` through `mise`, DOSBox-X through the existing `tac` package.
 
-**Spec:** none; this plan is the design. Background: [ADR 0023](../../../docs/adr/0023-make-all-generates-archives-with-makeone.md), [ADR 0024](../../../docs/adr/0024-captures-are-filed-by-film-then-kind.md), [`research/parity/method.md`](../../../research/parity/method.md) section 1.2.
+**Spec:** none; this plan is the design. Background: [ADR 0023](../../../docs/adr/0023-make-all-generates-archives-with-makeone.md), [ADR 0024](../../../docs/adr/0024-captures-are-filed-by-film-then-kind.md), [`research/parity/method.md`](../../../research/parity/measurement/method.md) section 1.2.
 
 ## Global Constraints
 
@@ -145,7 +145,7 @@ No code unless the pilot finds a bug (fix it test-first in the owning task's fil
 
 ## Outcome
 
-Tasks 1 to 4 landed as planned. Task 5 stopped on purpose at 79 of 529 films scored (enough to characterise the failure modes and the score spread); the results, cost and open questions are in [`research/parity/batch.md`](../../../research/parity/batch.md). Follow-up work added beyond this plan: a faster archive config, `--jobs` with a render cap and disk guard, a capture-validity check and a stall skip list.
+Tasks 1 to 4 landed as planned. Task 5 stopped on purpose at 79 of 529 films scored (enough to characterise the failure modes and the score spread); the results, cost and open questions are in [`research/parity/batch.md`](../../../research/parity/surveys/batch.md). Follow-up work added beyond this plan: a faster archive config, `--jobs` with a render cap and disk guard, a capture-validity check and a stall skip list.
 
 ---
 

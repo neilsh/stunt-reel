@@ -41,7 +41,7 @@
   The maxima are of these seven films' captured tick ranges at `320 x 200` with `185` viewport rows; another film, lens or viewport can emit more, so a growth policy is still needed.
   Nothing here times a frame's copy or its `write_buffer`; on `LOCATION` it would move about `0.26` MB a frame, about `2.0` GiB over the film.
   `[Bounded Observation]`: one CPU run per film, one machine, the counts only.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3.
 
 ## 2026-11-28: stage B, the world drawn from the stream, stores and memory on cloud lavapipe
 
@@ -123,7 +123,7 @@
   - Stores: identical in all four planes on all seven films on both adapters (14 of 14 pairs).
 - **Verdict**: the lavapipe loop gate passes (`-0.4%` against a bar of `+2%`), peak memory is lower on both adapters, and the stores are identical, so stage C lands; `[Bounded Observation]`, one machine, one run of each gate, four captures not at their pins.
   The RTX 4070's `+14.5%` does not gate, as the issue sets it; it is reported to the owner; that the per-frame `write_buffer`, which on a discrete GPU crosses the bus each frame, costs it is `[Hypothesis]`, not tested (#1227).
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 1 and [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md) section 3.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) section 1 and [`lavapipe-render-workers.md`](../../../research/render-perf/lavapipe-render-workers.md) section 3.
 
 ## 2026-11-28: stage D, the un-baked static props, loop, memory, stores and glTF
 
@@ -153,7 +153,7 @@
     | RTX 4070 | head | 113.6 to 115.3 | 342.2 to 342.3 | 256.5 to 258.3 | 268.5 to 270.0 | 342.2 to 342.3 |
 
     The peak is the "renderer opened" reading in every run, and is lower in every pair: by `465.3`, `464.7` and `464.6` MiB on lavapipe and `466.8`, `466.6` and `464.9` MiB on the RTX 4070.
-    Medians: the scene built `208.7` MiB lower on lavapipe (`323.5` to `114.8`), the step to "renderer opened" `256.3` MiB lower (`412.6` to `156.3`), so the total fall of `465` MiB is of the order of the scene's and the renderer's two copies of the un-baked part of the mesh, less than two whole meshes (a whole mesh is about `253` MiB, [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md#3-memory-per-worker)); that those two copies are what fell is inferred from the sizes, not isolated by a run that drops one.
+    Medians: the scene built `208.7` MiB lower on lavapipe (`323.5` to `114.8`), the step to "renderer opened" `256.3` MiB lower (`412.6` to `156.3`), so the total fall of `465` MiB is of the order of the scene's and the renderer's two copies of the un-baked part of the mesh, less than two whole meshes (a whole mesh is about `253` MiB, [`lavapipe-render-workers.md`](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker)); that those two copies are what fell is inferred from the sizes, not isolated by a run that drops one.
     The baked remainder (ground-split, snapped and `OP_TAP` placements) is still built, so `release_world_mesh` stays and still frees it; the head's scene-built reading, `114.8` MiB, includes it (not isolated by a run).
   - glTF, `LOCATION.FLM` (`builds/patch3/VAULT`), `sha256` equal between base and head:
     tick `120`, `391,800,040` bytes, `5136ab51d7c319c97746c76118192391544392f62ec34d7fb19551dc96bde819`;
@@ -161,4 +161,4 @@
   - World, one run of the head, `LOCATION` ticks `12..=13`: `world props: 140980 un-baked nodes on 11842 shared meshes`; the `world:` line (`158 terrain patches, 56397 static props, 6732680 vertices, 7534722 indices`) is the same from both binaries.
 - **Verdict**: all four gates pass, so stage D's gates are met and the stop rule did not trigger: stores 14 of 14 identical, peak memory about `465` MiB lower on both adapters, lavapipe loop `+0.3%` against a bar of `+2%`, glTF bytes equal.
   The RTX 4070's `-0.1%` is reported, not gating; it shows no repeat of stage C's `+14.5%` (#1227) in this pair, and this entry does not say why. `[Bounded Observation]`: one machine, one run of each gate, one film for the loop, memory and glTF, a `4`-round loop whose ranges overlap.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) section 1 and [`lavapipe-render-workers.md`](../../../research/parity/lavapipe-render-workers.md) section 3; [ADR 0060](../../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md).
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) section 1 and [`lavapipe-render-workers.md`](../../../research/render-perf/lavapipe-render-workers.md) section 3; [ADR 0060](../../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md).

@@ -533,7 +533,7 @@ Needs the emulator, the corpus and release renders; results go to the research l
 
 **Files:**
 - Modify: [`research/parity/log.md`](../parity-log/log.md) (rows at the end),
-  [`research/parity/method.md`](../../../research/parity/method.md) (a "per-second scoring" section)
+  [`research/parity/method.md`](../../../research/parity/measurement/method.md) (a "per-second scoring" section)
 - Modify: [`video-parity-2026-10-31.md`](spec.md) (answer the open questions)
 
 - [ ] **Step 1: Score.** Render `CTRY.FLM` and `INTRO.FLM` with the release build (`mise run

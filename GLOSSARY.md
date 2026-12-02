@@ -39,7 +39,7 @@ _Avoid_: trailer, final slice
 
 **Camera cut**: An instantaneous camera reposition between consecutive trajectory records, exempt from interpolation.
 
-**Slot re-creation**: A create on a slot that an earlier slice destroyed, starting a new actor rather than continuing the old one ([film segments](research/parity/film-segments.md) § 2.3).
+**Slot re-creation**: A create on a slot that an earlier slice destroyed, starting a new actor rather than continuing the old one ([film segments](research/parity/film-scenes/film-segments.md) § 2.3).
 _Avoid_: respawn, slot reuse
 
 **Palette controls**: Film variables 13 (night term), 14 (brightness) and 15 (saturation), from which `PLAYONE.EXE` rebuilds palette entries 0–239 every frame.

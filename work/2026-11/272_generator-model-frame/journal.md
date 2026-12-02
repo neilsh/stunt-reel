@@ -12,5 +12,5 @@
 
 - **Question**: Do the type 8 corner swap, the type 6 operand change and the sphere winding move parity on the reference films?
 - **Method**: `mise run parity -- --films ctry,intro` on lavapipe in a cloud session, at `cbae8dc` (before) and `1878ac2` (with the fixes).
-- **Result**: CTRY 0.8967 → 0.8967, INTRO 0.8339 → 0.8344 (`mean_ssim_scored`); IoU (0.9897, 0.9856), index agreement (0.901, 0.831) and scored frames (114, 209) unchanged. `[Bounded Observation]`, lavapipe only ([`lavapipe.md`](../../../research/parity/lavapipe.md)).
+- **Result**: CTRY 0.8967 → 0.8967, INTRO 0.8339 → 0.8344 (`mean_ssim_scored`); IoU (0.9897, 0.9856), index agreement (0.901, 0.831) and scored frames (114, 209) unchanged. `[Bounded Observation]`, lavapipe only ([`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md)).
 - **Verdict**: no measurable change: INTRO's +0.0005 is under the 0.002 floor. The fixes stand on the handler reads, not on a score; a GPU run has not been made.

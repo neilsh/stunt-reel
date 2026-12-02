@@ -2,7 +2,7 @@
 
 ## 2026-12-02: the walk's corners drawn with the shape floors
 
-- **Question**: does placing each walked Gouraud corner on its floored point (#1587's, landed by #1598, `SodVertex::floor_bias`), as its fan vertex already is, put the aircraft corners that sit a row below or a column right of `PLAYONE`'s ([`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are), open question 2) where `PLAYONE` puts them, and does it raise the films?
+- **Question**: does placing each walked Gouraud corner on its floored point (#1587's, landed by #1598, `SodVertex::floor_bias`), as its fan vertex already is, put the aircraft corners that sit a row below or a column right of `PLAYONE`'s ([`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are), open question 2) where `PLAYONE` puts them, and does it raise the films?
 - **Method**: since #1598 each shape vertex is drawn moved by its expected floors (`floored` in `mode13h.wgsl`), but `gouraud_index` projected the walk's corners from the unmoved points, so a walked polygon's coverage moved and its shade steps did not.
   `PLAYONE`'s column pass and shade pass walk one corner table, `work:0x4250`, which `0xC9D4` fills from each vertex's `(row, column)` and `0x99C1` overwrites with its 8.8 shade ([`terrain-shade.md` § 6](../../../research/playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)), so a polygon's shade walk starts from the corners its coverage does.
   The change stores each corner's `floor_bias` in `GpuCorner.position.w` and moves the corner by it (`floor_moved`) before `playone_pixel`.
@@ -18,7 +18,7 @@
   - The two films the sweep did not picture, at their most-raised frames, drawn by `mise run frame -- --film <film> --ticks <t> --var DBG_WALK_FLOOR=0,1 --software-only` on the same tree: [`images/balloon-617-walk-floors.png`](images/balloon-617-walk-floors.png) (+0.0048; the balloon's actor mismatches 2,836 to 2,073) and [`images/intro-3235-walk-floors.png`](images/intro-3235-walk-floors.png) (+0.0016).
   - The sweep's winner line: `winner: DBG_WALK_FLOOR=1 adopts (evidence, film means; target idx +0.0006 attribution; worst target frame -0.0001 bomb:1904)`.
 - **Verdict**: adopted on the evidence-backed track; the gain is under the 0.002 noise floor, so the corners below are its evidence, not the scores.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are).
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
 
 ## 2026-12-02: with the floored walk, corners off PLAYONE's fall from 63 to 45
 
@@ -35,4 +35,4 @@
   - Ramp-phase pixels on the six fall from 691 to 548 and shade-choice pixels from 342 to 276; the corners left still explain 256 of the 548 (408 of the 691 before) and 112 of the 276 (185 before).
 - **Verdict**: control, answering the note's open question 2 in part: the floors `PLAYONE`'s integer registers lose, which our walk did not take, put 32 of the 63 corners off on `PLAYONE`'s (18 rows, 14 columns) and 14 that agreed off it (10 rows above, 4 columns left), as they only move a corner up or left and every offset is one, and take the below-and-right lean; with them 45 stay off, the columns no longer leaning (13 right, 10 left) and the rows now leaning up (18 above, 4 below), as if the expected floor (a quarter unit per `INTV`) overshoots some corners' own registers' floors (`[Hypothesis]`, no register traced per corner).
   `[Bounded Observation]`: six frames on three films, Patch #3, lavapipe.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are) and open question 2.
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are) and open question 2.

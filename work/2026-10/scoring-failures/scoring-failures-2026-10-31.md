@@ -3,7 +3,7 @@
 Status: working notes, 2026-10-31. The scorer they examine is not merged; it is kept on branch
 `feat/video-parity-scorer`. Follows part 3 of
 [`video-parity-2026-10-31.md`](../video-parity/spec.md), recorded in
-[`research/parity/method.md`](../../../research/parity/method.md) § 4.4. Two read-only investigations ran
+[`research/parity/method.md`](../../../research/parity/measurement/method.md) § 4.4. Two read-only investigations ran
 on `CTRY.FLM` only, each with its own Python reimplementation of the scorer: 11x11 windows, stride 8,
 Rec. 601 luma, rows stretched from 200 to 240, the bar overlay masked, and the constants of
 [`crates/stunt-cli/src/parity/ssim.rs`](../../../crates/stunt-score/src/parity/ssim.rs). They are cross-checked against the Rust scorer's numbers but are

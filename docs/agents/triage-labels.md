@@ -94,7 +94,7 @@ Do not add an `area:` label for incidental updates to cross-cutting index or rou
 | Label | Meaning |
 | --- | --- |
 | `area:core` | `crates/stunt-core/`: format decoders, VFS, SOD VM, FLM, world and scenery |
-| `area:render` | `crates/stunt-render/`, `stunt-gltf/`, `stunt-cli/`: shaders, GPU pipeline, playback, export |
+| `area:render` | `crates/stunt-render/`, `stunt-gltf/`, `stunt-cli/`: shaders, GPU pipeline, playback, export, and `research/render-perf/` notes |
 | `area:parity` | `crates/stunt-score/`, `stunt-parity/`, `bench`, `tac`, parity scripts, and `research/parity/`-owned work |
 | `area:re` | `research/formats/`, `research/*-exe/`, `.ksy` schemas, and RE scripts (`re_tool`, `debug_x`, `pair_builds`) |
 | `area:agents` | `.agents/`, `.claude/agents/`, `docs/agents/`, `docs/harness*`: skills, agent policy, triage workflow |

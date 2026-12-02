@@ -2,7 +2,7 @@
 
 ## 2026-12-02: the column bias follows the blended view angle's low bits
 
-- **Question**: why the capture's prop edges lie a column left of ours on 20 of #1550's 21 costliest shapes ([`prop-shape-loss.md` § 3](../../../research/parity/prop-shape-loss.md#3-how-the-costliest-shapes-lose-on-the-current-tree)): a column rule of `PLAYONE`'s span filler, its projector's column formula, or the camera.
+- **Question**: why the capture's prop edges lie a column left of ours on 20 of #1550's 21 costliest shapes ([`prop-shape-loss.md` § 3](../../../research/parity/drawing/prop-shape-loss.md#3-how-the-costliest-shapes-lose-on-the-current-tree)): a column rule of `PLAYONE`'s span filler, its projector's column formula, or the camera.
 - **Method**: `main` at `83e580e` (#1553's 12-bit keyframe angles merged), cloud lavapipe (`/usr/share/vulkan/icd.d/lvp_icd.json`, `--software-only`), `mise run parity -- --films bomb,location,ctry`, each film's SSIM equal to `expected/lavapipe.toml` to seven places (`bomb` 0.9577, `location` 0.9377, `ctry` 0.9610).
   [`edge_offsets.py`](edge_offsets.py) labels every edge of our index plane (two horizontally adjacent pixels of different index) by where the capture holds the same pair: a column left (-1), in place (0), a column right (+1), at more than one (tie) or none (miss).
   With a shape list it keeps the edges touching each shape on its 12 costliest scored frames (#1550's dump switch, [`DBG_SHAPE_DUMP_FILE`](../1550_prop-loss-rerank/switches/DBG_SHAPE_DUMP_FILE.diff)), split into the shape's start (left) and end (right) silhouette edges, steep or shallow, and edges between two of its own polygons ("inside"), by side of column 160; with `all`, every edge of every scored frame by layer pair.
@@ -32,7 +32,7 @@
   Superseded by the next entry, which finds #1573's blend of the slot's own words leaves the lean.
   As first read: the column bias is the camera's angle between slice keyframes: `PLAYONE` builds the view from blended words with their low 4 bits cleared, which our look-at lerp between cleared keyframes does not do, and clearing them balances the lean on props and actors alike, though in this approximation it scores below keeping them on `location` and `ctry`; neither the span filler nor the projector's column formula is a one-way column rule.
   `DBG_PERWORD` is not a candidate: built from our look direction rather than the slot's words, its masked form lowers `location` and `ctry`, so the exact blend is [#1556](https://github.com/neilsh/stunt-reel/issues/1556)'s.
-- **Lives in**: [`prop-shape-loss.md` § 5](../../../research/parity/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend), and the forward walk in [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test).
+- **Lives in**: [`prop-shape-loss.md` § 5](../../../research/parity/drawing/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend), and the forward walk in [`sod-vm-lines-spans.md` § 8.12](../../../research/playone-exe/sod-vm-lines-spans.md#812-back-faces-the-span-test).
 
 ## 2026-12-02: `PLAYONE`'s per-word blend leaves the lean
 
@@ -44,4 +44,4 @@
 - **Verdict**: control (diagnosis).
   The entry above's mechanism is not confirmed: `DBG_PERWORD=1` cleared the low bits of an azimuth word in our convention, which turns the view up to a 12-bit step one way, and that offset, not `PLAYONE`'s blend, balanced the lean.
   The lean is a sub-pixel horizontal offset common to props and actors, on still frames too, whose source is open.
-- **Lives in**: [`prop-shape-loss.md` § 5](../../../research/parity/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend).
+- **Lives in**: [`prop-shape-loss.md` § 5](../../../research/parity/drawing/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend).

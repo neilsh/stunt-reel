@@ -49,7 +49,7 @@ The flat filler `0x7571`, which `POLYZ` reaches through the gateway (section 8.9
 
 So every row from top to bottom whose right end is not left of its left is drawn, a row with left equal to right as one pixel, however narrow the polygon.
 Which end of an edge's run of pixels each row takes is in section 8.12.
-Drawn from our corners on ten aircraft frames, they fix 23% of the silhouette pixels that differ and break nearly as many ([`aircraft-shading.md` § 1](../parity/aircraft-shading.md#1-what-the-differing-pixels-are)).
+Drawn from our corners on ten aircraft frames, they fix 23% of the silhouette pixels that differ and break nearly as many ([`aircraft-shading.md` § 1](../parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are)).
 
 **What it does to thin polygons** (`[Bounded Observation]`, `INTRO.FLM` tick 3301, [#426](https://github.com/neilsh/stunt-reel/issues/426)).
 The pines `0x03A3` and `0x03A7` are a type-8 quad (section 8.8) whose `INTV` midpoints make two `POLYZ` triangles: the whole tree, and a sliver outside its right edge at most a sixth of its half-width across.
@@ -61,13 +61,13 @@ The renderer follows it in part.
 `stunt-render` draws every edge that exactly one filled triangle of a mesh node uses as a one-pixel screen line (section 8.10), in its end vertices' colours, after the node's triangles, or in a decal node after each fan's triangles ([`outline.rs`](../../crates/stunt-render/src/outline.rs)), so a polygon also covers the pixels its outline crosses.
 It does this as line quads for the shapes drawn per frame (actors and view-facing props such as these pines), and as a line list for the world mesh's props (below).
 With it the pine's sliver draws 23 pixels and the crop's tree colours 1,188.
-The outline lines are wound both ways, like every line here; a line-quad corner culls with the back-facing triangle it bounds unless the polygon is two-sided, the draw is a shadow or the triangle covers under a pixel ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)), so a per-frame one-sided back face of a pixel or more draws no outline, while the world's line list keeps its edges.
+The outline lines are wound both ways, like every line here; a line-quad corner culls with the back-facing triangle it bounds unless the polygon is two-sided, the draw is a shadow or the triangle covers under a pixel ([`attribution.md` § 6](../parity/surveys/attribution.md#6-back-faces)), so a per-frame one-sided back face of a pixel or more draws no outline, while the world's line list keeps its edges.
 `PLAYONE` has no outline apart from the spans, so a back-facing polygon's ends go with its fill, except on the rows section 8.12 names.
 
 **The world mesh.**
 Line quads cost four vertices and twelve indices an edge, and outlining `LOCATION`'s world that way grew it from 6.7 million vertices and 7.5 million indices to 32.4 million and 84.7 million and made its render, with terrain excluded, fail with a wgpu out-of-memory error.
 The world instead draws the same edges, those exactly one filled triangle of a mesh slice uses, as a `LineList` index buffer over its own vertices, two indices an edge, after the world draw's triangles (a decal slice's outline right after that slice's triangles, [ADR 0046](../../docs/adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)) and with their depth test (a decal slice's outline compares `GreaterEqual`, depth being reversed, without the `[I5]` bias, which wgpu allows only on triangles; [`mesh.rs`](../../crates/stunt-render/src/mesh.rs) `GpuModel::plan_outlined`).
-Terrain is outlined at its patch's plane depth, in the parity look only ([`terrain-loss.md` § 4](../parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)); the ocean is not.
+Terrain is outlined at its patch's plane depth, in the parity look only ([`terrain-loss.md` § 4](../parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)); the ocean is not.
 The line list is drawn one pixel wide by the backend's line rules, which need not draw the end pixels a line quad does (not measured).
 On a view 480 or more page pixels wide, where a Mode 13h column, rounded to the nearest whole page pixel, is `s` page pixels, each edge is drawn `2s` times, shifted across and down by up to `(s − 1) / 2` page pixels (`edge_brush` in [`mode13h.wgsl`](../../crates/stunt-render/src/shaders/mode13h.wgsl), [#1384](https://github.com/neilsh/stunt-reel/issues/1384)).
 A world outline is then `s` page pixels across its minor axis, a Mode 13h column's width.
@@ -120,15 +120,15 @@ What this does is `[Hypothesis]`: a static reading of the instructions above, no
   `0xC9D4` gives up on a polygon with any vertex whose clip-flag byte (register `+0x0A`, `work:0x445A`) is set (`0xC9CB`, carry): `POLYZ` draws nothing, and the Gouraud route of `GVPOLY` and `GVPOLY16` retries it through the flat route (`0x99BB`, `0x9A8A`).
   It is a clip test, not a facing test.
 
-The renderer culls whole triangles by their clip-space winding (`FrontFace::Cw`, [`attribution.md` § 6](../parity/attribution.md#6-back-faces)), the same side.
-It culls a per-frame back face's outline with its triangles when the triangle, on its corners' own projections rather than the pixel centres they are drawn at, covers a pixel or more (section 8.11), and draws none of its rows ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)).
-So a back-facing polygon of a pixel or more whose placed points lie on one row draws no row, unlike the zero-area reading above: LAND 529's capture has no row for such slivers ([`lavapipe-pixel-centres.md` § 4](../parity/lavapipe-pixel-centres.md#4-a-placement-the-classes-agree-on)).
+The renderer culls whole triangles by their clip-space winding (`FrontFace::Cw`, [`attribution.md` § 6](../parity/surveys/attribution.md#6-back-faces)), the same side.
+It culls a per-frame back face's outline with its triangles when the triangle, on its corners' own projections rather than the pixel centres they are drawn at, covers a pixel or more (section 8.11), and draws none of its rows ([`attribution.md` § 6](../parity/surveys/attribution.md#6-back-faces)).
+So a back-facing polygon of a pixel or more whose placed points lie on one row draws no row, unlike the zero-area reading above: LAND 529's capture has no row for such slivers ([`lavapipe-pixel-centres.md` § 4](../parity/lavapipe/lavapipe-pixel-centres.md#4-a-placement-the-classes-agree-on)).
 _Source: [the polygon span builder read for a facing test](../../work/2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)._
 
 ### 8.13 The Clip Volume Has No Near Plane
 
 `[Established]`, static, for the instructions, in the unpatched image (`mise run re-tool -- disasm 0x9CF1 0x9DB5` and `0xC50E 0xC9D4`; the Patch #3 image not read, nothing traced live).
-`[Supported Inference]` for the clip volume they make: read statically, not traced, and consistent with the `bomb` capture drawing the police car's door nearer the eye than 0.5 m ([`attribution.md` § 2](../parity/attribution.md#2-current-breakdown)).
+`[Supported Inference]` for the clip volume they make: read statically, not traced, and consistent with the `bomb` capture drawing the police car's door nearer the eye than 0.5 m ([`attribution.md` § 2](../parity/surveys/attribution.md#2-current-breakdown)).
 `PLAYONE`'s polygon clipper cuts only against the four side planes of the view pyramid, which meet at the eye.
 It has no near plane: the depth it cuts at is 0, the eye itself, at every `scale_index` and lens.
 
@@ -156,7 +156,7 @@ For an object whose coordinates relative to the eye are each under 16 m, `s` is 
 The renderer cannot clip at the eye: a perspective projection needs a near distance above 0, and with reversed infinite depth in `Depth24Plus` ([ADR 0054](../../docs/adr/0054-depth-is-reversed-and-infinite.md)) the depth step at distance `z` is `z² / (near × 2²⁴)`.
 That is 0.6 m at 1 km for the 0.1 m default, and 6 m at 1 km for 0.01 m.
 So the evidence-backed value is the least near distance the depth buffer tolerates.
-The default stays 0.1 m, and whether to lower it is [#955](https://github.com/neilsh/stunt-reel/issues/955) ([`attribution.md` § 2](../parity/attribution.md#2-current-breakdown)).
+The default stays 0.1 m, and whether to lower it is [#955](https://github.com/neilsh/stunt-reel/issues/955) ([`attribution.md` § 2](../parity/surveys/attribution.md#2-current-breakdown)).
 _Source: [the polygon clipper read for a near plane](../../work/2026-11/907_playone-near-plane/journal.md#2026-11-22-the-polygon-clipper-read-for-a-near-plane), [near planes nearer than 0.1 m](../../work/2026-11/907_playone-near-plane/journal.md#2026-11-22-near-planes-nearer-than-01-m-on-the-evidence-track)._
 
 ### 8.14 Projected Points Are Truncated Toward the Centre
@@ -179,7 +179,7 @@ _Source: [every register of BOMB's hero projects by the integer gate](../../work
 The renderer draws each vertex so: `playone_vertex` in `mode13h.wgsl` puts it at that pixel's centre and slides it along the pixel's ray to a plane through the vertex, the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (`SodVertex::decal_tie`).
 Terrain in the world's base slice instead takes each fragment's depth from its patch's own plane, no farther than the ground plane's along the pixel's ray ([ADR 0059](../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
 The world draw's ground, base and decal lists are cut at the eye plane and at section 8.13's four side planes on their true segments before they are snapped, as that polygon clipper works in view coordinates before it projects; the ground-leaf clipper `0xBF82` was not read ([ADR 0063](../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
-Where its pixels then differ from `PLAYONE`'s, the slide planes' scores and limits, and the forms ruled out are in [`truncated-vertices.md`](../parity/truncated-vertices.md).
+Where its pixels then differ from `PLAYONE`'s, the slide planes' scores and limits, and the forms ruled out are in [`truncated-vertices.md`](../parity/drawing/truncated-vertices.md).
 
 ## Ruled out
 
@@ -192,25 +192,25 @@ Each entry in full, with its scores, is in [the journal](../../work/2026-11/dist
 * **A per-polygon facing test in `PLAYONE`** (section 8.12): none of the routines section 8.12 lists computes a normal or a signed area; the authored facing flags gate sections ([the span builder read](../../work/2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)).
 * **A near plane at a fixed depth in the polygon clipper** (section 8.13): `0xC6AF` drops the depth bit and cuts only at the four side planes ([the polygon clipper read](../../work/2026-11/907_playone-near-plane/journal.md#2026-11-22-the-polygon-clipper-read-for-a-near-plane)).
 * **A deep anchor's precision loss, as a cause of whole-pixel offsets** (section 8.14, #1168): it moves a point by about 1/64 px at most ([the worst frames lose to the page](../../work/2026-11/1168_edge-offsets/journal.md#2026-11-28-the-worst-frames-lose-to-the-page-they-are-paired-with-not-to-edge-placement)).
-* **Non-planar 4+ vertex polygon triangulation (`DBG_NONPLANAR_QUAD=1,2`)** (section 8.12, #1278): on lavapipe neither a vertex-1 fan of the `195` shapes nor dropping their polygons was adopted ([`crossed-quad-0204.md`](../parity/crossed-quad-0204.md); [round 1 sweep](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
+* **Non-planar 4+ vertex polygon triangulation (`DBG_NONPLANAR_QUAD=1,2`)** (section 8.12, #1278): on lavapipe neither a vertex-1 fan of the `195` shapes nor dropping their polygons was adopted ([`crossed-quad-0204.md`](../parity/drawing/crossed-quad-0204.md); [round 1 sweep](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
 
 ## 10. Open questions
 
 * **Projected points** (section 8.14).
-  Open: where the clippers `0xC6AF` and `0xBF82` put a vertex at an edge's crossing, and whether it is truncated too; the renderer's open questions about drawing vertices so are in [`truncated-vertices.md`](../parity/truncated-vertices.md#open-questions).
+  Open: where the clippers `0xC6AF` and `0xBF82` put a vertex at an edge's crossing, and whether it is truncated too; the renderer's open questions about drawing vertices so are in [`truncated-vertices.md`](../parity/drawing/truncated-vertices.md#open-questions).
 
 * **Back faces** (section 8.12).
   Open: how many pixels a back face draws at its apexes and along thin parts; whether live traces confirm `0xC65A`'s `(ch - cl) & 3` CW corner insertion on a corner-clipped back face; whether a collinear polygon of three or more points draws with gaps.
-  The 13 frames searched, in `intro`, `balloon` and `bomb`, show a thin part drawn by neither test consistently; the apexes and the other four films' frames were not searched pixel by pixel ([`attribution.md` § 6](../parity/attribution.md#6-back-faces)), so telling the tests apart needs a trace or a capture made for it.
+  The 13 frames searched, in `intro`, `balloon` and `bomb`, show a thin part drawn by neither test consistently; the apexes and the other four films' frames were not searched pixel by pixel ([`attribution.md` § 6](../parity/surveys/attribution.md#6-back-faces)), so telling the tests apart needs a trace or a capture made for it.
 
 * **Non-planar 4+ vertex polygons** (section 8.12, #1278), decided: no per-vertex polygon index.
-  The world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan `tessellate.rs` gives both, so `1167` keeps its `location` `7097` wedge; the census and the Round 1 sweep are in [`crossed-quad-0204.md`](../parity/crossed-quad-0204.md).
+  The world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan `tessellate.rs` gives both, so `1167` keeps its `location` `7097` wedge; the census and the Round 1 sweep are in [`crossed-quad-0204.md`](../parity/drawing/crossed-quad-0204.md).
   Still open: whether a fan change (a separate decision) or a live trace of what `PLAYONE` draws for the quad would change this; Round 1's vertex-1 fan was measured before #1291 with every prop baked, not under `Bake::Shared`, where no change is expected since the fan is set before the bake, and the winding test's own effect on `7097` is untested.
   _Source: [the owner stops Round 2 at per-frame shapes](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-the-owner-stops-round-2-at-per-frame-shapes); the reasoning in full: [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-owner-stops-non-planar-polygons-at-per-frame-shapes)._
 
 * **Polygon outlines** (section 8.11).
   Open: how `0xC9D4` rounds a row's ends, so whether the outline matches the inclusive spans pixel for pixel; whether terrain reaches `0x7571` beyond unpatched `CTRY` 280-293 ([`world-scene.md` § 2.2](world-scene.md#22-the-driver-slot-live)); and whether the world's line-list outline drops end pixels a line quad draws.
-  On `location`'s stadium, #1027's truncation prototype lowers the index disagreement of the pixels beside the outlines but raises that of the outline pixels themselves ([`prop-shape-loss.md` § 2.5](../parity/prop-shape-loss.md#25-one-tick-phase-and-lines)), so these questions are what that rule leaves at a polygon's edge.
+  On `location`'s stadium, #1027's truncation prototype lowers the index disagreement of the pixels beside the outlines but raises that of the outline pixels themselves ([`prop-shape-loss.md` § 2.5](../parity/drawing/prop-shape-loss.md#25-one-tick-phase-and-lines)), so these questions are what that rule leaves at a polygon's edge.
 
 * **Lines** (section 8.10).
   Open: a zero-length `ZLINETO` or two-vertex polygon, one pixel in `PLAYONE`, draws nothing here; `vm.rs` keeps the pen's point at `MOVETO` rather than reading the register at `ZLINETO`; whether anything resets `work:0x41EA`; whether the pen persists across `RETURN` and subobjects (`work:0x41EC` is global, `vm.rs` keeps one pen per decode); the Patch #3 image's line path.

@@ -113,7 +113,7 @@ The rule is the prop counterpart of [section 6.5](world-scene-residuals.md#65-a-
 On `LOCATION` it picks 20 placements, the strip `0x0539` and `0x0538` among them.
 `[Bounded Observation]`, seven reference films on both classes: the backends' mean disagreement on `LOCATION` falls from 8.59 to 6.31 pixels a tick, and on 3812 to 3968 from 132.08 to 12.64 (the largest 584 at 3824 to 39), with no tick over 500; no pixel of the other six films moves on either class.
 On the GPU 14 `LOCATION` frames rise and none falls (3862 by 0.0090); lavapipe, which drew the strip already, moves by at most 0.0009.
-The difference [`lavapipe-depth-ties.md`](../parity/lavapipe-depth-ties.md) names at `LOCATION` 3815 (index 193 against 136) was this tie: on `main` 325 of its 335 differing pixels are that pair, and with the rule none are.
+The difference [`lavapipe-depth-ties.md`](../parity/lavapipe/lavapipe-depth-ties.md) names at `LOCATION` 3815 (index 193 against 136) was this tie: on `main` 325 of its 335 differing pixels are that pair, and with the rule none are.
 _Source: [2026-11-22: A flat prop lying on an earlier flat prop is a decal of it](../../work/2026-11/966_moat-walk-order/journal.md#2026-11-22-a-flat-prop-lying-on-an-earlier-flat-prop-is-a-decal-of-it)._
 
 ### 6.10 Flat sea-level patches first, then hills and props in walk order
@@ -136,7 +136,7 @@ Hills and props then interleave in the walk's own order, which at a plane or slo
   They part from hill 5 at `SP_VSLOPE` `0x75E8` and from hill 46 at `SP_HSLOPE` `0x062C`, on the side the eye is on, so `PLAYONE` paints them after the hills.
   `[Hypothesis]` that the capture's flat row under the hill's last row is these tiles' top row, drawn by their outline in ours (#1592's outline-alone split).
 
-Our renderer holds a hill's foot line in front of all flat ground ([`terrain-loss.md` § 4](../parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)): `PLAYONE`'s order for a patch, the reverse for a prop painted after the hill.
+Our renderer holds a hill's foot line in front of all flat ground ([`terrain-loss.md` § 4](../parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)): `PLAYONE`'s order for a patch, the reverse for a prop painted after the hill.
 Dropping the hold over every flat prop was not adopted (#1603: no film down, the gain under the heuristic bars); a form that follows the walk's order per prop was not tried.
 
 ## Ruled out

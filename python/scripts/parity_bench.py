@@ -25,7 +25,7 @@ routes, in ``brief-tiebreak.md`` for a Sonnet subagent, which writes
 ``grades-tiebreak.txt``; ``errors-score`` writes ``readout.json`` and prints it, the changes since
 ``--against`` (those past ``min_change``, then the smaller moves) and, for a calibrating run, the calibration. ``errors-example`` commits one tick's
 sheet as an example of a category. ``errors-table`` prints the readout table of
-``research/parity/batch.md`` from batch films' ``readout.json`` and ``report.json``. ``--batch`` reads a film the batch survey captured, rendered
+``research/parity/surveys/batch.md`` from batch films' ``readout.json`` and ``report.json``. ``--batch`` reads a film the batch survey captured, rendered
 and scored (``mise run batch-parity``) instead of a pinned reference; a film with no
 ``[films.<film>]`` window is graded over its whole length.
 """
@@ -335,7 +335,7 @@ def errors_example(args: argparse.Namespace) -> int:
 
 
 def errors_table(args: argparse.Namespace) -> int:
-    """Print the batch readout table, one row per film, for research/parity/batch.md."""
+    """Print the batch readout table, one row per film, for research/parity/surveys/batch.md."""
     print(TABLE_HEADER)
     for film in filter(None, args.films.split(",")):
         report_path = REPO_ROOT / parity_layout.batch_film_dir(film) / "report" / "report.json"

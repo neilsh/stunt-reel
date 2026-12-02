@@ -73,7 +73,7 @@ Spans and command shape: as in [`#918`'s journal](../918_lavapipe-render-time/jo
 - **Verdict**: After `#914`, the world block of `prepare` (`prepare_world`, whose main call is `collect_world_meshes`; the timer also covers its matrices, uniform and draw push) costs at most `0.3%..2.1%` of the loop on every adapter and span, and view-facing preparation `0.4%..2.9%`, while `readback_copy` costs `17.2%..21.8%` on Windows lavapipe and `26.6%..31.8%` on the RTX 4070.
   Of the three candidates, `readback_copy` is the only one worth taking (the next two entries say why `#926` saves nothing and what the copy costs).
   `scene_frame` (`FilmScene::frame`, `19.7%..39.1%`) is now comparable to the GPU submit on lavapipe's Spans A and C and the largest phase on the RTX 4070, though none of the three candidates touches it.
-- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes).
+- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes).
 
 ---
 
@@ -94,7 +94,7 @@ Spans and command shape: as in [`#918`'s journal](../918_lavapipe-render-time/jo
 
   `WORLD_REACH` frustum survivors on `LOCATION` are unchanged by `#914` (median `5`, mean `20.6`, p95 `122.5`, max `214`), as are the world draws (`229 / 1,033 / 1,962` med / p95 / max).
 - **Verdict**: The forested `INTRO` shot `#926` names keeps no view-facing draw after `#914`, and no frame of either film keeps more than `245`, so instancing has nothing to batch there (no survivor on the forested span, at most `10` on Span B); view-facing preparation now costs `0.4%..2.9%` of the loop.
-- **Lives in**: [`lavapipe-render-time.md` § 2](../../../research/parity/lavapipe-render-time.md#2-draws-by-category-after-644-and-811) and § 3.
+- **Lives in**: [`lavapipe-render-time.md` § 2](../../../research/render-perf/lavapipe-render-time.md#2-draws-per-frame) and § 3.
 
 ---
 
@@ -109,4 +109,4 @@ Spans and command shape: as in [`#918`'s journal](../918_lavapipe-render-time/jo
   The loop median fell from `1971.9` to `1908.7` ms on Span A (`-3.2%`; runs `1908.7, 1902.8, 2113.9`) and from `3225.7` to `2864.1` ms on Span C (`-11.2%`; runs `3134.6, 2864.1, 2851.9`).
 - **Verdict**: On Ubuntu lavapipe the copy, not the allocation, is most of `readback_copy` (whose timer also covers `get_mapped_range` and the unmap): a row-wise copy that keeps the per-frame `Vec` removes about 85% of it, so the change to make is the copy (with `Vec` reuse optional on top), not `Vec` reuse alone.
   The loop medians moved `-3.2%` (Span A, inside its `9.5%` run-to-run spread, one row-copy run slower than every probe run) and `-11.2%` (Span C), so the phase saving did not all reach the loop: on Span A `scene_frame` (`714..803` to `953..1152 ms`) and `journal_write` (`204..216` to `252..259 ms`) rose while `queue_submit` held, and on Span C `queue_submit` (`281..351` to `415..477 ms`) and `scene_frame` rose; neither is explained, and none of it was measured on Windows or the RTX 4070.
-- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes) and § 6.
+- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes) and § 6.

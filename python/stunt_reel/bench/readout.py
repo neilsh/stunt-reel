@@ -2,7 +2,7 @@
 
 :func:`readout` scores a run's real sheets per category; :func:`compare` reports the categories
 whose clear-frame count moved by at least the taxonomy's ``min_change`` and :func:`suppressed`
-the smaller moves it hides; :func:`table_row` writes one row of ``research/parity/batch.md``'s table.
+the smaller moves it hides; :func:`table_row` writes one row of ``research/parity/surveys/batch.md``'s table.
 """
 
 from __future__ import annotations
@@ -113,10 +113,10 @@ class Readout:
 
 
 #: Frames graded 2+ that make a category a lead in the batch table: the readout's noise is up to
-#: 3 frames per category (research/parity/batch.md § 4).
+#: 3 frames per category (research/parity/surveys/batch.md § 4).
 LEAD_FRAMES = 3
 
-#: The header of the readout table in research/parity/batch.md; ``table_row`` fills its rows.
+#: The header of the readout table in research/parity/surveys/batch.md; ``table_row`` fills its rows.
 TABLE_HEADER = (
     "| Film | Ticks | Graded | Categories graded 2+ (frames) | `other` notes "
     "| SSIM (scored frames) |\n|---|---|---|---|---|---|"

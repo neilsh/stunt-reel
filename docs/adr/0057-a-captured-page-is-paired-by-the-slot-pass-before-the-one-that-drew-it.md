@@ -10,7 +10,7 @@ Amended 2026-12-02 for [#1555](https://github.com/neilsh/stunt-reel/issues/1555)
 ## Context
 
 The score paired a captured page with the render at its tag `film_tick`, which the renderer models as the state at `film_tick - 1`.
-On the seven reference films that left a tick or two of timing error on up to nearly half of a film's pages (INTRO's 161 of 347): the best offset in -2..+2 per page would have raised LOCATION by 0.0195 and INTRO by 0.0191 ([`evidence-limits.md` § 3](../../research/parity/evidence-limits.md#3-what-is-not-yet-evidence)).
+On the seven reference films that left a tick or two of timing error on up to nearly half of a film's pages (INTRO's 161 of 347): the best offset in -2..+2 per page would have raised LOCATION by 0.0195 and INTRO by 0.0191 ([`evidence-limits.md` § 3](../../research/parity/measurement/evidence-limits.md#3-what-is-not-yet-evidence)).
 Reading PLAYONE's slot pass at the kept frame found the cause the tag could not carry: the page on screen was composed by the slot pass before the one whose state a read at the kept frame sees, and the clock of that earlier pass is the slot clock minus the ticks word (`0x489A - 0x22DC`, Patch 3 `0x4220 - 0x1C62`; [`page-timing.md` § 2](../../research/playone-exe/page-timing.md#2-the-slot-words-date-a-page)).
 The rule was fixed before the three held-out films were recaptured, and held on all of them ([the journal](../../work/2026-11/1163_pair-by-slot-clock/journal.md)).
 

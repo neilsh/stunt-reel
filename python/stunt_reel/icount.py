@@ -1,7 +1,7 @@
 """Instruction counts of a headless lavapipe render under Cachegrind, for a perf ticket's gate.
 
 ``mise run icount`` (``python/scripts/icount.py``) counts one tick span on two or more builds,
-several repeats each, with the setup of ``research/parity/lavapipe-instruction-counts.md`` § 1.
+several repeats each, with the setup of ``research/render-perf/lavapipe-instruction-counts.md`` § 1.
 It reads each Cachegrind output file for the whole-run count, the count outside glibc's allocator
 (:data:`ALLOCATOR_FILES`, whose path varies between repeats) and the count per function, and
 :func:`summarize` reads each variant's change against the baseline's median and its multiple of

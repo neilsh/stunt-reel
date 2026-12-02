@@ -34,4 +34,4 @@ It is the first form of the foot-line rule with no film down and no frame down b
 The gain appears small because the shore row is a single row in a few frames.
 A form that follows the tree's order per prop (a prop on the far side of the hill's split keeps the hold), cited at the walk's image offsets, could go on the evidence-backed track, where a film that rises with none falling by more than 0.002 adopts; it was not tried.
 
-**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).
+**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).

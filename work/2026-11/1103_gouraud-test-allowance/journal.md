@@ -27,4 +27,4 @@
   - Earlier hashes in this change were superseded: `a160e577` (`git rev-parse e5e4d689:crates`, repinned in `b60aba3a`), `a7acdb14` (the tree of the comment before the cut; the pins on `main` after #1099) and `bd8f452f` (`git rev-parse 60d7b49e:crates`, the hedged comment); the file carries none of them now.
   - Every film's SSIM, IoU and `sha256` equal the pins on `2c5a4012` (`git rev-parse c790e3e1:crates`, the tree that cut the comment to its contract) and on `bd8f452f`, so only the `crates` field moved.
 - **Verdict**: adopted: the test allows one index, not zero, on lavapipe, guarded by `ONE_OFF_GUARD` (a guard, not a measured bound) and `MIN_APART_PIXELS`; the cause stays a hypothesis.
-- **Lives in**: [`lavapipe.md` § 3](../../../research/parity/lavapipe.md#3-the-fix-a-guard-then-the-screen-linear-ratio), the test's comment in `crates/stunt-render/tests/gpu/scene_renderer.rs`.
+- **Lives in**: [`lavapipe.md` § 3](../../../research/parity/lavapipe/lavapipe.md#3-the-fix-a-guard-then-the-screen-linear-ratio), the test's comment in `crates/stunt-render/tests/gpu/scene_renderer.rs`.

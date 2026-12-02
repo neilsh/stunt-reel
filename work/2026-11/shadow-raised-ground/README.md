@@ -6,4 +6,4 @@ outcome: "No ground leaf lies under a probe cube node, so the shadow plane depen
 
 # #512: raised ground and a high actor's shadow in view
 
-The second record for [#512](https://github.com/neilsh/stunt-reel/issues/512), whose own folder, [`512_altitude-cutoff`](../512_altitude-cutoff/README.md), was frozen when its first PR landed. The record is [`journal.md`](journal.md), with the replay script [`ground_probe_replay.py`](ground_probe_replay.py); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw) and [`hero-shadow.md`](../../../research/parity/hero-shadow.md) question 8.
+The second record for [#512](https://github.com/neilsh/stunt-reel/issues/512), whose own folder, [`512_altitude-cutoff`](../512_altitude-cutoff/README.md), was frozen when its first PR landed. The record is [`journal.md`](journal.md), with the replay script [`ground_probe_replay.py`](ground_probe_replay.py); the findings live in [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw) and [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) question 8.

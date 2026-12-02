@@ -1,7 +1,7 @@
 # #1518 (part of #1498): the light and shade words PLAYONE gives BOMB's hero aircraft (shape
 # 0x7F0E, one SHADES list of 33 normals at 0x03D0), whose face ordinal 13 is darker in the
 # capture than our render at film ticks 1585 and 1904 but not 2850
-# (research/parity/aircraft-shading.md section 1).
+# (research/parity/aircraft/aircraft-shading.md section 1).
 # Run: --build patch3 --film <dir holding BOMB.FLM and its pinned .ALL>; move the arm and stop
 # ticks for the 1904 (1864, 1950) and 2850 (2810, 2900) windows: arming seven probes took about
 # 30 film ticks, so a window armed less than that before its frame catches none. Offsets are

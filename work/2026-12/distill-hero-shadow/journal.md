@@ -1,6 +1,6 @@
 # Journal: distilling `hero-shadow.md`
 
-The dated rounds, superseded readings and answered open questions of [`hero-shadow.md`](../../../research/parity/hero-shadow.md) as of commit `0105751`, moved here verbatim when the note was distilled to our residual.
+The dated rounds, superseded readings and answered open questions of [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) as of commit `0105751`, moved here verbatim when the note was distilled to our residual.
 Only relative link paths changed; a section or question number in the moved text names the note as it stood at `0105751` (`git show 0105751:research/parity/hero-shadow.md`), and a link to [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw) now reaches a pointer to [`actor-shadow.md`](../../../research/playone-exe/actor-shadow.md).
 
 ## 2026-10-22: a black copy flattened at a constant height
@@ -13,7 +13,7 @@ Nothing below was adopted.
 **Ground shadow at a constant height** (2026-10-22).
 A black copy of each actor flattened onto a horizontal plane (swept at -1, 0, 0.5, 1, 1.5, 2, 3, 6 and 10 m, layer and palette index 0) lowered CTRY `mean_ssim_scored` from 0.769 to between 0.762 and 0.766 at every height: the capture's shadow is not a flat copy at a guessed ground height.
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) Ruled out.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) Ruled out.
 
 ## 2026-10-23: the actor sheared onto the ground along sun directions
 
@@ -26,7 +26,7 @@ An earlier flat black shadow at several ground heights also lost 0.003 ([log](..
 
 _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../2026-10/parity-log/log.md)._
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) Ruled out.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) Ruled out.
 
 ## 2026-11-02: the capture's index-0 pixels near our actor
 
@@ -44,7 +44,7 @@ From section 1 of the note, as it stood at `0105751`:
   The readout grades `shadow-missing` 2 or more on 6 of 12 CTRY sheets and 5 of 12 INTRO sheets, graded before the shadow was drawn ([#99](https://github.com/neilsh/stunt-reel/issues/99)).
   _Source: [the 2026-11-02 readout](../../2026-11/distill-attribution/journal.md#2026-11-02-loss-by-class-after-47-48-and-132)._
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) § 1, What the capture shows.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) § 1, What the capture shows.
 
 ## 2026-11-05: the shadow's source, narrowed statically
 
@@ -69,7 +69,7 @@ From section 1 of the note, as it stood at `0105751`; the full static reading no
   Expected gain stays small, about 0.005 to 0.01 SSIM on `CTRY.FLM`.
   **It waited on** what the static read then left open: where the ground plane at slot `+0x1E` comes from, what the `+0x20/+0x22` override is, and whether slot byte `+1` is `type_flags` (questions 6, 7 and 11, answered 2026-11-14), and the handbook's altitude cutoff, which `0x19FC` does not show (question 8, still open).
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) § 2, Our draw, and [`actor-shadow.md`](../../../research/playone-exe/actor-shadow.md).
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) § 2, Our draw, and [`actor-shadow.md`](../../../research/playone-exe/actor-shadow.md).
 
 ## 2026-11-05: no shadow in the hero shape
 
@@ -79,7 +79,7 @@ From the note's Ruled out section, as it stood at `0105751`:
 `CTRY.ALL` chunk `0x7F37` has no `0x0171` word; the shadow is drawn by the engine from the slot flag (section 1), not by the shape.
 `OP_ANIMATE` is skipped, not used, in shadow mode.
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) Ruled out.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) Ruled out.
 
 ## 2026-11-05: the ground shadow drawn
 
@@ -100,7 +100,7 @@ From section 1 of the note, as it stood at `0105751`:
 
 _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../2026-10/parity-log/log.md)._
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) § 2, Our draw, and § 3, Scores.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) § 2, Our draw, and § 3, Scores.
 
 ## 2026-11-11: the shadow entry sorts before the actor
 
@@ -108,7 +108,7 @@ Open question 9 of the note, as it stood at `0105751`:
 
 9. ~~Whether the shadow entry sorts behind the actor~~ Settled 2026-11-05, direction read 2026-11-11 ([#400](https://github.com/neilsh/stunt-reel/issues/400)): the sort at `0x1B88` paints every shadow before every actor provided the shadow entry's `0x80` bit is clear: the sort and walk are `[Established]` (disassembled, not run), the bit is `[Supported Inference]` (untraced byte 9 of the shape header) ([`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw)); our depth test keeps the actor in front of its shadow.
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) § 2, Our draw, and [`actor-shadow.md` § 1](../../../research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow).
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) § 2, Our draw, and [`actor-shadow.md` § 1](../../../research/playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow).
 
 ## 2026-11-14: the plane and height writer and the slot flag byte
 
@@ -124,7 +124,7 @@ Open questions 6, 7 and 11 of the note, as they stood at `0105751`:
    Answered 2026-11-14 (`[Established]`, static): the same probe stores the top of an object's collision box with code 8 that the slot overlaps ([`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw), [#499](https://github.com/neilsh/stunt-reel/issues/499)).
 11. ~~Whether slot byte `[si+1]` is the create `type_flags`~~ Answered 2026-11-14 (`[Established]`, static): the create handler `0x3CF2` stores the byte verbatim (`0x3CFD`) ([`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw)).
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) [`actor-shadow.md` § 3](../../../research/playone-exe/actor-shadow.md#3-where-the-plane-and-height-come-from); our side in § 2, Our draw.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) [`actor-shadow.md` § 3](../../../research/playone-exe/actor-shadow.md#3-where-the-plane-and-height-come-from); our side in § 2, Our draw.
 
 ## 2026-11-20: the altitude cutoff, narrowed to the view cull
 
@@ -136,7 +136,7 @@ Open question 8 of the note, as it stood at `0105751`, holding its rounds of 202
    Narrowed 2026-11-14: the shadow draw's setup, `0x1E2F` to `0x1D5F`'s, reads no actor height (`[Established]`, static; the display-list run inside `0x1D5F` was not reread), though the probe's tree walk does, so a high actor can get the `y = 0` plane instead of the ground leaf's, untested over raised ground; the films' `SIF_SHADOW` flips follow no one height (`[Bounded Observation]`).
    _Source: [the #478 static read](../../2026-11/478_shadow-plane/journal.md#2026-11-14-the-shadow-plane-writer-the-view-slot-and-the-0x806c-readers-read-statically)._ Narrowed 2026-11-16: no height compare in the display-list run or in `STUNT.EXE`'s shadow draw; in the frames sampled live (`CTRY.FLM` slot 0 at about 10.5 m, `FLIP.FLM` slots 8 and 29 at 222 to 383.5 m, all over level ground) the shadow keeps its plane and the view cull `0x1B0C` drops it because its ground point is out of view, so in those frames the cutoff is the framing, not a height (`[Bounded Observation]`, [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw)). That a renderer clipping to the view matches it, and that a height cutoff such as those scored above has no counterpart in PLAYONE, is `[Hypothesis]`: no height compare was found in the draw path, but no frame was found with a high actor whose ground point is in view, or over raised ground. _Source: [the #512 breaks](../../2026-11/512_altitude-cutoff/journal.md#2026-11-16-the-shadows-cull-the-display-list-run-and-stuntexes-shadow-draw)._ Narrowed 2026-11-16, correcting the 2026-11-14 reading above: the probe's ground plane does not depend on height, since no ground leaf lies below a cube node (`[Established]`, static), so a high actor does not fall to the `y = 0` plane by altitude; and in `THE.FLM` shadows of actors 129 to 270 m above raised ground kept their leaf's plane and, with the ground point in view at ticks 884 and 885, reached the shadow draw `0x1C0D` (`[Bounded Observation]`, [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw)). So no height test was seen hiding a shadow. _Source: [the #512 raised-ground breaks](../../2026-11/shadow-raised-ground/journal.md#2026-11-16-raised-ground-and-a-high-actors-shadow-in-view)._ Narrowed 2026-11-20 ([#628](https://github.com/neilsh/stunt-reel/issues/628)): the `THE.FLM` capture shows those shadows as a black index-0 mark of 23 to 41 pixels on a hillside from tick 837 to 892, with no helicopter of the formation in the view, and a copy of `PLAYONE.EXE` that never calls the shadow queue draws the same frames without it. That control removes every slot's shadow, including slots 0 and 34, whose shadows were not placed, so the mark is given to slots 3 to 16 by position, where their breakpoint view points project. So in the films and heights observed the view cull is the whole cutoff, and a height cutoff in our renderer would hide shadows PLAYONE draws and shows (`[Bounded Observation]`: one film for the in-view case, seen at ticks 837 to 892, with the actors' 181 to 270 m read by breakpoint at ticks 884 and 885; [`sod-vm-frame.md` § 9.1](../../../research/playone-exe/sod-vm-frame.md#91-the-actor-shadow-draw)). _Source: [THE.FLM's high shadows in the captured pixels](../../2026-11/628_high-actor-shadow-pixels/journal.md#2026-11-20-theflms-high-shadows-in-the-captured-pixels)._
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) [`actor-shadow.md` § 7](../../../research/playone-exe/actor-shadow.md#7-the-altitude-cutoff-is-the-view-cull); our side in § 3, Scores.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) [`actor-shadow.md` § 7](../../../research/playone-exe/actor-shadow.md#7-the-altitude-cutoff-is-the-view-cull); our side in § 3, Scores.
 
 ## 2026-11-22: the near plane is not the view slot's missing footprint
 
@@ -146,7 +146,7 @@ From the note's Ruled out section, as it stood at `0105751`:
 A 0.05 m near plane (2026-11-20) and the 0.1 m one now in the renderer (2026-11-22) fill the bottom rows with the road but leave the view slot's shadow at 22 index-0 pixels on 19 of 20 frames and 3,327 on one (the capture holds 4,856 on each); the cause was the shadow draw's facing gates (question 10), not the clip.
 _Source: [the GPU judge and `BRETT.FLM` comparison](../../2026-11/499_view-slot-shadow-gpu/journal.md#2026-11-20-the-gpu-judge-and-the-view-slots-shadow-against-brettflms-capture) (the 0.05 m figures); [the shadow draw's facing gates](../../2026-11/840_brett-view-slot-shadow/journal.md#2026-11-22-the-shadow-draws-facing-gates-test-the-flattened-face) (the 0.1 m plane and the cause)._
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) Ruled out.
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) Ruled out.
 
 ## 2026-11-22: the view slot's shadow, from the slot record to the facing gates
 
@@ -171,4 +171,4 @@ Open question 10 of the note, as it stood at `0105751`, holding its rounds of 20
     _Source: [the shadow draw's facing gates](../../2026-11/840_brett-view-slot-shadow/journal.md#2026-11-22-the-shadow-draws-facing-gates-test-the-flattened-face)._
     _Source: [the GPU judge and `BRETT.FLM` comparison](../../2026-11/499_view-slot-shadow-gpu/journal.md#2026-11-20-the-gpu-judge-and-the-view-slots-shadow-against-brettflms-capture)._
 
-**Lives in** [`hero-shadow.md`](../../../research/parity/hero-shadow.md) § 1, § 2 and § 3, and [`actor-shadow.md` § 6](../../../research/playone-exe/actor-shadow.md#6-the-view-slots-shadow).
+**Lives in** [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md) § 1, § 2 and § 3, and [`actor-shadow.md` § 6](../../../research/playone-exe/actor-shadow.md#6-the-view-slots-shadow).

@@ -6,3 +6,147 @@
 # retargets an older entry's `to` when that note moves again, so keep entries in this shape.
 # site-prep fails when a `to` is not published, or when a `from` is outside every published
 # section or still has a published page's URL.
+
+[[redirect]]
+from = "research/parity/lavapipe-render-time.md"
+to = "research/render-perf/lavapipe-render-time.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-render-workers.md"
+to = "research/render-perf/lavapipe-render-workers.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-world-draws.md"
+to = "research/render-perf/lavapipe-world-draws.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-timing-noise.md"
+to = "research/render-perf/lavapipe-timing-noise.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-ab-pair-count.md"
+to = "research/render-perf/lavapipe-ab-pair-count.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-instruction-counts.md"
+to = "research/render-perf/lavapipe-instruction-counts.md"
+
+[[redirect]]
+from = "research/parity/method.md"
+to = "research/parity/measurement/method.md"
+
+[[redirect]]
+from = "research/parity/metric-bench.md"
+to = "research/parity/measurement/metric-bench.md"
+
+[[redirect]]
+from = "research/parity/evidence-limits.md"
+to = "research/parity/measurement/evidence-limits.md"
+
+[[redirect]]
+from = "research/parity/probes.md"
+to = "research/parity/measurement/probes.md"
+
+[[redirect]]
+from = "research/parity/report-fields.md"
+to = "research/parity/measurement/report-fields.md"
+
+[[redirect]]
+from = "research/parity/backdrop-bands.md"
+to = "research/parity/measurement/backdrop-bands.md"
+
+[[redirect]]
+from = "research/parity/error-grading.md"
+to = "research/parity/measurement/error-grading.md"
+
+[[redirect]]
+from = "research/parity/attribution.md"
+to = "research/parity/surveys/attribution.md"
+
+[[redirect]]
+from = "research/parity/batch.md"
+to = "research/parity/surveys/batch.md"
+
+[[redirect]]
+from = "research/parity/batch-vault-films.md"
+to = "research/parity/surveys/batch-vault-films.md"
+
+[[redirect]]
+from = "research/parity/reference-readouts.md"
+to = "research/parity/surveys/reference-readouts.md"
+
+[[redirect]]
+from = "research/parity/lavapipe.md"
+to = "research/parity/lavapipe/lavapipe.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-builds.md"
+to = "research/parity/lavapipe/lavapipe-builds.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-depth-ties.md"
+to = "research/parity/lavapipe/lavapipe-depth-ties.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-line-clip.md"
+to = "research/parity/lavapipe/lavapipe-line-clip.md"
+
+[[redirect]]
+from = "research/parity/lavapipe-pixel-centres.md"
+to = "research/parity/lavapipe/lavapipe-pixel-centres.md"
+
+[[redirect]]
+from = "research/parity/hero-aircraft-orientation.md"
+to = "research/parity/aircraft/hero-aircraft-orientation.md"
+
+[[redirect]]
+from = "research/parity/hero-aircraft-placement.md"
+to = "research/parity/aircraft/hero-aircraft-placement.md"
+
+[[redirect]]
+from = "research/parity/hero-shadow.md"
+to = "research/parity/aircraft/hero-shadow.md"
+
+[[redirect]]
+from = "research/parity/aircraft-shading.md"
+to = "research/parity/aircraft/aircraft-shading.md"
+
+[[redirect]]
+from = "research/parity/render-model.md"
+to = "research/parity/drawing/render-model.md"
+
+[[redirect]]
+from = "research/parity/painter-order.md"
+to = "research/parity/drawing/painter-order.md"
+
+[[redirect]]
+from = "research/parity/truncated-vertices.md"
+to = "research/parity/drawing/truncated-vertices.md"
+
+[[redirect]]
+from = "research/parity/crossed-quad-0204.md"
+to = "research/parity/drawing/crossed-quad-0204.md"
+
+[[redirect]]
+from = "research/parity/prop-shape-loss.md"
+to = "research/parity/drawing/prop-shape-loss.md"
+
+[[redirect]]
+from = "research/parity/framing-and-actors.md"
+to = "research/parity/drawing/framing-and-actors.md"
+
+[[redirect]]
+from = "research/parity/terrain-loss.md"
+to = "research/parity/drawing/terrain-loss.md"
+
+[[redirect]]
+from = "research/parity/film-segments.md"
+to = "research/parity/film-scenes/film-segments.md"
+
+[[redirect]]
+from = "research/parity/col3-2-studio.md"
+to = "research/parity/film-scenes/col3-2-studio.md"
+
+[[redirect]]
+from = "research/parity/balloon-mask-iou.md"
+to = "research/parity/film-scenes/balloon-mask-iou.md"

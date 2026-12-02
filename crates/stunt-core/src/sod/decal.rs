@@ -4,7 +4,7 @@
 //! runway stripes) is a decal: it keeps its position and is flagged with [`DECAL_FLAG_BIT`],
 //! and the renderer draws it after the base geometry, in stream order, so a later coplanar
 //! polygon covers an earlier one as `PLAYONE`'s painter does
-//! (`research/parity/render-model.md` section 3).
+//! (`research/parity/drawing/render-model.md` section 3).
 //!
 //! Matching compares front normals, the side `PLAYONE` fills (`POLYZ` at `0x9B78`; the
 //! filler `0x7571` skips a row whose ends cross, `0x75A1`), derived from the winding, not
@@ -507,7 +507,7 @@ pub(crate) fn mark_decal(poly: &RawPolygon) -> RawPolygon {
 ///
 /// A polygon is a decal when it is coplanar with an earlier polygon in the stream and their
 /// bounds meet. A [`VERTEX_FLAG_LINE`] segment is a decal when it lies on an earlier decal, so
-/// it draws after that decal as `PLAYONE` draws it (`research/parity/render-model.md` section
+/// it draws after that decal as `PLAYONE` draws it (`research/parity/drawing/render-model.md` section
 /// 3). No polygon moves: the renderer's decal pass draws decals in stream order.
 #[must_use]
 pub(crate) fn identify_coplanar_decals(

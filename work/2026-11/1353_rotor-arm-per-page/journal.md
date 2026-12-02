@@ -42,7 +42,7 @@
   - The judge's winner line reads `no verdict (baseline film ctry failed)`: it judges every reference film, and only LOCATION was rendered.
     No other film's capture carries previous-frame words, so every other page takes span 0 and its render is unchanged; the canonical repin below re-scores every film.
 - **Verdict**: adopted under the owner's condition (the 0.025 per-frame guard holds on the recorded words); LOCATION rises by +0.0028714, above the evidence track's film-mean branch (one film rises, none falls).
-- **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1, [`framing-and-actors.md`](../../../research/parity/framing-and-actors.md) § 3.
+- **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1, [`framing-and-actors.md`](../../../research/parity/drawing/framing-and-actors.md) § 3.
 
 ## 2026-11-29: pictures of LOCATION 903 and 507 before and after
 

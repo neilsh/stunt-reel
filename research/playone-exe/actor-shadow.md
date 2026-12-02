@@ -6,7 +6,7 @@ summary: "How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane a
 
 `[Established]` for the instruction sequences and the `work:0x806C` readers and writer listed here (disassembled, not run); `[Hypothesis]` for what they draw at run time (the shadow is the actor flattened onto the plane and filled in index 0: no live check, no render scored against the capture); live breaks and captures since are marked where they are given.
 Static, read from `build/re/playone.img` (2026-11-05, [#99](https://github.com/neilsh/stunt-reel/issues/99)).
-The scene walk that calls the shadow queue is part of the per-frame routine in [`sod-vm-frame.md` § 9](sod-vm-frame.md#9-per-frame-routine-and-scene-composition); how our render compares is in [`hero-shadow.md`](../parity/hero-shadow.md).
+The scene walk that calls the shadow queue is part of the per-frame routine in [`sod-vm-frame.md` § 9](sod-vm-frame.md#9-per-frame-routine-and-scene-composition); how our render compares is in [`hero-shadow.md`](../parity/aircraft/hero-shadow.md).
 
 _Found 2026-11-05 for [#99](https://github.com/neilsh/stunt-reel/issues/99); see the [parity log](../../work/2026-10/parity-log/log.md)._
 

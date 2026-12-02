@@ -205,7 +205,7 @@ CATALOG: tuple[LabelSpec, ...] = (
     LabelSpec(
         AREA_RENDER,
         AREA_COLOR,
-        "crates/stunt-render/, stunt-gltf/, stunt-cli/: shaders, GPU pipeline, playback, export",
+        "crates/stunt-render/, stunt-gltf/, stunt-cli/: shaders, GPU, playback, export, research/render-perf/",
     ),
     LabelSpec(
         AREA_PARITY,

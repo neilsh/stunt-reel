@@ -8,7 +8,7 @@ outcome: "BOMB ordinal 13's darker corners at 1585 and 1904 are our screen corne
 # Replay PLAYONE's fill for BOMB face 13 from the traced corners
 
 Part of [#1498](https://github.com/neilsh/stunt-reel/issues/1498), whose own folder ([`1498_vertex-level-offsets`](../1498_vertex-level-offsets/README.md)) is frozen; it carries out #1498's plan, Steps 1 to 3.
-The finding is in [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1, Ruled out and open questions 1 and 3; the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
+The finding is in [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1, Ruled out and open questions 1 and 3; the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
 
 [`walk.py`](walk.py) ports `stunt_core::sod::gouraud::walk_value` and adds the span table's coverage; run alone it checks itself against `gouraud_tests.rs`'s cases.
 The renders are under `build/scratch/1530/` (not committed), made at `main` `1f885c4` on lavapipe with [`switches/DBG_CORNER.diff`](switches/DBG_CORNER.diff) applied, which holds #1497's [`DBG_FACE_ID.diff`](../1497_post-walk-mismatches/switches/DBG_FACE_ID.diff) and the corner switch (never committed):

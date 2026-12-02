@@ -4,7 +4,7 @@ enable clip_distances;
 // The view's rotation and projection only: every model matrix arrives eye-relative, with the
 // eye's translation applied on the CPU in f64 (camera.rs `eye_relative_matrix`), so the only
 // world-scale arithmetic left here is a world vertex's `position - eye`, rounded once
-// (research/parity/lavapipe-depth-ties.md).
+// (research/parity/lavapipe/lavapipe-depth-ties.md).
 struct CameraUniform {
     rotation_proj: mat4x4<f32>,
     // Half a Mode 13h pixel of the view in NDC.
@@ -244,7 +244,7 @@ fn is_non_finite(x: f32) -> bool {
 // The whole palette index a fragment draws [I3]. Mesa's software clipper (lavapipe) can
 // interpolate a `linear` varying to NaN on a polygon that reaches behind the eye past a side
 // plane, while it interpolates a `perspective` one with a finite weight
-// (research/parity/lavapipe.md section 2). There a Gouraud polygon reads the ratio of the
+// (research/parity/lavapipe/lavapipe.md section 2). There a Gouraud polygon reads the ratio of the
 // perspective copies of `shade * w` and `w`, which is `shade` interpolated linearly in screen
 // space, the way PLAYONE's filler interpolates it (research/playone-exe/terrain-shade.md
 // section 6); the provoking vertex's index is the last resort when that ratio is not finite
@@ -803,7 +803,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         // research/playone-exe/sod-vm-execution.md section 8.6): placed on their pixels, a
         // polygon facing away can flatten into a sliver whose outline draws, and a thin one
         // facing the eye can turn away and lose its outline
-        // (research/parity/lavapipe-pixel-centres.md section 4).
+        // (research/parity/lavapipe/lavapipe-pixel-centres.md section 4).
         let apex = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.apex.xyz, 1.0));
         let at_end = (in.attr.y & FLAG_LINE_END) != 0u;
         let first = select(projected, other_projected, at_end);
@@ -868,7 +868,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
 // Lavapipe does not clip a line against the view's sides (Mesa's `bypass_clip_points_lines`),
 // so a line cut beside the eye by the near plane reached its rasteriser tens of thousands of
 // pixels off the page and was drawn as a wedge; it does clip against these user planes
-// (research/parity/lavapipe-line-clip.md).
+// (research/parity/lavapipe/lavapipe-line-clip.md).
 const EDGE_CLIP_BAND: f32 = 1.1;
 
 // `clip` shifted for brush stamp `instance` of an outline line list, so the world's outlines
@@ -959,7 +959,7 @@ fn edge_input(in: EdgeFragmentInput) -> VertexOutput {
 // A line fragment's depth: for a terrain line, its patch's plane along the pixel's ray pushed
 // `TERRAIN_EDGE_FARTHER` farther, then no farther than just in front of the ground plane, so the
 // line widens the patch by the row `PLAYONE`'s inclusive spans add only over what lies behind it
-// (research/parity/terrain-loss.md § 4); the rasteriser's depth for any other line.
+// (research/parity/drawing/terrain-loss.md § 4); the rasteriser's depth for any other line.
 fn edge_depth(in: EdgeFragmentInput) -> f32 {
     if (dot(in.terrain_plane.xyz, in.terrain_plane.xyz) == 0.0) {
         return in.clip_position.z;

@@ -35,4 +35,4 @@
 - **Verdict**: "winner: DBG_NEAR=0.05 adopts (evidence, film means; target idx -0.0000 attribution; worst target frame -0.0000 bomb:2036) (noise floor +/-0.002; winner is ~within noise)".
   Not landed: the coordinator kept 0.1 m, since 0.05 m's largest film change (+0.0002) is a tenth of the 0.002 noise floor and comes from depth ties, while it halves `Depth24Plus`'s precision (1.2 m at 1 km) and ADR 0054 assumes 0.1 m.
   Whether to lower it is [#955](https://github.com/neilsh/stunt-reel/issues/955), for the owner.
-- **Lives in**: [`attribution.md` § 2](../../../research/parity/attribution.md#2-current-breakdown), [`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane).
+- **Lives in**: [`attribution.md` § 2](../../../research/parity/surveys/attribution.md#2-current-breakdown), [`sod-vm-lines-spans.md` § 8.13](../../../research/playone-exe/sod-vm-lines-spans.md#813-the-clip-volume-has-no-near-plane).

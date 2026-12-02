@@ -54,7 +54,7 @@ For terrain patches (scenery class 2) in every look, the viewer looks' fragment 
 * Film means: `ctry` +0.0018, `intro` +0.0016, `location` +0.0011, `balloon` −0.0002, `land`, `traintnl` and `bomb` −0.0000; mask IoU unchanged.
   In the prototype one frame of 297 fell by more than 0.005 (`location` 4104, −0.0072).
 * **It does not pass the adoption rule**: no film reaches +0.002 (`ctry` comes within 0.0002) and the target index is under the +0.010 bar, so the rule calls it a negative to revert.
-  The bar guards against circularity, a variant chosen by the frames the round picked ([`method.md` § 4.1](../../research/parity/method.md)).
+  The bar guards against circularity, a variant chosen by the frames the round picked ([`method.md` § 4.1](../../research/parity/measurement/method.md)).
   Here the gain is not a selection effect: every form of this issue reached about the same +0.005 on these frames, `[Hypothesis]` because the hill covers a small part of each frame.
   The owner waived the bar for a flicker fix that costs no film; the score is not read as evidence for the rule.
 * **Cost.**

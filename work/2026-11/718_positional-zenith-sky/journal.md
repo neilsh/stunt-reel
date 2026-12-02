@@ -9,7 +9,7 @@ Pixel counts over every captured frame of the seven `VAULT` references, from the
 IoU: one lavapipe render of all seven films (`mise run parity -- --software-only`, which reproduced every pinned lavapipe figure), then each rule built into `capture_sky_mask` and the same render re-scored (`mise run parity -- --no-render`).
 A fourth rule for the sky the balloon cuts off, (G) F or a run overlapping the previous captured frame's sky, was counted on the capture planes only: the scorer scores frames one at a time.
 
-**Result**: the table in [`method.md`](../../../research/parity/method.md) section 2.0 gives each film's IoU and counted pixels under A, C and F.
+**Result**: the table in [`method.md`](../../../research/parity/measurement/method.md) section 2.0 gives each film's IoU and counted pixels under A, C and F.
 
 * A counts 1,469 `location` pixels mid-screen: on tick 1090, 38 pixels of 226 at rows 123 to 130 are the edge of a helicopter window whose glass is a 227 to 238 gradient, so the run touches the band.
   It also counts 1,023 `intro` pixels at rows 93 to 101 (not looked at) and `traintnl`'s 132.
@@ -19,7 +19,7 @@ A fourth rule for the sky the balloon cuts off, (G) F or a run overlapping the p
 * G adds 77,063 `balloon` pixels to F (16,983 and 15,119 on tick 243, 41,003 on tick 144) and none on any other film.
 
 **Verdict**: adopt F: it is the only rule of the three that counts none of the attributed paint.
-A and C are ruled out ([`method.md`](../../../research/parity/method.md#ruled-out)).
+A and C are ruled out ([`method.md`](../../../research/parity/measurement/method.md#ruled-out)).
 G is a follow-up, [#745](https://github.com/neilsh/stunt-reel/issues/745): it needs the scorer to carry each frame's sky mask to the next.
 
-**Lives in**: [`method.md`](../../../research/parity/method.md) section 2.0; [`attribution.md`](../../../research/parity/attribution.md) section 7.
+**Lives in**: [`method.md`](../../../research/parity/measurement/method.md) section 2.0; [`attribution.md`](../../../research/parity/surveys/attribution.md) section 7.

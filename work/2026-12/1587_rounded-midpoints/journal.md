@@ -2,7 +2,7 @@
 
 ## 2026-12-02: The floors lean BOMB's props left and up by a few hundredths of a pixel
 
-- **Question**: do `PLAYONE`'s floored `INTV` midpoints and integer origins, which put `location` 1745's points 0.34 columns left and 0.45 rows up ([#1564](../1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)), lean other shapes' points the way of the column lean ([`prop-shape-loss.md` § 5](../../../research/parity/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend))?
+- **Question**: do `PLAYONE`'s floored `INTV` midpoints and integer origins, which put `location` 1745's points 0.34 columns left and 0.45 rows up ([#1564](../1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)), lean other shapes' points the way of the column lean ([`prop-shape-loss.md` § 5](../../../research/parity/drawing/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend))?
 - **Method**: plan [`prop-registers.toml`](../../../tools/dosbox-x/plans/prop-registers.toml) (`mise run debug-x -- --plan tools/dosbox-x/plans/prop-registers.toml --film <dir>/BOMB.FLM --build patch3`, the pinned `BOMB.ALL` beside it) breaks around both scenery VM calls, `SP_LEAF`'s (`0x234B`, `0x2350`) and the `SP_1NODE` stand-in's (`0x21F9`, `0x21FE`), and reads the shape header, the walk's position, the view eye, the register table, the scratch registers and `work:0x806E..0x80D1`.
   Two windows: film ticks 224 to 300 (armed at 200; the opening shot, where the fire station 1650 has its costliest frames) and 326 to 329 (armed at 300).
   A third probe pair on the rotated-object call `0x1D8D` had no hits in `BOMB` and is left out of the plan.
@@ -15,10 +15,10 @@
     In whole pixels its point lies a column left of the exact one on 121 and 21 points and right on none, a row up on 242 and 7 and down on none.
   - Per shape the mean lies between 0.006 and 0.08 columns left and up to 0.077 rows up (one shape 0.001 down); the fire station 1650 (`0x672`, 15 draws, 840 points) is the largest, 0.080 columns left and 0.077 rows up, a column left on 30 of its points and a row up on 75; the red lot 1737 (`0x6C9`) 0.018 and 0.024.
 - **Verdict**: control (diagnosis), `[Bounded Observation]` on two windows of one film.
-  On the kept draws the floors move each shape's points left and, on all shapes but one (0.001 down), up, the way of the lean, never right or down in whole pixels, but by 0.006 to 0.08 px against the railway's 0.34; the fire station's 0.08 is near the 0.1 px whole-picture shift that balances the lean ([§ Ruled out](../../../research/parity/prop-shape-loss.md#ruled-out)), most shapes' about a quarter of it.
+  On the kept draws the floors move each shape's points left and, on all shapes but one (0.001 down), up, the way of the lean, never right or down in whole pixels, but by 0.006 to 0.08 px against the railway's 0.34; the fire station's 0.08 is near the 0.1 px whole-picture shift that balances the lean ([§ Ruled out](../../../research/parity/drawing/prop-shape-loss.md#ruled-out)), most shapes' about a quarter of it.
   The other 84% of the draws are untested.
   Actors (drawn by another call) and `location`'s and `ctry`'s props were not traced.
-- **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints).
+- **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/drawing/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints).
 
 ## 2026-12-02: A view-space shift of the whole picture does not stand in for the floors
 
@@ -32,7 +32,7 @@
   - The sweep's winner line: `winner: none adopts (best DBG_VFLOOR=2: film intro failed)`.
 - **Verdict**: negative for one shift of the whole picture as the floors' stand-in.
   The floors' size is the shape's own register unit and its ops' depth, so a test of them moves each shape's points by its own floors.
-- **Lives in**: [`prop-shape-loss.md` § Ruled out](../../../research/parity/prop-shape-loss.md#ruled-out).
+- **Lives in**: [`prop-shape-loss.md` § Ruled out](../../../research/parity/drawing/prop-shape-loss.md#ruled-out).
 
 ## 2026-12-02: Each shape drawn with its own expected floors
 
@@ -52,4 +52,4 @@
   - The sweep's winner line: `winner: DBG_SHAPE_FLOOR=1 adopts (evidence, film means; target idx +0.0003 attribution; worst target frame -0.0121 ctry:771; 32 frames down >0.005, listed)`.
 - **Verdict**: adopted on the evidence-backed track.
   `[Supported Inference]` for the expected deficits and the unit, which no trace checked: the quarter unit per `INTV` assumes an odd sum half the time, and the loaders' own floors (`VECTORS`, `IPG`, `TAP`), the lens's zoom of the registers and the shadow draw's floors are left out.
-- **Lives in**: [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator), [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints).
+- **Lives in**: [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator), [`prop-shape-loss.md` § 6](../../../research/parity/drawing/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints).

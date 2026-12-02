@@ -321,7 +321,7 @@ def test_only_a_work_note_the_branch_changes_is_link_checked(tmp_path: Path) -> 
 
 
 def test_the_scan_set_reaches_every_evergreen_directory(tmp_path: Path) -> None:
-    """The catalog scan covers docs/, research/parity/ and every skill file, not just SKILL.md."""
+    """The catalog scan covers docs/, research/parity/*/, research/render-perf/ and every skill file."""
     repo = _repo(tmp_path)
     documents = [
         f"{folder}/{name}"
@@ -329,7 +329,8 @@ def test_the_scan_set_reaches_every_evergreen_directory(tmp_path: Path) -> None:
             ("docs", "harness.md"),
             ("docs/agents", "tracker.md"),
             ("docs/howto", "page.md"),
-            ("research/parity", "note.md"),
+            ("research/parity/measurement", "note.md"),
+            ("research/render-perf", "note.md"),
             (".agents/skills/example", "notes.md"),
         )
     ]

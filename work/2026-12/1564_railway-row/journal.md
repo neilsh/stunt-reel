@@ -2,7 +2,7 @@
 
 ## 2026-12-02: the railway track's points are PLAYONE's floored midpoints
 
-- **Question**: why `location`'s railway track 1745 (shape `0x06D1`) sits a row low in ours on ticks 4335 to 4478 ([`prop-shape-loss.md` § 3](../../../research/parity/prop-shape-loss.md#3-how-the-costliest-shapes-lose-on-the-current-tree)): the camera (eye height or pitch), the track's placement or lift, or the projection's rounding.
+- **Question**: why `location`'s railway track 1745 (shape `0x06D1`) sits a row low in ours on ticks 4335 to 4478 ([`prop-shape-loss.md` § 3](../../../research/parity/drawing/prop-shape-loss.md#3-how-the-costliest-shapes-lose-on-the-current-tree)): the camera (eye height or pitch), the track's placement or lift, or the projection's rounding.
 - **Method**: `main` `c188736` (crates tree `d57c65d`), cloud lavapipe (`/usr/share/vulkan/icd.d/lvp_icd.json`, `--software-only`); `mise run parity -- --films location` scored SSIM 0.9409, `expected/lavapipe.toml` to seven places.
   - **Line fit.** [`edge_fit.py`](edge_fit.py) fits a line to the ballast's left and right edges (index 11 against the ground's 195) on rows 30 to 184 of each of the 14 captured ticks 4335 to 4478, in the capture and in ours, and prints their vanishing row and slopes, the index agreement on rows 0 to 184, and the agreement on pixels either side draws other than ground green ("track"); [`bands.py`](bands.py) splits that agreement by row band.
   - **Camera switches.** [`DBG_EYE`](switches/DBG_EYE.diff) moves our eye (`DBG_EYE_DX`, `_DY`, `_DZ`, metres in `[I1]`), pitches the view (`DBG_PITCH_PX`, pixels at the 256 px focal length) or truncates the eye to `1/q` m in DOS axes (`DBG_EYE_Q`), in `ViewCamera::from_authored`; `mise run frame -- --film location --ticks <the 14> --software-only --var ...` rendered each set.
@@ -24,4 +24,4 @@
     Not every floor moves a point left or up: with `PLAYONE`'s depth and the exact `x`, the points move right on 1,818 of the 2,081 (mean +0.037 columns), the 1,818 that lie right of the centre, away from it, and a floored midpoint that `NEGV` then negates rounds the other way.
 - **Verdict**: control (diagnosis).
   The track sits a row low in ours because `PLAYONE` builds its points by `INTV` midpoints floored in 1/256 m view-space units, which carries them up and left; our decoder takes exact midpoints in model space.
-- **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints), [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator).
+- **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/drawing/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints), [`sod-vm-execution.md` § 8.2](../../../research/playone-exe/sod-vm-execution.md#82-vector-accumulator).

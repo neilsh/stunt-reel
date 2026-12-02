@@ -25,7 +25,7 @@ Every run below is on `main` `1f885c4`, lavapipe (`--software-only`), the cloud 
   Our face draws 63, 56 and 72 pixels, while the span table of the same corners covers 83, 83 and 101 (the rest are drawn as neighbouring faces in our render).
 - **Verdict**: our top edge (corners 1 and 2, levels 54 and 53) sits a row low at 1904, and corner 2 (with corner 3 at 1588 to 1595) at 1585; at 2850 all four agree.
   `[Bounded Observation]`: one film, one face, Patch #3.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are); the cause is [#1532](https://github.com/neilsh/stunt-reel/issues/1532).
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are); the cause is [#1532](https://github.com/neilsh/stunt-reel/issues/1532).
 
 ## 2026-12-01: PLAYONE's traced inputs through the walk give the capture
 
@@ -46,7 +46,7 @@ Every run below is on `main` `1f885c4`, lavapipe (`--software-only`), the cloud 
 - **Verdict**: the cause of ordinal 13's two to four darker steps is our screen corners: from `PLAYONE`'s corners the walk gives the capture, and 2850, the control, matches with ours.
   Frame pairing and the fill rule are ruled out for this face at 1904 and 2850: the paired traced frames through the walk give the capture on every pixel where both draw face 13; at 1585 on 50 of 56, the rest one index off.
   `[Bounded Observation]`: one film, one face, three frames, Patch #3.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are), Ruled out and open question 1.
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are), Ruled out and open question 1.
 
 ## 2026-12-01: Refitted through the walk, one outlier vertex passes as a level difference
 
@@ -63,4 +63,4 @@ Every run below is on `main` `1f885c4`, lavapipe (`--software-only`), the cloud 
   BOMB ordinal 13 at 1585 and 1904 still fits 1.6 to 4.9 levels darker on corners 1 and 2, with 1 or 2 fitted pixels near each: a fit through our corners cannot see a corner moved a row.
 - **Verdict**: of the 25 outlier vertices refitted, one passes the plan's rule as a level difference, by 1.64 levels on 3 nearby pixels; 16 are poor fits or unsupported and 8 agree, so the fan fit's large deltas are mostly extrapolations, from few pixels or past the ramp's clamp.
   `[Bounded Observation]`: ten frames, four films, lavapipe.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are) and open question 1.
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are) and open question 1.

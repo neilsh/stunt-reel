@@ -81,7 +81,7 @@ pub(crate) fn grown_capacity(current: u64, needed: u64) -> u64 {
 ///
 /// On the RTX 4070 a `write_buffer` call's CPU time grows with its bytes, so a skipped chunk saves
 /// its copy; 4 KiB chunks beat writing every byte and 256 B ones did not beat 4 KiB
-/// (research/parity/lavapipe-render-time.md section 3).
+/// (research/render-perf/lavapipe-render-time.md section 3).
 const WRITE_CHUNK: usize = 4096;
 
 /// The byte ranges of `new` that differ from `old`, in [`WRITE_CHUNK`] steps from the start with

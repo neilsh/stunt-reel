@@ -2,7 +2,7 @@
 
 ## 2026-11-20: Strict rule on every reference film after the sky drawer
 
-**Question**: on current `main`'s render, do the committed `background` bands of the six non-`ctry` reference films still follow the strict rule of [`probes.md` § 3](../../../research/parity/probes.md#3-actor-window-iou-iou)? On `crates` tree `7aeabce` (#505) the rule had admitted `traintnl` 164, which the committed row lacks, and `bomb` 195 carried 140 actor px (#614).
+**Question**: on current `main`'s render, do the committed `background` bands of the six non-`ctry` reference films still follow the strict rule of [`probes.md` § 3](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou)? On `crates` tree `7aeabce` (#505) the rule had admitted `traintnl` 164, which the committed row lacks, and `bomb` 195 carried 140 actor px (#614).
 `ctry`'s row is held to the no-actor-pixel test alone (#505), so it was checked too.
 
 **Method**: `mise run parity` on `main` at `b631982b` (#617 merged), `crates` tree `5ad0346`, RTX 4070; every film matched `expected.gpu` to 1e-7.
@@ -37,4 +37,4 @@ Track: none; no render change, so no sweep and no repin.
 **Verdict**: `balloon` drops 228 (IoU 0.7237 to 0.7143) and `ctry` drops 236 (0.5417 to 0.5391), the strict rule's no-actor test applied as #505 applied it to `ctry` 237; the other five rows are unchanged, shown to follow the rule.
 No capture `sha256` or `all_sha256` changed.
 
-**Lives in**: [`probes.md` § 3](../../../research/parity/probes.md#3-actor-window-iou-iou) and the `balloon` and `ctry` rows of `research/parity/references.toml`.
+**Lives in**: [`probes.md` § 3](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou) and the `balloon` and `ctry` rows of `research/parity/references.toml`.

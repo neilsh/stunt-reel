@@ -33,7 +33,7 @@
 - **Verdict**: both tables work on lavapipe; the vertex-keyed one is adopted (owner decision on #809, 2026-11-19).
   The primitive-index table is rejected not by score but by cost: it needs a wgpu feature and a second shader module, every world draw would have to pass its first triangle, and outlines would need a second, edge-keyed table.
   The local-windows GPU was not tested; the vertex-keyed table uses only core WGSL.
-- **Lives in**: [`attribution.md`](../../../research/parity/attribution.md) § 1 and its Ruled out list.
+- **Lives in**: [`attribution.md`](../../../research/parity/surveys/attribution.md) § 1 and its Ruled out list.
 
 ## 2026-11-20: Every prop shape attributed on the seven references
 
@@ -47,4 +47,4 @@
   Each split sums to its `props` loss within 2e-7 (largest difference 1.03e-7, `ctry`).
   `location`'s worst shape is now 1610 at 0.0035 (4.2%), and its ten worst hold 0.0161 (19.2%), against 0.0090 (10.7%) of the shapes `main` attributed; eight of the ten (1610, 1145, 1150, 613, 996, 1164, 1179, 1162) were among those `main` left out.
 - **Verdict**: adopted: the attribution changes and no pixel or score does.
-- **Lives in**: [`attribution.md`](../../../research/parity/attribution.md) § 2.
+- **Lives in**: [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2.

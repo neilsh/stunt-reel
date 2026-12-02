@@ -19,7 +19,7 @@ The first pass's rounds are in [`distill-capture-dosbox-automation`](../distill-
     `--sound-samples kept` plays the archive as is, and `meta.json` records which was used.
   - The range holds two kinds of chunk: sample-like chunks, whose first byte is `0x00` or `0x02` (the source of those under `0xC4` and `0xC5` is unchecked), and music, chunks that begin `03 'FORM'` under `0xC0` and `0xC1` ([`linking.md`](../../../research/makeone-exe/linking.md) § 5).
     The demo's `CTRY.ALL` shortens its samples, keeps music `0xC010` whole; the stub replaces both. `[Bounded Observation]`
-  - Known: with the stub, one pair of captures of each of the seven reference films replayed page for page on 2026-11-09, and on 2026-11-28 six films' recaptures replayed their pins page for page while LOCATION's took 59 of 745 pages 1 to 4 emulated frames later from page 549 (a second recapture matched its pin on all 745) ([`../parity/metric-bench.md`](../../../research/parity/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
+  - Known: with the stub, one pair of captures of each of the seven reference films replayed page for page on 2026-11-09, and on 2026-11-28 six films' recaptures replayed their pins page for page while LOCATION's took 59 of 745 pages 1 to 4 emulated frames later from page 549 (a second recapture matched its pin on all 745) ([`../parity/metric-bench.md`](../../../research/parity/measurement/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
   - What is not known: what it does with the byte, whether it skips the sample or plays a click.
     A zero-length payload and a minimal well-formed sample were not tried. `[Bounded Observation]`
 
@@ -45,7 +45,7 @@ The first pass's rounds are in [`distill-capture-dosbox-automation`](../distill-
 ## 2026-11-23: Pages with one tag, and sound playback
 
 15. Do two pages labelled with one `film_tick` show the same moment?
-    On `vault-balloon` tick 265 a reference page and a recapture page agree best with renders 3 ticks apart (264 and 267), which § 4.4's "never mislabels" would not allow, if confirmed; one page checked ([`../parity/metric-bench.md`](../../../research/parity/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
+    On `vault-balloon` tick 265 a reference page and a recapture page agree best with renders 3 ticks apart (264 and 267), which § 4.4's "never mislabels" would not allow, if confirmed; one page checked ([`../parity/metric-bench.md`](../../../research/parity/measurement/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
     Matching pages to render ticks cannot settle it at today's render fidelity (Ruled out).
     Across captures with different settings they often are not the same page: on LOCATION the stubbed Patch 3 reference's pages (rows 0..184) are index-identical at 406 of 645 shared tags with a Patch 3 capture with sound, 277 of 625 with an unpatched one with sound and 281 of 629 with an unpatched stubbed one, against 745 of 745 for a stubbed Patch 3 repeat.
     In aggregate, which is what escapes the single-page objection above, the differing pages also differ in tick: where the reference prefers a render offset off the page lag and the other page differs by over 100 pixels, the other capture prefers the same offset on 5 of 33 such tags, 6 of 64 and 8 of 58 (all ticks; outside the canyon run 4 of 32, 4 of 61, 4 of 53), nearly always preferring offset 0 instead ([`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results)).

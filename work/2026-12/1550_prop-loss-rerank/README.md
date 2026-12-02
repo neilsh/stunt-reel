@@ -7,5 +7,5 @@ outcome: "prop-shape-loss.md rewritten on main f264cd5: ranking for location, bo
 
 # Re-rank the props loss by shape and cause on the current tree
 
-Ranking, per-shape splits and BOMB's chase frames: [`journal.md`](journal.md); the finding lives in [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md).
+Ranking, per-shape splits and BOMB's chase frames: [`journal.md`](journal.md); the finding lives in [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md).
 Switches under `switches/` are temporary and never committed to `crates/`.

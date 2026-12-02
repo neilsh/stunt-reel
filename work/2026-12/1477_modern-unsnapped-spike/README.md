@@ -8,7 +8,7 @@ outcome: "Spike done: unsnapped viewer looks lose the shore on `location` 6464-6
 # Spike: what breaks if the modern look stops snapping to the 320x200 raster
 
 The modern look reuses the parity look's pixel snapping, so on a large page its geometry steps a Mode 13h pixel at a time and its view stays 4:3.
-This spike lists every place it depends on the 320x200 raster, draws it unsnapped on the seven reference films through a throwaway switch ([`unsnap-draft.diff`](unsnap-draft.diff), never on `main`), and reports what breaks; the findings are in [`truncated-vertices.md` § 5](../../../research/parity/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices) and the runs in the [journal](journal.md).
+This spike lists every place it depends on the 320x200 raster, draws it unsnapped on the seven reference films through a throwaway switch ([`unsnap-draft.diff`](unsnap-draft.diff), never on `main`), and reports what breaks; the findings are in [`truncated-vertices.md` § 5](../../../research/parity/drawing/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices) and the runs in the [journal](journal.md).
 
 ## Handoff
 

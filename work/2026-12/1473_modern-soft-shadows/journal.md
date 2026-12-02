@@ -31,7 +31,7 @@
 - **Verdict**: adopted at stage 7: the pictures show the owner's half-dark, soft-edged shadow at `PLAYONE`'s place, the GPU tests pass, the Mode 13h stores are unchanged, and the cost's median is `+5.5%`, under the plan's 10% bar, though two of five pairs ran over it.
   Stages 1 and 3 are rejected on cost.
   The owner found the shadow strange on a standing plane's wheels, which the next entry fixes.
-- **Lives in**: [`render-a-film.md` § Watch it lit and fogged](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged) (what the shadow looks like and how it is drawn) and [`lavapipe-render-time.md` § Ruled out](../../../research/parity/lavapipe-render-time.md#ruled-out) (stages 1 and 3).
+- **Lives in**: [`render-a-film.md` § Watch it lit and fogged](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged) (what the shadow looks like and how it is drawn) and [`lavapipe-render-time.md` § Ruled out](../../../research/render-perf/lavapipe-render-time.md#ruled-out) (stages 1 and 3).
 
 ## 2026-12-01: the shadow on a standing plane's wheels
 
@@ -48,4 +48,4 @@
   - Mode 13h stores: equal on both films, with the same digests as the first entry's.
 - **Verdict**: adopted: the wheels keep their colour and the cost's median, `+7.5%`, stays under the plan's 10% bar, though two of five pairs ran over it; the owner signs the picture off on the PR.
   Outlines the main pass strokes over a shadow are not taken out of the mask, so a shadow still darkens them.
-- **Lives in**: [`render-a-film.md` § Watch it lit and fogged](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged) and [`lavapipe-render-time.md` § Ruled out](../../../research/parity/lavapipe-render-time.md#ruled-out) (the landed cost).
+- **Lives in**: [`render-a-film.md` § Watch it lit and fogged](../../../docs/howto/render-a-film.md#watch-it-lit-and-fogged) and [`lavapipe-render-time.md` § Ruled out](../../../research/render-perf/lavapipe-render-time.md#ruled-out) (the landed cost).

@@ -13,4 +13,4 @@
   - With `PREVIOUS_FRAME_TICKS = 0.0` (#693), bank word `0x12` is `0` at every tick, so `BVGT 0x12, 0x0FA0` still takes the fallthrough (solid-blade) arm on every frame.
   - Capture-beside-render panels: [`location_837.png`](images/location_837.png), [`location_848.png`](images/location_848.png), [`location_881.png`](images/location_881.png).
 - **Verdict**: `BVGT` now reads the angle bank at draw time; `location` is unchanged under `PREVIOUS_FRAME_TICKS = 0.0`, and choosing the line arm on spun frames awaits a non-constant frame-spacing rule.
-- **Lives in**: [`framing-and-actors.md`](../../../research/parity/framing-and-actors.md#3-location-the-rotors-arm-solid-on-every-tick-until-the-pages-words-chose-it).
+- **Lives in**: [`framing-and-actors.md`](../../../research/parity/drawing/framing-and-actors.md#3-location-the-rotors-arm-solid-on-every-tick-until-the-pages-words-chose-it).

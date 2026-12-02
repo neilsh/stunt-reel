@@ -26,7 +26,7 @@ Every run below is on `main` `cca8f87` (after #1502), lavapipe (`--software-only
   Every film's gain is under the 0.002 noise floor; on this track the rule is the criterion and the score the guard.
   Pictures, capture, baseline and winner: [`intro-980`](images/intro-980-gouraud-no-base-adjustment.png), [`intro-1013`](images/intro-1013-gouraud-no-base-adjustment.png), [`intro-1046`](images/intro-1046-gouraud-no-base-adjustment.png), [`land-12`](images/land-12-gouraud-no-base-adjustment.png), [`land-45`](images/land-45-gouraud-no-base-adjustment.png); BALLOON 419 and TRAINTNL 1222, the untargeted films' largest movers, by `mise run frame` at `cca8f87` and with the change: [`balloon-419` before](images/balloon-419-gouraud-no-base-adjustment-before.png), [after](images/balloon-419-gouraud-no-base-adjustment-after.png), [`traintnl-1222` before](images/traintnl-1222-gouraud-no-base-adjustment-before.png), [after](images/traintnl-1222-gouraud-no-base-adjustment-after.png).
 - **Verdict**: adopted; `gouraud_level` in `vm.rs` takes no adjustment.
-- **Lives in**: [`sod-vm-execution.md` § 8.5](../../../research/playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time), [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are).
+- **Lives in**: [`sod-vm-execution.md` § 8.5](../../../research/playone-exe/sod-vm-execution.md#85-polygon-colour-at-shade-time), [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
 
 ## 2026-12-01: Actor mismatches and vertex levels without the adjustment
 
@@ -40,7 +40,7 @@ Every run below is on `main` `cca8f87` (after #1502), lavapipe (`--software-only
   Over the four films, 192 of 261 graded vertices agree (was 184) and 29 differ by more than one level (was 37), counted by `vfit.py` on unrounded deltas; [`outliers.py`](outliers.py) reads the printed, rounded deltas and finds 28 beyond 1.5.
   By #1497's classes ([`raw/classify.txt`](raw/classify.txt), [`classify.py`](../1497_post-walk-mismatches/classify.py) on the same stores): ramp phase 2,579 (1,335 at a face edge, 2,043 one index off), another colour group 1,894 (1,782, 4), face shift 1,238 (742, 651); INTRO 1002's face shift falls from 690 to 177 and its ramp phase rises from 132 to 227.
 - **Verdict**: the adjustment caused INTRO 1002's one-way lean; LAND 12's drop says its actor has red-ramp Gouraud faces too, which the fit did not show (its graded faces' levels are unchanged), not traced to faces.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are).
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
 
 ## 2026-12-01: The remaining outliers sit on small, poorly fitted faces
 
@@ -51,7 +51,7 @@ Every run below is on `main` `cca8f87` (after #1502), lavapipe (`--software-only
   Fitted well and still off: BOMB ordinal 13 at 1585 and 1904, two corners by -2.3 and -3.8, and -2.3 and -3.3 (capture RMS 0.40 and 0.36, 36 and 30 pixels), which agrees on every corner at 2850; and BOMB 1277 ordinal 35 (+4.0 on one corner, 0.53, 75 pixels).
 - **Verdict**: most of the remaining level outliers are where a corner is extrapolated from few pixels the plane does not fit, which this fit cannot tell from a level difference; the per-pixel classes of #1497 are the better measure there.
   BOMB ordinal 13 is the clearest remaining case, moving with the pose, which a live trace of its shade words at 1585 against 2850 would settle.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) open question 1.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) open question 1.
 
 ## 2026-12-01: No stock aircraft reuses a shade slot
 
@@ -60,7 +60,7 @@ Every run below is on `main` `cca8f87` (after #1502), lavapipe (`--software-only
 - **Result**: 55 shapes traced: 28 with one list, 19 with two, 4 with three, 1 with four, 2 with five, 1 with six; every list writes its own slots and no two lists of a shape overlap.
   BOMB's actor `0x7F0E` has one list of 33 normals (`0x03D0`), run before its first gate.
 - **Verdict**: ruled out: a vertex's shade word comes from one normal, whatever order the lists run in.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) Ruled out.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) Ruled out.
 
 ## 2026-12-01: The stored-matrix branch does not light the hero aircraft
 

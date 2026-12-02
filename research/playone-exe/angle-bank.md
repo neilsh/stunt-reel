@@ -151,7 +151,7 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_
 
 _Source: [the rotor's arm follows the pass that composed the picture](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-the-rotors-arm-follows-the-pass-that-composed-the-picture-which-the-film-tick-does-not-name), [what each arm rule would score](../../work/2026-11/1167_rotor-arm/journal.md#2026-11-29-what-each-arm-rule-would-score-on-locations-pinned-pages)._
 
-How our render differs is in [`framing-and-actors.md`](../parity/framing-and-actors.md) § 3.
+How our render differs is in [`framing-and-actors.md`](../parity/drawing/framing-and-actors.md) § 3.
 
 ---
 

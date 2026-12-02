@@ -45,7 +45,7 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
   On the recordings' new pictures (rows 0..178 changed, held and palette-lag frames left out), stale rows with `slot_ticks` 1 match the render best at `slot_clock` on 10 of LOCATION's 11 and 4 of INTRO's 5, against `slot_clock - slot_ticks` on most other rows (LOCATION 4,708 of 5,136 where one pass ran between the reads).
   LOCATION's pages 2003 and 2080, which score 0.6911 and 0.6954 as paired and 0.8890 and 0.8902 a tick later, are two of the 11; LOCATION's 1321, 2003 and 2080 are the three of the seven films' 1,875 pinned pages that are stale with a nonzero ticks word, which the frame's own words cannot show.
   INTRO's 1343, 1508 and 2696 are not stale.
-  1343 and 2696 lie in ticks 1300..1349 and 2650..2799, where most new pictures with a peaked score curve match our render a tick or more later at either ticks word (0 or 1), so the offset there lies between the slot clock and our scene ([`film-segments.md` § 2.3](../parity/film-segments.md#23-montage-frames)), not in which pass the words name.
+  1343 and 2696 lie in ticks 1300..1349 and 2650..2799, where most new pictures with a peaked score curve match our render a tick or more later at either ticks word (0 or 1), so the offset there lies between the slot clock and our scene ([`film-segments.md` § 2.3](../parity/film-scenes/film-segments.md#23-montage-frames)), not in which pass the words name.
   1508 does not: in ticks 1500..1549 7 of 12 such pictures match best at ADR 0057's tick; the words' dating is ruled out for it on one ground, that its best state, tick 1509, is one no slot pass had reached when it was read, so it is late against our render at that frame, cause open.
   The scorer pairs a page whose words equal the previous frame's at `slot_clock + 1` (ADR 0057's 2026-12-02 amendment, adopted on [#1232](https://github.com/neilsh/stunt-reel/issues/1232), built in [#1555](https://github.com/neilsh/stunt-reel/issues/1555)).
   It moves only stale pages with a nonzero ticks word, so of the seven references only LOCATION's 1321, 2003 and 2080.
@@ -57,7 +57,7 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
 
 * **Which tick a page shows can change with the capture's settings (`[Bounded Observation]`, LOCATION, 2026-11-23).**
   Some captured frames match our render best one or two ticks off § 1's `t - 1` lag: 157 of LOCATION's 732 scored frames gain 0.02 SSIM or more at an offset in -2..+2.
-  Repeat captures of one configuration replayed them in the recaptures compared on 2026-11-23: a stubbed Patch 3 recapture was index-identical to the reference on 745 of 745 frames, `emu_frame` included (a later recapture, 2026-11-28, took 59 pages 1 to 4 emulated frames later from page 549; [`metric-bench.md` § 2.2.1](../parity/metric-bench.md#221-recapture-noise-of-the-reference-films)).
+  Repeat captures of one configuration replayed them in the recaptures compared on 2026-11-23: a stubbed Patch 3 recapture was index-identical to the reference on 745 of 745 frames, `emu_frame` included (a later recapture, 2026-11-28, took 59 pages 1 to 4 emulated frames later from page 549; [`metric-bench.md` § 2.2.1](../parity/measurement/metric-bench.md#221-recapture-noise-of-the-reference-films)).
   A capture with other settings (sound kept, or the unpatched build) holds a different page at many shared tags, and there the reference's offset rarely recurs: of the reference's gainers with a decidable offset whose page at that tag differs from the other capture's by over 100 pixels (rows 0..184), outside the canyon run, the offset recurs on 4 of 32 (Patch 3 with sound), 4 of 61 (unpatched with sound) and 4 of 53 (unpatched, stubbed), the other capture preferring offset 0 on nearly all the rest.
   Where the pages match, the offset recurs, so for those frames this test cannot tell the capture's timing from the film.
   The canyon run, ticks 6700 to 7400, is the exception: its offset recurs on 7 of 9 such differing frames across the three captures, and no pair prefers a different one there ([#1029](https://github.com/neilsh/stunt-reel/issues/1029)).
@@ -95,11 +95,11 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
 
 ## Open questions
 
-1. What puts INTRO's scene a tick or more ahead of our render at ticks 1300..1349 and 2650..2799 ([`film-segments.md`](../parity/film-segments.md) § 2.3 and § 2.1).
+1. What puts INTRO's scene a tick or more ahead of our render at ticks 1300..1349 and 2650..2799 ([`film-segments.md`](../parity/film-scenes/film-segments.md) § 2.3 and § 2.1).
 2. Whether INTRO 1508's explosion is larger than ours by page timing or by how the explosion is drawn (§ 5, [#1548](https://github.com/neilsh/stunt-reel/issues/1548)).
 3. What makes LOCATION's ticks-0 rows in ticks 0..499 and 7500..7999 (and less often 750..1499) often show the state a tick before ADR 0057's (§ 5).
 4. Whether `DS:0x488A` is ever zero during playback, sending a frame down the `0x4A05` branch.
 5. Whether a read after the copy can follow another such read, which the words cannot tell from ADR 0057's case.
 6. The cause of the one-tick page lag before the slot words (§ 1).
-   A retime (`--retime -1/0/+1`, [`probes.md` § 6](../parity/probes.md#6-timing-hypotheses-post-hoc-retime)) against the frame-locked dosbox-automation references would separate the two readings: a peak still at one tick counts against the debugger's late tags.
+   A retime (`--retime -1/0/+1`, [`probes.md` § 6](../parity/measurement/probes.md#6-timing-hypotheses-post-hoc-retime)) against the frame-locked dosbox-automation references would separate the two readings: a peak still at one tick counts against the debugger's late tags.
    A read of when the frame step takes the clock relative to its draw would decide the other; matching each page to the render tick it agrees with best cannot resolve one tick ([`capture-dosbox-automation.md`, Ruled out](capture-dosbox-automation.md#ruled-out)).

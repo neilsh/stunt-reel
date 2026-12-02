@@ -36,7 +36,7 @@ BALLOON's are 42,676 pixels that are an actor on both classes (66% of 64,372) an
 **Verdict**: control; with the placement off every film is within 0.22 pixels a tick of the pin or below it, on one render per class.
 The switch turns off #1099's placement and #1197's copy of it for terrain together; the batch's tree predates #1197, so its rise is #1099's.
 
-**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 1.
+**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 1.
 
 ## 2026-11-28: Vertices off the pixel centre by (5, 3)/256 pixel
 
@@ -54,7 +54,7 @@ On the GPU the offset itself moves 243.00 pixels a tick on LAND and 176.92 on BA
 **Verdict**: rejected as a fix: it leaves LAND at 6.5 and BALLOON at 4.8 times the pin, and moves the render by more than the disagreement it removes, so it would need its own adoption on lavapipe.
 It supports the tie-rule reading for BALLOON's in-actor pixels only.
 
-**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 2.
+**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 2.
 
 ## 2026-11-28: Capping grazing slides at four times the vertex's distance
 
@@ -68,7 +68,7 @@ On the GPU the cap moves 0.23 pixels a tick on LAND and 0.91 on BALLOON.
 
 **Verdict**: rejected: a cap at 4 times the vertex's distance leaves the disagreement as it was; other caps were not run.
 
-**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md), Ruled out.
+**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md), Ruled out.
 
 ## 2026-11-28: The placement's fidelity on both classes
 
@@ -98,7 +98,7 @@ The disagreement repeats the first entry's to within 0.03 pixels a tick on every
 **Verdict**: control.
 Turning the placement off lowers every film's SSIM and index agreement on both classes, by 0.0016 (BALLOON) to 0.0167 (INTRO) SSIM on lavapipe, while mask IoU rises on four films; neither #1125 nor ADR 0055 sets a bar for this, so the figures are for the owner's choice between pinning and changing the placement.
 
-**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 2.
+**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 2.
 
 ## 2026-11-28: A bias up and left of the pixel centre, and an x-major diagonal
 
@@ -134,7 +134,7 @@ The pure left shift moves either render least, and of the shifts tried `-1,0` is
 **Verdict**: rejected as a fix on its own: with `-4,-4` and `DBG_MAJOR=1`, CTRY, INTRO, TRAINTNL and LOCATION rise less than the batch's flag (1 pixel a tick and a quarter of the pin, `class_agreement.flags`, ADR 0055), but LAND (33.71), BALLOON (18.92) and BOMB (14.76) would still flag.
 The bias removes most of the triangle-edge disagreement; what is left is the next entry's.
 
-**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 3.
+**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 3.
 
 ## 2026-11-28: The rest is the outline cull on placed points
 
@@ -163,4 +163,4 @@ The bias removes most of the triangle-edge disagreement; what is left is the nex
 `-4,-4` with `DBG_MAJOR=1` and `DBG_QUAD_OWN=apex` is a candidate for the owner's option (b): on one render per class it raises no mean or tick flag against the 2026-11-22 pin (`class_agreement.flags`; the GPU driver differs from the pin's 610.88, so a batch would still need `--accept`, and the SSIM gap was not measured) and keeps lavapipe's SSIM within 0.0011 of `main`; neither #1125 nor ADR 0055 sets a bar for its movement or its score, and it was not swept under the adoption rule.
 Unplacing the whole line quad with the bias leaves BALLOON 0.45 pixels a tick over its pin, which raises no ADR 0055 flag; its SSIM change is stated above, with no bar from #1125 or ADR 0055 to judge it.
 
-**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) sections 3 and 4.
+**Lives in**: [`research/parity/lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) sections 3 and 4.

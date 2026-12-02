@@ -167,7 +167,7 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
   `[Established]` for the arithmetic; `[Supported Inference]` that the fixed pixel scale is the same for every lens, since no other reader of the lens was found.
 * **Field of view.**
   The renderer's base vertical field of view stands for the default lens, so a lens `L` draws at `2 × atan(tan(base / 2) / zoom(L))`.
-  The base was 45° until 2026-11-02 and is now 42.67°, a 256 px focal length on square raster pixels ([`../parity/framing-and-actors.md`](../parity/framing-and-actors.md) § 2).
+  The base was 45° until 2026-11-02 and is now 42.67°, a 256 px focal length on square raster pixels ([`../parity/framing-and-actors.md`](../parity/drawing/framing-and-actors.md) § 2).
   At the old 45° base this gave 8.8° at 44236, 18.8° at 20480 and 35.3° at 10649.
   [`CameraTransform::lens_fov_degrees`](../../crates/stunt-core/src/contracts/trajectory.rs) computes it.
 * **Other readers.**
@@ -290,7 +290,7 @@ _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod
 * **Absolute field of view.**
   Section 2.2 gives the zoom relative to the default lens.
   The fixed pixel scale it multiplies, and so the absolute field of view at lens 8192, hasn't been traced to the divide.
-  The renderer's 42.67° (a 256 px focal length on square raster pixels) is fitted to the capture's horizon and matches the `× 256` screen slopes `0x22A0`/`0x22A2`, but the multiply that applies it has not been read ([`../parity/framing-and-actors.md`](../parity/framing-and-actors.md) § 2).
+  The renderer's 42.67° (a 256 px focal length on square raster pixels) is fitted to the capture's horizon and matches the `× 256` screen slopes `0x22A0`/`0x22A2`, but the multiply that applies it has not been read ([`../parity/framing-and-actors.md`](../parity/drawing/framing-and-actors.md) § 2).
 * **Which power-line level `PLAYONE` draws in `INTRO` camera 1.**
   The gate keeps the spans `0x058C`; their stand-in `0x0590` also draws two lines, so the frames cannot confirm it until lines draw one pixel wide ([#415](https://github.com/neilsh/stunt-reel/issues/415), section 4.4).
 * **An 8x reference stage.**

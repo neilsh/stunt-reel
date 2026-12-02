@@ -25,7 +25,7 @@ Spans and command shape: as in [`#942`'s journal](../942_frame-gate-cache/journa
 - **Result**: Every `new` run's digest equals its `base` run's (`27` of `27` pairs), and each cell's digest is the same in all its runs: Span A lavapipe `33a62e15dce9c4a7`, B `516366edb6421b21`, C `98ee166940506257`; RTX A `06fc33afdd7cb0cd`, B `b42d1486c4369a5d`, C `cf17270ba74080d6`.
   The seven reference films' scores were not re-run.
 - **Verdict**: Adopted on the pixels for the three spans on both adapters.
-- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).
 
 ---
 
@@ -38,7 +38,7 @@ Spans and command shape: as in [`#942`'s journal](../942_frame-gate-cache/journa
   `#934` counted both kinds together, `116,791` (Span A), `75,994.1` (B) and `65,606.5` (C) tests per tick before, and its `42,652` distinct gates on `LOCATION` included the distance gates, so they are not comparable with the node count alone.
   The runs did not count the tests made; the bound follows from the pass and the props, and a unit test (`open_nodes`) counts a pass that leaves the children of a closed node untested.
 - **Verdict**: Adopted: each gate node is tested at most once a frame, and a prop's distance gate once.
-- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).
 
 ---
 
@@ -69,4 +69,4 @@ Spans and command shape: as in [`#942`'s journal](../942_frame-gate-cache/journa
   The loop median fell in all nine, `-0.7%..-23.0%`, its ranges disjoint in six (lavapipe A and C in both orders, RTX A and C) and overlapping in three (lavapipe B in both orders, RTX B).
 - **Verdict**: Adopted: `scene_frame` falls by `39.2%` to `73.6%` on both adapters with the three spans' stores unchanged, and the loop median moved down in every cell, `0.7%` to `23.0%`, with its ranges separating in six of nine and overlapping in three.
   Other agents' load was not controlled, so the loop figures carry no saving of their own; `#942` and `#944` saw the same scatter.
-- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).

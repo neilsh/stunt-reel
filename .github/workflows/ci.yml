@@ -127,7 +127,7 @@ jobs:
           key: ${{ runner.os }}-lavapipe-v1-${{ hashFiles('.claude/cloud-setup.sh') }}
       - name: Install lavapipe (software Vulkan)
         if: env.DOCS_ONLY != 'true'
-        # The canonical lavapipe (research/parity/lavapipe.md section 6), pinned with the LLVM it
+        # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
         # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
         # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
         # expected scores together.
@@ -260,7 +260,7 @@ jobs:
           path: ~/lavapipe-debs
           key: ${{ runner.os }}-lavapipe-v1-${{ hashFiles('.claude/cloud-setup.sh') }}
       - name: Install lavapipe (software Vulkan)
-        # The canonical lavapipe (research/parity/lavapipe.md section 6), pinned with the LLVM it
+        # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
         # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
         # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
         # expected scores together.

@@ -538,7 +538,9 @@ def test_an_expected_table_without_class_losses_reads_none(tmp_path: Path) -> No
 
 def _documented_loss_classes() -> tuple[str, ...]:
     """The keys of ``report-fields.md``'s ``report.loss_classes`` table."""
-    text = (REPO_ROOT / "research" / "parity" / "report-fields.md").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "research" / "parity" / "measurement" / "report-fields.md").read_text(
+        encoding="utf-8"
+    )
     block = text.split("<!-- fields: report.loss_classes -->")[1].split("<!-- /fields -->")[0]
     return tuple(
         match.group(1) for match in re.finditer(r"^\| `(\w+)` \|", block, flags=re.MULTILINE)

@@ -7,7 +7,7 @@ outcome: "Adopted: Valgrind counts of one span moved at most 0.07% between repea
 
 # Can callgrind instruction counts on lavapipe gate perf changes without a quiet machine?
 
-The spike ran in a cloud session ([`journal.md`](journal.md)); its finding is [`lavapipe-instruction-counts.md`](../../../research/parity/lavapipe-instruction-counts.md).
+The spike ran in a cloud session ([`journal.md`](journal.md)); its finding is [`lavapipe-instruction-counts.md`](../../../research/render-perf/lavapipe-instruction-counts.md).
 
 ## Handoff
 

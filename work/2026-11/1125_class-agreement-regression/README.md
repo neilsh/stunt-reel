@@ -9,7 +9,7 @@ outcome: "Closed as completed on 2026-11-28: #1231 traced the rise to the pixel-
 
 ## Handoff
 
-The 2026-11-26 batch's rise is #1099's vertex placement on pixel centres: with it off (`switches/DBG_SNAP.diff`, `DBG_SNAP=off`), every film is within 0.22 pixels a tick of the pin or below it ([journal](journal.md#2026-11-28-the-rise-is-the-pixel-centre-vertex-placement); finding in [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md)).
+The 2026-11-26 batch's rise is #1099's vertex placement on pixel centres: with it off (`switches/DBG_SNAP.diff`, `DBG_SNAP=off`), every film is within 0.22 pixels a tick of the pin or below it ([journal](journal.md#2026-11-28-the-rise-is-the-pixel-centre-vertex-placement); finding in [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md)).
 A (5, 3)/256-pixel offset from the centre removes only part of it, and capping grazing slides moves it by 0.02 pixels a tick or less.
 
 The dig of 2026-11-28 (`switches/DBG_TIES.diff`, on `main` `27fab8c5`, both classes scored against the restored captures):

@@ -6,7 +6,7 @@
 Why `location` 2003 and 2080 and `intro` 1343 and 1508 match our render one or two ticks after ADR 0057's `render_tick`, and which other scored pages on the seven reference films gain 0.05 SSIM or more at an offset of ±1 or ±2.
 
 **Method.**
-On `main` `f264cd5`, Linux lavapipe in a cloud container: `mise run parity` rendered the seven films (each equal to `expected/lavapipe.toml` to the seventh place), then `mise run parity -- --no-render --no-build --retime N` for N in -2, -1, 1, 2 and 3 scored the same render relabelled ([`probes.md` § 6](../../../research/parity/probes.md#6-timing-hypotheses-post-hoc-retime)).
+On `main` `f264cd5`, Linux lavapipe in a cloud container: `mise run parity` rendered the seven films (each equal to `expected/lavapipe.toml` to the seventh place), then `mise run parity -- --no-render --no-build --retime N` for N in -2, -1, 1, 2 and 3 scored the same render relabelled ([`probes.md` § 6](../../../research/parity/measurement/probes.md#6-timing-hypotheses-post-hoc-retime)).
 [`gainers.py`](gainers.py) lists every scored page whose best SSIM over -2..+2 beats offset 0 by 0.05 or more ([`gainers.txt`](gainers.txt)); [`page_curves.py`](page_curves.py) prints each named page's curve and top loss classes ([`page-curves.txt`](page-curves.txt)); [`by_words.py`](by_words.py) joins the retimed reports to #1232's per-page word classes, `work/2026-11/1232_slot-page-offset/page-classes-<film>.csv` ([`by-words.txt`](by-words.txt)); [`ticks0_runs.py`](ticks0_runs.py) bins #1232's full-rate stream curves (`stream-curves-<film>.csv.gz`, best offset by argmax over -3..+5) by tick and ticks word ([`ticks0-runs.txt`](ticks0-runs.txt)); [`explosion_extent.py`](explosion_extent.py) measures the non-background extent above the HUD clock of a captured page and of our render around it ([`explosion-extent.txt`](explosion-extent.txt)).
 
 **Result.**
@@ -46,7 +46,7 @@ Rows with ticks word 1 in those runs match best at -1 far less often (16 of 48 i
 So in those runs ticks-0 rows often show the state a tick before ADR 0057's, while ticks-1 rows mostly do not; what sets those runs apart is not found.
 INTRO's recording shows no such run (at most 13 of a bin's ticks-0 rows best at -1).
 
-*INTRO 1310, 1321 and 1343 lie in the montage, ticks 1290..1500, and 2685 in the held sand shots, ticks 2650..2799*, the runs #1232 found most new pictures match our render a tick or more later at either ticks word ([`film-segments.md` § 2.3](../../../research/parity/film-segments.md#23-montage-frames)).
+*INTRO 1310, 1321 and 1343 lie in the montage, ticks 1290..1500, and 2685 in the held sand shots, ticks 2650..2799*, the runs #1232 found most new pictures match our render a tick or more later at either ticks word ([`film-segments.md` § 2.3](../../../research/parity/film-scenes/film-segments.md#23-montage-frames)).
 Their curves there are not one offset: 1310 best at +2, 1321 at -1, 1333 at +1 (gain 0.049), 1343 at +1 ([`page-curves.txt`](page-curves.txt)); 2663 and 2696, beside 2685, are best at +2 with gains of 0.035 and 0.042.
 Their words are ordinary `one` rows (1310: (1309, 1) after (1308, 0); 1321: (1321, 1) after (1320, 1); 1343: (1342, 1) after (1341, 0); 2685: (2684, 1) after (2683, 0)).
 

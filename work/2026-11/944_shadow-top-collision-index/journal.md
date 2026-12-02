@@ -64,4 +64,4 @@ Probe: [`#934`'s `probe.patch`](../934_filmscene-frame-cost/probe.patch), applie
 - **Verdict**: `shadow_top`'s result is unchanged (stores and scores identical in `14` of `14` renders), and its median time falls by `19.1%..33.8%` on Spans A and C and on the RTX 4070's Span B, `7.4%` on lavapipe's Span B.
   It still takes `16.2..74.1 ms` a span at the median; the median fall puts the visits to the other `52,500` (`LOCATION`) or `23,407` (`INTRO`) records at roughly `7%..34%` of it, and the remaining time was not split between the walks of the `4,085` or `2,979` records that carry a list and anything else the timer covers (building the index on the first call, `Probe::new`, the timer).
   A further cut has to skip walks (for example a bounding test per record before `Probe::new`), which this change does not do.
-- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/parity/lavapipe-render-time.md#3-post-644-phase-breakdown-and-ab-probes) and § 6.
+- **Lives in**: [`lavapipe-render-time.md` § 3](../../../research/render-perf/lavapipe-render-time.md#3-where-loop-time-goes) and § 6.

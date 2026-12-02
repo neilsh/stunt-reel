@@ -6,7 +6,7 @@ outcome: "A standalone Vulkan repro draws NaN noperspective pixels on lavapipe 2
 
 # An isolated repro of lavapipe's NaN noperspective varying, for a Mesa issue
 
-**Question.** Can the clipper fault behind [`lavapipe.md`](../../../research/parity/lavapipe.md) section 2 be shown with no Stunt Reel code or data, small enough to attach to an upstream Mesa issue? Follows #595; that work folder ([`595_lavapipe-residues`](../595_lavapipe-residues/README.md)) had already landed, so this one has no issue of its own.
+**Question.** Can the clipper fault behind [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 2 be shown with no Stunt Reel code or data, small enough to attach to an upstream Mesa issue? Follows #595; that work folder ([`595_lavapipe-residues`](../595_lavapipe-residues/README.md)) had already landed, so this one has no issue of its own.
 
 ## Contents
 

@@ -85,7 +85,7 @@ A drawn slot's orientation is the conjugate $\mathbf{q}' = \mathbf{q}_{z180} \cd
 The `.FLM` evaluator applies these to every slot, so evaluated `TrajectoryRecord`s are always `[I1]`.
 Evidence: the `CTRY.FLM` tick 1 view slot has raw $y = -14.0$ (negative altitude), terrain applies $(-x, -y, z)$ to `ANCHORPT.DAT` anchor points, and the tick 1 look-direction check below; the orientation rule is the same rigid rotation and has not been checked independently.
 The actor rule `[Bounded Observation]` (2026-11-01): `INTRO.FLM` triplane `0x7F04` decodes with its tyres lowest (y 0 to 0.16 m) and its wings at y 0.27 to 0.74 m, so model space is +Y up; with $\mathbf{q}_{z180} \cdot \mathbf{q}$ every actor drew rolled $180^\circ$, upside down and mirrored (at tick 1009 the triplane's stacked wings sank below the ground and its gear struts pointed up).
-With the conjugate it stands upright, and `CTRY.FLM` scores 0.7790 -> 0.7855 with actor overlap 0.122 -> 0.212 ([parity log](../../../work/2026-10/parity-log/log.md), [`hero-aircraft-orientation.md` § 1](../../parity/hero-aircraft-orientation.md#1-actor-orientation)).
+With the conjugate it stands upright, and `CTRY.FLM` scores 0.7790 -> 0.7855 with actor overlap 0.122 -> 0.212 ([parity log](../../../work/2026-10/parity-log/log.md), [`hero-aircraft-orientation.md` § 1](../../parity/aircraft/hero-aircraft-orientation.md#1-actor-orientation)).
 
 **Eye and actor positions `[Bounded Observation]`:** on `CTRY.FLM` tick 1 the view slot sits at $(-3306.62, -14.0, 2614.11)$ m in DOS axes, 7.0 m from the drawn actor at $(-3313.4, -12.3, 2614.53)$ m, so the evaluated eye is $(3306.62, 14.0, 2614.11)$ m.
 The world origin is 4215 m away and behind the scene, so the view slot's BAM rotation defines the look direction: `target = eye + rotate_quat(rotation_quat, [0, 0, 1]) * 1000 m` (the stored rotation maps camera space to world space, `+Z` into the screen).
@@ -193,7 +193,7 @@ Given a raw vertex $[x_{\text{raw}}, y_{\text{raw}}, z_{\text{raw}}] \in \mathbb
 $$\mathbf{v}_{\text{m}} = \mathbf{v}_{\text{raw}} \times \frac{\text{ScaleFactor}(s)}{10}$$
 
 `SOD.H` counts in editor units (10 per metre, as in section 3.2), so the table is in tenths of a metre per raw unit: the decoder divides it by 10 (`compute_scale_factor` in [`vm.rs`](../../../crates/stunt-core/src/sod/vm.rs)) and `SodHeader.scale_factor` is metres per raw unit.
-Scale index 13 is 0.00122 in the table and 0.000122 m per raw unit, so the hero's `ground_y_offset` 2624 is 0.32 m, not 3.2 m The decoder's divide is `[Established]` (read from code); that `SOD.H`'s unit is the editor unit is `[Supported Inference]`, from the roughly 10 rows the lift moves the hero in [`hero-aircraft-placement.md`](../../parity/hero-aircraft-placement.md) agreeing with 0.32 m at the hero's 80 px wingspan, not from `SOD.H` itself.
+Scale index 13 is 0.00122 in the table and 0.000122 m per raw unit, so the hero's `ground_y_offset` 2624 is 0.32 m, not 3.2 m The decoder's divide is `[Established]` (read from code); that `SOD.H`'s unit is the editor unit is `[Supported Inference]`, from the roughly 10 rows the lift moves the hero in [`hero-aircraft-placement.md`](../../parity/aircraft/hero-aircraft-placement.md) agreeing with 0.32 m at the hero's 80 px wingspan, not from `SOD.H` itself.
 The table values are in tenths of a metre, hence the divide by 10 in the formula above.
 
 ### 3.2 World Space Conversion (.SET & .FLM)
@@ -268,7 +268,7 @@ Between keyframes `PLAYONE` masks each word after `0x3E6C` blends it ([`timeline
 Since #1556 our camera blends the view's words per word and masks them in `view_from_words`, keyframe or blended ([`timeline-and-ticks.md` § 3.2](timeline-and-ticks.md#32-director-cut-suppression)).
 _Source: [view and actor words through the builder's 12-bit lookup](../../../work/2026-12/1553_angle12-lookup/journal.md#2026-12-02-view-and-actor-words-through-the-builders-12-bit-lookup); [most falls are the mask applied to keyframes, not to the per-word blend](../../../work/2026-12/1553_angle12-lookup/journal.md#2026-12-02-most-falls-are-the-mask-applied-to-keyframes-not-to-the-per-word-blend)._
 
-**Ruled out:** FreeFlight's reading (`sifilm.cpp`: words read as `rz, rx, ry`, drawn as `Rx(w1) · Ry(w0) · Rz(w2)`) turns `w0` about $Y$ and `w2` about $Z$, the reverse of the builder, under every sign choice; the eight sign variants scored in [`hero-aircraft-orientation.md`](../../parity/hero-aircraft-orientation.md#ruled-out) all used that axis assignment.
+**Ruled out:** FreeFlight's reading (`sifilm.cpp`: words read as `rz, rx, ry`, drawn as `Rx(w1) · Ry(w0) · Rz(w2)`) turns `w0` about $Y$ and `w2` about $Z$, the reverse of the builder, under every sign choice; the eight sign variants scored in [`hero-aircraft-orientation.md`](../../parity/aircraft/hero-aircraft-orientation.md#ruled-out) all used that axis assignment.
 _Source: [the actor matrix builder 0x04E5 read statically](../../../work/2026-11/274_actor-matrix-axes/journal.md#2026-11-09-the-actor-matrix-builder-0x04e5-read-statically)._
 
 #### Column-Major World Matrix Generation
@@ -292,7 +292,7 @@ The half-height of this projection plane is $H_{\text{half}} = 120.0$.
 $$\text{FOV}_y = 2 \arctan\left(\frac{120.0}{\text{focal\_dist}}\right) \times \frac{180^\circ}{\pi}$$
 
 **What the capture shows** (2026-11-02, `[Supported Inference]`): `PLAYONE.EXE` does not project at 4:3.
-It projects with square pixels on the 320 x 200 raster with a focal length of 256 raster pixels at the default lens, so $\text{FOV}_y = 2\arctan(100/256) = 42.67^\circ$ at aspect $320/200$, and the CRT stretch comes after projection ([`../../parity/framing-and-actors.md`](../../parity/framing-and-actors.md) § 2).
+It projects with square pixels on the 320 x 200 raster with a focal length of 256 raster pixels at the default lens, so $\text{FOV}_y = 2\arctan(100/256) = 42.67^\circ$ at aspect $320/200$, and the CRT stretch comes after projection ([`../../parity/framing-and-actors.md`](../../parity/drawing/framing-and-actors.md) § 2).
 The renderer follows that.
 The `focal_dist` conversion above, and the table below, come from the unverified camera-rig mock (`[MEM-CAMERA-RIG]`); no film sets `focal_dist`.
 

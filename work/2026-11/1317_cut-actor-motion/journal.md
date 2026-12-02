@@ -26,7 +26,7 @@ Which slot `PLAYONE` takes as the camera during a cut slice, the snapshot `view_
 
 **Method**: track `evidence`, image offset `0x3E6C` (the fraction `0x22E0` set at `0x3AF7`).
 A temporary switch `DBG_CUT_ACTORS` in `interpolate_trajectory`: `0` is today's behaviour (every channel uses the cut-suppressed `eff_alpha`), `1` gives each actor's position, rotation, joints, `shape_id`, `state_mask` and `casts_shadow` the raw `alpha_clamped`, and keeps `eff_alpha` for the camera, the `view` flag and one-sided membership.
-Target frames, INTRO's montage, which cuts almost every slice ([`film-segments.md`](../../../research/parity/film-segments.md)): `--target intro:1290-1500`.
+Target frames, INTRO's montage, which cuts almost every slice ([`film-segments.md`](../../../research/parity/film-scenes/film-segments.md)): `--target intro:1290-1500`.
 On WSL Ubuntu 24.04, whose only usable Vulkan driver is lavapipe (`/usr/share/vulkan/icd.d` has no `dzn`), at `5d9eaa23` with the switch applied, every reference film:
 
 ```
@@ -57,7 +57,7 @@ The reference films' tick lists are its `ZERO` line's last field, which lists ea
 * Every cut our player flags in all 529 films sits on a zero-duration slice: 478 films have at least one cut, 14,274 cuts in all, and none is on a longer slice.
 * The reference films: ctry 1 cut (tick 765), intro 10 (760, 1216, 1290, 1519, 2055, 2511, 2630, 2786, 3078, 3641), land 3 (419, 513, 631), balloon 3 (450, 600, 796), traintnl 6 (622, 722, 822, 945, 1009, 1103), bomb 6 (219, 423, 604, 1909, 2750, 3301), location 7 (710, 907, 1415, 1779, 1780, 7154, 7578).
 * A cut slice of zero duration shares its tick with the slice before it, and `FilmTimeline::sample` interpolates from the last slice at a tick, the cut's own record, so the interval it would hold has no length: `eff_alpha` is never 0 below α = 1 on a corpus film.
-* Our player flags one cut in INTRO's montage range 1261 to 1485 (tick 1290), where [`film-segments.md` § 2.3](../../../research/parity/film-segments.md#23-montage-frames) says the montage cuts `view_obj` almost every slice; why the two disagree was not read.
+* Our player flags one cut in INTRO's montage range 1261 to 1485 (tick 1290), where [`film-segments.md` § 2.3](../../../research/parity/film-scenes/film-segments.md#23-montage-frames) says the montage cuts `view_obj` almost every slice; why the two disagree was not read.
 
 **Verdict**: adopted as a finding (`[Bounded Observation]`, the corpus census).
 The cut hold #1317 reports, and the fix on `proto/1317-cut-holds-actors`, change no tick of any corpus film; they act on a cut our player flags on a slice of one tick or more, and it flags none in the corpus; whether it misses switches the original makes is `[BK-TIME-07]`.
