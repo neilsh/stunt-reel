@@ -83,13 +83,14 @@ Eight captures at once on an idle machine finished in 64 s with the tick spread 
 - **Keeping per-tick rendered frames.**
   Gigabytes per film before the render store; the compact store ([ADR 0027](../../../docs/adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)) is now kept with the report and contact sheets.
 
+## Settled
+
+- **Rescore of the suspects:** `vault-balloon` scores 0.678 over 108 frames ([section 5](batch-vault-films.md#5-retail-vault-films-on-the-render-store)), and the four below 0.05 score 0.535 to 0.807 over hundreds of frames ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).- **Stalls at the dialog** were the DOSBox-X debugger harness, not the films. On dosbox-automation `collage4-exit`, `collage4-exit2` and `flmonly-count` capture whole on either build ([#28](https://github.com/neilsh/stunt-reel/pull/28), [#29](https://github.com/neilsh/stunt-reel/pull/29)); only `flmonly-bigman` stays on the known-stalls list ([#77](https://github.com/neilsh/stunt-reel/issues/77)).
+- **Heavy-load dips** under `--jobs 8` were the DOSBox-X harness too, so a full `--jobs 8` survey under load is moot ([#83](https://github.com/neilsh/stunt-reel/issues/83)).
+- **Binary rebuild:** a run that renders or scores builds `target\release\stuntreel.exe` first, and `--force STAGE` reruns a stage and every later one (section 1).
+
 ## Open questions
 
-1. ~~Rescore after rejecting stuck-clock and single-frame captures: how many of the 79 scored films survive the validity check?~~ Answered for the suspects: `vault-balloon` scores 0.678 over 108 frames ([section 5](batch-vault-films.md#5-retail-vault-films-on-the-render-store)) and the four below 0.05 score 0.535 to 0.807 over hundreds ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).
-   The other 74 have not been checked against the validity rule.
-2. ~~Why do captures stall intermittently at the dialog?~~ Answered: the stalls were the DOSBox-X debugger harness, not the films.
-   On dosbox-automation `collage4-exit`, `collage4-exit2` and `flmonly-count` capture whole on either build ([#28](https://github.com/neilsh/stunt-reel/pull/28), [#29](https://github.com/neilsh/stunt-reel/pull/29)); only `flmonly-bigman` stays on the known-stalls list ([#77](https://github.com/neilsh/stunt-reel/issues/77)).
-3. ~~A full `--jobs 8` survey has not run under heavy load.~~ Moot: the heavy-load dips were the DOSBox-X harness ([#83](https://github.com/neilsh/stunt-reel/issues/83)).
-4. Resume to cover the remaining 450 films, or sample the families (`egalloc`, `collage4`, `collage5`) where scores are lowest?
+1. How many of the other 74 scored films pass the validity rule? They have not been checked against it.
+2. Resume to cover the remaining 450 films, or sample the families (`egalloc`, `collage4`, `collage5`) where scores are lowest?
    Long films are now capturable but cost about 0.1 s per tick ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)), so a full resume costs hours per hundred long films; sampling the low families first is the cheaper next step.
-5. ~~The batch never rebuilds `target\release\stuntreel.exe` and has no flag to force a stage whose last record is ok.~~ Answered: a run that renders or scores builds the binary first, and `--force STAGE` reruns a stage and every later one (section 1).

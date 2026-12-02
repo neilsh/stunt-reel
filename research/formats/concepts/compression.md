@@ -224,8 +224,8 @@ pub fn decode_pcx_rle(encoded_bytes: &[u8], expected_pixel_count: usize) -> Vec<
    The VFS normalization pipeline cleanly strips these spaces.
 3. **`[BK-COMP-03]` LZEXE 0.91 Relocation Table Fixups** (`[Established]`): Confirmed from static disassembly that `PLAYONE.EXE`'s relocation fixups occur prior to setting up `DGROUP` (`0x0D51`), allowing static analysis of unpacked binary offsets.
 4. **`[BK-COMP-04]` Undocumented RLE Huffman Chunk in Sound Stage** (`[Hypothesis]`): Hypothesis that high-sample-rate speech clips in sound stage scenes used adaptive ADPCM or Huffman compression rather than raw 8-bit PCM.
-5. ~~**`[BK-COMP-05]` `STUNT.EXE` Loader Variant**~~ Answered (`[Established]`): no variant.
-   `corpus/stuntisl/STUNT.EXE` is the OldPLAY build with a crack's patch stub appended and the entry moved to it; the 0.91 loader is unchanged ([`stunt-exe/sets.md` § 5](../../stunt-exe/sets.md#5-the-retail-install-and-typesetexe)).
+
+Settled (`[Established]`): `STUNT.EXE` has no loader variant. `corpus/stuntisl/STUNT.EXE` is the OldPLAY build with a crack's patch stub appended and the entry moved to it; the 0.91 loader is unchanged ([`stunt-exe/sets.md` § 5](../../stunt-exe/sets.md#5-the-retail-install-and-typesetexe)).
 
 ---
 

@@ -71,7 +71,7 @@ SSIM, IoU and index agreement are the scored-frame means from `report.json`; arc
   Balloon also has the lowest IoU of the seven.
 * **Render store size.** 1.0 to 9.5 MB and 25 to 79 files per film (`frames.zst`, `layers.zst`, `palettes.zst`, `preview/`, `render.json`), against about 260 MB per film in section 4 and 2 to 5 GB before the store; `vault-bomb` is the largest because it has 328 frames.
   Render time is 2 to 4 s, score under 1 s; capture (88 to 97 s with 4 films at once, 295 s for bomb) is the whole cost.
-* **The three failures are unchanged** (cause: open question 2).
+* **The three failures are unchanged** (cause: open question 1).
   `vault-intro`, `vault-location` and `vault-tod` ended `instruction limit exceeded` (from the capture script, `[string "unnamed"]:32` or `:38`) in the 4-job run and again on the single retry run one at a time, after 177, 133 and 44 s.
   With section 4's two, each of the three films has now failed four attempts the same way (12 in all).
 
@@ -113,10 +113,13 @@ Three things stood in the way before any of them scored:
 None recorded here.
 Rejected survey approaches are in [`batch.md`](batch.md#ruled-out).
 
+## Settled
+
+- **Single-frame film with IoU 0.83 and index agreement 0.001:** the one frame was not a film frame. Recaptured whole, the films score normally (section 6).
+
 ## Open questions
 
-1. ~~Why does a scored single-frame film show IoU 0.83 and index agreement 0.001?~~ Answered: the one frame was not a film frame, and recaptured whole the films score normally (section 6).
-2. Why do `vault-intro`, `vault-location` and `vault-tod` stop with `instruction limit exceeded` about 40 s into Mode 13h, on every attempt (section 4)?
+1. Why do `vault-intro`, `vault-location` and `vault-tod` stop with `instruction limit exceeded` about 40 s into Mode 13h, on every attempt (section 4)?
    Answered: the trace script has a fixed budget of one million Lua instructions and ends only once the film clock holds above 0.
    `TOD.FLM` and `INTRO.FLM` come from `siarchive/Films/NewPLAY/`, whose folder ships Patch #3's `PLAYONE.EXE`; that build stalls on those two retail archives (TOD's clock falls back to 0, INTRO holds a title card), while the unpatched build or a `make-all` archive plays both, and `--game-root builds/unpatched` captured them (`vault-tod/frames/001`, `vault-intro/frames/006`).
    The batch first captured those two on that build with a hand-kept list; the capture lifecycle's fallback is expected to find it by itself (a stall exception on patch3, then the unpatched build, and a suggested `references.toml` row), pending a capture run that shows patch3 raising one for these films.

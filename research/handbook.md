@@ -70,6 +70,10 @@ The support FAQ's advice on detail levels is superseded by [`playone-exe/lod.md`
 - *Handbook units as a measurement basis*: the "feet" grid contradicts the `.SET` scale by 3.048×, and parity keeps the metric reading.
 - *`SPOOL.$$$` as a playback artifact*: the 64 KB flight-data buffer and its 1 MB cap belong to recording in `STUNT.EXE`, not to `PLAYONE.EXE` playback.
 
+## Settled
+
+- **Action codes can be named:** each THEN action on pp.92–95 matches one `action_type` code by name (`[Supported Inference]`, by wording), and `STUNT.EXE` picks each printed action by its code ([`formats/auxiliary/set-events.md` § 3](formats/auxiliary/set-events.md#3-encoding)).
+
 ## Open questions
 
 1. **Which build is analysed?**
@@ -79,4 +83,3 @@ The support FAQ's advice on detail levels is superseded by [`playone-exe/lod.md`
 2. **Are flags the film's variable registers?**
    The handbook's flags are -128 to 127, a signed byte, while film variables are 16-bit.
    The "16 flags, 16 slots" reading in `Q-FLM-10` survives only as `[Hypothesis]`.
-3. ~~**Can the action codes be named?**~~ Answered: each THEN action on pp.92–95 matches one `action_type` code by name, and `STUNT.EXE` picks each printed action by its code ([`formats/auxiliary/set-events.md` § 3](formats/auxiliary/set-events.md#3-encoding)).

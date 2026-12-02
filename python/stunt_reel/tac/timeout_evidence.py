@@ -2,7 +2,7 @@
 
 A ``make-all`` that passes its timeout kills the guest, and the log alone cannot say whether
 MAKEONE hung, waits at a prompt, runs slowly or shares the machine with other emulators
-(``research/makeone-exe/driving.md`` item 9). :func:`save` records both before the kill. It never
+(``research/makeone-exe/driving.md`` item 6). :func:`save` records both before the kill. It never
 raises: evidence is best effort and must not change the run's outcome.
 """
 
