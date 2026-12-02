@@ -15,11 +15,11 @@ Scripts in this folder, each run with `mise exec -- uv run python -I` from the r
 
 **Result**:
 
-The run now holds 45.4% of the film's terrain loss (0.9039 of the film's 1.9897 summed over its 107 scored frames; the run's 35), 18.7% in 804-1012 and 26.7% in 1013-1178, where the loss per frame doubles as the hills fill more of the view.
+The run now holds 45.4% of the film's terrain loss (0.9039 of the film's 1.9897 summed over its 107 scored frames; the run's 35), 18.7% in 804-1012 and 26.7% in 1013-1178, where the loss per frame rises 1.69 times (0.0196 to 0.0332) as the hills fill more of the view.
 
 | Pasted from the capture | 804-1178 | 804-1012 | 1013-1178 |
 |---|---|---|---|
-| near the balloon's fill | 24.4% | 30.1% | 20.4% |
+| near an actor's fill (the balloon, the parachutist's body) | 24.4% | 30.1% | 20.4% |
 | near thin actor parts (ropes, parachute lines) | 8.3% | 9.3% | 7.7% |
 | near a prop, not an actor | 12.2% | 15.0% | 10.2% |
 | on an edge between ramps | 31.0% | 30.0% | 31.8% |
@@ -28,7 +28,7 @@ The run now holds 45.4% of the film's terrain loss (0.9039 of the film's 1.9897 
 | a row either side of the skyline | 2.0% | 2.0% | 1.9% |
 | the rest | 0.4% | 0.0% | 0.6% |
 
-So half the run's terrain loss lies on edges between terrain polygons, a third beside the balloon and its lines, an eighth beside props, and almost none at the skyline (unlike `land` 166-375).
+So half the run's terrain loss lies on edges between terrain polygons, a third beside the actors (the balloon, the parachutist and its lines), an eighth beside props, and almost none at the skyline (unlike `land` 166-375).
 
 Which way those edges are off, over the run's 7,994 mismatched terrain-edge pixels:
 
@@ -59,6 +59,6 @@ At 1090 column 250 the capture's green hill starts at row 27 and the region belo
 With the target film down, neither push can adopt on either track, so no seven-film sweep ran (a 1% to 25% push was already alike on every film, #1578).
 
 **Verdict**: control (a measurement); both pushes rejected without a sweep, since `balloon`, the film they target, falls.
-The run's terrain loss is half the borders between terrain polygons, each a row short on the side the later-painted polygon owns in the capture, and a third the balloon's and its lines' edges; the terrain outline's depth does not reach that row, so the open lever is where a terrain line lies on the page, not its depth.
+The run's terrain loss is half the borders between terrain polygons, most of them a row short on one side (88%, 74% and 98% of mismatched edge pixels by edge kind), the side the later-painted polygon would own in the capture (`[Hypothesis]`), and a third the actors' edges; neither push tried (0, −1%) reaches that row, so the open lever is where a terrain line lies on the page, not its depth.
 
-**Lives in**: [`research/parity/drawing/terrain-loss.md` § 5](../../../research/parity/drawing/terrain-loss.md#5-balloon-804-1178-the-later-polygon-owns-a-row-our-line-does-not-reach).
+**Lives in**: [`research/parity/drawing/terrain-loss.md` § 5](../../../research/parity/drawing/terrain-loss.md#5-balloon-804-1178-terrain-borders-a-row-short-on-one-side).

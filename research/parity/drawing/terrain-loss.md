@@ -125,7 +125,7 @@ _Source: [the adopted change measured on `main` after #1573](../../../work/2026-
   _Source: [which ground a hill's foot line may cover](../../../work/2026-12/1592_intro-shore-row/journal.md#2026-12-02-which-ground-a-hills-foot-line-may-cover)._
   _Source: [the tree paints flat patches first and the shore's tiles after the hill](../../../work/2026-12/1602_shore-hill-paint-order/journal.md#2026-12-02-the-tree-paints-flat-patches-first-and-the-shores-tiles-after-the-hill)._
 
-## 5. `balloon` 804-1178: the later polygon owns a row our line does not reach
+## 5. `balloon` 804-1178: terrain borders a row short on one side
 
 `[Bounded Observation]`, lavapipe, `main` at `0a58eec`, the run's 35 scored frames, where it holds 45.4% of `balloon`'s terrain loss; the mechanism, the later-painted polygon owning the shared row, is `[Hypothesis]`: it fits the edges' directions in the upper half of the page, where nearly all of them lie; the camera rides above the balloon, looking over its crown at the parachutist and the hills beyond.
 Pasting the capture's pixels into ours one mask at a time removes this share of the run's terrain loss:
@@ -133,7 +133,7 @@ Pasting the capture's pixels into ours one mask at a time removes this share of 
 | Pasted from the capture | Share removed |
 |---|---|
 | on an edge between terrain polygons, of different ramps or of one | **53%** |
-| within 2 px of the balloon's fill | 24% |
+| within 2 px of an actor's fill (the balloon, the parachutist's body) | 24% |
 | within 2 px of thin actor parts (ropes, parachute lines) | 8% |
 | within 2 px of a prop, not an actor | 12% |
 | a row either side of the skyline | 2% |
@@ -141,9 +141,9 @@ Pasting the capture's pixels into ours one mask at a time removes this share of 
 * **The edges are a row short on one side, the side the later-painted polygon would own.**
   Where terrain meets the frame's flat ground index, the region above reaches a row lower in the capture at 88% of our mismatched edge pixels; where two hills or two facets of one range meet, the lower one on the page (the nearer at 1090, from the picture) reaches a row higher at 74% (different ramps) and 98% (one ramp), in both upper quadrants, which hold all but 729 of the 7,994 pixels (the flat-ground lower left is mixed).
   A page or camera offset, which would move every edge one way, does not fit the upper half; truncation toward the centre, which would flip at the centre row, is barely tested there; the later polygon owning the shared row is what `PLAYONE`'s inclusive spans ([`sod-vm-lines-spans.md` § 8.11](../../playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)) and its paint order ([`world-scene-ground-pass.md` § 6.10](../../playone-exe/world-scene-ground-pass.md#610-flat-sea-level-patches-first-then-hills-and-props-in-walk-order)) would give; where the region above the ground's edge is a farther flat patch rather than a hill's foot, that order does not explain it, and the script did not tell the two apart.
-* **The terrain line's depth does not move it.**
+* **Two other pushes of the terrain line do not move it.**
   With `TERRAIN_EDGE_FARTHER` at 0 or −1%, so a line can win over the patch across a ridge, the run's terrain loss falls 3.0% and 4.8%, the facet edges keep their direction, and `balloon` falls by 0.00005 and 0.00002 (Ruled out): at 1090 the capture's hill starts a row above ours with either push, because the line covers the pixels its edge crosses, not the row the capture adds outside them.
-* **Pixels within 2 px of the balloon and its lines** carry a third; the actor's outline is [`framing-and-actors.md`](framing-and-actors.md)'s.
+* **Pixels within 2 px of an actor** (the balloon, the parachutist and the parachute lines) carry a third; the actor's outline is [`framing-and-actors.md`](framing-and-actors.md)'s.
 
 _Source: [what lies under balloon 804-1178's terrain loss](../../../work/2026-12/1611_balloon-804-1178-terrain-loss/journal.md#2026-12-02-what-lies-under-balloon-804-1178s-terrain-loss)._
 
