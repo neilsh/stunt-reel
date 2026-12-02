@@ -4,6 +4,7 @@
 //! - `[I1]` Right-handed metric coordinate basis (+X Right, +Y Up, +Z Backward, -Z Forward)
 //! - `[I4]` Discrete simulation ticks (50 Hz) with sub-tick interpolation and cut suppression
 
+use super::player::view_from_words;
 use crate::contracts::palette::PaletteControls;
 use crate::contracts::trajectory::{
     ActorTransform, BankVariables, CameraTransform, TrajectoryRecord,
@@ -181,6 +182,28 @@ pub(crate) fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
     a + t * delta
 }
 
+/// Interpolates a slot angle word as `PLAYONE`'s `0x3E6C` does: `a + ((b - a) * (frac >> 1)) >> 15`
+/// on the signed 16-bit difference, so each word turns the short way on its own and rounds
+/// toward negative infinity.
+///
+/// The fraction is `t` in 1/65536 steps, the word `0x22E0` holds; `t` 1.0 lands exactly on `b`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::arithmetic_side_effects,
+    reason = "the fraction is clamped to 16 bits, |d * (frac >> 1)| < 2^30, and the step wraps \
+              to a 16-bit word as PLAYONE's does"
+)]
+pub(crate) fn lerp_angle_word(a: u16, b: u16, t: f32) -> u16 {
+    if t >= 1.0 {
+        return b;
+    }
+    // Saturating float-to-int, then clamped into the 16-bit fraction.
+    let frac = ((t * 65536.0) as i32).clamp(0, 0xFFFF);
+    let d = i32::from(b.wrapping_sub(a).cast_signed());
+    a.wrapping_add(((d * (frac >> 1)) >> 15) as u16)
+}
+
 /// Interpolates a slot's `.FLM` animate word as `PLAYONE` does (image `0x3EFE`): straight
 /// from `a` to `b` as unsigned values, downward when `b < a`, never across the wrap.
 ///
@@ -247,22 +270,42 @@ pub(crate) fn interpolate_trajectory(
         alpha_clamped
     };
 
+    let eye = lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha);
+    // A slot-driven camera blends each view angle word on its own, then builds the view
+    // through the 12-bit lookup (research/formats/concepts/timeline-and-ticks.md § 3.2);
+    // a camera without words keeps the look-at blend.
+    let (target, roll_radians, view_bam) =
+        match (record_a.camera.view_bam, record_b.camera.view_bam) {
+            (Some(wa), Some(wb)) => {
+                let mut words = wa;
+                for (word, end) in words.iter_mut().zip(wb) {
+                    *word = lerp_angle_word(*word, end, eff_alpha);
+                }
+                let (target, roll) = view_from_words(eye, words);
+                (target, roll, Some(words))
+            }
+            _ => (
+                lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha),
+                lerp_angle(
+                    record_a.camera.roll_radians,
+                    record_b.camera.roll_radians,
+                    eff_alpha,
+                ),
+                None,
+            ),
+        };
     let camera = CameraTransform {
-        eye: lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha),
-        target: lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha),
+        eye,
+        target,
         fov_degrees: lerp_f32(
             record_a.camera.fov_degrees,
             record_b.camera.fov_degrees,
             eff_alpha,
         ),
-        roll_radians: lerp_angle(
-            record_a.camera.roll_radians,
-            record_b.camera.roll_radians,
-            eff_alpha,
-        ),
+        roll_radians,
         cut_from_previous: record_b.camera.cut_from_previous && alpha_clamped >= 1.0,
         lens: lerp_variable(record_a.camera.lens, record_b.camera.lens, eff_alpha),
-        view_bam: None,
+        view_bam,
     };
 
     // Interpolate actors

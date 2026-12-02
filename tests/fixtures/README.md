@@ -70,6 +70,13 @@ A three-slice film exercising authored `tick_duration` and timeline sampling:
 - **Slice 2** at tick 12 (`tick_duration = 10`): `view_obj 1` (camera cut), a `sound` cue `9C 7F 02 C0` (`SND_C002.VOC`), camera slot to `(0, 10, 40)`, actor remains at `(0, 10, 2)`.
 - **Axes**: the coordinates above are the evaluated `[I1]` positions. The bytes are authored in DOS axes, so each `INTERP` opcode stores the negated `x` and `y` (`y = -10.0` is `0xFFF60000`, `x = 0` is unchanged) and the unchanged `z`. All rotations are zero; a zero DOS rotation evaluates to `q_z180 = [0, 0, 1, 0]`, which the timeline tests do not inspect and which fixes the `+Z` camera look axis.- Used by `crates/stunt-core/tests/it/flm_timeline_test.rs` to verify cumulative timestamps, interpolation, cut suppression, and audio-cue intervals, and by the `stuntreel --game` tests in `crates/stunt-cli/src/scene/tests.rs` as a film whose actor draws shape `0x0001`.
 
+### 8a. `synthetic_view_turn.flm` (43 bytes)
+A two-slice film whose view slot turns, for the camera's per-word angle blend (`0x3E6C`, research/formats/concepts/timeline-and-ticks.md § 3.2):
+- **Slice 0** at tick 0 (header `00 00 00`): `9B 01` (`max_obj = 1`), `00 11` creates slot 0 with `SIF_EXISTS | SIF_ROTATES` and a static position of twelve zero bytes, `90` makes it the view, and `40 0000 0008 00F8` sets its words `[rz, rx, ry] = [0x0000, 0x0800, 0xF800]` (pitch 11.25 degrees, heading -11.25 degrees); `FF`.
+- **Slice 1** at tick 10 (header `1C 00 0A`: back-pointer 28, `tick_duration = 10`): `40 0000 0018 0008` sets `[0x0000, 0x1800, 0x0800]`; `FF`.
+- So between the slices the heading crosses `0xFFFF -> 0x0000` the short way and the pitch rises: at tick 5 each word is halfway, `[0x0000, 0x1000, 0x0000]`, a view 22.5 degrees up and straight ahead, which a blend of the two look-at points misses.
+- Used by `crates/stunt-core/tests/it/flm_timeline_test.rs`.
+
 ### 9. `mode13h_palette.json`
 A JSON array of 256 `[r, g, b]` triples: a dump of the Stunt Island master palette (`[I3]`) — 240 scene entries plus 16 UI entries, game-derived (see `crates/stunt-core/src/contracts/palette/mod.rs`) — not a synthetic construction. `crates/stunt-core/src/contracts/palette/tests.rs` asserts `MODE_13H_PALETTE` equals it exactly, so the Rust table cannot drift from it.
 

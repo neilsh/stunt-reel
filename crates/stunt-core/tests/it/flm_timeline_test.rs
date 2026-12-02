@@ -170,3 +170,32 @@ fn test_interior_cut_keyframe_keeps_flag_and_cues() {
     assert!(!after_cut.camera.cut_from_previous);
     assert!(after_cut.audio_cues.is_empty());
 }
+
+/// The view slot's words blend one by one, as `PLAYONE`'s `0x3E6C` does: halfway through
+/// `synthetic_view_turn.flm`'s slice the heading has crossed zero the short way and the
+/// pitch is halfway, a view the look-at chord between the keyframes misses.
+#[test]
+fn test_view_words_interpolate_per_word() {
+    let bytes = fs::read(fixtures_dir().join("synthetic_view_turn.flm"))
+        .expect("read synthetic_view_turn.flm");
+    let timeline = FilmTimeline::from_bytes(&bytes).expect("timeline evaluates");
+    let keys: Vec<_> = timeline
+        .slices()
+        .iter()
+        .map(|slice| slice.record.camera.view_bam)
+        .collect();
+    assert_eq!(
+        keys,
+        vec![Some([0, 0x0800, 0xF800]), Some([0, 0x1800, 0x0800])]
+    );
+
+    let mid = timeline.sample(5.0).expect("sample").camera;
+    assert_eq!(mid.view_bam, Some([0, 0x1000, 0x0000]));
+    let d: Vec<f32> = (0..3).map(|i| mid.target[i] - mid.eye[i]).collect();
+    let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    let pitch = 22.5f32.to_radians();
+    let want = [0.0, pitch.sin(), pitch.cos()];
+    for i in 0..3 {
+        assert!((d[i] / n - want[i]).abs() < 1e-4, "forward {d:?}");
+    }
+}
