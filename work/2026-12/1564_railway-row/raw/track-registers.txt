@@ -1,0 +1,7 @@
+42 draws of 0x06D1 at film ticks 4400..4423
+integer replay (INTV = floor((cur + reg) / 2)) equals PLAYONE's registers: 3360 of 3360
+on-screen points: 2081; PLAYONE's screen = 160 + trunc(256 x / z), 92 + trunc(256 y / z) on 2081
+PLAYONE minus exact, unrounded: column mean -0.342 median -0.228; row mean -0.448 median -0.382
+row, split: register floors -0.352, origin -0.097
+integer screen, PLAYONE minus exact truncated: rows up 916, down 0; columns left 675, right 0; of 2081
+most common (dcol, drow): [((0, 0), 898), ((0, -1), 507), ((-1, -1), 370), ((-1, 0), 265), ((-2, -1), 26), ((-1, -2), 7)]

@@ -1,0 +1,58 @@
+# edge_fit.py and bands.py over location's 14 captured ticks 4335..4478, main c188736 (crates d57c65d),
+# cloud lavapipe, `mise run frame -- --film location --ticks <14 ticks> --software-only --var ...`
+# with switches/DBG_EYE.diff. idx: index agreement on rows 0..184; track: agreement on pixels either
+# side draws other than the ground green (195), rows 20..184; slopeL/R: our ballast edge's dx/dy over
+# the capture's; dVP: our edges' vanishing row minus the capture's.
+
+## baseline line fit (edges.py, per frame): our vanishing row 0.0 to 1.9 below the capture's, slopes 0.982 to 1.003 of the capture's
+
+## DBG_EYE_DY (metres, [I1] y up)
+store_0_0                    n14 idx 0.9419 track 0.7523 slopeL 0.9908 slopeR 0.9941 dVP +0.69
+store_1_-0.012               n14 idx 0.9669 track 0.8665 slopeL 1.0001 slopeR 1.0022 dVP +0.70
+store_2_-0.03                n14 idx 0.9176 track 0.6448 slopeL 1.0156 slopeR 1.0171 dVP +0.80
+store_3_0.012                n14 idx 0.9085 track 0.6009 slopeL 0.9811 slopeR 0.9863 dVP +0.57
+store_0_-0.006               n14 idx 0.9618 track 0.8431 slopeL 0.9983 slopeR 0.9966 dVP +1.03
+store_1_-0.009               n14 idx 0.9665 track 0.8648 slopeL 0.9962 slopeR 1.0006 dVP +0.62
+store_3_-0.015               n14 idx 0.9583 track 0.8270 slopeL 1.0002 slopeR 1.0038 dVP +0.57
+store_4_-0.018               n14 idx 0.9511 track 0.7942 slopeL 1.0034 slopeR 1.0067 dVP +0.57
+
+## DBG_PITCH_PX (pixels at the 256 px focal length, + looks further down) with DBG_EYE_DY=-0.012
+store_0_0                    n14 idx 0.9669 track 0.8665 slopeL 1.0001 slopeR 1.0022 dVP +0.70
+store_1_0.4                  n14 idx 0.9456 track 0.7915 slopeL 1.0013 slopeR 1.0018 dVP +0.48
+store_2_0.7                  n14 idx 0.9230 track 0.7449 slopeL 0.9995 slopeR 1.0050 dVP -0.16
+store_3_1.0                  n14 idx 0.9033 track 0.6954 slopeL 0.9997 slopeR 1.0053 dVP -0.48
+
+## bands.py: agreement by row band (columns 0..279), DBG_EYE_DY
+store_0_0               18-30:0.774  30-50:0.830  50-80:0.661  80-120:0.664  120-185:0.796
+store_1_-0.004          18-30:0.778  30-50:0.856  50-80:0.730  80-120:0.767  120-185:0.852
+store_2_-0.008          18-30:0.777  30-50:0.864  50-80:0.799  80-120:0.839  120-185:0.877
+store_3_-0.0125         18-30:0.771  30-50:0.850  50-80:0.828  80-120:0.864  120-185:0.871
+store_4_-0.016          18-30:0.767  30-50:0.844  50-80:0.771  80-120:0.784  120-185:0.836
+store_5_-0.024          18-30:0.729  30-50:0.805  50-80:0.652  80-120:0.625  120-185:0.751
+
+## DBG_EYE_DZ (metres, + toward the track) with DBG_EYE_DY=-0.010
+store_0_0                    n14 idx 0.9674 track 0.8690 slopeL 0.9966 slopeR 1.0016 dVP +0.60
+store_1_-0.01                n14 idx 0.9722 track 0.8915 slopeL 1.0054 slopeR 1.0155 dVP +0.78
+store_2_0.01                 n14 idx 0.9547 track 0.8121 slopeL 0.9928 slopeR 0.9892 dVP +0.55
+store_3_-0.02                n14 idx 0.9572 track 0.8233 slopeL 1.0090 slopeR 1.0291 dVP +0.59
+store_4_0.02                 n14 idx 0.9383 track 0.7395 slopeL 0.9865 slopeR 0.9724 dVP +0.79
+
+## DBG_EYE_DY x DBG_EYE_DZ
+dy -0.006: dz -0.005 track 0.8687, -0.010 0.8789, -0.015 0.8723
+dy -0.010: dz -0.005 track 0.8933, -0.010 0.8915, -0.015 0.8629
+dy -0.014: dz -0.005 track 0.8412, -0.010 0.8270, -0.015 0.7975
+
+## DBG_EYE_DX (along the track) with DBG_EYE_DY=-0.010 DBG_EYE_DZ=-0.010
+store_0_0                    n14 idx 0.9722 track 0.8915
+store_1_-0.02                n14 idx 0.9563 track 0.8179
+store_2_0.02                 n14 idx 0.9475 track 0.7770
+store_3_-0.05                n14 idx 0.9266 track 0.6809
+store_4_0.05                 n14 idx 0.9193 track 0.6475
+
+## DBG_EYE_Q: the view eye truncated (q > 0, toward zero) or floored (q < 0) to 1/|q| m in DOS axes
+store_0_0                    n14 idx 0.9419 track 0.7523 slopeL 0.9908 slopeR 0.9941 dVP +0.69
+store_1_64                   n14 idx 0.9712 track 0.8867 slopeL 1.0041 slopeR 1.0159 dVP +0.53
+store_2_32                   n14 idx 0.9437 track 0.7629 slopeL 1.0144 slopeR 1.0389 dVP +0.50
+store_3_128                  n14 idx 0.9559 track 0.8157 slopeL 0.9931 slopeR 0.9982 dVP +0.48
+store_4_256                  n14 idx 0.9444 track 0.7630 slopeL 0.9922 slopeR 0.9983 dVP +0.62
+store_5_-64                  n14 idx 0.9491 track 0.7841 slopeL 0.9932 slopeR 1.0039 dVP +0.84

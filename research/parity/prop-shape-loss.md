@@ -1,5 +1,5 @@
 ---
-summary: "Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, an open column lean on props and actors; BOMB's chase shots; held camera, list order, BLOCKs."
+summary: "Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column lean on props and actors, the railway's floored midpoints; BOMB's chase shots; held camera, BLOCKs."
 sidebar_label: "Costliest prop shapes"
 ---
 # Parity: The Prop Shapes That Cost LOCATION, BOMB and CTRY
@@ -8,6 +8,7 @@ sidebar_label: "Costliest prop shapes"
 * **Sources**: § 1, § 3 and § 4: one render of each film on cloud lavapipe at `main` `f264cd5`, whose SSIM and IoU lie within 0.0000001 of `expected/lavapipe.toml` (crates `79b2b09`) on every film rendered; `mean_loss_by_shape_scored` ([`report-fields.md`](report-fields.md)), a per-frame print of it, `--retime` rescoring, each shape's pixels from the render's shape plane, `mise run frame` panels and temporary switches.
   § 2: earlier trees, as each section says (#989's ranking was on `3e53f767`).
   § 5: renders of each film on cloud lavapipe at `main` `83e580e` (SSIM equal to `expected/lavapipe.toml` to seven places), with a temporary camera switch and with #1573's camera, every edge of the index plane labelled by where the capture holds it.
+  § 6: `location` on cloud lavapipe at `main` `c188736` with temporary camera switches, and a DOSBox-X trace of `PLAYONE`'s registers for the track on Patch #3.
 * **Evidence tier**: `[Bounded Observation]` throughout, one render of each film, unless a finding says otherwise.
 
 ## 1. The ranking
@@ -171,7 +172,7 @@ Per shape: the share of its loss on frames whose picture moves (a frame's SSIM f
 * **The costliest shapes lose at their edges**, a pixel off: on 18 of the 21 shapes measured, 78% to 99% of their differing pixels are near-misses (the others: `ctry` 915 36%, `location` 525 62%, `bomb` 1637 68%).
   The capture's edge lies a column left of ours on 20 of the 21, by 1.5 to 1 or more on 16 (`bomb` 1650: 4,428 pixels against 48), a lean common to props and actors (§ 5), while the row differs by shape, within a film too: up on `bomb` 1737 (4,495 against 803) and `location` 1745 (22,880 against 1,416), down on `bomb` 1754 (3,126 against 847, with 3,036 ties) and `ctry` 610.
   On its 12 costliest frames `ctry` 926 differs on only 0.7% of its own pixels, so its loss lies mostly in windows it shares with other pixels; on 2026-11-21 those were the actors' ([`attribution.md` § 2](attribution.md#2-current-breakdown)), not remeasured here.
-* **`location` 1745**, the railway track the camera rides along at 4335 to 4467, differs on 26.4% of its pixels on its 12 costliest frames, mostly with the capture's edge a row up (22,880 against 1,416).
+* **`location` 1745**, the railway track the camera rides along at 4335 to 4467, differs on 26.4% of its pixels on its 12 costliest frames, mostly with the capture's edge a row up (22,880 against 1,416); § 6 finds why.
 
 _Source: [the props loss re-ranked on the current tree](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)._
 
@@ -206,6 +207,19 @@ What is left, by elimination and untested, is a per-point term (§ Open question
 
 _Source: [the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)._
 
+## 6. The railway track's points are `PLAYONE`'s floored midpoints
+
+`location`'s railway track 1745 (shape `0x06D1`) builds its 80 points from an `OP_IPG` cube by 52 `INTV` midpoints, 36 `ADDV` and 2 `NEGV`, which `PLAYONE` runs in view space each frame on integer registers of 1/256 m, flooring each midpoint ([`sod-vm-execution.md` § 8.2](../playone-exe/sod-vm-execution.md#82-vector-accumulator)); our decoder takes exact midpoints in model space.
+On 42 traced draws (film ticks 4400 to 4423) an integer replay with `INTV` as `floor((cur + reg) / 2)` gives all 3,360 of `PLAYONE`'s register words, and `160 + trunc(256 x / z)`, `92 + trunc(256 y / z)` all 2,081 of its on-screen points.
+Against the exact points, `PLAYONE`'s sit a mean 0.45 rows up and 0.34 columns left, 0.35 of the row from the registers' floors and 0.10 from the object's origin, floored to the same unit; in whole pixels its point lies a row above the exact one on 916 of the 2,081 and below on none, a column left on 675 and right on none.
+Our decoder's midpoints are exact, so our points sit with the exact ones, below and right of `PLAYONE`'s: the track's row, and column, of § 3.
+Moving our eye instead, 1 cm down and 0.5 cm farther from the track, takes the track's pixels agreeing with the capture over the 14 captured ticks 4335 to 4478 from 0.752 to 0.893 and their index agreement from 0.942 to 0.973; it stands in for the floors on this one low shot and is no rule.
+`[Bounded Observation]`: one shape on one shot of one film, traced on Patch #3; the switches on lavapipe.
+
+Every floor rounds toward `-x`, `-y` and nearer, left and up on screen on both sides of the centre, the lean of § 5; whether other shapes' midpoints carry it is untested (§ Open questions).
+
+_Source: [the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)._
+
 ## Ruled out
 
 * **Windows straddling the edges of the shapes on `bomb`'s street 1756 as most of its loss in place** (2026-11-24): giving the capture our index on every pixel but the street's removes 11% of its loss on ticks 2036 to 2740 and 26% on 3312 to 3477 ([the street's own pixels own its loss, its dashes most of it](../../work/2026-11/1035_bomb-street-loss/journal.md#2026-11-24-the-streets-own-pixels-own-its-loss-its-dashes-most-of-it)).
@@ -223,13 +237,15 @@ _Source: [the column lean is neither the fill, a whole-picture offset nor the vi
 * **Whole-tick timing as the main loss of the costliest shapes on the current tree** (2026-12-02): frames a tick either way scores better carry at most 14% of each, except `location` 525 and 996 (27%, 24%) ([the props loss re-ranked on the current tree](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-the-props-loss-re-ranked-on-the-current-tree)).
 * **A constant column offset of 0.1 or 0.15 px (a yaw, or the projection's column centre) as the column lean** (2026-12-02): -0.1 px before the truncation brings the lean toward 1 to 1 on `bomb` and `location` but lowers their SSIM by 0.0007 and 0.0012 on `fad9ca3`, and -0.15 px lowers every film ([the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
 * **The view's yaw and pitch (their words, blend or Q15 lookup) as the column lean on `BOMB`'s traced hero shots** (2026-12-02): on `fad9ca3` they lie within 0.3 BAM of `0x80C0`'s on all 37 traced frames; `location` and `ctry` were not traced ([the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
+* **The view's pitch, a coarse eye or the eye's place along the track as `location` 1745's row** (2026-12-02): pitching our view 0.4 px lowers the track's agreement (0.867 to 0.792), so does moving the eye 2 cm along the track, and the traced view eye `0x2A68` keeps the film's 16.16 words ([the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)).
 * **Our rasteriser against `PLAYONE`'s span walks as the actors' column lean on `bomb` and `location`** (2026-12-02): the walks' own rule on our corner pixels keeps it there (2.09 and 2.00 to 1) ([the column lean is neither the fill, a whole-picture offset nor the view angle](../../work/2026-12/1577_column-lean-offset/journal.md#2026-12-02-the-column-lean-is-neither-the-fill-a-whole-picture-offset-nor-the-view-angle)).
 
 ## Open questions
 
 In order of the loss each would explain:
 
-1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, § 5): a column lean left on props and actors that neither the span walks, the view angle nor one offset of the whole picture explains, so a per-point term: where objects and the eye stand, or a rounding of `PLAYONE`'s integer origin `0x8084..0x8088`: on the traced `BOMB` hero, `split.py`'s placement step (the origin, with our lift and attitude handling) moves ours a mean 0.040 px left, under half the 0.1 px that balances the lean (`[Hypothesis]`); tracing a world prop's origin on a still shot (`bomb` 233 to 420) would test it; the row, which differs by shape; and what `PLAYONE`'s truncation toward the centre leaves on `bomb` 1756's dashes (§ 2.5, § 2.6).
-2. **Why `location`'s railway track 1745 sits a row low in ours** on 4335 to 4467, 26.4% of its pixels differing (§ 3, [#1564](https://github.com/neilsh/stunt-reel/issues/1564)).
-3. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
-4. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.
+1. **Why the costliest shapes' edges sit a pixel off on the current tree** (§ 3, § 5): a column lean left on props and actors that neither the span walks, the view angle nor one offset of the whole picture explains, so a per-point term.
+   The lead is § 6's floors, which move `location` 1745's points left and up: whether other shapes' `INTV` midpoints and integer origins do so (`[Hypothesis]`), and whether drawing a shape from `PLAYONE`'s integer view-space registers recovers its edges.
+   On the traced `BOMB` hero, `split.py`'s placement step (the origin, with our lift and attitude handling) moves ours a mean 0.040 px left, under half the 0.1 px that balances the lean; also open are the row, which differs by shape, and what `PLAYONE`'s truncation toward the centre leaves on `bomb` 1756's dashes (§ 2.5, § 2.6).
+2. **Pages a tick or two off ours while the camera moves** ([#1033](https://github.com/neilsh/stunt-reel/issues/1033)), now under 15% of each costliest shape but `location` 525 and 996.
+3. **Crossed non-planar quad `0x0204` on canyon rock 1167 at `location` 7097** (2.3, [`crossed-quad-0204.md`](crossed-quad-0204.md), [#1278](https://github.com/neilsh/stunt-reel/issues/1278)); stays by owner decision: the world path keeps the vertex-0 fan.

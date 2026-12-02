@@ -39,6 +39,12 @@ The VM keeps one 3D accumulator, `cur_vert = [x, y, z]`, which the vector opcode
 
 The CTRY hill example in [section 5](sod-vm.md#5-hill-fins) uses this pattern: `GETV 511; SHLV 1; PUTV 510`.
 
+`[Bounded Observation]`, live on Patch #3, one shape: the registers hold integers in view space, and `OP_INTV` floors the midpoint, `floor((cur_vert + regs[reg]) / 2)` per component.
+On `LOCATION`'s railway track `0x06D1` (scale index 9), whose 80 registers are an `OP_IPG` cube's corners and 52 `INTV`, 36 `ADDV` and 2 `NEGV` from them, an integer replay so gives all 3,360 register words of 42 draws (film ticks 4400 to 4423); the registers are in 1/256 m, half the shape's unit, as is the object's origin `0x8084..0x8088`.
+The floors carry the points toward `-x`, `-y` and the eye, left and up on screen: 0.45 rows and 0.34 columns on average on that shape ([`prop-shape-loss.md` § 6](../parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints)).
+The reconstruction takes exact midpoints in model space.
+_Source: [the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)._
+
 ### 8.3 Transform Stack and Subobject Articulation
 
 `[Supported Inference]` — from the assembler macro sources (`SABRE.SOD`, `CURTISS.SOD`) and FreeFlight's `siobj.cpp`; the handlers are not disassembled.
