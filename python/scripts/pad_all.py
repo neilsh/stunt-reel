@@ -12,7 +12,8 @@ extra shapes from its size:
   fills them with BYTE in place of zero.
 
 Chunks are written in ascending id order, as every shipped archive is (``linking.md`` section 3).
-Prints the SHA-256 of OWN and OUT and how many chunks and bytes were added. OUT must not exist.
+Prints the SHA-256 of OWN and OUT, how many chunks and bytes were added, and the bytes `PLAYONE`'s
+id index takes for OUT (``research/playone-exe/film-load.md`` section 2). OUT must not exist.
 
 Usage: ``mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
 [--first-id 0xF001] [--fill 0x00]``
@@ -84,6 +85,18 @@ def inert(
     return [(chunk_id, bytes([fill]) * (size + (n < longer))) for n, chunk_id in enumerate(ids)]
 
 
+def index_bytes(ids: list[int]) -> int:
+    """Bytes `PLAYONE`'s id index takes for *ids* in file order.
+
+    Each run of equal high byte takes 2 * (its last low byte + 1).
+    """
+    total = 0
+    for n, chunk_id in enumerate(ids):
+        if n + 1 == len(ids) or ids[n + 1] >> 8 != chunk_id >> 8:
+            total += 2 * ((chunk_id & 0xFF) + 1)
+    return total
+
+
 def pad(own: bytes, added: list[tuple[int, bytes]]) -> bytes:
     """*own* with *added* chunks, every chunk in ascending id order.
 
@@ -153,6 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"in  {hashlib.sha256(own).hexdigest()}  {args.own}")
     print(f"out {hashlib.sha256(padded).hexdigest()}  {out}")
     print(f"added {len(added)} chunks, {sum(len(payload) for _, payload in added)} bytes")
+    print(f"index {index_bytes([chunk_id for chunk_id, _ in archive_chunks(padded)])} bytes")
     return 0
 
 

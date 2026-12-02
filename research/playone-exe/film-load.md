@@ -42,7 +42,7 @@ One 10,000-byte region, `DS:0x58DC..0x7FEB`, holds both the id index and the cac
 | `0x57C6` | Head of the free node list |
 | `0x57C8`, `0x57D2` | Sentinel nodes at the two ends of the MRU list; their links `0x57D0` and `0x57D8` point to the most and the least recently used node |
 
-So the node pool is `(10,000 - index bytes) / 10` nodes, set by how the archive's ids fill the index rather than by its chunk count.
+So the node pool is `(10,000 - index bytes) / 10` nodes, set by how the archive's ids fill the index rather than by its chunk count; `0x4C0F` takes it from the immediate `0x7FEC`, so it is 0 from 9,992 index bytes, and what a full index does is [`id-index-limit.md`](id-index-limit.md).
 
 The lookup `0x4C41` takes the id in `AX` and returns the chunk's segment in `ES`:
 
@@ -241,5 +241,3 @@ _Source: [archives that draw alike start the film clock on the same timer interr
 2. What does the 63-chunk 4 MB arm's later start come from, given its small scan and walk counts: the emulator's charge for DOS reads, the allocator's evictions, or the heap's limit?
    Its load ends 5 frames after the own archive's and starts the film 3 ticks later (section 6).
 3. Do the own chunks the `0x5B01` arm evicts at load, 8 by the node pool and any more for want of heap, change its pages beyond its start?
-4. What happens when the index fills the region?
-   As read, an index of more than 10,000 bytes is written past `0x7FEB` into the count word `0x7FEC`, and `0x4C0F`'s node count, `(0x7FEC - [0x0BD8]) / 10` unsigned, wraps (an index of exactly 10,000 bytes gives 0, which `loop` runs 65,536 times), so the free-list build writes far past the region; untested.
