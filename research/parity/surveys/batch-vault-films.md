@@ -74,7 +74,7 @@ SSIM, IoU and index agreement are the scored-frame means from `report.json`; arc
   Balloon also has the lowest IoU of the seven.
 * **Render store size.** 1.0 to 9.5 MB and 25 to 79 files per film (`frames.zst`, `layers.zst`, `palettes.zst`, `preview/`, `render.json`), against about 260 MB per film in section 4 and 2 to 5 GB before the store; `vault-bomb` is the largest because it has 328 frames.
   Render time is 2 to 4 s, score under 1 s; capture (88 to 97 s with 4 films at once, 295 s for bomb) is the whole cost.
-* **The three failures are unchanged** (cause: open question 1).
+* **The three failures are unchanged** (cause: section 6's instruction budget, and open question 1).
   `vault-intro`, `vault-location` and `vault-tod` ended `instruction limit exceeded` (from the capture script, `[string "unnamed"]:32` or `:38`) in the 4-job run and again on the single retry run one at a time, after 177, 133 and 44 s.
   With section 4's two, each of the three films has now failed four attempts the same way (12 in all).
 
@@ -119,5 +119,5 @@ Rejected survey approaches are in [`batch.md`](batch.md#ruled-out).
 
 ## Open questions
 
-1. What stalls the patched build on `INTRO.FLM` and `TOD.FLM`? The batch's hand-kept capture list covers those two, and the capture lifecycle's stall fallback is not yet shown to find them by itself on a real run ([`../playone-exe/capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives) § 4.7).
+1. What stalls the patched build on `INTRO.FLM` and `TOD.FLM`? The batch's hand-kept capture list covers those two. The capture lifecycle's stall fallback has run only against a mock emulator, and it does not see `TOD.FLM`, since the trace script ends only once the film clock holds above 0 ([`../playone-exe/capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives) § 4.7).
 2. Should the error readout be rerun on the three films that are not references (`vault-highways`, `vault-splanes`, `vault-tod`)?

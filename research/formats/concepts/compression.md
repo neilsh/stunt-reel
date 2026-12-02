@@ -100,8 +100,6 @@ Retail `PLAYONE.EXE` is packed with Fabrice Bellard's **LZEXE 0.91**:
 - **Header Structure:** Standard MS-DOS `MZ` signature (`0x4D, 0x5A`) followed by a 28-byte MZ header and a small real-mode decompression stub located at segment `0x0000:0x0020`.
 - **Relocation Table:** The LZEXE stub reads a compressed relocation table appended to the compressed payload, relocates segment references in conventional memory, and jumps to the unpacked entry point at `0000:0C5Eh`.
 
-The `STUNT.EXE` loader has no variant (`[Established]`): `corpus/stuntisl/STUNT.EXE` is the OldPLAY build with a crack's patch stub appended and the entry moved to it, and the 0.91 loader is unchanged ([`stunt-exe/sets.md` § 5](../../stunt-exe/sets.md#5-the-retail-install-and-typesetexe)).
-
 ### 2.4 PCX Run-Length Encoding (RLE) Representation
 
 In source art assets processed by `PCX2SPR.EXE` (Dave Palmowski), 8-bit palette images are compressed using classic ZSoft PCX run-length encoding:
@@ -226,8 +224,6 @@ pub fn decode_pcx_rle(encoded_bytes: &[u8], expected_pixel_count: usize) -> Vec<
    The VFS normalization pipeline cleanly strips these spaces.
 3. **`[BK-COMP-03]` LZEXE 0.91 Relocation Table Fixups** (`[Established]`): Confirmed from static disassembly that `PLAYONE.EXE`'s relocation fixups occur prior to setting up `DGROUP` (`0x0D51`), allowing static analysis of unpacked binary offsets.
 4. **`[BK-COMP-04]` Undocumented RLE Huffman Chunk in Sound Stage** (`[Hypothesis]`): Hypothesis that high-sample-rate speech clips in sound stage scenes used adaptive ADPCM or Huffman compression rather than raw 8-bit PCM.
-
----
 
 ---
 

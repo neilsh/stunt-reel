@@ -127,7 +127,7 @@ No dialog-settle wait was needed: frame 1200 is past the requester on both CPU p
 Both match the DOSBox-X archive `captures/flmonly-747land/archives/001` byte for byte, so the emulator change does not change the archive.
 The `archive` run is about 3 times slower than DOSBox-X's 13 to 17 s at the same setting; the boot to frame 1200 alone is 17 s of emulated time, which the key script waits through on either profile.
 Twelve stale `dosbox-x.exe` processes from earlier sessions were running throughout, so the seconds are indicative.
-`BIGMAN` (900 KB of `.FLM`), a film over 300 KB that timed out at 900 s before, archives in 476 to 514 s on the Patch #3 build ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3); no other film over 300 KB has been re-run at this speed.
+`BIGMAN` (900 KB of `.FLM`) archived in 476 s and 514 s on the Patch #3 build, one run each ([`../playone-exe/patch3.md`](../playone-exe/patch3.md) § 3).
 
 ## 10. Repeat Runs and the Archive's Name
 

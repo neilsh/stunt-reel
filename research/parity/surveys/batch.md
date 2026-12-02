@@ -38,8 +38,6 @@ Since 2026-11-03 the `render` and `score` stages are the film parity operation o
 The `score` stage refuses a render whose film identity conflicts with the capture's (the `.FLM` name, size or hash, or, since #361, the archive hash when both sides record one; a render or capture made before either recorded it skips the archive check silently), or that holds no planes for a captured tick, and records an `error` naming the cause instead of a score.
 The results below predate the check, so a rescore can turn a row from a score into an error; a score of a render the check refuses was not parity evidence.
 
-A run that renders or scores builds `target\release\stuntreel.exe` first, and `--force STAGE` reruns a stage and every later one.
-
 ## 2. Results
 
 By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL`), no errors; capture 80 ok and 5 errors; render and score 79 ok. 79 films scored.
