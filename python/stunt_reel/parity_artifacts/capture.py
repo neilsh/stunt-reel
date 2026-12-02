@@ -37,7 +37,7 @@ CAPTURE_FRAMES_DIR = "frames"
 
 
 def render_tick(film_tick: int, slot_clock: int | None, slot_ticks: int | None) -> int:
-    """The render-store tick ADR 0057 pairs a frame with, as ``stunt_parity::render_tick``.
+    """The render-store tick ADR 0057 pairs a non-stale frame with, as ``stunt_parity::render_tick``.
 
     ``slot_clock - slot_ticks + 1``, or *film_tick* without both words or with a ticks word above
     the clock.
@@ -63,8 +63,23 @@ def bank_span(
         return 0
     if prev_slot_ticks is None or slot_ticks > slot_clock:
         return 0
-    stale = (slot_clock, slot_ticks) == (prev_slot_clock, prev_slot_ticks)
+    stale = stale_read(slot_clock, slot_ticks, prev_slot_clock, prev_slot_ticks)
     return int(not stale and slot_clock - slot_ticks != prev_slot_clock)
+
+
+def stale_read(
+    slot_clock: int | None,
+    slot_ticks: int | None,
+    prev_slot_clock: int | None,
+    prev_slot_ticks: int | None,
+) -> bool:
+    """Whether a page's slot words repeat the previous emulated frame's, as ``stunt_parity::stale_read``.
+
+    False when any word is missing or the ticks word exceeds the clock.
+    """
+    if slot_clock is None or slot_ticks is None or slot_ticks > slot_clock:
+        return False
+    return (prev_slot_clock, prev_slot_ticks) == (slot_clock, slot_ticks)
 
 
 @dataclass(frozen=True)
@@ -89,9 +104,14 @@ class CapturedFrame:
         """The render-store tick this page is scored against, as ``CapturedFrame::render_tick``.
 
         The page shows the state at ``slot_clock - slot_ticks`` (the slot pass before the one the
-        words name), which the store keys one above; without both words, or with a ticks word
-        above the clock, it is the tag.
+        words name), which the store keys one above; a :func:`stale_read` shows ``slot_clock``,
+        so takes ``slot_clock + 1``; without both words, or with a ticks word above the clock, it
+        is the tag.
         """
+        if self.slot_clock is not None and stale_read(
+            self.slot_clock, self.slot_ticks, self.prev_slot_clock, self.prev_slot_ticks
+        ):
+            return self.slot_clock + 1
         return render_tick(self.film_tick, self.slot_clock, self.slot_ticks)
 
     @property

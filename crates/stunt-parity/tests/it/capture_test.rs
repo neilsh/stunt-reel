@@ -167,7 +167,7 @@ fn the_previous_frame_words_are_optional_in_the_document() {
 }
 
 #[test]
-fn the_previous_frame_words_do_not_move_the_render_tick() {
+fn a_stale_page_is_scored_at_the_state_its_words_name() {
     let frame = |prev_slot_clock, prev_slot_ticks| CapturedFrame {
         slot_clock: Some(9),
         slot_ticks: Some(1),
@@ -175,8 +175,24 @@ fn the_previous_frame_words_do_not_move_the_render_tick() {
         prev_slot_ticks,
         ..capture().frames[0].clone()
     };
-    assert_eq!(frame(Some(9), Some(1)).render_tick(), 9);
+    // The previous frame's words: a read after its own pass's copy shows the state at 9.
+    assert_eq!(frame(Some(9), Some(1)).render_tick(), 10);
+    // Other or missing previous words keep ADR 0057's tick.
+    assert_eq!(frame(Some(8), Some(1)).render_tick(), 9);
+    assert_eq!(frame(Some(9), None).render_tick(), 9);
     assert_eq!(frame(None, None).render_tick(), 9);
+}
+
+#[test]
+fn a_stale_page_at_the_largest_clock_keeps_its_tag() {
+    let frame = CapturedFrame {
+        slot_clock: Some(u32::MAX),
+        slot_ticks: Some(1),
+        prev_slot_clock: Some(u32::MAX),
+        prev_slot_ticks: Some(1),
+        ..capture().frames[0].clone()
+    };
+    assert_eq!(frame.render_tick(), 9);
 }
 
 /// One case of the shared bank-span fixture.
@@ -187,11 +203,12 @@ struct BankSpanCase {
     slot_ticks: Option<u32>,
     prev_slot_clock: Option<u32>,
     prev_slot_ticks: Option<u32>,
+    render_tick: u32,
     bank_span: u32,
 }
 
 #[test]
-fn every_shared_bank_span_case_has_its_span() {
+fn every_shared_slot_word_case_has_its_render_tick_and_span() {
     #[derive(serde::Deserialize)]
     struct Fixture {
         cases: Vec<BankSpanCase>,
@@ -208,6 +225,7 @@ fn every_shared_bank_span_case_has_its_span() {
             prev_slot_ticks: case.prev_slot_ticks,
             ..capture().frames[0].clone()
         };
+        assert_eq!(frame.render_tick(), case.render_tick, "{}", case.why);
         assert_eq!(frame.bank_span(), case.bank_span, "{}", case.why);
     }
 }
