@@ -14,6 +14,8 @@ use super::light::sin_q15;
 /// each Q15 product floored as `imul; shl ax, 1; rcl dx, 1` does; `0x0681` transposes it;
 /// `0x12DC` multiplies the two screen rows by the lens mantissa `0x229C` as a Q15 factor,
 /// floored, and shifts the depth row right by the lens shift `0x229E`.
+/// This is the forward view (`work:0x2285 = 0`); the other view modes turn the words first
+/// (`0x126F..0x12A3`), which no reference film is known to use.
 #[must_use]
 #[expect(
     clippy::arithmetic_side_effects,

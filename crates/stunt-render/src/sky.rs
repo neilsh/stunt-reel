@@ -134,7 +134,8 @@ impl ZoomedRows {
     /// The edge walk's step along the heading (`0x8CA7..0x8D0A`): the depth row's `x` and `z`,
     /// each shifted right 2, over their length as a 16.16 quotient, shifted right 4, so 1024
     /// times the unit horizontal truncated. The length is `0xB937`'s square root, taken here
-    /// as the integer one.
+    /// as the integer one; `0xB937` is a table-seeded root not read here, and its clamp of a
+    /// length above `0x7FFF` (`0x8CBE`) is left out.
     fn heading_step(&self) -> [i32; 2] {
         let [x, _, z] = self.0[2];
         let length = (i64::from(x).pow(2) + i64::from(z).pow(2)).isqrt();
@@ -199,7 +200,8 @@ impl SkyCamera {
         // The two screen rows' world-down components (0x80C2, 0x80C8), halved until the larger
         // is at most 0x200 (0x8C6D): the screen normal of the edges.
         let down = [rows.0[0][1], rows.0[1][1]];
-        let looking_up = self.forward.y > 0.0;
+        // 0x8DDE: the view looks up when the depth row's vertical word is negative.
+        let looking_up = rows.0[2][1] < 0;
         let largest = down[0].abs().max(down[1].abs());
         // Each drawn edge's threshold and the colour below it, zenith first, and the colour
         // above the first.

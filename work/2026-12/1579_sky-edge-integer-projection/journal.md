@@ -9,7 +9,7 @@
   So the row is not terrain or ocean: it is the sky drawer's `0xD0` fill below edge 14, which the capture starts a row higher than our render, and the index map counts it as uncovered because 208 lies outside the scorer's sky band.
 - **The rule**: the edge point's projection `0x8E02` (image `0x8E02..0x8E69`, read with `mise run re-tool -- disasm 0x8E02 0x8E6C`) works in integers on the zoomed view matrix at `work:0x80C0`.
   `0x88FB` gives each row's product with the edge point as the high word of a 32-bit sum, so floored; `0x8E02` forms `256` times the screen row's high word and divides it by the depth word with `idiv`, which truncates, then adds the centre.
-  The edge point steps along the heading by `0x8CA7..0x8D0A`'s integer step, the depth row's `x` and `z` shifted right 2 over their length (`0xB937`), shifted right 4.
+  The edge point steps along the heading by `0x8CA7..0x8D0A`'s integer step, the depth row's `x` and `z` shifted right 2 over their length (`0xB937`, a table-seeded square root not read here; the model takes the integer root), shifted right 4.
   Our layout projected each edge in floating point.
   At 584 (zoom 3, lens shift 2, mantissa 24576) the float offset of edge 14 is -85.93 rows, truncated to -85, row 7; the integer words are `y' = -598`, `z' = 1779`, and `256 · -598 / 1779 = -86.05`, truncated to -86, row 6, the capture's row.
 - **Method**: `SkyCamera::layout` rounds the view's axes to Q15 in `DOS` axes, scales the screen rows by the mantissa and shifts the depth row as `0x12DC` does, steps the edge points as `0x8CA7` does and projects them as `0x8E02` does.
@@ -27,7 +27,7 @@
   TRAINTNL 353 is scored on render tick 352, where the integer rule puts edge 14 on row 0 and the capture has it on row 1; at 397 it puts it on row 25 and the capture on row 26.
   So the rule is right but its matrix is not: these axes come from our float camera, rounded to Q15, not from `PLAYONE`'s matrix.
 - **Second variant**: `0x8725` builds the matrix from the view slot's words with floored Q15 products of its 4096-step tables, `0x0681` transposes it and `0x12DC` zooms it (`mise run re-tool -- disasm 0x8725 0x8812`, `0x1260 0x1306`).
-  Rebuilt from the words (pitch `4030`, `4035`, `4051` and yaw `3015`, `3088`, `3039` in table steps, recovered from the render's camera, lens 24576), edge 14 lands on row 1 at 352, row 6 at 584 and row 26 at 397, the capture's row each time.
+  Rebuilt from the words (pitch `4030`, `4035`, `4051` and yaw `3015`, `3088`, `3039` in table steps, recovered from the render's camera, lens 24576) by a scratch model of these routines, not committed (the unit test `the_last_edge_projects_through_the_integer_matrix` keeps 584), edge 14 lands on row 1 at 352, row 6 at 584 and row 26 at 397, the capture's row each time.
   `stunt_core::sod::view_matrix` now builds that matrix from the camera's view words and lens, `ViewCamera` carries it, and the sky layout projects through it; a camera no slot drives keeps the rounded axes.
   The four `BALLOON` views logged live keep their edge rows when the layout projects through the logged matrices.
   The first sweep's variant is replaced, so the sweep runs again, quoted before it runs:
@@ -40,6 +40,7 @@
 - **Result**: the sweep adopts by the evidence track's film-mean branch ([`sweeps/sky-edge-view-matrix.toml`](sweeps/sky-edge-view-matrix.toml), [`raw/sweep-sky-edge-view-matrix.txt`](raw/sweep-sky-edge-view-matrix.txt)): INTRO 0.9539 to 0.9544, LAND 0.9619 to 0.9620, BALLOON 0.9407 to 0.9408, TRAINTNL 0.9586 to 0.9594, BOMB 0.9650 to 0.9657 and LOCATION 0.9458 to 0.9460 rise, and CTRY moves by -0.00004 (0.96764 to 0.96760), inside the 0.002 film-mean guard.
   TRAINTNL 584 rises by +0.0445 ([picture](images/traintnl-584-sky-edge-view-matrix.png)): its row 6 is now `0xD0` across the view, as in the capture.
   TRAINTNL 353, 397 and LOCATION 7789, which the first variant lowered, no longer fall by more than 0.005.
+  Frames outside the target that move by more than 0.005 either way: CTRY 1, INTRO 2, LAND 1, BOMB 20, LOCATION 4; all but one rise.
   One frame falls by more than 0.005: CTRY 485 (-0.0070, [picture](images/ctry-485-sky-edge-view-matrix-guard.png)), a banked view whose uncovered pixels go from 669 to 741 along the band edges behind the hangars; which edge moved, and why, is not probed.
   `mise run judge -- --recheck` reproduces the winner line.
 - **Verdict**: adopted by the evidence track's film-mean branch: six films rise, CTRY stays within the guard, and the target frame recovers.
