@@ -11,10 +11,10 @@ In claude.ai, the cloud environment for this repo is `stunt-reel-cloud`:
 - **Environment variables:** `R2_ACCOUNT_ID`, not a secret; `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, the token's key pair; and `STUNT_DATA_ROOT`, an absolute path outside the checkout and outside `/root`, such as `/home/user/stunt-reel.data` ([Running the emulator](#running-the-emulator)).
   Anyone who uses the environment, and anything in a session, can read the key pair; it reads only the one bucket.
   Also `MISE_AUTO_INSTALL=false` and `MISE_USE_VERSIONS_HOST=false`, as CI sets them: otherwise the first `mise run` in a session installs every tool `mise.toml` declares, compiling the cargo ones from source.
-- **Network access:** the default trusted list, plus `<account_id>.r2.cloudflarestorage.com`, and `gitlab.freedesktop.org` for reading Mesa's source and issues when a render differs on lavapipe ([#265](https://github.com/neilsh/stunt-reel/issues/265); the source archive's URL is in [Building Mesa](howto/build-mesa-in-a-cloud-session.md)).
+- **Network access:** the default trusted list, plus `<account_id>.r2.cloudflarestorage.com`, and `gitlab.freedesktop.org` for reading Mesa's source and issues when a render differs on lavapipe ([#265](https://github.com/neilsh/stunt-reel/issues/265); the source archive's URL is in [Building Mesa](howto/build-mesa-in-a-cloud-session.md)) _Source: [Mesa's source reached](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-mesas-source-reached)._
   The cloud setup downloads from GitHub releases, `static.rust-lang.org`, PyPI and the Ubuntu mirror, all on the list.
 - **Network secrets:** none on the R2 host.
-  The proxy's AWS SigV4 secret signs for hosts under `amazonaws.com` alone, and while one is set it answers every request to the R2 host with a 502 (`injection failed (...): the hostname is not under amazonaws.com`).
+  The proxy's AWS SigV4 secret signs for hosts under `amazonaws.com` alone, and while one is set it answers every request to the R2 host with a 502 (`injection failed (...): the hostname is not under amazonaws.com`) _Source: [the SigV4 secret breaks the R2 host](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-07-the-sigv4-secret-breaks-the-r2-host)._
 - **Setup script:** a bootstrap that finds the checkout and runs the repo's cloud setup ([Set up the cloud environment](howto/set-up-the-cloud-environment.md#the-setup-script)); on a branch older than the cloud setup it fails rather than start a session without mise, which would fail every hook.
 
 ## The cloud setup
@@ -79,17 +79,17 @@ Its output is working output only: a cloud capture or archive is never promoted 
 `capture-video` and `probe-light` launch the emulator through the same code but are untested in a cloud session.
 
 - **Pin.**
-  `mise.toml` pins the release's `linux-x86_64` tarball through mise's `http` backend, by URL and checksum, beside the Windows zip's `github` pin, because the proxy passes GitHub release downloads but answers the releases API, which the `github` backend calls, with 403.
+  `mise.toml` pins the release's `linux-x86_64` tarball through mise's `http` backend, by URL and checksum, beside the Windows zip's `github` pin, because the proxy passes GitHub release downloads but answers the releases API, which the `github` backend calls, with 403 _Source: [the emulator checks](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
   The tarball's `ldd` lists no missing library on the cloud image.
 - **Headless.**
-  On Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, the launcher sets `SDL_VIDEODRIVER=offscreen` and `SDL_AUDIODRIVER=dummy` unless they are already set (`headless_env` in `python/stunt_reel/tac/automation.py`), which boots PLAYONE and MAKEONE to Mode 13h with no Xvfb.
+  On Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, the launcher sets `SDL_VIDEODRIVER=offscreen` and `SDL_AUDIODRIVER=dummy` unless they are already set (`headless_env` in `python/stunt_reel/tac/automation.py`), which booted PLAYONE and MAKEONE to Mode 13h with no Xvfb _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
 - **The data root must lie outside `/root`.**
   dosbox-automation's mount policy refuses a mount under `/root` as a system path, and `mount_allowed_bases`, tried in the `-conf` file's `[webserver]` and `[dosbox]` sections, did not lift it _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
   Staging refuses a stage under `/root` before it copies anything (`mount_refusal` in `python/stunt_reel/tac/staging.py`), so `capture-ref` and `make-all` fail at once with an error that names the mount policy and `STUNT_DATA_ROOT`; `/root` is the only refused base observed.
   So the environment's `STUNT_DATA_ROOT` names a path such as `/home/user/stunt-reel.data`.
 - **Music files.**
   The corpus archive leaves out `RES/MUSIC?.ESS`, `.XMI`, `.XMM` and `.XMP` and holds `MUSIC1.XMA` and `MUSIC2.XMA` (`manifests/cloud-assets.toml`); the Patch 3 tree also holds `MUSIC1.ESS` and `MUSIC2.ESS`.
-  PLAYONE and MAKEONE ran CTRY on the Patch 3 tree, the build its `references.toml` row names; whether the unpatched tree, which lacks the `.ESS` files, boots is untested.
+  PLAYONE and MAKEONE ran CTRY on the Patch 3 tree, the build its `references.toml` row names; whether the unpatched tree, which lacks the `.ESS` files, boots is untested _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
 
 ## Running DOSBox-X's debugger
 
@@ -98,7 +98,7 @@ How it is built and runs headless, and the runs that checked it against the lapt
 
 ## What a cloud session cannot do
 
-Each limit below was observed in a session _Source: [what a cloud session could not do](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-what-a-cloud-session-could-not-do)._
+Each limit below was observed in a session _Source: [what a cloud session could not do](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-what-a-cloud-session-could-not-do-through-2026-11-18)._
 
 - **Attach a picture to a pull request.**
   The image's `gh` is older than the 2.103 that `--attach` needs, and its `gh` reaches GitHub only through REST: `gh api` lists, opens and reads pull requests, but GraphQL is refused (below); the session's own GitHub tools upload no files.
@@ -124,8 +124,8 @@ Each limit below was observed in a session _Source: [what a cloud session could 
 
 ## Container limits
 
-A cloud session's container has 4 CPUs and 15 GB RAM and, at session start, about 28 GB of free disk; one session's free disk fell to 11 GB within 71 minutes _Source: [disk and load in one container](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-disk-and-load-in-one-container)._
-Each worktree builds its own `target/`, so run at most about two Rust builds at once there and give anything heavier a child session of its own ([`running-unattended`](../.agents/skills/running-unattended/SKILL.md)).
+The cloud session measured had 4 CPUs and 15 GB RAM and about 28 GB of free disk at its start, and its free disk fell to 11 GB within 71 minutes _Source: [disk and load in one container](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-disk-and-load-in-one-container)._
+Each worktree builds its own `target/`, and about six Rust-building subagents plus a Mesa build in that container reached load 18, so run at most about two Rust builds at once there and give anything heavier a child session of its own ([`running-unattended`](../.agents/skills/running-unattended/SKILL.md)).
 
 ## Antigravity cloud
 

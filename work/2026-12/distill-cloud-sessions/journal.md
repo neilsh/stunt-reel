@@ -23,7 +23,7 @@ A new session can find an earlier session's archive folders already in its data 
 
 **Lives in** [`cloud-sessions.md`](../../../docs/cloud-sessions.md#the-sessionstart-hook) The SessionStart hook.
 
-## 2026-11-08: what a cloud session could not do
+## 2026-11-08: what a cloud session could not do, through 2026-11-18
 
 From the section of that name, as it stood at `7910b71`:
 
