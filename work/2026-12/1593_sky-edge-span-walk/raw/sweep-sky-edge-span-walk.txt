@@ -1,0 +1,19 @@
+  ! mise.toml pins uv 0.13.1, but a uv outside mise's install runs another version. Outside mise, a bare uv runs one of these:
+  /root/.local/bin/uv (0.11.32)
+Remove the stale one, or keep mise's uv first on PATH.
+[sweep] $ uv run python python/scripts/parity_sweep.py --var 'DBG_SKY_SPAN=0,1' --track evidence --target ctry:485-485 --record work/2026-12/1593_sky-edge-span-walk --topic sky-edge-span-walk --images work/2026-12/1593_sky-edge-span-walk/images --jobs 4
+[sweep] cargo build --release -p stunt-cli
+[sweep] 2 variant(s)
+[1/2] DBG_SKY_SPAN=0: ctry 0.9676, intro 0.9544, land 0.9620, balloon 0.9408, traintnl 0.9594, bomb 0.9657, location 0.9460 (83s)
+[2/2] DBG_SKY_SPAN=1: ctry 0.9713, intro 0.9556, land 0.9620, balloon 0.9411, traintnl 0.9600, bomb 0.9657, location 0.9471 (112s)
+targets: --target ctry:485-485
+DBG_SKY_SPAN  ctry SSIM  ctry IoU  intro SSIM  intro IoU  land SSIM  land IoU  balloon SSIM  balloon IoU  traintnl SSIM  traintnl IoU  bomb SSIM  bomb IoU  location SSIM  location IoU  mean SSIM  target dSSIM  target dIdx  worst target  worst frame  down>0.005
+           1     0.9713    0.9973      0.9556     0.9910     0.9620    0.9896        0.9411       0.9577         0.9600        0.9737     0.9657    0.9814         0.9471        0.9867     0.9575       +0.0118      +0.0122       +0.0118      -0.0000           0
+           0     0.9676    0.9973      0.9544     0.9910     0.9620    0.9896        0.9408       0.9577         0.9594        0.9737     0.9657    0.9814         0.9460        0.9867     0.9566             -            -             -            -           -
+[sweep] DBG_SKY_SPAN=1: 0 frame(s) down >0.005: none
+[sweep] DBG_SKY_SPAN=1: frames outside the target moved >0.005: ctry 28, intro 20, land 0, balloon 1, traintnl 1, bomb 0, location 56
+winner: DBG_SKY_SPAN=1 adopts (evidence, film means; target idx +0.0122 attribution; worst target frame +0.0118 ctry:485)
+[sweep] figures work/2026-12/1593_sky-edge-span-walk/sweeps/sky-edge-span-walk.toml
+[sweep] 1 picture(s) of the winner: capture | baseline | it
+[sweep] picture work/2026-12/1593_sky-edge-span-walk/images/ctry-485-sky-edge-span-walk.png
+Finished in 215.17s
