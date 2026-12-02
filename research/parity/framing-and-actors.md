@@ -124,8 +124,11 @@ The train and its track move together, and of the captured ticks 155 to 353 only
 TRAINTNL 221, the first tick of the slice pairs, falls from 0.9265 to 0.8997 under the switch, which is unexplained.
 The switch reads the angles back from the float look-at point, not from the slot's words, and moves the other films' frames too: it raises BALLOON by 0.0079 and TRAINTNL by 0.0051, lowers CTRY, LAND and LOCATION by 0.0010 to 0.0014 (within the film-mean guard) and drops 124 frames by more than 0.005 (BOMB 2983 -0.0404).
 It also raises BALLOON 221, BALLOON 265 and TRAINTNL 265, outside the census's slice pairs, which is unexplained.
-It was not adopted because target frame TRAINTNL 221 falls by 0.0269, past the per-frame guard; open question 7 holds the fix.
+It was not adopted because target frame TRAINTNL 221 falls by 0.0269, past the per-frame guard.
 _Source: [the offset is the camera's turn, interpolated per word](../../work/2026-12/1547_traintnl-camera-offset/journal.md#2026-12-02-the-offset-is-the-cameras-turn-interpolated-per-word)._
+
+`[Bounded Observation]`, 2026-12-02, canonical lavapipe ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)): the switch lacked the 12-bit lookup of each blended word; our camera now blends the slot's raw words per word and masks them, which takes TRAINTNL 243 from 0.7339 to 0.9480, BALLOON 232 from 0.6024 to 0.9469 and TRAINTNL 221 from 0.8963 to 0.9448, and raises every film.
+_Source: [the view's words blended per word, then through the 12-bit lookup](../../work/2026-12/1556_camera-per-word/journal.md#2026-12-02-the-views-words-blended-per-word-then-through-the-12-bit-lookup)._
 
 ## Ruled out
 
@@ -142,7 +145,7 @@ Nothing below was adopted.
   See [`film-segments.md`](film-segments.md#23-montage-frames).
 * **BALLOON 232's "envelope" error as the canopy's own: a tick offset of the actors, a turn of the canopy or camera roll** (2026-12-02, `[Bounded Observation]`, [#1546](https://github.com/neilsh/stunt-reel/issues/1546)): the striped canopy is the paraglider's, slot 0, shape `0x7F08`, one rigid body with its pilot (no rotation or animate op), and the pilot sits 9 rows low of the capture's with it.
   Moving the actors alone by −2 to +2 ticks leaves index agreement at or below its 0.716 at every offset, and turning `0x7F08` about its own x axis by ±3 or ±6 degrees lowers it; turning it about its own z axis lines the stripes up but drops the pilot further.
-  Lerping the view's heading and elevation instead of the look-at point takes index agreement to 0.973, the canopy's IoU from 0.764 to 0.970 and the pilot's centroid to 0.1 px across and 0.2 px down from the capture's, so the camera's fast turn accounts for tick 232's canopy and pilot offsets, and the fix is [#1556](https://github.com/neilsh/stunt-reel/issues/1556) (open question 7).
+  Lerping the view's heading and elevation instead of the look-at point takes index agreement to 0.973, the canopy's IoU from 0.764 to 0.970 and the pilot's centroid to 0.1 px across and 0.2 px down from the capture's, so the camera's fast turn accounts for tick 232's canopy and pilot offsets, and [#1556](https://github.com/neilsh/stunt-reel/issues/1556) built the fix (§ 5).
   [Journal](../../work/2026-12/1546_balloon-canopy-camera/journal.md#2026-12-02-the-canopy-is-the-cameras-per-word-turn).
 
 **Vertical placement, CTRY-only gains** (2026-10-22, [log row](../../work/2026-10/parity-log/log.md)).
@@ -201,4 +204,4 @@ _Found 2026-10-22 and 2026-10-23 at `d90a047`; see the [parity log](../../work/2
 4. Closed 2026-11-29: under the capture profile `PLAYONE` draws the solid arm on 1,613 of 2,384 labelled `location` pictures, 837 and 881 among them; see § 3 and [`angle-bank.md`](../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1. ([#1167](https://github.com/neilsh/stunt-reel/issues/1167))
 5. Whether drawing polygon vertices on the pixels `PLAYONE` truncates them to ([`sod-vm-lines-spans.md` § 8.14](../playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre), drawn since #1064) removes § 4's one-row backdrop shift: `parity_probe.py register` was not rerun on #990's ticks; on `land` 540, since #1064, every world layer still sits a row low (§ 4).
 6. Why LAND's capture cuts at tick 419, one tick before our render (§ 4), when BOMB's cuts one captured frame after ours at 3302 ([`attribution.md`](attribution.md#open-questions) open question 7).
-7. Per-word slot-angle interpolation, as `0x3E6C` does ([#1072](https://github.com/neilsh/stunt-reel/issues/1072), [#1547](https://github.com/neilsh/stunt-reel/issues/1547)): an approximating switch fixes TRAINTNL 232 to 254 and BALLOON 232 to 254 (§ 5) but fails the per-frame guard on target frame TRAINTNL 221, and with the 12-bit lookup `PLAYONE` applies to each blended word added, a switch raises TRAINTNL 221 instead (#1553); so the fix ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)) interpolates the slot's raw angle words and masks them, and is swept again over every film; see [`timeline-and-ticks.md` § 3.2](../formats/concepts/timeline-and-ticks.md#a-slot-moving-far-within-one-slice-is-not-a-cut). _Source: [the offset is the camera's turn, interpolated per word](../../work/2026-12/1547_traintnl-camera-offset/journal.md#2026-12-02-the-offset-is-the-cameras-turn-interpolated-per-word)._
+7. Closed 2026-12-02: per-word slot-angle interpolation of the view, as `0x3E6C` does, is built (§ 5, [#1556](https://github.com/neilsh/stunt-reel/issues/1556)); actor slots still slerp.
