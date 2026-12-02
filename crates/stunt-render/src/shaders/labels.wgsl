@@ -1,13 +1,14 @@
-// The diagnostic look's object labels: a 320x200 image of ink and shadow laid over the view.
+// The diagnostic look's object labels: an image of ink and shadow laid over the view, as many
+// Mode 13h pixels wide as the view (`labels.rs` `view_columns`) and at most 200 tall.
 //
 // A full-screen triangle; each fragment looks up the label image at its place in the view
 // rectangle (`ModernUniform::view`, written by the renderer wherever it sets the viewport) and
 // discards where the image is transparent. The pipeline's plane target, when the pass has one,
 // has an empty write mask, so the index, layer and shape planes keep what the scene wrote.
 
-// camera.rs `ModernUniform`: eleven vec4 fields, then the view rectangle `x, y, width, height`.
+// camera.rs `ModernUniform`: twelve vec4 fields, then the view rectangle `x, y, width, height`.
 struct ModernView {
-    before_view: array<vec4<f32>, 11>,
+    before_view: array<vec4<f32>, 12>,
     view: vec4<f32>,
 };
 

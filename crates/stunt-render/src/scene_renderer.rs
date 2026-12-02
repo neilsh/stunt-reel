@@ -50,17 +50,18 @@ use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, World};
 
-use crate::camera::{CameraController, CameraGpuResources, eye_relative_matrix};
+use crate::camera::{CameraController, CameraGpuResources, Projection, eye_relative_matrix};
+use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
-use crate::outline::{Outlined, outlined};
+use crate::outline::Outlined;
 use crate::palette::PaletteLut;
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines,
 };
-use crate::renderer::UploadTimes;
+use crate::renderer::{Look, UploadTimes};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
-use crate::world_stream::{StreamSource, WorldStream};
+use crate::world_stream::{EyeClip, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
@@ -70,7 +71,15 @@ enum Drawable<'a> {
     Stream(&'a StreamBuffers),
 }
 
-impl Drawable<'_> {
+impl<'a> Drawable<'a> {
+    /// The `@group(3)` bind group it draws with: a shape's corner buffer's, else `shared`.
+    fn corner_group(&self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
+        match self {
+            Self::Model(model) => model.corner_group(shared),
+            Self::Stream(_) => shared,
+        }
+    }
+
     fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
         match self {
             Self::Model(model) => model.draw_slices(rpass, meshes),
@@ -406,27 +415,33 @@ struct LitLayout {
     vertices: Vec<SodVertex>,
     indices: Vec<u32>,
     nodes: Vec<SodNode>,
+    /// The Gouraud corner buffer, whose shades change with the light where the vertices'
+    /// whole levels may not.
+    corners: Vec<GpuCorner>,
 }
 
 impl LitLayout {
-    fn of(shape_id: u16, ir: &SodModelIr) -> Self {
+    fn of(shape_id: u16, ir: &SodModelIr, corners: &[GpuCorner]) -> Self {
         Self {
             shape_id,
             vertices: ir.vertices.clone(),
             indices: ir.indices.clone(),
             nodes: ir.nodes.clone(),
+            corners: corners.to_vec(),
         }
     }
 
-    /// What `ir`, shape `shape_id` decoded again, asks of a model uploaded from `self`.
-    fn refresh(&self, shape_id: u16, ir: &SodModelIr) -> Refresh {
+    /// What `ir`, shape `shape_id` decoded again with the corner buffer `corners`, asks of a
+    /// model uploaded from `self`.
+    fn refresh(&self, shape_id: u16, ir: &SodModelIr, corners: &[GpuCorner]) -> Refresh {
         if self.shape_id != shape_id
             || self.vertices.len() != ir.vertices.len()
             || self.indices != ir.indices
             || self.nodes != ir.nodes
+            || self.corners.len() != corners.len()
         {
             Refresh::Upload
-        } else if self.vertices == ir.vertices {
+        } else if self.vertices == ir.vertices && self.corners == corners {
             Refresh::Keep
         } else {
             Refresh::Rewrite
@@ -447,18 +462,24 @@ struct LitShape {
 }
 
 impl LitShape {
-    /// Uploads `shape`, shape `shape_id` decoded under `pose` and outlined, as a model of its own.
+    /// Uploads `shape`, shape `shape_id` decoded under `pose` and outlined, with its corner
+    /// buffer `corners` bound through `corner_layout`, as a model of its own.
     fn upload(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        corner_layout: &wgpu::BindGroupLayout,
         shape_id: u16,
         pose: Pose,
-        shape: &Outlined,
+        (shape, corners): (&Outlined, &[GpuCorner]),
     ) -> Self {
         Self {
             pose,
-            layout: LitLayout::of(shape_id, &shape.ir),
-            model: GpuModel::from_outlined(device, queue, shape),
+            layout: LitLayout::of(shape_id, &shape.ir, corners),
+            model: GpuModel::from_outlined(device, queue, shape).with_corners(
+                device,
+                corner_layout,
+                corners,
+            ),
         }
     }
 }
@@ -471,12 +492,14 @@ struct LabelSource {
     /// The shape and origin, in world metres, of each placement the world mesh holds;
     /// view-facing props come from the frame instead.
     placements: Vec<(u16, [f32; 3])>,
+    /// Columns of the view the candidates are projected into (`crate::labels::view_columns`).
+    columns: u32,
     /// Rows of the view the candidates are projected into (`crate::labels::view_rows`).
     rows: u32,
 }
 
 impl LabelSource {
-    fn new(scene: &FilmScene, rows: u32) -> Self {
+    fn new(scene: &FilmScene, columns: u32, rows: u32) -> Self {
         let mut extents: HashMap<u16, ShapeExtent> = scene
             .shapes()
             .filter_map(|(id, ir)| Some((id, ir.extent()?)))
@@ -496,6 +519,7 @@ impl LabelSource {
         Self {
             extents,
             placements,
+            columns,
             rows,
         }
     }
@@ -519,7 +543,7 @@ impl LabelSource {
             extent.radius,
             eye,
             rotation_proj,
-            self.rows,
+            [self.columns, self.rows],
         )
     }
 }
@@ -539,6 +563,8 @@ pub(crate) struct SceneRenderer {
     lit: Vec<Option<LitShape>>,
     uniforms: DrawUniforms,
     model_layout: wgpu::BindGroupLayout,
+    /// The layout of a shape's Gouraud corner buffer's bind group (`@group(3)`).
+    corner_layout: wgpu::BindGroupLayout,
     prepared: Vec<PreparedDraw>,
     /// Where the world mesh holds each placement.
     placements: WorldPlacements,
@@ -571,7 +597,15 @@ impl SceneRenderer {
         let shapes_started = Instant::now();
         let shapes = scene
             .shapes()
-            .map(|(id, ir)| (id, GpuModel::from_outlined(device, queue, &outlined(ir))))
+            .map(|(id, ir)| {
+                let (shape, corners) = outlined_shape(ir);
+                let model = GpuModel::from_outlined(device, queue, &shape).with_corners(
+                    device,
+                    &pipelines.gouraud_bind_group_layout,
+                    &corners,
+                );
+                (id, model)
+            })
             .collect();
         let images = scene
             .images()
@@ -605,6 +639,7 @@ impl SceneRenderer {
             lit: Vec::new(),
             uniforms: DrawUniforms::new(device),
             model_layout: layout.clone(),
+            corner_layout: pipelines.gouraud_bind_group_layout.clone(),
             prepared: Vec::new(),
             placements,
             steps: Vec::new(),
@@ -618,9 +653,18 @@ impl SceneRenderer {
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
-    /// on, projected into a view `rows` Mode 13h rows tall; the parity look never calls it, so it collects nothing.
-    pub(crate) fn enable_labels(&mut self, scene: &FilmScene, rows: u32) {
-        self.labels = Some(LabelSource::new(scene, rows));
+    /// on, projected into a view `columns` Mode 13h pixels wide and `rows` tall; the parity look
+    /// never calls it, so it collects nothing.
+    pub(crate) fn enable_labels(&mut self, scene: &FilmScene, columns: u32, rows: u32) {
+        self.labels = Some(LabelSource::new(scene, columns, rows));
+    }
+
+    /// Projects later label candidates into a view `columns` Mode 13h pixels wide, for a window
+    /// whose width changed; a no-op before [`Self::enable_labels`].
+    pub(crate) fn set_label_columns(&mut self, columns: u32) {
+        if let Some(labels) = &mut self.labels {
+            labels.columns = columns;
+        }
     }
 
     /// The label candidates of the frame last prepared: its drawn view-facing props, actors and
@@ -647,6 +691,9 @@ impl SceneRenderer {
     /// gates are tested against the eye of the camera that renders: the override's when
     /// there is one, otherwise `frame.view.eye`.
     /// Actors whose shape was not uploaded are skipped.
+    ///
+    /// The view is widened `widen` times past the Mode 13h raster (Hor+,
+    /// [`CameraController::widen`]): 1 but for a viewer look's page wider than 4:3.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -654,13 +701,18 @@ impl SceneRenderer {
         camera_resources: &CameraGpuResources,
         frame: &SceneFrame,
         camera: Option<&CameraController>,
+        widen: f32,
     ) {
-        let mut authored = CameraController::default();
-        authored.set_authored_transform(frame.view);
-        let controller = camera.unwrap_or(&authored);
+        let mut controller = camera.cloned().unwrap_or_else(|| {
+            let mut authored = CameraController::default();
+            authored.set_authored_transform(frame.view);
+            authored
+        });
+        controller.widen = widen;
+        let controller = &controller;
         let camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
         camera_resources.upload(queue, &camera_uniform);
-        camera_resources.upload_look(queue, frame.palette.sky, controller);
+        camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller);
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
         self.prepared.clear();
@@ -808,7 +860,7 @@ impl SceneRenderer {
             // The shadow lies on the terrain, so all of it is a decal [I5]. PLAYONE's entry
             // sort (`0x1B88`) paints every shadow before every actor; here the depth test
             // keeps the actor in front of its shadow where the two overlap
-            // (research/playone-exe/sod-vm-frame.md section 9.1).
+            // (research/playone-exe/actor-shadow.md).
             let shape_id = actor.shape_id;
             let target = |uniform| {
                 if lit {
@@ -885,13 +937,22 @@ impl SceneRenderer {
             }
         }
         self.place_sprites(placed, world_slices, &actor_draws);
-        self.stream_world(device, queue);
+        // The parity look cuts the ground at the eye plane before the shader snaps it
+        // (`EyeClip`); the viewer looks snap nothing, so they draw the ground as it is.
+        let ground_clip = (camera_resources.look() == Look::Mode13h
+            && controller.projection == Projection::Perspective)
+            .then(|| EyeClip {
+                eye: eye.to_array().map(f64::from),
+                w_row: rotation_proj.row(3).to_array().map(f64::from),
+                near: f64::from(controller.near_clip),
+            });
+        self.stream_world(device, queue, ground_clip);
         self.uniforms.upload(device, queue, &self.model_layout);
     }
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream.
+    /// the stream. The ground is cut at `ground_clip`'s plane when it is `Some` ([`EyeClip`]).
     ///
     /// A slice outside the source is a bug, and the world has no other buffer to draw from: the
     /// frame draws no world, and the failure is reported once.
@@ -899,21 +960,28 @@ impl SceneRenderer {
         clippy::print_stderr,
         reason = "the renderer has no logger; a bug here must show in a store check"
     )]
-    fn stream_world(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    fn stream_world(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        ground_clip: Option<EyeClip>,
+    ) {
         let Some(streamed) = &mut self.world else {
             return;
         };
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
+        let mut clips = Vec::new();
         for draw in &mut self.prepared {
             if matches!(draw.target, Target::World { .. }) {
                 lists.extend([&mut draw.ground, &mut draw.base, &mut draw.decals]);
+                clips.extend([ground_clip, None, None]);
             }
         }
         for step in &mut self.steps {
             lists.extend([&mut step.props.base, &mut step.props.decals]);
         }
         let source = streamed.source.source();
-        if streamed.stream.restage(&source, &mut lists).is_ok() {
+        if streamed.stream.restage(&source, &mut lists, &clips).is_ok() {
             streamed.buffers.write(device, queue, &streamed.stream);
             return;
         }
@@ -1051,22 +1119,30 @@ impl SceneRenderer {
             *entry = None;
             return false;
         };
-        let shape = outlined(&ir);
+        let (shape, corners) = outlined_shape(&ir);
         if let Some(lit) = entry.as_mut() {
-            match lit.layout.refresh(shape_id, &shape.ir) {
+            match lit.layout.refresh(shape_id, &shape.ir, &corners) {
                 Refresh::Keep => {
                     lit.pose = pose;
                     return true;
                 }
-                Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape) => {
+                Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape, &corners) => {
                     lit.pose = pose;
                     lit.layout.vertices = shape.ir.vertices;
+                    lit.layout.corners = corners;
                     return true;
                 }
                 Refresh::Rewrite | Refresh::Upload => {}
             }
         }
-        *entry = Some(LitShape::upload(device, queue, shape_id, pose, &shape));
+        *entry = Some(LitShape::upload(
+            device,
+            queue,
+            &self.corner_layout,
+            shape_id,
+            pose,
+            (&shape, &corners),
+        ));
         true
     }
 
@@ -1117,6 +1193,7 @@ impl SceneRenderer {
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
         rpass.draw(0..3, 0..1);
+        rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
 
         // The world's flat ground first, each slice over what is there, then its outline:
         // a run of lines that follows is a slice of its own, so no outline covers it.
@@ -1298,6 +1375,7 @@ impl SceneRenderer {
             return;
         };
         rpass.set_bind_group(2, bind_group, &[offset]);
+        rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
         let world = matches!(draw.target, Target::World { .. });
         if decal_pass {
             // A world decal slice's outline follows its own fill, so a later slice covers
@@ -1491,38 +1569,65 @@ mod tests {
     /// The same decode keeps the model, as the old renderer's one upload per shape did.
     #[test]
     fn an_unchanged_decode_keeps_the_model() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
-        assert_eq!(layout.refresh(9, &quad(40, ONE_DIAGONAL)), Refresh::Keep);
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
+        assert_eq!(
+            layout.refresh(9, &quad(40, ONE_DIAGONAL), &[]),
+            Refresh::Keep
+        );
     }
 
     /// New colours over the same indices and nodes rewrite the vertices in place.
     #[test]
     fn new_colours_over_the_same_indices_rewrite_the_vertices() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
-        assert_eq!(layout.refresh(9, &quad(41, ONE_DIAGONAL)), Refresh::Rewrite);
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
+        assert_eq!(
+            layout.refresh(9, &quad(41, ONE_DIAGONAL), &[]),
+            Refresh::Rewrite
+        );
     }
 
     /// Indices that differ at equal vertex and index counts, as welding by palette index and
     /// the outlines can make them, upload a new model rather than rebinding the old indices.
     #[test]
     fn other_indices_at_equal_counts_upload_a_new_model() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
         let moved = quad(41, OTHER_DIAGONAL);
         assert_eq!(moved.indices.len(), layout.indices.len());
         assert_eq!(moved.vertices.len(), layout.vertices.len());
-        assert_eq!(layout.refresh(9, &moved), Refresh::Upload);
+        assert_eq!(layout.refresh(9, &moved, &[]), Refresh::Upload);
         assert_eq!(
-            layout.refresh(9, &quad(40, OTHER_DIAGONAL)),
+            layout.refresh(9, &quad(40, OTHER_DIAGONAL), &[]),
             Refresh::Upload,
             "equal vertices do not save other indices"
+        );
+    }
+
+    /// New Gouraud shades over the same corners rewrite the vertices and corners in place.
+    #[test]
+    fn new_corner_shades_rewrite_the_vertices() {
+        let corner = |shade| GpuCorner {
+            position: [0.0, 0.0, 0.0, 1.0],
+            info: [shade, 0, 3, 0],
+        };
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[corner(0x2800)]);
+        assert_eq!(
+            layout.refresh(9, &quad(40, ONE_DIAGONAL), &[corner(0x2880)]),
+            Refresh::Rewrite
+        );
+        assert_eq!(
+            layout.refresh(9, &quad(40, ONE_DIAGONAL), &[]),
+            Refresh::Upload
         );
     }
 
     /// Another shape in the slot uploads a new model.
     #[test]
     fn another_shape_uploads_a_new_model() {
-        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL));
-        assert_eq!(layout.refresh(10, &quad(40, ONE_DIAGONAL)), Refresh::Upload);
+        let layout = LitLayout::of(9, &quad(40, ONE_DIAGONAL), &[]);
+        assert_eq!(
+            layout.refresh(10, &quad(40, ONE_DIAGONAL), &[]),
+            Refresh::Upload
+        );
     }
 
     use super::*;
@@ -1750,7 +1855,7 @@ mod tests {
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
-                .restage(&source.source(), &mut [&mut list])
+                .restage(&source.source(), &mut [&mut list], &[])
                 .expect("every slice is held");
             (model, stream, list)
         };
@@ -1955,7 +2060,7 @@ mod tests {
         list.extend(steps[0].iter().copied());
         let mut stream = WorldStream::default();
         stream
-            .restage(&cut_source, &mut [&mut list])
+            .restage(&cut_source, &mut [&mut list], &[])
             .expect("every piece is the source's");
 
         let at = |vertices: &[SodVertex], pairs: &[[u32; 2]]| -> Vec<([u32; 3], [u32; 3])> {

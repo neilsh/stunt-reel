@@ -33,6 +33,12 @@ Five checks, each failure a line naming what it read:
   named is written ``(named)``. ``--hand`` notes a route failure instead of failing it, for a
   pull request Neil wrote himself.
 
+The **budget** note is never a failure either: it names each evergreen file
+(:mod:`stunt_reel.doc_budgets`) the branch leaves over its byte budget and larger than at the merge
+base, and each research note the branch changes whose ``summary:`` is over
+:data:`stunt_reel.research_notes.SUMMARY_LIMIT` characters, so the finding goes to its subject's
+note instead of growing this one; ``mise run doc-health`` reports the whole tree.
+
 The **attribution** note is never a failure: the body's last line, ignoring trailing blank lines,
 is :data:`stunt_reel.pr_body.ATTRIBUTION` or :data:`stunt_reel.pr_body.CLOUD_ATTRIBUTION` when a Claude Code session wrote
 it, and the footer only records who wrote the PR (#1049). :func:`stunt_reel.pr_body.attribution_failures` words the
@@ -64,10 +70,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from stunt_reel.added_lines import AddedLine, added_lines, file_lines
-from stunt_reel.changed_paths import ChangedPathsError, changed_paths
+from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.doc_budgets import is_evergreen, size_budget
 from stunt_reel.expected_scores import clean_crates_tree, dirty_crates_paths
 from stunt_reel.pr_body import attribution_failures, issue_links
+from stunt_reel.research_notes import SUMMARY_LIMIT, note_summary
 from stunt_reel.work_items import WorkFolderError, parse_folder
 
 if TYPE_CHECKING:
@@ -345,6 +353,55 @@ def _started_failures(repo: Path, added: Sequence[AddedLine]) -> list[str]:
     return failing
 
 
+def budget_notes(repo: Path = REPO_ROOT, base: str | None = None) -> list[str]:
+    """Each evergreen file the branch grows past its budget, and each long summary it touches.
+
+    A file over budget at the merge base is noted only if the branch makes it larger. A git
+    failure is one note naming it.
+    """
+    try:
+        paths = changed_paths(repo, base)
+        merge_base = _git(repo, "merge-base", "HEAD", base or default_base(repo)).strip()
+    except (OSError, subprocess.CalledProcessError, ChangedPathsError) as error:
+        return [f"the branch could not be read: {error}"]
+    notes: list[str] = []
+    for path in paths:
+        current = repo / path
+        if not current.is_file():
+            continue
+        if is_evergreen(path):
+            size, budget = len(current.read_bytes()), size_budget(path)
+            before = _base_size(repo, merge_base, path)
+            if size > budget and (before is None or size > before):
+                grew = "new" if before is None else f"from {before}"
+                notes.append(f"{path}: {size} bytes ({grew}), over the {budget}-byte budget")
+        is_note = path.startswith("research/") and path.endswith(".md")
+        is_note = is_note and current.name != "README.md" and path != "research/MAP.md"
+        summary = note_summary(current) if is_note else None
+        if summary is not None and len(summary) > SUMMARY_LIMIT:
+            notes.append(f"{path}: summary: is {len(summary)} characters, over {SUMMARY_LIMIT}")
+    return notes
+
+
+def _git(repo: Path, *args: str) -> str:
+    """git's standard output for *args* in *repo*; raises CalledProcessError when git fails."""
+    return subprocess.run(  # noqa: S603 - this module's own git verbs and paths
+        ["git", "-C", str(repo), *args],  # noqa: S607 - git from PATH
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
+
+
+def _base_size(repo: Path, merge_base: str, path: str) -> int | None:
+    """The byte size of *path* at *merge_base*, or None when it did not exist there."""
+    try:
+        return int(_git(repo, "cat-file", "-s", f"{merge_base}:{path}").strip())
+    except subprocess.CalledProcessError:
+        return None
+
+
 def failures(
     body: str,
     *,
@@ -409,6 +466,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(line)
     for line in attribution_failures(body):
         print(f"note attribution: {line}")
+    for line in budget_notes(Path(top.stdout.strip()), args.base):
+        print(f"note budget: {line}")
     if args.hand:
         for line in route_failures(body):
             print(f"note route: {line}")

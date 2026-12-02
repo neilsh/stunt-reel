@@ -47,11 +47,12 @@ They are not tiles but vertical fins standing in the hills.
 `OP_TAP` loads each anchor less the shape's origin, and our decode first got this wrong ([`sod-vm.md`](sod-vm.md) sections 4 and 5).
 _Source: [2026-11-11: what the 14 TAP shapes are](../../work/2026-11/254_tap-anchors/journal.md#2026-11-11-what-the-14-tap-shapes-are)._
 
-In `CTRY`'s airfield shot no fin shows through the hill patches in front of it, in the capture or in ours, at the captured ticks checked.
-Our walk places all seven fins `0x0402`–`0x0408` there and the gate keeps them, but at ticks 287, 298 and 309 drawing them changes no pixel of our render.
+In `CTRY`'s airfield shot no fin showed through the hill patches in front of it, in the capture or in ours, at the captured ticks checked before #1064.
+Our walk places all seven fins `0x0402`–`0x0408` there and the gate keeps them, but at ticks 287, 298 and 309 drawing them changed no pixel of our render before #1064's truncated vertices (2026-11-11).
+Since then the shape plane credits the fins with 48 to 68 pixels a frame at 309, 320, 331 and 342, mostly in the hill's greens, which the capture shows there too but matches our index on only 6% to 28% of the pixels, so the capture's colours still cannot decide them (`[Bounded Observation]`, lavapipe, 2026-12-01, [`truncated-vertices.md` § 5](../parity/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices)).
 At tick 287 `0x0408` projects into the hills at the frame's right edge, and there, by eye, the capture shows the same hill faces and ridges as ours, as it does in the same crop at tick 309.
 A fin shares the hill patches' colour range, so one drawn over a patch of its own shade would not show in either picture. `[Bounded Observation]`, three ticks of one shot.
-_Source: [2026-11-11: do the CTRY hill fins show through the hills](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-do-the-ctry-hill-fins-show-through-the-hills)._
+_Source: [2026-11-11: do the CTRY hill fins show through the hills](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-do-the-ctry-hill-fins-show-through-the-hills), [2026-12-01: the captures at the fin and wall ticks](../../work/2026-12/1489_hill-fins-wall-order/journal.md#2026-12-01-the-captures-at-the-fin-and-wall-ticks)._
 
 ### 6.3 Candidates
 

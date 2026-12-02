@@ -247,12 +247,12 @@ pub struct ActorTransform {
     pub state_mask: u16,
     /// The slot casts a ground shadow: its create flags carry `SIF_SHADOW` (`0x04`), on
     /// which PLAYONE's actor loop queues the flattened shadow draw (image `0x1E35`,
-    /// `research/playone-exe/sod-vm-frame.md` section 9.1).
+    /// `research/playone-exe/actor-shadow.md`).
     #[cfg_attr(feature = "serde", serde(default))]
     pub casts_shadow: bool,
     /// The slot is the view camera's (`[0x22DE]`): PLAYONE queues no actor draw for it
     /// (image `0x1E26`) but still queues its shadow, so the player lists it only when it
-    /// casts one (`research/playone-exe/sod-vm-frame.md` section 9.1).
+    /// casts one (`research/playone-exe/actor-shadow.md`).
     #[cfg_attr(feature = "serde", serde(default))]
     pub view: bool,
     /// Articulated subobject BAM rotation angles `(subobject_id, raw_bam_u16)`.

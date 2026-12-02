@@ -71,7 +71,7 @@ The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an
 | `crates/stunt-parity/` | Parity artifact port: typed, versioned, validated render, capture, video and report documents, and their committed JSON Schemas in `schema/`, which the Python adapter is tested against ([ADR 0048](adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md)); the [crate docs](../crates/stunt-parity/src/lib.rs) say how to regenerate them |
 | `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `shape-views`, `sod-trace` and `film-slots` subcommands |
 | `crates/stunt-score/` | The parity engine as a library, with no GPU dependency: SSIM/IoU scoring, the render store, the render and capture documents' reader and writer; `stuntreel parity` calls it |
-| `python/stunt_reel/tac/` | dosbox-automation harness: Lua generator, REST client, capture plans, staging, MAKEONE driver — [`research/playone-exe/capture.md`](../research/playone-exe/capture.md) |
+| `python/stunt_reel/tac/` | dosbox-automation harness: Lua generator, REST client, capture plans, staging, MAKEONE driver — [`research/playone-exe/dosbox-x-legacy.md`](../research/playone-exe/dosbox-x-legacy.md) |
 | `crates/stunt-gltf/` | glTF 2.0 (`.glb`) exporter for shapes, single scene frames and animated films, driven by `stunt-cli export-gltf` |
 | `python/scripts/` | Entry points for capture, parity, format and documentation checks (e.g. `capture_playone_reference.py`, `parity_run.py`, `parity_sweep.py`, `verify_schemas_corpus.py`, `verify_formats_docs.py`) plus maintenance tools |
 | `tests/` | Python suite and synthetic fixtures — [`tests/fixtures/README.md`](../tests/fixtures/README.md); Rust integration tests live in `crates/*/tests/it/` (one test binary per crate: add a test as a module in `it/main.rs`, run one with `cargo test -p <crate> --test it -- <module>::`), apart from stunt-render's GPU tests in `tests/gpu/`, which stay a second binary so the hang-rate loop can run them alone |
@@ -94,6 +94,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Score a render change against `PLAYONE`](howto/score-a-render-change.md): capture a reference, render, score and compare
 - [Judge a candidate against a baseline](howto/judge-a-candidate-against-a-baseline.md): the sweep's verdict, pictures and figures, and `mise run judge`
 - [Render a film in the native engine](howto/render-a-film.md): interactive, at an interval, or at chosen ticks
+- [Render the modern look](howto/render-the-modern-look.md): lighting, fog, sky, shadows, antialiasing, grade, vignette, bloom and surface detail
 - [Export a film to video or glTF](howto/export-a-film.md)
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films

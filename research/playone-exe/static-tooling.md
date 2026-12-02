@@ -1,5 +1,5 @@
 ---
-summary: "Which static tool answers which `PLAYONE.EXE` question (`mise run re-tool -- disasm`/`xref`/`callers`/`vm-handler`, Ghidra, rea), what Ghidra cannot see in the VM handlers, and the address coordinate conversions."
+summary: "Which static tool answers which `PLAYONE.EXE` question (`mise run re-tool` verbs, Ghidra, rea), what Ghidra cannot see in the VM handlers, and the address coordinate conversions."
 sidebar_label: "Static-analysis tooling"
 ---
 # `PLAYONE.EXE`: Static-Analysis Tooling (iced-x86, Ghidra, rea)
@@ -47,7 +47,7 @@ This note keeps only what applies going forward.
 ## 3. Address Coordinate Systems
 
 One instruction has several names.
-Convert to the image offset before comparing addresses from different sources; a breakpoint copied without converting lands on the wrong bytes ([`capture.md`](capture.md) section 2).
+Convert to the image offset before comparing addresses from different sources; a breakpoint copied without converting lands on the wrong bytes ([`dosbox-x-legacy.md`](dosbox-x-legacy.md#2-debugger-commands) § 2).
 
 | Coordinate system | Image offset `0x995C` (`GVPOLY` handler) | Conversion from image offset | Where it's used |
 |---|---|---|---|

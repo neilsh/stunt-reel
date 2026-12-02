@@ -1,5 +1,5 @@
 ---
-summary: "Lavapipe clips a line against the near plane but not the sides of the view, so an outline edge cut by the near plane beside the eye reaches its rasteriser tens of thousands of pixels off the page, five times farther at a 0.1 m near plane than at 0.5 m, and is drawn as a wedge (LAND 1025, 7,379 pixels). The outline line lists are clipped to a band 1.1 times the view through user clip distances, which lavapipe applies to lines: LAND's mean disagreement with the GPU falls from 309.42 to 5.23 pixels a tick, LOCATION's from 79.24 to 8.60, both below where they were before the near plane moved."
+summary: "Lavapipe clips lines against the near plane but not the view's sides, so near-cut outline edges draw as wedges; clipping outlines to 1.1 times the view cuts LAND's GPU disagreement 309 to 5 px a tick."
 ---
 # Parity: Lavapipe Draws Near-Cut Lines as Wedges
 

@@ -1204,6 +1204,85 @@ fn a_later_ground_slice_wins_every_pixel_of_the_plane() {
     });
 }
 
+/// A ground triangle reaching from about 1.5 km ahead to 300 m behind the eye keeps its true
+/// near edge in the lowest rows, although its far corner's truncated pixel lies most of a
+/// Mode 13h pixel off its own: the ground is cut at the eye plane before its vertices are
+/// snapped, as `PLAYONE` clips before it projects (`research/parity/truncated-vertices.md`
+/// section 2). Snapped first, the GPU would clip a segment turned about the corner behind the
+/// eye, and the edge would land rows off near the bottom of the view.
+#[test]
+fn a_ground_edge_reaching_behind_the_eye_keeps_its_true_line() {
+    common::gpu_test(|| {
+        let probe = ground_world(Vec::new());
+        let mut controller = CameraController::default();
+        controller.set_authored_transform(probe.frame(0.0).view);
+        let uniform = controller.build_uniform();
+        let rotation_proj = glam::Mat4::from_cols_array(&uniform.rotation_proj);
+        let eye = controller.eye_position();
+        let clip = |p: glam::Vec3| rotation_proj * (p - eye).extend(1.0);
+        // The far-left corner: 10.9 Mode 13h pixels left of the projection centre, which
+        // truncates to 10, a 0.9-pixel move.
+        let far_z = -1500.0;
+        let half_columns = 0.5 / uniform.line_half_ndc[0];
+        let ndc_x = |x: f32| {
+            let c = clip(glam::Vec3::new(x, 0.0, far_z));
+            c.x / c.w
+        };
+        let far_x = (-10.9 / half_columns - ndc_x(0.0)) / (ndc_x(1.0) - ndc_x(0.0));
+        let far = glam::Vec3::new(far_x, 0.0, far_z);
+        // Behind the eye, placed so the edge meets the bottom rows near the middle.
+        let behind = glam::Vec3::new(far.x + 76.0, 0.0, 300.0);
+        assert!(clip(behind).w < 0.0, "the near corner lies behind the eye");
+        // Clockwise from above: far-left, far-right, behind.
+        let scene = ground_world(vec![(
+            vec![
+                ground_vertex(far.x, far.z, FIRST, UNSHADED, SCENERY_TERRAIN),
+                ground_vertex(500.0, far_z, FIRST, UNSHADED, SCENERY_TERRAIN),
+                ground_vertex(behind.x, behind.z, FIRST, UNSHADED, SCENERY_TERRAIN),
+            ],
+            vec![0, 1, 2],
+        )]);
+        let Some(mut test) = common::gpu_or_skip(&scene) else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let (width, height) = (page.width(), page.height());
+        let (a, b) = (clip(far), clip(behind));
+        let scale = width as f32 / 320.0;
+        let mut rows = 0;
+        for row in (height * 3 / 4)..height {
+            // Where the true segment from `far` to `behind` crosses this row's pixel centres.
+            let v = 1.0 - 2.0 * (row as f32 + 0.5) / height as f32;
+            let (fa, fb) = (a.y - v * a.w, b.y - v * b.w);
+            let s = fa / (fa - fb);
+            let p = a + s * (b - a);
+            if !(s > 0.0 && s < 1.0 && p.w > 0.0) {
+                continue;
+            }
+            let x_true = (p.x / p.w + 1.0) * width as f32 / 2.0;
+            if !(2.0..width as f32 - 2.0).contains(&x_true) {
+                continue;
+            }
+            let start = (row * width) as usize;
+            let Some(left) = page.indices()[start..start + width as usize]
+                .iter()
+                .zip(&page.layers()[start..start + width as usize])
+                .position(|(&index, &layer)| layer != LAYER_NONE && index == FIRST)
+            else {
+                continue;
+            };
+            // The far corner's own snap, 1.4 Mode 13h pixels, shifts the edge by up to that.
+            let off = (left as f32 + 0.5 - x_true).abs();
+            assert!(
+                off <= 2.0 * scale + 1.0,
+                "row {row}: the edge starts at column {left}, its true line at {x_true:.1}"
+            );
+            rows += 1;
+        }
+        assert!(rows > 10, "the edge crosses only {rows} of the lowest rows");
+    });
+}
+
 /// A prop's line drawn after its fill keeps every pixel it draws alone, although the
 /// fill's outline crosses it: the outline is drawn with its own slice, before the line's.
 #[test]
@@ -1514,7 +1593,8 @@ fn the_stream_buffer_grows_and_the_world_can_leave_the_view() {
 
 /// A steep hill whose foot stands on the ground 5 km off and 6 m below the eye is drawn in front
 /// of the face 300 m behind it, as `CTRY`'s capture keeps the hill of #1197 (ADR 0059), in every
-/// look: the viewer looks keep terrain's true projection (#1247).
+/// look: the parity look by its per-fragment plane depth, the viewer looks by drawing the
+/// terrain where it projects, unsnapped, with the rasteriser's depth (#1247, #1488).
 #[test]
 fn a_far_hill_stays_in_front_of_the_face_behind_it() {
     use crate::draw_order::{film_looking_at, vertex};

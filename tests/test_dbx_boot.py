@@ -2,22 +2,33 @@
 
 from __future__ import annotations
 
+import os
+import platform
 from pathlib import Path
 
 import pytest
 
 from dbx_peer import FakePeer
+from stunt_reel import dataroot
 from stunt_reel.dbx.boot import (
+    EXE_ENV,
+    LINUX_BUILD_DIR,
     DialogSettle,
     bios_keys,
     char_key,
+    dosbox_x_exe,
+    emulator_env,
+    emulator_stdio,
     key_writes,
     parse_mcbs,
     render_conf,
     send_keys,
 )
 from stunt_reel.dbx.link import Link, Listener
+from stunt_reel.tac.emulator import EmulatorUnavailable
 from stunt_reel.tac.playone import film_selection_names
+
+pytestmark = pytest.mark.windows
 
 ROOT = Path(__file__).resolve().parent.parent
 MCBS = (ROOT / "tests/fixtures/dbx/mcbs.txt").read_text(encoding="utf-8").splitlines()
@@ -89,3 +100,36 @@ def test_send_keys_writes_bytes_sm_cannot_misread(tmp_path: Path) -> None:
     assert "EXEC SM 0040:001C 020 000" in peer.seen
     link.close()
     listener.close()
+
+
+def test_exe_override_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(EXE_ENV, "/opt/x/dosbox-x")
+    assert dosbox_x_exe(platform="linux") == Path("/opt/x/dosbox-x")
+
+
+def test_linux_exe_is_the_cache_build(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv(EXE_ENV, raising=False)
+    monkeypatch.setattr(dataroot, "cache_root", lambda: tmp_path)
+    with pytest.raises(EmulatorUnavailable, match="dosbox-x-build"):
+        dosbox_x_exe(platform="linux")
+    exe = tmp_path / LINUX_BUILD_DIR / "dosbox-x"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"")
+    assert dosbox_x_exe(platform="linux") == exe
+
+
+def test_emulator_env_headless_only_on_linux_without_display() -> None:
+    assert emulator_env({}, platform="linux")["SDL_VIDEODRIVER"] == "dummy"
+    assert emulator_env({"SDL_VIDEODRIVER": "x11"}, platform="linux")["SDL_VIDEODRIVER"] == "x11"
+    assert emulator_env({"DISPLAY": ":0"}, platform="linux") == {"DISPLAY": ":0"}
+    assert emulator_env({}, platform="win32") == {}
+
+
+def test_emulator_stdio_is_a_terminal_on_linux() -> None:
+    with emulator_stdio(platform="win32") as tty:
+        assert tty is None
+    if platform.system() != "Linux":
+        return
+    with emulator_stdio(platform="linux") as tty:
+        assert tty is not None
+        assert os.isatty(tty)

@@ -19,7 +19,8 @@
 //! - `[I1]` Right-handed metric coordinate basis (+X Right, +Y Up, -Z Forward).
 //! - `[I3]` VGA Mode 13h flat-shaded presentation via 256x32 palette LUT.
 //! - `[I5]` Dual-pipeline hardware depth bias pass for coplanar decals.
-//! - `[I6]` Strict 4:3 physical aspect ratio letterbox presentation.
+//! - `[I6]` 4:3 physical aspect ratio: the Mode 13h look letterboxes to 4:3; the viewer looks
+//!   widen a wider page's view (Hor+).
 
 mod config;
 mod export;

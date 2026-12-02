@@ -35,7 +35,11 @@ use stunt_core::sod::{
     OP_ZLINETO, ShadeLight, decode_sod,
 };
 use stunt_core::world::{WorldInputs, build_world};
-use stunt_render::{CameraController, LAYER_NONE};
+use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
+
+/// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
+/// them where they project, and a tie must hold either way.
+const LOOKS: [Look; 3] = [Look::Mode13h, Look::Modern, Look::Diagnostic];
 
 /// Distances (metres) the eye stands from the probed surface: about 10 m, and about 2 km.
 pub(crate) const RANGES: [(&str, f32); 2] = [("near", 10.0), ("far", 2000.0)];
@@ -124,7 +128,19 @@ impl Shot {
 
 /// Renders tick 0 of `scene`, or `None` without a GPU adapter.
 pub(crate) fn shoot(scene: &FilmScene) -> Option<Shot> {
-    let mut test = common::gpu_or_skip(scene)?;
+    shoot_in(scene, Look::Mode13h)
+}
+
+/// [`shoot`] in `look`, whose plane output carries the same whole palette index.
+pub(crate) fn shoot_in(scene: &FilmScene, look: Look) -> Option<Shot> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::default(),
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
     let frame = scene.frame(0.0);
     let mut controller = CameraController::default();
     controller.set_authored_transform(frame.view);
@@ -288,12 +304,13 @@ fn flat_plane(x: f32, y: f32) -> f32 {
     (y - 0.15 * x) / 0.4
 }
 
-/// The decal wins inside its diamond and the base between it and the square, near and far, on
-/// `plane` seen by a camera at distance `d`: a shape for class 0, else in the world mesh with
-/// scenery class `class`.
+/// The decal wins inside its diamond and the base between it and the square, near and far and
+/// in every look, on `plane` seen by a camera at distance `d`: a shape for class 0, else in the
+/// world mesh with scenery class `class`.
 fn assert_decal_wins_over_its_base(plane: fn(f32, f32) -> f32, normal: [f32; 3], class: u8) {
     common::gpu_test(|| {
-        for (label, d) in RANGES {
+        for ((range, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
+            let label = format!("{range}, {look:?}");
             let s = 0.2 * d;
             let ir = decal_on_base(s, plane, normal, class);
             let film = film([0.0, 0.0, d], Vec::new());
@@ -302,7 +319,7 @@ fn assert_decal_wins_over_its_base(plane: fn(f32, f32) -> f32, normal: [f32; 3],
             } else {
                 FilmScene::new(film, HashMap::new(), Some(world_of(ir)))
             };
-            let Some(shot) = shoot(&scene) else {
+            let Some(shot) = shoot_in(&scene, look) else {
                 return;
             };
             // Inside the diamond the decal wins; between it and the square the base does.
@@ -319,7 +336,7 @@ fn assert_decal_wins_over_its_base(plane: fn(f32, f32) -> f32, normal: [f32; 3],
             ] {
                 expected.push(([x * s, y * s, plane(x * s, y * s)], BASE));
             }
-            assert_winners(label, &shot, &expected);
+            assert_winners(&label, &shot, &expected);
         }
     });
 }
@@ -513,17 +530,17 @@ fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
 #[test]
 fn a_tile_within_the_lie_tolerance_wins_over_the_terrain_near_and_far() {
     common::gpu_test(|| {
-        for (label, d) in RANGES {
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             // Snapped onto the ground, a tile 8 cm under it or over it (the tolerance is
             // 10 cm) is drawn after the terrain and wins; 8 cm is far under the 24-bit
             // depth step at 2 km, so a tile left in the depth test would tie or lose.
             for lift in [-0.08, 0.08] {
-                let Some(shot) = shoot(&tile_on_terrain(d, lift)) else {
+                let Some(shot) = shoot_in(&tile_on_terrain(d, lift), look) else {
                     return;
                 };
                 let a = 0.05 * d;
                 assert_winners(
-                    &format!("{label}, lift {lift}"),
+                    &format!("{label}, {look:?}, lift {lift}"),
                     &shot,
                     &[
                         ([0.0, 0.0, 0.0], TILE),
@@ -542,15 +559,15 @@ fn a_tile_within_the_lie_tolerance_wins_over_the_terrain_near_and_far() {
 #[test]
 fn a_tile_beyond_the_lie_tolerance_stays_under_the_terrain_near_and_far() {
     common::gpu_test(|| {
-        for (label, d) in RANGES {
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             // Out of tolerance it is no ground tile: its depth, `0.1 + 0.01 d` metres under the ground,
             // loses to the terrain.
-            let Some(shot) = shoot(&tile_on_terrain(d, -(0.1 + 0.01 * d))) else {
+            let Some(shot) = shoot_in(&tile_on_terrain(d, -(0.1 + 0.01 * d)), look) else {
                 return;
             };
             let a = 0.05 * d;
             assert_winners(
-                label,
+                &format!("{label}, {look:?}"),
                 &shot,
                 &[
                     ([0.0, 0.0, 0.0], TERRAIN),

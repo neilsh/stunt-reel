@@ -11,6 +11,7 @@
 
 use std::ops::Range;
 
+use crate::gouraud::GpuCorner;
 use crate::outline::{Apex, Outlined, own_apexes};
 use glam::{Mat4, Vec3};
 use stunt_core::contracts::{
@@ -322,6 +323,19 @@ pub(crate) struct GpuModel {
     /// Whether any vertex is a disc's rim vertex ([`VERTEX_FLAG_DISC`]), which the vertex shader
     /// moves off its position under a lens other than the default (`squeeze_disc`).
     pub(crate) discs: bool,
+    /// The shape's Gouraud corner buffer and its `@group(3)` bind group
+    /// ([`crate::gouraud::walked`]); `None` for a model drawn with the shared empty one.
+    pub(crate) corners: Option<CornerBuffer>,
+}
+
+/// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
+#[derive(Debug)]
+pub(crate) struct CornerBuffer {
+    buffer: wgpu::Buffer,
+    /// The bind group for `@group(3)`.
+    pub(crate) bind_group: wgpu::BindGroup,
+    /// How many corners `buffer` holds.
+    count: usize,
 }
 
 impl GpuModel {
@@ -329,23 +343,50 @@ impl GpuModel {
     ///
     /// Each vertex's apex ([`Outlined`]) is its own position, so no line corner is culled.
     pub(crate) fn from_ir(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr) -> Self {
-        Self::upload(device, queue, ir, &own_apexes(ir))
+        Self::upload(device, queue, ir, &own_apexes(ir), &[])
     }
 
-    /// Uploads an outlined shape with its apexes, so its outline corners cull with the
-    /// triangles their edges bound.
+    /// Uploads an outlined shape with its apexes and shape words, so its outline corners
+    /// cull with the triangles their edges bound.
     pub(crate) fn from_outlined(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         shape: &Outlined,
     ) -> Self {
-        Self::upload(device, queue, &shape.ir, &shape.apex)
+        Self::upload(device, queue, &shape.ir, &shape.apex, &shape.word)
     }
 
-    /// Uploads `ir` with `apex`, one per vertex, as one buffer set.
-    fn upload(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr, apex: &[Apex]) -> Self {
+    /// This model with the corner buffer `corners`, which its vertices' shape words name, bound
+    /// through `layout` (`@group(3)`); unchanged when `corners` is empty.
+    #[must_use]
+    pub(crate) fn with_corners(
+        mut self,
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        corners: &[GpuCorner],
+    ) -> Self {
+        if !corners.is_empty() {
+            let (buffer, bind_group) = crate::gouraud::corner_bind_group(device, layout, corners);
+            self.corners = Some(CornerBuffer {
+                buffer,
+                bind_group,
+                count: corners.len(),
+            });
+        }
+        self
+    }
+
+    /// Uploads `ir` with `apex` and `word`, one per vertex (`word` may be empty), as one
+    /// buffer set.
+    fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        ir: &SodModelIr,
+        apex: &[Apex],
+        word: &[u32],
+    ) -> Self {
         let (mut model, ..) = Self::plan(ir, None, &UnbakedProps::default());
-        model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex));
+        model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex, word));
         model
     }
 
@@ -418,6 +459,7 @@ impl GpuModel {
                         .get(node.mesh as usize)
                         .is_some_and(|mesh| has_disc(&mesh.vertices))
                 }),
+            corners: None,
         };
         (model, edges, unbaked_slices)
     }
@@ -460,17 +502,35 @@ impl GpuModel {
     /// vertices. For a model whose geometry stays and whose vertex attributes change, such as
     /// an actor's shape decoded under another light: it costs two buffer writes instead of a
     /// new model's buffers.
-    pub(crate) fn rewrite_vertices(&self, queue: &wgpu::Queue, shape: &Outlined) -> bool {
+    ///
+    /// The corner buffer is overwritten with `corners` too, which must hold as many corners as
+    /// the uploaded one; false, writing nothing, when it does not.
+    pub(crate) fn rewrite_vertices(
+        &self,
+        queue: &wgpu::Queue,
+        shape: &Outlined,
+        corners: &[GpuCorner],
+    ) -> bool {
         let ir = &shape.ir;
         if arena_index(ir.vertices.len()) != self.vertex_count
             || arena_index(ir.indices.len()) != self.index_count
+            || self.corners.as_ref().map_or(0, |c| c.count) != corners.len()
         {
             return false;
         }
         if let Some(buffers) = &self.buffers {
-            buffers.rewrite_vertices(queue, &ir.vertices, &shape.apex);
+            buffers.rewrite_vertices(queue, &ir.vertices, &shape.apex, &shape.word);
+        }
+        if let Some(c) = &self.corners {
+            queue.write_buffer(&c.buffer, 0, bytemuck::cast_slice(corners));
         }
         true
+    }
+
+    /// The `@group(3)` bind group this model draws with: its own corner buffer's, else
+    /// `shared`, the empty one.
+    pub(crate) fn corner_group<'a>(&'a self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
+        self.corners.as_ref().map_or(shared, |c| &c.bind_group)
     }
 
     /// Evaluates visibility and collects visible mesh slices split by decal pass flag.
@@ -685,7 +745,13 @@ pub(crate) struct GpuBuffers {
 }
 
 impl GpuBuffers {
-    fn upload(device: &wgpu::Device, queue: &wgpu::Queue, ir: &SodModelIr, apex: &[Apex]) -> Self {
+    fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        ir: &SodModelIr,
+        apex: &[Apex],
+        word: &[u32],
+    ) -> Self {
         let vertex_count = ir.vertices.len();
         let vertex_bytes: &[u8] = bytemuck::cast_slice(&ir.vertices);
         let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -713,8 +779,8 @@ impl GpuBuffers {
                 .slice(..)
                 .get_mapped_range_mut()
                 .expect("a buffer created mapped maps its whole range");
-            // A shape has no prop runs: its vertices carry no shape word.
-            let stream: Vec<ApexVertex> = apex_vertices(apex, 0..vertex_count, &[]).collect();
+            // A shape has no prop runs: its vertices' shape words are its Gouraud corners'.
+            let stream = with_words(apex_vertices(apex, 0..vertex_count, &[]), word);
             let bytes: &[u8] = bytemuck::cast_slice(&stream);
             mapped.slice(..bytes.len()).copy_from_slice(bytes);
         }
@@ -739,8 +805,14 @@ impl GpuBuffers {
 
     /// Writes `vertices` and their apexes over the uploaded ones, one write each, since each
     /// write allocates a staging buffer (`research/parity/lavapipe-render-time.md`).
-    fn rewrite_vertices(&self, queue: &wgpu::Queue, vertices: &[SodVertex], apex: &[Apex]) {
-        let stream: Vec<ApexVertex> = apex_vertices(apex, 0..vertices.len(), &[]).collect();
+    fn rewrite_vertices(
+        &self,
+        queue: &wgpu::Queue,
+        vertices: &[SodVertex],
+        apex: &[Apex],
+        word: &[u32],
+    ) {
+        let stream = with_words(apex_vertices(apex, 0..vertices.len(), &[]), word);
         if !stream.is_empty() {
             queue.write_buffer(&self.apex, 0, bytemuck::cast_slice(&stream));
         }
@@ -748,6 +820,17 @@ impl GpuBuffers {
             queue.write_buffer(&self.vertices, 0, bytemuck::cast_slice(vertices));
         }
     }
+}
+
+/// `stream`, each vertex taking its entry of `word` as its shape word, 0 past its end.
+fn with_words(stream: impl Iterator<Item = ApexVertex>, word: &[u32]) -> Vec<ApexVertex> {
+    stream
+        .enumerate()
+        .map(|(i, v)| ApexVertex {
+            prop_shape: word.get(i).copied().unwrap_or(0),
+            ..v
+        })
+        .collect()
 }
 
 /// `apex`'s `range` as [`ApexVertex`]es, each with the shape word of the run in `runs` (in
@@ -1481,6 +1564,7 @@ mod tests {
             root_nodes: Vec::new(),
             bounds,
             discs,
+            corners: None,
         }
     }
 

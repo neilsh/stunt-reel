@@ -54,7 +54,7 @@ Each register comprises three 6-bit digital intensity channels: Red, Green, and 
 
   | Name | Formula ($c \in [0, 63]$) | White ($c = 63$) | Used by |
   | :--- | :--- | :--- | :--- |
-  | **Capture scaling** (canonical for DAC reads) | $\lfloor (255c + 31) / 63 \rfloor$ | `255` | `parse_dac_palette` in the retired `transport.py` (formerly `_scale_6bit` in `framebuffer.py`; the same rule now lives in the generated Lua and `plan.py`), applied to every `VGA DACPAL` read of the reference capture ([`capture.md`](../../playone-exe/capture.md)) |
+  | **Capture scaling** (canonical for DAC reads) | $\lfloor (255c + 31) / 63 \rfloor$ | `255` | `parse_dac_palette` in the retired `transport.py` (formerly `_scale_6bit` in `framebuffer.py`; the same rule now lives in the generated Lua and `plan.py`), applied to every `VGA DACPAL` read of the reference capture ([`dosbox-x-legacy.md`](../../playone-exe/dosbox-x-legacy.md)) |
   | Bit replication | $(c \ll 2) \mid (c \gg 4)$ | `255` | none; an approximation of the capture scaling that differs by 1 at $c \in \{11..15, 48..52\}$ |
   | **Authored table** | $c \ll 2$ | `252` | `MODE_13H_PALETTE` in `crates/stunt-core/src/contracts/palette/mod.rs` (every stored channel is a multiple of 4; the test pins index 255 to `(252, 252, 252)`) and, through it, the `stunt-render` LUT |
 
@@ -270,7 +270,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 2. **`[BK-PAL-02]` CRT Phosphor Gamma vs sRGB Transfer** (`[Supported Inference]`): Vintage 1990s cathode-ray tube (CRT) monitors exhibited a native gamma curve of $\gamma \approx 2.4$.
    The current $256 \times 32$ LUT outputs linear sRGB values; an optional post-processing toggle is reserved for future milestones.
 3. **`[BK-PAL-03]` Opcode `0x0156` `OP_SHADES` Bytecode Behavior**: `[Established]`, static: it stores `-clamp((N . L) >> 16, ±0x3FFF)` per normal for the shade opcodes ([`terrain-shade.md` § 3](../../playone-exe/terrain-shade.md#3-per-vertex-shade-shades-opcode-0x0156)).
-   `L` is the world light at `DS:0x49EC`, written by the film-variable-13 handler `0x196C` (`[Bounded Observation]`: the one writer found; indirect stores unchecked), turned for a rotated object ([§ 4.2](../../playone-exe/terrain-shade.md#42-who-hands-it-the-light)); no reading so far ties it to the `.SET` `time_of_day`.
+   `L` is the world light at `DS:0x49EC`, written by the film-variable-13 handler `0x196C` (`[Bounded Observation]`: the one writer found; indirect stores unchecked), turned for a rotated object ([`light.md` § 1.2](../../playone-exe/light.md#12-who-hands-it-the-light)); no reading so far ties it to the `.SET` `time_of_day`.
    _Source: [SHADES lights from film variable 13](../../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-shades-lights-from-film-variable-13-not-from-the-set-time-of-day)._
 4. **`[BK-PAL-04]` Undocumented DAC Shimmer in 70 Hz Vertical Blank** (`[Hypothesis]`): Hypothesis that high-frequency palette register modification during active scan lines produced intentional horizontal gradient banding on authentic CRT monitors.
 

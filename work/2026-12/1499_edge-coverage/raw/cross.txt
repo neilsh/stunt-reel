@@ -1,0 +1,18 @@
+== bomb
+958 {'walked': 990, 'walked_outside': 43, 'over_walked': 73, 'over_outside': 19, 'control_walked': 155, 'control_outside': 13}
+1277 {'walked': 2235, 'walked_outside': 64, 'over_walked': 103, 'over_outside': 21, 'control_walked': 255, 'control_outside': 12}
+1585 {'walked': 1955, 'walked_outside': 61, 'over_walked': 88, 'over_outside': 21, 'control_walked': 325, 'control_outside': 9}
+1904 {'walked': 1902, 'walked_outside': 62, 'over_walked': 84, 'over_outside': 54, 'control_walked': 324, 'control_outside': 1}
+2850 {'walked': 2553, 'walked_outside': 63, 'over_walked': 89, 'over_outside': 59, 'control_walked': 376, 'control_outside': 1}
+3158 {'walked': 1191, 'walked_outside': 37, 'over_walked': 49, 'over_outside': 13, 'control_walked': 150, 'control_outside': 11}
+TOTAL {'walked': 10826, 'walked_outside': 330, 'over_walked': 486, 'over_outside': 187, 'control_walked': 1585, 'control_outside': 47}
+== location
+134 {'walked': 2589, 'walked_outside': 149, 'over_walked': 137, 'over_outside': 35, 'control_walked': 387, 'control_outside': 20}
+1233 {'walked': 5692, 'walked_outside': 141, 'over_walked': 209, 'over_outside': 15, 'control_walked': 1020, 'control_outside': 6}
+TOTAL {'walked': 8281, 'walked_outside': 290, 'over_walked': 346, 'over_outside': 50, 'control_walked': 1407, 'control_outside': 26}
+== land
+12 {'walked': 2971, 'walked_outside': 95, 'over_walked': 49, 'over_outside': 40, 'control_walked': 475, 'control_outside': 13}
+TOTAL {'walked': 2971, 'walked_outside': 95, 'over_walked': 49, 'over_outside': 40, 'control_walked': 475, 'control_outside': 13}
+== intro
+1002 {'walked': 5355, 'walked_outside': 45, 'over_walked': 80, 'over_outside': 15, 'control_walked': 867, 'control_outside': 9}
+TOTAL {'walked': 5355, 'walked_outside': 45, 'over_walked': 80, 'over_outside': 15, 'control_walked': 867, 'control_outside': 9}

@@ -1,5 +1,5 @@
 ---
-summary: "`OP_ANIMATE` (`0x01F8`) blits frame `(count × bank word) >> 16` of its image table as a square centred on a projected point; selector `0x16` is the slot's interpolated `.FLM` animate word, `0x10` the film clock."
+summary: "`OP_ANIMATE` (`0x01F8`) blits frame `(count × bank word) >> 16` of its image table as a square centred on a projected point; selector `0x16` is the slot's animate word, `0x10` the clock."
 sidebar_label: "OP_ANIMATE resource-draw"
 ---
 # `PLAYONE.EXE`: `OP_ANIMATE` Resource-Draw Semantics
@@ -150,7 +150,7 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
   _Source: [the worst frames lose to the page they are paired with](../../work/2026-11/1168_edge-offsets/journal.md#2026-11-28-the-worst-frames-lose-to-the-page-they-are-paired-with-not-to-edge-placement)._
 
 * **Draw order.**
-  `PLAYONE` blits the sprite with no depth test, in the painter's order (§ 3); that this is its actor's place in the entry sort of [`sod-vm-frame.md`](sod-vm-frame.md) § 9.1 is `[Supported Inference]`, not traced through `0x1C00`.
+  `PLAYONE` blits the sprite with no depth test, in the painter's order (§ 3); that this is its actor's place in the entry sort of [`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow) is `[Supported Inference]`, not traced through `0x1C00`.
   Against the world's props our render now takes the scenery walk's order (§ 4); what it still leaves out:
   * 3D actors are ordered against a placed sprite by their slots' view depths, which the entry sort does only within one pending list; an actor whose entry parts from the sprite's at a plane is not ordered by that plane ([`scene-walk-actors.md`](scene-walk-actors.md) § 6 and Open questions).
   * Props that face the view (the world's flat trees) and props' flat-ground runs stay in the world's main draw, under the sprite, wherever the walk puts them.

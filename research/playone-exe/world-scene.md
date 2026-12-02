@@ -1,5 +1,5 @@
 ---
-summary: "`PLAYONE` draws the ground flat from `MAP.BIN`-coloured leaves of a BSP scenery tree in its own image and, in live CTRY runs, paints `SCENERY2.RES` tiles over it, licensing our ground-decal pass; with no depth buffer it paints the flat ground in walk order, which our `WORLD_GROUND` pass follows in part."
+summary: "`PLAYONE` draws the ground flat from `MAP.BIN`-coloured BSP leaves in walk order, with no depth buffer, and in live CTRY runs paints `SCENERY2.RES` tiles over it; our ground passes follow it in part."
 sidebar_label: "How the ground is drawn"
 ---
 # `PLAYONE.EXE`: How the Ground Is Drawn and Where Its Colours Come From

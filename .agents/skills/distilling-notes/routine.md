@@ -16,14 +16,13 @@ commands.
 
 2. List the open PRs, one `<number> <title>` per line:
    `gh api 'repos/neilsh/stunt-reel/pulls?state=open&per_page=100' --jq '.[] | "\(.number) \(.title)"'`.
-   If any title starts with `docs(distill):`, a distillation is still in review: end the
-   run with no branch, commit or PR, and name that PR by number. If the call fails, end the run
-   and say so.
+   Each title that starts with `docs(distill): ` names a file still in review; keep those
+   paths for step 3. If the call fails, end the run and say so.
 
 3. Run `mise run doc-health -- --json` and keep its output. Take the first finding whose
-   kind is size, summary or heading, skipping a file the skill excludes, such as
-   research/playone-exe/memory-map*.md, which are split into files, not distilled. If no
-   finding is left, skip to step 5. <stem> is the file's name without .md, in lower
+   kind is size, summary, heading or answered, skipping a file an open distill PR from step 2
+   names and a file the skill excludes, such as research/playone-exe/memory-map*.md, which
+   are split into files, not distilled. If no finding is left, skip to step 5. <stem> is the file's name without .md, in lower
    case; create the branch claude/distill-<stem>.
 
 4. Distill that file, and only that file, by the skill's steps 2 to 5, then its step 6

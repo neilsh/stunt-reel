@@ -1082,6 +1082,88 @@ fn test_gvpoly16_gives_each_vertex_its_own_ramp_index() {
     assert_eq!(corners, vec![0x30, 63, 63]);
 }
 
+/// A Gouraud polygon keeps each vertex's 8.8 shade in the shape's side table: the index in
+/// the high byte, the fraction of the halved shade word in the low one, and no fraction where
+/// the level clamps at 0.
+#[test]
+fn test_gvpoly16_keeps_each_vertex_shade_with_its_fraction() {
+    use crate::sod::vm::OP_GVPOLY16;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[0x0156, 0, 2]);
+    for n in [[0i16, 32767, 0], [0, -32767, 0]] {
+        for c in n {
+            bytes.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    push_words(&mut bytes, &[OP_GVPOLY16, 3, 0, 12, 24]);
+    push_words(&mut bytes, &[0x3003, 0, 2, 2, OP_RETURN]);
+    let ir = decode(&bytes, "GVPOLY16-SHADE").expect("decode gvpoly16");
+    let [polygon] = ir.gouraud.as_slice() else {
+        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+    };
+    assert_eq!(polygon.corners, ir.indices[..3].to_vec());
+    assert_eq!(polygon.indices, 0..3);
+    // The lit vertices' shade word, halved for GVPOLY16 and again by `sar ax, 1`, is 0x0FFF:
+    // level 15 (index 0x30 + 15) with fraction 0xFF. The unlit vertex's level is negative,
+    // clamped to the base with no fraction.
+    assert_eq!(polygon.values, vec![0x3000, 0x3FFF, 0x3FFF]);
+    for (&corner, &value) in polygon.corners.iter().zip(&polygon.values) {
+        assert_eq!(
+            ir.vertices[corner as usize].palette_index,
+            value.to_be_bytes()[0]
+        );
+    }
+}
+
+/// The polygon of [`test_gvpoly16_keeps_each_vertex_shade_with_its_fraction`] as a `GVPOLY`
+/// on ramp `base`: its 8.8 values.
+fn gvpoly_values(base: u16) -> Vec<u16> {
+    use crate::sod::vm::OP_GVPOLY;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[0x0156, 0, 2]);
+    for n in [[0i16, 32767, 0], [0, -32767, 0]] {
+        for c in n {
+            bytes.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    push_words(&mut bytes, &[OP_GVPOLY, 3, 0, 12, 24]);
+    push_words(&mut bytes, &[(base << 8) | 3, 0, 2, 2, OP_RETURN]);
+    let ir = decode(&bytes, "GVPOLY-SHADE").expect("decode gvpoly");
+    let [polygon] = ir.gouraud.as_slice() else {
+        panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+    };
+    polygon.values.clone()
+}
+
+/// A `GVPOLY` keeps its whole shade word, so its lit vertices reach twice `GVPOLY16`'s
+/// level: `s >> 1` is 0x1FFF, level 31 with fraction 0xFF.
+#[test]
+fn test_gvpoly_keeps_each_vertex_shade_with_its_fraction() {
+    assert_eq!(gvpoly_values(0x30), vec![0x3000, 0x4FFF, 0x4FFF]);
+}
+
+/// On the red ramp (base 0x10) a vertex takes no two-step adjustment, which only the
+/// `SHADE*` colours make (`0x99E5..0x99F3`): the lit level is 31 as on any other ramp.
+#[test]
+fn test_gvpoly_on_the_red_ramp_takes_no_adjustment() {
+    assert_eq!(gvpoly_values(0x10), vec![0x1000, 0x2FFF, 0x2FFF]);
+}
+
+/// A flat polygon and a two-vertex `GVPOLY` (a line) leave the side table empty.
+#[test]
+fn test_flat_polygons_and_gouraud_lines_have_no_gouraud_entry() {
+    use crate::sod::vm::OP_GVPOLY16;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_COLOR, 7, OP_POLYZ, 3, 0, 12, 24]);
+    push_words(
+        &mut bytes,
+        &[OP_GVPOLY16, 2, 0, 12, 0x3002, 0, 0, OP_RETURN],
+    );
+    let ir = decode(&bytes, "FLAT").expect("decode flat");
+    assert!(!ir.indices.is_empty());
+    assert!(ir.gouraud.is_empty());
+}
+
 fn push_words(bytes: &mut Vec<u8>, words: &[u16]) {
     for w in words {
         bytes.extend_from_slice(&w.to_le_bytes());

@@ -73,4 +73,4 @@ Control, nothing adopted: a pairing change amends ADR 0057, which is the owner's
 The issue set no bar for these figures.
 
 **Lives in.**
-[`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results), [`memory-map-main.md`](../../../research/playone-exe/memory-map-main.md) (`DS:0x2240`, `CS:0x31C0`).
+[`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), [`memory-map-main.md`](../../../research/playone-exe/memory-map-main.md) (`DS:0x2240`, `CS:0x31C0`).

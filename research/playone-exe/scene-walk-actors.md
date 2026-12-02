@@ -1,5 +1,5 @@
 ---
-summary: "How the scenery walk places actors among world objects: the actor queue pushes one list at `DGROUP:0x4F00`, the plane nodes split it by the slot's position, and each entry is drawn just before or after the object of the `SP_LEAF` it reaches, or inside that object's display list at `OP_IPG` type 4 when its probe recorded a bucket there (`w` = twice a collision-box code); replayed for `CTRY` tick 871, from the image's tree or from the world's placement records, it draws the explosion after the tower and before the foreground hill, as the capture does; at `INTRO` tick 1398 the explosion and the vehicle beside it reach one leaf, so the depth sort orders them, by the depth of the slots' own positions; 83 of the 2,516 stock shapes carry a box coded 1 to 7, and 75 of them a matching bucket on their traced path."
+summary: "How the scenery walk places actors among world objects: one actor queue split by plane nodes, each entry drawn beside its `SP_LEAF`'s object or inside its display list, checked on CTRY and INTRO."
 sidebar_label: "Actors in the scenery walk"
 ---
 # `PLAYONE.EXE`: Actors in the Scenery Walk
@@ -9,14 +9,14 @@ The walk's node layouts are [`scenery.md`](../formats/auxiliary/scenery.md)'s an
 
 ## 1. The Pending List
 
-The actor queue `0x1A90` and the shadow queue `0x19FC` ([`sod-vm-frame.md` § 9.1](sod-vm-frame.md#91-the-actor-shadow-draw)) both end at `0x1AD8`, which takes a 16-byte entry from the arena pointer `DGROUP:0x22D2` and pushes it onto one list headed at `DGROUP:0x4F00` (`0x1B02..0x1B09`).
+The actor queue `0x1A90` and the shadow queue `0x19FC` ([`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow)) both end at `0x1AD8`, which takes a 16-byte entry from the arena pointer `DGROUP:0x22D2` and pushes it onto one list headed at `DGROUP:0x4F00` (`0x1B02..0x1B09`).
 They write no `DGROUP:0x2346` head.
 The scene walk `0x1DD5` clears `0x4F00` (`0x1DFA`) and sets `0x22D2` to `0x4A00` (`0x1E00`) before its slot loop.
 
 | Entry offset | Holds |
 |---|---|
 | `+0x0` | next entry; the left child once `0x1B8C` sorts the list |
-| `+0x2` | right child, once `0x1B8C` sorts the list ([`sod-vm-frame.md` § 9.1](sod-vm-frame.md#91-the-actor-shadow-draw)) |
+| `+0x2` | right child, once `0x1B8C` sorts the list ([`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow)) |
 | `+0x4` | the slot record |
 | `+0x6`, `+0x8`, `+0xA` | the view-space point after `0x1B0C` (`DX`, `BP`, `DI`); `+0xA` is the depth word the sort compares |
 | `+0xC` | extent: shape header word 4 shifted right by header byte 8, plus 1 |
@@ -39,7 +39,7 @@ After the loop, `0x1E3C` loads `DI = [0x4F00]` and starts the scenery walk at `S
 | `SP_GROUND`, `SP_GLEAF`, `SP_LIST` | `0x2360`, `0x23BF`, `0x1FD0` | not drawn: a ground-leaf chain returns at its end and `SP_LIST` walks each child with an empty list |
 
 The split lists are `DGROUP:0x232E` (child `+2`) and `DGROUP:0x2330` (child `+4`).
-`0x1B8C` sorts a list into the tree of [`sod-vm-frame.md` § 9.1](sod-vm-frame.md#91-the-actor-shadow-draw) and draws it, so the entry sort there is also the list draw of the `SP_1NODE` and `SP_LEAF` handlers.
+`0x1B8C` sorts a list into the tree of [`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow) and draws it, so the entry sort there is also the list draw of the `SP_1NODE` and `SP_LEAF` handlers.
 `SP_LEAF` draws an entry whose depth word exceeds the object's before the object, and the sort draws the larger depth first, so both read a larger depth word as farther.
 The cull `0x1B0C` confirms the sign: it rejects a point whose depth word plus half its scaled extent is negative, behind the eye (`0x1B3C..0x1B3E`), so the depth word grows away from the eye (`[Established]`, static, [§ 6](#6-intro-tick-1398)).
 
@@ -51,7 +51,7 @@ _Source: [the actor queue's entries, read statically](../../work/2026-11/680_act
 
 ## 3. Buckets
 
-The probe `0x240A` ([`sod-vm-frame.md` § 9.1](sod-vm-frame.md#91-the-actor-shadow-draw), run for slots with `SIF_MOVES`) zeroes the word at slot `+0x1C` (`0x2417`).
+The probe `0x240A` ([`actor-shadow.md`](actor-shadow.md#3-where-the-plane-and-height-come-from), run for slots with `SIF_MOVES`) zeroes the word at slot `+0x1C` (`0x2417`).
 Its per-object routine `0x26D0` stores the object node at `DGROUP:0x233A` (`0x2730`) and clears the byte `DGROUP:0x226A` (`0x275A`) before walking the object's collision boxes.
 A box that passes `0x3047` with code word `+0xE` from 1 to 7 records `w = 2 × code` (`0x2A2D..0x2A56`), once per object (`0x226A`):
 

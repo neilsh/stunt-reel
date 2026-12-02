@@ -23,7 +23,10 @@ use stunt_core::contracts::{
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
 use stunt_core::world::GROUND_NODE;
-use stunt_render::{Look, ModernEffects, ModernUniform, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{
+    DEFAULT_CLEAR_PALETTE_INDEX, Look, ModernEffects, ModernUniform, Offscreen, RenderOptions,
+    RenderedPage,
+};
 
 /// `SodVertex::flags` of an unshaded face, which the modern look lights by its normal.
 pub(crate) const UNSHADED: u8 = 4;
@@ -116,10 +119,9 @@ fn an_upright_facet_is_dimmed_and_only_its_colour_changes() {
             centre(&modern),
             centre(&parity)
         );
-        // Only the colour differs: the index, layer and shape planes are the parity look's.
-        assert_eq!(parity.indices(), modern.indices());
-        assert_eq!(parity.layers(), modern.layers());
-        assert_eq!(parity.shapes(), modern.shapes());
+        // The index, layer and shape planes are the parity look's but at the edges, which the
+        // modern look draws unsnapped.
+        common::assert_planes_match_off_edges(&parity, &modern);
     });
 }
 
@@ -669,10 +671,9 @@ fn a_preshaded_ramp_is_smoother_than_the_parity_looks_steps() {
             largest_step(&modern_facet),
             largest_step(&parity_facet)
         );
-        // The planes stay the parity look's.
-        assert_eq!(parity.indices(), modern.indices());
-        assert_eq!(parity.layers(), modern.layers());
-        assert_eq!(parity.shapes(), modern.shapes());
+        // The planes stay the parity look's but at the edges, which the modern look draws
+        // unsnapped.
+        common::assert_planes_match_off_edges(&parity, &modern);
     });
 }
 
@@ -1222,6 +1223,16 @@ fn the_grain_at_a_ground_point_matches_from_two_camera_positions() {
 
 /// The page of `scene` in `look` with `effects`, or `None` without an adapter.
 fn shoot_scene(scene: &FilmScene, look: Look, effects: ModernEffects) -> Option<RenderedPage> {
+    shoot_scene_at(scene, look, effects, 0.0)
+}
+
+/// [`shoot_scene`] at film tick `tick`.
+fn shoot_scene_at(
+    scene: &FilmScene,
+    look: Look,
+    effects: ModernEffects,
+    tick: f32,
+) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
         Offscreen::default(),
@@ -1231,7 +1242,7 @@ fn shoot_scene(scene: &FilmScene, look: Look, effects: ModernEffects) -> Option<
             ..RenderOptions::default()
         },
     )?;
-    Some(test.draw(&scene.frame(0.0)))
+    Some(test.draw(&scene.frame(tick)))
 }
 
 /// The grain's on switch, nothing else.
@@ -1251,68 +1262,80 @@ fn ground_and_actor() -> FilmScene {
 #[test]
 fn the_grain_keeps_the_index_layer_and_shape_planes() {
     common::gpu_test(|| {
-        let scene = ground_and_actor();
-        let (Some(parity), Some(grained)) = (
-            shoot_scene(&scene, Look::Mode13h, ModernEffects::default()),
-            shoot_scene(&scene, Look::Modern, DETAIL),
-        ) else {
-            return;
-        };
-        assert_eq!(parity.indices(), grained.indices(), "index planes differ");
-        assert_eq!(parity.layers(), grained.layers(), "layer planes differ");
-        assert_eq!(parity.shapes(), grained.shapes(), "shape planes differ");
+        for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
+            let (Some(plain), Some(grained)) = (
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+                shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+            ) else {
+                return;
+            };
+            assert_ne!(
+                plain.rgba(),
+                grained.rgba(),
+                "the detail changes the colour"
+            );
+            assert_eq!(plain.indices(), grained.indices(), "index planes differ");
+            assert_eq!(plain.layers(), grained.layers(), "layer planes differ");
+            assert_eq!(plain.shapes(), grained.shapes(), "shape planes differ");
+        }
     });
 }
 
 #[test]
 fn with_the_grain_off_the_page_is_unchanged() {
     common::gpu_test(|| {
-        let scene = ground_and_actor();
-        let finish = ModernEffects {
-            grade: true,
-            vignette: true,
-            detail: false,
-            antialias: false,
-            bloom: false,
-        };
-        let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
-            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
-            shoot_scene(
-                &scene,
-                Look::Modern,
-                ModernEffects {
-                    detail: false,
-                    ..ModernEffects::default()
-                },
-            ),
-            shoot_scene(&scene, Look::Modern, finish),
-            shoot_scene(
-                &scene,
-                Look::Modern,
-                ModernEffects {
-                    grade: true,
-                    vignette: true,
-                    ..ModernEffects::default()
-                },
-            ),
-        ) else {
-            return;
-        };
-        assert_eq!(
-            plain.rgba(),
-            explicit.rgba(),
-            "detail: false changes the page"
-        );
-        let Some(grained) = shoot_scene(&scene, Look::Modern, DETAIL) else {
-            return;
-        };
-        assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
-        assert_eq!(
-            finished.rgba(),
-            finished_default.rgba(),
-            "detail: false changes the finished page"
-        );
+        for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
+            with_the_grain_off_this_page_is_unchanged(&scene);
+        }
     });
+}
+
+/// [`with_the_grain_off_the_page_is_unchanged`] for one scene.
+fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
+    let finish = ModernEffects {
+        grade: true,
+        vignette: true,
+        detail: false,
+        antialias: false,
+        bloom: false,
+    };
+    let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
+        shoot_scene(scene, Look::Modern, ModernEffects::default()),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                detail: false,
+                ..ModernEffects::default()
+            },
+        ),
+        shoot_scene(scene, Look::Modern, finish),
+        shoot_scene(
+            scene,
+            Look::Modern,
+            ModernEffects {
+                grade: true,
+                vignette: true,
+                ..ModernEffects::default()
+            },
+        ),
+    ) else {
+        return;
+    };
+    assert_eq!(
+        plain.rgba(),
+        explicit.rgba(),
+        "detail: false changes the page"
+    );
+    let Some(grained) = shoot_scene(scene, Look::Modern, DETAIL) else {
+        return;
+    };
+    assert_ne!(plain.rgba(), grained.rgba(), "detail: true changes nothing");
+    assert_eq!(
+        finished.rgba(),
+        finished_default.rgba(),
+        "detail: false changes the finished page"
+    );
 }
 
 #[test]
@@ -1639,10 +1662,10 @@ fn antialiasing_smooths_a_facets_edges_and_nothing_else() {
 fn antialiasing_leaves_the_page_outside_the_view_at_the_clear_colour() {
     common::gpu_test(|| {
         let index = darkest_index();
-        // A wide page (bars left and right) and a page with a button-bar strip below the view;
+        // A tall page (bars above and below; the viewer looks fill a wide one) and a page with a button-bar strip below the view;
         // the facet fills the frame's edges, so FXAA runs against the frame's border.
         for (page, view) in [
-            (Offscreen::new(400, 240), [40, 0, 320, 240]),
+            (Offscreen::new(320, 300), [0, 30, 320, 240]),
             (
                 Offscreen::new(320, 240).with_viewport_rows(185),
                 [0, 0, 320, 185],
@@ -1703,5 +1726,289 @@ fn antialiasing_does_nothing_in_the_diagnostic_look() {
             return;
         };
         assert!(plain.rgba() == smoothed.rgba(), "the page changed");
+    });
+}
+
+/// The ocean pixels (layer 1) of `page`, as `(x, y)`.
+fn ocean_pixels(page: &RenderedPage) -> Vec<(usize, usize)> {
+    let width = page.width() as usize;
+    page.layers()
+        .iter()
+        .enumerate()
+        .filter(|&(_, &layer)| layer == u32::from(SCENERY_OCEAN))
+        .map(|(n, _)| (n % width, n / width))
+        .collect()
+}
+
+#[test]
+fn the_ripples_render_the_same_every_time_at_a_tick() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let Some(mut test) = common::gpu_or_skip_offscreen(
+            &scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Modern,
+                effects: DETAIL,
+                ..RenderOptions::default()
+            },
+        ) else {
+            return;
+        };
+        let first = test.draw(&scene.frame(25.0));
+        let again = test.draw(&scene.frame(25.0));
+        let Some(fresh) = shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0) else {
+            return;
+        };
+        assert_eq!(
+            first.rgba(),
+            again.rgba(),
+            "one renderer drew tick 25 twice differently"
+        );
+        assert_eq!(
+            first.rgba(),
+            fresh.rgba(),
+            "two renderers drew tick 25 differently"
+        );
+    });
+}
+
+#[test]
+fn the_ripples_move_with_the_tick_on_the_ocean_only_and_fade_with_distance() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(before), Some(after)) = (
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 0.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        let ocean = ocean_pixels(&before);
+        let height = before.height() as usize;
+        assert!(
+            ocean.len() > 1000,
+            "the ocean covers {} pixels",
+            ocean.len()
+        );
+        assert_eq!(before.layers(), after.layers(), "the planes moved");
+        let width = before.width() as usize;
+        for (n, &layer) in before.layers().iter().enumerate() {
+            if layer != u32::from(SCENERY_OCEAN) {
+                let (x, y) = (n % width, n / width);
+                assert_eq!(
+                    pixel(&before, x, y),
+                    pixel(&after, x, y),
+                    "({x}, {y}) is not ocean"
+                );
+            }
+        }
+        // The share of ocean pixels that changed in the quarter of the ocean's rows nearest the
+        // horizon and in the quarter nearest the camera.
+        let top = ocean.iter().map(|&(_, y)| y).min().expect("ocean rows");
+        let quarter = (height - top) / 4;
+        let changed_share = |rows: std::ops::Range<usize>| {
+            let inside: Vec<_> = ocean.iter().filter(|(_, y)| rows.contains(y)).collect();
+            let changed = inside
+                .iter()
+                .filter(|&&&(x, y)| pixel(&before, x, y) != pixel(&after, x, y))
+                .count();
+            changed as f64 / inside.len() as f64
+        };
+        let far = changed_share(top..top + quarter);
+        let near = changed_share(height - quarter..height);
+        assert!(near > 0.5, "only {near:.3} of the near ocean moved");
+        assert!(
+            far < near,
+            "the far ocean moved more ({far:.3}) than the near ({near:.3})"
+        );
+    });
+}
+
+#[test]
+fn the_glint_lies_on_the_ocean_ahead_of_the_camera() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(off), Some(on)) = (
+            shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        let width = off.width() as usize;
+        let brightness = |p: [u8; 3]| p.iter().map(|&c| f64::from(c)).sum::<f64>();
+        // The mean brightening of the ocean in the middle eighth of the columns and in the
+        // eighth at each side.
+        let gain = |inside: &dyn Fn(usize) -> bool| {
+            let pixels: Vec<_> = ocean_pixels(&off)
+                .into_iter()
+                .filter(|&(x, _)| inside(x))
+                .collect();
+            pixels
+                .iter()
+                .map(|&(x, y)| brightness(pixel(&on, x, y)) - brightness(pixel(&off, x, y)))
+                .sum::<f64>()
+                / pixels.len() as f64
+        };
+        let middle = gain(&|x| x.abs_diff(width / 2) < width / 16);
+        let sides = gain(&|x| x < width / 8 || x >= width - width / 8);
+        assert!(
+            middle > sides + 10.0,
+            "the middle brightened by {middle:.1}, the sides by {sides:.1}"
+        );
+    });
+}
+
+/// The column of the facet's left edge on the page's middle row in `look`, on a 1280x960 page
+/// (four page pixels to a Mode 13h pixel), seen from `(x, 0, 10)` looking down -z; and how many
+/// page pixels the true edge moves per metre the eye moves.
+#[expect(
+    clippy::unwrap_in_result,
+    reason = "None is a missing GPU adapter; a page without the facet is the test's failure"
+)]
+fn left_edge_at(look: Look, x: f32) -> Option<(usize, f32)> {
+    let scene = FilmScene::with_single_model(
+        film_looking_at(
+            [x, 0.0, 10.0],
+            [x, 0.0, 0.0],
+            Vec::new(),
+            PaletteControls::default().sky,
+        ),
+        facet(2.0, FACET_INDEX, UNSHADED),
+    );
+    let frame = scene.frame(0.0);
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        Offscreen::new(1280, 960),
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    let page = test.draw(&frame);
+    let mut controller = stunt_render::CameraController::default();
+    controller.set_authored_transform(frame.view);
+    let project = |px: f32| {
+        let clip = controller.world_view_proj() * glam::Vec4::new(px, 0.0, 0.0, 1.0);
+        clip.x / clip.w * 640.0
+    };
+    let width = page.width() as usize;
+    let row = page.height() as usize / 2;
+    let column = (0..width)
+        .find(|&c| page.indices().get(row * width + c) == Some(&FACET_INDEX))
+        .expect("the facet crosses the middle row");
+    Some((column, project(1.0) - project(0.0)))
+}
+
+/// On a large page the modern look moves an edge a page pixel at a time as the eye moves a
+/// quarter of a Mode 13h pixel, where the parity look's snapping holds it, then jumps four
+/// (#1488).
+#[test]
+fn a_modern_edge_moves_smoothly_on_a_large_page() {
+    common::gpu_test(|| {
+        let Some((_, per_metre)) = left_edge_at(Look::Modern, 0.0) else {
+            return;
+        };
+        // One page pixel of the true edge's motion per step, the eye moving right.
+        let step = 1.0 / per_metre;
+        let edges = |look: Look| -> Option<Vec<usize>> {
+            (0..=8u8)
+                .map(|k| left_edge_at(look, (f32::from(k) + 0.3) * step).map(|(c, _)| c))
+                .collect()
+        };
+        let (Some(modern), Some(parity)) = (edges(Look::Modern), edges(Look::Mode13h)) else {
+            return;
+        };
+        for (a, b) in modern.iter().zip(modern.iter().skip(1)) {
+            assert_eq!(
+                a.abs_diff(*b),
+                1,
+                "the modern edge moves a page pixel a step: {modern:?}"
+            );
+        }
+        assert!(
+            parity
+                .iter()
+                .zip(parity.iter().skip(1))
+                .any(|(a, b)| a == b),
+            "the parity edge holds on a Mode 13h pixel for a step: {parity:?}"
+        );
+    });
+}
+
+/// A level view of a 4 m facet 10 m ahead, drawn in `look` on `page`.
+fn facet_on(look: Look, page: Offscreen) -> Option<RenderedPage> {
+    let scene = FilmScene::with_single_model(
+        film_with_sky([0.0, 0.0, 10.0], Vec::new(), PaletteControls::default().sky),
+        turned_facet(2.0, darkest_index(), 0.0),
+    );
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        page,
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+#[test]
+fn a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle() {
+    common::gpu_test(|| {
+        for look in [Look::Modern, Look::Diagnostic] {
+            let (Some(four_three), Some(wide)) = (
+                facet_on(look, Offscreen::new(960, 720)),
+                facet_on(look, Offscreen::new(1280, 720)),
+            ) else {
+                return;
+            };
+            // Hor+: the 4:3 view's pixels are the 16:9 one's middle 960 columns, one for one.
+            let mut differ = 0;
+            let mut facet = 0;
+            for y in 0..720 {
+                for x in 0..960 {
+                    let (narrow, wide_at) = (y * 960 + x, y * 1280 + x + 160);
+                    let index = four_three.indices()[narrow];
+                    facet += usize::from(index == darkest_index());
+                    differ += usize::from(index != wide.indices()[wide_at]);
+                }
+            }
+            assert!(facet > 10_000, "{look:?}: the facet covers {facet} pixels");
+            assert!(differ <= 8, "{look:?}: {differ} middle pixels differ");
+            // Edge to edge: the side columns hold the sky, as the 4:3 view's edge columns do, not
+            // the clear colour's index a bar keeps.
+            for y in [0, 100, 300] {
+                for (x, edge) in [(0, 0), (1279, 959)] {
+                    let index = wide.indices()[y * 1280 + x];
+                    assert_eq!(
+                        index,
+                        four_three.indices()[y * 960 + edge],
+                        "{look:?} ({x}, {y})"
+                    );
+                    assert_ne!(
+                        index, DEFAULT_CLEAR_PALETTE_INDEX,
+                        "{look:?} ({x}, {y}) is a bar"
+                    );
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn the_mode13h_look_still_pillarboxes_a_wide_page() {
+    common::gpu_test(|| {
+        let Some(page) = facet_on(Look::Mode13h, Offscreen::new(1280, 720)) else {
+            return;
+        };
+        let rgba =
+            |x: usize, y: usize| page.rgba()[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 4].to_vec();
+        let bar = rgba(0, 0);
+        for y in [0, 360, 719] {
+            for x in [0, 80, 159, 1120, 1279] {
+                assert_eq!(rgba(x, y), bar, "({x}, {y}) is in a bar");
+            }
+        }
+        assert_ne!(rgba(640, 360), bar, "the facet is drawn in the frame");
     });
 }

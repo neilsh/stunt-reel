@@ -34,7 +34,7 @@
   Repeat captures of one configuration replay a frame's off-model tick; where other settings (sound playback or the build) change a frame's page, outside the canyon run its off-model tick mostly goes with it, so for those frames the tick follows the capture's timing.
   Where the page does not change this test cannot tell timing from the film.
   The canyon run's offsets recur where the page changes too (7 of 9), so they belong to the film or our model (#1029).
-- **Lives in**: [`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results), [`evidence-limits.md` § 3](../../../research/parity/evidence-limits.md#3-what-is-not-yet-evidence), [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md#open-questions) open questions 15 and 17.
+- **Lives in**: [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), [`evidence-limits.md` § 3](../../../research/parity/evidence-limits.md#3-what-is-not-yet-evidence), [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md#open-questions) open questions 15 and 17.
 
 ## 2026-11-23: the offset's sign follows the frame's phase within its tick
 
@@ -48,7 +48,7 @@
   - Relabelling to the nearest emulator-time tick moves 0 to 38 frames per film and run and changes film means by -0.0013 (TRAINTNL `pre-305`) to +0.0018 (INTRO `pre-305`); LOCATION's reference run goes from 0.8728 to 0.8722.
 - **Verdict**: control.
   The sign follows φ in the same direction in all three runs, but most frames at any φ keep offset 0, so φ does not decide a frame's offset.
-- **Lives in**: [`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results).
+- **Lives in**: [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results).
 
 ## 2026-11-23: rendering each frame at its emulator-time phase
 
@@ -65,5 +65,5 @@
 
   The worst losses at 0.5 are INTRO 2234 (-0.304), INTRO 881 (-0.243), LOCATION 7415, 6931 and 7195 (-0.20 to -0.23, in and just past the canyon run) and INTRO 871 (-0.202).
 - **Verdict**: rejected by the adoption rule (no variant adopts; the best, 0.5, fails the film-mean guard on INTRO, -0.0042).
-  The seven-film mean falls (0.9044 to 0.9034 at 0.5) though BOMB rises 0.0016; the page shows a whole tick, as the film-wide fractional sweep found ([`capture.md` § 4](../../../research/playone-exe/capture.md#4-observed-results)), and not the frame's emulator-time phase.
+  The seven-film mean falls (0.9044 to 0.9034 at 0.5) though BOMB rises 0.0016; the page shows a whole tick, as the film-wide fractional sweep found ([`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results)), and not the frame's emulator-time phase.
 - **Lives in**: [`probes.md` § 6](../../../research/parity/probes.md#6-timing-hypotheses-post-hoc-retime).

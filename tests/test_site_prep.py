@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from stunt_reel.site_pages import load_sections, prepare
+from stunt_reel.site_pages import load_redirects, load_sections, prepare
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "python" / "scripts"
 PUBLISHED = """\
@@ -306,3 +306,80 @@ def test_prepare_publishes_guides_with_their_order(repo: Path) -> None:
         {"label": "Guides", "items": [{"autogenerate": {"directory": "guides"}}]},
         {"label": "Research notes", "items": [{"autogenerate": {"directory": "research"}}]},
     ]
+
+
+def _redirect(old: str, new: str) -> str:
+    """A ``[[redirect]]`` from stem *old* to stem *new*: ``.md`` is added here, since a fake doc
+    path written whole would read as a citation of a real one."""
+    return f'[[redirect]]\nfrom = "{old}.md"\nto = "{new}.md"\n\n'
+
+
+def _redirects(repo: Path) -> dict[str, str]:
+    return dict(json.loads((repo / "site/src/generated/redirects.json").read_text()))
+
+
+def test_prepare_writes_no_redirects_without_a_redirects_file(repo: Path) -> None:
+    prepare(repo, repo / "site")
+    assert _redirects(repo) == {}
+
+
+def test_prepare_writes_each_redirect_from_its_old_url_to_the_based_new_one(repo: Path) -> None:
+    _write(repo / "site/redirects.toml", _redirect("research/old/Sod", "research/formats/sod"))
+    prepare(repo, repo / "site")
+    assert _redirects(repo) == {"/research/old/sod/": "/stunt-reel/research/formats/sod/"}
+
+
+def test_prepare_collapses_a_redirect_chain(repo: Path) -> None:
+    _write(
+        repo / "site/redirects.toml",
+        _redirect("research/a", "research/b") + _redirect("research/b", "research/formats/sod"),
+    )
+    prepare(repo, repo / "site")
+    assert _redirects(repo) == {
+        "/research/a/": "/stunt-reel/research/formats/sod/",
+        "/research/b/": "/stunt-reel/research/formats/sod/",
+    }
+
+
+@pytest.mark.parametrize(
+    ("entries", "reason"),
+    [
+        (_redirect("research/a", "research/gone"), "gone.md is not a published"),
+        (_redirect("research/formats/INDEX", "research/formats/sod"), "still has"),
+        (_redirect("docs/a", "research/formats/sod"), "outside every published section"),
+        (
+            _redirect("research/a", "research/b") + _redirect("research/b", "research/a"),
+            "loops",
+        ),
+    ],
+    ids=["unpublished-target", "live-source", "unpublished-source", "loop"],
+)
+def test_cli_names_a_bad_redirect(
+    repo: Path, capsys: pytest.CaptureFixture[str], entries: str, reason: str
+) -> None:
+    _write(repo / "site/redirects.toml", entries)
+    assert site_prep.main(["--root", str(repo)]) == 1
+    err = capsys.readouterr().err
+    assert "redirect 1 (" in err
+    assert reason in err
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ('[[redirect]]\nfrom = "a.md"\n', "'to' is missing"),
+        (_redirect("/research/a", "b"), "relative .md"),
+        ('[[redirect]]\nfrom = "research/a"\nto = "b.md"\n', "relative .md"),
+        (_redirect("research/../a", "b"), "relative .md"),
+        (_redirect("research/a", "research/b") * 2, "given twice"),
+        ('redirect = "x"\n', "array of tables"),
+    ],
+)
+def test_load_redirects_rejects_a_bad_entry(text: str, reason: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(reason)):
+        load_redirects(text)
+
+
+def test_the_tracked_redirects_file_loads() -> None:
+    root = SCRIPTS.parent.parent
+    load_redirects((root / "site/redirects.toml").read_text(encoding="utf-8"))

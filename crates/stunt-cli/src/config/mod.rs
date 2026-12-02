@@ -121,7 +121,7 @@ struct Options {
     /// With --look modern: darken the view's corners
     #[arg(long)]
     vignette: bool,
-    /// With --look modern: procedural surface detail (grain on the ground)
+    /// With --look modern: procedural surface detail (grain on the ground, ripples and a sun glint on the ocean)
     #[arg(long)]
     detail: bool,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
@@ -205,7 +205,7 @@ pub(crate) struct CliConfig {
     pub font_path: Option<PathBuf>,
     pub width: u32,
     pub height: u32,
-    /// Draw the scene into the top this-many rows of the 4:3 frame only (`--viewport-rows`).
+    /// Draw the scene into the top this-many rows of the frame only (`--viewport-rows`).
     pub viewport_rows: Option<u32>,
     pub clear_index: u8,
     /// Render on the software adapter even when a GPU is available (`--software-only`).
@@ -335,7 +335,7 @@ impl CliConfig {
             && !(1..=frame_height).contains(&rows)
         {
             return Err(format!(
-                "--viewport-rows {rows} is outside 1..={frame_height}, the height of the page's 4:3 frame"
+                "--viewport-rows {rows} is outside 1..={frame_height}, the height of the page's frame"
             ));
         }
 

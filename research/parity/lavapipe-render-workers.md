@@ -1,5 +1,5 @@
 ---
-summary: "How a headless render uses cores and RAM: LP_NUM_THREADS scaling after #596 and #644 (4 threads cut Span A's Windows loop at most 27.7%), in-process VkDevices against child processes (four child processes win; four in-process devices sharing one instance regress on Ubuntu Mesa 25.2.8), stuntreel --workers (#916: four workers render LOCATION 1.85x faster on 4 vCPUs) and what a render's memory goes to per worker: before #1093, mostly its world mesh (1,004 MiB Linux lavapipe peak, 749 MiB once release_world_mesh frees it; each extra lavapipe device adds 751..796 MiB RSS; un-baking could save at most 413.4 MiB of the post-upload lavapipe resident set and 555.7 MiB of its peak, on Span A); #1093 removed the world's device buffers, lowering LOCATION's peak 285.6..287.4 MiB on Windows lavapipe and 16.3..17.3 MiB on the RTX 4070; #1094 kept gated static props drawn whole from their shape's shared decode out of the CPU mesh (ungated, ground-snapped, OP_TAP-decoded and partly ground-flat placements still bake), a further 464.6..466.8 MiB lower on both."
+summary: "How a headless render uses cores and RAM: LP_NUM_THREADS scaling, child processes against in-process VkDevices, `--workers`, and per-worker memory before and after #1093 and #1094."
 ---
 # Parity: Render Workers and Memory on Lavapipe
 

@@ -873,10 +873,6 @@ WORK_POINTERS: frozenset[tuple[str, str]] = frozenset(
         ("docs/harness.md", _SANDBOX_NOTE),
         ("research/makeone-exe/driving.md", "work/2026-10/make-all/spec.md"),
         ("research/parity/batch.md", "work/2026-10/batch-parity/plan.md"),
-        (
-            "research/playone-exe/dosbox-x-legacy.md",
-            "work/2026-10/dosbox-automation-switch/plan.md",
-        ),
     }
 )
 

@@ -1,5 +1,6 @@
-//! Pins the viewer-only diagnostic look beside the parity look: it changes no index, layer or
-//! shape word of the page, only its colour; colours an object by its shape word, so two shapes
+//! Pins the viewer-only diagnostic look beside the parity look: it keeps the page's index,
+//! layer and shape planes but where its unsnapped edges part from the parity look's snapped ones,
+//! and changes its colour; colours an object by its shape word, so two shapes
 //! differ and one shape keeps its colour; stripes a decal; draws a shadow dark; lays a world
 //! grid over flat terrain; and paints the sky one flat colour.
 //!
@@ -52,7 +53,7 @@ fn shoot_at(scene: &FilmScene, look: Look, target: Offscreen) -> Option<Rendered
 }
 
 /// The diagnostic page of `scene`, after checking that its index, layer and shape planes are the
-/// parity look's.
+/// parity look's off its edges (`common::assert_planes_match_off_edges`).
 fn diagnostic(scene: &FilmScene) -> Option<RenderedPage> {
     diagnostic_at(scene, Offscreen::default())
 }
@@ -62,9 +63,7 @@ fn diagnostic_at(scene: &FilmScene, target: Offscreen) -> Option<RenderedPage> {
     let parity = shoot_at(scene, Look::Mode13h, target)?;
     let page = shoot_at(scene, Look::Diagnostic, target)?;
     assert_ne!(parity.rgba(), page.rgba(), "the looks draw differently");
-    assert_eq!(parity.indices(), page.indices(), "index planes differ");
-    assert_eq!(parity.layers(), page.layers(), "layer planes differ");
-    assert_eq!(parity.shapes(), page.shapes(), "shape planes differ");
+    common::assert_planes_match_off_edges(&parity, &page);
     Some(page)
 }
 

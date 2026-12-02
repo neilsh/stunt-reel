@@ -309,9 +309,9 @@ fn colour(page: &RenderedPage, (x, y): (i32, i32)) -> [u8; 3] {
 }
 
 /// The modern look draws a sphere as a round disc at the page's own resolution, of the radius
-/// unfloored, about the middle of the parity disc's box; not `0xCF39`'s Mode 13h pixels. At a
-/// radius under a pixel it is the centre pixel's inscribed disc. A world prop's sphere, drawn
-/// through the world's pipeline, is the same disc.
+/// unfloored, about the centre's true projection; not `0xCF39`'s Mode 13h pixels about its
+/// truncated one. At a radius under a pixel it is a disc a Mode 13h pixel across. A world prop's
+/// sphere, drawn through the world's pipeline, is the same disc.
 #[test]
 fn a_modern_sphere_is_a_round_disc_at_the_pages_resolution() {
     common::gpu_test(|| {
@@ -331,16 +331,14 @@ fn a_modern_sphere_is_a_round_disc_at_the_pages_resolution() {
                 sphere_pixels(&parity, SPHERE_INDEX),
                 "radius {r}: the modern disc is not the parity look's"
             );
-            // In page pixels: the centre pixel (160, 92)'s column middle and top edge, at the
-            // radius `focal · R / z`; at a radius of 0, that pixel's middle and half a pixel.
+            // In page pixels: the view's middle (160, 92.5), where the centre projects, at the
+            // radius `focal · R / z`; at a radius of 0, half a Mode 13h pixel.
             let s = SCALE as f32;
-            let (centre, radius) = if r == 0 {
-                ((160.5 * s, 92.5 * s), 0.5 * s)
+            let centre = (160.0 * s, 92.5 * s);
+            let radius = if r == 0 {
+                0.5 * s
             } else {
-                (
-                    (160.5 * s, 92.0 * s),
-                    focal() * f32::from(RADIUS) / distance * s,
-                )
+                focal() * f32::from(RADIUS) / distance * s
             };
             let reach = |(x, y): (i32, i32)| {
                 let dx = x as f32 + 0.5 - centre.0;

@@ -5,7 +5,7 @@ summary: "Defines the parity loop that judges a render change against PLAYONE.EX
 # Parity Method: the Fidelity Loop
 
 How a rendering change is judged against `PLAYONE.EXE`.
-Terms are those of [`GLOSSARY.md`](../../GLOSSARY.md) (parity, captured frame, film clock); capture mechanics are in [`../playone-exe/capture.md`](../playone-exe/capture.md); the commands are [`docs/howto/score-a-render-change.md`](../../docs/howto/score-a-render-change.md); each film's expected scores are its tables in [`expected/<class>.toml`](expected/); dated results are journal entries (step 7) or, before them, rows of the parity log (section 5).
+Terms are those of [`GLOSSARY.md`](../../GLOSSARY.md) (parity, captured frame, film clock); capture mechanics are in [`../playone-exe/dosbox-x-legacy.md`](../playone-exe/dosbox-x-legacy.md); the commands are [`docs/howto/score-a-render-change.md`](../../docs/howto/score-a-render-change.md); each film's expected scores are its tables in [`expected/<class>.toml`](expected/); dated results are journal entries (step 7) or, before them, rows of the parity log (section 5).
 Metric behaviour and recapture noise are in [`metric-bench.md`](metric-bench.md); what a score cannot yet prove is in [`evidence-limits.md`](evidence-limits.md).
 
 ## 1. The loop

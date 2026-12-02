@@ -17,6 +17,7 @@ mod diagnostic;
 mod disc;
 mod draw_order;
 mod fragment_index;
+mod gouraud_walk;
 mod lines;
 mod modern;
 mod modern_shadow;

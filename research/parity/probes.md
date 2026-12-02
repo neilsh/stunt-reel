@@ -1,5 +1,5 @@
 ---
-summary: "Procedures for diagnosing one parity discrepancy: `parity_probe.py` crop, shift, iou, retime, index, register and edges, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls."
+summary: "Procedures for diagnosing one parity discrepancy: `parity_probe.py` modes, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls."
 sidebar_label: "Parity probes"
 ---
 # Parity Probes: Diagnosing One Discrepancy
@@ -98,7 +98,7 @@ Smoke check: with an eye-height switch, `DBG_EYE_DY=0,-0.3` reproduces the eye-h
 
 ## 6. Timing hypotheses (post-hoc retime)
 
-The page timing is modelled in the renderer: `--headless` samples the scene at `tick - 1`, so the store keys state `T - 1` at `T`, and a captured page is scored against the render at its `render_tick`: the state at `slot_clock - slot_ticks` for a capture that logged those words, else the state at `film_tick - 1` ([`capture.md` § 4](../playone-exe/capture.md#4-observed-results), [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)).
+The page timing is modelled in the renderer: `--headless` samples the scene at `tick - 1`, so the store keys state `T - 1` at `T`, and a captured page is scored against the render at its `render_tick`: the state at `slot_clock - slot_ticks` for a capture that logged those words, else the state at `film_tick - 1` ([`page-timing.md`](../playone-exe/page-timing.md), [ADR 0057](../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md)).
 Timing questions must therefore not need a rebuild.
 `retime` relabels an existing render by N ticks and writes it as a new render store; `--reuse` and `--retime` carry that into a score in one command:
 

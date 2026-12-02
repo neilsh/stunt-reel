@@ -91,9 +91,9 @@ fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 // half-extent is half a pixel short of the radius: sampling pixel centres, that covers
 // exactly 2 * trunc(r) rows and 2 * trunc(r) + 1 columns of a disc of radius r pixels. The
 // rim vertex's distance from the centre stands in for the vertical half-extent, which it
-// equals at the top and bottom of the rim.
+// equals at the top and bottom of the rim. The viewer looks (`unsnapped`) keep the true disc.
 fn snap_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
-    if (centre.w <= 0.0 || clip.w <= 0.0) {
+    if (centre.w <= 0.0 || clip.w <= 0.0 || unsnapped()) {
         return clip;
     }
     // Pixels from the top-left of the view, and the projection's centre in them.
@@ -134,6 +134,9 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     var offset: vec2<f32>;
     // Two ends on one pixel (`playone_vertex` puts every end on a pixel centre) draw that
     // pixel, as the spans draw a polygon on one row (0xCAB4): `along` is rounding noise there.
+    // In the viewer looks, which leave the ends unsnapped, two ends within half a pixel of each
+    // other on both axes take the same offsets, each corner half a pixel out from its own end,
+    // so the quad spans from half a pixel before the first end to half a pixel past the second.
     let gap = other.xy / other.w - clip.xy / clip.w;
     let one_pixel = clip.w > 0.0 && other.w > 0.0 && all(abs(gap) < camera.line_half_ndc);
     if (one_pixel) {
@@ -155,6 +158,19 @@ struct ModelUniform {
 @group(1) @binding(0) var palette_lut: texture_2d<f32>;
 @group(2) @binding(0) var<uniform> model: ModelUniform;
 
+// One corner of a Gouraud polygon of a shape drawn per frame (gouraud.rs `GpuCorner`).
+struct GouraudCorner {
+    // The corner in the shape's frame; w is 1.
+    position: vec4<f32>,
+    // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
+    // z: the polygon's corner count; w: unused.
+    info: vec4<u32>,
+};
+
+// The shape's Gouraud corners, which a vertex names by its shape word (`VertexInput::
+// prop_shape`, corner + 1); one zeroed corner for every other draw.
+@group(3) @binding(0) var<storage, read> gouraud_corners: array<GouraudCorner>;
+
 // Scenery class of a world prop vertex (contracts/shape/mod.rs SCENERY_PROP).
 const SCENERY_PROP: u32 = 3u;
 struct VertexInput {
@@ -168,7 +184,8 @@ struct VertexInput {
     // The vertex's polygon's place in its shape's display list, from 1; 0 when unranked.
     @location(4) list_rank: u32,
     // The same stream's shape word: for a world prop vertex, `shape id + 1` of the prop it
-    // belongs to (stunt_core::world::PropRun), 0 for any other vertex.
+    // belongs to (stunt_core::world::PropRun); for a Gouraud polygon's corner of a shape
+    // drawn per frame, `corner + 1` in `gouraud_corners` (gouraud.rs); 0 for any other vertex.
     @location(5) prop_shape: u32,
 };
 
@@ -197,6 +214,12 @@ struct VertexOutput {
     // screen. `w` is the disc's unfloored radius the modern look draws (`modern_disc`),
     // negative for an unlit one, and 0 off an OP_SPHERE; the parity looks ignore it.
     @location(7) disc: vec4<f32>,
+    // The position in Mode 13h pixels from the top-left of the view, interpolated linearly in
+    // screen space, so a fragment's is its own pixel's (`gouraud_index`).
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    // `corner + 1` of a Gouraud polygon's corner in `gouraud_corners`, 0 for any other
+    // polygon and for a shadow.
+    @location(9) @interpolate(flat) gouraud: u32,
 };
 
 // The `disc` varying's radius off an OP_SPHERE.
@@ -227,7 +250,219 @@ fn fragment_index(in: VertexOutput) -> u32 {
         }
         shade = screen_linear;
     }
-    return u32(clamp(floor(shade + 0.5), 0.0, 255.0));
+    // A walked polygon's 8.8 shade is floored, as PLAYONE's filler writes its high byte;
+    // whole vertex levels are rounded.
+    let half = select(0.5, 0.0, in.gouraud != 0u);
+    return u32(clamp(floor(shade + half), 0.0, 255.0));
+}
+
+// The parity look's palette index of a fragment: a walked Gouraud polygon's by
+// `gouraud_index`, else `fragment_index`'s. The modern and diagnostic looks, exempt from [I3],
+// interpolate the fan.
+fn drawn_index(in: VertexOutput) -> u32 {
+    if (in.gouraud != 0u) {
+        let walked = gouraud_index(in.gouraud, in.pix);
+        if (walked != NO_WALK) {
+            return walked;
+        }
+    }
+    return fragment_index(in);
+}
+
+// `gouraud_index`'s answer when PLAYONE's walk is not reproduced, and `fragment_index`
+// interpolates the fan instead.
+const NO_WALK: u32 = 0xFFFFFFFFu;
+// The most corners `gouraud_index` walks; a polygon with more interpolates its fan.
+const MAX_WALK_CORNERS: u32 = 16u;
+
+// The palette index PLAYONE's Gouraud filler writes at the fragment at `pix` (Mode 13h pixels
+// from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
+// is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
+// specification this follows integer for integer; research/playone-exe/terrain-shade.md
+// section 6). `NO_WALK` when the polygon has more than `MAX_WALK_CORNERS` corners or a
+// corner behind the eye or off the view (which PLAYONE's clipper would cut and its Gouraud
+// route draw flat), in an orthographic view, or when `pix` is not finite.
+fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
+    let own = gouraud_corners[gouraud - 1u].info;
+    let count = own.z;
+    if (count < 1u || count > MAX_WALK_CORNERS || camera.rotation_proj[3][3] != 0.0
+        || is_non_finite(pix.x) || is_non_finite(pix.y)) {
+        return NO_WALK;
+    }
+    let view = vec2<i32>(round(1.0 / camera.line_half_ndc));
+    var columns: array<vec2<i32>, 16>;
+    var shades: array<vec2<i32>, 16>;
+    for (var i = 0u; i < count; i++) {
+        let corner = gouraud_corners[own.y + i];
+        let clip = camera.rotation_proj * (model.model_matrix * vec4<f32>(corner.position.xyz, 1.0));
+        if (!(clip.w > 0.0)) {
+            return NO_WALK;
+        }
+        let p = vec2<i32>(playone_pixel(clip));
+        if (any(p < vec2<i32>(0)) || any(p >= view)) {
+            return NO_WALK;
+        }
+        columns[i] = vec2<i32>(p.y, p.x);
+        shades[i] = vec2<i32>(p.y, i32(corner.info.x));
+    }
+    let shade = walk_shade(&columns, &shades, i32(count), vec2<i32>(floor(pix)));
+    if (shade == NO_WALK) {
+        return NO_WALK;
+    }
+    return (shade >> 8u) & 255u;
+}
+
+// `stunt_core::sod::gouraud::walk_value`: the 8.8 shade PLAYONE's filler writes at `pixel` of
+// the polygon whose corners, in stream order, are at `columns[i] = (row, column)` with shades
+// `shades[i] = (row, shade)`, `i < count`; `NO_WALK` when a walk does not reach the bottom row.
+fn walk_shade(columns: ptr<function, array<vec2<i32>, 16>>, shades: ptr<function, array<vec2<i32>, 16>>, count: i32, pixel: vec2<i32>) -> u32 {
+    var top = 0x7FFFFFFF;
+    var bottom = -0x7FFFFFFF;
+    var least = 0x7FFFFFFF;
+    var greatest = -0x7FFFFFFF;
+    for (var i = 0; i < count; i++) {
+        top = min(top, (*columns)[i].x);
+        bottom = max(bottom, (*columns)[i].x);
+        least = min(least, (*columns)[i].y);
+        greatest = max(greatest, (*columns)[i].y);
+    }
+    let row = clamp(pixel.y, top, bottom);
+    var ends: vec4<i32>;
+    if (top == bottom) {
+        // 0xCAB4: one span from the least to the greatest column, which the shade pass
+        // takes as its two shades too.
+        ends = vec4<i32>(least, greatest, least, greatest);
+    } else {
+        // The column pass starts at the first topmost corner, the shade pass at the last.
+        var first = -1;
+        var last = 0;
+        for (var i = 0; i < count; i++) {
+            if ((*columns)[i].x == top) {
+                if (first < 0) {
+                    first = i;
+                }
+                last = i;
+            }
+        }
+        let left_x = walk_side(columns, count, first, true, row, bottom);
+        let right_x = walk_side(columns, count, first, false, row, bottom);
+        let left_v = walk_side(shades, count, last, true, row, bottom);
+        let right_v = walk_side(shades, count, last, false, row, bottom);
+        if (left_x.y == 0 || right_x.y == 0 || left_v.y == 0 || right_v.y == 0) {
+            return NO_WALK;
+        }
+        ends = vec4<i32>(left_x.x, right_x.x, left_v.x, right_v.x);
+    }
+    return span_value(ends, pixel.x);
+}
+
+// The low word of `v` as a signed word.
+fn signed_word(v: i32) -> i32 {
+    return (v << 16u) >> 16u;
+}
+
+// The value a walk of the span-table builder 0xCA5D writes at `row`, between the top row and
+// `bottom`, over `points[0..n]` (each `(row, value)`), from the topmost point `start`: the
+// left walk (backward, the Gouraud stepper 0xCB18) when `left`, else the right (forward, the
+// POLYZ walk 0xCDE6). `y` is 0 when the walk does not reach `bottom`.
+fn walk_side(points: ptr<function, array<vec2<i32>, 16>>, n: i32, start: i32, left: bool, row: i32, bottom: i32) -> vec2<i32> {
+    let dir = select(1, n - 1, left);
+    var at = start;
+    for (var e = 0; e <= 2 * n; e++) {
+        let p0 = (*points)[at];
+        var to = (at + dir) % n;
+        var level = false;
+        for (var k = 0; k < n; k++) {
+            let y = (*points)[to].x;
+            if (y == p0.x) {
+                level = true;
+                break;
+            }
+            if (y > p0.x) {
+                break;
+            }
+            to = (to + dir) % n;
+        }
+        if (level) {
+            at = to;
+            continue;
+        }
+        let p1 = (*points)[to];
+        if (p1.x <= p0.x) {
+            return vec2<i32>(0, 0);
+        }
+        let rows = p1.x - p0.x;
+        if (row < p1.x) {
+            let r = row - p0.x;
+            return vec2<i32>(select(edge_polyz(p0.y, p1.y, rows, r), edge_stepped(p0.y, p1.y, rows, r), left), 1);
+        }
+        if (p1.x == bottom) {
+            return vec2<i32>(select(edge_polyz_last(p0.y, p1.y, rows), p1.y, left), 1);
+        }
+        at = to;
+    }
+    return vec2<i32>(0, 0);
+}
+
+// The 16.16 step of `magnitude` over `rows` by two `div`s (x), and the second's remainder (y).
+fn edge_step(magnitude: u32, rows: u32) -> vec2<u32> {
+    let rest = (magnitude % rows) << 16u;
+    return vec2<u32>(((magnitude / rows) << 16u) | (rest / rows), rest % rows);
+}
+
+// The Gouraud stepper 0xCB18 at row `r` of an edge from `v0` to `v1` over `rows` rows.
+fn edge_stepped(v0: i32, v1: i32, rows: i32, r: i32) -> i32 {
+    let d = signed_word(v0 - v1);
+    let s = edge_step(u32(abs(d)), u32(rows));
+    let step = select(s.x, 0u - s.x, d >= 0);
+    let acc = (u32(v0 & 0xFFFF) << 16u) + s.y + step * u32(r);
+    return i32(acc >> 16u);
+}
+
+// The POLYZ forward walk 0xCDE6 at row `r` (below the last) of an edge from `v0` to `v1`.
+fn edge_polyz(v0: i32, v1: i32, rows: i32, r: i32) -> i32 {
+    let d = signed_word(v0 - v1);
+    let magnitude = u32(abs(d));
+    let ur = u32(r);
+    let urows = u32(rows);
+    if (magnitude <= urows) {
+        let units = i32((2u * magnitude * ur + urows - 1u) / (2u * urows));
+        return select(v0 + units, v0 - units, d >= 0);
+    }
+    let step = edge_step(magnitude, urows).x;
+    let half = step >> 1u;
+    let start = u32(v0 & 0xFFFF) << 16u;
+    if (d >= 0) {
+        if (r == 0) {
+            return v0;
+        }
+        return i32((start - half - step * (ur - 1u)) >> 16u);
+    }
+    return i32((start + half + step * ur) >> 16u);
+}
+
+// The POLYZ walk's value at the polygon's bottom row when an edge from `v0` to `v1` ends there.
+fn edge_polyz_last(v0: i32, v1: i32, rows: i32) -> i32 {
+    let d = signed_word(v0 - v1);
+    let magnitude = u32(abs(d));
+    if (d >= 0 && magnitude > u32(rows)) {
+        return v1 + (i32(magnitude / u32(rows)) >> 1u);
+    }
+    return v1;
+}
+
+// The filler 0x75DB at column `x` of the span `ends` (left column, right column, left shade,
+// right shade): the signed word difference over the width by `idiv`, accumulated in 16 bits.
+fn span_value(ends: vec4<i32>, x: i32) -> u32 {
+    let start = u32(ends.z) & 0xFFFFu;
+    let width = ends.y - ends.x + 1;
+    if (width <= 0) {
+        return start;
+    }
+    let difference = signed_word(i32((u32(ends.w) & 0xFFFFu) - start));
+    let step = difference / width;
+    let k = clamp(x - ends.x, 0, width - 1);
+    return (start + u32(k * step)) & 0xFFFFu;
 }
 
 struct PlaneOutput {
@@ -240,6 +475,19 @@ struct PlaneOutput {
 // Beyond this many times its own distance, a vertex slid along its plane by `playone_vertex` is
 // treated as having missed the plane (the ray through its pixel runs almost along it).
 const PLANE_SLIDE_MAX: f32 = 1.0e6;
+
+// Whether the vertices are drawn where they project rather than on the Mode 13h pixels
+// `PLAYONE` puts them on: true in the viewer looks (camera.rs `ModernUniform::raster`), false in
+// the parity look, which never writes the modern buffer and reads its default of 0.
+fn unsnapped() -> bool {
+    return modern.raster.x != 0.0;
+}
+
+// The view's width in raster pixels (camera.rs `raster_columns`): 320, or wider for a viewer
+// look's page wider than 4:3 (Hor+); the parity look leaves the field 0, for 320.
+fn raster_columns() -> f32 {
+    return select(320.0, modern.raster.y, modern.raster.y > 0.0);
+}
 
 // The direction of the ray through the view point at NDC `ndc`: where the planes `x = ndc.x * w`
 // and `y = ndc.y * w` of the projection meet, turned to the side where `w` is positive.
@@ -254,6 +502,16 @@ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
     return on_ray;
 }
 
+// The pixel, from the top-left of the view, that PLAYONE's register projectors put a point
+// projected at `clip` (w > 0, perspective) on: its offset from the projection centre truncated
+// toward the centre (`idiv`, 0x9CF1 and 0x9D3A). Its top-left corner, in whole pixels.
+fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
+    let half = 0.5 / camera.line_half_ndc;
+    let to_pixels = vec2<f32>(half.x, -half.y);
+    let offset = clip.xy / clip.w * to_pixels;
+    return floor(half) + trunc(offset);
+}
+
 // Moves a projected vertex at `clip` (eye-relative position `eye`) to the pixel PLAYONE's
 // register projectors put it on: its offset from the projection centre truncated toward the
 // centre (`idiv`, 0x9CF1 and 0x9D3A), drawn at that pixel's centre, as the inclusive span
@@ -262,17 +520,17 @@ fn pixel_ray(ndc: vec2<f32>) -> vec3<f32> {
 // eye-relative normal `normal` (`slide_normal`), so facets in one plane (a decal and its base,
 // the ground and the ocean) stay coplanar and their depth ties hold. A vertex behind the eye,
 // or whose ray does not meet that plane in front of it, keeps its own projection, as does
-// every vertex of an orthographic view (shape views), whose clip w does not come from depth.
+// every vertex of an orthographic view (shape views), whose clip w does not come from depth,
+// and every vertex of the viewer looks (`unsnapped`).
 fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
-    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0) {
+    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped()) {
         return clip;
     }
     // Pixels from the top-left of the view, and our projection's centre in them.
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let middle = half;
-    let offset = clip.xy / clip.w * to_pixels;
-    let pixel = floor(middle) + trunc(offset) + 0.5;
+    let pixel = playone_pixel(clip) + 0.5;
     let ndc = (pixel - middle) / to_pixels;
     let on_ray = pixel_ray(ndc);
     let t = dot(normal, eye.xyz) / dot(normal, on_ray);
@@ -357,10 +615,15 @@ struct SphereCorner {
 // stage keeps the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at
 // or behind the eye or, in perspective, 256 or more pixels off the projection centre (the
 // register's outcode, `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s
-// other projector `0x9CF1` stores 0, so there this test is ours alone), nor in shadow mode at a
+// other projector `0x9CF1` stores 0, so there this test is ours alone; the viewer looks
+// (`unsnapped`) skip it, so they draw a sphere centred that far off whose disc reaches into the
+// view, at any width, and a view wider than about 2.13:1 has such centres on screen), nor in
+// shadow mode at a
 // radius of 0 (`0x7FFB`). Its depth is
 // its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in shadow mode
 // and in an orthographic view, and otherwise its centre's moved toward the eye by its radius.
+// In the viewer looks (`unsnapped`) the square stands about the true projected centre instead,
+// so the round disc `modern_disc` centres in the box, or a block's square, is centred on it.
 fn sphere_corner(in: VertexInput) -> SphereCorner {
     var out: SphereCorner;
     out.clip = vec4<f32>(0.0, 0.0, 0.0, 1.0);
@@ -374,7 +637,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let o = centre.xy / centre.w * to_pixels;
-    if (!ortho && (abs(o.x) >= 256.0 || abs(o.y) >= 256.0)) {
+    if (!ortho && !unsnapped() && (abs(o.x) >= 256.0 || abs(o.y) >= 256.0)) {
         return out;
     }
     let shadow = model.layer.y != 0u;
@@ -399,7 +662,13 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let right = in.normal.x < 0.0;
     let up = in.normal.y < 0.0;
     let rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
-    let pixel = floor(half) + trunc(o) + rel;
+    var pixel = floor(half) + trunc(o) + rel;
+    if (unsnapped()) {
+        // The disc's centre is half a pixel right of the box's corner pixel's left edge, on its
+        // top edge (`modern_disc`); a block's square, the middle of that pixel (`outside_sphere`).
+        let corner = select(vec2<f32>(0.5, 0.0), vec2<f32>(0.5), is_block(in.attr.y));
+        pixel = half + o - corner + rel;
+    }
     let ndc = (pixel - half) / to_pixels;
     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
     // A disc's `w` is its radius unfloored, for the modern look's round disc (`modern_disc`),
@@ -514,11 +783,21 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     }
     out.palette_index = in.attr.x & 255u;
     // A shadow draw fills every polygon flat in palette index 0, Gouraud ones included
-    // (research/playone-exe/sod-vm-frame.md section 9.1).
+    // (research/playone-exe/actor-shadow.md).
     if (model.layer.y != 0u) {
         out.palette_index = 0u;
     }
     out.shade = f32(out.palette_index);
+    // A Gouraud polygon's corner of a shape drawn per frame carries its 8.8 shade, which
+    // the parity look's `fragment_index` floors as PLAYONE's filler writes its high byte
+    // (terrain-shade.md section 6) and the modern look shades with as it is.
+    out.gouraud = 0u;
+    if (model.layer.y == 0u && in.attr.z != SCENERY_PROP && in.prop_shape != 0u) {
+        out.gouraud = in.prop_shape;
+        out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x) / 256.0;
+    }
+    let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
+    out.pix = 0.5 / camera.line_half_ndc + out.clip_position.xy / out.clip_position.w * to_pixels;
     // `shade * w` and `w` at the vertex. `widen_line` keeps `clip.w`, so `w` is the vertex's
     // own; a line is flat, and its ratio is its `shade`.
     let w = out.clip_position.w;
@@ -548,12 +827,12 @@ const EDGE_CLIP_BAND: f32 = 1.1;
 // `clip` shifted for brush stamp `instance` of an outline line list, so the world's outlines
 // are one Mode 13h column wide across their minor axis on any page (a shallow `widen_line`
 // quad is a Mode 13h row tall, so up to one page pixel thicker in some columns). With
-// `s = max(floor(view width / 320 + 0.5), 1)` page pixels to a column, stamp k < s shifts it
+// `s = max(floor(view width / raster_columns() + 0.5), 1)` page pixels to a column, stamp k < s shifts it
 // `d(k)` page pixels across and stamp k >= s `d(k - s)` down, `d(j) = j - (s - 1) / 2`; the
 // draw issues `2s` stamps (stunt-render camera.rs `edge_brush_instances`), or one, unshifted,
 // when s is 1.
 fn edge_brush(clip: vec4<f32>, instance: u32) -> vec4<f32> {
-    let s = max(floor(modern.view.z / 320.0 + 0.5), 1.0);
+    let s = max(floor(modern.view.z / raster_columns() + 0.5), 1.0);
     if (s <= 1.0) {
         return clip;
     }
@@ -577,6 +856,8 @@ struct EdgeVertexOutput {
     @location(5) @interpolate(perspective) w: f32,
     @location(6) @interpolate(flat) shape: u32,
     @location(7) disc: vec4<f32>,
+    @location(8) @interpolate(linear) pix: vec2<f32>,
+    @location(9) @interpolate(flat) gouraud: u32,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -594,6 +875,8 @@ fn vs_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> EdgeVerte
     out.w = v.w;
     out.shape = v.shape;
     out.disc = v.disc;
+    out.pix = v.pix;
+    out.gouraud = v.gouraud;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);
@@ -611,7 +894,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
 // `fs_main`'s colour: the Mode 13h flat-shaded pixel lookup with zero bilinear bleed [I3].
 fn main_colour(in: VertexOutput) -> vec4<f32> {
-    let coords = vec2<i32>(i32(fragment_index(in)), i32(in.light_level & 31u));
+    let coords = vec2<i32>(i32(drawn_index(in)), i32(in.light_level & 31u));
     return textureLoad(palette_lut, coords, 0);
 }
 
@@ -627,7 +910,7 @@ fn fs_main_plane(in: VertexOutput) -> PlaneOutput {
 // `fs_main_plane`'s outputs.
 fn main_plane(in: VertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
-    let index = fragment_index(in);
+    let index = drawn_index(in);
     let coords = vec2<i32>(i32(index), i32(in.light_level & 31u));
     out.color = textureLoad(palette_lut, coords, 0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
@@ -635,12 +918,13 @@ fn main_plane(in: VertexOutput) -> PlaneOutput {
 }
 
 // Terrain in the world's base slice takes its depth per fragment from its own patch's plane
-// (docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md), in the modern and
-// diagnostic looks too, through `fs_modern_terrain` and `fs_diagnostic_terrain`, so their
-// terrain covers what the parity look's does (#1247). Its vertices move
-// only their edges, to the pixel `playone_vertex` picks, because a far patch just below the eye
-// slid in the horizontal plane meets it along a grazing ray kilometres off, and a hill's foot
-// flickered behind the mountain behind it (#1197).
+// in the parity look (docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md).
+// Its vertices move only their edges, to the pixel `playone_vertex` picks, because a far patch
+// just below the eye slid in the horizontal plane meets it along a grazing ray kilometres off,
+// and a hill's foot flickered behind the mountain behind it (#1197). The modern and diagnostic
+// looks draw it through the same vertex stage (`fs_modern_terrain`, `fs_diagnostic_terrain`),
+// but their vertices stay where they project (`unsnapped`), so the rasteriser's depth is the
+// true one and they take it, with no plane.
 struct TerrainVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(flat) palette_index: u32,
@@ -675,9 +959,10 @@ const SCENERY_TERRAIN: u32 = 2u;
 
 // `clip` moved in x and y to the pixel `playone_vertex` puts it on, keeping its own depth; a
 // vertex `playone_vertex` leaves unmoved (behind the eye, or whose ray misses the horizontal
-// plane through it at eye-relative height `eye_y`) keeps its own projection here too.
+// plane through it at eye-relative height `eye_y`) keeps its own projection here too, as does
+// every vertex of the viewer looks (`unsnapped`).
 fn snap_edges(clip: vec4<f32>, eye_y: f32) -> vec4<f32> {
-    if (clip.w <= 0.0) {
+    if (clip.w <= 0.0 || unsnapped()) {
         return clip;
     }
     let half = 0.5 / camera.line_half_ndc;
@@ -712,7 +997,8 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
     let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
     if (in.attr.z == SCENERY_TERRAIN && model.layer.y == 0u && camera.rotation_proj[3][3] == 0.0
-        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0) {
+        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == 0u && dot(eye_n, eye_n) != 0.0
+        && !unsnapped()) {
         let n = normalize(eye_n);
         out.plane = vec4<f32>(n, dot(n, eye_pos.xyz));
         out.clip_position = snap_edges(camera.rotation_proj * eye_pos, eye_pos.y);
@@ -727,7 +1013,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
 // The depth at a terrain fragment's pixel centre on its patch's plane, no farther than the
 // ground plane's along the same ray, so a raised face is not lost to the ground or the ocean
 // beside its foot where its snapped edge lies below the true one; the rasteriser's depth for a
-// fragment with no plane, or whose ray misses it.
+// fragment with no plane (every fragment of the viewer looks), or whose ray misses it.
 fn terrain_depth(in: TerrainVertexOutput) -> f32 {
     if (dot(in.plane.xyz, in.plane.xyz) == 0.0) {
         return in.clip_position.z;
@@ -867,8 +1153,10 @@ fn fs_sky_plane(in: SkyVertexOutput) -> PlaneOutput {
 
 // The modern look (`--look modern`): directional lighting and distance fog, drawn through entry
 // points of its own beside the parity ones above, which keep their code. Viewer-only: never
-// scored or stored (docs/SPEC.md [I3]). It reuses `vertex_output`, so the pixel snapping and the
-// culling are the parity look's, and the plane output keeps `fragment_index`'s whole index.
+// scored or stored (docs/SPEC.md [I3]). It reuses `vertex_output`, so the culling is the parity
+// look's, but its vertices stay where they project (`unsnapped`), not on Mode 13h pixels; lines,
+// outlines, `is_back_facing`'s threshold and a block's square keep Mode 13h sizes as a style. The
+// plane output keeps `fragment_index`'s whole index.
 // Its sky (`fs_sky_modern`) is a smooth gradient reusing `vs_sky`. Both end in `modern_finish`, the
 // optional colour grade and vignette (`--grade`, `--vignette`); the letterbox bars have their own
 // pipeline and take neither.
@@ -902,8 +1190,14 @@ struct ModernUniform {
     // position); w unused.
     eye: vec4<f32>,
     // The procedural surface detail (`--detail`, `modern_detail`): x is 1 when it is on and 0
-    // when it is off and skipped; y: the amplitude scale (1 is the base amplitude); z, w unused.
+    // when it is off and skipped; y: the amplitude scale (1 is the base amplitude); z: the
+    // frame's film tick, fractional between ticks, which the ocean's ripples move by; w: where the
+    // ocean glint's sun stands (`glint_sun`).
     detail: vec4<f32>,
+    // x: 1 when the vertices are drawn where they project (the viewer looks, `unsnapped`), 0
+    // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
+    // pixels, 0 for 320 (`raster_columns`); z, w unused.
+    raster: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -1091,7 +1385,8 @@ fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
 // The optional procedural surface detail (`--detail`): a brightness multiplier on the lit base,
 // applied before the fog mix so distance fades it. Each octave fades out where its cells are
 // under about 2 px (from `fwidth` of the eye-relative position, whose derivative is the world's),
-// so far ground does not shimmer. Static: the uniform has no time.
+// so far ground does not shimmer. The ground is static; the ocean's ripples move with the film
+// tick (`modern.detail.z`, 50 a second, [I4]), so a frame renders the same every time.
 
 // A hash of the integer cell `c` in `0..1`.
 fn detail_hash(c: vec2<i32>) -> f32 {
@@ -1114,29 +1409,116 @@ fn detail_noise(p: vec2<f32>) -> f32 {
     return 2.0 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y) - 1.0;
 }
 
+// `detail_noise` at `p` (xy) with its gradient in `p` (z along x, w along y).
+fn detail_noise_grad(p: vec2<f32>) -> vec3<f32> {
+    let i = vec2<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let du = 6.0 * f * (1.0 - f);
+    let a = detail_hash(i);
+    let b = detail_hash(i + vec2<i32>(1, 0));
+    let c = detail_hash(i + vec2<i32>(0, 1));
+    let d = detail_hash(i + vec2<i32>(1, 1));
+    let k = a - b - c + d;
+    return vec3<f32>(
+        2.0 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y) - 1.0,
+        2.0 * du.x * (b - a + k * u.y),
+        2.0 * du.y * (c - a + k * u.x),
+    );
+}
+
+// The ocean's ripple octaves: x: the cell in metres; y, z: the drift in metres a second along
+// world x and z; w: the octave's share of the slope.
+const RIPPLE_OCTAVES = array<vec4<f32>, 3>(
+    vec4<f32>(11.0, 0.9, 0.35, 0.5),
+    vec4<f32>(4.0, -0.3, 0.6, 0.3),
+    vec4<f32>(1.5, 0.35, -0.25, 0.2),
+);
+// The ripples' slope scale, rise over run per unit of the octaves' summed noise gradient.
+const RIPPLE_SLOPE: f32 = 0.12;
+// How much a ripple facing the eye brightens the water, per unit of slope toward it, at
+// amplitude scale 1.
+const RIPPLE_SHADE: f32 = 0.3;
+// The glint's strength at its centre and its Blinn-Phong exponent.
+const GLINT: f32 = 1.0;
+const GLINT_POWER: f32 = 400.0;
+
+// The ocean's surface slope (rise over run along world x and z) at world `xz`, film time `t`
+// seconds, where a pixel spans `footprint` metres: each octave fades as the grain does.
+fn ripple_slope(xz: vec2<f32>, t: f32, footprint: f32) -> vec2<f32> {
+    var slope = vec2<f32>(0.0);
+    for (var k = 0; k < 3; k = k + 1) {
+        let o = RIPPLE_OCTAVES[k];
+        let g = detail_noise_grad((xz - o.yz * t) / o.x);
+        slope = slope + o.w * detail_fade(o.x, footprint) * g.yz;
+    }
+    return slope * RIPPLE_SLOPE;
+}
+
+// The direction the ocean glint reflects. `modern.detail.w` is the sine of the highest elevation
+// it stands at: positive, the sun keeps its bearing and is lowered to that elevation when it stands
+// higher (1 is the true sun); negative, the glint's sun stands at that elevation on the camera's
+// heading, so a level view sees a streak toward the horizon whatever the real sun. A bearing of
+// zero length takes +x.
+fn glint_sun() -> vec3<f32> {
+    var sun = modern.sun.xyz;
+    var cap = modern.detail.w;
+    if (cap < 0.0) {
+        cap = -cap;
+        let ahead = pixel_ray(vec2<f32>(0.0));
+        sun = vec3<f32>(ahead.x, 1.0, ahead.z);
+    }
+    if (sun.y <= cap) {
+        return sun;
+    }
+    var bearing = sun.xz;
+    if (dot(bearing, bearing) < 1e-12) {
+        bearing = vec2<f32>(1.0, 0.0);
+    }
+    let level = normalize(bearing) * sqrt(max(1.0 - cap * cap, 0.0));
+    return vec3<f32>(level.x, cap, level.y);
+}
+
 // How much of a pattern of `cell` metres shows where a pixel spans `footprint` metres: none under
 // 2 px per cell, all from 4.
 fn detail_fade(cell: f32, footprint: f32) -> f32 {
     return smoothstep(2.0, 4.0, cell / max(footprint, 1e-4));
 }
 
-// `base` with the ground grain of the fragment at world position `world`, `fw` the world
-// position's change over a pixel, `clear` the share of the colour the fog leaves (one minus its
-// mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only green ground
-// takes the grain, so grey slopes, runways and roads stay clean.
+// `base` with the surface detail of the fragment whose pixel shows the eye-relative point
+// `surface`, `fw` that point's change over a pixel, `clear` the share of the colour the fog leaves
+// (one minus its mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only
+// green ground takes the grain, so grey slopes, runways and roads stay clean. The ocean (seen from
+// above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
+// off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
+// fades only by the fog mix the caller applies after.
 fn modern_detail(
     base: vec3<f32>,
     in: ModernVertexOutput,
-    world: vec3<f32>,
+    surface: vec3<f32>,
     fw: vec3<f32>,
     clear: f32,
 ) -> vec3<f32> {
+    let world = surface + modern.eye.xyz;
     let scale = modern.detail.y;
     let has_normal = dot(in.normal, in.normal) > 0.0;
     let flat_ground = in.layer == 2u
         || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
+    if (in.layer == LAYER_OCEAN && has_normal && surface.y < 0.0) {
+        let slope = ripple_slope(world.xz, modern.detail.z / 50.0, ground_fp);
+        let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
+        let v = -normalize(surface);
+        let toward_eye = normalize(v.xz + vec2<f32>(1e-6, 0.0));
+        colour = colour * (1.0 + RIPPLE_SHADE * scale * clear * dot(slope, -toward_eye));
+        let sun = glint_sun();
+        if (sun.y > 0.0) {
+            let h = normalize(sun + v);
+            let glint = GLINT * pow(max(dot(n, h), 0.0), GLINT_POWER);
+            colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
+        }
+    }
     if (flat_ground) {
         // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.
         let green = smoothstep(0.04, 0.12, base.g - max(base.r, base.b));
@@ -1148,13 +1530,14 @@ fn modern_detail(
     return colour;
 }
 
-// The eye-relative point the fragment's pixel centre sees on the facet's plane. The vertices are
-// snapped to Mode 13h pixels but the `eye_pos` they carry is exact, so the interpolated `eye_pos`
-// lies in the facet's plane but off the point the pixel shows, by a distance that grows with the
-// facet's size and changes as the camera moves: a pattern keyed on it swims. A facet with no
+// The eye-relative point the fragment's pixel centre sees on the facet's plane. Where vertices
+// are snapped to Mode 13h pixels (`playone_vertex`) but the `eye_pos` they carry is exact, the
+// interpolated `eye_pos` lies in the facet's plane but off the point the pixel shows, by a
+// distance that grows with the facet's size and changes as the camera moves: a pattern keyed on
+// it swims. The viewer looks draw unsnapped (`unsnapped`), where the two agree up to the
+// rasteriser's rounding; re-intersecting costs little and holds either way. A facet with no
 // normal, or a view rectangle not yet written, keeps the interpolated `eye_pos`. The fog reads it
-// too: a slid vertex's clip position (`playone_vertex`) and its `eye_pos` disagree, by kilometres on
-// the 32 km ocean quad, whose triangles the near plane clips.
+// too.
 fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
     if (dot(in.normal, in.normal) == 0.0 || modern.view.z <= 0.0 || modern.view.w <= 0.0) {
         return in.eye_pos;
@@ -1190,11 +1573,13 @@ fn modern_fog_amount(surface: vec3<f32>) -> f32 {
 // radius, so beyond a length of 1 it lies outside. The disc is centred on the parity disc's box
 // (`0xCF39`'s rows `-r` to `r - 1` about the top edge of its centre pixel, its spans about that
 // pixel's middle), at the radius unfloored (`disc.w`, up to a pixel past the box), so a crown grows smoothly as it nears, not a Mode 13h pixel
-// at a time, and stays on the pixel grid the rest of the frame snaps to (`playone_vertex`). At a
-// radius of 0, where the parity look plots the centre pixel, it is that pixel's inscribed disc.
+// at a time. At a radius of 0, where the parity look plots the centre pixel, it is that pixel's
+// inscribed disc. In the viewer looks the box stands about the true projected centre
+// (`sphere_corner`, `unsnapped`), so the disc, and at a radius of 0 a disc a pixel across, is
+// centred on it.
 fn modern_disc(disc: vec4<f32>) -> vec2<f32> {
     let dot_only = disc.z < 0.5;
-    let centre = select(vec2<f32>(0.5, 0.0), vec2<f32>(0.5), dot_only);
+    let centre = select(vec2<f32>(0.5, 0.0), vec2<f32>(0.5), dot_only && !unsnapped());
     let radius = select(abs(disc.w), 0.5, dot_only);
     return (disc.xy - centre) / radius;
 }
@@ -1268,7 +1653,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
-        base = modern_detail(base, in, surface + modern.eye.xyz, fw, 1.0 - amount);
+        base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
     let fog = modern_palette(FOG_INDEX);
     return vec4<f32>(modern_finish(mix(base, fog, amount), in.clip_position.xy), 1.0);
@@ -1307,7 +1692,8 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 // The box round every shadow fragment the mask pass shades, in target pixels, which the
 // composite covers instead of the whole view: the bitwise complement of the least x and y, then
 // one past the greatest x and y. Cleared to zero, it reads as empty until a fragment widens it.
-@group(3) @binding(0) var<storage, read_write> shadow_box: array<atomic<u32>, 4>;
+// Binding 1: the mask passes' `vs_modern` reads `gouraud_corners` at binding 0.
+@group(3) @binding(1) var<storage, read_write> shadow_box: array<atomic<u32>, 4>;
 
 @fragment
 fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
@@ -1397,7 +1783,8 @@ fn fs_sky_modern_plane(in: SkyVertexOutput) -> PlaneOutput {
 // The diagnostic look (`--look diagnostic`): each object in a colour of its own, outlined, over a
 // world-space ground grid, drawn through entry points of its own beside the parity and modern
 // ones, which keep their code. Viewer-only: never scored or stored (docs/SPEC.md [I3]). It reuses
-// `modern_vertex`, so the snapping and culling are the parity look's and its plane variants write
+// `modern_vertex`, so it draws unsnapped as the modern look does, culls as the parity look does,
+// and its plane variants write
 // the true index and shape word as `fs_modern_plane` does. It has no lighting, fog, grade or
 // vignette. The colour key is docs/howto/render-a-film.md "See what each pixel is".
 
@@ -1593,9 +1980,9 @@ fn diagnostic_colour(in: DiagnosticVertexOutput) -> vec3<f32> {
         return DIAG_EDGE * object;
     }
     // Raw page pixels scale with the page: a 640-wide view draws each base-page (320-wide)
-    // pixel as 2x2, so the hatch and the stripes divide by the page's scale (`1` at 320 wide
-    // or narrower).
-    let s = max(modern.view.z / 320.0, 1.0);
+    // pixel as 2x2, so the hatch and the stripes divide by the page's scale (`1` at one page
+    // pixel to a raster column or fewer; `raster_columns`, wider than 320 on a wide page).
+    let s = max(modern.view.z / raster_columns(), 1.0);
     let pixel = vec2<u32>(in.clip_position.xy / s);
     if (in.shadow != 0u) {
         var shadow = DIAG_SHADOW * object;
