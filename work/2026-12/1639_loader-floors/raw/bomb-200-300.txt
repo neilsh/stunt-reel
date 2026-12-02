@@ -1,0 +1,264 @@
+scenery draws traced: 2581; reproduced in every checked register word: 2536
+register words by writer (writer, reproduced): ('computed', True): 7138, ('negated', True): 7138, ('putv', True): 22527
+ALL (draws 2536)
+  any: points 24217 col -0.026 row -0.021; whole px left 756 right 16 up 260 down 0
+  computed: points 4414 col -0.033 row -0.025; whole px left 144 right 0 up 0 down 0
+  negated: points 4663 col -0.006 row -0.003; whole px left 32 right 16 up 16 down 0
+  putv: points 15140 col -0.031 row -0.025; whole px left 580 right 0 up 244 down 0
+0x6dc (draws 160)
+  any: points 1312 col -0.021 row -0.014; whole px left 16 right 0 up 0 down 0
+  computed: points 128 col -0.036 row -0.021; whole px left 0 right 0 up 0 down 0
+  negated: points 192 col +0.002 row +0.003; whole px left 0 right 0 up 0 down 0
+  putv: points 992 col -0.023 row -0.017; whole px left 16 right 0 up 0 down 0
+0x59c (draws 30)
+  any: points 1020 col -0.022 row -0.018; whole px left 45 right 0 up 60 down 0
+  putv: points 1020 col -0.022 row -0.018; whole px left 45 right 0 up 60 down 0
+0x672 (draws 15)
+  any: points 915 col -0.088 row -0.067; whole px left 60 right 0 up 60 down 0
+  computed: points 30 col -0.039 row -0.042; whole px left 0 right 0 up 0 down 0
+  negated: points 45 col -0.028 row -0.008; whole px left 0 right 0 up 0 down 0
+  putv: points 840 col -0.093 row -0.071; whole px left 60 right 0 up 60 down 0
+0x682 (draws 31)
+  any: points 823 col -0.013 row -0.021; whole px left 47 right 0 up 0 down 0
+  computed: points 109 col -0.020 row -0.034; whole px left 0 right 0 up 0 down 0
+  negated: points 109 col +0.006 row +0.012; whole px left 0 right 0 up 0 down 0
+  putv: points 605 col -0.016 row -0.025; whole px left 47 right 0 up 0 down 0
+0x6b3 (draws 32)
+  any: points 768 col -0.042 row -0.030; whole px left 64 right 0 up 0 down 0
+  computed: points 128 col -0.048 row -0.034; whole px left 16 right 0 up 0 down 0
+  negated: points 128 col +0.001 row -0.004; whole px left 0 right 0 up 0 down 0
+  putv: points 512 col -0.052 row -0.035; whole px left 48 right 0 up 0 down 0
+0x221 (draws 15)
+  any: points 750 col -0.040 row -0.033; whole px left 15 right 0 up 30 down 0
+  putv: points 750 col -0.040 row -0.033; whole px left 15 right 0 up 30 down 0
+0x224 (draws 15)
+  any: points 750 col -0.021 row -0.022; whole px left 0 right 0 up 0 down 0
+  putv: points 750 col -0.021 row -0.022; whole px left 0 right 0 up 0 down 0
+0x67a (draws 32)
+  any: points 736 col -0.037 row -0.040; whole px left 64 right 0 up 32 down 0
+  computed: points 128 col -0.039 row -0.050; whole px left 16 right 0 up 0 down 0
+  negated: points 128 col -0.010 row -0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 480 col -0.044 row -0.047; whole px left 48 right 0 up 32 down 0
+0x6ab (draws 47)
+  any: points 736 col -0.031 row -0.036; whole px left 32 right 0 up 0 down 0
+  computed: points 128 col -0.039 row -0.030; whole px left 16 right 0 up 0 down 0
+  negated: points 128 col -0.003 row -0.003; whole px left 0 right 0 up 0 down 0
+  putv: points 480 col -0.036 row -0.046; whole px left 16 right 0 up 0 down 0
+0x6d7 (draws 220)
+  any: points 696 col -0.019 row -0.011; whole px left 0 right 0 up 0 down 0
+  computed: points 348 col -0.030 row -0.021; whole px left 0 right 0 up 0 down 0
+  negated: points 348 col -0.008 row -0.001; whole px left 0 right 0 up 0 down 0
+0x665 (draws 15)
+  any: points 690 col -0.023 row -0.028; whole px left 15 right 0 up 30 down 0
+  computed: points 60 col -0.022 row -0.022; whole px left 0 right 0 up 0 down 0
+  negated: points 60 col -0.003 row -0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 570 col -0.026 row -0.031; whole px left 15 right 0 up 30 down 0
+0x690 (draws 31)
+  any: points 575 col -0.038 row -0.017; whole px left 47 right 0 up 0 down 0
+  computed: points 94 col -0.048 row -0.029; whole px left 0 right 0 up 0 down 0
+  negated: points 109 col -0.010 row +0.003; whole px left 0 right 0 up 0 down 0
+  putv: points 372 col -0.043 row -0.020; whole px left 47 right 0 up 0 down 0
+0x579 (draws 30)
+  any: points 540 col -0.036 row -0.022; whole px left 0 right 0 up 0 down 0
+  computed: points 120 col -0.038 row -0.026; whole px left 0 right 0 up 0 down 0
+  negated: points 120 col -0.029 row -0.003; whole px left 0 right 0 up 0 down 0
+  putv: points 300 col -0.038 row -0.028; whole px left 0 right 0 up 0 down 0
+0x67e (draws 31)
+  any: points 527 col -0.033 row -0.027; whole px left 16 right 0 up 16 down 0
+  computed: points 124 col -0.034 row -0.038; whole px left 0 right 0 up 0 down 0
+  negated: points 124 col -0.008 row -0.021; whole px left 0 right 0 up 16 down 0
+  putv: points 279 col -0.043 row -0.026; whole px left 16 right 0 up 0 down 0
+0x69e (draws 31)
+  any: points 527 col -0.012 row -0.008; whole px left 0 right 0 up 0 down 0
+  computed: points 124 col -0.013 row -0.016; whole px left 0 right 0 up 0 down 0
+  negated: points 124 col -0.003 row +0.001; whole px left 0 right 0 up 0 down 0
+  putv: points 279 col -0.016 row -0.008; whole px left 0 right 0 up 0 down 0
+0x29d (draws 16)
+  any: points 512 col -0.028 row -0.013; whole px left 0 right 0 up 16 down 0
+  putv: points 512 col -0.028 row -0.013; whole px left 0 right 0 up 16 down 0
+0x599 (draws 15)
+  any: points 510 col -0.028 row -0.009; whole px left 15 right 0 up 0 down 0
+  putv: points 510 col -0.028 row -0.009; whole px left 15 right 0 up 0 down 0
+0x6d3 (draws 126)
+  any: points 504 col -0.019 row -0.016; whole px left 16 right 0 up 0 down 0
+  computed: points 252 col -0.030 row -0.021; whole px left 16 right 0 up 0 down 0
+  negated: points 252 col -0.007 row -0.010; whole px left 0 right 0 up 0 down 0
+0x6a9 (draws 32)
+  any: points 480 col -0.033 row -0.003; whole px left 32 right 0 up 0 down 0
+  computed: points 128 col -0.059 row -0.012; whole px left 0 right 0 up 0 down 0
+  negated: points 128 col -0.025 row +0.006; whole px left 16 right 0 up 0 down 0
+  putv: points 224 col -0.023 row -0.003; whole px left 16 right 0 up 0 down 0
+0x6a7 (draws 32)
+  any: points 480 col -0.026 row -0.012; whole px left 16 right 0 up 0 down 0
+  computed: points 128 col -0.035 row -0.015; whole px left 16 right 0 up 0 down 0
+  negated: points 128 col +0.000 row -0.004; whole px left 0 right 0 up 0 down 0
+  putv: points 224 col -0.037 row -0.015; whole px left 0 right 0 up 0 down 0
+0x6a3 (draws 32)
+  any: points 480 col -0.023 row -0.017; whole px left 32 right 0 up 0 down 0
+  computed: points 128 col -0.027 row -0.021; whole px left 32 right 0 up 0 down 0
+  negated: points 128 col -0.002 row -0.009; whole px left 0 right 0 up 0 down 0
+  putv: points 224 col -0.033 row -0.019; whole px left 0 right 0 up 0 down 0
+0x68d (draws 32)
+  any: points 480 col -0.019 row -0.011; whole px left 32 right 0 up 0 down 0
+  computed: points 128 col -0.026 row -0.015; whole px left 0 right 0 up 0 down 0
+  negated: points 128 col -0.003 row -0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 224 col -0.025 row -0.013; whole px left 32 right 0 up 0 down 0
+0x6ad (draws 32)
+  any: points 480 col -0.019 row -0.026; whole px left 0 right 0 up 0 down 0
+  computed: points 128 col -0.029 row -0.041; whole px left 0 right 0 up 0 down 0
+  negated: points 128 col -0.004 row -0.000; whole px left 0 right 0 up 0 down 0
+  putv: points 224 col -0.022 row -0.032; whole px left 0 right 0 up 0 down 0
+0x68c (draws 31)
+  any: points 465 col -0.018 row -0.017; whole px left 0 right 0 up 0 down 0
+  computed: points 124 col -0.030 row -0.028; whole px left 0 right 0 up 0 down 0
+  negated: points 124 col -0.010 row -0.005; whole px left 0 right 0 up 0 down 0
+  putv: points 217 col -0.015 row -0.018; whole px left 0 right 0 up 0 down 0
+0x698 (draws 31)
+  any: points 465 col -0.011 row -0.011; whole px left 0 right 0 up 0 down 0
+  computed: points 124 col -0.016 row -0.015; whole px left 0 right 0 up 0 down 0
+  negated: points 124 col +0.001 row -0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 217 col -0.015 row -0.013; whole px left 0 right 0 up 0 down 0
+0x6a6 (draws 31)
+  any: points 465 col -0.012 row -0.018; whole px left 0 right 0 up 0 down 0
+  computed: points 124 col -0.028 row -0.027; whole px left 0 right 0 up 0 down 0
+  negated: points 124 col -0.006 row -0.017; whole px left 0 right 0 up 0 down 0
+  putv: points 217 col -0.005 row -0.014; whole px left 0 right 0 up 0 down 0
+0x696 (draws 31)
+  any: points 465 col -0.022 row -0.013; whole px left 16 right 0 up 0 down 0
+  computed: points 124 col -0.024 row -0.019; whole px left 16 right 0 up 0 down 0
+  negated: points 124 col -0.008 row +0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 217 col -0.030 row -0.018; whole px left 0 right 0 up 0 down 0
+0x56f (draws 75)
+  any: points 450 col -0.024 row -0.021; whole px left 0 right 0 up 0 down 0
+  computed: points 150 col -0.028 row -0.019; whole px left 0 right 0 up 0 down 0
+  negated: points 150 col -0.012 row -0.017; whole px left 0 right 0 up 0 down 0
+  putv: points 150 col -0.030 row -0.027; whole px left 0 right 0 up 0 down 0
+0x6b1 (draws 32)
+  any: points 448 col -0.015 row -0.008; whole px left 0 right 16 up 0 down 0
+  computed: points 112 col -0.024 row -0.016; whole px left 0 right 0 up 0 down 0
+  negated: points 112 col +0.002 row +0.006; whole px left 0 right 16 up 0 down 0
+  putv: points 224 col -0.018 row -0.011; whole px left 0 right 0 up 0 down 0
+0x6d5 (draws 138)
+  any: points 368 col -0.023 row -0.011; whole px left 0 right 0 up 0 down 0
+  computed: points 122 col -0.046 row -0.018; whole px left 0 right 0 up 0 down 0
+  negated: points 246 col -0.011 row -0.008; whole px left 0 right 0 up 0 down 0
+0x686 (draws 16)
+  any: points 352 col -0.050 row -0.013; whole px left 16 right 0 up 0 down 0
+  computed: points 64 col -0.066 row -0.020; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col -0.016 row +0.004; whole px left 0 right 0 up 0 down 0
+  putv: points 224 col -0.055 row -0.015; whole px left 16 right 0 up 0 down 0
+0x688 (draws 16)
+  any: points 352 col -0.018 row -0.011; whole px left 16 right 0 up 0 down 0
+  computed: points 64 col -0.031 row -0.020; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col +0.004 row -0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 224 col -0.020 row -0.011; whole px left 16 right 0 up 0 down 0
+0x6a2 (draws 31)
+  any: points 345 col -0.019 row -0.022; whole px left 0 right 0 up 0 down 0
+  computed: points 79 col -0.030 row -0.042; whole px left 0 right 0 up 0 down 0
+  negated: points 79 col -0.005 row +0.004; whole px left 0 right 0 up 0 down 0
+  putv: points 187 col -0.019 row -0.025; whole px left 0 right 0 up 0 down 0
+0x68a (draws 16)
+  any: points 336 col -0.011 row -0.016; whole px left 0 right 0 up 0 down 0
+  computed: points 64 col -0.024 row -0.035; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col +0.004 row +0.012; whole px left 0 right 0 up 0 down 0
+  putv: points 208 col -0.011 row -0.020; whole px left 0 right 0 up 0 down 0
+0x6b7 (draws 15)
+  any: points 330 col -0.004 row -0.005; whole px left 0 right 0 up 0 down 0
+  computed: points 15 col -0.016 row -0.019; whole px left 0 right 0 up 0 down 0
+  negated: points 30 col -0.007 row -0.004; whole px left 0 right 0 up 0 down 0
+  putv: points 285 col -0.003 row -0.004; whole px left 0 right 0 up 0 down 0
+0x69a (draws 31)
+  any: points 313 col -0.007 row -0.010; whole px left 0 right 0 up 0 down 0
+  computed: points 94 col -0.010 row -0.013; whole px left 0 right 0 up 0 down 0
+  negated: points 94 col +0.003 row -0.005; whole px left 0 right 0 up 0 down 0
+  putv: points 125 col -0.012 row -0.013; whole px left 0 right 0 up 0 down 0
+0x6a0 (draws 16)
+  any: points 272 col -0.014 row -0.009; whole px left 16 right 0 up 0 down 0
+  computed: points 64 col -0.018 row -0.009; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col -0.002 row -0.000; whole px left 0 right 0 up 0 down 0
+  putv: points 144 col -0.018 row -0.013; whole px left 16 right 0 up 0 down 0
+0x680 (draws 16)
+  any: points 256 col -0.040 row -0.025; whole px left 16 right 0 up 0 down 0
+  computed: points 64 col -0.045 row -0.033; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col -0.007 row +0.004; whole px left 0 right 0 up 0 down 0
+  putv: points 128 col -0.055 row -0.035; whole px left 16 right 0 up 0 down 0
+0x67c (draws 16)
+  any: points 256 col -0.018 row -0.035; whole px left 16 right 0 up 0 down 0
+  computed: points 64 col -0.029 row -0.042; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col +0.010 row -0.016; whole px left 0 right 0 up 0 down 0
+  putv: points 128 col -0.026 row -0.040; whole px left 16 right 0 up 0 down 0
+0x694 (draws 16)
+  any: points 256 col -0.028 row -0.037; whole px left 0 right 0 up 0 down 0
+  computed: points 64 col -0.040 row -0.050; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col -0.014 row -0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 128 col -0.029 row -0.048; whole px left 0 right 0 up 0 down 0
+0x6d9 (draws 77)
+  any: points 248 col -0.016 row -0.015; whole px left 0 right 0 up 0 down 0
+  computed: points 124 col -0.038 row -0.028; whole px left 0 right 0 up 0 down 0
+  negated: points 124 col +0.006 row -0.002; whole px left 0 right 0 up 0 down 0
+0x69c (draws 16)
+  any: points 240 col -0.039 row -0.033; whole px left 32 right 0 up 0 down 0
+  computed: points 64 col -0.045 row -0.042; whole px left 16 right 0 up 0 down 0
+  negated: points 64 col -0.014 row -0.024; whole px left 0 right 0 up 0 down 0
+  putv: points 112 col -0.049 row -0.032; whole px left 16 right 0 up 0 down 0
+0x684 (draws 16)
+  any: points 224 col -0.035 row -0.025; whole px left 16 right 0 up 0 down 0
+  computed: points 48 col -0.045 row -0.032; whole px left 0 right 0 up 0 down 0
+  negated: points 48 col +0.000 row +0.007; whole px left 0 right 0 up 0 down 0
+  putv: points 128 col -0.044 row -0.034; whole px left 16 right 0 up 0 down 0
+0x29c (draws 111)
+  any: points 222 col -0.021 row -0.013; whole px left 16 right 0 up 0 down 0
+  putv: points 222 col -0.021 row -0.013; whole px left 16 right 0 up 0 down 0
+0x50d (draws 111)
+  any: points 222 col -0.020 row -0.019; whole px left 0 right 0 up 0 down 0
+  putv: points 222 col -0.020 row -0.019; whole px left 0 right 0 up 0 down 0
+0x6af (draws 32)
+  any: points 208 col -0.009 row -0.004; whole px left 0 right 0 up 0 down 0
+  computed: points 64 col -0.015 row -0.011; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col -0.002 row +0.001; whole px left 0 right 0 up 0 down 0
+  putv: points 80 col -0.009 row -0.003; whole px left 0 right 0 up 0 down 0
+0x29f (draws 96)
+  any: points 192 col -0.018 row -0.020; whole px left 16 right 0 up 0 down 0
+  putv: points 192 col -0.018 row -0.020; whole px left 16 right 0 up 0 down 0
+0x692 (draws 16)
+  any: points 192 col -0.031 row -0.029; whole px left 16 right 0 up 0 down 0
+  computed: points 64 col -0.047 row -0.049; whole px left 0 right 0 up 0 down 0
+  negated: points 64 col -0.022 row -0.011; whole px left 16 right 0 up 0 down 0
+  putv: points 64 col -0.025 row -0.025; whole px left 0 right 0 up 0 down 0
+0x754 (draws 80)
+  any: points 160 col -0.023 row -0.021; whole px left 0 right 0 up 0 down 0
+  putv: points 160 col -0.023 row -0.021; whole px left 0 right 0 up 0 down 0
+0x510 (draws 64)
+  any: points 128 col -0.023 row -0.009; whole px left 0 right 0 up 0 down 0
+  putv: points 128 col -0.023 row -0.009; whole px left 0 right 0 up 0 down 0
+0x570 (draws 30)
+  any: points 120 col -0.027 row -0.003; whole px left 0 right 0 up 0 down 0
+  computed: points 60 col -0.039 row -0.007; whole px left 0 right 0 up 0 down 0
+  negated: points 60 col -0.015 row +0.001; whole px left 0 right 0 up 0 down 0
+0x6c9 (draws 16)
+  any: points 112 col -0.018 row -0.019; whole px left 0 right 0 up 16 down 0
+  negated: points 16 col -0.014 row -0.011; whole px left 0 right 0 up 0 down 0
+  putv: points 96 col -0.019 row -0.020; whole px left 0 right 0 up 16 down 0
+0x689 (draws 16)
+  any: points 96 col -0.027 row -0.013; whole px left 0 right 0 up 0 down 0
+  computed: points 16 col -0.026 row -0.023; whole px left 0 right 0 up 0 down 0
+  negated: points 16 col -0.005 row +0.002; whole px left 0 right 0 up 0 down 0
+  putv: points 64 col -0.032 row -0.014; whole px left 0 right 0 up 0 down 0
+0x571 (draws 45)
+  any: points 90 col -0.027 row -0.003; whole px left 0 right 0 up 0 down 0
+  putv: points 90 col -0.027 row -0.003; whole px left 0 right 0 up 0 down 0
+0x56b (draws 30)
+  any: points 90 col -0.028 row -0.005; whole px left 0 right 0 up 0 down 0
+  computed: points 45 col -0.056 row -0.016; whole px left 0 right 0 up 0 down 0
+  negated: points 45 col +0.000 row +0.005; whole px left 0 right 0 up 0 down 0
+0x513 (draws 47)
+  any: points 64 col -0.016 row -0.031; whole px left 0 right 0 up 0 down 0
+  putv: points 64 col -0.016 row -0.031; whole px left 0 right 0 up 0 down 0
+0x757 (draws 31)
+  any: points 62 col -0.020 row -0.017; whole px left 0 right 0 up 0 down 0
+  putv: points 62 col -0.020 row -0.017; whole px left 0 right 0 up 0 down 0
+0x75a (draws 31)
+  any: points 62 col -0.016 row -0.008; whole px left 0 right 0 up 0 down 0
+  putv: points 62 col -0.016 row -0.008; whole px left 0 right 0 up 0 down 0
+not reproduced: 45 [('no candidate writes a traced register', 45)]
+fitted exact origin over 2 units from the traced one (left out): 0 {}
