@@ -137,7 +137,7 @@ Hills and props then interleave in the walk's own order, which at a plane or slo
   `[Hypothesis]` that the capture's flat row under the hill's last row is these tiles' top row, drawn by their outline in ours (#1592's outline-alone split).
 
 Our renderer holds a hill's foot line in front of all flat ground ([`terrain-loss.md` § 4](../parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)): `PLAYONE`'s order for a patch, the reverse for a prop painted after the hill.
-Reproducing it is [#1603](https://github.com/neilsh/stunt-reel/issues/1603).
+Dropping the hold over every flat prop was not adopted (#1603: no film down, the gain under the heuristic bars); a form that follows the walk's order per prop was not tried.
 
 ## Ruled out
 
