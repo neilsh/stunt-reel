@@ -120,6 +120,8 @@ def sample_capture() -> CaptureSet:
                 slot_ticks=1,
                 prev_slot_clock=8,
                 prev_slot_ticks=1,
+                bank_word_12=0x100,
+                prev_bank_word_12=0,
             ),
             CapturedFrame(
                 ordinal=2,

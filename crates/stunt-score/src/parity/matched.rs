@@ -135,6 +135,8 @@ mod tests {
             slot_ticks: None,
             prev_slot_clock: None,
             prev_slot_ticks: None,
+            bank_word_12: None,
+            prev_bank_word_12: None,
             frame_file: format!("tick_{ordinal:04}.idx"),
             palette_file: format!("palettes_{ordinal:04}.json"),
         }

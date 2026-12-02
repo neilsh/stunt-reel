@@ -238,7 +238,7 @@ description = "Encode a capture-video --stream directory's stream.log into a los
 run = "uv run python python/scripts/stream_encode.py"
 
 [tasks.video-derive]
-description = "Derive a video capture's render_tick and palette_step columns into derived.json beside its meta.json (local only), check it against the pinned frames, compare two recordings, test the pairing rule on run-end frames, derive a pinned capture's previous-frame slot words, or read bank word 0x12 at its pages (mise run video-derive -- derive ctry | reference-check ctry | replay A B | pairing --dir D [--render STORE] [--stream | --drop-held] | whole --dir D [--rows 0,184] | prev-words ctry [--out DIR | --replace] | bank-words ctry --dir D [--table FILE])"
+description = "Derive a video capture's render_tick and palette_step columns into derived.json beside its meta.json (local only), check it against the pinned frames, compare two recordings, test the pairing rule on run-end frames, derive a pinned capture's previous-frame slot words, or read bank word 0x12 at its pages (mise run video-derive -- derive ctry | reference-check ctry | replay A B | pairing --dir D [--render STORE] [--stream | --drop-held] | whole --dir D [--rows 0,184] | prev-words ctry [--out DIR | --replace] | bank-words ctry --dir D [--table FILE] [--out DIR | --replace])"
 run = "uv run python python/scripts/video_derive.py"
 
 [tasks.capture-swap]

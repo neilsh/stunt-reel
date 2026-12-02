@@ -43,6 +43,13 @@ pub struct CapturedFrame {
     /// `slot_ticks` read with `prev_slot_clock`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prev_slot_ticks: Option<u32>,
+    /// Angle-bank word `0x12` (`work:0x8120`) at the kept page's emulated frame, from the film's
+    /// video log; absent from captures made before it was logged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bank_word_12: Option<u16>,
+    /// `bank_word_12` at the emulated frame before the kept one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_bank_word_12: Option<u16>,
     /// Raster file name: a basename inside the capture directory, optionally under `frames/`.
     pub frame_file: String,
     /// Palette file name: a basename inside the capture directory, optionally under `frames/`.
@@ -241,6 +248,10 @@ struct FrameDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     prev_slot_ticks: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    bank_word_12: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prev_bank_word_12: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     frame_file: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     palette_file: Option<String>,
@@ -294,6 +305,8 @@ impl TryFrom<CaptureDocument> for CaptureSet {
                 slot_ticks: frame.slot_ticks,
                 prev_slot_clock: frame.prev_slot_clock,
                 prev_slot_ticks: frame.prev_slot_ticks,
+                bank_word_12: frame.bank_word_12,
+                prev_bank_word_12: frame.prev_bank_word_12,
                 frame_file: frame
                     .frame_file
                     .unwrap_or_else(|| default_frame_file(ordinal)),
@@ -350,6 +363,8 @@ impl From<CaptureSet> for CaptureDocument {
                     slot_ticks: frame.slot_ticks,
                     prev_slot_clock: frame.prev_slot_clock,
                     prev_slot_ticks: frame.prev_slot_ticks,
+                    bank_word_12: frame.bank_word_12,
+                    prev_bank_word_12: frame.prev_bank_word_12,
                     frame_file: Some(frame.frame_file),
                     palette_file: Some(frame.palette_file),
                 })
