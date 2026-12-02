@@ -39,6 +39,7 @@ flowchart LR
   Six `MAP.BIN` copies: `Developer/FreeFlight/SIDATA/`, `Developer/SIRes/SiData/`, `Developer/SODParse/`, `SITools/` and `SITools/OBJECTS/Dean/Egalloc/` are byte-identical.
   `SITools/OBJECTS/Dean/MAP.BIN` is a community edit: six records differ, and patch 22 counts 2 vertices.
   `REGIONS.BIN`, `SCENERY.BIN` and `SQUISHED.BIN` exist only in `SITools/`.
+  `SCENERY.BIN` is the prop graph the tree's prop half is compiled from, and `SQUISHED.BIN` its compacted copy ([`scenery-bin.md`](scenery-bin.md)).
 - **Not in the game** (`[Established]` for the search, 2026-11-06).
   The unpacked `PLAYONE.EXE` (both builds) and `STUNT.EXE` (both copies, searched: the retail copy is the OldPLAY build with an entry stub appended, and both unpack to the same 248,460-byte image) hold the compiled ground: 158 of the 166 active patches as polygons with `MAP.BIN`'s colours ([`world-scene.md`](../../playone-exe/world-scene.md) section 2.1).
   Patches 52–55 and 62–65 appear in neither pointer nor index form in those four images or in any of the 3,844 corpus files that are not a `MAP.BIN` copy.
@@ -182,14 +183,13 @@ Anchor items `[BK-MAP-01]` and `[BK-MAP-08]` are in [`anchorpt.md`](anchorpt.md)
 - **`a, b, c, d` as a bounding box** (`[BK-MAP-03]`): they are list links and a split distance (section 2.3).
 - **Patch 131 reading past its record** (`[BK-MAP-05]`): the record has eight slots (section 2.3).
 - **`MAP.BIN` or its eight undrawn patches in `STUNT.EXE`** (section 1.2): the editor's unpacked image holds the same tree as `PLAYONE`, and none of those patches.
+- **`SCENERY.BIN` or `SQUISHED.BIN` as unexplained build outputs** (2026-12-02): they are `SD.EXE`'s prop graph and its compacted copy, documented in [`scenery-bin.md`](scenery-bin.md) ([journal](../../../work/2026-12/1619_sd-scenery-bin/journal.md#2026-12-02-reading-sdexes-scenerybin-and-squishedbin-code)).
 - **A field that marks the eight undrawn patches as hidden**: their `in_use` and `block` bytes look like those of drawn child patches.
   What sets them apart is that no list reaches them (section 3.1).
 
 ### 4.2 Open questions
 
-1. **What `SCENERY.BIN` and `SQUISHED.BIN` encode.**
-   The `SD.EXE` code that writes them (`0xE9B6`–`0xED28`) is unread, and they do not hold the tree in either form ([`scenery.md`](scenery.md) section 4.1).
-2. **Whether running `SD.EXE` on the corpus files reproduces the shipped tree word for word.**
+1. **Whether running `SD.EXE` on the corpus files reproduces the shipped tree word for word.**
    That would make `SCENERY.scn` rebuildable from source as well as from the image.
 
 ---

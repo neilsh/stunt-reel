@@ -132,6 +132,7 @@ _Source: [2026-11-11: how PLAYONE gives an SP_POSXZ prop its height](../../../wo
 ### 4.1 Ruled out
 
 - **`SCENERY.scn` made from `SITools/SCENERY.BIN` or `SQUISHED.BIN`** (2026-11-06): none of 200 probes of 32 bytes each, taken from the tree in 16-bit or 32-bit form, occurs in either file.
+  They hold `SD.EXE`'s prop graph, the source the tree's prop half is compiled from ([`scenery-bin.md`](scenery-bin.md)).
 - **Signed words** (section 1): sign-extending the image's words leaves 3,654 of them different from the file.
 - **`PLAYONE` grounds `SP_POSXZ` props on the terrain at their `(x, z)`** (`[BK-MAP-07]`, 2026-11-11): neither scene walker reads the terrain or the anchors, and `SP_LEAF` adds only the header lift ([journal](../../../work/2026-11/253_posxz-prop-height/journal.md#2026-11-11-how-playone-gives-an-sp_posxz-prop-its-height)).
 

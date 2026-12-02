@@ -269,6 +269,15 @@ def _probe_scenery(root: Any, size: int) -> list[str]:
     return problems
 
 
+def _probe_scenery_store(root: Any, size: int) -> list[str]:
+    problems = _probe_consumed(root, size)
+    if not root.blocks:
+        problems.append("no root block")
+    elif int(root.blocks[0].as_object.cache.block_number) != 1:
+        problems.append("block 1 does not name itself")
+    return problems
+
+
 PROBES: dict[str, Callable[[Any, int], list[str]]] = {
     "res": _probe_res,
     "all": _probe_all,
@@ -279,6 +288,7 @@ PROBES: dict[str, Callable[[Any, int], list[str]]] = {
     "map_area": _probe_map_area,
     "sod": _probe_consumed,
     "scenery": _probe_scenery,
+    "scenery_store": _probe_scenery_store,
     "flm_slice": _probe_consumed,
 }
 

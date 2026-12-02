@@ -23,6 +23,7 @@ Invariants `[I1]`-`[I8]` are defined in [`docs/SPEC.md`](../../docs/SPEC.md#2-sy
 | `ANCHORPT.DAT` | none (exactly 28,672 bytes) | Island anchor points: terrain corners and `OP_TAP` operands | `[Established]` | [`auxiliary/anchorpt.md`](auxiliary/anchorpt.md) | [`anchorpt.dat.ksy`](auxiliary/anchorpt.dat.ksy) |
 | `MAP.BIN` | none (list-head word, then 30-byte records) | `SD.EXE`'s terrain patch pool, compiled into the scenery tree | `[Established]` | [`auxiliary/map.md`](auxiliary/map.md) | [`map.bin.ksy`](auxiliary/map.bin.ksy) |
 | `REGIONS.BIN` | none (head word, then 12-byte records) | `SD.EXE`'s block tree, the slope nodes above the ground patches | `[Established]` | [`auxiliary/map.md` § 2.4](auxiliary/map.md#24-regionsbin-memory-layout) | none (layout in the spec) |
+| `SCENERY.BIN`, `SQUISHED.BIN` | none (64-byte blocks; block 0 a header) | `SD.EXE`'s prop graph of object and link records, the source of the tree's prop half; `SQUISHED.BIN` is its compacted copy | `[Established]` | [`auxiliary/scenery-bin.md`](auxiliary/scenery-bin.md) | [`scenery.bin.ksy`](auxiliary/scenery.bin.ksy) |
 | `SCENERY.scn` | none (leading `0` word) | BSP scenery tree: props and ground, widened from `PLAYONE.EXE`'s copy | `[Established]` | [`auxiliary/scenery.md`](auxiliary/scenery.md) | [`scenery.scn.ksy`](auxiliary/scenery.scn.ksy) |
 | `PFONT.BIN` | none (exactly 1,152 bytes) | Proportional bitmap font: credits text and UI dialogs | `[Established]` | [`auxiliary/pfont.md`](auxiliary/pfont.md) | [`pfont.bin.ksy`](auxiliary/pfont.bin.ksy) |
 

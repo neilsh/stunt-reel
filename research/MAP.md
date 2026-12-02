@@ -18,6 +18,7 @@
 - [`formats/auxiliary/anchorpt.md`](formats/auxiliary/anchorpt.md): `ANCHORPT.DAT` ([FMT-MAP-ANCHORPT]): 1,024 28-byte anchor records saved by `SD.EXE`, elevation stored negated; the game images hold the 231 authored records, and the eleven words are inferred cache.
 - [`formats/auxiliary/map.md`](formats/auxiliary/map.md): `MAP.BIN` ([FMT-MAP-AREA]) patch pool and `REGIONS.BIN` block tree from `SD.EXE`: fields as list links and split distance, how `SD.EXE` compiles them into the scenery tree, eight unlinked patches.
 - [`formats/auxiliary/pfont.md`](formats/auxiliary/pfont.md): `PFONT.BIN`: 1,152-byte font of a 128-byte width table and 128 8x8 one-bit glyphs, and the `PLAYONE.EXE` credits rule (centring, ink 255, shadow) that reproduces the `INTRO.FLM` title cards.
+- [`formats/auxiliary/scenery-bin.md`](formats/auxiliary/scenery-bin.md): `SCENERY.BIN`, `SD.EXE`'s paged store of the prop graph (64-byte blocks of object and link records), and `SQUISHED.BIN`, its compacted copy; the source of the scenery tree's prop half.
 - [`formats/auxiliary/scenery.md`](formats/auxiliary/scenery.md): `SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree widened to 32-bit words: node types, the `SP_1NODE` level-of-detail rule, and how a prop's height is set.
 - [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md): `.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operand bytes and `change` scales read from `STUNT.EXE`'s printer, and the type-byte codes.
 - [`formats/auxiliary/set.md`](formats/auxiliary/set.md): `.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39); printed prop fields; 129 sets close.
@@ -140,7 +141,7 @@
 
 ## sd-exe
 
-- [`sd-exe/image.md`](sd-exe/image.md): Reading the `SD.EXE` scenery designer image: MZ header and load-image offset rule, segments and DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN` and the `REGIONS.BIN` block tree.
+- [`sd-exe/image.md`](sd-exe/image.md): Reading the `SD.EXE` scenery designer image: MZ header and load-image offset rule, segments and DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN`, the `REGIONS.BIN` block tree and the `SCENERY.BIN` prop store.
 
 ## stunt-exe
 

@@ -1,10 +1,10 @@
 ---
-summary: "Reading the `SD.EXE` scenery designer image: MZ header and load-image offset rule, segments and DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN` and the `REGIONS.BIN` block tree."
+summary: "Reading the `SD.EXE` scenery designer image: MZ header and load-image offset rule, segments and DGROUP, string offsets, and routines for `ANCHORPT.DAT`, `MAP.BIN`, the `REGIONS.BIN` block tree and the `SCENERY.BIN` prop store."
 ---
 # SD.EXE: Image Layout and Routines
 
 **Scope:** `SITools/SD.EXE`, the developers' scenery designer: how to read its image, and where its routines and strings sit.
-What its files mean stays in the format notes: [`map.md`](../formats/auxiliary/map.md) for `MAP.BIN`, `REGIONS.BIN` and the tree build, [`anchorpt.md`](../formats/auxiliary/anchorpt.md) for `ANCHORPT.DAT`, and [`scenery.md`](../formats/auxiliary/scenery.md) for the tree.
+What its files mean stays in the format notes: [`map.md`](../formats/auxiliary/map.md) for `MAP.BIN`, `REGIONS.BIN` and the tree build, [`anchorpt.md`](../formats/auxiliary/anchorpt.md) for `ANCHORPT.DAT`, [`scenery-bin.md`](../formats/auxiliary/scenery-bin.md) for `SCENERY.BIN` and `SQUISHED.BIN`, and [`scenery.md`](../formats/auxiliary/scenery.md) for the tree.
 
 ## 1. The file
 
@@ -52,7 +52,7 @@ A `DS` offset in DGROUP is the load-image offset − `0x163D0`; `anchorpt.dat` i
 | `0x18A97`, `0x18AAC` | `\stunt\landscape.asm`, `\stunt\anchor.asm` | The assembler output |
 | `0x18BB1`–`0x18C10` | `strucs.asm`, `anchorpts,noanchpts`, `($-anchorpts)/aptlen` | The anchor table's assembler template |
 | `0x18C94`, `0x18C9C` | `map.bin`, `Anchor point height (ft) :` | Terrain patches |
-| `0x1A170`–`0x1A1A6` | `scenery.bin`, `squished.bin`, `Can't create scenery.bin`, `regions.bin` | The block tree and the unread outputs |
+| `0x1A170`–`0x1A1A6` | `scenery.bin`, `squished.bin`, `Can't create scenery.bin`, `regions.bin` | The prop graph store, its squished copy, and the block tree; DGROUP `0x37A0`, `0x37AC`, `0x37B9`, `0x37D6` |
 
 ## 4. Routines
 
@@ -70,7 +70,14 @@ The evidence for each is in the note named.
 | `0xD21A` | Emit one tree node per patch, recursing through `next` and `first_child` | [`map.md`](../formats/auxiliary/map.md) section 3.2 |
 | `0xD2D9`, `0xD399` | Collect a leaf's top-level patches, and compile them | same |
 | `0xD43B` | Walk the `REGIONS.BIN` block tree | same |
-| `0xE9B6`–`0xED28` | Write `SCENERY.BIN` and `SQUISHED.BIN`; unread | [`map.md`](../formats/auxiliary/map.md) section 4.2 |
+| `0xE984` | Open or create `SCENERY.BIN` and make the root object; called at startup from `0x08C4` | [`scenery-bin.md`](../formats/auxiliary/scenery-bin.md) section 2.1 |
+| `0xEA37`, `0xEA43`, `0xEA6C` | Close, flush and sync the store | same |
+| `0xEA83`, `0xEACA`, `0xEBBB` | Append a block, and make a new object or link in it | same |
+| `0xEB3D`, `0xEC2A` | Load an object (`0x30` bytes) or link (`0x16` bytes) by block number into cache A (`DS:0xCE0C`) or B (`DS:0xE0CC`), 100 slots each | same, sections 2.2 and 3 |
+| `0xEB88`, `0xEC75` | Write a dirty object or link back to its block | same |
+| `0xECA8` | Squish: write the blocks reachable from the root, renumbered, to `SQUISHED.BIN` | same, section 3.4 |
+| `0xEE02` | Stamp every reachable object before a compile; called from `0xD3C3` | same, section 3.1 |
+| `0xEE49` | Read `REGIONS.BIN` (`0xC02` bytes into `DS:0xE9C2`) | [`map.md`](../formats/auxiliary/map.md) section 2.4 |
 
 To find the code behind another string, turn its file offset into a load-image offset (− `0x600`), take the segment from section 2 whose base (segment × 16) is the highest at or below it, subtract that base, and search the code segments for the result as a 16-bit immediate or displacement.
 The object table is in `0x14FE`; every other string above is in DGROUP.
@@ -83,7 +90,6 @@ The object table is in `0x14FE`; every other string above is in DGROUP.
 
 ## Open questions
 
-1. **What `SCENERY.BIN` and `SQUISHED.BIN` encode**: [`map.md`](../formats/auxiliary/map.md) section 4.2.
-2. **Whether `SD.EXE` run on the corpus files rebuilds the shipped tree**: [`map.md`](../formats/auxiliary/map.md) section 4.2.
-3. **The roles of segments `0x0F7F` and `0x259A`.**
+1. **Whether `SD.EXE` run on the corpus files rebuilds the shipped tree**: [`map.md`](../formats/auxiliary/map.md) section 4.2.
+2. **The roles of segments `0x0F7F` and `0x259A`.**
    Section 2 has only counts.

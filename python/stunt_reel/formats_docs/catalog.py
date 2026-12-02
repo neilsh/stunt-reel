@@ -29,6 +29,7 @@ REQUIRED_DOCS: list[str] = [
     "research/formats/auxiliary/anchorpt.md",
     "research/formats/auxiliary/map.md",
     "research/formats/auxiliary/scenery.md",
+    "research/formats/auxiliary/scenery-bin.md",
     "research/formats/auxiliary/pfont.md",
 ]
 
@@ -43,6 +44,7 @@ FORMAT_SPECS: list[str] = [
     "research/formats/auxiliary/anchorpt.md",
     "research/formats/auxiliary/map.md",
     "research/formats/auxiliary/scenery.md",
+    "research/formats/auxiliary/scenery-bin.md",
     "research/formats/auxiliary/pfont.md",
 ]
 
@@ -100,6 +102,7 @@ KSY_SOURCES: dict[str, list[str]] = {
     "research/formats/auxiliary/anchorpt.md": ["anchorpt.dat.ksy"],
     "research/formats/auxiliary/map.md": ["map.bin.ksy"],
     "research/formats/auxiliary/scenery.md": ["scenery.scn.ksy"],
+    "research/formats/auxiliary/scenery-bin.md": ["scenery.bin.ksy"],
     "research/formats/auxiliary/pfont.md": ["pfont.bin.ksy"],
 }
 
