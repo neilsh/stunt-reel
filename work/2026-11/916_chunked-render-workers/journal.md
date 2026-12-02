@@ -30,4 +30,4 @@ Two workers were slower than one on BOMB (0.96x) and CTRY (0.91x), whose renders
 On these 4 vCPUs a seven-film run gained about 8% at best (185.1 s against 201.3 s), because four film jobs already fill the cores; the workers pay off where one film is rendered alone, or where cores outnumber the films still rendering.
 One run per cell, so the figures are `[Bounded Observation]` on this machine only.
 
-**Lives in**: [`research/parity/lavapipe-render-time.md` § 5](../../../research/parity/lavapipe-render-time.md#5-multi-vkdevice-in-process-versus-child-processes).
+**Lives in**: [`research/parity/lavapipe-render-time.md` § 5](../../../research/render-perf/lavapipe-render-workers.md#2-multi-vkdevice-in-process-versus-child-processes).

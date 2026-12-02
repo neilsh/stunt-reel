@@ -38,4 +38,4 @@
 **Verdict**: control; no category moved by `min_change` on any film, so the readout attributes no error change to any of the 20 `crates/` commits.
 The readouts replace `research/parity/readouts/*.json` and `baseline.toml` as the baseline from 2026-11-30.
 
-**Lives in**: [`batch-vault-films.md` § 7](../../../research/parity/batch-vault-films.md#7-the-patch-3-references-on-todays-renderer).
+**Lives in**: [`batch-vault-films.md` § 7](../../../research/parity/surveys/reference-readouts.md).

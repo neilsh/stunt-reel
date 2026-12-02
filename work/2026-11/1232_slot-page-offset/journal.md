@@ -48,7 +48,7 @@ In those runs the later offset holds at `slot_ticks` 0 as at 1 (1300..1349: +1 o
 `intro` 1508 (row (1507, 0) after (1506, 0), an `extra` row) scores 0.774, 0.841 and 0.883 at 0 to +2, the state at tick 1509.
 The log's slot clocks run 1506, 1507, 1508, 1508 and 1510 over frames 3383 to 3387, and row 3387's words (1510, 1) put the first pass at 1509 between frames 3386 and 3387, three frames after the page, so no pass at 1509 had run when the page was read.
 The peaked rows in 1500..1549, the page among them, score best at 0 on 7 of 12 and at -1 to +2 on the rest.
-1300..1349 lies in the montage [`film-segments.md`](../../../research/parity/film-segments.md) § 2.3 describes, where five of six reference pages at 1295..1350 matched our render one or two ticks later before ADR 0057, and 2650..2799 overlaps the sand-field run at 2690..2850 whose view § 2.1 leaves open.
+1300..1349 lies in the montage [`film-segments.md`](../../../research/parity/film-scenes/film-segments.md) § 2.3 describes, where five of six reference pages at 1295..1350 matched our render one or two ticks later before ADR 0057, and 2650..2799 overlaps the sand-field run at 2690..2850 whose view § 2.1 leaves open.
 A `one` row can also be a read after the copy whose previous read was after the copy too; the words do not separate that case, and on `location` 2,574 of 2,795 `one` rows with `slot_ticks` 1 score best at 0 and 65 at +1.
 
 *Candidate rules on the words, scored on the recording's new pictures* (mean SSIM over every scored row):

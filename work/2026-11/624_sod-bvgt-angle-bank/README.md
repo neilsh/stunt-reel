@@ -8,5 +8,5 @@ outcome: "OP_BVGT now reads the angle bank at draw time and records its operand 
 # sod: BVGT reads the angle bank, so rotors draw line blades when spinning
 
 - Journal: [`journal.md`](journal.md).
-- Research note: [`framing-and-actors.md`](../../../research/parity/framing-and-actors.md#3-location-the-rotors-arm-solid-on-every-tick-until-the-pages-words-chose-it).
+- Research note: [`framing-and-actors.md`](../../../research/parity/drawing/framing-and-actors.md#3-location-the-rotors-arm-solid-on-every-tick-until-the-pages-words-chose-it).
 - Implementation: [`vm.rs`](../../../crates/stunt-core/src/sod/vm.rs), [`vm_tests.rs`](../../../crates/stunt-core/src/sod/vm_tests.rs).

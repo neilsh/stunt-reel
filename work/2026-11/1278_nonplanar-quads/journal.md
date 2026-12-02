@@ -18,7 +18,7 @@
   - **`location` 7085 shape `1167`** (`42,508` total px, `1,024` differing px): our render shows no index-77 px on `1167` (`0`), so `0x0204` is not among the differing px in ours (the `28` capture index-77 px over `1167`'s `our_idx = 79` edge along `1156` share `0x0204`'s colour and are not assignable to a polygon; `REJ` dot `+58,926.5 > 0`, and all four screen vertices `(162.3, 98.4), (47.2, -11.8), (38.7, -0.6), (56.1, 72.0)` wind CCW with fan areas `-2,220.6` and `-7,248.2`).
     The `1,024` differing px sit on planar polygons (`0.000 m` deviation): `428` px (`our_idx = 81, cap_idx = 79`) along `x = 51..127, y = 0..184` between `0x0202` (`COLOR 0051`) and `0x0205` (`COLOR 004F`), both sharing a behind-the-eye vertex (`view_z = -6.11 m`); `277` px (`167` `72->81` at `(162, 50)..(278, 97)` and `110` `79->81` at `(162, 98)..(218, 152)`) along edges of `0x0207` (`81`), `0x0201` (`72`), and `0x0205` (`79`); `91` px along `0x0208` (`82`) and `0x0206` (`78`); `64` px (`81` over capture `0`) at `(1, 179)..(27, 183)`; and smaller edge slices (`31` over `76`, `30` over `72` touching `0x0201`/`0x0200`, `28` over `77` along `1156`, `20` over sky `162`/`164`).
 - **Verdict**: control (attribution, `[Bounded Observation]`); the capture's upper-left index-77 patch at `location` `7097` is mostly explained by shape `1156` (`2,251` of `2,485` px measured, up to `176` more by inference), so that bulk does not need quad `0x0204`, though a shared `COLOR` leaves `0x0204`'s absence from the capture unshown; `location` `7085`'s `1,024` differing px on `1167` lie on planar polygons (including `0x0202`, `0x0205`, `0x0207`, `0x0201`, `0x0200`, `0x0208`, and `0x0206`).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3.
 
 ## 2026-11-28: static census of non-planar 4+ vertex polygons across stock shapes
 
@@ -33,7 +33,7 @@
   - **`OP_TAP` shapes**: all `14` shapes (`0x0202..0x0208`, `0x0402..0x0408`) contain only triangles (`0` polygons with `>= 4` vertices).
 - **Verdict**: `[Established]`, static (corpus bytes, not a disassembly or runtime trap); non-planar 4+ vertex polygons occur across `195` stock shapes (`61` in reference `.ALL`s), so any global non-planar rule reaches well beyond rock `1167`, and `OP_TAP` shapes are unaffected.
   The `616` is at a `1%`-of-longest-edge threshold on the first-three-vertex plane: `323` more filled 4+ vertex polygons lie between `0.1%` and `1%` ([`census.txt`](census.txt)), and the `8` collinear-first-three polygons exceeding `1%` against their best triple are outside the `616`.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3.
 
 ## 2026-11-28: clipper corner insertion and integer span model
 
@@ -82,7 +82,7 @@
     `[Hypothesis]`: fanning `poly 12` from vertex `1` gives boundary edges `(3, 0)` and `(0, 1)` the `50:1` sliver triangle `(1, 3, 0)` as their outline apex in `crates/stunt-render/src/outline.rs`, where `crates/stunt-render/src/shaders/mode13h.wgsl` (`slide_normal`, `playone_vertex`, `is_back_facing`) evaluates each endpoint independently and collapses a back-facing corner to `vec4(0.0, 0.0, 0.0, 1.0)` (screen centre `(160, 92.5)`), so one-endpoint collapse disagreement on `llvmpipe` stretches the outline edge along the ray toward `(160, 92.5)`.
 - **Verdict**: rejected (`none adopts`); reverted `crates/stunt-core/src/sod/tessellate.rs` and stopped before Round 2 pending the owner's decision (the plan's open question 1): add a per-vertex polygon index (a storage buffer of polygon corners on the world stream and its shared meshes and on per-frame shapes, changing `SodVertex` and the `[I2]` flat-arena layout) so a fragment test fills each non-planar polygon by the row test of § 8.12, or apply that test only to per-frame shapes, leaving the world path on its tessellation fan; the options, their costs and the Round 1 evidence are in this folder's [`README.md`](README.md) Decision (Round 1 was measured at `bbab7d2a`, before #1291; the owner's decision follows in the 2026-11-28 entry below).
 - **Render provenance**: the first entry's Method line names the RTX 4070 release build (`target/release/stuntreel.exe`); `attr_7097_7085.py` prints no render, so [`attribution-7097-7085.txt`](attribution-7097-7085.txt) carries a hand-added header line saying so.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) Ruled out, § 10.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) Ruled out, § 10.
 
 ## 2026-11-28: the owner stops Round 2 at per-frame shapes
 
@@ -92,4 +92,4 @@
   The world path (the baked remainder and the un-baked props' shared meshes) keeps the vertex-0 fan from `tessellate.rs`, so rock `1167` keeps its wedge at `location` `7097`; Round 1's vertex-1 fan stays not adopted, and a change to the tessellation fan would be a separate decision.
   Round 2 is not built and `crates/` is unchanged.
 - **Verdict**: decision (the owner's, not a finding); the `location` `7097` wedge stays as a known residual, with the Round 1 figures above (`+0.0298` SSIM on `7097` under the vertex-1 fan, `intro:1387` `-0.0144`) as the record of what a fan change gave and cost.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 10.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) § 10.

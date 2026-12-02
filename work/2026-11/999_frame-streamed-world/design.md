@@ -11,7 +11,7 @@ Status: **proposed, awaiting the owner**; no renderer code is written.
   Over all seven reference films' captured tick ranges, one frame's walk emits at most `75,576` vertices, `76,008` indices and `149,956` outline indices, all on `INTRO` tick 3635: `2.88` MiB at the upload's sizes (`3.74` MiB with a `12` B apex a vertex), against the `333.75` MiB of buffers `LOCATION`'s baked world uploads.
   `LOCATION`'s largest frame is `60,838` vertices, `62,712` indices and `116,832` outline indices (tick 5151), and its mean frame about `0.26` MB.
   A per-frame runs table would hold at most `987` run pieces (`399` merged), against `LOCATION`'s `31,441` runs.
-- **`#920`** (closed not planned; [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3, § 6 and § 7).
+- **`#920`** (closed not planned; [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3, § 6 and § 7).
   Each worker builds the world on the CPU in about `622 ms` and uploads it in about `471 ms` (lavapipe); removing the whole upload fell the post-upload resident set `413.4` MiB on lavapipe and `106.1` MiB on the RTX 4070 (Span A, one run each); the walk already culls each placement on its own nodes.
 - **`#1000`** (closed by [PR #1010](https://github.com/neilsh/stunt-reel/pull/1010), § 6).
   Batching the world's decal slices by disjoint screen box is a no-go: its ceiling is `#920`'s `7.7%` grouping saving times the `45.8%` of the whole film's decal pipeline switches batching removes, about `3.5%` of the loop (`3.7%` span-weighted), inferences under its `5%` gate.

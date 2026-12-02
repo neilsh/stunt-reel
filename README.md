@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/2e3a54e6-750a-46b0-a64d-4bf6ae093d83
 | `.SOD` display-list VM and film timeline | Implemented; a few opcodes and timing details are still open. |
 | Native renderer (`stuntreel`) | Plays the demo films `CTRY.FLM` and `INTRO.FLM` at 50 Hz with a free camera. Terrain colours, some actor placement and level of detail do not yet match the original. |
 | glTF export | Shapes and single film frames. |
-| Parity loop | Scores rendered frames against frames captured from the original player, by the method in [`research/parity/method.md`](research/parity/method.md). |
+| Parity loop | Scores rendered frames against frames captured from the original player, by the method in [`research/parity/measurement/method.md`](research/parity/measurement/method.md). |
 | Platforms | The build and test gate runs on Linux, macOS and Windows. Capture and parity need Windows, dosbox-automation and your own copy of the demo. |
 | Not planned | The interactive flight simulator and authoring tools (`STUNT.EXE`); audio output is deferred. See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
 
@@ -66,6 +66,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 | [`research/formats/INDEX.md`](research/formats/INDEX.md) | Format catalog and Kaitai layouts |
 | [`research/playone-exe/`](research/playone-exe/) | `PLAYONE.EXE` disassembly notes: startup, memory map, display-list VM, capture harness |
 | [`research/parity/`](research/parity/) | How rendered frames are compared with the original, and the dated results |
+| [`research/render-perf/`](research/render-perf/) | How fast a headless render runs, and how we time it |
 | [`GLOSSARY.md`](GLOSSARY.md) | Project vocabulary: film, slice, tick, shape, slot |
 | [`docs/adr/`](docs/adr/) | Accepted design decisions, one record each |
 | [`tests/fixtures/README.md`](tests/fixtures/README.md) | Synthetic fixtures the offline tests use |

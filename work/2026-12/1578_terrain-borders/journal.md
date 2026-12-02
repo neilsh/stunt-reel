@@ -2,7 +2,7 @@
 
 ## 2026-12-02: terrain outlines that take their patch's depth
 
-**Question**: does outlining terrain patches with lines whose depth comes from the patch's own plane, as `fs_terrain` fills them ([ADR 0059](../../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)), widen terrain's outer borders by the row `PLAYONE`'s inclusive spans add ([`terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)) without the line-list outline's faults (#1578)?
+**Question**: does outlining terrain patches with lines whose depth comes from the patch's own plane, as `fs_terrain` fills them ([ADR 0059](../../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)), widen terrain's outer borders by the row `PLAYONE`'s inclusive spans add ([`terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans)) without the line-list outline's faults (#1578)?
 
 **Does `PLAYONE` fill terrain through `0x7571`?**
 Our terrain patches are `MAP.BIN`'s areas (`world/terrain.rs`), which `PLAYONE` draws as Ground polygons from the leaf routine `0xBF23` through the gateway `0:8069` (`lcall` at `0xBF76`), and on `CTRY.FLM` every Ground hit of the `ground-driver` plan found the flat filler `0x7571` in that slot ([`world-scene.md` § 2.2](../../../research/playone-exe/world-scene.md#22-the-driver-slot-live)), which fills both ends of every span and the top and bottom rows ([`sod-vm-lines-spans.md` § 8.11](../../../research/playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends)).
@@ -31,7 +31,7 @@ On `land` 343 (`mise run frame -- --film land --ticks 266,343 --software-only --
 
 **Verdict**: adopted on the evidence-backed track, value `4` (`δ` 0.25) by the winner line; it becomes `fs_edge` (`TERRAIN_EDGE_FARTHER`, `TERRAIN_EDGE_OVER_GROUND`) and `outlines_in_world` outlining terrain, below.
 
-**Lives in**: [`research/parity/terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans), [`sod-vm-lines-spans.md` § 8.11](../../../research/playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends).
+**Lives in**: [`research/parity/terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans), [`sod-vm-lines-spans.md` § 8.11](../../../research/playone-exe/sod-vm-lines-spans.md#811-polygon-spans-include-both-ends).
 
 ## 2026-12-02: the adopted change measured on `main` after #1573
 
@@ -57,4 +57,4 @@ Largest gains, pictured: `land` 266 +0.020, `location` 2234 +0.020, `intro` 2927
 
 **Verdict**: adopts on `main` too; `expected/lavapipe.toml` repinned on tree `8f5e146`.
 
-**Lives in**: [`research/parity/terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).
+**Lives in**: [`research/parity/terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).

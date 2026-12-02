@@ -16,7 +16,7 @@
   A first draft of the bias test drew a line sloping half a pixel per column instead of a fill, which could not test the bias: the outline quad's sides run from half a pixel before one end to half a pixel past the other, so they pass through no pixel centre.
   A 45-degree line covers its diagonal when both ends orient its quad alike, either way (worked exactly over the quad's corners), so the diagonal test draws many lines for some end's rounding to disagree.
 - **Verdict**: control; the round's sweep is the next entry.
-- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 4.
+- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 4.
 
 ## 2026-11-29: the seven-film adoption sweep
 
@@ -42,7 +42,7 @@
 - **Verdict**: rejected by the adoption rule's heuristic track: no film mean reaches its bar, and the target branch has one scored target frame of the three it needs.
   The rule reverts a rejected change, so the branch reverts `636b5a87`; the change is kept as [`switches/placement.diff`](switches/placement.diff).
   Whether to land it anyway, for class agreement rather than fidelity, is the owner's call (the note's Open question 1 then; settled 2026-11-29, two entries below).
-- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 4 and Open questions.
+- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 4 and Open questions.
 
 ## 2026-11-29: what the placement's three rules each do, by spike
 
@@ -58,7 +58,7 @@
 - **Verdict**: the cull apex on its own projection causes the placement's 16 LAND falls, at the bottom row of LAND 34's runway; the bias with the x-major diagonals causes the other six, not split between the two, which fit the bottom rows of decals and terrain a uniform shift up and left leaves out, and the bias's direction INTRO 1068's lost horizon row (variant 4 keeps it); the slide's miss test is ruled out as INTRO's cause.
   The cull on all three own projections (6) keeps LAND 529's gain and LAND's agreement with no frame falling by 0.005.
   The owner chose it over the placement (2026-11-29): it is built and swept in the next entry; the bias stays out.
-- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 4 and Ruled out.
+- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 4 and Ruled out.
 
 ## 2026-11-29: the outline cull on the polygon's own projections, swept
 
@@ -75,4 +75,4 @@
   - Stills, left to right the capture, `DBG_CULL=0` (`main`'s cull) and `DBG_CULL=1`, both renders from the WSL clone at `72a98c0a` under the switch, at each film's captured tick whose SSIM rose most on the GPU (pixels differing from the capture, `main` then the cull): [LAND 529](images/land-529-own-projection-cull.png) (9,432 to 9,155, the streaks gone), [CTRY 177](images/ctry-177-own-projection-cull.png) (1,112 to 1,064), [BOMB 221](images/bomb-221-own-projection-cull.png) (2,480 to 2,406), [BALLOON 980](images/balloon-980-own-projection-cull.png) (5,456 to 5,366), [LOCATION 1090](images/location-1090-own-projection-cull.png) (4,460 to 4,371), [TRAINTNL 221](images/traintnl-221-own-projection-cull.png) (2,717 to 2,702) and [INTRO 1299](images/intro-1299-own-projection-cull.png) (4,532 to 4,530; INTRO's ticks that rose most on the GPU move 3 pixels or fewer on lavapipe).
   - `e37cb513` repins `expected/lavapipe.toml` on `crates` `c27cc960` from the canonical lavapipe.
 - **Verdict**: rejected by the heuristic track (no film reaches +0.002, one scored target frame); the owner chose to land it anyway (2026-11-29): every film is flat or up, no frame falls by 0.005, and it takes the facing from the polygon's true geometry, while the bias and x-major diagonals stay out (the previous entry).
-- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe-pixel-centres.md) section 4, Ruled out and Open questions 1 and 2; [`attribution.md`](../../../research/parity/attribution.md) section 6; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) section 8.12.
+- **Lives in**: [`lavapipe-pixel-centres.md`](../../../research/parity/lavapipe/lavapipe-pixel-centres.md) section 4, Ruled out and Open questions 1 and 2; [`attribution.md`](../../../research/parity/surveys/attribution.md) section 6; [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) section 8.12.

@@ -41,44 +41,53 @@
 - [`makeone-exe/linking.md`](makeone-exe/linking.md): A film's `.ALL` copies stock items verbatim, id-ordered by `(res_index << 8) | (segment + 1)`, music and common sounds by sound setting; which items a film gets and what stays open.
 - [`makeone-exe/superset.md`](makeone-exe/superset.md): A superset of every stock shape renders CTRY and INTRO like their own archives in our renderer; on PLAYONE some CTRY and TOD pages differ, as with inert padding, once the film runs a film tick late.
 
-## parity
+## parity/aircraft
 
-- [`parity/aircraft-shading.md`](parity/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; corners off explain much ramp phase; the silhouette is not corners.
-- [`parity/attribution.md`](parity/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
-- [`parity/backdrop-bands.md`](parity/backdrop-bands.md): The rule that sets each film's backdrop index bands (`background` in `references.toml`) for the `iou` and `shift` probes, how to re-derive them, and what the strict rule and per-index tolerances cost.
-- [`parity/balloon-mask-iou.md`](parity/balloon-mask-iou.md): Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed.
-- [`parity/batch-vault-films.md`](parity/batch-vault-films.md): Reads the ten retail vault films through the batch survey: the vision-model error readout, their render-store scores and capture rates, and the suspects rescored on the stride plan.
-- [`parity/batch.md`](parity/batch.md): Survey of corpus films through `mise run batch-parity`'s archive, capture, render and score stages: the score spread of the 79 of 529 scored when it stopped, stage costs, capture failures, rescores.
-- [`parity/col3-2-studio.md`](parity/col3-2-studio.md): Records the COL3-2.FLM studio interior (anchorman, desk, window) that PLAYONE draws from tick 458 and we do not: evaluator state, actor clusters, shape census, and why the gap is unresolved.
-- [`parity/crossed-quad-0204.md`](parity/crossed-quad-0204.md): Crossed non-planar quad 0x0204 on canyon rock 1167 at LOCATION 7097: its wedge, shape 1156, the static census, the clipper model, the Round 1 fan sweep and why the vertex-0 fan stays.
-- [`parity/error-grading.md`](parity/error-grading.md): Records how the vision-model error readout behaves: what its graders find and miss, calibration rules, the actor-pixel floor, grader agreement and repeatability, and its category changes.
-- [`parity/evidence-limits.md`](parity/evidence-limits.md): What the parity scores do not yet establish: film coverage, metric caveats, the non-deterministic reference, GPU and lavapipe differences, and what dosbox-automation captures can show.
-- [`parity/film-segments.md`](parity/film-segments.md): Covers INTRO.FLM segments where PLAYONE shows a scene we do not: sand shots as SCENERY tiles, the montage clock and parked aircraft, and black title cards. The COL3-2 studio is in col3-2-studio.md.
-- [`parity/framing-and-actors.md`](parity/framing-and-actors.md): Camera and projection corrections against the capture (256 px projection adopted), the `location` rotor's arm, background misregistration, and fast camera turns per word.
-- [`parity/hero-aircraft-orientation.md`](parity/hero-aircraft-orientation.md): Records the actor orientation fixes for the CTRY.FLM hero aircraft: DOS rotation order, shapes that decode upside down, and the 48 axis-permutation sweep that ruled out other composition orders.
-- [`parity/hero-aircraft-placement.md`](parity/hero-aircraft-placement.md): Records where the CTRY.FLM hero aircraft (shape 0x7F37) sits and how its body draws: position re-measures, SORTON subtrees, SHADE colour, ground offset, mesh vertices; the residual is open.
-- [`parity/hero-shadow.md`](parity/hero-shadow.md): Our actor ground shadow against the capture's: the flattened index-0 redraw adopted in #206, its plane, box height, view-slot and facing-gate rules, what each scored, and what is left open.
-- [`parity/lavapipe-ab-pair-count.md`](parity/lavapipe-ab-pair-count.md): Pairs mise run ab needs on Span B lavapipe under #1018's A/A rule: ±2% about 20, ±1% 42 to 192 at 90%; at 4 pairs a perfect runner passes ±1% 21% to 43% of the time.
-- [`parity/lavapipe-builds.md`](parity/lavapipe-builds.md): Ubuntu's lavapipe 25.2.8 drew identical index planes on a Ryzen under WSL 2 and a cloud Xeon (20,621 ticks); mesa-dist-win 25.2.8 and 26.2.6 differ from it by at most 33 and 359 pixels a tick.
-- [`parity/lavapipe-depth-ties.md`](parity/lavapipe-depth-ties.md): After the NaN fix, eye-relative transforms (#636) and reversed `Depth24Plus` depth (#637) cut lavapipe-GPU pixel differences on every film; residue ticks fall to 17 pixels or fewer.
-- [`parity/lavapipe-instruction-counts.md`](parity/lavapipe-instruction-counts.md): Valgrind counts of a lavapipe render moved up to 0.07% between repeats, almost all in glibc's malloc and memmove; outside them 0.01%, and #951's 0.13% to 0.23% cuts were 10x to 40x that range.
-- [`parity/lavapipe-line-clip.md`](parity/lavapipe-line-clip.md): Lavapipe clips lines against the near plane but not the view's sides, so near-cut outline edges draw as wedges; clipping outlines to 1.1 times the view cuts LAND's GPU disagreement 309 to 5 px a tick.
-- [`parity/lavapipe-pixel-centres.md`](parity/lavapipe-pixel-centres.md): #1099's pixel-centre vertex placement raised GPU-against-lavapipe disagreement up to 13-fold for 0.0016 to 0.0167 SSIM; #1241's outline cull removes LAND's streaks; a vertex bias stays out.
-- [`parity/lavapipe-render-time.md`](parity/lavapipe-render-time.md): Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1227 with what each one measured, where the loop's time goes, and what was deferred or ruled out.
-- [`parity/lavapipe-render-workers.md`](parity/lavapipe-render-workers.md): How a headless render uses cores and RAM: LP_NUM_THREADS scaling, child processes against in-process VkDevices, `--workers`, and per-worker memory before and after #1093 and #1094.
-- [`parity/lavapipe-timing-noise.md`](parity/lavapipe-timing-noise.md): Run-to-run spread of one binary as both variants of mise run ab or run back to back on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine.
-- [`parity/lavapipe-world-draws.md`](parity/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
-- [`parity/lavapipe.md`](parity/lavapipe.md): Mesa's clipper can make the shade varying NaN; a guard, then the screen-linear ratio `shade·w / w`, fix it, and on `crates` `52d84e6` local lavapipe scores within 0.002 of the GPU on all seven films.
-- [`parity/method.md`](parity/method.md): Defines the parity loop that judges a render change against PLAYONE.EXE: capture, render, SSIM and IoU scoring with the fade floor, compare verdicts, dead ends and how to read the legacy parity log.
-- [`parity/metric-bench.md`](parity/metric-bench.md): Records how the parity metrics behave: the planted-fault metric bench and recapture noise of the reference films (with and without sound).
-- [`parity/painter-order.md`](parity/painter-order.md): Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting.
-- [`parity/probes.md`](parity/probes.md): Procedures for diagnosing one parity discrepancy: `parity_probe.py` modes, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls.
-- [`parity/prop-shape-loss.md`](parity/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column lean on props and actors, the railway's floored midpoints; BOMB's chase shots; held camera, BLOCKs.
-- [`parity/reference-readouts.md`](parity/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
-- [`parity/render-model.md`](parity/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
-- [`parity/report-fields.md`](parity/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
-- [`parity/terrain-loss.md`](parity/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines.
-- [`parity/truncated-vertices.md`](parity/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
+- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; corners off explain much ramp phase; the silhouette is not corners.
+- [`parity/aircraft/hero-aircraft-orientation.md`](parity/aircraft/hero-aircraft-orientation.md): Records the actor orientation fixes for the CTRY.FLM hero aircraft: DOS rotation order, shapes that decode upside down, and the 48 axis-permutation sweep that ruled out other composition orders.
+- [`parity/aircraft/hero-aircraft-placement.md`](parity/aircraft/hero-aircraft-placement.md): Records where the CTRY.FLM hero aircraft (shape 0x7F37) sits and how its body draws: position re-measures, SORTON subtrees, SHADE colour, ground offset, mesh vertices; the residual is open.
+- [`parity/aircraft/hero-shadow.md`](parity/aircraft/hero-shadow.md): Our actor ground shadow against the capture's: the flattened index-0 redraw adopted in #206, its plane, box height, view-slot and facing-gate rules, what each scored, and what is left open.
+
+## parity/drawing
+
+- [`parity/drawing/crossed-quad-0204.md`](parity/drawing/crossed-quad-0204.md): Crossed non-planar quad 0x0204 on canyon rock 1167 at LOCATION 7097: its wedge, shape 1156, the static census, the clipper model, the Round 1 fan sweep and why the vertex-0 fan stays.
+- [`parity/drawing/framing-and-actors.md`](parity/drawing/framing-and-actors.md): Camera and projection corrections against the capture (256 px projection adopted), the `location` rotor's arm, background misregistration, and fast camera turns per word.
+- [`parity/drawing/painter-order.md`](parity/drawing/painter-order.md): Drawing CTRY's base geometry in painter order with no depth test scores below the depth buffer (SSIM 0.9184 to 0.9082 sorted, 0.9068 in walk order); on this evidence SPEC 2.1 is not worth revisiting.
+- [`parity/drawing/prop-shape-loss.md`](parity/drawing/prop-shape-loss.md): Ranks LOCATION, BOMB and CTRY's costliest prop shapes: edges a pixel off, a column lean on props and actors, the railway's floored midpoints; BOMB's chase shots; held camera, BLOCKs.
+- [`parity/drawing/render-model.md`](parity/drawing/render-model.md): PLAYONE's back-to-front software painter against our depth-buffer renderer stage by stage: each known divergence, and the `[I5]` decal and ground-decal rules that imitate its tie order.
+- [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it 9-18%; terrain borders a row narrower than PLAYONE's are widened by plane-depth outlines.
+- [`parity/drawing/truncated-vertices.md`](parity/drawing/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
+
+## parity/film-scenes
+
+- [`parity/film-scenes/balloon-mask-iou.md`](parity/film-scenes/balloon-mask-iou.md): Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed.
+- [`parity/film-scenes/col3-2-studio.md`](parity/film-scenes/col3-2-studio.md): Records the COL3-2.FLM studio interior (anchorman, desk, window) that PLAYONE draws from tick 458 and we do not: evaluator state, actor clusters, shape census, and why the gap is unresolved.
+- [`parity/film-scenes/film-segments.md`](parity/film-scenes/film-segments.md): Covers INTRO.FLM segments where PLAYONE shows a scene we do not: sand shots as SCENERY tiles, the montage clock and parked aircraft, and black title cards. The COL3-2 studio is in col3-2-studio.md.
+
+## parity/lavapipe
+
+- [`parity/lavapipe/lavapipe-builds.md`](parity/lavapipe/lavapipe-builds.md): Ubuntu's lavapipe 25.2.8 drew identical index planes on a Ryzen under WSL 2 and a cloud Xeon (20,621 ticks); mesa-dist-win 25.2.8 and 26.2.6 differ from it by at most 33 and 359 pixels a tick.
+- [`parity/lavapipe/lavapipe-depth-ties.md`](parity/lavapipe/lavapipe-depth-ties.md): After the NaN fix, eye-relative transforms (#636) and reversed `Depth24Plus` depth (#637) cut lavapipe-GPU pixel differences on every film; residue ticks fall to 17 pixels or fewer.
+- [`parity/lavapipe/lavapipe-line-clip.md`](parity/lavapipe/lavapipe-line-clip.md): Lavapipe clips lines against the near plane but not the view's sides, so near-cut outline edges draw as wedges; clipping outlines to 1.1 times the view cuts LAND's GPU disagreement 309 to 5 px a tick.
+- [`parity/lavapipe/lavapipe-pixel-centres.md`](parity/lavapipe/lavapipe-pixel-centres.md): #1099's pixel-centre vertex placement raised GPU-against-lavapipe disagreement up to 13-fold for 0.0016 to 0.0167 SSIM; #1241's outline cull removes LAND's streaks; a vertex bias stays out.
+- [`parity/lavapipe/lavapipe.md`](parity/lavapipe/lavapipe.md): Mesa's clipper can make the shade varying NaN; a guard, then the screen-linear ratio `shade·w / w`, fix it, and on `crates` `52d84e6` local lavapipe scores within 0.002 of the GPU on all seven films.
+
+## parity/measurement
+
+- [`parity/measurement/backdrop-bands.md`](parity/measurement/backdrop-bands.md): The rule that sets each film's backdrop index bands (`background` in `references.toml`) for the `iou` and `shift` probes, how to re-derive them, and what the strict rule and per-index tolerances cost.
+- [`parity/measurement/error-grading.md`](parity/measurement/error-grading.md): Records how the vision-model error readout behaves: what its graders find and miss, calibration rules, the actor-pixel floor, grader agreement and repeatability, and its category changes.
+- [`parity/measurement/evidence-limits.md`](parity/measurement/evidence-limits.md): What the parity scores do not yet establish: film coverage, metric caveats, the non-deterministic reference, GPU and lavapipe differences, and what dosbox-automation captures can show.
+- [`parity/measurement/method.md`](parity/measurement/method.md): Defines the parity loop that judges a render change against PLAYONE.EXE: capture, render, SSIM and IoU scoring with the fade floor, compare verdicts, dead ends and how to read the legacy parity log.
+- [`parity/measurement/metric-bench.md`](parity/measurement/metric-bench.md): Records how the parity metrics behave: the planted-fault metric bench and recapture noise of the reference films (with and without sound).
+- [`parity/measurement/probes.md`](parity/measurement/probes.md): Procedures for diagnosing one parity discrepancy: `parity_probe.py` modes, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls.
+- [`parity/measurement/report-fields.md`](parity/measurement/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
+
+## parity/surveys
+
+- [`parity/surveys/attribution.md`](parity/surveys/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
+- [`parity/surveys/batch-vault-films.md`](parity/surveys/batch-vault-films.md): Reads the ten retail vault films through the batch survey: the vision-model error readout, their render-store scores and capture rates, and the suspects rescored on the stride plan.
+- [`parity/surveys/batch.md`](parity/surveys/batch.md): Survey of corpus films through `mise run batch-parity`'s archive, capture, render and score stages: the score spread of the 79 of 529 scored when it stopped, stage costs, capture failures, rescores.
+- [`parity/surveys/reference-readouts.md`](parity/surveys/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
 
 ## playone-exe
 
@@ -115,6 +124,15 @@
 - [`playone-exe/world-scene-ground-pass.md`](playone-exe/world-scene-ground-pass.md): Our walk-order `WORLD_GROUND` pass and flat-prop decal rule, why `SP_2NODE`'s eye-free order licenses them, the cases they fix, and the tree painting flat sea-level patches before hills and props.
 - [`playone-exe/world-scene-residuals.md`](playone-exe/world-scene-residuals.md): Scenery tiles tie the terrain plane and are drawn as ground decals, later patches overlay earlier ones, and `PLAYONE`'s `0x1B28` distance cut, which the renderer applies per frame.
 - [`playone-exe/world-scene.md`](playone-exe/world-scene.md): `PLAYONE` draws the ground flat from `MAP.BIN`-coloured BSP leaves in walk order, with no depth buffer, and in live CTRY runs paints `SCENERY2.RES` tiles over it; our ground passes follow it in part.
+
+## render-perf
+
+- [`render-perf/lavapipe-ab-pair-count.md`](render-perf/lavapipe-ab-pair-count.md): Pairs mise run ab needs on Span B lavapipe under #1018's A/A rule: ±2% about 20, ±1% 42 to 192 at 90%; at 4 pairs a perfect runner passes ±1% 21% to 43% of the time.
+- [`render-perf/lavapipe-instruction-counts.md`](render-perf/lavapipe-instruction-counts.md): Valgrind counts of a lavapipe render moved up to 0.07% between repeats, almost all in glibc's malloc and memmove; outside them 0.01%, and #951's 0.13% to 0.23% cuts were 10x to 40x that range.
+- [`render-perf/lavapipe-render-time.md`](render-perf/lavapipe-render-time.md): Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1227 with what each one measured, where the loop's time goes, and what was deferred or ruled out.
+- [`render-perf/lavapipe-render-workers.md`](render-perf/lavapipe-render-workers.md): How a headless render uses cores and RAM: LP_NUM_THREADS scaling, child processes against in-process VkDevices, `--workers`, and per-worker memory before and after #1093 and #1094.
+- [`render-perf/lavapipe-timing-noise.md`](render-perf/lavapipe-timing-noise.md): Run-to-run spread of one binary as both variants of mise run ab or run back to back on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine.
+- [`render-perf/lavapipe-world-draws.md`](render-perf/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
 
 ## research
 

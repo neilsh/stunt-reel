@@ -11,7 +11,7 @@
 //! poses within one render pass. Its matrix is eye-relative ([`eye_relative_matrix`]): the
 //! camera uniform carries no translation. [`SceneRenderer::prepare`] uploads every per-draw
 //! uniform of a frame with one `Queue::write_buffer` before the pass is submitted, never one per
-//! draw (`research/parity/lavapipe-render-time.md`).
+//! draw (`research/render-perf/lavapipe-render-time.md`).
 //!
 //! Frame use is two-phase because a render pass borrows its bind groups: call
 //! [`SceneRenderer::prepare`] (uploads camera and matrices, may grow the uniform buffer), then
@@ -27,7 +27,7 @@
 //! A sprite the scenery walk gives a place ([`SpriteDraw::after`]) is drawn after every other
 //! draw, with no depth test, then the world's props the walk draws after it are drawn again
 //! from their own runs of the world mesh, so they cover it; the world's main draw leaves them
-//! out. The world stays depth-tested throughout (`research/parity/painter-order.md`).
+//! out. The world stays depth-tested throughout (`research/parity/drawing/painter-order.md`).
 //!
 //! A view-facing prop whose box ([`GpuModel::bounds`]) lies wholly outside the view frustum is
 //! skipped, as the world's off-screen nodes are, since it would cover no pixel
@@ -1553,7 +1553,7 @@ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
 /// Whether a world triangle with the corner `vertex` is outlined: a prop's or a terrain
 /// patch's filled polygon ([`crate::outline::outlines`]), not the ocean's. A terrain line takes
 /// its patch's plane depth in the parity look (`fs_edge` in `mode13h.wgsl`), and the viewer
-/// looks drop it (`research/parity/terrain-loss.md` § 4).
+/// looks drop it (`research/parity/drawing/terrain-loss.md` § 4).
 fn outlines_in_world(vertex: &SodVertex) -> bool {
     crate::outline::outlines(vertex) && vertex.scenery_class != SCENERY_OCEAN
 }

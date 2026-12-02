@@ -1,6 +1,6 @@
 # Journal: distilling `attribution.md`
 
-The dated runs of [`attribution.md`](../../../research/parity/attribution.md) as of commit `f95ec4a`, moved here verbatim when the note was distilled to current truth.
+The dated runs of [`attribution.md`](../../../research/parity/surveys/attribution.md) as of commit `f95ec4a`, moved here verbatim when the note was distilled to current truth.
 Only relative link paths changed, and the `###` heading of the moved text is dropped; a section number in the moved text names a section of the note as it stood at `f95ec4a` (`git show f95ec4a:research/parity/attribution.md`), and "the breakdown above" or "below" names a run in the note's order then, newest first.
 
 ## 2026-10-22: the early CTRY and INTRO breakdowns, superseded
@@ -20,7 +20,7 @@ The INTRO baseline of 2026-10-22 (0.676, IoU 0.802, index agreement 0.482) had t
 
 _Found 2026-10-22 and 2026-10-23 at `d90a047`; re-measured 2026-11-02 at `794daa5` and again after #132 at `793895e` ([#98](https://github.com/neilsh/stunt-reel/issues/98)); see the [parity log](../../2026-10/parity-log/log.md)._
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 2, What earlier runs established.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2, What earlier runs established.
 
 ## 2026-10-23: the coastline sand band
 
@@ -32,7 +32,7 @@ From section 5 of the note, as it stood at `f95ec4a` (_Found 2026-10-23 at `d90a
   At tick 590 the bands are adjacent rather than absent: 1,711 capture sand pixels against our 1,720, overlap 875, our band a few rows low.
   `[Unknown]`: which prop owns the band and whether its placement or scale is wrong; `SCENERY.scn` places 6,345 instances, of which `build_world` keeps 286 on CTRY after de-duplication and the sub-pixel cull.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 5.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 5.
 
 ## 2026-10-23: the off-ramp capture indices
 
@@ -41,7 +41,7 @@ From section 4 of the note, as it stood at `f95ec4a`:
 The off-ramp capture indices on our CTRY flat ground are sand 88 (66,288 px), black 0 (28,328), the aircraft's dark blue 136 (24,058), sand 91 (11,653), then 63, the beach colours 161/163, 174 and 47, over 96 of the 114 scored frames: the missing beach surface plus the aircraft and its shadow, not colour.
 On INTRO it is dominated by the montage's sand flats (1.39 million pixels).
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 4.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 4.
 
 ## 2026-10-23: the global framing offset sweep
 
@@ -53,9 +53,9 @@ From Ruled out of the note, as it stood at `f95ec4a`:
   Both films are flat horizontally (CTRY within 0.0006 over -4..+6, INTRO's best +0.0007).
   CTRY peaks 4 rows up (+0.0044) where INTRO loses 0.0052, so no rigid offset serves both films.
   Nothing adopted.
-  See [`framing-and-actors.md`](../../../research/parity/framing-and-actors.md).
+  See [`framing-and-actors.md`](../../../research/parity/drawing/framing-and-actors.md).
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md), Ruled out.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md), Ruled out.
 
 ## 2026-10-23: the flat-ground levers as first read
 
@@ -63,7 +63,7 @@ From section 4 of the note, as it stood at `f95ec4a`:
 
 Reading: the two large levers are the per-shot, depth-cued ground shade (+0.0105 CTRY / +0.0029 INTRO if a law reproduced it exactly; see [`terrain-shade.md`](../../../research/playone-exe/terrain-shade.md)) and the surfaces the capture draws where we draw airfield green (sand, aircraft, shadow on CTRY; the montage view on INTRO).
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 4.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 4.
 
 ## 2026-10-24: where the ground-and-light goal stopped
 
@@ -75,13 +75,13 @@ Both rounds went at the ground question from opposite ends and both were stopped
 * **The stream is absent from the 96 memory dumps.**
   The runner at `0x9161` calls the display list's first word as code, so a relocated record carries the handler's offset; `0x995C` occurs in none of the 96 dumps and `0x9A24` twice, and the notebook concludes the list is outside the 16 dumped segments, in the EMS page frame or the 4 KiB tail the `0xF000`-byte dump skips; the log row says item 1 "needs" them ([world-scene.md § Ruled out](../../../research/playone-exe/world-scene.md#ruled-out), [parity log](../../2026-10/parity-log/log.md)).
 * **The light is handed in, not computed.**
-  `0x9100` writes `L` from AX/BX/DX and fills the rest of its block from DGROUP; the caller is the binary's one genuinely unreferenced entry ([terrain-shade.md](../../../research/playone-exe/terrain-shade.md#41-the-entry-decodes-but-it-is-handed-its-light)).
+  `0x9100` writes `L` from AX/BX/DX and fills the rest of its block from DGROUP; the caller is the binary's one genuinely unreferenced entry ([terrain-shade.md](../../../research/playone-exe/light.md#11-the-entry-decodes-but-it-is-handed-its-light)).
 
 So the next goal cannot open on item 1 or on the model-origin half of item 2 without evidence this one could not obtain.
 The two routes that would produce it are an EMS page-frame dump during playback, and the loader's relocation rule from the unpacked image — the first is a harness job, the second static work this notebook has the addresses for.
 Item 3 (the flat-sand frames) is untouched and does not depend on either.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md), Open questions.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md), Open questions.
 
 ## 2026-10-24: the back-face culling sweep
 
@@ -94,7 +94,7 @@ IoU is unchanged (0.9780 / 0.9501); index agreement rises 0.504 -> 0.507 and 0.6
 The gain is almost all actors, whose class loss falls 0.0083 -> 0.0035 on CTRY and 0.0140 -> 0.0081 on INTRO.
 One frame regresses: CTRY tick 832, 0.710 -> 0.681, where removing the interior exposes an actor surface the capture does not show; the actor placement residual explains that.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 6.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 6.
 
 ## 2026-10-24: open question 3 as first written
 
@@ -106,7 +106,7 @@ From Open questions item 3 of the note, as it stood at `f95ec4a`, then the histo
 
 They were 0.0568 / 0.0654 on 2026-11-02 after #132 and 0.0779 / 0.0727 on 2026-10-24 (`ctry` / `intro`).
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md), Open questions.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md), Open questions.
 
 ## 2026-10-24: the two-sided flag moved out of the open questions
 
@@ -116,7 +116,7 @@ Moved out of this list: the two-sided flag.
 `SodVertex::flags` bit 1 has no known writer, and the tick-832 regression it was meant to repair is one frame worth about 0.0003 of the film mean.
 It is tracked as an open question in [sod-vm.md](../../../research/playone-exe/sod-vm.md).
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 6.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 6.
 
 ## 2026-11-02: loss by class after #47, #48 and #132
 
@@ -150,10 +150,10 @@ Error readout on the same renders (the same 12 ticks per film, seed 1; two Haiku
 | `scenery-missing` | — | 3 | 1 | — | 6 | 4 |
 
 (— : not quoted in the #47 row; no earlier `readout.json` survives.)
-A count must move by 4 to clear grader noise ([`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.3), so no change in the table clears it except INTRO `aircraft-parts-missing` 11 -> 5 across the three runs, and two `aircraft-shape-broken` moves that sit at the limit: CTRY 3 -> 7 -> 5 and INTRO 9 -> 6 -> 5.
+A count must move by 4 to clear grader noise ([`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.3), so no change in the table clears it except INTRO `aircraft-parts-missing` 11 -> 5 across the three runs, and two `aircraft-shape-broken` moves that sit at the limit: CTRY 3 -> 7 -> 5 and INTRO 9 -> 6 -> 5.
 Graders' notes: at `794daa5` CTRY tick 4 "wing/gear drawn wrongly, no fuselage detail", tick 268 "aircraft orientation wrong", INTRO tick 2764 "main aircraft at left edge largely undrawn"; now INTRO tick 3295 "conifers drawn as round bushes".
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 2, What earlier runs established.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2, What earlier runs established.
 
 ## 2026-11-04: loss by class after the ground decals
 
@@ -167,7 +167,7 @@ Terrain falls from 45% of the loss to 14% on CTRY and from 42% to 22% on INTRO, 
 The props class rises because the airfield and sand tiles that the terrain hid are now drawn, so their remaining error is attributed to props (section 1); the total loss still falls.
 The tile pixels were most of section 4's off-ramp ground.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 2, What earlier runs established.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2, What earlier runs established.
 
 ## 2026-11-05: the IFVIS facing gate and the props class
 
@@ -178,7 +178,7 @@ Props loss is therefore not the in-shape `IFVIS` branch.
 On the paths the census walks, it is not `BZLT`, `BVIS`, `REJVEC` or `REJ2D` either: no census walk reaches them, and correcting where sections end left the seven reference films' scores unchanged to four decimals.
 A gate behind a `BVLT` branch, which the census does not follow, or in code no branch reaches is not ruled out ([`sod-vm-execution.md`](../../../research/playone-exe/sod-vm-execution.md) section 8.6, [#235](https://github.com/neilsh/stunt-reel/issues/235)).
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 2, What earlier runs established, and Ruled out.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2, What earlier runs established, and Ruled out.
 
 ## 2026-11-05: the world light and GVPOLY interpolation
 
@@ -188,7 +188,7 @@ The world light and per-vertex `GVPOLY` interpolation of [#221](https://github.c
 Shading scenery alone with the world light scores the same as the old stand-in to four decimals, so the INTRO props drop is most likely SSIM windows shared with the aircraft (`[Supported Inference]`).
 Props loss is therefore not the `SHADES` light either.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 2, What earlier runs established.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2, What earlier runs established.
 
 ## 2026-11-16: lighting actors by R · L
 
@@ -200,7 +200,7 @@ Its largest per-frame fall, `LOCATION` 7756, sits on a frame where our helicopte
 At `BALLOON` 254 the parachutist's lower body turns lighter than the capture's; whether it is a sub-model with its own `ROT*` turn was not checked.
 _Source: [lighting actors by R · L](../474_actor-light/journal.md#2026-11-16-lighting-actors-by-r--l), [the frames R · L lowers](../474_actor-light/journal.md#2026-11-16-the-frames-r--l-lowers)._
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 2, What earlier runs established.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2, What earlier runs established.
 
 ## 2026-11-16: BALLOON's mask IoU without its two runs
 
@@ -209,7 +209,7 @@ From section 7 of the note, as it stood at `f95ec4a`; the figures are from befor
 Mean IoU over the 107 frames, before 2026-11-18: 0.6409 as scored; 0.7705 without the 18 blank frames; 0.7303 with the capture sky widened to 224..=238; 0.8780 with both; 0.9418 with both and the sun counted as sky.
 The 18 blank frames average 0.4803 SSIM against 0.8856 for the other 89; the film mean would be 0.8856 if they scored like the rest, a bound on what a camera fix could recover, not a prediction.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 7.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 7.
 
 ## 2026-11-16: the fall since the decal run
 
@@ -218,7 +218,7 @@ From section 2 of the note, as it stood at `f95ec4a`, a bullet under the RTX 407
 * **Against the 2026-11-04 run below**, `ctry` props fell 0.0793 -> 0.0402 and terrain 0.0186 -> 0.0117; `intro` props 0.0808 -> 0.0503, terrain 0.0439 -> 0.0303 and actors 0.0439 -> 0.0350.
   The changes between are many (the PRs behind the `crates` trees the expected tables record), so the split does not attribute the fall to any one of them.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md) § 2.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md) § 2.
 
 ## 2026-11-20: open questions 1, 5 and 6 as they stood
 
@@ -234,7 +234,7 @@ From Open questions of the note, as it stood at `f95ec4a`; items 2 to 4 stay in 
    It is an exception to the rule above: the fault is in our view matrix, and only the up vector to use needs `PLAYONE`'s rule. ([#615](https://github.com/neilsh/stunt-reel/issues/615))
 6. **The zenith sky and the sun disc** — the scorer's sky band omits 224 to 226 because shapes paint them too ([#616](https://github.com/neilsh/stunt-reel/issues/616)), so the zenith sky counts by position instead ([#718](https://github.com/neilsh/stunt-reel/issues/718); the sky the balloon cuts off is [#745](https://github.com/neilsh/stunt-reel/issues/745)), and our sky stops at 228 and draws no sun ([#617](https://github.com/neilsh/stunt-reel/issues/617)); section 7.
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md), Open questions and section 7.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md), Open questions and section 7.
 
 ## 2026-11-22: why the two worst shapes lose, as first written
 
@@ -247,7 +247,7 @@ From section 2 of the note, as `main` added it at `0f0eed8` and before the secon
   It is the airfield grass tile `SCENERY2.RES` #157 (`0x039E`, colour 196; [`world-scene.md` § 3](../../../research/playone-exe/world-scene.md#3-scenery-shapes-drawn-over-the-ground)), up to 43,000 of the view's 59,200 pixels, and its loss is spread evenly over its 94 frames.
   Its own pixels match the capture's index on 99%, and 88 to 91% of the rest lie within 3 px of its edge with the hero aircraft and the shadows.
   Pasting our pixels into the capture within 4 px of our actors and of either side's shadow (4.7% of the frame) removes 72% of its loss (0.0127 -> 0.0035).
-  So most of its loss lies in windows it shares with the hero aircraft and the shadows ([`hero-aircraft-placement.md`](../../../research/parity/hero-aircraft-placement.md), [`hero-shadow.md`](../../../research/parity/hero-shadow.md)); the oracle does not tell their placement from their outline, nor whether the remaining 28% is the tile's.
+  So most of its loss lies in windows it shares with the hero aircraft and the shadows ([`hero-aircraft-placement.md`](../../../research/parity/aircraft/hero-aircraft-placement.md), [`hero-shadow.md`](../../../research/parity/aircraft/hero-shadow.md)); the oracle does not tell their placement from their outline, nor whether the remaining 28% is the tile's.
 * **`bomb` 1756 is the street under a missing car.**
   47% of its loss lies on ticks 1915 to 2048, where the camera rides beside the police car: the car's door lies nearer the eye than our 0.5 m near plane (it draws at 0.1 m and not at 0.5 m), so the plane cuts it away, so our render shows the street behind it where the capture shows the door.
   A near plane of 0.1 m draws the door as the capture does and adopted on the heuristic track (`bomb` +0.0170, `traintnl` +0.0037, where it also restores the tunnel wall at ticks 1013 to 1101; no frame falls by more than 0.005); it is the renderer's default since [#904](https://github.com/neilsh/stunt-reel/issues/904), and 1756's loss is 0.0084 with it.
@@ -258,4 +258,4 @@ From section 2 of the note, as `main` added it at `0f0eed8` and before the secon
 
 _Source: [what CTRY shape 926 and BOMB shape 1756 are](../904_near-clip-host-shapes/journal.md#2026-11-21-what-ctry-shape-926-and-bomb-shape-1756-are-and-where-their-loss-sits), [how much of shape 926's loss lies around the actors](../904_near-clip-host-shapes/journal.md#2026-11-21-how-much-of-shape-926s-loss-lies-around-the-actors), [the near clip plane at 0.5 m](../904_near-clip-host-shapes/journal.md#2026-11-21-the-near-clip-plane-at-05-m-against-the-police-car), [near planes nearer than 0.1 m](../907_playone-near-plane/journal.md#2026-11-22-near-planes-nearer-than-01-m-on-the-evidence-track)._
 
-**Lives in** [`attribution.md`](../../../research/parity/attribution.md), section 2.
+**Lives in** [`attribution.md`](../../../research/parity/surveys/attribution.md), section 2.

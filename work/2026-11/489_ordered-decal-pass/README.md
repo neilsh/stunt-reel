@@ -12,4 +12,4 @@ How should the ordered decal pass that replaces `[I5]`'s geometric offset break 
 - Prototype A, depth bias: [`depth-bias.md`](depth-bias.md).
 - Prototype B, stencil: [`stencil.md`](stencil.md), copied from `proto/489-decal-stencil` at `e94c6095`.
 - Comparison and verdict: [`comparison.md`](comparison.md).
-- Decision: [ADR 0046](../../../docs/adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md); rule and known gaps: [`render-model.md`](../../../research/parity/render-model.md) section 3.
+- Decision: [ADR 0046](../../../docs/adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md); rule and known gaps: [`render-model.md`](../../../research/parity/drawing/render-model.md) section 3.

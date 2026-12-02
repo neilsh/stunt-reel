@@ -14,17 +14,17 @@
   - On `location` each of the eight worst shapes loses on 14 to 27 of 732 scored frames, all of its loss in the worst 10% of its frames: a shape costs on one to three short runs of frames (runs split at gaps over 60 ticks).
     1145, 1164, 1179 and 1162 lose on two runs each within the canyon run, ticks 6711 to 7437, where each covers up to 49,314 of the 59,200 view pixels with own-pixel agreement 0.16 to 0.56; 1150 on three, ticks 2201 to 2322 (a crater, 33,333 pixels, 0.67), 7097 to 7151 in the canyon and 7536 to 7569; 1745 on ticks 4335 to 4467 (the railway track the camera rides along, 0.71); 613 on ticks 2652 to 2817 (the stadium, 0.89); 996 on ticks 2047 to 2190 (town lots, 0.82).
   - On `bomb` the shapes lose on 48 to 150 of 316 scored frames, the worst 10% (32 frames) holding 51% (1737) to 96% (1654) of each.
-    1756 is the street (its worst frame tick 3302, the camera cut of [`attribution.md`](../../../research/parity/attribution.md) open question 7; 7% of its loss on ticks 221 to 420, 35% on 2036 to 2399, 40% on 2410 to 2740, 18% on 3302 to 3477); 1737 the red lot under the hero's bombing run (ticks 3103 to 3191, and 2861 to 2905); 1650 the fire station and 1648 the church, each a near-constant 0.040 to 0.043 a frame on the static opening shot (ticks 133 to 343); 545 and 542 the red autumn trees (ticks 2289 to 2388, 2070 to 2179); 1754 a red road (ticks 2961 to 3081); 1654 a building (ticks 3191 to 3268).
+    1756 is the street (its worst frame tick 3302, the camera cut of [`attribution.md`](../../../research/parity/surveys/attribution.md) open question 7; 7% of its loss on ticks 221 to 420, 35% on 2036 to 2399, 40% on 2410 to 2740, 18% on 3302 to 3477); 1737 the red lot under the hero's bombing run (ticks 3103 to 3191, and 2861 to 2905); 1650 the fire station and 1648 the church, each a near-constant 0.040 to 0.043 a frame on the static opening shot (ticks 133 to 343); 545 and 542 the red autumn trees (ticks 2289 to 2388, 2070 to 2179); 1754 a red road (ticks 2961 to 3081); 1654 a building (ticks 3191 to 3268).
     Own-pixel agreement at the tick examined is 0.94 (1737), 0.95 (1650), 0.92 (1648), 0.89 (1654), 0.97 (1756), 0.81 (1754), and 0.67 to 0.68 for the two trees.
 - **Verdict**: control (diagnosis).
   `location`'s props loss has no dominant shape; half of its eight worst shapes are canyon rocks losing on the canyon run.
   `bomb`'s high own-pixel agreement puts most of its worst shapes' loss at their edges, not in their colour.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 1.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 1.
 
 ## 2026-11-23: the LOCATION canyon run steps late
 
 - **Question**: does a timing offset explain the canyon run's loss on 1145, 1164, 1179 and 1162?
-- **Method**: the same `location` render, relabelled and rescored without a build, `mise run parity -- --films location --no-render --no-build --software-only --retime N` ([`probes.md` § 6](../../../research/parity/probes.md#6-timing-hypotheses-post-hoc-retime)) for N in -10, -3, -1, +1, +2, +3, +5, +8, +10 and +12; per-frame SSIM in [`retime-location.csv`](retime-location.csv).
+- **Method**: the same `location` render, relabelled and rescored without a build, `mise run parity -- --films location --no-render --no-build --software-only --retime N` ([`probes.md` § 6](../../../research/parity/measurement/probes.md#6-timing-hypotheses-post-hoc-retime)) for N in -10, -3, -1, +1, +2, +3, +5, +8, +10 and +12; per-frame SSIM in [`retime-location.csv`](retime-location.csv).
   A scratch script hashed the render's index plane at every tick from 6600 to 7420 to find where our picture changes.
 - **Result**:
   - Between ticks 6713 and 7150 our render changes only at 6731, 6741, …, 7141, every 10 ticks at ticks ending in 1, and at 6772, 6892, 6893, 7012 and 7013; before 6713 it changes every tick.
@@ -38,7 +38,7 @@
   - Frames that no offset from -10 to +12 raises by more than 0.05 remain: 7019 (0.762; 0.800 at -10), 7317 (0.651; 0.698 at +10), 6722 (0.812), 6755 (0.795, 0.813 at +10).
 - **Verdict**: control (diagnosis), not a fix: a relabelled render is not a timing rule.
   On the canyon run the frames that straddle a 10-tick camera step show the next step 1 to 3 ticks before our render does; the loss of the frames no offset raises is not timing.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.1.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.1.
 
 ## 2026-11-23: what the canyon and BOMB frames show
 
@@ -58,7 +58,7 @@
     **1745** at 4390: the sleepers are where the capture's are within a fraction of their spacing; +1 tick raises ticks 4330 to 4470 from 0.8939 to 0.9076.
   - **`scenery-missing`, BOMB 1585 and 1904** ([sheet](images/bomb-1904-lod.png), its first two panels): the distant town's houses, which the capture draws as white walls and roofs, are missing from ours, which shows lots, roads and trees there.
 - **Verdict**: control (diagnosis); each cause is tested or filed in the entries below.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.
 
 ## 2026-11-23: the BOMB street 1756 loses in place
 
@@ -69,8 +69,8 @@
   - At the eight ticks and at 2740 the best whole-frame shift is 0 or one column, raising agreement by at most 0.014, and 0.95 to 0.98 of 1756's pixels carry the capture's colour; its loss there is 0.020 to 0.066 a frame.
 - **Verdict**: control (diagnosis); about 88% of its loss, outside the opening shot and the cut, is unexplained.
   The street is drawn in place, in the capture's colours, so neither a camera offset nor a wrong shade explains it.
-  `[Hypothesis]`: each pixel takes a share of every SSIM window's loss over it ([`report-fields.md`](../../../research/parity/report-fields.md)), so windows straddling the edges of the lots, trees and buildings on the street charge part of their loss to it; testing it is [#1035](https://github.com/neilsh/stunt-reel/issues/1035).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.6.
+  `[Hypothesis]`: each pixel takes a share of every SSIM window's loss over it ([`report-fields.md`](../../../research/parity/measurement/report-fields.md)), so windows straddling the edges of the lots, trees and buildings on the street charge part of their loss to it; testing it is [#1035](https://github.com/neilsh/stunt-reel/issues/1035).
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.6.
 
 ## 2026-11-23: the BOMB far town is the level-of-detail gate
 
@@ -85,4 +85,4 @@
 - **Verdict**: control (diagnosis), not a candidate: drawing every near branch everywhere is not `PLAYONE`'s rule, and it scores lower.
   The distance cut is ruled out: it keeps the town in both renders.
   Our gate shows the town's stand-ins where the capture shows houses, and the near branch draws houses there; but the near branch does not raise those two ticks, so whether `PLAYONE`'s gate picks the near branch at that depth, or draws a stand-in we draw differently, is open.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.4.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.4.

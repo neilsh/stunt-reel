@@ -1,6 +1,6 @@
 # #1552: every Gouraud polygon's screen corners and 8.8 levels as PLAYONE hands them to its span
 # builder, with the object and view eye they belong to, around one shading frame of
-# research/parity/aircraft-shading.md. From bomb-hero-projection.toml (#1537), which stays as its
+# research/parity/aircraft/aircraft-shading.md. From bomb-hero-projection.toml (#1537), which stays as its
 # journal ran it; this plan reads the corner table, not the register table, so it serves any shape.
 # Run: --build patch3 --film <dir holding the film beside its pinned .ALL>, once per frame, with the
 # arm and stop ticks moved to the frame's tick minus 50 (or 0) and plus 3 (hits begin some 24 ticks after the arm tick). Offsets are unpatched except

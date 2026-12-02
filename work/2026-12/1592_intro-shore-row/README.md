@@ -12,5 +12,5 @@ Two heuristic sweeps ([journal](journal.md)) found no adoptable form: dropping t
 
 ## Handoff
 
-The next lever is reading `PLAYONE`'s tree order between the flat props and the hill beside them along `intro`'s shore, and between the flat patch and the hill on `land` 266 ([`terrain-loss.md`](../../../research/parity/terrain-loss.md#open-questions) open question 1; [`world-scene-ground-pass.md`](../../../research/playone-exe/world-scene-ground-pass.md#open-questions) open question 1).
+The next lever is reading `PLAYONE`'s tree order between the flat props and the hill beside them along `intro`'s shore, and between the flat patch and the hill on `land` 266 ([`terrain-loss.md`](../../../research/parity/drawing/terrain-loss.md#open-questions) open question 1; [`world-scene-ground-pass.md`](../../../research/playone-exe/world-scene-ground-pass.md#open-questions) open question 1).
 The switch is [`switches/DBG_EDGE_HOLD.diff`](switches/DBG_EDGE_HOLD.diff).

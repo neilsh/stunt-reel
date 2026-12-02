@@ -23,7 +23,7 @@ The diagnosis is interactive with the owner; only implementation goes unattended
   A render-free cross-check: the share of index-identical frames (rows 0..184) at shared tags, gainers against others, and whether a frame matches another run's frame a tick away.
 - **Test 2** correlates each gainer frame's best offset with the `film_tick` gap to the previous captured frame and with its tag's residual from a linear fit of tick against `emu_frame`.
 - **Torn pages are not a cause**: a kept captured frame equals a composed page (`python/stunt_reel/tac/framebuffer.py`); `torn_frames` counts discarded trace entries.
-- **Where the finding lands**: jitter in [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), cited from `framing-and-actors.md` § 4 and `evidence-limits.md` with a per-frame noise bound; a cause of ours in [`probes.md` § 6](../../../research/parity/probes.md#6-timing-hypotheses-post-hoc-retime).
+- **Where the finding lands**: jitter in [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), cited from `framing-and-actors.md` § 4 and `evidence-limits.md` with a per-frame noise bound; a cause of ours in [`probes.md` § 6](../../../research/parity/measurement/probes.md#6-timing-hypotheses-post-hoc-retime).
 - **Mixed verdicts**: films get separate verdicts, and Test 2 runs only on gainer frames jitter leaves unexplained.
   If jitter explains #1033 but not #1029's canyon run, the PR closes #1033 only and #1029 continues on its own.
 - **Glossary**: nothing until the verdict; one term against **Captured frame** if it is jitter.
@@ -36,5 +36,5 @@ The diagnosis is interactive with the owner; only implementation goes unattended
 
 Repeat captures of one configuration replay a frame's off-model tick; where other settings change a LOCATION frame's page, outside the canyon run the off-model tick mostly goes with it, and where the page does not change the test cannot tell timing from the film.
 Its sign follows where the frame falls in its tick, but no rule from the capture's timing reproduces it, and rendering at the emulator-time phase is rejected.
-Findings: [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), [`evidence-limits.md` § 3](../../../research/parity/evidence-limits.md#3-what-is-not-yet-evidence), [`probes.md` § 6](../../../research/parity/probes.md#6-timing-hypotheses-post-hoc-retime), [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md#open-questions) open questions 15 and 17; entries in [`journal.md`](journal.md).
+Findings: [`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), [`evidence-limits.md` § 3](../../../research/parity/measurement/evidence-limits.md#3-what-is-not-yet-evidence), [`probes.md` § 6](../../../research/parity/measurement/probes.md#6-timing-hypotheses-post-hoc-retime), [`capture-dosbox-automation.md`](../../../research/playone-exe/capture-dosbox-automation.md#open-questions) open questions 15 and 17; entries in [`journal.md`](journal.md).
 The canyon run's offsets recur where the page changes too, so #1029 continues on its own.

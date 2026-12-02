@@ -2,7 +2,7 @@
 
 ## 2026-12-02: the 12-bit camera takes 36% of the actor mismatches
 
-- **Question**: how many of the 5,711 actor mismatches on the ten shading frames of [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) did building the view from 12-bit angle words ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)) take, and from which class?
+- **Question**: how many of the 5,711 actor mismatches on the ten shading frames of [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) did building the view from 12-bit angle words ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)) take, and from which class?
 - **Method**: at `main` `83e580e` on lavapipe, with [`switches/DBG_CORNER.diff`](switches/DBG_CORNER.diff) applied (#1530's corner switch, which holds #1497's face switch, plus 254 on every polygon the walk does not draw under `DBG_CORNER`; never committed), [`render.sh`](render.sh) `main` renders the ten frames' default render, face ordinals and corner stores into `build/scratch/1552/main/` (not committed).
   `render.sh pre1553` does the same with #1553's two source changes (`crates/stunt-core/src/flm/interpolate/mod.rs`, `crates/stunt-core/src/flm/player/mod.rs`) reverted in the working tree, nothing else.
   [`classes.py`](classes.py) runs #1497's classes and #1499's silhouette split (its `coverage.py` `sets`) on each: `mise exec -- uv run python classes.py ../../../build/scratch/1552/<tag> <data root>/captures`, output [`raw/classes-pre1553.txt`](raw/classes-pre1553.txt) and [`raw/classes-main.txt`](raw/classes-main.txt).
@@ -11,7 +11,7 @@
   By film, mismatches without and with: BOMB 3,090 and 1,593, LOCATION 1,488 and 974, LAND 365 and 344, INTRO 768 and 754; BOMB 2850 alone rises, 281 to 288.
 - **Verdict**: control: the camera fix took 2,046 of the 5,711 (36%), 1,006 of the ramp phase, 634 of the shade choice and 406 of the other group (896 of the 2,305 silhouette pixels), nearly all on BOMB and LOCATION.
   Later rendering changes since #1499's `1f885c4` (#1536, #1542, #1555) leave the actor classes as they were.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1.
 
 ## 2026-12-02: PLAYONE's traced corners and levels give the capture; our corners are most of the ramp phase
 
@@ -35,4 +35,4 @@
 - **Verdict**: control, answering the note's open questions 2 and 3: after #1553 a corner a row or column off is still the largest single cause of the ramp-phase pixels (61% on the six paired frames) and of half the shade-choice pixels, and most of the rest of both are the 8.8 levels (`PLAYONE`'s levels and ramp base on our corners, through the ported walk, give the capture on 249 of the 271 ramp-phase pixels left and 127 of the 172 shade-choice ones); the silhouette is not walked-face corners: `PLAYONE` draws no Gouraud polygon on 476 of the 478 over pixels and our corners' walk none on 414, so they come from our outline quads (#1499's 79%), our rasteriser's coverage beyond the walk's span or our flat faces, which neither side's replay holds; a clipped polygon (`0xC9D4` returning carry) is not traced either.
   The remaining rows lean below `PLAYONE`'s 25 to 8, the camera bias's direction, at a third of its count.
   `[Bounded Observation]`: six frames on three films (BOMB, LOCATION, LAND), Patch #3, lavapipe; INTRO not paired.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1 and open questions.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1 and open questions.

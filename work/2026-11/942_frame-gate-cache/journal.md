@@ -27,7 +27,7 @@ Spans and command shape: as in [`#934`'s journal](../934_filmscene-frame-cost/jo
   On Windows lavapipe all seven reference films' store digests and mean SSIM and IoU are identical between `base` and `new`; on the RTX 4070 `new`'s deltas against `expected/gpu.toml` are `+0.0000000` or `-0.0000000` on all seven films (that row's `crates/` tree differs, so the line reads `not comparable`, but the scores equal the pinned ones to seven places).
   `expected/lavapipe.toml` is pinned on Ubuntu's Mesa and says `not comparable: other adapter` here, as `render-on-lavapipe.md` § 4 warns.
 - **Verdict**: Adopted on the pixels: no store or score moved.
-- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).
 
 ---
 
@@ -62,4 +62,4 @@ Spans and command shape: as in [`#934`'s journal](../934_filmscene-frame-cost/jo
   No loop saving is claimed: the loop medians moved `-20.9%..+2.3%` on Windows lavapipe and `-18.6%..-11.6%` on the RTX 4070 under other agents' load, and the order swap separated no lavapipe cell.
   On lavapipe Span B, `scene_frame` fell `31.1%` and `40.2%` (`172.5` and `256.1 ms` from the raw medians) yet the loop moved `+2.3%` and `-3.6%`.
   `#934` saw the same scatter in its loop medians under concurrent load.
-- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/parity/lavapipe-render-time.md#6-optimization-verdicts).
+- **Lives in**: [`lavapipe-render-time.md` § 6](../../../research/render-perf/lavapipe-render-time.md#1-changes-that-cut-render-time).

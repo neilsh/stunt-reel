@@ -7,7 +7,7 @@ outcome: "Measured and partly fixed (#1227): of the RTX 4070's ~1.3 s a LOCATION
 
 # perf(render): the frame-streamed world is 14.5% slower on the RTX 4070 loop
 
-Figures, commands and verdicts are in [`journal.md`](journal.md#2026-11-29-where-the-streams-rtx-4070-time-goes-and-writing-only-the-chunks-that-changed); the note that holds them is [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md).
+Figures, commands and verdicts are in [`journal.md`](journal.md#2026-11-29-where-the-streams-rtx-4070-time-goes-and-writing-only-the-chunks-that-changed); the note that holds them is [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
 
 ## Recommendation on gating the GPU figure (for the owner)
 

@@ -15,7 +15,7 @@ The compare functions and signs below are those of standard depth.
 ## Context
 
 `PLAYONE.EXE` paints with no depth buffer, so a polygon later in a shape's stream covers an
-earlier coplanar one ([`render-model.md`](../../research/parity/render-model.md) section 1).
+earlier coplanar one ([`render-model.md`](../../research/parity/drawing/render-model.md) section 1).
 `[I5]` imitated that by moving each decal 1 mm along its stored normal and drawing it with a
 depth bias. That failed three ways (#489): the stored normal points down on clockwise ground
 faces, so ground decals sank below their base (#449); decals stacked on one facet all got the

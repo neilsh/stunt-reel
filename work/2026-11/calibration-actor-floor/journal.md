@@ -27,7 +27,7 @@ The 5-of-6 bar was measured on six sheets, so a calibration with fewer than six 
 Seed 1 is not rescored under the new plan, whose ticks 2564 and 2718 it never graded.
 The actors-removed ticks do not depend on the seed, so two `INTRO.FLM` calibrations under the new plan grade the same six removals on differently named sheets.
 
-**Lives in**: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.3, calibration rules.
+**Lives in**: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.3, calibration rules.
 
 ## 2026-11-25: INTRO calibrations under the actor floor, and the first new-category example
 
@@ -50,7 +50,7 @@ No real sheet in these `INTRO.FLM` calibration runs was graded 2 or more for `ai
 `intro-3466` is `propeller-solid`'s example, graded 2 or more by two models (Hydrogen and DSH), in place of the Haiku and Sonnet pair earlier examples had.
 `aircraft-colour-wrong` has no example yet; the frames that motivated it (`LAND.FLM`'s exhaust ring) are not among the sheets graded 2 or more for it, and the 20-category readout's only candidate is `traintnl-0683`, one model (next entry).
 
-**Lives in**: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.3, calibration rules; [`error-categories.toml`](../../../research/parity/error-categories.toml).
+**Lives in**: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.3, calibration rules; [`error-categories.toml`](../../../research/parity/error-categories.toml).
 
 ## 2026-11-25: the 20-category readouts, DSH repeatability and the missing example
 
@@ -73,7 +73,7 @@ No real sheet was graded 2 or more for `aircraft-colour-wrong` by two models: `t
 `aircraft-colour-wrong` has no qualifying example, so it stays `examples = []`.
 The seven-film baseline refresh is not prepared: the categories changed, but the new category has no two-model example, the CTRY calibration under the 20 categories is Hydrogen's while the readouts are DSH's, and INTRO passed under Hydrogen seed 2 and DSH seeds 3 and 4 after Hydrogen seed 1 failed; refresh all seven in their own PR after those are resolved.
 
-**Lives in**: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.3; [`error-categories.toml`](../../../research/parity/error-categories.toml).
+**Lives in**: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.3; [`error-categories.toml`](../../../research/parity/error-categories.toml).
 
 ## 2026-11-25: a Sonnet pass denies the colour category an example, and the file drops to 19 categories
 
@@ -130,7 +130,7 @@ mise run parity-bench -- errors-score --film <film> --out build/parity/bench/<fi
 
 `errors-score` takes no `--against` here: the committed baseline is an 18-category readout, and a calibrating run is not compared at all.
 
-**Lives in**: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.3; [`error-categories.toml`](../../../research/parity/error-categories.toml); this item's [`README.md`](README.md).
+**Lives in**: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.3; [`error-categories.toml`](../../../research/parity/error-categories.toml); this item's [`README.md`](README.md).
 
 ## 2026-11-25: 19-category calibration and readout repeatability
 
@@ -159,4 +159,4 @@ On BOMB this is a severity threshold flip: the first pass graded every sheet 2, 
 A tie-break scores the disputed sheets; it does not measure repeatability of the final result.
 The earlier Sonnet colour grades are transcribed in [sonnet-colour-grades.txt](sonnet-colour-grades.txt) from the coordinator messages; the original grader did not write an artifact.
 
-**Lives in**: [metric-bench.md](../../../research/parity/metric-bench.md) section 2.3.
+**Lives in**: [metric-bench.md](../../../research/parity/measurement/metric-bench.md) section 2.3.

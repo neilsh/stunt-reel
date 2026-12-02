@@ -85,7 +85,7 @@ units of σ. A fault is **detected** when the mean change is worse by at least 3
 magnitude** for a fault is the smallest magnitude detected. A metric **passes** when it detects every
 fault, the wrong tick and the grey frame included, with no `n/a`. A metric with an `n/a` or a miss can
 still enter section 3 as part of a mix. Output `bench.json` and a printed table; the result is recorded in
-[`research/parity/method.md`](../../../research/parity/method.md) and a
+[`research/parity/method.md`](../../../research/parity/measurement/method.md) and a
 [`log.md`](../parity-log/log.md) row.
 
 **Build floor.** A second build of the same revision (`mise run build-at`) renders the film once; the
@@ -158,7 +158,7 @@ Readouts that recover their plants are ported to the Rust report.
 - **Actors:** per actor draw (layer 16 + n), a search near its render box for the best-matching capture
   position by edge template, giving the offset and match quality. This is how the capture's actor boxes,
   which it has no layer plane for, get found; it builds on the silhouette-offset probe in
-  [`probes.md`](../../../research/parity/probes.md).
+  [`probes.md`](../../../research/parity/measurement/probes.md).
 - **Terrain:** the section 3 metric over terrain-layer windows only.
 - **Flicker:** mean-luma deviation from a 5-tick running median, render against the whole-film video
   capture (`vault-ctry/video/001`), aligned at offset 0 ± 1 from its log; frame captures are too sparse

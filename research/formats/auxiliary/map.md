@@ -175,7 +175,7 @@ Anchor items `[BK-MAP-01]` and `[BK-MAP-08]` are in [`anchorpt.md`](anchorpt.md)
 | :--- | :--- | :--- | :--- |
 | `[BK-MAP-03]` | Fields `a, b, c, d` | Settled 2026-11-06 from `SD.EXE`'s code: `next`, `first_child`, `split_distance_x2` and `parent` (sections 2.3 and 3.1). | `[Established]` |
 | `[BK-MAP-05]` | `num_verts` outliers | Settled 2026-11-06: records have eight vertex slots, so patch 131's eight vertices are its own (section 2.3). Patch 22 of `SITools/OBJECTS/Dean/MAP.BIN` counts 2, a community edit that `mise run verify-corpus` keeps in its baseline. | `[Established]` |
-| `[BK-MAP-06]` | Terrain per-region shade | The capture draws the flat colour-195 airfield at palette 196 for 58%, 194 for 24% and 193 for 15% of its pixels. Those shades are scenery tiles placed on the patch, not a shade of the patch ([`world-scene.md`](../../playone-exe/world-scene.md) section 3, [`attribution.md`](../../parity/attribution.md#3-the-loss-is-structural-edges-not-flat-colour)). | `[Bounded Observation]` |
+| `[BK-MAP-06]` | Terrain per-region shade | The capture draws the flat colour-195 airfield at palette 196 for 58%, 194 for 24% and 193 for 15% of its pixels. Those shades are scenery tiles placed on the patch, not a shade of the patch ([`world-scene.md`](../../playone-exe/world-scene.md) section 3, [`attribution.md`](../../parity/surveys/attribution.md#3-the-loss-is-structural-edges-not-flat-colour)). | `[Bounded Observation]` |
 
 ### 4.1 Ruled out
 

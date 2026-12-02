@@ -2,7 +2,7 @@
 
 ## 2026-12-02: the tree paints flat patches first and the shore's tiles after the hill
 
-**Question**: at `intro` 1090 and 2366 and `land` 266, which does `PLAYONE`'s scenery walk paint later, the hill whose foot line our render holds in front of the ground plane or the flat ground under it ([`terrain-loss.md`](../../../research/parity/terrain-loss.md#open-questions) open question 1, [`world-scene-ground-pass.md`](../../../research/playone-exe/world-scene-ground-pass.md#open-questions) open question 1)?
+**Question**: at `intro` 1090 and 2366 and `land` 266, which does `PLAYONE`'s scenery walk paint later, the hill whose foot line our render holds in front of the ground plane or the flat ground under it ([`terrain-loss.md`](../../../research/parity/drawing/terrain-loss.md#open-questions) open question 1, [`world-scene-ground-pass.md`](../../../research/playone-exe/world-scene-ground-pass.md#open-questions) open question 1)?
 
 **Method**: a replay of the walk from the frame's eye, read off the image, with no breakpoint run.
 [`scripts/fullwalk.py`](scripts/fullwalk.py) extends `scene_tree.walk_slot`'s walk (far side of a plane or slope first, `SP_2NODE` `ptr` then `next`, as [`scene-walk-actors.md`](../../../research/playone-exe/scene-walk-actors.md) section 2 reads them) with the Ground polygons in visit order.
@@ -47,4 +47,4 @@ The handlers were read in the unpatched build; in Patch #3 the leaf handler is a
 **Verdict**: the order is the tree's, and a renderer rule could follow it (untested): flat sea-level patches always first, then hills and props in the walk's eye-dependent order, where a prop on the eye's side of the split is painted after the hill.
 The renderer change is [#1603](https://github.com/neilsh/stunt-reel/issues/1603).
 
-**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans) and [`world-scene-ground-pass.md` section 6.10](../../../research/playone-exe/world-scene-ground-pass.md#610-flat-sea-level-patches-first-then-hills-and-props-in-walk-order).
+**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans) and [`world-scene-ground-pass.md` section 6.10](../../../research/playone-exe/world-scene-ground-pass.md#610-flat-sea-level-patches-first-then-hills-and-props-in-walk-order).

@@ -31,7 +31,7 @@ THRESHOLD_MULTIPLE = 3.0
 
 @dataclass(frozen=True)
 class Span:
-    """One standard span: its film, its ticks and the larger of two six-run outside-allocator spreads (research/parity/lavapipe-instruction-counts.md § 7)."""
+    """One standard span: its film, its ticks and the larger of two six-run outside-allocator spreads (research/render-perf/lavapipe-instruction-counts.md § 7)."""
 
     film: str
     ticks: str

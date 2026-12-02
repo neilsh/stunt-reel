@@ -10,7 +10,7 @@ outcome: "A headless render frees the world mesh's CPU copy once it has uploaded
 Issue #645; the cloud half is #705. The lavapipe breakdown, and freeing the world mesh after
 upload (`FilmScene::release_world_mesh`, called by `run_headless`), are in
 [`journal.md`](journal.md) and
-[`research/parity/lavapipe-render-time.md` § 7](../../../research/parity/lavapipe-render-time.md#7-memory-per-worker).
+[`research/parity/lavapipe-render-time.md` § 7](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).
 
 ## Handoff
 

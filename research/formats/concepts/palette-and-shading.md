@@ -124,9 +124,9 @@ pub struct SodVertex {
   The parity look ignores it and the decoder's weld key leaves it out.
   The viewer-only modern look draws such a vertex unlit, so its light is not applied twice.
 
-`decal_tie` is 1 on a filled decal's vertices, and on those of each earlier coplanar polygon it overlaps within their plane, so a world prop's decal keeps its tie on a steep facet ([`truncated-vertices.md` § 3](../../parity/truncated-vertices.md#3-decal-ties-on-world-props)).
+`decal_tie` is 1 on a filled decal's vertices, and on those of each earlier coplanar polygon it overlaps within their plane, so a world prop's decal keeps its tie on a steep facet ([`truncated-vertices.md` § 3](../../parity/drawing/truncated-vertices.md#3-decal-ties-on-world-props)).
 
-A world prop vertex carries no record of its shape: the world lists its prop vertices as runs with each run's shape (`World::prop_runs`), and the renderer writes each vertex's run's shape word into its second vertex stream for the parity plane's shape word ([`attribution.md`](../../parity/attribution.md) § 1).
+A world prop vertex carries no record of its shape: the world lists its prop vertices as runs with each run's shape (`World::prop_runs`), and the renderer writes each vertex's run's shape word into its second vertex stream for the parity plane's shape word ([`attribution.md`](../../parity/surveys/attribution.md) § 1).
 
 ### 2.3 Transparency Keys
 
@@ -230,7 +230,7 @@ Their edges are 15 points it projects straight ahead in heading: edge `j` (0 to 
 `[Bounded Observation]` for the live match: on `BALLOON.FLM`, Patch #3, DOSBox-X 2026.10.01, a model of this walk fed the view matrix logged at the loop start `0x8D36` reproduced the edge rows (`0x8D64`) and fill colours (`0x8E86`) of all 17 frames logged in full, ticks 223 to 267, to the pixel.
 It also accounts for the `vault-balloon` capture: the sky of ticks 12 to 200 is all 224 because the view (76.6 degrees up, zoom 1.9) has the zenith edge above the screen and edge 1 below it, and that of ticks 276 to 298 is all 208 because the view looks down with no edge on screen.
 The edge medians measured earlier on `CTRY.FLM` captures through our camera (2.14 to 20.23 degrees, 238 at the horizon to 228) are edges 13 to 4.
-Captures show 224 to 226 as shape paint too, so parity counts them as sky only by position ([`method.md`](../../parity/method.md) section 2.0).
+Captures show 224 to 226 as shape paint too, so parity counts them as sky only by position ([`method.md`](../../parity/measurement/method.md) section 2.0).
 _Source: [the sky drawer, the sun disc and the var-13 light read live on BALLOON](../../../work/2026-11/617_zenith-bands-sun-disc/journal.md#2026-11-20-the-sky-drawer-the-sun-disc-and-the-var-13-light-read-live-on-balloon)._
 
 The renderer lays the walk out per view on the CPU (`crates/stunt-render/src/sky.rs`), projecting the edges through `PLAYONE`'s matrix rebuilt from the view slot's words and lens (`stunt_core::sod::view_matrix`), or through its own camera's axes rounded to Q15 when no slot drives the view, and clipping each edge's segment as `0xBBF3` does; the sky pass picks each pixel's band by the span walk's split and tests the disc (`sky_index` in `mode13h.wgsl`), at the same pixel rules.

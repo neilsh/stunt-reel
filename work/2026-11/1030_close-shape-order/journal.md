@@ -45,7 +45,7 @@
   Our near face is drawn whichever order is used, so 7019 needs another cause.
   `[Hypothesis]`, not tested here: the rock's own placement or geometry, the camera, or `PLAYONE` dropping a polygon that crosses the eye plane, since it has no near-plane clipper.
   The issue's step 3, a renderer that draws a shape's spheres in list order, scored on all seven films, is [#1066](https://github.com/neilsh/stunt-reel/issues/1066).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.3, [`render-model.md`](../../../research/parity/render-model.md) § 2, [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm-execution.md) § 8.6.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.3, [`render-model.md`](../../../research/parity/drawing/render-model.md) § 2, [`sod-vm-execution.md`](../../../research/playone-exe/sod-vm-execution.md) § 8.6.
 
 ## 2026-11-28: canyon rock 1145 at location 7019 was the held camera plus one-tick pairing
 
@@ -83,4 +83,4 @@
   `location` 7019's canyon rock `1145` near face was the held camera (`#1031`) plus one-tick pairing (`#1163`, PR `#1165`); no shape-`1145` rendering defect is needed to explain the lower-left near face at `location` 7019.
   `#1030`'s remaining candidates (`SORTON` branch order, back-face/near-plane clipping, and LOD/cut-outs) were not exercised at `7020` because the near face had already left the view and the unmodified depth buffer agrees on `0.9876` of `1145` (worst `1145` mismatch in the `69`-frame scan is `717` px at tag `6975`).
   The remaining large canyon mismatch on `location` 7097 (shape `1167` non-planar quad `0x0204`) is filed as [#1278](https://github.com/neilsh/stunt-reel/issues/1278).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 2.1, § 2.3.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 2.1, § 2.3.

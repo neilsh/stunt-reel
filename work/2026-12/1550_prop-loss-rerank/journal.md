@@ -20,7 +20,7 @@
   - The costliest shapes lose at their edges: on each one's 12 costliest frames, 0.4% to 9.2% of its own pixels differ from the capture (`location` 1745: 26.4%), and the capture's index lies in one of our 8 neighbours on 78% to 99% of those for 18 of the 21 shapes (the others: `ctry` 915 36%, `location` 525 62%, `bomb` 1637 68%).
     Counting each axis apart and leaving out ties (the capture's index in ours on both sides, common on one-pixel lines: 3,036 row ties on `bomb` 1754), the row direction differs by shape, within a film too: the capture sits a row up on `bomb` 1737 (4,495 up against 803 down), 1648, 545, 1654 and `location` 1745 (22,880 against 1,416) and 1835, a row down on `bomb` 1754 (3,126 against 847) and `ctry` 610; it sits a column left on 20 of the 21, by 1.5 to 1 or more on 16 (`bomb` 1650 4,428 against 48; narrowly on `bomb` 1756, 963 against 751, and 1754, 2,323 against 1,562; `location` 525 is even).
 - **Verdict**: control (diagnosis).
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 1 and § 2.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 1 and § 2.
 
 ## 2026-12-02: BOMB's chase frames lose a sub-pixel registration
 
@@ -38,4 +38,4 @@
 - **Verdict**: control (diagnosis).
   The four frames lose a sub-pixel registration of the world that varies across the frame and between frames, in a shot whose picture moves several pixels a tick; neither a whole-frame shift, a single sub-tick phase nor 12-bit keyframe angles removes it.
   The keyframe-only `DBG_BAM12` does not test #1553's per-tick form, so it neither supports nor rules it out.
-- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/prop-shape-loss.md) § 3.
+- **Lives in**: [`prop-shape-loss.md`](../../../research/parity/drawing/prop-shape-loss.md) § 3.

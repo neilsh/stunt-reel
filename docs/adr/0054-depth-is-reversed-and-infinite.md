@@ -11,11 +11,11 @@ Amended 2026-11-21 for [#922](https://github.com/neilsh/stunt-reel/issues/922): 
 
 The renderer stored standard depth (near plane 0, far plane 1) in `Depth24Plus`, with a DirectX perspective from 0.5 m to 25 km.
 Its clip z came from the projection's third row, `A·z + B`, a sum whose rounding the vertex stage could do differently on each backend.
-After eye-relative transforms (#636), lavapipe and the RTX 4070 still drew different pixels at near-coplanar ties ([`lavapipe-depth-ties.md`](../../research/parity/lavapipe-depth-ties.md)).
+After eye-relative transforms (#636), lavapipe and the RTX 4070 still drew different pixels at near-coplanar ties ([`lavapipe-depth-ties.md`](../../research/parity/lavapipe/lavapipe-depth-ties.md)).
 Under a reversed, infinite perspective clip z is the constant `near`, so depth is `near / w` and rounds only through `w` and the division.
 
 The world's polygon outlines are line lists, drawn in the ground, base and decal passes.
-Lavapipe clips a line against the near plane but not against the sides of the view ([`lavapipe-line-clip.md`](../../research/parity/lavapipe-line-clip.md) section 1).
+Lavapipe clips a line against the near plane but not against the sides of the view ([`lavapipe-line-clip.md`](../../research/parity/lavapipe/lavapipe-line-clip.md) section 1).
 An outline edge that passes beside the eye and reaches behind it is cut where `w` equals `near`, and that end lands tens of thousands of pixels off the page; lavapipe's line rasteriser draws such a line as a wedge, which the GPU does not.
 Moving the near plane from 0.5 m to 0.1 m (#904) put those ends five times farther out, and LAND's mean disagreement between lavapipe and the GPU rose from 26.20 to 309.42 pixels a tick (#922).
 
@@ -84,7 +84,7 @@ Moving the near plane from 0.5 m to 0.1 m (#904) put those ends five times farth
   The world's view-frustum cull (`frustum_keeps` in `mesh.rs`) keeps its six planes: depth still runs over `[0, w]`, so `z ≥ 0` and `w - z ≥ 0` bound it, now as the far and near planes.
   Under the perspective, clip z is the constant `near`, so the far plane keeps every box in front of the eye.
 * **Class agreement after the clip band** (#922).
-  Over every tick of the seven reference films, the mean differing pixels per tick between the canonical lavapipe and the RTX 4070 fell on six and held on BALLOON, and every film ended below its pre-#904 level (CTRY 22.37 to 3.09, LAND 309.42 to 5.23, LOCATION 79.24 to 8.60; [`lavapipe-line-clip.md`](../../research/parity/lavapipe-line-clip.md) section 2).
+  Over every tick of the seven reference films, the mean differing pixels per tick between the canonical lavapipe and the RTX 4070 fell on six and held on BALLOON, and every film ended below its pre-#904 level (CTRY 22.37 to 3.09, LAND 309.42 to 5.23, LOCATION 79.24 to 8.60; [`lavapipe-line-clip.md`](../../research/parity/lavapipe/lavapipe-line-clip.md) section 2).
 * **GPU parity after the clip band** (#922).
   The GPU's own render moves by at most 0.7 pixels a tick, and no reference film's score falls by the adoption rule's 0.002.
 * **CI and adapters** (#922).

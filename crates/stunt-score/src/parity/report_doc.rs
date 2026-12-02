@@ -1,4 +1,4 @@
-//! Doc test: the field tables of `research/parity/report-fields.md` describe the
+//! Doc test: the field tables of `research/parity/measurement/report-fields.md` describe the
 //! `report.json` and `compare.json` that `stuntreel parity` writes from synthetic fixtures.
 //!
 //! The note is the single source. A table sits between `<!-- fields: NAME -->` and
@@ -30,7 +30,8 @@ type Table = BTreeMap<String, Field>;
 
 /// Every `<!-- fields: NAME -->` table of the report-fields note, by name.
 fn documented() -> BTreeMap<String, Table> {
-    let path = crate::test_support::workspace_root().join("research/parity/report-fields.md");
+    let path =
+        crate::test_support::workspace_root().join("research/parity/measurement/report-fields.md");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     let mut tables = BTreeMap::new();
     let mut open: Option<(String, Table)> = None;

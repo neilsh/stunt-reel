@@ -22,7 +22,7 @@ const CURSOR_INDEX: u8 = 255;
 pub(super) const CAPTURE_SKY_INDICES: RangeInclusive<u8> = 227..=238;
 
 /// Palette indices of `PLAYONE.EXE`'s zenith sky above the 227 band, which shapes also
-/// paint (research/parity/method.md section 2.0), so they count as sky only by position:
+/// paint (research/parity/measurement/method.md section 2.0), so they count as sky only by position:
 /// see [`capture_sky_mask`].
 pub(super) const CAPTURE_ZENITH_INDICES: RangeInclusive<u8> = 224..=226;
 
@@ -64,7 +64,7 @@ fn neighbours(position: usize) -> impl Iterator<Item = usize> {
 }
 
 /// Marks every 4-connected run of `index` in `sky` that borders a sky pixel, so a run
-/// touching no counted sky stays geometry (research/parity/method.md section 2.0).
+/// touching no counted sky stays geometry (research/parity/measurement/method.md section 2.0).
 fn mark_runs_bordering_sky(indices: &[u8], index: u8, sky: &mut [bool]) {
     let is_index = |position: usize| indices.get(position) == Some(&index);
     let mut seen = vec![false; indices.len()];
@@ -107,7 +107,7 @@ fn mark_runs_bordering_sky(indices: &[u8], index: u8, sky: &mut [bool]) {
 /// one of its pixels: the sky drawer's `0xD0` fill lies below the last band, so a run below
 /// no sky is shape paint. A level frame counts one row of fill, a banked frame the wedge
 /// between the band edge's highest and lowest rows; a frame whose whole viewport is the fill
-/// counts it all (research/parity/method.md section 2.0).
+/// counts it all (research/parity/measurement/method.md section 2.0).
 fn mark_sky_fill_runs(indices: &[u8], sky: &mut [bool]) {
     let viewport = indices.len().min(UI_BAR_FIRST_ROW * MODE13H_WIDTH);
     let fills_frame = indices
@@ -161,7 +161,7 @@ fn mark_sky_fill_runs(indices: &[u8], sky: &mut [bool]) {
 /// full-width rule (it reaches row 0 and both side columns) or overlaps `previous_zenith`,
 /// a 224 to 226 pixel the previous captured frame counted by this rule; then every
 /// [`CAPTURE_SUN_INDEX`] run bordering that sky, and every [`CAPTURE_SKY_FILL_INDEX`] run
-/// below it (research/parity/method.md section 2.0).
+/// below it (research/parity/measurement/method.md section 2.0).
 pub(super) fn capture_sky_mask(indices: &[u8], previous_zenith: Option<&[bool]>) -> CaptureSky {
     let is_zenith = |position: usize| {
         indices

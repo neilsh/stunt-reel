@@ -7,7 +7,7 @@ outcome: "No dither; Gouraud vertex levels differ by one to several steps, cause
 
 # Aircraft shading differs from PLAYONE where shape and place match
 
-The finding is [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md); the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
+The finding is [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md); the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
 
 The scripts here read render stores under `build/scratch/1434/` made with `mise run frame -- --software-only`: the default render as `base-<film>`, then with a switch applied (`git apply switches/<name>.diff`, never committed) and an environment variable set: `DBG_SHADE_FRAC.diff` as `frac-<film>`; `DBG_FACE_ID.diff` with `STUNT_DBG_FACE_ID=1` as `face-<film>`, with `STUNT_DBG_VWEIGHT=<k>` for `k` 0 to 5 as `w<k>-<film>`, and with `STUNT_DBG_FACE_DUMP=1` through `dump.py` for the decode dumps.
 Each script takes its stores and the capture's `frames` folder as arguments; its docstring says what it measures.

@@ -804,7 +804,7 @@ impl GpuBuffers {
     }
 
     /// Writes `vertices` and their apexes over the uploaded ones, one write each, since each
-    /// write allocates a staging buffer (`research/parity/lavapipe-render-time.md`).
+    /// write allocates a staging buffer (`research/render-perf/lavapipe-render-time.md`).
     fn rewrite_vertices(
         &self,
         queue: &wgpu::Queue,

@@ -1,6 +1,6 @@
 # Journal: distilling `lavapipe-render-time.md`
 
-The dated rounds and superseded results of [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) as of commit `f6976e67`, moved here verbatim when the note was distilled to current truth.
+The dated rounds and superseded results of [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) as of commit `f6976e67`, moved here verbatim when the note was distilled to current truth.
 Only relative link paths changed; a section number in the moved text names a section of the note as it stood at `f6976e67` (`git show f6976e67:research/parity/lavapipe-render-time.md`), and "above", "below" or "section N" mean that note there.
 
 ## 2026-11-16: Render time of #596, #602 and #644 on LOCATION 12-300
@@ -29,7 +29,7 @@ The offscreen target waited for each frame's readback, so the main thread and la
 The headless loop submits tick N+1 before mapping tick N's readback buffers, and waits for tick N's own submission while delivering pages in tick order without changing scores.
 _Source: [Two frames in flight in headless capture](../602_headless-capture-two-frames/journal.md#2026-11-15-two-frames-in-flight-in-headless-capture)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 1, Changes that cut render time.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 1, Changes that cut render time.
 
 ## 2026-11-22: Draws per frame before and after #644 and #811
 
@@ -46,7 +46,7 @@ _Source: [bisecting the non-world draw count](../nonworld-draws-bisect/journal.m
 Ubuntu's Mesa 25.2.8 rendered the seven reference films byte-identical with and without the cull (`734d3a8`, 2026-11-17).
 _Source: [Draws per frame](../distill-lavapipe/journal.md#2026-11-16-draws-per-frame), [culling world nodes outside the view frustum](../644_frustum-cull/journal.md#2026-11-16-culling-world-nodes-outside-the-view-frustum), [the cull on top of eye-relative transforms](../644_frustum-cull/journal.md#2026-11-17-the-cull-on-top-of-eye-relative-transforms)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 1 and § 2, Draws per frame.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 1 and § 2, Draws per frame.
 
 ## 2026-11-21: Draws by category after #644 and #811
 
@@ -66,7 +66,7 @@ CPU scan counts across `LOCATION` (`12..=8262`, `8,251` ticks) and `INTRO` (`12.
   Over `INTRO` (`3,807` ticks), `LitLayout::refresh` produced `26,394` `Keep`, `190` `Rewrite` (`190` ticks, max `1`/tick), and `2,014` `Upload` events (`1,491` ticks, max `11`/tick); vertex welding and outlines can move indices/nodes (even at equal counts) or change vertex/shape counts on pose/light transitions so uploads outnumber in-place rewrites (`144` `Rewrite` vs `466` warm-scan / `472` cold-start `Upload` on Span C).
 _Source: [Whole-film draw and relight scans and span selection](../918_lavapipe-render-time/journal.md#2026-11-21-whole-film-draw-and-relight-scans-and-span-selection); the whole-film p95 figures re-computed from a fresh scan in [View-facing draws left after `#914`](../931_post-914-render-profile/journal.md#2026-11-22-view-facing-draws-left-after-914)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 2, Draws per frame.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 2, Draws per frame.
 
 ## 2026-11-22: View-facing draws after #914
 
@@ -77,7 +77,7 @@ _Source: [Whole-film draw and relight scans and span selection](../918_lavapipe-
   World draws and `WORLD_REACH` survivors are unchanged.
 _Source: [View-facing draws left after `#914`](../931_post-914-render-profile/journal.md#2026-11-22-view-facing-draws-left-after-914)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 2, Draws per frame.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 2, Draws per frame.
 
 ## 2026-11-21: Phase breakdown and A/B probes before #914
 
@@ -99,7 +99,7 @@ Each tested lavapipe A/B probe kept `frames.zst`, `layers.zst`, `shapes.zst`, an
   Frustum-culling `view_facing` root boxes cuts loop time by `80.6%` (`Span A`), `52.4%` (`Span B`), and `76.6%` (`Span C`), bringing lavapipe below the unculled RTX 4070 loop on Spans A and C.
   Post-cull remaining loop shares under this probe: `pass_encode_submit` (`34.5%` Span A, `53.8%` Span B, `22.9%` Span C), `scene_frame` (`19.5%..26.7%`), `readback_copy` (`17.7%..24.1%`), `journal_write` (`4.8%..7.6%`), and on Span C `prepare_relight_decode` (`344.5 ms`, `16.8%`) vs `prepare_relight_upload` (`23.5 ms`, `1.1%`).
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 1 (#914), § 3 and § 6.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 1 (#914), § 3 and § 6.
 
 ## 2026-11-22: The view-facing cull as landed (#914)
 
@@ -111,7 +111,7 @@ Each tested lavapipe A/B probe kept `frames.zst`, `layers.zst`, `shapes.zst`, an
   The four stores stayed byte-identical in every cell checked: Spans A, B and C on both lavapipes, Span A on the RTX 4070 (Windows lavapipe and the RTX 4070 before the guard), and the seven reference films (`28` of `28` files) on Ubuntu lavapipe with and without the guard and on the RTX 4070 without it.
   _Source: [culling view-facing props on the cloud's lavapipe](../914_view-facing-cull/journal.md#2026-11-22-culling-view-facing-props-on-the-clouds-lavapipe), [the cull on the RTX 4070 and on Windows lavapipe](../914_view-facing-cull/journal.md#2026-11-22-the-cull-on-the-rtx-4070-and-on-windows-lavapipe), [keeping disc props under a zoomed lens](../914_view-facing-cull/journal.md#2026-11-22-keeping-disc-props-under-a-zoomed-lens)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 1 (#914).
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 1 (#914).
 
 ## 2026-11-22: Culling actor bodies, shadows and sprites, and the world disc guard (#914)
 
@@ -126,7 +126,7 @@ Each tested lavapipe A/B probe kept `frames.zst`, `layers.zst`, `shapes.zst`, an
   The walk now keeps a node whose subtree holds a disc rim vertex ([`GpuNode::discs`](../../../crates/stunt-render/src/mesh.rs)) whenever the lens is not the default: the world draw's slices per frame rose from `16` to `23` (A), `915.5` to `915.5` (B) and `34` to `36` (C), the loop did not move out of the noise (lavapipe `-2.3%..-4.7%` and RTX 4070 `+2.8%..+9.0%` in the four fastest of eight runs, where a lavapipe speed-up is not the guard's doing, so they show the runs' noise; the RTX 4070's minimums fall `8.1%..12.2%` with the guard), and the 28 files of the seven films stayed byte-identical to `main`'s on lavapipe and on the RTX 4070.
   _Source: [culling actor bodies, shadows and sprites, and the world's disc gap](../914_view-facing-cull/journal.md#2026-11-22-culling-actor-bodies-shadows-and-sprites-and-the-worlds-disc-gap), patch [`actor-sprite-cull.patch`](../914_view-facing-cull/actor-sprite-cull.patch)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 1 (#914) and Ruled out.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 1 (#914) and Ruled out.
 
 ## 2026-11-21: The #919 and #915 probes and one-time startup
 
@@ -137,7 +137,7 @@ Each tested lavapipe A/B probe kept `frames.zst`, `layers.zst`, `shapes.zst`, an
   `LOCATION` took ~`750 ms` scene build + `540..555 ms` lavapipe `open` (`456..471 ms` world/shape upload in `#931`'s re-run); `INTRO` took ~`185 ms` + `166 ms`.
 _Source: [Phase breakdown and isolation probes across three spans](../918_lavapipe-render-time/journal.md#2026-11-21-phase-breakdown-and-isolation-probes-across-three-spans); the `pass_encode_submit` and upload figures from [Where loop time goes after `#914`](../931_post-914-render-profile/journal.md#2026-11-22-where-loop-time-goes-after-914)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3 and Ruled out.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3 and Ruled out.
 
 ## 2026-11-22: Where loop time went after #914 (#931)
 
@@ -150,7 +150,7 @@ _Source: [Phase breakdown and isolation probes across three spans](../918_lavapi
   `read_back` builds each plane with a byte-at-a-time iterator; copying row by row with `extend_from_slice`, still allocating each frame, cut `readback_copy` by about 85% on a cloud Ubuntu lavapipe (`457.4` to `68.9 ms` on Span A, `757.7` to `113.2 ms` on Span C), with the stores byte-identical; the loop medians moved `-3.2%` (inside Span A's `9.5%` run spread) and `-11.2%`.
 _Source: [Where loop time goes after `#914`](../931_post-914-render-profile/journal.md#2026-11-22-where-loop-time-goes-after-914), [What `readback_copy` spends its time on](../931_post-914-render-profile/journal.md#2026-11-22-what-readback_copy-spends-its-time-on)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3.
 
 ## 2026-11-22: Where FilmScene::frame spent its time, #942 and #944
 
@@ -168,7 +168,7 @@ _Source: [Where loop time goes after `#914`](../931_post-914-render-profile/jour
   `#943` landed the shared gate tree (section 6).
 _Source: [Where `FilmScene::frame` spends its time](../934_filmscene-frame-cost/journal.md#2026-11-22-where-filmsceneframe-spends-its-time), [What the `view_facing` collection spends its time on](../934_filmscene-frame-cost/journal.md#2026-11-22-what-the-view_facing-collection-spends-its-time-on), [Hoisting the shape lookup and the camera's gate words](../934_filmscene-frame-cost/journal.md#2026-11-22-hoisting-the-shape-lookup-and-the-cameras-gate-words), [Index the placement records that carry a collision list](../944_shadow-top-collision-index/journal.md#2026-11-22-index-the-placement-records-that-carry-a-collision-list)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 1 and § 3.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 1 and § 3.
 
 ## 2026-11-22: Row-wise read_back copy (#933)
 
@@ -181,7 +181,7 @@ _Source: [Where `FilmScene::frame` spends its time](../934_filmscene-frame-cost/
   The copy cut is the robust figure; the seven reference films' `28` stores are byte-identical on both adapters with unchanged score lines.
   _Source: [Row-wise readback copy on Windows lavapipe and the RTX 4070](../933_readback-bulk-copy/journal.md#2026-11-22-row-wise-readback-copy-on-windows-lavapipe-and-the-rtx-4070), [Byte-identical stores and unchanged scores on both adapters](../933_readback-bulk-copy/journal.md#2026-11-22-byte-identical-stores-and-unchanged-scores-on-both-adapters)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 1 (#933).
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 1 (#933).
 
 ## 2026-11-22: Where the world base and decal draws cost sits (#920)
 
@@ -193,7 +193,7 @@ _Source: [Where `FilmScene::frame` spends its time](../934_filmscene-frame-cost/
   The resident set's `172.6 MiB` rise during rendering (`171.3..173.0 MiB` in eight runs on Span A) is the same with the base outlines, the fragments or all four draw kinds removed, so it does not follow those draws.
   _Source: [what the world's base and decal draws cost on lavapipe](../920_unbake-world-props/journal.md#2026-11-22-what-the-worlds-base-and-decal-draws-cost-on-lavapipe), patch [`draw-cost-split.patch`](../920_unbake-world-props/draw-cost-split.patch)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3 and Ruled out.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3 and Ruled out.
 
 ## 2026-11-22: Decal pipeline switches batching would leave (#1000)
 
@@ -204,7 +204,7 @@ _Source: [Where `FilmScene::frame` spends its time](../934_filmscene-frame-cost/
   With the boxes not grown the whole film leaves `43.6%` and Span B `29.4%`, a sensitivity run, not the conservative box.
   _Source: [decal pipeline switches greedy batching would leave](../1000_decal-batch-probe/journal.md#2026-11-22-decal-pipeline-switches-greedy-batching-would-leave), patch [`probe-decal-batch.patch`](../1000_decal-batch-probe/probe-decal-batch.patch)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3 and § 6.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3 and § 6.
 
 ## 2026-11-22: What the per-fragment prop_shape lookup costs (#920)
 
@@ -215,7 +215,7 @@ _Source: [Where `FilmScene::frame` spends its time](../934_filmscene-frame-cost/
   `10.8%` bounds a per-vertex `shape_id` from above (a carried id is not free).
   _Source: [what the per-fragment shape lookup costs](../920_unbake-world-props/journal.md#2026-11-22-what-the-per-fragment-shape-lookup-costs), patch [`shape-lookup-and-startup.patch`](../920_unbake-world-props/shape-lookup-and-startup.patch)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3 and Ruled out.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3 and Ruled out.
 
 ## 2026-11-22: Where per-worker startup goes (#920)
 
@@ -227,7 +227,7 @@ _Source: [Where `FilmScene::frame` spends its time](../934_filmscene-frame-cost/
   On `INTRO` Span C startup is `531` and `629 ms`, `58.1%` and `72.3%` of the chunk estimate for that span.
   _Source: [where per-worker startup goes](../920_unbake-world-props/journal.md#2026-11-22-where-per-worker-startup-goes), patch [`shape-lookup-and-startup.patch`](../920_unbake-world-props/shape-lookup-and-startup.patch)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 3.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 3.
 
 ## 2026-11-22: Optimization verdicts as of f6976e67
 
@@ -255,7 +255,7 @@ _Source: [Where `FilmScene::frame` spends its time](../934_filmscene-frame-cost/
   _Source: [decal pipeline switches greedy batching would leave](../1000_decal-batch-probe/journal.md#2026-11-22-decal-pipeline-switches-greedy-batching-would-leave), patch [`probe-decal-batch.patch`](../1000_decal-batch-probe/probe-decal-batch.patch)._
 _Source: [Qualitative go, defer, and no-go verdicts](../918_lavapipe-render-time/journal.md#2026-11-21-qualitative-go-defer-and-no-go-verdicts); the `#931` verdicts from [Where loop time goes after `#914`](../931_post-914-render-profile/journal.md#2026-11-22-where-loop-time-goes-after-914) and [View-facing draws left after `#914`](../931_post-914-render-profile/journal.md#2026-11-22-view-facing-draws-left-after-914); the `#933` figures from [Row-wise readback copy on Windows lavapipe and the RTX 4070](../933_readback-bulk-copy/journal.md#2026-11-22-row-wise-readback-copy-on-windows-lavapipe-and-the-rtx-4070) and [Byte-identical stores and unchanged scores on both adapters](../933_readback-bulk-copy/journal.md#2026-11-22-byte-identical-stores-and-unchanged-scores-on-both-adapters); the `#934` verdicts from [Hoisting the shape lookup and the camera's gate words](../934_filmscene-frame-cost/journal.md#2026-11-22-hoisting-the-shape-lookup-and-the-cameras-gate-words); the `#943` figures from [`scene_frame` and loop time before and after](../943_shared-gate-tree/journal.md#2026-11-22-scene_frame-and-loop-time-before-and-after), [Gate tests per frame](../943_shared-gate-tree/journal.md#2026-11-22-gate-tests-per-frame) and [Byte-identical stores](../943_shared-gate-tree/journal.md#2026-11-22-byte-identical-stores); the `#942` figures from [`scene_frame` and loop time before and after](../942_frame-gate-cache/journal.md#2026-11-22-scene_frame-and-loop-time-before-and-after) and [Byte-identical stores and unchanged scores](../942_frame-gate-cache/journal.md#2026-11-22-byte-identical-stores-and-unchanged-scores)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), § 6 and Ruled out.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), § 6 and Ruled out.
 
 ## 2026-11-22: Ruled out and open questions as of f6976e67
 
@@ -280,7 +280,7 @@ _Source: [Qualitative go, defer, and no-go verdicts](../918_lavapipe-render-time
 ### Open questions
 
 1. What inside lavapipe makes the world decal slices' fill-to-outline pipeline alternation cost Span B's loop: grouping the fills and outlines saves `955 ms` of `2,377 ms`, attributed to the switches by elimination, and the rest of the world's draws cost `779 ms` more; on Span B the section 3 `#920` probes show it is not mainly pixels (a 1-pixel scissor recovers `11.8%` of the loop), not the base outlines alone (`11.1%`) and mostly the decal alternation (grouping the fills and outlines recovers `40.2%`), but not whether a state or binning flush at the switch is the cost (greedy batching of disjoint boxes would remove `45.8%` of the whole film's switches and `54.2%` of Span B's, section 6 `#1000`), nor what the remaining `779 ms` is, nor why the whole film leans toward outlines and pixels (`-23.1%` and `-26.1%` against `-7.7%` for the grouping; 2 rounds).
-   The memory rise during rendering is not these draws either: its timing is consistent with lavapipe filling the world's device buffers at the first submit ([`evidence-limits.md`](../../../research/parity/evidence-limits.md), `[Supported Inference]` from other figures), though it is about half of the world's `333.75 MiB` of buffers; untested.
+   The memory rise during rendering is not these draws either: its timing is consistent with lavapipe filling the world's device buffers at the first submit ([`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md), `[Supported Inference]` from other figures), though it is about half of the world's `333.75 MiB` of buffers; untested.
 2. What the loop gains from `#942`'s hoist and `#943`'s gate tree on Ubuntu lavapipe, where neither measured, and whether the Windows loop drop survives a run under controlled load: `#943`'s loop medians fell `0.7%..23.0%` across nine cells with ranges separated in six, under other agents' load, so no saving is claimed, and `#942`'s moved `-20.9%..+2.3%` on Windows lavapipe without a stable sign (on Span B `scene_frame` fell `31.1%` and `40.2%` while the loop moved `+2.3%` and `-3.6%`).
 3. What Linux/Mesa lock causes 4-way in-process separate `wgpu::Instance` devices (`13.13 s` / `52.71 s` CPU) to trail 4 child processes (`7.65 s` / `45.70 s` CPU) on Ubuntu Mesa 25.2.8.
 4. How much `mise run parity -- --software-only --workers N` saves on a machine with more cores than films, such as an 8-core laptop, and whether `LOCATION` should take more workers than the shorter films, since on 4 vCPUs (section 5) the run gained about 8% at best.
@@ -288,10 +288,10 @@ _Source: [Qualitative go, defer, and no-go verdicts](../918_lavapipe-render-time
 6. How the `272 ms` of `LOCATION`'s scene build outside `build_world` and the `177` to `274 ms` of the renderer open outside its two uploads divide, whether four real `--workers` each pay the full startup at the `18.5%` (lavapipe) and `43.9%` (RTX 4070) the chunk estimate gives, and what reading a cached world build would cost.
 7. Whether batching the world's decal slices by screen box (`#1000`) closes the issue: its rule, "if batching leaves most switches in place, close this issue", names no scope, and greedy batches with each box grown 1 pixel leave `54.2%` of the whole `LOCATION` film's `421,326` decal pipeline switches in place (most) but `45.8%` of Span B's `117,228` (not most), with a ceiling of about `3.5%` (proportional) to `3.7%` (span-weighted) of the loop against a `5%` gate (`[Bounded Observation]`, CPU count; the ceilings are inferences); the owner rules on the scope. _Source: [decal pipeline switches greedy batching would leave](../1000_decal-batch-probe/journal.md#2026-11-22-decal-pipeline-switches-greedy-batching-would-leave)._
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), Ruled out and Open questions.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), Ruled out and Open questions.
 
 ## 2026-11-22: The note summary as of f6976e67
 
 summary: "Post-#644/#811 lavapipe profiling across LOCATION and INTRO shows culling view_facing draws (#914) cuts loop wall clock by 52.4% to 80.6% (go; landed, it cut whole-process wall by 38.7% to 72.0% on Windows lavapipe with the stores checked byte-identical; culling actor bodies, shadows and sprites too removes 25-100% of the actor-body draw slices and moves no loop time out of the run-to-run noise, a no-go, while #644's world cull could drop a disc rim a zoomed lens squeezes into view (shown on a synthetic disc; no store of the seven films changed), now kept); omitting color_texture (#919, -1.3% to +5.1%) and relight vertex-ring/apex-skip (#915b, -0.6%) save little (no-go). LP_NUM_THREADS=4 now cuts Span A loop by 10.8% on Windows (27.7% after #914) and 7.7% on Ubuntu 24.04; four child processes scale 2.82x-3.21x on LOCATION 50-649 while four in-process VkDevices sharing one instance regress on Ubuntu Mesa 25.2.8 (#916 child processes go, in-process pooling no-go); shipped as stuntreel --workers, 4 workers render the whole LOCATION capture 1.85x faster on 4 vCPUs with byte-identical stores. #933 then landed the row-wise read_back copy: readback_copy falls 66.9% to 92.0% on Windows lavapipe and 81.0% to 86.7% on the RTX 4070 with the stores byte-identical; FilmScene::frame spent 82-93% of its time collecting view-facing props, mostly per-prop LOD gate tests, and #942 then hoisted the per-prop shape lookup and the camera's gate words out of it: scene_frame falls 20.2% to 51.2% on Windows lavapipe and the RTX 4070 (one machine with other agents rendering) with the stores and scores unchanged, while the loop scatters, -20.9% to +2.3% on Windows lavapipe (Span B up 2.3% with disjoint ranges, and no lavapipe cell separating when the run order is swapped) and -18.6% to -11.6% on the RTX 4070; #943 then tested each shared LOD gate once a frame (a frame tests at most 48,604 gates on LOCATION, 27,719 SP_1NODE branches and 20,885 per-prop distance gates, where it tested 75,994-116,791 a tick, and at most 36,584 on INTRO where it tested 65,606): scene_frame falls a further 39.2% to 73.6% with the stores unchanged and the loop medians down 0.7% to 23.0%, no loop saving claimed; shadow_top 7-15% was the other lever (#944 landed, its median down 7.4% to 33.8% in paired runs whose ranges overlap, the stores and scores unchanged, the loop not shown faster), while timeline sampling and the rest of the per-actor work are under 1%; #926 instancing and caching collect_world_meshes are not; #622's walk-order index layout merged Span B's base draws 1,170 to 197 with the stores byte-identical but cut its lavapipe loop only 4.4-4.8% and raised peak memory 11-76 MiB (no-go). #920's un-baking of the static props is a no-go: skipping the world's base and decal draws cuts the whole LOCATION film's lavapipe loop 49.0%, but every placement with geometry already has nodes of its own, so a per-placement frustum test removes 0% of the drawn world vertices. #1000's batching of decal slices with disjoint screen boxes (CPU count) leaves 54.2% of the whole film's decal pipeline switches in place and 45.8% of Span B's, with a ceiling of about 3.5% to 3.7% of the loop (inferences) under its 5% gate; whether that closes the issue awaits the owner's ruling on the rule's scope."
 
-**Lives in** [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md), its `summary:`.
+**Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md), its `summary:`.

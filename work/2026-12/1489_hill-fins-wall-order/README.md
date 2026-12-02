@@ -12,4 +12,4 @@ The captures at the fin and wall ticks of #1477's spike, against our Mode 13h re
 ## Handoff
 
 Nothing left: the viewer looks keep the unsnapped fins and wall order.
-`location`'s capture cutting a frame after our render at 3334 resembles the cut-timing question in [`attribution.md`](../../../research/parity/attribution.md#open-questions) open question 7.
+`location`'s capture cutting a frame after our render at 3334 resembles the cut-timing question in [`attribution.md`](../../../research/parity/surveys/attribution.md#open-questions) open question 7.

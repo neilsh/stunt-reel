@@ -33,7 +33,7 @@
     one run each.
 - **Verdict**: adopted: no pixel of the seven films' captured ticks moves on the GPU, nor of
   LOCATION 12-300 on lavapipe, and both adapters render faster (one run each).
-- **Lives in**: [`research/parity/lavapipe.md` § 6](../../../research/parity/lavapipe.md#6-render-time).
+- **Lives in**: [`research/parity/lavapipe.md` § 6](../../../research/render-perf/lavapipe-render-time.md).
 
 ## 2026-11-17: the cull on top of eye-relative transforms
 
@@ -50,4 +50,4 @@
   (`stunt_core::world::mesh`), so no box changes.
 - **Verdict**: control: the cull still moves no pixel of the seven films' captured ticks on
   Ubuntu's lavapipe.
-- **Lives in**: [`research/parity/lavapipe.md` § 6](../../../research/parity/lavapipe.md#6-render-time).
+- **Lives in**: [`research/parity/lavapipe.md` § 6](../../../research/render-perf/lavapipe-render-time.md).

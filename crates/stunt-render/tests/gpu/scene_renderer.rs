@@ -865,7 +865,7 @@ fn ground_pixels_on_software(scene: &FilmScene) -> Option<(PagePixels, Vec<Index
 /// A ground polygon that reaches behind a low eye and past the side planes keeps its own
 /// index on every pixel. Mesa's software clipper (lavapipe, CI's adapter) can interpolate
 /// the `linear` shade varying of such a polygon to NaN, which used to draw index 0
-/// (`research/parity/lavapipe.md` section 1).
+/// (`research/parity/lavapipe/lavapipe.md` section 1).
 #[test]
 fn a_ground_polygon_under_a_low_eye_keeps_its_index() {
     common::gpu_test(|| {
@@ -1008,7 +1008,7 @@ fn perspective_ground_index(
 /// A Gouraud ground polygon under a low eye keeps the gradient `PLAYONE`'s filler draws: linear
 /// in screen space, not perspective-correct (`research/playone-exe/terrain-shade.md` section 6).
 /// The polygon reaches behind the eye and past the side planes, which is what makes Mesa's
-/// clipper interpolate the `@interpolate(linear)` varying to NaN (`research/parity/lavapipe.md`
+/// clipper interpolate the `@interpolate(linear)` varying to NaN (`research/parity/lavapipe/lavapipe.md`
 /// section 2), so on lavapipe the index comes from the ratio of the perspective copies of
 /// `shade * w` and `w`. Every pixel more than one pixel from the quad's diagonal is compared
 /// against the affine function of pixel position through the quad's projected corners, which
@@ -1215,7 +1215,7 @@ fn a_later_ground_slice_wins_every_pixel_of_the_plane() {
 /// A ground triangle reaching from about 1.5 km ahead to 300 m behind the eye keeps its true
 /// near edge in the lowest rows, although its far corner's truncated pixel lies most of a
 /// Mode 13h pixel off its own: the ground is cut at the eye plane before its vertices are
-/// snapped, as `PLAYONE` clips before it projects (`research/parity/truncated-vertices.md`
+/// snapped, as `PLAYONE` clips before it projects (`research/parity/drawing/truncated-vertices.md`
 /// section 2). Snapped first, the GPU would clip a segment turned about the corner behind the
 /// eye, and the edge would land rows off near the bottom of the view.
 #[test]

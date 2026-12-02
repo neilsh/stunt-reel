@@ -15,7 +15,7 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   Under the switch 10,162 are mismatched, 301 fewer (2.9%): BOMB 958 524 to 524, 1277 1,312 to 1,259, 1585 1,123 to 1,123, 1904 1,065 to 1,011, 2850 1,313 to 1,269, 3158 801 to 805; LOCATION 134 769 to 802, 1233 1,348 to 1,235; LAND 12 1,057 to 971; INTRO 1002 1,151 to 1,163.
 - **Verdict**: control.
   The fraction and the floor are PLAYONE's rule and move pixels toward the capture on five of ten frames, but they own about 3% of the mismatches, so they are not why the aircraft's shading differs.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 2.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 2.
 
 ## 2026-12-01: Mismatches by face, against the face's own offset
 
@@ -29,7 +29,7 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   BOMB's lighting share is the largest on every BOMB frame (1277: 892 of 1,312); LOCATION 134's is 67 of 769, its mismatches being other ramp (335) and ramp phase (367).
   At BOMB 958 the left wing's top face (ordinal 45) holds 193 of the 524, `k = +2`, the capture's plane fit RMS 1.60 index against our 0.56: in the capture's two lowest rows of the face a slow ramp (93 down to 85 over 32 px) and a row of 95 stand where ours continues the face's steep ramp ([`bomb-958-wing-shading-b38cb3c.png`](images/bomb-958-wing-shading-b38cb3c.png), capture left, ours right).
 - **Verdict**: no single class owns most of BOMB 958's mismatched pixels (lighting 42%); face-level shifts are the largest class (48% of all mismatches), with edge pixels (5,283 of the 10,463) a large part of every class.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1.
 
 ## 2026-12-01: No dither pattern in the captured aircraft
 
@@ -40,7 +40,7 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   The capture's per-face plane fits have a median RMS of 0.34 index on Gouraud triangles and 0.38 on larger Gouraud polygons, against our 0.29 (next entry).
 - **Verdict**: ruled out, `[Bounded Observation]` on these ten frames: the captured aircraft show no alternating dither; a two-entry alternation would isolate about half the pixels (a coarser pattern is not tested by this count).
   Their faces are linear ramps, as the filler `0x75DB` writes them.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1 and Ruled out.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1 and Ruled out.
 
 ## 2026-12-01: Per-vertex levels fitted to the capture
 
@@ -56,7 +56,7 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   Gouraud polygons of four to six corners (34 faces, 3,752 mismatched pixels): of 142 vertices 62, 50 and 30.
   Examples: BOMB 958 ordinal 35 differs by -1.0, +0.8 and -2.5 levels; BOMB 1277 ordinal 28 by -1.7, -2.2 and +1.7.
 - **Verdict**: the lighting class is per-vertex level differences on Gouraud faces, mostly one to three ramp steps and on 11 vertices more (up to +8.5, and -22.2 on a 30-pixel triangle whose fit is poorly constrained), in both directions on one face; flat faces agree.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1.
 
 ## 2026-12-01: One light error per frame does not fit the vertex levels
 
@@ -68,7 +68,7 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   At 1277 the best `ΔL` (`(-214, -2325, 692)`, 7% of the light) lowers the RMS level difference over 15 vertices only from 3.22 to 2.75; at 1904 from 1.20 to 1.01 over 8; 958's 6 vertices leave the fit unconstrained.
 - **Verdict**: rejected as the explanation on BOMB: a single turned light leaves most of the difference.
   Too few unclamped vertices were fitted to rule out a light error mixed with another cause, and the polygon vertices carry the next entry's interpolation error too.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) Ruled out.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) Ruled out.
 
 ## 2026-12-01: An edge-walk interpolation of polygons, simulated
 
@@ -83,4 +83,4 @@ The scripts beside this journal read the stores under `build/scratch/1434/` (`ba
   On LOCATION, LAND and INTRO the fan prediction does not reproduce our own render (LAND 12 polygons: ours 681, fan 1,011), so the simulation is not evidence there.
 - **Verdict**: lead, not adopted: the edge walk removes 15% of the polygon mismatches on five of six BOMB frames in a simulation whose pixel rules are approximate.
   A render switch is the test.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 2.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 2.

@@ -49,5 +49,5 @@
     `landed_pages_are_written_in_submission_order` pairs two landed pages with their frames.
 - **Verdict**: adopted. The stores measured above are byte-identical and both adapters render the
   LOCATION span faster, the GPU by about a quarter and lavapipe by about an eighth.
-- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe.md) section 6
+- **Lives in**: [`research/parity/lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 6
   and open question 5.

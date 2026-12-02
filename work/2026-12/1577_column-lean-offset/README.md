@@ -7,7 +7,7 @@ outcome: "The column lean is not the fill (PLAYONE's span rule on our corners ke
 
 # Find the sub-pixel horizontal offset behind the props' and actors' column lean
 
-The finding is [`prop-shape-loss.md` § 5](../../../research/parity/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend), its Ruled out and open question 1; the measurements are in [`journal.md`](journal.md), their output in `raw/`.
+The finding is [`prop-shape-loss.md` § 5](../../../research/parity/drawing/prop-shape-loss.md#5-a-column-lean-on-props-and-actors-left-by-the-camera-blend), its Ruled out and open question 1; the measurements are in [`journal.md`](journal.md), their output in `raw/`.
 The stores lived under `build/scratch/1577/` (not committed).
 [`fbsum.py`](fbsum.py) sums #1563's [`frame_bias.py`](../1563_prop-edge-columns/frame_bias.py) output; [`hero_cols.py`](hero_cols.py) runs beside #1532's [`split.py`](../1532_bomb-hero-projection/split.py) (from that folder, with the `DBG_DUMP` dump directory).
 [`switches/DBG_COLX.diff`](switches/DBG_COLX.diff) is temporary and never committed to `crates/`.

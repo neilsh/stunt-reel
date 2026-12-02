@@ -11,7 +11,7 @@ Each figure is in the research notes or the dated records they cite.
 ## The same film, twice
 
 The check is called [parity](../../GLOSSARY.md#evidence): how closely our picture matches the original's for the same film.
-The loop in the [method note](../../research/parity/method.md) has more steps than we show here; in outline:
+The loop in the [method note](../../research/parity/measurement/method.md) has more steps than we show here; in outline:
 
 1. **Capture.**
    The original film player runs inside an emulator, and we save frames from it.
@@ -44,7 +44,7 @@ The fade is part of the film, so our renderer applies it too.
 
 ## Where the differences are
 
-The [attribution note](../../research/parity/attribution.md) splits each frame's loss by what our render drew there: ocean, terrain, props (scenery such as trees and buildings), actors, sky.
+The [attribution note](../../research/parity/surveys/attribution.md) splits each frame's loss by what our render drew there: ocean, terrain, props (scenery such as trees and buildings), actors, sky.
 It is a bounded observation, from one capture set for each of two films, and it says where the loss is, not what is wrong.
 
 - **Ground.**
@@ -63,7 +63,7 @@ It is a bounded observation, from one capture set for each of two films, and it 
 
 ## What the scores cannot show
 
-The [evidence limits note](../../research/parity/evidence-limits.md) is a list of what is not yet proved.
+The [evidence limits note](../../research/parity/measurement/evidence-limits.md) is a list of what is not yet proved.
 
 - **Which films.**
   The reference scores come from a small set of films and do not speak for other films.
@@ -86,14 +86,14 @@ The [evidence limits note](../../research/parity/evidence-limits.md) is a list o
 
 ## Beyond the reference films
 
-The [batch note](../../research/parity/batch.md) describes a survey that ran the whole pipeline on films from the wider corpus of retail, demo and community films: archive, capture, render, score.
+The [batch note](../../research/parity/surveys/batch.md) describes a survey that ran the whole pipeline on films from the wider corpus of retail, demo and community films: archive, capture, render, score.
 It was stopped on purpose after a fraction of the films, once the failure modes were clear.
 Among the films it scored, a bounded observation, the ones we never tuned for land in roughly the same band as the two we did, as tuned at the time, and apart from one score from a capture later found invalid, none came near the score the project set as its sign-off goal.
 Most of those scores were never checked against the survey's later validity rule, and some early ones were not evidence at all, such as one from a capture whose film clock never moved.
 
 ## Read next
 
-- [Parity method](../../research/parity/method.md) — the scoring loop and its dead ends
-- [Parity attribution](../../research/parity/attribution.md) — where the loss sits
-- [What is not yet evidence](../../research/parity/evidence-limits.md) — the limits on reading a score
-- [Batch parity survey](../../research/parity/batch.md) — the survey of corpus films
+- [Parity method](../../research/parity/measurement/method.md) — the scoring loop and its dead ends
+- [Parity attribution](../../research/parity/surveys/attribution.md) — where the loss sits
+- [What is not yet evidence](../../research/parity/measurement/evidence-limits.md) — the limits on reading a score
+- [Batch parity survey](../../research/parity/surveys/batch.md) — the survey of corpus films

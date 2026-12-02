@@ -47,7 +47,7 @@ A range may hold a single scored frame.
 - **Why heuristic only.**
   On the evidence-backed track the film-mean branch adopts whenever any film rises, so a target branch could only add adoptions where the target frames rose and the rest of the film fell by more.
 - **Why the bar is high.**
-  The sweep picks the variant that scores best on frames the round chose, the circularity [`method.md`](../../../research/parity/method.md) § 4.1 rules out for fitting the fade ramp to the frames it scores.
+  The sweep picks the variant that scores best on frames the round chose, the circularity [`method.md`](../../../research/parity/measurement/method.md) § 4.1 rules out for fitting the fade ramp to the frames it scores.
 
 ### Guards
 
@@ -71,9 +71,9 @@ A range may hold a single scored frame.
 - Comparisons use unrounded values.
 - A sweep's figures file records the bounds its verdict applied; `mise run judge -- --recheck` judges it by those, and notes when today's would give another verdict.
 
-0.002 is a policy bound ([`method.md`](../../../research/parity/method.md) section 3).
+0.002 is a policy bound ([`method.md`](../../../research/parity/measurement/method.md) section 3).
 A margin under 0.002 is unattributable; the sweep marks it on the winner line.
-The +0.010 target bar, the 0.025 per-frame bound and the 3-frame minimum are policy bounds too, chosen by rescoring known cases ([`evidence-limits.md`](../../../research/parity/evidence-limits.md) section 3).
+The +0.010 target bar, the 0.025 per-frame bound and the 3-frame minimum are policy bounds too, chosen by rescoring known cases ([`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) section 3).
 
 ### Target frames
 

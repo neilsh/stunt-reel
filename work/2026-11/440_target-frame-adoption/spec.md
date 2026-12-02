@@ -24,7 +24,7 @@ Issue [#440](https://github.com/neilsh/stunt-reel/issues/440). Design agreed 202
 - A "shot" term, and recording the view slot in the render record (Q18, Q19).
 - Any change to `stuntreel parity` or `compare.json` (Q23).
 - Any change to what `research/parity/references.toml` records (Q9).
-- A noise model for the bounds. They are policy, as 0.002 is ([`evidence-limits.md`](../../../research/parity/evidence-limits.md) § 3).
+- A noise model for the bounds. They are policy, as 0.002 is ([`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) § 3).
 
 ## 1. Spike: rescore known cases first
 
@@ -45,7 +45,7 @@ Each case is a candidate scored against its baseline on all seven reference film
 | R4 | #255's per-frame gate with true depth, against the static rule `1308da0` | rejected | none |
 | R5 | #255's per-frame gate shifted by `0x229E` only, against `1308da0` | rejected | none |
 | R6 | #407's `DBG_SPRITE_MODE=3` against `dbfd0ed4` | rejected | `CTRY` 859 to 881, `INTRO` 1387 to 1409 and 2707 to 2729 |
-| F1 | the metric bench's actors-removed fault ([`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.2) | should be rejected; **it lowers SSIM** on `CTRY` (range 485 to 694) and on whole `CTRY` and `INTRO`, so it is no SSIM-raising case | the densest 20 scored ticks of `CTRY` |
+| F1 | the metric bench's actors-removed fault ([`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.2) | should be rejected; **it lowers SSIM** on `CTRY` (range 485 to 694) and on whole `CTRY` and `INTRO`, so it is no SSIM-raising case | the densest 20 scored ticks of `CTRY` |
 
 - **Fixing the ranges first.** The exact target ranges are written in the journal before any case is scored, as a round would write them. They are drawn from the ticks the cases' journals name ([426](../426_intro-conifers/journal.md), [428](../428_intro-lake/journal.md), [222](../222_op-animate/journal.md)).
 - **Switch code that is gone.** The `DBG_*` switches were never committed. A rejected case is kept only if its rebuild reproduces its journal's column within 0.0005 per film; otherwise it is dropped, and the spike entry says so.
@@ -93,7 +93,7 @@ The heuristic target branch adopts when all three hold (Q15, Q36, Q40, Q44, Q48)
 - **Target mean**: the mean, over the target frames, of candidate minus baseline in index agreement (Q6, Q40); the SSIM figure is printed beside it. The **pooled** figure covers every target range's frames together.
 - The target branch needs at least **3 scored target frames** in all. With fewer, the sweep judges on film means only and says why (Q26).
 
-**Why the heuristic bar is high.** The sweep picks the variant that scores best on frames the round chose. That is the same kind of circularity [`method.md`](../../../research/parity/method.md) § 4.1 rules out for fitting the fade ramp to the frames it scores.
+**Why the heuristic bar is high.** The sweep picks the variant that scores best on frames the round chose. That is the same kind of circularity [`method.md`](../../../research/parity/measurement/method.md) § 4.1 rules out for fitting the fade ramp to the frames it scores.
 
 ### 2.2 Guards
 
@@ -109,7 +109,7 @@ The heuristic target branch adopts when all three hold (Q15, Q36, Q40, Q44, Q48)
 
 **How every bound is measured.**
 - The film-mean bars and the 0.025 per-frame bound are differences in whole-frame SSIM: the candidate's `mean_ssim_scored` or `per_frame[].ssim` minus the baseline's, taken over the film ticks the baseline scores. The target bar and the target means are differences in index agreement (Q40), over the same ticks.
-- A tick captured more than once (`CTRY`'s end hold) counts once, by its first frame, as `--compare` does ([`method.md`](../../../research/parity/method.md) § 5) (S3).
+- A tick captured more than once (`CTRY`'s end hold) counts once, by its first frame, as `--compare` does ([`method.md`](../../../research/parity/measurement/method.md) § 5) (S3).
 - Comparisons use unrounded values (Q39).
 
 ### 2.3 Target frames
@@ -192,8 +192,8 @@ For each film with target frames, the sweep picks up to **5** ticks (Q11, Q20, Q
 | [`loop-rules.md`](../../../.agents/skills/improving-render-parity/loop-rules.md) | § 2's rule, with the figures § 1 settles, replaces **Adoption rule**. The goal contract says a round may name target frames. |
 | [`SKILL.md`](../../../.agents/skills/improving-render-parity/SKILL.md) | New steps: name the target frames and write the `--target` flags in the journal before step 4 (PR 1); commit the pictures with the journal entry in step 7 (PR 2). |
 | [`pr-evidence.md`](../../../.agents/skills/improving-render-parity/pr-evidence.md) | A targeted round's PR attaches its committed pictures under **Evidence** in place of step 3's renders. A change with no target frames keeps today's steps (Q28). |
-| [`evidence-limits.md`](../../../research/parity/evidence-limits.md) | The policy-bound item adds the settled bounds, the 3-frame minimum, and the spike that chose them. |
-| [`metric-bench.md`](../../../research/parity/metric-bench.md) | The note records why index agreement is the target metric: A2's target gain shows in it and not in whole-frame SSIM (Q40). The spike's finding that removing the actors now lowers SSIM (F1b) was recorded with the spike. |
+| [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md) | The policy-bound item adds the settled bounds, the 3-frame minimum, and the spike that chose them. |
+| [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) | The note records why index agreement is the target metric: A2's target gain shows in it and not in whole-frame SSIM (Q40). The spike's finding that removing the actors now lowers SSIM (F1b) was recorded with the spike. |
 | [`docs/howto/score-a-render-change.md`](../../../docs/howto/score-a-render-change.md) | The sweep's new options, the `judge` task (S9), and how to read the winner line. |
 | [`mise.toml`](../../../mise.toml) | The `sweep` task's description lists the new options, and a new `judge` task runs the join on two report trees (S9). |
 | [`NOTICE.md`](../../../NOTICE.md) | Delete the sentence that lists the current image sets ("The current sets are …"). The limits stay word for word (Q31). |

@@ -38,4 +38,4 @@
 The largest move, BALLOON `background-misregistration` 3 to 0, is 3 to 2 under the baseline's disputed-only tie-break; routing (#1186) and the render both changed since the baseline, so no move is split between them.
 The readouts replace `research/parity/readouts/*.json` and `baseline.toml` as the baseline from 2026-11-29.
 
-**Lives in**: [`batch-vault-films.md` § 7](../../../research/parity/batch-vault-films.md#7-the-patch-3-references-on-todays-renderer).
+**Lives in**: [`batch-vault-films.md` § 7](../../../research/parity/surveys/reference-readouts.md).

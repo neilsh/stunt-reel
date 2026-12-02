@@ -68,4 +68,4 @@ not a cleaner copy of the old one.
 
 The consequence above expected a recapture of a reference film to match it page for page.
 On 2026-11-28 six films' recaptures matched their pins page for page, and one recapture of LOCATION took 59 of 745 pages 1 to 4 emulated frames later from page 549; a second recapture of it matched.
-The decision stands, and `noise_sigma` stays retired: see [`metric-bench.md` § 2.2.1](../../research/parity/metric-bench.md#221-recapture-noise-of-the-reference-films).
+The decision stands, and `noise_sigma` stays retired: see [`metric-bench.md` § 2.2.1](../../research/parity/measurement/metric-bench.md#221-recapture-noise-of-the-reference-films).

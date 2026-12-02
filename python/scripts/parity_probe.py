@@ -1,4 +1,4 @@
-"""Diagnostic probes for parity work (see research/parity/probes.md).
+"""Diagnostic probes for parity work (see research/parity/measurement/probes.md).
 
 Seven subcommands read a capture directory through the artifact adapter (its
 ``meta.json`` names each frame's planes and palettes) and a render directory

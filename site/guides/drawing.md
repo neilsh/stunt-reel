@@ -45,7 +45,7 @@ Where the painter's order puts a far surface over a near one, we copy it in one 
 Inside a model made mostly of spheres, such as a tree or a bush, we copy the painter's order too: its later parts cover its earlier ones, so the leaves hide the trunk as they do in the original.
 Everywhere else the nearer surface wins.
 And a couple of choices the original makes every frame, which flat props count as ground tiles and which surfaces are the flat ground itself, we make once per film.
-The [render model note](../../research/parity/render-model.md) lists each stage and where our picture differs.
+The [render model note](../../research/parity/drawing/render-model.md) lists each stage and where our picture differs.
 
 ## Colour comes from ramps
 
@@ -68,4 +68,4 @@ The palette note records the rule as read from the player's sky drawer, and our 
 - [The model format](../../research/formats/sod.md) — the model file header, how sizes are scaled and how decals are told from base faces
 - [The model machine](../../research/playone-exe/sod-vm.md) — how the original runs a model program, from dispatch to the anchor points that tie some shapes to the terrain
 - [Palette and shading](../../research/formats/concepts/palette-and-shading.md) — the colour groups, the shading ramps and how a modern renderer imitates them
-- [The render model](../../research/parity/render-model.md) — the original's painter set against our depth buffer, stage by stage
+- [The render model](../../research/parity/drawing/render-model.md) — the original's painter set against our depth buffer, stage by stage

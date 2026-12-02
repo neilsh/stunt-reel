@@ -16,7 +16,7 @@ Then, per film, `errors-make` made 12 sheets (seed 1), and two Haiku passes grad
 `errors-table` reads the batch survey's reports, so each film's `build/parity/report/<film>_current/report.json` was copied to `build/parity/batch/<film>/report/report.json` first.
 
 **Result**:
-No category reaches 3 frames of 12 on any film (the lead threshold of [`batch-vault-films.md`](../../../research/parity/batch-vault-films.md) section 4).
+No category reaches 3 frames of 12 on any film (the lead threshold of [`batch-vault-films.md`](../../../research/parity/surveys/batch-vault-films.md) section 4).
 Frames graded 2 or more: `ctry` none, `balloon` none.
 `intro` has `background-misregistration` 2 (ticks 1355, 2597) and `shadow-missing` 1 (2773).
 `traintnl` has `background-misregistration` 2 (123, 1013).
@@ -47,4 +47,4 @@ Per-PR attribution is out of scope of the issue.
 On the issue's open question, this baseline took 14 Haiku runs (69 to 76 thousand subagent tokens each) and 7 Sonnet tie-breaks (44 to 57 thousand each) for seven films, so a per-PR run would repeat that per render PR.
 [`error-readout.md`](../../../.agents/skills/improving-render-parity/error-readout.md) now says per batch, which the baseline's one-time cost supports but one baseline does not settle.
 
-**Lives in**: [`readouts/`](../../../research/parity/readouts/) (the seven `readout.json` and `baseline.toml`), [`batch-vault-films.md`](../../../research/parity/batch-vault-films.md) section 7, [`error-readout.md`](../../../.agents/skills/improving-render-parity/error-readout.md).
+**Lives in**: [`readouts/`](../../../research/parity/readouts/) (the seven `readout.json` and `baseline.toml`), [`batch-vault-films.md`](../../../research/parity/surveys/batch-vault-films.md) section 7, [`error-readout.md`](../../../.agents/skills/improving-render-parity/error-readout.md).

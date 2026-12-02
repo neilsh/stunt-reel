@@ -53,7 +53,7 @@
   - `2`, the centre alone, lowers six films (`intro` by 0.0056, past the film-mean guard).
   - **Why `1` fails at `balloon` 540.**
     `mise run frame -- --film balloon --ticks 540 --var DBG_PROJ_SNAP=0,1` draws a band of water between the grass and the hills, about six rows deep, that neither the capture nor the baseline shows; column 30 rows 134 to 139 read layer 1 (ocean), index 208, where the baseline has terrain, index 162.
-    The ocean is painted on the ground plane before the terrain ([`render-model.md` § 3](../../../research/parity/render-model.md#3-where-we-imitate-the-painter)), and the terrain there lies in the same plane: snapping each mesh's vertices on its own moves each triangle's depth plane by up to a pixel's depth step, which near the horizon is large, so the ocean wins pixels the tie gave the terrain.
+    The ocean is painted on the ground plane before the terrain ([`render-model.md` § 3](../../../research/parity/drawing/render-model.md#3-where-we-imitate-the-painter)), and the terrain there lies in the same plane: snapping each mesh's vertices on its own moves each triangle's depth plane by up to a pixel's depth step, which near the horizon is large, so the ocean wins pixels the tie gave the terrain.
     That is our depth buffer misapplying the rule, not the rule: `PLAYONE` paints, with no depth test.
     The figures' worst frames were not each looked at.
 

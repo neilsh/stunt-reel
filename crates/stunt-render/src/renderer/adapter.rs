@@ -46,7 +46,7 @@ pub(super) fn acquire(
 /// 0.95 s in the Vulkan loader and 0.95 s more enumerating DX12 adapters, before it picks the same
 /// Vulkan adapter. Trying Vulkan alone first saves about 1 s and 80 MiB per process, with
 /// byte-identical output: a one-tick CTRY render starts in a median 1.39 s against 3.15 s with
-/// every backend (six alternating runs each; `research/parity/method.md` § 3). The second attempt keeps every other machine working: it runs when
+/// every backend (six alternating runs each; `research/parity/measurement/method.md` § 3). The second attempt keeps every other machine working: it runs when
 /// Vulkan finds no adapter, or only a CPU one such as CI's lavapipe (kept if nothing better
 /// turns up), and finds WARP where Vulkan has no software adapter, which [`REQUIRED_FEATURES`]
 /// then passes over.

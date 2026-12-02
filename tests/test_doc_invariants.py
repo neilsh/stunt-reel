@@ -124,9 +124,10 @@ def test_cited_anchors_are_registered() -> None:
 # .superpowers is agent scratch, not docs.
 LINK_SKIPPED_DIRS = SKIPPED_DIRS | {".git", "corpus", "worktrees", ".superpowers"}
 #: A ``dest = "…"`` value is a page's path on the research site (``site/published.toml``), not
-#: a repo path, so the lookbehind skips it.
+#: a repo path, and a ``from = "…"`` value is where a moved note was (``site/redirects.toml``),
+#: so the lookbehinds skip both.
 CODE_DOC_PATH_REGEX = re.compile(
-    r"(?<![\w./-])(?<!dest = \")((?:research|docs|work)/[\w./-]+?\.md)\b"
+    r"(?<![\w./-])(?<!dest = \")(?<!from = \")((?:research|docs|work)/[\w./-]+?\.md)\b"
 )
 #: Kaitai schemas and Ghidra scripts cite notes as surely as the crates and tools do.
 CODE_SUFFIXES = frozenset({".rs", ".py", ".wgsl", ".toml", ".ksy", ".java"})
@@ -857,15 +858,15 @@ WORK_POINTERS: frozenset[tuple[str, str]] = frozenset(
             for source in (
                 "research/formats/auxiliary/anchorpt.md",
                 "research/formats/concepts/coordinates-and-units.md",
-                "research/parity/attribution.md",
-                "research/parity/film-segments.md",
-                "research/parity/framing-and-actors.md",
-                "research/parity/hero-aircraft-orientation.md",
-                "research/parity/hero-aircraft-placement.md",
-                "research/parity/lavapipe.md",
-                "research/parity/method.md",
-                "research/parity/probes.md",
-                "research/parity/render-model.md",
+                "research/parity/surveys/attribution.md",
+                "research/parity/film-scenes/film-segments.md",
+                "research/parity/drawing/framing-and-actors.md",
+                "research/parity/aircraft/hero-aircraft-orientation.md",
+                "research/parity/aircraft/hero-aircraft-placement.md",
+                "research/parity/lavapipe/lavapipe.md",
+                "research/parity/measurement/method.md",
+                "research/parity/measurement/probes.md",
+                "research/parity/drawing/render-model.md",
                 "research/playone-exe/sod-vm-execution.md",
             )
         ),
@@ -873,7 +874,7 @@ WORK_POINTERS: frozenset[tuple[str, str]] = frozenset(
         ("docs/harness.md", "work/2026-10/retro-hardening/retro-hardening-2026-10-25.md"),
         ("docs/harness.md", _SANDBOX_NOTE),
         ("research/makeone-exe/driving.md", "work/2026-10/make-all/spec.md"),
-        ("research/parity/batch.md", "work/2026-10/batch-parity/plan.md"),
+        ("research/parity/surveys/batch.md", "work/2026-10/batch-parity/plan.md"),
     }
 )
 

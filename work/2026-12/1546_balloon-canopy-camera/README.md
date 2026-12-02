@@ -8,4 +8,4 @@ outcome: "The canopy (paraglider 0x7F08, not the balloon) is off because the cam
 # Find why BALLOON 232's envelope is turned off the capture's
 
 Research only.
-The finding is in the [journal](journal.md) and in [`framing-and-actors.md`](../../../research/parity/framing-and-actors.md#ruled-out), Ruled out; the fix is [#1556](https://github.com/neilsh/stunt-reel/issues/1556).
+The finding is in the [journal](journal.md) and in [`framing-and-actors.md`](../../../research/parity/drawing/framing-and-actors.md#ruled-out), Ruled out; the fix is [#1556](https://github.com/neilsh/stunt-reel/issues/1556).

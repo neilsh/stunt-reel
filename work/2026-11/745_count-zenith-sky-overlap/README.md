@@ -8,7 +8,7 @@ outcome: "Landed in #836 (Part of #745): the zenith sky the balloon cuts off is 
 # parity: count the zenith sky the balloon cuts off by overlap with the previous frame (from #718)
 
 Scored rule G, a 224 to 226 run that is full width or overlaps a pixel the previous captured frame counted by the same rule, on the seven `VAULT` references.
-The figures are in [`journal.md`](journal.md), the decision in [`method.md`](../../../research/parity/method.md#20-sky-mask-and-iou-scale) section 2.0.
+The figures are in [`journal.md`](journal.md), the decision in [`method.md`](../../../research/parity/measurement/method.md#20-sky-mask-and-iou-scale) section 2.0.
 
 ## Handoff
 

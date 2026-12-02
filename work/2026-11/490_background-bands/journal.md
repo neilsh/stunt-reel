@@ -4,7 +4,7 @@
 
 **Question**: which palette-index bands are backdrop on `intro`, `land`, `balloon`, `traintnl`, `bomb` and `location`, so `parity_probe.py shift` and `iou` can read them (#490, PR #501)?
 
-**Method**: `mise run parity` on `crates` tree `d2cd090` (`expected.gpu` was measured on `adbde141`; every film's score matched it to 1e-6) on an RTX 4070. The rule and its reproduction snippet are in [`probes.md`](../../../research/parity/probes.md#3-actor-window-iou-iou). Figures below are over the scored frames of each render, from that snippet's statistics and from `parity_probe.py iou`'s every-2nd-frame window; a shape or node attribution that a figure names is the #501 round-2 review's readout, not reproduced here.
+**Method**: `mise run parity` on `crates` tree `d2cd090` (`expected.gpu` was measured on `adbde141`; every film's score matched it to 1e-6) on an RTX 4070. The rule and its reproduction snippet are in [`probes.md`](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou). Figures below are over the scored frames of each render, from that snippet's statistics and from `parity_probe.py iou`'s every-2nd-frame window; a shape or node attribution that a figure names is the #501 round-2 review's readout, not reproduced here.
 
 **Result**:
 
@@ -27,4 +27,4 @@
 
 **Verdict**: adopted: the six `background` rows and the rule in `probes.md`. The low IoUs are not a render score: they follow mainly from the strict bands and props-layer scenery.
 
-**Lives in**: [`probes.md`](../../../research/parity/probes.md#3-actor-window-iou-iou) (rule, bands, limits) and `research/parity/references.toml` (the rows).
+**Lives in**: [`probes.md`](../../../research/parity/measurement/probes.md#3-actor-window-iou-iou) (rule, bands, limits) and `research/parity/references.toml` (the rows).

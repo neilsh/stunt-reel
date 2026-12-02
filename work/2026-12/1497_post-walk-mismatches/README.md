@@ -7,7 +7,7 @@ outcome: "After the edge walk, ramp phase leads (2,477 of 6,164, 78% of it one i
 
 # Break down the aircraft shading mismatches left after the edge walk
 
-The finding is [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are); the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
+The finding is [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are); the measurements are in [`journal.md`](journal.md), their raw output in `raw/`.
 
 The scripts read render stores under `build/scratch/1497/`, all made with `switches/DBG_FACE_ID.diff` applied (never committed; it applies at `main` `d27cf3d`) by `mise run frame -- --film <film> --ticks <ticks> --software-only --var DBG_VWEIGHT=base,face,0,1,2,3,4,5`, each store moved to `<value>-<film>` (`w<k>-<film>` for corner `k`).
 `base` is the default render (the switch changes nothing without the variable), `face` draws every polygon's display-list ordinal plus one, and corner `k` draws 120 where the others draw 0, through the triangle fan.

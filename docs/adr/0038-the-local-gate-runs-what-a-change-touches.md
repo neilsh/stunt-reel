@@ -34,7 +34,7 @@ whose rule matches:
 | order | paths | category |
 | --- | --- | --- |
 | 1 | `tests/fixtures/**` | other |
-| 2 | `crates/**`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `rustfmt.toml`, `clippy.toml`, `research/parity/report-fields.md` | rust |
+| 2 | `crates/**`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `rustfmt.toml`, `clippy.toml`, `research/parity/measurement/report-fields.md` | rust |
 | 3 | `*.py`, `pyproject.toml`, `uv.lock`, `tach.toml`, `prek.toml` | python |
 | 4 | `research/parity/{error-examples,expected,readouts}/**` but `*.md` and `*.ksy`; `research/parity/**/*.toml` | python |
 | 5 | `*.md`, `*.ksy` | docs |

@@ -78,7 +78,7 @@ The film clock at `0x0E66:0x421C` and the global tick at `0x0E66:0x1C3E` rose to
 ## 3. Which Build Each Film Needs
 
 `[Bounded Observation]`, 2026-10-30/31, dosbox-automation 0.85.1, the committed harness (`core = dynamic`, 45,000 cycles for `PLAYONE`; `core = dynamic`, `max` for `MAKEONE`; the `capture` profile since `efb6009`), into scratch directories rather than the captures store.
-These are the four films the DOSBox-X survey left as capture stalls ([`../parity/batch.md`](../parity/batch.md)).
+These are the four films the DOSBox-X survey left as capture stalls ([`../parity/batch.md`](../parity/surveys/batch.md)).
 Film lengths are the authored totals from `mise run flm-events`.
 
 | Film | Ticks | Unpatched `PLAYONE` | Patched `PLAYONE` | Needs |
@@ -102,7 +102,7 @@ Film lengths are the authored totals from `mise run flm-events`.
   `COUNT` (`785090c5…`, 3,312 bytes) and `EXIT`/`EXIT2` (`ea401728…`, 11,004 bytes; the two films get the same archive) come out byte-identical from both `MAKEONE` builds.
 * **`BIGMAN` replays differently from boot to boot on both builds.**
   Two trace passes run side by side diverge by one tick from film tick 484 (unpatched) and 633 (patched), so a dump pass cannot land on the frames its trace picked.
-  `CTRY.FLM` replays bit for bit on the unpatched build, not on Patch 3 ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 2, [`../parity/metric-bench.md`](../parity/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
+  `CTRY.FLM` replays bit for bit on the unpatched build, not on Patch 3 ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 2, [`../parity/metric-bench.md`](../parity/measurement/metric-bench.md#221-recapture-noise-of-the-reference-films) § 2.2.1).
   The trace window also covers only about 8,300 (unpatched) or 8,550 (patched) of its 57,043 ticks.
   It stays in `KNOWN_CAPTURE_STALLS` ([`batch_stages.py`](../../python/stunt_reel/batch_stages.py)); the other three were removed.
 * **Five of the seven reference films get a different archive on Patch 3** (`[Bounded Observation]`, 2026-11-08, `make-all` on `builds/patch3`, `VAULT` films).

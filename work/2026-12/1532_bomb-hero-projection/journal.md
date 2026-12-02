@@ -40,4 +40,4 @@
   Face 13's own row differences are that bias on corners `PLAYONE` puts within 0.02 of a boundary, where a fix of the bias alone does not land every corner.
   The fix is its own issue, [#1553](https://github.com/neilsh/stunt-reel/issues/1553), with a sweep over every film; nothing here changes rendering.
   `[Bounded Observation]`: one film, one shape, 37 frames, Patch #3.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) section 1 and [`hero-aircraft-placement.md`](../../../research/parity/hero-aircraft-placement.md) open question 1.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1 and [`hero-aircraft-placement.md`](../../../research/parity/aircraft/hero-aircraft-placement.md) open question 1.

@@ -3,13 +3,13 @@
 ## 2026-11-22: the median-frame gate after #644 and #914
 
 - **Question**: Can coalescing the world's base draws remove 25% of a median LOCATION frame's `draw_indexed` calls, the gate #622 set when the median frame held 127,910 calls?
-- **Method**: Arithmetic on the per-category draw counts already recorded, no new run: the #918 CPU scan on `6955e159` and #931's rescan on `682f74c` after #914 ([`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 2).
+- **Method**: Arithmetic on the per-category draw counts already recorded, no new run: the #918 CPU scan on `6955e159` and #931's rescan on `682f74c` after #914 ([`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 2).
 - **Result**: On Span A (`LOCATION 12..=300`, the issue's range) the median frame holds 191 draws after #914, 29 of them world draws, so removing every world draw would save at most 15%.
   Over the whole LOCATION film the median frame held base fill and outline draws `80 + 75 = 155` of 648 before #914 (24%); #914 left the world draws unchanged and cut the others, and the whole film's median total after it is not recorded.
   Span B (`LOCATION 3680..=3979`, the elevated overview) is dominated by base draws: `596 + 595 = 1,191` of 1,989 (60%).
   The issue's ground and decal `set_pipeline` switches (about 29k a frame) were counted before the cull; those loops now draw medians of `23 + 13` ground and `12 + 12` decal slices over the whole film.
 - **Verdict**: rejected as a gate: no count can pass it on Span A, the issue's range, and a median frame's share of draws says little about render time, which sums over frames; the next entry measures the loop instead.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6, `#622`'s verdict.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6, `#622`'s verdict.
 
 ## 2026-11-22: skipping Span B's base outlines on lavapipe
 
@@ -34,7 +34,7 @@
   The skipped draws were not counted per frame; 595 is the recorded median.
 - **Verdict**: control, above the 5% bar the owner set, so #622 goes on, gated on loop time.
   The figure bounds the saving from above three ways: it removes draws a walk-order layout would only merge where visible nodes are walk-neighbours, it removes their pixels and a `set_pipeline` per model too, and it holds on Span B, 300 of LOCATION's 8,251 ticks.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6, `#622`'s verdict.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6, `#622`'s verdict.
 
 ## 2026-11-22: base draws a walk-order layout would merge
 
@@ -55,7 +55,7 @@
 - **Verdict**: adopted for implementation: `960 / 595 × 11.5% = 18.6%` of Span B's loop, and edges alone `480 / 595 × 11.5% = 9.3%`, both above the 5% gate.
   Both are upper bounds: the 11.5% came from skipping outline draws with their pixels and a `set_pipeline`, which merging keeps, and fills, which cover more pixels, likely spend a smaller share of their time on per-draw overhead than outlines do.
   The gain falls on Span B's ticks 3812 to 3970 (159 frames) and on similar overview frames; Span A gains 8 draws a frame.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6 and its Ruled out.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6 and its Ruled out.
 
 ## 2026-11-22: the walk-order layout's draws and stores
 
@@ -84,7 +84,7 @@
 
     On lavapipe the `location` line reads `ssim 0.8728`.
 - **Verdict**: control: the layout merges what the count said and changes no pixel; whether it lands is the next entry's timing.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6, `#622`'s verdict.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6, `#622`'s verdict.
 
 ## 2026-11-22: loop time before and after on lavapipe and the RTX 4070
 
@@ -118,7 +118,7 @@
   Merging about 960 draws a frame therefore costs less than the bound assumed, which suggests that most of the 11.5% the outline-skip probe removed was the outlines' pixels and pipeline switch rather than their per-draw cost; this was not measured apart.
   No other cell resolves from its noise: the RTX 4070's Span A reads `2.4%..5.0%` slower with after faster in 9 of 16 pairs and each variant spread over about 200 ms, so it is shown neither slower nor not slower.
   The task said to report and stop under 5% rather than land, so the owner took the decision; the next entry settles it.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6 and its Ruled out, with the next entry's decision.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6 and its Ruled out, with the next entry's decision.
 
 ## 2026-11-22: the whole film, Span A on the RTX 4070, peak memory, and the decision
 
@@ -141,4 +141,4 @@
   The RTX 4070's Span A passed its bar (after faster in 15 of 32 pairs), though its four-fastest median read `+3.1%` in both batches.
   Even the expected 2% or so over the whole film, plus the code to build the outlines in walk order without a second copy, would not justify the layout, so #622 closes as not planned.
   The layout is kept as [`walk-order-layout.patch`](walk-order-layout.patch) on `566977a6`; reviving it needs the copy-free upload first.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6 and its Ruled out.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6 and its Ruled out.

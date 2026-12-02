@@ -27,4 +27,4 @@
 - **Verdict**: adopted by the evidence track's film-mean branch: every film rises, no target frame falls, and the guard frames #1547's switch failed on now rise.
   Why that switch failed is in #1553's record: it blended per word but left out the 12-bit lookup of each blended word ([most falls are the mask applied to keyframes](../1553_angle12-lookup/journal.md#2026-12-02-most-falls-are-the-mask-applied-to-keyframes-not-to-the-per-word-blend)).
   `mise run parity` on `8460c18` reproduces the switched row, and `expected/lavapipe.toml` is repinned on it.
-- **Lives in**: [`timeline-and-ticks.md` § 3.2](../../../research/formats/concepts/timeline-and-ticks.md), [`framing-and-actors.md` § 5](../../../research/parity/framing-and-actors.md).
+- **Lives in**: [`timeline-and-ticks.md` § 3.2](../../../research/formats/concepts/timeline-and-ticks.md), [`framing-and-actors.md` § 5](../../../research/parity/drawing/framing-and-actors.md).

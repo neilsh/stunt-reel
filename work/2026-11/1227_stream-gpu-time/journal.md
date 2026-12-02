@@ -40,4 +40,4 @@
   A mapped staging ring is rejected without a build: the write's per-call cost fits at about zero and its per-byte cost is the copy itself, which a ring writing the same bytes into the same `MAP_WRITE` memory type keeps.
   Double-buffered stream buffers are rejected without a build: a second write a frame cost the loop about what its CPU time was, with `submit` and `wait` unchanged, so no copy-then-barrier stall shows for a second buffer to remove.
   256 B chunks are rejected: no faster than 4 KiB at the median (`10243.8` against `10096.4` ms).
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) sections 1 and 3, `Ruled out` and `Open questions`.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) sections 1 and 3, `Ruled out` and `Open questions`.

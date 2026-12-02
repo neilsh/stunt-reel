@@ -19,4 +19,4 @@
   Which of those faces is the runway at `land` 221 was not traced, nor what drew `location` 3268's small loss, at the foot of a tower.
   The committed rule (`lies_on_ground_plane`, `GROUND_LIE_TOLERANCE`) rescored with `mise run parity` on its own commit (`af8f7464`) gives the candidate's film means to the seven decimals the expected table keeps.
 - **Verdict**: adopted on the evidence-backed track's film-mean branch: three films rise (`location` +0.0039, `land` +0.0022, `bomb` +0.0005) and none falls by more than 0.00001.
-- **Lives in**: [`world-scene-residuals.md`](../../../research/playone-exe/world-scene-residuals.md) section 6.8, [ADR 0045](../../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md) (amended), [`lavapipe.md`](../../../research/parity/lavapipe.md) section 5.
+- **Lives in**: [`world-scene-residuals.md`](../../../research/playone-exe/world-scene-residuals.md) section 6.8, [ADR 0045](../../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md) (amended), [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 5.

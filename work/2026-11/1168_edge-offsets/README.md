@@ -12,7 +12,7 @@ outcome: "No vertex or edge rule: on five of the seven frames a page 1 to 3 tick
 Part of #1168; journal: [`journal.md`](journal.md).
 
 * **Done.**
-  `parity-probe -- edges` ([`probes.md` § 12](../../../research/parity/probes.md#12-edge-offsets-edges)) with tests; the seven frames measured on the canonical lavapipe at `57c59687`; findings in `framing-and-actors.md` § 4, `sod-vm-lines-spans.md` § 8.14, § 10 and Ruled out, and `sod-animate.md` Open questions.
+  `parity-probe -- edges` ([`probes.md` § 12](../../../research/parity/measurement/probes.md#12-edge-offsets-edges)) with tests; the seven frames measured on the canonical lavapipe at `57c59687`; findings in `framing-and-actors.md` § 4, `sod-vm-lines-spans.md` § 8.14, § 10 and Ruled out, and `sod-animate.md` Open questions.
 * **Not done.**
   The largest class is the page's timing, so its "routine" is the slot pass the pairing reads ([`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results)); why its words name a page one to three ticks early on these frames is #1232, not read here.
   No renderer issue: no vertex or edge rule resulted.

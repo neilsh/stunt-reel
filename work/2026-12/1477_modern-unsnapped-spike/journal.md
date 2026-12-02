@@ -22,7 +22,7 @@
   14. `stunt-core`'s cull bounds: `CORNER_DEPTH_FLOOR = 0.804` (`crates/stunt-core/src/world/scenery/mod.rs` 354) and `min_corner_depth`'s `3.56 = 1.6² + 1` (`projection.rs` 290), the corner of a 16:10 frame.
   15. The sphere's 256-pixel drop of item 7, in Mode 13h pixels from the axis.
 - **Verdict**: control; the list is complete for the code `rg` reaches.
-- **Lives in**: [`truncated-vertices.md` § 5](../../../research/parity/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices).
+- **Lives in**: [`truncated-vertices.md` § 5](../../../research/parity/drawing/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices).
 
 ## 2026-12-01: the unsnapped switch, and variant 0 against `main`
 
@@ -54,9 +54,9 @@
     Variant `2` draws the same planes as `1` there, so once unsnapped ADR 0059's clamp alone does not keep the shore.
     `[Hypothesis]`: these patches lie below sea level (`location`'s world bounds reach y = −18.75), the ocean lies in front of them by geometry, and today the terrain's depth, clamped to the ground plane's along the snapped pixel's ray, ties with the ocean slid onto that plane, a tie the terrain wins; `PLAYONE` paints ground in walk order, not by depth.
   - **Hill fins lose to their hill** (`ctry` 306 to 349, shape 1028; `land` 605 to 630, shape 1027; `location` 3328 to 3350, shapes 516 and 517; 77 regions, up to 1,997 pixels): an `OP_TAP` fin (the vertical triangles inside the hills, [`sod-vm.md`](../../../research/playone-exe/sod-vm.md)) that today pokes out of its hill is covered by the hill's terrain.
-    What disappears: a blue-grey seam along the hill's foot on `ctry` 330 ([still](images/ctry-330-hill-fin-unsnapped.png)), a pale triangle above `land` 617's horizon ([still](images/land-617-hill-fin-unsnapped.png)), and the tan strip under `location` 3334's ridge ([still](images/location-3334-hill-fin-unsnapped.png)), the wedge [`truncated-vertices.md` § 2](../../../research/parity/truncated-vertices.md#2-the-slide-plane) left unexplained.
+    What disappears: a blue-grey seam along the hill's foot on `ctry` 330 ([still](images/ctry-330-hill-fin-unsnapped.png)), a pale triangle above `land` 617's horizon ([still](images/land-617-hill-fin-unsnapped.png)), and the tan strip under `location` 3334's ridge ([still](images/location-3334-hill-fin-unsnapped.png)), the wedge [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane) left unexplained.
     By geometry a fin lies inside its hill, so variant `1` draws what the geometry says; whether `PLAYONE` shows these fins was not checked.
-  - **Order flip between two props** (`traintnl` 1143 to 1152, 10 regions of 38 to 131 pixels, shape 1515 becomes 1523; `ctry` 852, one region of 38 pixels, shape 990 becomes 611): a strip up to six page pixels wide along the decorated wall of [`truncated-vertices.md` § 3](../../../research/parity/truncated-vertices.md#3-decal-ties-on-world-props) changes which prop is in front ([still](images/traintnl-1145-wall-order-unsnapped.png)); which is right was not judged.
+  - **Order flip between two props** (`traintnl` 1143 to 1152, 10 regions of 38 to 131 pixels, shape 1515 becomes 1523; `ctry` 852, one region of 38 pixels, shape 990 becomes 611): a strip up to six page pixels wide along the decorated wall of [`truncated-vertices.md` § 3](../../../research/parity/drawing/truncated-vertices.md#3-decal-ties-on-world-props) changes which prop is in front ([still](images/traintnl-1145-wall-order-unsnapped.png)); which is right was not judged.
     On `ctry` 852 the crop shows the same edge moved by a pixel or two; not a break.
   - **No hole, decal loss, sky seam, disc or sphere change, or outline off its fill** in a region of `2s` x `2s` or more on the 17 spans; `land` 617's hangar band, `balloon` 540's grass against the ocean and `bomb`'s opening shot keep their planes.
   - **Flicker**: no span's interior tick-to-tick changes rise by more than 21% over variant `0`'s, the allowance taken as 25% of variant `0`'s own sum; the highest, `location` 4095 to 4110 (7,437 to 8,984 pixels over 15 tick pairs), lies at the same place as variant `0`'s and follows the same trend tick by tick.
@@ -65,7 +65,7 @@
   - **Variant `3`** differs from `1` in no region on any span ([`counts/v3-against-v1.txt`](counts/v3-against-v1.txt)).
   - **By eye** (clips of `ctry` 286-366, `location` 2000-2090, 3320-3350 and 6450-6550, `traintnl` 1130-1160, `intro` 3300-3400, `land` 605-630, `balloon` 520-560 and `bomb` 2960-2980): edges move smoothly in variant `1` where variant `0` steps them by four page pixels ([`ctry` 286 clip](images/ctry-286-stepping-unsnapped.mp4)); nothing new shows beyond the three classes above.
 - **Verdict**: control (a spike; nothing adopts).
-- **Lives in**: [`truncated-vertices.md` § 5](../../../research/parity/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices).
+- **Lives in**: [`truncated-vertices.md` § 5](../../../research/parity/drawing/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices).
 
 ## 2026-12-01: a Hor+ view loses nothing at its sides
 
@@ -78,4 +78,4 @@
   The sphere's drop does not reach a 16:9 view: its half-width is 213 Mode 13h pixels, under 256 (a 21:9 view's would be 280).
   The 16:9 still shows the 4:3 view's content in its middle with more ground and houses at each side and a continuous sky ([still](images/location-2050-hor-plus.png)); its middle differs from the 4:3 still in 28,727 of 691,200 pixels, along outlines, which `edge_brush` stamps four page pixels wide on a 1280-wide view and three on a 960-wide one.
 - **Verdict**: control.
-- **Lives in**: [`truncated-vertices.md` § 5](../../../research/parity/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices); the plan in the [README](README.md).
+- **Lives in**: [`truncated-vertices.md` § 5](../../../research/parity/drawing/truncated-vertices.md#5-the-viewer-looks-on-unsnapped-vertices); the plan in the [README](README.md).

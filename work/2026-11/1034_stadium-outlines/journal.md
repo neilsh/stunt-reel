@@ -9,7 +9,7 @@
     `mise run frame -- --film location --ticks <the 27> --no-build --var DBG_LINEMARK=0,1` rendered both; the marked render's index and shape planes equal the baseline's at every tick, so the tags move no pixel.
   - [`line_masks.py`](line_masks.py) turns the pair into masks of 613's pixels: `zline` (a `ZLINETO` line drew it), `outline` (an outline drew it), `lines` (either), `fill` (the rest), and `lines_d1` (`lines` grown by one pixel in the four directions, within 613).
     [`mask_classes.py`](mask_classes.py) adds `band` (`lines_d1` less `lines`) and `interior` (613 less `lines_d1`), and [`line_band.py`](line_band.py) splits `band` into `band_z` (beside a `ZLINETO` pixel) and `band_o` (the rest, beside an outline pixel); `zfoot` is `zline` with `band_z`, `ofoot` `outline` with `band_o`.
-  - The capture-side oracle of [`probes.md` § 7](../../../research/parity/probes.md#7-no-rebuild-experiments-on-the-capture): [`DBG_ORACLE_DIR`](switches/DBG_ORACLE_DIR.diff) makes the scorer copy our index into the capture's at a mask's pixels before scoring, with the capture's sky mask unchanged, and prints 613's per-frame loss (#904's `DBG_SHAPE_DUMP` print).
+  - The capture-side oracle of [`probes.md` § 7](../../../research/parity/measurement/probes.md#7-no-rebuild-experiments-on-the-capture): [`DBG_ORACLE_DIR`](switches/DBG_ORACLE_DIR.diff) makes the scorer copy our index into the capture's at a mask's pixels before scoring, with the capture's sky mask unchanged, and prints 613's per-frame loss (#904's `DBG_SHAPE_DUMP` print).
     Each mask was scored with `target/release/stuntreel.exe parity --reference <data root>/captures/vault-location/frames --test <the DBG_LINEMARK=0 store>`; the loss a mask removes is 613's loss without the oracle minus its loss with it.
   - Per frame, every mask's pixel count, frame SSIM and 613 loss: [`oracle.csv`](oracle.csv).
   - The scripts' output: [`logs/base_line_masks.txt`](logs/base_line_masks.txt) (`line_masks.py <DBG_LINEMARK=0 store> <DBG_LINEMARK=1 store> <mask dir> 613`), [`logs/base_mask_classes.txt`](logs/base_mask_classes.txt) and [`logs/base_line_band.txt`](logs/base_line_band.txt) (`mask_classes.py` and `line_band.py` with `<data root>/captures/vault-location/frames <DBG_LINEMARK=0 store> <mask dir>`), each run as `mise exec -- uv run python …`.
@@ -51,7 +51,7 @@
   613's lines and outlines own 17% of its loss at 2729 (20% of the mean); with the one-pixel band beside them, 54% (60%).
   The chalk lines alone, with their band, own 16% (18%), so lines in the narrow sense do not carry the loss; the edges, outlines and band, own 38% (42%).
   The disagreement there lies mostly a pixel toward the projection centre from ours, the direction `PLAYONE`'s truncating projectors move a vertex ([`sod-vm-lines-spans.md` § 8.14](../../../research/playone-exe/sod-vm-lines-spans.md#814-projected-points-are-truncated-toward-the-centre)); the next entry scores that rule on these frames.
-- **Lives in**: [`prop-shape-loss.md` § 2.5](../../../research/parity/prop-shape-loss.md#25-one-tick-phase-and-lines).
+- **Lives in**: [`prop-shape-loss.md` § 2.5](../../../research/parity/drawing/prop-shape-loss.md#25-one-tick-phase-and-lines).
 
 ## 2026-11-24: the projector truncation prototype on the stadium
 
@@ -67,4 +67,4 @@
 - **Verdict**: control (attribution), evidence-backed by the rule at image `0x9D0D`, `0x9D25`, `0x9D71`, `0x9D82` that § 8.14 cites; not adopted here.
   The truncation rule removes about a third of the stadium's loss, its disagreement falling in the band, on the chalk lines and in the interior but not on the outline pixels; #1064, which owns drawing it without breaking depth ties, is the follow-up.
   The outline pixels' own disagreement rises under it, which points at the outline's pixels against the inclusive spans' (§ 10's polygon-outline question) as the part the rule leaves.
-- **Lives in**: [`prop-shape-loss.md` § 2.5](../../../research/parity/prop-shape-loss.md#25-one-tick-phase-and-lines).
+- **Lives in**: [`prop-shape-loss.md` § 2.5](../../../research/parity/drawing/prop-shape-loss.md#25-one-tick-phase-and-lines).

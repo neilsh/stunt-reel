@@ -17,7 +17,7 @@
 
 - **Sources of the ranges.** A1 and R1: the spec's § 1.1 table, `INTRO` around 3235 to 3301, which covers the worst movers of #426's `POLY_EDGES=1` run (3235 to 3290, [journal](../426_intro-conifers/journal.md)). A2: the ticks #428's journal scored (3279 and 3301, [journal](../428_intro-lake/journal.md)), widened to the spec's 3279 to 3301. A3, R2 and R3 are broad changes: no target, judged by the film-mean and guard rules alone.
 - **Open before scoring.**
-  - F1's range is not yet chosen. The spec names "one actor-heavy range on `CTRY`", and [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.2 does not name one. The range must be fixed before the fault is planted and scored; if no range can be fixed on a reasoned basis, F1 is dropped and this entry says so.
+  - F1's range is not yet chosen. The spec names "one actor-heavy range on `CTRY`", and [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.2 does not name one. The range must be fixed before the fault is planted and scored; if no range can be fixed on a reasoned basis, F1 is dropped and this entry says so.
   - R1 is not yet rebuilt. `DBG_POLY_EDGES` was never committed. It is rebuilt from #426's description: each filled polygon of each decoded shape also emits its edges through `push_line`, interleaved with the polygon. If the rebuilt switch cannot reproduce #426's `POLY_EDGES=1` column (within 0.0005 per film), R1 is dropped and this entry says so.
   - R2 and R3 are not yet rebuilt. `DBG_INCLUSIVE` values 1 and 3 need a conservative-rasterization state and a line-list edge pass, as described in [#430's journal](../430_world-mesh-slivers/journal.md). Each is dropped if its rebuild cannot reproduce #430's column for that value.
 - **Verdict**: no scores yet. Scoring starts only after the open items above are fixed or dropped, and the user has reviewed this table.
@@ -46,7 +46,7 @@
   - The four questions to the user (target metric, heuristic bar, per-frame bound, 3-frame minimum) are not yet put, since § 1 needs R1–R3 and F1 for the "what counts as passing" check.
 - **Verdict**: no bound is written. A1 is the open case: its target frames fell, so the heuristic target rule would reject an adopted change.
 
-- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/evidence-limits.md).
+- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md).
 
 ## 2026-11-12: F1's range fixed before planting
 
@@ -69,7 +69,7 @@
 - **Observation**: the fault falls on every target frame. The spec expected an SSIM-raising fault (`metric-bench.md` § 2.2 reported `ssim` rising 15σ on `CTRY` when actors were removed), and this range does not show that. Possible causes, not tested: the bench measured a different build and reference (`2461289` against `004`/`005`), and a dense actor range differs from the bench's whole-film average. The fault is therefore not the SSIM-raising case the spike needed; whether to keep it as a rejection case is a question for the user (see the spike's open questions).
 - **Verdict**: F1 as planted here is a fault SSIM already rejects (it moves the score down by more than the 0.010 bound on every target frame), so it tests nothing about false adoption. Reported, not replaced.
 
-- **Lives in**: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.2, superseded there by F1b (second-round results below).
+- **Lives in**: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.2, superseded there by F1b (second-round results below).
 
 ## 2026-11-12: R1 rebuilt and scored; R2 and R3 dropped
 
@@ -101,7 +101,7 @@
 
 - **Not done**: the index-agreement check (`report.json`'s per-frame `index_agreement` against the spec's definition) is still unverified; the four questions to the user are not yet put.
 
-- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/evidence-limits.md).
+- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md).
 
 ## 2026-11-12: the user's answers, and target-frame drops scored
 
@@ -136,7 +136,7 @@ An independent script (written without the scratch scripts here) reproduced ever
 - **A claim above is wrong.** "Only 7 of the 67 ticks in `3235-3301` are scored" is wrong: the film holds a frame every 11 ticks, so the range has 7 frames and all 7 are scored (checked in the baseline report).
 - **Consequence.** The spike has no valid rejected case (R1 invalid, R2 and R3 dropped) and no SSIM-raising fault (F1 lowers SSIM). The proposed 0.030 per-frame SSIM bound separates F1 from A1, A2 and R1, but has not been tested against any change the rule should reject, so it stays a starting point.
 
-- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/evidence-limits.md).
+- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md).
 
 ## 2026-11-12: second-round cases fixed before scoring
 
@@ -175,7 +175,7 @@ Answers of the second round (user, `y` to all four): (answer 1) PR 1 and the spe
 - **Verdict**: R2 **dropped** under second-round answer 2. The spike still has no valid rejected case. The rebuild may differ from #430's switch in what narrowed (here: every world line quad, by layer), which the journal does not specify; whether conservative rasterization was active was not checked beyond the adapter reporting the feature. R3 stays dropped.
 - **Consequence for the bound**: the 0.030 per-frame SSIM bound has still not been tested against a change the rule should reject, and no SSIM-raising fault is available. Recommendation for the user, not a rule: write the film-mean bar and the target test, label the per-frame bound unvalidated, and take a real rejected case from the next change that scores a target and a film worse (the spec's own case list gains it then).
 
-- **Lives in**: F1b: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.2. A1b and R2: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/evidence-limits.md).
+- **Lives in**: F1b: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.2. A1b and R2: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md).
 
 ## 2026-11-12: third-round rejected cases from #255, fixed before scoring
 
@@ -215,7 +215,7 @@ The user suggested looking at past rejected cases. [#255's journal](../255_sp1no
 - **Verdict** (`[Bounded Observation]`, one run per variant): both fall on four films by more than 0.002 (R5's `TRAINTNL` −0.00216 is the closest to the bar), so the film-mean bar (first-round answer 2) rejects both, as #255 did. They are the spike's first valid rejected cases, and the film-mean bar is validated against them: it rejects them on films the adopted cases (A1 to A3) do not fall on by 0.002.
 - **What this does not test**: the per-frame bound (0.030 SSIM, proposal) and the target-frame test, since neither case has a target. A target-frame guard is still validated only against F1 (not an SSIM-raising fault) and A1, A2, R1. Their false-adoption protection rests on the film-mean bar.
 
-- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/evidence-limits.md).
+- **Lives in**: none yet; PR 1 records the spike in [`evidence-limits.md`](../../../research/parity/measurement/evidence-limits.md).
 
 ## 2026-11-12: a rejected case with a target (#407), fixed before scoring
 
@@ -271,7 +271,7 @@ A peer review of `7a1fe2a4` and a fresh reviewer's pass over the changes it aske
 - **Edge frames (Q47).** A frame within one captured frame outside a range that falls by more than 0.025 in SSIM is flagged on stderr, as a report and not a guard. R6's `INTRO` 2740 (−0.0219), which prompted it, falls by less and would not be flagged.
 - **F1b's references.** The `9bc0fb78` `CTRY` report pairs 121 reference frames, the stubbed Patch 3 capture's count (`metric-bench.md` § 2.2.1), so F1b was scored against the current references. That finding is now in `metric-bench.md` § 2.2.
 - **Q47 revised.** The user lowered the edge-frame flag from 0.025 to 0.010 in SSIM, so it flags `INTRO` 2740. The flag only reports, so a false flag costs little, and 0.010 stays above the 0.005 listing. The bullet above records the 0.025 first draft.
-- **Lives in**: F1b's references: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.2. The rest: none yet; PR 1 writes the rule into [`loop-rules.md`](../../../.agents/skills/improving-render-parity/loop-rules.md) and the spike into `evidence-limits.md`.
+- **Lives in**: F1b's references: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.2. The rest: none yet; PR 1 writes the rule into [`loop-rules.md`](../../../.agents/skills/improving-render-parity/loop-rules.md) and the spike into `evidence-limits.md`.
 
 ## 2026-11-12: a third review: the majority condition, and claims narrowed
 
@@ -279,4 +279,4 @@ A peer review of `7a1fe2a4` and a fresh reviewer's pass over the changes it aske
 - **Method**: a review of `cf5036dd` (PR #442) recomputed A2's target frames from the `dd9a22cf` and `826ddddd` `report.json` files, and read each claim against this journal and the code. The user approved its fixes.
 - **Result**: A2's target frames move by ΔIdx −0.0031 (3279), −0.0286 (3290) and +0.0897 (3301). The pooled mean clears +0.010, but 1 of 3 rose, so condition 3 of `spec.md` § 2.1 rejects A2. R6's pooled ΔIdx (−0.0021) misses the +0.010 bar by about 0.012, so no case shows the per-range condition deciding a verdict. Several lines claimed more than one re-tested fault shows.
 - **Verdict**: the user relaxed condition 3 to at least half of the target frames rising (spec Q48). That changes no spike verdict, and A2 still fails it; § 1.3 says so. Over-broad claims here, in `spec.md` and in `metric-bench.md` were narrowed. Unlike the corrections entry above, earlier entries were edited in place, which `work/README.md` allows while the issue is open; the per-round answers were renamed so they do not read as the spec's Q numbers.
-- **Lives in**: one fault re-tested: [`metric-bench.md`](../../../research/parity/metric-bench.md) § 2.2. The rest: none yet; PR 1 writes the rule into `loop-rules.md`.
+- **Lives in**: one fault re-tested: [`metric-bench.md`](../../../research/parity/measurement/metric-bench.md) § 2.2. The rest: none yet; PR 1 writes the rule into `loop-rules.md`.

@@ -65,4 +65,4 @@ The `dct` table above is counts only; the cause of its values stays `[Hypothesis
 Not run here: the GPU-class check, which needs Legion.
 
 **Lives in.**
-[`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), [`probes.md` § 6](../../../research/parity/probes.md#6-timing-hypotheses-post-hoc-retime), [`evidence-limits.md` § 3](../../../research/parity/evidence-limits.md#3-what-is-not-yet-evidence), [`film-load.md` § 5](../../../research/playone-exe/film-load.md#5-what-a-drawn-frame-steps) and [ADR 0057](../../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md).
+[`capture.md` § 4](../../2026-12/1504_dosbox-x-notes/capture.md#4-observed-results), [`probes.md` § 6](../../../research/parity/measurement/probes.md#6-timing-hypotheses-post-hoc-retime), [`evidence-limits.md` § 3](../../../research/parity/measurement/evidence-limits.md#3-what-is-not-yet-evidence), [`film-load.md` § 5](../../../research/playone-exe/film-load.md#5-what-a-drawn-frame-steps) and [ADR 0057](../../../docs/adr/0057-a-captured-page-is-paired-by-the-slot-pass-before-the-one-that-drew-it.md).

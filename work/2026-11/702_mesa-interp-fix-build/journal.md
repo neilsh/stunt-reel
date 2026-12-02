@@ -60,4 +60,4 @@
 - **Verdict**: adopted for the issue draft: in a lavapipe built from `mesa-25.2.8`, the change takes the repro's NaN pixels from 1,519 to 0 and leaves the control as it was, so the filed issue can call the fix tested on this repro.
   What it does not show: the repro's varying is 1.0 at every vertex, so a varying that changes across the triangle was not checked for correct values (the draft's #190 caveat stands); no Mesa test suite (CTS, piglit) ran on the patched build; Mesa's `main` (step 3) was not built.
   [`issue-draft.md`](issue-draft.md) here is a copy of [`642_wsl-clip-nan/issue-draft.md`](../642_wsl-clip-nan/issue-draft.md) with this result in its *Affected versions* and *Suggested direction*.
-- **Lives in**: [`lavapipe.md`](../../../research/parity/lavapipe.md) section 2.
+- **Lives in**: [`lavapipe.md`](../../../research/parity/lavapipe/lavapipe.md) section 2.

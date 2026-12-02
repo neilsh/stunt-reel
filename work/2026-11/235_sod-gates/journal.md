@@ -29,7 +29,7 @@
   - The words at the 120,375 true section ends are 102,536 `IFVIS`, 13,845 `RETURN`, 3,070 `SORTON`, 713 `LINECOL`, 79 `COLOR`, 37 `PUSHCENTRE`, 36 `BVGT`, 31 `IPG`, 24 `MOVETO`, 3 `GOSUB` and one `0x0333`. None draws by itself; the targets of the 3 `GOSUB` and 36 `BVGT` were not checked.
   - The byte scan matches `0x0318` hundreds of times. In the 12 contexts printed from `VEHICLES.RES`, each sits in a run of register offsets, as register 66 (`0x0318 = 66 × 12`); the rest were not classified, and the census, not the scan, is the evidence.
 - **Verdict**: No census walk exercises the four gates or a nested section, and no drawing opcode starts at a corrected end. `[Bounded Observation]` for this walk: `BVLT` is not followed, and code no branch reaches is not walked.
-- **Lives in**: [`sod-vm.md`](../../../research/playone-exe/sod-vm.md) section 8.6; [`sod-opcode-coverage.md`](../../../research/formats/sod-opcode-coverage.md) section 3.1; [`attribution.md`](../../../research/parity/attribution.md) section 2 and Ruled out.
+- **Lives in**: [`sod-vm.md`](../../../research/playone-exe/sod-vm.md) section 8.6; [`sod-opcode-coverage.md`](../../../research/formats/sod-opcode-coverage.md) section 3.1; [`attribution.md`](../../../research/parity/surveys/attribution.md) section 2 and Ruled out.
 
 ## 2026-11-12: scoring the section end and the gates
 
@@ -41,7 +41,7 @@
 
 ## 2026-11-12: the INTRO conifers
 
-- **Question**: Are `INTRO.FLM`'s "conifers drawn as round bushes" (grader note on tick 3295, [`attribution.md`](../../../research/parity/attribution.md) section 2) a gate effect?
+- **Question**: Are `INTRO.FLM`'s "conifers drawn as round bushes" (grader note on tick 3295, [`attribution.md`](../../../research/parity/surveys/attribution.md) section 2) a gate effect?
 - **Method**: `mise run frame -- --film intro --ticks 3290,3301 --var DBG_IFVIS_END=0,1 --scale 2`, then a 160 × 100 crop of tick 3301's top left. Tick 3295 is not in the current capture; 3290 and 3301 are the nearest.
 - **Result**: Ours draws conifers there, not round bushes, with or without the change. The capture shows a denser field of two-tone conifers past the `STUNT` letters, where ours has fewer, in one faint shade.
 - **Verdict**: Not an effect of the four gates, which no census walk reaches. The round bushes went with [#399](https://github.com/neilsh/stunt-reel/issues/399)'s view-facing trees. The sparser field is filed as [#426](https://github.com/neilsh/stunt-reel/issues/426).

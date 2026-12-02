@@ -20,7 +20,7 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
 - **Verdict**: ruled out as the main cause: draw order can reach only the crease third of the class, the capture picks the later face only 61% of the time there, and list order makes the class larger.
   A whole-actor offset is ruled out too.
   `SORT` branches in facing order were not tested; they could act only on the crease pixels.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) Ruled out.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) Ruled out.
 
 ## 2026-12-01: The class split again, with every crease neighbour counted
 
@@ -33,7 +33,7 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   At BOMB's 256 crease pixels, 181.9 of the weight goes to a face below (61.9 straight down, 53.1 below left, 66.9 below right); at INTRO's 193, 116.9 goes to a face to the right (41.0 right, 42.0 above right, 33.9 below right).
 - **Verdict**: the baseline holds.
   The spike's below-left lean at BOMB was mostly its scan order: counted evenly, BOMB's crease pixels take the face below and INTRO's the face to the right.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are).
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
 
 ## 2026-12-01: Where the silhouette pixels sit
 
@@ -49,7 +49,7 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   By kind: over 506 on Gouraud faces, 459 flat, 104 other; under 295, 744 and 197.
 - **Verdict**: half the silhouette pixels (1,203 of 2,305) are on flat faces, so the flat faces' left walk `0xCC53` had to be modelled (the plan's bar was 10%).
   We draw a row too many at faces' bottoms and a row too few at their tops more often than the reverse, and the over pixels are mostly our outlines.
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are).
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are).
 
 ## 2026-12-01: `PLAYONE`'s spans as a render, flat faces included
 
@@ -111,8 +111,8 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   With our outlines kept it fixes 494, breaks 208 and gains on all ten frames: on these frames the M0 span rule plus our outlines is closer to the capture than our rasteriser plus outlines.
   The rules that fix most (M1, M2, M6) move vertex rows, as the top-row and bottom-row lean of the previous entry would ask for, but they break 2,000 to 3,000 agreeing pixels.
   The inference: whatever moves the rows is local to some corners, not one rule for every corner (`[Hypothesis]`).
-  Our corners against traced ones are what is left to test; #1530, landing the same day, compared ours with the corners #1518 traced for BOMB ordinal 13 and found two of them a row below `PLAYONE`'s at 1585 and 1904 ([`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are), #1532).
-- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft-shading.md#1-what-the-differing-pixels-are), open question 2 and Ruled out; [`render-model.md` § 2](../../../research/parity/render-model.md) "Rasterisation".
+  Our corners against traced ones are what is left to test; #1530, landing the same day, compared ours with the corners #1518 traced for BOMB ordinal 13 and found two of them a row below `PLAYONE`'s at 1585 and 1904 ([`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are), #1532).
+- **Lives in**: [`aircraft-shading.md` § 1](../../../research/parity/aircraft/aircraft-shading.md#1-what-the-differing-pixels-are), open question 2 and Ruled out; [`render-model.md` § 2](../../../research/parity/drawing/render-model.md) "Rasterisation".
 
 ## 2026-12-01: The crease pixels under M0
 
@@ -122,4 +122,4 @@ Stores and switches are as the [README](README.md) says; raw output is under [`r
   The plan's split of each crease pixel by which faces' spans cover it (ours only, the capture's only, both or neither) needs a per-face coverage render, and was not made.
 - **Verdict**: the span rule settles about a quarter of the creases, as it does the silhouettes.
   How many of the rest both faces cover, where `PLAYONE`'s paint order would decide, is not measured.
-- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft-shading.md) open question 2.
+- **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) open question 2.

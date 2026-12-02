@@ -9,7 +9,7 @@
   The base list's other classes add 300 crossings on `ctry`, 111 on `traintnl` and 3,320 on `location`.
   `PLAYONE` clips in view coordinates before it projects (`sod-vm-lines-spans.md` §§ 8.13, 8.14), so any such crossing can pivot under our order of snap then clip.
 - **Verdict**: control; the count is far from zero, so the next entry cuts them and scores it.
-- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/truncated-vertices.md#2-the-slide-plane).
+- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane).
 
 ## 2026-12-01: cut the world's base and decals at the eye plane too
 
@@ -21,7 +21,7 @@
   Pictures, the capture, `0` and `2` (the switch's `1` in `mise run frame -- --var DBG_RAISED_CLIP=0,1` on the branch, where it gated the base and decal cut): [`traintnl` 1189](images/traintnl-1189-raised-eye-plane-clip.png), where the terrain mismatch falls from 322 to 289 pixels and the ocean's from 33 to 0 at the view's bottom left; [`intro` 2432](images/intro-2432-raised-eye-plane-clip.png), terrain 247 to 207; and [`ctry` 848](images/ctry-848-raised-eye-plane-clip-guard.png), the worst frame, where the props' mismatch falls from 620 to 591 pixels while SSIM falls by 0.0012.
   On `land` the cut cost no measurable render time: the film rendered whole in 6.07 s and 5.98 s under `0`, 5.80 s and 5.96 s under `2`.
 - **Verdict**: `2` adopts: "DBG_RAISED_CLIP=2 adopts (evidence, film means) (noise floor +/-0.002; winner is ~within noise)". The renderer cuts every flat-coloured triangle and outline edge of the world draw's ground, base and decal lists; the props a walk step draws after a sprite are not cut, as in the sweep.
-- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/truncated-vertices.md#2-the-slide-plane), [ADR 0063](../../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md).
+- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane), [ADR 0063](../../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md).
 
 ## 2026-12-01: the cut draws a ragged edge on intro 2432
 
@@ -29,7 +29,7 @@
 - **Method**: on the branch, the row of the first grass pixel in columns 200 to 319 of the capture and of renders through `mise run frame` on lavapipe, with temporary switches (not committed) cutting the base list, the decal list or both; the render store's layer plane for which class each pixel is; then the near plane moved to 1 m and to 10 m, and a prop's depth in the base list pulled 0.02% nearer.
 - **Result**: the capture draws the grass from row 77 but for two short runs of 78; `main` from row 78 throughout; the cut alternates between 77 and 78 every few columns. The grey band above is terrain (layer 2) and the grass a flat prop (layer 3). Cutting the base list alone gives the same alternation and the decal list alone none. Pulling the prop nearer changed no pixel, so it is no depth tie with the terrain. With the near plane at 1 m the edge still alternates; at 10 m it is one row.
 - **Verdict**: `[Supported Inference]`: the crossings on the near plane, a tenth of a metre ahead of the eye, tilt each cut triangle's edge a little differently, which turns an edge lying near a row boundary ragged; `f32` rounding of their world positions would do it, but the mechanism was not tested; the next entry tests a cut whose crossings lie off the view.
-- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/truncated-vertices.md#2-the-slide-plane).
+- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane).
 
 ## 2026-12-01: cut at PLAYONE's side planes as well
 
@@ -40,4 +40,4 @@
   Under `3`, 7 frames fall by more than 0.005: `location` 1123 (−0.0078), `ctry` 1081, `intro` 3103, 3191, 3202 and 3235, and `location` 7712 (−0.0050); on `intro` 3103 the long edge of a hill's ridge lies a row off along its length (151 pixels no longer match the capture, 50 now do; [picture](images/intro-3103-side-planes.png)), and on `land` 551 the runway's edges move a row (188 newly matching, 112 lost; [picture](images/land-551-side-planes.png)).
   `intro` 2432's grass edge is one row, row 77, under `2` and `3` ([picture](images/intro-2432-side-planes.png), drawn under `2`; the row reading under `3` is the same).
 - **Verdict**: `3` adopts: "DBG_EYE=3 adopts (evidence, film means; target idx +0.0003 attribution; worst target frame -0.0012 intro:2421; 7 frames down >0.005, listed) (noise floor +/-0.002; winner is ~within noise)". The owner chose it over the near-plane cut alone after seeing the ragged edge and the one-row moves.
-- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/truncated-vertices.md#2-the-slide-plane), [ADR 0063](../../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md).
+- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane), [ADR 0063](../../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md).

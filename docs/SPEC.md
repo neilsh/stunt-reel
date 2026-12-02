@@ -42,7 +42,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
   Inside a shape mostly of spheres, depth follows the display list instead of geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md)).
   Inside a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
   The Mode 13h look's world draw (its ground, base and decal lists) is cut at the eye plane and `PLAYONE`'s four side planes on the CPU (Sutherland-Hodgman against those planes) before its vertices are snapped, and the GPU clips the rest ([ADR 0063](adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
-  Where the two orders disagree, and the rules that imitate the painter at coplanar ties: [`render-model.md`](../research/parity/render-model.md).
+  Where the two orders disagree, and the rules that imitate the painter at coplanar ties: [`render-model.md`](../research/parity/drawing/render-model.md).
 * **No Direct Audio Hardware Output (Milestone 2 Deferral):** Sound output through audio devices (WASAPI/CPAL/rodio) is deferred; `AudioCue` events are parsed and evaluated as data-only metadata in `TrajectoryRecord` (Seam 2).
 * **No Analog CRT Post-Processing Shaders (Milestone 2 Deferral):** Scanlines, phosphor bloom, barrel curvature and temporal dithering are deferred; visual reproduction uses the $256 \times 32$ palette LUT and `@interpolate(flat)`.
 
@@ -58,7 +58,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
   * **Vertical Field of View ($\text{FOV}_y$) Convention:** `CameraTransform::fov_degrees` is strictly the **vertical field of view** in degrees.
     The unverified camera-rig mock converts a positive DOS focal-length zoom scalar (`focal_dist`) against the aspect-corrected half-height ($H_{\text{half}} = 120.0$):
     $$\text{FOV}_y = 2 \arctan\left(\frac{H_{\text{half}}}{\text{focal\_dist}}\right) \times \frac{180}{\pi}$$
-    Films take a separate path: square pixels on the $320 \times 200$ raster and $\text{FOV}_y = 2\arctan(100/256) = 42.67^\circ$ at the default lens (aspect $320/200$), then the 4:3 stretch of `[I6]` ([`framing-and-actors.md`](../research/parity/framing-and-actors.md) § 2).
+    Films take a separate path: square pixels on the $320 \times 200$ raster and $\text{FOV}_y = 2\arctan(100/256) = 42.67^\circ$ at the default lens (aspect $320/200$), then the 4:3 stretch of `[I6]` ([`framing-and-actors.md`](../research/parity/drawing/framing-and-actors.md) § 2).
 
 #### Real-Mode Physical Address Translation
 
@@ -96,7 +96,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
   * VGA Mode 13h framebuffers are $320 \times 200$ pixels shown on a $4:3$ CRT, so pixels are stretched vertically by $1.2$: $\text{Aspect}_{\text{physical}} = \frac{320}{200 \times 1.2} = \frac{4}{3}$.
   * Parity gates normalize reference captures to $4:3$ ($320 \times 240$) before SSIM.
   * Off-screen renders (sky/horizon palette fills and static stage terrain included) must reach mean $\text{SSIM} \ge 0.88$ initially and $\ge 0.90$ at sign-off, both on the native `wgpu` engine.
-    For the `stuntreel parity` comparator the thresholds apply to `mean_ssim_scored`, SSIM over scored frames ([`method.md`](../research/parity/method.md#1-the-loop)). glTF export, a convenience format, has no parity gate; the former Phase 1 glTF tier (G05) is retired.
+    For the `stuntreel parity` comparator the thresholds apply to `mean_ssim_scored`, SSIM over scored frames ([`method.md`](../research/parity/measurement/method.md#1-the-loop)). glTF export, a convenience format, has no parity gate; the former Phase 1 glTF tier (G05) is retired.
 
 ### 2.3 Software Architecture Guardrails
 

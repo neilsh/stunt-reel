@@ -2,7 +2,7 @@
 
 ## 2026-12-02: which ground a hill's foot line may cover
 
-**Question**: on `intro` 1090, which polygon draws the row the capture shows as flat ground along the shore, and does keeping terrain lines off flat props draw it (#1592, open question 1 of [`terrain-loss.md`](../../../research/parity/terrain-loss.md#open-questions))?
+**Question**: on `intro` 1090, which polygon draws the row the capture shows as flat ground along the shore, and does keeping terrain lines off flat props draw it (#1592, open question 1 of [`terrain-loss.md`](../../../research/parity/drawing/terrain-loss.md#open-questions))?
 
 **What the row is.**
 `mise run frame -- --film intro --ticks 1090 --software-only` on `main` at `66b4174`, the pixels read from the capture and the render store (index, layer).
@@ -36,7 +36,7 @@ At `intro` 1090, 2366 and `land` 266 nudging the flat props' outline alone (`3`)
 **Verdict**: rejected, by the winner line: `1` fails the film-mean guard, and `2` fails the heuristic track's bars (no film above +0.002, target index +0.0020 under +0.010) with the film mean down.
 The hold stays.
 
-**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).
+**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).
 
 ## 2026-12-02: a flat prop's outline over a hill's foot line
 
@@ -63,4 +63,4 @@ Picture: `intro` 1090, columns 160 to 319, rows 70 to 89, capture, then `0`, `1`
 The switch's diff now holds values `3` and `4` too.
 Two rounds in a row adopted nothing, so the loop stops here ([`loop-rules.md`](../../../.agents/skills/improving-render-parity/loop-rules.md)); the next lever is reading which of the flat prop and the hill `PLAYONE`'s tree paints first at these places.
 
-**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).
+**Lives in**: [`terrain-loss.md` § 4](../../../research/parity/drawing/terrain-loss.md#4-land-166-375-terrain-polygons-a-row-narrower-than-playones-spans).

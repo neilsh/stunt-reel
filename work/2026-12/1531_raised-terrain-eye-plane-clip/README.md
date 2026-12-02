@@ -9,7 +9,7 @@ outcome: "The world restage now cuts the world draw's ground, base and decal lis
 
 Counted the base and decal triangles crossing `w = near` on every film, then cut them as #1496 cuts the ground; the sweep adopted the cut on every flat-coloured triangle of both lists.
 The owner saw `intro` 2432's grass edge turn ragged under that cut; the trace points at its crossings, a tenth of a metre ahead of the eye (inferred, mechanism untested), so the cut also takes `PLAYONE`'s side planes, which the owner chose.
-The findings are in [`truncated-vertices.md` § 2](../../../research/parity/truncated-vertices.md#2-the-slide-plane) and [ADR 0063](../../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md), the runs in the [journal](journal.md).
+The findings are in [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane) and [ADR 0063](../../../docs/adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md), the runs in the [journal](journal.md).
 
 ## Handoff
 

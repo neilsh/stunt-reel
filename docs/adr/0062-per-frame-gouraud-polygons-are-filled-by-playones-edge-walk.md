@@ -9,7 +9,7 @@ Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1
 
 `PLAYONE` fills a `GVPOLY`/`GVPOLY16` polygon from each vertex's 8.8 shade, `(palette index << 8) | fraction`: the span-table builder `0xCA5D` steps columns and then shades down the polygon's left and right edges, and the filler `0x75DB` steps the shade across each row and writes its high byte ([`terrain-shade.md` § 6](../../research/playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
 We fanned each polygon into triangles over whole vertex levels and rounded a screen-linear interpolation per fragment.
-On ten aircraft frames that left 10,461 actor pixels differing from the capture; #1434 measured the dropped fraction at 2.9% of its 10,463, and an approximate simulation of the walk on BOMB's polygon interiors gave about 15% fewer mismatches than the fan ([`aircraft-shading.md`](../../research/parity/aircraft-shading.md)).
+On ten aircraft frames that left 10,461 actor pixels differing from the capture; #1434 measured the dropped fraction at 2.9% of its 10,463, and an approximate simulation of the walk on BOMB's polygon interiors gave about 15% fewer mismatches than the fan ([`aircraft-shading.md`](../../research/parity/aircraft/aircraft-shading.md)).
 [#1278](https://github.com/neilsh/stunt-reel/issues/1278) kept the world's fan and shared vertices: un-welding every world Gouraud polygon would grow the static world, which is streamed each frame ([ADR 0060](0060-the-static-world-is-streamed-each-frame-not-uploaded.md)).
 
 The prototypes and the sweep are in the [work folder's journal](../../work/2026-12/1465_gouraud-edge-walk/journal.md).

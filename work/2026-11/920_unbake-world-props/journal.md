@@ -22,7 +22,7 @@
   - The RTX 4070's whole-film runs drifted upward through the cell (base `8,775..10,322 ms`), so its 3-of-4 pairs are not resolved; it does not gate.
   - Each variant's four stores hashed the same in all four of its runs in every cell; the skipped variant's `frames`, `layers` and `shapes` differ from base's and its `palettes` match.
 - **Verdict**: control, passing the owner's gate (all four lavapipe whole-film pairs faster, median `-49.0%` against the 15% bar), so step 2 runs.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6, `#920`'s verdict.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6, `#920`'s verdict.
 
 ## 2026-11-22: vertices a per-placement frustum test would remove
 
@@ -42,7 +42,7 @@
 - **Verdict**: rejected by the owner's 30% gate, cleanly: the test removes `0%` of the drawn vertices, since the walk already culls each placement on its own box.
   Step 1's saving is not fill-vertex work: the skipped draws carry about `4,400` base and decal vertices a frame on Span B against the `6.7` million the baked mesh holds; their outline indices were not counted.
   Step 3 (memory) gives no go and was measured afterwards as a control, in the next entry.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6 and its Ruled out.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6 and its Ruled out.
 
 ## 2026-11-22: memory with and without the world uploaded
 
@@ -74,7 +74,7 @@
   These are upper bounds on what un-baking could save, since un-baking still uploads each shared shape once and still builds per-placement data, and nothing here measures that.
   The peak fell `555.7` and `301.0` MiB, but a saving at the peak alone would be a chunked world upload issue, not this one.
   `[Bounded Observation]`: one run per cell, on one machine.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6, `#920`'s verdict.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6, `#920`'s verdict.
 
 ## 2026-11-22: what un-baking would keep baked
 
@@ -131,7 +131,7 @@
   The dropped nodes' share of the `GpuNode` arena, about `36` MiB inline (`141,258` mesh nodes), is not in the `281` to `308` MiB, and whether un-baking would keep those nodes (they carry the placements' gates) was not examined.
   The probe counts bytes; no un-baked renderer was run, so the figure holds for the candidate design as the issue states it.
   `[Bounded Observation]`: one run per film on one machine, a 256 MiB buffer limit assumed from the code, and a byte count that the sanity check matches only to within the node arena and about `23` MiB.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 6, `#920`'s verdict.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 6, `#920`'s verdict.
 
 ## 2026-11-22: what the world's base and decal draws cost on lavapipe
 
@@ -226,9 +226,9 @@
   - On the RTX 4070 only `e` (-26.8%) resolves from the noise.
   - The memory rise does not follow the world's base or decal draws: skipping all four, the outlines or the fragments leaves it at 171.3 to 173.0 MiB.
     It follows the world's upload (18.1 MiB without it, step 3) and something that runs with it in every variant, the ground draws or the walk; which of them, or whether lavapipe maps the buffer lazily, is not tested here.
-    Its timing is consistent with [`lavapipe-render-time.md` § 7](../../../research/parity/lavapipe-render-time.md#7-memory-per-worker)'s `[Supported Inference]` that lavapipe fills the world's device buffers' pages at the first submit, though that inference rests on other figures (a `257 MiB` buffer set) and this rise is about half of the `333.75 MiB` of buffers the CPU count gives; this entry did not test it.
+    Its timing is consistent with [`lavapipe-render-time.md` § 7](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker)'s `[Supported Inference]` that lavapipe fills the world's device buffers' pages at the first submit, though that inference rests on other figures (a `257 MiB` buffer set) and this rise is about half of the `333.75 MiB` of buffers the CPU count gives; this entry did not test it.
   - `g` changes the picture where decals overlap, so it names a cost, not a change to adopt.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3 and its Open questions item 1.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3 and its Open questions item 1.
 
 ## 2026-11-22: what the per-fragment shape lookup costs
 
@@ -268,7 +268,7 @@
   The lookup is not what the world draws' lavapipe cost is made of.
   The owner may still weigh `10.8%` of the whole film's lavapipe loop on its own.
   `[Bounded Observation]`: 4 rounds on one machine, the whole-film figure at 4 pairs.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3 and its Open questions item 5.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3 and its Open questions item 5.
 
 ## 2026-11-22: where per-worker startup goes
 
@@ -319,4 +319,4 @@
   The world's device upload (`470.6` and `519.7 ms`) is most of the renderer open (`72%` and `65%`) but is per device, so a shared CPU build does not remove it.
   The shape uploads take `1.2 ms`, so they are not a cost to fix.
   `[Bounded Observation]`: 3 runs per `LOCATION` cell, 1 per `INTRO`, one machine, a chunk estimate and not a measured chunk.
-- **Lives in**: [`lavapipe-render-time.md`](../../../research/parity/lavapipe-render-time.md) § 3 and its Open questions item 6.
+- **Lives in**: [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) § 3 and its Open questions item 6.
