@@ -1,0 +1,122 @@
+diff --git a/crates/stunt-core/src/flm/interpolate/mod.rs b/crates/stunt-core/src/flm/interpolate/mod.rs
+index 8171776..ec4cce3 100644
+--- a/crates/stunt-core/src/flm/interpolate/mod.rs
++++ b/crates/stunt-core/src/flm/interpolate/mod.rs
+@@ -239,19 +239,44 @@ pub(crate) fn interpolate_trajectory(
+         alpha_clamped
+     };
+ 
++    let dbg_eye = lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha);
++    let dbg_mode: u32 = std::env::var("DBG_ANGLE12_VIEW").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++    let mut dbg_roll = lerp_angle(record_a.camera.roll_radians, record_b.camera.roll_radians, eff_alpha);
++    let dbg_target = if dbg_mode >= 2 {
++        let mask: u16 = if dbg_mode == 2 { 0xFFF0 } else { 0xFFFF };
++        let to_bam = |r: f32| -> u16 { ((r / TAU * 65536.0).round() as i64).rem_euclid(65536) as u16 };
++        let words = |c: &CameraTransform| {
++            let f = [c.target[0] - c.eye[0], c.target[1] - c.eye[1], c.target[2] - c.eye[2]];
++            let n = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
++            ((f[1] / n).asin(), f[0].atan2(f[2]), n, c.roll_radians)
++        };
++        let (ea, aa, n, ra) = words(&record_a.camera);
++        let (eb, ab, _, rb) = words(&record_b.camera);
++        let frac = (eff_alpha * 65536.0) as i32;
++        let lerpw = |a: u16, b: u16| -> u16 {
++            let d = i32::from(b.wrapping_sub(a) as i16);
++            ((i32::from(a) + ((d * (frac >> 1)) >> 15)) as u16) & mask
++        };
++        let e = bam_to_radians(lerpw(to_bam(ea), to_bam(eb)));
++        let az = bam_to_radians(lerpw(to_bam(aa), to_bam(ab)));
++        dbg_roll = bam_to_radians(lerpw(to_bam(ra), to_bam(rb)));
++        [
++            dbg_eye[0] + n * e.cos() * az.sin(),
++            dbg_eye[1] + n * e.sin(),
++            dbg_eye[2] + n * e.cos() * az.cos(),
++        ]
++    } else {
++        lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha)
++    };
+     let camera = CameraTransform {
+-        eye: lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha),
+-        target: lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha),
++        eye: dbg_eye,
++        target: dbg_target,
+         fov_degrees: lerp_f32(
+             record_a.camera.fov_degrees,
+             record_b.camera.fov_degrees,
+             eff_alpha,
+         ),
+-        roll_radians: lerp_angle(
+-            record_a.camera.roll_radians,
+-            record_b.camera.roll_radians,
+-            eff_alpha,
+-        ),
++        roll_radians: dbg_roll,
+         cut_from_previous: record_b.camera.cut_from_previous && alpha_clamped >= 1.0,
+         lens: lerp_variable(record_a.camera.lens, record_b.camera.lens, eff_alpha),
+     };
+diff --git a/crates/stunt-core/src/flm/player/mod.rs b/crates/stunt-core/src/flm/player/mod.rs
+index 6879d1d..8016de9 100644
+--- a/crates/stunt-core/src/flm/player/mod.rs
++++ b/crates/stunt-core/src/flm/player/mod.rs
+@@ -116,12 +116,17 @@ impl SlotState {
+     /// (research/formats/concepts/coordinates-and-units.md § 3.4).
+     #[must_use]
+     pub fn rotation_quat_dos(&self) -> [f32; 4] {
+-        if self.rot_bam == [0, 0, 0] {
++        self.rotation_quat_dos_mask(0xFFFF)
++    }
++
++    fn rotation_quat_dos_mask(&self, mask: u16) -> [f32; 4] {
++        let w = self.rot_bam.map(|x| x & mask);
++        if w == [0, 0, 0] {
+             [0.0, 0.0, 0.0, 1.0]
+         } else {
+-            let rz_rad = bam_to_radians(self.rot_bam[0]);
+-            let rx_rad = bam_to_radians(self.rot_bam[1]);
+-            let ry_rad = bam_to_radians(self.rot_bam[2]);
++            let rz_rad = bam_to_radians(w[0]);
++            let rx_rad = bam_to_radians(w[1]);
++            let ry_rad = bam_to_radians(w[2]);
+             quat_from_euler(ry_rad, -rx_rad, rz_rad)
+         }
+     }
+@@ -140,17 +145,22 @@ impl SlotState {
+     /// A zero rotation evaluates to `q_z180 = [0, 0, 1, 0]`, not the identity.
+     #[must_use]
+     pub fn rotation_quat(&self) -> [f32; 4] {
+-        dos_to_i1_quat(self.rotation_quat_dos())
++        dos_to_i1_quat(self.rotation_quat_dos_mask(dbg_mask("DBG_ANGLE12_VIEW")))
+     }
+ 
+     /// Orientation of the shape this slot draws, in `[I1]`: the DOS-axes rotation through
+     /// `dos_to_i1_actor_quat`. A zero rotation evaluates to the identity.
+     #[must_use]
+     pub fn actor_rotation_quat(&self) -> [f32; 4] {
+-        dos_to_i1_actor_quat(self.rotation_quat_dos())
++        dos_to_i1_actor_quat(self.rotation_quat_dos_mask(dbg_mask("DBG_ANGLE12_ACTOR")))
+     }
+ }
+ 
++fn dbg_mask(name: &str) -> u16 {
++    let v: u32 = std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++    if v == 1 { 0xFFF0 } else { 0xFFFF }
++}
++
+ /// Film variable 10: the angle bank's part phase (`research/playone-exe/angle-bank.md`).
+ const VAR_BANK_PHASE: usize = 10;
+ /// Film variable 12: the angle bank's words `0x18` and `0x1A`.
+@@ -542,7 +552,7 @@ impl<'a> FlmPlayer<'a> {
+         } else {
+             ([0.0, 10.0, 50.0], self.default_camera_target)
+         };
+-        let roll = view_slot.map_or(0.0, |slot| bam_to_radians(slot.rot_bam[0]));
++        let roll = view_slot.map_or(0.0, |slot| bam_to_radians(slot.rot_bam[0] & dbg_mask("DBG_ANGLE12_VIEW")));
+ 
+         let cut = detect_camera_cut(self.view_obj, self.last_view_obj);
+         self.last_view_obj = Some(self.view_obj);
+@@ -664,3 +674,5 @@ impl<'a> FlmPlayer<'a> {
+ 
+ #[cfg(test)]
+ mod tests;
++#[cfg(test)]
++mod census_tmp;

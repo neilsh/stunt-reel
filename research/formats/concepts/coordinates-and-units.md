@@ -257,9 +257,16 @@ A vertex is therefore rolled about $Z$ by `w0`, pitched about $X$ by `w1`, then 
 The camera's matrix comes from the same builder and words (view setup `0x1260..0x12DC`; the view-direction selector `DS:0x2285` would first turn the words, but playback leaves it 0, [`memory-map.md`](../../playone-exe/memory-map.md)) and is transposed into $V$ (`0824:0681`), so a view slot's angles mean the same rotation as an actor's.
 
 The list above describes the `[I1]` Seam 2 record; this subsection works in raw DOS axes, before the $180^\circ$ $Z$ conjugation of § 1.2, which flips the signs of the $X$ and $Y$ turns.
-`rotation_quat_dos` is this rotation, up to `PLAYONE`'s 12-bit angle lookup (`word >> 4`) and Q15 rounding: `quat_from_euler(w2, -w1, w0)` is $R_y(-w_2) R_x(w_1) R_z(w_0)$, so the negated pitch of § 1.2 compensates `quat_from_euler`'s pitch sign and is not a handedness difference.
-`test_dos_rotation_matches_playone_actor_matrix_builder` pins the two together.
+`rotation_quat_dos` is this rotation, up to Q15 rounding: it clears each word's low 4 bits (`angle12`, the builder's `word >> 4` lookup) and takes exact `sin`/`cos` of the result, and `quat_from_euler(w2, -w1, w0)` is $R_y(-w_2) R_x(w_1) R_z(w_0)$, so the negated pitch of § 1.2 compensates `quat_from_euler`'s pitch sign and is not a handedness difference.
+`test_dos_rotation_matches_playone_actor_matrix_builder` pins the two together, on words with low bits set too.
+A table entry differs from the exact sine of its masked angle by at most 1.5/32767 (`work:0x19AA`, [`memory-map-vm.md`](../../playone-exe/memory-map-vm.md)), about 0.5 BAM, against up to 15 BAM for the mask.
 _Source: [the actor matrix builder 0x04E5 read statically](../../../work/2026-11/274_actor-matrix-axes/journal.md#2026-11-09-the-actor-matrix-builder-0x04e5-read-statically)._
+
+`[Bounded Observation]`, 2026-12-02, canonical lavapipe ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)): masking the view slot's words this way, at each slice keyframe, raises every reference film (seven-film mean SSIM 0.9314 to 0.9447); masking every actor's words as well moves each film by -0.0001 to +0.0006.
+The roll our player gives the camera is the masked `w0` too.
+Between keyframes `PLAYONE` masks each word after `0x3E6C` blends it ([`timeline-and-ticks.md` § 3.2](timeline-and-ticks.md#32-director-cut-suppression)), while our player blends the look-at points of masked keyframes; that difference accounts for 93 of the 103 frames the keyframe mask lowers by more than 0.005, and a switch that blends per word before masking raises the mean to 0.9514 with 12 such frames.
+The per-word blend waits on the camera record carrying the words ([#1556](https://github.com/neilsh/stunt-reel/issues/1556)).
+_Source: [view and actor words through the builder's 12-bit lookup](../../../work/2026-12/1553_angle12-lookup/journal.md#2026-12-02-view-and-actor-words-through-the-builders-12-bit-lookup); [the falls are the mask applied to keyframes, not to the per-word blend](../../../work/2026-12/1553_angle12-lookup/journal.md#2026-12-02-the-falls-are-the-mask-applied-to-keyframes-not-to-the-per-word-blend)._
 
 **Ruled out:** FreeFlight's reading (`sifilm.cpp`: words read as `rz, rx, ry`, drawn as `Rx(w1) · Ry(w0) · Rz(w2)`) turns `w0` about $Y$ and `w2` about $Z$, the reverse of the builder, under every sign choice; the eight sign variants scored in [`hero-aircraft-orientation.md`](../../parity/hero-aircraft-orientation.md#ruled-out) all used that axis assignment.
 _Source: [the actor matrix builder 0x04E5 read statically](../../../work/2026-11/274_actor-matrix-axes/journal.md#2026-11-09-the-actor-matrix-builder-0x04e5-read-statically)._

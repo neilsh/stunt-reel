@@ -74,7 +74,7 @@ _Source: [what lies under the terrain loss](../../work/2026-12/1551_terrain-loss
 * So `land` 540 and 606's runway and hill, a row off and best paired at the current tick in #1551's retime survey, are mostly this lookup: 606's index mismatch falls from 7.2% to 2.1% of the page.
 * It leaves `land` 166-375 and `traintnl` 210-276 within 2% of where they were, and raises `land` 628-760 (+11%) and 771-1071 (+8%).
 
-Of the levers measured on these films (it and the one-pixel page shift), it is the larger; it is #1553's change to make and judge, not adopted here.
+Of the levers measured on these films (it and the one-pixel page shift), it is the larger; [#1553](https://github.com/neilsh/stunt-reel/issues/1553) adopted it at each slice keyframe, for the view and the actors ([`coordinates-and-units.md` § 3.4](../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
 
 _Source: [the 12-bit angle lookup removes the row-low run](../../work/2026-12/1551_terrain-loss-split/journal.md#2026-12-02-the-12-bit-angle-lookup-removes-the-row-low-run)._
 
