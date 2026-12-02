@@ -91,6 +91,17 @@ _Source: [the gate handlers](../../work/2026-11/235_sod-gates/journal.md#2026-11
 
 _Found 2026-11-05 for [#74](https://github.com/neilsh/stunt-reel/issues/74); see the [parity log](../../work/2026-10/parity-log/log.md)._
 
+## Engine Flags After the Facing Flags
+
+`[Established]` for the instructions, static, both builds (2026-12-02, [#1643](https://github.com/neilsh/stunt-reel/issues/1643)); `[Hypothesis]` for the names.
+The facing-flag readers index `work:0x7C68` by the stream's operand with no bound, so operands `0x400` to `0x404` read the five bytes after the table's 1024: `work:0x8068`, `0x8069` and `0x806A`, which startup sets to `0xFF` (`0x0DFF..0x0E0B`, Patch #3 `0x0F13..0x0F1F`) and no other instruction names, then the Gouraud byte `0x806B` and the shadow-draw byte `0x806C` ([`memory-map-vm.md`](memory-map-vm.md)).
+The `SITools` `.SOD` sources gate sections with `iftrue`/`iffalse` on four names, `complex2`, `complex3`, `gouraudflag` and `shadowflag` (`complex1` is inferred from the byte count, and appears nowhere), and close them with the `ifend` that closes an `ifvis`; the macro file defining them (`\stunt\sodmacs.sod`) is not in the archive, and no compiled copy of a source that uses them was found.
+So `iftrue complexN` most likely assembled to `IFVIS 0x3FF + N`, a section `PLAYONE` always runs.
+No `IFVIS` or `BVIS` in the walked or scanned corpus has an operand at `0x400` or above, so no shape there carries such a section (`SORTON` and the two-flag line handler's operands were not scanned): [`sod.md`](../formats/sod.md) Q-SOD-05 has the census.
+`BVLT` and `BVGT` read the bank `work:0x810E + operand` instead, whose operands `0x00`..`0x0E` nothing writes ([`angle-bank.md`](angle-bank.md)).
+
+_Source: [five engine flag bytes follow the facing-flag table](../../work/2026-12/1643_sod-detail-flags/journal.md#2026-12-02-five-engine-flag-bytes-follow-the-facing-flag-table)._
+
 ## Back Faces: the Span Test
 
 `[Established]`, static, for the row test, the walk order and the instructions the three bullets below cite, in the unpatched image (`mise run re-tool -- disasm 0xC50E 0xD000`, `0x995C 0x9B78` and `0x7571 0x7700`; the Patch #3 image not read, nothing traced live).

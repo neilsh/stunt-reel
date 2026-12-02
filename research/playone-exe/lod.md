@@ -202,7 +202,7 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
 * PLAYONE at 100% detail still switches to coarser nodes with distance.
   Its threshold is the node's size term scaled by `0x22A4`, not a fixed distance.
   A renderer that always draws the finest representation will over-draw distant objects compared with the captures.
-* This gate is separate from the model bytecode's own `iftrue complex1..3` branches and from its `BZLT` depth branches.
+* This gate is separate from the model source's `iftrue complex1..3` branches, which no walked or scanned compiled shape tests, and whose likely flag bytes `PLAYONE` holds set ([`sod.md`](../formats/sod.md) Q-SOD-05), and from the bytecode's `BZLT` depth branches.
   `OP_IFVIS` is not a distance gate: it tests a facing flag ([`sod-vm-facing.md`](sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis); [`sod.md`](../formats/sod.md) section 4, Q-SOD-01 and Q-SOD-05).
 
 ### 4.1 Per-Frame `SP_1NODE` Gate (adopted)
