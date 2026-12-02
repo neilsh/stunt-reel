@@ -15,7 +15,7 @@
     In whole pixels its point lies a column left of the exact one on 121 and 21 points and right on none, a row up on 242 and 7 and down on none.
   - Per shape the mean lies between 0.006 and 0.08 columns left and up to 0.077 rows up (one shape 0.001 down); the fire station 1650 (`0x672`, 15 draws, 840 points) is the largest, 0.080 columns left and 0.077 rows up, a column left on 30 of its points and a row up on 75; the red lot 1737 (`0x6C9`) 0.018 and 0.024.
 - **Verdict**: control (diagnosis), `[Bounded Observation]` on two windows of one film.
-  On the kept draws the floors move each shape's points left and up, the way of the lean, never right or down in whole pixels, but by 0.006 to 0.08 px against the railway's 0.34; the fire station's 0.08 is near the 0.1 px whole-picture shift that balances the lean ([§ Ruled out](../../../research/parity/prop-shape-loss.md#ruled-out)), most shapes' about a quarter of it.
+  On the kept draws the floors move each shape's points left and, on all shapes but one (0.001 down), up, the way of the lean, never right or down in whole pixels, but by 0.006 to 0.08 px against the railway's 0.34; the fire station's 0.08 is near the 0.1 px whole-picture shift that balances the lean ([§ Ruled out](../../../research/parity/prop-shape-loss.md#ruled-out)), most shapes' about a quarter of it.
   The other 84% of the draws are untested.
   Actors (drawn by another call) and `location`'s and `ctry`'s props were not traced.
 - **Lives in**: [`prop-shape-loss.md` § 6](../../../research/parity/prop-shape-loss.md#6-the-railway-tracks-points-are-playones-floored-midpoints).
