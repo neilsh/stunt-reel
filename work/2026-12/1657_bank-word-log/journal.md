@@ -84,6 +84,6 @@ The three recordings' full logs (one row per emulated frame: `slot_clock`, `slot
 * **More than one bank write between two reads.**
   On 1,239 of the 4,159 rows where `p10` moved since the row before, word `0x12` is 0.
   A write sets `p10` to var 10 and the word to their difference, so a moved `p10` with word 0 takes at least two writes since the last read, the last at an unchanged var 10.
-  So a pass the log never samples can write the word a page is drawn with, and pages whose rows are alike draw opposite arms: at 815, 837 and 969 (own row ticks 0 and word 0, the row before ticks 1 and word about `0x1700`) the capture shows the solid blades, at 1178, 1200, 1354, 1376 and 1387 (the same rows) the line blades.
+  So a pass the log never samples can write the word a page is drawn with, and pages whose rows are alike draw opposite arms: at 815, 837 and 969 (own row ticks 0 and word 0, the row before ticks 1 and a word above `0x0FA0`, `0x1600` to `0x2B00`) #1167's table labels the solid blades, at 1178, 1200, 1376 and 1387 (rows of the same kind) the line blades.
 * **What would tell.**
   A log of every bank write (`0x1D96`, the word and the clock) and every page copy to `A000`, in order, under the capture profile; the video harness reads memory once per emulated frame and has no execution hook, and DOSBox-X breaks ([ADR 0034](../../../docs/adr/0034-breakpoints-run-on-dosbox-x.md)) run another emulator, whose pass spacing need not match the capture's.
