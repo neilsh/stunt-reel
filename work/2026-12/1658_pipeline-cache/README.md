@@ -2,7 +2,7 @@
 title: "Cut render start-up with an on-disk wgpu pipeline cache"
 started: 2026-12-02
 issue: 1658
-outcome: "Rejected: lavapipe stores nothing in a wgpu pipeline cache and the RTX 4070 runs no faster warm; the draft is kept as pipeline-cache.patch, not merged."
+outcome: "Rejected: lavapipe stores no pipeline data in a wgpu pipeline cache and the RTX 4070 runs no faster warm; the draft is kept as pipeline-cache.patch, not merged."
 ---
 
 # Cut render start-up with an on-disk wgpu pipeline cache

@@ -35,6 +35,6 @@
 - **Verdict**: rejected; the code is not merged.
   On lavapipe the cache holds no pipeline data, Callgrind counts the same pipeline build with it, and the warm medians' ranges overlap `off`'s; INTRO's 0.041 s lower warm median is not backed by any change in instructions.
   On the RTX 4070 the warm median equals `off`'s on CTRY and is 0.001 s higher on INTRO, while `cold` costs 0.010 to 0.015 s for writing the file.
-  The compile cost a cache could save is already cached by the drivers: Mesa's own shader disk cache (`~/.cache/mesa_shader_cache`) is what separates the 0.5 s CTRY run from the 2.7 s one with it disabled, and with that cache warm lavapipe's pipeline creation still counts 1.51 G on CTRY's main thread, which its Vulkan pipeline cache does not hold.
-  NVIDIA's driver keeps a shader cache of its own, which is likely why a warm wgpu cache adds nothing there; that was not tested with the driver's cache off.
+  Mesa's shader disk cache (`~/.cache/mesa_shader_cache`) is what keeps lavapipe's one-tick CTRY at 0.506 s rather than 2.683 s; with it warm, lavapipe's pipeline creation still counts 1.51 G on CTRY's main thread, and its Vulkan pipeline cache holds none of that work.
+  NVIDIA's driver keeps a shader cache of its own, a likely but untested reason a warm wgpu cache adds nothing there.
 - **Lives in**: [`research/render-perf/lavapipe-render-time.md` § Ruled out](../../../research/render-perf/lavapipe-render-time.md#ruled-out).
