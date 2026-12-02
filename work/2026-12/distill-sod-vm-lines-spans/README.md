@@ -1,7 +1,7 @@
 ---
 title: "Distill research/playone-exe/sod-vm-lines-spans.md"
 started: 2026-12-01
-outcome: ""
+outcome: "Merged in #1494: the note is back under its 32 KiB budget, its measured figures and full Ruled out text in journal.md."
 ---
 # Distill `sod-vm-lines-spans.md`
 

@@ -44,4 +44,7 @@ On the evidence track 0.05 m's largest film-mean change against 0.1 m was `ballo
 * **A per-polygon facing test in `PLAYONE`** (section 8.12): none of the routines section 8.12 lists, with `0xC9D4`'s rejection exit `0xC9CB` and `0xC50E`'s `0xC6AF`, `0xC65A` and `0xC88E`, computes a normal or a signed area; the authored facing flags `REJ`, `REJVEC` and `REJ2D` (section 8.6) gate sections, and the scenery walker's ground-leaf test `CS:0x23BF` gates a ground leaf, not a shape polygon ([the span builder read](../../2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)).
 * **Non-planar 4+ vertex polygon triangulation (`DBG_NONPLANAR_QUAD=1,2`)** (section 8.12, #1278): on canonical lavapipe, fanning the `195` non-planar stock shapes from vertex `1` raises `location:7097` by +0.0298 but misses adoption (the target has 2 scored frames of the 3 the bar needs), and dropping those polygons lowers the film mean to `0.9243` ([`crossed-quad-0204.md`](../../../research/parity/crossed-quad-0204.md); [round 1 sweep](../../2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
 
+Our renderer's slide planes, decal ties and terrain forms that failed are under [`truncated-vertices.md` Ruled out](../../../research/parity/truncated-vertices.md#ruled-out).
+
 **Lives in** [`sod-vm-lines-spans.md`](../../../research/playone-exe/sod-vm-lines-spans.md) *Ruled out*, one shorter line each with the same links.
+The pointer to `truncated-vertices.md` lives in § 8.14's last line.

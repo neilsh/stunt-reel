@@ -177,16 +177,14 @@ Where its pixels then differ from `PLAYONE`'s, the slide planes' scores and limi
 
 ## Ruled out
 
-Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full).
-
-Our renderer's slide planes, decal ties and terrain forms that failed are under [`truncated-vertices.md` Ruled out](../parity/truncated-vertices.md#ruled-out).
+Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full), and five as this note last held them in [another](../../work/2026-12/distill-sod-vm-lines-spans/journal.md#2026-11-30-five-ruled-out-entries-as-the-note-held-them).
 
 * **Conservative rasterization for the world mesh's slivers** (section 8.11): drawn that way the world lowered `CTRY` and `LOCATION`, and with the shapes too every film fell ([world-mesh slivers](../../work/2026-11/430_world-mesh-slivers/journal.md#2026-11-12-world-mesh-slivers-by-conservative-rasterization-and-by-a-line-list-outline)).
 * **Outlining the world's terrain and ocean** (section 8.11): their line-list outline lowered `LAND` and `BALLOON`, which props' outlines alone raised ([world-mesh slivers](../../work/2026-11/430_world-mesh-slivers/journal.md#2026-11-12-world-mesh-slivers-by-conservative-rasterization-and-by-a-line-list-outline)).
 * **SOD lines as 0.03 m world ribbons** (section 8.10): they vanish far away and swell up close; one-pixel screen lines score higher on all seven reference films ([one-pixel screen lines scored](../../work/2026-11/415_screen-space-lines/journal.md#2026-11-11-one-pixel-screen-lines-scored-on-the-seven-reference-films)).
 * **Missing placements as the cause of `INTRO`'s faint conifer field at tick 3301** (section 8.11): in a 60 × 60 crop the pines match the capture's in position, by eye ([what thins the INTRO conifer field](../../work/2026-11/426_intro-conifers/journal.md#2026-11-12-what-thins-the-intro-conifer-field)).
 * **A per-polygon facing test in `PLAYONE`** (section 8.12): none of the routines section 8.12 lists computes a normal or a signed area; the authored facing flags gate sections ([the span builder read](../../work/2026-11/850_playone-back-face-cull/journal.md#2026-11-20-the-polygon-span-builder-read-for-a-facing-test)).
-* **A near plane at a fixed depth in the polygon clipper** (section 8.13): `0xC6AF` discards the outcode's depth bit and cuts only at the four side planes; no instruction in `0xC50E..0xC9D4` compares a depth with a positive constant ([the polygon clipper read](../../work/2026-11/907_playone-near-plane/journal.md#2026-11-22-the-polygon-clipper-read-for-a-near-plane)).
+* **A near plane at a fixed depth in the polygon clipper** (section 8.13): `0xC6AF` drops the depth bit and cuts only at the four side planes ([the polygon clipper read](../../work/2026-11/907_playone-near-plane/journal.md#2026-11-22-the-polygon-clipper-read-for-a-near-plane)).
 * **A deep anchor's precision loss, as a cause of whole-pixel offsets** (section 8.14, #1168): it moves a point by about 1/64 px at most ([the worst frames lose to the page](../../work/2026-11/1168_edge-offsets/journal.md#2026-11-28-the-worst-frames-lose-to-the-page-they-are-paired-with-not-to-edge-placement)).
 * **Non-planar 4+ vertex polygon triangulation (`DBG_NONPLANAR_QUAD=1,2`)** (section 8.12, #1278): on lavapipe neither a vertex-1 fan of the `195` shapes nor dropping their polygons was adopted ([`crossed-quad-0204.md`](../parity/crossed-quad-0204.md); [round 1 sweep](../../work/2026-11/1278_nonplanar-quads/journal.md#2026-11-28-round-1-triangulation-sweep-on-non-planar-polygons)).
 
