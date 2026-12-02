@@ -181,7 +181,8 @@ _Source: [the props loss re-ranked on the current tree](../../work/2026-12/1550_
 No whole-frame shift in -3..3 px recovers them (the best adds 0 to 0.023 of matching pixels), and per region the best shift differs.
 Rendering a fraction of a tick off the paired tick lowers every frame at a quarter tick either way; at finer steps 2927 peaks at +0.10 tick (matching pixels 0.9192 to 0.9455), 2971 rises to +0.15 (0.9040 to 0.9155, its peak between +0.15 and +0.25 not located), 3015 spreads 0.0066 with its best at +0.05, and 3059 is best at -0.05 to 0.
 Over `bomb`'s moving frames the mean SSIM is 0.9248 on a slice's keyframe and 0.9359, 0.9229, 0.9172 and 0.9136 by quarter of the slice; the keyframe figure rests on 3 frames, too few to compare, so our interpolation within a slice is neither shown to cost nor ruled out.
-Clearing the low 4 bits of every angle word at the slice keyframes (the 12-bit lookup of [#1553](https://github.com/neilsh/stunt-reel/issues/1553), but not per tick) raises 2927 by 0.0234 and lowers the other three by 0.0103 to 0.0120, so it neither supports nor rules out the per-tick form, blending each word before masking it, that [#1556](https://github.com/neilsh/stunt-reel/issues/1556) carries.
+Clearing the low 4 bits of every angle word at the slice keyframes ([#1553](https://github.com/neilsh/stunt-reel/issues/1553)) raises 2927 by 0.0234 and lowers the other three by 0.0103 to 0.0120, while blending each word first (#1556) raises 2927 by 0.0233 and 2961 by 0.0876.
+_Source: [the view's words blended per word, then through the 12-bit lookup](../../work/2026-12/1556_camera-per-word/journal.md#2026-12-02-the-views-words-blended-per-word-then-through-the-12-bit-lookup)._
 
 _Source: [BOMB's chase frames lose a sub-pixel registration](../../work/2026-12/1550_prop-loss-rerank/journal.md#2026-12-02-bombs-chase-frames-lose-a-sub-pixel-registration)._
 
