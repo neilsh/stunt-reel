@@ -8,7 +8,7 @@
 //! second object.
 
 use super::interpolate::{
-    bam_to_radians, detect_camera_cut, focal_to_fov_y, quat_from_euler, rotate_quat,
+    angle12, bam_to_radians, detect_camera_cut, focal_to_fov_y, quat_from_euler, rotate_quat,
 };
 use super::timeline::SliceKeyframe;
 use super::{CAMERA_FORWARD, CAMERA_LOOKAHEAD_METERS, FlmError};
@@ -112,16 +112,18 @@ impl SlotState {
     /// Slot BAM rotation `[rz, rx, ry]` as a unit quaternion, still in DOS axes.
     ///
     /// This is `PLAYONE.EXE`'s matrix builder `0824:04E5`, `Ry(-ry) * Rx(rx) * Rz(rz)` on
-    /// column vectors; `rx` is negated because `quat_from_euler` turns by `-pitch`
+    /// column vectors, with each word's low 4 bits cleared as its 12-bit table lookup does;
+    /// `rx` is negated because `quat_from_euler` turns by `-pitch`
     /// (research/formats/concepts/coordinates-and-units.md § 3.4).
     #[must_use]
     pub fn rotation_quat_dos(&self) -> [f32; 4] {
-        if self.rot_bam == [0, 0, 0] {
+        let words = self.rot_bam.map(angle12);
+        if words == [0, 0, 0] {
             [0.0, 0.0, 0.0, 1.0]
         } else {
-            let rz_rad = bam_to_radians(self.rot_bam[0]);
-            let rx_rad = bam_to_radians(self.rot_bam[1]);
-            let ry_rad = bam_to_radians(self.rot_bam[2]);
+            let rz_rad = bam_to_radians(words[0]);
+            let rx_rad = bam_to_radians(words[1]);
+            let ry_rad = bam_to_radians(words[2]);
             quat_from_euler(ry_rad, -rx_rad, rz_rad)
         }
     }
@@ -542,7 +544,7 @@ impl<'a> FlmPlayer<'a> {
         } else {
             ([0.0, 10.0, 50.0], self.default_camera_target)
         };
-        let roll = view_slot.map_or(0.0, |slot| bam_to_radians(slot.rot_bam[0]));
+        let roll = view_slot.map_or(0.0, |slot| bam_to_radians(angle12(slot.rot_bam[0])));
 
         let cut = detect_camera_cut(self.view_obj, self.last_view_obj);
         self.last_view_obj = Some(self.view_obj);
