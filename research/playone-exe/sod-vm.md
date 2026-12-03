@@ -88,6 +88,11 @@ That raised every reference film on lavapipe (mean SSIM 0.9575 to 0.9585).
 _Source: [each shape drawn with its own expected floors](../../work/2026-12/1587_rounded-midpoints/journal.md#2026-12-02-each-shape-drawn-with-its-own-expected-floors)._
 _Source: [the railway track's points are `PLAYONE`'s floored midpoints](../../work/2026-12/1564_railway-row/journal.md#2026-12-02-the-railway-tracks-points-are-playones-floored-midpoints)._
 
+`OP_SHRV` is an arithmetic shift, floored like `INTV` (`[Bounded Observation]`, live on Patch #3, one shape).
+On `BALLOON`'s paraglider `0x7F08` under the 5.4× lens, an integer replay of its 485 vector ops (`GETV`, `PUTV`, `ADDV`, `SUBV`, `NEGV`, `SHLV`, `SHRV`, `INTV`) from the traced cube corners gives all 154 registers they write on six draws (film ticks 760 to 783), and the unrounded replay is up to 12.4 register units off.
+Mean floors cannot stand in for that where a sign depends on them: the floors turn the canopy's right end wall toward the eye, and `REJ` passes it ([`balloon-mask-iou.md`](../parity/film-scenes/balloon-mask-iou.md#the-straight-down-canopys-stripes-and-grey-edge)).
+_Source: [the canopy's vector program sets the walls' facing flag](../../work/2026-12/1703_canopy-rej-integer/journal.md#2026-12-03-the-canopys-vector-program-sets-the-walls-facing-flag)._
+
 The vertex loaders floor too (`[Established]`, static): `OP_VECTORS` (`0x9C51`) and the `OP_IPG` cube (`0xB275`) keep the high word of the exact 32-bit `M · v` and shift it right arithmetically by `work:0x806F` (`sar` at `0x9C7C`, `0xB2E7`), and the quads (`0xB41E`, `0xB4B5`) floor each product's high word apart before summing or differencing them; the cube and quads store half their corners as the other half's negations (`neg` at `0xB2EA`, `0xB447`, `0xB4DE`), so those corners round up.
 `OP_TAP` (`0xAD88`) floors its cached point and subtracts the floored origin, about 0 units off on average.
 On `BOMB`'s scenery draws of film ticks 200 to 300 an integer replay by this rule gives every one of the 14,276 cube and quad corner registers traced, and with the vector ops reproduces 2,536 of the 2,581 draws (`[Bounded Observation]`, Patch #3; no `OP_VECTORS` register was traced).

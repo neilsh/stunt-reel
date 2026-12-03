@@ -1,0 +1,232 @@
+diff --git a/crates/stunt-core/src/contracts/shape/mod.rs b/crates/stunt-core/src/contracts/shape/mod.rs
+index 3ea15f8..4033802 100644
+--- a/crates/stunt-core/src/contracts/shape/mod.rs
++++ b/crates/stunt-core/src/contracts/shape/mod.rs
+@@ -668,3 +668,11 @@ impl SodModelIr {
+ 
+ #[cfg(test)]
+ mod tests;
++
++/// SCRATCH (#1703): a REJ face's corners a and c keyed by its gate's point and normal bits.
++pub static REJ_CORNERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<[u32; 6], [[f32; 3]; 2]>>> =
++    std::sync::LazyLock::new(Default::default);
++/// SCRATCH key.
++pub fn rej_key(point: [f32; 3], normal: [f32; 3]) -> [u32; 6] {
++    [point[0].to_bits(), point[1].to_bits(), point[2].to_bits(), normal[0].to_bits(), normal[1].to_bits(), normal[2].to_bits()]
++}
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 2163643..3344f2d 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -104,6 +104,15 @@ pub(crate) fn build_tied_sod_model_ir(
+     // batches are runs of consecutive polygons of one visibility, so the nodes in arena order
+     // reproduce the stream order the ordered decal pass relies on.
+     let ranks = list_ranks(polygons);
++    if std::env::var("DBG_REJ_DUMP").is_ok() && polygons.len() > 150 {
++        use std::io::Write as _;
++        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/claude-0/polys.log") {
++            let _ = writeln!(f, "=== {} polygons", polygons.len());
++            for (at, p) in polygons.iter().enumerate() {
++                let _ = writeln!(f, "{at} pal={} decal={} vis={:?} v={:?}", p.palette_index, p.is_decal, p.visibility, p.vertices);
++            }
++        }
++    }
+     for is_decal in [false, true] {
+         let matching_polys: Vec<Tessellated<'_>> = polygons
+             .iter()
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index 62a3251..28a7bb0 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -1741,6 +1741,15 @@ impl<'a> Vm<'a> {
+         // of (e - b) . (p - eye) for the triple (p, b, e), the lens zoom undone.
+         let first = self.r.read_u16_le()?;
+         let num_faces = self.r.read_u16_le()?;
++        if std::env::var("DBG_REJ_DUMP").is_ok() && num_faces == 159 {
++            use std::io::Write as _;
++            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/claude-0/regs.log") {
++                let _ = writeln!(f, "relpos={:?} gy={} scale={}", self.relpos, self.header.ground_y_offset, self.header.scale_factor);
++                for i in 0..200usize {
++                    let _ = writeln!(f, "{i} {:?} {:?}", self.regs.get(i), self.metric_vertex(i));
++                }
++            }
++        }
+         for i in 0..num_faces {
+             let (a, b, c) = (
+                 self.reject_corner()?,
+@@ -1761,6 +1770,21 @@ impl<'a> Vm<'a> {
+                     ],
+                 )
+             };
++            if std::env::var("DBG_REJ_DUMP").is_ok() {
++                use std::io::Write as _;
++                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/claude-0/rejops.log") {
++                    let mut q = self.r.clone();
++                    q.set_pos(self.r.pos() - 6);
++                    let offs = (q.read_u16_le().unwrap_or(0), q.read_u16_le().unwrap_or(0), q.read_u16_le().unwrap_or(0));
++                    let _ = writeln!(f, "op={opcode:#x} at={:#x} flag={} offs={offs:?} b={b:?} a={a:?} c={c:?}", self.r.pos(), first.wrapping_add(i));
++                }
++            }
++            if opcode != OP_REJVEC {
++                if let Ok(mut m) = crate::contracts::shape::REJ_CORNERS.lock() {
++                    m.insert(crate::contracts::shape::rej_key(point, normal), [a, c]);
++                    m.insert(crate::contracts::shape::rej_key(point, normal.map(|x| -x)), [c, a]);
++                }
++            }
+             self.faces.insert(
+                 first.wrapping_add(i),
+                 VisibilityCondition::FacesEye { point, normal },
+diff --git a/crates/stunt-render/src/camera.rs b/crates/stunt-render/src/camera.rs
+index 641da2e..31d5823 100644
+--- a/crates/stunt-render/src/camera.rs
++++ b/crates/stunt-render/src/camera.rs
+@@ -1169,7 +1169,7 @@ pub(crate) fn edge_brush_instances(view_width: f32, columns: f32) -> u32 {
+ /// by the lens mantissa `zoom / 2^c` and shifts its depth row right by the shift count `c`
+ /// (`research/playone-exe/lod.md` section 2.2), so a register unit spans `2^c / zoom` default
+ /// units across the screen and `2^c` along depth.
+-fn lens_unit_scales(zoom: f32) -> (f32, f32) {
++pub(crate) fn lens_unit_scales(zoom: f32) -> (f32, f32) {
+     let shifts = (zoom.log2() - 1e-4).ceil().clamp(0.0, 3.0);
+     let depth = shifts.exp2();
+     (depth / zoom, depth)
+diff --git a/crates/stunt-render/src/mesh.rs b/crates/stunt-render/src/mesh.rs
+index 0428bba..8fd287a 100644
+--- a/crates/stunt-render/src/mesh.rs
++++ b/crates/stunt-render/src/mesh.rs
+@@ -951,6 +951,40 @@ fn faces_flattened(shadow: &Mat4, point: Vec3, normal: Vec3) -> bool {
+     (cofactor * normal).dot(shadow.transform_point3(point)) < 0.0
+ }
+ 
++thread_local! {
++    /// SCRATCH (#1703): model metres to register units, and the origin in register units.
++    pub(crate) static REG_FRAME: std::cell::Cell<Option<(glam::Mat3, Vec3)>> = const { std::cell::Cell::new(None) };
++}
++
++/// SCRATCH (#1703): `PLAYONE`'s `REJ` (`0x9567`, normal by `0xB621`) on floored registers.
++fn rej_int(linear: glam::Mat3, origin: Vec3, a: Vec3, b: Vec3, c: Vec3) -> (bool, i32, [[i16; 3]; 4]) {
++    let reg = |p: Vec3| {
++        let r = (linear * p).floor();
++        [r.x as i32 as i16, r.y as i32 as i16, r.z as i32 as i16]
++    };
++    let (ra, rb, rc) = (reg(a), reg(b), reg(c));
++    let o = origin.floor();
++    let o = [o.x as i32 as i16, o.y as i32 as i16, o.z as i32 as i16];
++    let d = |p: [i16; 3], i: usize| i32::from(p[i].wrapping_sub(rb[i]));
++    let (ux, uy, uz) = (d(ra, 0), d(ra, 1), d(ra, 2));
++    let (vx, vy, vz) = (d(rc, 0), d(rc, 1), d(rc, 2));
++    let n32 = [
++        (uy * vz).wrapping_sub(uz * vy),
++        (uz * vx).wrapping_sub(ux * vz),
++        (ux * vy).wrapping_sub(uy * vx),
++    ];
++    let max = n32.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
++    let high = max >> 16;
++    let cl = (32 - high.leading_zeros()) + 1;
++    let n16 = n32.map(|v| (v >> cl.min(31)) as i16);
++    let mut dot: i32 = 0;
++    for i in 0..3 {
++        let bo = rb[i].wrapping_add(o[i]);
++        dot = dot.wrapping_add(i32::from(n16[i]) * i32::from(bo));
++    }
++    (dot < 0, dot, [ra, rb, rc, o])
++}
++
+ impl VisibleWalk<'_> {
+     /// The visible base slices, last sibling first, and decal slices, in draw order.
+     fn collect(&self) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
+@@ -1039,7 +1073,39 @@ impl VisibleWalk<'_> {
+                 let (point, normal) = (Vec3::from_array(point), Vec3::from_array(normal));
+                 match self.flattened_by {
+                     Some(shadow) => faces_flattened(&shadow, point, normal),
+-                    None => normal.dot(point - self.eye) < 0.0,
++                    None => {
++                        let float = normal.dot(point - self.eye) < 0.0;
++                        let mode: u32 = std::env::var("DBG_REJ_INT").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++                        if mode == 0 {
++                            return float;
++                        }
++                        let frame = REG_FRAME.with(std::cell::Cell::get);
++                        let corners = stunt_core::contracts::REJ_CORNERS
++                            .lock()
++                            .ok()
++                            .and_then(|m| m.get(&stunt_core::contracts::rej_key(point.to_array(), normal.to_array())).copied());
++                        let (Some((linear, origin)), Some([a, c])) = (frame, corners) else {
++                            if mode == 2 {
++                                use std::io::Write as _;
++                                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/claude-0/rej.log") {
++                                    let reg = frame.map(|(l, o)| ((l * point).floor(), o.floor()));
++                                    let _ = writeln!(f, "[nokey] b={point:?} n={normal:?} float={float} reg={reg:?}");
++                                }
++                            }
++                            return float;
++                        };
++                        let int = rej_int(linear, origin, Vec3::from_array(a), point, Vec3::from_array(c));
++                        if mode == 2 && (true || (normal.dot(point - self.eye) / (normal.length() * (point - self.eye).length())).abs() < 0.05) {
++                            let cosang = normal.dot(point - self.eye) / (normal.length() * (point - self.eye).length());
++                            use std::io::Write as _;
++                            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/claude-0/rej.log") {
++                                let _ = writeln!(f, "[raw] a={:?} b={:?} c={:?} o={:?}", linear * Vec3::from_array(a), linear * point, linear * Vec3::from_array(c), origin);
++                                let _ = writeln!(f, "[rej] b={point:?} n={normal:?} float={float} int={} cos={cosang:.4} dot={} regs={:?}", int.0, int.1, int.2);
++                            }
++                        }
++                        if mode == 3 { return float || int.0; }
++                        int.0
++                    }
+                 }
+             }
+             VisibilityCondition::ActorState { mask, expected } => {
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index aebf371..2f3c711 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -776,6 +776,12 @@ impl SceneRenderer {
+             let to_model = Mat4::from_cols_array(&prop.world_matrix).inverse();
+             let local_eye = to_model.transform_point3(eye);
+             let view = model_view(&to_model, frame);
++            crate::mesh::REG_FRAME.with(|f| f.set(Some(register_frame(
++                &controller.compute_view_matrix(),
++                eye,
++                &prop.world_matrix,
++                camera_uniform.disc_depth_scale,
++            ))));
+             let meshes = model.collect_visible_meshes(
+                 prop.state_mask,
+                 prop.distance,
+@@ -834,6 +840,12 @@ impl SceneRenderer {
+             let to_model = Mat4::from_cols_array(&actor.world_matrix).inverse();
+             let local_eye = to_model.transform_point3(eye);
+             let view = model_view(&to_model, frame);
++            crate::mesh::REG_FRAME.with(|f| f.set(Some(register_frame(
++                &controller.compute_view_matrix(),
++                eye,
++                &actor.world_matrix,
++                camera_uniform.disc_depth_scale,
++            ))));
+             let (base, decals) = model.collect_visible_meshes(
+                 actor.state_mask,
+                 actor.distance,
+@@ -1480,6 +1492,24 @@ fn model_view(to_model: &Mat4, frame: &SceneFrame) -> CameraTransform {
+     }
+ }
+ 
++/// SCRATCH (#1703): model metres to `PLAYONE` register units, and the origin in them.
++fn register_frame(view: &Mat4, eye: Vec3, world: &[f32; 16], zoom: f32) -> (glam::Mat3, Vec3) {
++    let w = Mat4::from_cols_array(world);
++    let t = w.w_axis.truncate() - eye;
++    let largest = t.x.abs().max(t.y.abs()).max(t.z.abs());
++    let high = largest.floor().min(65535.0) as u32;
++    let s = 33 - high.leading_zeros();
++    let unit = (s as f32 - 15.0).exp2();
++    let (screen, depth) = crate::camera::lens_unit_scales(zoom);
++    let scale = glam::Mat3::from_diagonal(Vec3::new(
++        1.0 / (unit * screen),
++        -1.0 / (unit * screen),
++        -1.0 / (unit * depth),
++    ));
++    let rot = glam::Mat3::from_mat4(*view);
++    (scale * rot * glam::Mat3::from_mat4(w), scale * rot * t)
++}
++
+ /// A sprite's square in world `[I1]` metres: its centre and its side.
+ #[derive(Debug, Clone, Copy, PartialEq)]
+ struct Square {

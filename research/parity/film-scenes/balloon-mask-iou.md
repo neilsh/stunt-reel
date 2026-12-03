@@ -1,5 +1,5 @@
 ---
-summary: "BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge."
+summary: "BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge (vector-program floors)."
 sidebar_label: "BALLOON's mask IoU"
 ---
 # Parity: BALLOON's Mask IoU
@@ -47,8 +47,15 @@ _Source: [PLAYONE's register unit grows with the lens zoom](../../../work/2026-1
 On the same run the canopy's stripes are Gouraud quads of `0x7F08`, two columns of alternating red and white faces.
 Short white ticks along the rows where two stripes meet, and a dark mark at the pilot's place, were outline quads slid off their edges' depth: `playone_vertex` slides a vertex along its polygon's plane to its pixel's ray, which on a face seen nearly edge-on runs far ([`truncated-vertices.md` § 2](../drawing/truncated-vertices.md#2-the-slide-plane)).
 Since #1690 an outline corner keeps its floored point's depth; on lavapipe every film's mean rises, `balloon` by 0.0069, with two frames down by more than 0.005 (`bomb` 2234 and 2048), and unsliding `ZLINETO` corners too gives the same seven-film mean with 21 frames down.
-The capture's grey column along the canopy's right edge is its end walls (ordinals 161 to 170 at 749, shades 32 to 45), about 1.4 degrees off edge-on: our facing gate rejects them where `PLAYONE`'s draws them, and `PLAYONE` paints them over the top faces' edge column, which our depth test keeps (`[Bounded Observation]`, one frame; [#1703](https://github.com/neilsh/stunt-reel/issues/1703)).
+The capture's grey column along the canopy's right edge is its end walls (ordinals 161 to 170 at 749, shades 32 to 45), about 1 degree off edge-on (cosines 0.0151 for the right wall's face and 0.0193 for the left's): our facing gate rejects them where `PLAYONE`'s draws them, and `PLAYONE` paints them over the top faces' edge column, which our depth test keeps (`[Bounded Observation]`, one frame).
 _Source: [the canopy at 749](../../../work/2026-12/1690_outline-slide-depth/journal.md#2026-12-03-the-ticks-and-the-dark-mark-are-outline-quads-slid-off-their-depth), [the sweep](../../../work/2026-12/1690_outline-slide-depth/journal.md#2026-12-03-sweep-the-outline-corners-depth)._
+
+`PLAYONE` passes the right wall (ordinals 166 to 170, `REJ` flag 150) because its registers are the floors of the canopy's vector program, not because `REJ` rounds.
+`[Bounded Observation]`, six canopy draws traced live on Patch #3 (film ticks 760 to 783): flag 150 is set on every draw and the left wall's flag 149 on none, as the capture draws only the right one.
+An integer replay of the shape's 485 vector ops from the traced cube corners (`INTV` floored, `SHRV` an arithmetic shift) gives all 154 registers they write, and `REJ` on them gives the handler's dot; the unrounded replay is up to 12.4 register units off and hides the face.
+In the 5.4× lens's unit (5.79 mm across the screen, 31.25 mm deep, measured live in #1682) the floors lean the wall's edge 3 units across over 6 deep on the traced draws, where our exact points at 749 lean 0.93 over 5.11; the canopy's pose does not change over the run, so the ticks' difference does not explain it.
+Our decoder runs the program on model-space floats and moves each vertex by its expected floors ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)), so neither our float test nor `REJ` on floored model points passes it: drawing the wall needs the program replayed in integers per draw ([#1707](https://github.com/neilsh/stunt-reel/issues/1707)).
+_Source: [the canopy's vector program sets the walls' facing flag](../../../work/2026-12/1703_canopy-rej-integer/journal.md#2026-12-03-the-canopys-vector-program-sets-the-walls-facing-flag)._
 
 ## Ruled out
 
@@ -56,12 +63,16 @@ _Source: [the canopy at 749](../../../work/2026-12/1690_outline-slide-depth/jour
 * **Drawing the sun disc at variable 13 read as a zenith angle** (2026-11-18): a probe drew index 239 at `(sin a, cos a, 0)` with radius 0.048 rad; on `balloon` the disc sat about 31 px left of and 8 to 10 px below the capture's at ticks 155 and 200, SSIM fell from 0.8172 to 0.8143 on lavapipe, IoU stayed 0.6409 and no other film moved.
   Not adopted; the trig read since turns the light by a second angle of about 10 degrees out of that plane, 3.75 degrees off the probe's direction, and the disc drawn from it is adopted (above, [`palette-fade.md` § 3.2](../../playone-exe/palette-fade.md#32-other-readers-of-the-live-variables)).
 
+* **The canopy's end walls as `REJ` rounding a grazing dot product** (2026-12-03): `REJ`'s integer arithmetic on the model points floored through the view hides flag 150 at 749 on each of 2,592 floor combinations of its modelled registers (smallest dot `+3812`, `[Supported Inference]`), so the integer gate #1703's plan proposed would draw nothing more ([`REJ`'s own rounding](../../../work/2026-12/1703_canopy-rej-integer/journal.md#2026-12-03-rejs-own-rounding-cannot-pass-the-end-walls-face)).
+
 * **The ring junction offset as the fill rule or the in-shape paint order** (2026-12-03): every ring facet's edge is already outlined and edge-walked, and painting the shapes in list order or its reverse left the junctions where they were while adding mismatched pixels (3,305 to 3,436 and 3,599 at tick 606) ([the junctions move as vertices](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-the-ring-facets-junctions-move-as-vertices-not-by-fill-order)).
 
 ## Open questions
 
 None open on the mask IoU's two causes: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
 
+* **The canopy's right end wall** (#1707).
+  Its `REJ` flag follows one frame's floors of the canopy's vector program; open: replaying that program in integers per draw, and whether the passed wall then needs `PLAYONE`'s list order to cover the top faces' edge column.
 * **Which face owns an edge two faces share** (#1690).
   `PLAYONE` gives the shared row to the face it paints later; ours gives it by depth, to the earlier face on 749's rows 97 and 110.
 * **Frames the lens-zoomed floors lower** (#1682).
