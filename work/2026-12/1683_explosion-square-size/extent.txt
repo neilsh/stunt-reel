@@ -1,0 +1,4 @@
+intro 1508 (1 sprite(s)): centre-rule pixels 26576 | so_intro_0: drawn 26272, cols 59..264 (206), missing 335, extra 31 | so_intro_1: drawn 26576, cols 58..265 (208), missing 0, extra 0 | centre-rule cols 58..265 (208)
+intro 2729 (1 sprite(s)): centre-rule pixels 15542 | so_intro_0: drawn 15266, cols 82..226 (145), missing 298, extra 22 | so_intro_1: drawn 15542, cols 82..226 (145), missing 0, extra 0 | centre-rule cols 82..226 (145)
+intro 2739 (1 sprite(s)): centre-rule pixels 17497 | so_intro_0: drawn 17254, cols 68..223 (156), missing 267, extra 24 | so_intro_1: drawn 17497, cols 68..223 (156), missing 0, extra 0 | centre-rule cols 68..223 (156)
+bomb 3466 (2 sprite(s)): centre-rule pixels 6632 | so_bomb_0: drawn 6437, cols 100..191 (92), missing 204, extra 9 | so_bomb_1: drawn 6630, cols 99..192 (94), missing 2, extra 0 | centre-rule cols 99..192 (94)

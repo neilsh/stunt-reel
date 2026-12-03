@@ -28,7 +28,8 @@ pub(crate) struct ModelUniform {
     /// Base layer id (first word) written to the plane target, added to the vertex's scenery
     /// class (zero except for world vertices); the second word is nonzero for a shadow draw,
     /// which fills every polygon with palette index 0; the third is the shape word the plane
-    /// target keeps (`shape id + 1`, zero for no shape); the last is padding.
+    /// target keeps (`shape id + 1`, zero for no shape); the last is nonzero for a blitted
+    /// image, whose vertices the parity look leaves where they project.
     pub(crate) layer: [u32; 4],
 }
 
@@ -44,6 +45,14 @@ impl ModelUniform {
             model_matrix,
             layer: [layer, 0, 0, 0],
         }
+    }
+
+    /// This uniform drawing a blitted image (an `OP_ANIMATE` sprite): the parity look leaves
+    /// its vertices where they project instead of on `PLAYONE`'s truncated pixels.
+    #[must_use]
+    pub(crate) fn blitted(mut self) -> Self {
+        self.layer[3] = 1;
+        self
     }
 
     /// This uniform marking its pixels in the plane target as shape `shape_id`'s.

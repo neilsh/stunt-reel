@@ -92,7 +92,11 @@ The vertex loaders floor too (`[Established]`, static): `OP_VECTORS` (`0x9C51`) 
 `OP_TAP` (`0xAD88`) floors its cached point and subtracts the floored origin, about 0 units off on average.
 On `BOMB`'s scenery draws of film ticks 200 to 300 an integer replay by this rule gives every one of the 14,276 cube and quad corner registers traced, and with the vector ops reproduces 2,536 of the 2,581 draws (`[Bounded Observation]`, Patch #3; no `OP_VECTORS` register was traced).
 So the decoder counts half a unit for each `VECTORS` point and computed corner and minus half for each negated one (`LOADED_FLOOR`; the quads' `2^−s / 2` by corner is left out, since `0x806F` is the view's), which raised the mean SSIM from 0.9586 to 0.9589 (`balloon` -0.0003) but left the props' column lean ([`prop-shape-loss.md` § Ruled out](../parity/drawing/prop-shape-loss.md#ruled-out)).
-`[Supported Inference]` for the expected counts and the unit; spheres, discs, dots and lines, the lens's zoom of the registers and the shadow draw's floors are left out.
+`[Supported Inference]` for the expected counts and the unit; spheres, discs, dots and lines and the shadow draw's floors are left out.
+A zoomed lens lengthens the unit per axis: `0x12DC` multiplies the view matrix's two screen rows by the lens mantissa `zoom / 2^c` and shifts its depth row right by the lens shift `c` ([`lod.md` § 2.2](lod.md#22-how-the-lens-scales-the-projection)), so a register holds depth in `2^(s − 15 + c)` m and the screen axes in `2^(s − 15 + c) / zoom` m.
+`[Bounded Observation]`, live on Patch #3: on `BALLOON`'s straight-down 5.4× lens (rows 22115, 22116, 4095; `c` 3) the balloon `0x412D` 63.9 m below the eye has `s` 7 (`work:0x806E` holds `16 − s`, 9) and registers in 31.25 mm of depth and 5.79 mm across the screen, while `BOMB`'s hero under the default lens has full-scale rows and `2^(s − 15)` m.
+The renderer scales its floor step by `2^c / zoom` across the screen and `2^c` along depth, which puts 63 of the balloon's 77 traced corners on `PLAYONE`'s pixel against 57, and raised `balloon` (0.9502 to 0.9514 on lavapipe) and `intro` (0.9599 to 0.9606).
+_Source: [PLAYONE's register unit grows with the lens zoom](../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-playones-register-unit-grows-with-the-lens-zoom), [floors in the lens's register unit, on the evidence track](../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-floors-in-the-lenss-register-unit-on-the-evidence-track)._
 _Source: [how the vertex loaders round](../../work/2026-12/1639_loader-floors/journal.md#2026-12-02-how-the-vertex-loaders-round), [the loaders' rule reproduces 98% of BOMB's traced scenery draws](../../work/2026-12/1639_loader-floors/journal.md#2026-12-02-the-loaders-rule-reproduces-98-of-bombs-traced-scenery-draws), [each vertex drawn with its loader's floor](../../work/2026-12/1639_loader-floors/journal.md#2026-12-02-each-vertex-drawn-with-its-loaders-floor)._
 
 ### Transform Stack and Subobject Articulation
@@ -190,7 +194,7 @@ The scene walk `0x1DD5`, which queues each drawn actor and, for a slot with `SIF
 | [`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md) | `OP_SPHERE`'s screen disc and `OP_BLOCK`'s screen square |
 | [`sod-vm-perfdisk.md`](sod-vm-perfdisk.md) | The `OP_PERFDISK` disc |
 | [`sod-vm-facing.md`](sod-vm-facing.md) | The facing flags and gates (`OP_REJ`, `OP_IFVIS`, `BZLT`) and the back-face span test |
-| [`sod-vm-lines.md`](sod-vm-lines.md) | Two-vertex polygons and `ZLINETO` lines |
+| [`sod-vm-lines.md`](sod-vm-lines.md) | Two-vertex polygons, `ZLINETO` lines and `DOT` points |
 | [`sod-vm-spans.md`](sod-vm-spans.md) | Inclusive polygon spans and outlines, the clipper with no near plane, and truncated projected points |
 
 ## Old Section Numbers

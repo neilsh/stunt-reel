@@ -26,8 +26,8 @@ struct CameraUniform {
     // Each drawn edge's segment clipped to the view: its upper end's column and row, then its
     // lower end's row.
     sky_spans: array<vec4<i32>, 16>,
-    // One register unit left, up and nearer in view space, eye-relative (camera.rs
-    // `floor_step`); zero for a parallel view.
+    // One register unit left, up and nearer in view space, eye-relative, in a default lens's
+    // units, so longer under a zoomed lens (camera.rs `floor_step`); zero for a parallel view.
     floor_step: vec4<f32>,
     // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
     // `MAP.BIN` area, four to a row (camera.rs `terrain_ranks`); 0 for an area with no place.
@@ -160,7 +160,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
-    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none)
+    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -587,10 +587,11 @@ fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
 // `normal` (`slide_normal`), so facets in one plane (a decal and its base, the ground and the
 // ocean) stay coplanar and their depth ties hold. A vertex behind the eye, or whose ray does not
 // meet that plane in front of it, keeps its own projection, as does every vertex of an orthographic
-// view (shape views), whose clip w does not come from depth, and every vertex of the viewer looks
-// (`unsnapped`).
+// view (shape views), whose clip w does not come from depth, every vertex of the viewer looks
+// (`unsnapped`), and every vertex of a blitted image (`model.layer.w`, an OP_ANIMATE sprite, which
+// PLAYONE blits from its corner with no projected vertex: research/playone-exe/sod-animate.md).
 fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
-    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped()) {
+    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped() || model.layer.w != 0u) {
         return clip;
     }
     // Pixels from the top-left of the view, and our projection's centre in them.
@@ -635,8 +636,8 @@ fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec
 // The size in metres of the integer unit PLAYONE's registers hold for an object at eye-relative
 // `origin`: `0x31CF` shifts the object's 16.16 view position right by `s`, one more than the
 // bit length of the whole metres of its largest coordinate, and the vertex loaders keep half
-// of that unit's rotated words, so a unit is `2^(s - 15)` m
-// (research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane,
+// of that unit's rotated words, so a unit is `2^(s - 15)` m under the default lens; a zoomed
+// lens lengthens it per axis through `floor_step` (research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane,
 // research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis).
 fn register_unit(origin: vec3<f32>) -> f32 {
     let largest = max(max(abs(origin.x), abs(origin.y)), abs(origin.z));
@@ -894,7 +895,10 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         let two_sided = (in.attr.y & FLAG_TWO_SIDED) != 0u;
         // A shadow draws through a pipeline that culls no face, so its outline culls nothing.
         let shadow = model.layer.y != 0u;
-        if (bounds_triangle && !two_sided && !shadow && is_back_facing(first, second, apex)) {
+        // A zero-length line: a DOT's, which PLAYONE plots none of in a shadow (0x7FFB), or a
+        // degenerate outline edge, whose pixel its neighbouring edges cover.
+        let dot = all(in.normal == vec3<f32>(0.0));
+        if ((shadow && dot) || (bounds_triangle && !two_sided && !shadow && is_back_facing(first, second, apex))) {
             // Every corner of the quad collapses to one point, so it covers no pixel.
             out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
             collapsed = true;

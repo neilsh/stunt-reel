@@ -1,9 +1,9 @@
 ---
-summary: "The SOD VM's two-vertex polygons and `ZLINETO` lines: both drawn one pixel wide at any distance with both ends, and how the renderer draws them as screen-space line quads."
+summary: "The SOD VM's two-vertex polygons, `ZLINETO` lines and `DOT` points: one pixel wide at any distance, and how the renderer draws them as screen-space line quads."
 sidebar_label: "SOD VM lines"
 ---
 
-# `PLAYONE.EXE`: SOD VM Lines and Two-Vertex Polygons
+# `PLAYONE.EXE`: SOD VM Lines, Two-Vertex Polygons and Dots
 
 Part of the SOD VM notes: [`sod-vm.md`](sod-vm.md#the-sod-vm-notes) lists them and states the binary and method.
 
@@ -78,6 +78,28 @@ A shadow draw puts lines in index 0, as `0x7FD2` does.
 On `INTRO` camera 1 the power line about 437 m away draws as two continuous one-pixel cables, as in the capture.
 
 _Source: [the ZLINETO draw path read statically](../../work/2026-11/415_screen-space-lines/journal.md#2026-11-11-the-zlineto-draw-path-read-statically)._ _Source: [one-pixel screen lines scored](../../work/2026-11/415_screen-space-lines/journal.md#2026-11-11-one-pixel-screen-lines-scored-on-the-seven-reference-films)._
+
+## Dots: `DOT`
+
+`[Established]` for the instructions, static, in the unpatched image (not run; the Patch #3 image not read).
+The dispatch slot sends `DOT` (`0x02D0`) to `0xA3CD`, which reads its operand, a register's byte offset, and plots that register's projected point:
+
+| Image offset | Role |
+|---|---|
+| `0xA3D1` | Skips the dot when the register's clip-flag byte (`+0x0A`, the outcode the clipping projector stores, [`memory-map-raster.md`](memory-map-raster.md)) is set. |
+| `0xA3D8..0xA3F6` | Skips it when its screen column (`+6`) lies outside `work:0x41C0..0x41C2` or its row (`+8`) outside `work:0x41C4..0x41C6`, the viewport, both bounds inclusive. |
+| `0xA3F8` | `CX` = `work:0x41EA`, the `LINECOL` colour, then `call 0:7FFB`. |
+| `0x7FFB` | Point gateway: returns at once when `work:0x806C` is set (the shadow draw, [`actor-shadow.md` § 2](actor-shadow.md#2-shadow-mode-work0x806c)), so a shadow has no dots; otherwise the driver slot `DS:[0x2248]`. |
+| `0x7561` | The driver's point (fifth word of the table at `DS:0x10A4`): one byte, `CL`, at the row table's entry for the row plus the column, with no depth test. |
+
+So a `DOT` is one pixel at the register's projected screen point at any distance, in the line colour, the pixel a coincident pair of `ZLINETO` endpoints would draw.
+`OP_SPHERE` and `OP_BLOCK` reach the same gateway when their screen size is 0 ([`sod-vm-generators.md`](sod-vm-generators.md)).
+
+The renderer follows it.
+`vm.rs` emits a `DOT` as a line polygon whose two endpoints are the point, and the vertex shader draws a line whose ends share a pixel as that one pixel ([lines](#lines-moveto-zlineto-and-linecol)), depth-tested like the lines; a shadow draws none.
+Before, a `DOT` was an octahedron 3 cm in radius, whose half-width projects to under one pixel beyond about 7.7 m (`0.03 · 256 / z < 1`), so past that it could miss every pixel centre.
+
+_Source: [OP_DOT drawn as one pixel](../../work/2026-12/1681_op-dot-pixels/journal.md#2026-12-03-op_dot-drawn-as-playones-one-pixel)._
 
 ## Ruled out
 

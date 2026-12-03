@@ -61,7 +61,7 @@
 
 ## parity/film-scenes
 
-- [`parity/film-scenes/balloon-mask-iou.md`](parity/film-scenes/balloon-mask-iou.md): Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed.
+- [`parity/film-scenes/balloon-mask-iou.md`](parity/film-scenes/balloon-mask-iou.md): BALLOON's low mask IoU at 76872e89 (a blank straight-down camera and a zenith sky outside the scorer's band, both fixed), and its straight-down ring junctions, set by the lens-zoomed register floors.
 - [`parity/film-scenes/col3-2-studio.md`](parity/film-scenes/col3-2-studio.md): Records the COL3-2.FLM studio interior (anchorman, desk, window) that PLAYONE draws from tick 458 and we do not: evaluator state, actor clusters, shape census, and why the gap is unresolved.
 - [`parity/film-scenes/film-segments.md`](parity/film-scenes/film-segments.md): Covers INTRO.FLM segments where PLAYONE shows a scene we do not: sand shots as SCENERY tiles, the montage clock and parked aircraft, and black title cards. The COL3-2 studio is in col3-2-studio.md.
 
@@ -116,7 +116,7 @@
 - [`playone-exe/sod-animate.md`](playone-exe/sod-animate.md): `OP_ANIMATE` (`0x01F8`) blits frame `(count × bank word) >> 16` of its image table as a square centred on a projected point; selector `0x16` is the slot's animate word, `0x10` the clock.
 - [`playone-exe/sod-vm-facing.md`](playone-exe/sod-vm-facing.md): The SOD VM's facing flags and gates (`OP_REJ`, `OP_IFVIS`, `BVIS`, `REJ2D`, `REJVEC`, `BZLT`) and the back-face cull that the span fillers make, with no per-polygon facing test.
 - [`playone-exe/sod-vm-generators.md`](playone-exe/sod-vm-generators.md): The SOD VM's model frame: `OP_VECTORS` and the `OP_IPG` cube and quads turned to [I1], the generator table, the `ROT*` angle bank, and view-facing type-8 shapes.
-- [`playone-exe/sod-vm-lines.md`](playone-exe/sod-vm-lines.md): The SOD VM's two-vertex polygons and `ZLINETO` lines: both drawn one pixel wide at any distance with both ends, and how the renderer draws them as screen-space line quads.
+- [`playone-exe/sod-vm-lines.md`](playone-exe/sod-vm-lines.md): The SOD VM's two-vertex polygons, `ZLINETO` lines and `DOT` points: one pixel wide at any distance, and how the renderer draws them as screen-space line quads.
 - [`playone-exe/sod-vm-perfdisk.md`](playone-exe/sod-vm-perfdisk.md): The SOD VM's `OP_PERFDISK` disc: the instruction read, the pixels `0xD11D` fills, the sliced ops and the skips, the renderer's disc, the lens squeeze and the disc's pixels.
 - [`playone-exe/sod-vm-screen-shapes.md`](playone-exe/sod-vm-screen-shapes.md): The SOD VM's `OP_SPHERE` screen disc and `OP_BLOCK` screen square: the handlers read, how the renderer draws each, and the scores that adopted them.
 - [`playone-exe/sod-vm-spans.md`](playone-exe/sod-vm-spans.md): The SOD VM's inclusive polygon spans and our outlines, a polygon clipper with no near plane, and projectors that truncate a vertex's offset toward the centre.
