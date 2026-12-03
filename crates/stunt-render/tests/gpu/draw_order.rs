@@ -364,24 +364,25 @@ fn a_decal_on_a_near_horizontal_facet_wins_over_its_base_near_and_far() {
     assert_decal_wins_over_its_base(flat_plane, [-0.15 / n, 1.0 / n, -0.4 / n], 0);
 }
 
-/// A shape's decal and base in a decal tie (`decal_tie`, as the decoder marks them) still tie
-/// with no slope bias, now that both take their plane's depth in the parity look (ADR 0066).
+/// A shape's decal and base in a decal tie (`decal_tie`, as the decoder marks them) tie in
+/// every look: by the slope bias in the parity look, by their plane's depth in the viewer looks
+/// (ADR 0066).
 #[test]
 fn a_tied_shape_decal_wins_over_its_base_near_and_far() {
     common::gpu_test(|| {
-        for (range, d) in RANGES {
+        for ((range, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             let s = 0.2 * d;
             let mut ir = decal_on_base(s, steep_plane, [0.0, 0.0, 1.0], 0);
             for vertex in &mut ir.vertices {
                 vertex.decal_tie = 1;
             }
             let scene = FilmScene::with_single_model(film([0.0, 0.0, d], Vec::new()), ir);
-            let Some(shot) = shoot(&scene) else {
+            let Some(shot) = shoot_in(&scene, look) else {
                 return;
             };
             let on = |x: f32, y: f32| [x * s, y * s, steep_plane(x * s, y * s)];
             assert_winners(
-                range,
+                &format!("{range} {look:?}"),
                 &shot,
                 &[
                     (on(0.0, 0.0), DECAL),
@@ -397,14 +398,19 @@ fn a_tied_shape_decal_wins_over_its_base_near_and_far() {
 const NEAR_WALL: u8 = 60;
 
 /// A shape's tied decal on a horizontal facet seen at a grazing angle loses to a nearer wall of
-/// the same shape in the parity look (#1689: a wing decal showed through the fuselage): its
-/// depth is its plane's, with no slope bias to carry it through.
+/// the same shape in the viewer looks (#1689: a wing decal showed through the fuselage): its
+/// depth is its plane's, with no slope bias to carry it through (ADR 0066).
 #[test]
 fn a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall() {
     common::gpu_test(|| {
         // From 3 degrees above the facet's plane up, a slope-biased decal leaks through.
         let angles = [3.0f32, 6.0, 10.0, 20.0, 45.0];
-        for ((range, d), degrees) in RANGES.into_iter().flat_map(|r| angles.map(|a| (r, a))) {
+        let looks = [Look::Modern, Look::Diagnostic];
+        let cases = RANGES
+            .into_iter()
+            .flat_map(|r| angles.map(|a| (r, a)))
+            .flat_map(|c| looks.map(|l| (c, l)));
+        for (((range, d), degrees), look) in cases {
             let s = 0.2 * d;
             let h = d * degrees.to_radians().tan();
             let up = [0.0, 1.0, 0.0];
@@ -441,14 +447,14 @@ fn a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall() {
             ]);
             push_mesh(&mut ir, "WALL", 4, &[8, 9, 10, 8, 10, 11], false);
             let scene = FilmScene::with_single_model(film([0.0, h, d], Vec::new()), ir);
-            let Some(shot) = shoot(&scene) else {
+            let Some(shot) = shoot_in(&scene, look) else {
                 return;
             };
             let behind = [[0.0, 0.0, 0.0], [0.3 * s, 0.0, 0.0], [-0.3 * s, 0.0, 0.0]];
             let covered = shot.covering(DECAL);
             assert!(
                 covered.is_empty(),
-                "{range} at {degrees} degrees: the decal shows at {covered:?}"
+                "{range} {look:?} at {degrees} degrees: the decal shows at {covered:?}"
             );
             assert_winners(
                 &format!("{range} at {degrees} degrees"),

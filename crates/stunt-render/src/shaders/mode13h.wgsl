@@ -237,9 +237,6 @@ struct VertexOutput {
     // `corner + 1` of a Gouraud polygon's corner in `gouraud_corners`, 0 for any other
     // polygon and for a shadow.
     @location(9) @interpolate(flat) gouraud: u32,
-    // The eye-relative plane of a filled polygon in a decal tie of a shape drawn per frame
-    // (`tie_plane`), `xyz` its unit normal and `w` its offset; 0 for any other vertex.
-    @location(10) @interpolate(flat) tie_plane: vec4<f32>,
 };
 
 // The `disc` varying's radius off an OP_SPHERE.
@@ -974,100 +971,6 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     // palette offsets (OP_SHADES, OP_SHADE16), not a sun vector. Row 31 is full brightness.
     out.light_level = 31u;
 
-    out.tie_plane = tie_plane(in);
-    return out;
-}
-
-// A shape decal and the base it ties take their depth per fragment from their plane in the
-// parity look (docs/adr/0066-shape-decal-ties-take-their-depth-from-their-plane.md): a decal and
-// its base are different triangles of one plane, whose rasterised depths part at grazing
-// angles, so both take the depth where the pixel's ray meets the plane and the decal ties its
-// base exactly, with no slope bias to carry it through a nearer surface (#1689).
-
-// The eye-relative plane of `in`'s polygon when it is a filled polygon in a decal tie
-// (`SodVertex::decal_tie`) of a shape drawn per frame, not the world's or a shadow, under the
-// parity look's perspective; 0 otherwise.
-fn tie_plane(in: VertexInput) -> vec4<f32> {
-    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
-    if (in.attr.w == 0u || in.attr.z != 0u || model.layer.y != 0u
-        || camera.rotation_proj[3][3] != 0.0 || unsnapped()
-        || (in.attr.y & (FLAG_LINE | FLAG_DISC)) != 0u || dot(eye_n, eye_n) == 0.0) {
-        return vec4<f32>(0.0);
-    }
-    let n = normalize(eye_n);
-    let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
-    return vec4<f32>(n, dot(n, eye_pos.xyz));
-}
-
-// How much nearer than its plane a tie decal's fragment is, as a fraction of its depth: one
-// `Depth24Plus` step at about 16 m, so a decal whose own plane rounds a little off its base's
-// still ties it.
-const TIE_DECAL_LEAD: f32 = 1e-5;
-
-// Whether the tie pipeline draws decals (`tie_decal_pipeline`) rather than bases.
-override TIE_DECAL: bool = false;
-
-// A fragment's depth in a tie pipeline: on its tie plane along its pixel's ray, a decal's
-// `TIE_DECAL_LEAD` nearer; the rasteriser's for a fragment off any tie plane or whose ray
-// misses it, a decal's with the decal pass's bias added (`pipeline.rs`), which a written depth
-// would otherwise drop.
-fn tie_depth(in: VertexOutput) -> f32 {
-    let z = in.clip_position.z;
-    var raster = z;
-    if (TIE_DECAL) {
-        raster = z + 2.0 * max(abs(dpdx(z)), abs(dpdy(z))) + 2.0 / 16777216.0;
-    }
-    if (dot(in.tie_plane.xyz, in.tie_plane.xyz) == 0.0) {
-        return raster;
-    }
-    let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
-    let on_ray = pixel_ray((in.pix - 0.5 / camera.line_half_ndc) / to_pixels);
-    let t = in.tie_plane.w / dot(in.tie_plane.xyz, on_ray);
-    if (!(t > 0.0) || is_non_finite(t)) {
-        return raster;
-    }
-    let p = camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
-    var depth = p.z / p.w;
-    if (TIE_DECAL) {
-        depth = depth * (1.0 + TIE_DECAL_LEAD);
-    }
-    return clamp(depth, 0.0, 1.0);
-}
-
-struct TieOutput {
-    @location(0) color: vec4<f32>,
-    @builtin(frag_depth) depth: f32,
-};
-
-struct TiePlaneOutput {
-    @location(0) color: vec4<f32>,
-    @location(1) plane: vec2<u32>,
-    @builtin(frag_depth) depth: f32,
-};
-
-// `fs_main` for a shape with decal ties.
-@fragment
-fn fs_main_tie(in: VertexOutput) -> TieOutput {
-    var out: TieOutput;
-    out.color = main_colour(in);
-    out.depth = tie_depth(in);
-    if (outside_sphere(in.disc)) {
-        discard;
-    }
-    return out;
-}
-
-// `fs_main_plane` for a shape with decal ties.
-@fragment
-fn fs_main_plane_tie(in: VertexOutput) -> TiePlaneOutput {
-    let base = main_plane(in);
-    var out: TiePlaneOutput;
-    out.color = base.color;
-    out.plane = base.plane;
-    out.depth = tie_depth(in);
-    if (outside_sphere(in.disc)) {
-        discard;
-    }
     return out;
 }
 
@@ -1706,6 +1609,8 @@ struct ModernVertexOutput {
     // `modern_facet_normal`: the facet normal, a pre-shaded polygon's too; zero for a shadow, a
     // disc and a line with no facet.
     @location(11) @interpolate(flat) facet: vec3<f32>,
+    // `tie_plane`: the eye-relative plane of a filled polygon in a decal tie; zero otherwise.
+    @location(12) @interpolate(flat) tie_plane: vec4<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -1722,6 +1627,7 @@ struct ModernEdgeVertexOutput {
     @location(9) disc: vec4<f32>,
     @location(10) @interpolate(perspective) gloss: vec3<f32>,
     @location(11) @interpolate(flat) facet: vec3<f32>,
+    @location(12) @interpolate(flat) tie_plane: vec4<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -1774,6 +1680,72 @@ fn modern_gloss_normal(in: VertexInput) -> vec3<f32> {
     return eye_n / len;
 }
 
+// A shape decal and the base it ties take their depth per fragment from their plane in the
+// viewer looks (docs/adr/0066-shape-decal-ties-take-their-depth-from-their-plane.md): a decal and
+// its base are different triangles of one plane, whose rasterised depths part at grazing
+// angles, so both take the depth where the pixel's ray meets the plane and the decal ties its
+// base exactly, with no slope bias to carry it through a nearer surface (#1689).
+
+// The eye-relative plane of `in`'s polygon when it is a filled polygon in a decal tie
+// (`SodVertex::decal_tie`) of a shape drawn per frame, not the world's, a shadow, a sphere or a
+// list-ranked polygon, under a perspective view; 0 otherwise. `xyz` is its unit normal, `w` its
+// offset.
+fn tie_plane(in: VertexInput) -> vec4<f32> {
+    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    if (in.attr.w == 0u || in.attr.z != 0u || model.layer.y != 0u || in.list_rank != 0u
+        || camera.rotation_proj[3][3] != 0.0 || is_sphere(in.attr.y)
+        || (in.attr.y & (FLAG_LINE | FLAG_DISC)) != 0u || dot(eye_n, eye_n) == 0.0) {
+        return vec4<f32>(0.0);
+    }
+    let n = normalize(eye_n);
+    let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
+    return vec4<f32>(n, dot(n, eye_pos.xyz));
+}
+
+// How much nearer than its plane a tie decal's fragment is, as a fraction of its depth: one
+// `Depth24Plus` step at about 16 m, so a decal whose own plane rounds a little off its base's
+// still ties it; farther away an exact tie is won by `GreaterEqual` alone.
+const TIE_DECAL_LEAD: f32 = 1e-5;
+
+// Whether the tie pipeline draws decals (`tie_decal_pipeline`) rather than bases.
+override TIE_DECAL: bool = false;
+
+// A tie pipeline's fragment depth at `clip_position` for the surface point `eye_pos`: where the
+// ray through `eye_pos` meets `plane` (`tie_plane`), a decal's `TIE_DECAL_LEAD` nearer; the
+// rasteriser's for a fragment off any tie plane or whose ray misses it, a decal's with the decal
+// pass's bias added (`pipeline.rs`), which a written depth would otherwise drop.
+fn tie_depth(clip_position: vec4<f32>, eye_pos: vec3<f32>, plane: vec4<f32>) -> f32 {
+    let z = clip_position.z;
+    var raster = z;
+    if (TIE_DECAL) {
+        raster = z + 2.0 * max(abs(dpdx(z)), abs(dpdy(z))) + 2.0 / 16777216.0;
+    }
+    if (dot(plane.xyz, plane.xyz) == 0.0) {
+        return raster;
+    }
+    let t = plane.w / dot(plane.xyz, eye_pos);
+    if (!(t > 0.0) || is_non_finite(t)) {
+        return raster;
+    }
+    let p = camera.rotation_proj * vec4<f32>(eye_pos * t, 1.0);
+    var depth = p.z / p.w;
+    if (TIE_DECAL) {
+        depth = depth * (1.0 + TIE_DECAL_LEAD);
+    }
+    return clamp(depth, 0.0, 1.0);
+}
+
+struct TieOutput {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+struct TiePlaneOutput {
+    @location(0) color: vec4<f32>,
+    @location(1) plane: vec2<u32>,
+    @builtin(frag_depth) depth: f32,
+};
+
 fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     let v = vertex_output(in);
     var out: ModernVertexOutput;
@@ -1794,6 +1766,7 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     out.disc = modern_perfdisk_disc(in, v.disc);
     out.gloss = modern_gloss_normal(in);
     out.facet = modern_facet_normal(in);
+    out.tie_plane = tie_plane(in);
     return out;
 }
 
@@ -1910,6 +1883,7 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     out.disc = v.disc;
     out.gloss = v.gloss;
     out.facet = v.facet;
+    out.tie_plane = v.tie_plane;
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
@@ -2646,6 +2620,32 @@ fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return colour;
 }
 
+// `fs_modern` for a shape with decal ties (`tie_depth`).
+@fragment
+fn fs_modern_tie(in: ModernVertexOutput) -> TieOutput {
+    var out: TieOutput;
+    out.color = modern_colour(in, modern_shade(in));
+    out.depth = tie_depth(in.clip_position, in.eye_pos, in.tie_plane);
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
+        discard;
+    }
+    return out;
+}
+
+// `fs_modern_plane` for a shape with decal ties (`tie_depth`).
+@fragment
+fn fs_modern_plane_tie(in: ModernVertexOutput) -> TiePlaneOutput {
+    var out: TiePlaneOutput;
+    let index = fragment_index(parity_input(in));
+    out.color = modern_colour(in, modern_shade(in));
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    out.depth = tie_depth(in.clip_position, in.eye_pos, in.tie_plane);
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
+        discard;
+    }
+    return out;
+}
+
 @fragment
 fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
@@ -2940,6 +2940,27 @@ struct DiagnosticVertexOutput {
     @location(13) disc: vec4<f32>,
 };
 
+// `DiagnosticVertexOutput` with `ModernVertexOutput::tie_plane`, for the tie pipelines alone:
+// the outline stage has no inter-stage slot left for it.
+struct DiagnosticTieVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) palette_index: u32,
+    @location(1) @interpolate(flat) light_level: u32,
+    @location(2) @interpolate(flat) layer: u32,
+    @location(3) @interpolate(linear) shade: f32,
+    @location(4) @interpolate(perspective) shade_w: f32,
+    @location(5) @interpolate(perspective) w: f32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
+    @location(8) @interpolate(flat) normal: vec3<f32>,
+    @location(9) @interpolate(flat) decal_tie: u32,
+    @location(10) @interpolate(flat) scenery_class: u32,
+    @location(11) @interpolate(flat) shadow: u32,
+    @location(12) @interpolate(flat) edge: u32,
+    @location(13) disc: vec4<f32>,
+    @location(14) @interpolate(flat) tie_plane: vec4<f32>,
+};
+
 struct DiagnosticEdgeVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(flat) palette_index: u32,
@@ -2983,6 +3004,51 @@ fn diagnostic_vertex(in: VertexInput) -> DiagnosticVertexOutput {
 @vertex
 fn vs_diagnostic(in: VertexInput) -> DiagnosticVertexOutput {
     return diagnostic_vertex(in);
+}
+
+// `vs_diagnostic` for the tie pipelines.
+@vertex
+fn vs_diagnostic_tie(in: VertexInput) -> DiagnosticTieVertexOutput {
+    let v = diagnostic_vertex(in);
+    var out: DiagnosticTieVertexOutput;
+    out.clip_position = v.clip_position;
+    out.palette_index = v.palette_index;
+    out.light_level = v.light_level;
+    out.layer = v.layer;
+    out.shade = v.shade;
+    out.shade_w = v.shade_w;
+    out.w = v.w;
+    out.shape = v.shape;
+    out.eye_pos = v.eye_pos;
+    out.normal = v.normal;
+    out.decal_tie = v.decal_tie;
+    out.scenery_class = v.scenery_class;
+    out.shadow = v.shadow;
+    out.edge = v.edge;
+    out.disc = v.disc;
+    out.tie_plane = tie_plane(in);
+    return out;
+}
+
+// The `DiagnosticVertexOutput` of a tie pipeline's vertex.
+fn diagnostic_untied(in: DiagnosticTieVertexOutput) -> DiagnosticVertexOutput {
+    var v: DiagnosticVertexOutput;
+    v.clip_position = in.clip_position;
+    v.palette_index = in.palette_index;
+    v.light_level = in.light_level;
+    v.layer = in.layer;
+    v.shade = in.shade;
+    v.shade_w = in.shade_w;
+    v.w = in.w;
+    v.shape = in.shape;
+    v.eye_pos = in.eye_pos;
+    v.normal = in.normal;
+    v.decal_tie = in.decal_tie;
+    v.scenery_class = in.scenery_class;
+    v.shadow = in.shadow;
+    v.edge = in.edge;
+    v.disc = in.disc;
+    return v;
 }
 
 // `vs_diagnostic` for the outline line lists, clipped as `vs_edge` clips them.
@@ -3159,6 +3225,34 @@ fn fs_diagnostic_plane(in: DiagnosticVertexOutput) -> PlaneOutput {
     let index = fragment_index(parity_input_diagnostic(in));
     out.color = vec4<f32>(diagnostic_colour(in), 1.0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+// `fs_diagnostic` for a shape with decal ties (`tie_depth`).
+@fragment
+fn fs_diagnostic_tie(tied: DiagnosticTieVertexOutput) -> TieOutput {
+    let in = diagnostic_untied(tied);
+    var out: TieOutput;
+    out.color = vec4<f32>(diagnostic_colour(in), 1.0);
+    out.depth = tie_depth(in.clip_position, in.eye_pos, tied.tie_plane);
+    if (outside_sphere(in.disc)) {
+        discard;
+    }
+    return out;
+}
+
+// `fs_diagnostic_plane` for a shape with decal ties (`tie_depth`).
+@fragment
+fn fs_diagnostic_plane_tie(tied: DiagnosticTieVertexOutput) -> TiePlaneOutput {
+    let in = diagnostic_untied(tied);
+    var out: TiePlaneOutput;
+    let index = fragment_index(parity_input_diagnostic(in));
+    out.color = vec4<f32>(diagnostic_colour(in), 1.0);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    out.depth = tie_depth(in.clip_position, in.eye_pos, tied.tie_plane);
     if (outside_sphere(in.disc)) {
         discard;
     }

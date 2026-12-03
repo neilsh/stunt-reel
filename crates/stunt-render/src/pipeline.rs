@@ -4,7 +4,7 @@
 //! - `[I3]` VGA Mode 13h palette index color mapping and flat shading.
 //! - `[I5]` Ordered decal pass: `GreaterEqual` under reversed depth, no depth write, hardware
 //!   depth bias toward the viewer (`constant: 2, slope_scale: 2.0, clamp: 0.0`).
-//!   In `Mode13h` a shape's decal ties write their plane's depth instead (ADR 0066).
+//!   In the viewer looks a shape's decal ties write their plane's depth instead (ADR 0066).
 
 use crate::mesh::ApexVertex;
 use stunt_core::contracts::SodVertex;
@@ -121,13 +121,13 @@ pub(crate) struct RenderPipelines {
     /// Decal mesh pipeline conforming to `[I5]`: hardware depth bias, `GreaterEqual` compare and
     /// no depth write, so decals drawn in stream order cover the earlier ones on their base.
     pub(crate) decal_pipeline: wgpu::RenderPipeline,
-    /// [`Self::base_pipeline`] for a shape with decal ties in the parity look: each fragment of
-    /// a tie polygon writes the depth of its plane along its pixel's ray (ADR 0066), which turns
-    /// off early depth testing for this pipeline alone. Another look's base pipeline.
+    /// [`Self::base_pipeline`] for a shape with decal ties in a viewer look: each fragment of a
+    /// tie polygon writes the depth of its plane along its pixel's ray (ADR 0066), which turns
+    /// off early depth testing for this pipeline alone. The parity look's base pipeline.
     pub(crate) tie_base_pipeline: wgpu::RenderPipeline,
-    /// [`Self::decal_pipeline`] for a shape with decal ties in the parity look: no hardware
-    /// bias, since a tie decal writes its plane's depth a hair nearer and a decal off any tie
-    /// adds the bias itself (`tie_depth`). Another look's decal pipeline.
+    /// [`Self::decal_pipeline`] for a shape with decal ties in a viewer look: no hardware bias,
+    /// since a tie decal writes its plane's depth a hair nearer and a decal off any tie adds the
+    /// bias itself (`tie_depth`). The parity look's decal pipeline.
     pub(crate) tie_decal_pipeline: wgpu::RenderPipeline,
     /// The decal pipeline without back-face culling, for an actor's ground shadow: its
     /// faces are flattened onto the ground, so a face's winding there no longer says whether
@@ -567,22 +567,29 @@ impl RenderPipelines {
             model_primitive,
             decal_depth_stencil.clone(),
         );
-        // A shape with decal ties draws through these in the parity look: its tie polygons
-        // write their plane's depth (`fs_main_tie`, ADR 0066), so its decals need no bias.
+        // A shape with decal ties draws through these in a viewer look: its tie polygons write
+        // their plane's depth (`tie_depth`, ADR 0066), so its decals need no bias.
+        let tie_vertex = if look == Look::Diagnostic {
+            "vs_diagnostic_tie"
+        } else {
+            scene_vertex
+        };
+        let tie_fragment = match (look, plane_format.is_some()) {
+            (Look::Modern, true) => "fs_modern_plane_tie",
+            (Look::Modern, false) => "fs_modern_tie",
+            (Look::Diagnostic, true) => "fs_diagnostic_plane_tie",
+            _ => "fs_diagnostic_tie",
+        };
         let tie_pipeline = |label: &str, decal: bool, depth_stencil: wgpu::DepthStencilState| {
             let constants = [("TIE_DECAL", if decal { 1.0 } else { 0.0 })];
             create_pipeline(
                 device,
                 label,
                 Some(&pipeline_layout),
-                vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                vertex_state(&shader_module, tie_vertex, &vertex_buffers),
                 wgpu::FragmentState {
                     module: &shader_module,
-                    entry_point: Some(if plane_format.is_some() {
-                        "fs_main_plane_tie"
-                    } else {
-                        "fs_main_tie"
-                    }),
+                    entry_point: Some(tie_fragment),
                     compilation_options: wgpu::PipelineCompilationOptions {
                         constants: &constants,
                         ..Default::default()
@@ -593,15 +600,14 @@ impl RenderPipelines {
                 depth_stencil,
             )
         };
+        // The parity look keeps the `[I5]` bias for every shape (ADR 0066).
         let (tie_base_pipeline, tie_decal_pipeline) = if look == Look::Mode13h {
+            (base_pipeline.clone(), decal_pipeline.clone())
+        } else {
             (
+                tie_pipeline("stunt_tie_base_pipeline", false, base_depth_stencil.clone()),
                 tie_pipeline(
-                    "stunt_mode13h_tie_base_pipeline",
-                    false,
-                    base_depth_stencil.clone(),
-                ),
-                tie_pipeline(
-                    "stunt_mode13h_tie_decal_pipeline",
+                    "stunt_tie_decal_pipeline",
                     true,
                     wgpu::DepthStencilState {
                         bias: wgpu::DepthBiasState::default(),
@@ -609,8 +615,6 @@ impl RenderPipelines {
                     },
                 ),
             )
-        } else {
-            (base_pipeline.clone(), decal_pipeline.clone())
         };
 
         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
