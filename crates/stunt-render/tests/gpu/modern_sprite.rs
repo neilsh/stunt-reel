@@ -70,12 +70,12 @@ fn pick(score: impl Fn([f32; 3]) -> f32) -> u8 {
 }
 
 /// A fire orange: strongly chromatic, luma well under the bloom's threshold.
-fn orange() -> u8 {
+pub(crate) fn orange() -> u8 {
     pick(|c| chroma(c) - 4.0 * (luma(c) - 0.6).abs() - f32::from(u8::from(c[0] < c[2])))
 }
 
 /// A smoke grey: no chroma, mid luma.
-fn grey() -> u8 {
+pub(crate) fn grey() -> u8 {
     pick(|c| -chroma(c) * 4.0 - (luma(c) - 0.5).abs())
 }
 
@@ -115,7 +115,7 @@ fn fire_and_smoke() -> SpriteImage {
 }
 
 /// A 3 by 3 cel all of `index`.
-fn block(index: u8) -> SpriteImage {
+pub(crate) fn block(index: u8) -> SpriteImage {
     SpriteImage {
         width: 3,
         height: 3,

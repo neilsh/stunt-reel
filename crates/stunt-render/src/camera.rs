@@ -16,6 +16,7 @@ use stunt_core::sod::ShadeLight;
 
 use crate::renderer::{Look, ModernEffects};
 use crate::sky::{SkyCamera, SkyLayout};
+use crate::sprite_light::{SPRITE_LIGHTS, SpriteLights};
 
 /// Standard 4:3 physical aspect ratio for VGA Mode 13h ($320 \times 240$): the window's
 /// letterbox, not the projection (see [`MODE13H_PROJECTION_ASPECT`]).
@@ -96,6 +97,10 @@ pub struct ModernUniform {
     pub sun_shadow: [f32; 4],
     /// Each sun map's texel size in metres, near to far, then padding.
     pub sun_texel: [f32; 4],
+    /// The modern look's explosion lights (#1715, `crate::sprite_light`): light `i`'s
+    /// eye-relative position and reach in metres at `2 * i`, its colour times its strength at
+    /// `2 * i + 1`; the kept lights first, then a reach of 0. All zero in every other look.
+    pub sprite_lights: [[f32; 4]; 2 * SPRITE_LIGHTS],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -184,6 +189,7 @@ impl ModernUniform {
             sun_view: [[[0.0; 4]; 4]; SUN_CASCADES],
             sun_shadow: [0.0; 4],
             sun_texel: [0.0; 4],
+            sprite_lights: [[0.0; 4]; 2 * SPRITE_LIGHTS],
             view: [0.0; 4],
         }
     }
@@ -1187,18 +1193,21 @@ impl CameraGpuResources {
 
     /// Uploads the modern look's sun, sky and effects for a frame at film tick `tick` whose
     /// variable 13 is `variable_13`, seen by `controller`, all but the view rectangle
-    /// ([`Self::upload_view`]); the parity look writes nothing.
+    /// ([`Self::upload_view`]), with `sprite_lights` in the modern look alone; the parity look
+    /// writes nothing.
     pub(crate) fn upload_look(
         &self,
         queue: &wgpu::Queue,
         variable_13: u16,
         tick: f32,
         controller: &CameraController,
+        sprite_lights: &SpriteLights,
     ) {
         if self.look != Look::Mode13h {
             let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
             if self.look == Look::Modern {
                 uniform.raster[2] = 1.0;
+                uniform.sprite_lights = *sprite_lights;
             }
             if let Some(sun) = &self.sun {
                 let rotation = controller.compute_view_rotation();
@@ -1600,7 +1609,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows twenty-six
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-two
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -1613,8 +1622,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 26 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 27 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 42 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 43 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its
