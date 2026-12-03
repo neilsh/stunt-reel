@@ -437,3 +437,78 @@ fn a_walked_polygon_is_clipped_to_its_span() {
         );
     });
 }
+
+/// The actor pixels, by row, of a horizontal triangle 0.09 m below the eye: its far edge
+/// at the 10-pixels-a-metre depth, its apex at half that depth; `None` without a GPU.
+fn rows_of_a_triangle_just_below_the_eye() -> Option<Vec<usize>> {
+    use std::collections::HashMap;
+    use stunt_core::contracts::{ActorTransform, NodeKind, SodModelIr, VisibilityCondition};
+    use stunt_core::scene::FilmScene;
+    use stunt_render::{LAYER_FIRST_ACTOR, Offscreen, RenderOptions};
+    let distance = 100.0 / 22.5f32.to_radians().tan() / 10.0;
+    let below = -0.09;
+    let mut ir = SodModelIr::new("FLOOR");
+    ir.vertices = [
+        [-3.05, below, 0.0],
+        [0.0, below, distance / 2.0],
+        [3.05, below, 0.0],
+    ]
+    .into_iter()
+    .map(|p| crate::draw_order::vertex(p, [0.0, 1.0, 0.0], 40, 0))
+    .collect();
+    ir.indices = vec![0, 2, 1];
+    ir.allocate_node(
+        "BASE",
+        None,
+        [0.0; 16],
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 3,
+            index_offset: 0,
+            index_count: 3,
+            is_decal: false,
+        },
+    );
+    let actor = ActorTransform {
+        actor_id: 0,
+        model_name: "FLOOR".to_string(),
+        shape_id: 1,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters: [0.0, 0.0, 0.0],
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    };
+    let film =
+        crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
+    let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
+    let target = Offscreen::new(320, 200).with_viewport_rows(185);
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
+    let page = test.draw(&scene.frame(0.0));
+    let width = page.width() as usize;
+    let mut rows: Vec<usize> = page
+        .layers()
+        .iter()
+        .enumerate()
+        .filter(|&(_, &l)| l == LAYER_FIRST_ACTOR)
+        .map(|(at, _)| at / width)
+        .collect();
+    rows.dedup();
+    Some(rows)
+}
+
+/// A corner 0.9 pixels below the centre row truncates onto it, and the ray through that row's
+/// centre runs level, missing the horizontal plane the corner slides in: an actor's corner is
+/// then still drawn on that pixel, as `PLAYONE` puts it there, so the triangle's far edge lies
+/// on the centre row (92) and its apex, 1.8 pixels below, on the next.
+#[test]
+fn an_actor_corner_whose_slide_misses_its_plane_is_drawn_on_its_pixel() {
+    common::gpu_test(|| {
+        let Some(rows) = rows_of_a_triangle_just_below_the_eye() else {
+            return;
+        };
+        assert_eq!(rows, vec![92, 93]);
+    });
+}
