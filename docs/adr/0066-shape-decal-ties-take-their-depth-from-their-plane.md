@@ -58,8 +58,8 @@ In the `Mode13h` look, a shape drawn per frame that holds any vertex in a decal 
 `[Bounded Observation]`, lavapipe, the prototype at `e5` against `main` on the seven films ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-tie-polygons-take-their-planes-depth)), and the implementation against `main` ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-adr-0066-implemented-as-tie-pipelines)):
 
 * In the prototype the dots on `intro` 2399 and 2410 are gone, 2399's seam does not leak, and 2421's box mismatch falls from 5.8% to 5.6%; `intro`'s target frames 2388 to 2421 rise 0.0004 to 0.0009 in index agreement, 2432 holds (−0.00005).
-* Film means, prototype: `ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001, the other four within ±0.00002; no frame falls by more than 0.005.
-  The implementation's `mise run parity` against `main`'s lavapipe pins gives the same four places: `ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001, the other four within ±0.00002.
+* Film means, prototype: `ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001, the other four within ±0.00003; no frame falls by more than 0.005.
+  The implementation's `mise run parity` against `main`'s lavapipe pins gives the same four places: `ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001, the other four within ±0.00003.
 * **It does not pass the adoption rule**: no film reaches +0.002 and the target index (+0.0002) is under the +0.010 bar, so the rule calls it a negative to revert.
   The defect is a few dozen pixels a frame, so no fix of it alone can reach either bar.
   The owner waived the bar for an exact tie that costs no film; the score is not read as evidence for the rule.

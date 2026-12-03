@@ -401,10 +401,11 @@ const NEAR_WALL: u8 = 60;
 #[test]
 fn a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall() {
     common::gpu_test(|| {
-        for (range, d) in RANGES {
+        // From 3 degrees above the facet's plane up, a slope-biased decal leaks through.
+        let angles = [3.0f32, 6.0, 10.0, 20.0, 45.0];
+        for ((range, d), degrees) in RANGES.into_iter().flat_map(|r| angles.map(|a| (r, a))) {
             let s = 0.2 * d;
-            // The eye 3 degrees above the facet's plane, where a slope-biased decal leaks through.
-            let h = d * 3f32.to_radians().tan();
+            let h = d * degrees.to_radians().tan();
             let up = [0.0, 1.0, 0.0];
             let tied = |p: [f32; 3], index: u8| SodVertex {
                 decal_tie: 1,
@@ -446,9 +447,13 @@ fn a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall() {
             let covered = shot.covering(DECAL);
             assert!(
                 covered.is_empty(),
-                "{range}: the decal shows at {covered:?}"
+                "{range} at {degrees} degrees: the decal shows at {covered:?}"
             );
-            assert_winners(range, &shot, &behind.map(|p| (p, NEAR_WALL)));
+            assert_winners(
+                &format!("{range} at {degrees} degrees"),
+                &shot,
+                &behind.map(|p| (p, NEAR_WALL)),
+            );
         }
     });
 }
