@@ -113,6 +113,10 @@ Renderer tests hold a snapped tile at 8 km.
 * **A smaller slope scale for the decal bias** (today 2.0): 1.5, 1.0 and 0.5 on all seven films, heuristic track, targeting `intro` 2380-2440, none adopts.
   Film means hold or fall except `location` (at most +0.0004), and at 1.0 every scored target frame falls in index agreement, 2410's included, though its dots go; no tested global slope separates the leak from the decal pixels the lower slope costs, which are not located.
   _Source: [sweep the decal slope scale](../../../work/2026-12/1689_decal-slope-leak/journal.md#2026-12-03-sweep-the-decal-slope-scale)._
+* **A tie bounded in distance rather than in depth slope** (a bias clamp of `8e-6`, about 2 cm at 16 m; or no hardware bias and each decal vertex moved 0.1% or 0.3% of its distance toward the eye along its own ray): none adopts on the seven films, targeting `intro` 2380-2440 and `bomb` 2652-2740.
+  By eye all three clear `intro` 2410's dots, but at 2399 the 0.3% offset lets the wing decal cover a run of pixels along the fuselage's top edge, where the fuselage lies within the offset (`[Bounded Observation]`, one frame).
+  A projected-decal test, a tolerance too, was not run and is expected to fail at that seam the same way (`[Hypothesis]`); a rule that lets a decal win over its own base alone is the untested next candidate.
+  _Source: [clamp and view-ray offset](../../../work/2026-12/1708_decal-tolerance/journal.md#2026-12-03-clamp-and-view-ray-offset-against-todays-slope-bias)._
 * **A stencil id per base, matched by its decals with no depth test** (prototype B): adopts too, with a worse worst target frame (−0.0071 against −0.0037) and twice the frames down by more than 0.005; [comparison](../../../work/2026-11/489_ordered-decal-pass/comparison.md#2026-11-13-prototype-a-depth-bias-wins-the-comparison).
 
 ## Open questions
