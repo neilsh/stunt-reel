@@ -2491,7 +2491,7 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 // cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
-// `modern_finish` ends it. The one light past the cap is the explosions' (`sprite_light`), times
+// `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with no facet take none.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
