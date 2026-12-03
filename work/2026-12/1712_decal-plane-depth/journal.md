@@ -57,3 +57,12 @@
 - **Picture** (capture, `main` at `e9f5fe9`, this change at `e5b9b43`, rows 50-71 of the left panel and the render): [`images/traintnl-705-top-wing-plane-depth.png`](images/traintnl-705-top-wing-plane-depth.png).
 - **Verdict**: one frame falls by more than 0.005 (705, -0.0053); put to Neil, whose waiver was given on a change that cost no film.
 
+## 2026-12-03: plane depth moves to the viewer looks
+
+- **Decision**: Neil chose to split the fix by look: plane depth for the `Modern` and `Diagnostic` looks, and a list-order prototype for the parity look (#1734); ADR 0066 is rewritten to match and needs no waiver.
+- **Why**: the parity look's two cases (`intro` 2410's fuselage, `traintnl` 705's top wing) are decided by the painter's list order in opposite directions, so no depth rule matches both; the viewer looks draw correct 3D, where an exact tie is right in both.
+- **Implementation**: `tie_plane` now also skips list-ranked polygons and spheres, and drops the `unsnapped()` test; `tie_depth` scales the fragment's interpolated eye-relative point onto the plane, which needs no pixel grid; `Mode13h` aliases the tie pipelines to its own, and `Diagnostic` runs `vs_diagnostic_tie`, since its outline stage has no inter-stage slot left.
+- **Tests**: `a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall` runs `Modern` and `Diagnostic` at 3°, 6°, 10°, 20° and 45°, near and far, and passes; on `main` it fails in `Modern` at 3° near (the decal shows on row 120).
+  `a_tied_shape_decal_wins_over_its_base_near_and_far` passes in all three looks.
+- **Parity** (`mise run parity -- --software-only` on `9d60b3a`): every film equals `main`'s lavapipe pin to its seven places.
+
