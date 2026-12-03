@@ -3,6 +3,7 @@
 ## Status
 
 accepted 2026-12-01 for [#1465](https://github.com/neilsh/stunt-reel/issues/1465), by the adoption rule on the evidence track; the owner agreed the plan on 2026-12-01.
+Amended 2026-12-03 for [#1664](https://github.com/neilsh/stunt-reel/issues/1664): the walk decides a walked polygon's coverage as well as its colour (Decision, last bullet but one).
 Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1 as [ADR 0056](0056-sphere-shapes-are-drawn-in-list-order.md) does: within a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s span rule instead of interpolating a triangle's corners.
 
 ## Context
@@ -20,11 +21,12 @@ The prototypes and the sweep are in the [work folder's journal](../../work/2026-
   `vm.rs` gives each `GVPOLY`/`GVPOLY16` corner its 8.8 value (`shade_value`); `tessellate.rs` lists each Gouraud polygon of a shape in `SodModelIr::gouraud`, with its corners in stream order, their values and the index range of its fan.
   A vertex's palette index stays the value's high byte, so a consumer that ignores `gouraud` draws as before.
 * **The rule is written once in integers.**
-  `stunt_core::sod::gouraud::walk_value` is `0xCA5D`'s two walks and `0x75DB`'s span step; the shader's walk is tested against it on 300 seeded polygons, and a five-corner actor drawn through the whole renderer against it at every pixel it covers (`crates/stunt-render/tests/gpu/gouraud_walk.rs`).
+  `stunt_core::sod::gouraud::walk_value` is `0xCA5D`'s two walks and `0x75DB`'s span step; the shader's walk and coverage are tested against it and `walk_covers` on 300 seeded polygons, and a five-corner actor drawn through the whole renderer against them at every pixel it covers (`crates/stunt-render/tests/gpu/gouraud_walk.rs`).
 * **Per-frame shapes only.**
   A shape the renderer places per frame (an actor) gets each Gouraud polygon's corners as vertices of their own (`crates/stunt-render/src/gouraud.rs`), numbered in the apex stream's shape word, which a shape's vertices do not otherwise use, and one corner record each in a storage buffer at `@group(3)`.
   The fragment stage projects the polygon's corners to `PLAYONE`'s pixels and walks them (`mode13h.wgsl` `walk_shade`); a polygon of more than 16 corners, a corner behind the eye or off the view, an orthographic view and a non-finite pixel fall back to the fan's value.
   The vertex stage gives a copied corner its 8.8 shade and the fragment stage floors the fan's interpolation of it, so a fallback still carries the fraction.
+* **The walk clips its polygon's coverage** (#1664): where the walk runs, a fragment of a walked polygon, its outline quads' included, outside the rows and inclusive spans `0xCA5D` walks is discarded (`stunt_core::sod::gouraud::walk_covers`, `mode13h.wgsl` `walk_covers`); a polygon that falls back to the fan, and every flat polygon, keeps the rasteriser's coverage and its outline quads.
 * **The world is unchanged**: scenery and the ground keep the fan, whole vertex levels and shared vertices, by #1278's decision.
 
 ## Consequences
@@ -32,6 +34,7 @@ The prototypes and the sweep are in the [work folder's journal](../../work/2026-
 * On lavapipe the sweep's rule adopts the walk (`target idx +0.0063`, worst target frame −0.0022, no frame down by more than 0.005); mean SSIM over the seven reference films rises from 0.9298 to 0.9306, `balloon` most (+0.0037), and the gain is near the noise floor of 0.002 ([sweep](../../work/2026-12/1465_gouraud-edge-walk/sweeps/gouraud-edge-walk.toml)).
   On the ten aircraft frames the actor mismatches fall from 10,461 to 6,164.
 * The lavapipe expected scores are repinned with the change.
+* The coverage clip (#1664) took the 229 of 302 over pixels on seven paired aircraft frames that were a walked face's outline quad past its span; on lavapipe it moved mean SSIM over the seven reference films from 0.9599 to 0.9610, every film up and no frame down by more than 0.005 ([sweep](../../work/2026-12/1664_walked-face-clip/sweeps/walked-face-clip.toml), [journal](../../work/2026-12/1664_walked-face-clip/journal.md)).
 * A per-frame shape's vertex count grows by its Gouraud polygons' corners; its index count does not.
   The relit shape is rewritten in place when only its shades change, its corner buffer with it.
 * A walked fragment costs a loop over its polygon's corners: BOMB's whole parity run took 23.6 s against 22.1 s on lavapipe.
