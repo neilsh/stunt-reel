@@ -581,8 +581,10 @@ impl GpuModel {
 
     /// Evaluates visibility and collects visible mesh slices split by decal pass flag.
     ///
-    /// `eye` is the camera position in this model's space, for
-    /// [`VisibilityCondition::FacesEye`]. `view` is the camera that tests
+    /// `verdicts` are this draw's [`RegisterTape`](stunt_core::contracts::RegisterTape)
+    /// verdicts: a [`VisibilityCondition::FacesEye`] gate whose `replay` indexes one takes it.
+    /// `eye` is the camera position in this model's space, which tests the other
+    /// [`VisibilityCondition::FacesEye`] gates. `view` is the camera that tests
     /// [`VisibilityCondition::LodBranch`], [`VisibilityCondition::BeyondDepth`] and
     /// [`VisibilityCondition::ScaleReach`] gates, whose points must then be in its space;
     /// without one every subtree branch, every far section and every far object is drawn

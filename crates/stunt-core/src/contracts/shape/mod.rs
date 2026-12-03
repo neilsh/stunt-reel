@@ -178,8 +178,9 @@ pub enum VisibilityCondition {
     ///
     /// The SOD decoder no longer emits it: `OP_IFVIS` is a facing gate ([`Self::FacesEye`]).
     LodDistanceSq(f32),
-    /// Facing gate of `OP_IFVIS`: visible only while the eye is on the side of the plane
-    /// through `point` that `normal` points to, i.e. `normal · (point - eye) < 0`.
+    /// Facing gate of `OP_IFVIS`: visible while the eye is on the side of the plane through
+    /// `point` that `normal` points to, i.e. `normal · (point - eye) < 0`, unless `replay`
+    /// names a verdict of the draw's [`RegisterTape`], which then decides it.
     ///
     /// Both vectors are in the space of the model that owns the node; `normal` need not be
     /// unit length.
