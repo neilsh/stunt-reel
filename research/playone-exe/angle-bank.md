@@ -150,7 +150,7 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_
 * **Per-page labels replace a rule (#1679).**
   `[Bounded Observation]`, canonical lavapipe: the arm is labelled per pinned page from forced-arm renders (tables keyed to each capture's `sha256` and `all_sha256`): `LOCATION` 88 solid and 76 line of 745, agreeing with #1167 on 140 of 145; `TRAINTNL` 7 and 27 of 112; `INTRO` 64 and 65 of 347, confirming the 17 pages #1679 listed.
   Our render draws the other arm on 32 `LOCATION` pages and every line page of the others; the labels would raise `LOCATION` by +0.0015449 (7580 falling by 0.0108), `TRAINTNL` by +0.0008277 and `INTRO` by +0.0016768; the render does not take them yet.
-  _Source: [forced-arm labels](../../work/2026-12/1679_pass-log/journal.md#2026-12-03-forced-arm-labels-name-the-arm-on-every-observable-page)._
+  _Source: [forced-arm labels](../../work/2026-12/1679_pass-log/journal.md#2026-12-03-forced-arm-labels-name-the-arm-on-most-observable-pages)._
 * **What a per-page arm would score.**
   Each pinned page taking the arm the previous-frame rule names raises `LOCATION`'s `mean_ssim_scored` by +0.0028745 with no page falling by more than 0.025; the page's own ticks word, +0.0022701 with 11 pages falling by more; word `0x12` one tick back, +0.0012414 with 35; Windows lavapipe, per-page SSIM under each forced arm (#1679 below has the labels' figure).
 * **Our render takes the previous-frame rule (#1353).**

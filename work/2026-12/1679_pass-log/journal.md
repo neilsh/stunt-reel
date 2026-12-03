@@ -22,7 +22,7 @@
 - **Verdict**: stage 1 settles the order within a call; which call's picture a captured page shows still needs a record of the calls on the capture's own timing (stage 2) or a label from the page's pixels.
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1 and Open question 3, [`page-timing.md`](../../../research/playone-exe/page-timing.md) § 3.
 
-## 2026-12-03: forced-arm labels name the arm on every observable page
+## 2026-12-03: forced-arm labels name the arm on most observable pages
 
 - **Question**: Neil chose the label route over a stage 2 hook (decision card, 2026-12-03): relabel the 9 `TRAINTNL` and 8 `INTRO` pages #1679 lists, whose labels were an SSIM proxy, label `LOCATION`'s pinned pages, key the table to the capture, and say what drawing the labelled arm would score.
 - **Method**: `main` at `aea6cb7`, canonical lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`) in a cloud session, `--software-only`.
