@@ -1285,6 +1285,10 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     if (dot(out.plane.xyz, out.plane.xyz) != 0.0) {
         out.clip_position = snap_edges(camera.rotation_proj * eye_pos, eye_pos.y);
     }
+    if (is_lamp(in)) {
+        out.clip_position = lamp_clip(in, out.clip_position, length(eye_pos.xyz));
+        out.disc = lamp_disc(in);
+    }
     out.clip_xyw = out.clip_position.xyw;
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
@@ -1460,8 +1464,9 @@ fn fs_sky_plane(in: SkyVertexOutput) -> PlaneOutput {
 // points of its own beside the parity ones above, which keep their code. Viewer-only: never
 // scored or stored (docs/SPEC.md [I3]). It reuses `vertex_output`, so the culling is the parity
 // look's, but its vertices stay where they project (`unsnapped`), not on Mode 13h pixels; lines,
-// outlines, `is_back_facing`'s threshold and a block's square keep Mode 13h sizes as a style. The
-// plane output keeps `fragment_index`'s whole index.
+// outlines, `is_back_facing`'s threshold and a block's square keep Mode 13h sizes as a style, but
+// an OP_DOT is a glowing disc (`lamp_clip`). The plane output keeps `fragment_index`'s
+// whole index.
 // Its sky (`fs_sky_modern`) is a smooth gradient reusing `vs_sky`. Both end in `modern_finish`, the
 // optional colour grade and vignette (`--grade`, `--vignette`); the letterbox bars have their own
 // pipeline and take neither.
@@ -1501,7 +1506,8 @@ struct ModernUniform {
     detail: vec4<f32>,
     // x: 1 when the vertices are drawn where they project (the viewer looks, `unsnapped`), 0
     // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
-    // pixels, 0 for 320 (`raster_columns`); z, w unused.
+    // pixels, 0 for 320 (`raster_columns`); z: 1 when an OP_DOT is a lamp (`is_lamp`), the modern
+    // look alone, 0 when it is PLAYONE's pixel; w unused.
     raster: vec4<f32>,
     // The sun shadow maps' matrices, near to far (camera.rs `SunShadows::view_matrix`):
     // eye-relative position to each map's clip space; zero when sun shadows are off.
@@ -1646,9 +1652,98 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     return out;
 }
 
+// The modern look's OP_DOT lamps. `vertex_output` draws a dot as PLAYONE's one pixel
+// (research/playone-exe/sod-vm-lines.md#dots-dot), which all but vanishes on a large page, so in
+// the modern look alone (`modern.raster.z`) `vs_modern` and `vs_terrain` widen it to a disc whose
+// centre is pushed toward white, bright enough for the bloom's bright pass (`post.wgsl`) to take.
+// The outline lists and the other looks keep the pixel.
+// The disc's radius in Mode 13h columns: `LAMP_RADIUS` within `LAMP_NEAR` metres of the eye,
+// shrinking with distance to `LAMP_RADIUS_FAR`, which it reaches at twice `LAMP_NEAR`.
+const LAMP_RADIUS: f32 = 1.5;
+const LAMP_RADIUS_FAR: f32 = 0.75;
+const LAMP_NEAR: f32 = 50.0;
+// The share of white mixed into the lamp's centre, falling to none at its rim.
+const LAMP_CORE: f32 = 0.5;
+// The flicker: the share of `LAMP_CORE` it takes away at its deepest, and its rate in cycles a
+// second of film time (50 ticks a second, [I4]).
+const LAMP_FLICKER: f32 = 0.1;
+const LAMP_FLICKER_HZ: f32 = 1.5;
+
+// Whether `in` is a corner of an OP_DOT's quad that the modern look draws as a lamp: a line
+// corner with a zero-length segment (`normal`) that bounds no triangle (its `apex` is its own
+// position, so not a degenerate outline edge), outside a shadow, with lamps on.
+fn is_lamp(in: VertexInput) -> bool {
+    return modern.raster.z != 0.0
+        && model.layer.y == 0u
+        && (in.attr.y & (FLAG_LINE | FLAG_DISC)) == FLAG_LINE
+        && all(in.normal == vec3<f32>(0.0))
+        && all(in.apex.xyz == in.position);
+}
+
+// A lamp's radius in Mode 13h columns at `distance` metres from the eye.
+fn lamp_radius(distance: f32) -> f32 {
+    return clamp(LAMP_RADIUS * LAMP_NEAR / max(distance, 1e-3), LAMP_RADIUS_FAR, LAMP_RADIUS);
+}
+
+// A lamp corner's quad corner, each axis -1 or 1, from its line flags.
+fn lamp_corner(in: VertexInput) -> vec2<f32> {
+    return vec2<f32>(
+        select(-1.0, 1.0, (in.attr.y & FLAG_LINE_END) != 0u),
+        select(-1.0, 1.0, (in.attr.y & FLAG_LINE_SIDE) != 0u),
+    );
+}
+
+// `clip`, a lamp corner that `vertex_output` placed half a Mode 13h pixel out from its dot on each
+// axis (`widen_line`, whose one-pixel case a dot always takes in front of the eye), moved out to
+// the radius of the lamp `distance` metres away, as many page pixels down as across so the disc
+// is round on the page (Mode 13h's rows are taller than its columns are wide).
+fn lamp_clip(in: VertexInput, clip: vec4<f32>, distance: f32) -> vec4<f32> {
+    var half = vec2<f32>(camera.line_half_ndc.x);
+    if (modern.view.w > 0.0) {
+        half.y = half.x * modern.view.z / modern.view.w;
+    }
+    let reach = 2.0 * lamp_radius(distance) * half - camera.line_half_ndc;
+    return vec4<f32>(clip.xy + lamp_corner(in) * reach * clip.w, clip.zw);
+}
+
+// A lamp corner's `disc` (`VertexOutput::disc`): `z` is `NO_SPHERE`, so the parity tests take it
+// for no sphere; `xy` the corner, so a fragment's is its offset from the centre over the radius;
+// `w` one plus the lamp's flicker phase in radians (`0` off a lamp), hashed from the dot's
+// model-space position, so neighbouring lamps flicker out of step but each the same every time.
+fn lamp_disc(in: VertexInput) -> vec4<f32> {
+    let phase = 6.2831853 * fract(sin(dot(in.position, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+    return vec4<f32>(lamp_corner(in), NO_SPHERE, 1.0 + phase);
+}
+
+// Whether `disc` is a lamp fragment's (`lamp_disc`). A non-finite one is not: lavapipe's clipper
+// can interpolate a varying to NaN across a large polygon reaching behind the eye (the ocean's),
+// as `fragment_index` notes.
+fn is_lamp_disc(disc: vec4<f32>) -> bool {
+    let finite = !is_non_finite(disc.x) && !is_non_finite(disc.y) && !is_non_finite(disc.w);
+    return finite && disc.z < -0.5 && disc.z > -1.5 && disc.w > 0.5;
+}
+
+// The share of white a lamp fragment mixes in: `LAMP_CORE` at the centre, less the flicker at the
+// film tick (`modern.detail.z`), falling as one less the squared offset to none at the rim; zero
+// for any other fragment.
+fn lamp_core(disc: vec4<f32>) -> f32 {
+    let d2 = dot(disc.xy, disc.xy);
+    if (!is_lamp_disc(disc) || d2 >= 1.0) {
+        return 0.0;
+    }
+    let wave = 0.5 + 0.5 * sin(6.2831853 * LAMP_FLICKER_HZ * modern.detail.z / 50.0 + disc.w - 1.0);
+    let k = LAMP_CORE * (1.0 - LAMP_FLICKER * wave);
+    return k * (1.0 - d2);
+}
+
 @vertex
 fn vs_modern(in: VertexInput) -> ModernVertexOutput {
-    return modern_vertex(in);
+    var out = modern_vertex(in);
+    if (is_lamp(in)) {
+        out.clip_position = lamp_clip(in, out.clip_position, length(out.eye_pos));
+        out.disc = lamp_disc(in);
+    }
+    return out;
 }
 
 // `vs_modern` for the outline line lists, clipped as `vs_edge` clips them.
@@ -1944,8 +2039,12 @@ fn modern_disc(disc: vec4<f32>) -> vec2<f32> {
 }
 
 // `outside_sphere` for the modern look: an OP_SPHERE's round disc (`modern_disc`) in place of
-// `0xCF39`'s pixels; an OP_BLOCK's square as the parity looks draw it.
+// `0xCF39`'s pixels; an OP_BLOCK's square as the parity looks draw it; an OP_DOT lamp's round
+// disc (`lamp_disc`).
 fn modern_outside_sphere(disc: vec4<f32>) -> bool {
+    if (is_lamp_disc(disc)) {
+        return dot(disc.xy, disc.xy) > 1.0;
+    }
     if (disc.z > -0.5) {
         let d = modern_disc(disc);
         return dot(d, d) > 1.0;
@@ -2128,6 +2227,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     }
     base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
+    base = mix(base, vec3<f32>(1.0), lamp_core(in.disc));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
