@@ -99,9 +99,9 @@ The renderer follows it.
 `vm.rs` emits a `DOT` as a line polygon whose two endpoints are the point, and the vertex shader draws a line whose ends share a pixel as that one pixel ([lines](#lines-moveto-zlineto-and-linecol)), depth-tested like the lines; a shadow draws none.
 Before, a `DOT` was an octahedron 3 cm in radius, whose half-width projects to under one pixel beyond about 7.7 m (`0.03 · 256 / z < 1`), so past that it could miss every pixel centre.
 
-The glTF export writes a dot as a one-index `POINTS` primitive in its line colour, not as a zero-length `LINES` segment, so a viewer can draw it as a point (#1688).
-
 _Source: [OP_DOT drawn as one pixel](../../work/2026-12/1681_op-dot-pixels/journal.md#2026-12-03-op_dot-drawn-as-playones-one-pixel)._
+
+The glTF export writes a dot as a one-index `POINTS` primitive in its line colour, not as a zero-length `LINES` segment, so a viewer can draw it as a point (#1688).
 
 ## Ruled out
 

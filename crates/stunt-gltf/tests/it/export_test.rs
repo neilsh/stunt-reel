@@ -1320,6 +1320,31 @@ fn a_line_alone_in_its_slice_is_lifted_with_its_decal() {
     );
 }
 
+/// A dot on a decal triangle is lifted with it, as a line endpoint is (`[I5]`, #1688). The dot
+/// is one line quad whose corners have a zero normal, so it exports as a `POINTS` index.
+#[test]
+fn a_dot_on_a_decal_is_lifted_with_it() {
+    let mut vertices = vec![
+        flagged_vertex([0.0, 0.0, 0.0], 0),
+        flagged_vertex([0.0, 1.0, 0.0], 0),
+        flagged_vertex([1.0, 0.0, 0.0], 0),
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+    ];
+    let mut dot = line_quad([0.3, 0.3, 0.0], [0.3, 0.3, 0.0], [0.3, 0.3, 0.0]);
+    for v in &mut dot {
+        v.normal = [0.0; 3];
+    }
+    vertices.extend(dot);
+    let ir = meshes_ir(
+        vertices.clone(),
+        &[(0, 3, false), (3, 3, true), (6, 3, true)],
+    );
+    let up = |p: [f32; 3]| [p[0], p[1], p[2] + EPSILON_DISPLACEMENT];
+    assert_lifted(&exported_positions(&ir), &[6], up, &vertices, "dot point");
+}
+
 /// A `ZLINETO` line (raw points 0 to 1) and a triangle (points 0, 1, 2) at scale 1.0.
 fn line_and_triangle() -> SodModelIr {
     let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 3, 0];

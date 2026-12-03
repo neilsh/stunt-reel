@@ -273,7 +273,8 @@ fn exported_normals(model: &SodModelIr) -> Vec<[f32; 3]> {
 /// Each vertex's exported position, every vertex as decoded except (`[I5]`, #1323):
 /// - a vertex of a decal slice's filled triangle, lifted [`EPSILON_DISPLACEMENT`] toward the
 ///   front of the first such triangle that uses it;
-/// - an endpoint of a decal slice's screen line, lifted toward the front of the first decal
+/// - an endpoint of a decal slice's screen line, or a decal slice's dot (`OP_DOT`, its one
+///   point), lifted toward the front of the first decal
 ///   triangle in the model whose plane holds both endpoints and whose bounds meet the line's.
 ///   A line with no such triangle is not lifted.
 fn lifted_positions(model: &SodModelIr) -> Vec<[f32; 3]> {
