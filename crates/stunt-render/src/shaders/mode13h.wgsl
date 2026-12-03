@@ -1321,7 +1321,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.shade_w = v.shade_w;
     out.w = v.w;
     out.shape = v.shape;
-    out.disc = v.disc;
+    out.disc = modern_perfdisk_disc(in, v.disc);
     out.plane = vec4<f32>(0.0);
     // The world's model matrix is a translation by minus the eye (camera.rs
     // `eye_relative_matrix`), so its `y` is the ground's height relative to the eye.
@@ -1600,6 +1600,8 @@ struct ModernVertexOutput {
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     // The eye-relative unit facet normal; zero where the fragment takes no Lambert light.
     @location(8) @interpolate(flat) normal: vec3<f32>,
+    // `VertexOutput::disc`, an OP_PERFDISK corner's offset from its centre in the modern look
+    // (`modern_perfdisk_disc`).
     @location(9) disc: vec4<f32>,
     // The eye-relative authored normal of a Gouraud corner of a shape drawn per frame
     // (`modern_gloss_normal`), interpolated across the polygon; zero for any other vertex.
@@ -1692,7 +1694,7 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
         out.eye_pos = (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0)).xyz;
     }
     out.normal = modern_normal(in);
-    out.disc = v.disc;
+    out.disc = modern_perfdisk_disc(in, v.disc);
     out.gloss = modern_gloss_normal(in);
     out.facet = modern_facet_normal(in);
     return out;
@@ -2213,6 +2215,117 @@ fn sphere_surface_point(in: ModernVertexOutput, n: vec3<f32>) -> vec3<f32> {
     return in.eye_pos + n * (in.disc.w * centre.w / focal);
 }
 
+// The modern look's OP_PERFDISK discs (#1701), which the other looks fill flat. A disc's corner
+// carries in `disc` its eye-relative offset from the disc's centre over the radius, `xy` as they
+// are and `z` as `w = -(3 + z)`, with `z` `NO_SPHERE` (`modern_perfdisk_disc`); the fragment
+// finds its own offset `rel` from those, `length(rel)` its distance from the centre in radii.
+// The disc's plane is the facet the fragment's position runs along (`dpdx`, `dpdy`).
+// A plain disc, at least `DISC_PLAIN_RADIUS` metres in radius (LOCATION's ground circle, a
+// cloud's puffs), or on scenery, within `DISC_GROUND_DEGREES` of level and at least
+// `DISC_GROUND_RADIUS` metres, is lit as a flat facet: sun, fill, a cast sun shadow and fog, and no
+// glint, even in the sky-water family (a UFO's belly drawn as scenery would be one). Any
+// other is an actor's, such as a wheel's tyre and hub (or a UFO's 3 m belly drawn as an actor): lit
+// the same, but its normal tilts outward by up to `DISC_RIM_TILT` over its outer
+// `DISC_RIM_BAND` of radius (wider where that is under a pixel and a half), which darkens to
+// `DISC_RIM_DARK` there, so it reads as rounded; FXAA smooths the edge itself. It also takes a
+// Blinn-Phong sun highlight: weak and broad on a dark disc (luma under `DISC_RUBBER_LUMA`, a
+// tyre), stronger and tighter on any other (a hub).
+const DISC_GROUND_DEGREES: f32 = 15.0;
+const DISC_GROUND_RADIUS: f32 = 2.5;
+const DISC_PLAIN_RADIUS: f32 = 8.0;
+const DISC_RIM_BAND: f32 = 0.12;
+const DISC_RIM_TILT: f32 = 0.6;
+const DISC_RIM_DARK: f32 = 0.7;
+const DISC_RUBBER_LUMA: f32 = 0.2;
+const DISC_RUBBER_SHINE: f32 = 0.08;
+const DISC_RUBBER_POWER: f32 = 8.0;
+const DISC_HUB_SHINE: f32 = 0.25;
+const DISC_HUB_POWER: f32 = 32.0;
+
+// `disc`, `vertex_output`'s varying, as the modern look carries it: an OP_PERFDISK corner's
+// offset from its disc's centre (above), outside a shadow; `disc` itself in the other looks, for
+// a pre-shaded disc (a `SHADE*` colour, already lit, keeps its flat colour) and for any other
+// vertex.
+fn modern_perfdisk_disc(in: VertexInput, disc: vec4<f32>) -> vec4<f32> {
+    if (modern.raster.z == 0.0 || model.layer.y != 0u || !is_perfdisk(in.attr.y)
+        || (in.attr.y & FLAG_PRESHADED) != 0u) {
+        return disc;
+    }
+    // A corner's `normal` is its vector to the centre (tessellate.rs).
+    let to_centre = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    let radius = length(to_centre);
+    if (radius == 0.0) {
+        return disc;
+    }
+    let rel = -to_centre / radius;
+    return vec4<f32>(rel.x, rel.y, NO_SPHERE, -(3.0 + rel.z));
+}
+
+// Whether `disc` is a modern OP_PERFDISK fragment's (`modern_perfdisk_disc`). A non-finite one
+// is not (`is_lamp_disc`).
+fn is_perfdisk_disc(disc: vec4<f32>) -> bool {
+    let finite = !is_non_finite(disc.x) && !is_non_finite(disc.y) && !is_non_finite(disc.w);
+    return finite && disc.z > -1.5 && disc.z < -0.5 && disc.w < -1.5;
+}
+
+// A modern OP_PERFDISK fragment's offset from its disc's centre over the radius.
+fn perfdisk_rel(disc: vec4<f32>) -> vec3<f32> {
+    return vec3<f32>(disc.x, disc.y, -disc.w - 3.0);
+}
+
+// How a modern OP_PERFDISK fragment is lit: `normal` its light normal, eye-relative and turned
+// toward the eye, `rim` its share of the rim band's tilt and darkening (0 for a plain disc),
+// `shine` and `power` its highlight's (0 strength for a plain disc).
+struct PerfdiskLight {
+    normal: vec3<f32>,
+    rim: f32,
+    shine: f32,
+    power: f32,
+};
+
+// The light of a modern OP_PERFDISK fragment at eye-relative `eye_pos` and disc offset `rel`,
+// given the screen derivatives of both and `fwidth(length(rel))`, in palette colour `colour`, on
+// an actor when `actor`; a zero `normal` where the derivatives give no plane.
+fn modern_perfdisk_light(
+    actor: bool,
+    eye_pos: vec3<f32>,
+    rel: vec3<f32>,
+    pos_dx: vec3<f32>,
+    pos_dy: vec3<f32>,
+    rel_dx: vec3<f32>,
+    rel_dy: vec3<f32>,
+    d_width: f32,
+    colour: vec3<f32>,
+) -> PerfdiskLight {
+    var out = PerfdiskLight(vec3<f32>(0.0), 0.0, 0.0, 1.0);
+    let c = cross(pos_dx, pos_dy);
+    let rel_step = max(length(rel_dx), length(rel_dy));
+    if (dot(c, c) == 0.0 || rel_step == 0.0 || is_non_finite(c.x + c.y + c.z)) {
+        return out;
+    }
+    var n = normalize(c);
+    if (dot(n, eye_pos) > 0.0) {
+        n = -n;
+    }
+    let radius = max(length(pos_dx), length(pos_dy)) / rel_step;
+    let level = abs(n.y) >= cos(radians(DISC_GROUND_DEGREES));
+    if (radius >= DISC_PLAIN_RADIUS || (level && !actor && radius >= DISC_GROUND_RADIUS)) {
+        out.normal = n;
+        return out;
+    }
+    let d = length(rel);
+    let band = max(DISC_RIM_BAND, 1.5 * d_width);
+    out.rim = smoothstep(1.0 - band, 1.0, d);
+    if (d > 0.0) {
+        n = normalize(n + DISC_RIM_TILT * out.rim * rel / d);
+    }
+    out.normal = n;
+    let rubber = dot(colour, vec3<f32>(0.299, 0.587, 0.114)) < DISC_RUBBER_LUMA;
+    out.shine = select(DISC_HUB_SHINE, DISC_RUBBER_SHINE, rubber);
+    out.power = select(DISC_HUB_POWER, DISC_RUBBER_POWER, rubber);
+    return out;
+}
+
 // The eye-relative unit normal a modern fragment is lit by, zero where it takes no light. On a lit
 // OP_SPHERE's disc (`disc.w` positive) it is the sphere's at the point the fragment shows, the
 // sphere seen along the view axis: the disc offset (`modern_disc`) along the camera's right and up
@@ -2336,8 +2449,9 @@ fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
 // darkened toward its limb (`sphere_rim`).
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
-// its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
-// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
+// its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
+// disc darkened over its rim band and given its own highlight. A pre-shaded polygon, a shadow and
+// a line with no facet (a ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
@@ -2348,11 +2462,22 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
     let fw = fwidth(surface);
+    let rel = perfdisk_rel(in.disc);
+    let pos_dx = dpdx(in.eye_pos);
+    let pos_dy = dpdy(in.eye_pos);
+    let rel_dx = dpdx(rel);
+    let rel_dy = dpdy(rel);
+    let d_width = fwidth(length(rel));
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
     var shadowed = 0.0;
-    let n = modern_light_normal(in);
+    var n = modern_light_normal(in);
+    var disc = PerfdiskLight(vec3<f32>(0.0), 0.0, 0.0, 1.0);
+    if (is_perfdisk_disc(in.disc) && dot(n, n) == 0.0) {
+        disc = modern_perfdisk_light(in.layer >= ACTOR_LAYER, in.eye_pos, rel, pos_dx, pos_dy, rel_dx, rel_dy, d_width, base);
+        n = disc.normal;
+    }
     if (dot(n, n) > 0.0) {
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
         let up = 0.5 + 0.5 * n.y;
@@ -2367,6 +2492,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         if (sphere) {
             base = base * sphere_rim(modern_disc(in.disc));
         }
+        base = base * mix(1.0, DISC_RIM_DARK, disc.rim);
         if (modern.sun_shadow.x != 0.0) {
             // The direct sun a facet takes: none turned away or in a cast shadow, all from a
             // lambert of 0.25 up, so a shadow on the ground is as dark as a wall turned from the
@@ -2397,7 +2523,13 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
     }
-    base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
+    var specular = modern_specular(in);
+    if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
+        let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
+        let peak = pow(max(dot(n, half_way), 0.0), disc.power);
+        specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
+    }
+    base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
     base = modern_emissive(base, lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
