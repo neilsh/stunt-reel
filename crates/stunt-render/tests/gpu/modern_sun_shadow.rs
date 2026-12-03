@@ -132,7 +132,7 @@ fn scene_over(slab: bool, flat_shadow: bool, sun: u16, ground: SodModelIr) -> Fi
 }
 
 /// `scene` drawn in `look` on a 320x240 page, with sun shadows when `sun_shadows`.
-fn shoot(scene: &FilmScene, look: Look, sun_shadows: bool) -> Option<RenderedPage> {
+pub(crate) fn shoot(scene: &FilmScene, look: Look, sun_shadows: bool) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
         Offscreen::new(320, 240),
@@ -155,7 +155,7 @@ fn shoot(scene: &FilmScene, look: Look, sun_shadows: bool) -> Option<RenderedPag
     clippy::cast_precision_loss,
     reason = "a point on a 320x240 page"
 )]
-fn pixel(scene: &FilmScene, page: &RenderedPage, point: [f32; 3]) -> usize {
+pub(crate) fn pixel(scene: &FilmScene, page: &RenderedPage, point: [f32; 3]) -> usize {
     let mut controller = CameraController::default();
     controller.set_authored_transform(scene.frame(0.0).view);
     let ndc = controller
@@ -174,7 +174,8 @@ fn shadow_centre(sun: u16) -> [f32; 3] {
     [-x * along, 0.0, -z * along]
 }
 
-fn rgb(page: &RenderedPage, n: usize) -> [f64; 3] {
+/// The RGB of pixel `n` of `page`.
+pub(crate) fn rgb(page: &RenderedPage, n: usize) -> [f64; 3] {
     let [r, g, b, _] = page.rgba()[n * 4..n * 4 + 4] else {
         unreachable!("four bytes")
     };
