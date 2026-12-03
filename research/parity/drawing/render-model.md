@@ -85,7 +85,9 @@ Where a rule's net is wrong, we differ:
 - **Edge pixels between coplanar decals:** on `LOCATION`'s facades, pixels where coplanar bands and a roof edge meet changed owner (tick 3202, 343 pixels, −0.0152, the worst frame of the judge's list); in the two rows looked at, the capture matches the old render.
   The outlines of one world decal slice are drawn after all of its fills, while an earlier slice's outline now lies under every later slice; which of the two moves these pixels is not attributed. `[Bounded Observation]`.
 - **Overhangs:** a decal that overhangs its base writes no depth there, so a decal drawn later behind it can paint over the overhang.
-  Not seen in a film.
+  One case is traced (`[Bounded Observation]`): on `TRAINTNL` 1189 the biplane's underside centre panel, shape `0x7F04` (list ordinal 42), lies in the lower wing's plane between its halves, over no polygon, and the edge-on tail fin (ordinal 94), a later decal behind it, shows through it as a column of eight pixels; drawing the panel as base geometry puts the panel there, as the capture shows.
+  Flagging a decal only over an earlier coplanar polygon it shares area with is ruled out below.
+  _Source: [face 94 is the tail fin](../../../work/2026-12/1711_traintnl-sliver-face/journal.md#2026-12-03-face-94-is-the-tail-fin-behind-the-underside-painted-over-it-by-the-decal-pass)._
 
 _Source: [decals in stream order, no depth write, hardware depth bias](../../../work/2026-11/489_ordered-decal-pass/depth-bias.md#2026-11-13-decals-in-stream-order-no-depth-write-hardware-depth-bias)._
 
@@ -103,6 +105,7 @@ Renderer tests hold a snapped tile at 8 km.
 ## Ruled out
 
 * **A painter's renderer of our own:** it would be the exact model, but [SPEC](../../../docs/SPEC.md) section 2.1 rules out CPU painting, and the ties it would fix are handled by the decal rules and, on the ground plane, by the GPU's draw order (ADR 0045), at a cost of a few ticks.
+* **A shape's decal only over an earlier coplanar polygon it shares area with**, tried as a convex clip with a 1 mm² floor (#1711): it takes `TRAINTNL` 1189's fin column off the underside, but `bomb` falls 0.0022 and 91 frames fall by more than 0.005; which decals those frames lose is not attributed (`[Bounded Observation]`, one heuristic sweep on lavapipe; [journal](../../../work/2026-12/1711_traintnl-sliver-face/journal.md#2026-12-03-a-decal-only-over-a-polygon-it-shares-area-with-swept)).
 * **A constant terrain sink, a biased terrain pass:** section 3 and [`world-scene-residuals.md`](../../playone-exe/world-scene-residuals.md) section 6.3.
 * **Moving decals off their facet** (`[I5]` before ADR 0046: 1 mm along the stored normal; PR #488: `k` mm per stacked level): the stored normal sinks clockwise ground decals; equal offsets tie stacked decals; per-level offsets do not separate past about 100 m, bury actor shadows and bake offsets into exports ([#489](https://github.com/neilsh/stunt-reel/issues/489)).
 * **`PLAYONE`'s edge walk on the world's Gouraud polygons:** on the seven reference films it moves no pixel, so it can buy no score, and #1278's fan stays.
