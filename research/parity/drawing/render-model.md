@@ -82,6 +82,9 @@ Where a rule's net is wrong, we differ:
   One case is traced (`[Bounded Observation]`): on `INTRO` 2410 a black decal on the middle wing of the Fokker DR.1 triplane, shape `0x7F04` (list ordinal 10), shows as a dotted line through the nearer fuselage side, where the eye looks almost along the wing's plane; the painter covers it with the fuselage sides, which come later in the list.
   Dropping that polygon removes every dot, and so does a slope scale of 1.0, but that lower slope lowers index agreement on all five scored frames of `intro` 2380-2440, 2410 included (Ruled out below).
   _Source: [the dots are a wing decal](../../../work/2026-12/1689_decal-slope-leak/journal.md#2026-12-03-the-dots-are-a-wing-decal-let-through-by-the-slope-bias)._
+  In the parity look a shape's decal and the base it ties now both take the depth of their own plane along each pixel's ray, the decal's a hair nearer (`1e-5` of it), with no bias ([ADR 0066](../../../docs/adr/0066-shape-decal-ties-take-their-depth-from-their-plane.md)): the dots are gone with no leak at the near wing's seam, and the seven films' means move by at most 0.0003 (`[Bounded Observation]`, lavapipe, adopted by the owner's waiver).
+  The world, shadows, decals in no tie and the viewer looks keep the bias, and with it this leak.
+  _Source: [tie polygons take their plane's depth](../../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-tie-polygons-take-their-planes-depth)._
 - **Edge pixels between coplanar decals:** on `LOCATION`'s facades, pixels where coplanar bands and a roof edge meet changed owner (tick 3202, 343 pixels, −0.0152, the worst frame of the judge's list); in the two rows looked at, the capture matches the old render.
   The outlines of one world decal slice are drawn after all of its fills, while an earlier slice's outline now lies under every later slice; which of the two moves these pixels is not attributed. `[Bounded Observation]`.
 - **Overhangs:** a decal that overhangs its base writes no depth there, so a decal drawn later behind it can paint over the overhang.
@@ -115,7 +118,7 @@ Renderer tests hold a snapped tile at 8 km.
   _Source: [sweep the decal slope scale](../../../work/2026-12/1689_decal-slope-leak/journal.md#2026-12-03-sweep-the-decal-slope-scale)._
 * **A tie bounded in distance rather than in depth slope** (a bias clamp of `8e-6`, about 2 cm at 16 m; or no hardware bias and each decal vertex moved 0.1% or 0.3% of its distance toward the eye along its own ray): none adopts on the seven films, targeting `intro` 2380-2440 and `bomb` 2652-2740.
   By eye all three clear `intro` 2410's dots, but at 2399 the 0.3% offset lets the wing decal cover a run of pixels along the fuselage's top edge, where the fuselage lies within the offset (`[Bounded Observation]`, one frame).
-  A projected-decal test, a tolerance too, was not run and is expected to fail at that seam the same way (`[Hypothesis]`); a rule that lets a decal win over its own base alone is the untested next candidate.
+  A projected-decal test, a tolerance too, was not run and is expected to fail at that seam the same way (`[Hypothesis]`); an exact tie through the plane replaced them (section 3, Near surfaces).
   _Source: [clamp and view-ray offset](../../../work/2026-12/1708_decal-tolerance/journal.md#2026-12-03-clamp-and-view-ray-offset-against-todays-slope-bias)._
 * **A stencil id per base, matched by its decals with no depth test** (prototype B): adopts too, with a worse worst target frame (−0.0071 against −0.0037) and twice the frames down by more than 0.005; [comparison](../../../work/2026-11/489_ordered-decal-pass/comparison.md#2026-11-13-prototype-a-depth-bias-wins-the-comparison).
 

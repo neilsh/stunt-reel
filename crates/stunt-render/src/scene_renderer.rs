@@ -1431,6 +1431,9 @@ impl SceneRenderer {
         rpass.set_bind_group(2, bind_group, &[offset]);
         rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
         let world = matches!(draw.target, Target::World { .. });
+        // A shape with decal ties draws through the tie pipelines (ADR 0066), its shadow
+        // through the shadow pipeline.
+        let ties = matches!(model, Drawable::Model(m) if m.ties) && !draw.shadow;
         if decal_pass {
             // A world decal slice's outline follows its own fill, so a later slice covers
             // it as it covers the fill: the decal pass writes no depth to hide it ([I5]).
@@ -1449,13 +1452,19 @@ impl SceneRenderer {
             // A shadow is all decal, drawn through a pipeline that culls no faces.
             rpass.set_pipeline(if draw.shadow {
                 &pipelines.shadow_pipeline
+            } else if ties {
+                &pipelines.tie_decal_pipeline
             } else {
                 &pipelines.decal_pipeline
             });
             model.draw_slices(rpass, meshes);
             return;
         }
-        rpass.set_pipeline(base);
+        rpass.set_pipeline(if ties {
+            &pipelines.tie_base_pipeline
+        } else {
+            base
+        });
         model.draw_slices(rpass, meshes);
         // Only the world has an outline list.
         if world {
