@@ -921,10 +921,13 @@ impl SceneRenderer {
             };
             let (base, decals) = model.collect_visible_meshes(0, 0.0, eye, None);
             let layer = LAYER_FIRST_ACTOR + u32::try_from(sprite.actor).unwrap_or(u32::MAX);
+            // Blitted, not filled: its run quads keep their projection, so the square covers
+            // the pixels whose centres it holds (`research/playone-exe/sod-animate.md` § 4).
             let uniform = ModelUniform::new(
                 eye_relative_matrix(eye, &billboard_matrix(&view, sprite)),
                 layer,
-            );
+            )
+            .blitted();
             let image_id = sprite.image_id;
             let draw = self.stage(
                 |uniform| Target::Image { image_id, uniform },

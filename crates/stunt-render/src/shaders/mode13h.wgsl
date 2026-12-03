@@ -160,7 +160,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
-    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none)
+    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -587,10 +587,11 @@ fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
 // `normal` (`slide_normal`), so facets in one plane (a decal and its base, the ground and the
 // ocean) stay coplanar and their depth ties hold. A vertex behind the eye, or whose ray does not
 // meet that plane in front of it, keeps its own projection, as does every vertex of an orthographic
-// view (shape views), whose clip w does not come from depth, and every vertex of the viewer looks
-// (`unsnapped`).
+// view (shape views), whose clip w does not come from depth, every vertex of the viewer looks
+// (`unsnapped`), and every vertex of a blitted image (`model.layer.w`, an OP_ANIMATE sprite, which
+// PLAYONE blits from its corner with no projected vertex: research/playone-exe/sod-animate.md).
 fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
-    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped()) {
+    if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped() || model.layer.w != 0u) {
         return clip;
     }
     // Pixels from the top-left of the view, and our projection's centre in them.
