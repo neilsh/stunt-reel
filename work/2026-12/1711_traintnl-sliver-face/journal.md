@@ -16,8 +16,8 @@ Pixels are (column, row) of the 320 × 200 page; a face is its display-list ordi
   - At this draw the eye is at model `(0.035, −0.483, 2.434)`, 3.5 cm off the fin's plane, so the fin is edge-on: its replayed gate (#1716) passes face 94 (float dot −0.00043 against a magnitude of 0.042) and fails face 95.
   - Face 42 lies in the plane `y = 0.2728` (`x` ±0.137 to ±0.117, `z` 0.156 to 0.391), between the lower wing's halves 38 and 40 (and 11 and 13 on the other side), which hold `x` beyond ±0.117 only.
     It is flagged a decal, coplanar with them, but no earlier polygon in its plane lies under it: its side edges meet theirs only at the corners `(±0.137, 0.391)`.
-  - The ray from the eye to the fin's point `(0, 0.585, −0.72)` crosses `y = 0.2728` at `(0.010, 0.2728, 0.201)`, inside face 42, so face 42 is nearer than the fin on column 160 and hides it in any depth order.
-  - Under `DBG_UNDECAL=42`, column 160 rows 93 to 100 read 43 like the rest of the box.
+  - The ray from the eye to the fin's point `(0, 0.585, −0.72)` crosses `y = 0.2728` at `(0.010, 0.2728, 0.201)`, inside face 42, so face 42 is nearer than the fin on column 160 and hides it in a depth-ordered draw.
+  - Under `DBG_UNDECAL=42`, column 160 rows 93 to 100 read 43 (face 42) like the rest of the box, where the capture shows 64, face 42's index, throughout.
 - **Verdict**: the column is the tail fin, seen edge-on through the underside's centre panel.
   The centre panel is a decal over no base, so it writes no depth, and the fin, a decal later in the stream, passes against the base depth behind the panel and paints over it.
   This is the overhang [ADR 0046](../../../docs/adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md) names among its consequences ("a decal drawn later behind it can paint over the overhang"), here for a whole decal.
@@ -35,14 +35,14 @@ Pixels are (column, row) of the 320 × 200 page; a face is its display-list ordi
 - **Command**: `mise run sweep -- --var DBG_DECAL_AREA=0,1e-6 --track heuristic --record work/2026-12/1711_traintnl-sliver-face --topic decal-shared-area --images work/2026-12/1711_traintnl-sliver-face/images --crop 109,43,213,115 <targets> --jobs 4`.
 - **Result** (figures in [`sweeps/decal-shared-area.toml`](sweeps/decal-shared-area.toml)): `winner: none adopts (best DBG_DECAL_AREA=1e-6: film-mean guard bomb -0.0022)`.
 
-  | Variant | ctry | intro | land | balloon | traintnl | bomb | location |
+  | Variant (film SSIM) | ctry | intro | land | balloon | traintnl | bomb | location |
   |---|---|---|---|---|---|---|---|
   | `0` | 0.9748 | 0.9640 | 0.9722 | 0.9584 | 0.9633 | 0.9695 | 0.9512 |
   | `1e-6` | 0.9757 | 0.9638 | 0.9723 | 0.9585 | 0.9627 | 0.9673 | 0.9515 |
 
   - The target mean moves by +0.0001 in index agreement; the worst target frame falls 0.0031.
-  - 91 frames fall by more than 0.005, `bomb` 1915 most (−0.0277), most of them in `bomb` (43 outside the targets) and `location` (72); the sweep's pictures are cropped to the fin's box at `traintnl`, so these falls are not attributed.
+  - 91 frames fall by more than 0.005 (`bomb` 42, `location` 25, `traintnl` 13, `intro` 11), `bomb` 1915 most (−0.0277); the sweep's pictures are cropped to the fin's box at `traintnl`, so these falls are not attributed.
   - [`traintnl` 1200](images/traintnl-1200-decal-shared-area.png) (capture, `main`, the variant) loses the fin's column and gains a dark patch on the underside's lower left, another polygon that stops being a decal and now wins its tie by depth; [`traintnl` 771](images/traintnl-771-decal-shared-area-guard.png) is that film's worst guard frame.
-- **Verdict**: rejected; the rule moves too many polygons out of the decal pass, which many of them need, to fix one fin.
+- **Verdict**: rejected on the `bomb` film-mean guard; which decals the falling frames lose is not attributed.
   A narrower lever for the overhang (writing depth only where a decal lies over no base, or ordering the fin's and panel's `SORT` branches) is left to a new issue.
 - **Lives in**: [`render-model.md`](../../../research/parity/drawing/render-model.md) Ruled out.
