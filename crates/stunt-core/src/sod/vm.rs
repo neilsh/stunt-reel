@@ -1309,7 +1309,7 @@ impl<'a> Vm<'a> {
 
     /// `OP_MOVETO`, `OP_ZLINETO` and `OP_DOT`: the pen and the lines and dots it draws.
     fn pen_op(&mut self, opcode: u16) -> Result<(), SodError> {
-        // [Hypothesis] one word: register byte offset (`/12` = register).
+        // One word: a register's byte offset (`/12` = register), read in PLAYONE for each.
         let reg_idx = self.read_reg_index()?;
         let p = self.metric_vertex(reg_idx);
         let color = self.line_color.unwrap_or(self.cur_color);
