@@ -53,3 +53,9 @@ _Source: [PLAYONE's register unit grows with the lens zoom](../../../work/2026-1
 ## Open questions
 
 None open on the two runs: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
+
+* **Frames the lens-zoomed floors lower** (#1682).
+  Moving the floors in the lens's register unit lowers three frames of other zoomed shots by more than 0.005: `location` 4170 (−0.0082), `intro` 1310 (−0.0074) and `location` 1805 (−0.0051).
+  At 4170 a platform's far edge and at 1310 the biplanes' wing edges move a row where the capture keeps the old one; 1805 was not looked at.
+  Open: whether those shapes' floor counts, not the unit, move them too far.
+  _Source: [floors in the lens's register unit](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-floors-in-the-lenss-register-unit-on-the-evidence-track)._
