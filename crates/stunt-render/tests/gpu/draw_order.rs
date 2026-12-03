@@ -798,7 +798,7 @@ fn a_raised_world_prop_behind_a_nearer_face_is_not_slid_in_front_of_it() {
     });
 }
 
-// ---- A raised world prop face in front of a farther one, just below the eye (ADR 0065) ---------
+// ---- A raised world prop face in front of a farther one, just above the eye (ADR 0065) ---------
 
 const TOWER: u8 = 18;
 

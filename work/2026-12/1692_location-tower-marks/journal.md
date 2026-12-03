@@ -12,7 +12,7 @@
     The marks are its legs showing through the mountain.
   - H1 of the plan, the rank-sphere depth, is ruled out: 0x295 has 2 spheres in 141 places, so it is not list-ranked, and zeroing every world prop's `list_rank` changes nothing in the crop.
   - Keeping every world prop vertex at its snapped pixel and its own depth removes the marks; holding only the vertices the slide pulls nearer (ADR 0065's rule without its 1 m or decal-tie conditions, or with its pull bound at 100%) leaves them.
-    Holding only those the slide pushes farther than their own depth removes them all; farther than 110% leaves one pixel, farther than 150% leaves them.
+    Holding only those the slide pushes farther than their own depth removes them all; farther than 111% leaves one pixel, farther than 150% leaves them.
     After the push hold the shape plane over the marks reads `0x0645`, the mountain.
   - So the mountain's near face, not the tower, moves: `playone_vertex` slides a world prop vertex along its snapped pixel's ray to the horizontal plane through it, and where truncation toward the centre moves a vertex just above the eye's height down toward it (the view pitched down past it), that ray meets the plane far beyond the vertex; the face's depth, interpolated from such a vertex, passes behind the tower.
     This is the mirror of #1684's chevron, which ADR 0065 bounds only toward the eye.
@@ -59,8 +59,10 @@
   | `102` | 0.9748 | 0.9640 | 0.9722 | 0.9584 | 0.9633 | 0.9695 | 0.9512 | +0.0004 | +0.0001 | −0.0024 | 0 |
   | `105` | 0.9748 | 0.9640 | 0.9720 | 0.9584 | 0.9632 | 0.9694 | 0.9511 | +0.0004 | +0.0001 | −0.0018 | 0 |
 
-  - `102` raises six films and lowers none: `bomb` +0.0014, `ctry` +0.0011, `traintnl` +0.0008, `land` +0.0004, `intro` +0.0003, `location` +0.0002, `balloon` level; no frame falls by more than 0.005.
-  - `100` scores above `102` on `ctry`, `land`, `traintnl` and `bomb` and below it on `intro` and `location`, and lowers 24 `location` frames by 0.0050 to 0.0101 (7272 worst, in runs at 2201 to 2223, 3819 to 3950, 6073 to 6106 and 7206 to 7525), not examined; `[Hypothesis]`: vertices the slide pushes back by a hair, which held at their own depth lose a tie with a neighbour that still slides.
+  - `102` raises six films and lowers none: `bomb` +0.0014, `ctry` +0.0011, `traintnl` +0.0008, `land` +0.0004, `intro` +0.0003, `location` +0.0002, `balloon` level; no frame falls by more than 0.005 (worst `bomb` 3334, −0.0024).
+    55 frames rise by more than 0.005 (`bomb` 31, `ctry` 7, `intro` 7, `traintnl` 8, `location` 2), not examined (`[Hypothesis]` as for `105`).
+  - Under `102` the marks are gone at 1233 and 1266 ([1233](images/location-1233-prop-slide-push-102.png), [1266](images/location-1266-prop-slide-push-102.png): capture, `main`, `102`, from `mise run frame -- --film location --ticks 1233,1266 --crop 40,30,130,90 --scale 4 --software-only --var DBG_PUSH=0,102`).
+  - `100` scores above `102` on `ctry`, `land`, `traintnl` and `bomb` and below it on `intro` and `location`, and lowers 24 `location` frames by 0.0050 to 0.0101 (7272 worst, in runs at 2201 to 2223, 3819 to 3950, 6073 to 6106 and 7206 to 7525, and 4302 alone), not examined; `[Hypothesis]`: vertices the slide pushes back by a hair, which held at their own depth lose a tie with a neighbour that still slides.
 - **Verdict**: rejected by the adoption rule, the second round in a row, so the loop stops (`loop-rules.md`); `102` is put to the owner for a waiver, as ADR 0065 was.
 - **Lives in**: [`raised-prop-slide.md`](../../../research/parity/drawing/raised-prop-slide.md) § 3 and Ruled out.
 

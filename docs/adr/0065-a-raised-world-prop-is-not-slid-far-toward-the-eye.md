@@ -53,9 +53,10 @@ In every draw of a world prop vertex in the Mode 13h look (`held_prop_slide` in 
 * **It does not pass the adoption rule**: no film reaches +0.002 and the target index is under the +0.010 bar, so the rule calls it a negative to revert.
   `[Hypothesis]`: the bars cannot see a defect of 100 to 300 pixels a frame.
   The owner waived the bar for a fix that costs no film more than `intro`'s −0.00003; the score is not read as evidence for the rule.
-* The red marks above the chevron are another shape (0x295), and the push bound removes them ([#1692](https://github.com/neilsh/stunt-reel/issues/1692)).
+* The red marks above the chevron are another shape (0x295), and the push bound removes them at 1233 and 1266 ([#1692](https://github.com/neilsh/stunt-reel/issues/1692)).
 * The push bound, `[Bounded Observation]`, lavapipe, `DBG_PUSH=102` against `main` `db9feda` ([journal](../../work/2026-12/1692_location-tower-marks/journal.md#2026-12-03-the-push-bound-tightened-to-100-and-102)): `bomb` +0.0014, `ctry` +0.0011, `traintnl` +0.0008, `land` +0.0004, `intro` +0.0003, `location` +0.0002, `balloon` level; no frame falls by more than 0.005 (worst −0.0024).
   No film reaches +0.002 and the marks' few pixels give a target index gain of +0.0001, so it too misses the bars and adopts on the owner's waiver.
+  55 frames rise by more than 0.005 (`bomb` 31, `ctry` 7, `intro` 7, `traintnl` 8, `location` 2), not examined; `[Hypothesis]` other far raised props whose faces the slide had pushed behind what they hide.
 * A raised vertex kept at its own depth no longer shares the slid depth of a neighbour it is not tied to by a decal; on the films scored that lowers no frame by more than 0.005, `[Hypothesis]` beyond them.
 * 16 frames rise by more than 0.005: target frames 1222, 1233 and 1255 by about 0.007, and 13 of `location` 3598 to 3752 by 0.0055 to 0.0335 (3731), not examined; `[Hypothesis]` another far raised prop that the slide had pulled in front.
 * The 1 m and 90% are the prototype's values, not tuned further; `draw_order.rs` pins the case with ramps behind a wall, and the push with ramps rising just above the eye in front of a tower.
