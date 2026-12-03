@@ -28,7 +28,7 @@ _Source: [the register projectors truncate toward the centre](../../../work/2026
 
 An outline quad's corner is drawn on its slid pixel but keeps its floored point's depth.
 On a polygon seen nearly edge-on the slide runs far along the polygon's plane, so a slid outline quad showed through nearer faces (the pilot under `balloon`'s canopy at 749), and two faces sharing an edge, their quads slid differently, split its row between them pixel by pixel.
-`[Bounded Observation]`, lavapipe, heuristic track: every film's mean rises, `balloon` by 0.0069 and `intro` by 0.0020, with two frames down by more than 0.005 (`bomb` 2234 and 2048); sliding the depth of `ZLINETO` corners back as well scores the same means with 21 frames down.
+`[Bounded Observation]`, lavapipe, heuristic track: every film's mean rises, `balloon` by 0.0069 and `intro` by 0.0020, with two frames down by more than 0.005 (`bomb` 2234 and 2048); unsliding the depth of `ZLINETO` corners as well scores the same mean over the seven films (0.9640), per-film means within 0.0007, with 21 frames down.
 _Source: [the canopy's ticks are slid outline quads](../../../work/2026-12/1690_outline-slide-depth/journal.md#2026-12-03-the-ticks-and-the-dark-mark-are-outline-quads-slid-off-their-depth), [the sweep](../../../work/2026-12/1690_outline-slide-depth/journal.md#2026-12-03-sweep-the-outline-corners-depth)._
 
 The slide has a limit at the eye plane: the GPU clips after the shader snaps, so on an edge from a far vertex to one behind the eye, the far vertex's sub-pixel snap, metres sideways at a kilometre, turns the segment the GPU clips about its near end, and the visible edge pivots about the far pixel by many rows near the bottom of the view.

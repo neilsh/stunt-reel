@@ -35,7 +35,7 @@
   Figures: [`sweeps/outline-slide-depth.toml`](sweeps/outline-slide-depth.toml), [`sweeps/outline-corner-depth.toml`](sweeps/outline-corner-depth.toml).
 - **Result**:
   - Three-way sweep: `winner: DBG_LINEDEPTH=1 adopts (heuristic, film means; target idx +0.0033; worst target frame +0.0090 balloon:771; 21 frames down >0.005, listed) (noise floor +/-0.002; winner is ~within noise)`.
-    Values 1 and 2 have the same mean SSIM over the seven films to four places (0.9640 against 0.9623) and the same target figures; value 1 has 21 frames down by more than 0.005 (11 `traintnl`, 9 `location`, 1 `bomb`), value 2 has 2.
+    Values 1 and 2 have the same mean SSIM over the seven films to four places (0.9640 each, baseline 0.9623) and the same target figures; value 1 has 21 frames down by more than 0.005 (9 `traintnl`, 11 `location`, 1 `bomb`), value 2 has 2.
   - Two-way sweep: `winner: DBG_LINEDEPTH=2 adopts (heuristic, film means; target idx +0.0033; worst target frame +0.0090 balloon:771; 2 frames down >0.005, listed)`.
     Every film's mean rises: `balloon` 0.9514 to 0.9583, `intro` 0.9617 to 0.9637, `land` 0.9702 to 0.9716, `traintnl` 0.9612 to 0.9619, `bomb` 0.9677 to 0.9681, `ctry` 0.9734 to 0.9736, `location` 0.9505 to 0.9506.
   - The two frames down: `bomb` 2234 (−0.0067) and 2048 (−0.0053).
@@ -43,6 +43,6 @@
     That is the shared-edge row of the first entry, which the depth order gives to a face by geometry, not to the later face the capture shows (`[Hypothesis]` for the cause at 2234: its faces' ordinals were not read).
   - At `balloon` 749 and 771 the ticks and the dark mark are gone ([`images/balloon-771-outline-corner-depth.png`](images/balloon-771-outline-corner-depth.png): capture | baseline | value 2); the index mismatches in the crop rise a little (1,433 to 1,450 at 771), from shared-edge rows that now go whole to the earlier face.
 - **Verdict**: value 2 adopted on its own sweep's winner line: an outline quad's corner keeps its floored point's depth (`mode13h.wgsl` `vertex_output`); `ZLINETO` lines keep the slide.
-  Value 1 also adopts and wins the three-way table by an unrounded margin inside the noise floor, with ten times as many frames down; the narrower change is the one the cause names.
+  Value 1 also adopts and heads the three-way table, though the mean over the seven films is the same to four places and its per-film means differ from value 2's by at most 0.0007, with ten times as many frames down; the narrower change is the one the cause names.
   The shared-edge row (later face in `PLAYONE`'s list, the depth order's choice here) is left open in [`truncated-vertices.md`](../../../research/parity/drawing/truncated-vertices.md#open-questions).
 - **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane), [`balloon-mask-iou.md`](../../../research/parity/film-scenes/balloon-mask-iou.md).
