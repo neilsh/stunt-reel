@@ -16,7 +16,7 @@ Pixels are (column, row) of the 320 × 200 page; a face is its display-list ordi
   - Row 93, columns 175 to 178 and 180: face 38's top row is 94 in ours; the capture's face 38 starts on row 93.
   - Column 160: face 94's fan draws no pixel (`DBG_PART=1`), its outline quad all eight (`DBG_PART=2`); it wins face 42 there with or without the clip, and on row 93 only the unclipped face 36 covers it.
     Culling its outline when its triangle winds back at all (`DBG_PART=5`) leaves the column, so it faces the eye by its own points.
-- **Verdict**: the six and the five are one class: our underside's corners sit on other pixels than the ones the walk gives them; column 160 is a sliver face's outline that `PLAYONE` does not show.
+- **Verdict**: the six and the five share a cause, our underside's corners on other pixels than `PLAYONE`'s: face 42's walk covers the six its fan does not reach, and flat face 38 starts a row lower than the capture's on the five; column 160 is a sliver face's outline that `PLAYONE` does not show.
   `[Bounded Observation]`: one frame.
 - **Lives in**: [`aircraft-shading.md`](../../../research/parity/aircraft/aircraft-shading.md) section 1.
 
@@ -31,7 +31,7 @@ Pixels are (column, row) of the 320 × 200 page; a face is its display-list ordi
 - **Result**: under `DBG_PART=4` most of face 42's fill and the top of face 38 move, so vertices of both faces miss their slide.
   Under `DBG_PART=3` all 11 row-93 pixels take the capture's index (64 on 168 to 173, 16 on 175 to 178 and 180), and column 160 keeps 19.
   [The picture](images/traintnl-1189-capture-main-noclip-fixed.png) shows the capture, `main`, `main` without the span clip (#1691's renders) and the change shipped below, crop 109,43 to 213,115, four times.
-- **Verdict**: the corners of those faces miss their horizontal slide plane, which their pixel's ray grazes at the eye's height, and are drawn where they project, up to a row off the pixel the walk gives them; the span clip then drops the fragments outside the walk, and the walk cannot add the pixels the fan does not reach.
+- **Verdict**: the corners of those faces miss their horizontal slide plane, which their pixel's ray grazes at the eye's height, and are drawn where they project, up to a row off the pixel `PLAYONE` truncates them to: for walked face 42 the span clip then drops the fragments outside the walk and cannot add the six walk pixels the fan does not reach, and flat face 38 starts a row low on the five.
   `[Supported Inference]` that the ray grazes the plane: the miss was seen by collapsing missed vertices, not by reading `t` per corner.
 - **Lives in**: [`truncated-vertices.md`](../../../research/parity/drawing/truncated-vertices.md) § 2.
 
