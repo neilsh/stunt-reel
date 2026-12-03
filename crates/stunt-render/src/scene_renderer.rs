@@ -914,17 +914,29 @@ impl SceneRenderer {
 
         // Sprites have no shadow: `PLAYONE` skips `OP_ANIMATE` in the shadow pass.
         let view = controller.compute_view_matrix();
+        // The parity look blits each sprite as `PLAYONE`'s square of whole pixels.
+        let raster = (camera_resources.look() == Look::Mode13h
+            && controller.projection == Projection::Perspective)
+            .then(|| RasterSquare::new(controller));
         let mut placed = Vec::new();
         for sprite in &frame.sprites {
             let Some(model) = self.images.get(&sprite.image_id) else {
                 continue;
             };
+            let square = match &raster {
+                Some(raster) => match raster.snap(&view, eye, sprite) {
+                    Some(square) => square,
+                    None => continue,
+                },
+                None => Square::of(sprite),
+            };
             let (base, decals) = model.collect_visible_meshes(0, 0.0, eye, None);
             let layer = LAYER_FIRST_ACTOR + u32::try_from(sprite.actor).unwrap_or(u32::MAX);
             // Blitted, not filled: its run quads keep their projection, so the square covers
-            // the pixels whose centres it holds (`research/playone-exe/sod-animate.md` § 4).
+            // the pixels whose centres it holds (`research/playone-exe/sod-animate.md` § 4),
+            // in the parity look the blit's square of whole pixels.
             let uniform = ModelUniform::new(
-                eye_relative_matrix(eye, &billboard_matrix(&view, sprite)),
+                eye_relative_matrix(eye, &billboard_matrix(&view, square)),
                 layer,
             )
             .blitted();
@@ -1468,16 +1480,95 @@ fn model_view(to_model: &Mat4, frame: &SceneFrame) -> CameraTransform {
     }
 }
 
-/// The matrix that draws [`sprite_ir`]'s unit square as `sprite`: facing the camera whose
+/// A sprite's square in world `[I1]` metres: its centre and its side.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Square {
+    centre: Vec3,
+    size: f32,
+}
+
+impl Square {
+    fn of(sprite: &SpriteDraw) -> Self {
+        Self {
+            centre: Vec3::from_array(sprite.centre),
+            size: sprite.size,
+        }
+    }
+}
+
+/// How far right of and below its corner pixel's top-left the blit's square is drawn, in
+/// pixels: half, so a pixel's centre samples the texel `0x7DE6`'s step gives its index.
+const BLIT_PHASE: f32 = 0.5;
+
+/// The Mode 13h raster a perspective view projects onto, for placing a sprite as
+/// `PLAYONE`'s `OP_ANIMATE` blits it (`research/playone-exe/sod-animate.md` § 3).
+struct RasterSquare {
+    /// Pixels per unit of `x / depth` and of `y / depth`.
+    focal: [f32; 2],
+    /// The view centre in raster pixels, `(columns / 2, rows / 2)`: `(160, 92.5)` on the
+    /// 185-row view.
+    centre: [f32; 2],
+}
+
+impl RasterSquare {
+    fn new(controller: &CameraController) -> Self {
+        let proj = controller.compute_proj_matrix();
+        let [half_x, half_y] = controller.build_uniform().line_half_ndc;
+        let (columns, rows) = (1.0 / half_x, 1.0 / half_y);
+        Self {
+            focal: [proj.x_axis.x * columns / 2.0, proj.y_axis.y * rows / 2.0],
+            centre: [columns / 2.0, rows / 2.0],
+        }
+    }
+
+    /// `sprite`'s square moved and resized to draw `PLAYONE`'s blit, seen from `eye` through
+    /// `view`: its side the floor of the projected size, its top-left corner the centre's
+    /// projection truncated toward the view centre (whose pixel is the centre's floor: row 92
+    /// against our 92.5) less half the side, and the square half a pixel right of and below
+    /// that corner, so the pixel centre `j + ½` samples source texel `trunc(j × step)` as
+    /// `0x7DE6` does (`research/playone-exe/sod-animate.md` § 3).
+    /// `None` for a side of 0 pixels, which `PLAYONE` does not draw; a sprite at or behind the
+    /// eye plane keeps its square.
+    fn snap(&self, view: &Mat4, eye: Vec3, sprite: &SpriteDraw) -> Option<Square> {
+        let rotation = Mat4::from_cols(view.x_axis, view.y_axis, view.z_axis, glam::Vec4::W);
+        let at = rotation.transform_vector3(Vec3::from_array(sprite.centre) - eye);
+        let depth = -at.z;
+        if depth <= 0.0 {
+            return Some(Square::of(sprite));
+        }
+        let [fx, fy] = self.focal;
+        let [cx, cy] = self.centre;
+        let side = (fx * sprite.size / depth).floor();
+        if side < 1.0 {
+            return None;
+        }
+        let x = cx + fx * at.x / depth;
+        let y = cy - fy * at.y / depth;
+        let half = (side / 2.0).floor();
+        let left = cx.floor() + (x - cx).trunc() - half + BLIT_PHASE;
+        let top = cy.floor() + (y - cy).trunc() - half + BLIT_PHASE;
+        let snapped = Vec3::new(
+            (left + side / 2.0 - cx) * depth / fx,
+            -(top + side / 2.0 - cy) * depth / fy,
+            at.z,
+        );
+        Some(Square {
+            centre: eye + rotation.transpose().transform_vector3(snapped),
+            size: side * depth / fx,
+        })
+    }
+}
+
+/// The matrix that draws [`sprite_ir`]'s unit square as `square`: facing the camera whose
 /// view matrix is `view`, `size` across, centred on its centre.
 ///
 /// The square lies in the view plane, so it is `size` wide and tall on screen at the
 /// centre's depth, as `PLAYONE` blits it (`research/playone-exe/sod-animate.md`).
-fn billboard_matrix(view: &Mat4, sprite: &SpriteDraw) -> [f32; 16] {
-    let right = view.row(0).truncate() * sprite.size;
-    let up = view.row(1).truncate() * sprite.size;
+fn billboard_matrix(view: &Mat4, square: Square) -> [f32; 16] {
+    let right = view.row(0).truncate() * square.size;
+    let up = view.row(1).truncate() * square.size;
     let back = view.row(2).truncate();
-    let centre = Vec3::from_array(sprite.centre);
+    let centre = square.centre;
     Mat4::from_cols(
         right.extend(0.0),
         up.extend(0.0),
@@ -1799,7 +1890,7 @@ mod tests {
             actor: 0,
             after: None,
         };
-        let m = Mat4::from_cols_array(&billboard_matrix(&view, &sprite));
+        let m = Mat4::from_cols_array(&billboard_matrix(&view, Square::of(&sprite)));
         let top_right = m.transform_point3(Vec3::new(0.5, 0.5, 0.0));
         assert!((top_right - Vec3::new(3.0, 4.0, 3.0)).length() < 1e-5);
         let normal = m.transform_vector3(Vec3::Z);

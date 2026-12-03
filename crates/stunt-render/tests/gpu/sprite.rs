@@ -1,8 +1,8 @@
-//! Pins the pixels an `OP_ANIMATE` sprite covers in the parity look: each pixel whose centre
-//! falls on an opaque texel of the image stretched over the sprite's square, and no other.
-//! `PLAYONE` blits the square from its corner and projects no vertex
-//! (`research/playone-exe/sod-animate.md` § 3), so the polygon vertex snap must not move the
-//! square's run quads.
+//! Pins the pixels an `OP_ANIMATE` sprite covers in the parity look: `PLAYONE`'s blit, a square
+//! of whole pixels as wide as the floor of the projected size, whose column `j` and row `i` show
+//! texel `trunc(j × width / side)` and `trunc(i × height / rows)`
+//! (`research/playone-exe/sod-animate.md` § 3). The blit projects no vertex, so the polygon
+//! vertex snap must not move the square's run quads.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -59,40 +59,38 @@ fn sprite_scene(position: [f32; 3], size: f32) -> FilmScene {
     .with_images(HashMap::from([(IMAGE_ID, image)]))
 }
 
-/// A pixel (column, row), the index its coverage expects and the index drawn there.
+/// A pixel (column, row), the index the blit puts there and the index drawn there.
 type Miss = ((usize, usize), Option<u8>, Option<u8>);
 
 /// Texels across and down [`IMAGE`].
-const TEXELS: [f32; 2] = [4.0, 2.0];
+const TEXELS: [usize; 2] = [4, 2];
 
-/// The pixels, with the index expected and the one drawn, where `shot` differs from the
-/// pixel-centre coverage of a sprite `size` metres across at `centre`, facing the eye on the Z
-/// axis. A pixel whose centre lies within a thousandth of a pixel of a texel edge is skipped,
-/// as float rounding decides it.
+/// The drawn sprite in `shot`: its top-left pixel and its columns and rows, from the box of the
+/// pixels drawn.
+fn drawn_box(shot: &Shot) -> ((usize, usize), usize, usize) {
+    let drawn: Vec<(usize, usize)> = (0..shot.height)
+        .flat_map(|row| (0..shot.width).map(move |col| (col, row)))
+        .filter(|&pixel| shot.at(pixel).is_some())
+        .collect();
+    let min = |f: fn(&(usize, usize)) -> usize| drawn.iter().map(f).min().expect("a drawn sprite");
+    let max = |f: fn(&(usize, usize)) -> usize| drawn.iter().map(f).max().expect("a drawn sprite");
+    let (left, top) = (min(|p| p.0), min(|p| p.1));
+    ((left, top), max(|p| p.0) + 1 - left, max(|p| p.1) + 1 - top)
+}
+
+/// The pixels, as (column, row) with the index expected and the one drawn, where `shot`
+/// differs from the blit of [`IMAGE`] at `corner`, `columns` by `rows` pixels.
 #[expect(
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
     clippy::indexing_slicing,
-    reason = "test helper: a page is far smaller than 2^24 pixels, and a texel inside the image indexes it"
+    reason = "test helper: a texel inside the image indexes it"
 )]
-fn off_coverage(shot: &Shot, centre: [f32; 3], size: f32) -> Vec<Miss> {
-    let half = size / 2.0;
-    let (left, top) = shot.screen([centre[0] - half, centre[1] + half, centre[2]]);
-    let (right, bottom) = shot.screen([centre[0] + half, centre[1] - half, centre[2]]);
-    let texel_px = [(right - left) / TEXELS[0], (bottom - top) / TEXELS[1]];
-    let on_edge = |t: f32, axis: usize| (t - t.round()).abs() * texel_px[axis] < 1e-3;
+fn off_blit(shot: &Shot, corner: (usize, usize), columns: usize, rows: usize) -> Vec<Miss> {
     let mut wrong = Vec::new();
     for row in 0..shot.height {
         for col in 0..shot.width {
-            let u = (col as f32 + 0.5 - left) / texel_px[0];
-            let v = (row as f32 + 0.5 - top) / texel_px[1];
-            if on_edge(u, 0) || on_edge(v, 1) {
-                continue;
-            }
-            let inside = (0.0..TEXELS[0]).contains(&u) && (0.0..TEXELS[1]).contains(&v);
-            let want = inside
-                .then(|| IMAGE[v as usize * 4 + u as usize])
+            let (j, i) = (col.wrapping_sub(corner.0), row.wrapping_sub(corner.1));
+            let want = (j < columns && i < rows)
+                .then(|| IMAGE[i * TEXELS[1] / rows * TEXELS[0] + j * TEXELS[0] / columns])
                 .filter(|&index| index != 0);
             let got = shot.at((col, row));
             if got != want {
@@ -104,7 +102,7 @@ fn off_coverage(shot: &Shot, centre: [f32; 3], size: f32) -> Vec<Miss> {
 }
 
 #[test]
-fn a_sprite_draws_exactly_the_pixels_its_square_covers() {
+fn a_sprite_draws_playones_blit_of_whole_pixels() {
     common::gpu_test(|| {
         // Off the view centre, at sizes whose edges fall at several pixel fractions, so a
         // vertex snap toward the centre would move some edge inward by a pixel.
@@ -116,10 +114,26 @@ fn a_sprite_draws_exactly_the_pixels_its_square_covers() {
             let Some(shot) = shoot(&sprite_scene(position, size)) else {
                 return;
             };
-            let wrong = off_coverage(&shot, position, size);
+            let half = size / 2.0;
+            let (left, _) = shot.screen([position[0] - half, position[1], position[2]]);
+            let (right, _) = shot.screen([position[0] + half, position[1], position[2]]);
+            let (corner, columns, rows) = drawn_box(&shot);
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a sprite on the page is a few hundred pixels across"
+            )]
+            let side = (right - left).floor() as usize;
+            assert_eq!(
+                columns,
+                side,
+                "sprite at {position:?}, {size} m: {columns} columns drawn, the floor of its {} px",
+                right - left
+            );
+            let wrong = off_blit(&shot, corner, columns, rows);
             assert!(
                 wrong.is_empty(),
-                "sprite at {position:?}, {size} m: {} pixels off its coverage, first {:?}",
+                "sprite at {position:?}, {size} m: {} pixels off the blit, first {:?}",
                 wrong.len(),
                 wrong.first()
             );
