@@ -20,6 +20,7 @@ mod fragment_index;
 mod gouraud_walk;
 mod lines;
 mod modern;
+mod modern_disc;
 mod modern_lamps;
 mod modern_shadow;
 mod modern_specular;
