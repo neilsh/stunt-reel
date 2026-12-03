@@ -485,6 +485,7 @@ pub fn decode_sod_posed(
     let mut ir = build_tied_sod_model_ir(name, &polygons, &ties);
     if geometry {
         ir.sprites = run.sprites;
+        ir.register_tape = run.register_tape;
     }
     ir.set_decode(DecodeRecord {
         header: run.header,

@@ -801,6 +801,7 @@ impl SceneRenderer {
                 prop.distance,
                 local_eye,
                 Some(&view),
+                &[],
             );
             if meshes.0.is_empty() && meshes.1.is_empty() {
                 continue;
@@ -854,11 +855,21 @@ impl SceneRenderer {
             let to_model = Mat4::from_cols_array(&actor.world_matrix).inverse();
             let local_eye = to_model.transform_point3(eye);
             let view = model_view(&to_model, frame);
+            // An actor's facing gates take their verdicts from `PLAYONE`'s integer registers of
+            // this draw where its register tape models them.
+            let verdicts = if model.register_tape.is_empty() {
+                Vec::new()
+            } else {
+                controller
+                    .draw_words(frame.lens, &actor.world_matrix, &model.register_tape)
+                    .map_or_else(Vec::new, |words| model.register_tape.replay(&words))
+            };
             let (base, decals) = model.collect_visible_meshes(
                 actor.state_mask,
                 actor.distance,
                 local_eye,
                 Some(&view),
+                &verdicts,
             );
             // The shadow draw's facing gates test the flattened faces, as `PLAYONE`'s `REJ`
             // does, so it holds faces the eye-side lists lack (the view slot's, whose eye is
@@ -950,7 +961,7 @@ impl SceneRenderer {
                 },
                 None => Square::of(sprite),
             };
-            let (base, decals) = model.collect_visible_meshes(0, 0.0, eye, None);
+            let (base, decals) = model.collect_visible_meshes(0, 0.0, eye, None, &[]);
             let layer = LAYER_FIRST_ACTOR + u32::try_from(sprite.actor).unwrap_or(u32::MAX);
             // Blitted, not filled: its run quads keep their projection, so the square covers
             // the pixels whose centres it holds (`research/playone-exe/sod-animate.md` § 4),

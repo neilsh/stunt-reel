@@ -9,12 +9,14 @@
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::shape::{
-    ShapeSprite, SodHeader, SodStop, SodStopReason, VERTEX_FLAG_BLOCK, VERTEX_FLAG_DISC,
-    VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE, VisibilityCondition,
+    RegisterTape, ShapeSprite, SodHeader, SodStop, SodStopReason, TapeStep, VERTEX_FLAG_BLOCK,
+    VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE,
+    VisibilityCondition,
 };
 use crate::reader::ByteReader;
 use crate::sod::bank::{AngleBank, Mat3, RotAxis, apply3, mul3, rotation, rotz_light};
 use crate::sod::light::ShadeLight;
+use crate::sod::replay::TapeRecorder;
 use crate::sod::{HEADER_FACES_VIEW, SodError};
 use std::collections::HashMap;
 
@@ -567,13 +569,18 @@ fn parse_visibility_condition(
 }
 
 /// The gate of an `OP_BVIS` section, which runs while the flag `OP_IFVIS` tests is clear
-/// (`PLAYONE` `0x9BB3`): a face's gate turned to face away. A flag the shape never set stays
-/// ungated, as for `OP_IFVIS`.
-fn facing_away(set: VisibilityCondition) -> VisibilityCondition {
+/// (`PLAYONE` `0x9BB3`): a face's gate turned to face away, its register verdict negated on
+/// `tape`. A flag the shape never set stays ungated, as for `OP_IFVIS`.
+fn facing_away(set: VisibilityCondition, tape: &mut TapeRecorder) -> VisibilityCondition {
     match set {
-        VisibilityCondition::FacesEye { point, normal } => VisibilityCondition::FacesEye {
+        VisibilityCondition::FacesEye {
+            point,
+            normal,
+            replay,
+        } => VisibilityCondition::FacesEye {
             point,
             normal: normal.map(|c| -c),
+            replay: replay.and_then(|of| tape.away(of)),
         },
         other => other,
     }
@@ -682,6 +689,8 @@ pub(crate) struct VmRun {
     pub bank_operands: Vec<u16>,
     /// Distinct `(opcode, operand)` pairs reached by `ROT*`, ascending and without repeats.
     pub rot_uses: Vec<RotUse>,
+    /// The register program the walk's `REJ` faces read.
+    pub register_tape: RegisterTape,
 }
 
 /// One instruction a traced VM walk executed.
@@ -792,6 +801,8 @@ struct Vm<'a> {
     centre_stack: Vec<([f32; 3], f32)>,
     // The rotation-centre origin's expected floor deficit, as `floors`.
     relpos_floor: f32,
+    // The register program for the `REJ` faces' per-draw verdicts.
+    tape: TapeRecorder,
     // Branches taken (SORT pushes, GOTO, GOSUB); every target lies ahead except a GOTO or
     // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon
     // budget ends one that does).
@@ -881,6 +892,7 @@ impl<'a> Vm<'a> {
             relpos: [0.0f32; 3],
             centre_stack: Vec::new(),
             relpos_floor: 0.0,
+            tape: TapeRecorder::default(),
             subs_run: 0usize,
             polygon_budget: data.len().saturating_mul(POLYGONS_PER_BYTE),
             flow: Flow::default(),
@@ -898,6 +910,7 @@ impl<'a> Vm<'a> {
             sprites: self.sprites,
             bank_operands: self.bank_operands,
             rot_uses: self.rot_uses,
+            register_tape: self.tape.finish(&self.header),
         }
     }
 
@@ -1088,19 +1101,23 @@ impl<'a> Vm<'a> {
             OP_CLRV => {
                 self.cur_vert = [0.0, 0.0, 0.0];
                 self.cur_floor = 0.0;
+                self.tape.clear();
             }
             OP_GETV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.get(reg_idx);
                 self.cur_vert = self.regs.get(reg_idx);
                 self.cur_floor = self.floors.get(reg_idx);
             }
             OP_PUTV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.put(reg_idx);
                 self.regs.set(reg_idx, self.cur_vert);
                 self.floors.set(reg_idx, self.cur_floor);
             }
             OP_INTV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.combine(TapeStep::Mid, reg_idx);
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [
@@ -1113,6 +1130,7 @@ impl<'a> Vm<'a> {
             }
             OP_ADDV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.combine(TapeStep::Add, reg_idx);
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [cur[0] + target[0], cur[1] + target[1], cur[2] + target[2]];
@@ -1120,12 +1138,14 @@ impl<'a> Vm<'a> {
             }
             OP_SUBV => {
                 let reg_idx = self.read_reg_index()?;
+                self.tape.combine(TapeStep::Sub, reg_idx);
                 let target = self.regs.get(reg_idx);
                 let cur = self.cur_vert;
                 self.cur_vert = [cur[0] - target[0], cur[1] - target[1], cur[2] - target[2]];
                 self.cur_floor -= self.floors.get(reg_idx);
             }
             OP_NEGV => {
+                self.tape.unary(TapeStep::Neg);
                 let cur = self.cur_vert;
                 self.cur_vert = [-cur[0], -cur[1], -cur[2]];
                 self.cur_floor = -self.cur_floor;
@@ -1133,6 +1153,8 @@ impl<'a> Vm<'a> {
             OP_SHLV => {
                 let shift = self.r.read_u16_le()?;
                 let s = u32::from(shift) & 31;
+                self.tape
+                    .unary(TapeStep::Shl(u8::try_from(shift & 31).unwrap_or(0)));
                 self.cur_vert = shift_vertex(self.cur_vert, |c| c.wrapping_shl(s));
                 self.cur_floor *= 2.0f32.powi(s.cast_signed());
             }
@@ -1140,6 +1162,8 @@ impl<'a> Vm<'a> {
                 // `OP_SHRV`
                 let shift = self.r.read_u16_le()?;
                 let s = u32::from(shift) & 31;
+                self.tape
+                    .unary(TapeStep::Shr(u8::try_from(shift & 31).unwrap_or(0)));
                 self.cur_vert = shift_vertex(self.cur_vert, |c| c.wrapping_shr(s));
                 // An arithmetic shift floors: it drops `(1 - 2^-s) / 2` units on average.
                 let kept = 0.5f32.powi(s.cast_signed());
@@ -1155,9 +1179,12 @@ impl<'a> Vm<'a> {
         match ipg_type {
             0 => {
                 // Cube
-                let dx = f32::from(self.r.read_i16_le()?);
-                let dy = f32::from(self.r.read_i16_le()?);
-                let dz = f32::from(self.r.read_i16_le()?);
+                let (wx, wy, wz) = (
+                    self.r.read_i16_le()?,
+                    self.r.read_i16_le()?,
+                    self.r.read_i16_le()?,
+                );
+                let (dx, dy, dz) = (f32::from(wx), f32::from(wy), f32::from(wz));
                 let start_reg = self.read_reg_index()?;
 
                 // Raw corners, as `0xB275` writes them; `load` turns each into the model frame.
@@ -1174,6 +1201,21 @@ impl<'a> Vm<'a> {
                 // `0xB275` floors corners 0..3 and stores corners 4..7 as their negations.
                 let f = LOADED_FLOOR;
                 self.load_run(start_reg, &corners, &[f, f, f, f, -f, -f, -f, -f]);
+                // `0xB275` computes corners 0..3 and stores 4, 5, 6 and 7 as the negations of
+                // 2, 3, 0 and 1 (`research/playone-exe/sod-vm-generators.md`).
+                let replayable = self.rel.is_none();
+                let nz = wz.wrapping_neg();
+                let nx = wx.wrapping_neg();
+                for (i, raw) in [[wx, wy, nz], [wx, wy, wz], [nx, wy, wz], [nx, wy, nz]]
+                    .into_iter()
+                    .enumerate()
+                {
+                    self.tape.load(start_reg.wrapping_add(i), raw, replayable);
+                }
+                for (i, of) in [(4usize, 2usize), (5, 3), (6, 0), (7, 1)] {
+                    self.tape
+                        .negate(start_reg.wrapping_add(i), start_reg.wrapping_add(of));
+                }
             }
             2 => {
                 // Ground quad: `0xB41E` stores raw `(+dx, 0, -dz)`, `(+dx, 0, +dz)`,
@@ -1192,6 +1234,7 @@ impl<'a> Vm<'a> {
                 // `0xB41E` floors corners 0 and 1 and stores 2 and 3 as their negations.
                 let f = LOADED_FLOOR;
                 self.load_run(start_reg, &corners, &[f, f, -f, -f]);
+                self.unmodelled_run(start_reg, corners.len());
             }
             8 => {
                 // Vertical quad: `0xB4B5` stores raw `(+dx, +dy, 0)`, `(-dx, +dy, 0)`,
@@ -1209,6 +1252,7 @@ impl<'a> Vm<'a> {
                 // `0xB4B5` floors corners 0 and 3 and stores 2 and 1 as their negations.
                 let f = LOADED_FLOOR;
                 self.load_run(start_reg, &corners, &[f, -f, -f, f]);
+                self.unmodelled_run(start_reg, corners.len());
             }
             4 => {
                 // Object bucket (`0xB54C`): one word, the offset of a pending-object
@@ -1220,6 +1264,7 @@ impl<'a> Vm<'a> {
             6 => {
                 // Streamer (`0xB58D`): no stream operand. It writes registers 4..=10
                 // from the tick and leftover CPU registers, which are not modelled.
+                self.unmodelled_run(4, 7);
             }
             _ => {
                 // Unrecognized IPG type arguments skipped safely
@@ -1236,9 +1281,14 @@ impl<'a> Vm<'a> {
         let start_reg = self.read_reg_index()?;
 
         for i in 0..count {
-            let vx = f32::from(self.r.read_i16_le()?);
-            let vy = f32::from(self.r.read_i16_le()?);
-            let vz = f32::from(self.r.read_i16_le()?);
+            let raw = [
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
+                self.r.read_i16_le()?,
+            ];
+            self.tape
+                .load(start_reg.wrapping_add(i as usize), raw, self.rel.is_none());
+            let [vx, vy, vz] = raw.map(f32::from);
             // Turned half a turn about z, as the `OP_IPG` cube and `TAP` are: `PLAYONE`
             // stores both loaders in one raw frame (`0x9C51`, `0xB275`).
             // Register numbers wrap modulo 1024, as `PLAYONE` masks them.
@@ -1267,6 +1317,14 @@ impl<'a> Vm<'a> {
             [x / len, y / len, z / len]
         } else {
             [0.0; 3]
+        }
+    }
+
+    /// Marks `count` registers from `start_reg` as written by a load the register tape cannot
+    /// replay.
+    fn unmodelled_run(&mut self, start_reg: usize, count: usize) {
+        for i in 0..count {
+            self.tape.unmodelled(start_reg.wrapping_add(i));
         }
     }
 
@@ -1474,7 +1532,7 @@ impl<'a> Vm<'a> {
         } else {
             let set = parse_visibility_condition(self.r.read_u16_le()?, &self.faces);
             if opcode == OP_BVIS {
-                facing_away(set)
+                facing_away(set, &mut self.tape)
             } else {
                 set
             }
@@ -1534,8 +1592,12 @@ impl<'a> Vm<'a> {
     /// `OP_PUSHCENTRE`, `OP_POPCENTRE` and `OP_MOVECENTRE`: the rotation-centre origin.
     fn centre_op(&mut self, opcode: u16) -> Result<(), SodError> {
         match opcode {
-            OP_PUSHCENTRE => self.centre_stack.push((self.relpos, self.relpos_floor)),
+            OP_PUSHCENTRE => {
+                self.tape.push_centre();
+                self.centre_stack.push((self.relpos, self.relpos_floor));
+            }
             OP_POPCENTRE => {
+                self.tape.pop_centre();
                 if let Some((c, floor)) = self.centre_stack.pop() {
                     self.relpos = c;
                     self.relpos_floor = floor;
@@ -1544,6 +1606,7 @@ impl<'a> Vm<'a> {
             _ => {
                 // `OP_MOVECENTRE`
                 let reg_idx = self.read_reg_index()?;
+                self.tape.move_centre(reg_idx);
                 self.relpos = add3(self.relpos, self.regs.get(reg_idx));
                 self.relpos_floor += self.floors.get(reg_idx);
             }
@@ -1579,7 +1642,7 @@ impl<'a> Vm<'a> {
                     VisibilityCondition::FacesEye { .. }
                 )
             {
-                self.current_visibility = facing_away(self.current_visibility);
+                self.current_visibility = facing_away(self.current_visibility, &mut self.tape);
                 self.visibility_scope_end = target;
                 return Ok(());
             }
@@ -1725,10 +1788,10 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    /// One `REJ` corner: a register read as a metric point.
-    fn reject_corner(&mut self) -> Result<[f32; 3], SodError> {
+    /// One `REJ` corner: its register, and that register read as a metric point.
+    fn reject_corner(&mut self) -> Result<(usize, [f32; 3]), SodError> {
         let reg_idx = self.read_reg_index()?;
-        Ok(self.metric_vertex(reg_idx))
+        Ok((reg_idx, self.metric_vertex(reg_idx)))
     }
 
     /// `OP_REJ`, `OP_REJ2D` and `OP_REJVEC`: facing flags written as gates.
@@ -1742,11 +1805,16 @@ impl<'a> Vm<'a> {
         let first = self.r.read_u16_le()?;
         let num_faces = self.r.read_u16_le()?;
         for i in 0..num_faces {
-            let (a, b, c) = (
+            let ((ra, a), (rb, b), (rc, c)) = (
                 self.reject_corner()?,
                 self.reject_corner()?,
                 self.reject_corner()?,
             );
+            // `REJ`'s sign depends on the floors of one draw's registers, so its gate takes the
+            // register tape's verdict; `REJVEC` and `REJ2D` keep the plane.
+            let replay = (opcode == OP_REJ)
+                .then(|| self.tape.face([ra, rb, rc]))
+                .flatten();
             let (point, normal) = if opcode == OP_REJVEC {
                 (a, [c[0] - b[0], c[1] - b[1], c[2] - b[2]])
             } else {
@@ -1763,7 +1831,11 @@ impl<'a> Vm<'a> {
             };
             self.faces.insert(
                 first.wrapping_add(i),
-                VisibilityCondition::FacesEye { point, normal },
+                VisibilityCondition::FacesEye {
+                    point,
+                    normal,
+                    replay,
+                },
             );
         }
         Ok(())
@@ -1873,6 +1945,7 @@ impl<'a> Vm<'a> {
             // at the island origin that is the anchor in shape units less the lift;
             // `world/mod.rs` shifts the table by the placement.
             let [x, y, z] = anchor.register_position();
+            self.tape.unmodelled(start_reg.wrapping_add(i));
             self.load_reg(
                 start_reg.wrapping_add(i), // register numbers wrap modulo 1024
                 [
