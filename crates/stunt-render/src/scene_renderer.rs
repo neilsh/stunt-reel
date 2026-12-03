@@ -28,6 +28,10 @@
 //! draw, with no depth test, then the world's props the walk draws after it are drawn again
 //! from their own runs of the world mesh, so they cover it; the world's main draw leaves them
 //! out. The world stays depth-tested throughout (`research/parity/drawing/painter-order.md`).
+//! The modern look draws each sprite instead as one quad sampling its cel from the scene's
+//! sprite atlas ([`SpriteAtlas`]), laid over what is there with a feathered edge
+//! ([`crate::pipeline::SpritePipelines`]); an unplaced one is then drawn after every other
+//! draw, depth-tested but writing no depth.
 //!
 //! A view-facing prop whose box ([`GpuModel::bounds`]) lies wholly outside the view frustum is
 //! skipped, as the world's off-screen nodes are, since it would cover no pixel
@@ -59,9 +63,10 @@ use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
 use crate::outline::Outlined;
 use crate::palette::PaletteLut;
 use crate::pipeline::{
-    LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines,
+    LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
 use crate::renderer::{Look, UploadTimes};
+use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
@@ -554,8 +559,11 @@ impl LabelSource {
 #[derive(Debug)]
 pub(crate) struct SceneRenderer {
     shapes: HashMap<u16, GpuModel>,
-    /// Every sprite image of the scene as a unit square ([`sprite_ir`]).
+    /// Every sprite image of the scene as a unit square: its runs ([`sprite_ir`]), or in the
+    /// modern look one quad ([`quad_ir`]) that samples [`Self::atlas`].
     images: HashMap<u16, GpuModel>,
+    /// The modern look's atlas of the scene's cels; `None` in every other look.
+    atlas: Option<SpriteAtlas>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// The actors' shape streams, decoded again under each actor's own light and bank.
@@ -609,9 +617,20 @@ impl SceneRenderer {
                 (id, model)
             })
             .collect();
+        let atlas = pipelines
+            .sprites
+            .as_ref()
+            .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
         let images = scene
             .images()
-            .map(|(id, image)| (id, GpuModel::from_ir(device, queue, &sprite_ir(image))))
+            .map(|(id, image)| {
+                let ir = if atlas.is_some() {
+                    quad_ir()
+                } else {
+                    sprite_ir(image)
+                };
+                (id, GpuModel::from_ir(device, queue, &ir))
+            })
             .collect();
         let shapes_time = shapes_started.elapsed();
         let world_started = Instant::now();
@@ -636,6 +655,7 @@ impl SceneRenderer {
         Self {
             shapes,
             images,
+            atlas,
             world,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
@@ -946,11 +966,17 @@ impl SceneRenderer {
             // Blitted, not filled: its run quads keep their projection, so the square covers
             // the pixels whose centres it holds (`research/playone-exe/sod-animate.md` § 4),
             // in the parity look the blit's square of whole pixels.
-            let uniform = ModelUniform::new(
+            let mut uniform = ModelUniform::new(
                 eye_relative_matrix(eye, &billboard_matrix(&view, square)),
                 layer,
             )
             .blitted();
+            if let Some(atlas) = &self.atlas {
+                let Some(slot) = atlas.slot(sprite.image_id) else {
+                    continue;
+                };
+                uniform = uniform.cel(slot);
+            }
             let image_id = sprite.image_id;
             let draw = self.stage(
                 |uniform| Target::Image { image_id, uniform },
@@ -1256,8 +1282,13 @@ impl SceneRenderer {
 
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
+        // The modern look draws its unplaced sprites last, blended (`Self::draw_modern_sprites`).
+        let modern_sprites = self.atlas.as_ref().zip(pipelines.sprites.as_ref());
         for decal_pass in [false, true] {
             for draw in &self.prepared {
+                if modern_sprites.is_some() && matches!(draw.target, Target::Image { .. }) {
+                    continue;
+                }
                 let base = if matches!(draw.target, Target::World { .. }) {
                     &pipelines.terrain_pipeline
                 } else {
@@ -1269,15 +1300,19 @@ impl SceneRenderer {
         // Each placed sprite over everything drawn so far, then the props the scenery walk
         // draws after it and the actors nearer than it, depth-tested against the world.
         for step in &self.steps {
-            for sprite in &step.sprites {
-                self.encode(
-                    rpass,
-                    pipelines,
-                    sprite,
-                    false,
-                    &pipelines.sprite_pipeline,
-                    edge_instances,
-                );
+            if let Some((atlas, sprites)) = modern_sprites {
+                self.draw_modern_sprites(rpass, &step.sprites, &sprites.placed, atlas);
+            } else {
+                for sprite in &step.sprites {
+                    self.encode(
+                        rpass,
+                        pipelines,
+                        sprite,
+                        false,
+                        &pipelines.sprite_pipeline,
+                        edge_instances,
+                    );
+                }
             }
             for decal_pass in [false, true] {
                 for draw in std::iter::once(&step.props).chain(&step.actors) {
@@ -1291,6 +1326,32 @@ impl SceneRenderer {
                     );
                 }
             }
+        }
+        if let Some((atlas, sprites)) = modern_sprites {
+            self.draw_modern_sprites(rpass, self.unplaced_sprites(), &sprites.unplaced, atlas);
+        }
+    }
+
+    /// The modern look's sprites [`Self::prepared`] holds: those the scenery walk does not place.
+    fn unplaced_sprites(&self) -> impl Iterator<Item = &PreparedDraw> {
+        self.prepared
+            .iter()
+            .filter(|draw| matches!(draw.target, Target::Image { .. }))
+    }
+
+    /// Encodes `sprites` in order through `pipeline`, one of the modern look's sprite pipelines,
+    /// with `atlas`'s group at `@group(3)`; the next draw sets its own `@group(3)` again.
+    fn draw_modern_sprites<'d>(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        sprites: impl IntoIterator<Item = &'d PreparedDraw>,
+        pipeline: &wgpu::RenderPipeline,
+        atlas: &SpriteAtlas,
+    ) {
+        rpass.set_pipeline(pipeline);
+        rpass.set_bind_group(3, &atlas.bind_group, &[]);
+        for sprite in sprites {
+            self.encode_slices(rpass, sprite, &sprite.base);
         }
     }
 
@@ -1307,13 +1368,19 @@ impl SceneRenderer {
     /// through `shadows.body`, then no shadow showing where a walk step's placed sprites, prop
     /// decals or actors that cast none cover them, and the step's casters through `shadows.body`. The outlines the main pass
     /// strokes over a shadow are not taken out, so a shadow still darkens them.
+    /// With the modern look's textured sprites (`sprites`), a sprite clears the shadow only where
+    /// its cel shows, and the unplaced sprites, which write no depth, clear it last; `box_group`
+    /// is the mask passes' `@group(3)`, set again after a sprite's.
     pub(crate) fn draw_shadow_mask(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         shadows: &ShadowPipelines,
+        sprites: Option<&SpritePipelines>,
+        box_group: &wgpu::BindGroup,
         camera_resources: &CameraGpuResources,
         palette: &PaletteLut,
     ) {
+        let modern_sprites = self.atlas.as_ref().zip(sprites);
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
         for pipeline in [&shadows.mask, &shadows.footprint] {
@@ -1328,9 +1395,14 @@ impl SceneRenderer {
             self.encode_slices(rpass, draw, &draw.decals);
         }
         for step in &self.steps {
-            rpass.set_pipeline(&shadows.sprite_clear);
-            for sprite in &step.sprites {
-                self.encode_slices(rpass, sprite, &sprite.base);
+            if let Some((atlas, sprites)) = modern_sprites {
+                self.draw_modern_sprites(rpass, &step.sprites, &sprites.clear_placed, atlas);
+                rpass.set_bind_group(3, box_group, &[]);
+            } else {
+                rpass.set_pipeline(&shadows.sprite_clear);
+                for sprite in &step.sprites {
+                    self.encode_slices(rpass, sprite, &sprite.base);
+                }
             }
             rpass.set_pipeline(&shadows.decal_clear);
             self.encode_slices(rpass, &step.props, &step.props.decals);
@@ -1345,6 +1417,14 @@ impl SceneRenderer {
                     self.encode_slices(rpass, draw, &draw.decals);
                 }
             }
+        }
+        if let Some((atlas, sprites)) = modern_sprites {
+            self.draw_modern_sprites(
+                rpass,
+                self.unplaced_sprites(),
+                &sprites.clear_unplaced,
+                atlas,
+            );
         }
     }
 

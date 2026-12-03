@@ -160,7 +160,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
-    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image
+    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image, in the modern look 1 + its cel's slot in `sprite_cels`
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -623,6 +623,10 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
 // its own depth instead (`held_prop_slide`).
 const PROP_SLIDE_PULL_MIN: f32 = 0.9;
 
+// A raised world prop vertex the slide would push farther than this share of its own depth keeps
+// its own depth instead (`held_prop_slide`).
+const PROP_SLIDE_PUSH_MAX: f32 = 1.02;
+
 // How far above the ground plane, in metres, a world prop vertex stands before
 // `held_prop_slide` bounds its slide: a flat prop on the ground keeps the whole slide, and its
 // tie with the ground and the terrain around it.
@@ -630,15 +634,16 @@ const PROP_SLIDE_RAISED: f32 = 1.0;
 
 // `slid`, the clip position `playone_vertex` gave world prop vertex `in` (eye-relative `eye`,
 // floored to `placed`), or `slid`'s pixel at `placed`'s depth when the vertex stands more than
-// `PROP_SLIDE_RAISED` above the ground, is in no decal tie, and the slide pulls it nearer than
-// `PROP_SLIDE_PULL_MIN` of that depth: just below the eye's height far off, its snapped ray
-// grazes the horizontal plane and meets it far nearer, in front of faces that hide it
+// `PROP_SLIDE_RAISED` above the ground, is in no decal tie, and the slide moves it nearer than
+// `PROP_SLIDE_PULL_MIN` or farther than `PROP_SLIDE_PUSH_MAX` of that depth: far off and just
+// below the eye's height, its snapped ray grazes the horizontal plane and meets it far nearer,
+// in front of faces that hide it; just above, far beyond, behind faces it hides
 // (docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md).
 fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec4<f32>) -> vec4<f32> {
     if (in.attr.z != SCENERY_PROP || in.attr.w != 0u || model.layer.y != 0u
         || placed.w <= 0.0 || slid.w <= 0.0
         || eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED
-        || slid.w >= PROP_SLIDE_PULL_MIN * placed.w) {
+        || (slid.w >= PROP_SLIDE_PULL_MIN * placed.w && slid.w <= PROP_SLIDE_PUSH_MAX * placed.w)) {
         return slid;
     }
     return vec4<f32>(slid.xy / slid.w * placed.w, placed.z, placed.w);
@@ -797,7 +802,13 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     // The corner the signs of the vector from the centre name: +x right, +y up.
     let right = in.normal.x < 0.0;
     let up = in.normal.y < 0.0;
-    let rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
+    var rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
+    if (unsnapped() && is_block(in.attr.y) && !up) {
+        // The modern look's lamp block reaches a pixel past the square on every side
+        // (`modern_outside_sphere`), and the box's bottom edge, shaped to `0xCF39`'s rows, would
+        // cut it.
+        rel.y = r + 2.0;
+    }
     var pixel = floor(half) + trunc(o) + rel;
     if (unsnapped()) {
         // The disc's centre is half a pixel right of the box's corner pixel's left edge, on its
@@ -809,14 +820,16 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
     // A disc's `w` is its radius unfloored, for the modern look's round disc (`modern_disc`),
     // negative where that disc takes no light (`modern_light_normal`): a shadow's, or one of a
-    // pre-shaded colour. A block's is 0.
+    // pre-shaded colour. A block's is 1 where it never glows (`modern_block_is_lamp`): a shadow's,
+    // or one of a pre-shaded colour; otherwise 0.
     var rho = focal * radius / centre.w;
     if (shadow || (in.attr.y & FLAG_PRESHADED) != 0u) {
         rho = -rho;
     }
     // A block's square of half-side `r` pixels: `outside_sphere` keeps the pixels whose
     // offset from the centre pixel is within `r` on both axes.
-    out.disc = select(vec4<f32>(rel, r, rho), vec4<f32>(rel, -(r + 2.0), 0.0), is_block(in.attr.y));
+    let glowless = select(0.0, 1.0, rho < 0.0);
+    out.disc = select(vec4<f32>(rel, r, rho), vec4<f32>(rel, -(r + 2.0), glowless), is_block(in.attr.y));
     return out;
 }
 
@@ -1405,7 +1418,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.shade_w = v.shade_w;
     out.w = v.w;
     out.shape = v.shape;
-    out.disc = v.disc;
+    out.disc = modern_perfdisk_disc(in, v.disc);
     out.plane = vec4<f32>(0.0);
     // The world's model matrix is a translation by minus the eye (camera.rs
     // `eye_relative_matrix`), so its `y` is the ground's height relative to the eye.
@@ -1684,6 +1697,8 @@ struct ModernVertexOutput {
     @location(7) @interpolate(perspective) eye_pos: vec3<f32>,
     // The eye-relative unit facet normal; zero where the fragment takes no Lambert light.
     @location(8) @interpolate(flat) normal: vec3<f32>,
+    // `VertexOutput::disc`, an OP_PERFDISK corner's offset from its centre in the modern look
+    // (`modern_perfdisk_disc`).
     @location(9) disc: vec4<f32>,
     // The eye-relative authored normal of a Gouraud corner of a shape drawn per frame
     // (`modern_gloss_normal`), interpolated across the polygon; zero for any other vertex.
@@ -1776,7 +1791,7 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
         out.eye_pos = (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0)).xyz;
     }
     out.normal = modern_normal(in);
-    out.disc = v.disc;
+    out.disc = modern_perfdisk_disc(in, v.disc);
     out.gloss = modern_gloss_normal(in);
     out.facet = modern_facet_normal(in);
     return out;
@@ -1935,6 +1950,12 @@ fn modern_shade(in: ModernVertexOutput) -> f32 {
 // The palette colour of index `index` at full brightness (row 31, so palette fades still apply).
 fn modern_palette(index: i32) -> vec3<f32> {
     return textureLoad(palette_lut, vec2<i32>(index, 31), 0).rgb;
+}
+
+// `colour` with the share `k` of white mixed in: the emissive core of a lamp (`lamp_core`) or of a
+// sprite's fire (`sprite_colour`), which lifts it past the bloom's bright pass (`post.wgsl`).
+fn modern_emissive(colour: vec3<f32>, k: f32) -> vec3<f32> {
+    return mix(colour, vec3<f32>(1.0), k);
 }
 
 // `colour` scaled to unit luminance (Rec. 601 weights): a tint that changes no brightness.
@@ -2169,10 +2190,79 @@ fn modern_disc(disc: vec4<f32>) -> vec2<f32> {
     return (disc.xy - centre) / radius;
 }
 
-// `outside_sphere` for the modern look: an OP_SPHERE's round disc (`modern_disc`) in place of
-// `0xCF39`'s pixels; an OP_BLOCK's square as the parity looks draw it; an OP_DOT lamp's round
-// disc (`lamp_disc`).
-fn modern_outside_sphere(disc: vec4<f32>) -> bool {
+// The modern look's OP_BLOCKs (#1700), which the parity looks draw as `0xA405`'s square of
+// half-side `h` (`outside_sphere`), mostly distant stand-ins for a town's masses. A block whose
+// colour is vivid (at full brightness, its brightest channel at least `BLOCK_LAMP_VALUE` and its
+// HSV saturation at least `BLOCK_LAMP_SATURATION`: the palette's pure hues, not its greys or sky
+// blues) and neither pre-shaded nor a shadow is a lamp: a round blob of radius `h + 1` Mode 13h
+// pixels whose centre takes white as an OP_DOT lamp's does (`LAMP_CORE`, no flicker), so the bloom
+// takes a bright one's core. Any other block is a mass: the square with corners rounded to half
+// its half-side (half a pixel at least), its outer `BLOCK_RIM_WIDTH` Mode 13h pixels mixed up to
+// `BLOCK_RIM_FOG` toward the horizon's colour, so it softens into the haze; most blocks are a few
+// pixels across, so a wider or stronger rim reads as a pale frame.
+const BLOCK_LAMP_VALUE: f32 = 0.9;
+const BLOCK_LAMP_SATURATION: f32 = 0.85;
+const BLOCK_RIM_FOG: f32 = 0.3;
+const BLOCK_RIM_WIDTH: f32 = 0.5;
+
+// Whether `disc` is an OP_BLOCK fragment's (`sphere_corner`). A non-finite one is not
+// (`is_lamp_disc`).
+fn is_block_disc(disc: vec4<f32>) -> bool {
+    let finite = !is_non_finite(disc.x) && !is_non_finite(disc.y) && !is_non_finite(disc.w);
+    return finite && disc.z < -1.5;
+}
+
+// A block fragment's offset in Mode 13h pixels from the middle of the square's centre pixel.
+fn block_offset(disc: vec4<f32>) -> vec2<f32> {
+    return disc.xy - vec2<f32>(0.5);
+}
+
+// A block's half-side `h` in Mode 13h pixels.
+fn block_half(disc: vec4<f32>) -> f32 {
+    return round(-disc.z - 2.0);
+}
+
+// Whether the block fragment `disc`, of flat palette index `index`, belongs to a lamp block.
+fn modern_block_is_lamp(disc: vec4<f32>, index: u32) -> bool {
+    let colour = modern_palette(i32(index));
+    let value = max(colour.r, max(colour.g, colour.b));
+    let low = min(colour.r, min(colour.g, colour.b));
+    return disc.w < 0.5 && value >= BLOCK_LAMP_VALUE
+        && value - low >= BLOCK_LAMP_SATURATION * value;
+}
+
+// The share of white a lamp block's fragment mixes in: `LAMP_CORE` at the centre, falling as one
+// less the squared offset over the radius to none at the rim; zero off a lamp block.
+fn block_lamp_core(disc: vec4<f32>, index: u32) -> f32 {
+    if (!is_block_disc(disc) || !modern_block_is_lamp(disc, index)) {
+        return 0.0;
+    }
+    let p = block_offset(disc) / (block_half(disc) + 1.0);
+    return LAMP_CORE * max(1.0 - dot(p, p), 0.0);
+}
+
+// A mass block fragment's signed distance in Mode 13h pixels from the edge of its rounded
+// square, negative inside.
+fn block_mass_edge(disc: vec4<f32>) -> f32 {
+    let h = block_half(disc);
+    let corner = max(0.5 * h, 0.5);
+    let q = abs(block_offset(disc)) - vec2<f32>(h + 0.5 - corner);
+    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - corner;
+}
+
+// The share of the horizon's colour a mass block's fragment mixes in at its rim: `BLOCK_RIM_FOG`
+// at the edge, falling to none `BLOCK_RIM_WIDTH` Mode 13h pixels in; zero off a mass block.
+fn block_rim_fog(disc: vec4<f32>, index: u32) -> f32 {
+    if (!is_block_disc(disc) || modern_block_is_lamp(disc, index)) {
+        return 0.0;
+    }
+    return BLOCK_RIM_FOG * clamp(1.0 + block_mass_edge(disc) / BLOCK_RIM_WIDTH, 0.0, 1.0);
+}
+
+// `outside_sphere` for the modern look, for a fragment of `disc` and flat palette index `index`:
+// an OP_SPHERE's round disc (`modern_disc`) in place of `0xCF39`'s pixels; an OP_BLOCK's lamp
+// blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's round disc (`lamp_disc`).
+fn modern_outside_sphere(disc: vec4<f32>, index: u32) -> bool {
     if (is_lamp_disc(disc)) {
         return dot(disc.xy, disc.xy) > 1.0;
     }
@@ -2180,7 +2270,157 @@ fn modern_outside_sphere(disc: vec4<f32>) -> bool {
         let d = modern_disc(disc);
         return dot(d, d) > 1.0;
     }
+    if (is_block_disc(disc)) {
+        if (modern_block_is_lamp(disc, index)) {
+            let p = block_offset(disc);
+            let radius = block_half(disc) + 1.0;
+            return dot(p, p) > radius * radius;
+        }
+        return block_mass_edge(disc) > 0.0;
+    }
     return outside_sphere(disc);
+}
+
+// Whether a modern fragment whose `disc` varying is `disc` lies on a lit OP_SPHERE's disc: a
+// sphere's (`disc.z` above -0.5) whose radius (`disc.w`) is positive (`sphere_corner`).
+fn lit_sphere(disc: vec4<f32>) -> bool {
+    return disc.z > -0.5 && disc.w > 0.0;
+}
+
+// How much darker a lit OP_SPHERE's disc grows toward its limb in the modern look: a fragment
+// whose normal makes `nz` with the view keeps `mix(1, 1 - SPHERE_RIM, (1 - nz)^SPHERE_RIM_POWER)`
+// of its light after the sun and fill and before any cast shadow, so a crown reads as round on
+// its sunlit side too.
+const SPHERE_RIM: f32 = 0.25;
+const SPHERE_RIM_POWER: f32 = 2.0;
+
+// The share of its light a lit OP_SPHERE's fragment keeps at its offset `d` from the disc's
+// centre over its radius (`modern_disc`): 1 at the centre, `1 - SPHERE_RIM` at the limb.
+fn sphere_rim(d: vec2<f32>) -> f32 {
+    let nz = sqrt(max(1.0 - dot(d, d), 0.0));
+    return mix(1.0, 1.0 - SPHERE_RIM, pow(1.0 - nz, SPHERE_RIM_POWER));
+}
+
+// The eye-relative point a lit OP_SPHERE's fragment shows on the sphere, its unit normal `n`
+// (`modern_light_normal`): the centre (`eye_pos`) moved `n` times the radius in metres, the disc's
+// radius in pixels unfloored (`disc.w`) times the centre's clip `w` over the focal length in
+// pixels, inverting `sphere_corner`'s `focal · R / w`.
+fn sphere_surface_point(in: ModernVertexOutput, n: vec3<f32>) -> vec3<f32> {
+    let centre = camera.rotation_proj * vec4<f32>(in.eye_pos, 1.0);
+    let row_x = vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]);
+    let focal = length(row_x) * 0.5 / camera.line_half_ndc.x;
+    return in.eye_pos + n * (in.disc.w * centre.w / focal);
+}
+
+// The modern look's OP_PERFDISK discs (#1701), which the other looks fill flat. A disc's corner
+// carries in `disc` its eye-relative offset from the disc's centre over the radius, `xy` as they
+// are and `z` as `w = -(3 + z)`, with `z` `NO_SPHERE` (`modern_perfdisk_disc`); the fragment
+// finds its own offset `rel` from those, `length(rel)` its distance from the centre in radii.
+// The disc's plane is the facet the fragment's position runs along (`dpdx`, `dpdy`).
+// A plain disc, at least `DISC_PLAIN_RADIUS` metres in radius (LOCATION's ground circle, a
+// cloud's puffs), or on scenery, within `DISC_GROUND_DEGREES` of level and at least
+// `DISC_GROUND_RADIUS` metres, is lit as a flat facet: sun, fill, a cast sun shadow and fog, and no
+// glint, even in the sky-water family (a UFO's belly drawn as scenery would be one). Any
+// other is an actor's, such as a wheel's tyre and hub (or a UFO's 3 m belly drawn as an actor): lit
+// the same, but its normal tilts outward by up to `DISC_RIM_TILT` over its outer
+// `DISC_RIM_BAND` of radius (wider where that is under a pixel and a half), which darkens to
+// `DISC_RIM_DARK` there, so it reads as rounded; FXAA smooths the edge itself. It also takes a
+// Blinn-Phong sun highlight: weak and broad on a dark disc (luma under `DISC_RUBBER_LUMA`, a
+// tyre), stronger and tighter on any other (a hub).
+const DISC_GROUND_DEGREES: f32 = 15.0;
+const DISC_GROUND_RADIUS: f32 = 2.5;
+const DISC_PLAIN_RADIUS: f32 = 8.0;
+const DISC_RIM_BAND: f32 = 0.12;
+const DISC_RIM_TILT: f32 = 0.6;
+const DISC_RIM_DARK: f32 = 0.7;
+const DISC_RUBBER_LUMA: f32 = 0.2;
+const DISC_RUBBER_SHINE: f32 = 0.08;
+const DISC_RUBBER_POWER: f32 = 8.0;
+const DISC_HUB_SHINE: f32 = 0.25;
+const DISC_HUB_POWER: f32 = 32.0;
+
+// `disc`, `vertex_output`'s varying, as the modern look carries it: an OP_PERFDISK corner's
+// offset from its disc's centre (above), outside a shadow; `disc` itself in the other looks, for
+// a pre-shaded disc (a `SHADE*` colour, already lit, keeps its flat colour) and for any other
+// vertex.
+fn modern_perfdisk_disc(in: VertexInput, disc: vec4<f32>) -> vec4<f32> {
+    if (modern.raster.z == 0.0 || model.layer.y != 0u || !is_perfdisk(in.attr.y)
+        || (in.attr.y & FLAG_PRESHADED) != 0u) {
+        return disc;
+    }
+    // A corner's `normal` is its vector to the centre (tessellate.rs).
+    let to_centre = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    let radius = length(to_centre);
+    if (radius == 0.0) {
+        return disc;
+    }
+    let rel = -to_centre / radius;
+    return vec4<f32>(rel.x, rel.y, NO_SPHERE, -(3.0 + rel.z));
+}
+
+// Whether `disc` is a modern OP_PERFDISK fragment's (`modern_perfdisk_disc`). A non-finite one
+// is not (`is_lamp_disc`).
+fn is_perfdisk_disc(disc: vec4<f32>) -> bool {
+    let finite = !is_non_finite(disc.x) && !is_non_finite(disc.y) && !is_non_finite(disc.w);
+    return finite && disc.z > -1.5 && disc.z < -0.5 && disc.w < -1.5;
+}
+
+// A modern OP_PERFDISK fragment's offset from its disc's centre over the radius.
+fn perfdisk_rel(disc: vec4<f32>) -> vec3<f32> {
+    return vec3<f32>(disc.x, disc.y, -disc.w - 3.0);
+}
+
+// How a modern OP_PERFDISK fragment is lit: `normal` its light normal, eye-relative and turned
+// toward the eye, `rim` its share of the rim band's tilt and darkening (0 for a plain disc),
+// `shine` and `power` its highlight's (0 strength for a plain disc).
+struct PerfdiskLight {
+    normal: vec3<f32>,
+    rim: f32,
+    shine: f32,
+    power: f32,
+};
+
+// The light of a modern OP_PERFDISK fragment at eye-relative `eye_pos` and disc offset `rel`,
+// given the screen derivatives of both and `fwidth(length(rel))`, in palette colour `colour`, on
+// an actor when `actor`; a zero `normal` where the derivatives give no plane.
+fn modern_perfdisk_light(
+    actor: bool,
+    eye_pos: vec3<f32>,
+    rel: vec3<f32>,
+    pos_dx: vec3<f32>,
+    pos_dy: vec3<f32>,
+    rel_dx: vec3<f32>,
+    rel_dy: vec3<f32>,
+    d_width: f32,
+    colour: vec3<f32>,
+) -> PerfdiskLight {
+    var out = PerfdiskLight(vec3<f32>(0.0), 0.0, 0.0, 1.0);
+    let c = cross(pos_dx, pos_dy);
+    let rel_step = max(length(rel_dx), length(rel_dy));
+    if (dot(c, c) == 0.0 || rel_step == 0.0 || is_non_finite(c.x + c.y + c.z)) {
+        return out;
+    }
+    var n = normalize(c);
+    if (dot(n, eye_pos) > 0.0) {
+        n = -n;
+    }
+    let radius = max(length(pos_dx), length(pos_dy)) / rel_step;
+    let level = abs(n.y) >= cos(radians(DISC_GROUND_DEGREES));
+    if (radius >= DISC_PLAIN_RADIUS || (level && !actor && radius >= DISC_GROUND_RADIUS)) {
+        out.normal = n;
+        return out;
+    }
+    let d = length(rel);
+    let band = max(DISC_RIM_BAND, 1.5 * d_width);
+    out.rim = smoothstep(1.0 - band, 1.0, d);
+    if (d > 0.0) {
+        n = normalize(n + DISC_RIM_TILT * out.rim * rel / d);
+    }
+    out.normal = n;
+    let rubber = dot(colour, vec3<f32>(0.299, 0.587, 0.114)) < DISC_RUBBER_LUMA;
+    out.shine = select(DISC_HUB_SHINE, DISC_RUBBER_SHINE, rubber);
+    out.power = select(DISC_HUB_POWER, DISC_RUBBER_POWER, rubber);
+    return out;
 }
 
 // The eye-relative unit normal a modern fragment is lit by, zero where it takes no light. On a lit
@@ -2190,7 +2430,7 @@ fn modern_outside_sphere(disc: vec4<f32>) -> bool {
 // turned toward the eye, so either winding is lit on the side it shows.
 fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
     var toward_eye: vec3<f32>;
-    if (in.disc.z > -0.5 && in.disc.w > 0.0) {
+    if (lit_sphere(in.disc)) {
         let right = normalize(vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]));
         let up = normalize(vec3<f32>(camera.rotation_proj[0][1], camera.rotation_proj[1][1], camera.rotation_proj[2][1]));
         let d = modern_disc(in.disc);
@@ -2302,11 +2542,13 @@ fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
 // steps; an integer `s` gives exactly that entry. A facet takes `min(sun * lambert + fill, 1)`
-// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere.
+// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere and
+// darkened toward its limb (`sphere_rim`).
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
-// its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
-// ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
+// its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
+// disc darkened over its rim band and given its own highlight. A pre-shaded polygon, a shadow and
+// a line with no facet (a ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
@@ -2317,11 +2559,22 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
     let fw = fwidth(surface);
+    let rel = perfdisk_rel(in.disc);
+    let pos_dx = dpdx(in.eye_pos);
+    let pos_dy = dpdy(in.eye_pos);
+    let rel_dx = dpdx(rel);
+    let rel_dy = dpdy(rel);
+    let d_width = fwidth(length(rel));
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
     var shadowed = 0.0;
-    let n = modern_light_normal(in);
+    var n = modern_light_normal(in);
+    var disc = PerfdiskLight(vec3<f32>(0.0), 0.0, 0.0, 1.0);
+    if (is_perfdisk_disc(in.disc) && dot(n, n) == 0.0) {
+        disc = modern_perfdisk_light(in.layer >= ACTOR_LAYER, in.eye_pos, rel, pos_dx, pos_dy, rel_dx, rel_dy, d_width, base);
+        n = disc.normal;
+    }
     if (dot(n, n) > 0.0) {
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
         let up = 0.5 + 0.5 * n.y;
@@ -2332,13 +2585,23 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         );
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+        let sphere = lit_sphere(in.disc);
+        if (sphere) {
+            base = base * sphere_rim(modern_disc(in.disc));
+        }
+        base = base * mix(1.0, DISC_RIM_DARK, disc.rim);
         if (modern.sun_shadow.x != 0.0) {
             // The direct sun a facet takes: none turned away or in a cast shadow, all from a
             // lambert of 0.25 up, so a shadow on the ground is as dark as a wall turned from the
-            // sun, and the terminator is soft.
+            // sun, and the terminator is soft. A sphere's disc tests the point it shows on the
+            // sphere, not its centre, so a shadow's edge can cross a crown.
             var direct = smoothstep(0.0, 0.25, lambert);
             if (direct > 0.0) {
-                direct = direct * (1.0 - sun_occlusion(surface, n));
+                var at = surface;
+                if (sphere) {
+                    at = sphere_surface_point(in, n);
+                }
+                direct = direct * (1.0 - sun_occlusion(at, n));
             }
             shadowed = 1.0 - direct;
             base = base * mix(modern.sun_shadow.y, 1.0, direct);
@@ -2357,20 +2620,27 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
     }
-    base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
-    base = mix(base, vec3<f32>(1.0), lamp_core(in.disc));
+    var specular = modern_specular(in);
+    if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
+        let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
+        let peak = pow(max(dot(n, half_way), 0.0), disc.power);
+        specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
+    }
+    base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
+    base = modern_emissive(base, lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
     let fog = modern_palette(FOG_INDEX);
-    return vec4<f32>(modern_finish(mix(base, fog, amount), in.clip_position.xy), 1.0);
+    let rim = block_rim_fog(in.disc, in.palette_index);
+    return vec4<f32>(modern_finish(mix(mix(base, fog, amount), fog, rim), in.clip_position.xy), 1.0);
 }
 
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let colour = modern_colour(in, modern_shade(in));
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return colour;
@@ -2382,7 +2652,7 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     let index = fragment_index(parity_input(in));
     out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return out;
@@ -2406,7 +2676,7 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 @fragment
 fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let clear = 1.0 - modern_fog_amount(modern_surface_point(in));
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     // Each bound is read first and written only when the fragment widens it: an atomic write
@@ -2426,7 +2696,159 @@ fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
 // the channel it sets.
 @fragment
 fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
+        discard;
+    }
+    return vec4<f32>(0.0, 1.0, 0.0, 0.0);
+}
+
+// The modern look's OP_ANIMATE sprites (#1697, `pipeline.rs` `SpritePipelines`): each sprite is
+// one quad (`sprite_atlas.rs` `quad_ir`) that samples its cel, the palette indices of the scene's
+// atlas at the rectangle `sprite_cels[model.layer.w - 1]`. The 4x4 nearest texels are resolved to
+// palette colours and coverage (index 0, or outside the cel, covers nothing) and filtered by hand
+// with Gaussian weights, since an integer texture cannot be filtered: the colour, weighted by
+// coverage, over `SPRITE_SOFT.x` texels, so the art upscales without hard texel steps; the
+// coverage over the wider `SPRITE_SOFT.y`, then through `smoothstep(SPRITE_FEATHER)`, so the
+// silhouette within the cel feathers over about a texel while solid art stays opaque. Fiery and
+// white texels (`sprite_emissive`) take a little white, enough for white cores to clear the
+// bloom's bright pass while most orange stays under it. No sun, sun shadow, detail or highlight
+// touches the art; the fog does, then `modern_finish`, and the colour is laid over the scene
+// premultiplied by the coverage. The other looks keep `sprite_ir`'s run quads.
+// Binding 1 is the shadow mask passes' `shadow_box`.
+@group(3) @binding(2) var sprite_atlas: texture_2d<u32>;
+// Each cel's rectangle in `sprite_atlas`: x, y of its top-left texel, then its width and height.
+@group(3) @binding(3) var<storage, read> sprite_cels: array<vec4<u32>>;
+
+// The Gaussian filters' standard deviations in cel texels: x the colour's, y the coverage's.
+const SPRITE_SOFT: vec2<f32> = vec2<f32>(0.5, 0.7);
+// The filtered coverage at which the silhouette starts to show and is fully opaque.
+const SPRITE_FEATHER: vec2<f32> = vec2<f32>(0.25, 0.75);
+// The share of white an emissive texel takes (`modern_emissive`).
+const SPRITE_WHITE: f32 = 0.12;
+// A texel counts as emissive from its chroma (fire) or its luma (a white core) between these.
+const SPRITE_CHROMA: vec2<f32> = vec2<f32>(0.15, 0.45);
+const SPRITE_LUMA: vec2<f32> = vec2<f32>(0.75, 0.90);
+// The least coverage a fragment draws at: below it, it is discarded.
+const SPRITE_MIN_ALPHA: f32 = 1.0 / 255.0;
+
+struct SpriteVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) layer: u32,
+    @location(1) @interpolate(flat) shape: u32,
+    @location(2) @interpolate(perspective) eye_pos: vec3<f32>,
+    // Across and down the cel, 0 to 1, 0 at its top-left corner.
+    @location(3) @interpolate(perspective) uv: vec2<f32>,
+};
+
+@vertex
+fn vs_modern_sprite(in: VertexInput) -> SpriteVertexOutput {
+    let v = modern_vertex(in);
+    var out: SpriteVertexOutput;
+    out.clip_position = v.clip_position;
+    out.layer = v.layer;
+    out.shape = v.shape;
+    out.eye_pos = v.eye_pos;
+    out.uv = vec2<f32>(in.position.x + 0.5, 0.5 - in.position.y);
+    return out;
+}
+
+// The palette index of texel `t` of `cel`, 0 outside it.
+fn sprite_index(cel: vec4<u32>, t: vec2<i32>) -> u32 {
+    if (any(t < vec2<i32>(0)) || t.x >= i32(cel.z) || t.y >= i32(cel.w)) {
+        return 0u;
+    }
+    return textureLoad(sprite_atlas, vec2<i32>(cel.xy) + t, 0).r;
+}
+
+// How emissive a texel of colour `rgb` is, 0 to 1: the more of its chroma (fire) or its Rec. 709
+// luma (a white core) past the thresholds, so mid-grey smoke takes none.
+fn sprite_emissive(rgb: vec3<f32>) -> f32 {
+    let chroma = max(max(rgb.r, rgb.g), rgb.b) - min(min(rgb.r, rgb.g), rgb.b);
+    let luma = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return max(
+        smoothstep(SPRITE_CHROMA.x, SPRITE_CHROMA.y, chroma),
+        smoothstep(SPRITE_LUMA.x, SPRITE_LUMA.y, luma),
+    );
+}
+
+// The draw's cel, or an empty one for a draw that names none.
+fn sprite_cel() -> vec4<u32> {
+    if (model.layer.w == 0u || model.layer.w > arrayLength(&sprite_cels)) {
+        return vec4<u32>(0u);
+    }
+    return sprite_cels[model.layer.w - 1u];
+}
+
+// A sprite fragment's finished colour and, in `a`, its coverage, not yet premultiplied; `a` is 0
+// off the art and where `uv` is not finite (lavapipe's clipper, as `fragment_index` notes).
+fn sprite_colour(in: SpriteVertexOutput) -> vec4<f32> {
+    let cel = sprite_cel();
+    if (cel.z == 0u || cel.w == 0u || is_non_finite(in.uv.x) || is_non_finite(in.uv.y)) {
+        return vec4<f32>(0.0);
+    }
+    // `p` in texels, texel centres at whole numbers; the taps are the 4x4 centres round it.
+    let p = clamp(in.uv, vec2<f32>(-1.0), vec2<f32>(2.0)) * vec2<f32>(cel.zw) - 0.5;
+    let t0 = vec2<i32>(floor(p)) - 1;
+    let k = vec2<f32>(-0.5) / (SPRITE_SOFT * SPRITE_SOFT);
+    var rgb = vec3<f32>(0.0);
+    var glow = 0.0;
+    // The coverage-weighted colour's weight, and the coverage's filtered and whole weights.
+    var shown = 0.0;
+    var cover = 0.0;
+    var whole = 0.0;
+    for (var i = 0; i < 16; i = i + 1) {
+        let t = t0 + vec2<i32>(i & 3, i >> 2u);
+        let d2 = dot(vec2<f32>(t) - p, vec2<f32>(t) - p);
+        let w = exp(d2 * k);
+        whole = whole + w.y;
+        let index = sprite_index(cel, t);
+        if (index != 0u) {
+            let colour = modern_palette(i32(index));
+            rgb = rgb + w.x * colour;
+            glow = glow + w.x * sprite_emissive(colour);
+            shown = shown + w.x;
+            cover = cover + w.y;
+        }
+    }
+    if (shown <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    cover = cover / whole;
+    var colour = modern_emissive(rgb / shown, SPRITE_WHITE * glow / shown);
+    colour = mix(colour, modern_palette(FOG_INDEX), modern_fog_amount(in.eye_pos));
+    colour = modern_finish(colour, in.clip_position.xy);
+    return vec4<f32>(colour, smoothstep(SPRITE_FEATHER.x, SPRITE_FEATHER.y, cover));
+}
+
+@fragment
+fn fs_modern_sprite(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
+    let c = sprite_colour(in);
+    if (c.a < SPRITE_MIN_ALPHA) {
+        discard;
+    }
+    return vec4<f32>(c.rgb * c.a, c.a);
+}
+
+// The plane takes the nearest texel's index: an integer target cannot blend, so a feathered
+// fringe fragment writes the sprite's words whole.
+@fragment
+fn fs_modern_sprite_plane(in: SpriteVertexOutput) -> PlaneOutput {
+    let c = sprite_colour(in);
+    if (c.a < SPRITE_MIN_ALPHA) {
+        discard;
+    }
+    let cel = sprite_cel();
+    let index = sprite_index(cel, vec2<i32>(floor(in.uv * vec2<f32>(cel.zw))));
+    var out: PlaneOutput;
+    out.color = vec4<f32>(c.rgb * c.a, c.a);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    return out;
+}
+
+// No shadow showing (the mask's red) where a sprite's art covers it.
+@fragment
+fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
+    if (sprite_colour(in).a < SPRITE_MIN_ALPHA) {
         discard;
     }
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
@@ -2820,7 +3242,7 @@ fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     var out: TerrainOutput;
     out.color = modern_colour(m, modern_shade(m));
     out.depth = terrain_depth(in);
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return out;
@@ -2834,7 +3256,7 @@ fn fs_modern_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = modern_colour(m, modern_shade(m));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     out.depth = terrain_depth(in);
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return out;

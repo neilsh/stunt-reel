@@ -26,6 +26,7 @@ mod palette;
 mod pipeline;
 mod scene_renderer;
 mod sky;
+mod sprite_atlas;
 mod stream_buffers;
 mod world_stream;
 

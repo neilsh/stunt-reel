@@ -26,7 +26,7 @@ use stunt_render::{CameraController, Look, ModernEffects, Offscreen, RenderOptio
 /// The slab's palette index.
 const SLAB_INDEX: u8 = 45;
 /// The ground's palette index.
-const GROUND_INDEX: u8 = 40;
+pub(crate) const GROUND_INDEX: u8 = 40;
 /// The slab's shape id.
 const SLAB: u16 = 1;
 /// The ground's shape id.
@@ -36,11 +36,11 @@ const HEIGHT: f32 = 3.0;
 /// Where the camera stands, looking at the origin.
 const EYE: [f32; 3] = [0.0, 12.0, 14.0];
 /// Variable 13 for a sun 45 degrees up.
-const SUN_45: u16 = 0x2000;
+pub(crate) const SUN_45: u16 = 0x2000;
 /// Variable 13 for `CTRY.FLM`'s sun, 89.8 degrees up.
 const SUN_ZENITH: u16 = 0x002D;
 /// The share of its colour the ground keeps in a full sun shadow (`SunShadows::KEEP`).
-const KEEP: f64 = 0.6;
+pub(crate) const KEEP: f64 = 0.6;
 
 /// A vertex on a horizontal face at `(x, y, z)` in `index`, facing up, pre-shaded when
 /// `preshaded`.
@@ -115,7 +115,7 @@ fn scene_on(slab: bool, flat_shadow: bool, sun: u16, preshaded: bool) -> FilmSce
 }
 
 /// [`scene`] over `ground`.
-fn scene_over(slab: bool, flat_shadow: bool, sun: u16, ground: SodModelIr) -> FilmScene {
+pub(crate) fn scene_over(slab: bool, flat_shadow: bool, sun: u16, ground: SodModelIr) -> FilmScene {
     let mut actors = vec![actor(0, GROUND, [0.0; 3], false)];
     if slab {
         actors.push(actor(1, SLAB, [0.0, HEIGHT, 0.0], flat_shadow));
@@ -132,7 +132,7 @@ fn scene_over(slab: bool, flat_shadow: bool, sun: u16, ground: SodModelIr) -> Fi
 }
 
 /// `scene` drawn in `look` on a 320x240 page, with sun shadows when `sun_shadows`.
-fn shoot(scene: &FilmScene, look: Look, sun_shadows: bool) -> Option<RenderedPage> {
+pub(crate) fn shoot(scene: &FilmScene, look: Look, sun_shadows: bool) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
         Offscreen::new(320, 240),
@@ -155,7 +155,7 @@ fn shoot(scene: &FilmScene, look: Look, sun_shadows: bool) -> Option<RenderedPag
     clippy::cast_precision_loss,
     reason = "a point on a 320x240 page"
 )]
-fn pixel(scene: &FilmScene, page: &RenderedPage, point: [f32; 3]) -> usize {
+pub(crate) fn pixel(scene: &FilmScene, page: &RenderedPage, point: [f32; 3]) -> usize {
     let mut controller = CameraController::default();
     controller.set_authored_transform(scene.frame(0.0).view);
     let ndc = controller
@@ -168,13 +168,14 @@ fn pixel(scene: &FilmScene, page: &RenderedPage, point: [f32; 3]) -> usize {
 }
 
 /// The ground point at the middle of the slab's shadow under the sun of variable 13 `sun`.
-fn shadow_centre(sun: u16) -> [f32; 3] {
+pub(crate) fn shadow_centre(sun: u16) -> [f32; 3] {
     let [x, y, z] = ShadeLight::world(sun).sun_direction();
     let along = HEIGHT / y;
     [-x * along, 0.0, -z * along]
 }
 
-fn rgb(page: &RenderedPage, n: usize) -> [f64; 3] {
+/// The RGB of pixel `n` of `page`.
+pub(crate) fn rgb(page: &RenderedPage, n: usize) -> [f64; 3] {
     let [r, g, b, _] = page.rgba()[n * 4..n * 4 + 4] else {
         unreachable!("four bytes")
     };
@@ -182,7 +183,13 @@ fn rgb(page: &RenderedPage, n: usize) -> [f64; 3] {
 }
 
 /// Asserts pixel `n` of `page` is `share` of its colour in `plain`, within 3% and a level.
-fn assert_share(page: &RenderedPage, plain: &RenderedPage, n: usize, share: f64, what: &str) {
+pub(crate) fn assert_share(
+    page: &RenderedPage,
+    plain: &RenderedPage,
+    n: usize,
+    share: f64,
+    what: &str,
+) {
     let (got, full) = (rgb(page, n), rgb(plain, n));
     assert!(
         full.iter().sum::<f64>() > 60.0,

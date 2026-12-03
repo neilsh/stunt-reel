@@ -1,8 +1,9 @@
 //! Pins which polygon wins a pixel for each draw-order class the renderer resolves, near (10 m)
 //! and far (2 km): a decal over its base polygon, a `ZLINETO` line on a coplanar facet, a tile
 //! lying on the terrain within `GROUND_LIE_TOLERANCE`, an actor crossing a scenery polygon,
-//! a list-ranked shape's later polygon over an earlier, nearer one (ADR 0056), and a raised world
-//! prop just below the eye behind a nearer face (ADR 0065).
+//! a list-ranked shape's later polygon over an earlier, nearer one (ADR 0056), a raised world
+//! prop just below the eye behind a nearer face, and one just above it in front of a farther face
+//! (ADR 0065).
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the
@@ -812,6 +813,25 @@ fn a_ranked_shapes_later_polygon_covers_an_earlier_nearer_one_near_and_far() {
 const NEAR_FACE: u8 = 70;
 const ROOF: u8 = 25;
 
+/// The indices of the quad on vertices `b` to `b + 3`, as two triangles wound each way, so either
+/// side faces the eye.
+fn both_ways(b: u32) -> [u32; 12] {
+    [
+        b,
+        b + 1,
+        b + 2,
+        b,
+        b + 2,
+        b + 3,
+        b + 2,
+        b + 1,
+        b,
+        b + 3,
+        b + 2,
+        b,
+    ]
+}
+
 /// The heights below the eye's 34.4 m of the tops of [`wall_before_ramps`]' ramps, one ramp
 /// each, so that some top truncates far enough toward the centre row whatever its sub-pixel.
 const RAMP_TOPS: [f32; 4] = [33.9, 33.65, 33.4, 33.15];
@@ -835,13 +855,7 @@ fn wall_before_ramps() -> stunt_core::world::World {
         wall(60.0, 70.0),
         wall(60.0, 0.0),
     ];
-    push_mesh(
-        &mut ir,
-        "WALL",
-        4,
-        &[0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0],
-        false,
-    );
+    push_mesh(&mut ir, "WALL", 4, &both_ways(0), false);
     for (i, top) in RAMP_TOPS.into_iter().enumerate() {
         let (x0, x1) = (ramp_x(i), ramp_x(i) + 12.0);
         let ramp = |x: f32, y: f32, z: f32| vertex([x, y, z], toward, ROOF, SCENERY_PROP);
@@ -852,21 +866,7 @@ fn wall_before_ramps() -> stunt_core::world::World {
             ramp(x1, 0.0, 40.0),
         ]);
         let b = u32::try_from(ir.vertices.len() - 4).unwrap();
-        let quad = [
-            b,
-            b + 1,
-            b + 2,
-            b,
-            b + 2,
-            b + 3,
-            b + 2,
-            b + 1,
-            b,
-            b + 3,
-            b + 2,
-            b,
-        ];
-        push_mesh(&mut ir, "RAMP", 4, &quad, false);
+        push_mesh(&mut ir, "RAMP", 4, &both_ways(b), false);
     }
     world_of(ir)
 }
@@ -888,6 +888,69 @@ fn a_raised_world_prop_behind_a_nearer_face_is_not_slid_in_front_of_it() {
             "ramps behind the wall",
             &shot,
             &[([0.0, 20.0, -100.0], NEAR_FACE)],
+        );
+    });
+}
+
+// ---- A raised world prop face in front of a farther one, just above the eye (ADR 0065) ---------
+
+const TOWER: u8 = 18;
+
+/// How many ramps [`ramps_before_tower`] holds, their tops spread just above the eye's height
+/// so that some top's snapped ray grazes its horizontal plane whatever its sub-pixel.
+const TOWER_RAMPS: u8 = 16;
+
+/// A world holding [`TOWER_RAMPS`] ramps facing the eye, 8 m wide and overlapping a metre so
+/// no seam shows between them, rising from the ground 40 m in front of their tops to 0.1 to
+/// 1.6 m above the eye's height of 34.4 m 350 m off, and behind them a tower 650 m off whose top
+/// lies far below every ramp's top in the view, as `location`'s mountain hides bridge tower
+/// 0x295 (#1692). Every face is wound both ways, so either side faces the eye.
+fn ramps_before_tower() -> stunt_core::world::World {
+    let toward = [0.0, 0.0, -1.0];
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    let tower = |x: f32, y: f32| vertex([x, y, 200.0], toward, TOWER, SCENERY_PROP);
+    ir.vertices = vec![
+        tower(-60.0, 0.0),
+        tower(-60.0, 27.0),
+        tower(60.0, 27.0),
+        tower(60.0, 0.0),
+    ];
+    push_mesh(&mut ir, "TOWER", 4, &both_ways(0), false);
+    for i in 0..TOWER_RAMPS {
+        let x0 = -64.0 + 8.0 * f32::from(i);
+        let x1 = x0 + 9.0;
+        let top = 34.5 + 0.1 * f32::from(i);
+        let ramp = |x: f32, y: f32, z: f32| vertex([x, y, z], toward, NEAR_FACE, SCENERY_PROP);
+        ir.vertices.extend([
+            ramp(x0, 0.0, -140.0),
+            ramp(x0, top, -100.0),
+            ramp(x1, top, -100.0),
+            ramp(x1, 0.0, -140.0),
+        ]);
+        let b = u32::try_from(ir.vertices.len() - 4).unwrap();
+        push_mesh(&mut ir, "RAMP", 4, &both_ways(b), false);
+    }
+    world_of(ir)
+}
+
+/// The view is pitched down past the ramps' tops, so truncation moves each down toward the
+/// centre row; its snapped ray then grazes the horizontal plane through it and the slide would
+/// push it far behind the tower, taking the ramp's upper rows with it. Such a top keeps its own
+/// depth, and the ramps hide the tower as in true depth.
+#[test]
+fn a_raised_world_prop_in_front_of_a_farther_face_is_not_slid_behind_it() {
+    common::gpu_test(|| {
+        let film = film([0.0, 34.4, -450.0], Vec::new());
+        let scene = FilmScene::new(film, HashMap::new(), Some(ramps_before_tower()));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        let shown = shot.covering(TOWER);
+        assert!(shown.is_empty(), "tower drawn over the ramps at {shown:?}");
+        assert_winners(
+            "ramps before the tower",
+            &shot,
+            &[([0.0, 20.0, -110.0], NEAR_FACE)],
         );
     });
 }
