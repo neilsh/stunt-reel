@@ -1,0 +1,11 @@
+row 93 capture [64, 64, 64, 64, 64, 64, 16, 16, 16, 16, 16]
+  build/scratch/f1702/clip1 [148, 148, 148, 148, 148, 148, 148, 148, 148, 148, 148]
+  build/scratch/f1702/clip0 [64, 64, 64, 64, 64, 64, 148, 148, 148, 148, 148]
+  build/scratch/frame/traintnl/store [64, 64, 64, 64, 64, 64, 16, 16, 16, 16, 16]
+column 160 capture [64, 64, 64, 64, 64, 64, 64, 64]
+  build/scratch/f1702/clip1 [19, 19, 19, 19, 19, 19, 19, 19]
+  build/scratch/f1702/clip0 [64, 19, 19, 19, 19, 19, 19, 19]
+  build/scratch/frame/traintnl/store [19, 19, 19, 19, 19, 19, 19, 19]
+build/scratch/f1702/clip1 pixels differing from the capture in crop 109,43 to 213,115: 701
+build/scratch/f1702/clip0 pixels differing from the capture in crop 109,43 to 213,115: 760
+build/scratch/frame/traintnl/store pixels differing from the capture in crop 109,43 to 213,115: 676

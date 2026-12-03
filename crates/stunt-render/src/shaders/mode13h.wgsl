@@ -542,6 +542,10 @@ struct PlaneOutput {
 // treated as having missed the plane (the ray through its pixel runs almost along it).
 const PLANE_SLIDE_MAX: f32 = 1.0e6;
 
+// The first actor's layer id (stunt_core::frame::LAYER_FIRST_ACTOR); `ModelUniform` `layer.x`
+// of an actor's draw is this or more.
+const LAYER_FIRST_ACTOR: u32 = 16u;
+
 // Whether the vertices are drawn where they project rather than on the Mode 13h pixels
 // `PLAYONE` puts them on: true in the viewer looks (camera.rs `ModernUniform::raster`), false in
 // the parity look, which never writes the modern buffer and reads its default of 0.
@@ -585,8 +589,12 @@ fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
 // (research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre). The
 // vertex slides along the ray through that pixel to the plane through it with eye-relative normal
 // `normal` (`slide_normal`), so facets in one plane (a decal and its base, the ground and the
-// ocean) stay coplanar and their depth ties hold. A vertex behind the eye, or whose ray does not
-// meet that plane in front of it, keeps its own projection, as does every vertex of an orthographic
+// ocean) stay coplanar and their depth ties hold. A vertex of an actor's draw (layer
+// LAYER_FIRST_ACTOR up) whose ray does not meet that plane in front of the eye, or meets it beyond
+// PLANE_SLIDE_MAX (as on a near-horizontal facet at about the eye's height), is drawn at that
+// pixel's centre at its own depth, where PLAYONE's walk puts the polygon's corner
+// (`gouraud_index`). Any other such vertex, and a vertex behind the eye, keeps its own
+// projection, as does every vertex of an orthographic
 // view (shape views), whose clip w does not come from depth, every vertex of the viewer looks
 // (`unsnapped`), and every vertex of a blitted image (`model.layer.w`, an OP_ANIMATE sprite, which
 // PLAYONE blits from its corner with no projected vertex: research/playone-exe/sod-animate.md).
@@ -603,7 +611,7 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     let on_ray = pixel_ray(ndc);
     let t = dot(normal, eye.xyz) / dot(normal, on_ray);
     if (!(t > 0.0) || t > PLANE_SLIDE_MAX) {
-        return clip;
+        return select(clip, vec4<f32>(ndc * clip.w, clip.zw), model.layer.x >= LAYER_FIRST_ACTOR);
     }
     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
 }
