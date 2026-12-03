@@ -66,3 +66,6 @@
   `a_tied_shape_decal_wins_over_its_base_near_and_far` passes in all three looks.
 - **Parity** (`mise run parity -- --software-only` on `9d60b3a`): every film equals `main`'s lavapipe pin to its seven places.
 
+- **Modern look** (`stuntreel --look modern --width 320 --height 200`, `intro` 2410, `main` at `ae7f121` above, this change at `9d60b3a` below): [`images/intro-2410-modern-plane-depth.png`](images/intro-2410-modern-plane-depth.png).
+  The modern look shows no fuselage dots at this tick on `main`; 84 pixels differ, 29 of them by more than 60 in summed RGB, most along the fuselage's upper rear edge, where a dark strip that `main` draws in steps above the pink edge runs smoother.
+  At 960 × 600, 57 pixels differ.
