@@ -8,6 +8,7 @@ mod collision;
 mod decal;
 pub mod gouraud;
 mod light;
+mod replay;
 mod tessellate;
 mod view;
 mod vm;

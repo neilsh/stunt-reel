@@ -435,7 +435,7 @@ fn test_sod_vm_ifvis_conditional_sections() {
     assert!(
         matches!(
             ir.nodes[2].visibility,
-            VisibilityCondition::FacesEye { point: [0.0, 0.0, 0.0], normal: [0.0, 0.0, z] } if z > 0.0
+            VisibilityCondition::FacesEye { point: [0.0, 0.0, 0.0], normal: [0.0, 0.0, z], .. } if z > 0.0
         ),
         "{:?}",
         ir.nodes[2].visibility
@@ -449,6 +449,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
     let gate = VisibilityCondition::FacesEye {
         point: [0.0; 3],
         normal: [0.0, 0.0, 1.0],
+        replay: None,
     };
     let decal = |palette_index: u8, visibility| RawPolygon {
         vertex_shade: Vec::new(),

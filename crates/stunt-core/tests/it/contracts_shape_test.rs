@@ -433,3 +433,141 @@ fn block_fixture_decodes_to_one_square_corner_polygon() {
         }
     }
 }
+
+/// A facing gate keeps its register verdict through a JSON round trip, and JSON written before
+/// the field existed loads with none, testing its plane.
+#[cfg(feature = "serde")]
+#[test]
+fn test_faces_eye_replay_serde_roundtrip() {
+    let gate = VisibilityCondition::FacesEye {
+        point: [1.0, -2.0, 3.5],
+        normal: [0.0, 0.0, 4.0],
+        replay: Some(7),
+    };
+    let json = serde_json::to_string(&gate).expect("serialize");
+    let back: VisibilityCondition = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(back, gate);
+    let legacy = r#"{"FacesEye":{"point":[1.0,-2.0,3.5],"normal":[0.0,0.0,4.0]}}"#;
+    let old: VisibilityCondition = serde_json::from_str(legacy).expect("legacy gate still loads");
+    assert_eq!(
+        old,
+        VisibilityCondition::FacesEye {
+            point: [1.0, -2.0, 3.5],
+            normal: [0.0, 0.0, 4.0],
+            replay: None,
+        }
+    );
+}
+
+/// `synthetic_rej_tape.sod`'s register tape holds the cube's loads, its negated corners and the
+/// `SHRV` program up to the `REJ` face on them; the face on the quad's registers, which the tape
+/// does not model, keeps its plane.
+#[test]
+fn rej_tape_fixture_records_the_cube_program_and_leaves_the_quad_face_to_its_plane() {
+    use stunt_core::sod::{DecodeMode, decode_sod};
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_rej_tape.sod"),
+    )
+    .expect("read rej tape fixture");
+    let ir = decode_sod(&bytes, "REJ_TAPE", None, DecodeMode::Strict).expect("strict decode");
+    let tape = &ir.register_tape;
+    assert_eq!((tape.scale_index, tape.ground_y_offset), (0, 0));
+    assert_eq!(
+        tape.steps,
+        [
+            TapeStep::Load {
+                reg: 0,
+                raw: [4, 4, -4]
+            },
+            TapeStep::Load {
+                reg: 1,
+                raw: [4, 4, 4]
+            },
+            TapeStep::Load {
+                reg: 2,
+                raw: [-4, 4, 4]
+            },
+            TapeStep::Load {
+                reg: 3,
+                raw: [-4, 4, -4]
+            },
+            TapeStep::Negate { reg: 4, of: 2 },
+            TapeStep::Negate { reg: 5, of: 3 },
+            TapeStep::Negate { reg: 6, of: 0 },
+            TapeStep::Negate { reg: 7, of: 1 },
+            TapeStep::Get(0),
+            TapeStep::Shr(1),
+            TapeStep::Put(8),
+            TapeStep::Face { corners: [8, 1, 2] },
+        ]
+    );
+    let replays: Vec<Option<u16>> = ir
+        .nodes
+        .iter()
+        .filter_map(|node| match node.visibility {
+            VisibilityCondition::FacesEye { replay, .. } => Some(replay),
+            _ => None,
+        })
+        .collect();
+    assert!(replays.contains(&Some(0)), "{replays:?}");
+    assert!(replays.contains(&None), "{replays:?}");
+}
+
+/// The floors of one draw's registers can turn a grazing face toward the eye where the exact
+/// points turn it away (#1707). The face is built in code: registers 0 to 2 load exactly
+/// through a quarter-scale matrix (`a = (−2, 3, −7)`, `b = (0, 4, −3)`, `c = (−3, −4, −4)`),
+/// and `a` is halved by `SHRV 1`, floored to `(−1, 1, −4)` where the exact half is
+/// `(−1, 1.5, −3.5)`. With the origin `(−2, 2, 51)`, `REJ`'s dot on the floored registers is
+/// negative, so its flag is set, while on the exact points it is `+30`.
+#[test]
+fn register_floors_turn_a_grazing_face_toward_the_eye() {
+    let tape = RegisterTape {
+        steps: vec![
+            TapeStep::Load {
+                reg: 0,
+                raw: [-8, 12, -28],
+            },
+            TapeStep::Load {
+                reg: 1,
+                raw: [0, 16, -12],
+            },
+            TapeStep::Load {
+                reg: 2,
+                raw: [-12, -16, -16],
+            },
+            TapeStep::Get(0),
+            TapeStep::Shr(1),
+            TapeStep::Put(3),
+            TapeStep::Face { corners: [3, 1, 2] },
+            TapeStep::Away { of: 0 },
+        ],
+        scale_index: 0,
+        ground_y_offset: 0,
+    };
+    let words = DrawWords {
+        matrix: [[16384, 0, 0], [0, 16384, 0], [0, 0, 16384]],
+        shift: 0,
+        origin: [-2, 2, 51],
+    };
+    assert_eq!(tape.verdicts(), 2);
+    assert_eq!(tape.replay(&words), [true, false]);
+    // The same face on the exact points, `n = (a − b) × (c − b)`, `n · (b + o)`.
+    let (a, b, c, o) = (
+        [-1.0f64, 1.5, -3.5],
+        [0.0f64, 4.0, -3.0],
+        [-3.0f64, -4.0, -4.0],
+        [-2.0f64, 2.0, 51.0],
+    );
+    let u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let dot: f64 = (0..3).map(|i| n[i] * (b[i] + o[i])).sum();
+    assert!((dot - 30.0).abs() < 1e-9, "{dot}");
+}
