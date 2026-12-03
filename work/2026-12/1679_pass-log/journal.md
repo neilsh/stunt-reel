@@ -21,3 +21,24 @@
     The rows do not record which, nor how many calls ran between two reads, and these runs cannot say for the capture: each stop slows the guest, so the calls fall at other ticks than the recording's (2.3 calls a tick at 45,000 cycles here).
 - **Verdict**: stage 1 settles the order within a call; which call's picture a captured page shows still needs a record of the calls on the capture's own timing (stage 2) or a label from the page's pixels.
 - **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1 and Open question 3, [`page-timing.md`](../../../research/playone-exe/page-timing.md) § 3.
+
+## 2026-12-03: forced-arm labels name the arm on most observable pages
+
+- **Question**: Neil chose the label route over a stage 2 hook (decision card, 2026-12-03): relabel the 9 `TRAINTNL` and 8 `INTRO` pages #1679 lists, whose labels were an SSIM proxy, label `LOCATION`'s pinned pages, key the table to the capture, and say what drawing the labelled arm would score.
+- **Method**: `main` at `aea6cb7`, canonical lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`) in a cloud session, `--software-only`.
+  A temporary switch `DBG_ROTOR_ARM` in `Vm::bvgt` takes `BVGT`'s branch on operand `0x12` at 1 (line arm) and never at 2 (solid), saved as [`switches/DBG_ROTOR_ARM.diff`](switches/DBG_ROTOR_ARM.diff); `mise run parity -- --films location,traintnl,intro --software-only` without it and at 1 and 2, each store then scored with `--reuse`.
+  [`label_arms.py`](label_arms.py) labels each pinned page from its capture and the two forced renders at its paired render tick: a per-pixel count of the differing pixels the capture shows in each render's index, and a template check on the grown box, the label kept where the two do not disagree (its docstring has the thresholds).
+  #1167's count read the rotor's two blade indices; the per-pixel count is used here because the propellers' blades take other indices.
+  The tables, [`labels-location.csv`](labels-location.csv), [`labels-traintnl.csv`](labels-traintnl.csv) and [`labels-intro.csv`](labels-intro.csv), carry each capture's pinned `sha256` (`11d14308…`, `c805ec79…`, `afd88f97…`) and its archive's `all_sha256`, so a recapture shows them stale.
+  [`label_gain.py`](label_gain.py) sets each labelled scored page to its labelled arm's per-page SSIM.
+- **Result**:
+  - *Labels.* `LOCATION` 745 pinned pages: 88 solid, 76 line, 8 unclear, 573 unobservable (under 10 pixels differ between the forced renders); `TRAINTNL` 112: 7 solid, 27 line, 1 unclear, 77 unobservable; `INTRO` 347: 64 solid, 65 line, 17 unclear, 201 unobservable.
+    Where both tests decide they agree on every page; every unclear page is one the count leaves unclear.
+  - *Against #1167.* On the 145 `LOCATION` pinned pages both tables label, they agree on 140; 232, 243, 320, 1266 and 7580 differ (#1167 tried four render ticks around the pairing, this table only the paired one).
+  - *The listed pages.* All 17 confirm the proxy: `TRAINTNL` 628, 650, 661, 705, 1156 and 1233 solid, 683, 694 and 716 line; `INTRO` 1321, 3092, 3114, 3125, 3136, 3158, 3169 and 3334 line, the labelled arm taking 92 to 539 of the differing pixels and the other at most 47.
+  - *Against today's render.* Our render draws the other arm on 32 of `LOCATION`'s 164 labelled pages (28 it draws solid that show line), on all 27 line pages of `TRAINTNL` and all 65 of `INTRO`, where it draws solid throughout.
+  - *What the labels would score* (`mean_ssim_scored`, per-page SSIM of the forced renders): `LOCATION` 0.9511626 to 0.9527075 (+0.0015449; 31 pages up, 7580 down by 0.0108, the largest gain +0.0787); on every labelled page `TRAINTNL` +0.0008277 and `INTRO` +0.0016768, none falling by 0.005; on the 17 listed pages alone `TRAINTNL` +0.0001828 and `INTRO` +0.0004920.
+  - Pictures, capture then forced solid then forced line: `LOCATION` 1178 (line), 7580, `TRAINTNL` 683 and `INTRO` 3092, in the project's files (`1679-arm-labels/`), not committed.
+- **Verdict**: the label route is recorded; the render does not take the labels yet.
+  Drawing a page's labelled arm needs the table carried into the capture or the render's inputs and a repin, the separate step #1679's plan names.
+- **Lives in**: [`angle-bank.md`](../../../research/playone-exe/angle-bank.md) § 4.1.
