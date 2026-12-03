@@ -7,7 +7,7 @@
 - **Variants** ([`switches/DBG_PLANE.diff`](switches/DBG_PLANE.diff), on `main` `e977a74` plus #1709's docs):
   - `0`: today's pipelines and bias.
   - `e<k>`: the parity look's base and decal pipelines write `frag_depth` (`fs_main_plane_tie`).
-    A vertex of a filled tie polygon (`decal_tie`) of a draw that is neither the world's (`attr.z == 0`) nor a shadow (`model.layer.y == 0`) passes its eye-relative plane, built from its own normal and position, as `terrain_plane` does (ADR 0059).
+    A vertex of a filled tie polygon (`decal_tie`) of a draw that is not the world's (`attr.z == 0`) and not a shadow (`model.layer.y == 0`) passes its eye-relative plane, built from its own normal and position, as `terrain_plane` does (ADR 0059).
     Its fragment writes the depth where its pixel's ray meets that plane, a decal's made nearer by `10^-k` of it.
     Any other fragment writes its rasterised depth, a non-tie decal's plus today's bias emulated (`2 * max(|dz/dx|, |dz/dy|) + 2 * 2^-24`), and the decal pipeline's hardware bias is 0.
 - **Pre-check**: `mise run frame -- --film intro --ticks 2399,2410,2421 --crop 54,43,200,100 --software-only --var DBG_PLANE=0,e5,e4,e3`.
@@ -15,7 +15,7 @@
   The three `eps` give the same pictures.
 - **Flags**, quoted before the sweep runs: `--var DBG_PLANE=0,e5,e3 --track heuristic --target intro:2380-2440 --target bomb:2652-2740 --topic decal-plane-depth`.
 - **Result** (first sweep, figures [`sweeps/decal-plane-depth.toml`](sweeps/decal-plane-depth.toml)): `winner: none adopts (best DBG_PLANE=e3: film means short of +0.002 each or +0.004 on one; target idx +0.0002, not above +0.010)`.
-  `ctry` and `intro` rise by 0.0002, `land`, `bomb` and `location` fall by 0.0002 to 0.0003, and 17 frames fall by more than 0.005, 15 of them `location` 124-331.
+  `ctry` and `intro` rise by 0.0002, `land`, `bomb` and `location` fall by 0.0001 to 0.0003, and 17 frames fall by more than 0.005, 15 of them `location` 124-331.
   At `location` 144 the variant changes 67 pixels, all on the actor's layer, black dots on the runway stripes: the switch zeroed the hardware bias of `decal_depth_stencil`, which the parity look's shadow pipeline shares, so shadows lost their bias.
   A plane-depth clamp to the rasteriser's slope window (`c5`, scratch) moved none of those 67 pixels; giving the shadow pipeline today's bias back leaves one.
 - **Verdict**: the run measured a switch bug, not plane depth; the switch is fixed (shadows keep today's bias) and swept again.
@@ -37,6 +37,8 @@
 - **Regression test**: `a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall` (`tests/gpu/draw_order.rs`), a tied diamond on a horizontal facet seen 3° above its plane behind a wall 0.05 s in front of its tip, near and far.
   On `main` the decal shows through the wall at 3° and at 6°, 10°, 20° (66 pixels over two rows, near, at 3°); with the change it shows at none of 1°, 3°, 6°, 10°, 20°, 45°.
   At 1° on `main` the decal covers no pixel centre at all, so that angle tests nothing; with the wall 0.02 s from the tip, one far pixel at the tip shows under the wall's bottom edge with the change too, edge coverage rather than depth.
-- **Timing**: `intro` ticks 2000-2600 headless on lavapipe, alternated, two binaries: `main` 4.14, 4.33, 4.26, 4.32 s; the change 4.67, 4.78, 4.63, 4.74 s (+8 to 11%, discarding a first cold pair at 5.61 and 6.42 s).
+- **Timing**: `intro` ticks 2000-2600 headless on lavapipe, alternated, two binaries: `main` 4.14, 4.33, 4.26, 4.32 s; the change 4.67, 4.78, 4.63, 4.74 s (+9 to 13%, +10% on the means, discarding a first cold pair at 5.61 and 6.42 s).
   Ticks 2000-2001 take 0.79 to 0.85 s against 0.90 to 0.96 s, so about 0.1 s is compiling the two pipelines; confining `frag_depth` to shapes with ties did not undercut the prototype's +7% here, since `intro`'s aircraft hold ties and lavapipe shades every fragment on the CPU.
   A hardware GPU was not timed.
+- **Parity** (`mise run parity -- --software-only`, against `main`'s lavapipe pins, measured on #1695's tree; #1714 since changes only the modern look): `ctry` +0.00029, `intro` +0.00033, `bomb` -0.00012, `location` +0.00002, `balloon`, `traintnl` and `land` within -0.00002; the prototype's figures to four places.
+  Repinned lavapipe from this run.
