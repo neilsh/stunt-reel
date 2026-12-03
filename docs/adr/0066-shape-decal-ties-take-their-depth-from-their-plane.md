@@ -11,7 +11,8 @@ The parity look is unchanged: every film's lavapipe score equals `main`'s pin to
 The `[I5]` pass draws a decal after its base with `GreaterEqual`, no depth write and a hardware bias of 2 depth steps plus twice the triangle's depth slope ([ADR 0046](0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
 The slope term is what lets a decal tie a base it shares a plane with but not a triangle: two triangles of one plane rasterise depths that part at grazing angles.
 It also lets the decal through any other surface within that slope, and seen almost along its plane a triangle's slope is large.
-On `intro` 2410 a black decal on the Fokker DR.1's far middle wing (shape `0x7F04`, list ordinal 10), behind the fuselage side the eye sees, shows through it as a dotted line ([#1689 journal](../../work/2026-12/1689_decal-slope-leak/journal.md#2026-12-03-the-dots-are-a-wing-decal-let-through-by-the-slope-bias)), in every look.
+On `intro` 2410 a black decal on the Fokker DR.1's far middle wing (shape `0x7F04`, list ordinal 10), behind the fuselage side the eye sees, shows through it as a dotted line in the parity look ([#1689 journal](../../work/2026-12/1689_decal-slope-leak/journal.md#2026-12-03-the-dots-are-a-wing-decal-let-through-by-the-slope-bias)).
+The viewer looks share the bias, and a synthetic tied decal seen 3° above its plane leaks through a nearer wall in `Modern` on `main` (Consequences); at this tick the modern look shows no dots.
 
 Every tolerance tried trades that leak for another:
 
@@ -55,14 +56,14 @@ In the `Modern` and `Diagnostic` looks, a shape drawn per frame that holds any v
 * **A stencil id per base, its decals matched with no depth test** (prototype B of #489).
   #489 scored it worse than the bias: a worse worst target frame and twice the frames down by more than 0.005 ([comparison](../../work/2026-11/489_ordered-decal-pass/comparison.md#2026-11-13-prototype-a-depth-bias-wins-the-comparison)).
 * **Plane depth in the parity look too**, by the owner's waiver of the adoption bar (the first form of this ADR).
-  Before #1716 it cleared `intro`'s dots and moved the film means by at most 0.0004 (`ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001); after it, `traintnl` fell 0.0002 with frame 705 down 0.0053, for the painter-order reason above ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-adr-0066-implemented-as-tie-pipelines)).
+  Before #1716 it cleared `intro`'s dots and moved the film means by at most 0.0003 (`ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001); after it, `traintnl` fell 0.0002 with frame 705 down 0.0053, for the painter-order reason above ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-adr-0066-implemented-as-tie-pipelines)).
 * **Leave the leak in the viewer looks.**
-  Costs nothing; a dotted line crosses the fuselage on `intro` 2399 to 2421 in every look.
+  Costs nothing; the viewer looks keep the leak the synthetic test shows.
 
 ## Consequences
 
 * The parity look renders as before: `mise run parity` on lavapipe equals `main`'s pins on all seven films.
-* In the `Modern` and `Diagnostic` looks a tied decal no longer shows through a nearer surface of its shape: `a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall` fails on `main` in `Modern` (from 3° above the decal's plane) and passes at 3° to 45° in both looks, near and far.
+* In the `Modern` and `Diagnostic` looks a tied decal no longer shows through a nearer surface of its shape: `a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall` fails on `main` in `Modern` at 3° above the decal's plane, near, and passes at 3° to 45° in both looks, near and far.
 * The fuselage leak stays in the parity look until the list-order prototype lands.
 * **Cost.**
   In the parity look the same tie pipelines cost 9 to 13% of `intro`'s render time on lavapipe ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-adr-0066-implemented-as-tie-pipelines)); the viewer looks were not timed.
