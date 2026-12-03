@@ -9,4 +9,4 @@ outcome: "Adopted: an outline quad's corner keeps its floored point's depth, cle
 
 The canopy's ticks and dark mark at `balloon` 749 were outline quads that `playone_vertex`'s slide moved off their edges' depth; outline corners now keep it ([journal](journal.md)).
 The grey edge is the canopy's end walls, which our facing gate rejects and our depth test hides: [#1703](https://github.com/neilsh/stunt-reel/issues/1703).
-Left open: which face owns an edge two faces share ([`truncated-vertices.md`](../../../research/parity/drawing/truncated-vertices.md#open-questions)).
+Left open: which face owns an edge two faces share ([`balloon-mask-iou.md`](../../../research/parity/film-scenes/balloon-mask-iou.md#open-questions)).
