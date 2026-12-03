@@ -1,5 +1,5 @@
 ---
-summary: "BALLOON's low mask IoU at 76872e89 (a blank straight-down camera and a zenith sky outside the scorer's band, both fixed), and its straight-down ring junctions, set by the lens-zoomed register floors."
+summary: "BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge."
 sidebar_label: "BALLOON's mask IoU"
 ---
 # Parity: BALLOON's Mask IoU
@@ -41,6 +41,13 @@ Its ring junctions sat about a pixel off the capture's while its silhouette matc
 `[Bounded Observation]`, one balloon draw traced live on Patch #3: `PLAYONE`'s exact points lie a mean 0.25 px left and 0.25 px up of our unfloored ones on every ring, so the offset is not a perspective difference.
 It is the registers' floors, which `PLAYONE`'s 5.4× lens makes 1.48 times longer across the screen than a default lens's ([`sod-vm.md`](../../playone-exe/sod-vm.md), the register unit); moving our floors in that unit leaves a mean `−0.03` px and raised `balloon` from 0.9502 to 0.9514 on lavapipe, its 18 frames by 0.0068 SSIM on average.
 _Source: [PLAYONE's register unit grows with the lens zoom](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-playones-register-unit-grows-with-the-lens-zoom), [floors in the lens's register unit, on the evidence track](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-floors-in-the-lenss-register-unit-on-the-evidence-track)._
+
+## The straight-down canopy's stripes and grey edge
+
+On the same run the canopy's stripes are Gouraud quads of `0x7F08`, two columns of alternating red and white faces.
+Short white ticks along the rows where two stripes meet, and a dark mark at the pilot's place, were outline quads slid off their edges' depth ([`truncated-vertices.md` § 2](../drawing/truncated-vertices.md#2-the-slide-plane)); since #1690 they keep it.
+The capture's grey column along the canopy's right edge is its end walls (ordinals 161 to 170 at 749, shades 32 to 45), about 1.4 degrees off edge-on: our facing gate rejects them where `PLAYONE`'s draws them, and `PLAYONE` paints them over the top faces' edge column, which our depth test keeps (`[Bounded Observation]`, one frame; [#1703](https://github.com/neilsh/stunt-reel/issues/1703)).
+_Source: [the canopy at 749](../../../work/2026-12/1690_outline-slide-depth/journal.md#2026-12-03-the-ticks-and-the-dark-mark-are-outline-quads-slid-off-their-depth)._
 
 ## Ruled out
 
