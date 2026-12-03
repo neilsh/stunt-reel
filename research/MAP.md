@@ -9,8 +9,8 @@
 - [`formats/flm.md`](formats/flm.md): `.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header with the 50 Hz `tick_duration`, the end-of-film epilogue, padded and truncated corpus films, and the opcodes.
 - [`formats/res.md`](formats/res.md): `.RES` archive ([FMT-RES-HEADER]): RS magic, `res_index` and `item_count` bytes, u32 offset table; prop archives carry a name table, scenery archives do not; compound keys and the index catalog.
 - [`formats/sod-opcode-coverage.md`](formats/sod-opcode-coverage.md): Census work queue for Partial SOD shapes: what still stops the census since `OP_ANIMATE` sprites and two-vertex lines, the films placing them, and how to regenerate it.
-- [`formats/sod-opcodes.md`](formats/sod-opcodes.md): The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]) in Patch #3 numbering, `OP_TAP` and `OP_ANIMATE` semantics, the facing flags `IFVIS`/`BVIS`/`SORTON`, and si-tools readings as hypotheses.
-- [`formats/sod.md`](formats/sod.md): `.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate.
+- [`formats/sod-opcodes.md`](formats/sod-opcodes.md): The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]), `OP_TAP` and `OP_ANIMATE` semantics, the facing flags, the shape assembler's macro encodings, and si-tools readings as hypotheses.
+- [`formats/sod.md`](formats/sod.md): `.SOD` model bytecode ([FMT-SOD-HEADER]): 0x000C magic and entry offset, 10-byte header, power-of-two scale table, the collision list, VM overview, coplanar decal rule and `OP_IFVIS` as a facing gate.
 - [`formats/stock-shapes.md`](formats/stock-shapes.md): Which stock shapes fill the ten vault films' screens: 18 shapes hold half the drawn shape pixels, scenery 87 %; the top 40 by coverage with polygon kinds and colour families.
 
 ## formats/auxiliary
@@ -44,7 +44,7 @@
 
 ## parity/aircraft
 
-- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; off corners explain ramp phase; PLAYONE paints 1 of 299 over pixels.
+- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain ramp phase.
 - [`parity/aircraft/hero-aircraft-orientation.md`](parity/aircraft/hero-aircraft-orientation.md): Records the actor orientation fixes for the CTRY.FLM hero aircraft: DOS rotation order, shapes that decode upside down, and the 48 axis-permutation sweep that ruled out other composition orders.
 - [`parity/aircraft/hero-aircraft-placement.md`](parity/aircraft/hero-aircraft-placement.md): Records where the CTRY.FLM hero aircraft (shape 0x7F37) sits and how its body draws: position re-measures, SORTON subtrees, SHADE colour, ground offset, mesh vertices; the residual is open.
 - [`parity/aircraft/hero-shadow.md`](parity/aircraft/hero-shadow.md): Our actor ground shadow against the capture's: the flattened index-0 redraw adopted in #206, its plane, box height, view-slot and facing-gate rules, what each scored, and what is left open.

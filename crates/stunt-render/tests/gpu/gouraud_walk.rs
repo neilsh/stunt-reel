@@ -1,8 +1,9 @@
-//! The production WGSL edge walk (`walk_shade` in `mode13h.wgsl`) against its specification,
-//! `stunt_core::sod::gouraud::walk_value`, on seeded random polygons.
+//! The production WGSL edge walk (`walk_shade` and `walk_covers` in `mode13h.wgsl`) against its
+//! specification, `stunt_core::sod::gouraud::walk_value` and `walk_covers`, on seeded random
+//! polygons.
 
 use crate::common;
-use stunt_core::sod::gouraud::{WalkCorner, walk_value};
+use stunt_core::sod::gouraud::{WalkCorner, walk_covers, walk_value};
 use wgpu::util::DeviceExt as _;
 
 /// `walk_shade`'s answer for a walk that does not reach the bottom row.
@@ -11,8 +12,9 @@ const NO_WALK: u32 = u32::MAX;
 /// The corners a polygon's entry holds in the test's buffer, as the shader's arrays do.
 const SLOTS: usize = 16;
 
-/// Runs `walk_shade` on each `(polygon, pixel)` query and returns its answers.
-fn gpu_walks(polygons: &[Vec<WalkCorner>], queries: &[(usize, [i32; 2])]) -> Option<Vec<u32>> {
+/// Runs `walk_shade` and `walk_covers` on each `(polygon, pixel)` query and returns their
+/// answers, one pair a query.
+fn gpu_walks(polygons: &[Vec<WalkCorner>], queries: &[(usize, [i32; 2])]) -> Option<Vec<[u32; 2]>> {
     common::assert_in_gpu_test();
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::all() - wgpu::Backends::GL,
@@ -48,7 +50,7 @@ fn gpu_walks(polygons: &[Vec<WalkCorner>], queries: &[(usize, [i32; 2])]) -> Opt
         "
 @group(3) @binding(1) var<storage, read> walk_polygons: array<vec4<i32>>;
 @group(3) @binding(2) var<storage, read> walk_queries: array<vec4<i32>>;
-@group(3) @binding(3) var<storage, read_write> walk_results: array<u32>;
+@group(3) @binding(3) var<storage, read_write> walk_results: array<vec2<u32>>;
 
 @compute @workgroup_size(64)
 fn test_walk(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -65,7 +67,10 @@ fn test_walk(@builtin(global_invocation_id) id: vec3<u32>) {
         columns[i] = vec2<i32>(c.y, c.x);
         shades[i] = vec2<i32>(c.y, c.z);
     }
-    walk_results[id.x] = walk_shade(&columns, &shades, count, q.yz);
+    walk_results[id.x] = vec2<u32>(
+        walk_shade(&columns, &shades, count, q.yz),
+        walk_covers(&columns, count, q.yz),
+    );
 }
 "
     );
@@ -106,7 +111,7 @@ fn test_walk(@builtin(global_invocation_id) id: vec3<u32>) {
         contents: bytemuck::cast_slice(&query_words),
         usage: wgpu::BufferUsages::STORAGE,
     });
-    let size = u64::try_from(queries.len()).unwrap() * 4;
+    let size = u64::try_from(queries.len()).unwrap() * 8;
     let output = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("walked shades"),
         size,
@@ -163,7 +168,7 @@ fn test_walk(@builtin(global_invocation_id) id: vec3<u32>) {
     device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     receiver.recv().unwrap().unwrap();
     let mapped = readback.slice(..).get_mapped_range().unwrap();
-    let actual: Vec<u32> = bytemuck::cast_slice(&mapped).to_vec();
+    let actual: Vec<[u32; 2]> = bytemuck::cast_slice(&mapped).to_vec();
     drop(mapped);
     readback.unmap();
     Some(actual)
@@ -213,7 +218,7 @@ fn polygons() -> Vec<Vec<WalkCorner>> {
 }
 
 #[test]
-fn the_wgsl_walk_matches_its_specification_at_every_pixel() {
+fn the_wgsl_walk_and_coverage_match_their_specification_at_every_pixel() {
     common::gpu_test(|| {
         let polygons = polygons();
         let mut queries = Vec::new();
@@ -232,11 +237,13 @@ fn the_wgsl_walk_matches_its_specification_at_every_pixel() {
             return;
         };
         let mut walked = 0usize;
-        for (&(p, pixel), &got) in queries.iter().zip(&actual) {
+        for (&(p, pixel), &[got, got_covers]) in queries.iter().zip(&actual) {
             let want = walk_value(&polygons[p], pixel).map_or(NO_WALK, u32::from);
+            let want_covers = walk_covers(&polygons[p], pixel).map_or(NO_WALK, u32::from);
             walked += usize::from(want != NO_WALK);
             assert_eq!(
-                got, want,
+                [got, got_covers],
+                [want, want_covers],
                 "polygon {p} {:?} at pixel {pixel:?}",
                 polygons[p]
             );
@@ -257,11 +264,17 @@ const PENTAGON: [([f32; 2], u16); 5] = [
 
 /// The pentagon as a shape with one Gouraud polygon, fanned from its first corner.
 fn pentagon_shape() -> stunt_core::contracts::SodModelIr {
+    pentagon_at(0.05, true)
+}
+
+/// The pentagon with each corner `nudge` metres off its whole metres, away from the centre, as
+/// one Gouraud polygon when `walked`, else as the same fan without one (drawn flat).
+fn pentagon_at(nudge: f32, walked: bool) -> stunt_core::contracts::SodModelIr {
     use stunt_core::contracts::{GouraudPolygon, NodeKind, SodModelIr, VisibilityCondition};
     let mut ir = SodModelIr::new("PENTA");
     // A twentieth of a metre off each whole metre, so each corner's truncated pixel offset
     // is ten pixels a metre exactly.
-    let off = |m: f32| m + 0.05 * m.signum();
+    let off = |m: f32| m + nudge * m.signum();
     ir.vertices = PENTAGON
         .iter()
         .map(|&([x, y], shade)| {
@@ -287,18 +300,21 @@ fn pentagon_shape() -> stunt_core::contracts::SodModelIr {
             is_decal: false,
         },
     );
-    ir.gouraud.push(GouraudPolygon {
-        corners: vec![0, 1, 2, 3, 4],
-        values: PENTAGON.iter().map(|&(_, shade)| shade).collect(),
-        normals: Vec::new(),
-        indices: 0..9,
-    });
+    if walked {
+        ir.gouraud.push(GouraudPolygon {
+            corners: vec![0, 1, 2, 3, 4],
+            values: PENTAGON.iter().map(|&(_, shade)| shade).collect(),
+            normals: Vec::new(),
+            indices: 0..9,
+        });
+    }
     ir
 }
 
 /// A Gouraud polygon of a per-frame shape goes through the whole renderer (its corners
-/// copied and numbered, the corner buffer, the pixel varying, the fragment walk) and every
-/// pixel it covers carries the index `walk_value` gives.
+/// copied and numbered, the corner buffer, the pixel varying, the fragment walk): every pixel
+/// it covers, outline quads' included, is one `walk_covers` gives and carries the index
+/// `walk_value` gives.
 #[test]
 fn a_pentagon_actor_is_filled_by_the_walk_at_every_pixel() {
     use std::collections::HashMap;
@@ -340,20 +356,84 @@ fn a_pentagon_actor_is_filled_by_the_walk_at_every_pixel() {
             .collect();
         let width = page.width() as usize;
         let mut covered = 0;
+        let mut spanned = 0;
         for (at, (&layer, &index)) in page.layers().iter().zip(page.indices()).enumerate() {
-            if layer != LAYER_FIRST_ACTOR {
-                continue;
-            }
-            covered += 1;
             let pixel = [
                 i32::try_from(at % width).unwrap(),
                 i32::try_from(at / width).unwrap(),
             ];
+            let covers = walk_covers(&corners, pixel).expect("the pentagon's walk");
+            spanned += usize::from(covers);
+            if layer != LAYER_FIRST_ACTOR {
+                continue;
+            }
+            assert!(covers, "pixel {pixel:?} lies outside the walk's span");
+            covered += 1;
             let expected = walk_value(&corners, pixel)
                 .expect("the pentagon's walk")
                 .to_be_bytes()[0];
             assert_eq!(index, expected, "pixel {pixel:?}");
         }
         assert!(covered > 1000, "the pentagon covers {covered} pixels");
+        // The rasteriser and the outline quads can leave a few span pixels uncovered, which
+        // the clip cannot give back.
+        assert!(
+            covered * 20 >= spanned * 19,
+            "the pentagon covers {covered} of its {spanned} span pixels"
+        );
+    });
+}
+
+/// The actor pixels of the pentagon drawn whole through the renderer, as in
+/// [`a_pentagon_actor_is_filled_by_the_walk_at_every_pixel`]; `None` without a GPU.
+fn pentagon_pixels(walked: bool) -> Option<Vec<bool>> {
+    use std::collections::HashMap;
+    use stunt_core::contracts::ActorTransform;
+    use stunt_core::scene::FilmScene;
+    use stunt_render::{LAYER_FIRST_ACTOR, Offscreen, RenderOptions};
+    let distance = 100.0 / 22.5f32.to_radians().tan() / 10.0;
+    let actor = ActorTransform {
+        actor_id: 0,
+        model_name: "PENTA".to_string(),
+        shape_id: 1,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters: [0.0, 0.0, 0.0],
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    };
+    let film =
+        crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
+    let scene = FilmScene::new(film, HashMap::from([(1, pentagon_at(0.05, walked))]), None);
+    let target = Offscreen::new(320, 200).with_viewport_rows(185);
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
+    let page = test.draw(&scene.frame(0.0));
+    Some(
+        page.layers()
+            .iter()
+            .map(|&l| l == LAYER_FIRST_ACTOR)
+            .collect(),
+    )
+}
+
+/// The walk clips the coverage the rasteriser and outline quads give the same polygon drawn
+/// flat: the walked pentagon draws a strict subset of the flat one's pixels.
+#[test]
+fn a_walked_polygon_is_clipped_to_its_span() {
+    common::gpu_test(|| {
+        let (Some(flat), Some(walked)) = (pentagon_pixels(false), pentagon_pixels(true)) else {
+            return;
+        };
+        let only_flat = flat.iter().zip(&walked).filter(|&(&f, &w)| f && !w).count();
+        let only_walked = flat.iter().zip(&walked).filter(|&(&f, &w)| w && !f).count();
+        assert_eq!(
+            only_walked, 0,
+            "the walked pentagon draws pixels the flat one does not"
+        );
+        assert!(
+            only_flat > 0,
+            "the clip drops none of the flat pentagon's pixels"
+        );
     });
 }

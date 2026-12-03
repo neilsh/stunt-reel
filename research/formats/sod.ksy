@@ -24,7 +24,7 @@ seq:
     type: u2
     valid:
       expr: _ == 0x000C
-    doc: OP_ID magic word at byte 0x0000.
+    doc: Entry offset (first opcode at op_id - 2); 0x000C, OP_ID, in every shipped shape.
   - id: bounding_size
     type: u2
   - id: ground_y_offset

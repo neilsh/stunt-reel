@@ -1,5 +1,5 @@
 ---
-summary: "The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]) in Patch #3 numbering, `OP_TAP` and `OP_ANIMATE` semantics, the facing flags `IFVIS`/`BVIS`/`SORTON`, and si-tools readings as hypotheses."
+summary: "The 107-opcode `.SOD` table ([FMT-SOD-OPCODES]), `OP_TAP` and `OP_ANIMATE` semantics, the facing flags, the shape assembler's macro encodings, and si-tools readings as hypotheses."
 ---
 # `.SOD` Opcode Reference
 
@@ -38,7 +38,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **14** | `0x007E` | 126 | `OP_PUSHCENTRE`| *none* | Push rotation center origin onto stack |
 | **15** | `0x0087` | 135 | `OP_POPCENTRE` | *none* | Pop rotation center origin from stack |
 | **16** | `0x0090` | 144 | `OP_MOVECENTRE`| `reg_off: u16` | Move rotation center to `regs[reg]` |
-| **17** | `0x0099` | 153 | `OP_PERS` | `start_reg: u16, count: u16` | Perspective divide 3D vectors into screen space |
+| **17** | `0x0099` | 153 | `OP_PERS` | `count: u16, start_reg: u16` | Perspective divide 3D vectors into screen space; the count comes first ([§ 2.7](#27-the-shape-assemblers-macros)) |
 | **18** | `0x00A2` | 162 | `OP_MOVETO` | `reg_off: u16` | Move pen to vertex `regs[reg]` |
 | **19** | `0x00AB` | 171 | `OP_LINETO` | `reg_off: u16` | Draw line from pen to vertex `regs[reg]` |
 | **20** | `0x00B4` | 180 | `OP_LINECOL` | `color: u16` | Set active line color index (`0..=255`) |
@@ -112,7 +112,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **88** | `0x0318` | 792 | `OP_BZLT` | `reg_off: u16, val: i16, size: u16` | Run the next `size` bytes, counted from the size word, only while `regs[reg]`'s view depth, halved and lens-shifted as the `SP_1NODE` gate's, exceeds `val` ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)) |
 | **89** | `0x0321` | 801 | `OP_SCALEIT` | `scale_idx: u16` | Dynamic runtime scale modification |
 | **90** | `0x032A` | 810 | `OP_SPRITE` | `sprite_id: u16, reg: u16` | Billboarding decal sprite billboard |
-| **91** | `0x0333` | 819 | `OP_TEXTURE` | `tex_id: u16, ...coords` | Texture-mapped quad polygon |
+| **91** | `0x0333` | 819 | `OP_TEXTURE` | 5 words when `work:0x806B` is clear (`0x97CC` skips ten bytes) | Texture-mapped quad polygon with fixed corner coordinates (handler `0x97AA`); the layout is not read ([§ 2.7](#27-the-shape-assemblers-macros)) |
 | **92** | `0x033C` | 828 | `OP_VECELLIPSE`| `...` | Vector elliptical arc |
 | **93** | `0x0345` | 837 | `OP_VECELLSL` | `...` | Sliced vector ellipse |
 | **94** | `0x034E` | 846 | `OP_LETTER` | *unimplemented* | Dispatches to `int3` in both builds of `PLAYONE.EXE`; no encoding established |
@@ -212,6 +212,9 @@ Because 1992 DOS real-mode software lacked hardware depth buffers:
   The operand is a flag offset, not a condition code: there is no distance form.
 - `OP_BZLT <reg> <val>` (0x0318): the in-shape depth gate.
   It skips its section, `size` bytes from the size word, while the register's view depth is at most `val` scaled as the `SP_1NODE` gate scales depth, so the section is the far form.
+- The shape assembler's `ifvis f` … `ifnot` … `ifend` ends the first branch with a forward `GOTO` over the second, inside the `IFVIS` section ([§ 2.7](#27-the-shape-assemblers-macros)).
+  `PLAYONE` reaches the second branch only by skipping the section, so `vm.rs` decodes the bytes a forward `GOTO` ending a facing-gated section jumps over under the opposite gate (`[Supported Inference]`); a `BZLT` section and a flag no `REJ` set keep the jump, and no shape in `SUPERSET.ALL` has one; of the loose SITools BINs only `TESTTEXT.BIN` does, and its walk stops at `TEXTURE` first.
+  _Source: [the else branch the decoder dropped](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-else-branch-the-decoder-dropped)._
 - The reconstruction decodes every one of these into `VisibilityCondition::FacesEye` or `VisibilityCondition::BeyondDepth`, evaluated per frame.
   No census walk of a stock shape reaches `REJVEC`, `REJ2D`, `BVIS` or `BZLT` ([`sod-vm-facing.md`](../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
 
@@ -222,6 +225,29 @@ Each takes a single operand word (confirmed by `FreeFlight/src/siobj.cpp`, which
 The VM takes the pen's point at `MOVETO` time and draws each segment as a line the renderer makes one pixel wide on screen, in the line colour (the fill colour until `LINECOL` is seen).
 `DOT reg_off` plots one point `[Hypothesis]`; the VM draws it as a 0.03 m octahedron.
 Whether `LINECOL` is reset per chunk is `[Unknown]`.
+
+### 2.7 The shape assembler's macros
+
+`SITools/OBJECTS/Planes/` holds Stunt Island's own MASM shape sources (`.SOD`), 17 of them with a compiled `.BIN` beside them.
+Ten are shipped bytes: `BULLET.BIN` is `GAME.RES` item 0, `EXP1`..`EXP8.BIN` items 4 to 11 and `SMOKE.BIN` item 12; they read, macro to bytes (`[Established]` for the shipped ten, static):
+
+| Macro | Bytes | Note |
+| :--- | :--- | :--- |
+| `objdef name,a,b,s[,of_flat]` | header `0x000C, a, b, (flags << 8) \| s, 0` | `of_flat` is `header_flags` bit 0 ([`sod.md` § 2.1](sod.md#21-10-byte-header-binary-layout--fmt-sod-header)) |
+| `cmd <op r, …>` | one opcode and operand word per item | registers as byte offsets, `r × 12` |
+| `vectors r` / `vec x,y,z` … / `thatsall` | `VECTORS n, r × 12`, then the triples as written | the macro names the first register; `thatsall` supplies the count |
+| `perspec s,n` | `PERS n, s` | the count is the first word, as `DECODE.C` reads it |
+| `animate r,w,var,<ids>` | `ANIMATE r × 12, w / 2, var, n, ids` | `animatevar` is bank word `0x16`, `smokevar` `0x10`; the stored size is half the macro's |
+| `linecol c`, `moveto r`, `zlineto r`, `return` | `LINECOL c`, `MOVETO r × 12`, `ZLINETO r × 12`, `RETURN` | |
+
+The unshipped `TESTTEXT` and `TESS` pairs add, `[Bounded Observation]`: `ipg cuboid,dx,dy,dz,r` is `IPG 0, dx, dy, dz, r × 12`; `rej3d f` with `face a,b,c` lines is `REJ f, n, a × 12, b × 12, c × 12`; `vpolyz f,c,<pts>` is `IFVIS f, size`, `COLOR c`, `POLYZ n, pts`; and `ifvis f` … `ifnot` … `ifend` is `IFVIS f, size`, the first branch, then `GOTO` over the second, its target the operand's address plus the offset ([§ 2.5](#25-bsp-sorting--two-sided-visibility-logic--fmt-sod-ifvis)).
+`SOD.H` names `0x017A` `bhid` and `0x0183` `bvis`, the branch taken when the face is hidden or visible.
+Three sets of these files are not the shipped format, so they say nothing about the shipped opcodes:
+- `CURTISS.BIN` and `HANGLIDE.BIN` are not assemblies of their sources: their registers, constants and shading differ.
+- `TESTTEXT`'s `texture <regs>,<uv>,id` takes 3n + 3 operand words, where the shipped handler skips five.
+- The `TESS` BINs open with `0x000E` ([`sod.md` § 2.1](sod.md#21-10-byte-header-binary-layout--fmt-sod-header)), and `TTESS`'s `texture3` assembles to `0x02BE`, the shipped `GVPOLY16` slot, with no shade words: they were built against another opcode table.
+
+_Source: [the SITools macro sources against their compiled BINs](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-sitools-macro-sources-against-their-compiled-bins); [the TESS header word and the shipped TEXTURE handler](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-tess-header-word-and-the-shipped-texture-handler)._
 
 ---
 
@@ -288,6 +314,12 @@ What survives is the byte layout: the five-word shape header (magic `0x000C`, si
 
 ## Ruled out
 
+- **`OP_PERS` as `start_reg, count`.**
+  The shipped `BULLET`, `EXP*` and `SMOKE` assemble `perspec s,n` as `PERS n, s`.
+  _Source: [the SITools macro sources against their compiled BINs](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-sitools-macro-sources-against-their-compiled-bins)._
+- **`TESTTEXT`'s `TEXTURE` layout as the shipped one.**
+  It takes 36 bytes of operands; the shipped handler skips ten.
+  _Source: [the TESS header word and the shipped TEXTURE handler](../../work/2026-12/1666_sod-macro-source/journal.md#2026-12-02-the-tess-header-word-and-the-shipped-texture-handler)._
 - **`OP_LETTER` as `char_code, reg`.**
   Its slot jumps to an `int3` in both builds, so `PLAYONE` gives it no operands; the census no longer steps over it with two words.
   _Source: [no census walk reaches the shifted opcodes](../../work/2026-11/480_patch3-opcode-numbering/journal.md#2026-11-17-no-census-walk-reaches-the-shifted-opcodes-and-sodh-numbers-the-patched-build)._
