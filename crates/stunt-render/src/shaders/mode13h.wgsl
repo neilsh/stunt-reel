@@ -2222,8 +2222,8 @@ fn sphere_surface_point(in: ModernVertexOutput, n: vec3<f32>) -> vec3<f32> {
 // The disc's plane is the facet the fragment's position runs along (`dpdx`, `dpdy`).
 // A plain disc, at least `DISC_PLAIN_RADIUS` metres in radius (LOCATION's ground circle, a
 // cloud's puffs), or on scenery, within `DISC_GROUND_DEGREES` of level and at least
-// `DISC_GROUND_RADIUS` metres, is lit as a flat facet: sun, fill, a cast sun shadow and fog. No
-// level one in the stock shapes is in the sky-water family, so none takes the ocean's glint. Any
+// `DISC_GROUND_RADIUS` metres, is lit as a flat facet: sun, fill, a cast sun shadow and fog, and no
+// glint, even in the sky-water family (a UFO's belly drawn as scenery would be one). Any
 // other is an actor's, such as a wheel's tyre and hub (or a UFO's 3 m belly drawn as an actor): lit
 // the same, but its normal tilts outward by up to `DISC_RIM_TILT` over its outer
 // `DISC_RIM_BAND` of radius (wider where that is under a pixel and a half), which darkens to

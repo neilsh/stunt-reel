@@ -72,7 +72,7 @@ Before each frame three depth maps of 2048x2048 texels are drawn from the sun, o
 They hold what the frame draws: the world's base and decal slices in view, props and actors; lines, discs, spheres (so a tree's round crown), blocks, sprites and the flat shadows cast nothing, and neither does a hill outside the view.
 A lit facet keeps `mix(0.6, 1, direct)` of its colour, where `direct` rises from 0 at a grazing sun to 1 from a lambert of 0.25 and is cut by how much the maps hide the point (a 3x3 filtered lookup in the nearest map that holds it, blended into the next over each map's outer fifth and faded out at the far map's edge): a wall turned from the sun and the ground in a cast shadow take the same 0.6 share.
 A lit sphere's disc looks up the point each pixel shows on the sphere, not its centre, so a shadow's edge can cross a crown (`sphere_surface_point` in `mode13h.wgsl`).
-An `OP_PERFDISK` disc not in a pre-shaded colour takes a cast shadow like any lit facet, so LOCATION's ground circle carries the stones' shadows.
+An `OP_PERFDISK` disc not in a pre-shaded colour takes a cast shadow like any lit facet, so LOCATION's ground circle carries the stones' shadows; a pre-shaded disc has no facet and takes none.
 A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), whose colour already carries the sun, darkens only in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; a line with no facet (a `ZLINETO`) takes no cast shadow.
 Under a sun below about 3 degrees the maps are not drawn and the flat shadows darken as without the flag.
 On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.

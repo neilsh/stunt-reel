@@ -11,8 +11,8 @@
   INTRO's triplane wheels (`0x7F04`) are upright, 0.06 m and 0.09 m in the decoded shape, in indices 3 and 6 (tyre) and 21 and 23 (hub).
 - **Adopted**: a disc is plain, lit as a flat facet with no rim band or highlight, when it is at least 8 m in radius, or drawn as scenery (below layer 16), level within 15 degrees and at least 2.5 m; any other is an actor disc.
   So the clouds and LOCATION's ground circle are plain, and the UFO's 3 m sky-water belly and the Circus Tent's discs are actor discs when drawn as actors; drawn as scenery they would be plain.
-  A disc in a pre-shaded (`SHADE*`) colour keeps its flat colour, as other pre-shaded polygons do (review of #1732).
-  No level disc on scenery is in the sky-water family (208 to 239), so, as the plan allows, none takes a water glint.
+  A disc in a pre-shaded (`SHADE*`) colour keeps its flat colour and, having no facet, takes no cast shadow either, where other pre-shaded polygons do (review of #1732).
+  A plain disc takes no water glint, even in the sky-water family (208 to 239): the only level sky-water disc of 2.5 m or more is the UFO's belly, an actor disc when drawn as an actor, so the census gave no ground water disc to glint.
   The radius is measured in the fragment, from how fast its position and its offset over the radius change across the screen, so it is in metres after the actor's own scale.
 
 ## 2026-12-03: pictures
