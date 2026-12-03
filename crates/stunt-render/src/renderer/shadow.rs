@@ -19,7 +19,7 @@
 
 use crate::camera::CameraGpuResources;
 use crate::palette::PaletteLut;
-use crate::pipeline::{SHADOW_BOX_SIZE, SHADOW_MASK_FORMAT, ShadowPipelines};
+use crate::pipeline::{SHADOW_BOX_SIZE, SHADOW_MASK_FORMAT, ShadowPipelines, SpritePipelines};
 use crate::scene_renderer::SceneRenderer;
 
 /// The shadow masks of one target size, the box round their shadows and their bind groups.
@@ -200,6 +200,7 @@ pub(super) fn encode(
     encoder: &mut wgpu::CommandEncoder,
     device: &wgpu::Device,
     shadows: Option<&ShadowPipelines>,
+    sprites: Option<&SpritePipelines>,
     masks: &mut Option<ShadowMask>,
     target: &ShadowTarget<'_>,
     scene: &SceneRenderer,
@@ -226,7 +227,14 @@ pub(super) fn encode(
     {
         let mut rpass = target.begin(encoder, "stunt_shadow_mask_pass", &masks.mask, true, true);
         rpass.set_bind_group(3, &masks.box_bind_group, &[]);
-        scene.draw_shadow_mask(&mut rpass, shadows, camera_resources, palette);
+        scene.draw_shadow_mask(
+            &mut rpass,
+            shadows,
+            sprites,
+            &masks.box_bind_group,
+            camera_resources,
+            palette,
+        );
     }
     // Each filter pass covers the box widened by the filter's reach (`vs_shadow_composite`);
     // the blurred mask is cleared, so the composite reads zero past what the first pass drew.

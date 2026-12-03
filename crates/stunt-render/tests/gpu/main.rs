@@ -23,6 +23,7 @@ mod modern;
 mod modern_lamps;
 mod modern_shadow;
 mod modern_specular;
+mod modern_sprite;
 mod modern_sun_shadow;
 mod renderer;
 mod scene_renderer;

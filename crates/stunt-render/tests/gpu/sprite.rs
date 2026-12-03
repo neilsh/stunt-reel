@@ -28,6 +28,24 @@ const IMAGE: [u8; 8] = [5, 5, 6, 0, 6, 6, 6, 7];
 /// A film of one actor at `position` whose shape draws only a sprite `size` metres across,
 /// seen from 8 m up the Z axis.
 fn sprite_scene(position: [f32; 3], size: f32) -> FilmScene {
+    sprite_scene_of(
+        position,
+        size,
+        Some(SpriteImage {
+            width: 4,
+            height: 2,
+            pixels: IMAGE.to_vec(),
+        }),
+    )
+}
+
+/// [`sprite_scene`] with `image` as the sprite's one cel; with `None` the scene holds no image,
+/// so the sprite is not drawn.
+pub(crate) fn sprite_scene_of(
+    position: [f32; 3],
+    size: f32,
+    image: Option<SpriteImage>,
+) -> FilmScene {
     let mut shape = SodModelIr::new("SPRITE");
     shape.sprites.push(ShapeSprite {
         anchor: [0.0, 0.0, 0.0],
@@ -47,17 +65,12 @@ fn sprite_scene(position: [f32; 3], size: f32) -> FilmScene {
         view: false,
         joint_angles_bam: Vec::new(),
     };
-    let image = SpriteImage {
-        width: 4,
-        height: 2,
-        pixels: IMAGE.to_vec(),
-    };
     FilmScene::new(
         film([0.0, 0.0, 8.0], vec![actor]),
         HashMap::from([(SHAPE_ID, shape)]),
         None,
     )
-    .with_images(HashMap::from([(IMAGE_ID, image)]))
+    .with_images(image.map(|image| (IMAGE_ID, image)).into_iter().collect())
 }
 
 /// A pixel (column, row), the index the blit puts there and the index drawn there.
