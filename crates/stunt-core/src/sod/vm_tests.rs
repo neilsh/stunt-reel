@@ -803,12 +803,18 @@ fn test_moveto_zlineto_emits_a_screen_line_quad_in_line_colour() {
 }
 
 #[test]
-fn test_zero_length_line_emits_nothing_and_dot_emits_octahedron() {
+fn test_zero_length_line_emits_nothing_and_dot_emits_one_point_line() {
     let bytes = line_dot_bytes(&[(OP_MOVETO, 12), (OP_ZLINETO, 12), (OP_DOT, 12)]);
     let ir = decode(&bytes, "DOT").expect("decode dot");
-    // Eight flat-shaded triangles, no ribbon for the zero-length line.
-    assert_eq!(ir.indices.len(), 8 * 3);
-    assert!(!ir.vertices.is_empty());
+    // One line quad (two windings) for the dot, none for the zero-length line.
+    assert_eq!(ir.indices.len(), 12);
+    assert_eq!(ir.vertices.len(), 4);
+    let at = ir.vertices[0].position;
+    assert!(ir.vertices.iter().all(|v| {
+        v.flags & VERTEX_FLAG_LINE != 0
+            && v.position.iter().zip(at).all(|(a, b)| (a - b).abs() < 1e-9)
+            && v.normal.iter().all(|c| c.abs() < 1e-9)
+    }));
 }
 
 #[test]

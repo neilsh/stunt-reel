@@ -194,7 +194,7 @@ The scene walk `0x1DD5`, which queues each drawn actor and, for a slot with `SIF
 | [`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md) | `OP_SPHERE`'s screen disc and `OP_BLOCK`'s screen square |
 | [`sod-vm-perfdisk.md`](sod-vm-perfdisk.md) | The `OP_PERFDISK` disc |
 | [`sod-vm-facing.md`](sod-vm-facing.md) | The facing flags and gates (`OP_REJ`, `OP_IFVIS`, `BZLT`) and the back-face span test |
-| [`sod-vm-lines.md`](sod-vm-lines.md) | Two-vertex polygons and `ZLINETO` lines |
+| [`sod-vm-lines.md`](sod-vm-lines.md) | Two-vertex polygons, `ZLINETO` lines and `DOT` points |
 | [`sod-vm-spans.md`](sod-vm-spans.md) | Inclusive polygon spans and outlines, the clipper with no near plane, and truncated projected points |
 
 ## Old Section Numbers

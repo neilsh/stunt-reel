@@ -461,9 +461,6 @@ fn disc_polygons(
         .collect()
 }
 
-/// World-space radius in metres of the octahedron that stands in for a 1-pixel dot.
-const DOT_RADIUS_M: f32 = 0.03;
-
 /// Builds the line a `MOVETO`/`ZLINETO` segment or a two-vertex polygon draws, from `a` to `b`
 /// in metres: one polygon of the two endpoints flagged [`VERTEX_FLAG_LINE`], which
 /// tessellation turns into a quad the renderer draws one pixel wide at any distance
@@ -493,42 +490,23 @@ fn line_polygons(
     })
 }
 
-/// Builds a tiny octahedron (8 triangles) for an `OP_DOT` at metric position `c`.
-fn dot_polygons(
-    c: [f32; 3],
-    palette_index: u8,
-    visibility: VisibilityCondition,
-) -> Vec<RawPolygon> {
-    let r = DOT_RADIUS_M;
-    let v = |x: f32, y: f32, z: f32| [c[0] + x * r, c[1] + y * r, c[2] + z * r];
-    let top = v(0.0, 1.0, 0.0);
-    let bot = v(0.0, -1.0, 0.0);
-    let ring = [
-        v(1.0, 0.0, 0.0),
-        v(0.0, 0.0, 1.0),
-        v(-1.0, 0.0, 0.0),
-        v(0.0, 0.0, -1.0),
-    ];
-    let mut out = Vec::with_capacity(8);
-    for (&p, &q) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-        for tri in [[top, q, p], [bot, p, q]] {
-            let verts = tri.to_vec();
-            let normal = compute_polygon_normal(&verts);
-            out.push(RawPolygon {
-                vertex_shade: Vec::new(),
-                vertex_normal: Vec::new(),
-                floor_bias: Vec::new(),
-                vertices: verts,
-                palette_index,
-                normal,
-                flags: 0,
-                is_decal: false,
-                visibility,
-                sphere: false,
-            });
-        }
+/// Builds the pixel an `OP_DOT` plots at `c` in metres: a [`VERTEX_FLAG_LINE`] polygon whose
+/// two endpoints are both `c`, which the renderer draws as the one pixel under the point at any
+/// distance, as `PLAYONE`'s handler `0xA3CD` plots one
+/// (`research/playone-exe/sod-vm-lines.md#dots-dot`).
+fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) -> RawPolygon {
+    RawPolygon {
+        vertex_shade: Vec::new(),
+        vertex_normal: Vec::new(),
+        floor_bias: Vec::new(),
+        vertices: vec![c, c],
+        palette_index,
+        normal: [0.0; 3],
+        flags: VERTEX_FLAG_LINE,
+        is_decal: false,
+        visibility,
+        sphere: false,
     }
-    out
 }
 
 /// Computes the unit outward surface normal from a polygon vertex loop.
@@ -1331,7 +1309,7 @@ impl<'a> Vm<'a> {
 
     /// `OP_MOVETO`, `OP_ZLINETO` and `OP_DOT`: the pen and the lines and dots it draws.
     fn pen_op(&mut self, opcode: u16) -> Result<(), SodError> {
-        // [Hypothesis] one word: register byte offset (`/12` = register).
+        // One word: a register's byte offset (`/12` = register), read in PLAYONE for each.
         let reg_idx = self.read_reg_index()?;
         let p = self.metric_vertex(reg_idx);
         let color = self.line_color.unwrap_or(self.cur_color);
@@ -1343,7 +1321,7 @@ impl<'a> Vm<'a> {
             }
             OP_DOT => self
                 .polygons
-                .extend(dot_polygons(p, color, self.current_visibility)),
+                .push(dot_polygon(p, color, self.current_visibility)),
             _ => self.pen = p,
         }
         Ok(())

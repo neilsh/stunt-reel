@@ -869,7 +869,10 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         let two_sided = (in.attr.y & FLAG_TWO_SIDED) != 0u;
         // A shadow draws through a pipeline that culls no face, so its outline culls nothing.
         let shadow = model.layer.y != 0u;
-        if (bounds_triangle && !two_sided && !shadow && is_back_facing(first, second, apex)) {
+        // A zero-length line: a DOT's, which PLAYONE plots none of in a shadow (0x7FFB), or a
+        // degenerate outline edge, whose pixel its neighbouring edges cover.
+        let dot = all(in.normal == vec3<f32>(0.0));
+        if ((shadow && dot) || (bounds_triangle && !two_sided && !shadow && is_back_facing(first, second, apex))) {
             // Every corner of the quad collapses to one point, so it covers no pixel.
             out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
             collapsed = true;
