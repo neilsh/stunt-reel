@@ -101,6 +101,8 @@ Before, a `DOT` was an octahedron 3 cm in radius, whose half-width projects to u
 
 _Source: [OP_DOT drawn as one pixel](../../work/2026-12/1681_op-dot-pixels/journal.md#2026-12-03-op_dot-drawn-as-playones-one-pixel)._
 
+The glTF export writes a dot as a one-index `POINTS` primitive in its line colour, not as a zero-length `LINES` segment, so a viewer can draw it as a point (#1688).
+
 ## Ruled out
 
 Each entry in full, with its scores, is in [the journal](../../work/2026-11/distill-sod-vm-lines-spans/journal.md#2026-11-28-the-ruled-out-entries-in-full).
