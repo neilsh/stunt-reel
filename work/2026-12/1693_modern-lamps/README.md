@@ -2,7 +2,7 @@
 title: "Draw OP_DOT lamps as glowing sprites in the modern look"
 started: 2026-12-03
 issue: 1693
-outcome: ""
+outcome: "adopted: in the modern look an OP_DOT is a glowing disc with a white core that --bloom haloes; Mode 13h and diagnostic keep the pixel, parity unchanged"
 ---
 
 # Draw OP_DOT lamps as glowing sprites in the modern look

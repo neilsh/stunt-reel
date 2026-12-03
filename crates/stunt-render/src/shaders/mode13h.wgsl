@@ -1709,7 +1709,8 @@ fn lamp_clip(in: VertexInput, clip: vec4<f32>, distance: f32) -> vec4<f32> {
 // A lamp corner's `disc` (`VertexOutput::disc`): `z` is `NO_SPHERE`, so the parity tests take it
 // for no sphere; `xy` the corner, so a fragment's is its offset from the centre over the radius;
 // `w` one plus the lamp's flicker phase in radians (`0` off a lamp), hashed from the dot's
-// model-space position, so neighbouring lamps flicker out of step but each the same every time.
+// model-space position, so the lamps of one shape or of the world flicker out of step (copies of a
+// shape drawn per frame share their phases), each the same at a tick every time.
 fn lamp_disc(in: VertexInput) -> vec4<f32> {
     let phase = 6.2831853 * fract(sin(dot(in.position, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
     return vec4<f32>(lamp_corner(in), NO_SPHERE, 1.0 + phase);
