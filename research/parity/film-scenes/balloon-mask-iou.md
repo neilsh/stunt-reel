@@ -1,5 +1,5 @@
 ---
-summary: "Explains BALLOON's low mask IoU on the RTX 4070 render at 76872e89: 18 frames of a straight-down camera we drew blank and 23 of a zenith sky outside the scorer's band, both since fixed."
+summary: "BALLOON's low mask IoU at 76872e89 (a blank straight-down camera and a zenith sky outside the scorer's band, both fixed), and its straight-down ring junctions, set by the lens-zoomed register floors."
 sidebar_label: "BALLOON's mask IoU"
 ---
 # Parity: BALLOON's Mask IoU
@@ -34,11 +34,21 @@ _Source: [scoring the sun disc and the sky fill as sky](../../../work/2026-11/84
 
 _Source: [what drives BALLOON's mask IoU](../../../work/2026-11/477_vault-attribution/journal.md#2026-11-16-what-drives-balloons-mask-iou)._
 
+## The straight-down balloon's ring junctions
+
+On the straight-down run (ticks 606 to 793) the balloon `0x412D` is drawn from above, 63.9 m below the eye, with the paraglider `0x7F08` the striped card over its right side.
+Its ring junctions sat about a pixel off the capture's while its silhouette matched.
+`[Bounded Observation]`, one balloon draw traced live on Patch #3: `PLAYONE`'s exact points lie a mean 0.25 px left and 0.25 px up of our unfloored ones on every ring, so the offset is not a perspective difference.
+It is the registers' floors, which `PLAYONE`'s 5.4× lens makes 1.48 times longer across the screen than a default lens's ([`sod-vm.md`](../../playone-exe/sod-vm.md), the register unit); moving our floors in that unit leaves a mean `−0.03` px and raised `balloon` from 0.9502 to 0.9514 on lavapipe, its 18 frames by 0.0068 SSIM on average.
+_Source: [PLAYONE's register unit grows with the lens zoom](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-playones-register-unit-grows-with-the-lens-zoom), [floors in the lens's register unit, on the evidence track](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-floors-in-the-lenss-register-unit-on-the-evidence-track)._
+
 ## Ruled out
 
 * **`balloon`'s low IoU as a placement or framing error** (2026-11-16): outside the zenith-sky and straight-down runs every scored frame scores 0.965 or more, so neither the balloon's placement nor the framing sets the film's 0.6409 ([what drives BALLOON's mask IoU](../../../work/2026-11/477_vault-attribution/journal.md#2026-11-16-what-drives-balloons-mask-iou)).
 * **Drawing the sun disc at variable 13 read as a zenith angle** (2026-11-18): a probe drew index 239 at `(sin a, cos a, 0)` with radius 0.048 rad; on `balloon` the disc sat about 31 px left of and 8 to 10 px below the capture's at ticks 155 and 200, SSIM fell from 0.8172 to 0.8143 on lavapipe, IoU stayed 0.6409 and no other film moved.
   Not adopted; the trig read since turns the light by a second angle of about 10 degrees out of that plane, 3.75 degrees off the probe's direction, and the disc drawn from it is adopted (above, [`palette-fade.md` § 3.2](../../playone-exe/palette-fade.md#32-other-readers-of-the-live-variables)).
+
+* **The ring junction offset as the fill rule or the in-shape paint order** (2026-12-03): every ring facet's edge is already outlined and edge-walked, and painting the shapes in list order or its reverse left the junctions where they were while adding mismatched pixels (3,305 to 3,436 and 3,599 at tick 606) ([the junctions move as vertices](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-the-ring-facets-junctions-move-as-vertices-not-by-fill-order)).
 
 ## Open questions
 

@@ -392,7 +392,8 @@ pub struct CameraUniform {
     pub sky_spans: [[i32; 4]; 16],
     /// The eye-relative direction a shape vertex moves by per register unit of its
     /// `SodVertex::floor_bias`, `[x, y, z, 0]`: one unit left, one up and one nearer in view
-    /// space, as `PLAYONE`'s floors move its integer registers; zero for a parallel view.
+    /// space, as `PLAYONE`'s floors move its integer registers, in a default lens's units
+    /// scaled by the lens's zoom of each axis; zero for a parallel view.
     pub floor_step: [f32; 4],
     /// Each terrain patch's place in the scenery walk's paint order at this frame's eye, one
     /// per `MAP.BIN` area by index, four to a row ([`terrain_ranks`]); 0 for an area with no
@@ -780,14 +781,17 @@ impl CameraController {
     }
 
     /// One register unit left, up and nearer in view space, in eye-relative world axes
-    /// (`CameraUniform::floor_step`); zero for a parallel projection.
+    /// (`CameraUniform::floor_step`), in units of a default lens's register unit, so longer under
+    /// a zoomed lens ([`lens_unit_scales`]); zero for a parallel projection.
     fn floor_step(&self) -> [f32; 4] {
         if !matches!(self.projection, Projection::Perspective) {
             return [0.0; 4];
         }
         let view = self.compute_view_rotation();
+        let (screen, depth) = lens_unit_scales(self.disc_depth_scale());
         // The view's rows are its right, up and backward axes in eye-relative world space.
-        let step = view.row(1).truncate() + view.row(2).truncate() - view.row(0).truncate();
+        let step = (view.row(1).truncate() - view.row(0).truncate()) * screen
+            + view.row(2).truncate() * depth;
         [step.x, step.y, step.z, 0.0]
     }
 
@@ -1160,6 +1164,17 @@ pub(crate) fn edge_brush_instances(view_width: f32, columns: f32) -> u32 {
     }
 }
 
+/// How much larger than a default lens's a register unit is along the view's screen axes and
+/// along its depth under a lens of `zoom`: `0x12DC` multiplies the view matrix's two screen rows
+/// by the lens mantissa `zoom / 2^c` and shifts its depth row right by the shift count `c`
+/// (`research/playone-exe/lod.md` section 2.2), so a register unit spans `2^c / zoom` default
+/// units across the screen and `2^c` along depth.
+fn lens_unit_scales(zoom: f32) -> (f32, f32) {
+    let shifts = (zoom.log2() - 1e-4).ceil().clamp(0.0, 3.0);
+    let depth = shifts.exp2();
+    (depth / zoom, depth)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1260,6 +1275,18 @@ mod tests {
         .compute_proj_matrix();
         assert_eq!(squeezed.x_axis.x, base.x_axis.x);
         assert!((squeezed.y_axis.y / base.y_axis.y - 200.0 / 185.0).abs() < 1e-6);
+    }
+
+    /// A default lens keeps the register unit; `BALLOON`'s 5.4x lens (mantissa 0.675, shift 3)
+    /// makes it 8/5.4 across the screen and 8 along depth, as #1682's trace read it.
+    #[test]
+    fn lens_unit_scales_follow_the_zoomed_view_rows() {
+        assert_eq!(lens_unit_scales(1.0), (1.0, 1.0));
+        let (screen, depth) = lens_unit_scales(5.4);
+        assert!((depth - 8.0).abs() < f32::EPSILON, "{depth}");
+        assert!((screen - 8.0 / 5.4).abs() < 1e-6, "{screen}");
+        let (screen, depth) = lens_unit_scales(0.82);
+        assert!((depth - 1.0).abs() < f32::EPSILON && (screen - 1.0 / 0.82).abs() < 1e-6);
     }
 
     /// The default lens draws a disc unsqueezed; a wider lens squeezes it by its zoom, and the
