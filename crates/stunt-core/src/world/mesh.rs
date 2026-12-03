@@ -583,14 +583,18 @@ fn push_gated_props(
                 continue;
             }
             let visibility = match mesh.node.visibility {
-                VisibilityCondition::FacesEye { point, normal } => VisibilityCondition::FacesEye {
-                    point: [
-                        point[0] + offset[0],
-                        point[1] + offset[1],
-                        point[2] + offset[2],
-                    ],
-                    normal,
-                },
+                // The world keeps no register tape, so its facing gates test the plane.
+                VisibilityCondition::FacesEye { point, normal, .. } => {
+                    VisibilityCondition::FacesEye {
+                        point: [
+                            point[0] + offset[0],
+                            point[1] + offset[1],
+                            point[2] + offset[2],
+                        ],
+                        normal,
+                        replay: None,
+                    }
+                }
                 VisibilityCondition::BeyondDepth { point, depth } => {
                     VisibilityCondition::BeyondDepth {
                         point: [
@@ -1378,13 +1382,14 @@ mod tests {
     }
 
     /// A gated prop section leaves the base batch for a `WORLD_GATED` node whose gate is
-    /// moved by the prop's placement.
+    /// moved by the prop's placement and tests the plane, the world keeping no register tape.
     #[test]
     fn a_facing_gated_prop_section_is_its_own_node_with_the_gate_in_world_space() {
         let mut prop = square_prop(Some(5.0));
         let gate = VisibilityCondition::FacesEye {
             point: [0.0, 1.0, 0.0],
             normal: [0.0, 0.0, 1.0],
+            replay: Some(3),
         };
         if let Some(node) = prop.nodes.first_mut() {
             node.visibility = gate;
@@ -1398,6 +1403,7 @@ mod tests {
             Some(VisibilityCondition::FacesEye {
                 point: [60.0, 13.6, 20.0],
                 normal: [0.0, 0.0, 1.0],
+                replay: None,
             })
         );
     }

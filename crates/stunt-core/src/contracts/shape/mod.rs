@@ -9,8 +9,10 @@
 use std::fmt;
 
 mod collision;
+mod register_tape;
 
 pub use collision::*;
+pub use register_tape::*;
 
 /// Scenery class of an ocean vertex, stored in `SodVertex::scenery_class`.
 pub const SCENERY_OCEAN: u8 = 1;
@@ -186,6 +188,11 @@ pub enum VisibilityCondition {
         point: [f32; 3],
         /// The face normal; the gate opens when it points toward the eye.
         normal: [f32; 3],
+        /// The index of the [`RegisterTape::replay`] verdict that decides this gate per draw
+        /// on `PLAYONE`'s integer registers, in the owning shape's
+        /// [`SodModelIr::register_tape`]; `None` tests the plane above.
+        #[cfg_attr(feature = "serde", serde(default))]
+        replay: Option<u16>,
     },
     /// Actor state bitmask gate: visible if `(state_mask & mask) == expected`.
     ActorState {
@@ -478,6 +485,10 @@ pub struct SodModelIr {
     /// decode fills it; a world built from shapes leaves it empty, and the renderer reads it
     /// only for shapes it places per frame.
     pub gouraud: Vec<GouraudPolygon>,
+    /// The vector program its `REJ` faces are computed by, which decides each facing gate
+    /// with a `replay` per draw. A shape's decode fills it; a world built from shapes leaves
+    /// it empty, and the renderer reads it only for shapes it places per frame.
+    pub register_tape: RegisterTape,
     /// Provenance of the decode that produced this shape; `None` for authored shapes.
     decode: Option<DecodeRecord>,
 }
@@ -539,6 +550,7 @@ impl SodModelIr {
             sprites: Vec::new(),
             rank_spheres: Vec::new(),
             gouraud: Vec::new(),
+            register_tape: RegisterTape::default(),
             decode: None,
         }
     }

@@ -9,7 +9,8 @@
 use std::mem::offset_of;
 
 use glam::{DMat4, DVec3, Mat4, Vec3, camera::rh};
-use stunt_core::contracts::trajectory::PLAYONE_FOV_Y_DEGREES;
+use stunt_core::contracts::trajectory::{CameraTransform, PLAYONE_FOV_Y_DEGREES};
+use stunt_core::contracts::{DrawWords, RegisterTape};
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
 
@@ -793,6 +794,98 @@ impl CameraController {
         let step = (view.row(1).truncate() - view.row(0).truncate()) * screen
             + view.row(2).truncate() * depth;
         [step.x, step.y, step.z, 0.0]
+    }
+
+    /// `PLAYONE`'s integer words for drawing a shape whose register program is `tape` at
+    /// `world` (its model matrix) under the lens word `lens`: the draw matrix `work:0x808A`,
+    /// the loaders' shift `work:0x806F` and the object's origin `work:0x8084..0x8088`;
+    /// `None` for a parallel view or the free camera, or where a word does not fit.
+    ///
+    /// The view rows are `PLAYONE`'s right, down and forward, the screen rows scaled by the
+    /// lens's Q15 factor and the depth row shifted right by its shift (`0x12DC`), taken back
+    /// to the shape's raw frame, half a turn about z from the model's
+    /// (`research/playone-exe/sod-vm-generators.md`). `0x31CF` shifts the eye-relative
+    /// position right by `s`, one more than the bit length of the whole metres of its largest
+    /// coordinate, so a register unit is `2^(s − 15)` m and a raw unit (`2^−scale_index` m)
+    /// loads as `2^(16 − scale_index − s)` registers' worth of the matrix's high word, the
+    /// shift `scale_index + s − 16`. The origin is the object's view position in register
+    /// units, lifted by the shape's ground offset as `OP_TAP`'s origin is, floored
+    /// (`research/playone-exe/sod-vm.md#vector-accumulator`).
+    #[must_use]
+    pub(crate) fn draw_words(
+        &self,
+        lens: u16,
+        world: &[f32; 16],
+        tape: &RegisterTape,
+    ) -> Option<DrawWords> {
+        if !matches!(
+            (self.projection, self.mode),
+            (Projection::Perspective, CameraMode::Authored)
+        ) {
+            return None;
+        }
+        let (scale, depth_shift) = CameraTransform {
+            lens,
+            ..CameraTransform::default()
+        }
+        .lens_words();
+        let screen = f32::from(scale) / 32768.0;
+        let depth = 1.0 / f32::from(1u16 << depth_shift);
+        // Our view rows are right, up and backward; `PLAYONE`'s right, down and forward.
+        let view = glam::Mat3::from_mat4(self.compute_view_rotation());
+        let lensed = glam::Mat3::from_cols(
+            view.row(0) * screen,
+            -view.row(1) * screen,
+            -view.row(2) * depth,
+        )
+        .transpose();
+        let world = Mat4::from_cols_array(world);
+        let rotation = glam::Mat3::from_mat4(world);
+        let offset = world.w_axis.truncate() - self.eye_position();
+        let largest = offset.abs().max_element().clamp(0.0, 65535.0);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped to 0..=65535 first, PLAYONE's 16-bit high word"
+        )]
+        let high = largest as u16;
+        let s = 17 - high.leading_zeros();
+        let shift = (u32::from(tape.scale_index) + s).checked_sub(16)?;
+        // The model frame is the raw frame turned half a turn about z.
+        let turn = glam::Mat3::from_diagonal(Vec3::new(-1.0, -1.0, 1.0));
+        let raw = lensed * rotation * turn;
+        let word = |v: f32| -> Option<i16> {
+            let v = v.round();
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the range check keeps the value inside i16"
+            )]
+            (f32::from(i16::MIN)..=f32::from(i16::MAX))
+                .contains(&v)
+                .then_some(v as i16)
+        };
+        let row = |r: Vec3| {
+            Some([
+                word(r.x * 32768.0)?,
+                word(r.y * 32768.0)?,
+                word(r.z * 32768.0)?,
+            ])
+        };
+        let matrix = [row(raw.row(0))?, row(raw.row(1))?, row(raw.row(2))?];
+        let unit = (s as f32 - 15.0).exp2();
+        let lift = rotation
+            * Vec3::new(
+                0.0,
+                f32::from(tape.ground_y_offset) * (-f32::from(tape.scale_index)).exp2(),
+                0.0,
+            );
+        let origin = lensed * (offset + lift) / unit;
+        let floor = |v: f32| word(v.floor());
+        Some(DrawWords {
+            matrix,
+            shift: u8::try_from(shift).ok().filter(|&s| s < 16)?,
+            origin: [floor(origin.x)?, floor(origin.y)?, floor(origin.z)?],
+        })
     }
 
     /// Builds the `CameraUniform` data ready for GPU buffer upload, the sun at film variable

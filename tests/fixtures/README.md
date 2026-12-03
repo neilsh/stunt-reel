@@ -253,3 +253,17 @@ A made-up prop graph in the `SCENERY.BIN` layout ([`scenery.bin.ksy`](../../rese
 - **Block 4**: a second link to the same child (an instanced object), `next = 0`, offset `(-20, 8, 30)`, `owner = 1`.
 - **Block 5**: a freed block, all zeros.
 - Built by `tests/test_scenery_bin_schema.py`'s `_fixture()`, which the test compares with the committed bytes; read by that test through the compiled schema.
+
+### 30. `synthetic_rej_tape.sod` (100 bytes)
+A made-up shape whose `REJ` faces sit on an `OP_IPG` cube's registers and on a ground quad's, so the decoder's register tape records one and leaves the other; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - `OP_IPG` (`0x0063`) type 0, a cube: `dx = dy = dz = 4` from register offset 0, registers 0 to 7.
+  - `OP_GETV` (`0x0009`) register offset 0, `OP_SHRV` (`0x0048`) by 1, `OP_PUTV` (`0x0012`) register offset 96 (register 8).
+  - `OP_IPG` type 2, a ground quad: `dx = dz = 4` from register offset 108, registers 9 to 12.
+  - `OP_REJ` (`0x01b9`): `first = 1`, `count = 2`, faces at register offsets `(96, 12, 24)` and `(108, 120, 132)`.
+  - `OP_COLOR` (`0x0129`, palette index 45).
+  - `OP_IFVIS` (`0x017a`) flag 1, `size = 12`, over `OP_POLYZ` (`0x00f3`) of register offsets `(0, 12, 24)`.
+  - `OP_IFVIS` flag 2, `size = 12`, over `OP_POLYZ` of register offsets `(108, 120, 132)`.
+  - `OP_RETURN` (`0x0195`).
+- Used by `rej_tape_fixture_records_the_cube_program_and_leaves_the_quad_face_to_its_plane` in `crates/stunt-core/tests/it/contracts_shape_test.rs`: the tape holds the cube's four computed corners, its four negated ones, the `SHRV` program and the first face, and the quad's face keeps the float test.

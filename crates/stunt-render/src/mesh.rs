@@ -368,6 +368,9 @@ pub(crate) struct GpuModel {
     /// The shape's Gouraud corner buffer and its `@group(3)` bind group
     /// ([`crate::gouraud::walked`]); `None` for a model drawn with the shared empty one.
     pub(crate) corners: Option<CornerBuffer>,
+    /// The shape's register program, which decides its facing gates per draw
+    /// ([`SodModelIr::register_tape`]); empty for the world.
+    pub(crate) register_tape: stunt_core::contracts::RegisterTape,
 }
 
 /// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
@@ -502,6 +505,7 @@ impl GpuModel {
                         .is_some_and(|mesh| has_disc(&mesh.vertices))
                 }),
             corners: None,
+            register_tape: ir.register_tape.clone(),
         };
         (model, edges, unbaked_slices)
     }
@@ -593,6 +597,7 @@ impl GpuModel {
         distance_to_cam: f32,
         eye: Vec3,
         view: Option<&CameraTransform>,
+        verdicts: &[bool],
     ) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
         VisibleWalk {
             nodes: &self.nodes,
@@ -604,6 +609,7 @@ impl GpuModel {
             view_proj: None,
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts,
         }
         .collect()
     }
@@ -629,6 +635,7 @@ impl GpuModel {
             view_proj: None,
             disc_depth_scale: 1.0,
             flattened_by: Some(shadow),
+            verdicts: &[],
         }
         .collect()
     }
@@ -663,6 +670,7 @@ impl GpuModel {
             view_proj: Some(view_proj),
             disc_depth_scale,
             flattened_by: None,
+            verdicts: &[],
         }
         .collect_world()
     }
@@ -930,6 +938,10 @@ struct VisibleWalk<'a> {
     /// face to the plane it is flattened on before testing it ([`faces_flattened`]); `None` tests
     /// the face where it is, against `eye`.
     flattened_by: Option<Mat4>,
+    /// This draw's [`RegisterTape::replay`](stunt_core::contracts::RegisterTape::replay)
+    /// verdicts, which decide each facing gate that names one; a gate past its end, or with
+    /// none, tests its plane.
+    verdicts: &'a [bool],
 }
 
 /// Whether a face points at the eye once `shadow`, an eye-relative shadow matrix, flattens it.
@@ -1035,11 +1047,17 @@ impl VisibleWalk<'_> {
             // An angle cone is not tested here, so it defaults to visible.
             VisibilityCondition::Always | VisibilityCondition::AngleCone { .. } => true,
             VisibilityCondition::LodDistanceSq(max_sq) => self.dist_sq <= max_sq,
-            VisibilityCondition::FacesEye { point, normal } => {
+            VisibilityCondition::FacesEye {
+                point,
+                normal,
+                replay,
+            } => {
                 let (point, normal) = (Vec3::from_array(point), Vec3::from_array(normal));
-                match self.flattened_by {
-                    Some(shadow) => faces_flattened(&shadow, point, normal),
-                    None => normal.dot(point - self.eye) < 0.0,
+                let replayed = replay.and_then(|at| self.verdicts.get(usize::from(at)));
+                match (self.flattened_by, replayed) {
+                    (Some(shadow), _) => faces_flattened(&shadow, point, normal),
+                    (None, Some(&drawn)) => drawn,
+                    (None, None) => normal.dot(point - self.eye) < 0.0,
                 }
             }
             VisibilityCondition::ActorState { mask, expected } => {
@@ -1276,6 +1294,7 @@ mod tests {
             view_proj: None,
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts: &[],
         };
         let (base, decal) = walk.collect();
         let order = |slices: &[GpuMeshSlice]| -> Vec<u32> {
@@ -1314,12 +1333,54 @@ mod tests {
                 view_proj: None,
                 disc_depth_scale: 1.0,
                 flattened_by: None,
+                verdicts: &[],
             };
             walk.collect().0.iter().map(|m| m.index_offset).collect()
         };
         assert_eq!(drawn(-255.0, Some(&camera)), vec![0, 1]);
         assert_eq!(drawn(-256.0, Some(&camera)), vec![0]);
         assert_eq!(drawn(-256.0, None), vec![0, 1]);
+    }
+
+    /// A facing gate that names a register verdict takes it over its plane; one past the
+    /// draw's verdicts, or naming none, tests the plane, and a shadow draw always does.
+    #[test]
+    fn a_facing_gate_takes_its_register_verdict_over_its_plane() {
+        let drawn = |replay: Option<u16>, verdicts: &[bool], shadow: Option<Mat4>| -> Vec<u32> {
+            let mut gated = node(1, &[], false);
+            // The plane faces away from the eye, on its negative side.
+            gated.visibility = VisibilityCondition::FacesEye {
+                point: [0.0, 0.0, 0.0],
+                normal: [0.0, 0.0, 1.0],
+                replay,
+            };
+            let nodes = [node(0, &[1], false), gated];
+            let walk = VisibleWalk {
+                nodes: &nodes,
+                roots: &[NodeId(0)],
+                state_mask: 0,
+                dist_sq: 0.0,
+                eye: Vec3::new(0.0, 0.0, -5.0),
+                view: None,
+                view_proj: None,
+                disc_depth_scale: 1.0,
+                flattened_by: shadow,
+                verdicts,
+            };
+            walk.collect().0.iter().map(|m| m.index_offset).collect()
+        };
+        assert_eq!(drawn(None, &[true], None), vec![0]);
+        assert_eq!(drawn(Some(0), &[false], None), vec![0]);
+        assert_eq!(drawn(Some(1), &[false, true], None), vec![0, 1]);
+        assert_eq!(drawn(Some(2), &[false, true], None), vec![0]);
+        // A shadow flattening onto y = 0 from above turns the face's normal to the plane's.
+        let shadow = Mat4::from_cols_array(&[
+            1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -10.0, 0.0, 1.0,
+        ]);
+        assert_eq!(
+            drawn(Some(0), &[true], Some(shadow)),
+            drawn(None, &[], Some(shadow))
+        );
     }
 
     /// A root over a near and a far `LodBranch` child draws the near child up close and the far
@@ -1354,6 +1415,7 @@ mod tests {
                 view_proj: None,
                 disc_depth_scale: 1.0,
                 flattened_by: None,
+                verdicts: &[],
             };
             walk.collect().0.iter().map(|m| m.index_offset).collect()
         };
@@ -1452,6 +1514,7 @@ mod tests {
             view_proj: Some(view_proj),
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts: &[],
         };
         let (base, decals) = walk.collect();
         assert!(
@@ -1474,6 +1537,7 @@ mod tests {
             view_proj: Some(view_proj),
             disc_depth_scale: 1.0,
             flattened_by: None,
+            verdicts: &[],
         };
         let order: Vec<u32> = walk
             .collect()
@@ -1631,6 +1695,7 @@ mod tests {
             bounds,
             discs,
             corners: None,
+            register_tape: stunt_core::contracts::RegisterTape::default(),
         }
     }
 
@@ -1734,6 +1799,7 @@ mod tests {
                 view_proj: Some(test_view_proj()),
                 disc_depth_scale: scale,
                 flattened_by: None,
+                verdicts: &[],
             }
             .collect()
             .0
@@ -1768,6 +1834,7 @@ mod tests {
             view_proj: Some(test_view_proj()),
             disc_depth_scale: 2.0,
             flattened_by: None,
+            verdicts: &[],
         }
         .collect()
         .0

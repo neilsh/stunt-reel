@@ -66,18 +66,30 @@ impl CameraTransform {
     /// shifts its depth row right (research/playone-exe/lod.md section 2.2). The zoom is
     /// therefore `0x229C / 0x8000 * 2^0x229E`, about `lens / 8192`.
     #[must_use]
+    pub fn lens_zoom(&self) -> f32 {
+        let (scale, shift) = self.lens_words();
+        f32::from(scale) / 32768.0 * f32::from(1u16 << shift)
+    }
+
+    /// PLAYONE's lens words: the Q15 factor `0x229C` that scales the view matrix's two screen
+    /// rows and the shift `0x229E` of its depth row (image `0x120A..0x1226`, `0x12DC`).
+    #[must_use]
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31, and `shifts_left` starts at 3 and is only decremented while above 0, so it stays in 0..=3"
+        reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31, and `shifts_left` starts at \
+                  3 and is only decremented while above 0"
     )]
-    pub fn lens_zoom(&self) -> f32 {
+    pub fn lens_words(&self) -> (u16, u8) {
         let mut product = u32::from(self.lens) * 0x7FFF;
         let mut shifts_left = 3;
         while product & 0x4000_0000 == 0 && shifts_left > 0 {
             product <<= 1;
             shifts_left -= 1;
         }
-        (product >> 16) as f32 / 32768.0 * f32::from(1u16 << shifts_left)
+        (
+            u16::try_from(product >> 16).unwrap_or(u16::MAX),
+            shifts_left,
+        )
     }
 
     /// PLAYONE's lens words for this camera: the level-of-detail mantissa `0x22A4` and the

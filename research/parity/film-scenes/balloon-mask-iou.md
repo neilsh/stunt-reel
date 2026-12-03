@@ -54,8 +54,13 @@ _Source: [the canopy at 749](../../../work/2026-12/1690_outline-slide-depth/jour
 `[Bounded Observation]`, six canopy draws traced live on Patch #3 (film ticks 760 to 783): flag 150 is set on every draw and the left wall's flag 149 on none, as the capture draws only the right one.
 An integer replay of the shape's 485 vector ops from the traced cube corners (`INTV` floored, `SHRV` an arithmetic shift) gives all 154 registers they write, and `REJ` on them gives the handler's dot; the unrounded replay is up to 12.4 register units off and hides the face.
 In the 5.4× lens's unit (5.79 mm across the screen, 31.25 mm deep, measured live in #1682) the floors lean the wall's edge 3 units across over 6 deep on the traced draws, where our exact points at 749 lean 0.93 over 5.11; the canopy's pose does not change over the run, so the ticks' difference does not explain it.
-Our decoder runs the program on model-space floats and moves each vertex by its expected floors ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)), so neither our float test nor `REJ` on floored model points passes it: drawing the wall needs the program replayed in integers per draw ([#1707](https://github.com/neilsh/stunt-reel/issues/1707)).
+Our decoder runs the program on model-space floats and moves each vertex by its expected floors ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)), so neither our float test nor `REJ` on floored model points passes it.
 _Source: [the canopy's vector program sets the walls' facing flag](../../../work/2026-12/1703_canopy-rej-integer/journal.md#2026-12-03-the-canopys-vector-program-sets-the-walls-facing-flag)._
+
+Since #1707 an actor's `REJ` gates take the verdict of its register program replayed in integers per draw ([facing flags](../../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)), which passes the right wall.
+At 749 the capture's wall covers 110 pixels of rows 60 to 123; ours drew none of them and now draws 44, every one where the capture does, and fills column 225 from row 64 to 96 (`[Bounded Observation]`, one frame).
+The capture's wall is two columns wide there, and its second column is the top face's in ours, as in rows 100 to 123: `PLAYONE` paints the wall over the top faces' edge column, which our depth test keeps.
+_Source: [an integer register replay decides `REJ`'s gates per draw](../../../work/2026-12/1707_rej-replay/journal.md#2026-12-03-an-integer-register-replay-decides-rejs-gates-per-draw)._
 
 ## Ruled out
 
@@ -71,8 +76,8 @@ _Source: [the canopy's vector program sets the walls' facing flag](../../../work
 
 None open on the mask IoU's two causes: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
 
-* **The canopy's right end wall** (#1707).
-  Its `REJ` flag follows one frame's floors of the canopy's vector program; open: replaying that program in integers per draw, and whether the passed wall then needs `PLAYONE`'s list order to cover the top faces' edge column.
+* **The canopy's right end wall's paint order** ([#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
+  Its `REJ` flag now follows the replayed floors; open: whether drawing `0x7F08` in `PLAYONE`'s list order, which would extend [ADR 0056](../../../docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md) beyond sphere shapes, paints the wall's second column over the top faces' edge column as the capture does.
 * **Which face owns an edge two faces share** (#1690).
   `PLAYONE` gives the shared row to the face it paints later; ours gives it by depth, to the earlier face on 749's rows 97 and 110.
 * **Frames the lens-zoomed floors lower** (#1682).
