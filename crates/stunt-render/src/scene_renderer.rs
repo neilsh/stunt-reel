@@ -67,6 +67,7 @@ use crate::pipeline::{
 };
 use crate::renderer::{Look, UploadTimes};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
+use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
@@ -564,6 +565,9 @@ pub(crate) struct SceneRenderer {
     images: HashMap<u16, GpuModel>,
     /// The modern look's atlas of the scene's cels; `None` in every other look.
     atlas: Option<SpriteAtlas>,
+    /// Each cel's palette indices counted, by image id, for its explosion light
+    /// ([`sprite_lights`]); empty in every look but the modern one.
+    cels: HashMap<u16, CelCounts>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// The actors' shape streams, decoded again under each actor's own light and bank.
@@ -621,6 +625,14 @@ impl SceneRenderer {
             .sprites
             .as_ref()
             .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
+        let cels = if atlas.is_some() {
+            scene
+                .images()
+                .map(|(id, image)| (id, CelCounts::of(image)))
+                .collect()
+        } else {
+            HashMap::new()
+        };
         let images = scene
             .images()
             .map(|(id, image)| {
@@ -656,6 +668,7 @@ impl SceneRenderer {
             shapes,
             images,
             atlas,
+            cels,
             world,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
@@ -735,14 +748,24 @@ impl SceneRenderer {
         let mut camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
         camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
         camera_resources.upload(queue, &camera_uniform);
-        camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller);
+        let eye = controller.eye_position();
+        let lights = if self.cels.is_empty() || frame.sprites.is_empty() {
+            SpriteLights::default()
+        } else {
+            sprite_lights(
+                &frame.sprites,
+                &self.cels,
+                &frame.palette.film_palette(),
+                eye,
+            )
+        };
+        camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
         self.prepared.clear();
         self.steps.clear();
         self.uniforms.clear();
         self.candidates.clear();
-        let eye = controller.eye_position();
         let mut world_slices = None;
         if frame.world
             && let Some(StreamedWorld { model: world, .. }) = &self.world

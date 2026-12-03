@@ -27,6 +27,7 @@ mod pipeline;
 mod scene_renderer;
 mod sky;
 mod sprite_atlas;
+mod sprite_light;
 mod stream_buffers;
 mod world_stream;
 
