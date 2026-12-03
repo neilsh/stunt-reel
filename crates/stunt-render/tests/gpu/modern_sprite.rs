@@ -1,7 +1,7 @@
 //! Pins the modern look's `OP_ANIMATE` sprites (#1697, `sprite_colour` in `mode13h.wgsl`): each
 //! one textured quad laid over the scene, its art at a texel's centre in that texel's colour with
 //! a little white on fire, its silhouette feathered, its art upscaled smoothly, no sun shadow on
-//! it, its white cores (not its orange) caught by the bloom, and the same every time.
+//! it where a slab's shadow darkens a wall in its place, its white cores (not its orange) caught by the bloom, and the same every time.
 //!
 //! The texels are found from the index plane, which takes the nearest texel's index.
 //!
@@ -9,10 +9,12 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
+use crate::draw_order::{push_mesh, vertex};
 use crate::modern::pixel;
-use crate::sprite::sprite_scene_of;
+use crate::sprite::{sprite_scene_among, sprite_scene_of};
 
-use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::contracts::{MODE_13H_PALETTE, SodModelIr};
+use stunt_core::sod::ShadeLight;
 use stunt_core::sprite::SpriteImage;
 use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
 
@@ -276,24 +278,85 @@ fn the_silhouette_is_feathered_and_the_art_smooth() {
     });
 }
 
+/// Variable 13 for a sun 45 degrees up, toward `+x` and a little `+z`.
+const SUN_45: u16 = 0x2000;
+
+/// A square `half` metres either side of its origin in `index`, lit, wound clockwise seen from
+/// `+y` when `horizontal` (facing up), else from `+z` (facing the eye).
+fn square(half: f32, index: u8, horizontal: bool) -> SodModelIr {
+    let corners = [[-half, -half], [-half, half], [half, half], [half, -half]];
+    let normal = if horizontal {
+        [0.0, 1.0, 0.0]
+    } else {
+        [0.0, 0.0, 1.0]
+    };
+    let at = |a: f32, b: f32| {
+        if horizontal {
+            [a, 0.0, -b]
+        } else {
+            [a, b, 0.0]
+        }
+    };
+    let mut ir = SodModelIr::new("SQUARE");
+    ir.vertices = corners
+        .iter()
+        .map(|&[a, b]| vertex(at(a, b), normal, index, 0))
+        .collect();
+    push_mesh(&mut ir, "SQUARE", 4, &[0, 1, 2, 0, 2, 3], false);
+    ir
+}
+
+/// The fire-and-smoke sprite at the origin, or, when `wall`, a lit wall facing the eye in its
+/// place, under [`SUN_45`] with an 8 m slab 3 m toward the sun from the origin, whose shadow
+/// falls across the sprite's middle; the eye sees only the slab's underside, which it culls.
+fn under_slab(wall: bool, sun_shadows: bool) -> Option<RenderedPage> {
+    const SLAB: u16 = 10;
+    const WALL: u16 = 11;
+    let sun = ShadeLight::world(SUN_45).sun_direction().map(|c| 3.0 * c);
+    let mut others = vec![(SLAB, square(4.0, grey(), true), sun)];
+    if wall {
+        others.push((WALL, square(3.0, grey(), false), [0.0; 3]));
+    }
+    let image = (!wall).then(fire_and_smoke);
+    let scene = sprite_scene_among([0.0; 3], SIZE, image, others, SUN_45);
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        Offscreen::new(1280, 960),
+        RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                sun_shadows,
+                ..PLAIN
+            },
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
 #[test]
 fn a_sprite_takes_no_sun_shadow() {
     common::gpu_test(|| {
-        let (Some(lit), Some(shadowed)) = (
-            shoot(Some(fire_and_smoke()), Look::Modern, PLAIN),
-            shoot(
-                Some(fire_and_smoke()),
-                Look::Modern,
-                ModernEffects {
-                    sun_shadows: true,
-                    ..PLAIN
-                },
-            ),
+        let (Some(wall_lit), Some(wall_shadowed), Some(lit), Some(shadowed)) = (
+            under_slab(true, false),
+            under_slab(true, true),
+            under_slab(false, false),
+            under_slab(false, true),
         ) else {
             return;
         };
-        let (texel, grey_start, _) = texels(&lit);
         let y = middle(&lit);
+        // The slab's shadow does fall there: a wall in the sprite's place darkens.
+        let x = wall_lit.width() as usize / 2;
+        let (before, after) = (
+            to_unit(pixel(&wall_lit, x, y)),
+            to_unit(pixel(&wall_shadowed, x, y)),
+        );
+        assert!(
+            luma(after) < luma(before) - 0.05,
+            "the wall under the slab is {after:?} with sun shadows, {before:?} without"
+        );
+        let (texel, grey_start, _) = texels(&lit);
         for x in [
             grey_start as f32 - 2.5 * texel,
             grey_start as f32 + 2.5 * texel,

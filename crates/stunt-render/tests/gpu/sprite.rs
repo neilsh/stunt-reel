@@ -9,11 +9,13 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{Shot, film, shoot};
+use crate::draw_order::{Shot, film_with_sky, shoot};
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{ActorTransform, ShapeSprite, SodModelIr, VisibilityCondition};
+use stunt_core::contracts::{
+    ActorTransform, PaletteControls, ShapeSprite, SodModelIr, VisibilityCondition,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sprite::SpriteImage;
 
@@ -46,6 +48,24 @@ pub(crate) fn sprite_scene_of(
     size: f32,
     image: Option<SpriteImage>,
 ) -> FilmScene {
+    sprite_scene_among(
+        position,
+        size,
+        image,
+        Vec::new(),
+        PaletteControls::default().sky,
+    )
+}
+
+/// [`sprite_scene_of`] beside `others`, each a shape id, its shape and the position of an actor
+/// drawing it, under the sun of variable 13 `sky`.
+pub(crate) fn sprite_scene_among(
+    position: [f32; 3],
+    size: f32,
+    image: Option<SpriteImage>,
+    others: Vec<(u16, SodModelIr, [f32; 3])>,
+    sky: u16,
+) -> FilmScene {
     let mut shape = SodModelIr::new("SPRITE");
     shape.sprites.push(ShapeSprite {
         anchor: [0.0, 0.0, 0.0],
@@ -54,23 +74,25 @@ pub(crate) fn sprite_scene_of(
         frames: vec![IMAGE_ID],
         visibility: VisibilityCondition::Always,
     });
-    let actor = ActorTransform {
-        actor_id: 0,
-        model_name: "SPRITE".to_string(),
-        shape_id: SHAPE_ID,
+    let actor = |actor_id: u32, shape_id: u16, position_meters: [f32; 3]| ActorTransform {
+        actor_id,
+        model_name: String::new(),
+        shape_id,
         rotation_quat: [0.0, 0.0, 0.0, 1.0],
-        position_meters: position,
+        position_meters,
         state_mask: 0,
         casts_shadow: false,
         view: false,
         joint_angles_bam: Vec::new(),
     };
-    FilmScene::new(
-        film([0.0, 0.0, 8.0], vec![actor]),
-        HashMap::from([(SHAPE_ID, shape)]),
-        None,
-    )
-    .with_images(image.map(|image| (IMAGE_ID, image)).into_iter().collect())
+    let mut actors = vec![actor(0, SHAPE_ID, position)];
+    let mut shapes = HashMap::from([(SHAPE_ID, shape)]);
+    for (id, (shape_id, ir, at)) in (1..).zip(others) {
+        actors.push(actor(id, shape_id, at));
+        shapes.insert(shape_id, ir);
+    }
+    FilmScene::new(film_with_sky([0.0, 0.0, 8.0], actors, sky), shapes, None)
+        .with_images(image.map(|image| (IMAGE_ID, image)).into_iter().collect())
 }
 
 /// A pixel (column, row), the index the blit puts there and the index drawn there.
