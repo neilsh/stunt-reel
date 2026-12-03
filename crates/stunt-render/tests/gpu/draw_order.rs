@@ -50,8 +50,8 @@ const UNSHADED: u8 = 4;
 /// What a render of tick 0 shows, with the camera that drew it.
 pub(crate) struct Shot {
     view_proj: glam::Mat4,
-    width: usize,
-    height: usize,
+    pub(crate) width: usize,
+    pub(crate) height: usize,
     indices: Vec<u8>,
     layers: Vec<u32>,
 }

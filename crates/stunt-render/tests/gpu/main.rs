@@ -26,3 +26,4 @@ mod modern_sun_shadow;
 mod renderer;
 mod scene_renderer;
 mod sphere;
+mod sprite;
