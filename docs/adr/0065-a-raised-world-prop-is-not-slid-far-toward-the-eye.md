@@ -24,8 +24,9 @@ In every draw of a world prop vertex in the Mode 13h look (`held_prop_slide` in 
   A world prop vertex (scenery class `SCENERY_PROP`) in no decal tie, more than 1 m above the ground plane (world height 0), whose slid view depth would be under 90% of its own keeps its snapped pixel at its own clip `z` and `w`.
 * **It keeps its own depth when the slide pushes it far farther, too.**
   The same vertex whose slid view depth would be over 102% of its own keeps its snapped pixel at its own clip `z` and `w`.
-  Far off and just above the eye's height, truncation toward the centre moves it down under a view pitched down past it, and its ray meets the horizontal plane far beyond it: on `location` 1222 to 1299 mountain 0x644's near face slides behind bridge tower 0x295, 268 m beyond the mountain's centre, whose legs show through it as red marks (#1692).
-* **Everything else slides as before**: a vertex within 1 m of the ground plane, one in a decal tie, terrain, the ocean, shapes, shadows, a vertex the slide moves by 90% to 102% of its own depth, and every vertex of the viewer looks, which `playone_vertex` leaves unsnapped.
+  Far off and just above the eye's height, truncation toward the centre moves it down under a view pitched down past it, and its ray meets the horizontal plane far beyond it (`draw_order.rs` reproduces this).
+  On `location` at 1233 and 1266 mountain 0x644's near face draws behind bridge tower 0x295, 268 m beyond the mountain's centre, whose legs show through it as red marks, and holding pushes removes them (#1692); which of the mountain's vertices is pushed was not printed, `[Hypothesis]` an upper corner just above the eye.
+* **Everything else slides as before**: a vertex within 1 m of the ground plane, one in a decal tie, terrain, the ocean, shapes, shadows, a vertex the slide moves to between 90% and 102% of its own depth, and every vertex of the viewer looks, which `playone_vertex` leaves unsnapped.
 
 ## Considered options
 
@@ -38,7 +39,7 @@ In every draw of a world prop vertex in the Mode 13h look (`held_prop_slide` in 
 * **A bound on the whole world-mesh slide** (#1197).
   Ruled out there, when terrain still slid horizontally: a far surface in the horizontal plane needs the whole slide.
 * **A push bound at 105%, 111%, 120% or 150%** ([journal](../../work/2026-12/1692_location-tower-marks/journal.md#2026-12-03-a-raised-world-props-slide-that-pushes-a-vertex-farther-is-bounded)).
-  105% and 111% raise six films and lower none, 120% and 150% lower `land` by under 0.0001; 105% clears the marks and scores within 0.0001 of 102% on every film but `land`, 0.0002 lower, 111% leaves a pixel of them and 150% leaves them all.
+  105% and 111% raise six films and lower none, 120% and 150% lower `land` by under 0.0001; 105% clears the marks at 1233 and 1266 and scores within 0.0001 of 102% on every film but `land`, 0.0002 lower, 111% leaves a pixel of them and 150% leaves them all.
 * **A push bound at 100%** ([journal](../../work/2026-12/1692_location-tower-marks/journal.md#2026-12-03-the-push-bound-tightened-to-100-and-102)).
   Higher means than 102% on `ctry`, `land`, `traintnl` and `bomb`, lower on `intro` and `location`, and 24 `location` frames fall by 0.0050 to 0.0101.
 * **Leave the chevron.**

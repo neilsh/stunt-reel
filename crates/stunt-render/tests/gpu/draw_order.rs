@@ -718,6 +718,25 @@ fn a_ranked_shapes_later_polygon_covers_an_earlier_nearer_one_near_and_far() {
 const NEAR_FACE: u8 = 70;
 const ROOF: u8 = 25;
 
+/// The indices of the quad on vertices `b` to `b + 3`, as two triangles wound each way, so either
+/// side faces the eye.
+fn both_ways(b: u32) -> [u32; 12] {
+    [
+        b,
+        b + 1,
+        b + 2,
+        b,
+        b + 2,
+        b + 3,
+        b + 2,
+        b + 1,
+        b,
+        b + 3,
+        b + 2,
+        b,
+    ]
+}
+
 /// The heights below the eye's 34.4 m of the tops of [`wall_before_ramps`]' ramps, one ramp
 /// each, so that some top truncates far enough toward the centre row whatever its sub-pixel.
 const RAMP_TOPS: [f32; 4] = [33.9, 33.65, 33.4, 33.15];
@@ -741,13 +760,7 @@ fn wall_before_ramps() -> stunt_core::world::World {
         wall(60.0, 70.0),
         wall(60.0, 0.0),
     ];
-    push_mesh(
-        &mut ir,
-        "WALL",
-        4,
-        &[0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0],
-        false,
-    );
+    push_mesh(&mut ir, "WALL", 4, &both_ways(0), false);
     for (i, top) in RAMP_TOPS.into_iter().enumerate() {
         let (x0, x1) = (ramp_x(i), ramp_x(i) + 12.0);
         let ramp = |x: f32, y: f32, z: f32| vertex([x, y, z], toward, ROOF, SCENERY_PROP);
@@ -758,21 +771,7 @@ fn wall_before_ramps() -> stunt_core::world::World {
             ramp(x1, 0.0, 40.0),
         ]);
         let b = u32::try_from(ir.vertices.len() - 4).unwrap();
-        let quad = [
-            b,
-            b + 1,
-            b + 2,
-            b,
-            b + 2,
-            b + 3,
-            b + 2,
-            b + 1,
-            b,
-            b + 3,
-            b + 2,
-            b,
-        ];
-        push_mesh(&mut ir, "RAMP", 4, &quad, false);
+        push_mesh(&mut ir, "RAMP", 4, &both_ways(b), false);
     }
     world_of(ir)
 }
@@ -814,22 +813,6 @@ const TOWER_RAMPS: u8 = 16;
 fn ramps_before_tower() -> stunt_core::world::World {
     let toward = [0.0, 0.0, -1.0];
     let mut ir = SodModelIr::new("WORLD_SCENERY");
-    let both_ways = |b: u32| {
-        [
-            b,
-            b + 1,
-            b + 2,
-            b,
-            b + 2,
-            b + 3,
-            b + 2,
-            b + 1,
-            b,
-            b + 3,
-            b + 2,
-            b,
-        ]
-    };
     let tower = |x: f32, y: f32| vertex([x, y, 200.0], toward, TOWER, SCENERY_PROP);
     ir.vertices = vec![
         tower(-60.0, 0.0),
