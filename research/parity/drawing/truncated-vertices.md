@@ -37,7 +37,7 @@ So the cut also takes `PLAYONE`'s side planes, `x' = ±z'` and `y' = ±z'`, 256 
 
 _Source: [the spike](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-spike-which-vertex-moves-the-shore), [the cut](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-clip-the-ground-at-the-eye-plane-before-the-snap), [the crossings counted](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-count-the-base-and-decal-triangles-crossing-the-eye-plane), [the base and decals cut](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-the-worlds-base-and-decals-at-the-eye-plane-too), [the ragged edge](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-the-cut-draws-a-ragged-edge-on-intro-2432), [the side planes](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-at-playones-side-planes-as-well), [the figures as they stood](../../../work/2026-12/distill-truncated-vertices/journal.md#2026-12-01-the-eye-plane-cuts-figures-as-section-2-held-them)._
 
-A raised world prop vertex just below the eye far off grazes too, so one over 1 m above the ground keeps its own depth where the slide would pull it under 90% of it ([ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md)).
+A raised world prop vertex's slide toward the eye is bounded: [`raised-prop-slide.md`](raised-prop-slide.md).
 
 ## 3. Decal ties on world props
 

@@ -4,7 +4,7 @@
 
 accepted 2026-12-03 for [#1684](https://github.com/neilsh/stunt-reel/issues/1684), on the owner's decision, which waives the adoption bar for this change (Consequences).
 The prototype is a throwaway switch ([`DBG_SLIDE_BOUND.diff`](../../work/2026-12/1684_location-mountain-chevron/switches/DBG_SLIDE_BOUND.diff), value `390`).
-Narrows, for raised world props, the rule of [`truncated-vertices.md` § 2](../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane) that every world-mesh vertex slides in the horizontal plane through it.
+Narrows, for raised world props, the rule of [`truncated-vertices.md` § 2](../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane) that every world-mesh vertex slides in the horizontal plane through it; the finding is in [`raised-prop-slide.md`](../../research/parity/drawing/raised-prop-slide.md).
 It overrides the adoption rule of [`loop-rules.md`](../../.agents/skills/improving-render-parity/loop-rules.md), under which this change is a recorded negative (below).
 
 ## Context
