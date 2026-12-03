@@ -1,8 +1,9 @@
-//! Pins the pixels an `OP_ANIMATE` sprite covers in the parity look: `PLAYONE`'s blit, a square
-//! of whole pixels as wide as the floor of the projected size, whose column `j` and row `i` show
-//! texel `trunc(j × width / side)` and `trunc(i × height / rows)`
-//! (`research/playone-exe/sod-animate.md` § 3). The blit projects no vertex, so the polygon
-//! vertex snap must not move the square's run quads.
+//! Pins an `OP_ANIMATE` sprite's width and sampling in the parity look against `PLAYONE`'s blit:
+//! as many columns as the floor of the projected size, column `j` and row `i` of the drawn box
+//! showing texel `trunc(j × width / side)` and `trunc(i × height / rows)`
+//! (`research/playone-exe/sod-animate.md` § 3). The corner comes from the box drawn, so its
+//! placement is not checked here. The blit projects no vertex, so the polygon vertex snap must
+//! not move the square's run quads.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
