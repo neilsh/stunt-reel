@@ -799,7 +799,13 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     // The corner the signs of the vector from the centre name: +x right, +y up.
     let right = in.normal.x < 0.0;
     let up = in.normal.y < 0.0;
-    let rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
+    var rel = vec2<f32>(select(-(r + 1.0), r + 2.0, right), select(r + 1.0, -(r + 1.0), up));
+    if (unsnapped() && is_block(in.attr.y) && !up) {
+        // The modern look's lamp block reaches a pixel past the square on every side
+        // (`modern_outside_sphere`), and the box's bottom edge, shaped to `0xCF39`'s rows, would
+        // cut it.
+        rel.y = r + 2.0;
+    }
     var pixel = floor(half) + trunc(o) + rel;
     if (unsnapped()) {
         // The disc's centre is half a pixel right of the box's corner pixel's left edge, on its

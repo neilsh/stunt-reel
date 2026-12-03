@@ -244,8 +244,25 @@ const LAMP_INDEX: u8 = 218;
 const FOG_INDEX: u8 = 238;
 
 /// A block of [`SIZE`] at the origin in palette index `index`, pre-shaded if `preshaded`, seen at
-/// half-side 23 down +z in the modern look with `effects`.
+/// half-side 23 down +z in the modern look with `effects`, on PLAYONE's 320x200 page.
 fn draw_modern(index: u8, preshaded: bool, effects: ModernEffects) -> Option<RenderedPage> {
+    draw_modern_on(
+        index,
+        preshaded,
+        effects,
+        23,
+        Offscreen::new(320, 200).with_viewport_rows(185),
+    )
+}
+
+/// [`draw_modern`] at half-side `h` onto `target`.
+fn draw_modern_on(
+    index: u8,
+    preshaded: bool,
+    effects: ModernEffects,
+    h: u16,
+    target: Offscreen,
+) -> Option<RenderedPage> {
     let mut shape = block_shape_in(0, index);
     if preshaded {
         for v in &mut shape.vertices {
@@ -253,7 +270,7 @@ fn draw_modern(index: u8, preshaded: bool, effects: ModernEffects) -> Option<Ren
         }
     }
     let camera = CameraTransform {
-        eye: [0.0, 0.0, distance_for(23)],
+        eye: [0.0, 0.0, distance_for(h)],
         target: [0.0, 0.0, 0.0],
         fov_degrees: 45.0,
         roll_radians: 0.0,
@@ -261,7 +278,6 @@ fn draw_modern(index: u8, preshaded: bool, effects: ModernEffects) -> Option<Ren
         ..Default::default()
     };
     let scene = FilmScene::with_single_model(common::still_timeline(camera), shape);
-    let target = Offscreen::new(320, 200).with_viewport_rows(185);
     let options = RenderOptions {
         look: Look::Modern,
         effects,
@@ -337,6 +353,38 @@ fn a_vivid_block_is_a_round_lamp_in_the_modern_look() {
             glow.iter().map(|&c| u32::from(c)).sum::<u32>()
                 > plain.iter().map(|&c| u32::from(c)).sum::<u32>(),
             "the bloom does not halo the lamp: {plain:?} then {glow:?}"
+        );
+    });
+}
+
+/// On a page four times PLAYONE's, a lamp block of half-side 2 is round: about 24 page pixels
+/// (radius 3 Mode 13h pixels) across and down, its top and bottom rows alike, none of it cut off
+/// by the square's box.
+#[test]
+fn a_lamp_block_is_round_on_a_large_page() {
+    common::gpu_test(|| {
+        let target = Offscreen::new(1280, 800).with_viewport_rows(740);
+        let Some(page) = draw_modern_on(LAMP_INDEX, false, PLAIN, 2, target) else {
+            return;
+        };
+        let pixels = pixels_of(&page, LAMP_INDEX);
+        let rows: Vec<i32> = pixels.iter().map(|p| p.1).collect();
+        let (top, bottom) = (*rows.iter().min().unwrap(), *rows.iter().max().unwrap());
+        let span = |y: i32| pixels.iter().filter(|p| p.1 == y).count();
+        let columns: Vec<i32> = pixels.iter().map(|p| p.0).collect();
+        let width = columns.iter().max().unwrap() - columns.iter().min().unwrap() + 1;
+        let height = bottom - top + 1;
+        assert!(
+            (width - 24).abs() <= 2 && (height - width).abs() <= 2,
+            "{width}x{height} pixels, not a disc 24 across"
+        );
+        assert!(
+            span(top).abs_diff(span(bottom)) <= 2 && span(top + 1).abs_diff(span(bottom - 1)) <= 2,
+            "top rows {} and {}, bottom rows {} and {}: the disc is cut",
+            span(top),
+            span(top + 1),
+            span(bottom - 1),
+            span(bottom)
         );
     });
 }
