@@ -1695,8 +1695,12 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
 const LAMP_RADIUS: f32 = 1.5;
 const LAMP_RADIUS_FAR: f32 = 0.75;
 const LAMP_NEAR: f32 = 50.0;
-// The share of white mixed into the lamp's centre, falling to none at its rim.
+// The share of white mixed into the lamp's centre; the opaque core's radius as a share of the
+// lamp's; and the share of its colour the light round the core adds over what lies behind it,
+// fading to none at the rim (`lamp_glow`).
 const LAMP_CORE: f32 = 0.5;
+const LAMP_CORE_RADIUS: f32 = 0.35;
+const LAMP_GLOW: f32 = 0.55;
 // The flicker: the share of `LAMP_CORE` it takes away at its deepest, and its rate in cycles a
 // second of film time (50 ticks a second, [I4]).
 const LAMP_FLICKER: f32 = 0.1;
@@ -1757,17 +1761,27 @@ fn is_lamp_disc(disc: vec4<f32>) -> bool {
     return finite && disc.z < -0.5 && disc.z > -1.5 && disc.w > 0.5;
 }
 
-// The share of white a lamp fragment mixes in: `LAMP_CORE` at the centre, less the flicker at the
-// film tick (`modern.detail.z`), falling as one less the squared offset to none at the rim; zero
-// for any other fragment.
-fn lamp_core(disc: vec4<f32>) -> f32 {
+// A lamp fragment's soft glow: `x` the share of white it mixes in; `y` its opacity, how much of
+// what lies behind it it covers; `z` how much of its colour it adds over that (the modern scene
+// pipelines blend premultiplied, so a fragment's colour is `z` times its own plus `1 - y` times
+// what is there). The white is `LAMP_CORE`, less the flicker at the film tick (`modern.detail.z`),
+// times one less the squared offset `d` from the centre over the radius. The core, within
+// `LAMP_CORE_RADIUS` of the radius, is opaque, easing to clear at twice that; round it the light
+// adds `LAMP_GLOW (1 - d²)` of the colour over what is behind, to nothing at the rim. Any other
+// fragment is opaque and adds nothing: `(0, 1, 1)`.
+fn lamp_glow(disc: vec4<f32>) -> vec3<f32> {
+    if (!is_lamp_disc(disc)) {
+        return vec3<f32>(0.0, 1.0, 1.0);
+    }
     let d2 = dot(disc.xy, disc.xy);
-    if (!is_lamp_disc(disc) || d2 >= 1.0) {
-        return 0.0;
+    if (d2 >= 1.0) {
+        return vec3<f32>(0.0);
     }
     let wave = 0.5 + 0.5 * sin(6.2831853 * LAMP_FLICKER_HZ * modern.detail.z / 50.0 + disc.w - 1.0);
     let k = LAMP_CORE * (1.0 - LAMP_FLICKER * wave);
-    return k * (1.0 - d2);
+    let core = 1.0 - smoothstep(LAMP_CORE_RADIUS, 2.0 * LAMP_CORE_RADIUS, sqrt(d2));
+    let light = LAMP_GLOW * (1.0 - d2);
+    return vec3<f32>(k * (1.0 - d2), core, core + light * (1.0 - core));
 }
 
 @vertex
@@ -2077,7 +2091,9 @@ fn modern_disc(disc: vec4<f32>) -> vec2<f32> {
 // disc (`lamp_disc`).
 fn modern_outside_sphere(disc: vec4<f32>) -> bool {
     if (is_lamp_disc(disc)) {
-        return dot(disc.xy, disc.xy) > 1.0;
+        // Past the rim, and where the glow has faded too far to change a byte, so that it writes
+        // no depth there.
+        return lamp_glow(disc).z < 0.5 / 255.0;
     }
     if (disc.z > -0.5) {
         let d = modern_disc(disc);
@@ -2261,13 +2277,15 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     }
     base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
-    base = mix(base, vec3<f32>(1.0), lamp_core(in.disc));
+    let glow = lamp_glow(in.disc);
+    base = mix(base, vec3<f32>(1.0), glow.x);
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
     let fog = modern_palette(FOG_INDEX);
-    return vec4<f32>(modern_finish(mix(base, fog, amount), in.clip_position.xy), 1.0);
+    let colour = modern_finish(mix(base, fog, amount), in.clip_position.xy);
+    return vec4<f32>(colour * glow.z, glow.y);
 }
 
 @fragment

@@ -415,6 +415,15 @@ impl RenderPipelines {
             Some(Self::apex_buffer_layout()),
         ];
         let targets = color_targets(color_format, plane_format);
+        // The modern look's scene blends premultiplied colour, so an OP_DOT lamp's glow adds light
+        // over what lies behind it (`lamp_glow` in mode13h.wgsl); every other fragment is opaque,
+        // alpha 1, and writes the colour it would without blending.
+        let mut scene_targets = targets.clone();
+        if look == Look::Modern
+            && let Some(Some(colour)) = scene_targets.first_mut()
+        {
+            colour.blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+        }
 
         let base_depth_stencil = depth_stencil(
             depth_format,
@@ -486,7 +495,7 @@ impl RenderPipelines {
                 label,
                 Some(&pipeline_layout),
                 vertex_state(&shader_module, entry, &vertex_buffers),
-                fragment_state(&shader_module, scene_fragment, &targets),
+                fragment_state(&shader_module, scene_fragment, &scene_targets),
                 primitive,
                 depth_stencil,
             )
@@ -507,7 +516,7 @@ impl RenderPipelines {
             "stunt_mode13h_terrain_pipeline",
             Some(&pipeline_layout),
             vertex_state(&shader_module, "vs_terrain", &vertex_buffers),
-            fragment_state(&shader_module, terrain_fragment, &targets),
+            fragment_state(&shader_module, terrain_fragment, &scene_targets),
             model_primitive,
             base_depth_stencil.clone(),
         );
