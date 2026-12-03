@@ -1,0 +1,223 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 8f985d3..60a8efb 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -435,10 +435,14 @@ impl RenderPipelines {
+             depth_format,
+             false,
+             wgpu::CompareFunction::GreaterEqual,
+-            wgpu::DepthBiasState {
+-                constant: DECAL_DEPTH_BIAS_CONSTANT,
+-                slope_scale: DECAL_DEPTH_BIAS_SLOPE_SCALE,
+-                clamp: 0.0,
++            if dbg_plane().is_some() {
++                wgpu::DepthBiasState::default()
++            } else {
++                wgpu::DepthBiasState {
++                    constant: DECAL_DEPTH_BIAS_CONSTANT,
++                    slope_scale: DECAL_DEPTH_BIAS_SLOPE_SCALE,
++                    clamp: 0.0,
++                }
+             },
+         );
+ 
+@@ -497,11 +501,52 @@ impl RenderPipelines {
+             model_primitive,
+             ground_depth_stencil.clone(),
+         );
+-        let base_pipeline = scene_pipeline(
+-            "stunt_mode13h_base_pipeline",
+-            model_primitive,
+-            base_depth_stencil.clone(),
+-        );
++        // DBG_PLANE (#1689 scratch switch, never committed).
++        let tie_pipeline = |label: &str, decal: bool, depth_stencil: wgpu::DepthStencilState| {
++            let eps = dbg_plane().unwrap_or(0.0);
++            let constants = [
++                ("DBG_PLANE", 1.0),
++                ("DBG_PLANE_EPS", eps),
++                ("DBG_PLANE_DECAL", if decal { 1.0 } else { 0.0 }),
++                ("DBG_PLANE_CLAMP", if dbg_plane_clamp() { 1.0 } else { 0.0 }),
++            ];
++            let vconst = [("DBG_PLANE", 1.0)];
++            create_pipeline(
++                device,
++                label,
++                Some(&pipeline_layout),
++                wgpu::VertexState {
++                    module: &shader_module,
++                    entry_point: Some(scene_vertex),
++                    compilation_options: wgpu::PipelineCompilationOptions {
++                        constants: &vconst,
++                        ..Default::default()
++                    },
++                    buffers: &vertex_buffers,
++                },
++                wgpu::FragmentState {
++                    module: &shader_module,
++                    entry_point: Some("fs_main_plane_tie"),
++                    compilation_options: wgpu::PipelineCompilationOptions {
++                        constants: &constants,
++                        ..Default::default()
++                    },
++                    targets: &targets,
++                },
++                model_primitive,
++                depth_stencil,
++            )
++        };
++        let dbg_on = dbg_plane().is_some() && look == Look::Mode13h && plane_format.is_some();
++        let base_pipeline = if dbg_on {
++            tie_pipeline("stunt_mode13h_base_pipeline", false, base_depth_stencil.clone())
++        } else {
++            scene_pipeline(
++                "stunt_mode13h_base_pipeline",
++                model_primitive,
++                base_depth_stencil.clone(),
++            )
++        };
+         let terrain_pipeline = create_pipeline(
+             device,
+             "stunt_mode13h_terrain_pipeline",
+@@ -520,11 +565,15 @@ impl RenderPipelines {
+                 ..base_depth_stencil.clone()
+             },
+         );
+-        let decal_pipeline = scene_pipeline(
+-            "stunt_mode13h_decal_pipeline",
+-            model_primitive,
+-            decal_depth_stencil.clone(),
+-        );
++        let decal_pipeline = if dbg_on {
++            tie_pipeline("stunt_mode13h_decal_pipeline", true, decal_depth_stencil.clone())
++        } else {
++            scene_pipeline(
++                "stunt_mode13h_decal_pipeline",
++                model_primitive,
++                decal_depth_stencil.clone(),
++            )
++        };
+ 
+         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
+         let ground_edge_pipeline = scene_pipeline(
+@@ -584,7 +633,14 @@ impl RenderPipelines {
+             scene_pipeline(
+                 "stunt_mode13h_shadow_pipeline",
+                 primitive,
+-                decal_depth_stencil.clone(),
++                wgpu::DepthStencilState {
++                    bias: wgpu::DepthBiasState {
++                        constant: DECAL_DEPTH_BIAS_CONSTANT,
++                        slope_scale: DECAL_DEPTH_BIAS_SLOPE_SCALE,
++                        clamp: 0.0,
++                    },
++                    ..decal_depth_stencil.clone()
++                },
+             )
+         };
+         let shadows = (look == Look::Modern).then(|| {
+@@ -1142,3 +1198,14 @@ mod tests {
+         assert_eq!(apex.attributes[2].shader_location, 7);
+     }
+ }
++
++/// DBG_PLANE (#1689 scratch switch, never committed): unset or `0` today's decal bias;
++/// `e<k>` tie polygons take their plane's depth, a decal's nearer by `10^-k` of it.
++fn dbg_plane() -> Option<f64> {
++    let v = std::env::var("DBG_PLANE").ok()?;
++    v.strip_prefix(['e', 'c']).and_then(|k| k.parse::<i32>().ok()).map(|k| 10f64.powi(-k))
++}
++
++fn dbg_plane_clamp() -> bool {
++    std::env::var("DBG_PLANE").is_ok_and(|v| v.starts_with('c'))
++}
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index f80a9d5..9910118 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -237,6 +237,9 @@ struct VertexOutput {
+     // `corner + 1` of a Gouraud polygon's corner in `gouraud_corners`, 0 for any other
+     // polygon and for a shadow.
+     @location(9) @interpolate(flat) gouraud: u32,
++    // DBG_PLANE (#1689 scratch switch): a tie vertex's eye-relative plane, 0 for none.
++    @location(10) @interpolate(flat) tie_plane: vec4<f32>,
++    @location(11) @interpolate(perspective) tie_xyw: vec3<f32>,
+ };
+ 
+ // The `disc` varying's radius off an OP_SPHERE.
+@@ -933,6 +936,75 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+     // palette offsets (OP_SHADES, OP_SHADE16), not a sun vector. Row 31 is full brightness.
+     out.light_level = 31u;
+ 
++    out.tie_plane = tie_plane(in);
++    out.tie_xyw = out.clip_position.xyw;
++    return out;
++}
++
++// DBG_PLANE: the eye-relative plane of a filled tie polygon of a shape drawn per frame.
++fn tie_plane(in: VertexInput) -> vec4<f32> {
++    let eye_n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
++    if (DBG_PLANE == 0 || in.attr.w == 0u || in.attr.z != 0u || model.layer.y != 0u
++        || (in.attr.y & (FLAG_LINE | FLAG_DISC)) != 0u || dot(eye_n, eye_n) == 0.0) {
++        return vec4<f32>(0.0);
++    }
++    let n = normalize(eye_n);
++    let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
++    return vec4<f32>(n, dot(n, eye_pos.xyz));
++}
++
++// DBG_PLANE: a fragment's depth: on its tie plane along its pixel's ray (a decal's nearer by
++// DBG_PLANE_EPS of it), else rasterised (a decal's with the hardware bias it replaces).
++fn tie_depth(in: VertexOutput, decal: bool) -> f32 {
++    let z = in.clip_position.z;
++    let slope = max(abs(dpdx(z)), abs(dpdy(z)));
++    var biased = z;
++    if (decal) {
++        biased = z + 2.0 * slope + 2.0 / 16777216.0;
++    }
++    if (dot(in.tie_plane.xyz, in.tie_plane.xyz) == 0.0) {
++        return biased;
++    }
++    let on_ray = pixel_ray(in.tie_xyw.xy / in.tie_xyw.z);
++    let denom = dot(in.tie_plane.xyz, on_ray);
++    let t = in.tie_plane.w / denom;
++    if (!(t > 0.0) || is_non_finite(t)) {
++        return biased;
++    }
++    let p = camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
++    var depth = p.z / p.w;
++    if (DBG_PLANE_CLAMP) {
++        // The plane's depth only within the rasteriser's own slope window of it.
++        let window = 2.0 * slope + 2.0 / 16777216.0;
++        depth = clamp(depth, z - window, z + window);
++    }
++    if (decal) {
++        depth = depth * (1.0 + DBG_PLANE_EPS);
++    }
++    return clamp(depth, 0.0, 1.0);
++}
++
++override DBG_PLANE: u32 = 0u;
++override DBG_PLANE_EPS: f32 = 0.0;
++override DBG_PLANE_DECAL: bool = false;
++override DBG_PLANE_CLAMP: bool = false;
++
++struct TiePlaneOutput {
++    @location(0) color: vec4<f32>,
++    @location(1) plane: vec2<u32>,
++    @builtin(frag_depth) depth: f32,
++};
++
++@fragment
++fn fs_main_plane_tie(in: VertexOutput) -> TiePlaneOutput {
++    let base = main_plane(in);
++    var out: TiePlaneOutput;
++    out.color = base.color;
++    out.plane = base.plane;
++    out.depth = tie_depth(in, DBG_PLANE_DECAL);
++    if (outside_sphere(in.disc)) {
++        discard;
++    }
+     return out;
+ }
+ 
