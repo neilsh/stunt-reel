@@ -17,9 +17,9 @@
 # the class agreement batch (`mise run agreement`, ADR 0055), so its `crates` lags between batches.
 
 [ctry]
-ssim = 0.9734355
+ssim = 0.9734335
 iou = 0.9973292
-crates = "5bae0978c0038113687839530c655b16763feed4"
+crates = "cec91e3f4fd53ef19fed7c5545dd69fc42fe1920"
 sha256 = "06a8478962890b13d68b262e701018de3981cc361ab89d19e67b08c46d401fb1"
 all_sha256 = "cb58d95b72f02819d15c5e6dad0973e72af8026455dbf5e13e41933711bb12ce"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
@@ -29,107 +29,107 @@ sky = 0.0011371
 reference_only = 0.0000989
 ocean = 0.0000016
 terrain = 0.0057027
-props = 0.0166022
-actors = 0.0029794
+props = 0.0166036
+actors = 0.0029800
 ocean_render_only = 0.0000009
 terrain_render_only = 0.0000394
 props_and_actors_render_only = 0.0000017
 overlay = 0.0000000
 
 [intro]
-ssim = 0.9617471
-iou = 0.9912521
-crates = "5bae0978c0038113687839530c655b16763feed4"
+ssim = 0.9617598
+iou = 0.9912525
+crates = "cec91e3f4fd53ef19fed7c5545dd69fc42fe1920"
 sha256 = "afd88f97bf6b6f8d869d7162aed4335f1834e6b103b6e7913923e3391f78c24d"
 all_sha256 = "2dc8f628198993c420ba632c8b7c5884015afb5c010aabe58b57a75d3a3428e3"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 
 [intro.loss]
-sky = 0.0020495
-reference_only = 0.0001943
-ocean = 0.0005479
-terrain = 0.0095556
-props = 0.0138986
-actors = 0.0119009
+sky = 0.0020478
+reference_only = 0.0001922
+ocean = 0.0005490
+terrain = 0.0095532
+props = 0.0138979
+actors = 0.0118947
 ocean_render_only = 0.0000268
 terrain_render_only = 0.0000189
-props_and_actors_render_only = 0.0000594
+props_and_actors_render_only = 0.0000589
 overlay = 0.0000000
 
 [land]
-ssim = 0.9702254
-iou = 0.9896166
-crates = "5bae0978c0038113687839530c655b16763feed4"
+ssim = 0.9702257
+iou = 0.9896171
+crates = "cec91e3f4fd53ef19fed7c5545dd69fc42fe1920"
 sha256 = "5228fd20234501ef8122980fa46e097734caeb5dc076f4db1b28586b5705ad11"
 all_sha256 = "342003624122671573d562fb814c9bf6d1bf75e3ff8727f26fedabcda45b4218"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 
 [land.loss]
-sky = 0.0005753
-reference_only = 0.0001671
+sky = 0.0005750
+reference_only = 0.0001668
 ocean = 0.0000659
 terrain = 0.0093721
-props = 0.0149327
-actors = 0.0044419
+props = 0.0149328
+actors = 0.0044422
 ocean_render_only = 0.0000000
 terrain_render_only = 0.0000098
-props_and_actors_render_only = 0.0002067
+props_and_actors_render_only = 0.0002065
 overlay = 0.0000000
 
 [balloon]
-ssim = 0.9513999
-iou = 0.9593849
-crates = "5bae0978c0038113687839530c655b16763feed4"
+ssim = 0.9513851
+iou = 0.9593797
+crates = "cec91e3f4fd53ef19fed7c5545dd69fc42fe1920"
 sha256 = "02f4b6e1f471d8cf8ae89c22afd47bc0be1df0b7d94931ca863b5a0911e1a67c"
 all_sha256 = "e8d852fa8f77ff9b708b8066ddb26457a0498cb94060f1976741355ff510a415"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 
 [balloon.loss]
-sky = 0.0055838
-reference_only = 0.0006091
+sky = 0.0055920
+reference_only = 0.0006098
 ocean = 0.0004306
-terrain = 0.0148912
+terrain = 0.0148973
 props = 0.0007150
-actors = 0.0261157
+actors = 0.0261143
 ocean_render_only = 0.0000000
 terrain_render_only = 0.0000064
-props_and_actors_render_only = 0.0002485
+props_and_actors_render_only = 0.0002497
 overlay = 0.0000000
 
 [traintnl]
-ssim = 0.9611796
-iou = 0.9737277
-crates = "5bae0978c0038113687839530c655b16763feed4"
+ssim = 0.9612258
+iou = 0.9737278
+crates = "cec91e3f4fd53ef19fed7c5545dd69fc42fe1920"
 sha256 = "c805ec7917a1cd53835ff6c08ffe96d0e5219c8a06850557ffbf084c26928ded"
 all_sha256 = "a649413eafced2c711b63e761c40c62d0e2502c5020944a62c32b97b6d27b8c9"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 
 [traintnl.loss]
 sky = 0.0009494
-reference_only = 0.0003094
+reference_only = 0.0003093
 ocean = 0.0001468
-terrain = 0.0139556
-props = 0.0139318
-actors = 0.0094680
+terrain = 0.0139520
+props = 0.0138775
+actors = 0.0094801
 ocean_render_only = 0.0000000
 terrain_render_only = 0.0000061
 props_and_actors_render_only = 0.0000513
 overlay = 0.0000000
 
 [bomb]
-ssim = 0.9677459
+ssim = 0.9677457
 iou = 0.9823698
-crates = "5bae0978c0038113687839530c655b16763feed4"
+crates = "cec91e3f4fd53ef19fed7c5545dd69fc42fe1920"
 sha256 = "87cdc192774204f14d77e95e39790b698f008ee56b07df322303380ffb3f1ae4"
 all_sha256 = "b1a48485d817a2d72f8f2ebaa8e8c2599d0599bc7426a78ecce6ade45d223945"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 
 [bomb.loss]
 sky = 0.0017092
-reference_only = 0.0001613
+reference_only = 0.0001614
 ocean = 0.0001369
-terrain = 0.0063437
-props = 0.0183385
+terrain = 0.0063434
+props = 0.0183390
 actors = 0.0055383
 ocean_render_only = 0.0000000
 terrain_render_only = 0.0000038
@@ -137,9 +137,9 @@ props_and_actors_render_only = 0.0000213
 overlay = 0.0000000
 
 [location]
-ssim = 0.9505256
+ssim = 0.9505258
 iou = 0.9869291
-crates = "5bae0978c0038113687839530c655b16763feed4"
+crates = "cec91e3f4fd53ef19fed7c5545dd69fc42fe1920"
 sha256 = "11d143080b1e03e09b64ac2fc3d3da62001cf30532618695a1c81172c0c8ceae"
 all_sha256 = "4a427bdda8f019acfc4dea7269745699dae50b006c971486cc7de5fe2b298d63"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
