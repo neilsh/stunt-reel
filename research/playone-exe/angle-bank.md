@@ -148,13 +148,12 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_
   Each call writes the bank once, then copies the page it drew ([`page-timing.md` § 3](page-timing.md#3-a-read-after-its-own-passs-copy)), so a read between the two logs that call's word over the previous call's picture; no log says which.
   _Source: [each call writes the bank once and copies its own page](../../work/2026-12/1679_pass-log/journal.md#2026-12-03-each-call-writes-the-bank-once-and-copies-its-own-page)._
 * **Per-page labels (#1679).**
-  `[Bounded Observation]`, canonical lavapipe: each pinned page's arm is labelled from forced renders (keyed to each capture's `sha256` and `all_sha256`): `LOCATION` 88 solid and 76 line of 745, agreeing with #1167 on 140 of 145; `TRAINTNL` 7 and 27 of 112; `INTRO` 64 and 65 of 347, confirming #1679's 17 pages.
+  `[Bounded Observation]`, canonical lavapipe: each pinned page's arm is labelled from forced renders: `LOCATION` 88 solid and 76 line of 745, agreeing with #1167 on 140 of 145; `TRAINTNL` 7 and 27 of 112; `INTRO` 64 and 65 of 347.
   Our render drew the other arm on 32 `LOCATION` pages and every line page of the others.
   _Source: [labels](../../work/2026-12/1679_pass-log/journal.md#2026-12-03-forced-arm-labels-name-the-arm-on-most-observable-pages)._
 * **Our render draws the labelled arm (#1726).**
-  `[Bounded Observation]`, canonical lavapipe: the labels are [`arm-labels.toml`](../parity/arm-labels.toml), each film's row pinned to the capture and archive it was labelled against, and a labelled page's render tick is drawn with word `0x12` at 0 (solid) or `0xFF00` (line), whatever its bank span gives; parity refuses a row whose pins are not the reference's.
-  `LOCATION` 7580 is taken as solid, not #1679's line: its capture shows the solid tail-rotor blades, as #1167's table says, and the line arm lowered it by 0.0108.
-  So drawn, `LOCATION` rises by +0.0015597, `TRAINTNL` by +0.0008276 and `INTRO` by +0.0016768, no frame falling by more than 0.005; the labels were chosen from forced renders scored against the same pages, so the gain is not independent evidence for them.
+  `[Bounded Observation]`, canonical lavapipe: a page [`arm-labels.toml`](../parity/arm-labels.toml) labels (each row pinned to its capture and archive) has its render tick drawn with word `0x12` at 0 (solid) or `0xFF00` (line), whatever its bank span; `LOCATION` 7580 is taken as solid (#1167's label), its capture showing the solid tail blades.
+  `LOCATION` rises by +0.0015597, `TRAINTNL` by +0.0008276 and `INTRO` by +0.0016768, no frame falling by more than 0.005; the labels came from forced renders scored against these pages, so the gain is no independent evidence for them.
   _Source: [drawing the labelled arms](../../work/2026-12/1726_rotor-arm-labels/journal.md#2026-12-03-drawing-the-labelled-arms)._
 * **What a per-page arm would score.**
   Each pinned page taking the arm the previous-frame rule names raises `LOCATION`'s `mean_ssim_scored` by +0.0028745 with no page falling by more than 0.025; the page's own ticks word, +0.0022701 with 11 pages falling by more; word `0x12` one tick back, +0.0012414 with 35; each page's labelled arm (#1167), +0.0034669 (Windows lavapipe, forced-arm SSIM; #1679's is above).

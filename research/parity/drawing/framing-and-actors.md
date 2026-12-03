@@ -62,7 +62,7 @@ _Source: [what each arm rule would score](../../../work/2026-11/1167_rotor-arm/j
 The largest fall is 507 (-0.0210), one of four line pages #1167's table labels solid; the largest rise is 903 (+0.1477).
 _Source: [LOCATION drawn with the arm its words name](../../../work/2026-11/1353_rotor-arm-per-page/journal.md#2026-11-29-location-drawn-with-the-arm-its-words-name-rises-by-00028714)._
 
-Since [#1726](https://github.com/neilsh/stunt-reel/issues/1726) a page #1679 labelled draws its labelled arm instead (`research/parity/arm-labels.toml`, [`angle-bank.md`](../../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1), the rotor's and the propellers' of `traintnl` and `intro` alike: `location` +0.0015597, `traintnl` +0.0008276 and `intro` +0.0016768 on the canonical lavapipe (`[Bounded Observation]`).
+Since [#1726](https://github.com/neilsh/stunt-reel/issues/1726) a labelled page draws its labelled arm ([`angle-bank.md`](../../playone-exe/angle-bank.md#41-the-arm-the-reference-recording-draws) § 4.1): `location` +0.0015597 (`[Bounded Observation]`).
 _Source: [drawing the labelled arms](../../../work/2026-12/1726_rotor-arm-labels/journal.md#2026-12-03-drawing-the-labelled-arms)._
 
 _Source: [the trapezoid is the rotor's slow arm at rest](../../../work/2026-11/504_rotor-trapezoid/journal.md#2026-11-16-the-trapezoid-is-the-rotors-slow-arm-at-rest); [OP_BVGT reads the angle bank](../../../work/2026-11/624_sod-bvgt-angle-bank/journal.md#2026-11-19-op_bvgt-reads-bankwordvar-at-draw-time-and-location-rescores-unchanged)._
