@@ -138,7 +138,7 @@ The shade pass reuses them as **shades**: its span runs from the least to the gr
 The step divides by the span's width, not its width less one, so the right end's shade is never reached; the 16-bit accumulate wraps, and the written index is its high byte, the floor.
 A span starting left of the clip (`[0x2294]`) advances its start shade by `step * (clip - x1)` (`0x762D..0x763B`).
 The interpolation is **linear in screen space** and happens in index space, but along the two walked edges and then across each row, not as one plane: a polygon of four or more corners whose shades are not coplanar on screen can fill differently from the triangle fan we draw, and the walk moves some of a triangle's pixels too (the sweep in [`aircraft-shading.md` § 2](../parity/aircraft/aircraft-shading.md#2-the-edge-walk-and-the-vertex-fraction)).
-`stunt_core::sod::gouraud::walk_value` is this rule in integers.
+`stunt_core::sod::gouraud::walk_value` is this rule in integers, and `walk_covers` the pixels it writes.
 _Source: [the walk read out of `0xCA5D` and `0x75DB`](../../work/2026-12/1465_gouraud-edge-walk/journal.md#2026-12-01-the-walk-read-out-of-0xca5d-and-0x75db)._
 
 ## 7. Consequences for parity

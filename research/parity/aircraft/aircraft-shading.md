@@ -1,5 +1,5 @@
 ---
-summary: "How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera and floored walk corners cut it; off corners explain ramp phase; PLAYONE paints 1 of 299 over pixels."
+summary: "How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain ramp phase."
 sidebar_label: "Aircraft shading"
 ---
 
@@ -110,6 +110,14 @@ LOCATION 134's best traced frame agrees on only 94.1% and is left out; there a f
 `[Bounded Observation]`: seven frames on three films, Patch #3 under DOSBox-X 2026.10.01, lavapipe at `c1e0ff4`; the gateway's table and colour are `[Established]` static readings.
 _Source: [PLAYONE's actors cover 1 of 299 over pixels](../../../work/2026-12/1628_flat-face-trace/journal.md#2026-12-02-playones-actors-cover-1-of-299-over-pixels-their-flat-and-gouraud-paint-gives-every-under-pixel-it-covers)._
 
+**The walked faces' over pixels were their outline quads past the walk's span; we clip them now.**
+An outline quad takes its edge ends' shape word, so a walked face's outline was walked as well, and the walk gave a fragment past `PLAYONE`'s span the nearer end's value instead of dropping it.
+Before the clip, at `761241c`, the seven frames had 302 over pixels: 229 a walked face's outline quad past its span, 15 its outline inside the span, 2 its fill inside the span, 50 the outline quad of a face not walked and 6 the fill of a face not walked; no walked face's fill ran past its span, so 229 of the 246 walked fragments were outline quads past it.
+Since [#1664](https://github.com/neilsh/stunt-reel/issues/1664), wherever the walk runs, a walked polygon's fragment, outline quads' included, that lies outside the rows and inclusive spans `0xCA5D` walks (`stunt_core::sod::gouraud::walk_covers`) is discarded; a polygon that falls back to the fan (section 2) is not clipped.
+On the seven frames that fixed 376 pixels (228 of them over pixels; that the rest are where an outline crossed a neighbouring face is `[Hypothesis]`, not split) and broke 10, gaining on all seven; over the seven reference films it moved mean SSIM from 0.9599 to 0.9610 on lavapipe, every film up, `balloon` most (+0.0032), and no frame down by more than 0.005.
+`[Bounded Observation]`: seven frames on three films and the seven reference films, lavapipe at `761241c`; the span rule is `[Established]` ([`terrain-shade.md` § 6](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
+_Source: [the walked faces' over pixels are their outline quads past the span](../../../work/2026-12/1664_walked-face-clip/journal.md#2026-12-02-the-walked-faces-over-pixels-are-their-outline-quads-past-the-walks-span), [the clip over every reference film](../../../work/2026-12/1664_walked-face-clip/journal.md#2026-12-02-the-clip-over-every-reference-film)._
+
 **The lean was the register floors our walk did not take.**
 Since [#1587](https://github.com/neilsh/stunt-reel/issues/1587) (#1598) each shape vertex is drawn moved by the floors `PLAYONE`'s integer registers are expected to lose ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)), but the walk projected its corners from the unmoved points until [#1595](https://github.com/neilsh/stunt-reel/issues/1595), though `PLAYONE`'s column and shade passes walk one corner table (section 6 of [`terrain-shade.md`](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
 On the six paired frames, traced again, without the walk's floors 63 of 452 corners sit off `PLAYONE`'s (rows 22 below and 8 above, columns 27 right and 6 left); with them 45 do, rows 4 below and 18 above, columns 13 right and 10 left, and the ramp-phase pixels fall from 691 to 548 and the shade-choice ones from 342 to 276.
@@ -155,6 +163,6 @@ The walk does not change the vertex levels themselves; section 1 gives what the 
 
 1. Whether the 2 corners the walk refit passes as level differences, by 1.64 and 1.24 levels, are real ones (section 1).
 2. Whether the 45 corners still a row or column off `PLAYONE`'s on the six paired frames since the walk takes the floors (section 1), their rows now leaning up 18 to 4, are each corner's own register floors against the expected ones, or the eye's, position's and vertex's hundredths, as on BOMB ordinal 13 (section 1).
-3. Why our walked faces' fragments and outline quads cover the over pixels `PLAYONE` leaves unpainted (245 and 49 on seven frames, section 1), and what draws the 62 under pixels no actor primitive of `PLAYONE`'s covers (57 at LOCATION 1233); how many of the 547 crease pixels both faces' spans cover is not measured.
+3. Why our faces cover the over pixels the span clip leaves (on seven frames before it, section 1: 50 outline quads and 6 fills of faces not walked, and 15 outline and 2 fill pixels of walked faces inside their span), and what draws the 62 under pixels no actor primitive of `PLAYONE`'s covers (57 at LOCATION 1233); how many of the 547 crease pixels both faces' spans cover is not measured.
 4. Which 8.8 levels differ under one step on the 249 ramp-phase and 127 shade-choice pixels `PLAYONE`'s levels and ramp base fix on our corners through the ported walk.
 5. The corners of BOMB 1585 and INTRO 1002, where no traced frame agrees on 90% and #1552's plan never drew 1584, 1586 or 1001 to 1003, perhaps with fewer breakpoint hits a frame (section 1); LOCATION 134 pairs only at 94.1% with the flat faces traced.
