@@ -120,6 +120,9 @@ Renderer tests hold a snapped tile at 8 km.
   By eye all three clear `intro` 2410's dots, but at 2399 the 0.3% offset lets the wing decal cover a run of pixels along the fuselage's top edge, where the fuselage lies within the offset (`[Bounded Observation]`, one frame).
   A projected-decal test, a tolerance too, was not run and is expected to fail at that seam the same way (`[Hypothesis]`); a rule that lets a decal win over its own base alone is the untested next candidate.
   _Source: [clamp and view-ray offset](../../../work/2026-12/1708_decal-tolerance/journal.md#2026-12-03-clamp-and-view-ray-offset-against-todays-slope-bias)._
+* **Actor shapes in list order, by ADR 0056's ranking** (every polygon of an actor at its shape's near-side depth plus a step per display-list place): none adopts on the seven films, heuristic track, targeting `intro` 2380-2440 and `traintnl` 661-705; every film falls, `balloon` most (0.0029 to 0.0111), and `intro`'s target frames by up to 0.028.
+  `intro` 2410's dots go, but one depth per actor draws it over nearer objects (a pole, a balloon's basket), its unranked lines vanish behind its own fills, and polygons inside an `OP_SORT` (the cockpit, `[Hypothesis]`) take our VM's inline-first order, not `PLAYONE`'s (`[Bounded Observation]`, one sweep on lavapipe).
+  _Source: [rank every polygon of an actor shape](../../../work/2026-12/1734_actor-list-order/journal.md#2026-12-03-rank-every-polygon-of-an-actor-shape)._
 * **A stencil id per base, matched by its decals with no depth test** (prototype B): adopts too, with a worse worst target frame (−0.0071 against −0.0037) and twice the frames down by more than 0.005; [comparison](../../../work/2026-11/489_ordered-decal-pass/comparison.md#2026-11-13-prototype-a-depth-bias-wins-the-comparison).
 
 ## Open questions
