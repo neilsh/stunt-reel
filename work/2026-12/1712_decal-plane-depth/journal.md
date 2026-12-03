@@ -32,7 +32,7 @@
 
 ## 2026-12-03: ADR 0066 implemented as tie pipelines
 
-- **Decision**: Neil waived the adoption bar, as ADR 0059's owner waiver did for terrain; [ADR 0066](../../../docs/adr/0066-shape-decal-ties-take-their-depth-from-their-plane.md) records it.
+- **Decision**: Neil waived the adoption bar, as ADR 0059's owner waiver did for terrain; a draft ADR 0066 (in closed PR #1721) records it.
 - **Implementation**: the prototype's `e5`, confined to the parity look's shapes with a vertex in a decal tie (`GpuModel::ties`), which draw through `tie_base_pipeline` and `tie_decal_pipeline` (`fs_main_tie`, `fs_main_plane_tie`); every other draw, shadows included, keeps today's pipelines and bias.
   The `Modern` and `Diagnostic` looks alias the tie pipelines to their own and keep the slope bias.
 - **Regression test**: `a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall` (`tests/gpu/draw_order.rs`), a tied diamond on a horizontal facet seen 3° above its plane behind a wall 0.05 s in front of its tip, near and far.
@@ -69,3 +69,13 @@
 - **Modern look** (`stuntreel --look modern --width 320 --height 200`, `intro` 2410, `main` at `ae7f121` above, this change at `9d60b3a` below): [`images/intro-2410-modern-plane-depth.png`](images/intro-2410-modern-plane-depth.png).
   The modern look shows no fuselage dots at this tick on `main`; 84 pixels differ, 29 of them by more than 60 in summed RGB, most along the fuselage's upper rear edge, where a dark strip that `main` draws in steps above the pink edge runs smoother.
   At 960 × 600, 57 pixels differ.
+
+## 2026-12-03: not needed in the modern look either
+
+- **Question**: does plane depth make a visible difference in the modern look on the films?
+- **Method**: `stuntreel --look modern --width 640 --height 400 --software-only` on `intro` ticks 2100, 2200, 2300, 2380 to 2440 every 6, and 2500, with `main` at `ae7f121` and the split change at `9d60b3a`; pixels whose summed RGB moved by more than 60.
+- **Result**: 0 to 54 pixels a frame (2416 the most, 2422 41, 2410 15), all along the fuselage's edges; side by side neither Neil nor I could tell the renders apart.
+  The modern look does not snap vertices, and at its resolution the slope bias spans little depth, so the fuselage leak the parity look shows does not appear; only the synthetic grazing-angle test showed a modern leak.
+- **Verdict**: not adopted in any look; Neil agreed to close PR #1721 (two pipelines, an ADR and lost early depth testing for shapes with ties, for no visible gain).
+  The parity look's leak waits on a painter of actor shapes inside their true-depth footprint ([#1736](https://github.com/neilsh/stunt-reel/issues/1736)), after #1734's list-order ranking was ruled out.
+

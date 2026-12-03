@@ -368,9 +368,6 @@ pub(crate) struct GpuModel {
     /// The shape's Gouraud corner buffer and its `@group(3)` bind group
     /// ([`crate::gouraud::walked`]); `None` for a model drawn with the shared empty one.
     pub(crate) corners: Option<CornerBuffer>,
-    /// Whether any vertex is in a decal tie (`SodVertex::decal_tie`), so a shape drawn per
-    /// frame draws through the tie pipelines (`RenderPipelines::tie_base_pipeline`).
-    pub(crate) ties: bool,
     /// The shape's register program, which decides its facing gates per draw
     /// ([`SodModelIr::register_tape`]); empty for the world.
     pub(crate) register_tape: stunt_core::contracts::RegisterTape,
@@ -508,12 +505,6 @@ impl GpuModel {
                         .is_some_and(|mesh| has_disc(&mesh.vertices))
                 }),
             corners: None,
-            ties: ir.vertices.iter().any(|vertex| vertex.decal_tie != 0)
-                || unbaked.nodes.iter().any(|node| {
-                    unbaked.meshes.get(node.mesh as usize).is_some_and(|mesh| {
-                        mesh.vertices.iter().any(|vertex| vertex.decal_tie != 0)
-                    })
-                }),
             register_tape: ir.register_tape.clone(),
         };
         (model, edges, unbaked_slices)
@@ -1706,7 +1697,6 @@ mod tests {
             bounds,
             discs,
             corners: None,
-            ties: false,
             register_tape: stunt_core::contracts::RegisterTape::default(),
         }
     }

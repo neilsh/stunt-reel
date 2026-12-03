@@ -2,14 +2,12 @@
 title: "Give shape decals and their bases exact plane depth so a decal ties only its own base"
 started: 2026-12-03
 issue: 1712
-outcome: "Plane depth for shape decal ties adopted in the Modern and Diagnostic looks (ADR 0066); the parity look keeps the bias, since its list order decides intro 2410 and traintnl 705 in opposite directions, and gets a list-order prototype on its own issue."
+outcome: "Not adopted: plane depth for shape decal ties fixes intro's fuselage dots in the parity look but loses traintnl's top-wing decal there (the painter's list order decides both), and changes nothing visible in the modern look; recorded in render-model.md Ruled out. The parity leak waits on #1736."
 ---
 
 # Give shape decals and their bases exact plane depth so a decal ties only its own base
 
 ## Handoff
 
-Plane depth covers shapes drawn per frame in the `Modern` and `Diagnostic` looks.
-The parity look keeps the slope bias and the fuselage leak; the list-order prototype for actor shapes is #1734.
-World decals and actor shadows keep the slope bias in every look.
-The render-time cost in the viewer looks was not measured.
+Nothing of this is in the code; PR #1721 is closed unmerged.
+The parity look's fuselage leak (#1689) waits on #1736, a painter of actor shapes inside their true-depth footprint.

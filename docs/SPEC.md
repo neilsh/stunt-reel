@@ -86,7 +86,6 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
     `SodModelIr` carries no decal offset ([ADR 0046](adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
   * *Phase 2 (`wgpu` Engine):* Decals draw after all base geometry, in stream order, with `GreaterEqual` (depth is reversed: nearer is larger), depth bias toward the viewer (`DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 }`, [ADR 0054](adr/0054-depth-is-reversed-and-infinite.md)) and no depth write, so a later coplanar decal covers an earlier one.
     Outlines follow their fills per fan in a shape and per slice in the world; ungated world decals share one `WORLD_DECAL` node, whose outlines follow all the fills of each of its draw slices.
-    In the `Modern` and `Diagnostic` looks, the filled polygons in a decal tie of a shape drawn per frame (not list-ranked, nor in an orthographic view) instead write the depth of their own plane along their pixel's ray, a decal's a hair nearer, with no bias ([ADR 0066](adr/0066-shape-decal-ties-take-their-depth-from-their-plane.md)).
     The world's decal outlines are a line list, which wgpu cannot bias, so they compare `GreaterEqual` unbiased and can lose pixels to a base in their plane.
     An actor's ground shadow goes through the same pass, flattened 1 mm above the ground.
   * *glTF 2.0 export:* Core glTF 2.0 has no depth bias or draw order, so `stunt-gltf` alone moves decal vertices $\epsilon = 0.001\text{ m}$ toward their front normal: $\mathbf{v}' = \mathbf{v} + 0.001\hat{\mathbf{n}}$.
