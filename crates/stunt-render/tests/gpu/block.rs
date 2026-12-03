@@ -5,7 +5,8 @@
 //! a shadow, the square in index 0, `h` that of the shadow's own depth, for `h` of 1 or more and
 //! nothing at 0
 //! (`research/playone-exe/sod-vm-screen-shapes.md#op_block-the-screen-square`).
-//! The modern and diagnostic looks cover the same square in one colour.
+//! The diagnostic look covers the same square in one colour; the modern look draws a vivid
+//! block as a round lamp the bloom takes and any other as a rounded square with a fogged rim.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -16,10 +17,17 @@ use crate::sphere::reference as disc_reference;
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{ActorTransform, CameraTransform, DecodeMode, SodModelIr};
+use crate::modern::pixel;
+
+use stunt_core::contracts::{
+    ActorTransform, CameraTransform, DecodeMode, PaletteControls, SodModelIr, VERTEX_FLAG_PRESHADED,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_BLOCK, OP_COLOR, OP_ID, OP_RETURN, OP_SPHERE, OP_VECTORS, decode_sod};
-use stunt_render::{LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{
+    BLOOM_THRESHOLD_HIGH, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen,
+    RenderOptions, RenderedPage,
+};
 
 const BLOCK_INDEX: u8 = 45;
 /// The sphere beside a block in [`a_sphere_beside_a_block_draws_as_before`], in its own colour.
@@ -42,17 +50,15 @@ fn distance_for(h: u16) -> f32 {
 
 /// A shape of one block of [`SIZE`] about the point `(x, 0, 0)`, at scale 1.0.
 fn block_shape(x: i16) -> SodModelIr {
+    block_shape_in(x, BLOCK_INDEX)
+}
+
+/// [`block_shape`] in palette index `index`.
+fn block_shape_in(x: i16, index: u8) -> SodModelIr {
     let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 1, 12];
     // Register 1, the centre; the VM stores `(−x, −y, z)`, so the stream's x is negated.
     words.extend([(-x).cast_unsigned(), 0, 0]);
-    words.extend([
-        OP_COLOR,
-        u16::from(BLOCK_INDEX),
-        OP_BLOCK,
-        12,
-        SIZE,
-        OP_RETURN,
-    ]);
+    words.extend([OP_COLOR, u16::from(index), OP_BLOCK, 12, SIZE, OP_RETURN]);
     let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
     decode_sod(&bytes, "BLOCK", None, DecodeMode::Strict).expect("the block shape decodes")
 }
@@ -172,15 +178,14 @@ fn a_block_covers_the_same_square_from_any_heading() {
     });
 }
 
-/// The modern and diagnostic looks draw a block as the parity look's square, of the same side
-/// in Mode 13h pixels, but about the centre's true projection, the view's middle (160, 92.5), as
-/// they draw every vertex unsnapped; in one colour: they reach `outside_sphere` from their own
-/// fragment paths. The true centre lies on a pixel boundary, so the square's side may round a
-/// pixel either way.
+/// The diagnostic look draws a block as the parity look's square, of the same side in Mode 13h
+/// pixels, but about the centre's true projection, the view's middle (160, 92.5), as it draws
+/// every vertex unsnapped; in one colour: it reaches `outside_sphere` from its own fragment path.
+/// The true centre lies on a pixel boundary, so the square's side may round a pixel either way.
 #[test]
-fn a_block_covers_the_same_square_in_the_modern_and_diagnostic_looks() {
+fn a_block_covers_the_same_square_in_the_diagnostic_look() {
     common::gpu_test(|| {
-        for look in [Look::Modern, Look::Diagnostic] {
+        for look in [Look::Diagnostic] {
             let Some(page) = draw_in(block_shape(0), [0.0, 0.0, distance_for(23)], look) else {
                 return;
             };
@@ -218,6 +223,159 @@ fn a_block_covers_the_same_square_in_the_modern_and_diagnostic_looks() {
                 })
                 .collect();
             assert_eq!(colours.len(), 1, "{look:?}: the square is one flat colour");
+        }
+    });
+}
+
+/// Every modern effect off.
+const PLAIN: ModernEffects = ModernEffects {
+    grade: false,
+    vignette: false,
+    detail: false,
+    antialias: false,
+    bloom: false,
+    sun_shadows: false,
+};
+
+/// The runway and bridge lamps' palette index, vivid enough to make a block a lamp.
+const LAMP_INDEX: u8 = 218;
+
+/// The colour the modern look's fog and a mass block's rim lean toward (`FOG_INDEX`).
+const FOG_INDEX: u8 = 238;
+
+/// A block of [`SIZE`] at the origin in palette index `index`, pre-shaded if `preshaded`, seen at
+/// half-side 23 down +z in the modern look with `effects`.
+fn draw_modern(index: u8, preshaded: bool, effects: ModernEffects) -> Option<RenderedPage> {
+    let mut shape = block_shape_in(0, index);
+    if preshaded {
+        for v in &mut shape.vertices {
+            v.flags |= VERTEX_FLAG_PRESHADED;
+        }
+    }
+    let camera = CameraTransform {
+        eye: [0.0, 0.0, distance_for(23)],
+        target: [0.0, 0.0, 0.0],
+        fov_degrees: 45.0,
+        roll_radians: 0.0,
+        cut_from_previous: false,
+        ..Default::default()
+    };
+    let scene = FilmScene::with_single_model(common::still_timeline(camera), shape);
+    let target = Offscreen::new(320, 200).with_viewport_rows(185);
+    let options = RenderOptions {
+        look: Look::Modern,
+        effects,
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, options)?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The Rec. 709 luma of an 8-bit colour, `0..=1`.
+fn luma([r, g, b]: [u8; 3]) -> f32 {
+    (0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)) / 255.0
+}
+
+/// The squared distance between two 8-bit colours.
+fn distance2(a: [u8; 3], b: [u8; 3]) -> i32 {
+    a.iter()
+        .zip(b)
+        .map(|(&x, y)| (i32::from(x) - i32::from(y)).pow(2))
+        .sum()
+}
+
+/// The colour of `page` at `(x, y)`.
+fn rgb_at(page: &RenderedPage, (x, y): (i32, i32)) -> [u8; 3] {
+    pixel(
+        page,
+        usize::try_from(x).unwrap(),
+        usize::try_from(y).unwrap(),
+    )
+}
+
+/// The four corners of the parity square of half-side 23 about the modern look's centre pixel.
+const CORNERS: [(i32, i32); 4] = [(137, 69), (183, 69), (137, 115), (183, 115)];
+
+/// In the modern look a block of a vivid colour, not pre-shaded, is a lamp: a round blob of
+/// radius `h + 1` without the parity square's corners, whose centre clears the bloom's bright
+/// pass, and which the bloom haloes.
+#[test]
+fn a_vivid_block_is_a_round_lamp_in_the_modern_look() {
+    common::gpu_test(|| {
+        let Some(page) = draw_modern(LAMP_INDEX, false, PLAIN) else {
+            return;
+        };
+        let pixels = pixels_of(&page, LAMP_INDEX);
+        for corner in CORNERS {
+            assert!(!pixels.contains(&corner), "corner {corner:?} is drawn");
+        }
+        // A disc of radius 24 covers about π · 24² ≈ 1810 pixels; the square, 47² = 2209.
+        assert!(
+            (1650..=1970).contains(&pixels.len()),
+            "{} pixels, not a disc of radius 24",
+            pixels.len()
+        );
+        let centre = rgb_at(&page, (160, 92));
+        assert!(
+            luma(centre) >= BLOOM_THRESHOLD_HIGH,
+            "centre {centre:?} is too dim for the bloom"
+        );
+        let Some(bloomed) = draw_modern(
+            LAMP_INDEX,
+            false,
+            ModernEffects {
+                bloom: true,
+                ..PLAIN
+            },
+        ) else {
+            return;
+        };
+        let outside = (160 + 26, 92);
+        assert!(!pixels.contains(&outside));
+        let (plain, glow) = (rgb_at(&page, outside), rgb_at(&bloomed, outside));
+        assert!(
+            glow.iter().map(|&c| u32::from(c)).sum::<u32>()
+                > plain.iter().map(|&c| u32::from(c)).sum::<u32>(),
+            "the bloom does not halo the lamp: {plain:?} then {glow:?}"
+        );
+    });
+}
+
+/// In the modern look a block of a grey colour, or of a vivid one pre-shaded, is a mass: the
+/// parity square's side, its corners rounded off, its rim nearer the fog's colour than its centre,
+/// and no white core.
+#[test]
+fn a_grey_or_preshaded_block_is_a_rounded_square_with_a_fogged_rim_in_the_modern_look() {
+    common::gpu_test(|| {
+        let fog = PaletteControls::default().film_palette()[usize::from(FOG_INDEX)];
+        let fog = [fog.0, fog.1, fog.2];
+        for (index, preshaded) in [(BLOCK_INDEX, false), (LAMP_INDEX, true)] {
+            let Some(page) = draw_modern(index, preshaded, PLAIN) else {
+                return;
+            };
+            let pixels = pixels_of(&page, index);
+            for corner in CORNERS {
+                assert!(
+                    !pixels.contains(&corner),
+                    "{index}: corner {corner:?} is drawn"
+                );
+            }
+            let row: Vec<i32> = pixels.iter().filter(|p| p.1 == 92).map(|p| p.0).collect();
+            let (left, right) = (*row.iter().min().unwrap(), *row.iter().max().unwrap());
+            assert!(
+                (right - left + 1 - 47).abs() <= 1,
+                "{index}: centre row {left}..={right}, not 47 pixels"
+            );
+            let centre = rgb_at(&page, (160, 92));
+            let rim = rgb_at(&page, (right, 92));
+            assert!(
+                distance2(rim, fog) < distance2(centre, fog),
+                "{index}: rim {rim:?} is no nearer the fog {fog:?} than centre {centre:?}"
+            );
+            assert!(
+                luma(centre) < BLOOM_THRESHOLD_HIGH,
+                "{index}: centre {centre:?} has a lamp's white core"
+            );
         }
     });
 }

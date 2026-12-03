@@ -811,14 +811,16 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     out.clip = vec4<f32>(ndc * centre.w, z, centre.w);
     // A disc's `w` is its radius unfloored, for the modern look's round disc (`modern_disc`),
     // negative where that disc takes no light (`modern_light_normal`): a shadow's, or one of a
-    // pre-shaded colour. A block's is 0.
+    // pre-shaded colour. A block's is 1 where it never glows (`modern_block_is_lamp`): a shadow's,
+    // or one of a pre-shaded colour; otherwise 0.
     var rho = focal * radius / centre.w;
     if (shadow || (in.attr.y & FLAG_PRESHADED) != 0u) {
         rho = -rho;
     }
     // A block's square of half-side `r` pixels: `outside_sphere` keeps the pixels whose
     // offset from the centre pixel is within `r` on both axes.
-    out.disc = select(vec4<f32>(rel, r, rho), vec4<f32>(rel, -(r + 2.0), 0.0), is_block(in.attr.y));
+    let glowless = select(0.0, 1.0, rho < 0.0);
+    out.disc = select(vec4<f32>(rel, r, rho), vec4<f32>(rel, -(r + 2.0), glowless), is_block(in.attr.y));
     return out;
 }
 
@@ -2083,16 +2085,93 @@ fn modern_disc(disc: vec4<f32>) -> vec2<f32> {
     return (disc.xy - centre) / radius;
 }
 
-// `outside_sphere` for the modern look: an OP_SPHERE's round disc (`modern_disc`) in place of
-// `0xCF39`'s pixels; an OP_BLOCK's square as the parity looks draw it; an OP_DOT lamp's round
-// disc (`lamp_disc`).
-fn modern_outside_sphere(disc: vec4<f32>) -> bool {
+// The modern look's OP_BLOCKs (#1700), which the parity looks draw as `0xA405`'s square of
+// half-side `h` (`outside_sphere`), mostly distant stand-ins for a town's masses. A block whose
+// colour is vivid (at full brightness, its brightest channel at least `BLOCK_LAMP_VALUE` and its
+// HSV saturation at least `BLOCK_LAMP_SATURATION`: the palette's pure hues, not its greys or sky
+// blues) and neither pre-shaded nor a shadow is a lamp: a round blob of radius `h + 1` Mode 13h
+// pixels whose centre takes white as an OP_DOT lamp's does (`LAMP_CORE`, no flicker), so the bloom
+// takes a bright one's core. Any other block is a mass: the square with corners rounded to half
+// its half-side (half a pixel at least), its outer `BLOCK_RIM_WIDTH` Mode 13h pixels mixed up to
+// `BLOCK_RIM_FOG` toward the horizon's colour, so it softens into the haze; most blocks are a few
+// pixels across, so a wider or stronger rim reads as a pale frame.
+const BLOCK_LAMP_VALUE: f32 = 0.9;
+const BLOCK_LAMP_SATURATION: f32 = 0.85;
+const BLOCK_RIM_FOG: f32 = 0.3;
+const BLOCK_RIM_WIDTH: f32 = 0.5;
+
+// Whether `disc` is an OP_BLOCK fragment's (`sphere_corner`). A non-finite one is not
+// (`is_lamp_disc`).
+fn is_block_disc(disc: vec4<f32>) -> bool {
+    let finite = !is_non_finite(disc.x) && !is_non_finite(disc.y) && !is_non_finite(disc.w);
+    return finite && disc.z < -1.5;
+}
+
+// A block fragment's offset in Mode 13h pixels from the middle of the square's centre pixel.
+fn block_offset(disc: vec4<f32>) -> vec2<f32> {
+    return disc.xy - vec2<f32>(0.5);
+}
+
+// A block's half-side `h` in Mode 13h pixels.
+fn block_half(disc: vec4<f32>) -> f32 {
+    return round(-disc.z - 2.0);
+}
+
+// Whether the block fragment `disc`, of flat palette index `index`, belongs to a lamp block.
+fn modern_block_is_lamp(disc: vec4<f32>, index: u32) -> bool {
+    let colour = modern_palette(i32(index));
+    let value = max(colour.r, max(colour.g, colour.b));
+    let low = min(colour.r, min(colour.g, colour.b));
+    return disc.w < 0.5 && value >= BLOCK_LAMP_VALUE
+        && value - low >= BLOCK_LAMP_SATURATION * value;
+}
+
+// The share of white a lamp block's fragment mixes in: `LAMP_CORE` at the centre, falling as one
+// less the squared offset over the radius to none at the rim; zero off a lamp block.
+fn block_lamp_core(disc: vec4<f32>, index: u32) -> f32 {
+    if (!is_block_disc(disc) || !modern_block_is_lamp(disc, index)) {
+        return 0.0;
+    }
+    let p = block_offset(disc) / (block_half(disc) + 1.0);
+    return LAMP_CORE * max(1.0 - dot(p, p), 0.0);
+}
+
+// A mass block fragment's signed distance in Mode 13h pixels from the edge of its rounded
+// square, negative inside.
+fn block_mass_edge(disc: vec4<f32>) -> f32 {
+    let h = block_half(disc);
+    let corner = max(0.5 * h, 0.5);
+    let q = abs(block_offset(disc)) - vec2<f32>(h + 0.5 - corner);
+    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - corner;
+}
+
+// The share of the horizon's colour a mass block's fragment mixes in at its rim: `BLOCK_RIM_FOG`
+// at the edge, falling to none `BLOCK_RIM_WIDTH` Mode 13h pixels in; zero off a mass block.
+fn block_rim_fog(disc: vec4<f32>, index: u32) -> f32 {
+    if (!is_block_disc(disc) || modern_block_is_lamp(disc, index)) {
+        return 0.0;
+    }
+    return BLOCK_RIM_FOG * clamp(1.0 + block_mass_edge(disc) / BLOCK_RIM_WIDTH, 0.0, 1.0);
+}
+
+// `outside_sphere` for the modern look, for a fragment of `disc` and flat palette index `index`:
+// an OP_SPHERE's round disc (`modern_disc`) in place of `0xCF39`'s pixels; an OP_BLOCK's lamp
+// blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's round disc (`lamp_disc`).
+fn modern_outside_sphere(disc: vec4<f32>, index: u32) -> bool {
     if (is_lamp_disc(disc)) {
         return dot(disc.xy, disc.xy) > 1.0;
     }
     if (disc.z > -0.5) {
         let d = modern_disc(disc);
         return dot(d, d) > 1.0;
+    }
+    if (is_block_disc(disc)) {
+        if (modern_block_is_lamp(disc, index)) {
+            let p = block_offset(disc);
+            let radius = block_half(disc) + 1.0;
+            return dot(p, p) > radius * radius;
+        }
+        return block_mass_edge(disc) > 0.0;
     }
     return outside_sphere(disc);
 }
@@ -2272,19 +2351,20 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     }
     base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
-    base = modern_emissive(base, lamp_core(in.disc));
+    base = modern_emissive(base, lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
     let fog = modern_palette(FOG_INDEX);
-    return vec4<f32>(modern_finish(mix(base, fog, amount), in.clip_position.xy), 1.0);
+    let rim = block_rim_fog(in.disc, in.palette_index);
+    return vec4<f32>(modern_finish(mix(mix(base, fog, amount), fog, rim), in.clip_position.xy), 1.0);
 }
 
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let colour = modern_colour(in, modern_shade(in));
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return colour;
@@ -2296,7 +2376,7 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     let index = fragment_index(parity_input(in));
     out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return out;
@@ -2320,7 +2400,7 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 @fragment
 fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let clear = 1.0 - modern_fog_amount(modern_surface_point(in));
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     // Each bound is read first and written only when the fragment widens it: an atomic write
@@ -2340,7 +2420,7 @@ fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
 // the channel it sets.
 @fragment
 fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
@@ -2886,7 +2966,7 @@ fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     var out: TerrainOutput;
     out.color = modern_colour(m, modern_shade(m));
     out.depth = terrain_depth(in);
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return out;
@@ -2900,7 +2980,7 @@ fn fs_modern_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     out.color = modern_colour(m, modern_shade(m));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     out.depth = terrain_depth(in);
-    if (modern_outside_sphere(in.disc)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
     }
     return out;
