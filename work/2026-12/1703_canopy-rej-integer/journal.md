@@ -12,7 +12,7 @@
   - Ordinals 161 to 165 are gated by flag 149 (registers 29, 30, 31), and 166 to 170, the right edge where the capture draws the grey column, by flag 150 (registers 52, 53, 54).
   - Our float test hides both (cosines 0.0193 and 0.0151 between the normal and the eye ray), and so does the integer arithmetic on the modelled registers: dot `+12311` for flag 149 and `+5917` for flag 150.
   - Flag 150's modelled registers are `a (161, 156, −53)`, `b (160, 156, −58)`, `c (160, 125, −60)`, origin `(196, −3, 1411)`, from the unfloored `a (161.52, 156.03, −52.22)`, `b (160.58, 156.03, −57.33)`, `c (160.24, 125.84, −59.19)`.
-    Taking every floor of each of the six edge components (`u_x` 0 or 1, `u_y` −1 to 1, `u_z` 5 or 6, `v_x` −1 or 0, `v_y` −31 or −30, `v_z` −2 or −1) and `b + o` within a unit, with `x` as low as 344 for the capture's column 225, the smallest dot is `+3812`: none of the 2,592 combinations flips it.
+    Taking every floor of each of the six edge components (`u_x` 0 or 1, `u_y` −1 to 1, `u_z` 5 or 6, `v_x` −1 or 0, `v_y` −31 or −30, `v_z` −2 or −1) and `b + o` within a unit, with `x` as low as 344 for the capture's column 225, the smallest dot is `+3812`: none of the 2,592 combinations flips it ([`floor_scan.py`](floor_scan.py)).
   - Only a coarser unit could: with each register offset by a random sub-unit amount, a unit 1.5 times as long flips the sign on 37% of 20,000 draws and twice as long on 46%; #1682 measured the unit live on this shot, so that is not the case.
 - **Verdict**: ruled out (`[Supported Inference]`, the registers modelled, one frame): `REJ`'s own rounding of floored model points does not pass flag 150; the integer gate of the plan, on such registers, would draw nothing more.
   The next entry reads the flags live.

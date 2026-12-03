@@ -61,7 +61,7 @@
 
 ## parity/film-scenes
 
-- [`parity/film-scenes/balloon-mask-iou.md`](parity/film-scenes/balloon-mask-iou.md): BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge (vector-program floors).
+- [`parity/film-scenes/balloon-mask-iou.md`](parity/film-scenes/balloon-mask-iou.md): BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge.
 - [`parity/film-scenes/col3-2-studio.md`](parity/film-scenes/col3-2-studio.md): Records the COL3-2.FLM studio interior (anchorman, desk, window) that PLAYONE draws from tick 458 and we do not: evaluator state, actor clusters, shape census, and why the gap is unresolved.
 - [`parity/film-scenes/film-segments.md`](parity/film-scenes/film-segments.md): Covers INTRO.FLM segments where PLAYONE shows a scene we do not: sand shots as SCENERY tiles, the montage clock and parked aircraft, and black title cards. The COL3-2 studio is in col3-2-studio.md.
 

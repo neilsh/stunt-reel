@@ -1,5 +1,5 @@
 ---
-summary: "BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge (vector-program floors)."
+summary: "BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge."
 sidebar_label: "BALLOON's mask IoU"
 ---
 # Parity: BALLOON's Mask IoU
