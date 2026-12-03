@@ -77,8 +77,11 @@ _Source: [prototype A wins the comparison](../../../work/2026-11/489_ordered-dec
 
 Where a rule's net is wrong, we differ:
 - **Wrong winner:** on `INTRO` tick 1086 a tile now covers a prop; whether `PLAYONE`'s order covers it too is not known (open question 3 of [`world-scene-residuals.md`](../../playone-exe/world-scene-residuals.md)).
-- **Near surfaces:** the bias is in depth-buffer units, so a decal also beats any other surface within a few depth steps of it; two steps of `Depth24Plus` are about 24 cm at 1 km by the arithmetic below, more at grazing angles, where the slope term grows (`[Hypothesis]`, not measured).
+- **Near surfaces:** the bias is in depth-buffer units, so a decal also beats any other surface within a few depth steps of it; two steps of `Depth24Plus` are about 24 cm at 1 km by the arithmetic below, more at grazing angles, where the slope term grows (`[Hypothesis]`; one case is traced below).
   In one sweep under standard depth (`[Bounded Observation]`), the constant changed no score from −1 to −8, a slope of `-8` let decals through near surfaces (109 frames down by more than 0.005) and `-0.5` cost a target frame 0.016.
+  One case is traced (`[Bounded Observation]`): on `INTRO` 2410 a black decal on the middle wing of the Fokker DR.1 triplane, shape `0x7F04` (list ordinal 10), shows as a dotted line through the nearer fuselage side, where the eye looks almost along the wing's plane; the painter covers it with the fuselage sides, which come later in the list.
+  Dropping that polygon removes every dot, and so does a slope scale of 1.0, but that lower slope lowers index agreement on all five scored frames of `intro` 2380-2440, 2410 included (Ruled out below).
+  _Source: [the dots are a wing decal](../../../work/2026-12/1689_decal-slope-leak/journal.md#2026-12-03-the-dots-are-a-wing-decal-let-through-by-the-slope-bias)._
 - **Edge pixels between coplanar decals:** on `LOCATION`'s facades, pixels where coplanar bands and a roof edge meet changed owner (tick 3202, 343 pixels, −0.0152, the worst frame of the judge's list); in the two rows looked at, the capture matches the old render.
   The outlines of one world decal slice are drawn after all of its fills, while an earlier slice's outline now lies under every later slice; which of the two moves these pixels is not attributed. `[Bounded Observation]`.
 - **Overhangs:** a decal that overhangs its base writes no depth there, so a decal drawn later behind it can paint over the overhang.
@@ -107,6 +110,13 @@ Renderer tests hold a snapped tile at 8 km.
   Drawn with the walk, and with each world Gouraud fragment painted one marker index, `LOCATION`'s 8,252 rendered capture ticks have the same palette index at every pixel as today's: one of those polygons enters the stream on nine frames and puts no pixel on screen.
   The walk would cost little there: un-welding added no world vertex on `LOCATION`, streaming only the walked corners would add at most 96 B a frame on nine frames (the prototype's corner per streamed vertex added 96 KB a frame on average), and the prototype's render time rose 2.3% on average, within the spread of two runs each.
   _Source: [the census and its controls](../../../work/2026-12/1640_gouraud-walk-on-world/journal.md#2026-12-02-the-census-the-world-walk-moves-no-pixel), [the cost](../../../work/2026-12/1640_gouraud-walk-on-world/journal.md#2026-12-02-the-cost-of-the-prototype)._
+* **A smaller slope scale for the decal bias** (today 2.0): 1.5, 1.0 and 0.5 on all seven films, heuristic track, targeting `intro` 2380-2440, none adopts.
+  Film means hold or fall except `location` (at most +0.0004), and at 1.0 every scored target frame falls in index agreement, 2410's included, though its dots go; no tested global slope separates the leak from the decal pixels the lower slope costs, which are not located.
+  _Source: [sweep the decal slope scale](../../../work/2026-12/1689_decal-slope-leak/journal.md#2026-12-03-sweep-the-decal-slope-scale)._
+* **A tie bounded in distance rather than in depth slope** (a bias clamp of `8e-6`, about 2 cm at 16 m; or no hardware bias and each decal vertex moved 0.1% or 0.3% of its distance toward the eye along its own ray): none adopts on the seven films, targeting `intro` 2380-2440 and `bomb` 2652-2740.
+  By eye all three clear `intro` 2410's dots, but at 2399 the 0.3% offset lets the wing decal cover a run of pixels along the fuselage's top edge, where the fuselage lies within the offset (`[Bounded Observation]`, one frame).
+  A projected-decal test, a tolerance too, was not run and is expected to fail at that seam the same way (`[Hypothesis]`); a rule that lets a decal win over its own base alone is the untested next candidate.
+  _Source: [clamp and view-ray offset](../../../work/2026-12/1708_decal-tolerance/journal.md#2026-12-03-clamp-and-view-ray-offset-against-todays-slope-bias)._
 * **A stencil id per base, matched by its decals with no depth test** (prototype B): adopts too, with a worse worst target frame (−0.0071 against −0.0037) and twice the frames down by more than 0.005; [comparison](../../../work/2026-11/489_ordered-decal-pass/comparison.md#2026-11-13-prototype-a-depth-bias-wins-the-comparison).
 
 ## Open questions

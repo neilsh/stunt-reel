@@ -28,8 +28,8 @@ use stunt_core::flm::{
 };
 use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource, ViewCamera};
 use stunt_core::sod::{
-    DECAL_FLAG_BIT, DecodeMode, EPSILON_DISPLACEMENT, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO,
-    OP_PERFDISK, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
+    DECAL_FLAG_BIT, DecodeMode, EPSILON_DISPLACEMENT, OP_COLOR, OP_DOT, OP_ID, OP_LINECOL,
+    OP_MOVETO, OP_PERFDISK, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
 use stunt_core::world::{FacingProp, GateNode, PlacementRecords, TerrainSurface, World};
 use stunt_gltf::{GltfError, camera_rotation, export_scene_frame, export_shape, summarize};
@@ -1320,6 +1320,31 @@ fn a_line_alone_in_its_slice_is_lifted_with_its_decal() {
     );
 }
 
+/// A dot on a decal triangle is lifted with it, as a line endpoint is (`[I5]`, #1688). The dot
+/// is one line quad whose corners have a zero normal, so it exports as a `POINTS` index.
+#[test]
+fn a_dot_on_a_decal_is_lifted_with_it() {
+    let mut vertices = vec![
+        flagged_vertex([0.0, 0.0, 0.0], 0),
+        flagged_vertex([0.0, 1.0, 0.0], 0),
+        flagged_vertex([1.0, 0.0, 0.0], 0),
+        flagged_vertex([0.1, 0.1, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.1, 0.9, 0.0], DECAL_FLAG_BIT),
+        flagged_vertex([0.9, 0.1, 0.0], DECAL_FLAG_BIT),
+    ];
+    let mut dot = line_quad([0.3, 0.3, 0.0], [0.3, 0.3, 0.0], [0.3, 0.3, 0.0]);
+    for v in &mut dot {
+        v.normal = [0.0; 3];
+    }
+    vertices.extend(dot);
+    let ir = meshes_ir(
+        vertices.clone(),
+        &[(0, 3, false), (3, 3, true), (6, 3, true)],
+    );
+    let up = |p: [f32; 3]| [p[0], p[1], p[2] + EPSILON_DISPLACEMENT];
+    assert_lifted(&exported_positions(&ir), &[6], up, &vertices, "dot point");
+}
+
 /// A `ZLINETO` line (raw points 0 to 1) and a triangle (points 0, 1, 2) at scale 1.0.
 fn line_and_triangle() -> SodModelIr {
     let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 3, 0];
@@ -1381,6 +1406,73 @@ fn a_screen_line_exports_unit_normals_along_its_segment() {
         along_x, 4,
         "the line quad's four corners point along the segment"
     );
+}
+
+/// A dot at raw point 0 in `LINECOL` 218, then the `line_and_triangle` line and triangle, at
+/// scale 1.0. The dot's corners carry a zero `normal`, as `OP_DOT`'s quad does.
+fn dot_line_and_triangle() -> SodModelIr {
+    let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 3, 0];
+    for c in [0i16, 0, 0, -10, 0, 0, 0, -10, 0] {
+        words.push(c.cast_unsigned());
+    }
+    words.extend([OP_LINECOL, 218, OP_DOT, 0, OP_MOVETO, 0, OP_ZLINETO, 12]);
+    words.extend([OP_COLOR, 9, OP_POLYZ, 3, 0, 12, 24, OP_RETURN]);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    decode_sod(&bytes, "DOTLINE", None, DecodeMode::Strict).expect("dot shape")
+}
+
+/// A model whose only drawing is one dot at raw point 0 in `LINECOL` 218, at scale 1.0.
+pub(crate) fn dot_only() -> SodModelIr {
+    let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 2, 0];
+    for c in [0i16, 0, 0, -10, 0, 0] {
+        words.push(c.cast_unsigned());
+    }
+    words.extend([OP_LINECOL, 218, OP_DOT, 0, OP_RETURN]);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    decode_sod(&bytes, "DOT", None, DecodeMode::Strict).expect("dot shape")
+}
+
+/// A dot exports as one `POINTS` index at its own vertex, in its palette colour, beside the
+/// `LINES` segment and the triangle, which keep their own primitives (#1688).
+#[test]
+fn a_dot_exports_as_a_points_primitive_in_its_palette_colour() {
+    let glb = parse_glb(&export_shape(&dot_line_and_triangle()).expect("export"));
+    let primitives = glb.array("meshes")[0]["primitives"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let positions = glb.floats(glb.primitive_accessor(0, "POSITION"));
+    let colors = glb.floats(glb.primitive_accessor(0, "COLOR_0"));
+    let of_mode = |mode: u64| {
+        let primitive = primitives.iter().find(|q| q["mode"] == mode).unwrap();
+        glb.indices(primitive["indices"].as_u64().map(to_usize).unwrap())
+    };
+    let points = of_mode(0);
+    assert_eq!(points.len(), 1, "one index per dot");
+    let at = points[0] as usize;
+    assert!(
+        Vec3::from_slice(&positions[at * 3..at * 3 + 3]).length() < 1e-3,
+        "the dot sits on raw point 0"
+    );
+    let (r, g, b) = get_palette_rgb_float(218);
+    assert_eq!(colors[at * 4..at * 4 + 4], [r, g, b, 1.0]);
+    // The real segment (raw points 0 to 1) and the triangle keep their primitives.
+    assert_eq!(of_mode(1).len(), 2);
+    assert_eq!(of_mode(4).len(), 3);
+}
+
+/// A model of only dots exports one `POINTS` primitive and no `LINES` primitive.
+#[test]
+fn a_model_of_only_dots_exports_no_lines_primitive() {
+    let glb = parse_glb(&export_shape(&dot_only()).expect("export"));
+    let primitives = glb.array("meshes")[0]["primitives"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(primitives.len(), 1);
+    assert_eq!(primitives[0]["mode"], 0);
+    let indices = glb.indices(primitives[0]["indices"].as_u64().map(to_usize).unwrap());
+    assert_eq!(indices.len(), 1);
 }
 
 /// One `OP_PERFDISK` of radius 40 about raw point 0, its normal along +z, at scale 1.0.

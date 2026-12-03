@@ -161,3 +161,21 @@ fn exported_film_animation_imports_and_validates() {
     assert!(channels >= 1, "the camera moves");
     assert!(check_primitives(&gltf) >= gltf.meshes().count());
 }
+
+/// A dot-only model re-imports as one `POINTS` primitive with one index (#1688). It is not
+/// checked with `check_primitives`, which asserts triangle lists.
+#[test]
+fn a_dot_exports_as_a_points_primitive_that_imports() {
+    let bytes = export_shape(&crate::export_test::dot_only()).expect("export");
+    let gltf = Gltf::from_slice(&bytes).expect("validates");
+    let blob = gltf.blob.as_deref().expect("GLB BIN chunk");
+    let primitives: Vec<_> = gltf.meshes().flat_map(|m| m.primitives()).collect();
+    assert_eq!(primitives.len(), 1);
+    assert_eq!(primitives[0].mode(), gltf::mesh::Mode::Points);
+    let reader = primitives[0].reader(|_| Some(blob));
+    assert_eq!(
+        reader.read_indices().expect("indices").into_u32().count(),
+        1
+    );
+    assert!(reader.read_positions().is_some());
+}

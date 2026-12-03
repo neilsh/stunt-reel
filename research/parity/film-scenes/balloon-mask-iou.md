@@ -1,5 +1,5 @@
 ---
-summary: "BALLOON's low mask IoU at 76872e89 (a blank straight-down camera and a zenith sky outside the scorer's band, both fixed), and its straight-down ring junctions, set by the lens-zoomed register floors."
+summary: "BALLOON's low mask IoU at 76872e89 (blank straight-down camera, zenith sky, both fixed), its straight-down ring junctions (lens-zoomed floors), and the canopy's stripes and grey edge."
 sidebar_label: "BALLOON's mask IoU"
 ---
 # Parity: BALLOON's Mask IoU
@@ -42,6 +42,14 @@ Its ring junctions sat about a pixel off the capture's while its silhouette matc
 It is the registers' floors, which `PLAYONE`'s 5.4× lens makes 1.48 times longer across the screen than a default lens's ([`sod-vm.md`](../../playone-exe/sod-vm.md), the register unit); moving our floors in that unit leaves a mean `−0.03` px and raised `balloon` from 0.9502 to 0.9514 on lavapipe, its 18 frames by 0.0068 SSIM on average.
 _Source: [PLAYONE's register unit grows with the lens zoom](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-playones-register-unit-grows-with-the-lens-zoom), [floors in the lens's register unit, on the evidence track](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-floors-in-the-lenss-register-unit-on-the-evidence-track)._
 
+## The straight-down canopy's stripes and grey edge
+
+On the same run the canopy's stripes are Gouraud quads of `0x7F08`, two columns of alternating red and white faces.
+Short white ticks along the rows where two stripes meet, and a dark mark at the pilot's place, were outline quads slid off their edges' depth: `playone_vertex` slides a vertex along its polygon's plane to its pixel's ray, which on a face seen nearly edge-on runs far ([`truncated-vertices.md` § 2](../drawing/truncated-vertices.md#2-the-slide-plane)).
+Since #1690 an outline corner keeps its floored point's depth; on lavapipe every film's mean rises, `balloon` by 0.0069, with two frames down by more than 0.005 (`bomb` 2234 and 2048), and unsliding `ZLINETO` corners too gives the same seven-film mean with 21 frames down.
+The capture's grey column along the canopy's right edge is its end walls (ordinals 161 to 170 at 749, shades 32 to 45), about 1.4 degrees off edge-on: our facing gate rejects them where `PLAYONE`'s draws them, and `PLAYONE` paints them over the top faces' edge column, which our depth test keeps (`[Bounded Observation]`, one frame; [#1703](https://github.com/neilsh/stunt-reel/issues/1703)).
+_Source: [the canopy at 749](../../../work/2026-12/1690_outline-slide-depth/journal.md#2026-12-03-the-ticks-and-the-dark-mark-are-outline-quads-slid-off-their-depth), [the sweep](../../../work/2026-12/1690_outline-slide-depth/journal.md#2026-12-03-sweep-the-outline-corners-depth)._
+
 ## Ruled out
 
 * **`balloon`'s low IoU as a placement or framing error** (2026-11-16): outside the zenith-sky and straight-down runs every scored frame scores 0.965 or more, so neither the balloon's placement nor the framing sets the film's 0.6409 ([what drives BALLOON's mask IoU](../../../work/2026-11/477_vault-attribution/journal.md#2026-11-16-what-drives-balloons-mask-iou)).
@@ -52,8 +60,10 @@ _Source: [PLAYONE's register unit grows with the lens zoom](../../../work/2026-1
 
 ## Open questions
 
-None open on the two runs: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
+None open on the mask IoU's two causes: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
 
+* **Which face owns an edge two faces share** (#1690).
+  `PLAYONE` gives the shared row to the face it paints later; ours gives it by depth, to the earlier face on 749's rows 97 and 110.
 * **Frames the lens-zoomed floors lower** (#1682).
   Moving the floors in the lens's register unit lowers three frames of other zoomed shots by more than 0.005: `location` 4170 (−0.0082), `intro` 1310 (−0.0074) and `location` 1805 (−0.0051).
   At 4170 a platform's far edge and at 1310 the biplanes' wing edges move a row where the capture keeps the old one; 1805 was not looked at.
