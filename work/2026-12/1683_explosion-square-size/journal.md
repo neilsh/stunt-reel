@@ -27,8 +27,8 @@ At render tick 1508 the live quad is 217.985 px at (54.816, -7.898), as #1566's 
 
 The sprite pipeline runs `vs_main`, whose `playone_vertex` moves each corner of every run quad to the pixel `PLAYONE`'s register projectors truncate it to, toward the projection centre, and draws it at that pixel's centre (`sod-vm-spans.md`, "Projected points are truncated toward the centre").
 That is the polygon filler's rule; `OP_ANIMATE`'s blit (`0x7DE6`) fills a square from its corner and has no projected vertices.
-On the square's outer edges it moves the left and top edges inward when their fraction is under a half and the right and bottom edges inward when it is over, so the square loses a column or row on each side about half the time, 2 px across at 1508; inside, it moves each run boundary by up to a pixel.
-Projected as they are, the run quads draw exactly the pixel-centre coverage of the quad, 208 columns at 1508, the capture's opaque width there (#1626).
+On a square that straddles the view centre, as at 1508, it moves the left and top edges inward when their fraction is under a half and the right and bottom edges inward when it is over, so the square loses a column or row on each side about half the time, 2 px across at 1508 (an edge on the far side of the centre moves outward instead); inside, it moves each run boundary by up to a pixel.
+Projected as they are, the run quads draw the pixel-centre coverage of the quad on the three `intro` frames and all but 2 pixels at `bomb` 3466, 208 columns at 1508, the capture's opaque width there (#1626).
 
 **Verdict.**
 H2, `[Bounded Observation]` (four frames of two films, lavapipe): the size loss is the polygon vertex snap applied to the sprite's run quads, not the quad's size and not a later draw.
@@ -63,7 +63,7 @@ Does the previous entry's candidate adopt when it reaches every sprite draw, pla
 
 **Candidate.**
 `DBG_SPRITE_UNSNAP`: `0` the baseline, `1` each sprite's `ModelUniform` marks a blitted image (its fourth word, padding until now), and `playone_vertex` leaves a vertex of such a draw where it projects, in whichever pipeline draws it.
-A GPU test, `sprite::a_sprite_draws_exactly_the_pixels_its_square_covers` (three sprites off the view centre, no world), fails at `0` with 210 pixels off the quad's pixel-centre coverage and passes at `1`.
+A GPU test, `sprite::a_sprite_draws_exactly_the_pixels_its_square_covers` (since renamed `a_sprite_draws_playones_blit_of_whole_pixels` and pinning the next entry's blit; three sprites off the view centre, no world), fails at `0` with 210 pixels off the quad's pixel-centre coverage and passes at `1`.
 
 **Track and targets.**
 As the previous entry: evidence-backed, `0x7DE6` from `0x8073`, corner at `0x807E..0x8086`; `--target intro:2700-2760 --target intro:1490-1520 --target bomb:1900-1930 --target bomb:3450-3480`.
@@ -118,12 +118,12 @@ The winner line: `DBG_SPRITE_SQUARE=2 adopts (evidence, film means; target idx +
 Under `2` the frames that move past 0.005 are `intro:2729` 0.8490 to 0.9705, `bomb:3466` 0.9074 to 0.9613, `intro:2740` 0.9073 to 0.9568, `bomb:3455` 0.9339 to 0.9606, `ctry:871` 0.9606 to 0.9769, `intro:1497` 0.9737 to 0.9898, `bomb:3477`, `intro:2718`, `intro:1398` and `ctry:881` up by 0.006 to 0.012, and `intro:1508` alone down, 0.9125 to 0.8927.
 Pictures: [`intro-2729`](images/intro-2729-integer-square-unsnapped.png), [`bomb-3466`](images/bomb-3466-integer-square-unsnapped.png), [`intro-1508`](images/intro-1508-integer-square-unsnapped.png).
 
-At `intro:1508` the integer square is 217 px, the floor of our 217.985 px quad at state 1507, against the capture's 218 px (#1626's fit); `PLAYONE`'s own size at a state is ours less 0.04 to 0.86 px (#1566), so at our state 1507 it would draw 217 px too, and the capture's 218 px square comes from a slightly later slot clock than our state (`[Hypothesis]`: the page's fractional slot clock was not read).
+At `intro:1508` the integer square is 217 px, the floor of our 217.985 px quad at state 1507, against the capture's 218 px (#1626's fit); `PLAYONE`'s own size at a state is ours less 0.04 to 0.86 px on 18 of 20 draws and 0.05 and 0.08 px more on two (#1566), so at our state 1507 it would most likely draw 217 px, and the capture's 218 px square comes from a slightly later slot clock than our state (`[Hypothesis]`: the page's fractional slot clock was not read).
 The unsnapped exact quad drew the capture's 208 opaque columns there because its 217.985 px covers 218 columns.
 
 **Verdict.**
 Variant `2` adopted (evidence-backed; one run on lavapipe), committed as `RasterSquare` with `BLIT_PHASE`; the switch is reverted.
-`intro:1508`'s fall, inside the 0.025 bound, is the size its state gives, not the drawing.
+`intro:1508`'s fall, inside the 0.025 bound, is most likely the size its state gives rather than the drawing (`[Hypothesis]`, as above).
 
 **Lives in.**
 [`sod-animate.md`](../../../research/playone-exe/sod-animate.md) § 4, Ruled out and Open questions.
