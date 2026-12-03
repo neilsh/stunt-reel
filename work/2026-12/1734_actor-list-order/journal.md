@@ -15,7 +15,7 @@
   - Every film falls under both variants: `balloon` by 0.0111 (variant 1) or 0.0029 (variant 2), `traintnl` 0.0059, `intro` 0.0053, `land` 0.0024, `ctry` 0.0021, `bomb` 0.0016, `location` 0.0005 to 0.0006.
     The two variants differ on `balloon` (by 0.0082) and, by 0.0001, `location`; `[Hypothesis]`: most actor shapes hold a coplanar decal.
     Variant 2 lists 214 frames down by more than 0.005, variant 1 268.
-  - Target frames: `intro` 2388 to 2432 each fall by 0.019 to 0.028 in SSIM and 0.007 to 0.012 in index agreement.
+  - Target frames: `intro` 2388 to 2432 each fall by 0.019 to 0.028 in SSIM and 0.007 to 0.011 in index agreement.
     `traintnl` 673 to 705 rise by 0.005 to 0.010 in SSIM, but 661 falls by 0.0077, and index agreement falls on 661, 673 and 705 and rises by under 0.0006 on 683 and 694.
   - The `bomb` 2652-2740 guard frames fall by 0.0006 to 0.0029 in SSIM (read from the figures file).
 - **What goes wrong** (pictures of variant 2: capture, baseline, variant, then overlay and index-mismatch rows):
