@@ -60,9 +60,11 @@ In the `Mode13h` look, a shape drawn per frame that holds any vertex in a decal 
 * In the prototype the dots on `intro` 2399 and 2410 are gone, 2399's seam does not leak, and 2421's box mismatch falls from 5.8% to 5.6%; `intro`'s target frames 2388 to 2421 rise 0.0004 to 0.0009 in index agreement, 2432 holds (−0.00005).
 * Film means, prototype: `ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001, the other four within ±0.00003; no frame falls by more than 0.005.
   The implementation's `mise run parity` against `main`'s lavapipe pins gives the same four places: `ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001, the other four within ±0.00003.
+* **After #1716 it costs `traintnl`** −0.0002, five frames (661 to 705) falling by about 0.005, 705 by 0.0053: a red decal on the top wing, seen almost edge-on, loses to a nearer face the painter draws before it, which today's slope bias let it beat ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-after-1716-traintnls-top-wing-loses-its-red-decal)).
+  The painter's list order decides that case and the fuselage's in opposite directions, so no depth rule matches both.
 * **It does not pass the adoption rule**: no film reaches +0.002 and the target index (+0.0002) is under the +0.010 bar, so the rule calls it a negative to revert.
   The defect is a few dozen pixels a frame, so no fix of it alone can reach either bar.
-  The owner waived the bar for an exact tie that costs no film; the score is not read as evidence for the rule.
+  The owner waived the bar for an exact tie, before #1716 showed the `traintnl` cost above; the score is not read as evidence for the rule.
 * **Cost.**
   `intro` ticks 2000 to 2600 headless on lavapipe took 4.6 to 4.8 s against `main`'s 4.1 to 4.3 s (+9 to 13%, +10% on the means), about 0.1 s of it compiling the two pipelines.
   Writing `frag_depth` turns early depth testing off for those pipelines (general GPU behaviour), which on lavapipe shades every covered fragment on the CPU; a hardware GPU was not timed.

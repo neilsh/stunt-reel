@@ -44,3 +44,16 @@
 - **Parity** (`mise run parity -- --software-only`, against `main`'s lavapipe pins, measured on #1695's tree; #1714 since changes only the modern look): `ctry` +0.00029, `intro` +0.00033, `bomb` -0.00012, `location` +0.00002, `balloon`, `traintnl` and `land` within 0.00002; the prototype's figures to four places.
   Repinned lavapipe from this run.
 - **Pictures** (`mise run frame -- --film intro --ticks 2399,2410 --crop 54,43,200,100 --scale 3`, top row capture and `main` at `e9f5fe9`, bottom row capture and this change at `7d8fcbe`): [`images/intro-2399-plane-depth-final.png`](images/intro-2399-plane-depth-final.png), [`images/intro-2410-plane-depth-final.png`](images/intro-2410-plane-depth-final.png); 2410's box mismatch falls from 5.2% to 4.8%.
+
+## 2026-12-03: after #1716, `traintnl`'s top wing loses its red decal
+
+- **Question**: merged with #1716 (REJ gates from replayed registers), does plane depth still cost no film?
+- **Parity** (`mise run parity -- --software-only` on `e5b9b43`, against `main`'s lavapipe pins; `main` itself, measured on `traintnl` and `ctry`, scores its pins exactly): `ctry` +0.00029, `intro` +0.00033, `traintnl` -0.00020, `bomb` -0.00012, `location` +0.00002, `land` and `balloon` within 0.00001.
+  `traintnl` 661, 673, 683, 694 and 705 fall by 0.0048 to 0.0053 (705 the worst); before the merge `traintnl` moved by -0.00001.
+- **Cause** (`traintnl` 705, `mise run frame`, render panel against `main`'s, 28 pixels differ, 22 of which `main` drew as the capture does): the Fokker's top wing, seen almost edge-on, draws dark on rows 60 and 61 where the capture and `main` draw its red decal.
+  Writing the bases' rasterised depth and the decals' plane depth leaves 26 of those pixels; the bases' plane depth and the decals' biased rasterised depth leaves 2, none on the wing; both rasterised (today's bias emulated in the shader) leaves none.
+  So the decal's own plane depth loses to a nearer face there, which the painter draws before the decal and today's slope bias lets the decal beat (`[Supported Inference]`; the face is not identified).
+  It is the fuselage leak's opposite case: the painter's list order decides both, and no depth rule takes the right side in both.
+- **Picture** (capture, `main` at `e9f5fe9`, this change at `e5b9b43`, rows 50-71 of the left panel and the render): [`images/traintnl-705-top-wing-plane-depth.png`](images/traintnl-705-top-wing-plane-depth.png).
+- **Verdict**: one frame falls by more than 0.005 (705, -0.0053); put to Neil, whose waiver was given on a change that cost no film.
+
