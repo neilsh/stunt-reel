@@ -886,6 +886,13 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
             out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
             collapsed = true;
         } else {
+            // An outline corner keeps its floored point's depth, not the depth `playone_vertex`
+            // slides it to: on a polygon seen nearly edge-on the slide runs far along its plane,
+            // so the quad shows through nearer faces, and two faces sharing an edge fight over
+            // its row (BALLOON 749's canopy, work/2026-12/1690_outline-slide-depth/journal.md).
+            if (bounds_triangle) {
+                out.clip_position.z = placed.z / placed.w * out.clip_position.w;
+            }
             out.clip_position = widen_line(out.clip_position, other, in.attr.y);
         }
     } else if (is_perfdisk(in.attr.y)) {
