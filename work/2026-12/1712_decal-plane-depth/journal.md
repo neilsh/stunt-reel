@@ -42,3 +42,4 @@
   A hardware GPU was not timed.
 - **Parity** (`mise run parity -- --software-only`, against `main`'s lavapipe pins, measured on #1695's tree; #1714 since changes only the modern look): `ctry` +0.00029, `intro` +0.00033, `bomb` -0.00012, `location` +0.00002, `balloon`, `traintnl` and `land` within -0.00002; the prototype's figures to four places.
   Repinned lavapipe from this run.
+- **Pictures** (`mise run frame -- --film intro --ticks 2399,2410 --crop 54,43,200,100 --scale 3`, `main` above, this change below): [`images/intro-2399-plane-depth-final.png`](images/intro-2399-plane-depth-final.png), [`images/intro-2410-plane-depth-final.png`](images/intro-2410-plane-depth-final.png); 2410's box mismatch falls from 5.2% to 4.8%.
