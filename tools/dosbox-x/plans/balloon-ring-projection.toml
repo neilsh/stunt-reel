@@ -1,0 +1,47 @@
+# #1682: the eye-space inputs PLAYONE projects BALLOON's hot-air balloon (shape 0x412D) from on
+# the straight-down shot (film ticks 606 to 793), whose ring junctions land about a pixel nearer
+# the view centre in our render than in the capture while the silhouette matches: each actor
+# draw's slot record and view eye, then at each GVPOLY filler break the registers, the object's
+# origin, shift, both matrices and the projection centre.
+# From bomb-hero-projection.toml (#1537), with #1566's actor-word probe.
+# Run: --build patch3 --film <dir holding BALLOON.FLM beside its pinned BALLOON.ALL>, armed at
+# 604 and stopped at 640 as written. Offsets are unpatched except where patched_at is given.
+[run]
+stop_tick = 650
+
+# Each actor draw, as 0x1D66 copies the slot record's animate word: the slot record at DS:SI
+# (shape id +2, position +4..+0x0F, angles +0x10..+0x14), the view eye DS:0x2A68, the slot
+# pass's clock DS:0x489A and the interpolation fraction DS:0x22E0.
+[[probe]]
+name = "actor-word"
+kind = "break"
+at = 0x1D66
+arm = { tick = 604 }
+hits = 400
+capture = ["mem:DS:SI:24", "mem:DS:0x2A68:12", "mem:DS:0x489A:2", "mem:DS:0x22E0:2"]
+
+# GVPOLY16's Gouraud route (0x9A75, where it saves SI): ES:SI on the polygon's count and
+# register offsets. The balloon's ring facets are GVPOLY16 (handler 0x9A24), not GVPOLY.
+[[probe]]
+name = "gv-entry"
+kind = "break"
+at = 0x9A75
+patched_at = 0x8C80
+arm = { tick = 604 }
+hits = 400
+capture = ["mem:ES:SI:16"]
+
+# GVPOLY16's call of the shade pass's builder (0x9AD3, 0x9A03's twin): per vertex the screen y and 8.8 level (work:0x4250), the register
+# table work:0x4450 (12 bytes per register: x, y, z, screen x, screen y, outcode) for registers
+# 0 to 80 (those 0x412D's IPG and PUTVs load, per `stuntreel sod-trace`), work:0x806E..0x80D1
+# (the shift 0x806E, the projector 0x8082, the origin 0x8084..0x8088, the draw matrix 0x808A,
+# the view matrix 0x80C0) and work:0x41C8..0x41DF (the centre 0x41C8/0x41CA). The lin: addresses
+# are on the work segment 0x1CE3 seen live on Patch #3 under DOSBox-X 2026.10.01 (#1518).
+[[probe]]
+name = "gv-levels"
+kind = "break"
+at = 0x9AD3
+patched_at = 0x8CDE
+arm = { tick = 604 }
+hits = 400
+capture = ["lin:0x21080:48", "lin:0x21280:972", "lin:0x24E9E:100", "lin:0x20FF8:24"]
