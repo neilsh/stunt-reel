@@ -81,7 +81,9 @@ pub struct ModernUniform {
     /// looks draw them ([`for_view`](Self::for_view)), and 0 when they are moved to the Mode 13h
     /// pixels `PLAYONE` puts them on, as the parity look, which never writes this buffer, draws
     /// them; then the view's width in raster columns, `320 * widen`
-    /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then padding.
+    /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then 1 when an
+    /// `OP_DOT` is drawn as a glowing lamp, as the modern look alone draws it, and 0 when it is
+    /// the one pixel `PLAYONE` plots; then padding.
     pub raster: [f32; 4],
     /// The sun shadow maps' matrices (`--sun-shadows`), near to far: eye-relative
     /// position to each map's clip space, columns, orthographic along the sun, its texels
@@ -1102,6 +1104,9 @@ impl CameraGpuResources {
     ) {
         if self.look != Look::Mode13h {
             let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
+            if self.look == Look::Modern {
+                uniform.raster[2] = 1.0;
+            }
             if let Some(sun) = &self.sun {
                 let rotation = controller.compute_view_rotation();
                 let forward = -Vec3::new(rotation.x_axis.z, rotation.y_axis.z, rotation.z_axis.z);
