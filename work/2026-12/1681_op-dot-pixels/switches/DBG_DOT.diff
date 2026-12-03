@@ -1,0 +1,123 @@
+diff --git a/crates/stunt-core/src/sod/vm.rs b/crates/stunt-core/src/sod/vm.rs
+index f33df47..f717690 100644
+--- a/crates/stunt-core/src/sod/vm.rs
++++ b/crates/stunt-core/src/sod/vm.rs
+@@ -461,9 +461,6 @@ fn disc_polygons(
+         .collect()
+ }
+ 
+-/// World-space radius in metres of the octahedron that stands in for a 1-pixel dot.
+-const DOT_RADIUS_M: f32 = 0.03;
+-
+ /// Builds the line a `MOVETO`/`ZLINETO` segment or a two-vertex polygon draws, from `a` to `b`
+ /// in metres: one polygon of the two endpoints flagged [`VERTEX_FLAG_LINE`], which
+ /// tessellation turns into a quad the renderer draws one pixel wide at any distance
+@@ -493,42 +490,23 @@ fn line_polygons(
+     })
+ }
+ 
+-/// Builds a tiny octahedron (8 triangles) for an `OP_DOT` at metric position `c`.
+-fn dot_polygons(
+-    c: [f32; 3],
+-    palette_index: u8,
+-    visibility: VisibilityCondition,
+-) -> Vec<RawPolygon> {
+-    let r = DOT_RADIUS_M;
+-    let v = |x: f32, y: f32, z: f32| [c[0] + x * r, c[1] + y * r, c[2] + z * r];
+-    let top = v(0.0, 1.0, 0.0);
+-    let bot = v(0.0, -1.0, 0.0);
+-    let ring = [
+-        v(1.0, 0.0, 0.0),
+-        v(0.0, 0.0, 1.0),
+-        v(-1.0, 0.0, 0.0),
+-        v(0.0, 0.0, -1.0),
+-    ];
+-    let mut out = Vec::with_capacity(8);
+-    for (&p, &q) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+-        for tri in [[top, q, p], [bot, p, q]] {
+-            let verts = tri.to_vec();
+-            let normal = compute_polygon_normal(&verts);
+-            out.push(RawPolygon {
+-                vertex_shade: Vec::new(),
+-                vertex_normal: Vec::new(),
+-                floor_bias: Vec::new(),
+-                vertices: verts,
+-                palette_index,
+-                normal,
+-                flags: 0,
+-                is_decal: false,
+-                visibility,
+-                sphere: false,
+-            });
+-        }
++/// Builds the pixel an `OP_DOT` plots at `c` in metres: a [`VERTEX_FLAG_LINE`] polygon whose
++/// two endpoints are both `c`, which the renderer draws as the one pixel under the point at any
++/// distance, as `PLAYONE`'s handler `0xA3CD` plots one
++/// (`research/playone-exe/sod-vm-lines.md#dots-dot`).
++fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) -> RawPolygon {
++    RawPolygon {
++        vertex_shade: Vec::new(),
++        vertex_normal: Vec::new(),
++        floor_bias: Vec::new(),
++        vertices: vec![c, c],
++        palette_index,
++        normal: [0.0; 3],
++        flags: VERTEX_FLAG_LINE,
++        is_decal: false,
++        visibility,
++        sphere: false,
+     }
+-    out
+ }
+ 
+ /// Computes the unit outward surface normal from a polygon vertex loop.
+@@ -1341,9 +1319,33 @@ impl<'a> Vm<'a> {
+                     .extend(line_polygons(self.pen, p, color, self.current_visibility));
+                 self.pen = p;
+             }
++            OP_DOT if std::env::var("DBG_DOT").as_deref() != Ok("1") => {
++                let r = 0.03f32;
++                let v = |x: f32, y: f32, z: f32| [p[0] + x * r, p[1] + y * r, p[2] + z * r];
++                let (top, bot) = (v(0.0, 1.0, 0.0), v(0.0, -1.0, 0.0));
++                let ring = [v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0), v(-1.0, 0.0, 0.0), v(0.0, 0.0, -1.0)];
++                for (&a, &b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
++                    for tri in [[top, b, a], [bot, a, b]] {
++                        let verts = tri.to_vec();
++                        let normal = compute_polygon_normal(&verts);
++                        self.polygons.push(RawPolygon {
++                            vertex_shade: Vec::new(),
++                            vertex_normal: Vec::new(),
++                            floor_bias: Vec::new(),
++                            vertices: verts,
++                            palette_index: color,
++                            normal,
++                            flags: 0,
++                            is_decal: false,
++                            visibility: self.current_visibility,
++                            sphere: false,
++                        });
++                    }
++                }
++            }
+             OP_DOT => self
+                 .polygons
+-                .extend(dot_polygons(p, color, self.current_visibility)),
++                .push(dot_polygon(p, color, self.current_visibility)),
+             _ => self.pen = p,
+         }
+         Ok(())
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 0603bee..4f61cfd 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -869,7 +869,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
+         let two_sided = (in.attr.y & FLAG_TWO_SIDED) != 0u;
+         // A shadow draws through a pipeline that culls no face, so its outline culls nothing.
+         let shadow = model.layer.y != 0u;
+-        if (bounds_triangle && !two_sided && !shadow && is_back_facing(first, second, apex)) {
++        // A DOT is a line whose two ends coincide; PLAYONE plots none in a shadow (0x7FFB).
++        let dot = all(in.normal == vec3<f32>(0.0));
++        if ((shadow && dot) || (bounds_triangle && !two_sided && !shadow && is_back_facing(first, second, apex))) {
+             // Every corner of the quad collapses to one point, so it covers no pixel.
+             out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+             collapsed = true;
