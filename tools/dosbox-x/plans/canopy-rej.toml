@@ -1,0 +1,32 @@
+# #1703: PLAYONE's REJ (0x9567) facing flags for BALLOON's paraglider canopy (shape 0x7F08) on
+# the straight-down shot (film ticks 606 to 793), whose end walls our float facing test hides at
+# 749: at each REJ entry its operands (first flag, count, register offsets a, b, c per face), the
+# register table work:0x4450 (12 bytes per register: x, y, z, screen x, screen y, outcode), the
+# shift work:0x806E and the origin work:0x8084..0x8088; at each face's sign test (0x95B2) the
+# 32-bit dot product in DX:AX and the flag address in DI (0x7C68 + flag).
+# The lin: addresses are on the work segment 0x1CE3 seen live on Patch #3 under DOSBox-X
+# 2026.10.01 (#1518, balloon-ring-projection.toml).
+# Run: --build patch3 --film <dir holding BALLOON.FLM beside its pinned BALLOON.ALL>; the first
+# canopy draw is caught at film tick 760, and a draw takes about 2 minutes of hits, so give the
+# run a timeout of 20 minutes or more. The handlers' Patch #3 offsets are 0xD09 lower, as for
+# REJ2D and REJVEC (sod-vm-facing.md).
+[run]
+stop_tick = 785
+
+[[probe]]
+name = "rej-entry"
+kind = "break"
+at = 0x9567
+patched_at = 0x885E
+arm = { tick = 740 }
+hits = 600
+capture = ["mem:ES:SI:64", "lin:0x21280:2400", "lin:0x24E9E:48"]
+
+[[probe]]
+name = "rej-sign"
+kind = "break"
+at = 0x95B2
+patched_at = 0x88A9
+arm = { tick = 740 }
+hits = 3000
+capture = []
