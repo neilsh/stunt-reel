@@ -168,6 +168,7 @@ fn facing_gate_draws_only_while_its_face_points_at_the_eye() {
         let gate = |z: f32| VisibilityCondition::FacesEye {
             point: [0.0, 0.0, 0.0],
             normal: [0.0, 0.0, z],
+            replay: None,
         };
         let Some((w, h, toward)) = render(&scene(vec![actor_at(0.0, 0)], gate(1.0))) else {
             return;
@@ -189,6 +190,7 @@ fn facing_gate_follows_the_override_cameras_eye() {
         let gate = VisibilityCondition::FacesEye {
             point: [0.0, 0.0, 4.0],
             normal: [0.0, 0.0, 1.0],
+            replay: None,
         };
         let scene = scene(vec![actor_at(0.0, 0)], gate);
         let Some(mut test) = common::gpu_or_skip(&scene) else {

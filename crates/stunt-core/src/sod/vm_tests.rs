@@ -1363,7 +1363,7 @@ fn indices_with(ir: &SodModelIr, vis: VisibilityCondition) -> u32 {
 /// The first facing gate among `ir`'s nodes, as `(point, normal)`.
 fn facing_gate(ir: &SodModelIr) -> Option<([f32; 3], [f32; 3])> {
     ir.nodes.iter().find_map(|n| match n.visibility {
-        VisibilityCondition::FacesEye { point, normal } => Some((point, normal)),
+        VisibilityCondition::FacesEye { point, normal, .. } => Some((point, normal)),
         _ => None,
     })
 }
@@ -1388,7 +1388,14 @@ fn test_return_from_a_subroutine_restores_the_callers_ifvis_scope() {
     let ir = decode(&bytes, "IFVIS-GOSUB").expect("decode ifvis gosub");
     let (point, normal) = facing_gate(&ir).expect("a facing gate");
     assert_eq!(
-        indices_with(&ir, VisibilityCondition::FacesEye { point, normal }),
+        indices_with(
+            &ir,
+            VisibilityCondition::FacesEye {
+                point,
+                normal,
+                replay: Some(0)
+            }
+        ),
         3
     );
     assert_eq!(indices_with(&ir, VisibilityCondition::Always), 3);
@@ -1442,6 +1449,8 @@ fn test_goto_ending_an_ifvis_section_opens_its_else_branch() {
             VisibilityCondition::FacesEye {
                 point: [0.0, 0.0, 0.0],
                 normal: [0.0, 0.0, -100.0],
+                // The else branch's gate is the `REJ` face's register verdict negated.
+                replay: Some(1),
             }
         ),
         3
@@ -1464,10 +1473,12 @@ fn test_ifvis_on_a_flag_no_rej_set_is_ungated() {
     assert_eq!(indices_with(&ir, VisibilityCondition::Always), 3);
 }
 
-/// The `+Z` facing gate `OP_REJ 1, 1, (1, 0, 2)` sets on the prelude's registers.
+/// The `+Z` facing gate `OP_REJ 1, 1, (1, 0, 2)` sets on the prelude's registers, decided by
+/// the register tape's first verdict.
 const PLUS_Z: VisibilityCondition = VisibilityCondition::FacesEye {
     point: [0.0, 0.0, 0.0],
     normal: [0.0, 0.0, 100.0],
+    replay: Some(0),
 };
 
 /// An `IFVIS` section ends `size` bytes from its size word, so the polygon starting there
@@ -1538,7 +1549,13 @@ fn test_rej2d_face_matches_rej_for_the_same_triple() {
     );
 
     let ir = decode(&bytes, "REJ2D").expect("decode rej2d");
-    assert_eq!(indices_with(&ir, PLUS_Z), 3);
+    // `REJ2D` keeps the plane: only `REJ`'s gates take a register verdict.
+    let plane = VisibilityCondition::FacesEye {
+        point: [0.0, 0.0, 0.0],
+        normal: [0.0, 0.0, 100.0],
+        replay: None,
+    };
+    assert_eq!(indices_with(&ir, plane), 3);
 }
 
 /// `OP_BZLT reg, val, size` gates its section by the register's depth; what follows it is
