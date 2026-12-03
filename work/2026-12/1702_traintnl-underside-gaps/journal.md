@@ -53,7 +53,7 @@ Pixels are (column, row) of the 320 × 200 page; a face is its display-list ordi
 
   - `traintnl` 1189 rises from 0.9392 to 0.9432 under `1` and to 0.9432 under `2`.
   - `1` moves no frame by more than 0.005, its worst target frame is −0.0003 and its worst frame −0.0007; read off the table, no film falls by more than 0.002 and `intro` rises, so it passes every guard and the evidence track's film-mean branch too (the judge prints only the winner's verdict).
-  - `2` beats `1` by 0.0001 to 0.0003 on six film means and loses 0.0003 on `ctry`; it also raises `bomb` 1079 by 0.0065 and `intro` 2223 by 0.0051, which `1` does not move.
+  - `2` beats `1` by under 0.0001 on five film means (`intro`, `land`, `traintnl`, `bomb`, `location`), ties on `balloon` and loses 0.0003 on `ctry`; it also raises `bomb` 1079 by 0.0065 and `intro` 2223 by 0.0051, which `1` does not move.
   - `2` lowers `ctry` 1036 by 0.0058: it lays a world edge along the field a pixel off (terrain mismatches 117 to 234) while closing 47 of 52 uncovered pixels; `ctry`'s mean falls 0.0003.
   - The sweep's pictures were of `2` and are not kept.
 - **Verdict**: `1` ships.
