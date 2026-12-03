@@ -4,13 +4,15 @@
 //! at a radius of 0; nothing when the centre is 256 or more pixels off the projection centre; and
 //! in a shadow, the disc in index 0 for a radius of 1 or more and nothing at 0
 //! (`research/playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc`). The viewer-only
-//! modern look draws it instead as a round disc at the page's resolution, lit as a sphere.
+//! modern look draws it instead as a round disc at the page's resolution, lit as a sphere and
+//! darkened toward its limb, and under `--sun-shadows` shadowed point by point.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky};
+use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, vertex};
+use crate::modern_sun_shadow::{pixel, rgb, shoot};
 
 use std::collections::HashMap;
 
@@ -18,7 +20,7 @@ use stunt_core::contracts::{
     ActorTransform, CameraTransform, DecodeMode, PaletteControls, SodModelIr,
 };
 use stunt_core::scene::FilmScene;
-use stunt_core::sod::{OP_COLOR, OP_ID, OP_RETURN, OP_SPHERE, OP_VECTORS, decode_sod};
+use stunt_core::sod::{OP_COLOR, OP_ID, OP_RETURN, OP_SPHERE, OP_VECTORS, ShadeLight, decode_sod};
 use stunt_render::{LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen, RenderOptions, RenderedPage};
 
 const SPHERE_INDEX: u8 = 45;
@@ -397,6 +399,129 @@ fn a_modern_sphere_is_lit_as_a_sphere() {
                 colour(&modern, bottom)
             );
         }
+    });
+}
+
+/// The modern look darkens a lit sphere toward its limb: on the row through its centre, the
+/// points 0.9 of its radius either side are darker than the centre, an actor's or a world prop's.
+#[test]
+fn a_modern_sphere_darkens_toward_its_limb() {
+    common::gpu_test(|| {
+        const SCALE: i32 = 4;
+        for prop in [false, true] {
+            let Some(modern) = draw_in(Look::Modern, SCALE.cast_unsigned(), distance_for(23), prop)
+            else {
+                return;
+            };
+            // In page pixels: the centre at (160, 92.5) Mode 13h pixels, and 0.9 of the radius
+            // of 23.5, truncated.
+            let (cx, cy) = (160 * SCALE, 92 * SCALE + SCALE / 2);
+            let reach = 9 * 47 * SCALE / 20;
+            let sum = |c: [u8; 3]| c.iter().map(|&v| u32::from(v)).sum::<u32>();
+            let centre = colour(&modern, (cx, cy));
+            for x in [cx - reach, cx + reach] {
+                assert!(
+                    sum(colour(&modern, (x, cy))) < sum(centre),
+                    "prop {prop}: ({x}, {cy}) {:?} not darker than the centre {centre:?}",
+                    colour(&modern, (x, cy))
+                );
+            }
+        }
+    });
+}
+
+/// Variable 13 for a sun 45 degrees up.
+const SUN_45: u16 = 0x2000;
+/// The shading slab's height in metres.
+const SLAB_HEIGHT: f32 = 30.0;
+
+/// The sphere at the origin under the sun of [`SUN_45`], seen level from 60 m on the sun's
+/// heading, and a slab [`SLAB_HEIGHT`] up whose edge lies in the vertical plane
+/// through the centre that holds the sun, reaching 20 m to the view's right: its sun shadow
+/// covers the sphere's right half. Also the view's unit right axis.
+fn half_shaded() -> (FilmScene, glam::Vec3) {
+    let sun = glam::Vec3::from_array(ShadeLight::world(SUN_45).sun_direction());
+    let heading = glam::Vec3::new(sun.x, 0.0, sun.z).normalize();
+    let right = (-heading).cross(glam::Vec3::Y);
+    // Where a sun ray from height `y`, `v` metres along the heading, meets the slab's height.
+    let reach = glam::Vec2::new(sun.x, sun.z).length() / sun.y;
+    let along = |v: f32, y: f32| v + (SLAB_HEIGHT - y) * reach;
+    let r = f32::from(RADIUS);
+    let (near, far) = (along(-r, r) - 2.0, along(r, -r) + 2.0);
+    let at = |side: f32, v: f32| {
+        let p = right * side + heading * v + glam::Vec3::Y * SLAB_HEIGHT;
+        vertex(p.to_array(), [0.0, 1.0, 0.0], SPHERE_INDEX + 1, 0)
+    };
+    let sphere = ActorTransform {
+        actor_id: 0,
+        model_name: "SPHERE".to_string(),
+        shape_id: 1,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters: [0.0; 3],
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    };
+    let mut slab_ir = SodModelIr::new("SLAB");
+    slab_ir.vertices = vec![at(0.0, near), at(20.0, near), at(20.0, far), at(0.0, far)];
+    // Both windings, so the sun's depth pass draws it whichever way it culls.
+    push_mesh(
+        &mut slab_ir,
+        "SLAB",
+        4,
+        &[0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2],
+        false,
+    );
+    let slab = ActorTransform {
+        actor_id: 1,
+        shape_id: 2,
+        model_name: "SLAB".to_string(),
+        ..sphere.clone()
+    };
+    let actors = vec![sphere, slab];
+    let film = film_looking_at((heading * 60.0).to_array(), [0.0; 3], actors, SUN_45);
+    let scene = FilmScene::new(
+        film,
+        HashMap::from([(1, sphere_shape(0)), (2, slab_ir)]),
+        None,
+    );
+    (scene, right)
+}
+
+/// Under `--sun-shadows` each fragment of a modern sphere tests the point it shows on the
+/// sphere, not the centre: a slab shading the sphere's right half darkens that half and leaves
+/// the left as it is without sun shadows.
+#[test]
+fn a_sun_shadow_edge_crosses_a_modern_sphere() {
+    common::gpu_test(|| {
+        let (scene, right) = half_shaded();
+        let (Some(shadowed), Some(plain)) = (
+            shoot(&scene, Look::Modern, true),
+            shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let side = right * (0.6 * f32::from(RADIUS));
+        let (left, right) = (
+            pixel(&scene, &plain, (-side).to_array()),
+            pixel(&scene, &plain, side.to_array()),
+        );
+        let sum = |c: [f64; 3]| c.iter().sum::<f64>();
+        let lit = sum(rgb(&plain, left));
+        assert!(lit > 60.0, "the sphere's left is too dark to test: {lit}");
+        assert!(
+            (sum(rgb(&shadowed, left)) - lit).abs() <= 0.03 * lit + 3.0,
+            "the left half darkens: {:?} over {:?}",
+            rgb(&shadowed, left),
+            rgb(&plain, left)
+        );
+        assert!(
+            sum(rgb(&shadowed, right)) < 0.8 * sum(rgb(&plain, right)),
+            "the right half keeps its sun: {:?} over {:?}",
+            rgb(&shadowed, right),
+            rgb(&plain, right)
+        );
     });
 }
 

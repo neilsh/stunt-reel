@@ -2097,6 +2097,37 @@ fn modern_outside_sphere(disc: vec4<f32>) -> bool {
     return outside_sphere(disc);
 }
 
+// Whether a modern fragment whose `disc` varying is `disc` lies on a lit OP_SPHERE's disc: a
+// sphere's (`disc.z` above -0.5) whose radius (`disc.w`) is positive (`sphere_corner`).
+fn lit_sphere(disc: vec4<f32>) -> bool {
+    return disc.z > -0.5 && disc.w > 0.0;
+}
+
+// How much darker a lit OP_SPHERE's disc grows toward its limb in the modern look: a fragment
+// whose normal makes `nz` with the view keeps `mix(1, 1 - SPHERE_RIM, (1 - nz)^SPHERE_RIM_POWER)`
+// of its light after the sun and fill and before any cast shadow, so a crown reads as round on
+// its sunlit side too.
+const SPHERE_RIM: f32 = 0.25;
+const SPHERE_RIM_POWER: f32 = 2.0;
+
+// The share of its light a lit OP_SPHERE's fragment keeps at its offset `d` from the disc's
+// centre over its radius (`modern_disc`): 1 at the centre, `1 - SPHERE_RIM` at the limb.
+fn sphere_rim(d: vec2<f32>) -> f32 {
+    let nz = sqrt(max(1.0 - dot(d, d), 0.0));
+    return mix(1.0, 1.0 - SPHERE_RIM, pow(1.0 - nz, SPHERE_RIM_POWER));
+}
+
+// The eye-relative point a lit OP_SPHERE's fragment shows on the sphere, its unit normal `n`
+// (`modern_light_normal`): the centre (`eye_pos`) moved `n` times the radius in metres, the disc's
+// radius in pixels unfloored (`disc.w`) times the centre's clip `w` over the focal length in
+// pixels, inverting `sphere_corner`'s `focal · R / w`.
+fn sphere_surface_point(in: ModernVertexOutput, n: vec3<f32>) -> vec3<f32> {
+    let centre = camera.rotation_proj * vec4<f32>(in.eye_pos, 1.0);
+    let row_x = vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]);
+    let focal = length(row_x) * 0.5 / camera.line_half_ndc.x;
+    return in.eye_pos + n * (in.disc.w * centre.w / focal);
+}
+
 // The eye-relative unit normal a modern fragment is lit by, zero where it takes no light. On a lit
 // OP_SPHERE's disc (`disc.w` positive) it is the sphere's at the point the fragment shows, the
 // sphere seen along the view axis: the disc offset (`modern_disc`) along the camera's right and up
@@ -2104,7 +2135,7 @@ fn modern_outside_sphere(disc: vec4<f32>) -> bool {
 // turned toward the eye, so either winding is lit on the side it shows.
 fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
     var toward_eye: vec3<f32>;
-    if (in.disc.z > -0.5 && in.disc.w > 0.0) {
+    if (lit_sphere(in.disc)) {
         let right = normalize(vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]));
         let up = normalize(vec3<f32>(camera.rotation_proj[0][1], camera.rotation_proj[1][1], camera.rotation_proj[2][1]));
         let d = modern_disc(in.disc);
@@ -2216,7 +2247,8 @@ fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
 // steps; an integer `s` gives exactly that entry. A facet takes `min(sun * lambert + fill, 1)`
-// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere.
+// per channel, `n` its `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere and
+// darkened toward its limb (`sphere_rim`).
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
 // its parity colour. A pre-shaded polygon, an OP_PERFDISK, a shadow and a line with no facet (a
@@ -2246,13 +2278,22 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         );
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
         base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+        let sphere = lit_sphere(in.disc);
+        if (sphere) {
+            base = base * sphere_rim(modern_disc(in.disc));
+        }
         if (modern.sun_shadow.x != 0.0) {
             // The direct sun a facet takes: none turned away or in a cast shadow, all from a
             // lambert of 0.25 up, so a shadow on the ground is as dark as a wall turned from the
-            // sun, and the terminator is soft.
+            // sun, and the terminator is soft. A sphere's disc tests the point it shows on the
+            // sphere, not its centre, so a shadow's edge can cross a crown.
             var direct = smoothstep(0.0, 0.25, lambert);
             if (direct > 0.0) {
-                direct = direct * (1.0 - sun_occlusion(surface, n));
+                var at = surface;
+                if (sphere) {
+                    at = sphere_surface_point(in, n);
+                }
+                direct = direct * (1.0 - sun_occlusion(at, n));
             }
             shadowed = 1.0 - direct;
             base = base * mix(modern.sun_shadow.y, 1.0, direct);
