@@ -127,3 +127,7 @@ Variant `2` adopted (evidence-backed; one run on lavapipe), committed as `Raster
 
 **Lives in.**
 [`sod-animate.md`](../../../research/playone-exe/sod-animate.md) § 4, Ruled out and Open questions.
+
+## 2026-12-03: the CTRY picture for the PR
+
+`CTRY` moves under the adopted change but the targeted sweep drew no `CTRY` frame, so `mise run frame -- --film ctry --ticks 871 --crop 100,40,260,160 --scale 3` was run on `main` `a9b2311` and on this branch's head, and the two top rows composed as capture, before, after: [`ctry-871-blit-square.png`](images/ctry-871-blit-square.png) (`ctry:871` 0.9606 to 0.9769 in the sweep).
