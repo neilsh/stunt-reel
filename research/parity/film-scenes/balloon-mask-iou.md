@@ -60,7 +60,7 @@ _Source: [the canopy at 749](../../../work/2026-12/1690_outline-slide-depth/jour
 
 ## Open questions
 
-None open on the two runs: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
+None open on the mask IoU's two causes: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
 
 * **Which face owns an edge two faces share** (#1690).
   `PLAYONE` gives the shared row to the face it paints later; ours gives it by depth, to the earlier face on 749's rows 97 and 110.
