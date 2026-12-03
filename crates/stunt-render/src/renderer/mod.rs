@@ -844,6 +844,7 @@ impl Renderer {
                         .shadows
                         .as_ref()
                         .filter(|_| camera_resources.casting_sun().is_none()),
+                    pipelines.sprites.as_ref(),
                     shadow_mask,
                     shadow_target,
                     scene_pass,
@@ -993,6 +994,7 @@ impl Renderer {
                 .shadows
                 .as_ref()
                 .filter(|_| camera_resources.casting_sun().is_none()),
+            pipelines.sprites.as_ref(),
             shadow_mask,
             &ShadowTarget {
                 color: scene_view,

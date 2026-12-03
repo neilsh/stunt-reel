@@ -160,7 +160,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
-    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image
+    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image, in the modern look 1 + its cel's slot in `sprite_cels`
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -1840,6 +1840,12 @@ fn modern_palette(index: i32) -> vec3<f32> {
     return textureLoad(palette_lut, vec2<i32>(index, 31), 0).rgb;
 }
 
+// `colour` with the share `k` of white mixed in: the emissive core of a lamp (`lamp_core`) or of a
+// sprite's fire (`sprite_colour`), which lifts it past the bloom's bright pass (`post.wgsl`).
+fn modern_emissive(colour: vec3<f32>, k: f32) -> vec3<f32> {
+    return mix(colour, vec3<f32>(1.0), k);
+}
+
 // `colour` scaled to unit luminance (Rec. 601 weights): a tint that changes no brightness.
 fn modern_tint(colour: vec3<f32>) -> vec3<f32> {
     return colour / max(dot(colour, vec3<f32>(0.299, 0.587, 0.114)), 1e-4);
@@ -2261,7 +2267,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     }
     base = min(base + modern_specular(in) * (1.0 - shadowed), vec3<f32>(1.0));
-    base = mix(base, vec3<f32>(1.0), lamp_core(in.disc));
+    base = modern_emissive(base, lamp_core(in.disc));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
@@ -2330,6 +2336,158 @@ fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     if (modern_outside_sphere(in.disc)) {
+        discard;
+    }
+    return vec4<f32>(0.0, 1.0, 0.0, 0.0);
+}
+
+// The modern look's OP_ANIMATE sprites (#1697, `pipeline.rs` `SpritePipelines`): each sprite is
+// one quad (`sprite_atlas.rs` `quad_ir`) that samples its cel, the palette indices of the scene's
+// atlas at the rectangle `sprite_cels[model.layer.w - 1]`. The 4x4 nearest texels are resolved to
+// palette colours and coverage (index 0, or outside the cel, covers nothing) and filtered by hand
+// with Gaussian weights, since an integer texture cannot be filtered: the colour, weighted by
+// coverage, over `SPRITE_SOFT.x` texels, so the art upscales without hard texel steps; the
+// coverage over the wider `SPRITE_SOFT.y`, then through `smoothstep(SPRITE_FEATHER)`, so the
+// silhouette within the cel feathers over about a texel while solid art stays opaque. Fiery and
+// white texels (`sprite_emissive`) take a little white, enough for white cores to clear the
+// bloom's bright pass while most orange stays under it. No sun, sun shadow, detail or highlight
+// touches the art; the fog does, then `modern_finish`, and the colour is laid over the scene
+// premultiplied by the coverage. The other looks keep `sprite_ir`'s run quads.
+// Binding 1 is the shadow mask passes' `shadow_box`.
+@group(3) @binding(2) var sprite_atlas: texture_2d<u32>;
+// Each cel's rectangle in `sprite_atlas`: x, y of its top-left texel, then its width and height.
+@group(3) @binding(3) var<storage, read> sprite_cels: array<vec4<u32>>;
+
+// The Gaussian filters' standard deviations in cel texels: x the colour's, y the coverage's.
+const SPRITE_SOFT: vec2<f32> = vec2<f32>(0.5, 0.7);
+// The filtered coverage at which the silhouette starts to show and is fully opaque.
+const SPRITE_FEATHER: vec2<f32> = vec2<f32>(0.25, 0.75);
+// The share of white an emissive texel takes (`modern_emissive`).
+const SPRITE_WHITE: f32 = 0.12;
+// A texel counts as emissive from its chroma (fire) or its luma (a white core) between these.
+const SPRITE_CHROMA: vec2<f32> = vec2<f32>(0.15, 0.45);
+const SPRITE_LUMA: vec2<f32> = vec2<f32>(0.75, 0.90);
+// The least coverage a fragment draws at: below it, it is discarded.
+const SPRITE_MIN_ALPHA: f32 = 1.0 / 255.0;
+
+struct SpriteVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(flat) layer: u32,
+    @location(1) @interpolate(flat) shape: u32,
+    @location(2) @interpolate(perspective) eye_pos: vec3<f32>,
+    // Across and down the cel, 0 to 1, 0 at its top-left corner.
+    @location(3) @interpolate(perspective) uv: vec2<f32>,
+};
+
+@vertex
+fn vs_modern_sprite(in: VertexInput) -> SpriteVertexOutput {
+    let v = modern_vertex(in);
+    var out: SpriteVertexOutput;
+    out.clip_position = v.clip_position;
+    out.layer = v.layer;
+    out.shape = v.shape;
+    out.eye_pos = v.eye_pos;
+    out.uv = vec2<f32>(in.position.x + 0.5, 0.5 - in.position.y);
+    return out;
+}
+
+// The palette index of texel `t` of `cel`, 0 outside it.
+fn sprite_index(cel: vec4<u32>, t: vec2<i32>) -> u32 {
+    if (any(t < vec2<i32>(0)) || t.x >= i32(cel.z) || t.y >= i32(cel.w)) {
+        return 0u;
+    }
+    return textureLoad(sprite_atlas, vec2<i32>(cel.xy) + t, 0).r;
+}
+
+// How emissive a texel of colour `rgb` is, 0 to 1: the more of its chroma (fire) or its Rec. 709
+// luma (a white core) past the thresholds, so mid-grey smoke takes none.
+fn sprite_emissive(rgb: vec3<f32>) -> f32 {
+    let chroma = max(max(rgb.r, rgb.g), rgb.b) - min(min(rgb.r, rgb.g), rgb.b);
+    let luma = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return max(
+        smoothstep(SPRITE_CHROMA.x, SPRITE_CHROMA.y, chroma),
+        smoothstep(SPRITE_LUMA.x, SPRITE_LUMA.y, luma),
+    );
+}
+
+// The draw's cel, or an empty one for a draw that names none.
+fn sprite_cel() -> vec4<u32> {
+    if (model.layer.w == 0u || model.layer.w > arrayLength(&sprite_cels)) {
+        return vec4<u32>(0u);
+    }
+    return sprite_cels[model.layer.w - 1u];
+}
+
+// A sprite fragment's finished colour and, in `a`, its coverage, not yet premultiplied; `a` is 0
+// off the art and where `uv` is not finite (lavapipe's clipper, as `fragment_index` notes).
+fn sprite_colour(in: SpriteVertexOutput) -> vec4<f32> {
+    let cel = sprite_cel();
+    if (cel.z == 0u || cel.w == 0u || is_non_finite(in.uv.x) || is_non_finite(in.uv.y)) {
+        return vec4<f32>(0.0);
+    }
+    // `p` in texels, texel centres at whole numbers; the taps are the 4x4 centres round it.
+    let p = clamp(in.uv, vec2<f32>(-1.0), vec2<f32>(2.0)) * vec2<f32>(cel.zw) - 0.5;
+    let t0 = vec2<i32>(floor(p)) - 1;
+    let k = vec2<f32>(-0.5) / (SPRITE_SOFT * SPRITE_SOFT);
+    var rgb = vec3<f32>(0.0);
+    var glow = 0.0;
+    // The coverage-weighted colour's weight, and the coverage's filtered and whole weights.
+    var shown = 0.0;
+    var cover = 0.0;
+    var whole = 0.0;
+    for (var i = 0; i < 16; i = i + 1) {
+        let t = t0 + vec2<i32>(i & 3, i >> 2u);
+        let d2 = dot(vec2<f32>(t) - p, vec2<f32>(t) - p);
+        let w = exp(d2 * k);
+        whole = whole + w.y;
+        let index = sprite_index(cel, t);
+        if (index != 0u) {
+            let colour = modern_palette(i32(index));
+            rgb = rgb + w.x * colour;
+            glow = glow + w.x * sprite_emissive(colour);
+            shown = shown + w.x;
+            cover = cover + w.y;
+        }
+    }
+    if (shown <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    cover = cover / whole;
+    var colour = modern_emissive(rgb / shown, SPRITE_WHITE * glow / shown);
+    colour = mix(colour, modern_palette(FOG_INDEX), modern_fog_amount(in.eye_pos));
+    colour = modern_finish(colour, in.clip_position.xy);
+    return vec4<f32>(colour, smoothstep(SPRITE_FEATHER.x, SPRITE_FEATHER.y, cover));
+}
+
+@fragment
+fn fs_modern_sprite(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
+    let c = sprite_colour(in);
+    if (c.a < SPRITE_MIN_ALPHA) {
+        discard;
+    }
+    return vec4<f32>(c.rgb * c.a, c.a);
+}
+
+// The plane takes the nearest texel's index: an integer target cannot blend, so a feathered
+// fringe fragment writes the sprite's words whole.
+@fragment
+fn fs_modern_sprite_plane(in: SpriteVertexOutput) -> PlaneOutput {
+    let c = sprite_colour(in);
+    if (c.a < SPRITE_MIN_ALPHA) {
+        discard;
+    }
+    let cel = sprite_cel();
+    let index = sprite_index(cel, vec2<i32>(floor(in.uv * vec2<f32>(cel.zw))));
+    var out: PlaneOutput;
+    out.color = vec4<f32>(c.rgb * c.a, c.a);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    return out;
+}
+
+// No shadow showing (the mask's red) where a sprite's art covers it.
+@fragment
+fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
+    if (sprite_colour(in).a < SPRITE_MIN_ALPHA) {
         discard;
     }
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
