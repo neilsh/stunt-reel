@@ -616,6 +616,31 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
 }
 
+// A raised world prop vertex the slide would pull nearer than this share of its own depth keeps
+// its own depth instead (`held_prop_slide`).
+const PROP_SLIDE_PULL_MIN: f32 = 0.9;
+
+// How far above the ground plane, in metres, a world prop vertex stands before
+// `held_prop_slide` bounds its slide: a flat prop on the ground keeps the whole slide, and its
+// tie with the ground and the terrain around it.
+const PROP_SLIDE_RAISED: f32 = 1.0;
+
+// `slid`, the clip position `playone_vertex` gave world prop vertex `in` (eye-relative `eye`,
+// floored to `placed`), or `slid`'s pixel at `placed`'s depth when the vertex stands more than
+// `PROP_SLIDE_RAISED` above the ground, is in no decal tie, and the slide pulls it nearer than
+// `PROP_SLIDE_PULL_MIN` of that depth: just below the eye's height far off, its snapped ray
+// grazes the horizontal plane and meets it far nearer, in front of faces that hide it
+// (docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md).
+fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec4<f32>) -> vec4<f32> {
+    if (in.attr.z != SCENERY_PROP || in.attr.w != 0u || model.layer.y != 0u
+        || placed.w <= 0.0 || slid.w <= 0.0
+        || eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED
+        || slid.w >= PROP_SLIDE_PULL_MIN * placed.w) {
+        return slid;
+    }
+    return vec4<f32>(slid.xy / slid.w * placed.w, placed.z, placed.w);
+}
+
 // The size in metres of the integer unit PLAYONE's registers hold for an object at eye-relative
 // `origin`: `0x31CF` shifts the object's 16.16 view position right by `s`, one more than the
 // bit length of the whole metres of its largest coordinate, and the vertex loaders keep half
@@ -842,7 +867,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     // moved off it would turn about the eye on an edge-on polygon.
     let placed = camera.rotation_proj * floored(in, eye_pos);
     let plane = slide_normal(in);
-    out.clip_position = playone_vertex(placed, eye_pos, plane);
+    out.clip_position = held_prop_slide(in, eye_pos, placed, playone_vertex(placed, eye_pos, plane));
     var collapsed = false;
     out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
     // OP_PERFDISK skips when shadow mode (work:0x806C) is set
