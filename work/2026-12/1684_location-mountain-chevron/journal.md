@@ -18,7 +18,7 @@
     The diagnostic look, unsnapped, draws no chevron.
   - The red marks are another drawer: shape 0x295 (661, words `0x0296`), indices 18 and 20, which the slide bound below leaves.
 - **Verdict**: control; the drawer and the cause are named, and the next entry tests a bound on the slide.
-- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane).
+- **Lives in**: [ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md) Context.
 
 ## 2026-12-03: a world prop's slide that pulls a vertex nearer is bounded
 
@@ -42,7 +42,7 @@
   - `location` 276 (−0.0141; [picture](images/location-276-prop-slide-bound-guard.png)) is the actor's edge pixels, which the variant does not touch there; `[Hypothesis]` a prop under the actor moved.
   - The chevron is 100 to 300 pixels of a frame, so the target's index gain stays far under the +0.010 bar.
 - **Verdict**: rejected by the adoption rule; the bound is too wide, catching far flat props, so the next round narrows it.
-- **Lives in**: [`truncated-vertices.md` Ruled out](../../../research/parity/drawing/truncated-vertices.md#ruled-out).
+- **Lives in**: [ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md) Considered options.
 
 ## 2026-12-03: the bound narrowed to steep facets, or to raised vertices
 
@@ -66,7 +66,7 @@
     Sparing vertices within 1 m of the ground keeps the far flat props tied to the ground, which is what `ctry` 661 lost in the first round; `bomb`'s first-round gain goes with them.
   - On the heuristic track the bars cannot see a defect this size: the chevron's 100 to 300 pixels a frame give a target index gain of +0.0006, against +0.010.
 - **Verdict**: rejected by the adoption rule, the second round in a row, so the loop stops (`loop-rules.md`); `390` is put to the owner for a waiver, as [ADR 0059](../../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) was.
-- **Lives in**: [`truncated-vertices.md`](../../../research/parity/drawing/truncated-vertices.md) § 2 and Ruled out.
+- **Lives in**: [ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md) Considered options and Consequences.
 
 ## 2026-12-03: the raised-prop bound implemented, on the owner's waiver
 
@@ -76,10 +76,8 @@
 - **Verdict**: adopted on the owner's waiver of the adoption bar (decision on #1684's thread, 2026-12-03); the lavapipe repin follows on the committed tree.
 - **Lives in**: [ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md), [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane).
 
-## 2026-12-03: a § 2 sentence moved out of `truncated-vertices.md` for its size budget
+## 2026-12-03: the note keeps a one-line pointer to ADR 0065
 
-The note was at its 32 KiB budget, so this sentence, the worst frames of the GPU score of #1027's slide, moves here verbatim from § 2 to make room for #1684's finding:
-
-> The worst frame of each film (seven of the 297 down by more than 0.005; the other 290 were not examined) differs mostly by pixels a pixel off along edges and lines; `location` 3334 (−0.0716) and `land` 617 (−0.0334) also lose a region: a wedge along `location`'s horizon ridge, and the band of a `land` hangar's wall that the capture draws and the PR covers; `land`'s is in § 3, and `location`'s frame is a cut-timing frame: its capture still shows the city shot our render has cut away from (§ 5), so that loss was measured against another shot.
-
-- **Lives in**: this entry; [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane) keeps the score it qualifies and its sources.
+- **Why**: `truncated-vertices.md` was 264 bytes under its 32 KiB budget, and moving one of its sentences out to make room left a later line pointing at a § 2 wedge that was gone (review of #1695).
+- **Result**: the sentence stays; § 2 gains one line, the bound and a link to [ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md), whose Context and Considered options hold the cause and the forms ruled out above, with links back to this journal.
+- **Lives in**: [ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md); [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane).
