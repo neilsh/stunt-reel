@@ -139,6 +139,7 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 ## Ruled out
 
 * **The actor queue inserts into a `DGROUP:0x2346` head** (the lead of [`sod-animate.md` § Open questions](sod-animate.md#open-questions)): it pushes onto `0x4F00`; an entry reaches a head only at the `SP_LEAF` its probe recorded (§ 1, § 3) ([the static read](../../work/2026-11/680_actor-buckets/journal.md#2026-11-18-where-the-actor-queues-entries-go-read-statically)).
+* **A world prop painted over a 3D actor at `TRAINTNL` 1189 because the renderer depth-tests actors against props** ([#1691](https://github.com/neilsh/stunt-reel/issues/1691)): `mise run scene-walk` draws the tunnel portal `0x05F2` three steps before the biplane, and no actor fragment on that frame loses the depth test to a world prop; the portal shows only where our biplane draws no fragment, so walking actors against props would not change those pixels ([journal](../../work/2026-12/1691_traintnl-prop-over-plane/journal.md#2026-12-03-the-prop-shows-where-our-plane-draws-nothing-not-over-a-nearer-fragment)).
 
 ## Open questions
 

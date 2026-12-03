@@ -118,6 +118,12 @@ On the seven frames that fixed 376 pixels (228 of them over pixels; that the res
 `[Bounded Observation]`: seven frames on three films and the seven reference films, lavapipe at `761241c`; the span rule is `[Established]` ([`terrain-shade.md` § 6](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
 _Source: [the walked faces' over pixels are their outline quads past the span](../../../work/2026-12/1664_walked-face-clip/journal.md#2026-12-02-the-walked-faces-over-pixels-are-their-outline-quads-past-the-walks-span), [the clip over every reference film](../../../work/2026-12/1664_walked-face-clip/journal.md#2026-12-02-the-clip-over-every-reference-film)._
 
+**The clip also drops pixels `PLAYONE` paints.**
+At `TRAINTNL` 1189 it discards six walked fragments of the biplane's underside, on row 93, that the capture shows in the underside's index 64, and the tunnel portal behind shows through; over that frame the capture matches the clipped page on 67 of the 93 topmost fragments the clip discards and the unclipped page on 7.
+Why `PLAYONE`'s span takes those six where our walk's does not is [#1702](https://github.com/neilsh/stunt-reel/issues/1702), with five more pixels on that row where the capture shows the biplane and our biplane draws nothing, and a column of the biplane's own red on the underside that does not depend on the clip.
+`[Bounded Observation]`: one frame, lavapipe at `c09379d`.
+_Source: [the prop shows where our plane draws nothing](../../../work/2026-12/1691_traintnl-prop-over-plane/journal.md#2026-12-03-the-prop-shows-where-our-plane-draws-nothing-not-over-a-nearer-fragment)._
+
 **The lean was the register floors our walk did not take.**
 Since [#1587](https://github.com/neilsh/stunt-reel/issues/1587) (#1598) each shape vertex is drawn moved by the floors `PLAYONE`'s integer registers are expected to lose ([`sod-vm.md`](../../playone-exe/sod-vm.md#vector-accumulator)), but the walk projected its corners from the unmoved points until [#1595](https://github.com/neilsh/stunt-reel/issues/1595), though `PLAYONE`'s column and shade passes walk one corner table (section 6 of [`terrain-shade.md`](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp)).
 On the six paired frames, traced again, without the walk's floors 63 of 452 corners sit off `PLAYONE`'s (rows 22 below and 8 above, columns 27 right and 6 left); with them 45 do, rows 4 below and 18 above, columns 13 right and 10 left, and the ramp-phase pixels fall from 691 to 548 and the shade-choice ones from 342 to 276.

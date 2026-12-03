@@ -1,0 +1,72 @@
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 8f985d3..5ace357 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -409,7 +409,7 @@ impl RenderPipelines {
+         });
+ 
+         let shader_module =
+-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++            device.create_shader_module(dbg_mode13h());
+         let vertex_buffers = [
+             Some(Self::vertex_buffer_layout()),
+             Some(Self::apex_buffer_layout()),
+@@ -985,7 +985,7 @@ pub(crate) fn sun_depth_pipeline(
+         bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
+         immediate_size: 0,
+     });
+-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
++    let shader = device.create_shader_module(dbg_mode13h());
+     let buffers = [
+         Some(RenderPipelines::vertex_buffer_layout()),
+         Some(RenderPipelines::apex_buffer_layout()),
+@@ -1142,3 +1142,11 @@ mod tests {
+         assert_eq!(apex.attributes[2].shader_location, 7);
+     }
+ }
++
++fn dbg_mode13h() -> wgpu::ShaderModuleDescriptor<'static> {
++    let mut source = include_str!("shaders/mode13h.wgsl").to_owned();
++    if let Some(v) = std::env::var("DBG_WALK_CLIP").ok().and_then(|v| v.parse::<i32>().ok()) {
++        source = source.replace("const DBG_WALK_CLIP: i32 = 1;", &format!("const DBG_WALK_CLIP: i32 = {v};"));
++    }
++    wgpu::ShaderModuleDescriptor { label: Some("mode13h.wgsl"), source: wgpu::ShaderSource::Wgsl(source.into()) }
++}
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index aebf371..96257d2 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -752,8 +752,8 @@ impl SceneRenderer {
+             self.prepared.push(PreparedDraw {
+                 target: Target::World { uniform },
+                 ground,
+-                base: untag(&base),
+-                decals: untag(&decals),
++                base: if std::env::var("DBG_NO_WORLD").ok().and_then(|v| v.parse::<u8>().ok()).unwrap_or(0) == 1 { Vec::new() } else { untag(&base) },
++                decals: if std::env::var("DBG_NO_WORLD").ok().and_then(|v| v.parse::<u8>().ok()).unwrap_or(0) == 1 { Vec::new() } else { untag(&decals) },
+                 shadow: false,
+                 body: false,
+             });
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 5b5f82d..a2b3c2d 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -282,7 +282,9 @@ fn drawn_index(in: VertexOutput) -> u32 {
+     if (in.gouraud != 0u) {
+         let walked = gouraud_index(in.gouraud, in.pix);
+         if (walked == OFF_SPAN) {
+-            discard;
++            if (DBG_WALK_CLIP == 1) { discard; }
++            if (DBG_WALK_CLIP == 2) { return 250u; }
++            return fragment_index(in);
+         }
+         if (walked != NO_WALK) {
+             return walked;
+@@ -293,6 +295,7 @@ fn drawn_index(in: VertexOutput) -> u32 {
+ 
+ // `gouraud_index`'s answer when PLAYONE's walk is not reproduced, and `fragment_index`
+ // interpolates the fan instead.
++const DBG_WALK_CLIP: i32 = 1;
+ const NO_WALK: u32 = 0xFFFFFFFFu;
+ // `gouraud_index`'s answer for a fragment outside the span PLAYONE's filler writes.
+ const OFF_SPAN: u32 = 0xFFFFFFFEu;
