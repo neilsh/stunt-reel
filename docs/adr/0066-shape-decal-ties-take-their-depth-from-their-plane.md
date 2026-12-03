@@ -56,7 +56,7 @@ In the `Modern` and `Diagnostic` looks, a shape drawn per frame that holds any v
 * **A stencil id per base, its decals matched with no depth test** (prototype B of #489).
   #489 scored it worse than the bias: a worse worst target frame and twice the frames down by more than 0.005 ([comparison](../../work/2026-11/489_ordered-decal-pass/comparison.md#2026-11-13-prototype-a-depth-bias-wins-the-comparison)).
 * **Plane depth in the parity look too**, by the owner's waiver of the adoption bar (the first form of this ADR).
-  Before #1716 it cleared `intro`'s dots and moved the film means by at most 0.0003 (`ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001); after it, `traintnl` fell 0.0002 with frame 705 down 0.0053, for the painter-order reason above ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-adr-0066-implemented-as-tie-pipelines)).
+  Before #1716 it cleared `intro`'s dots and moved the film means by at most 0.0003 (`ctry` +0.0003, `intro` +0.0003, `bomb` −0.0001); after it, `traintnl` fell 0.0002 with frame 705 down 0.0053, for the painter-order reason above ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-after-1716-traintnls-top-wing-loses-its-red-decal)).
 * **Leave the leak in the viewer looks.**
   Costs nothing; the viewer looks keep the leak the synthetic test shows.
 
@@ -66,7 +66,7 @@ In the `Modern` and `Diagnostic` looks, a shape drawn per frame that holds any v
 * In the `Modern` and `Diagnostic` looks a tied decal no longer shows through a nearer surface of its shape: `a_tied_shape_decal_seen_at_a_grazing_angle_stays_behind_a_nearer_wall` fails on `main` in `Modern` at 3° above the decal's plane, near, and passes at 3° to 45° in both looks, near and far.
 * The fuselage leak stays in the parity look until the list-order prototype lands.
 * **Cost.**
-  In the parity look the same tie pipelines cost 9 to 13% of `intro`'s render time on lavapipe ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-adr-0066-implemented-as-tie-pipelines)); the viewer looks were not timed.
+  The viewer looks' tie pipelines were not timed; the parity look's earlier form of them (`fs_main_tie`, since removed) cost 9 to 13% of `intro`'s render time on lavapipe ([journal](../../work/2026-12/1712_decal-plane-depth/journal.md#2026-12-03-adr-0066-implemented-as-tie-pipelines)).
   Writing `frag_depth` turns early depth testing off for those pipelines (general GPU behaviour), and a shape with ties draws its non-tie polygons through them too.
 * `[I5]`'s claim that a decal beats any surface within a few depth steps no longer holds for these shapes in the viewer looks: a tie decal beats a surface only within `1e-5` of its depth.
   Each polygon's plane is its own (`compute_polygon_normal` through its vertex), and the decoder ties planes that agree within `1e-4` (`decal_ties`), so a decal whose plane lies behind its base's by more than the lead along a grazing ray would lose to it; such pixels were not looked for, `[Hypothesis]`.
