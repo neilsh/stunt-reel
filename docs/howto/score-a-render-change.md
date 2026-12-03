@@ -48,7 +48,9 @@ stuntreel --headless <film>.FLM --all <film>.ALL --tick-range 0..=1342 --sidata 
     --out-dir build/parity/ours/ctry --width 320 --height 200 --viewport-rows 185
 ```
 
-`mise run parity` runs this command with the tick range of the capture's ticks, or `--at-ticks` for chosen ticks, plus `--bank-span-ticks` naming the render ticks of the capture's pages that pair at bank span 1, when it has any (`render_film` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)), which resolves the `.ALL` by the row's pinned `all_sha256`.
+`mise run parity` runs this command with the tick range of the capture's ticks, or `--at-ticks` for chosen ticks, plus `--bank-span-ticks` naming the render ticks of the capture's pages that pair at bank span 1, when it has any, and `--rotor-arm-ticks` naming the render ticks of its pages [`arm-labels.toml`](../../research/parity/arm-labels.toml) labels with a rotor or propeller arm (`render_film` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)), which resolves the `.ALL` by the row's pinned `all_sha256`.
+It refuses a render whose ticks were drawn at another bank span or with another arm, and a label row whose `sha256` or `all_sha256` is not the reference's, so a recaptured film's pages are labelled again before it scores.
+`stuntreel parity` run by hand pairs a page only with a tick drawn at its bank span but does not read the labels, so a labelled film rendered without `--rotor-arm-ticks` scores there with the arm its span gives.
 
 * `--tick-range A..=B` is 0-based and inclusive; each tick is stored under its own tick (`458..=458` stores tick 458).
   Render the whole captured span (`159..=728` for the `COL3-2.FLM` capture): a tick outside the range counts as missing.

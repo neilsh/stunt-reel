@@ -322,6 +322,17 @@
           "format": "uint32",
           "minimum": 0
         },
+        "rotor_arm": {
+          "description": "The rotor or propeller arm word `0x12` was replaced with for this tick, from a page's\nlabel (`research/parity/arm-labels.toml`); absent when the tick took `bank_span`'s word.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RotorArm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "tick": {
           "description": "Film clock of the frame (0-based 50 Hz tick).",
           "type": "integer",
@@ -335,6 +346,21 @@
         "camera",
         "palette_index",
         "credits"
+      ]
+    },
+    "RotorArm": {
+      "description": "The arm of a shape gated on word `0x12` that a render tick was drawn with\n(`research/playone-exe/angle-bank.md` section 4).",
+      "oneOf": [
+        {
+          "description": "The solid blades: word `0x12` below every gate's threshold.",
+          "type": "string",
+          "const": "solid"
+        },
+        {
+          "description": "The line blades or spin flecks: word `0x12` at or above every gate's threshold.",
+          "type": "string",
+          "const": "line"
+        }
       ]
     },
     "StoreSpan": {

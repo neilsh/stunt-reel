@@ -12,6 +12,34 @@ use crate::sod::AngleBank;
 /// the tick before at span 1) and `0x14` takes this frame's var 10.
 pub const PREVIOUS_FRAME_TICKS: f32 = 0.0;
 
+/// The arm a shape gated on word `0x12` draws: the branch its `BVGT 0x12` takes.
+///
+/// The rotor of `0x3E57` and the propellers of `0x7F04` and `0x7F1A` draw their solid blades
+/// below the gate's threshold and their line blades or spin flecks at or above it
+/// (`research/playone-exe/angle-bank.md` section 4); which one a recorded page shows is
+/// labelled per page where the film's words do not name it (section 4.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RotorArm {
+    /// The solid blades: word `0x12` is 0, below every gate's threshold.
+    Solid,
+    /// The line blades or flecks: word `0x12` saturated, at or above every gate's threshold.
+    Line,
+}
+
+impl RotorArm {
+    /// Bank operand whose word picks the arm.
+    pub const OPERAND: u16 = 0x12;
+
+    /// The word `0x12` that draws this arm: 0, or `0xFF00`, var 10's change saturated.
+    #[must_use]
+    pub const fn word(self) -> u16 {
+        match self {
+            Self::Solid => 0,
+            Self::Line => 0xFF00,
+        }
+    }
+}
+
 /// The angle bank at film tick `tick` for an actor whose `.FLM` animate value is `animate`.
 ///
 /// `now` holds film variables 10 and 12 at this frame, `previous` at the frame before, and

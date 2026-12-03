@@ -149,11 +149,16 @@ _Source: [the trapezoid is the rotor's slow arm at rest](../../work/2026-11/504_
   _Source: [each call writes the bank once and copies its own page](../../work/2026-12/1679_pass-log/journal.md#2026-12-03-each-call-writes-the-bank-once-and-copies-its-own-page)._
 * **Per-page labels (#1679).**
   `[Bounded Observation]`, canonical lavapipe: each pinned page's arm is labelled from forced renders (keyed to each capture's `sha256` and `all_sha256`): `LOCATION` 88 solid and 76 line of 745, agreeing with #1167 on 140 of 145; `TRAINTNL` 7 and 27 of 112; `INTRO` 64 and 65 of 347, confirming #1679's 17 pages.
-  Our render draws the other arm on 32 `LOCATION` pages and every line page of the others; its labelled pages alone taking that arm would raise `LOCATION` by +0.0015449 (7580 falling by 0.0108), `TRAINTNL` by +0.0008277 and `INTRO` by +0.0016768; the render does not take them.
+  Our render drew the other arm on 32 `LOCATION` pages and every line page of the others.
   _Source: [labels](../../work/2026-12/1679_pass-log/journal.md#2026-12-03-forced-arm-labels-name-the-arm-on-most-observable-pages)._
+* **Our render draws the labelled arm (#1726).**
+  `[Bounded Observation]`, canonical lavapipe: the labels are [`arm-labels.toml`](../parity/arm-labels.toml), each film's row pinned to the capture and archive it was labelled against, and a labelled page's render tick is drawn with word `0x12` at 0 (solid) or `0xFF00` (line), whatever its bank span gives; parity refuses a row whose pins are not the reference's.
+  `LOCATION` 7580 is taken as solid, not #1679's line: its capture shows the solid tail-rotor blades, as #1167's table says, and the line arm lowered it by 0.0108.
+  So drawn, `LOCATION` rises by +0.0015597, `TRAINTNL` by +0.0008276 and `INTRO` by +0.0016768, no frame falling by more than 0.005; the labels were chosen from forced renders scored against the same pages, so the gain is not independent evidence for them.
+  _Source: [drawing the labelled arms](../../work/2026-12/1726_rotor-arm-labels/journal.md#2026-12-03-drawing-the-labelled-arms)._
 * **What a per-page arm would score.**
   Each pinned page taking the arm the previous-frame rule names raises `LOCATION`'s `mean_ssim_scored` by +0.0028745 with no page falling by more than 0.025; the page's own ticks word, +0.0022701 with 11 pages falling by more; word `0x12` one tick back, +0.0012414 with 35; each page's labelled arm (#1167), +0.0034669 (Windows lavapipe, forced-arm SSIM; #1679's is above).
-* **Our render takes the previous-frame rule (#1353).**
+* **Our render takes the previous-frame rule (#1353)** on a page without a label.
   A page's *bank span* (`CapturedFrame::bank_span`) is 1 when its words and the previous emulated frame's (`prev_slot_clock`, `prev_slot_ticks`, [`page-timing.md` § 2](page-timing.md#2-the-slot-words-date-a-page)) show neither a stale read nor one pass since that frame, and 0 otherwise or without the words; at span 1 its render tick is drawn with word `0x12` from var 10 at `slot_clock - slot_ticks` (the composing pass's clock, the state the render tick draws) minus var 10 at the tick before it, and at span 0 with word `0x12` = 0; word `0x14` is unchanged.
   On LOCATION's promoted capture 164 of 745 pages take span 1 and no render tick is needed at both spans; the recorded words give #1167's rule on the 174 scored pages its arm table covers, its 55 line pages being the moving span-1 pages there.
   Rendered so, `LOCATION` rises by +0.0028714 on Windows lavapipe, no scored frame falling by more than 0.025; the four that fall by more than 0.005 (507, 452, 551, 496) are line pages the table labels solid.

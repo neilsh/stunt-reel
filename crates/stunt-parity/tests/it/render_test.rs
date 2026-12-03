@@ -17,6 +17,7 @@ fn tick(tick: u32) -> RenderTick {
         palette_index: 0,
         credits: false,
         bank_span: 0,
+        rotor_arm: None,
     }
 }
 
@@ -323,4 +324,17 @@ fn a_tick_drawn_at_another_bank_span_says_so_and_span_zero_is_left_out() {
         serde_json::from_value(serde_json::to_value(record(vec![0])).expect("serialize"))
             .expect("deserialize");
     assert_eq!(legacy.ticks[0].bank_span, 0);
+}
+
+#[test]
+fn a_tick_drawn_with_a_labelled_arm_says_which_and_one_without_is_left_out() {
+    let mut armed = record(vec![0, 1, 2]);
+    armed.ticks[1].rotor_arm = Some(RotorArm::Line);
+    armed.ticks[2].rotor_arm = Some(RotorArm::Solid);
+    let value = serde_json::to_value(&armed).expect("serialize");
+    assert!(value["ticks"][0].get("rotor_arm").is_none(), "{value}");
+    assert_eq!(value["ticks"][1]["rotor_arm"], "line");
+    assert_eq!(value["ticks"][2]["rotor_arm"], "solid");
+    let back: RenderRecord = serde_json::from_value(value).expect("deserialize");
+    assert_eq!(back, armed);
 }

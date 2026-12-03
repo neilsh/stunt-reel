@@ -44,6 +44,32 @@ fn test_bank_span_ticks_parse_sorted_and_need_out_dir() {
 }
 
 #[test]
+fn test_rotor_arm_ticks_parse_sorted_refuse_two_arms_and_need_out_dir() {
+    use stunt_core::scene::RotorArm;
+    let config = parse(&[
+        "--rotor-arm-ticks",
+        "40:line, 21:solid,40:line",
+        "--out-dir",
+        "o",
+    ])
+    .expect("parses");
+    assert_eq!(
+        config.rotor_arm_ticks,
+        vec![(21, RotorArm::Solid), (40, RotorArm::Line)]
+    );
+    assert!(
+        parse(&["--out-dir", "o"])
+            .expect("parses")
+            .rotor_arm_ticks
+            .is_empty()
+    );
+    parse(&["--rotor-arm-ticks", "21:line"]).unwrap_err();
+    parse(&["--rotor-arm-ticks", "21:line,21:solid", "--out-dir", "o"]).unwrap_err();
+    parse(&["--rotor-arm-ticks", "21:flecks", "--out-dir", "o"]).unwrap_err();
+    parse(&["--rotor-arm-ticks", "21", "--out-dir", "o"]).unwrap_err();
+}
+
+#[test]
 fn test_tick_range_is_zero_based_and_inclusive() {
     let span = |arg: &str| parse(&["--tick-range", arg]).map(|config| config.tick_span);
     assert_eq!(span("0..=0").expect("one tick"), Some(TickSpan::new(0, 0)));

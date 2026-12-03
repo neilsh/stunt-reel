@@ -38,6 +38,15 @@ impl AngleBank {
             .unwrap_or(0)
     }
 
+    /// This bank with `word` at `operand`; unchanged when `operand` names no word.
+    #[must_use]
+    pub fn with(mut self, operand: u16, word: u16) -> Self {
+        if let Some(to) = slot(operand).and_then(|i| self.0.get_mut(i)) {
+            *to = word;
+        }
+        self
+    }
+
     /// This bank with every word but those at `operands` cleared.
     ///
     /// Two draws of a shape whose `ROT*` read only `operands` decode alike exactly when

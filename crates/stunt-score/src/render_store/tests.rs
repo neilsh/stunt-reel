@@ -56,6 +56,7 @@ fn write_store(dir: &Path) -> Vec<u32> {
         entries.push(RenderTick {
             credits: false,
             bank_span: 0,
+            rotor_arm: None,
             tick,
             palette: RenderPalette {
                 sky: 0,
@@ -308,6 +309,7 @@ fn write_store_with_shape_bias(dir: &Path, ticks: &[u32], bias: u32) {
         entries.push(RenderTick {
             credits: false,
             bank_span: 0,
+            rotor_arm: None,
             tick,
             palette: RenderPalette {
                 sky: 0,
@@ -447,6 +449,7 @@ fn write_ticks(dir: &Path, ticks: &[u32]) {
         entries.push(RenderTick {
             credits: tick % 2 == 0,
             bank_span: 0,
+            rotor_arm: None,
             tick,
             palette: RenderPalette {
                 sky: 0,

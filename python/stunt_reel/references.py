@@ -41,11 +41,13 @@ from typing import TYPE_CHECKING
 
 from stunt_reel import capture_store, expected_file, parity_layout
 from stunt_reel.dataroot import REPO_ROOT, corpus_root
-from stunt_reel.parity_artifacts import LOSS_CLASSES
+from stunt_reel.parity_artifacts import LOSS_CLASSES, ROTOR_ARMS
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
     from pathlib import Path
+
+    from stunt_reel.parity_artifacts import RotorArm
 
 __all__ = [
     "BENCH_RECAPTURE",
@@ -53,6 +55,7 @@ __all__ = [
     "MAKEONE_BUILDS",
     "RENDERER_CLASSES",
     "UNKNOWN_BUILD",
+    "ArmLabels",
     "Builds",
     "Expected",
     "Reference",
@@ -60,6 +63,7 @@ __all__ = [
     "archive_makeone_build",
     "capture_digest",
     "open_reference",
+    "read_arm_labels",
     "read_builds",
     "read_capture_pin",
     "read_pin",
@@ -237,6 +241,64 @@ def reference_films(root: Path) -> tuple[str, ...]:
         if isinstance(entry, dict)
         and isinstance(entry.get("film"), str)
         and _capture_pin(entry) is not None
+    )
+
+
+@dataclass(frozen=True)
+class ArmLabels:
+    """One film's ``arm-labels.toml`` row: the pins it was labelled against and each page's arm.
+
+    ``all_sha256`` is ``None`` for a row of a reference that pins no archive. ``arms`` maps a
+    labelled page's ``film_tick`` to the arm it shows.
+    """
+
+    sha256: str
+    all_sha256: str | None
+    arms: Mapping[int, RotorArm]
+
+
+def read_arm_labels(root: Path, film: str) -> ArmLabels | None:
+    """*film*'s row of the ``arm-labels.toml`` beside the ``references.toml`` serving *root*.
+
+    ``None`` when the file or the row is absent. Raises :class:`ReferenceCaptureError` for a
+    malformed row, or a page labelled with both arms.
+    """
+    name = film.lower()
+    references, _ = _read_document(root)
+    path = references.parent / parity_layout.ARM_LABELS_FILE.name
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except tomllib.TOMLDecodeError as err:
+        raise ReferenceCaptureError(f"{path} is not valid TOML: {err}") from err
+    row = document.get(name)
+    if row is None:
+        return None
+    if not isinstance(row, dict):
+        raise ReferenceCaptureError(f"{path}: [{name}] is not a table")
+    pins = {key: row.get(key) for key in ("sha256", "all_sha256")}
+    for key, value in pins.items():
+        if (value is not None or key == "sha256") and (
+            not isinstance(value, str) or not _SHA256.fullmatch(value)
+        ):
+            raise ReferenceCaptureError(f"{path}: [{name}] {key} is not a SHA-256: {value!r}")
+    arms: dict[int, RotorArm] = {}
+    for arm in ROTOR_ARMS:
+        ticks = row.get(arm, [])
+        if not isinstance(ticks, list) or not all(
+            isinstance(tick, int) and tick >= 0 for tick in ticks
+        ):
+            raise ReferenceCaptureError(f"{path}: [{name}] {arm} is not a list of film ticks")
+        for tick in ticks:
+            if arms.setdefault(tick, arm) != arm:
+                raise ReferenceCaptureError(
+                    f"{path}: [{name}] labels film tick {tick} with both arms"
+                )
+    return ArmLabels(
+        sha256=str(pins["sha256"]),
+        all_sha256=None if pins["all_sha256"] is None else str(pins["all_sha256"]),
+        arms=MappingProxyType(arms),
     )
 
 

@@ -23,7 +23,7 @@ mod shadow;
 mod shapes;
 mod sprite;
 
-pub use self::bank::{PREVIOUS_FRAME_TICKS, angle_bank};
+pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 pub use self::film::{
     ActorDraw, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport, SpriteDraw,
     WorldStats,

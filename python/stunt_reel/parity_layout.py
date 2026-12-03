@@ -18,6 +18,7 @@ import re
 from pathlib import Path
 
 __all__ = [
+    "ARM_LABELS_FILE",
     "BASE_SUFFIX",
     "CURRENT_SUFFIX",
     "LEGACY_CAPTURE_LINK",
@@ -83,6 +84,8 @@ _BATCH = _PARITY / "batch"
 
 #: The committed file pinning each film's reference capture by digest (ADR 0029), relative to the checkout.
 REFERENCES_FILE = Path("research/parity/references.toml")
+#: The committed per-page rotor and propeller arm labels, keyed like :data:`REFERENCES_FILE`.
+ARM_LABELS_FILE = Path("research/parity/arm-labels.toml")
 #: The suffix of the latest render and report pair, ``<film>_current``.
 CURRENT_SUFFIX = "_current"
 #: The suffix of a pinned baseline a reader copies by hand, ``<film>_base``.
