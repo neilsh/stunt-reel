@@ -22,7 +22,7 @@ From section 3.1 of the note, written by #1069 ([`1030_close-shape-order`](../..
 
 ## 2026-11-30: si-tools' icosahedron sphere, no longer built
 
-From section 3.2 of the note, written by #1426 ([`1166_sphere-disc`](../../2026-11/1166_sphere-disc/)) over the icosahedron recipe of 2026-10-22:
+From section 3.2 of the note, written by #1426 ([`1166_sphere-disc`](../../2026-11/1166_sphere-disc/)) over the icosahedron text first written here on 2026-10-24:
 
 * `SPHERE` is a 12-vertex, 20-triangle icosahedron at exactly `1.0 × radius`, radius used raw (not multiplied by the shape scale), vertices `centre + trunc(v · radius)`.
   `vm.rs` no longer builds one: `PLAYONE` draws the sphere as a screen disc, which the renderer reproduces ([`sod-vm-screen-shapes.md`](../../../research/playone-exe/sod-vm-screen-shapes.md#op_sphere-the-screen-disc)).
