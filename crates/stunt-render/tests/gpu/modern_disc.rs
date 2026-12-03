@@ -1,7 +1,7 @@
 //! Pins the modern look's `OP_PERFDISK` discs (#1701): an actor's disc is lit about its plane,
 //! brighter turned to the sun than from it, darker over its rim band than at its centre, and
-//! takes a highlight, stronger on a light hub than on a dark tyre; a disc 8 m or wider is lit
-//! plainly, keeping its rim, and takes a cast sun shadow. The parity looks' discs are `disc.rs`'s.
+//! takes a highlight, stronger on a light hub than on a dark tyre; a disc of 8 m radius or more is
+//! lit plainly, keeping its rim, and takes a cast sun shadow; a pre-shaded disc is not lit. The parity looks' discs are `disc.rs`'s.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -14,7 +14,7 @@ use crate::modern_sun_shadow::{
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{ActorTransform, DecodeMode, SodModelIr};
+use stunt_core::contracts::{ActorTransform, DecodeMode, SodModelIr, VERTEX_FLAG_PRESHADED};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_COLOR, OP_ID, OP_PERFDISK, OP_RETURN, OP_VECTORS, decode_sod};
 use stunt_render::{Look, RenderedPage};
@@ -187,5 +187,29 @@ fn a_wide_ground_disc_takes_a_cast_sun_shadow() {
         assert_share(&on, &off, shadowed, KEEP, "under the slab's sun shadow");
         let sunlit = pixel(&scene, &on, [-x, 0.0, -z]);
         assert_share(&on, &off, sunlit, 1.0, "on the sunlit side");
+    });
+}
+
+#[test]
+fn a_preshaded_disc_is_not_lit() {
+    common::gpu_test(|| {
+        let eye = [0.0, 0.0, 10.0];
+        let preshaded = |axis| {
+            let mut ir = disc_shape(2, axis, HUB);
+            for v in &mut ir.vertices {
+                v.flags |= VERTEX_FLAG_PRESHADED;
+            }
+            scene_of(ir, eye, SUN_ZENITH)
+        };
+        let (toward, away) = (preshaded(TOWARD), preshaded(AWAY));
+        let Some(a) = shoot(&toward, Look::Modern, false) else {
+            return;
+        };
+        let b = shoot(&away, Look::Modern, false).expect("a GPU drew the first page");
+        let (t, w) = (
+            brightness(&toward, &a, [0.0; 3]),
+            brightness(&away, &b, [0.0; 3]),
+        );
+        assert!((t - w).abs() <= 3.0, "turned toward the sun {t}, away {w}");
     });
 }

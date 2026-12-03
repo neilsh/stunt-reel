@@ -9,9 +9,10 @@
   Every upright disc of 8 m and more belongs to the clouds (`0x3F0F` to `0x3F12`, greys 33 to 47, up to 563 m) or to the `RES 0x3A` items, which the catalog does not list as stock shapes; no vault film shows a cloud.
   Level discs of 2.5 m and more: `0x064A` (50 m, index 11, scenery in seven vault films), `0x07C6` (LOCATION's ground circle, 18 m, index 74), the Horsetrack `0x403D` (15.6 m and 7.8 m), `0x0704` (4.5 m, grass), the Circus Tent `0x401D` (3.8 m and 2.8 m), the UFO `0x4160` (3.0 m, index 216) and `0x071E` (3.0 m, grass).
   INTRO's triplane wheels (`0x7F04`) are upright, 0.06 m and 0.09 m in the decoded shape, in indices 3 and 6 (tyre) and 21 and 23 (hub).
-- **Adopted**: a disc is plain, lit as a flat facet with no rim band or highlight, when it is at least 8 m in radius, or on scenery, level within 15 degrees and at least 2.5 m; any other is an actor disc.
-  So the clouds and LOCATION's ground circle are plain, and the UFO's 3 m sky-water belly and the Circus Tent's discs are actor discs.
-  No level plain disc is in the sky-water family (208 to 239), so, as the plan allows, none takes a water glint.
+- **Adopted**: a disc is plain, lit as a flat facet with no rim band or highlight, when it is at least 8 m in radius, or drawn as scenery (below layer 16), level within 15 degrees and at least 2.5 m; any other is an actor disc.
+  So the clouds and LOCATION's ground circle are plain, and the UFO's 3 m sky-water belly and the Circus Tent's discs are actor discs when drawn as actors; drawn as scenery they would be plain.
+  A disc in a pre-shaded (`SHADE*`) colour keeps its flat colour, as other pre-shaded polygons do (review of #1732).
+  No level disc on scenery is in the sky-water family (208 to 239), so, as the plan allows, none takes a water glint.
   The radius is measured in the fragment, from how fast its position and its offset over the radius change across the screen, so it is in metres after the actor's own scale.
 
 ## 2026-12-03: pictures

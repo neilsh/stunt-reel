@@ -2224,7 +2224,7 @@ fn sphere_surface_point(in: ModernVertexOutput, n: vec3<f32>) -> vec3<f32> {
 // cloud's puffs), or on scenery, within `DISC_GROUND_DEGREES` of level and at least
 // `DISC_GROUND_RADIUS` metres, is lit as a flat facet: sun, fill, a cast sun shadow and fog. No
 // level one in the stock shapes is in the sky-water family, so none takes the ocean's glint. Any
-// other is an actor's, such as a wheel's tyre and hub (or a UFO's 3 m belly): lit
+// other is an actor's, such as a wheel's tyre and hub (or a UFO's 3 m belly drawn as an actor): lit
 // the same, but its normal tilts outward by up to `DISC_RIM_TILT` over its outer
 // `DISC_RIM_BAND` of radius (wider where that is under a pixel and a half), which darkens to
 // `DISC_RIM_DARK` there, so it reads as rounded; FXAA smooths the edge itself. It also takes a
@@ -2243,10 +2243,12 @@ const DISC_HUB_SHINE: f32 = 0.25;
 const DISC_HUB_POWER: f32 = 32.0;
 
 // `disc`, `vertex_output`'s varying, as the modern look carries it: an OP_PERFDISK corner's
-// offset from its disc's centre (above), outside a shadow; `disc` itself in the other looks and
-// for any other vertex.
+// offset from its disc's centre (above), outside a shadow; `disc` itself in the other looks, for
+// a pre-shaded disc (a `SHADE*` colour, already lit, keeps its flat colour) and for any other
+// vertex.
 fn modern_perfdisk_disc(in: VertexInput, disc: vec4<f32>) -> vec4<f32> {
-    if (modern.raster.z == 0.0 || model.layer.y != 0u || !is_perfdisk(in.attr.y)) {
+    if (modern.raster.z == 0.0 || model.layer.y != 0u || !is_perfdisk(in.attr.y)
+        || (in.attr.y & FLAG_PRESHADED) != 0u) {
         return disc;
     }
     // A corner's `normal` is its vector to the centre (tessellate.rs).
@@ -2447,7 +2449,7 @@ fn sun_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
 // darkened toward its limb (`sphere_rim`).
 // The fill is a hemisphere term, `FILL_UP` for a facet facing up to `FILL_DOWN` for one facing
 // down, tinted by the zenith and horizon sky colours; the cap keeps a lit facet no brighter than
-// its parity colour. An OP_PERFDISK is lit about its plane (`modern_perfdisk_light`), an actor's
+// its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
 // disc darkened over its rim band and given its own highlight. A pre-shaded polygon, a shadow and
 // a line with no facet (a ZLINETO) have a zero normal: no light, no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white. Under
