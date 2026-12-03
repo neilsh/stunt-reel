@@ -307,13 +307,17 @@ fn square(half: f32, index: u8, horizontal: bool) -> SodModelIr {
 }
 
 /// The fire-and-smoke sprite at the origin, or, when `wall`, a lit wall facing the eye in its
-/// place, under [`SUN_45`] with an 8 m slab 3 m toward the sun from the origin, whose shadow
-/// falls across the sprite's middle; the eye sees only the slab's underside, which it culls.
-fn under_slab(wall: bool, sun_shadows: bool) -> Option<RenderedPage> {
+/// place, under [`SUN_45`], with sun shadows when `sun_shadows`; when `slab`, an 8 m slab 3 m
+/// toward the sun from the origin, whose shadow falls across the sprite's middle, the eye seeing
+/// only its underside, which it culls.
+fn under_slab(wall: bool, slab: bool, sun_shadows: bool) -> Option<RenderedPage> {
     const SLAB: u16 = 10;
     const WALL: u16 = 11;
     let sun = ShadeLight::world(SUN_45).sun_direction().map(|c| 3.0 * c);
-    let mut others = vec![(SLAB, square(4.0, grey(), true), sun)];
+    let mut others = Vec::new();
+    if slab {
+        others.push((SLAB, square(4.0, grey(), true), sun));
+    }
     if wall {
         others.push((WALL, square(3.0, grey(), false), [0.0; 3]));
     }
@@ -337,34 +341,34 @@ fn under_slab(wall: bool, sun_shadows: bool) -> Option<RenderedPage> {
 #[test]
 fn a_sprite_takes_no_sun_shadow() {
     common::gpu_test(|| {
-        let (Some(wall_lit), Some(wall_shadowed), Some(lit), Some(shadowed)) = (
-            under_slab(true, false),
-            under_slab(true, true),
-            under_slab(false, false),
-            under_slab(false, true),
+        let (Some(wall_open), Some(wall_shadowed), Some(lit), Some(shadowed)) = (
+            under_slab(true, false, true),
+            under_slab(true, true, true),
+            under_slab(false, true, false),
+            under_slab(false, true, true),
         ) else {
             return;
         };
         let y = middle(&lit);
-        // The slab's shadow does fall there: a wall in the sprite's place darkens.
-        let x = wall_lit.width() as usize / 2;
-        let (before, after) = (
-            to_unit(pixel(&wall_lit, x, y)),
-            to_unit(pixel(&wall_shadowed, x, y)),
-        );
-        assert!(
-            luma(after) < luma(before) - 0.05,
-            "the wall under the slab is {after:?} with sun shadows, {before:?} without"
-        );
         let (texel, grey_start, _) = texels(&lit);
         for x in [
             grey_start as f32 - 2.5 * texel,
             grey_start as f32 + 2.5 * texel,
         ] {
+            let x = column(x);
+            // The slab's shadow does fall there: a wall in the sprite's place darkens under it.
+            let (open, under) = (
+                to_unit(pixel(&wall_open, x, y)),
+                to_unit(pixel(&wall_shadowed, x, y)),
+            );
+            assert!(
+                luma(under) < luma(open) - 0.05,
+                "the wall at column {x} is {under:?} under the slab, {open:?} without it"
+            );
             assert_eq!(
-                pixel(&lit, column(x), y),
-                pixel(&shadowed, column(x), y),
-                "column {x}"
+                pixel(&lit, x, y),
+                pixel(&shadowed, x, y),
+                "the sprite at column {x}"
             );
         }
     });
