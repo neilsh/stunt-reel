@@ -26,8 +26,8 @@ struct CameraUniform {
     // Each drawn edge's segment clipped to the view: its upper end's column and row, then its
     // lower end's row.
     sky_spans: array<vec4<i32>, 16>,
-    // One register unit left, up and nearer in view space, eye-relative (camera.rs
-    // `floor_step`); zero for a parallel view.
+    // One register unit left, up and nearer in view space, eye-relative, in a default lens's
+    // units, so longer under a zoomed lens (camera.rs `floor_step`); zero for a parallel view.
     floor_step: vec4<f32>,
     // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
     // `MAP.BIN` area, four to a row (camera.rs `terrain_ranks`); 0 for an area with no place.
@@ -610,8 +610,8 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
 // The size in metres of the integer unit PLAYONE's registers hold for an object at eye-relative
 // `origin`: `0x31CF` shifts the object's 16.16 view position right by `s`, one more than the
 // bit length of the whole metres of its largest coordinate, and the vertex loaders keep half
-// of that unit's rotated words, so a unit is `2^(s - 15)` m
-// (research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane,
+// of that unit's rotated words, so a unit is `2^(s - 15)` m under the default lens; a zoomed
+// lens lengthens it per axis through `floor_step` (research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane,
 // research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis).
 fn register_unit(origin: vec3<f32>) -> f32 {
     let largest = max(max(abs(origin.x), abs(origin.y)), abs(origin.z));
