@@ -10,7 +10,7 @@ It overrides the adoption rule of [`loop-rules.md`](../../.agents/skills/improvi
 ## Context
 
 `playone_vertex` moves each vertex to the pixel `PLAYONE` truncates it to and slides it along that pixel's ray to a plane through the vertex, the horizontal one for every world-mesh vertex, so the ground, the ocean and flat props keep their depth ties.
-A world prop's vertex far off and just below the eye's height lies where that ray grazes the horizontal plane, and truncation toward the centre row, which moves it down, pulls it far nearer.
+A world prop's vertex far off and just below the eye's height lies where that ray grazes the horizontal plane, and truncation toward the centre row, which moves it down when the view is pitched down past it, pulls it far nearer.
 On `location` 1222 to 1299 the roof of the tunnel portal on the far side of mountain shape 0x644 (its corners 31.6 to 32.5 m up, 450 to 480 m off, the eye at 34.4 m) slides to about 260 m, in front of the mountain's near face about 365 m off, and draws a white chevron the capture does not show (#1684).
 `PLAYONE` paints with no depth buffer and slides nothing, so no rule read out of it decides this; terrain met the same grazing slide in #1197 and takes its depth per fragment instead ([ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md)).
 
@@ -25,11 +25,11 @@ In every draw of a world prop vertex in the Mode 13h look (`held_prop_slide` in 
 ## Considered options
 
 * **Every world prop vertex, bounded at 50%, 70% or 90%** ([journal](../../work/2026-12/1684_location-mountain-chevron/journal.md#2026-12-03-a-world-props-slide-that-pulls-a-vertex-nearer-is-bounded)).
-  At 90% it removes the chevron and raises `bomb` by 0.0015, but lowers `ctry` by 0.0009: far flat props kept at their own depth lose their tie with the ground and terrain the slide still pulls in, along the horizon of `ctry` 661.
+  At 90% it removes the chevron and raises `bomb` by 0.0014, but lowers `ctry` by 0.0009: far flat props kept at their own depth lose their tie with the ground and terrain the slide still pulls in, along the horizon of `ctry` 661.
 * **Steep facets only, at 90%** ([journal](../../work/2026-12/1684_location-mountain-chevron/journal.md#2026-12-03-the-bound-narrowed-to-steep-facets-or-to-raised-vertices)).
   Keeps most of `bomb`'s gain (+0.0011) but lowers `ctry` and `traintnl`, `location` 276 falling 0.0141, and leaves the chevron's flat middle face to the slide.
 * **Raised vertices only, at 70%.**
-  Scores within 0.00003 of 90% on every film, `traintnl` −0.00002 against `main`.
+  Scores within 0.00006 of 90% on every film, `traintnl` −0.00002 against `main`.
 * **A bound on the whole world-mesh slide** (#1197).
   Ruled out there, when terrain still slid horizontally: a far surface in the horizontal plane needs the whole slide.
 * **Leave the chevron.**
@@ -45,6 +45,7 @@ In every draw of a world prop vertex in the Mode 13h look (`held_prop_slide` in 
   `[Hypothesis]`: the bars cannot see a defect of 100 to 300 pixels a frame.
   The owner waived the bar for a fix that costs no film more than `intro`'s −0.00003; the score is not read as evidence for the rule.
 * The red marks above the chevron are another shape (0x295) and stay ([#1692](https://github.com/neilsh/stunt-reel/issues/1692)).
-* A raised vertex kept at its own depth no longer shares the slid depth of a neighbour it is not tied to by a decal; on the films scored that changes no frame by more than 0.005, `[Hypothesis]` beyond them.
+* A raised vertex kept at its own depth no longer shares the slid depth of a neighbour it is not tied to by a decal; on the films scored that lowers no frame by more than 0.005, `[Hypothesis]` beyond them.
+* 16 frames rise by more than 0.005: target frames 1222, 1233 and 1255 by about 0.007, and 13 of `location` 3598 to 3752 by 0.0055 to 0.0335 (3731), not examined; `[Hypothesis]` another far raised prop that the slide had pulled in front.
 * The 1 m and 90% are the prototype's values, not tuned further; `draw_order.rs` pins the case with ramps behind a wall.
 * The ground-plane test reads the world mesh's model matrix translation `y`, which assumes that matrix is a pure translation, as [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) does.
