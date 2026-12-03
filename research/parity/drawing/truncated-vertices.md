@@ -19,7 +19,7 @@ _Source: [the register projectors truncate toward the centre](../../../work/2026
 ## 2. The slide plane
 
 The renderer follows the rule: `playone_vertex` in `mode13h.wgsl` draws each vertex at that pixel's centre, sliding it along the ray through the pixel to a plane through the vertex, so the surfaces that shared a plane still do.
-That plane is the horizontal one for a world-mesh vertex and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (§ 3; Ruled out gives the forms that failed).
+That plane is horizontal for a world-mesh vertex (bounded for [raised props](raised-prop-slide.md)) and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (§ 3; Ruled out gives the forms that failed).
 `[Bounded Observation]` for the score, on the GPU against `main`: every film's SSIM rises, `balloon` by 0.0009 and the other six by 0.0054 (`ctry`) to 0.0132 (`intro`); mask IoU falls by 0.0001 to 0.0013 on four (`ctry`, `intro`, `land`, `location`) and rises on three.
 The worst frame of each film (seven of the 297 down by more than 0.005) differs mostly by pixels a pixel off along edges and lines; `land` 617 also loses a hangar wall's band (§ 3), and `location` 3334 a ridge wedge, against a capture still on the previous shot.
 The depth ties are pinned by `draw_order.rs`'s decal (shape and world-prop facets), tile-on-terrain and actor-on-scenery tests and `lines.rs`'s one-pixel polygon.
@@ -40,8 +40,6 @@ So the cut also takes `PLAYONE`'s side planes, `x' = ±z'` and `y' = ±z'`, 256 
 `[Bounded Observation]`, lavapipe, against the near-plane cut alone: `intro` 2432's edge is one row, six film means rise (`land` by 0.0009) and `traintnl` falls by 0.0002, and 7 frames fall by more than 0.005; on `intro` 3103, the one inspected, a hill's ridge edge lies a row off along its length.
 
 _Source: [the spike](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-spike-which-vertex-moves-the-shore), [the cut](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-clip-the-ground-at-the-eye-plane-before-the-snap), [the crossings counted](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-count-the-base-and-decal-triangles-crossing-the-eye-plane), [the base and decals cut](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-the-worlds-base-and-decals-at-the-eye-plane-too), [the ragged edge](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-the-cut-draws-a-ragged-edge-on-intro-2432), [the side planes](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-at-playones-side-planes-as-well), [the figures as they stood](../../../work/2026-12/distill-truncated-vertices/journal.md#2026-12-01-the-eye-plane-cuts-figures-as-section-2-held-them)._
-
-A raised world prop vertex's slide toward the eye is bounded: [`raised-prop-slide.md`](raised-prop-slide.md).
 
 ## 3. Decal ties on world props
 
