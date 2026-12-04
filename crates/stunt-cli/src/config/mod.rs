@@ -188,8 +188,8 @@ struct Options {
 }
 
 /// The modern look's default `--scenery-detail`: four times the community `si-8x` patch's
-/// factor, the smallest that gives `BALLOON`'s far road and `BOMB`'s far trees their detail (`research/playone-exe/lod.md`
-/// section 4.6).
+/// factor: of 8, 16, 32 and 64, the first that gives `BALLOON`'s far road its colour
+/// (`research/playone-exe/lod.md` section 4.6).
 pub(crate) const MODERN_SCENERY_DETAIL: u8 = 32;
 
 /// The `--explosions` choices.

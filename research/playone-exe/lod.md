@@ -276,14 +276,15 @@ _Source: [2026-12-04: a detail factor on bomb's far town](../../work/2026-12/173
 
 ### 4.6 What The Modern Look's Detail Factor Reaches
 
-* The `SP_1NODE` gate is the one distance switch found to change what the modern look's scenery draws on these frames, and it is not limited to buildings: on them it holds back houses, trees and forests, a road's colour and a fence or rail line.
-* The other distance cuts leave the modern look's frames alone: on 11 frames (`location` 1500, 2894, 4200 and 5292, `ctry` 300, 700 and 1100, `intro` 1350 and 2500, `bomb` 1904, `land` 600) at 1280×960 and factor 8 (the default before 32), dropping the `0x1B28` scale cut ([`world-scene-residuals.md`](world-scene-residuals.md) section 6) and scaling the half-pixel prop cull by the factor changed no pixel.
-  No census walk of the stock shapes reaches a `BZLT` depth branch ([`sod-opcodes.md`](../formats/sod-opcodes.md) § 2.5).
-* Factor 8 still leaves stand-ins: `BALLOON` tick 800 draws its horizon forest as bare ground until 16, and its far road takes its dirt colour at 32; `BOMB` 1904's far trees sharpen to 32; a fence or rail line at the right of `LOCATION` 2894 appears only at 64.
-  32 and 64 differ by no pixel on `BALLOON` 800.
-* From 8 to 32 the world build at 640×480 rose from 164 to 190 ms on `BALLOON` 800 and from 37 to 73 ms on `BOMB` 800, and the one-frame loop moved by less than it varied between factors (one run each, lavapipe); so the modern look's default is 32.
+`[Bounded Observation]`, on lavapipe at 1280×960: eleven frames for the other cuts, three for the factor.
 
-`[Bounded Observation]`: eleven frames for the cuts, three for the factor.
+* On these frames the `SP_1NODE` gate is the one distance switch found to change what the modern look's scenery draws, and not only buildings: it holds back houses, trees and forests, a road's colour and a fence or rail line.
+* At factor 8, dropping the `0x1B28` scale cut ([`world-scene-residuals.md`](world-scene-residuals.md) section 6) and scaling the half-pixel prop cull by the factor changed no pixel on 11 frames of five films.
+  No census walk of the stock shapes reaches a `BZLT` depth branch ([`sod-opcodes.md`](../formats/sod-opcodes.md) § 2.5).
+* Factor 8 still leaves stand-ins: `BALLOON` 800's horizon forest is bare ground until 16 and its far road takes its dirt colour at 32; `BOMB` 1904's far trees and houses still change between 32 and 64; a fence or rail line in `LOCATION` 2894 appears only at 64.
+* From 8 to 32 one run each put the world build up from 164 to 190 ms on `BALLOON` and from 37 to 73 ms on `BOMB`; the modern look's default is 32.
+
+_Source: [which distance cuts thin the modern look's scenery](../../work/2026-12/1784_modern-scenery-detail-32/journal.md#2026-12-04-which-distance-cuts-thin-the-modern-looks-scenery)._
 
 ## 5. Ruled Out
 
