@@ -13,6 +13,6 @@ The [plan](plan.md) splits it into a docs-only ADR (ADR 0066) and the production
 ## Handoff
 
 - **PR 1**: ADR 0066 and this plan; `docs/adr/` paths need the owner's merge.
-- **PR 2** (branch `claude/project-thread-03iw4n-pr2`): Tasks 2.0 to 2.17 are committed; the [journal](journal.md) holds the identity check (the port stores the prototype's frames on `intro` 2380-2440), the sweep (every film rises, as #1736's figures to five places), the cost (+26.2% loop on lavapipe; the per-draw sort was not the cost) and the repin.
-  Left: Task 2.18's fresh review, `mise run pr-lint`, merging `origin/main` after PR 1 lands, the push and the PR body's **Evidence** (sweep lines and the five pictures under `images/`).
+- **PR 2** ([#1774](https://github.com/neilsh/stunt-reel/pull/1774)): Tasks 2.0 to 2.18 are done; the [journal](journal.md) holds the identity check (the port stores the prototype's frames on `intro` 2380-2440), the sweep (every film rises, as #1736's figures to five places), the cost (+26.2% loop on lavapipe; the per-draw sort was not the cost) and the repin.
+  The repin was redone after merging #1765, with the same scores.
 - **Follow-ups, not filed**: an `env:local-only` GPU timing of `intro` 2380-2440 (`mise run ab -- --adapter gpu`, not a gate); attributing the painter's lavapipe cost (depth-only pass, overdraw, unwelded vertices); the small new-`1` against prototype-`3` frame differences, put down to the prototype's ranked tapped props (`[Hypothesis]`).
