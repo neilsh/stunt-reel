@@ -185,6 +185,81 @@ def test_render_film_names_the_ticks_its_capture_needs_at_bank_span_one(tmp_path
     assert _after(fake.calls[2], "--bank-span-ticks") == "9"
 
 
+def _label_arms(root: Path, film: str, body: str, *, sha256: str | None = None) -> None:
+    """Write *film*'s ``arm-labels.toml`` row beside *root*'s ``references.toml``."""
+    pin = sha256 if sha256 is not None else references.read_reference(root, film).sha256
+    labels = root / parity_layout.ARM_LABELS_FILE
+    with labels.open("a", encoding="utf-8") as handle:
+        handle.write(f'[{film}]\nsha256 = "{pin}"\n{body}\n')
+
+
+def test_render_film_draws_each_labelled_page_with_its_arm(tmp_path: Path) -> None:
+    """A labelled page's render tick is drawn with its arm; an unlabelled one with none."""
+    root = reference_tree(tmp_path / "root", [7, 9, 11])
+    _label_arms(root, "ctry", "solid = [9]\nline = [7]")
+    fake = FakeRun()
+    with parity_pipeline.reference_job(root, "ctry") as job:
+        assert parity_pipeline.arm_ticks(job) == {7: "line", 9: "solid"}
+        parity_pipeline.render_film(job, tmp_path / "out", run=fake)
+    with parity_pipeline.reference_job(root, "intro") as job:
+        assert parity_pipeline.arm_ticks(job) == {}
+        parity_pipeline.render_film(job, tmp_path / "intro_out", run=fake)
+    assert _after(fake.calls[0], "--rotor-arm-ticks") == "7:line,9:solid"
+    assert "--rotor-arm-ticks" not in fake.calls[1]
+
+
+def test_labels_made_against_another_capture_are_refused(tmp_path: Path) -> None:
+    """A row whose capture pin is not the reference's stops the render before it starts."""
+    root = reference_tree(tmp_path / "root", [7, 9])
+    _label_arms(root, "ctry", "line = [7]", sha256="0" * 64)
+    fake = FakeRun()
+    with (
+        parity_pipeline.reference_job(root, "ctry") as job,
+        pytest.raises(ValueError, match="label the pinned pages again"),
+    ):
+        parity_pipeline.render_film(job, tmp_path / "out", run=fake)
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("line = [13]", r"1 film tick\(s\) of ctry that its capture does not hold, first 13"),
+        ("solid = [7]\nline = [7]", "labels film tick 7 with both arms"),
+        ("line = [7, -1]", "line is not a list of film ticks"),
+        ("lines = [7]", "unknown key\\(s\\) lines"),
+    ],
+)
+def test_a_label_row_that_does_not_fit_its_capture_is_refused(
+    tmp_path: Path, body: str, message: str
+) -> None:
+    root = reference_tree(tmp_path / "root", [7, 9])
+    _label_arms(root, "ctry", body)
+    with (
+        parity_pipeline.reference_job(root, "ctry") as job,
+        pytest.raises((ValueError, references.ReferenceCaptureError), match=message),
+    ):
+        parity_pipeline.arm_ticks(job)
+
+
+def test_two_labelled_pages_at_one_render_tick_must_agree(tmp_path: Path) -> None:
+    """Pages tagged 8 and 9 both pair at render tick 9 (8's slot words name the pass before)."""
+    root = tmp_path / "root"
+    reference_tree(root, [], films=())
+    vault = root / "corpus" / "stisldem" / "VAULT"
+    (vault / "CTRY.FLM").write_bytes(b"ctry")
+    (vault / "CTRY.ALL").write_bytes(b"")
+    pin_reference(
+        root, "ctry", [{"film_tick": 8, "slot_clock": 9, "slot_ticks": 1}, {"film_tick": 9}]
+    )
+    _label_arms(root, "ctry", "solid = [8]\nline = [9]")
+    with (
+        parity_pipeline.reference_job(root, "ctry") as job,
+        pytest.raises(ValueError, match="render tick 9 name both arms"),
+    ):
+        parity_pipeline.arm_ticks(job)
+
+
 def test_render_film_puts_software_only_on_the_command_line(tmp_path: Path) -> None:
     root = reference_tree(tmp_path, [7, 9])
     fake = FakeRun()
@@ -528,6 +603,21 @@ def test_check_render_refuses_a_tick_drawn_at_another_bank_span(tmp_path: Path) 
     (render / "render.json").write_text(json.dumps(document), encoding="utf-8")
     parity_pipeline.check_render(reference, render, [7, 9], spans={9: 1})
     with pytest.raises(ValueError, match=r"1 captured tick.*bank span.*first 9"):
+        parity_pipeline.check_render(reference, render, [7, 9])
+
+
+def test_check_render_refuses_a_tick_drawn_with_another_arm(tmp_path: Path) -> None:
+    reference, render = _render_tree(tmp_path, "CTRY.FLM", 100, [7, 9])
+    parity_pipeline.check_render(reference, render, [7, 9], arms={})
+    with pytest.raises(ValueError, match=r"1 captured tick.*arm.*first 9 \(none, labelled line\)"):
+        parity_pipeline.check_render(reference, render, [7, 9], arms={9: "line"})
+    document = json.loads((render / "render.json").read_text(encoding="utf-8"))
+    document["ticks"][1]["rotor_arm"] = "solid"
+    (render / "render.json").write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"first 9 \(solid, labelled line\)"):
+        parity_pipeline.check_render(reference, render, [7, 9], arms={9: "line"})
+    parity_pipeline.check_render(reference, render, [7, 9], arms={9: "solid"})
+    with pytest.raises(ValueError, match=r"first 9 \(solid, labelled none\)"):
         parity_pipeline.check_render(reference, render, [7, 9])
 
 

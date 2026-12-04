@@ -105,7 +105,10 @@ fn journal_writes_the_store_and_the_record_last() {
             frame.palette,
             frame.view,
             true,
-            0,
+            TickBank {
+                span: 1,
+                arm: Some(RotorArm::Line),
+            },
             page(frame.palette, false).view(),
         )
         .expect("write");
@@ -122,6 +125,11 @@ fn journal_writes_the_store_and_the_record_last() {
     assert!(
         record.ticks[0].credits,
         "the film's credits flag is recorded"
+    );
+    assert_eq!(
+        (record.ticks[0].bank_span, record.ticks[0].rotor_arm),
+        (1, Some(RotorArm::Line)),
+        "how word 0x12 was drawn is recorded"
     );
     assert_eq!(record.palette_count, 1);
     let mut store = crate::render_store::RenderStore::open(&dir).expect("open");
@@ -141,7 +149,7 @@ fn a_finished_journal_records_the_adapter_it_was_drawn_on() {
             frame.palette,
             frame.view,
             false,
-            0,
+            TickBank::default(),
             page(frame.palette, false).view(),
         )
         .expect("write");
@@ -169,7 +177,7 @@ fn a_page_whose_picture_is_not_its_palette_lookup_is_refused() {
             frame.palette,
             frame.view,
             false,
-            0,
+            TickBank::default(),
             page(frame.palette, true).view(),
         )
         .unwrap_err()
@@ -188,7 +196,7 @@ fn a_rerender_withdraws_the_previous_record_before_it_writes() {
             frame.palette,
             frame.view,
             true,
-            0,
+            TickBank::default(),
             page(frame.palette, false).view(),
         )
         .expect("write");

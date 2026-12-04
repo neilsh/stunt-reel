@@ -45,6 +45,7 @@ from stunt_reel.link import BUILD_ARGV, binary_locked, binary_path
 from stunt_reel.parity_artifacts import (
     FilmCheck,
     RenderStore,
+    RotorArm,
     open_render,
     read_capture,
     read_report,
@@ -70,6 +71,7 @@ __all__ = [
     "RetimeResult",
     "Run",
     "Score",
+    "arm_ticks",
     "build_release",
     "captured_ticks",
     "check_film",
@@ -353,15 +355,17 @@ def check_render(
     ticks: Iterable[int],
     *,
     spans: Mapping[int, int] | None = None,
+    arms: Mapping[int, RotorArm] | None = None,
     waive_archive: bool = False,
 ) -> FilmCheck:
     """Refuses a render that cannot be scored against ``reference``, else says how it may be.
 
     *spans* maps a captured tick to the bank span its page pairs at; a tick it leaves out pairs
-    at span 0. Raises ``ValueError`` when the render's film identity conflicts with the
-    capture's (:meth:`FilmId.check`, the rule ``stuntreel parity`` applies: an archive conflict
-    passes only with ``waive_archive``), when the render holds no planes for a captured tick, or
-    when it drew one at another bank span.
+    at span 0. *arms* maps a captured tick to the arm its labelled page shows (:func:`arm_ticks`);
+    a tick it leaves out is drawn with no arm. Raises ``ValueError`` when the render's film
+    identity conflicts with the capture's (:meth:`FilmId.check`, the rule ``stuntreel parity``
+    applies: an archive conflict passes only with ``waive_archive``), when the render holds no
+    planes for a captured tick, or when it drew one at another bank span or with another arm.
     """
     capture = read_capture(reference)
     controls = open_render(render)
@@ -387,6 +391,16 @@ def check_render(
             f"{render} drew {len(respan)} captured tick(s) at another bank span than their pages "
             f"pair at, first {respan[0]}; re-render"
         )
+    arms = arms or {}
+    held_arms = {entry.tick: entry.rotor_arm for entry in controls.record.ticks}
+    rearmed = [tick for tick in ticks if held_arms[tick] != arms.get(tick)]
+    if rearmed:
+        tick = rearmed[0]
+        raise ValueError(
+            f"{render} drew {len(rearmed)} captured tick(s) with another arm than their pages are "
+            f"labelled with, first {tick} ({held_arms[tick] or 'none'}, labelled "
+            f"{arms.get(tick) or 'none'}); re-render"
+        )
     return film
 
 
@@ -399,6 +413,45 @@ def bank_span_ticks(capture: Path) -> dict[int, int]:
     }
 
 
+def arm_ticks(job: FilmJob) -> dict[int, RotorArm]:
+    """The render ticks of the job's labelled pages, with the arm each shows.
+
+    A page's arm comes from its film's ``arm-labels.toml`` row (:func:`references.read_arm_labels`)
+    by its ``film_tick``. A job without pins, the batch survey's, or whose film has no row takes
+    none. Raises ``ValueError`` when the row's pins are not the job's, when a labelled film tick
+    is not in the capture, or when two labelled pages pairing at one render tick name different
+    arms.
+    """
+    if job.sha256 is None:
+        return {}
+    labels = references.read_arm_labels(job.root, job.name)
+    if labels is None:
+        return {}
+    if (labels.sha256, labels.all_sha256) != (job.sha256, job.all_sha256):
+        raise ValueError(
+            f"{parity_layout.ARM_LABELS_FILE} labels {job.name}'s pages against capture "
+            f"{labels.sha256[:12]} and archive {(labels.all_sha256 or 'none')[:12]}, but its "
+            f"reference pins {job.sha256[:12]} and {(job.all_sha256 or 'none')[:12]}; label the "
+            f"pinned pages again"
+        )
+    frames = read_capture(job.capture).frames
+    missing = sorted(set(labels.arms) - {frame.film_tick for frame in frames})
+    if missing:
+        raise ValueError(
+            f"{parity_layout.ARM_LABELS_FILE} labels {len(missing)} film tick(s) of {job.name} "
+            f"that its capture does not hold, first {missing[0]}"
+        )
+    ticks: dict[int, RotorArm] = {}
+    for frame in frames:
+        arm = labels.arms.get(frame.film_tick)
+        if arm is not None and ticks.setdefault(frame.render_tick, arm) != arm:
+            raise ValueError(
+                f"{job.name}'s labelled pages pairing at render tick {frame.render_tick} name "
+                f"both arms"
+            )
+    return ticks
+
+
 def check_film(job: FilmJob, render: Path) -> None:
     """Refuses a render of the job's film that cannot be scored against its capture."""
     check_render(
@@ -406,6 +459,7 @@ def check_film(job: FilmJob, render: Path) -> None:
         render,
         [frame.render_tick for frame in read_capture(job.capture).frames],
         spans=bank_span_ticks(job.capture),
+        arms=arm_ticks(job),
     )
 
 
@@ -428,7 +482,8 @@ def render_film(
     software adapter even beside a GPU. ``workers`` above 1 splits the render across that many
     ``stuntreel --workers`` child processes, whose store is the one a single process writes. The
     render ticks of the capture's pages that pair at bank span 1 are drawn at it
-    (``--bank-span-ticks``), whichever ticks the run renders.
+    (``--bank-span-ticks``), and those of its labelled pages with their arm
+    (``--rotor-arm-ticks``, :func:`arm_ticks`), whichever ticks the run renders.
     """
     link_build = all_archive.link_build_in(REPO_ROOT, build=False)
     archive = all_archive.resolve_all(
@@ -460,6 +515,12 @@ def render_film(
     spanned = sorted(bank_span_ticks(job.capture))
     if spanned:
         argv += ["--bank-span-ticks", ",".join(str(tick) for tick in spanned)]
+    arms = arm_ticks(job)
+    if arms:
+        argv += [
+            "--rotor-arm-ticks",
+            ",".join(f"{tick}:{arm}" for tick, arm in sorted(arms.items())),
+        ]
     if software_only:
         argv.append("--software-only")
     if workers > 1:

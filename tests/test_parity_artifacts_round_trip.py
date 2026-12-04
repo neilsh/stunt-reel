@@ -106,7 +106,12 @@ def _round_trip_report(directory: Path, report: Any) -> Any:
         ),
         (
             _round_trip_render,
-            lambda: replace(sample_record(), film=_FULL_FILM, adapter=_CPU_ADAPTER),
+            lambda: replace(
+                sample_record(),
+                film=_FULL_FILM,
+                adapter=_CPU_ADAPTER,
+                ticks=tuple(replace(tick, rotor_arm="solid") for tick in sample_record().ticks),
+            ),
             set(),
         ),
         (

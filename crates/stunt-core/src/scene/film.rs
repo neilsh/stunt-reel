@@ -22,7 +22,7 @@ use crate::world::{
     build_world_placed, place_props_among,
 };
 
-use super::bank::{PREVIOUS_FRAME_TICKS, angle_bank};
+use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
     lifted, max_magnification, min_corner_depth, transform_point,
@@ -267,6 +267,28 @@ pub struct FilmScene {
     world_build: Duration,
 }
 
+/// The film variables one frame's angle banks are filled from, and the arm it draws.
+#[derive(Debug, Clone, Copy)]
+struct FrameBanks {
+    /// Film variables 10 and 12 at the frame drawn.
+    now: BankVariables,
+    /// At the `PLAYONE` frame before it.
+    previous: BankVariables,
+    /// At the frame word `0x12` measures var 10's change from.
+    change_from: BankVariables,
+    /// The arm that replaces word `0x12`, if one is named.
+    arm: Option<RotorArm>,
+}
+
+impl FrameBanks {
+    /// The angle bank of an actor whose `.FLM` animate value is `animate` at film tick `tick`:
+    /// [`angle_bank`], with word `0x12` [`RotorArm::word`] when an arm is named.
+    fn at(self, tick: f32, animate: u16) -> AngleBank {
+        let bank = angle_bank(tick, animate, self.now, self.previous, self.change_from);
+        self.arm
+            .map_or(bank, |arm| bank.with(RotorArm::OPERAND, arm.word()))
+    }
+}
 impl FilmScene {
     /// Assembles a scene from already-built parts.
     #[must_use]
@@ -627,19 +649,21 @@ impl FilmScene {
         self.world.as_ref()
     }
 
-    /// Samples the scene at an authored 50 Hz `tick`: [`Self::frame_spanned`] at bank span 0.
+    /// Samples the scene at an authored 50 Hz `tick`: [`Self::frame_spanned`] at bank span 0
+    /// with no arm.
     ///
     /// An empty timeline yields the default camera and no actors.
     #[must_use]
     pub fn frame(&self, tick: f32) -> SceneFrame {
-        self.frame_spanned(tick, 0)
+        self.frame_spanned(tick, 0, None)
     }
 
     /// Samples the scene at `tick` with word `0x12` taking var 10's change over the
-    /// `bank_span` ticks before it (clamped to tick 0); every other word is as [`Self::frame`]
-    /// draws it (`research/playone-exe/angle-bank.md` section 4.1).
+    /// `bank_span` ticks before it (clamped to tick 0), or [`RotorArm::word`] when `arm` names
+    /// one; every other word is as [`Self::frame`] draws it
+    /// (`research/playone-exe/angle-bank.md` section 4.1).
     #[must_use]
-    pub fn frame_spanned(&self, tick: f32, bank_span: u32) -> SceneFrame {
+    pub fn frame_spanned(&self, tick: f32, bank_span: u32, arm: Option<RotorArm>) -> SceneFrame {
         let world = self.world.is_some();
         let Some(record) = self.timeline.sample(tick) else {
             return SceneFrame {
@@ -658,7 +682,12 @@ impl FilmScene {
         let eye = record.camera.eye;
         let heading = camera_heading(&record.camera);
         let previous = self.previous_bank(tick, record.bank);
-        let change_from = self.bank_ticks_back(tick, bank_span, previous);
+        let banks = FrameBanks {
+            now: record.bank,
+            previous,
+            change_from: self.bank_ticks_back(tick, bank_span, previous),
+            arm,
+        };
         let previous_actors = self
             .timeline
             .sample((tick - SHADOW_PROBE_PREVIOUS_TICKS).max(0.0))
@@ -701,8 +730,7 @@ impl FilmScene {
                     shadow_only: a.view,
                     light,
                     bank: shape.decode().map_or(AngleBank::REST, |decode| {
-                        angle_bank(tick, a.animate(), record.bank, previous, change_from)
-                            .only(&decode.bank_operands)
+                        banks.at(tick, a.animate()).only(&decode.bank_operands)
                     }),
                 }
             })
@@ -752,13 +780,7 @@ impl FilmScene {
                 bank: AngleBank::REST,
             });
         }
-        let sprites = self.sprite_draws(
-            tick,
-            &record.camera,
-            &record.actors,
-            &actors,
-            [record.bank, previous, change_from],
-        );
+        let sprites = self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
         SceneFrame {
             tick,
             view: ViewCamera::from_authored(&record.camera),
@@ -779,8 +801,7 @@ impl FilmScene {
     /// The sprite draws of `draws`, the actor draws [`Self::frame`] made from `actors` in
     /// order, at `tick`, seen by `camera`.
     ///
-    /// Each sprite's frame comes from its bank word ([`angle_bank`], with film variables 10
-    /// and 12 at this frame, at the previous one and at the one word `0x12` changes from). Only an `Always` or a
+    /// Each sprite's frame comes from its bank word ([`FrameBanks::at`]). Only an `Always` or a
     /// matching `ActorState` gate is evaluated; a sprite under another gate is drawn, since none has
     /// been seen in a stock shape. A frame whose image the scene lacks is not drawn.
     fn sprite_draws(
@@ -789,7 +810,7 @@ impl FilmScene {
         camera: &CameraTransform,
         actors: &[ActorTransform],
         draws: &[ActorDraw],
-        [now, previous, change_from]: [BankVariables; 3],
+        banks: FrameBanks,
     ) -> Vec<SpriteDraw> {
         let drawn = actors
             .iter()
@@ -804,8 +825,7 @@ impl FilmScene {
                 if draw.shadow_only || !sprite_gate_open(sprite, draw.state_mask) {
                     continue;
                 }
-                let phase = angle_bank(tick, actor.animate(), now, previous, change_from)
-                    .word(sprite.selector);
+                let phase = banks.at(tick, actor.animate()).word(sprite.selector);
                 let Some(image_id) = sprite
                     .frame(phase)
                     .filter(|id| self.images.contains_key(id))
@@ -1407,7 +1427,8 @@ mod tests {
     }
 
     /// A frame drawn at bank span 1 takes word `0x12` from the change of film variable 10 over
-    /// the tick before; at span 0, the default [`FilmScene::frame`] draws, it is 0.
+    /// the tick before; at span 0, the default [`FilmScene::frame`] draws, it is 0; a named
+    /// [`RotorArm`] replaces it at either span.
     #[test]
     fn a_frame_at_bank_span_one_reads_var_10_one_tick_back_in_word_0x12() {
         use crate::contracts::{ActorTransform, TrajectoryRecord};
@@ -1444,15 +1465,28 @@ mod tests {
         let var10 = |tick: f32| timeline.sample(tick).expect("a record").bank.var10;
         let change = var10(8.0).wrapping_sub(var10(7.0));
         let scene = FilmScene::new(timeline, HashMap::from([(1, rotor)]), None);
-        assert_eq!(scene.frame_spanned(8.0, 0), scene.frame(8.0));
+        assert_eq!(scene.frame_spanned(8.0, 0, None), scene.frame(8.0));
         assert_eq!(scene.frame(8.0).actors[0].bank.word(0x12), 0);
-        let spanned = scene.frame_spanned(8.0, 1);
+        let spanned = scene.frame_spanned(8.0, 1, None);
         assert_eq!(spanned.actors[0].bank.word(0x12), change << 8);
         // Word 0x14 keeps the span-0 frame's value.
         assert_eq!(
             spanned.actors[0].bank.word(0x14),
             scene.frame(8.0).actors[0].bank.word(0x14)
         );
+        // A named arm replaces word 0x12 at either span and leaves the others.
+        for span in [0, 1] {
+            for arm in [RotorArm::Solid, RotorArm::Line] {
+                let armed = scene.frame_spanned(8.0, span, Some(arm));
+                assert_eq!(armed.actors[0].bank.word(0x12), arm.word());
+                assert_eq!(
+                    armed.actors[0].bank.with(0x12, 0),
+                    scene.frame_spanned(8.0, span, None).actors[0]
+                        .bank
+                        .with(0x12, 0)
+                );
+            }
+        }
     }
 
     /// A view-facing prop whose shape the scene lacks draws nothing, with or without

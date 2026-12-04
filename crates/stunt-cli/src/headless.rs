@@ -9,7 +9,7 @@ use stunt_core::credits::CreditLines;
 
 use stunt_core::contracts::PaletteControls;
 use stunt_core::flm::CAMERA_FORWARD;
-use stunt_core::scene::{FilmScene, SceneFrame, ViewCamera};
+use stunt_core::scene::{FilmScene, RotorArm, SceneFrame, ViewCamera};
 use stunt_parity::{AdapterClass, FilmId, Geometry, RenderAdapter};
 use stunt_render::{FfmpegVideoWriter, Offscreen, PageSink, RenderedPage, Renderer, SinkError};
 
@@ -19,7 +19,7 @@ use crate::page_slot::PageSlot;
 use crate::playback::{Playback, SampleKey, capture_tick, shard_samples};
 use crate::scene::SceneTimes;
 use crate::timing_report::TimingReport;
-use stunt_score::parity_artifacts::{PageView, RenderJournal};
+use stunt_score::parity_artifacts::{PageView, RenderJournal, TickBank};
 
 /// File name written under --out-dir for an evenly spaced sample; whole ticks go to the
 /// render store instead.
@@ -55,17 +55,25 @@ struct FrameFacts {
     controls: PaletteControls,
     camera: ViewCamera,
     credits: bool,
-    bank_span: u32,
+    bank: TickBank,
 }
 
 impl FrameFacts {
-    fn of(frame: &SceneFrame, bank_span: u32) -> Self {
+    fn of(frame: &SceneFrame, bank: TickBank) -> Self {
         Self {
             controls: frame.palette,
             camera: frame.view,
             credits: frame.credits.as_ref().is_some_and(CreditLines::is_drawn),
-            bank_span,
+            bank,
         }
+    }
+}
+
+/// The record's name for `arm`.
+const fn recorded_arm(arm: RotorArm) -> stunt_parity::RotorArm {
+    match arm {
+        RotorArm::Solid => stunt_parity::RotorArm::Solid,
+        RotorArm::Line => stunt_parity::RotorArm::Line,
     }
 }
 
@@ -100,7 +108,7 @@ impl SampleSink {
                                 facts.controls,
                                 facts.camera,
                                 facts.credits,
-                                facts.bank_span,
+                                facts.bank,
                                 PageView {
                                     width: page.width(),
                                     rgba: page.rgba(),
@@ -305,15 +313,27 @@ pub(crate) fn run_headless(
     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
     let loop_started = Instant::now();
     for (key, tick) in samples {
-        let bank_span = match key {
-            SampleKey::Tick(tick) => u32::from(config.bank_span_ticks.binary_search(&tick).is_ok()),
-            SampleKey::Index(_) => 0,
+        let (bank_span, arm) = match key {
+            SampleKey::Tick(tick) => (
+                u32::from(config.bank_span_ticks.binary_search(&tick).is_ok()),
+                config
+                    .rotor_arm_ticks
+                    .binary_search_by_key(&tick, |&(at, _)| at)
+                    .ok()
+                    .and_then(|at| config.rotor_arm_ticks.get(at))
+                    .map(|&(_, arm)| arm),
+            ),
+            SampleKey::Index(_) => (0, None),
         };
-        let frame = scene.frame_spanned(capture_tick(tick), bank_span);
+        let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
         renderer
             .submit(&frame, None)
             .map_err(|e| format!("render {key}: {e}"))?;
-        pending.push_back((key, FrameFacts::of(&frame, bank_span)));
+        let bank = TickBank {
+            span: bank_span,
+            arm: arm.map(recorded_arm),
+        };
+        pending.push_back((key, FrameFacts::of(&frame, bank)));
         write_landed_pages(&slot, &mut pending, &mut sink)?;
     }
     renderer
@@ -408,7 +428,7 @@ mod tests {
             },
             camera: ViewCamera::default(),
             credits: false,
-            bank_span: 0,
+            bank: TickBank::default(),
         }
     }
 

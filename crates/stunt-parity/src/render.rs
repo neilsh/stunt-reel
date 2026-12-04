@@ -102,6 +102,21 @@ pub struct RenderTick {
     /// default and what a render made before the field drew, or 1. Written only when not 0.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub bank_span: u32,
+    /// The rotor or propeller arm word `0x12` was replaced with for this tick, from a page's
+    /// label (`research/parity/arm-labels.toml`); absent when the tick took `bank_span`'s word.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotor_arm: Option<RotorArm>,
+}
+
+/// The arm of a shape gated on word `0x12` that a render tick was drawn with
+/// (`research/playone-exe/angle-bank.md` section 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum RotorArm {
+    /// The solid blades: word `0x12` below every gate's threshold.
+    Solid,
+    /// The line blades or spin flecks: word `0x12` at or above every gate's threshold.
+    Line,
 }
 
 /// Whether `value` is 0, so a field at its default is left out of the document.

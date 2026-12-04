@@ -37,7 +37,7 @@ pub use film::{FilmCheck, FilmField, FilmId};
 pub use render::{
     AdapterClass, CORE_FILES, CameraPose, Geometry, PALETTE_BYTES, PlaneListing,
     RENDER_CHUNK_TICKS, RenderAdapter, RenderChunk, RenderPalette, RenderRecord, RenderTick,
-    StoreSpan, TickSlot,
+    RotorArm, StoreSpan, TickSlot,
 };
 pub use report::{FrameReport, I6Gate, Report};
 pub use video::{

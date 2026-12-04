@@ -2204,6 +2204,40 @@ fn test_bvgt_branches_when_bank_word_is_at_or_above_threshold() {
     assert_eq!(decode_posed(&stream, kept), at_threshold);
 }
 
+/// [`RotorArm::word`] takes `BVGT 0x12`'s fall-through for the solid arm and its branch for
+/// the line arm at both stock gates' thresholds (`0x0FA0` on `0x3E57` and `0x7F04`, `0x1770`
+/// on `0x7F1A`; `research/playone-exe/angle-bank.md` section 4).
+///
+/// [`RotorArm::word`]: crate::scene::RotorArm::word
+#[test]
+fn test_a_rotor_arm_word_takes_its_arm_of_bvgt_0x12_at_each_stock_threshold() {
+    use crate::scene::RotorArm;
+    use crate::sod::OP_BVGT;
+
+    for threshold in [0x0FA0, 0x1770] {
+        // The stream of the test above with the gate's threshold `threshold`.
+        let mut stream = make_sod_header(100, 0, 0, 0);
+        push_words(
+            &mut stream,
+            &[OP_VECTORS, 4, 0, 100, 0, 0, 0, 100, 0, 0, 0, 100, 200, 0, 0],
+        );
+        push_words(&mut stream, &[OP_BVGT, 0x12, threshold, 14]);
+        push_words(&mut stream, &[OP_POLYZ, 3, 0, 12, 24, OP_RETURN]);
+        push_words(&mut stream, &[OP_POLYZ, 3, 36, 12, 24, OP_RETURN]);
+
+        let fall_through = [[-100_000, 0, 0], [0, -100_000, 0], [0, 0, 100_000]];
+        let branch = [[-200_000, 0, 0], [0, -100_000, 0], [0, 0, 100_000]];
+        let arm = |arm: RotorArm| {
+            positions_mm(&decode_posed(
+                &stream,
+                bank_with(RotorArm::OPERAND, arm.word()),
+            ))
+        };
+        assert_eq!(arm(RotorArm::Solid), fall_through, "{threshold:#06X}");
+        assert_eq!(arm(RotorArm::Line), branch, "{threshold:#06X}");
+    }
+}
+
 /// `SHADES 0 1 (0,32767,0)`, then `body`, then `RETURN`: a stream over three registers.
 fn shades_then(body: &[u16]) -> Vec<u8> {
     let mut bytes = sort_prelude();

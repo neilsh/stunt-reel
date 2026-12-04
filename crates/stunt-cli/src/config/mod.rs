@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
+use stunt_core::scene::RotorArm;
 use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions};
 
 use crate::{export, film_slots, link, shape_catalog, shape_views, sod_census, sod_trace};
@@ -65,6 +66,16 @@ struct Options {
         requires = "out_dir"
     )]
     bank_span_ticks: Option<TickList>,
+    /// Draw these 0-based film ticks with word `0x12` set to draw a rotor or propeller arm
+    /// (comma-separated `T:solid` or `T:line`), as a capture's page is labelled; a tick the run
+    /// does not render is ignored
+    #[arg(
+        long = "rotor-arm-ticks",
+        value_name = "T:ARM,...",
+        value_parser = parse_arm_ticks,
+        requires = "out_dir"
+    )]
+    rotor_arm_ticks: Option<ArmTicks>,
     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn; then the archive's
     /// directory (the film's with --game), its parent and grandparent, then sidata/ or SIDATA/
     /// inside the parent (names match any case)
@@ -202,6 +213,8 @@ pub(crate) struct CliConfig {
     pub tick_list: Option<TickList>,
     /// Film ticks drawn at bank span 1 (`--bank-span-ticks`), ascending and distinct.
     pub bank_span_ticks: TickList,
+    /// Film ticks drawn with a named arm (`--rotor-arm-ticks`), ascending and distinct.
+    pub rotor_arm_ticks: ArmTicks,
     /// Directory searched first for `ANCHORPT.DAT`, `MAP.BIN` and `SCENERY.scn`.
     pub sidata_dir: Option<PathBuf>,
     /// `PFONT.BIN` named with `--font`; `None` searches as for the scenery files, from the
@@ -275,6 +288,7 @@ impl CliConfig {
             frames,
             ticks: tick_list,
             bank_span_ticks,
+            rotor_arm_ticks,
             sidata: sidata_dir,
             font: font_path,
             video: video_path,
@@ -479,6 +493,7 @@ impl CliConfig {
             tick_span,
             tick_list,
             bank_span_ticks: bank_span_ticks.unwrap_or_default(),
+            rotor_arm_ticks: rotor_arm_ticks.unwrap_or_default(),
             sidata_dir,
             font_path,
             width,
@@ -563,6 +578,41 @@ fn parse_tick_list(spec: &str) -> Result<TickList, String> {
         .collect::<Result<TickList, String>>()?;
     ticks.sort_unstable();
     ticks.dedup();
+    Ok(ticks)
+}
+
+/// The film ticks `--rotor-arm-ticks` named with their arms, ascending by tick and distinct.
+pub(crate) type ArmTicks = Vec<(usize, RotorArm)>;
+
+/// Parses `--rotor-arm-ticks 92:line,48:solid` into an ascending arm list; a tick named twice
+/// is refused unless both name the same arm.
+fn parse_arm_ticks(spec: &str) -> Result<ArmTicks, String> {
+    let mut ticks = spec
+        .split(',')
+        .map(|part| {
+            let (tick, arm) = part
+                .trim()
+                .split_once(':')
+                .ok_or_else(|| format!("expected T:solid or T:line, got {part:?}"))?;
+            let tick = tick
+                .parse::<usize>()
+                .map_err(|e| format!("invalid tick {part:?}: {e}"))?;
+            let arm = match arm {
+                "solid" => RotorArm::Solid,
+                "line" => RotorArm::Line,
+                _ => return Err(format!("{part:?}: the arm is solid or line")),
+            };
+            Ok((tick, arm))
+        })
+        .collect::<Result<ArmTicks, String>>()?;
+    ticks.sort_unstable_by_key(|&(tick, _)| tick);
+    ticks.dedup();
+    if let Some(&[(tick, _), _]) = ticks
+        .windows(2)
+        .find(|pair| matches!(pair, [(a, _), (b, _)] if a == b))
+    {
+        return Err(format!("tick {tick} is named with both arms"));
+    }
     Ok(ticks)
 }
 
