@@ -2132,6 +2132,7 @@ mod tests {
             max_zoom: 1.0,
             max_lod_shift: 1,
             min_corner_depth: 0.804,
+            scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
             light: ShadeLight::default(),
         };
@@ -2296,6 +2297,7 @@ mod tests {
             max_zoom: 1.0,
             max_lod_shift: 1,
             min_corner_depth: 0.804,
+            scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
             light: ShadeLight::default(),
         };

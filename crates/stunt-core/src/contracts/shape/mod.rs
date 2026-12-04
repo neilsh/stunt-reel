@@ -210,7 +210,8 @@ pub enum VisibilityCondition {
         point: [f32; 3],
         /// The node's extent word.
         ext: i32,
-        /// The node's signed split distance.
+        /// The node's signed split distance, scaled by the world's scenery detail
+        /// (`WorldInputs::scenery_detail`) unless the gate keeps `PLAYONE`'s.
         splitdist: i32,
         /// True for the subtree, false for the stand-in.
         near: bool,

@@ -495,6 +495,7 @@ fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
         "--bloom",
         "--sun-shadows",
         "--explosions=spheres",
+        "--scenery-detail=4",
     ] {
         for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
             let mut args = look.to_vec();
@@ -508,6 +509,23 @@ fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
             );
         }
     }
+}
+
+#[test]
+fn test_scenery_detail_is_eight_by_default_in_the_modern_look_and_one_elsewhere() {
+    let detail = |args: &[&str]| parse(args).expect("parses").scenery_detail;
+    assert_eq!(
+        detail(&["--look", "modern", "x.FLM"]),
+        MODERN_SCENERY_DETAIL
+    );
+    assert_eq!(MODERN_SCENERY_DETAIL, 8);
+    assert_eq!(
+        detail(&["--look", "modern", "--scenery-detail", "1", "x.FLM"]),
+        1
+    );
+    assert_eq!(detail(&["x.FLM"]), 1);
+    assert_eq!(detail(&["--look", "diagnostic", "x.FLM"]), 1);
+    parse(&["--look", "modern", "--scenery-detail", "0", "x.FLM"]).expect_err("0 is below 1");
 }
 
 #[test]

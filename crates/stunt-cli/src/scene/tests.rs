@@ -162,6 +162,7 @@ fn sources<'a>(
         sidata: None,
         font: None,
         max_ticks: None,
+        scenery_detail: 1,
     }
 }
 

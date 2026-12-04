@@ -12,6 +12,7 @@ stuntreel --look modern --grade --vignette --bloom --detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
 stuntreel --look modern --explosions cels <film and flags>
+stuntreel --look modern --scenery-detail 1 <film and flags>
 ```
 
 | Flag | Default | What it does |
@@ -23,6 +24,7 @@ stuntreel --look modern --explosions cels <film and flags>
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--explosions`](#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
+| [`--scenery-detail N`](#scenery-detail) | 8 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
 
 Each is refused without `--look modern`.
 To render it larger than 320x240, see [Render at 2× or 4×](render-a-film.md#render-at-2-or-4).
@@ -48,6 +50,14 @@ The fraction comes from the tick's bank word, so a sprite on the film clock fade
 A sprite the scenery walk places keeps its place in the draw order; any other is drawn after everything else, hidden by what is nearer but writing no depth, and a ground shadow is not drawn over a sprite where its cel shows.
 The index plane takes the drawn cel's nearest texel's index, or under a fade the other cel's where the drawn cel's is transparent, the feathered fringe included.
 On a page or window wider than 4:3, other than a 16:10 page, they draw edge to edge with the view widened to match (Hor+): [Render at 2× or 4×](render-a-film.md#render-at-2-or-4).
+
+## Scenery detail
+
+The scenery's `SP_1NODE`s draw a coarse stand-in, such as a city block of `OP_BLOCK` squares, beyond a split distance and their subtree's own models within it ([`lod.md`](../../research/playone-exe/lod.md)).
+The modern look multiplies each positive split distance by `--scenery-detail`, 8 by default, the factor of the community `si-8x` patch, except as below; at the default lens a gate keeps its subtree to about twice its split distance in depth ([`lod.md` § 2](../../research/playone-exe/lod.md#2-where-ds0x22a4-comes-from)), so BOMB's far-town blocks, split distance 100, draw their houses to about 1,600 m rather than as blocks ([#1738](https://github.com/neilsh/stunt-reel/issues/1738)); the Mode 13h and diagnostic looks keep `PLAYONE`'s (`scaled_split` and `place_props` in `world/scenery/mod.rs`).
+A film's archive can lack a node's finer models (`BOMB.ALL` lacks its lighthouse's), so a node whose subtree has more of the shapes directly behind it missing from the archive than placed keeps `PLAYONE`'s split distance and its stand-in: BOMB's lighthouse keeps its stand-in, since `BOMB.ALL` lacks its finer models.
+Rendering from the game's `RES` files (`--game`) treats every shape in them as placeable; that has not been rendered at 8.
+On the whole BOMB film, 8 drew 18% slower than 1 on lavapipe at 640x480 in a cloud session.
 
 ## Lighting and fog
 

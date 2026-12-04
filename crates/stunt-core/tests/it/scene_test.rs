@@ -93,6 +93,7 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         anchors: None,
         map: None,
         scenery: None,
+        scenery_detail: 1,
     }
 }
 

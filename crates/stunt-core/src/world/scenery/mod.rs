@@ -140,7 +140,8 @@ pub(crate) struct LodGate {
     pub(crate) raw: [i32; 3],
     /// The node's extent word.
     pub(crate) ext: i32,
-    /// The node's signed split distance.
+    /// The node's signed split distance, times the walk's `detail` unless the gate kept
+    /// `PLAYONE`'s ([`place_props`]).
     pub(crate) splitdist: i32,
     /// True for the subtree (drawn while near), false for the stand-in (drawn while far).
     pub(crate) near: bool,
@@ -272,15 +273,28 @@ pub struct SceneryShapes {
 /// ([`crate::contracts::trajectory::CameraTransform::lod_lens_words`]), and
 /// `min_corner_depth` the smallest view-space depth over distance inside the widest frame
 /// any camera draws ([`CORNER_DEPTH_FLOOR`] for the default frame).
+///
+/// `detail` multiplies each gate's split distance, 1 keeping `PLAYONE`'s level of detail
+/// ([`scaled_split`]). A film's archive can lack a node's finer models, so a
+/// gate keeps its own split distance when more of the shapes directly behind it (behind no
+/// inner gate) are missing from `shapes` than are placed.
 pub(crate) fn place_props(
     scenery: &[u8],
     shapes: &HashMap<u16, SodModelIr>,
     view_eyes: &[[f32; 3]],
     max_lod_shift: u8,
     min_corner_depth: f32,
+    detail: u8,
 ) -> Placements {
     let models: HashSet<u16> = shapes.keys().copied().collect();
-    place_props_among(scenery, &models, view_eyes, max_lod_shift, min_corner_depth)
+    place_props_among(
+        scenery,
+        &models,
+        view_eyes,
+        max_lod_shift,
+        min_corner_depth,
+        detail,
+    )
 }
 
 /// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
@@ -291,6 +305,7 @@ pub(crate) fn place_props_among(
     view_eyes: &[[f32; 3]],
     max_lod_shift: u8,
     min_corner_depth: f32,
+    detail: u8,
 ) -> Placements {
     let (chunks, _) = scenery.as_chunks::<4>();
     let words: Vec<i32> = chunks.iter().map(|c| i32::from_le_bytes(*c)).collect();
@@ -298,6 +313,7 @@ pub(crate) fn place_props_among(
         if view_eyes.is_empty() {
             return LodChoice::Near;
         }
+        let splitdist = scaled_split(splitdist, detail);
         if path_distance(pos, view_eyes)
             > lod_reach(max_lod_shift, min_corner_depth, ext, splitdist)
         {
@@ -324,17 +340,36 @@ pub(crate) fn place_props_among(
         steps: Vec::new(),
         grounds: BTreeMap::new(),
         ground_leaves: Vec::new(),
+        under_gate: HashMap::new(),
     };
     walk.walk_scn(1, (0, 0, 0), 0);
     let ScnWalk {
         found,
         stop,
-        chains,
+        mut chains,
         steps,
         grounds,
         ground_leaves,
+        under_gate,
         ..
     } = walk;
+    if detail > 1 {
+        // Heuristic: a subtree that would show more holes than shapes stays at `PLAYONE`'s
+        // level of detail, where the film's archive holds what its camera sees.
+        let mostly_missing = |gate: &LodGate| {
+            under_gate
+                .get(&LodGate {
+                    near: true,
+                    ..*gate
+                })
+                .is_some_and(|&(placed, missing)| missing > placed)
+        };
+        for gate in chains.iter_mut().flatten() {
+            if !mostly_missing(gate) {
+                gate.splitdist = scaled_split(gate.splitdist, detail);
+            }
+        }
+    }
     Placements {
         props: dedup(found),
         chains,
@@ -372,6 +407,7 @@ pub fn scenery_shape_ids(scenery: &[u8]) -> SceneryShapes {
         steps: Vec::new(),
         grounds: BTreeMap::new(),
         ground_leaves: Vec::new(),
+        under_gate: HashMap::new(),
     };
     walk.walk_scn(1, (0, 0, 0), 0);
     let stop = walk.stop;
@@ -393,6 +429,18 @@ const CORNER_DEPTH_FLOOR: f32 = 0.804;
 /// ([`scale_reach_may_drop`]); on the seven reference films this cull drops nothing they draw
 /// (research/playone-exe/world-scene-residuals.md section 6.4).
 const MIN_PROP_PIXELS: f32 = 0.5;
+
+/// `splitdist` times `detail`: the split distance of a gate drawn at `detail` times
+/// `PLAYONE`'s level of detail, near what the `si-8x` patch does with 8
+/// (research/playone-exe/lod.md section 1).
+/// A split distance that is not positive stays as it is.
+fn scaled_split(splitdist: i32, detail: u8) -> i32 {
+    if splitdist > 0 {
+        splitdist.saturating_mul(i32::from(detail.max(1)))
+    } else {
+        splitdist
+    }
+}
 
 /// How far the camera path may pass from an `SP_1NODE` with extent `ext` and split distance
 /// `splitdist`, seen through a lens whose depth shift `0x229E` is at most `max_lod_shift`,
@@ -555,6 +603,9 @@ struct ScnWalk<'a> {
     grounds: BTreeMap<usize, GroundNode>,
     /// The Ground polygons reached, in walk order.
     ground_leaves: Vec<GroundLeaf>,
+    /// For each `near` gate, how many shapes directly behind it (behind no inner `near` gate)
+    /// the walk placed and how many `models` lacked.
+    under_gate: HashMap<LodGate, (u32, u32)>,
 }
 
 impl ScnWalk<'_> {
@@ -624,6 +675,7 @@ impl ScnWalk<'_> {
             if chain == next_id {
                 self.chains.push(self.chain.clone());
             }
+            self.tally_under_gate(true);
             let path = self.intern_path();
             self.found.push(Placement {
                 shape: obj,
@@ -636,6 +688,18 @@ impl ScnWalk<'_> {
                 path,
                 reach: None,
             });
+        } else if obj != 0 {
+            self.tally_under_gate(false);
+        }
+    }
+
+    /// Counts a placed (`held`) or missing shape against the innermost `near` gate it stands
+    /// behind, the gate that opens onto it.
+    fn tally_under_gate(&mut self, held: bool) {
+        if let Some(gate) = self.chain.iter().rev().find(|gate| gate.near) {
+            let (placed, missing) = self.under_gate.entry(*gate).or_default();
+            let count = if held { placed } else { missing };
+            *count = count.saturating_add(1);
         }
     }
 

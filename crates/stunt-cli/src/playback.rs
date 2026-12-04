@@ -395,6 +395,7 @@ mod tests {
             sod: None,
             sidata: None,
             max_ticks: None,
+            scenery_detail: 1,
             font: None,
         })
         .expect("synthetic film loads");

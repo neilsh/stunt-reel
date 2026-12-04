@@ -130,6 +130,7 @@ fn main() {
         sidata: config.sidata_dir.as_deref(),
         font: config.font_path.as_deref(),
         max_ticks: config.max_ticks,
+        scenery_detail: config.scenery_detail,
     };
     let (mut scene, film, scene_times) = match build_timed_scene(&sources) {
         Ok(built) => built,
