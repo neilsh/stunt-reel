@@ -140,8 +140,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     ]
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         results = list(pool.map(lambda job: _run(job[1], job[2], job[3]), jobs))
-    for (label, *_), (code, _, elapsed) in zip(jobs, results, strict=True):
-        print(f"[test-rust] {label:<44} {'ok' if code == 0 else 'FAIL'} ({elapsed:.0f}s)")
+    summary = [
+        f"[test-rust] {label:<44} {'ok' if code == 0 else 'FAIL'} ({elapsed:.0f}s)"
+        for (label, *_), (code, _, elapsed) in zip(jobs, results, strict=True)
+    ]
+    print("\n".join(summary), flush=True)
+    # The gate shows a passing step's output only in target/check.log; CI's summary keeps the times.
+    if step_summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(step_summary).open("a", encoding="utf-8") as out:
+            out.write("```\n" + "\n".join(summary) + "\n```\n")
     # Failing jobs print last, so the gate's tail of this step shows a failure.
     ordered = sorted(zip(jobs, results, strict=True), key=lambda pair: pair[1][0] != 0)
     for (label, *_), (code, output, elapsed) in ordered:
