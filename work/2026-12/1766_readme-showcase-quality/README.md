@@ -22,4 +22,4 @@ Against the lossless cut, SSIM is 0.979 (the 960x600 crf 36 encode of #1757 scor
 An AV1 encode reached 0.959 at 1.6 MB, but H.264 plays in current browsers more widely.
 
 - [`intro-2650-readme-showcase-1280.mp4`](images/intro-2650-readme-showcase-1280.mp4): 1280x800, 27.7 s, 4647979 bytes. Panels: capture, Classic (Mode 13h), Modern, Diagnostic.
-- [`intro-2735-readme-showcase-960.png`](images/intro-2735-readme-showcase-960.png): the poster, INTRO tick 2735; 960x600.
+- The poster stays #1757's [`intro-2735-readme-showcase-detail8.png`](../1757_readme-showcase-refresh/images/intro-2735-readme-showcase-detail8.png), the same frame.
