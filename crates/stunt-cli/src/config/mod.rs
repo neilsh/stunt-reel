@@ -7,7 +7,7 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
-use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions};
+use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions};
 
 use crate::{export, film_slots, link, shape_catalog, shape_views, sod_census, sod_trace};
 
@@ -145,6 +145,11 @@ struct Options {
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
+    /// With --look modern: how explosions are drawn: textured-facets (lit faceted spheres of
+    /// fire and smoke with sparks, kept out of solids; the default), spheres (smooth),
+    /// faceted (each facet one tone) or cels (the film's flat explosion images)
+    #[arg(long, value_enum, value_name = "STYLE")]
+    explosions: Option<ExplosionsArg>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -173,6 +178,26 @@ struct Options {
     /// Internal: render only worker K's film seconds of a --workers run, into its own store
     #[arg(long, hide = true, value_name = "K", requires = "out_dir")]
     shard: Option<usize>,
+}
+
+/// The `--explosions` choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum ExplosionsArg {
+    TexturedFacets,
+    Spheres,
+    Faceted,
+    Cels,
+}
+
+impl From<ExplosionsArg> for Explosions {
+    fn from(explosions: ExplosionsArg) -> Self {
+        match explosions {
+            ExplosionsArg::TexturedFacets => Self::TexturedFacets,
+            ExplosionsArg::Spheres => Self::Spheres,
+            ExplosionsArg::Faceted => Self::Faceted,
+            ExplosionsArg::Cels => Self::Cels,
+        }
+    }
 }
 
 /// The `--look` choices.
@@ -229,8 +254,9 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (`--grade`, `--vignette`, `--detail`, `--bloom`, `--sun-shadows`, and
-    /// antialiasing unless `--no-antialias`); all off for any other look.
+    /// The finish `--look modern` adds (`--grade`, `--vignette`, `--detail`, `--bloom`, `--sun-shadows`,
+    /// antialiasing unless `--no-antialias`, and particle explosions unless `--explosions cels`);
+    /// all off for any other look.
     pub effects: ModernEffects,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
     pub labels: bool,
@@ -307,6 +333,7 @@ impl CliConfig {
             no_antialias,
             bloom,
             sun_shadows,
+            explosions,
             no_labels,
             headless,
             report_memory,
@@ -445,6 +472,7 @@ impl CliConfig {
             ("--no-antialias", no_antialias),
             ("--bloom", bloom),
             ("--sun-shadows", sun_shadows),
+            ("--explosions", explosions.is_some()),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -509,6 +537,10 @@ impl CliConfig {
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom,
                 sun_shadows,
+                explosions: match look {
+                    LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
+                    LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
+                },
             },
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,

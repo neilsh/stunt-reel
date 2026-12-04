@@ -1,0 +1,349 @@
+//! Pins the modern look's particle explosions (`particles.rs`, `vs_modern_particle` in
+//! `mode13h.wgsl`): a nearer wall hides the fire, a wall beside it keeps it on the far side, no
+//! particle sinks under the ground, the fire lights a wall with no cel drawn, a nearer sprite
+//! draws over it, `Explosions::Cels` and Mode 13h are untouched, and a tick draws the same twice.
+//!
+//! Each scene has one explosion: an actor whose shape draws a selector-`0x16` sprite of two
+//! frames, its animate word at half way (age 0.5), and no cel images, so only particles draw it.
+//!
+//! Skips when no GPU adapter is available (see common); fails instead of skipping under
+//! `STUNT_REQUIRE_GPU=1` (ADR 0006).
+
+use std::collections::HashMap;
+
+use crate::common;
+use crate::draw_order::{film_looking_at, film_with_sky};
+use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel};
+use crate::modern_sprite::{block, orange};
+
+use stunt_core::contracts::{
+    ActorTransform, PaletteControls, ShapeSprite, SodModelIr, VisibilityCondition,
+};
+use stunt_core::scene::FilmScene;
+use stunt_core::sprite::SpriteImage;
+use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
+
+/// The explosion's shape id, a wall's and a sprite's.
+const BLAST: u16 = 0x0107;
+const WALL: u16 = 11;
+const SPRITE: u16 = 12;
+
+/// The explosion's side in metres: its fire spreads about 3 m from the anchor.
+const SIZE: f32 = 8.0;
+
+/// Half the animate word's range: an age of 0.5.
+const HALF: u16 = 0x8000;
+
+/// The page's size.
+const WIDTH: u32 = 320;
+const HEIGHT: u32 = 240;
+
+fn actor(actor_id: u32, shape_id: u16, position_meters: [f32; 3], word: u16) -> ActorTransform {
+    ActorTransform {
+        actor_id,
+        model_name: String::new(),
+        shape_id,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters,
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: vec![(0, word)],
+    }
+}
+
+/// A shape drawing only a sprite `size` metres across of bank selector `selector` and `frames`.
+fn sprite_shape(size: f32, selector: u16, frames: Vec<u16>) -> SodModelIr {
+    let mut shape = SodModelIr::new("SPRITE");
+    shape.sprites.push(ShapeSprite {
+        anchor: [0.0; 3],
+        size,
+        selector,
+        frames,
+        visibility: VisibilityCondition::Always,
+    });
+    shape
+}
+
+/// A scene seen from `eye` towards `target` with an explosion at `at` (none when `None`) and
+/// `others` (shape id, shape, position), the explosions found ([`FilmScene::with_blasts`]).
+fn scene_looking_at(
+    eye: [f32; 3],
+    target: [f32; 3],
+    at: Option<[f32; 3]>,
+    others: Vec<(u16, SodModelIr, [f32; 3])>,
+    images: HashMap<u16, SpriteImage>,
+) -> FilmScene {
+    let mut actors = Vec::new();
+    let mut shapes = HashMap::new();
+    if let Some(at) = at {
+        actors.push(actor(0, BLAST, at, HALF));
+        shapes.insert(BLAST, sprite_shape(SIZE, 0x16, vec![0x1F10, 0x1F11]));
+    }
+    for (id, (shape_id, ir, position)) in (1..).zip(others) {
+        actors.push(actor(id, shape_id, position, 0));
+        shapes.insert(shape_id, ir);
+    }
+    let film = film_looking_at(eye, target, actors, PaletteControls::default().sky);
+    FilmScene::new(film, shapes, None)
+        .with_images(images)
+        .with_blasts()
+}
+
+/// [`scene_looking_at`] the origin.
+fn scene(
+    eye: [f32; 3],
+    at: Option<[f32; 3]>,
+    others: Vec<(u16, SodModelIr, [f32; 3])>,
+    images: HashMap<u16, SpriteImage>,
+) -> FilmScene {
+    scene_looking_at(eye, [0.0; 3], at, others, images)
+}
+
+/// `scene`'s tick 0 in `look` with `explosions`, every other effect off; `None` without a GPU.
+fn shoot(scene: &FilmScene, look: Look, explosions: Explosions) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::new(WIDTH, HEIGHT),
+        RenderOptions {
+            look,
+            effects: ModernEffects {
+                explosions,
+                ..ModernEffects::default()
+            },
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The pixels (column, row) whose colour differs between `a` and `b`.
+fn differing(a: &RenderedPage, b: &RenderedPage) -> Vec<(usize, usize)> {
+    let (w, h) = (a.width() as usize, a.height() as usize);
+    (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| pixel(a, x, y) != pixel(b, x, y))
+        .collect()
+}
+
+/// The pixels whose layer in `page` is `layer`.
+fn layer_pixels(page: &RenderedPage, layer: u32) -> Vec<(usize, usize)> {
+    let w = page.width() as usize;
+    (page.layers().iter().enumerate())
+        .filter(|&(_, &l)| l == layer)
+        .map(|(i, _)| (i % w, i / w))
+        .collect()
+}
+
+/// The layer id of actor `index` (`LAYER_FIRST_ACTOR` plus its index among the actor draws).
+fn actor_layer(index: u32) -> u32 {
+    stunt_render::LAYER_FIRST_ACTOR + index
+}
+
+#[test]
+fn the_fire_draws_and_its_cels_do_not() {
+    common::gpu_test(|| {
+        let scene = scene([0.0, 2.0, 30.0], Some([0.0; 3]), Vec::new(), HashMap::new());
+        let Some(cels) = shoot(&scene, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        for mode in [
+            Explosions::TexturedFacets,
+            Explosions::Spheres,
+            Explosions::Faceted,
+        ] {
+            let fire = shoot(&scene, Look::Modern, mode).unwrap();
+            assert!(
+                differing(&cels, &fire).len() > 500,
+                "{mode:?}: the fire covers some hundreds of pixels"
+            );
+            assert!(!layer_pixels(&fire, actor_layer(0)).is_empty(), "{mode:?}");
+        }
+    });
+}
+
+#[test]
+fn a_nearer_wall_hides_the_fire() {
+    common::gpu_test(|| {
+        // The wall 10 m nearer than the explosion, covering the page's left half.
+        let wall = (WALL, facet(6.0, FACET_INDEX, UNSHADED), [-6.0, 0.0, 10.0]);
+        let with = scene([0.0, 0.0, 30.0], Some([0.0; 3]), vec![wall], HashMap::new());
+        let Some(cels) = shoot(&with, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        let fire = shoot(&with, Look::Modern, Explosions::TexturedFacets).unwrap();
+        let covered = layer_pixels(&cels, actor_layer(1));
+        assert!(covered.len() > 1000, "the wall covers {}", covered.len());
+        for &(x, y) in &covered {
+            assert_eq!(pixel(&cels, x, y), pixel(&fire, x, y), "({x}, {y})");
+        }
+        // The fire still shows right of the wall.
+        assert!(
+            differing(&cels, &fire)
+                .iter()
+                .any(|&(x, _)| x > WIDTH as usize / 2)
+        );
+    });
+}
+
+#[test]
+fn a_wall_beside_the_explosion_keeps_the_fire_behind_it() {
+    common::gpu_test(|| {
+        // A wall 2.5 m in front of the anchor, inside the fire's 3 m spread: unchecked, spheres
+        // would burst through it toward the eye. It is 2.5 m off, outside the 2 m an object at rest
+        // under the explosion is engulfed within.
+        let wall = (WALL, facet(8.0, FACET_INDEX, UNSHADED), [0.0, 0.0, 2.5]);
+        let with = scene([0.0, 0.0, 20.0], Some([0.0; 3]), vec![wall], HashMap::new());
+        let Some(cels) = shoot(&with, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        for mode in [
+            Explosions::TexturedFacets,
+            Explosions::Spheres,
+            Explosions::Faceted,
+        ] {
+            let fire = shoot(&with, Look::Modern, mode).unwrap();
+            // The wall fills the page: nothing of the fire may show in front of it.
+            assert!(
+                layer_pixels(&fire, actor_layer(0)).is_empty(),
+                "{mode:?}: a sphere pokes through the wall"
+            );
+            for (x, y) in layer_pixels(&cels, actor_layer(1)) {
+                assert_eq!(
+                    pixel(&cels, x, y),
+                    pixel(&fire, x, y),
+                    "{mode:?} ({x}, {y})"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn nothing_of_the_explosion_sinks_under_the_ground() {
+    common::gpu_test(|| {
+        // A level eye on the ground plane `y = 0`, the explosion on it: the horizon is the page's
+        // middle row, and no sphere or spark may draw below it.
+        let with = scene([0.0, 0.0, 30.0], Some([0.0; 3]), Vec::new(), HashMap::new());
+        let Some(cels) = shoot(&with, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        let fire = shoot(&with, Look::Modern, Explosions::TexturedFacets).unwrap();
+        let changed = differing(&cels, &fire);
+        assert!(!changed.is_empty());
+        let middle = HEIGHT as usize / 2;
+        let below: Vec<_> = changed.iter().filter(|&&(_, y)| y > middle + 1).collect();
+        assert!(
+            below.is_empty(),
+            "{} pixels below the horizon: {below:?}",
+            below.len()
+        );
+    });
+}
+
+#[test]
+fn the_fire_lights_a_wall_with_no_cel_drawn() {
+    common::gpu_test(|| {
+        // The explosion 6 m behind the eye, out of view; the wall at the origin faces both.
+        let wall = (WALL, facet(3.0, FACET_INDEX, UNSHADED), [0.0; 3]);
+        let with = scene(
+            [0.0, 0.0, 8.0],
+            Some([0.0, 0.0, 14.0]),
+            vec![wall],
+            HashMap::new(),
+        );
+        let Some(cels) = shoot(&with, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        let fire = shoot(&with, Look::Modern, Explosions::TexturedFacets).unwrap();
+        let centre = |page: &RenderedPage| {
+            pixel(page, WIDTH as usize / 2, HEIGHT as usize / 2).map(i32::from)
+        };
+        let ([r0, g0, b0], [r1, g1, b1]) = (centre(&cels), centre(&fire));
+        assert!(
+            r1 + g1 + b1 > r0 + g0 + b0 + 15,
+            "{:?} vs {:?}",
+            centre(&cels),
+            centre(&fire)
+        );
+        assert!(
+            r1 - r0 > b1 - b0,
+            "warmer: {:?} vs {:?}",
+            centre(&cels),
+            centre(&fire)
+        );
+    });
+}
+
+#[test]
+fn a_nearer_sprite_draws_over_the_fire() {
+    common::gpu_test(|| {
+        // A 1.5 m film-clock sprite 6 m in front of the anchor, all orange.
+        let image = block(orange());
+        // Seen level at the fire's middle, 2.5 m up, through the sprite.
+        let sprite = (
+            SPRITE,
+            sprite_shape(1.5, 0x10, vec![0x1F20]),
+            [0.0, 2.5, 6.0],
+        );
+        let with = scene_looking_at(
+            [0.0, 2.5, 30.0],
+            [0.0, 2.5, 0.0],
+            Some([0.0; 3]),
+            vec![sprite],
+            HashMap::from([(0x1F20, image)]),
+        );
+        let Some(cels) = shoot(&with, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        let fire = shoot(&with, Look::Modern, Explosions::TexturedFacets).unwrap();
+        // The sprite's middle, over the fire in one and the sky in the other, is the sprite's.
+        let (x, y) = (WIDTH as usize / 2, HEIGHT as usize / 2);
+        assert_eq!(cels.indices()[y * WIDTH as usize + x], orange());
+        assert_eq!(pixel(&cels, x, y), pixel(&fire, x, y));
+        // The fire shows round it.
+        assert!(differing(&cels, &fire).len() > 500);
+    });
+}
+
+#[test]
+fn cels_and_mode_13h_are_untouched_by_the_explosions() {
+    common::gpu_test(|| {
+        let without = FilmScene::new(
+            film_with_sky(
+                [0.0, 2.0, 30.0],
+                vec![actor(0, BLAST, [0.0; 3], HALF)],
+                PaletteControls::default().sky,
+            ),
+            HashMap::from([(BLAST, sprite_shape(SIZE, 0x16, vec![0x1F10, 0x1F11]))]),
+            None,
+        );
+        let with = without.clone().with_blasts();
+        assert!(without.frame(0.0).blasts.is_empty());
+        assert_eq!(with.frame(0.0).blasts.len(), 1);
+        let Some(plain) = shoot(&without, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        let cels = shoot(&with, Look::Modern, Explosions::Cels).unwrap();
+        assert_eq!(plain.rgba(), cels.rgba());
+        let before = shoot(&without, Look::Mode13h, Explosions::Cels).unwrap();
+        let after = shoot(&with, Look::Mode13h, Explosions::TexturedFacets).unwrap();
+        assert_eq!(before.rgba(), after.rgba());
+        assert_eq!(before.indices(), after.indices());
+        assert_eq!(before.layers(), after.layers());
+        assert_eq!(before.shapes(), after.shapes());
+    });
+}
+
+#[test]
+fn a_tick_draws_the_same_twice() {
+    common::gpu_test(|| {
+        let wall = (WALL, facet(6.0, FACET_INDEX, UNSHADED), [-6.0, 0.0, -4.0]);
+        let with = scene([0.0, 2.0, 30.0], Some([0.0; 3]), vec![wall], HashMap::new());
+        let Some(first) = shoot(&with, Look::Modern, Explosions::TexturedFacets) else {
+            return;
+        };
+        let second = shoot(&with, Look::Modern, Explosions::TexturedFacets).unwrap();
+        assert_eq!(first.rgba(), second.rgba());
+    });
+}

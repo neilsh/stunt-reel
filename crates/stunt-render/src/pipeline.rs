@@ -146,6 +146,8 @@ pub(crate) struct RenderPipelines {
     /// allows depth bias only on triangles, so it compares `GreaterEqual` without the `[I5]`
     /// bias.
     pub(crate) edge_decal_pipeline: wgpu::RenderPipeline,
+    /// The modern look's particle explosions (`crate::particles`); `None` in every other look.
+    pub(crate) particles: Option<ParticlePipelines>,
     /// Fullscreen pipeline that paints the sky bands behind all geometry.
     pub(crate) sky_pipeline: wgpu::RenderPipeline,
     /// Solid-black fullscreen pipeline used to paint `[I6]` letterbox bars.
@@ -730,6 +732,16 @@ impl RenderPipelines {
             }
         });
 
+        let particles = (look == Look::Modern).then(|| {
+            particle_pipelines(
+                device,
+                &shader_module,
+                [camera_layout, palette_layout],
+                &targets,
+                &base_depth_stencil,
+            )
+        });
+
         let sprites = (look == Look::Modern).then(|| {
             sprite_pipelines(
                 device,
@@ -780,6 +792,7 @@ impl RenderPipelines {
             shadow_pipeline,
             edge_pipeline,
             edge_decal_pipeline,
+            particles,
             sky_pipeline,
             bar_pipeline,
             model_bind_group_layout,
@@ -1279,6 +1292,101 @@ fn create_pipeline<'a>(
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// The modern look's particle explosions (`crate::particles`): instanced lit spheres in true
+/// depth, then additive spark streaks. Their own pipeline layout binds only the camera and
+/// palette groups.
+#[derive(Debug)]
+pub(crate) struct ParticlePipelines {
+    /// The spheres: opaque, depth-tested and depth-writing, back faces culled.
+    pub(crate) spheres: wgpu::RenderPipeline,
+    /// The sparks: depth-tested, no depth write, added to the colour.
+    pub(crate) sparks: wgpu::RenderPipeline,
+}
+
+/// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
+/// colour target, then the plane when the pass has one), depth-tested from `base_depth`.
+fn particle_pipelines(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    groups: [&wgpu::BindGroupLayout; 2],
+    targets: &[Option<wgpu::ColorTargetState>],
+    base_depth: &wgpu::DepthStencilState,
+) -> ParticlePipelines {
+    let [camera, palette] = groups;
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_modern_particle_pipeline_layout"),
+        bind_group_layouts: &[Some(camera), Some(palette)],
+        immediate_size: 0,
+    });
+    let plane = targets.len() > 1;
+    let add = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    };
+    let mut added = targets.to_vec();
+    if let Some(Some(colour)) = added.first_mut() {
+        colour.blend = Some(wgpu::BlendState {
+            color: add,
+            alpha: add,
+        });
+    }
+    if let Some(Some(plane)) = added.get_mut(1) {
+        plane.write_mask = wgpu::ColorWrites::empty();
+    }
+    let sphere_buffers = [
+        Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<crate::particles::SphereVertex>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3],
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<crate::particles::SphereInstance>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &wgpu::vertex_attr_array![2 => Float32x4, 3 => Float32x4, 4 => Uint32x4],
+        }),
+    ];
+    let spark_buffers = [Some(wgpu::VertexBufferLayout {
+        array_stride: size_of::<crate::particles::SparkInstance>() as u64,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4],
+    })];
+    let pick = |main: &'static str, with_plane: &'static str| if plane { with_plane } else { main };
+    let spheres = create_pipeline(
+        device,
+        "stunt_modern_particle_sphere_pipeline",
+        Some(&layout),
+        vertex_state(shader, "vs_modern_particle", &sphere_buffers),
+        fragment_state(
+            shader,
+            pick("fs_modern_particle", "fs_modern_particle_plane"),
+            targets,
+        ),
+        wgpu::PrimitiveState {
+            cull_mode: Some(wgpu::Face::Back),
+            ..primitive_state(wgpu::PrimitiveTopology::TriangleList)
+        },
+        base_depth.clone(),
+    );
+    let sparks = create_pipeline(
+        device,
+        "stunt_modern_particle_spark_pipeline",
+        Some(&layout),
+        vertex_state(shader, "vs_modern_spark", &spark_buffers),
+        fragment_state(
+            shader,
+            pick("fs_modern_spark", "fs_modern_spark_plane"),
+            &added,
+        ),
+        primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
+        wgpu::DepthStencilState {
+            depth_write_enabled: Some(false),
+            ..base_depth.clone()
+        },
+    );
+    ParticlePipelines { spheres, sparks }
 }
 
 #[cfg(test)]

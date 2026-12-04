@@ -88,6 +88,12 @@ On Windows lavapipe the gate tests took 61.8% to 76.7% of `scene_frame` and the 
 Timeline sampling (0.2% to 0.4%), the other per-actor work and `sprite_draws` (each at most 1.0%) are small.
 _Source: [`FilmScene::frame`, #942 and #944](../../work/2026-11/distill-lavapipe-render-time/journal.md#2026-11-22-where-filmsceneframe-spent-its-time-942-and-944), [verdicts](../../work/2026-11/distill-lavapipe-render-time/journal.md#2026-11-22-optimization-verdicts-as-of-f6976e67)._
 
+**The modern look's explosions (#1741).**
+`[Bounded Observation]`, a cloud session (4 vCPUs), Valgrind counts at 160x120 of `CTRY 840..=900` and `INTRO 2700..=2760`: with `--explosions` on, `FilmScene::frame_spanned` and the particles take about 1.0 M instructions a frame more on CTRY and 3.9 M more on INTRO, averaged over the span, than `742b4ce` without them.
+Over the 61 ticks, INTRO's extra is mostly gathering the solids near each blast (`blast_solids`, 135.9 M) and sampling the ground grid (47.0 M), and CTRY's the particles (31.7 M) and the ground grid (27.1 M); the age track is built once a scene (11.9 M on INTRO).
+The three binaries' wall-clock loops scattered 493 to 674 ms with no order, so no wall-clock cost resolves at that size; Mode 13h renders build no blast.
+_Source: [particle explosions in production](../../work/2026-12/1741_modern-particles-production/journal.md#2026-12-04-particle-explosions-in-production)._
+
 What the world's base and decal draws cost the loop, and where lavapipe spends it, are in [`lavapipe-world-draws.md`](lavapipe-world-draws.md).
 
 **The world stream on the RTX 4070 (#1227, probes on `4ac80005`).**

@@ -62,10 +62,11 @@ use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
 use crate::outline::Outlined;
 use crate::palette::PaletteLut;
+use crate::particles::{ParticleGpu, merge_lights};
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
-use crate::renderer::{Look, UploadTimes};
+use crate::renderer::{Explosions, Look, UploadTimes};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
@@ -565,6 +566,9 @@ pub(crate) struct SceneRenderer {
     images: HashMap<u16, GpuModel>,
     /// The modern look's atlas of the scene's cels; `None` in every other look.
     atlas: Option<SpriteAtlas>,
+    /// The modern look's particle explosions; `None` in every other look and for
+    /// [`Explosions::Cels`].
+    particles: Option<ParticleGpu>,
     /// Each cel's palette indices counted, by image id, for its explosion light
     /// ([`sprite_lights`]); empty in every look but the modern one.
     cels: HashMap<u16, CelCounts>,
@@ -602,6 +606,7 @@ impl SceneRenderer {
         queue: &wgpu::Queue,
         pipelines: &RenderPipelines,
         scene: &FilmScene,
+        explosions: Explosions,
     ) -> Self {
         let layout = &pipelines.model_bind_group_layout;
         // Shapes drawn per frame (actors and view-facing props such as the flat trees) take
@@ -625,6 +630,10 @@ impl SceneRenderer {
             .sprites
             .as_ref()
             .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
+        let particles = pipelines
+            .particles
+            .as_ref()
+            .and_then(|_| ParticleGpu::new(device, queue, explosions));
         let cels = if atlas.is_some() {
             scene
                 .images()
@@ -668,6 +677,7 @@ impl SceneRenderer {
             shapes,
             images,
             atlas,
+            particles,
             cels,
             world,
             relit: scene.relit_shapes().clone(),
@@ -749,16 +759,24 @@ impl SceneRenderer {
         camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
         camera_resources.upload(queue, &camera_uniform);
         let eye = controller.eye_position();
-        let lights = if self.cels.is_empty() || frame.sprites.is_empty() {
+        let particle_lights = self
+            .particles
+            .as_mut()
+            .map(|particles| particles.prepare(device, queue, frame, eye));
+        // With the particles' lights, a cel they replace gives none of its own.
+        let lit: Vec<SpriteDraw> = frame
+            .sprites
+            .iter()
+            .filter(|sprite| particle_lights.is_none() || !ParticleGpu::hides(frame, sprite))
+            .cloned()
+            .collect();
+        let cel_lights = if self.cels.is_empty() || lit.is_empty() {
             SpriteLights::default()
         } else {
-            sprite_lights(
-                &frame.sprites,
-                &self.cels,
-                &frame.palette.film_palette(),
-                eye,
-            )
+            sprite_lights(&lit, &self.cels, &frame.palette.film_palette(), eye)
         };
+        let lights =
+            particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
@@ -974,6 +992,9 @@ impl SceneRenderer {
             .then(|| RasterSquare::new(controller));
         let mut placed = Vec::new();
         for sprite in &frame.sprites {
+            if self.particles.is_some() && ParticleGpu::hides(frame, sprite) {
+                continue;
+            }
             let Some(model) = self.images.get(&sprite.image_id) else {
                 continue;
             };
@@ -1327,6 +1348,13 @@ impl SceneRenderer {
                 self.encode(rpass, pipelines, draw, decal_pass, base, edge_instances);
             }
         }
+        // The explosions' spheres, opaque in true depth, before what the walk places: a prop,
+        // actor or unplaced sprite behind one is hidden, a nearer one drawn over it; a placed
+        // sprite skips the depth test and draws over it wherever it stands.
+        let particles = self.particles.as_ref().zip(pipelines.particles.as_ref());
+        if let Some((particles, pipelines)) = particles {
+            particles.draw_spheres(rpass, pipelines);
+        }
         // Each placed sprite over everything drawn so far, then the props the scenery walk
         // draws after it and the actors nearer than it, depth-tested against the world.
         for step in &self.steps {
@@ -1359,6 +1387,12 @@ impl SceneRenderer {
         }
         if let Some((atlas, sprites)) = modern_sprites {
             self.draw_modern_sprites(rpass, self.unplaced_sprites(), &sprites.unplaced, atlas);
+        }
+        // The sparks last: added, depth-tested, writing no depth.
+        if let Some((particles, pipelines)) = particles {
+            rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+            rpass.set_bind_group(1, &palette.bind_group, &[]);
+            particles.draw_sparks(rpass, pipelines);
         }
     }
 

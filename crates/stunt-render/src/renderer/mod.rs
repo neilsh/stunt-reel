@@ -240,6 +240,29 @@ pub struct ModernEffects {
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
     pub sun_shadows: bool,
+    /// How explosions are drawn. Their cels in `Default`; `stuntreel --look modern` draws
+    /// [`Explosions::TexturedFacets`] unless told otherwise.
+    pub explosions: Explosions,
+}
+
+/// How the modern look draws an explosion (`stunt_core::scene::BlastDraw`).
+///
+/// Every mode but [`Self::Cels`] replaces the explosion's cels with lit 3D spheres of fire and
+/// smoke and additive sparks in true depth, kept out of the ground and the solids round it, and
+/// lights the scene from the fire (`crate::particles`); the scene must be built
+/// [`FilmScene::with_blasts`], or no explosion is found.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Explosions {
+    /// The explosion's cels, as the modern look drew them before particles.
+    #[default]
+    Cels,
+    /// Spheres of 80 faces, each lit by its face's normal, their noise texture taken at the
+    /// smooth sphere's normal so it varies across each facet.
+    TexturedFacets,
+    /// Smooth spheres of 320 faces.
+    Spheres,
+    /// Spheres of 80 faces, each lit and textured by its face's normal.
+    Faceted,
 }
 
 /// What every open renderer does identically for both destinations.
@@ -532,7 +555,13 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             options.look,
         );
-        let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let mut scene_pass = SceneRenderer::new(
+            &device,
+            &queue,
+            &pipelines,
+            scene,
+            options.effects.explosions,
+        );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,
@@ -617,7 +646,13 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             options.look,
         );
-        let mut scene_pass = SceneRenderer::new(&device, &queue, &pipelines, scene);
+        let mut scene_pass = SceneRenderer::new(
+            &device,
+            &queue,
+            &pipelines,
+            scene,
+            options.effects.explosions,
+        );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,

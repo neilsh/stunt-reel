@@ -32,6 +32,7 @@ const PLAIN: ModernEffects = ModernEffects {
     antialias: false,
     bloom: false,
     sun_shadows: false,
+    explosions: stunt_render::Explosions::Cels,
 };
 
 /// A shape of one `OP_DOT` at its origin, in [`LAMP_INDEX`].

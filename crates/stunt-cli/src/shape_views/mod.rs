@@ -430,6 +430,7 @@ fn draw_shapes(
                         bank: AngleBank::REST,
                     }],
                     sprites: Vec::new(),
+                    blasts: Vec::new(),
                     view_facing: Vec::new(),
                     palette: PaletteControls::default(),
                     credits: None,

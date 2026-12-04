@@ -2865,6 +2865,199 @@ fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
 }
 
+// The modern look's particle explosions (`particles.rs`, `pipeline.rs` `ParticlePipelines`):
+// each explosion is lit 3D spheres of fire and smoke, one instanced icosphere (smooth normals,
+// or each face's own for the faceted styles), drawn opaque in true depth, then additive spark
+// streaks, depth-tested, writing no depth. Each
+// sphere is textured by seeded 3D value noise taken at its normal, so a faceted sphere's facet
+// takes one value. Fire emits along a heat ramp, limb-darkened, its white core past the bloom's
+// bright pass; cooled fire turns to soot and smoke to a palette grey, both lit by the sun and the
+// sky fill as `modern_colour` lights a facet (no cast shadow). The fog and `modern_finish` end
+// both. Only the camera and palette groups are bound.
+
+struct ParticleVertexInput {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    // The sphere's eye-relative centre, then its radius.
+    @location(2) centre_radius: vec4<f32>,
+    // x: heat (fire) or grey (smoke); y: opacity (1: the spheres draw opaque); z: the
+    // palette's fade; w: 1 to texture by the smooth sphere's normal, not the mesh's.
+    @location(3) look: vec4<f32>,
+    // x: the noise seed; y: 0 fire, 1 smoke; z: the plane's layer id; w: the smoke's palette
+    // index.
+    @location(4) info: vec4<u32>,
+};
+
+struct ParticleVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
+    @location(1) @interpolate(perspective) normal: vec3<f32>,
+    @location(2) @interpolate(flat) look: vec4<f32>,
+    @location(3) @interpolate(flat) info: vec4<u32>,
+    @location(4) @interpolate(perspective) round: vec3<f32>,
+};
+
+@vertex
+fn vs_modern_particle(in: ParticleVertexInput) -> ParticleVertexOutput {
+    var out: ParticleVertexOutput;
+    out.eye_pos = in.centre_radius.xyz + in.position * in.centre_radius.w;
+    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
+    out.normal = in.normal;
+    out.round = in.position;
+    out.look = in.look;
+    out.info = in.info;
+    return out;
+}
+
+// A hash of the integer cell `c` under `seed`, in `0..1`.
+fn particle_hash(c: vec3<i32>, seed: u32) -> f32 {
+    var h = bitcast<u32>(c.x) * 747796405u + bitcast<u32>(c.y) * 2891336453u + bitcast<u32>(c.z) * 2654435769u + seed * 362437u;
+    h = (h ^ (h >> 16u)) * 2246822519u;
+    h = (h ^ (h >> 13u)) * 3266489917u;
+    h = h ^ (h >> 16u);
+    return f32(h) * (1.0 / 4294967295.0);
+}
+
+// Value noise at `p` under `seed`, in `0..1`: the cell corners' hashes, smoothly interpolated.
+fn particle_noise(p: vec3<f32>, seed: u32) -> f32 {
+    let i = vec3<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let x00 = mix(particle_hash(i, seed), particle_hash(i + vec3<i32>(1, 0, 0), seed), u.x);
+    let x10 = mix(particle_hash(i + vec3<i32>(0, 1, 0), seed), particle_hash(i + vec3<i32>(1, 1, 0), seed), u.x);
+    let x01 = mix(particle_hash(i + vec3<i32>(0, 0, 1), seed), particle_hash(i + vec3<i32>(1, 0, 1), seed), u.x);
+    let x11 = mix(particle_hash(i + vec3<i32>(0, 1, 1), seed), particle_hash(i + vec3<i32>(1, 1, 1), seed), u.x);
+    return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
+}
+
+// Three octaves of `particle_noise`, in `0..1`.
+fn particle_texture(p: vec3<f32>, seed: u32) -> f32 {
+    return 0.5 * particle_noise(p, seed) + 0.3 * particle_noise(p * 2.03 + 17.0, seed) + 0.2 * particle_noise(p * 4.1 + 31.0, seed);
+}
+
+// Fire's colour at heat `h`: dark red, orange, yellow, white (`fire_ramp` in `particles.rs`).
+fn particle_fire(h: f32) -> vec3<f32> {
+    let x = clamp(h, 0.0, 1.0);
+    if (x < 0.35) {
+        return mix(vec3<f32>(0.25, 0.05, 0.02), vec3<f32>(0.9, 0.25, 0.04), x / 0.35);
+    }
+    if (x < 0.6) {
+        return mix(vec3<f32>(0.9, 0.25, 0.04), vec3<f32>(1.0, 0.6, 0.1), (x - 0.35) / 0.25);
+    }
+    if (x < 0.8) {
+        return mix(vec3<f32>(1.0, 0.6, 0.1), vec3<f32>(1.0, 0.88, 0.45), (x - 0.6) / 0.2);
+    }
+    return mix(vec3<f32>(1.0, 0.88, 0.45), vec3<f32>(1.0, 1.0, 0.95), (x - 0.8) / 0.2);
+}
+
+// A sphere fragment's finished colour, multiplied by its opacity, and the opacity.
+fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
+    let n = normalize(in.normal);
+    let seed = in.info.x;
+    let offset = vec3<f32>(f32(seed & 255u), f32((seed >> 8u) & 255u), f32((seed >> 16u) & 255u)) * 0.37;
+    let tn = select(n, normalize(in.round), in.look.w > 0.5);
+    let tex = smoothstep(0.25, 0.75, particle_texture(tn * 2.5 + offset, seed));
+    let view = normalize(-in.eye_pos);
+    let facing = max(dot(n, view), 0.0);
+    let lambert = max(dot(n, modern.sun.xyz), 0.0);
+    let up = 0.5 + 0.5 * n.y;
+    let tint = mix(
+        vec3<f32>(1.0),
+        mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
+        modern.fill.z,
+    );
+    let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
+    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+    var colour: vec3<f32>;
+    if (in.info.y == 0u) {
+        let heat = in.look.x;
+        let glow = clamp(heat * 1.1 * (0.45 + 0.55 * facing) * (0.65 + 0.6 * tex), 0.0, 1.0);
+        let emitted = particle_fire(glow) * in.look.z;
+        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light;
+        colour = mix(emitted, soot, clamp((0.45 - heat) / 0.35, 0.0, 1.0));
+    } else {
+        let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
+        colour = grey * light;
+    }
+    colour = mix(colour, modern_palette(FOG_INDEX), modern_fog_amount(in.eye_pos));
+    colour = modern_finish(colour, in.clip_position.xy);
+    return vec4<f32>(colour * in.look.y, in.look.y);
+}
+
+@fragment
+fn fs_modern_particle(in: ParticleVertexOutput) -> @location(0) vec4<f32> {
+    return particle_colour(in);
+}
+
+@fragment
+fn fs_modern_particle_plane(in: ParticleVertexOutput) -> PlaneOutput {
+    var out: PlaneOutput;
+    out.color = particle_colour(in);
+    out.plane = vec2<u32>(in.info.z << 8u, 0u);
+    return out;
+}
+
+struct SparkVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
+    // -1 to 1 across the streak.
+    @location(1) @interpolate(perspective) across: f32,
+    @location(2) @interpolate(flat) alpha: f32,
+};
+
+// A spark streak as a quad from its tail to its head, `vertex_index` 0 to 3 as a strip, a width
+// across facing the eye and half a width past each end.
+@vertex
+fn vs_modern_spark(
+    @builtin(vertex_index) vertex_index: u32,
+    @location(0) from_width: vec4<f32>,
+    @location(1) to_alpha: vec4<f32>,
+) -> SparkVertexOutput {
+    let tail = from_width.xyz;
+    let head_at = to_alpha.xyz;
+    let width = from_width.w;
+    var along = head_at - tail;
+    if (dot(along, along) < 1e-12) {
+        along = vec3<f32>(0.0, 1e-3, 0.0);
+    }
+    let dir = normalize(along);
+    var side = cross(dir, normalize(0.5 * (tail + head_at)));
+    if (dot(side, side) < 1e-12) {
+        side = cross(dir, vec3<f32>(1.0, 0.0, 0.0));
+    }
+    side = normalize(side) * width;
+    let head = (vertex_index & 2u) != 0u;
+    let right = (vertex_index & 1u) != 0u;
+    let end = select(tail - dir * 0.5 * width, head_at + dir * 0.5 * width, head);
+    let across = select(-1.0, 1.0, right);
+    var out: SparkVertexOutput;
+    out.eye_pos = end + side * across;
+    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
+    out.across = across;
+    out.alpha = to_alpha.w;
+    return out;
+}
+
+// A spark's light, added: hot yellow-white, fading across the streak and with the fog.
+fn spark_colour(in: SparkVertexOutput) -> vec4<f32> {
+    let k = max(1.0 - in.across * in.across, 0.0);
+    let clear = 1.0 - modern_fog_amount(in.eye_pos);
+    return vec4<f32>(vec3<f32>(1.0, 0.85, 0.5) * in.alpha * k * clear, 0.0);
+}
+
+@fragment
+fn fs_modern_spark(in: SparkVertexOutput) -> @location(0) vec4<f32> {
+    return spark_colour(in);
+}
+
+@fragment
+fn fs_modern_spark_plane(in: SparkVertexOutput) -> PlaneOutput {
+    var out: PlaneOutput;
+    out.color = spark_colour(in);
+    out.plane = vec2<u32>(0u);
+    return out;
+}
+
 // The tangent of the elevation of the last sky band edge, 256 / 14336 (sky.rs `LAST_EDGE`: edge
 // 14 is the point 14336 out and 256 up): at or below it the sky is the horizon colour.
 const SKY_HORIZON_TAN: f32 = 0.017857143;
