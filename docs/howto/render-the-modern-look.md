@@ -1,6 +1,6 @@
 # Render the modern look
 
-`--look modern` lights the film in RGB against its sun, with a sky fill, and fogs distance toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
+`--look modern` lights the film in RGB against its sun, with a sky fill, hazes distance blue-grey and fogs it toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
 It is for showing a film, not for scoring one: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
 The film and its flags are those of [Render a film in the native engine](render-a-film.md#watch-it).
 
@@ -71,6 +71,9 @@ An `OP_PERFDISK` disc not in a pre-shaded colour is lit about its own plane ([#1
 A disc at least 8 m in radius (LOCATION's ground circle, `0x07C6`, or a cloud's puffs), or a disc drawn as scenery within 15 degrees of level and at least 2.5 m in radius, is lit as a flat facet.
 Any other disc is an actor's, such as a wheel's tyre and hub: over its outer 12% of radius (wider where that is under a pixel and a half) its normal tilts outward and its light falls to 0.7 at the edge, so it reads as rounded, and it takes a Blinn–Phong sun highlight, weak and broad on a dark disc (luma under 0.2, a tyre) and stronger and tighter on any other (a hub); FXAA smooths its edge (`modern_perfdisk_light` and its `DISC_*` constants in `mode13h.wgsl`).
 Under a high sun a wheel, which stands upright, takes little direct light, so it shows darker than its palette colour.
+
+Before the fog, distance takes an aerial haze ([#1759](https://github.com/neilsh/stunt-reel/issues/1759)): a mix toward a blue-grey (the horizon colour halfway to sky entry 228, warmer toward the sun) by `0.4 * (1 - exp(-(d - 300 m) / 2500 m))`, down to 60% of that high above the ground, and fading out as the fog takes over (`modern_atmosphere` and its `HAZE_*` constants in `mode13h.wgsl`).
+Polygons, sprites and particles take it; sparks and shadow masks, which add light or scale it, take the fog's fade only.
 
 An explosion lights what is round it ([#1715](https://github.com/neilsh/stunt-reel/issues/1715)): up to 8 `OP_ANIMATE` sprites a frame whose cels have fiery texels are each a point light at the sprite's centre, always on in the modern look and in no other.
 Its strength is 1.5 times the cel's emissive share (each texel weighted by how fiery the sprite rule above counts it, its chroma from 0.15 to 0.45 or its luma from 0.75 to 0.90, over all the cel's texels, transparent ones included) and its colour the weighted mean of those texels at unit luma, both under the frame's palette, so the light swells and fades with the explosion's cels and with a palette fade, fire lights warm, and mid-grey smoke lights nothing.
@@ -151,7 +154,7 @@ _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../../work
 ## Sky
 
 The sky is a smooth gradient, not the Mode 13h look's bands: each pixel's view ray is placed on `PLAYONE`'s band edges (edge `j` is the point `1024 j` out and `2048 - 128 j` up, so a ray's elevation gives a continuous `j`) and takes the blend of palette entries `224 + j`, the zenith colour straight up.
-At and below the horizon (edge 14's elevation, about 1 degree up) and in an orthographic view it is the horizon colour, index 238, the colour distance fogs to, so fog and sky meet with no seam, a low sun's glow included; PLAYONE's `0xD0` ground fill is not drawn.
+At and below the horizon (edge 14's elevation, about 1 degree up) and in an orthographic view it is the horizon colour, index 238, the colour distance fogs to, so fog and sky meet with no seam (the haze fades out as the fog reaches it), a low sun's glow included; PLAYONE's `0xD0` ground fill is not drawn.
 The gradient follows the view's elevation, so it matches the bands on the view's centre column and differs from their straight edges under pitch.
 The sun is a soft glow toward its colour (index 239) rather than the hard disc: strongest, 0.9 of the way to the sun colour, within 1 degree of the sun and gone beyond 5, and it tints only the sky above the horizon (`ModernUniform::GLOW_INNER_DEGREES`, `GLOW_OUTER_DEGREES`, `GLOW`).
 The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern section of `mode13h.wgsl`; the plane still holds the Mode 13h sky's index, so picking and the layer plane are unchanged.

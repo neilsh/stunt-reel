@@ -2082,6 +2082,26 @@ fn modern_fog_amount(surface: vec3<f32>) -> f32 {
     );
 }
 
+// Aerial haze (#1759): peak, onset and scale in metres, and the height over which it thins.
+const HAZE_MAX: f32 = 0.4;
+const HAZE_START: f32 = 300.0;
+const HAZE_SCALE: f32 = 2500.0;
+const HAZE_THIN_HEIGHT: f32 = 1200.0;
+
+// `colour` at the eye-relative point `surface` after the air: a blue-grey haze (warmer toward
+// the sun, thinner high above the ground) that grows with distance, then the fog, which still
+// takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed.
+fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
+    let amount = modern_fog_amount(surface);
+    let d = length(surface);
+    let thin = exp(-max(surface.y + modern.eye.y, 0.0) / HAZE_THIN_HEIGHT);
+    let h = HAZE_MAX * (1.0 - exp(-max(d - HAZE_START, 0.0) / HAZE_SCALE)) * mix(0.6, 1.0, thin);
+    let blue = mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5);
+    let toward_sun = pow(max(dot(surface / max(d, 1e-3), modern.sun.xyz), 0.0), 4.0);
+    let haze = mix(blue, modern_palette(i32(SUN_INDEX)), 0.3 * toward_sun);
+    return mix(mix(colour, haze, h * (1.0 - amount)), modern_palette(FOG_INDEX), amount);
+}
+
 // Where a modern fragment of an OP_SPHERE (`disc.z` above -0.5, `VertexOutput::disc`) lies in
 // the round disc the modern look draws for it: its offset from the disc's centre over the disc's
 // radius, so beyond a length of 1 it lies outside. The disc is centred on the parity disc's box
@@ -2583,7 +2603,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     let fog = modern_palette(FOG_INDEX);
     let rim = block_rim_fog(in.disc, in.palette_index);
-    return vec4<f32>(modern_finish(mix(mix(base, fog, amount), fog, rim), in.clip_position.xy), 1.0);
+    return vec4<f32>(modern_finish(mix(modern_atmosphere(base, surface), fog, rim), in.clip_position.xy), 1.0);
 }
 
 @fragment
@@ -2821,7 +2841,7 @@ fn sprite_colour(in: SpriteVertexOutput) -> vec4<f32> {
         cover = mix(drawn.cover, next.cover, weight);
     }
     var colour = modern_emissive(rgb, white);
-    colour = mix(colour, modern_palette(FOG_INDEX), modern_fog_amount(in.eye_pos));
+    colour = modern_atmosphere(colour, in.eye_pos);
     colour = modern_finish(colour, in.clip_position.xy);
     return vec4<f32>(colour, smoothstep(SPRITE_FEATHER.x, SPRITE_FEATHER.y, cover));
 }
@@ -2979,7 +2999,7 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
         let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
         colour = grey * light;
     }
-    colour = mix(colour, modern_palette(FOG_INDEX), modern_fog_amount(in.eye_pos));
+    colour = modern_atmosphere(colour, in.eye_pos);
     colour = modern_finish(colour, in.clip_position.xy);
     return vec4<f32>(colour * in.look.y, in.look.y);
 }
