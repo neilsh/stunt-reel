@@ -261,7 +261,8 @@ def read_arm_labels(root: Path, film: str) -> ArmLabels | None:
     """*film*'s row of the ``arm-labels.toml`` beside the ``references.toml`` serving *root*.
 
     ``None`` when the file or the row is absent. Raises :class:`ReferenceCaptureError` for a
-    malformed row, or a page labelled with both arms.
+    malformed row, one with a key other than the pins and the arms, or a page labelled with both
+    arms.
     """
     name = film.lower()
     references, _ = _read_document(root)
@@ -277,6 +278,9 @@ def read_arm_labels(root: Path, film: str) -> ArmLabels | None:
         return None
     if not isinstance(row, dict):
         raise ReferenceCaptureError(f"{path}: [{name}] is not a table")
+    unknown = sorted(set(row) - {"sha256", "all_sha256", *ROTOR_ARMS})
+    if unknown:
+        raise ReferenceCaptureError(f"{path}: [{name}] has unknown key(s) {', '.join(unknown)}")
     pins = {key: row.get(key) for key in ("sha256", "all_sha256")}
     for key, value in pins.items():
         if (value is not None or key == "sha256") and (

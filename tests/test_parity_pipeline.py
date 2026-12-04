@@ -227,6 +227,7 @@ def test_labels_made_against_another_capture_are_refused(tmp_path: Path) -> None
         ("line = [13]", r"1 film tick\(s\) of ctry that its capture does not hold, first 13"),
         ("solid = [7]\nline = [7]", "labels film tick 7 with both arms"),
         ("line = [7, -1]", "line is not a list of film ticks"),
+        ("lines = [7]", "unknown key\\(s\\) lines"),
     ],
 )
 def test_a_label_row_that_does_not_fit_its_capture_is_refused(
