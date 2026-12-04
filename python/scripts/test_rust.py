@@ -1,13 +1,17 @@
 """Run the Rust tests, with stunt-render's ``gpu`` binary split across child processes.
 
-``GPU_TEST_LOCK`` runs one GPU test at a time per process, so a single ``gpu`` process keeps
-lavapipe on about 1.3 cores. This script builds the binary once, lists its tests, deals them
+``GPU_TEST_LOCK`` runs one GPU test at a time per process, so a single ``gpu`` process leaves
+most of a CI runner's cores idle. This script builds the binary once, lists its tests, deals them
 round-robin into ``STUNT_GPU_SHARDS`` (default 3) disjoint ``--exact`` sets, and runs those as
 child processes beside ``cargo test --workspace``, which skips ``gpu`` (``test = false`` in
 ``crates/stunt-render/Cargo.toml``). Dealing from the listed names puts every test, a new
 module's included, in exactly one shard. See issue #1775 and ADR 0016.
 
-Usage: ``python python/scripts/test_rust.py`` (run by ``mise run test-rust``).
+With arguments (``mise run test-rust -- -p stunt-core``) it runs one ``cargo test --all-features``
+with them instead, ``--workspace`` added unless they name a package; ``gpu`` then runs only
+when they name it (``--test gpu``).
+
+Usage: ``python python/scripts/test_rust.py [cargo test arguments]`` (run by ``mise run test-rust``).
 """
 
 from __future__ import annotations
@@ -91,7 +95,17 @@ def _run(argv: Sequence[str], cwd: Path | None, env: dict[str, str]) -> tuple[in
     return proc.returncode, proc.stdout, time.monotonic() - started
 
 
-def main() -> int:
+def passthrough(args: Sequence[str]) -> list[str]:
+    """The single ``cargo test`` command that runs with the caller's *args*."""
+    names_package = any(a in {"-p", "--package"} or a.startswith("--package=") for a in args)
+    scope = [] if names_package else ["--workspace"]
+    return ["cargo", "test", "--locked", *scope, "--all-features", *args]
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args:
+        return subprocess.run(passthrough(args), check=False).returncode  # noqa: S603
     shards = shard_count(os.environ)
     # Build both halves before running either, so no test runs beside a compile.
     executable = gpu_executable()
@@ -104,7 +118,11 @@ def main() -> int:
         text=True,
         check=True,
     )
-    hands = deal(parse_list(listed.stdout), shards)
+    names = parse_list(listed.stdout)
+    if not names:
+        print("[test-rust] the gpu binary listed no tests", flush=True)
+        return 1
+    hands = deal(names, shards)
     # cargo runs an integration test from its package directory with this variable set.
     package = PACKAGE_DIR.resolve()
     gpu_env = {**os.environ, "CARGO_MANIFEST_DIR": str(package)}
@@ -122,13 +140,14 @@ def main() -> int:
     ]
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         results = list(pool.map(lambda job: _run(job[1], job[2], job[3]), jobs))
-    failed = 0
-    for (label, *_), (code, output, elapsed) in zip(jobs, results, strict=True):
-        print(f"\n===== {label}: exit {code} in {elapsed:.0f}s =====", flush=True)
-        print(output, end="", flush=True)
-        failed += code != 0
     for (label, *_), (code, _, elapsed) in zip(jobs, results, strict=True):
         print(f"[test-rust] {label:<44} {'ok' if code == 0 else 'FAIL'} ({elapsed:.0f}s)")
+    # Failing jobs print last, so the gate's tail of this step shows a failure.
+    ordered = sorted(zip(jobs, results, strict=True), key=lambda pair: pair[1][0] != 0)
+    for (label, *_), (code, output, elapsed) in ordered:
+        print(f"\n===== {label}: exit {code} in {elapsed:.0f}s =====", flush=True)
+        print(output, end="", flush=True)
+    failed = any(code != 0 for code, _, _ in results)
     return 1 if failed else 0
 
 

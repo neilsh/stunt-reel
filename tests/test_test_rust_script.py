@@ -44,3 +44,17 @@ def test_shard_count(raw: str, expected: int) -> None:
 def test_shard_count_refuses_a_non_number() -> None:
     with pytest.raises(SystemExit, match="whole number"):
         test_rust.shard_count({test_rust.SHARDS_ENV: "three"})
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["-p", "stunt-core"], ["cargo", "test", "--locked", "--all-features", "-p", "stunt-core"]),
+        (
+            ["--test", "gpu"],
+            ["cargo", "test", "--locked", "--workspace", "--all-features", "--test", "gpu"],
+        ),
+    ],
+)
+def test_passthrough(args: list[str], expected: list[str]) -> None:
+    assert test_rust.passthrough(args) == expected

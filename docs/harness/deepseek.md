@@ -35,7 +35,7 @@ The sandbox also denies the OS temp directory to the processes the tests spawn: 
 A `workspace-write` run that cannot avoid it can still set the variables in the same call, because each `pwsh` call is a fresh process:
 
 ```powershell
-New-Item -ItemType Directory -Force target\tmp | Out-Null; $env:TMP = "$PWD\target\tmp"; $env:TEMP = $env:TMP; cargo test --workspace --all-features
+New-Item -ItemType Directory -Force target\tmp | Out-Null; $env:TMP = "$PWD\target\tmp"; $env:TEMP = $env:TMP; mise run test-rust
 ```
 
 ## Approvals
