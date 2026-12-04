@@ -185,7 +185,7 @@ struct Options {
 }
 
 /// The modern look's default `--scenery-detail`: four times the community `si-8x` patch's
-/// factor, the smallest that fills `BALLOON`'s horizon forest (`research/playone-exe/lod.md`
+/// factor, the smallest that gives `BALLOON`'s far road and `BOMB`'s far trees their detail (`research/playone-exe/lod.md`
 /// section 4.6).
 pub(crate) const MODERN_SCENERY_DETAIL: u8 = 32;
 

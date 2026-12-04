@@ -269,19 +269,19 @@ _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod
 
 * `BOMB.ALL` lacks the finer levels of some `SP_1NODE` chains, consistent with `MAKEONE` linking what the film's camera draws at `PLAYONE`'s level of detail ([`linking.md`](../makeone-exe/linking.md) open question 1).
   `BOMB`'s lighthouse island, a chain of gates with split distances 1000, 500, 200 and 60, keeps only its coarse levels in `BOMB.ALL`: at three times the split distances and more it vanishes from tick 1904, leaving a boat, where `SUPERSET.ALL` draws the detailed lighthouse and jetty.
-* The modern look's `--scenery-detail` (8 by default) multiplies each positive split distance, so it keeps a gate at `PLAYONE`'s split distance when more of the shapes directly behind it are missing from the archive than placed ([`render-the-modern-look.md`](../../docs/howto/render-the-modern-look.md#scenery-detail)); the Mode 13h look is unchanged.
+* The modern look's `--scenery-detail` (32 by default) multiplies each positive split distance, so it keeps a gate at `PLAYONE`'s split distance when more of the shapes directly behind it are missing from the archive than placed ([`render-the-modern-look.md`](../../docs/howto/render-the-modern-look.md#scenery-detail)); the Mode 13h look is unchanged.
 
 `[Bounded Observation]`: one film's archive.
 _Source: [2026-12-04: a detail factor on bomb's far town](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-a-detail-factor-on-bombs-far-town)._
 
 ### 4.6 What The Modern Look's Detail Factor Reaches
 
-* The `SP_1NODE` gate is the only distance switch that thins the island's scenery, and it covers every class the scene tree holds: towns, tree clusters and forests, fences and rails, power lines and hill pieces, not only buildings.
-* The other distance cuts leave the modern look's frames alone: on 11 frames (`location` 1500, 2894, 4200 and 5292, `ctry` 300, 700 and 1100, `intro` 1350 and 2500, `bomb` 1904, `land` 600) at 1280×960 and factor 8, dropping the `0x1B28` scale cut ([`world-scene-residuals.md`](world-scene-residuals.md) section 6) and scaling the half-pixel prop cull by the factor changed no pixel.
-  No walked stock shape reaches a `BZLT` depth branch ([`sod-opcodes.md`](../formats/sod-opcodes.md) § 2.5).
+* The `SP_1NODE` gate is the one distance switch found to change what the modern look's scenery draws on these frames, and it is not limited to buildings: on them it holds back houses, trees and forests, a road's colour and a fence or rail line.
+* The other distance cuts leave the modern look's frames alone: on 11 frames (`location` 1500, 2894, 4200 and 5292, `ctry` 300, 700 and 1100, `intro` 1350 and 2500, `bomb` 1904, `land` 600) at 1280×960 and factor 8 (the default before 32), dropping the `0x1B28` scale cut ([`world-scene-residuals.md`](world-scene-residuals.md) section 6) and scaling the half-pixel prop cull by the factor changed no pixel.
+  No census walk of the stock shapes reaches a `BZLT` depth branch ([`sod-opcodes.md`](../formats/sod-opcodes.md) § 2.5).
 * Factor 8 still leaves stand-ins: `BALLOON` tick 800 draws its horizon forest as bare ground until 16, and its far road takes its dirt colour at 32; `BOMB` 1904's far trees sharpen to 32; a fence or rail line at the right of `LOCATION` 2894 appears only at 64.
   32 and 64 differ by no pixel on `BALLOON` 800.
-* From 8 to 32 the world build at 640×480 took 164 to 190 ms on `BALLOON` and 37 to 73 ms on `BOMB` (one run each, lavapipe), with the frame loop within run-to-run noise; so the modern look's default is 32.
+* From 8 to 32 the world build at 640×480 rose from 164 to 190 ms on `BALLOON` 800 and from 37 to 73 ms on `BOMB` 800, and the one-frame loop moved by less than it varied between factors (one run each, lavapipe); so the modern look's default is 32.
 
 `[Bounded Observation]`: eleven frames for the cuts, three for the factor.
 
