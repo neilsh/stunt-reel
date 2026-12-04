@@ -115,6 +115,8 @@ Bytes `+0x3E`–`+0x3F` equal bytes `+0x02`–`+0x03` of the record for the next
 The saver writes every slot with a nonzero shape and slot 1 whatever its shape, so all 36 retail sets store slot 1, each with shape 0.
 `[Established]` for the loader's and saver's reads ([`sets.md` § 7](../../stunt-exe/sets.md#7-the-rule-engine)).
 
+[`crates/stunt-core/src/set.rs`](../../../crates/stunt-core/src/set.rs) reads and writes a set losslessly and keeps this rule: each prop whose next slot is stored gets that slot's `+0x02`–`+0x03` on write.
+
 _Source: [the rule engine and the prop loader in STUNT.EXE](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
 
 _Source: [prop slot words and per-offset columns on the retail sets](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)._

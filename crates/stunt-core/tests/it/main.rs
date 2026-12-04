@@ -25,6 +25,7 @@ mod font_spec;
 mod ground_split_test;
 mod link_spec;
 mod scene_test;
+mod set_codec_test;
 mod sod_budget_corpus_test;
 mod sod_census_test;
 mod sod_fuzz;

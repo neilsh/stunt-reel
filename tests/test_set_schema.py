@@ -68,6 +68,21 @@ def test_header_and_body_parse(set_parser: Any) -> None:
     assert root.props[0][0x34] == 0x40
 
 
+GAP_FIXTURE = FIXTURE.with_name("synthetic_prop_gap.set")
+
+
+def test_encoder_output_parses(set_parser: Any) -> None:
+    """`synthetic_prop_gap.set` is stunt-core's `SetFile` encoder output (`set_codec_test.rs`)."""
+    data = GAP_FIXTURE.read_bytes()
+    root = set_parser(_KAITAISTRUCT.KaitaiStream(io.BytesIO(data)))
+    assert root._io.pos() == len(data)
+    assert root.stunt_name.rstrip("\x00 ") == "PROP GAP"
+    assert root.num_events == 1
+    assert [int.from_bytes(p[:2], "little") for p in root.props] == [0, 1, 3]
+    assert root.props[0][0x3E:] == root.props[1][2:4]
+    assert _verifier()._probe_set(root, len(data)) == []
+
+
 def _verifier() -> Any:
     """Import the corpus sweep by path; it registers before running for its dataclasses."""
     spec = importlib.util.spec_from_file_location("verify_schemas_corpus", VERIFIER)
