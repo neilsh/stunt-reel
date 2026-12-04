@@ -776,6 +776,50 @@ fn a_sprite_whose_frame_is_missing_is_not_drawn() {
     assert!(frame.sprites.is_empty());
 }
 
+/// Near a frame switch a sprite fades with its neighbouring frame, unless the scene lacks that
+/// frame's image.
+#[test]
+fn a_sprite_fades_with_its_neighbour_only_when_the_scene_has_its_image() {
+    use stunt_core::contracts::{ShapeSprite, VisibilityCondition};
+    use stunt_core::scene::CelBlend;
+    use stunt_core::sprite::SpriteImage;
+
+    let timeline = FilmTimeline::from_bytes(&film([0.0, 0.0, 10.0], &[(7, [3.0, 0.0, 0.0])]))
+        .expect("film evaluates");
+    let mut shape = SodModelIr::new("CLOCKED");
+    shape.sprites.push(ShapeSprite {
+        anchor: [0.0; 3],
+        size: 2.0,
+        selector: 0x10,
+        frames: vec![0x1F01, 0x1F02],
+        visibility: VisibilityCondition::Always,
+    });
+    let image = || SpriteImage {
+        width: 1,
+        height: 1,
+        pixels: vec![5],
+    };
+    let scene_with = |ids: &[u16]| {
+        FilmScene::new(timeline.clone(), HashMap::from([(7, shape.clone())]), None)
+            .with_images(ids.iter().map(|&id| (id, image())).collect())
+    };
+    // Tick 7: the clock word 0x7000 is seven eighths through frame 0, so frame 1 fades in by 3/8.
+    let blend = |ids: &[u16]| {
+        let frame = scene_with(ids).frame(7.0);
+        let sprite = frame.sprites.first().expect("frame 0 draws");
+        assert_eq!(sprite.image_id, 0x1F01);
+        sprite.blend
+    };
+    assert_eq!(
+        blend(&[0x1F01, 0x1F02]),
+        Some(CelBlend {
+            image_id: 0x1F02,
+            weight: 0.375
+        })
+    );
+    assert_eq!(blend(&[0x1F01]), None);
+}
+
 #[test]
 fn bank_words_follow_the_film_clock_and_the_animate_word() {
     let rest = BankVariables::default();
