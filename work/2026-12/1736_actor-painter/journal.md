@@ -22,6 +22,7 @@
   - Inline first, the cockpit's interior and pilot draw over the fuselage's top in `intro` 2399 and 2410, as #1734 found; second first, they do not, and the dots go.
   - At `traintnl` 705 (the aircraft seen from ahead), second first puts the propeller behind the fuselage, where the capture shows it in front.
   - At `traintnl` 1189, column 160, rows 94 to 100, the capture shows the underside panel (RGB 61, 53, 32); unranked and inline first show the tail fin (97, 20, 36), second first the panel, as the [#1711 journal](../1711_traintnl-sliver-face/journal.md) predicted.
+  - The counts also hold the struts and pole the ranked fills cover (below), so the orders are told apart by the features above, not the totals.
   - So no fixed order fits: `intro` 2399, 2410 and `traintnl` 1189 need the second branch first, `traintnl` 705 the inline one, which is what a facing flag gives.
     The struts and the grey pole break where the ranked fills, flattened to the near side, cover them: ADR 0056's form, not list order.
 
@@ -87,7 +88,7 @@
 
   `winner: DBG_ACTOR_PAINT=3 adopts (heuristic, film means; target idx +0.0030; worst target frame +0.0036 traintnl:661) (noise floor +/-0.002; winner is ~within noise)`.
   Variant 3 matches variant 2 on six films to the fourth place and takes `bomb` from 0.9700 to 0.9705; the nine `bomb` frames leave the list, and no frame falls by more than 0.005 (the worst, −0.0011).
-  Against `main` every film rises: `balloon` 0.0051, `intro` 0.0044, `traintnl` 0.0037, `land` 0.0023, `ctry` 0.0015, `bomb` and `location` 0.0005 each.
+  Against `main` every film rises: `balloon` 0.0051, `intro` 0.0044, `traintnl` 0.0037, `land` 0.0023, `ctry` 0.0014, `bomb` 0.0010, `location` 0.0004; the last three are under the 0.002 noise floor.
   The sweep counts frames outside the target moved by more than 0.005: `intro` 65, `balloon` 56, `traintnl` 22, `bomb` 21, `location` 10, `land` 4, `ctry` 0.
 - **Pictures**, capture | `main` | painter: [`intro` 2399](images/intro-2399-capture-main-painter.png) (the dots, cockpit and struts as the capture shows them), [`intro` 2410](images/intro-2410-actor-painter-decal-bias.png), [`traintnl` 705](images/traintnl-705-actor-painter-decal-bias.png) (the red top-wing decal and the propeller in front of the fuselage), [`traintnl` 1189](images/traintnl-1189-capture-main-painter.png) (the underside panel, no fin column).
 
@@ -99,9 +100,9 @@
 
 ### Verdict
 
-- **Adopts** on the heuristic film-mean branch (`DBG_ACTOR_PAINT=3`): every reference film rises, no frame falls by more than 0.005, and `intro` 2410's dots, `traintnl` 705's decal and `traintnl` 1189's panel all come out as the capture shows them.
+- **Adopts** on the heuristic film-mean branch (`DBG_ACTOR_PAINT=3`): every reference film rises (`ctry`, `bomb` and `location` by less than the 0.002 noise floor), no frame falls by more than 0.005, and `intro` 2410's dots, `traintnl` 705's decal and `traintnl` 1189's panel all come out as the capture shows them.
 - **What it is**: an actor shape painted in list order, with each `OP_SORT`'s branches in the order its facing flag picks, tested per pixel against what is drawn before it (`Greater`, no depth write), its decal runs keeping the `[I5]` bias against other objects; then its own depth written, decals included.
-  The inline-first order alone (variant 1) loses most of the target gain: `SORT` in facing order is part of the form.
+  With every `SORT` inline first (variant 1) the target index turns negative (−0.0024): `SORT` in facing order is part of the form.
 - **Not adopted here**: the prototype stays a switch diff ([cost rule 8](../../../.agents/skills/improving-render-parity/cost-rules.md)).
   Production is an ADR-sized change for the owner (README handoff), so `crates/` and `expected/lavapipe.toml` are unchanged.
 - **Lives in**: [`render-model.md`](../../../research/parity/drawing/render-model.md) § 3 (Near surfaces) and § 2 (Sorting inside a shape).
