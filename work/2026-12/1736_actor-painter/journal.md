@@ -36,23 +36,23 @@
   - It draws them through a pipeline that tests `Greater` against the depth drawn so far and writes none, so the actor's own polygons cover each other in list order and other objects keep true depth; then its base and decal slices again, writing depth and no colour, so later objects test against it.
     Writing the decals' depth too was needed: without it, at `traintnl` 1189 the houses behind showed through holes in the wings (prop mismatches 511 to 893), since a decal whose base is gated off covers nothing in the depth buffer.
   - The actor's decals are painted at their list place, with no bias pass; shadows are unchanged.
-- **Gate** (step 4, by eye, `MODEL_7F04` alone, then every actor), whole-frame index mismatch, `DBG_ACTOR_PAINT=0` | `2`:
+- **Gate** (step 4, by eye, `MODEL_7F04` alone, then every actor; `mise run frame` pictures, not committed): 2410's dots go, the cabane struts and the pole stay whole, 705's red decal stays and its propeller is in front, and 1189 shows the panel: the gate passes.
+  The first every-actor run painted ADR 0056's sphere shapes too and lost the `bomb` trees' list order (prop mismatches 871 to 1,360 at 2652), so its frame counts are not kept; sphere shapes now keep their path.
+  The same frames read from the second sweep's figures file ([`sweeps/actor-painter-decal-bias.toml`](sweeps/actor-painter-decal-bias.toml), `DBG_ACTOR_PAINT=0` → `3`), index agreement and the SSIM change:
 
-  | Frame | Index mismatch | Actor mismatches |
+  | Frame | Index agreement | SSIM |
   |---|---|---|
-  | `intro` 2399 | 1.7% → 1.2% | 579 → 290 |
-  | `intro` 2410 | 2.0% → 1.7% | 623 → 460 |
-  | `intro` 2718 | 1.7% → 1.5% | 550 → 396 |
-  | `traintnl` 661 | 1.1% → 1.0% | 299 → 219 |
-  | `traintnl` 705 | 1.0% → 0.7% | 363 → 182 |
-  | `traintnl` 1013 | 2.7% → 2.3% | 937 → 718 |
-  | `traintnl` 1189 | 1.8% → 1.6% | 375 → 262 |
-  | `balloon` 243 | 3.1% → 2.9% | 1,730 → 1,597 |
-  | `bomb` 2652 | 1.7% → 1.7% | 49 → 49 |
-  | `bomb` 2740 | 1.7% → 1.2% | 12 → 12 |
+  | `intro` 2399 | 0.9818 → 0.9867 | +0.0098 |
+  | `intro` 2410 | 0.9787 → 0.9814 | +0.0066 |
+  | `intro` 2718 | 0.9818 → 0.9844 | +0.0043 |
+  | `traintnl` 661 | 0.9876 → 0.9890 | +0.0036 |
+  | `traintnl` 705 | 0.9889 → 0.9920 | +0.0255 |
+  | `traintnl` 1013 | 0.9721 → 0.9758 | +0.0092 |
+  | `traintnl` 1189 | 0.9810 → 0.9829 | +0.0059 |
+  | `balloon` 243 | 0.9680 → 0.9703 | +0.0072 |
+  | `bomb` 2652, 2740 | unchanged | 0.0000 |
 
-  2410's dots go, the cabane struts and the pole stay whole, 705's red decal stays and its propeller is in front, and 1189 shows the panel: the gate passes.
-  A first `all` run painted the `bomb` trees too and lost their ADR 0056 order (prop mismatches 871 to 1,360 at 2652); sphere shapes now keep their path.
+  Over `bomb` 2652-2740, the plan's guard run, the SSIM change is 0 to +0.0004.
 
 ### Step 6: the sweep
 
@@ -68,7 +68,7 @@
   | 2 (facing order) | 0.9763 | 0.9701 | 0.9745 | 0.9635 | 0.9679 | 0.9700 | 0.9532 | +0.0030 | 9 |
 
   `winner: DBG_ACTOR_PAINT=2 adopts (heuristic, film means; target idx +0.0030; worst target frame +0.0036 traintnl:661; 9 frames down >0.005, listed)`.
-  Every film rises under facing order, `balloon` by 0.0051 and `intro` by 0.0044; the target branch does not hold (pooled index +0.0030, short of +0.010), so the film-mean branch adopts it.
+  Every film rises under facing order, `balloon` by 0.0051 and `intro` by 0.0044, `ctry`, `bomb` and `location` by less than the 0.002 noise floor; the target branch does not hold (pooled index +0.0030, short of +0.010), so the film-mean branch adopts it.
   Inline first, `location` falls by 0.0001 and the target index by 0.0024: the target frames' gain needs each `SORT` in facing order.
 - **The nine falls are one `bomb` run, 3389 to 3477** (−0.0083 to −0.0164), [picture](images/bomb-3466-actor-painter-guard.png): a light flat surface at the bottom right, which the capture and `main` show, gives way to the road prop `0x06DC` under it (prop mismatches at 3466: 405 under `main`, 1,002 painted).
   The painter draws an actor's decals with no bias, so a decal that ties a prop's surface loses the tie that the `[I5]` bias won it.
