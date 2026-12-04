@@ -44,7 +44,7 @@
 
 ## parity/aircraft
 
-- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain ramp phase.
+- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain much of the ramp phase.
 - [`parity/aircraft/hero-aircraft-orientation.md`](parity/aircraft/hero-aircraft-orientation.md): Records the actor orientation fixes for the CTRY.FLM hero aircraft: DOS rotation order, shapes that decode upside down, and the 48 axis-permutation sweep that ruled out other composition orders.
 - [`parity/aircraft/hero-aircraft-placement.md`](parity/aircraft/hero-aircraft-placement.md): Records where the CTRY.FLM hero aircraft (shape 0x7F37) sits and how its body draws: position re-measures, SORTON subtrees, SHADE colour, ground offset, mesh vertices; the residual is open.
 - [`parity/aircraft/hero-shadow.md`](parity/aircraft/hero-shadow.md): Our actor ground shadow against the capture's: the flattened index-0 redraw adopted in #206, its plane, box height, view-slot and facing-gate rules, what each scored, and what is left open.
