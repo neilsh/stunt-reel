@@ -2052,7 +2052,7 @@ fn modern_detail(
         let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
         let r = reflect(-v, n);
         let sky = modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
-        colour = mix(colour, sky, min(fresnel, 1.0) * WATER_REFLECT * scale * clear);
+        colour = mix(colour, sky, min(fresnel, 1.0) * WATER_REFLECT * clear);
     }
     if (flat_ground) {
         // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.

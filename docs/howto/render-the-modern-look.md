@@ -20,7 +20,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--grade`](#grade-vignette-and-bloom) | off | a little more saturation and contrast, a warm shift |
 | [`--vignette`](#grade-vignette-and-bloom) | off | darkens the view's corners |
 | [`--bloom`](#grade-vignette-and-bloom) | off | the sun's glow and near-white surfaces bleed light |
-| [`--detail`](#surface-detail) | off | grain on the ground; ripples and a sun glint on the ocean |
+| [`--detail`](#surface-detail) | off | grain on the ground; ripples, a sun glint and a sky reflection on water |
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--explosions`](#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
@@ -192,12 +192,14 @@ The grain is two octaves of hashed value noise over the world's x and z, cells o
 It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position; so the grain pattern stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
 The ground grain is static.
 
-### Ocean ripples and glint
+### Water ripples, glint and sky reflection
 
-On the ocean `--detail` draws moving ripples and a sun glint instead (`modern_detail`).
+On water `--detail` draws moving ripples and a sun glint instead (`modern_detail`).
+Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose unlit palette colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), so rivers and lakes take it; a blue flat roof would too, though none showed in a sample of 17 frames across the seven reference films.
 The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the grain does, and their slope tilts the water's normal.
 A ripple facing the eye brightens the water and one facing away darkens it, by about 3% RMS at `DETAIL_SCALE` 2, past 11% at about 1 water point in 1,000 (a numpy sample of the shader's noise), scaled by one minus the fog mix.
 They move with the film tick (`ModernUniform::detail[2]`, 50 a second, `[I4]`), not the wall clock, so a tick renders the same page every time, in `-o` stills and `--video` frames alike, and interactive playback's fractional ticks move them smoothly.
+All water also mixes toward the sky colour along the rippled reflection (`modern_sky_ray`), by Schlick Fresnel up to `WATER_REFLECT` (0.8) times one minus the fog mix, so it lightens toward the horizon; a reflection below the horizon is lifted just above it.
 The glint is a Blinn-Phong highlight on the rippled normal, mixed toward the sun colour (index 239) before the fog mix, so it fades only by the fog; the ripples break it into a streak.
 The sun it reflects stands on the camera's heading at 15 degrees up (`ModernUniform::GLINT_SUN_ELEVATION_DEGREES`, `GLINT_ON_HEADING`), not at the film's sun: in `CTRY.FLM`, `INTRO.FLM` and `LOCATION.FLM` variable 13 is `0x002D` (`LOCATION` sets 0 between ticks 1415 and 1779), whose sun stands within about a quarter of a degree of the zenith, so its mirror glint lies under the eye and never shows in a level view.
 The streak therefore lies on the camera's heading, about 15 degrees below the horizon, and shows wherever the view takes in the water there; it moves with the camera's heading as the view turns, so a steeply pitched view looks past it.
