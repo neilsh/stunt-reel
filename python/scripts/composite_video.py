@@ -3,7 +3,8 @@
 Each view is a panel: ``capture`` is the film's reference capture (PLAYONE's frames, each held
 until the next, starting at the render tick the scorer pairs it with), and ``mode13h``,
 ``modern`` and ``diagnostic`` are ``stuntreel --look`` renders of the film at the parity
-geometry. The panels play on one clock in real time, scaled up without smoothing and labelled.
+geometry. The panels play on one clock in real time, scaled up without smoothing and labelled;
+with ``--sharp`` the modern and diagnostic panels render at the scaled size instead.
 
 With ``--as-seen`` the capture panel is the film's full-rate video recording instead
 (``captures-video/<slug>``): every frame as the emulator recorded it, torn frames included, at the
