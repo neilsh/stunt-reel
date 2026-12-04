@@ -3,7 +3,8 @@
 ## 2026-12-04: lit sphere particles replace the explosion cels, kept out of solids
 
 - **Question**: do lit, noise-textured 3D sphere particles (mockup G, Neil's pick, with faceted spheres H as a switch) read as a fireball in a clip, driven only by the animate word, with the age held after the word falls, never showing through or passing through a solid object, the explosion light coming from the fire, and the Mode 13h look untouched?
-- **Method**: the spike is commit `6ad7e29` on `main` `ca8f1e3`, kept here as [`switches/DBG_PARTICLES.diff`](switches/DBG_PARTICLES.diff) (it adds `crates/stunt-core/src/scene/blast.rs` and `crates/stunt-render/src/particles.rs`); the landing commit reverts it.
+- **Method**: the spike is commit `6ad7e29` on `main` `ca8f1e3`, which the landing PR reverts; [`switches/DBG_PARTICLES.diff`](switches/DBG_PARTICLES.diff) keeps it (it adds `crates/stunt-core/src/scene/blast.rs` and `crates/stunt-render/src/particles.rs`) plus what came after, in no commit of its own: the four blend modes and the `textured-facets` default, which touch only `particles.rs` and the modern particle shader in `mode13h.wgsl`.
+  The Mode 13h evidence below was taken at `6ad7e29`; the blends change no Mode 13h path.
   Switches: `DBG_PARTICLES=off|spheres|faceted|fire-faceted|smoke-faceted|fine-faceted|textured-facets|spheres-over|only-fire|only-smoke|only-sparks` (default `textured-facets`, Neil's pick), `DBG_PARTICLE_SOLIDS=off`, `DBG_PARTICLE_AGE=word`, `DBG_PARTICLE_LIGHT=cel`.
   Stills: `stuntreel --headless --software-only --look modern --bloom --width 1280 --height 960 --tick-range T..=T -o` with `--sidata <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA`, on the films in `corpus/stuntisl/VAULT` and the archives their captures played (`captures/vault-<film>/archives`), canonical lavapipe in a cloud session.
   Clips: the same with `--tick-range 840..=900` (CTRY) and `2700..=2760` (INTRO), `--fps 50 --video`, one per variant, joined 2x2 with ffmpeg `xstack` and slowed to a third.
@@ -39,9 +40,9 @@
 - **Notes**: seams the rules leave (plan rule S4), seen in the clips: CTRY 856 to 880, the hill's edge cuts the fireball's lower half, which these renders cannot tell apart from spheres sunk in a terrain slope above the anchor's plane (`y = 0` there while the hill rises); placements with no collision list are not kept out, and none was seen near either anchor; collision planes, and boxes and cubes that carry a nested list, are skipped; sparks are never pushed out of solids.
   Spheres write depth and modern sprites do not, so a sphere drawn last paints over a nearer sprite (the cels in `spheres-over` among them).
   `settle`'s three rounds do not guarantee a sphere ends outside every solid: the ground hold at a round's end can lift it into a box above, and the unit test covers only separated boxes.
-  Departures from the plan: the layers-alone sheet is INTRO 2722, not CTRY 868 as the plan named; step 7's stills became the three sheets above, with Mode 13h checked by `cmp` and SSIM instead of a panel; no unit test checks that the actor at the anchor is left out of `blast_solids`.
+  Departures from the plan: the layers-alone sheet is INTRO 2722, not CTRY 868 as the plan named, because CTRY's fireball is small on screen and cut by the hill, so its layers could not be told apart; step 7's stills became the three variant sheets above, since each already puts the variants side by side, with Mode 13h checked by `cmp` and SSIM, which shows it byte-identical, instead of a panel; no unit test checks that the actor at the anchor is left out of `blast_solids`, an oversight carried to #1741.
   A first version faded smoke with alpha: overlapping see-through spheres showed each other's seams, so smoke now stays opaque and shrinks away.
-  The first light, at full strength, washed INTRO's ground out to the explosion's whole reach; 0.15 is a judgement by eye.
+  The first light, at full strength, washed INTRO's ground out to the explosion's whole reach; 0.15 (`LIGHT_SHARE`) is a judgement by eye.
   Sparks read weakly on INTRO's sand (additive yellow on yellow).
   `SMOKE.BIN`'s smoke column (`0x3A80`, selector `0x10`) is not an explosion by the rule here (selector `0x16` and more than one frame) and has no particles.
   The mockups and their scripts are in `/mnt/project-files/1719-particle-brainstorm/`.

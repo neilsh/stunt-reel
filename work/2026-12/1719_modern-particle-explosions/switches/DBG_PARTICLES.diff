@@ -737,8 +737,8 @@ index 0000000..331a7c1
 +/// The explosion's reach, as a share of its cel's side: the fire's spread is about this far.
 +const REACH: f32 = 0.45;
 +
-+/// The share of #1733's full light a full fireball gives: the cels' explosion texels cover
-+/// about this share of their square.
++/// The share of #1733's full light a full fireball gives, chosen by eye: at full strength
++/// the light washed the ground out to the explosion's whole reach.
 +const LIGHT_SHARE: f32 = 0.15;
 +
 +/// The emitter's least height over the ground plane, as a share of the cel's side.
