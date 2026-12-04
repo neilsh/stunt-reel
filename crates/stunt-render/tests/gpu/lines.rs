@@ -5,21 +5,26 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{RANGES, Shot, assert_winners, film, push_mesh, shoot, vertex};
+use crate::draw_order::{
+    RANGES, Shot, assert_winners, film, film_with_sky, push_mesh, shoot, vertex,
+};
+use crate::modern::pixel;
 use crate::scene_renderer::world_of;
 
 use std::collections::{BTreeSet, HashMap};
 
 use stunt_core::contracts::{
-    ActorTransform, CameraTransform, DecodeMode, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SodModelIr,
-    SodVertex, VisibilityCondition,
+    ActorTransform, CameraTransform, DecodeMode, NodeKind, PaletteControls, SCENERY_OCEAN,
+    SCENERY_PROP, SodModelIr, SodVertex, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{
     OP_ID, OP_LINECOL, OP_MOVETO, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
 use stunt_core::world::GROUND_NODE;
-use stunt_render::{CameraController, LAYER_NONE, Offscreen, RenderOptions};
+use stunt_render::{
+    CameraController, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+};
 
 const LINE_INDEX: u8 = 33;
 
@@ -643,5 +648,172 @@ fn a_near_cut_ground_outline_draws_only_beside_its_polygon() {
             stray.len(),
             stray.iter().take(8).collect::<Vec<_>>()
         );
+    });
+}
+
+/// Where the modern-look line tests put their shapes: 200 m down +Z, 40 m across.
+const MODERN_DISTANCE: f32 = 200.0;
+
+/// The shapes the modern-look line tests draw, each with whether it is steep: a shallow and a
+/// steep `line_shape`, and a two-vertex polygon, a triangle whose third corner is its second,
+/// so it fills nothing and only its outline draws.
+fn modern_line_shapes() -> [(&'static str, bool, SodModelIr); 3] {
+    let (from, to) = ([-20.0, -2.0, 0.0], [20.0, 2.0, 0.0]);
+    [
+        ("line", false, line_shape([-20, -2, 0], [20, 2, 0])),
+        ("steep line", true, line_shape([-1, -20, 0], [1, 20, 0])),
+        ("polygon", false, triangle([from, to, to], [0, 1, 2])),
+    ]
+}
+
+/// The modern look's page of a scene with `shape` (or none) at `MODERN_DISTANCE`, `size` page
+/// pixels, with FXAA on or off; `None` without a GPU adapter.
+fn modern_page(
+    shape: Option<SodModelIr>,
+    size: (u32, u32),
+    antialias: bool,
+) -> Option<RenderedPage> {
+    let film = film_with_sky(
+        [0.0, 0.0, MODERN_DISTANCE],
+        Vec::new(),
+        PaletteControls::default().sky,
+    );
+    let scene = match shape {
+        Some(ir) => FilmScene::with_single_model(film, ir),
+        None => FilmScene::new(film, HashMap::new(), None),
+    };
+    let options = RenderOptions {
+        look: Look::Modern,
+        effects: ModernEffects {
+            antialias,
+            ..ModernEffects::default()
+        },
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::new(size.0, size.1), options)?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The pixels of `page` whose index plane is `index` and that some layer drew, as (column, row).
+fn index_covered(page: &RenderedPage, index: u8) -> Pixels {
+    let width = page.width() as usize;
+    page.layers()
+        .iter()
+        .zip(page.indices())
+        .enumerate()
+        .filter(|&(_, (&layer, &i))| layer != LAYER_NONE && i == index)
+        .map(|(at, _)| (at % width, at / width))
+        .collect()
+}
+
+/// A modern-look line, or its two-vertex polygon, covers at least 4 page pixels across its minor
+/// axis at 1280x960 and at least 8 at 3840x2160, one Mode 13h pixel scaled to the page, and its
+/// centre keeps `LINE_INDEX`'s palette colour unshaded.
+#[test]
+fn a_modern_line_is_several_page_pixels_across_and_keeps_its_colour() {
+    common::gpu_test(|| {
+        let palette = PaletteControls::default().film_palette();
+        let (r, g, b) = palette[usize::from(LINE_INDEX)];
+        let colour = [r, g, b];
+        for (size, want) in [((1280, 960), 4), ((3840, 2160), 8)] {
+            for (label, steep, ir) in modern_line_shapes() {
+                let Some(page) = modern_page(Some(ir), size, false) else {
+                    return;
+                };
+                let pixels: Vec<_> = index_covered(&page, LINE_INDEX).into_iter().collect();
+                let got = widths(&pixels, steep);
+                assert!(
+                    got.iter().min() >= Some(&want),
+                    "{label} at {size:?}: {want} page pixels across, got {got:?}"
+                );
+                let (lo, hi) = (
+                    pixels.iter().map(|p| p.0).min().expect("the line draws"),
+                    pixels.iter().map(|p| p.0).max().expect("the line draws"),
+                );
+                let middle = usize::midpoint(lo, hi);
+                let centre: Vec<[u8; 3]> = pixels
+                    .iter()
+                    .filter(|p| p.0 == middle)
+                    .map(|&(x, y)| pixel(&page, x, y))
+                    .collect();
+                assert!(
+                    !centre.is_empty() && centre.iter().all(|&rgb| rgb == colour),
+                    "{label} at {size:?}: the centre column {middle} shows {centre:?}, \
+                     expected palette {colour:?}"
+                );
+            }
+        }
+    });
+}
+
+/// With FXAA on, the pixels beside a modern-look line are blended toward it: each one that
+/// changed from the empty scene's pixel lies strictly between the line's colour and the
+/// background's on every channel. With FXAA off the line's page is the empty scene's everywhere
+/// off the line, so no pixel beside it shows a blend.
+#[test]
+fn a_modern_lines_antialiasing_blends_only_the_pixels_beside_it() {
+    common::gpu_test(|| {
+        let size = (1280, 960);
+        let (w, h) = (size.0 as usize, size.1 as usize);
+        let Some(background) = modern_page(None, size, false) else {
+            return;
+        };
+        for (label, _, ir) in modern_line_shapes() {
+            let (Some(plain), Some(smoothed)) = (
+                modern_page(Some(ir.clone()), size, false),
+                modern_page(Some(ir), size, true),
+            ) else {
+                return;
+            };
+            let covered = index_covered(&plain, LINE_INDEX);
+            assert!(!covered.is_empty(), "{label}: the line draws");
+            let &(lx, ly) = covered.iter().next().expect("the line draws");
+            let line = pixel(&plain, lx, ly);
+
+            for y in 0..h {
+                for x in 0..w {
+                    if !covered.contains(&(x, y)) {
+                        assert_eq!(
+                            pixel(&plain, x, y),
+                            pixel(&background, x, y),
+                            "{label}, FXAA off: ({x}, {y}) is off the line but changed"
+                        );
+                    }
+                }
+            }
+
+            // Pixels within two of the line but not on it.
+            let mut beside = BTreeSet::new();
+            for &(x, y) in &covered {
+                for ny in y.saturating_sub(2)..=(y + 2).min(h - 1) {
+                    for nx in x.saturating_sub(2)..=(x + 2).min(w - 1) {
+                        if !covered.contains(&(nx, ny)) {
+                            beside.insert((nx, ny));
+                        }
+                    }
+                }
+            }
+            let mut blended = 0;
+            for &(x, y) in &beside {
+                let (before, after) = (pixel(&background, x, y), pixel(&smoothed, x, y));
+                if before == after {
+                    continue;
+                }
+                blended += 1;
+                for channel in 0..3 {
+                    let (a, b) = (line[channel], before[channel]);
+                    let (lo, hi) = (a.min(b), a.max(b));
+                    assert!(
+                        lo < after[channel] && after[channel] < hi,
+                        "{label}: ({x}, {y}) channel {channel} is {} with line {line:?} and background {before:?}",
+                        after[channel]
+                    );
+                }
+            }
+            assert!(
+                blended > 0,
+                "{label}: FXAA blends some pixel beside the line"
+            );
+        }
     });
 }

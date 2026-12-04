@@ -3,7 +3,8 @@
 Each view is a panel: ``capture`` is the film's reference capture (PLAYONE's frames, each held
 until the next, starting at the render tick the scorer pairs it with), and ``mode13h``,
 ``modern`` and ``diagnostic`` are ``stuntreel --look`` renders of the film at the parity
-geometry. The panels play on one clock in real time, scaled up without smoothing and labelled.
+geometry. The panels play on one clock in real time, scaled up without smoothing and labelled;
+with ``--sharp`` the modern and diagnostic panels render at the scaled size instead.
 
 With ``--as-seen`` the capture panel is the film's full-rate video recording instead
 (``captures-video/<slug>``): every frame as the emulator recorded it, torn frames included, at the
@@ -57,6 +58,10 @@ LAST_HOLD_TICKS = TICK_HZ
 NATIVE_RATE = (2190197, 31250)
 #: A panel's size in pixels before scaling.
 PANEL = (320, 200)
+#: The viewer-only looks ``--sharp`` renders at the scaled panel size.
+SHARP_LOOKS = frozenset({"diagnostic", "modern"})
+#: The ``stuntreel`` switches ``--modern-extras`` may turn on, each a ``--look modern`` flag.
+MODERN_EXTRAS = ("bloom", "detail", "grade", "sun-shadows", "vignette")
 #: Label fonts tried in order (Linux, then Windows); with none, fontconfig's sans.
 FONT_FILES = (
     Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
@@ -84,6 +89,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--scale", type=int, default=3, help="pixel scale of each 320x200 panel (default 3)"
+    )
+    parser.add_argument(
+        "--sharp",
+        action="store_true",
+        help="render the modern and diagnostic panels at the scaled panel size instead of "
+        "320x200 scaled up (capture and Mode 13h stay pixel-scaled)",
+    )
+    parser.add_argument(
+        "--modern-extras",
+        default="",
+        help=f"comma-separated modern-look switches to turn on, from {', '.join(MODERN_EXTRAS)}",
     )
     parser.add_argument(
         "--as-seen",
@@ -117,6 +133,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     unknown = [view for view in args.views if view not in VIEWS]
     if unknown or not args.views:
         parser.error(f"unknown or no views {unknown}; choose from {', '.join(VIEWS)}")
+    args.modern_extras = [name.strip() for name in args.modern_extras.split(",") if name.strip()]
+    unknown = [name for name in args.modern_extras if name not in MODERN_EXTRAS]
+    if unknown:
+        parser.error(f"unknown modern extras {unknown}; choose from {', '.join(MODERN_EXTRAS)}")
     if args.columns is not None and args.columns < 1:
         parser.error("--columns must be at least 1")
     if args.scale < 1 or args.fps < 1:
@@ -192,6 +212,22 @@ def capture_clip(capture: Path, out: Path, work: Path) -> None:
          "-fps_mode", "vfr", "-pix_fmt", "yuv420p", str(out)])  # fmt: skip
 
 
+def render_scale(look: str, args: argparse.Namespace) -> int:
+    """How many times 320x200 the *look* panel renders: ``--scale`` with ``--sharp``, else 1."""
+    return args.scale if args.sharp and look in SHARP_LOOKS else 1
+
+
+def look_flags(look: str, args: argparse.Namespace) -> list[str]:
+    """The ``stuntreel`` size, viewport and look flags of a *look* render."""
+    scale = render_scale(look, args)
+    flags = dict(
+        zip(parity_pipeline.RENDER_FLAGS[::2], parity_pipeline.RENDER_FLAGS[1::2], strict=True)
+    )
+    sized = [part for name, value in flags.items() for part in (name, str(int(value) * scale))]
+    extras = [f"--{name}" for name in args.modern_extras] if look == "modern" else []
+    return [*sized, "--look", look, *extras]
+
+
 def render_clip(
     job: parity_pipeline.FilmJob, look: str, out: Path, args: argparse.Namespace, fps: int
 ) -> None:
@@ -207,7 +243,7 @@ def render_clip(
     argv = [
         str(binary_path()), "--headless", str(job.flm), "--all", str(archive),
         "--sidata", str(dataroot.corpus_of(job.root) / parity_pipeline.SIDATA),
-        *parity_pipeline.RENDER_FLAGS, "--look", look, "--fps", str(fps), "--video", str(out),
+        *look_flags(look, args), "--fps", str(fps), "--video", str(out),
     ]  # fmt: skip
     if args.software_only:
         argv.append("--software-only")
@@ -215,7 +251,7 @@ def render_clip(
 
 
 def grid_filter(labels: Sequence[str], columns: int, scale: int, font: str) -> str:
-    """The ``-vf`` that scales a grid of native-size panels and labels each one in place."""
+    """The ``-vf`` that scales a grid of panels to *scale* times 320x200 each and labels them."""
     width, height = PANEL[0] * scale, PANEL[1] * scale
     filters = [f"scale={columns * width}:-1:flags=neighbor", "setsar=1"]
     for index, label in enumerate(labels):
@@ -239,14 +275,22 @@ def lay_out(panels: Sequence[np.ndarray], columns: int) -> np.ndarray:
     return np.concatenate(rows, axis=0)
 
 
-def tick_panels(clip: Path, ticks: set[int]) -> dict[int, bytes]:
-    """The frames of the 50 fps render *clip* at film *ticks*, compressed.
+def enlarge(panel: np.ndarray, factor: int) -> np.ndarray:
+    """*panel* scaled up *factor* times by repeating pixels, no smoothing."""
+    if factor == 1:
+        return panel
+    return np.repeat(np.repeat(panel, factor, axis=0), factor, axis=1)
+
+
+def tick_panels(clip: Path, ticks: set[int], scale: int = 1) -> dict[int, bytes]:
+    """The frames of the 50 fps render *clip*, *scale* times 320x200, at film *ticks*, compressed.
 
     A tick past the clip's end shows its last frame.
     """
     held: dict[int, bytes] = {}
     last = b""
-    for tick, frame in enumerate(video_check.iter_video_frames(clip, *PANEL)):
+    size = (PANEL[0] * scale, PANEL[1] * scale)
+    for tick, frame in enumerate(video_check.iter_video_frames(clip, *size)):
         last = zlib.compress(frame.tobytes(), 1)
         if tick in ticks:
             held[tick] = last
@@ -287,15 +331,18 @@ def compose_full_rate(
     for look in looks:
         clip = work / f"{look}.mp4"
         render_clip(job, look, clip, args, fps=TICK_HZ)
-        renders[look] = tick_panels(clip, ticks)
+        renders[look] = tick_panels(clip, ticks, render_scale(look, args))
+    # With --sharp every panel is laid out at the scaled size, the pixel-scaled ones by repeating.
+    grid_scale = args.scale if args.sharp else 1
     columns = args.columns or (2 if len(args.views) == 4 else len(args.views))
     graph = grid_filter([VIEWS[view] for view in args.views], columns, args.scale, font_option())
     rate = native_rate(video)
     rows = -(-len(args.views) // columns)
-    size = f"{columns * PANEL[0]}x{rows * PANEL[1]}"
+    size = f"{columns * PANEL[0] * grid_scale}x{rows * PANEL[1] * grid_scale}"
     command = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", size,
                "-r", f"{rate[0]}/{rate[1]}", "-i", "-", "-vf", graph, "-c:v", "libx264",
                "-crf", "18", "-pix_fmt", "yuv420p", str(args.out)]  # fmt: skip
+    scale_of = {view: 1 if view == "capture" else render_scale(view, args) for view in args.views}
     frames = (
         video_check.iter_held_frames(video) if args.held else video_check.iter_capture_frames(video)
     )
@@ -309,11 +356,14 @@ def compose_full_rate(
                 repeated += frame.repeated
                 total += 1
                 panels = [
-                    frame.rgb
-                    if view == "capture"
-                    else np.frombuffer(
-                        zlib.decompress(renders[view][frame.render_tick]), dtype=np.uint8
-                    ).reshape(PANEL[1], PANEL[0], 3)
+                    enlarge(
+                        frame.rgb
+                        if view == "capture"
+                        else np.frombuffer(
+                            zlib.decompress(renders[view][frame.render_tick]), dtype=np.uint8
+                        ).reshape(PANEL[1] * scale_of[view], PANEL[0] * scale_of[view], 3),
+                        grid_scale // scale_of[view],
+                    )
                     for view in args.views
                 ]
                 stdin.write(lay_out(panels, columns).tobytes())
