@@ -101,6 +101,11 @@ pub struct ModernUniform {
     /// eye-relative position and reach in metres at `2 * i`, its colour times its strength at
     /// `2 * i + 1`; the kept lights first, then a reach of 0. All zero in every other look.
     pub sprite_lights: [[f32; 4]; 2 * SPRITE_LIGHTS],
+    /// The clouds (`--clouds`): 1 when on and 0 when off, where the shader skips them; then the
+    /// layer's height in metres ([`CLOUD_HEIGHT`](Self::CLOUD_HEIGHT)), its base cell in metres
+    /// ([`CLOUD_CELL`](Self::CLOUD_CELL)), and the share of the colour a cloud's shadow takes
+    /// away ([`CLOUD_SHADOW`](Self::CLOUD_SHADOW)).
+    pub clouds: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -123,6 +128,13 @@ impl ModernUniform {
     /// Where the vignette is full, a share of the view's half-diagonal from its centre; past
     /// [`VIGNETTE_START`](Self::VIGNETTE_START), which `smoothstep` needs.
     pub const VIGNETTE_END: f32 = 1.0;
+
+    /// The cloud layer's height above the ground, in metres.
+    pub const CLOUD_HEIGHT: f32 = 1_500.0;
+    /// The cloud noise's base cell, in metres: larger is fewer, larger clouds.
+    pub const CLOUD_CELL: f32 = 1_200.0;
+    /// The share of a lit facet's colour the thickest cloud's shadow takes away.
+    pub const CLOUD_SHADOW: f32 = 0.3;
 
     /// The amplitude scale of the ground grain (1 is up to 5% of the colour, 2 up to 10%) and of
     /// the ocean ripples' shading.
@@ -190,13 +202,19 @@ impl ModernUniform {
             sun_shadow: [0.0; 4],
             sun_texel: [0.0; 4],
             sprite_lights: [[0.0; 4]; 2 * SPRITE_LIGHTS],
+            clouds: [
+                0.0,
+                Self::CLOUD_HEIGHT,
+                Self::CLOUD_CELL,
+                Self::CLOUD_SHADOW,
+            ],
             view: [0.0; 4],
         }
     }
 
     /// This uniform with the `effects` that are on: the grade's constants and flag, the
-    /// vignette's strength, and the surface detail's flag. Off leaves the identity grade, a
-    /// vignette of zero and no detail.
+    /// vignette's strength, and the surface detail's and the clouds' flags. Off leaves the
+    /// identity grade, a vignette of zero, no detail and no clouds.
     #[must_use]
     pub fn with_effects(mut self, effects: ModernEffects) -> Self {
         if effects.grade {
@@ -212,6 +230,9 @@ impl ModernUniform {
         }
         if effects.detail {
             self.detail[0] = 1.0;
+        }
+        if effects.clouds {
+            self.clouds[0] = 1.0;
         }
         self
     }
@@ -1609,7 +1630,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-two
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-three
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -1622,8 +1643,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 42 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 43 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 43 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 44 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its

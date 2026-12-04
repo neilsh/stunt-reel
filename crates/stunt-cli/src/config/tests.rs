@@ -397,6 +397,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            clouds: false,
             explosions: Explosions::TexturedFacets,
         }
     );
@@ -409,6 +410,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            clouds: false,
             explosions: Explosions::TexturedFacets,
         }
     );
@@ -429,6 +431,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            clouds: false,
             explosions: Explosions::TexturedFacets,
         }
     );
@@ -479,6 +482,7 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            clouds: false,
             explosions: Explosions::TexturedFacets,
         }
     );
@@ -657,4 +661,18 @@ fn test_sun_shadows_are_off_by_default_and_reach_the_render_options() {
         "s.png",
         "x.FLM"
     ]));
+}
+
+#[test]
+fn test_clouds_are_off_by_default_and_reach_the_render_options() {
+    let clouds = |args: &[&str]| parse(args).expect("parses").render_options().effects.clouds;
+    assert!(!clouds(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(clouds(&[
+        "--look", "modern", "--clouds", "-o", "s.png", "x.FLM"
+    ]));
+    let err = parse(&["--clouds", "-o", "s.png", "x.FLM"]).unwrap_err();
+    assert!(
+        err.to_string().contains("--clouds needs the modern look"),
+        "{err}"
+    );
 }

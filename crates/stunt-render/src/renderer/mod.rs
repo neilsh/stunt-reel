@@ -241,6 +241,8 @@ pub struct ModernEffects {
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
     pub sun_shadows: bool,
+    /// Clouds: a drifting cumulus layer in the sky, and their shadows on lit facets.
+    pub clouds: bool,
     /// How explosions are drawn. Their cels in `Default`; `stuntreel --look modern` draws
     /// [`Explosions::TexturedFacets`] unless told otherwise.
     pub explosions: Explosions,
