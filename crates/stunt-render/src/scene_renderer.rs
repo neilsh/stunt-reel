@@ -1610,6 +1610,35 @@ impl SceneRenderer {
         }
     }
 
+    /// Encodes the modern look's lamp glow (`renderer::lamps`) into `rpass` through `pipeline`,
+    /// with `glow_group` at `@group(3)`: every slice the main pass drew that may hold an `OP_DOT`
+    /// lamp, the world's ground, base and decal slices and the props' and actors'; no ground
+    /// shadow or sprite, which hold none.
+    pub(crate) fn draw_lamp_glow(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        glow_group: &wgpu::BindGroup,
+        camera_resources: &CameraGpuResources,
+        palette: &PaletteLut,
+    ) {
+        rpass.set_pipeline(pipeline);
+        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+        rpass.set_bind_group(1, &palette.bind_group, &[]);
+        rpass.set_bind_group(3, glow_group, &[]);
+        let glows =
+            |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
+        let steps = self
+            .steps
+            .iter()
+            .flat_map(|step| std::iter::once(&step.props).chain(&step.actors));
+        for draw in self.prepared.iter().chain(steps).filter(glows) {
+            for meshes in [&draw.ground, &draw.base, &draw.decals] {
+                self.encode_slices(rpass, draw, meshes);
+            }
+        }
+    }
+
     /// Encodes `meshes` of `draw` through the pipeline `rpass` has set.
     fn encode_slices(
         &self,

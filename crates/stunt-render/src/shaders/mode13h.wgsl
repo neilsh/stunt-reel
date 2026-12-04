@@ -1717,6 +1717,23 @@ const LAMP_RADIUS_FAR: f32 = 0.75;
 const LAMP_NEAR: f32 = 50.0;
 // The share of white mixed into the lamp's centre, falling to none at its rim.
 const LAMP_CORE: f32 = 0.5;
+// The lamp's opaque core, as a share of its radius: the main pass draws only the core, and the
+// glow pass (`fs_modern_lamp_glow`) draws the light round it, over what lies behind, to the rim.
+const LAMP_CORE_RADIUS: f32 = 0.35;
+// The glow's opacity just outside the core (`fs_modern_lamp_glow`), falling to none at the rim.
+const LAMP_GLOW: f32 = 1.0;
+// The share of a lamp's distance in front of it within which nothing hides the glow of a lamp
+// whose centre shows (`vs_modern_lamp`).
+const LAMP_GLOW_REACH: f32 = 0.1;
+// The share of its distance a lamp's disc is drawn nearer the eye than its dot (`lamp_clip`): the
+// depth its core writes, which the glow pass looks for at the lamp's centre, then differs from
+// that of the surface the lamp sits on, should a later ground slice paint over it.
+const LAMP_CORE_PULL: f32 = 0.01;
+// How far, as a share of the core's depth, the depth at a lamp's centre may lie from it with the
+// core still taken to show (`fs_modern_lamp_glow`), and the least such distance: about two steps
+// of the 24-bit depth buffer.
+const LAMP_SEEN_SLACK: f32 = 0.003;
+const LAMP_SEEN_FLOOR: f32 = 1.2e-7;
 // The flicker: the share of `LAMP_CORE` it takes away at its deepest, and its rate in cycles a
 // second of film time (50 ticks a second, [I4]).
 const LAMP_FLICKER: f32 = 0.1;
@@ -1749,14 +1766,18 @@ fn lamp_corner(in: VertexInput) -> vec2<f32> {
 // `clip`, a lamp corner that `vertex_output` placed half a Mode 13h pixel out from its dot on each
 // axis (`widen_line`, whose one-pixel case a dot always takes in front of the eye), moved out to
 // the radius of the lamp `distance` metres away, as many page pixels down as across so the disc
-// is round on the page (Mode 13h's rows are taller than its columns are wide).
+// is round on the page (Mode 13h's rows are taller than its columns are wide), and
+// `LAMP_CORE_PULL` of its distance nearer the eye (`fs_modern_lamp_glow`). Depth is `near / w`
+// (ADR 0054), so a depth over `1 - LAMP_CORE_PULL` is the depth that much nearer; a lamp so near
+// that this passes the near plane stays on it, and the glow pass may then not find its core.
 fn lamp_clip(in: VertexInput, clip: vec4<f32>, distance: f32) -> vec4<f32> {
     var half = vec2<f32>(camera.line_half_ndc.x);
     if (modern.view.w > 0.0) {
         half.y = half.x * modern.view.z / modern.view.w;
     }
     let reach = 2.0 * lamp_radius(distance) * half - camera.line_half_ndc;
-    return vec4<f32>(clip.xy + lamp_corner(in) * reach * clip.w, clip.zw);
+    let z = min(clip.z / (1.0 - LAMP_CORE_PULL), clip.w);
+    return vec4<f32>(clip.xy + lamp_corner(in) * reach * clip.w, z, clip.w);
 }
 
 // A lamp corner's `disc` (`VertexOutput::disc`): `z` is `NO_SPHERE`, so the parity tests take it
@@ -1790,13 +1811,40 @@ fn lamp_core(disc: vec4<f32>) -> f32 {
     return k * (1.0 - d2);
 }
 
-@vertex
-fn vs_modern(in: VertexInput) -> ModernVertexOutput {
+// `modern_vertex`, with a lamp corner moved out to its disc (`lamp_clip`, `lamp_disc`).
+fn modern_lamp_vertex(in: VertexInput) -> ModernVertexOutput {
     var out = modern_vertex(in);
     if (is_lamp(in)) {
         out.clip_position = lamp_clip(in, out.clip_position, length(out.eye_pos));
         out.disc = lamp_disc(in);
     }
+    return out;
+}
+
+@vertex
+fn vs_modern(in: VertexInput) -> ModernVertexOutput {
+    return modern_lamp_vertex(in);
+}
+
+// `vs_modern` for the lamp glow pass (`renderer/lamps.rs`), which redraws every draw that may
+// hold a lamp: a lamp corner as `vs_modern` places it, any other vertex outside the clip volume,
+// so its triangles shade no fragment. A lamp corner's clip position is the same through
+// `vs_terrain`, whose snap applies to no line corner (`terrain_plane`), so this one entry serves
+// the world's base slices too.
+// The glow stands `LAMP_GLOW_REACH` of the lamp's distance nearer the eye than the lamp: the
+// quad faces the eye, so the ground a runway lamp sits on lies in front of its lower half, which
+// a glow at the lamp's own depth would lose. Depth is `near / w` (ADR 0054), so a depth over
+// `1 - LAMP_GLOW_REACH` is the depth that much nearer; `fs_modern_lamp_glow` undoes it.
+@vertex
+fn vs_modern_lamp(in: VertexInput) -> ModernVertexOutput {
+    if (!is_lamp(in)) {
+        var out: ModernVertexOutput;
+        out.clip_position = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+        return out;
+    }
+    var out = modern_lamp_vertex(in);
+    let c = out.clip_position;
+    out.clip_position.z = min(c.z * (1.0 - LAMP_CORE_PULL) / (1.0 - LAMP_GLOW_REACH), c.w);
     return out;
 }
 
@@ -1948,6 +1996,18 @@ const RIPPLE_OCTAVES = array<vec4<f32>, 3>(
     vec4<f32>(4.0, -0.3, 0.6, 0.3),
     vec4<f32>(1.5, 0.35, -0.25, 0.2),
 );
+// Water besides the ocean (#1760): a terrain or prop facet within `acos(WATER_LEVEL_COS)` of
+// level whose unlit palette colour is in the blue family (`water_colour`) ripples, glints and
+// reflects the sky as the ocean does. `WATER_REFLECT` is the most of the sky colour the
+// reflection mixes in, at grazing angles.
+const WATER_LEVEL_COS: f32 = 0.95;
+const WATER_REFLECT: f32 = 0.8;
+
+// Whether an unlit palette colour reads as water: blue clearly over red, and not under green.
+fn water_colour(c: vec3<f32>) -> bool {
+    return c.b > c.r + 0.08 && c.b >= c.g;
+}
+
 // The ripples' slope scale, rise over run per unit of the octaves' summed noise gradient.
 const RIPPLE_SLOPE: f32 = 0.12;
 // How much a ripple facing the eye brightens the water, per unit of slope toward it, at
@@ -2005,7 +2065,8 @@ fn detail_fade(cell: f32, footprint: f32) -> f32 {
 // green ground takes the grain, so grey slopes, runways and roads stay clean. The ocean (seen from
 // above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
 // off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
-// fades only by the fog mix the caller applies after.
+// fades only by the fog mix the caller applies after. Level water facets (`water_colour`) take
+// the same, and all water mixes toward the reflected sky by Fresnel (`WATER_REFLECT`).
 fn modern_detail(
     base: vec3<f32>,
     in: ModernVertexOutput,
@@ -2020,7 +2081,9 @@ fn modern_detail(
         || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
-    if (in.layer == LAYER_OCEAN && has_normal && surface.y < 0.0) {
+    let lake = (in.layer == LAYER_TERRAIN || in.layer == LAYER_PROP) && has_normal
+        && abs(in.normal.y) > WATER_LEVEL_COS && water_colour(modern_palette(i32(in.palette_index)));
+    if ((in.layer == LAYER_OCEAN || lake) && has_normal && surface.y < 0.0) {
         let slope = ripple_slope(world.xz, modern.detail.z / 50.0, ground_fp);
         let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
         let v = -normalize(surface);
@@ -2032,6 +2095,12 @@ fn modern_detail(
             let glint = GLINT * pow(max(dot(n, h), 0.0), GLINT_POWER);
             colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
         }
+        // Schlick Fresnel toward the sky along the rippled reflection, so water lightens toward
+        // the horizon; a reflection below the horizon is lifted just above it.
+        let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        let r = reflect(-v, n);
+        let sky = modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
+        colour = mix(colour, sky, min(fresnel, 1.0) * WATER_REFLECT * clear);
     }
     if (flat_ground) {
         // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.
@@ -2189,10 +2258,11 @@ fn block_rim_fog(disc: vec4<f32>, index: u32) -> f32 {
 
 // `outside_sphere` for the modern look, for a fragment of `disc` and flat palette index `index`:
 // an OP_SPHERE's round disc (`modern_disc`) in place of `0xCF39`'s pixels; an OP_BLOCK's lamp
-// blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's round disc (`lamp_disc`).
+// blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's core, the inner
+// `LAMP_CORE_RADIUS` of its round disc (`lamp_disc`), whose glow `fs_modern_lamp_glow` draws.
 fn modern_outside_sphere(disc: vec4<f32>, index: u32) -> bool {
     if (is_lamp_disc(disc)) {
-        return dot(disc.xy, disc.xy) > 1.0;
+        return dot(disc.xy, disc.xy) > LAMP_CORE_RADIUS * LAMP_CORE_RADIUS;
     }
     if (disc.z > -0.5) {
         let d = modern_disc(disc);
@@ -2625,6 +2695,43 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
         discard;
     }
     return out;
+}
+
+// The main pass's depth, which the lamp glow pass reads in place of a depth attachment.
+@group(3) @binding(4) var lamp_depth: texture_depth_2d;
+
+// The light round a lamp's core (`renderer/lamps.rs`), between the core's edge, which the main
+// pass drew opaque (`modern_outside_sphere`), and the rim: the colour the disc takes there (white
+// mixed in by `lamp_core`) laid over the finished scene, opaque by `LAMP_GLOW` at the core's edge
+// and fading as one less the squared offset to nothing at the rim. Whatever draws behind a lamp
+// shows through its glow, the lamp keeps its footprint, and no glow pixel is brighter than the
+// colours it mixes.
+// A lamp takes a glow only where the main pass's depth at its centre is still the core's
+// (`LAMP_CORE_PULL`, `LAMP_SEEN_SLACK`): a lamp something nearer hides, or that a later ground slice
+// paints over as `PLAYONE`'s painter does, leaves no ring. Past that, a glow pixel is hidden only
+// by what stands nearer than the glow's own depth (`vs_modern_lamp`). A lamp in a decal slice,
+// whose core writes no depth, takes no glow.
+@fragment
+fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
+    // Derivatives first, before any branch: they need uniform control flow. The quad faces the
+    // eye, so `disc.xy` runs linearly across the page, one radius per `1 / step` pixels.
+    let step = vec2<f32>(dpdx(in.disc.x), dpdy(in.disc.y));
+    let colour = modern_colour(in, modern_shade(in)).rgb;
+    let d2 = dot(in.disc.xy, in.disc.xy);
+    let core2 = LAMP_CORE_RADIUS * LAMP_CORE_RADIUS;
+    if (!is_lamp_disc(in.disc) || d2 >= 1.0 || d2 <= core2 || any(step == vec2<f32>(0.0))) {
+        discard;
+    }
+    let size = vec2<i32>(textureDimensions(lamp_depth)) - 1;
+    let here = clamp(vec2<i32>(floor(in.clip_position.xy)), vec2<i32>(0), size);
+    let centre = clamp(vec2<i32>(floor(in.clip_position.xy - in.disc.xy / step)), vec2<i32>(0), size);
+    let core = in.clip_position.z * (1.0 - LAMP_GLOW_REACH) / (1.0 - LAMP_CORE_PULL);
+    let seen = abs(textureLoad(lamp_depth, centre, 0) - core) <= core * LAMP_SEEN_SLACK + LAMP_SEEN_FLOOR;
+    if (!seen || textureLoad(lamp_depth, here, 0) > in.clip_position.z) {
+        discard;
+    }
+    let a = LAMP_GLOW * (1.0 - d2) / (1.0 - core2);
+    return vec4<f32>(colour * a, a);
 }
 
 // The modern look's ground shadow (`renderer/shadow.rs`): the main pass draws PLAYONE's shadow
@@ -3104,6 +3211,12 @@ fn modern_sky(ndc: vec2<f32>) -> vec3<f32> {
     let ray = normalize(
         modern.sky_ray[0].xyz + raster.x * modern.sky_ray[1].xyz + raster.y * modern.sky_ray[2].xyz,
     );
+    return modern_sky_ray(ray);
+}
+
+// The modern sky's colour along the world-space unit `ray` (`modern_sky`), which water reflects.
+fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
+    let horizon = modern_palette(FOG_INDEX);
     let ground = length(ray.xz);
     var colour = horizon;
     if (ray.y > SKY_HORIZON_TAN * ground) {

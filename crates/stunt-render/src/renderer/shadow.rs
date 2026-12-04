@@ -145,7 +145,7 @@ pub(super) struct ShadowTarget<'a> {
 impl ShadowTarget<'_> {
     /// A pass over `view`, cleared to zero, or loaded when `clear` is false, with the main
     /// pass's depth loaded when `depth`, its viewport and scissor set.
-    fn begin<'e>(
+    pub(super) fn begin<'e>(
         &self,
         encoder: &'e mut wgpu::CommandEncoder,
         label: &str,

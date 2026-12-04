@@ -1,0 +1,17 @@
+film,ticks,binary,run,loop_ms
+land,108..=157,main,1,5151.777
+land,108..=157,branch,1,5476.958
+location,1450..=1499,main,1,5356.368
+location,1450..=1499,branch,1,5802.301
+land,108..=157,main,2,5052.506
+land,108..=157,branch,2,5418.301
+location,1450..=1499,main,2,5589.091
+location,1450..=1499,branch,2,5787.328
+land,108..=157,main,3,5617.907
+land,108..=157,branch,3,5376.893
+location,1450..=1499,main,3,5665.074
+location,1450..=1499,branch,3,5724.126
+land,108..=157,main,4,5539.637
+land,108..=157,branch,4,5689.423
+location,1450..=1499,main,4,5713.466
+location,1450..=1499,branch,4,6112.066
