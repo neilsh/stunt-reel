@@ -270,6 +270,9 @@ pub(crate) struct CliConfig {
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
     /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
     pub scenery_detail: u8,
+    /// Whether actor shapes are painted in display-list order: the parity look only
+    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    pub paint_actors: bool,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
     pub labels: bool,
     pub headless: bool,
@@ -560,6 +563,7 @@ impl CliConfig {
                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
+            paint_actors: look == LookArg::Mode13h,
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
             report_memory,

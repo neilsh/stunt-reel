@@ -182,6 +182,7 @@ fn film_scene(
         font: None,
         max_ticks: None,
         scenery_detail: 1,
+        paint_actors: false,
     })
 }
 

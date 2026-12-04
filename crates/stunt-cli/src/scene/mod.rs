@@ -32,7 +32,7 @@ use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
 use stunt_core::scene::{
     FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource, WorldStats,
 };
-use stunt_core::sod::{DecodeMode, SodStop, decode_sod};
+use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, SodStop, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::UnbakedProps;
 use stunt_parity::FilmId;
@@ -157,6 +157,10 @@ pub(crate) struct SceneSources<'a> {
     pub(crate) max_ticks: Option<usize>,
     /// How many times `PLAYONE`'s level of detail the scenery draws at; 1 is `PLAYONE`'s.
     pub(crate) scenery_detail: u8,
+    /// Whether actor shapes, the loose `--sod` model included, are decoded painted in
+    /// display-list order, as the parity look draws them
+    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    pub(crate) paint_actors: bool,
 }
 
 /// Builds the film scene once and prints its diagnostics.
@@ -296,7 +300,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
                 .map_or_else(|| game_search_base(tree), Path::to_path_buf),
         ),
         (None, None) => {
-            let model = load_or_create_model(src.sod, src.sidata)?;
+            let model = load_or_create_model(src.sod, src.sidata, src.paint_actors)?;
             println!("[stuntreel] scene: single model {}", model.name);
             print_film(&timeline);
             let film = film_identity(flm, None);
@@ -322,6 +326,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         map: map.as_deref(),
         scenery: scenery.as_deref(),
         scenery_detail: src.scenery_detail,
+        paint_actors: src.paint_actors,
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
@@ -581,8 +586,13 @@ fn print_film(timeline: &FilmTimeline) {
     }
 }
 
-/// Loads the named model, or returns the synthetic aircraft when none is named.
-fn load_or_create_model(path: Option<&Path>, sidata: Option<&Path>) -> Result<SodModelIr, String> {
+/// Loads the named model, painted when `painted` is set (it is drawn as an actor), or returns
+/// the synthetic aircraft when none is named.
+fn load_or_create_model(
+    path: Option<&Path>,
+    sidata: Option<&Path>,
+    painted: bool,
+) -> Result<SodModelIr, String> {
     let Some(path) = path else {
         return Ok(create_default_aircraft_ir());
     };
@@ -592,8 +602,19 @@ fn load_or_create_model(path: Option<&Path>, sidata: Option<&Path>) -> Result<So
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("MODEL");
     let anchors = read_anchor_table(sidata, path)?;
     let anchor_slice = (!anchors.is_empty()).then_some(anchors.as_slice());
-    decode_sod(&bytes, stem, anchor_slice, DecodeMode::Strict)
-        .map_err(|e| format!("parse {}: {e}", path.display()))
+    let decoded = if painted {
+        decode_sod_painted(
+            &bytes,
+            stem,
+            anchor_slice,
+            DecodeMode::Strict,
+            ShadeLight::default(),
+            AngleBank::REST,
+        )
+    } else {
+        decode_sod(&bytes, stem, anchor_slice, DecodeMode::Strict)
+    };
+    decoded.map_err(|e| format!("parse {}: {e}", path.display()))
 }
 
 /// A circular fly-by around the origin: one keyframe per 20 ms tick, 60 by default.

@@ -6,7 +6,8 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::SodModelIr;
 use crate::link::{LinkError, shape_chunks};
 use crate::sod::{
-    AngleBank, DecodeMode, ShadeLight, SodError, SodStopReason, decode_sod_lit, decode_sod_posed,
+    AngleBank, DecodeMode, ShadeLight, SodError, SodStopReason, decode_sod_lit, decode_sod_painted,
+    decode_sod_posed,
 };
 use crate::sprite::SpriteImage;
 use crate::vfs::{ResRegions, VfsError};
@@ -64,6 +65,8 @@ pub struct ArchiveShapes {
 pub struct RelitShapes {
     streams: HashMap<u16, (String, Vec<u8>)>,
     light: ShadeLight,
+    /// Whether each shape is decoded painted ([`decode_sod_painted`]).
+    painted: bool,
 }
 
 impl RelitShapes {
@@ -71,7 +74,18 @@ impl RelitShapes {
     /// under the world light `light`.
     #[must_use]
     pub fn new(streams: HashMap<u16, (String, Vec<u8>)>, light: ShadeLight) -> Self {
-        Self { streams, light }
+        Self {
+            streams,
+            light,
+            painted: false,
+        }
+    }
+
+    /// These shapes, decoded painted ([`decode_sod_painted`]) when `painted` is set.
+    #[must_use]
+    pub fn with_paint(mut self, painted: bool) -> Self {
+        self.painted = painted;
+        self
     }
 
     /// The world light the scene's own shapes were decoded under.
@@ -85,7 +99,12 @@ impl RelitShapes {
     #[must_use]
     pub fn decode(&self, shape_id: u16, light: ShadeLight, bank: AngleBank) -> Option<SodModelIr> {
         let (name, data) = self.streams.get(&shape_id)?;
-        decode_sod_posed(data, name, None, DecodeMode::Lenient, light, bank).ok()
+        let decode = if self.painted {
+            decode_sod_painted
+        } else {
+            decode_sod_posed
+        };
+        decode(data, name, None, DecodeMode::Lenient, light, bank).ok()
     }
 }
 
@@ -103,11 +122,25 @@ pub fn decode_archive_shapes(
     anchors: &[AnchorPoint],
     light: ShadeLight,
 ) -> Result<ArchiveShapes, VfsError> {
+    decode_archive_shapes_painted(archive, anchors, light, |_| false)
+}
+
+/// [`decode_archive_shapes`], decoding the shapes whose ids `painted` picks painted
+/// ([`decode_sod_painted`]).
+///
+/// # Errors
+/// As [`decode_archive_shapes`].
+pub fn decode_archive_shapes_painted(
+    archive: &[u8],
+    anchors: &[AnchorPoint],
+    light: ShadeLight,
+    painted: impl Fn(u16) -> bool,
+) -> Result<ArchiveShapes, VfsError> {
     let archive = crate::vfs::parse_all(archive)?;
     let chunks = archive.entries.values().filter_map(|entry| {
         model_shape_id(&entry.name).map(|id| (id, entry.name.clone(), entry.data.as_slice()))
     });
-    let mut decoded = decode_chunks(chunks, anchors, light);
+    let mut decoded = decode_chunks(chunks, anchors, light, painted);
     let payloads: HashMap<u16, &[u8]> = archive
         .entries
         .values()
@@ -132,10 +165,11 @@ pub fn decode_res_shapes(
     anchors: &[AnchorPoint],
     light: ShadeLight,
 ) -> Result<ArchiveShapes, LinkError> {
-    decode_res_shapes_among(files, anchors, light, |_| None)
+    decode_res_shapes_among(files, anchors, light, |_| None, |_| false)
 }
 
-/// [`decode_res_shapes`], decoding only the shapes `choose` picks.
+/// [`decode_res_shapes`], decoding only the shapes `choose` picks, and those whose ids
+/// `painted` picks painted ([`decode_sod_painted`]).
 ///
 /// `choose` gets the ids of every item a shape could come from and returns the ids to decode,
 /// or `None` for all of them; the shapes it leaves out are neither decoded nor skipped.
@@ -147,6 +181,7 @@ pub fn decode_res_shapes_among(
     anchors: &[AnchorPoint],
     light: ShadeLight,
     choose: impl FnOnce(&HashSet<u16>) -> Option<HashSet<u16>>,
+    painted: impl Fn(u16) -> bool,
 ) -> Result<ArchiveShapes, LinkError> {
     let items = shape_chunks(files)?;
     let named: Vec<(u16, String, &[u8])> = items
@@ -160,7 +195,7 @@ pub fn decode_res_shapes_among(
     let chunks = named
         .into_iter()
         .filter(|(id, _, _)| wanted.as_ref().is_none_or(|ids| ids.contains(id)));
-    let mut decoded = decode_chunks(chunks, anchors, light);
+    let mut decoded = decode_chunks(chunks, anchors, light, painted);
     decoded.images = sprite_images(&decoded.shapes, |id| items.get(&id).copied());
     Ok(decoded)
 }
@@ -179,15 +214,25 @@ fn sprite_images<'a>(
         .collect()
 }
 
-/// Decodes `(shape id, chunk name, payload)` chunks leniently, keeping failures as skipped.
+/// Decodes `(shape id, chunk name, payload)` chunks leniently, keeping failures as skipped;
+/// a shape whose id `painted` picks is decoded painted ([`decode_sod_painted`]).
 fn decode_chunks<'a>(
     chunks: impl Iterator<Item = (u16, String, &'a [u8])>,
     anchors: &[AnchorPoint],
     light: ShadeLight,
+    painted: impl Fn(u16) -> bool,
 ) -> ArchiveShapes {
     let anchor_slice = (!anchors.is_empty()).then_some(anchors);
     let mut out = ArchiveShapes::default();
     for (shape_id, name, data) in chunks {
+        let paint = painted(shape_id);
+        let decode_sod_lit = |data: &[u8], name: &str, anchors, mode, light| {
+            if paint {
+                decode_sod_painted(data, name, anchors, mode, light, AngleBank::REST)
+            } else {
+                decode_sod_lit(data, name, anchors, mode, light)
+            }
+        };
         // Anchors only matter to `OP_TAP`; a first pass without them shows which shapes tap.
         let mut decoded = decode_sod_lit(data, &name, None, DecodeMode::Lenient, light);
         let taps = decoded.as_ref().is_ok_and(|ir| {

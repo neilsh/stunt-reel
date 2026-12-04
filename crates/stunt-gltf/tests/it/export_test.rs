@@ -533,6 +533,7 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         map: None,
         scenery: None,
         scenery_detail: 1,
+        paint_actors: false,
     })
     .expect("load")
     .0
@@ -711,6 +712,7 @@ fn actors_with_different_shapes_get_separate_meshes() {
         map: None,
         scenery: None,
         scenery_detail: 1,
+        paint_actors: false,
     })
     .expect("load");
     let glb = parse_glb(&export_scene_frame(&scene, 0.0).expect("export"));
@@ -834,6 +836,7 @@ fn world_is_exported_as_an_identity_node() {
         map: Some(&patch),
         scenery: None,
         scenery_detail: 1,
+        paint_actors: false,
     })
     .expect("load");
 
@@ -1175,6 +1178,7 @@ fn frame_without_actors_still_has_a_camera() {
         map: None,
         scenery: None,
         scenery_detail: 1,
+        paint_actors: false,
     })
     .expect("load");
     let bytes = export_scene_frame(&scene, 0.0).expect("export");
