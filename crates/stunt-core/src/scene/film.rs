@@ -8,7 +8,8 @@ use super::labels::ShapeNames;
 use crate::anchor::parse_anchor_table;
 use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
 use crate::contracts::{
-    ActorTransform, BankVariables, CameraTransform, PaletteControls, ShapeExtent, SodModelIr,
+    ActorTransform, BankVariables, CameraTransform, PaletteControls, ShapeExtent, ShapeSprite,
+    SodModelIr,
 };
 use crate::credits::CreditLines;
 use crate::flm::{FilmTimeline, FlmError};
@@ -18,11 +19,12 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, Placements, ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
-    build_world_placed, place_props_among,
+    Bake, GroundPlane, Placements, ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World,
+    WorldInputs, build_world_placed, place_props_among,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
+use super::blast::{BlastDraw, blast_age, blast_solids, is_blast};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
     lifted, max_magnification, min_corner_depth, transform_point,
@@ -228,6 +230,9 @@ pub struct SceneFrame {
     pub actors: Vec<ActorDraw>,
     /// The images the actors' shapes draw at this tick, in actor order.
     pub sprites: Vec<SpriteDraw>,
+    /// The explosions among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
+    /// ([`BlastDraw`], #1719 spike), in actor order.
+    pub blasts: Vec<BlastDraw>,
     /// One draw per [`World::view_facing`] prop whose shape is in the table, turned with
     /// this tick's camera heading; drawn as props, never with a shadow.
     pub view_facing: Vec<ActorDraw>,
@@ -673,6 +678,7 @@ impl FilmScene {
                 world,
                 actors: Vec::new(),
                 sprites: Vec::new(),
+                blasts: Vec::new(),
                 view_facing: Vec::new(),
                 palette: PaletteControls::default(),
                 credits: None,
@@ -780,7 +786,8 @@ impl FilmScene {
                 bank: AngleBank::REST,
             });
         }
-        let sprites = self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
+        let (sprites, blasts) =
+            self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
         SceneFrame {
             tick,
             view: ViewCamera::from_authored(&record.camera),
@@ -788,6 +795,7 @@ impl FilmScene {
             world,
             actors,
             sprites,
+            blasts,
             view_facing,
             palette: record.palette,
             credits: self.timeline.credits_at(tick).cloned(),
@@ -799,11 +807,12 @@ impl FilmScene {
     }
 
     /// The sprite draws of `draws`, the actor draws [`Self::frame`] made from `actors` in
-    /// order, at `tick`, seen by `camera`.
+    /// order, at `tick`, seen by `camera`, and the explosions among them ([`BlastDraw`]).
     ///
     /// Each sprite's frame comes from its bank word ([`FrameBanks::at`]). Only an `Always` or a
     /// matching `ActorState` gate is evaluated; a sprite under another gate is drawn, since none has
-    /// been seen in a stock shape. A frame whose image the scene lacks is not drawn.
+    /// been seen in a stock shape. A frame whose image the scene lacks is not drawn, though an
+    /// explosion's [`BlastDraw`] still is.
     fn sprite_draws(
         &self,
         tick: f32,
@@ -811,25 +820,32 @@ impl FilmScene {
         actors: &[ActorTransform],
         draws: &[ActorDraw],
         banks: FrameBanks,
-    ) -> Vec<SpriteDraw> {
+    ) -> (Vec<SpriteDraw>, Vec<BlastDraw>) {
         let drawn = actors
             .iter()
             .filter(|a| self.shapes.contains_key(&a.shape_id));
         let mut out = Vec::new();
+        let mut blasts = Vec::new();
         for (index, (actor, draw)) in drawn.zip(draws).enumerate() {
             let Some(shape) = self.shapes.get(&draw.shape_id) else {
                 continue;
             };
             let mut after = None;
-            for sprite in &shape.sprites {
+            for (ordinal, sprite) in (0u16..).zip(&shape.sprites) {
                 if draw.shadow_only || !sprite_gate_open(sprite, draw.state_mask) {
                     continue;
                 }
                 let phase = banks.at(tick, actor.animate()).word(sprite.selector);
-                let Some(image_id) = sprite
+                let image_id = sprite
                     .frame(phase)
-                    .filter(|id| self.images.contains_key(id))
-                else {
+                    .filter(|id| self.images.contains_key(id));
+                let centre = transform_point(&draw.world_matrix, sprite.anchor);
+                if is_blast(sprite) {
+                    blasts.push(self.blast(
+                        tick, actor, draws, index, centre, sprite, ordinal, phase, image_id,
+                    ));
+                }
+                let Some(image_id) = image_id else {
                     continue;
                 };
                 // Every sprite of a slot shares its one entry in the walk.
@@ -838,14 +854,70 @@ impl FilmScene {
                     .clone();
                 out.push(SpriteDraw {
                     image_id,
-                    centre: transform_point(&draw.world_matrix, sprite.anchor),
+                    centre,
                     size: sprite.size,
                     actor: index,
                     after,
                 });
             }
         }
-        out
+        (out, blasts)
+    }
+
+    /// The explosion `sprite`, the `ordinal`th of `actor`'s shape, whose draw is `draws[index]`,
+    /// at `tick`: anchored at `centre`, its word `word` and its cel `image_id` if drawn.
+    #[expect(clippy::too_many_arguments, reason = "a spike's one call site")]
+    fn blast(
+        &self,
+        tick: f32,
+        actor: &ActorTransform,
+        draws: &[ActorDraw],
+        index: usize,
+        centre: [f32; 3],
+        sprite: &ShapeSprite,
+        ordinal: u16,
+        word: u16,
+        image_id: Option<u16>,
+    ) -> BlastDraw {
+        let age = blast_age(|k| {
+            if k == 0 {
+                return Some(word);
+            }
+            #[expect(clippy::cast_precision_loss, reason = "tick offsets within 64")]
+            let at = tick + k as f32;
+            if at < 0.0 {
+                return None;
+            }
+            let record = self.timeline.sample(at)?;
+            record
+                .actors
+                .iter()
+                .find(|a| a.actor_id == actor.actor_id && a.shape_id == actor.shape_id)
+                .map(ActorTransform::animate)
+        });
+        let [x, y, z] = centre;
+        BlastDraw {
+            source: DrawSource::Actor(actor.actor_id),
+            ordinal,
+            actor: index,
+            centre,
+            size: sprite.size,
+            word,
+            age,
+            image_id,
+            ground: self
+                .world
+                .as_ref()
+                .map_or(GroundPlane::LEVEL_ZERO, |w| w.ground_plane(x, z, y)),
+            solids: blast_solids(
+                centre,
+                sprite.size,
+                index,
+                draws,
+                |id| self.shapes.get(&id),
+                self.world.as_ref().map(|w| &w.placements),
+            ),
+        }
     }
 
     /// The drawn world placements the scenery walk from `camera` draws after `actor`'s
