@@ -65,7 +65,7 @@ The #1736 prototype paints each actor in list order inside its true depth agains
 
 ## Considered Options
 
-* **ADR 0056's ranking for actors** (#1734): every film falls, `balloon` most, and one depth per actor draws it over nearer objects.
+* **ADR 0056's ranking for actors** (#1734): every film falls under both variants, and one depth per actor draws it over nearer objects.
 * **A smaller decal slope scale** (#1689), **a bias clamp or view-ray offset** (#1708), **plane depth for ties** (#1712), **a decal only over a shared area** (#1711): each clears one traced frame and breaks another or a film (Context).
 * **The painter with every `SORT` inline first** (variant 1): the target frames' index agreement falls by 0.0024, so facing order is part of the form ([first sweep](../../work/2026-12/1736_actor-painter/sweeps/actor-painter.toml)).
 * **The painter with unbiased decals** (variant 2): nine `bomb` frames, 3389 to 3477, fall by up to 0.0164 where an actor's decal loses its tie with a road.
