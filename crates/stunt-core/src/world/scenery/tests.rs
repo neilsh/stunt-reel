@@ -55,7 +55,7 @@ fn shapes(ids: &[u16]) -> HashMap<u16, SodModelIr> {
 
 /// `words` placed with shapes `ids` and no camera path.
 fn place(words: &[i32], ids: &[u16]) -> Placements {
-    place_props(&scn(words), &shapes(ids), &[], 1, CORNER_DEPTH_FLOOR)
+    place_props(&scn(words), &shapes(ids), &[], 1, CORNER_DEPTH_FLOOR, 1)
 }
 
 /// The shapes placed, in order.
@@ -197,6 +197,7 @@ fn a_long_run_of_kept_one_nodes_halts_on_the_budget_not_its_gates() {
         &[[300.0, 0.0, 0.0]],
         1,
         CORNER_DEPTH_FLOOR,
+        1,
     );
     assert_eq!(
         placements.stop.map(|s| s.reason),
@@ -461,6 +462,7 @@ fn seen_from(words: &[i32], eye_x: f32) -> Vec<u16> {
         &[[eye_x, 0.0, 0.0]],
         1,
         CORNER_DEPTH_FLOOR,
+        1,
     );
     placed_shapes(&placements)
 }
@@ -485,6 +487,7 @@ fn a_one_node_keeps_both_branches_within_reach_and_only_its_stand_in_past_it() {
         &[[2414.0, 0.0, 0.0]],
         3,
         CORNER_DEPTH_FLOOR,
+        1,
     );
     assert_eq!(placed_shapes(&placements), [STAND_IN, LEAF]);
 }
@@ -504,7 +507,7 @@ fn an_off_axis_one_node_in_a_wide_frame_the_gate_would_open_keeps_both_branches(
     assert!(camera.lod_keeps_subtree([300.0, 0.0, 0.0], 10, 105));
     let big = HashMap::from([(LEAF, shape(10.0)), (STAND_IN, shape(10.0))]);
     let words = scn(&one_node(STAND_IN, 10, 105));
-    let kept = |ratio| placed_shapes(&place_props(&words, &big, &[camera.eye], 1, ratio));
+    let kept = |ratio| placed_shapes(&place_props(&words, &big, &[camera.eye], 1, ratio, 1));
     assert_eq!(kept(0.29), [STAND_IN, LEAF]);
     // The default frame's bound, 532 m, would have dropped it.
     assert_eq!(kept(CORNER_DEPTH_FLOOR), [STAND_IN]);
@@ -544,6 +547,7 @@ fn each_branch_kept_carries_its_gate_and_a_later_sibling_none() {
         &[[600.0, 0.0, 0.0]],
         1,
         CORNER_DEPTH_FLOOR,
+        1,
     );
     let gate = |near| LodGate {
         raw: [-300, 0, 0],
@@ -573,11 +577,118 @@ fn the_stand_in_stands_where_the_one_node_is() {
         &[[833.0, 0.0, 0.0]],
         1,
         CORNER_DEPTH_FLOOR,
+        1,
     );
     assert_eq!(placed(&placements), [at(STAND_IN, [300.0, -0.0, 0.0])]);
     let stand_in = placements.props[0];
     assert_eq!((stand_in.node, stand_in.stand_in), (ScnNode(6), true));
     assert_eq!(stand_in.raw, [-300, 0, 0]);
+}
+
+/// The gate chain of the placement of `shape` in `placements`.
+fn chain_of(placements: &Placements, shape: u16) -> Vec<LodGate> {
+    let p = placements
+        .props
+        .iter()
+        .find(|p| p.shape == shape)
+        .expect("placed");
+    placements.chains[p.chain as usize].clone()
+}
+
+/// The gate of `one_node(STAND_IN, 10, splitdist)` on its `near` branch.
+fn one_node_gate(splitdist: i32, near: bool) -> LodGate {
+    LodGate {
+        raw: [-300, 0, 0],
+        ext: 10,
+        splitdist,
+        near,
+    }
+}
+
+#[test]
+fn detail_scales_the_split_distance_of_both_branches_and_the_walk_reach() {
+    // At 1x an eye 533 m from the node keeps only the stand-in (`the_stand_in_stands_where_
+    // the_one_node_is`); at 8x the reach covers it and both gates test 8 times 105.
+    let placements = place_props(
+        &scn(&one_node(STAND_IN, 10, 105)),
+        &shapes(&[LEAF, STAND_IN]),
+        &[[833.0, 0.0, 0.0]],
+        1,
+        CORNER_DEPTH_FLOOR,
+        8,
+    );
+    assert_eq!(placed_shapes(&placements), [STAND_IN, LEAF]);
+    assert_eq!(chain_of(&placements, STAND_IN), [one_node_gate(840, false)]);
+    assert_eq!(chain_of(&placements, LEAF), [one_node_gate(840, true)]);
+}
+
+#[test]
+fn a_gate_onto_a_missing_shape_keeps_its_split_distance() {
+    let placements = place_props(
+        &scn(&one_node(STAND_IN, 10, 105)),
+        &shapes(&[STAND_IN]),
+        &[[600.0, 0.0, 0.0]],
+        1,
+        CORNER_DEPTH_FLOOR,
+        8,
+    );
+    assert_eq!(placed_shapes(&placements), [STAND_IN]);
+    assert_eq!(chain_of(&placements, STAND_IN), [one_node_gate(105, false)]);
+}
+
+#[test]
+fn a_missing_shape_keeps_only_the_innermost_near_gate_above_it() {
+    const FINE: u16 = 0x0300;
+    // The outer node stands `FINE` in for an inner node, which stands `FINE` in for `LEAF`,
+    // which the archive lacks: the inner gate keeps 50, the outer scales to 840.
+    let mut words = one_node(STAND_IN, 10, 105);
+    words.truncate(11);
+    words.extend([2, i32::from(FINE), 10, 50, ptr(16), 10, i32::from(LEAF)]);
+    let placements = place_props(
+        &scn(&words),
+        &shapes(&[STAND_IN, FINE]),
+        &[[600.0, 0.0, 0.0]],
+        1,
+        CORNER_DEPTH_FLOOR,
+        8,
+    );
+    let inner = |near| LodGate {
+        splitdist: 50,
+        ..one_node_gate(0, near)
+    };
+    assert_eq!(placed_shapes(&placements), [STAND_IN, FINE]);
+    assert_eq!(chain_of(&placements, STAND_IN), [one_node_gate(840, false)]);
+    assert_eq!(
+        chain_of(&placements, FINE),
+        [one_node_gate(840, true), inner(false)]
+    );
+}
+
+#[test]
+fn a_subtree_missing_no_more_shapes_than_it_places_still_scales() {
+    // The node stands in for an SP_2NODE of LEAF, which the archive lacks, and FINE.
+    const FINE: u16 = 0x0300;
+    let mut words = one_node(STAND_IN, 10, 105);
+    words.truncate(11);
+    words.extend([
+        4,
+        ptr(14),
+        ptr(16),
+        10,
+        i32::from(LEAF),
+        10,
+        i32::from(FINE),
+    ]);
+    let placements = place_props(
+        &scn(&words),
+        &shapes(&[STAND_IN, FINE]),
+        &[[600.0, 0.0, 0.0]],
+        1,
+        CORNER_DEPTH_FLOOR,
+        8,
+    );
+    assert_eq!(placed_shapes(&placements), [STAND_IN, FINE]);
+    assert_eq!(chain_of(&placements, FINE), [one_node_gate(840, true)]);
 }
 
 #[test]
@@ -601,6 +712,7 @@ fn a_far_one_node_with_no_stand_in_places_nothing() {
         &[[1000.0, 0.0, 0.0]],
         1,
         CORNER_DEPTH_FLOOR,
+        1,
     );
     assert!(
         placements.props.is_empty(),
@@ -676,7 +788,7 @@ fn a_zoom_below_one_counts_as_one() {
 fn the_walk_keeps_a_sub_pixel_prop_for_the_caller_to_cull() {
     let words = leaves_at(&[(LEAF, -1000)]);
     let tiny = HashMap::from([(LEAF, shape(0.01))]);
-    let placements = place_props(&scn(&words), &tiny, &[[0.0; 3]], 1, CORNER_DEPTH_FLOOR);
+    let placements = place_props(&scn(&words), &tiny, &[[0.0; 3]], 1, CORNER_DEPTH_FLOOR, 1);
     assert_eq!(placed(&placements), [at(LEAF, [1000.0, -0.0, 0.0])]);
 }
 

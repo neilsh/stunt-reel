@@ -265,6 +265,15 @@ _Found 2026-10-23 at `63bc0d5`; see the [parity log](../../work/2026-10/parity-l
 `[Bounded Observation]` for the scores and pixels, `[Supported Inference]` for the cause.
 _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-what-camera-1-loses)._
 
+### 4.5 A Film's Archive Lacks The Finer Models Its Camera Never Needs
+
+* `BOMB.ALL` holds the shapes `BOMB`'s own camera path draws at `PLAYONE`'s level of detail, not every level of each `SP_1NODE` chain.
+  `BOMB`'s lighthouse island, a chain of gates with split distances 1000, 500, 200 and 60, keeps only its coarse levels in `BOMB.ALL`: at three times the split distances and more it vanishes from tick 1904, leaving a boat, where `SUPERSET.ALL` draws the detailed lighthouse and jetty.
+* The modern look's `--scenery-detail` (8 by default) multiplies each positive split distance, so it keeps a gate at `PLAYONE`'s split distance when more of the shapes directly behind it are missing from the archive than placed ([`render-the-modern-look.md`](../../docs/howto/render-the-modern-look.md#scenery-detail)); the Mode 13h look is unchanged.
+
+`[Bounded Observation]`: one film's archive.
+_Source: [2026-12-04: a detail factor on bomb's far town](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-a-detail-factor-on-bombs-far-town)._
+
 ## 5. Ruled Out
 
 * **Per-frame `SP_1NODE` selection from view-space depth.**
@@ -283,6 +292,10 @@ _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod
   The pixels the gate changes there are a far power line's `MOVETO`/`ZLINETO` lines, which our 0.03 m ribbons draw sub-pixel; with 0.75 m ribbons (about a pixel there) on that line's eight shapes all 17 ticks gain (section 4.4).
   `[Supported Inference]`: the static rule's shapes on this line were not traced.
   _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-what-camera-1-loses)._
+
+* **Keeping every gate with a missing shape behind it at `PLAYONE`'s split distance, at `--scenery-detail 8`.**
+  It left `BOMB`'s town-centre block as squares at tick 1904, 14 of its 39 shapes missing from `BOMB.ALL`, though without the fallback the block draws the same with `BOMB.ALL` as with `SUPERSET.ALL`; the majority rule of section 4.5 is adopted.
+  _Source: [2026-12-04: which gates keep `PLAYONE`'s split distance](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-which-gates-keep-playones-split-distance)._
 
 ## 6. Open questions
 

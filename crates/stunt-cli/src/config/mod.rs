@@ -150,6 +150,10 @@ struct Options {
     /// faceted (each facet one tone) or cels (the film's flat explosion images)
     #[arg(long, value_enum, value_name = "STYLE")]
     explosions: Option<ExplosionsArg>,
+    /// With --look modern: draw the scenery at N times PLAYONE's level of detail, so a far
+    /// town shows its houses rather than their stand-ins (default 8; 1 is PLAYONE's)
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
+    scenery_detail: Option<u8>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -179,6 +183,11 @@ struct Options {
     #[arg(long, hide = true, value_name = "K", requires = "out_dir")]
     shard: Option<usize>,
 }
+
+/// The modern look's default `--scenery-detail`: the factor of the community `si-8x` patch,
+/// which keeps a far town's houses out to about 1,600 m with the default lens
+/// (`research/playone-exe/lod.md`).
+pub(crate) const MODERN_SCENERY_DETAIL: u8 = 8;
 
 /// The `--explosions` choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -258,6 +267,9 @@ pub(crate) struct CliConfig {
     /// antialiasing unless `--no-antialias`, and particle explosions unless `--explosions cels`);
     /// all off for any other look.
     pub effects: ModernEffects,
+    /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
+    /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
+    pub scenery_detail: u8,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
     pub labels: bool,
     pub headless: bool,
@@ -334,6 +346,7 @@ impl CliConfig {
             bloom,
             sun_shadows,
             explosions,
+            scenery_detail,
             no_labels,
             headless,
             report_memory,
@@ -473,6 +486,7 @@ impl CliConfig {
             ("--bloom", bloom),
             ("--sun-shadows", sun_shadows),
             ("--explosions", explosions.is_some()),
+            ("--scenery-detail", scenery_detail.is_some()),
         ] {
             if on && look != LookArg::Modern {
                 return Err(format!("{flag} needs the modern look; add --look modern"));
@@ -541,6 +555,10 @@ impl CliConfig {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
+            },
+            scenery_detail: match look {
+                LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
+                LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,

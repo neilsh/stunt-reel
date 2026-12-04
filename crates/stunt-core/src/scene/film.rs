@@ -60,6 +60,9 @@ pub struct SceneInputs<'a> {
     pub map: Option<&'a [u8]>,
     /// `SCENERY.scn` bytes (prop placements).
     pub scenery: Option<&'a [u8]>,
+    /// How many times `PLAYONE`'s level of detail the scenery draws at: 1 is `PLAYONE`'s
+    /// (`WorldInputs::scenery_detail`).
+    pub scenery_detail: u8,
 }
 
 /// Why a film scene could not be built.
@@ -562,6 +565,7 @@ impl FilmScene {
                                 &eyes,
                                 max_lod_shift,
                                 min_corner_depth,
+                                inputs.scenery_detail,
                             )
                         });
                     placements = placed;
@@ -592,6 +596,7 @@ impl FilmScene {
                 max_zoom,
                 max_lod_shift,
                 min_corner_depth,
+                scenery_detail: inputs.scenery_detail,
                 anchored_shapes: &decoded.anchored,
                 light,
             },

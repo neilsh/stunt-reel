@@ -181,6 +181,7 @@ fn film_scene(
         sidata,
         font: None,
         max_ticks: None,
+        scenery_detail: 1,
     })
 }
 

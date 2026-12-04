@@ -155,6 +155,8 @@ pub(crate) struct SceneSources<'a> {
     pub(crate) font: Option<&'a Path>,
     /// Length of the synthetic orbit; real films are capped by the caller.
     pub(crate) max_ticks: Option<usize>,
+    /// How many times `PLAYONE`'s level of detail the scenery draws at; 1 is `PLAYONE`'s.
+    pub(crate) scenery_detail: u8,
 }
 
 /// Builds the film scene once and prints its diagnostics.
@@ -319,6 +321,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         anchors: anchors.as_deref(),
         map: map.as_deref(),
         scenery: scenery.as_deref(),
+        scenery_detail: src.scenery_detail,
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)

@@ -100,6 +100,7 @@ fn nothing_to_build_yields_none() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -115,6 +116,7 @@ fn nothing_to_build_yields_none() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -132,6 +134,7 @@ fn anchors_without_map_get_a_fallback_ground_plane() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -168,6 +171,7 @@ fn terrain_patch_maps_anchors_into_i1() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -197,6 +201,7 @@ fn patch_indexing_beyond_the_anchor_table_is_rejected() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -218,6 +223,7 @@ fn patch_touching_a_sentinel_anchor_is_counted_but_not_drawn() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -247,6 +253,7 @@ fn scenery_drops_props_that_stay_subpixel_along_the_camera_path() {
             max_zoom: 1.0,
             max_lod_shift: 1,
             min_corner_depth: 0.804,
+            scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
             light: ShadeLight::default(),
         };
@@ -303,6 +310,7 @@ fn scenery_places_deduplicated_props_offset_into_i1() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -354,6 +362,7 @@ fn scenery_only_world_is_still_built() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -383,6 +392,7 @@ fn decal_meshes_of_props_go_to_a_child_batch() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -447,6 +457,7 @@ fn bounds_cover_every_vertex() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -472,6 +483,7 @@ fn cyclic_scenery_list_stops_promptly_and_reports_it() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -495,6 +507,7 @@ fn well_formed_scenery_reports_no_stop() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -527,6 +540,7 @@ fn each_placement_keeps_a_record_of_its_node_path_and_collision_lists() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -614,6 +628,7 @@ fn after_entry(eye: [f32; 3], target: [f32; 3], position: [f32; 3], extent: i32)
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };
@@ -684,6 +699,7 @@ fn a_shared_build_expands_to_the_baked_build() {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };

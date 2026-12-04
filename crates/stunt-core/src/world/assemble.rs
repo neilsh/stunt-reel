@@ -44,6 +44,10 @@ pub struct WorldInputs<'a> {
     /// Smallest view-space depth over distance inside the widest frame any camera draws,
     /// about 0.804 for the default frame. It turns that depth bound into a distance.
     pub min_corner_depth: f32,
+    /// How many times `PLAYONE`'s split distance each `SP_1NODE` keeps its subtree to: 1 is
+    /// `PLAYONE`'s level of detail. A gate whose subtree is mostly shapes the archive lacks
+    /// keeps `PLAYONE`'s (`place_props` in the `scenery` module).
+    pub scenery_detail: u8,
     /// Streams of the shapes that run `OP_TAP`, by resource ID (`ArchiveShapes::anchored`).
     /// `PLAYONE` loads each tapped anchor less the shape's own origin, so the world decodes
     /// these again at their placement rather than using `shapes`' copy.
@@ -209,6 +213,7 @@ pub(crate) fn build_world_placed(
                 inputs.view_eyes,
                 inputs.max_lod_shift,
                 inputs.min_corner_depth,
+                inputs.scenery_detail,
             )
         })
     });
@@ -446,6 +451,7 @@ mod tests {
             max_zoom: 1.0,
             max_lod_shift: 1,
             min_corner_depth: 0.804,
+            scenery_detail: 1,
             anchored_shapes: &streams,
             light: ShadeLight::default(),
         };
@@ -513,6 +519,7 @@ mod tests {
                 max_zoom: 1.0,
                 max_lod_shift: 0,
                 min_corner_depth: 0.804,
+                scenery_detail: 1,
                 anchored_shapes: &HashMap::new(),
                 light: ShadeLight::default(),
             };

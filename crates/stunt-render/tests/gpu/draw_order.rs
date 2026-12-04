@@ -516,6 +516,7 @@ fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
+        scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         light: ShadeLight::default(),
     };

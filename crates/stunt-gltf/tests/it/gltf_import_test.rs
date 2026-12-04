@@ -99,6 +99,7 @@ fn exported_scene_frame_imports_and_validates() {
         anchors: None,
         map: None,
         scenery: None,
+        scenery_detail: 1,
     })
     .expect("load");
 
@@ -137,6 +138,7 @@ fn exported_film_animation_imports_and_validates() {
         anchors: None,
         map: None,
         scenery: None,
+        scenery_detail: 1,
     })
     .expect("load")
     .0;
