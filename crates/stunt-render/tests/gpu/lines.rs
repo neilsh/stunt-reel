@@ -654,13 +654,15 @@ fn a_near_cut_ground_outline_draws_only_beside_its_polygon() {
 /// Where the modern-look line tests put their shapes: 200 m down +Z, 40 m across.
 const MODERN_DISTANCE: f32 = 200.0;
 
-/// The shapes the modern-look line tests draw: a `line_shape`, and a two-vertex polygon, a
-/// triangle whose third corner is its second, so it fills nothing and only its outline draws.
-fn modern_line_shapes() -> [(&'static str, SodModelIr); 2] {
+/// The shapes the modern-look line tests draw, each with whether it is steep: a shallow and a
+/// steep `line_shape`, and a two-vertex polygon, a triangle whose third corner is its second,
+/// so it fills nothing and only its outline draws.
+fn modern_line_shapes() -> [(&'static str, bool, SodModelIr); 3] {
     let (from, to) = ([-20.0, -2.0, 0.0], [20.0, 2.0, 0.0]);
     [
-        ("line", line_shape([-20, -2, 0], [20, 2, 0])),
-        ("polygon", triangle([from, to, to], [0, 1, 2])),
+        ("line", false, line_shape([-20, -2, 0], [20, 2, 0])),
+        ("steep line", true, line_shape([-1, -20, 0], [1, 20, 0])),
+        ("polygon", false, triangle([from, to, to], [0, 1, 2])),
     ]
 }
 
@@ -692,7 +694,7 @@ fn modern_page(
     Some(test.draw(&scene.frame(0.0)))
 }
 
-/// The pixels of `page` whose index plane is `index` and that a prop drew, as (column, row).
+/// The pixels of `page` whose index plane is `index` and that some layer drew, as (column, row).
 fn index_covered(page: &RenderedPage, index: u8) -> Pixels {
     let width = page.width() as usize;
     page.layers()
@@ -714,12 +716,12 @@ fn a_modern_line_is_several_page_pixels_across_and_keeps_its_colour() {
         let (r, g, b) = palette[usize::from(LINE_INDEX)];
         let colour = [r, g, b];
         for (size, want) in [((1280, 960), 4), ((3840, 2160), 8)] {
-            for (label, ir) in modern_line_shapes() {
+            for (label, steep, ir) in modern_line_shapes() {
                 let Some(page) = modern_page(Some(ir), size, false) else {
                     return;
                 };
                 let pixels: Vec<_> = index_covered(&page, LINE_INDEX).into_iter().collect();
-                let got = widths(&pixels, false);
+                let got = widths(&pixels, steep);
                 assert!(
                     got.iter().min() >= Some(&want),
                     "{label} at {size:?}: {want} page pixels across, got {got:?}"
@@ -756,7 +758,7 @@ fn a_modern_lines_antialiasing_blends_only_the_pixels_beside_it() {
         let Some(background) = modern_page(None, size, false) else {
             return;
         };
-        for (label, ir) in modern_line_shapes() {
+        for (label, _, ir) in modern_line_shapes() {
             let (Some(plain), Some(smoothed)) = (
                 modern_page(Some(ir.clone()), size, false),
                 modern_page(Some(ir), size, true),
