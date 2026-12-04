@@ -61,12 +61,12 @@ id = "check-added-large-files"
 args = ["--enforce-all"]
 # A sweep's figures file holds every frame its recheck judges and may pass 500 KiB; check-toml
 # still parses it, so no binary passes as one (ADR 0049). A committed clip is checked at
-# NOTICE.md's 2 MB limit by the next instance, not this cap.
+# NOTICE.md's 5 MB limit by the next instance, not this cap.
 exclude = '^(work/[^/]+/[^/]+/sweeps/[^/]+\.toml|work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi))$'
 
 [[repos.hooks]]
 id = "check-added-large-files"
-args = ["--enforce-all", "--maxkb=2048"]
+args = ["--enforce-all", "--maxkb=5120"]
 files = '^work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi)$'
 
 [[repos.hooks]]

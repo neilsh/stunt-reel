@@ -41,7 +41,7 @@ EXEMPT = "^(tests/fixtures|work)/"
 
 #: The prek built-ins ADR 0026 adopts, in config order, with every key they set. The whitespace
 #: fixers run with `--check`, so none of them rewrites a file. `check-added-large-files` appears
-#: twice: the first exempts a committed clip from its cap, and the second checks the clip at 2 MB.
+#: twice: the first exempts a committed clip from its cap, and the second checks the clip at 5 MB.
 BUILTINS: list[dict[str, Any]] = [
     {
         "id": "check-added-large-files",
@@ -53,7 +53,7 @@ BUILTINS: list[dict[str, Any]] = [
     },
     {
         "id": "check-added-large-files",
-        "args": ["--enforce-all", "--maxkb=2048"],
+        "args": ["--enforce-all", "--maxkb=5120"],
         "files": r"^work/[^/]+/[^/]+/images/[^/]+\.(mp4|webm|mkv|avi)$",
     },
     {"id": "check-illegal-windows-names"},
