@@ -34,6 +34,7 @@ use crate::stream_buffers::StreamBytes;
 mod adapter;
 mod credits;
 mod labels;
+mod lamps;
 mod letterbox;
 mod offscreen;
 mod post;
@@ -851,6 +852,15 @@ impl Renderer {
                     camera_resources,
                     palette_lut,
                 );
+                lamps::encode(
+                    encoder,
+                    device,
+                    pipelines,
+                    shadow_target,
+                    scene_pass,
+                    camera_resources,
+                    palette_lut,
+                );
             },
             credits,
         )
@@ -987,6 +997,13 @@ impl Renderer {
                 }
             }
         }
+        let shadow_target = ShadowTarget {
+            color: scene_view,
+            depth: &target.depth_view,
+            size: (width, height),
+            viewport: [vp_x, vp_y, vp_w, vp_h],
+            scissor: frame,
+        };
         shadow::encode(
             &mut encoder,
             device,
@@ -996,13 +1013,16 @@ impl Renderer {
                 .filter(|_| camera_resources.casting_sun().is_none()),
             pipelines.sprites.as_ref(),
             shadow_mask,
-            &ShadowTarget {
-                color: scene_view,
-                depth: &target.depth_view,
-                size: (width, height),
-                viewport: [vp_x, vp_y, vp_w, vp_h],
-                scissor: frame,
-            },
+            &shadow_target,
+            scene_pass,
+            camera_resources,
+            palette_lut,
+        );
+        lamps::encode(
+            &mut encoder,
+            device,
+            pipelines,
+            &shadow_target,
             scene_pass,
             camera_resources,
             palette_lut,
@@ -1085,7 +1105,8 @@ fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: DEPTH_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            // The modern look's lamp glow reads it (`lamps`).
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         })
         .create_view(&wgpu::TextureViewDescriptor::default())

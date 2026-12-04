@@ -1,20 +1,21 @@
 //! Pins the modern look's `OP_DOT` lamps (`lamp_clip` in `mode13h.wgsl`): the parity look keeps
 //! `PLAYONE`'s one pixel and the diagnostic look one Mode 13h pixel, while the modern look draws a
 //! disc, in a shape and in the world (whose draw has its own vertex stage, `vs_terrain`), that
-//! shrinks with distance, whose centre is bright enough for the bloom's bright pass, that the
-//! bloom haloes, and whose flicker follows the film tick alone.
+//! shrinks with distance: an opaque core whose centre is bright enough for the bloom's bright
+//! pass, that the bloom haloes, and whose flicker follows the film tick alone, and round it a
+//! glow added over whatever lies behind the lamp (`renderer/lamps.rs`), no bigger than the disc.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
 use crate::draw_order::{film_with_sky, push_mesh};
-use crate::modern::pixel;
+use crate::modern::{UNSHADED, facet, pixel};
 use crate::scene_renderer::world_of;
 
-use std::collections::HashMap;
-
-use stunt_core::contracts::{DecodeMode, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex};
+use stunt_core::contracts::{
+    ActorTransform, DecodeMode, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_DOT, OP_ID, OP_LINECOL, OP_RETURN, OP_VECTORS, decode_sod};
 use stunt_render::{
@@ -82,24 +83,85 @@ enum Holder {
     World,
 }
 
-/// The dot in `holder` seen from `distance` metres down +Z in `look` with `effects` onto `page`, at
-/// each of `ticks`; `None` without a GPU adapter.
-fn shoot_in(
+/// What a page shows besides the sky: the dot in `holder`, or with `lamp` false the same scene
+/// without it, and with `wall` a square 4 m across of a palette index, an actor drawn after the
+/// world, at a height on the axis toward the eye (negative behind the dot).
+#[derive(Clone, Copy, Debug)]
+struct Setup {
     holder: Holder,
+    lamp: bool,
+    wall: Option<(u8, f32)>,
+}
+
+impl Setup {
+    /// The dot in `holder`, nothing else.
+    fn lamp(holder: Holder) -> Self {
+        Self {
+            holder,
+            lamp: true,
+            wall: None,
+        }
+    }
+
+    /// The same page without the dot.
+    fn without_lamp(self) -> Self {
+        Self {
+            lamp: false,
+            ..self
+        }
+    }
+}
+
+/// The shape id of the wall behind the dot.
+const WALL_SHAPE: u16 = 7;
+
+/// `setup` seen from `distance` metres down +Z in `look` with `effects` onto `page`, at each of
+/// `ticks`; `None` without a GPU adapter.
+fn shoot_setup(
+    setup: Setup,
     distance: f32,
     look: Look,
     effects: ModernEffects,
     page: Offscreen,
     ticks: &[f32],
 ) -> Option<Vec<RenderedPage>> {
-    let film = film_with_sky(
-        [0.0, 0.0, distance],
-        Vec::new(),
-        PaletteControls::default().sky,
-    );
-    let scene = match holder {
-        Holder::Shape => FilmScene::with_single_model(film, dot_shape()),
-        Holder::World => FilmScene::new(film, HashMap::new(), Some(world_of(world_dot()))),
+    let actors = setup
+        .wall
+        .map(|(_, z)| ActorTransform {
+            actor_id: 0,
+            model_name: "WALL".to_string(),
+            shape_id: WALL_SHAPE,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, 0.0, z],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        })
+        .into_iter()
+        .collect();
+    let film = film_with_sky([0.0, 0.0, distance], actors, PaletteControls::default().sky);
+    let scene = match (setup.holder, setup.wall) {
+        (Holder::Shape, None) => FilmScene::with_single_model(
+            film,
+            if setup.lamp {
+                dot_shape()
+            } else {
+                SodModelIr::new("EMPTY")
+            },
+        ),
+        (Holder::Shape, Some(_)) => unreachable!("a wall stands by a world lamp only"),
+        (Holder::World, wall) => FilmScene::new(
+            film,
+            wall.map(|(index, _)| (WALL_SHAPE, facet(2.0, index, UNSHADED)))
+                .into_iter()
+                .collect(),
+            Some(world_of(if setup.lamp {
+                world_dot()
+            } else {
+                SodModelIr::new("EMPTY")
+            })),
+        ),
     };
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
@@ -111,6 +173,31 @@ fn shoot_in(
         },
     )?;
     Some(ticks.iter().map(|&t| test.draw(&scene.frame(t))).collect())
+}
+
+/// [`shoot_setup`] for the dot alone in `holder`.
+fn shoot_in(
+    holder: Holder,
+    distance: f32,
+    look: Look,
+    effects: ModernEffects,
+    page: Offscreen,
+    ticks: &[f32],
+) -> Option<Vec<RenderedPage>> {
+    shoot_setup(Setup::lamp(holder), distance, look, effects, page, ticks)
+}
+
+/// [`shoot_setup`] in the modern look with no effects, at tick 0 on a 1280x960 page.
+fn shoot_modern(setup: Setup, distance: f32) -> Option<RenderedPage> {
+    let pages = shoot_setup(
+        setup,
+        distance,
+        Look::Modern,
+        PLAIN,
+        Offscreen::new(1280, 960),
+        &[0.0],
+    )?;
+    pages.into_iter().next()
 }
 
 /// [`shoot_in`] for the dot in a shape.
@@ -147,7 +234,7 @@ fn shoot_large(distance: f32, look: Look, effects: ModernEffects) -> Option<Rend
     shoot_large_in(Holder::Shape, distance, look, effects)
 }
 
-/// The pixels the lamp covers in the index plane, as (column, row).
+/// The pixels the lamp's opaque core covers in the index plane, as (column, row).
 fn footprint(page: &RenderedPage) -> Vec<(usize, usize)> {
     let width = page.width() as usize;
     page.layers()
@@ -175,6 +262,56 @@ fn core_luma(page: &RenderedPage) -> f32 {
 /// The colours of `page` at `pixels`.
 fn colours(page: &RenderedPage, pixels: &[(usize, usize)]) -> Vec<[u8; 3]> {
     pixels.iter().map(|&(x, y)| pixel(page, x, y)).collect()
+}
+
+/// The centre of the lamp's core, as (column, row).
+fn centre(page: &RenderedPage) -> (f32, f32) {
+    let core = footprint(page);
+    assert!(!core.is_empty(), "the lamp's core draws");
+    let n = core.len() as f32;
+    let (x, y) = core
+        .iter()
+        .fold((0.0, 0.0), |(x, y), &(c, r)| (x + c as f32, y + r as f32));
+    (x / n + 0.5, y / n + 0.5)
+}
+
+/// The pixels where `lit` differs from `unlit`, as (column, row).
+fn changed(lit: &RenderedPage, unlit: &RenderedPage) -> Vec<(usize, usize)> {
+    let width = lit.width() as usize;
+    (0..lit.rgba().len() / 4)
+        .map(|at| (at % width, at / width))
+        .filter(|&(x, y)| pixel(lit, x, y) != pixel(unlit, x, y))
+        .collect()
+}
+
+/// The page pixel holding the non-negative page coordinate `at`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "page coordinates are small and non-negative"
+)]
+fn page_pixel(at: f32) -> usize {
+    at as usize
+}
+
+/// The pixels whose centres lie within `radius` page pixels of `centre`, as (column, row).
+fn within(centre: (f32, f32), radius: f32) -> Vec<(usize, usize)> {
+    let reach = page_pixel(radius.ceil()) + 1;
+    let (cx, cy) = (page_pixel(centre.0), page_pixel(centre.1));
+    (cx.saturating_sub(reach)..=cx + reach)
+        .flat_map(|x| (cy.saturating_sub(reach)..=cy + reach).map(move |y| (x, y)))
+        .filter(|&(x, y)| {
+            let (dx, dy) = (x as f32 + 0.5 - centre.0, y as f32 + 0.5 - centre.1);
+            dx * dx + dy * dy <= radius * radius
+        })
+        .collect()
+}
+
+/// The lamp's radius in page pixels on a 1280x960 page at `distance` metres: `LAMP_RADIUS` (1.5)
+/// Mode 13h columns of 4 page pixels within 50 m, falling as one over the distance to
+/// `LAMP_RADIUS_FAR` (0.75) from 100 m (`lamp_radius` in `mode13h.wgsl`).
+fn page_radius(distance: f32) -> f32 {
+    4.0 * (1.5 * 50.0 / distance).clamp(0.75, 1.5)
 }
 
 #[test]
@@ -221,21 +358,154 @@ fn the_diagnostic_look_keeps_one_mode13h_pixel() {
 fn a_modern_lamp_is_a_disc_that_shrinks_with_distance() {
     common::gpu_test(|| {
         for holder in [Holder::Shape, Holder::World] {
-            let (Some(near), Some(far)) = (
-                shoot_large_in(holder, 40.0, Look::Modern, PLAIN),
-                shoot_large_in(holder, 400.0, Look::Modern, PLAIN),
-            ) else {
-                return;
-            };
-            // 1.5 Mode 13h columns of radius near, 0.75 far: discs 12 and 6 page pixels across.
-            let (n, f) = (footprint(&near).len(), footprint(&far).len());
-            assert!(
-                (90..=130).contains(&n),
-                "the near lamp in the {holder:?} covers {n} pixels"
+            for (distance, counts) in [(40.0, 90..=130), (400.0, 20..=36)] {
+                let lamp = Setup::lamp(holder);
+                let (Some(lit), Some(unlit)) = (
+                    shoot_modern(lamp, distance),
+                    shoot_modern(lamp.without_lamp(), distance),
+                ) else {
+                    return;
+                };
+                // 1.5 Mode 13h columns of radius near, 0.75 far: discs 12 and 6 page pixels
+                // across, the core and the glow round it together.
+                let lit_pixels = changed(&lit, &unlit);
+                let n = lit_pixels.len();
+                assert!(
+                    counts.contains(&n),
+                    "the lamp in the {holder:?} at {distance} m lights {n} pixels"
+                );
+                // No bigger than the disc: nothing past its rim and one page pixel changes.
+                let disc = within(centre(&lit), page_radius(distance) + 1.0);
+                let outside: Vec<_> = lit_pixels.iter().filter(|p| !disc.contains(p)).collect();
+                assert!(
+                    outside.is_empty(),
+                    "the lamp in the {holder:?} at {distance} m lights {outside:?} past its rim"
+                );
+                // No brighter than its centre.
+                let core = core_luma(&lit);
+                for &(x, y) in &lit_pixels {
+                    let l = luma(pixel(&lit, x, y));
+                    assert!(
+                        l <= core + 1.0 / 255.0,
+                        "the lamp in the {holder:?} at {distance} m has luma {l} at ({x}, {y}) \
+                         over its centre's {core}"
+                    );
+                }
+            }
+        }
+    });
+}
+
+/// The palette index under 224 whose colour has the least luma.
+fn darkest_index() -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .min_by_key(|&(_, (r, g, b))| {
+            2126 * u32::from(r) + 7152 * u32::from(g) + 722 * u32::from(b)
+        })
+        .map(|(i, _)| i)
+        .expect("a palette entry")
+}
+
+/// The world lamp 40 m away with a dark wall `z` metres toward the eye from it, with and without
+/// the lamp.
+fn lamp_by_wall(z: f32) -> Option<(RenderedPage, RenderedPage)> {
+    let lamp = Setup {
+        wall: Some((darkest_index(), z)),
+        ..Setup::lamp(Holder::World)
+    };
+    Some((
+        shoot_modern(lamp, 40.0)?,
+        shoot_modern(lamp.without_lamp(), 40.0)?,
+    ))
+}
+
+/// The pixels of a lamp `distance` metres away centred on `centre` lying between its core, with
+/// a page pixel to spare, and its rim, less half a page pixel.
+fn glow_ring(centre: (f32, f32), distance: f32) -> Vec<(usize, usize)> {
+    let r = page_radius(distance);
+    let core = within(centre, 0.35 * r + 1.0);
+    within(centre, r - 0.5)
+        .into_iter()
+        .filter(|p| !core.contains(p))
+        .collect()
+}
+
+#[test]
+fn a_modern_lamps_glow_fades_from_its_core_into_what_lies_behind() {
+    common::gpu_test(|| {
+        let Some((lit, unlit)) = lamp_by_wall(-5.0) else {
+            return;
+        };
+        let (cx, cy) = centre(&lit);
+        let core = core_luma(&lit);
+        // Out to the right at 0.6 of the radius, past the core's 0.35.
+        let at = (page_pixel(cx + 0.6 * page_radius(40.0)), page_pixel(cy));
+        let (glow, behind) = (
+            luma(pixel(&lit, at.0, at.1)),
+            luma(pixel(&unlit, at.0, at.1)),
+        );
+        assert!(
+            behind < glow && glow < core,
+            "the glow's luma {glow} at {at:?} lies between the wall's {behind} and the core's \
+             {core}"
+        );
+    });
+}
+
+#[test]
+fn a_modern_lamps_glow_shows_what_draws_behind_it_later() {
+    common::gpu_test(|| {
+        // The wall draws after the world's lamp; a glow that wrote depth would hide it, so the
+        // ring round the core would show the sky, not the wall, as dark rings round LOCATION's
+        // bridge lamps once showed the clear colour over the ocean.
+        let (Some((over_wall, _)), Some(over_sky)) = (
+            lamp_by_wall(-5.0),
+            shoot_modern(Setup::lamp(Holder::World), 40.0),
+        ) else {
+            return;
+        };
+        for (x, y) in glow_ring(centre(&over_wall), 40.0) {
+            let (wall, sky) = (pixel(&over_wall, x, y), pixel(&over_sky, x, y));
+            assert_ne!(
+                wall, sky,
+                "at ({x}, {y}) the glow shows the same over the wall as over the sky"
             );
+        }
+    });
+}
+
+#[test]
+fn a_modern_lamp_hidden_by_something_just_in_front_leaves_no_ring() {
+    common::gpu_test(|| {
+        // 2 m in front of a lamp 40 m away: nearer than the glow stands (`LAMP_GLOW_REACH`, 4 m
+        // here), so only the hidden centre keeps the glow off the wall.
+        let Some((lit, unlit)) = lamp_by_wall(2.0) else {
+            return;
+        };
+        let lit_pixels = changed(&lit, &unlit);
+        assert!(
+            lit_pixels.is_empty(),
+            "the hidden lamp changes {lit_pixels:?}"
+        );
+    });
+}
+
+#[test]
+fn a_world_lamps_glow_matches_a_shape_lamps() {
+    common::gpu_test(|| {
+        let (Some(shape), Some(world)) = (
+            shoot_modern(Setup::lamp(Holder::Shape), 40.0),
+            shoot_modern(Setup::lamp(Holder::World), 40.0),
+        ) else {
+            return;
+        };
+        for (x, y) in within(centre(&shape), page_radius(40.0) + 1.0) {
+            let (s, w) = (pixel(&shape, x, y), pixel(&world, x, y));
             assert!(
-                (20..=36).contains(&f),
-                "the far lamp in the {holder:?} covers {f} pixels"
+                s.iter().zip(w).all(|(&a, b)| a.abs_diff(b) <= 1),
+                "at ({x}, {y}) the shape's lamp shows {s:?} and the world's {w:?}"
             );
         }
     });
