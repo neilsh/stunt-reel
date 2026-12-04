@@ -2006,6 +2006,92 @@ fn detail_fade(cell: f32, footprint: f32) -> f32 {
 // above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
 // off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
 // fades only by the fog mix the caller applies after.
+// ---- PROTOTYPE ground materials (brainstorm, not for merge) ----
+const PROTO_ROT: mat2x2<f32> = mat2x2<f32>(0.8, -0.6, 0.6, 0.8);
+// Value noise summed over `n` octaves from cell `cell`, each rotated and faded by footprint.
+fn proto_fbm(p: vec2<f32>, cell: f32, n: i32, fp: f32) -> f32 {
+    var q = p / cell;
+    var c = cell;
+    var a = 0.5;
+    var sum = 0.0;
+    var norm = 0.0;
+    for (var i = 0; i < n; i = i + 1) {
+        sum = sum + a * detail_noise(q) * detail_fade(c, fp);
+        norm = norm + a;
+        q = PROTO_ROT * q * 2.03 + vec2<f32>(7.1, 3.3);
+        c = c / 2.03;
+        a = a * 0.5;
+    }
+    return sum / norm;
+}
+fn proto_ground(base: vec3<f32>, in: ModernVertexOutput, world: vec3<f32>, fp: f32, clear: f32) -> vec3<f32> {
+    let xz = world.xz;
+    let mx = max(base.r, max(base.g, base.b));
+    let mn = min(base.r, min(base.g, base.b));
+    let sat = (mx - mn) / max(mx, 1e-3);
+    let green = smoothstep(0.03, 0.10, base.g - max(base.r, base.b));
+    let warm = select(0.0, 1.0, base.r >= base.g && base.g >= base.b) * smoothstep(0.2, 0.35, sat) * (1.0 - green);
+    let grey = (1.0 - smoothstep(0.08, 0.2, sat)) * (1.0 - green);
+    if (base.b > base.r + 0.08 && base.b >= base.g) {
+        return base;
+    }
+    var f = in.facet;
+    if (dot(f, f) == 0.0) {
+        f = in.normal;
+    }
+    let slope = select(0.0, 1.0 - smoothstep(0.85, 0.95, abs(f.y)), dot(f, f) > 0.0);
+    var k = vec3<f32>(1.0);
+    var relief = vec2<f32>(0.0);
+    // Grass: broad hue patches (yellow-green to blue-green), clumps, fine speckle.
+    if (green > 0.0) {
+        let m = proto_fbm(xz, 160.0, 2, fp);
+        let hue = mix(vec3<f32>(0.90, 1.0, 1.05), vec3<f32>(1.12, 1.04, 0.78), 0.5 + 0.5 * m);
+        let clumps = proto_fbm(xz, 6.0, 2, fp);
+        let fine = detail_noise(PROTO_ROT * xz / 0.7) * detail_fade(0.7, fp);
+        let g = hue * (1.0 + 0.10 * m) * (1.0 + 0.12 * clumps) * (1.0 + 0.08 * fine);
+        k = mix(k, g, green);
+        let gr = detail_noise_grad(xz / 6.0);
+        relief = relief + green * 0.6 * gr.yz * detail_fade(6.0, fp);
+    }
+    // Sand and dirt: wind ripples, warped, and dune-scale brightness.
+    if (warm > 0.0) {
+        let dir = normalize(vec2<f32>(0.8, 0.6));
+        let warp = 2.5 * proto_fbm(xz, 14.0, 2, fp);
+        let ph = (dot(xz, dir) + warp) / 1.3 * 6.2831853;
+        let rip = sin(ph) * detail_fade(1.3, fp);
+        let dune = proto_fbm(xz, 70.0, 2, fp);
+        let speck = detail_noise(xz / 0.25) * detail_fade(0.25, fp);
+        let w = (1.0 + 0.05 * rip) * (1.0 + 0.09 * dune) * (1.0 + 0.05 * speck);
+        k = mix(k, vec3<f32>(w), warm);
+        relief = relief + warm * 0.25 * cos(ph) * dir * detail_fade(1.3, fp) * 6.2831853 / 1.3;
+    }
+    // Grey (tarmac, concrete, rock): fine aggregate and broad stains.
+    if (grey > 0.0) {
+        let speck = detail_noise(PROTO_ROT * xz / 0.3) * detail_fade(0.3, fp);
+        let stain = proto_fbm(xz, 18.0, 3, fp);
+        let w = (1.0 + 0.06 * speck) * (1.0 + 0.07 * stain);
+        k = mix(k, vec3<f32>(w), grey);
+    }
+    // Hill slopes: warped strata and rock mottling, on top of the family's pattern.
+    if (slope > 0.0 && in.layer == 2u) {
+        let warp = 1.5 * proto_fbm(xz, 60.0, 2, fp);
+        let strata = detail_noise(vec2<f32>(world.y / 7.0 + warp, 0.37)) * detail_fade(7.0, fp);
+        let mottle = proto_fbm(xz + world.y, 25.0, 3, fp);
+        k = k * mix(vec3<f32>(1.0), vec3<f32>((1.0 + 0.06 * strata) * (1.0 + 0.08 * mottle)), slope);
+    }
+    var colour = base * mix(vec3<f32>(1.0), k, clear * modern.detail.y * 0.5);
+    if (proto_on(128u) && slope < 0.5) {
+        // Relief lit by the sun and sky: the pattern's gradient tilts the normal.
+        let n = normalize(vec3<f32>(-relief.x, 1.0, -relief.y) * vec3<f32>(0.35, 1.0, 0.35));
+        let sun = modern.sun.xyz;
+        let before = modern.sun.w * max(sun.y, 0.0) + modern.fill.x;
+        let after = modern.sun.w * max(dot(n, sun), 0.0) + mix(modern.fill.y, modern.fill.x, 0.5 + 0.5 * n.y);
+        colour = colour * mix(1.0, after / before, clear);
+    }
+    return colour;
+}
+// ---- END PROTOTYPE ground ----
+
 fn modern_detail(
     base: vec3<f32>,
     in: ModernVertexOutput,
@@ -2020,7 +2106,9 @@ fn modern_detail(
         || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
-    if (in.layer == LAYER_OCEAN && has_normal && surface.y < 0.0) {
+    let proto_lake = proto_on(16u) && (in.layer == 2u || in.layer == 3u) && has_normal
+        && abs(in.normal.y) > 0.95 && proto_water(base);
+    if ((in.layer == LAYER_OCEAN || proto_lake) && has_normal && surface.y < 0.0) {
         let slope = ripple_slope(world.xz, modern.detail.z / 50.0, ground_fp);
         let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
         let v = -normalize(surface);
@@ -2032,6 +2120,16 @@ fn modern_detail(
             let glint = GLINT * pow(max(dot(n, h), 0.0), GLINT_POWER);
             colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
         }
+        if (proto_on(16u)) {
+            let cosv = max(dot(n, v), 0.0);
+            let fres = 0.02 + 0.98 * pow(1.0 - cosv, 5.0);
+            let r = reflect(-v, n);
+            let sky = proto_clouds(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)), modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z))));
+            colour = mix(colour, sky, clamp(fres * 0.8, 0.0, 0.8));
+        }
+    }
+    if (flat_ground && proto_on(64u)) {
+        return proto_ground(colour, in, world, ground_fp, clear);
     }
     if (flat_ground) {
         // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.
@@ -2495,6 +2593,114 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 // `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with no facet take none.
+
+// ---- PROTOTYPE (brainstorm, not for merge) ----
+fn proto_on(bit: u32) -> bool {
+    return (u32(modern.fog.z) & bit) != 0u;
+}
+const PROTO_CLOUD_Y: f32 = 1500.0;
+fn proto_cloud_density(xz: vec2<f32>) -> f32 {
+    let t = modern.detail.z / 50.0;
+    let p = xz + vec2<f32>(6.0, 2.0) * t;
+    let n = 0.55 * detail_noise(p / 600.0) + 0.3 * detail_noise(p / 220.0 + vec2<f32>(17.0, 5.0))
+        + 0.15 * detail_noise(p / 80.0 + vec2<f32>(3.0, 41.0));
+    return smoothstep(-0.05, 0.4, n);
+}
+fn proto_clouds(ray: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
+    if (!proto_on(1u) || ray.y <= 0.0) {
+        return sky;
+    }
+    let t = (PROTO_CLOUD_Y - modern.eye.y) / ray.y;
+    if (t <= 0.0) {
+        return sky;
+    }
+    let p = modern.eye.xz + ray.xz * t;
+    let d = proto_cloud_density(p);
+    let fade = 1.0 - smoothstep(6000.0, 30000.0, t);
+    let lit = mix(vec3<f32>(1.0, 0.99, 0.96), vec3<f32>(0.72, 0.75, 0.80), d * d);
+    let sunward = pow(max(dot(ray, modern.sun.xyz), 0.0), 8.0);
+    let c = min(lit + 0.15 * sunward, vec3<f32>(1.0));
+    let horizon = modern_palette(FOG_INDEX);
+    let cf = mix(c, horizon, smoothstep(3000.0, 20000.0, t));
+    return mix(sky, cf, 0.9 * d * fade);
+}
+fn proto_cloud_shadow(world: vec3<f32>) -> f32 {
+    if (!proto_on(2u)) {
+        return 1.0;
+    }
+    let sy = max(modern.sun.y, 0.2);
+    let q = world.xz + modern.sun.xz / sy * (PROTO_CLOUD_Y - world.y);
+    return 1.0 - 0.35 * proto_cloud_density(q);
+}
+fn proto_water(base: vec3<f32>) -> bool {
+    return base.b > base.r + 0.08 && base.b >= base.g;
+}
+fn proto_windows(colour: vec3<f32>, unlit: vec3<f32>, in: ModernVertexOutput, surface: vec3<f32>, fw: vec3<f32>) -> vec3<f32> {
+    if (!proto_on(8u) || in.layer != 3u || dot(in.normal, in.normal) == 0.0 || abs(in.normal.y) > 0.1) {
+        return colour;
+    }
+    let mx = max(unlit.r, max(unlit.g, unlit.b));
+    let mn = min(unlit.r, min(unlit.g, unlit.b));
+    if (mx - mn > 0.12 || mx < 0.25) {
+        return colour;
+    }
+    let world = surface + modern.eye.xyz;
+    let tan = normalize(vec2<f32>(-in.normal.z, in.normal.x));
+    let u = dot(world.xz, tan) / 3.2;
+    let v = (world.y - 1.0) / 3.6;
+    if (v < 1.0) {
+        return colour;
+    }
+    let cell = vec2<i32>(floor(vec2<f32>(u, v)));
+    let f = fract(vec2<f32>(u, v));
+    let fpx = max(length(fw), 1e-4) / 3.2;
+    let aa = max(fpx * 1.5, 0.02);
+    let wx = smoothstep(0.18 - aa, 0.18 + aa, f.x) * (1.0 - smoothstep(0.82 - aa, 0.82 + aa, f.x));
+    let wy = smoothstep(0.25 - aa, 0.25 + aa, f.y) * (1.0 - smoothstep(0.80 - aa, 0.80 + aa, f.y));
+    let mask = wx * wy;
+    let v_dir = normalize(surface);
+    let r = reflect(v_dir, in.normal);
+    let sky = modern_sky_ray(normalize(vec3<f32>(r.x, abs(r.y) * 0.6 + 0.05, r.z)));
+    let h = detail_hash(cell + vec2<i32>(i32(floor(world.x / 50.0)) * 7, i32(floor(world.z / 50.0)) * 13));
+    let glass = mix(vec3<f32>(0.10, 0.13, 0.17), sky * 0.85, 0.45 + 0.3 * h);
+    // Fade to the mean when the cells get small, so far walls do not shimmer.
+    let far = smoothstep(0.08, 0.3, fpx);
+    let mean_mask = 0.64 * 0.55;
+    let k = mix(mask, mean_mask * 0.6, far);
+    return mix(colour, glass, k);
+}
+fn proto_macro(colour: vec3<f32>, in: ModernVertexOutput, surface: vec3<f32>) -> vec3<f32> {
+    if (!proto_on(32u) || in.layer != 2u) {
+        return colour;
+    }
+    let world = surface + modern.eye.xyz;
+    let a = detail_noise(world.xz / 260.0);
+    let b = detail_noise(world.xz / 75.0 + vec2<f32>(9.0, 3.0));
+    let n = 0.65 * a + 0.35 * b;
+    var c = colour * (1.0 + 0.10 * n);
+    c = c * vec3<f32>(1.0 + 0.05 * b, 1.0, 1.0 - 0.05 * b);
+    // Slopes: faint horizontal strata so a hillside is not one flat sheet.
+    if (dot(in.normal, in.normal) > 0.0 && abs(in.normal.y) < 0.9) {
+        let s = detail_noise(vec2<f32>(world.y / 18.0, dot(world.xz, vec2<f32>(0.7, 0.7)) / 400.0));
+        c = c * (1.0 + 0.07 * s);
+    }
+    return c;
+}
+fn proto_haze(colour: vec3<f32>, surface: vec3<f32>, amount: f32) -> vec3<f32> {
+    if (!proto_on(4u)) {
+        return colour;
+    }
+    let d = length(surface);
+    let world_y = surface.y + modern.eye.y;
+    let thin = exp(-max(world_y, 0.0) / 1200.0);
+    let h = 0.6 * (1.0 - exp(-max(d - 100.0, 0.0) / 1100.0)) * mix(0.6, 1.0, thin);
+    let blue = mix(modern_palette(FOG_INDEX), modern_palette(228), 0.7);
+    let toward_sun = pow(max(dot(normalize(surface), modern.sun.xyz), 0.0), 4.0);
+    let haze = mix(blue, modern_palette(i32(SUN_INDEX)), 0.3 * toward_sun);
+    return mix(colour, haze, h * (1.0 - amount));
+}
+// ---- END PROTOTYPE ----
+
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
@@ -2566,6 +2772,11 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
     }
+    if (dot(exploded, exploded) > 0.0) {
+        base = base * proto_cloud_shadow(surface + modern.eye.xyz);
+    }
+    base = proto_windows(base, unlit, in, surface, fw);
+    base = proto_macro(base, in, surface);
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
     // below).
     base = base + unlit * sprite_light(surface, exploded);
@@ -2581,6 +2792,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (modern.detail.x != 0.0) {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
+    base = proto_haze(base, surface, amount);
     let fog = modern_palette(FOG_INDEX);
     let rim = block_rim_fog(in.disc, in.palette_index);
     return vec4<f32>(modern_finish(mix(mix(base, fog, amount), fog, rim), in.clip_position.xy), 1.0);
@@ -3084,6 +3296,11 @@ fn modern_sky(ndc: vec2<f32>) -> vec3<f32> {
     let ray = normalize(
         modern.sky_ray[0].xyz + raster.x * modern.sky_ray[1].xyz + raster.y * modern.sky_ray[2].xyz,
     );
+    return proto_clouds(ray, modern_sky_ray(ray));
+}
+
+fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
+    let horizon = modern_palette(FOG_INDEX);
     let ground = length(ray.xz);
     var colour = horizon;
     if (ray.y > SKY_HORIZON_TAN * ground) {

@@ -172,7 +172,15 @@ impl ModernUniform {
         let [x, y, z] = ShadeLight::world(variable_13).sun_direction();
         Self {
             sun: [x, y, z, Self::SUN],
-            fog: [Self::FOG_START, Self::FOG_END, 0.0, 0.0],
+            fog: [
+                Self::FOG_START,
+                Self::FOG_END,
+                std::env::var("STUNT_PROTO")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.0),
+                0.0,
+            ],
             fill: [Self::FILL_UP, Self::FILL_DOWN, Self::FILL_TINT, 0.0],
             sky_ray: [[0.0; 4]; 3],
             glow: [
