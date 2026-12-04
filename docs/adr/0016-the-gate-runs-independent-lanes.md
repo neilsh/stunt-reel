@@ -147,3 +147,13 @@ seconds (default 60) prints `HANG: <test> still running after <N>s` to stderr an
 process, so a plain `mise run test-gpu` is bounded without an outer process. The hang-rate loop is
 that task run repeatedly with `STUNT_REQUIRE_GPU=1`
 ([howto](../howto/run-the-gpu-tests.md)). The lanes do not change.
+
+## Amendment 2026-12-04: `test-rust` runs the `gpu` binary as parallel processes
+
+By December `test-rust` took 573 s in CI, most of it the `gpu` binary's 211 tests (650 s of them under coverage), with every other lane done in under 2 min ([#1769](https://github.com/neilsh/stunt-reel/issues/1769)).
+`GPU_TEST_LOCK` runs one test at a time per process, so one process leaves most of a 4-core runner idle.
+`test-rust` now runs [`test_rust.py`](../../python/scripts/test_rust.py): `gpu` carries `test = false`, so `cargo test --workspace` skips it, and the script builds it once, lists its tests, deals the sorted names round-robin into `STUNT_GPU_SHARDS` (default 3) `--exact` sets, and runs them as child processes beside the workspace run ([#1775](https://github.com/neilsh/stunt-reel/issues/1775)).
+Dealing from the listed names puts each test in exactly one shard, so a new module needs no table entry; sorting first spreads each module, slow `modern` included, across the shards.
+Processes rather than in-process devices, because child processes scaled on Ubuntu's Mesa where four devices sharing one instance regressed ([lavapipe-render-workers.md](../../research/render-perf/lavapipe-render-workers.md)).
+The in-process lock, the NVIDIA guard and the per-test deadline are unchanged; `mise run test-gpu` still runs the binary whole, and `cov-rust` names it with `--test gpu`.
+In a 4-vCPU cloud container on lavapipe, a cold `mise run test-rust` took 349 s with the three shards at 180, 248 and 201 s; the CI figures are on the pull request.

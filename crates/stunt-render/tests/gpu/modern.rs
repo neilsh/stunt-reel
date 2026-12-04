@@ -724,6 +724,7 @@ const GRADE: ModernEffects = ModernEffects {
     antialias: false,
     bloom: false,
     sun_shadows: false,
+    clouds: false,
     explosions: stunt_render::Explosions::Cels,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
@@ -733,6 +734,7 @@ const VIGNETTE: ModernEffects = ModernEffects {
     antialias: false,
     bloom: false,
     sun_shadows: false,
+    clouds: false,
     explosions: stunt_render::Explosions::Cels,
 };
 
@@ -862,6 +864,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 antialias: true,
                 bloom: true,
                 sun_shadows: false,
+                clouds: false,
                 explosions: stunt_render::Explosions::Cels,
             }),
         ) else {
@@ -1260,6 +1263,7 @@ const DETAIL: ModernEffects = ModernEffects {
     antialias: false,
     bloom: false,
     sun_shadows: false,
+    clouds: false,
     explosions: stunt_render::Explosions::Cels,
 };
 
@@ -1308,6 +1312,7 @@ fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
         antialias: false,
         bloom: false,
         sun_shadows: false,
+        clouds: false,
         explosions: stunt_render::Explosions::Cels,
     };
     let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
@@ -1508,6 +1513,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     antialias: true,
     bloom: false,
     sun_shadows: false,
+    clouds: false,
     explosions: stunt_render::Explosions::Cels,
 };
 
@@ -2111,5 +2117,84 @@ fn the_mode13h_look_still_pillarboxes_a_wide_page() {
             }
         }
         assert_ne!(rgba(640, 360), bar, "the facet is drawn in the frame");
+    });
+}
+
+/// The clouds' on switch, nothing else.
+const CLOUDS: ModernEffects = ModernEffects {
+    detail: false,
+    clouds: true,
+    ..DETAIL
+};
+
+/// The sky seen from 12 m up looking toward `target` at film tick `tick`, with `effects`.
+fn shoot_cloud_sky(target: [f32; 3], effects: ModernEffects, tick: f32) -> Option<RenderedPage> {
+    let scene = FilmScene::with_single_model(
+        film_looking_at(
+            [0.0, 0.0, 0.0],
+            target,
+            Vec::new(),
+            PaletteControls::default().sky,
+        ),
+        nothing(),
+    );
+    shoot_scene_at(&scene, Look::Modern, effects, tick)
+}
+
+#[test]
+fn clouds_change_only_the_sky_above_the_horizon_and_move_with_the_tick() {
+    common::gpu_test(|| {
+        let target = pitched(0.0);
+        let (Some(clear), Some(cloudy), Some(again), Some(later)) = (
+            shoot_cloud_sky(target, ModernEffects::default(), 0.0),
+            shoot_cloud_sky(target, CLOUDS, 0.0),
+            shoot_cloud_sky(target, CLOUDS, 0.0),
+            shoot_cloud_sky(target, CLOUDS, 3000.0),
+        ) else {
+            return;
+        };
+        assert_ne!(clear.rgba(), cloudy.rgba(), "the clouds show");
+        assert_eq!(cloudy.rgba(), again.rgba(), "a tick draws the same sky");
+        assert_ne!(cloudy.rgba(), later.rgba(), "the clouds drift");
+        let middle = clear.height() as usize / 2;
+        for x in (0..clear.width() as usize).step_by(7) {
+            for y in middle..clear.height() as usize {
+                assert_eq!(pixel(&clear, x, y), pixel(&cloudy, x, y), "({x}, {y})");
+            }
+        }
+    });
+}
+
+#[test]
+fn cloud_shadows_darken_lit_ground_and_never_brighten_it() {
+    common::gpu_test(|| {
+        let scene = ground_and_actor();
+        // The layer drifts about 600 m every 5,000 ticks, so some tick puts a cloud's shadow on
+        // the ground in view.
+        let mut darkened = false;
+        for tick in (0..10).map(|i| 5000.0 * i as f32) {
+            let (Some(off), Some(on)) = (
+                shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), tick),
+                shoot_scene_at(&scene, Look::Modern, CLOUDS, tick),
+            ) else {
+                return;
+            };
+            let middle = off.height() as usize / 2;
+            for y in middle + 2..off.height() as usize {
+                for x in 0..off.width() as usize {
+                    let (a, b) = (pixel(&off, x, y), pixel(&on, x, y));
+                    assert!(
+                        (0..3).all(|c| b[c] <= a[c]),
+                        "tick {tick} ({x}, {y}): {a:?} became {b:?}"
+                    );
+                    darkened |= b != a;
+                }
+            }
+            assert_eq!(off.indices(), on.indices(), "index planes differ");
+            if darkened {
+                break;
+            }
+        }
+        assert!(darkened, "no cloud shadow fell on the ground");
     });
 }

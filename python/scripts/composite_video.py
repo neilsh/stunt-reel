@@ -61,7 +61,7 @@ PANEL = (320, 200)
 #: The viewer-only looks ``--sharp`` renders at the scaled panel size.
 SHARP_LOOKS = frozenset({"diagnostic", "modern"})
 #: The ``stuntreel`` switches ``--modern-extras`` may turn on, each a ``--look modern`` flag.
-MODERN_EXTRAS = ("bloom", "detail", "grade", "sun-shadows", "vignette")
+MODERN_EXTRAS = ("bloom", "clouds", "detail", "grade", "sun-shadows", "vignette")
 #: Label fonts tried in order (Linux, then Windows); with none, fontconfig's sans.
 FONT_FILES = (
     Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),

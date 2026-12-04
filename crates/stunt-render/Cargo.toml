@@ -18,3 +18,10 @@ wgpu = "30.0"
 bytemuck = { workspace = true, features = ["derive"] }
 glam.workspace = true
 pollster = "1.0"
+
+# Out of the default `cargo test`: `mise run test-rust` runs it as parallel processes
+# (python/scripts/test_rust.py), and `cargo test --test gpu` still runs it whole.
+[[test]]
+name = "gpu"
+path = "tests/gpu/main.rs"
+test = false
