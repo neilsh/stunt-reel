@@ -2089,7 +2089,7 @@ const HAZE_SCALE: f32 = 2500.0;
 const HAZE_THIN_HEIGHT: f32 = 1200.0;
 
 // `colour` at the eye-relative point `surface` after the air: a blue-grey haze (warmer toward
-// the sun, thinner high above the ground) that grows with distance, then the fog, which still
+// the sun, thinner with height above y = 0) that grows with distance, then the fog, which still
 // takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed.
 fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
     let amount = modern_fog_amount(surface);
