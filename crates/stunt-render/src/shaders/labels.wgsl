@@ -8,7 +8,7 @@
 
 // camera.rs `ModernUniform`: forty-two vec4 fields, then the view rectangle `x, y, width, height`.
 struct ModernView {
-    before_view: array<vec4<f32>, 42>,
+    before_view: array<vec4<f32>, 43>,
     view: vec4<f32>,
 };
 

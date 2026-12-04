@@ -135,6 +135,9 @@ struct Options {
     /// With --look modern: procedural surface detail (grain on the ground, ripples and a sun glint on the ocean)
     #[arg(long)]
     detail: bool,
+    /// With --look modern: a drifting cloud layer in the sky, and its shadows on the ground
+    #[arg(long)]
+    clouds: bool,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
     #[arg(long)]
     no_antialias: bool,
@@ -345,6 +348,7 @@ impl CliConfig {
             grade,
             vignette,
             detail,
+            clouds,
             no_antialias,
             bloom,
             sun_shadows,
@@ -485,6 +489,7 @@ impl CliConfig {
             ("--grade", grade),
             ("--vignette", vignette),
             ("--detail", detail),
+            ("--clouds", clouds),
             ("--no-antialias", no_antialias),
             ("--bloom", bloom),
             ("--sun-shadows", sun_shadows),
@@ -554,6 +559,7 @@ impl CliConfig {
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom,
                 sun_shadows,
+                clouds,
                 explosions: match look {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,

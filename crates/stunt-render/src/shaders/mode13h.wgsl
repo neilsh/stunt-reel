@@ -1569,6 +1569,10 @@ struct ModernUniform {
     // `i`'s eye-relative position and, in w, its reach in metres at `2i`, its colour times its
     // strength at `2i + 1`; the kept lights first, then a reach of 0. All zero in other looks.
     sprite_lights: array<vec4<f32>, 16>,
+    // The clouds (`--clouds`, `modern_clouds`): x is 1 when on and 0 when off, where they are
+    // skipped; y: the layer's height in metres; z: the noise's base cell in metres; w: the share
+    // of a lit facet's colour the thickest cloud's shadow takes away.
+    clouds: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -2656,6 +2660,9 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
     }
+    if (dot(exploded, exploded) > 0.0) {
+        base = base * modern_cloud_shadow(surface + modern.eye.xyz);
+    }
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
     // below).
     base = base + unlit * sprite_light(surface, exploded);
@@ -3230,7 +3237,46 @@ fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
         let toward = smoothstep(modern.glow.y, modern.glow.x, dot(ray, modern.sun.xyz));
         colour = mix(colour, modern_palette(i32(SUN_INDEX)), toward * modern.glow.z);
     }
-    return colour;
+    return modern_clouds(ray, colour);
+}
+
+// The cloud cover at world `xz` on the layer, 0 (clear) to 1 (thickest): three octaves of value
+// noise from the base cell down, drifting with the film tick so a tick draws the same sky [I4].
+fn modern_cloud_density(xz: vec2<f32>) -> f32 {
+    let cell = modern.clouds.z;
+    let p = xz + vec2<f32>(6.0, 2.0) * (modern.detail.z / 50.0);
+    let n = 0.6 * detail_noise(p / cell) + 0.28 * detail_noise(p / (0.37 * cell) + vec2<f32>(17.0, 5.0))
+        + 0.12 * detail_noise(p / (0.13 * cell) + vec2<f32>(3.0, 41.0));
+    return smoothstep(0.12, 0.5, n);
+}
+
+// `sky` (the colour along the unit `ray`) behind the cloud layer, when the clouds are on: the ray
+// meets the layer, and a cloud, white on its sunward side and grey where thick, fades into the
+// horizon colour with distance so the horizon stays the fog's.
+fn modern_clouds(ray: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
+    if (modern.clouds.x == 0.0 || ray.y <= 0.0) {
+        return sky;
+    }
+    let t = (modern.clouds.y - modern.eye.y) / ray.y;
+    if (t <= 0.0) {
+        return sky;
+    }
+    let d = modern_cloud_density(modern.eye.xz + ray.xz * t);
+    let lit = mix(vec3<f32>(1.0, 0.99, 0.96), vec3<f32>(0.72, 0.75, 0.80), d * d);
+    let sunward = pow(max(dot(ray, modern.sun.xyz), 0.0), 8.0);
+    let c = mix(min(lit + 0.15 * sunward, vec3<f32>(1.0)), modern_palette(FOG_INDEX), smoothstep(3000.0, 20000.0, t));
+    return mix(sky, c, 0.9 * d * (1.0 - smoothstep(6000.0, 30000.0, t)));
+}
+
+// The share of its colour a lit point at world position `world` keeps under the cloud layer: the
+// layer's cover where the sun's ray from the point meets it, darkening by up to
+// `modern.clouds.w`; 1 when the clouds are off.
+fn modern_cloud_shadow(world: vec3<f32>) -> f32 {
+    if (modern.clouds.x == 0.0) {
+        return 1.0;
+    }
+    let q = world.xz + modern.sun.xz / max(modern.sun.y, 0.2) * (modern.clouds.y - world.y);
+    return 1.0 - modern.clouds.w * modern_cloud_density(q);
 }
 
 @fragment
