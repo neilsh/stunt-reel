@@ -571,3 +571,49 @@ fn register_floors_turn_a_grazing_face_toward_the_eye() {
     let dot: f64 = (0..3).map(|i| n[i] * (b[i] + o[i])).sum();
     assert!((dot - 30.0).abs() < 1e-9, "{dot}");
 }
+
+/// A painted decode records each triangle's place and the `OP_SORT`'s branches with its
+/// flag's facing gate; an unpainted one records neither and keeps its welds.
+#[test]
+fn sort_fixture_records_its_branches_when_painted() {
+    use stunt_core::sod::{
+        AngleBank, DecodeMode, ShadeLight, decode_sod_painted, decode_sod_posed,
+    };
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_sort.sod"),
+    )
+    .expect("read sort fixture");
+    let decode = |painted: bool| {
+        let f = if painted {
+            decode_sod_painted
+        } else {
+            decode_sod_posed
+        };
+        f(
+            &bytes,
+            "SORT",
+            None,
+            DecodeMode::Strict,
+            ShadeLight::default(),
+            AngleBank::REST,
+        )
+        .expect("strict decode")
+    };
+    let painted = decode(true);
+    let paint = painted.paint.as_ref().expect("a painted shape");
+    assert_eq!(paint.places, [0, 1, 2]);
+    let [sort] = paint.sorts[..] else {
+        panic!("one sort, got {:?}", paint.sorts);
+    };
+    assert_eq!((sort.start, sort.mid, sort.end), (0, 1, 2));
+    assert!(matches!(sort.gate, VisibilityCondition::FacesEye { .. }));
+
+    let plain = decode(false);
+    assert_eq!(plain.paint, None);
+    // Three triangles share the register at offset 0; only colour keeps them apart.
+    assert_eq!(plain.vertices.len(), 9);
+    assert_eq!(painted.vertices.len(), 9);
+}

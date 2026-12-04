@@ -2443,3 +2443,64 @@ fn test_loop_free_sphere_stream_decodes_within_the_polygon_budget() {
     decode_sod(&data, "FLAT", None, DecodeMode::Strict)
         .expect("a stream that ends in RETURN is not malformed");
 }
+
+/// The walk's `OP_SORT` records, `(start, mid, end)` in polygons, of `bytes`.
+fn sort_records(bytes: &[u8]) -> Vec<(usize, Option<usize>, Option<usize>)> {
+    run_vm(
+        bytes,
+        Policy::Strict,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("run")
+    .sorts
+    .iter()
+    .map(|&(start, mid, end, _)| (start, mid, end))
+    .collect()
+}
+
+#[test]
+fn a_sort_nested_in_a_second_branch_records_its_own_branches() {
+    // Outer SORT at op: inline branch at op + 8, second at op + 24 (an inner SORT with the
+    // three branches of `test_sort_runs_both_branches_and_the_continuation`, whose
+    // continuation's RETURN ends the outer second branch), continuation at op + 80.
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_SORT, 78, 20, 0]);
+    sort_branch(&mut bytes, 5, [0, 1, 2]);
+    push_words(&mut bytes, &[OP_SORT, 38, 20, 0]);
+    sort_branch(&mut bytes, 9, [0, 1, 3]);
+    sort_branch(&mut bytes, 7, [0, 2, 4]);
+    sort_branch(&mut bytes, 11, [0, 3, 4]);
+    sort_branch(&mut bytes, 13, [1, 2, 3]);
+    assert_eq!(
+        sort_records(&bytes),
+        [(0, Some(1), Some(4)), (1, Some(2), Some(3))]
+    );
+}
+
+#[test]
+fn a_sort_in_a_subroutine_called_twice_records_twice() {
+    use crate::sod::vm::OP_GOSUB;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_GOSUB, 8, OP_GOSUB, 4, OP_RETURN]);
+    push_words(&mut bytes, &[OP_SORT, 38, 20, 0]);
+    sort_branch(&mut bytes, 5, [0, 1, 2]);
+    sort_branch(&mut bytes, 9, [0, 1, 3]);
+    sort_branch(&mut bytes, 7, [0, 2, 4]);
+    assert_eq!(
+        sort_records(&bytes),
+        [(0, Some(1), Some(2)), (3, Some(4), Some(5))]
+    );
+}
+
+#[test]
+fn a_sort_with_a_second_branch_outside_the_chunk_records_nothing() {
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_SORT, 38, 0xFFF0, 0]);
+    sort_branch(&mut bytes, 5, [0, 1, 2]);
+    sort_branch(&mut bytes, 9, [0, 1, 3]);
+    sort_branch(&mut bytes, 7, [0, 2, 4]);
+    assert_eq!(sort_records(&bytes), []);
+}

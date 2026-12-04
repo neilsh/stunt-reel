@@ -491,8 +491,34 @@ pub struct SodModelIr {
     /// with a `replay` per draw. A shape's decode fills it; a world built from shapes leaves
     /// it empty, and the renderer reads it only for shapes it places per frame.
     pub register_tape: RegisterTape,
+    /// How the renderer paints the shape in display-list order: `Some` for a shape decoded
+    /// painted (`crate::sod::decode_sod_painted`), `None` for one drawn by depth.
+    pub paint: Option<ListPaint>,
     /// Provenance of the decode that produced this shape; `None` for authored shapes.
     decode: Option<DecodeRecord>,
+}
+
+/// How a shape painted in display-list order orders its triangles
+/// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListPaint {
+    /// Each triangle of [`SodModelIr::indices`]' polygon's place in the display list, from 0.
+    pub places: Vec<u32>,
+    /// Each `OP_SORT` the walk ran, in the order it ran.
+    pub sorts: Vec<SortBranches>,
+}
+
+/// One `OP_SORT`: its inline branch emits places `start..mid`, its second `mid..end`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SortBranches {
+    /// The inline branch's first place.
+    pub start: u32,
+    /// The second branch's first place.
+    pub mid: u32,
+    /// The first place after both branches.
+    pub end: u32,
+    /// The facing gate of its flag: the inline branch runs first while it holds.
+    pub gate: VisibilityCondition,
 }
 
 /// A list-ranked shape's bounds, which its vertices take their depth from.
@@ -553,6 +579,7 @@ impl SodModelIr {
             rank_spheres: Vec::new(),
             gouraud: Vec::new(),
             register_tape: RegisterTape::default(),
+            paint: None,
             decode: None,
         }
     }
