@@ -94,6 +94,7 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         map: None,
         scenery: None,
         scenery_detail: 1,
+        paint_actors: false,
     }
 }
 
@@ -1060,4 +1061,26 @@ fn a_drawn_only_scene_keeps_its_origin_shape() {
 
     assert_eq!(scene.shapes().count(), 1);
     assert_eq!(scene.frame(0.0).actors.len(), 1);
+}
+
+/// With `paint_actors`, the actors' shapes are decoded painted and the others are not;
+/// without it, no shape is.
+#[test]
+fn paint_actors_paints_only_the_actors_shapes() {
+    let film = film([0.0, 0.0, 10.0], &[(7, [3.0, 0.0, 0.0])]);
+    let all = archive(&[
+        (7, &fixture("synthetic_minimal.sod")),
+        (8, &fixture("synthetic_minimal.sod")),
+    ]);
+    for paint_actors in [false, true] {
+        let (scene, _) = FilmScene::load(&SceneInputs {
+            shapes: Some(ShapeSource::Archive(&all)),
+            paint_actors,
+            ..scene_inputs(&film)
+        })
+        .expect("load");
+        let painted = |id| scene.shape(id).expect("shape").paint.is_some();
+        assert_eq!(painted(7), paint_actors);
+        assert!(!painted(8));
+    }
 }

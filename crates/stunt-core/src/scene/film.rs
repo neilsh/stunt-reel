@@ -33,8 +33,8 @@ use super::projection::{
 };
 use super::shadow::ground_shadow;
 use super::shapes::{
-    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
-    decode_res_shapes, decode_res_shapes_among,
+    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
+    decode_res_shapes_among,
 };
 use super::sprite::{cel_blend, sprite_gate_open};
 
@@ -63,6 +63,10 @@ pub struct SceneInputs<'a> {
     /// How many times `PLAYONE`'s level of detail the scenery draws at: 1 is `PLAYONE`'s
     /// (`WorldInputs::scenery_detail`).
     pub scenery_detail: u8,
+    /// Whether the actors' shapes are decoded painted in display-list order, as the parity
+    /// look draws them
+    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    pub paint_actors: bool,
 }
 
 /// Why a film scene could not be built.
@@ -506,7 +510,7 @@ impl FilmScene {
     /// # Errors
     /// Returns [`SceneError::Archive`] if `inputs.shapes` is an archive that is not a
     /// well-formed `.ALL` container, and [`SceneError::Res`] if it is `RES` files that
-    /// [`decode_res_shapes`] refuses. Never returns [`SceneError::Film`], since `timeline` is
+    /// [`decode_res_shapes`](super::decode_res_shapes) refuses. Never returns [`SceneError::Film`], since `timeline` is
     /// already built.
     pub fn load_with_timeline(
         timeline: FilmTimeline,
@@ -550,9 +554,13 @@ impl FilmScene {
         // that walk took, which counts toward the world build.
         let mut placements = None;
         let mut walk_time = Duration::ZERO;
+        // The world build ignores a shape's paint, so a painted actor shape placed as a
+        // prop draws by depth.
+        let painted = |id: u16| inputs.paint_actors && actor_shapes.contains(&id);
         let decoded = match inputs.shapes {
             Some(ShapeSource::Archive(bytes)) => {
-                decode_archive_shapes(bytes, &anchors, light).map_err(SceneError::Archive)?
+                decode_archive_shapes_painted(bytes, &anchors, light, painted)
+                    .map_err(SceneError::Archive)?
             }
             Some(ShapeSource::Res(files)) => {
                 let wanted = |present: &HashSet<u16>| {
@@ -572,7 +580,7 @@ impl FilmScene {
                     walk_time = walk_started.elapsed();
                     wanted
                 };
-                let decoded = decode_res_shapes_among(files, &anchors, light, wanted)
+                let decoded = decode_res_shapes_among(files, &anchors, light, wanted, painted)
                     .map_err(SceneError::Res)?;
                 if decoded.skipped.is_empty() {
                     decoded
@@ -580,7 +588,8 @@ impl FilmScene {
                     // A shape that fails to decode is not placed, which may change the walk.
                     placements = None;
                     walk_time = Duration::ZERO;
-                    decode_res_shapes(files, &anchors, light).map_err(SceneError::Res)?
+                    decode_res_shapes_among(files, &anchors, light, |_| None, painted)
+                        .map_err(SceneError::Res)?
                 }
             }
             None => ArchiveShapes::default(),
@@ -622,7 +631,7 @@ impl FilmScene {
         Ok((
             Self::new(timeline, decoded.shapes, world)
                 .with_images(decoded.images)
-                .with_relit_shapes(RelitShapes::new(streams, light))
+                .with_relit_shapes(RelitShapes::new(streams, light).with_paint(inputs.paint_actors))
                 .with_world_build(world_build),
             report,
         ))

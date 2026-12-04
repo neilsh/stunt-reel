@@ -148,6 +148,8 @@ pub(crate) struct RenderPipelines {
     pub(crate) edge_decal_pipeline: wgpu::RenderPipeline,
     /// The modern look's particle explosions (`crate::particles`); `None` in every other look.
     pub(crate) particles: Option<ParticlePipelines>,
+    /// The parity look's painted actors (`crate::paint`); `None` in every other look.
+    pub(crate) actor_paint: Option<ActorPaintPipelines>,
     /// Fullscreen pipeline that paints the sky bands behind all geometry.
     pub(crate) sky_pipeline: wgpu::RenderPipeline,
     /// Solid-black fullscreen pipeline used to paint `[I6]` letterbox bars.
@@ -590,6 +592,37 @@ impl RenderPipelines {
             model_primitive,
             decal_depth_stencil.clone(),
         );
+        // A painted actor's decal runs draw through `decal_pipeline`, whose state is the
+        // model primitive with the `[I5]` decal depth: the bias then decides only ties with
+        // other objects
+        // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
+        let actor_paint = (look == Look::Mode13h).then(|| ActorPaintPipelines {
+            paint: scene_pipeline(
+                "stunt_actor_paint_pipeline",
+                model_primitive,
+                depth_stencil(
+                    depth_format,
+                    false,
+                    wgpu::CompareFunction::Greater,
+                    wgpu::DepthBiasState::default(),
+                ),
+            ),
+            depth: {
+                let mut targets = targets.clone();
+                for target in targets.iter_mut().flatten() {
+                    target.write_mask = wgpu::ColorWrites::empty();
+                }
+                create_pipeline(
+                    device,
+                    "stunt_actor_paint_depth_pipeline",
+                    Some(&pipeline_layout),
+                    vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                    fragment_state(&shader_module, scene_fragment, &targets),
+                    model_primitive,
+                    base_depth_stencil.clone(),
+                )
+            },
+        });
 
         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
         let ground_edge_pipeline = scene_pipeline(
@@ -820,6 +853,7 @@ impl RenderPipelines {
             edge_pipeline,
             edge_decal_pipeline,
             particles,
+            actor_paint,
             sky_pipeline,
             bar_pipeline,
             model_bind_group_layout,
@@ -1381,6 +1415,16 @@ fn create_pipeline<'a>(
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// The parity look's pipelines for an actor painted in list order (`crate::paint`).
+#[derive(Debug)]
+pub(crate) struct ActorPaintPipelines {
+    /// Its base triangles: `Greater` against the depth drawn so far, writing none, so its
+    /// polygons cover each other in list order and other objects keep true depth.
+    pub(crate) paint: wgpu::RenderPipeline,
+    /// Its own depth afterwards, writing no colour, so later objects test against it.
+    pub(crate) depth: wgpu::RenderPipeline,
 }
 
 /// The modern look's particle explosions (`crate::particles`): instanced lit spheres in true

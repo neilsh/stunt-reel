@@ -3,7 +3,7 @@
 //! lying on the terrain within `GROUND_LIE_TOLERANCE`, an actor crossing a scenery polygon,
 //! a list-ranked shape's later polygon over an earlier, nearer one (ADR 0056), a raised world
 //! prop just below the eye behind a nearer face, and one just above it in front of a farther face
-//! (ADR 0065).
+//! (ADR 0065), and an actor painted in list order in the parity look (ADR 0066).
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the
@@ -857,5 +857,252 @@ fn a_raised_world_prop_in_front_of_a_farther_face_is_not_slid_behind_it() {
             &shot,
             &[([0.0, 20.0, -110.0], NEAR_FACE)],
         );
+    });
+}
+
+// ---- An actor painted in list order in the parity look (ADR 0066) ------------------------------
+
+/// `ir` painted with each triangle at `places` and `sorts` (`start, mid, end` and gate).
+fn painted(
+    mut ir: SodModelIr,
+    places: Vec<u32>,
+    sorts: Vec<stunt_core::contracts::SortBranches>,
+) -> SodModelIr {
+    assert_eq!(places.len(), ir.indices.len() / 3, "one place a triangle");
+    ir.paint = Some(stunt_core::contracts::ListPaint { places, sorts });
+    ir
+}
+
+/// An actor of shape [`ACTOR_SHAPE`] at the origin, unturned.
+fn actor_at(actor_id: u32, shape_id: u16, position_meters: [f32; 3]) -> ActorTransform {
+    ActorTransform {
+        actor_id,
+        model_name: "PAINTED".to_string(),
+        shape_id,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters,
+        state_mask: 0,
+        casts_shadow: false,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    }
+}
+
+/// [`ranked_squares`] unranked, each square wound both ways, so either side faces the eye.
+fn two_squares(s: f32) -> SodModelIr {
+    let mut ir = ranked_squares(s);
+    for v in &mut ir.vertices {
+        v.list_rank = 0;
+    }
+    ir.rank_spheres.clear();
+    ir.indices.clear();
+    ir.nodes.clear();
+    ir.root_nodes.clear();
+    let (b0, b1) = (both_ways(0), both_ways(4));
+    ir.indices.extend_from_slice(&b0);
+    let id = ir.allocate_node(
+        "EARLIER",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 12,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(id);
+    ir.indices.extend_from_slice(&b1);
+    let id = ir.allocate_node(
+        "LATER",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 4,
+            vertex_count: 4,
+            index_offset: 12,
+            index_count: 12,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(id);
+    ir
+}
+
+/// In the parity look a painted actor's later polygon covers an earlier, nearer one, as
+/// `PLAYONE` paints it; the other looks keep the nearer one.
+#[test]
+fn a_painted_actors_later_polygon_covers_an_earlier_nearer_one_near_and_far() {
+    common::gpu_test(|| {
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
+            let s = 0.2 * d;
+            let shape = painted(
+                two_squares(s),
+                [vec![0; 4], vec![1; 4]].concat(),
+                Vec::new(),
+            );
+            let film = film([0.0, 0.0, d], vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]);
+            let scene = FilmScene::new(film, HashMap::from([(ACTOR_SHAPE, shape)]), None);
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            let overlap = if look == Look::Mode13h {
+                LATER
+            } else {
+                EARLIER
+            };
+            assert_winners(
+                &format!("{label} {look:?}"),
+                &shot,
+                &[
+                    ([0.0, 0.0, 0.5 * s], overlap),
+                    ([-0.8 * s, 0.0, 0.5 * s], EARLIER),
+                    ([0.8 * s, 0.0, -0.5 * s], LATER),
+                ],
+            );
+        }
+    });
+}
+
+/// A `SORT` whose flag is a face between the squares runs its second branch first when the
+/// eye is behind the face, so in the parity look the square painted last swaps with the side
+/// the eye is on.
+#[test]
+fn a_painted_actors_sort_swaps_its_branches_with_the_eye_near_and_far() {
+    common::gpu_test(|| {
+        for ((label, d), side) in RANGES
+            .into_iter()
+            .flat_map(|r| [1.0f32, -1.0].map(|k| (r, k)))
+        {
+            let s = 0.2 * d;
+            let sort = stunt_core::contracts::SortBranches {
+                start: 0,
+                mid: 1,
+                end: 2,
+                gate: VisibilityCondition::FacesEye {
+                    point: [0.0; 3],
+                    normal: [0.0, 0.0, 1.0],
+                    replay: None,
+                },
+            };
+            let shape = painted(
+                two_squares(s),
+                [vec![0; 4], vec![1; 4]].concat(),
+                vec![sort],
+            );
+            let film = film(
+                [0.0, 0.0, side * d],
+                vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])],
+            );
+            let scene = FilmScene::new(film, HashMap::from([(ACTOR_SHAPE, shape)]), None);
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            // In front of the face the inline branch (EARLIER) runs first and LATER covers it;
+            // behind it LATER runs first and EARLIER, now the farther, covers it.
+            let want = if side > 0.0 { LATER } else { EARLIER };
+            assert_winners(
+                &format!("{label} side {side}"),
+                &shot,
+                &[([0.0, 0.0, 0.0], want)],
+            );
+        }
+    });
+}
+
+/// A painted actor still loses to a nearer scenery polygon: it is painted inside itself only.
+#[test]
+fn a_painted_actor_crossing_a_scenery_polygon_wins_where_it_is_nearer_near_and_far() {
+    common::gpu_test(|| {
+        for (label, d) in RANGES {
+            let a = 0.1 * d;
+            let shape = painted(crossing_quad(a), vec![0, 0], Vec::new());
+            let film = film([0.0, 0.0, d], vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]);
+            let scene = FilmScene::new(
+                film,
+                HashMap::from([(ACTOR_SHAPE, shape)]),
+                Some(wall_world(d)),
+            );
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            let tilt = 40f32.to_radians().tan();
+            let on_actor = |x: f32, y: f32| [x * a, y * a, x * a * tilt];
+            assert_winners(
+                label,
+                &shot,
+                &[(on_actor(0.6, 0.0), ACTOR), (on_actor(-0.6, 0.0), WALL)],
+            );
+        }
+    });
+}
+
+/// An actor of one decal quad of half-width `a` in the plane `z`, colour `index`.
+fn decal_quad(a: f32, z: f32, index: u8) -> SodModelIr {
+    let at = |x: f32, y: f32| vertex([x, y, z], [0.0, 0.0, 1.0], index, 0);
+    let mut ir = SodModelIr::new("DECAL");
+    ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
+    push_mesh(&mut ir, "DECAL", 4, &[0, 1, 2, 0, 2, 3], true);
+    painted(ir, vec![0, 0], Vec::new())
+}
+
+/// A painted actor's decal coplanar with a world prop's face wins the tie through the `[I5]`
+/// bias, as `bomb` 3466's markings do.
+#[test]
+fn a_painted_actors_decal_wins_a_tie_with_a_world_face_near_and_far() {
+    common::gpu_test(|| {
+        for (label, d) in RANGES {
+            let shape = decal_quad(0.1 * d, 0.0, ACTOR);
+            let film = film([0.0, 0.0, d], vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]);
+            let scene = FilmScene::new(
+                film,
+                HashMap::from([(ACTOR_SHAPE, shape)]),
+                Some(wall_world(d)),
+            );
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            assert_winners(
+                label,
+                &shot,
+                &[([0.0, 0.0, 0.0], ACTOR), ([0.2 * d, 0.0, 0.0], WALL)],
+            );
+        }
+    });
+}
+
+/// A painted actor's decal writes its depth after it is painted, so an actor behind it is
+/// hidden there whichever is drawn first.
+#[test]
+fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
+    common::gpu_test(|| {
+        for (label, d) in RANGES {
+            let a = 0.1 * d;
+            let near = decal_quad(a, 0.2 * d, ACTOR);
+            let far = painted(
+                two_squares(a),
+                [vec![0; 4], vec![1; 4]].concat(),
+                Vec::new(),
+            );
+            let film = film(
+                [0.0, 0.0, d],
+                vec![
+                    actor_at(0, ACTOR_SHAPE, [0.0; 3]),
+                    actor_at(1, ACTOR_SHAPE + 1, [0.0; 3]),
+                ],
+            );
+            let scene = FilmScene::new(
+                film,
+                HashMap::from([(ACTOR_SHAPE, near), (ACTOR_SHAPE + 1, far)]),
+                None,
+            );
+            let Some(shot) = shoot(&scene) else {
+                return;
+            };
+            assert_winners(label, &shot, &[([0.0, 0.0, 0.2 * d], ACTOR)]);
+        }
     });
 }

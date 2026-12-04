@@ -267,3 +267,15 @@ A made-up shape whose `REJ` faces sit on an `OP_IPG` cube's registers and on a g
   - `OP_IFVIS` flag 2, `size = 12`, over `OP_POLYZ` of register offsets `(108, 120, 132)`.
   - `OP_RETURN` (`0x0195`).
 - Used by `rej_tape_fixture_records_the_cube_program_and_leaves_the_quad_face_to_its_plane` in `crates/stunt-core/tests/it/contracts_shape_test.rs`: the tape holds the cube's four computed corners, its four negated ones, the `SHRV` program and the first face, and the quad's face keeps the float test.
+
+### 31. `synthetic_sort.sod` (114 bytes)
+A made-up shape whose `OP_SORT` flag names an `OP_REJ` face, so a painted decode records the sort's branches and its facing gate; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
+- **Opcodes**:
+  - At 10: `OP_VECTORS` (`0x0075`), count 5, start 0: `(0,0,0) (10,0,0) (0,10,0) (0,0,10) (10,10,10)`.
+  - At 46: `OP_REJ` (`0x01b9`): `first = 1`, `count = 1`, a face at register offsets `(12, 0, 24)`.
+  - At 58: `OP_SORT` (`0x018c`) `38, 20, 1`: the continuation at 98, the second branch at 82, flag 1.
+  - At 66, the inline branch: `OP_COLOR` (`0x0129`) 5, `OP_POLYZ` (`0x00f3`) 3 of register offsets `(0, 12, 24)`, `OP_RETURN` (`0x0195`).
+  - At 82, the second branch: `OP_COLOR` 9, `OP_POLYZ` 3 of `(0, 12, 36)`, `OP_RETURN`.
+  - At 98, the continuation: `OP_COLOR` 7, `OP_POLYZ` 3 of `(0, 24, 48)`, `OP_RETURN`.
+- Used by `sort_fixture_records_its_branches_when_painted` in `crates/stunt-core/tests/it/contracts_shape_test.rs`: the painted decode gives places `[0, 1, 2]` and one sort `0..1..2` gated by the face, and the unpainted decode has no paint.

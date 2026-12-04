@@ -25,7 +25,9 @@ pub use bank::AngleBank;
 pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
 pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
 pub use light::ShadeLight;
-pub use tessellate::{IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_posed};
+pub use tessellate::{
+    IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_painted, decode_sod_posed,
+};
 pub use view::view_matrix;
 pub use vm::{
     OP_ADDV, OP_ANIMATE, OP_BLOCK, OP_BVGT, OP_BVIS, OP_BZLT, OP_CLRV, OP_COLOR, OP_DOT, OP_END,

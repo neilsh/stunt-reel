@@ -38,5 +38,5 @@ pub use self::labels::{ShapeNames, label_lines};
 pub use self::projection::{GateView, ViewCamera};
 pub use self::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
-    decode_res_shapes, decode_res_shapes_among,
+    decode_archive_shapes_painted, decode_res_shapes, decode_res_shapes_among,
 };

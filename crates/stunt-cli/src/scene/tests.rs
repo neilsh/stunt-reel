@@ -163,6 +163,7 @@ fn sources<'a>(
         font: None,
         max_ticks: None,
         scenery_detail: 1,
+        paint_actors: false,
     }
 }
 

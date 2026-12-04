@@ -371,6 +371,9 @@ pub(crate) struct GpuModel {
     /// The shape's register program, which decides its facing gates per draw
     /// ([`SodModelIr::register_tape`]); empty for the world.
     pub(crate) register_tape: stunt_core::contracts::RegisterTape,
+    /// The order its triangles are painted in, for a shape decoded painted
+    /// ([`SodModelIr::paint`]); `None` for the world and every other shape.
+    pub(crate) paint: Option<crate::paint::PaintOrder>,
 }
 
 /// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
@@ -471,6 +474,8 @@ impl GpuModel {
             Some(keep) => plan_unbaked(&mut slices, ir, unbaked, keep, &edges),
             None => UnbakedSlices::default(),
         };
+        let paint =
+            crate::paint::PaintOrder::of(ir, &slices.iter().flatten().copied().collect::<Vec<_>>());
         let bounds = node_bounds(ir, unbaked);
         let discs = node_discs(ir, unbaked);
         let nodes = ir
@@ -506,6 +511,7 @@ impl GpuModel {
                 }),
             corners: None,
             register_tape: ir.register_tape.clone(),
+            paint,
         };
         (model, edges, unbaked_slices)
     }
@@ -675,6 +681,25 @@ impl GpuModel {
             verdicts: &[],
         }
         .collect_world()
+    }
+
+    /// Draws `range` of `indices`, a list of this model's vertex indices
+    /// ([`crate::paint::PaintOrder::append`]); nothing for a model without buffers.
+    ///
+    /// The pipeline and bind groups must already be set.
+    pub(crate) fn draw_paint(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        indices: &wgpu::Buffer,
+        range: Range<u32>,
+    ) {
+        let Some(buffers) = self.buffers.as_ref() else {
+            return;
+        };
+        rpass.set_vertex_buffer(0, buffers.vertices.slice(..));
+        rpass.set_vertex_buffer(1, buffers.apex.slice(..));
+        rpass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+        rpass.draw_indexed(range, 0, 0..1);
     }
 
     /// Encodes `meshes` into `rpass`; nothing for a model without buffers.
@@ -1698,6 +1723,7 @@ mod tests {
             discs,
             corners: None,
             register_tape: stunt_core::contracts::RegisterTape::default(),
+            paint: None,
         }
     }
 

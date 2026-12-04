@@ -22,6 +22,7 @@ mod gouraud;
 mod labels;
 mod mesh;
 mod outline;
+mod paint;
 mod palette;
 mod particles;
 mod pipeline;

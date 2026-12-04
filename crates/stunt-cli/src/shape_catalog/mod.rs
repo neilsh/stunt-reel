@@ -174,6 +174,7 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
         font: None,
         max_ticks: None,
         scenery_detail: 1,
+        paint_actors: false,
     })?;
     let placed = placed(&scene);
     let ticks = scene.timeline().total_ticks();

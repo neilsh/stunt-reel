@@ -510,7 +510,8 @@ fn a_tied_polygon_keeps_its_own_vertices() {
         sphere: false,
     };
     let polygons = [square(0.0, 1.0), square(1.0, 2.0)];
-    let ir = crate::sod::tessellate::build_tied_sod_model_ir("TIE", &polygons, &[true, false]);
+    let ir =
+        crate::sod::tessellate::build_tied_sod_model_ir("TIE", &polygons, &[true, false], false);
     let ties: Vec<u8> = ir.vertices.iter().map(|v| v.decal_tie).collect();
     assert_eq!(ties, [1, 1, 1, 1, 0, 0, 0, 0]);
     let untied = crate::sod::tessellate::build_sod_model_ir("UNTIED", &polygons);
@@ -734,4 +735,55 @@ fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
         .map(|&c| ir.vertices[c as usize].palette_index)
         .collect();
     assert_eq!(palette, vec![0x10, 0x11, 0x12, 0x13, 0x14]);
+}
+
+/// `polygons` built painted or not.
+fn build_painted(polygons: &[RawPolygon], painted: bool) -> SodModelIr {
+    crate::sod::tessellate::build_tied_sod_model_ir("PAINTED", polygons, &[], painted)
+}
+
+/// Two coplanar, same-colour polygons sharing an edge weld there unpainted; painted, each
+/// keeps its own corners and its triangles their places.
+#[test]
+fn a_painted_shape_never_welds_two_polygons() {
+    let mut second = ranked_face(0.0, 3, false);
+    second.vertices = vec![[2.0, 0.0, 0.0], [2.0, 0.0, 2.0], [0.0, 0.0, 2.0]];
+    let polygons = [ranked_face(0.0, 3, false), second];
+    let plain = build_painted(&polygons, false);
+    assert_eq!(plain.vertices.len(), 4);
+    assert_eq!(plain.paint, None);
+    let painted = build_painted(&polygons, true);
+    assert_eq!(painted.vertices.len(), 6);
+    assert!(painted.vertices.iter().all(|v| v.list_rank == 0));
+    let paint = painted.paint.as_ref().expect("painted");
+    assert_eq!(paint.places, [0, 1]);
+    check_shape_invariants(&painted).expect("invariants");
+}
+
+/// A painted `ZLINETO`'s four triangles take its place.
+#[test]
+fn a_painted_line_takes_its_place() {
+    let mut line = ranked_face(0.0, 3, false);
+    line.vertices = vec![[0.0, 1.0, 0.0], [2.0, 1.0, 0.0]];
+    line.flags = crate::contracts::shape::VERTEX_FLAG_LINE;
+    let polygons = [ranked_face(0.0, 3, false), line, ranked_face(2.0, 4, false)];
+    let ir = build_painted(&polygons, true);
+    let paint = ir.paint.as_ref().expect("painted");
+    assert_eq!(paint.places, [0, 1, 1, 1, 1, 2]);
+    assert_eq!(paint.places.len(), ir.indices.len() / 3);
+}
+
+/// A shape ADR 0056 ranks keeps its ranks and takes no paint, painted or not.
+#[test]
+fn a_sphere_ranked_shape_decoded_painted_keeps_its_ranks() {
+    let polygons = vec![
+        ranked_face(0.0, 3, false),
+        sphere([1.0, 1.0, 1.0], 0.5),
+        sphere([1.0, 3.0, 1.0], 0.5),
+        ranked_face(0.0, 3, false),
+    ];
+    let ir = build_painted(&polygons, true);
+    assert_eq!(ir.paint, None);
+    assert_eq!(ir, build_painted(&polygons, false));
+    assert_eq!(ir.rank_spheres.len(), 1);
 }

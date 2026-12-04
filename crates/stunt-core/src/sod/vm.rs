@@ -691,6 +691,10 @@ pub(crate) struct VmRun {
     pub rot_uses: Vec<RotUse>,
     /// The register program the walk's `REJ` faces read.
     pub register_tape: RegisterTape,
+    /// Each `OP_SORT` the walk ran, in the order it ran: the polygon count when it ran, when
+    /// its second branch began, and when its continuation began (`None` if never reached),
+    /// with its flag's facing gate.
+    pub sorts: Vec<(usize, Option<usize>, Option<usize>, VisibilityCondition)>,
 }
 
 /// One instruction a traced VM walk executed.
@@ -796,6 +800,10 @@ struct Vm<'a> {
     // Where each pending `RETURN` resumes, with the `IFVIS` scope to restore there: a SORT
     // pushes its second branch and its continuation, a GOSUB the instruction after it.
     branch_resume: Vec<(usize, VisibilityCondition, usize)>,
+    // Each SORT's (start, mid, end, gate) in polygons, and which pending resume sets which:
+    // (branch_resume index, sort, true for the continuation).
+    sorts: Vec<(usize, Option<usize>, Option<usize>, VisibilityCondition)>,
+    sort_marks: Vec<(usize, usize, bool)>,
     // Rotation-centre origin (raw units) added to every emitted vertex, and its stack.
     relpos: [f32; 3],
     centre_stack: Vec<([f32; 3], f32)>,
@@ -889,6 +897,8 @@ impl<'a> Vm<'a> {
             outer_scopes: Vec::new(),
             faces: HashMap::new(),
             branch_resume: Vec::new(),
+            sorts: Vec::new(),
+            sort_marks: Vec::new(),
             relpos: [0.0f32; 3],
             centre_stack: Vec::new(),
             relpos_floor: 0.0,
@@ -911,6 +921,7 @@ impl<'a> Vm<'a> {
             bank_operands: self.bank_operands,
             rot_uses: self.rot_uses,
             register_tape: self.tape.finish(&self.header),
+            sorts: self.sorts,
         }
     }
 
@@ -1566,7 +1577,7 @@ impl<'a> Vm<'a> {
         // must lie ahead; a SORT re-entered through a loop spends the branch budget.
         let first = usize::from(self.r.read_u16_le()?);
         let second = usize::from(self.r.read_u16_le()?);
-        self.r.read_u16_le()?;
+        let flag = self.r.read_u16_le()?;
         let pos = self.r.pos();
         let total_len = self.data.len();
         let target = |skip: usize, delta: usize| {
@@ -1582,6 +1593,14 @@ impl<'a> Vm<'a> {
                 self.flow.malformed = Some(SodStopReason::MalformedBranch);
             } else {
                 let scope = (self.current_visibility, self.visibility_scope_end);
+                // A mark names the pending resume whose RETURN ends a branch: the second
+                // branch's sets `mid`, the continuation's sets `end`.
+                let at = self.sorts.len();
+                let gate = parse_visibility_condition(flag, &self.faces);
+                self.sorts.push((self.polygons.len(), None, None, gate));
+                self.sort_marks.push((self.branch_resume.len(), at, true));
+                self.sort_marks
+                    .push((self.branch_resume.len().saturating_add(1), at, false));
                 self.branch_resume.push((after_at, scope.0, scope.1));
                 self.branch_resume.push((second_at, scope.0, scope.1));
             }
@@ -2016,6 +2035,24 @@ impl<'a> Vm<'a> {
     fn return_op(&mut self, op_offset: usize) {
         self.returned_at = Some(op_offset);
         // End of a SORT branch: run the next one; the last RETURN ends the stream.
+        // Marks at or above the resume popped here are spent; the popped one's records
+        // where its branch begins.
+        let popped = self.branch_resume.len().checked_sub(1);
+        while let Some(&(index, sort, after)) = self.sort_marks.last()
+            && Some(index) >= popped
+        {
+            self.sort_marks.pop();
+            if Some(index) == popped
+                && let Some(record) = self.sorts.get_mut(sort)
+            {
+                let at = Some(self.polygons.len());
+                if after {
+                    record.2 = at;
+                } else {
+                    record.1 = at;
+                }
+            }
+        }
         if let Some((resume, visibility, scope_end)) = self.branch_resume.pop() {
             self.flow.jump = Some(resume);
             self.current_visibility = visibility;

@@ -25,7 +25,7 @@ The section runs while its face points at the eye.
 
 `SORTON` (`0x9183`, operands `first, second, flag`) reads the same table to order its two branches.
 It pushes the continuation, the first operand's address plus `first`, then tests `[flag + 0x7C68]`: set (`js`), it runs the branch after the operands, then the one at the second operand's address plus `second`; clear, it swaps them (`xchg cx, si`); each branch's `RETURN` resumes the next.
-The reconstruction runs the inline branch first whatever the flag and leaves the cover order to the depth buffer; a CPU painter in `PLAYONE`'s order changed 20 of 49,095 pixels of `location`'s canyon rock 1145 at tick 7019 against a z-buffer.
+The reconstruction's VM runs the inline branch first whatever the flag and records each `SORT`'s branches; in the parity look an actor's shape is then painted with each `SORT`'s branches in its flag's order ([ADR 0066](../../docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md)), and every other shape leaves the cover order to the depth buffer; a CPU painter in `PLAYONE`'s order changed 20 of 49,095 pixels of `location`'s canyon rock 1145 at tick 7019 against a z-buffer.
 
 _Source: [list order explains the BOMB trees, not the canyon rock](../../work/2026-11/1030_close-shape-order/journal.md#2026-11-24-list-order-explains-the-bomb-trees-not-the-canyon-rock)._
 
