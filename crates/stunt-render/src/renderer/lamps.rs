@@ -1,7 +1,7 @@
 //! The modern look's lamp glow.
 //!
 //! In the modern look an `OP_DOT` lamp is a disc whose centre takes white (`lamp_core` in
-//! `mode13h.wgsl`). The main pass draws only the disc's opaque core; a pass after it adds the
+//! `mode13h.wgsl`). The main pass draws only the disc's opaque core; a pass after it lays the
 //! light round the core over whatever the scene left behind the lamp, out to the disc's rim
 //! (`vs_modern_lamp` and `fs_modern_lamp_glow`). Blending the glow in the main pass cannot do
 //! this: a glow fragment there either writes depth, so whatever draws later behind the lamp is

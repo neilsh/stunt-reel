@@ -2216,7 +2216,8 @@ fn block_rim_fog(disc: vec4<f32>, index: u32) -> f32 {
 
 // `outside_sphere` for the modern look, for a fragment of `disc` and flat palette index `index`:
 // an OP_SPHERE's round disc (`modern_disc`) in place of `0xCF39`'s pixels; an OP_BLOCK's lamp
-// blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's round disc (`lamp_disc`).
+// blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's core, the inner
+// `LAMP_CORE_RADIUS` of its round disc (`lamp_disc`), whose glow `fs_modern_lamp_glow` draws.
 fn modern_outside_sphere(disc: vec4<f32>, index: u32) -> bool {
     if (is_lamp_disc(disc)) {
         return dot(disc.xy, disc.xy) > LAMP_CORE_RADIUS * LAMP_CORE_RADIUS;

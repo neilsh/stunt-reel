@@ -2,7 +2,7 @@
 title: "Draw modern-look lamps with a soft glow in a pass of their own"
 started: 2026-12-03
 issue: 1722
-outcome: ""
+outcome: "adopted: a modern-look OP_DOT lamp is an opaque core with a glow over the scene that fades by the rim, where its core's centre shows; Mode 13h and diagnostic unchanged, parity store files byte-identical, +2-3% frame time on lavapipe"
 ---
 
 # Draw modern-look lamps with a soft glow in a pass of their own

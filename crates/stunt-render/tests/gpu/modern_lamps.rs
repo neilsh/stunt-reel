@@ -3,7 +3,7 @@
 //! disc, in a shape and in the world (whose draw has its own vertex stage, `vs_terrain`), that
 //! shrinks with distance: an opaque core whose centre is bright enough for the bloom's bright
 //! pass, that the bloom haloes, and whose flicker follows the film tick alone, and round it a
-//! glow added over whatever lies behind the lamp (`renderer/lamps.rs`), no bigger than the disc.
+//! glow blended over whatever lies behind the lamp (`renderer/lamps.rs`), no bigger than the disc.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -459,8 +459,9 @@ fn a_modern_lamps_glow_shows_what_draws_behind_it_later() {
     common::gpu_test(|| {
         // The wall draws after the world's lamp; a glow that wrote depth would hide it, so the
         // ring round the core would show the sky, not the wall, as dark rings round LOCATION's
-        // bridge lamps once showed the clear colour over the ocean.
-        let (Some((over_wall, _)), Some(over_sky)) = (
+        // bridge lamps once showed the clear colour over the ocean. Nor is the ring ever darker,
+        // in any channel, than the wall without the lamp.
+        let (Some((over_wall, wall_only)), Some(over_sky)) = (
             lamp_by_wall(-5.0),
             shoot_modern(Setup::lamp(Holder::World), 40.0),
         ) else {
@@ -471,6 +472,11 @@ fn a_modern_lamps_glow_shows_what_draws_behind_it_later() {
             assert_ne!(
                 wall, sky,
                 "at ({x}, {y}) the glow shows the same over the wall as over the sky"
+            );
+            let bare = pixel(&wall_only, x, y);
+            assert!(
+                wall.iter().zip(bare).all(|(&lit, unlit)| lit >= unlit),
+                "at ({x}, {y}) the glow {wall:?} is darker than the bare wall {bare:?}"
             );
         }
     });
