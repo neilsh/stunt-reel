@@ -234,11 +234,11 @@ jobs:
     # lcov, XML and JSON files as an artifact. No Codecov or Coveralls (an outside service,
     # and an action the allowlist does not admit) and no pull-request comment bot (it needs
     # `pull-requests: write`). A test that fails under instrumentation fails this job,
-    # visibly. Skips under the skip condition only (ADR 0047), like the Rust and Python jobs
-    # it measures; the mise tasks do the work, so a local `mise run cov-rust` / `cov-py`
-    # measures what this does.
+    # visibly. The mise tasks do the work, so a local `mise run cov-rust` / `cov-py`
+    # measures what this does. Issue #1776: it runs on pushes to main and manual runs, never
+    # on a pull request, so a PR's wall time is the quality job's (about 14 minutes saved).
     needs: scope
-    if: ${{ !cancelled() && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04 # the lavapipe pin is a 24.04 package
     timeout-minutes: 30
     permissions:
