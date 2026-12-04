@@ -464,8 +464,8 @@ pub struct BlastSite<'a> {
 impl BlastSite<'_> {
     /// Whether `actors[index]`, whose extent box is `solid`, is what blows up: the slot's own
     /// draw, an actor within [`BLAST_OWN_ACTOR_METRES`] of the anchor, or an actor at rest whose
-    /// box grown by [`BLAST_ENGULF_SHARE`] of the side holds the anchor. A moving actor is never
-    /// what blows up: a vehicle driving past an explosion is kept out of it.
+    /// box grown by [`BLAST_ENGULF_SHARE`] of the side holds the anchor. A moving actor farther
+    /// than that is never what blows up: a vehicle driving past an explosion is kept out of it.
     #[must_use]
     pub fn engulfs(&self, index: usize, solid: Option<&BlastSolid>) -> bool {
         let Some(actor) = self.actors.get(index) else {

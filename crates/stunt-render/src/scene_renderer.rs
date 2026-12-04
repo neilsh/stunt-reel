@@ -1341,8 +1341,9 @@ impl SceneRenderer {
                 self.encode(rpass, pipelines, draw, decal_pass, base, edge_instances);
             }
         }
-        // The explosions' spheres, opaque in true depth, before what the walk places: a sprite
-        // or prop behind one is hidden, a nearer one drawn over it.
+        // The explosions' spheres, opaque in true depth, before what the walk places: a prop,
+        // actor or unplaced sprite behind one is hidden, a nearer one drawn over it; a placed
+        // sprite skips the depth test and draws over it wherever it stands.
         let particles = self.particles.as_ref().zip(pipelines.particles.as_ref());
         if let Some((particles, pipelines)) = particles {
             particles.draw_spheres(rpass, pipelines);

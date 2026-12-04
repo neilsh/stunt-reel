@@ -98,7 +98,7 @@ No sphere or spark ends inside a solid listed below or under the ground the grid
 - The solids are, within 1.5 sides of the anchor, each placement's collision boxes and cubes, a box or cube leading to a nested list that holds a plane standing for what it bounds; a placement whose lists give no box, a view-facing prop and each actor stand as their shape's extent box (an actor's through its matrix).
   A stand-in placement, a shadow-only actor and a shape with no extent stand for nothing, and a placement's or prop's extent box that holds the anchor is ground the explosion stands on and is left out.
 - What blows up is left out, so the fire engulfs it: the slot's own shape, any actor within 0.5 m of the anchor, and an actor at rest (moved no more than a millimetre over the tick before) whose box, grown by a quarter of the side, holds the anchor.
-  A moving actor is never left out, so a vehicle driving past an explosion pushes the fire aside.
+  A moving actor farther than 0.5 m is never left out, so a vehicle driving past an explosion pushes the fire aside.
 - A sphere moves along its path from the emitter in four chords and stops where one first comes nearer a solid than its radius, so it cannot tunnel through a thin wall; a chord that starts nearer than that, as beside CTRY's pillar, stops only once it comes nearer still, so fire is thrown away from a wall instead of piling up at the emitter.
   It is then pushed out of each solid along its nearest face and held above the ground, three rounds, and last shrunk to its clearance from the nearest solid and the ground, or dropped when that is under a hundredth of the side.
 - A spark whose arc, in 16 chords, meets a solid or goes under the ground is not drawn.
@@ -107,11 +107,11 @@ In INTRO at tick 2730 the camera truck driving past the explosion (slot 12, abou
 _Source: [The INTRO check](../../work/2026-12/1741_modern-particles-production/journal.md#2026-12-04-particle-explosions-in-production)._
 
 **Draw order and light.**
-The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a sprite, prop or actor behind a sphere is hidden and a nearer one draws over it; the sparks are drawn last, added to the colour, depth-tested but writing no depth, so a spark adds over a nearer sprite.
+The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it; the sparks are drawn last, added to the colour, depth-tested but writing no depth, so a spark adds over a nearer sprite.
 The fire lights the scene as #1715's cel light does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
 The particles cast no sun shadow.
 
-**Seams left.** Sparks read weakly on bright ground such as INTRO's sand (additive yellow on yellow); a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
+**Seams left.** A sprite the scenery walk places draws without a depth test, as the original's walk orders it, so one standing behind the fire still draws over it; sparks read weakly on bright ground such as INTRO's sand (additive yellow on yellow); a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
 
 ## Shadows
 
