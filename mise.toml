@@ -574,8 +574,8 @@ run = [
 
 [tasks.test-rust]
 depends = ["ensure"]
-description = "Run Rust unit and integration tests"
-run = "cargo test --locked --workspace --all-features"
+description = "Run Rust unit and integration tests, stunt-render's `gpu` binary as STUNT_GPU_SHARDS (default 3) child processes beside the rest"
+run = "python python/scripts/test_rust.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.test-gpu]
@@ -597,6 +597,8 @@ description = "Test coverage of the whole Rust workspace (GPU tests included; th
 run = [
   "python -c \"from pathlib import Path; d = Path('target/coverage'); d.mkdir(parents=True, exist_ok=True); (d / 'lcov.info').unlink(missing_ok=True)\"",
   "cargo llvm-cov --locked --workspace --all-features --no-report",
+  # `gpu` has `test = false`, so the workspace run skips it; naming it runs it into the same profile.
+  "cargo llvm-cov --locked --workspace --all-features --test gpu --no-report",
   "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --summary-only",
   "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
 ]

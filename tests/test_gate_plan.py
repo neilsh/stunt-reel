@@ -158,7 +158,9 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
     target_dirs = {
         step: tasks[step].get("env", {}).get("CARGO_TARGET_DIR", "{{config_root}}/target")
         for step in gate.STEP_LANES
-        if str(tasks[step].get("run", "")).startswith("cargo ")
+        if str(tasks[step].get("run", "")).startswith(
+            ("cargo ", "python python/scripts/test_rust.py")
+        )
         and "fmt" not in str(tasks[step]["run"])
     }
     assert {"lint-rust", "test-rust", "doc", "check-rust-matrix"} <= set(target_dirs)

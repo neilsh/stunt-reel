@@ -40,7 +40,7 @@ Done when every new field has a test (a roundtrip for a serde type) and every ne
 | Field default attribute | `#[cfg_attr(feature = "serde", serde(default))]` |
 | Fixture bytes and their spec | `tests/fixtures/`, `tests/fixtures/README.md` |
 | Integration tests | `crates/stunt-core/tests/it/` |
-| Tests with every feature | `mise run test-rust` (`cargo test --workspace --all-features`) |
+| Tests with every feature | `mise run test-rust` (`cargo test --workspace --all-features`, plus the `gpu` binary) |
 
 ## Common mistakes
 
