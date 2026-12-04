@@ -1630,7 +1630,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-two
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-three
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {

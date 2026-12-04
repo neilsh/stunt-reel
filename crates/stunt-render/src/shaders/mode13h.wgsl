@@ -2660,7 +2660,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             base = base * mix(1.0, modern.sun_shadow.y, shadowed);
         }
     }
-    if (dot(exploded, exploded) > 0.0) {
+    // A film's own OP_PERFDISK cloud puff is left as it was.
+    if (dot(exploded, exploded) > 0.0 && !is_perfdisk_disc(in.disc)) {
         base = base * modern_cloud_shadow(surface + modern.eye.xyz);
     }
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
