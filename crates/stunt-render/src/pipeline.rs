@@ -164,6 +164,22 @@ pub(crate) struct RenderPipelines {
     pub(crate) shadows: Option<ShadowPipelines>,
     /// The modern look's textured, blended sprites; `None` in every other look.
     pub(crate) sprites: Option<SpritePipelines>,
+    /// The modern look's lamp glow; `None` in every other look.
+    pub(crate) lamp_glow: Option<LampGlowPipeline>,
+}
+
+/// The modern look's lamp glow (`renderer::lamps`): `vs_modern_lamp` and `fs_modern_lamp_glow`
+/// onto the colour target alone, blended premultiplied over the scene, with no depth attachment:
+/// the fragment reads the main pass's depth from its `@group(3)` instead. Its own pipeline layout,
+/// whose `@group(3)` is [`Self::layout`].
+#[derive(Debug)]
+pub(crate) struct LampGlowPipeline {
+    pub(crate) pipeline: wgpu::RenderPipeline,
+    /// `@group(3)`: binding 0 the `gouraud_corners` `vs_modern` reads (one zeroed corner, which
+    /// no lamp corner reads), 4 the main pass's depth (`lamp_depth` in `mode13h.wgsl`).
+    pub(crate) layout: wgpu::BindGroupLayout,
+    /// The zeroed corner at binding 0.
+    pub(crate) no_corner: wgpu::Buffer,
 }
 
 /// The modern look's `OP_ANIMATE` sprites (#1697): each one textured quad sampling its cel from
@@ -754,6 +770,17 @@ impl RenderPipelines {
             )
         });
 
+        let lamp_glow = (look == Look::Modern).then(|| {
+            lamp_glow_pipeline(
+                device,
+                &shader_module,
+                &vertex_buffers,
+                [camera_layout, palette_layout, &model_bind_group_layout],
+                color_format,
+                model_primitive,
+            )
+        });
+
         // Letterbox bars: no vertex data, no bind groups, constant black output.
         let bar_shader = device.create_shader_module(wgpu::include_wgsl!("shaders/bars.wgsl"));
         let bar_pipeline = create_pipeline(
@@ -800,7 +827,69 @@ impl RenderPipelines {
             no_gouraud,
             shadows,
             sprites,
+            lamp_glow,
         }
+    }
+}
+
+/// The [`LampGlowPipeline`] over the scene's `groups` (camera, palette, model), drawing onto a
+/// `color_format` target.
+fn lamp_glow_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    groups: [&wgpu::BindGroupLayout; 3],
+    color_format: wgpu::TextureFormat,
+    primitive: wgpu::PrimitiveState,
+) -> LampGlowPipeline {
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("stunt_lamp_glow_layout"),
+        entries: &[
+            gouraud_corner_entry(),
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    });
+    let [camera, palette, model] = groups;
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_lamp_glow_pipeline_layout"),
+        bind_group_layouts: &[Some(camera), Some(palette), Some(model), Some(&layout)],
+        immediate_size: 0,
+    });
+    let targets = [Some(wgpu::ColorTargetState {
+        format: color_format,
+        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        write_mask: wgpu::ColorWrites::ALL,
+    })];
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("stunt_modern_lamp_glow_pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: vertex_state(shader, "vs_modern_lamp", buffers),
+        fragment: Some(fragment_state(shader, "fs_modern_lamp_glow", &targets)),
+        primitive,
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    let no_corner = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("stunt_lamp_glow_no_corner"),
+        size: size_of::<crate::gouraud::GpuCorner>() as u64,
+        usage: wgpu::BufferUsages::STORAGE,
+        mapped_at_creation: false,
+    });
+    LampGlowPipeline {
+        pipeline,
+        layout,
+        no_corner,
     }
 }
 

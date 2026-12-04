@@ -232,7 +232,7 @@ pub(crate) fn vertex(
     }
 }
 
-/// Appends a mesh node over the last `vertex_count` vertices of `ir`, drawn by `indices`
+/// Appends a root mesh node over the last `vertex_count` vertices of `ir`, drawn by `indices`
 /// (absolute positions in `ir.vertices`).
 pub(crate) fn push_mesh(
     ir: &mut SodModelIr,
@@ -244,7 +244,7 @@ pub(crate) fn push_mesh(
     let index_offset = u32::try_from(ir.indices.len()).unwrap();
     let vertex_offset = u32::try_from(ir.vertices.len() - vertex_count).unwrap();
     ir.indices.extend_from_slice(indices);
-    let id = ir.allocate_node(
+    ir.allocate_node(
         name,
         None,
         glam::Mat4::IDENTITY.to_cols_array(),
@@ -257,7 +257,6 @@ pub(crate) fn push_mesh(
             is_decal,
         },
     );
-    ir.root_nodes.push(id);
 }
 
 // ---- A decal over its base polygon ----------------------------------------------------------

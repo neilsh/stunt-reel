@@ -1,0 +1,61 @@
+//! The modern look's lamp glow.
+//!
+//! In the modern look an `OP_DOT` lamp is a disc whose centre takes white (`lamp_core` in
+//! `mode13h.wgsl`). The main pass draws only the disc's opaque core; a pass after it lays the
+//! light round the core over whatever the scene left behind the lamp, out to the disc's rim
+//! (`vs_modern_lamp` and `fs_modern_lamp_glow`). Blending the glow in the main pass cannot do
+//! this: a glow fragment there either writes depth, so whatever draws later behind the lamp is
+//! hidden under its faint rim (dark rings round LOCATION's bridge lamps over the ocean), or
+//! writes none, and the lamp is lost under what draws later. The pass reads the main pass's depth
+//! as a texture rather than testing against it: a lamp whose centre the scene hides takes no
+//! glow, and the rest of a glow is hidden only by what stands more than a tenth of the lamp's
+//! distance in front of it (`LAMP_GLOW_REACH`), not by the ground it sits on. It runs after the
+//! ground shadow's composite, so a shadow does not darken a glow, and before the post chain,
+//! whose bloom takes it.
+//!
+//! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
+
+use crate::camera::CameraGpuResources;
+use crate::palette::PaletteLut;
+use crate::pipeline::RenderPipelines;
+use crate::scene_renderer::SceneRenderer;
+
+use super::shadow::ShadowTarget;
+
+/// Encodes the lamp glow pass over `target` on `encoder` when the look has one; otherwise
+/// encodes nothing. The pass has no depth attachment: it reads `target`'s depth as a texture.
+pub(super) fn encode(
+    encoder: &mut wgpu::CommandEncoder,
+    device: &wgpu::Device,
+    pipelines: &RenderPipelines,
+    target: &ShadowTarget<'_>,
+    scene: &SceneRenderer,
+    camera_resources: &CameraGpuResources,
+    palette: &PaletteLut,
+) {
+    let Some(glow) = pipelines.lamp_glow.as_ref() else {
+        return;
+    };
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("stunt_lamp_glow_bind_group"),
+        layout: &glow.layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: glow.no_corner.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(target.depth),
+            },
+        ],
+    });
+    let mut rpass = target.begin(encoder, "stunt_lamp_glow_pass", target.color, false, false);
+    scene.draw_lamp_glow(
+        &mut rpass,
+        &glow.pipeline,
+        &bind_group,
+        camera_resources,
+        palette,
+    );
+}
