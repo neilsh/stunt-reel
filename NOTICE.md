@@ -52,7 +52,7 @@ Each clip has a stated purpose, cited by a note, journal entry or pull request, 
 A video of our render alone has no length limit; only the storage rule below applies.
 
 Attach videos to a pull request or issue; GitHub hosts them.
-Commit only clips of at most 2 MB each, in `work/<YYYY-MM>/<folder>/images/`, cited like an image.
+Commit only clips of at most 5 MB each, in `work/<YYYY-MM>/<folder>/images/`, cited like an image.
 
 The project's research site, which GitHub Pages builds from this repository, may serve a committed image that a published page cites, under the same rules.
 It serves no image the repository could not hold.

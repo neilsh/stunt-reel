@@ -73,7 +73,7 @@ A root `.ignore` hides `work/` from default ripgrep and Grep tool searches. Sear
 
 ## Images
 
-[`NOTICE.md`](../NOTICE.md#illustrative-comparison-images-and-videos) sets the limits: a still is one 320x200 screen or a crop of one, a composite clip holds at most 10 s of captured footage per clip, nothing is extracted from game files, a committed clip is at most 2 MB, and the text that uses an image or clip cites it.
+[`NOTICE.md`](../NOTICE.md#illustrative-comparison-images-and-videos) sets the limits: a still is one 320x200 screen or a crop of one, a composite clip holds at most 10 s of captured footage per clip, nothing is extracted from game files, a committed clip is at most 5 MB, and the text that uses an image or clip cites it.
 
 `work/<YYYY-MM>/<folder>/images/<film>-<tick>-<topic>.png` for a still, or the same name with a video extension for a clip.
 

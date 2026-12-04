@@ -12,7 +12,7 @@ commit (below). Amended 2026-11-16: the whitespace built-ins replace
 Amended 2026-11-18 by [ADR 0049](0049-a-sweeps-figures-file-is-written-with-tomli-w.md):
 `check-added-large-files` skips a sweep's figures file, `work/*/*/sweeps/*.toml`.
 Amended 2026-11-29: a second `check-added-large-files` instance caps a committed video under a
-work folder's `images/` at 2 MB (below).
+work folder's `images/` at 5 MB (below).
 Supersedes
 the `staged` plan that
 [#32](https://github.com/neilsh/stunt-reel/pull/32) added to
@@ -270,3 +270,7 @@ or a frozen folder. Tracked in [#462](https://github.com/neilsh/stunt-reel/issue
 `check-added-large-files` skips `work/<YYYY-MM>/<folder>/images/*.{mp4,webm,mkv,avi}` at its 500 KiB default, and a second instance of the hook checks those files at `--maxkb=2048`, where [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos) allows a committed clip of at most 2 MB.
 Every other file keeps the 500 KiB cap, except a sweep's figures file ([ADR 0049](0049-a-sweeps-figures-file-is-written-with-tomli-w.md)).
 `.gitattributes` marks those extensions binary so no text conversion touches a clip.
+
+## Amendment 2026-12-04: the clip cap is 5 MB
+
+The owner raised [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos)'s committed-clip cap from 2 MB to 5 MB so the README showcase can play at 1280x800 ([#1766](https://github.com/neilsh/stunt-reel/issues/1766)); the clip instance of `check-added-large-files` now runs at `--maxkb=5120`.
