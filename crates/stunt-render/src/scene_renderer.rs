@@ -62,7 +62,6 @@ use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
 use crate::outline::Outlined;
 use crate::palette::PaletteLut;
-use crate::particles::{ParticleGpu, merge_lights};
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
@@ -566,8 +565,6 @@ pub(crate) struct SceneRenderer {
     images: HashMap<u16, GpuModel>,
     /// The modern look's atlas of the scene's cels; `None` in every other look.
     atlas: Option<SpriteAtlas>,
-    /// The modern look's particle explosions (#1719 spike); `None` in every other look.
-    particles: Option<ParticleGpu>,
     /// Each cel's palette indices counted, by image id, for its explosion light
     /// ([`sprite_lights`]); empty in every look but the modern one.
     cels: HashMap<u16, CelCounts>,
@@ -628,10 +625,6 @@ impl SceneRenderer {
             .sprites
             .as_ref()
             .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
-        let particles = pipelines
-            .particles
-            .as_ref()
-            .map(|_| ParticleGpu::new(device, queue));
         let cels = if atlas.is_some() {
             scene
                 .images()
@@ -675,7 +668,6 @@ impl SceneRenderer {
             shapes,
             images,
             atlas,
-            particles,
             cels,
             world,
             relit: scene.relit_shapes().clone(),
@@ -757,30 +749,16 @@ impl SceneRenderer {
         camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
         camera_resources.upload(queue, &camera_uniform);
         let eye = controller.eye_position();
-        let particle_lights = self
-            .particles
-            .as_mut()
-            .and_then(|particles| particles.prepare(device, queue, frame, eye));
-        // With the particles' lights, a cel they replace gives none of its own.
-        let lit: Vec<SpriteDraw> = frame
-            .sprites
-            .iter()
-            .filter(|sprite| {
-                particle_lights.is_none()
-                    || !self
-                        .particles
-                        .as_ref()
-                        .is_some_and(|particles| particles.hides(frame, sprite))
-            })
-            .cloned()
-            .collect();
-        let cel_lights = if self.cels.is_empty() || lit.is_empty() {
+        let lights = if self.cels.is_empty() || frame.sprites.is_empty() {
             SpriteLights::default()
         } else {
-            sprite_lights(&lit, &self.cels, &frame.palette.film_palette(), eye)
+            sprite_lights(
+                &frame.sprites,
+                &self.cels,
+                &frame.palette.film_palette(),
+                eye,
+            )
         };
-        let lights =
-            particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
@@ -996,13 +974,6 @@ impl SceneRenderer {
             .then(|| RasterSquare::new(controller));
         let mut placed = Vec::new();
         for sprite in &frame.sprites {
-            if self
-                .particles
-                .as_ref()
-                .is_some_and(|particles| particles.hides(frame, sprite))
-            {
-                continue;
-            }
             let Some(model) = self.images.get(&sprite.image_id) else {
                 continue;
             };
@@ -1381,14 +1352,6 @@ impl SceneRenderer {
         }
         if let Some((atlas, sprites)) = modern_sprites {
             self.draw_modern_sprites(rpass, self.unplaced_sprites(), &sprites.unplaced, atlas);
-        }
-        // The explosions' particles last, in true depth (#1719 spike).
-        if let Some((particles, pipelines)) =
-            self.particles.as_ref().zip(pipelines.particles.as_ref())
-        {
-            rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
-            rpass.set_bind_group(1, &palette.bind_group, &[]);
-            particles.draw(rpass, pipelines);
         }
     }
 

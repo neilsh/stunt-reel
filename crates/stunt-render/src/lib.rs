@@ -23,7 +23,6 @@ mod labels;
 mod mesh;
 mod outline;
 mod palette;
-mod particles;
 mod pipeline;
 mod scene_renderer;
 mod sky;

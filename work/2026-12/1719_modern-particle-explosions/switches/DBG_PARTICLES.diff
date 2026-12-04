@@ -1,0 +1,2014 @@
+diff --git a/crates/stunt-cli/src/shape_views/mod.rs b/crates/stunt-cli/src/shape_views/mod.rs
+index 57ff9ee..764d39a 100644
+--- a/crates/stunt-cli/src/shape_views/mod.rs
++++ b/crates/stunt-cli/src/shape_views/mod.rs
+@@ -430,6 +430,7 @@ fn draw_shapes(
+                         bank: AngleBank::REST,
+                     }],
+                     sprites: Vec::new(),
++                    blasts: Vec::new(),
+                     view_facing: Vec::new(),
+                     palette: PaletteControls::default(),
+                     credits: None,
+diff --git a/crates/stunt-core/src/scene/blast.rs b/crates/stunt-core/src/scene/blast.rs
+new file mode 100644
+index 0000000..652823a
+--- /dev/null
++++ b/crates/stunt-core/src/scene/blast.rs
+@@ -0,0 +1,341 @@
++//! Explosions as a renderer's particle effects see them (#1719 spike): each `OP_ANIMATE` that
++//! sweeps a multi-frame table by the animate word (selector `0x16`,
++//! `research/playone-exe/sod-animate.md` § 2), with its age held moving forward, the ground
++//! plane under it and the solids round it.
++//!
++//! Everything here is a pure function of the film tick (`[I4]`): the age is read back and
++//! forward through [`crate::flm::FilmTimeline::sample`], never carried between frames.
++
++use crate::contracts::{BoxCode, CollisionRecord, ShapeSprite, SodModelIr};
++use crate::world::{GroundPlane, PlacementRecords};
++
++use super::film::{ActorDraw, DrawSource};
++
++/// The bank word a multi-frame explosion's frame follows: the slot's animate word.
++pub const BLAST_SELECTOR: u16 = 0x16;
++
++/// How far back and forward [`blast_age`] samples the slot's word, in ticks.
++pub const BLAST_AGE_TICKS: u32 = 64;
++
++/// How far from the anchor a solid may reach to count, as a multiple of the sprite's side.
++pub const BLAST_SOLID_REACH: f32 = 1.5;
++
++/// An actor whose slot stands within this many metres of the anchor is what blows up: the
++/// blast engulfs it rather than pushing out of it.
++pub const BLAST_OWN_ACTOR_METRES: f32 = 0.5;
++
++/// One explosion of a [`super::SceneFrame`].
++#[derive(Debug, Clone, PartialEq)]
++pub struct BlastDraw {
++    /// The slot whose shape draws it.
++    pub source: DrawSource,
++    /// The sprite's index among its shape's [`SodModelIr::sprites`].
++    pub ordinal: u16,
++    /// Index into [`super::SceneFrame::actors`] of that slot's draw.
++    pub actor: usize,
++    /// The anchor in world `[I1]` metres (the cel's centre).
++    pub centre: [f32; 3],
++    /// The cel's side in metres.
++    pub size: f32,
++    /// The animate word at this tick.
++    pub word: u16,
++    /// The age, 0 to 1: the word over 65536 while it rises; once it falls, rising on at the
++    /// last rising rate, and at least fast enough to reach 1 one tick past the fall's last.
++    pub age: f32,
++    /// The cel `PLAYONE` draws, when the archive holds it.
++    pub image_id: Option<u16>,
++    /// The ground plane under the anchor (`World::ground_plane`; `y = 0` without a world).
++    pub ground: GroundPlane,
++    /// The solids within [`BLAST_SOLID_REACH`] sizes of the anchor, the slot's own actor and
++    /// any actor at the anchor left out.
++    pub solids: Vec<BlastSolid>,
++}
++
++/// A box a blast's particles stay out of, in world `[I1]` metres.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct BlastSolid {
++    /// Its centre.
++    pub centre: [f32; 3],
++    /// Its unit axes.
++    pub axes: [[f32; 3]; 3],
++    /// Its half-sizes along [`Self::axes`].
++    pub half: [f32; 3],
++}
++
++impl BlastSolid {
++    /// An axis-aligned box from `min` to `max`.
++    #[must_use]
++    pub fn aligned(min: [f32; 3], max: [f32; 3]) -> Self {
++        let [x0, y0, z0] = min;
++        let [x1, y1, z1] = max;
++        Self {
++            centre: [x0.midpoint(x1), y0.midpoint(y1), z0.midpoint(z1)],
++            axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
++            half: [x1 - x0, y1 - y0, z1 - z0].map(|d| 0.5 * d.abs()),
++        }
++    }
++
++    /// The box from `min` to `max` in a model whose column-major model-to-world matrix is
++    /// `matrix` (rotation and uniform scale).
++    #[must_use]
++    pub fn transformed(min: [f32; 3], max: [f32; 3], matrix: &[f32; 16]) -> Self {
++        let local = Self::aligned(min, max);
++        let [a0, a1, a2, _, b0, b1, b2, _, c0, c1, c2, _, ..] = *matrix;
++        let mut axes = [[a0, a1, a2], [b0, b1, b2], [c0, c1, c2]];
++        let mut half = local.half;
++        for (axis, half) in axes.iter_mut().zip(&mut half) {
++            let len = length(*axis);
++            if len > 0.0 {
++                *axis = axis.map(|v| v / len);
++            }
++            *half *= len;
++        }
++        Self {
++            centre: transform(matrix, local.centre),
++            axes,
++            half,
++        }
++    }
++
++    /// The distance from `p` to the box, 0 inside it.
++    #[must_use]
++    pub fn distance(&self, p: [f32; 3]) -> f32 {
++        let d = sub(p, self.centre);
++        let mut sum = 0.0;
++        for (axis, half) in self.axes.iter().zip(self.half) {
++            let out = (dot(d, *axis).abs() - half).max(0.0);
++            sum += out * out;
++        }
++        sum.sqrt()
++    }
++
++    /// `p` moved out of the box grown by `radius` along the axis it is nearest leaving by;
++    /// `p` itself when it lies outside.
++    #[must_use]
++    pub fn push_out(&self, p: [f32; 3], radius: f32) -> [f32; 3] {
++        let d = sub(p, self.centre);
++        let mut best: Option<(f32, [f32; 3])> = None;
++        for (axis, half) in self.axes.iter().zip(self.half) {
++            let along = dot(d, *axis);
++            let depth = half + radius - along.abs();
++            if depth <= 0.0 {
++                return p;
++            }
++            if best.is_none_or(|(b, _)| depth < b) {
++                let sign = if along < 0.0 { -1.0 } else { 1.0 };
++                best = Some((depth, axis.map(|v| v * depth * sign)));
++            }
++        }
++        best.map_or(p, |(_, step)| add(p, step))
++    }
++}
++
++/// Whether `sprite` is an explosion: a table of more than one frame swept by the animate word.
++#[must_use]
++pub fn is_blast(sprite: &ShapeSprite) -> bool {
++    sprite.selector == BLAST_SELECTOR && sprite.frames.len() > 1
++}
++
++/// The held age at `tick` of a slot whose animate word at tick `tick + k` is `word(k)`
++/// (`None` when the slot is gone then), for `k` within [`BLAST_AGE_TICKS`] either way.
++///
++/// While the word rises (or the slot is new) the age is the word over 65536. Once it falls,
++/// the age keeps rising from the peak's at the last rising step's rate, or at the rate that
++/// reaches 1 one tick past the fall's last tick, whichever is faster, so the blast never
++/// rewinds and has faded when the slot goes.
++#[must_use]
++pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
++    let unit = |w: u16| f32::from(w) / 65536.0;
++    let Some(now) = word(0) else {
++        return 0.0;
++    };
++    let reach = i32::try_from(BLAST_AGE_TICKS).unwrap_or(i32::MAX);
++    let rising = |k: i32| match (word(k.saturating_sub(1)), word(k)) {
++        (Some(before), Some(at)) => at >= before,
++        _ => true,
++    };
++    if rising(0) {
++        return unit(now);
++    }
++    // The peak: the last tick before this one at which the word rose.
++    let Some(peak) = (1..=reach).map(i32::saturating_neg).find(|&k| rising(k)) else {
++        return unit(now);
++    };
++    let Some(top) = word(peak) else {
++        return unit(now);
++    };
++    let step = word(peak.saturating_sub(1)).map_or(0.0, |w| unit(top) - unit(w));
++    // The fall's last tick: the word goes on falling until the slot goes or rises again.
++    let last = (1..=reach)
++        .find(|&k| word(k).is_none() || rising(k))
++        .map_or(reach, |k| k.saturating_sub(1));
++    #[expect(
++        clippy::cast_precision_loss,
++        reason = "tick offsets within BLAST_AGE_TICKS"
++    )]
++    let (since, span) = (
++        peak.saturating_neg() as f32,
++        last.saturating_sub(peak).saturating_add(1) as f32,
++    );
++    let rate = step.max((1.0 - unit(top)) / span);
++    (unit(top) + rate * since).min(1.0)
++}
++
++/// The solids round `centre` that a blast `size` across stays out of, within
++/// [`BLAST_SOLID_REACH`] sizes.
++///
++/// They are every leaf box and cube of the placements' collision lists and every other actor's
++/// extent box through its matrix; `own`, the slot's own draw, any actor standing within
++/// [`BLAST_OWN_ACTOR_METRES`] of `centre`, and view slots are left out.
++#[must_use]
++pub fn blast_solids<'s>(
++    centre: [f32; 3],
++    size: f32,
++    own: usize,
++    actors: &[ActorDraw],
++    shape: impl Fn(u16) -> Option<&'s SodModelIr>,
++    placements: Option<&PlacementRecords>,
++) -> Vec<BlastSolid> {
++    let reach = BLAST_SOLID_REACH * size;
++    let mut solids = Vec::new();
++    if let Some(records) = placements {
++        for &index in records.collision_bearing() {
++            let Some(record) = records.records.get(index as usize) else {
++                continue;
++            };
++            let (Some(collision), Some(&scale)) = (
++                records.collision(record),
++                record
++                    .collision
++                    .and_then(|i| records.collision_scales.get(i as usize)),
++            ) else {
++                continue;
++            };
++            let at = record.position;
++            for list in &collision.lists {
++                for entry in &list.records {
++                    let (min, max) = match entry {
++                        CollisionRecord::Box(b) if !matches!(b.code, BoxCode::Nested(_)) => {
++                            b.bounds(scale)
++                        }
++                        CollisionRecord::Cube(c) if c.nested.is_none() => {
++                            let [cx, cy, cz] = c.centre.map(|v| f32::from(v) * scale);
++                            let h = f32::from(c.half_size) * scale;
++                            ([-cx - h, -cy - h, cz - h], [-cx + h, -cy + h, cz + h])
++                        }
++                        _ => continue,
++                    };
++                    let solid = BlastSolid::aligned(add(min, at), add(max, at));
++                    if solid.distance(centre) <= reach {
++                        solids.push(solid);
++                    }
++                }
++            }
++        }
++    }
++    for (index, actor) in actors.iter().enumerate() {
++        if index == own
++            || actor.shadow_only
++            || length(sub(actor.position, centre)) < BLAST_OWN_ACTOR_METRES
++        {
++            continue;
++        }
++        let Some(extent) = shape(actor.shape_id).and_then(SodModelIr::extent) else {
++            continue;
++        };
++        let solid = BlastSolid::transformed(extent.min, extent.max, &actor.world_matrix);
++        if solid.distance(centre) <= reach {
++            solids.push(solid);
++        }
++    }
++    solids
++}
++
++fn transform(m: &[f32; 16], [x, y, z]: [f32; 3]) -> [f32; 3] {
++    let [a0, a1, a2, _, b0, b1, b2, _, c0, c1, c2, _, d0, d1, d2, _] = *m;
++    [
++        a0 * x + b0 * y + c0 * z + d0,
++        a1 * x + b1 * y + c1 * z + d1,
++        a2 * x + b2 * y + c2 * z + d2,
++    ]
++}
++
++fn add([a, b, c]: [f32; 3], [x, y, z]: [f32; 3]) -> [f32; 3] {
++    [a + x, b + y, c + z]
++}
++
++fn sub([a, b, c]: [f32; 3], [x, y, z]: [f32; 3]) -> [f32; 3] {
++    [a - x, b - y, c - z]
++}
++
++fn dot([a, b, c]: [f32; 3], [x, y, z]: [f32; 3]) -> f32 {
++    a * x + b * y + c * z
++}
++
++fn length(a: [f32; 3]) -> f32 {
++    dot(a, a).sqrt()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    /// CTRY's slot 11 from 851 to 884, as traced (`/mnt/project-files/1719-particle-brainstorm/
++    /// CTRY-words.txt`): rising to 47104 at 874, then falling, gone after.
++    const CTRY: [u16; 34] = [
++        0, 2047, 4095, 6144, 8191, 10239, 12288, 14335, 16383, 18432, 20479, 22527, 24576, 26623,
++        28671, 30719, 32767, 34815, 36863, 38911, 40959, 43007, 45055, 47104, 43194, 39284, 35374,
++        31464, 27554, 23645, 19735, 15825, 11915, 8005,
++    ];
++
++    /// CTRY's word `k` ticks from 868.
++    fn ctry(k: i32) -> Option<u16> {
++        let index = usize::try_from(k.checked_add(868 - 851)?).ok()?;
++        CTRY.get(index).copied()
++    }
++
++    #[test]
++    fn the_age_is_the_word_while_it_rises() {
++        let age = blast_age(ctry);
++        assert!((age - 34815.0 / 65536.0).abs() < 1e-6, "{age}");
++    }
++
++    #[test]
++    fn the_age_rises_on_after_the_word_falls_and_ends_by_the_last_tick() {
++        let at = |offset: i32| blast_age(|k| ctry(offset.checked_add(k)?));
++        let mut previous = at(874 - 868);
++        for tick in 875..=884 {
++            let age = at(tick - 868);
++            assert!(
++                age > previous || age >= 1.0,
++                "{tick}: {age} after {previous}"
++            );
++            previous = age;
++        }
++        assert!(previous >= 1.0 - 1e-6, "{previous}");
++    }
++
++    #[test]
++    fn a_point_inside_a_box_is_pushed_out_by_the_nearest_face() {
++        let solid = BlastSolid::aligned([0.0, 0.0, 0.0], [10.0, 4.0, 10.0]);
++        let p = solid.push_out([5.0, 3.5, 5.0], 1.0);
++        assert_eq!(p, [5.0, 5.0, 5.0]);
++        assert!(solid.distance(p) >= 1.0 - 1e-6);
++        assert_eq!(solid.push_out([20.0, 1.0, 1.0], 1.0), [20.0, 1.0, 1.0]);
++    }
++
++    #[test]
++    fn a_turned_box_keeps_its_size() {
++        // A quarter turn about y, scaled 2.
++        let m = [
++            0.0, 0.0, -2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0,
++        ];
++        let solid = BlastSolid::transformed([-1.0, 0.0, -2.0], [1.0, 1.0, 2.0], &m);
++        assert_eq!(solid.half, [2.0, 1.0, 4.0]);
++        assert_eq!(solid.centre, [1.0, 1.0, 0.0]);
++        assert_eq!(solid.distance([1.0, 1.0, 0.0]), 0.0);
++        // Its long local z axis now lies along world x.
++        assert_eq!(solid.distance([1.0 + 3.9, 1.0, 0.0]), 0.0);
++        assert!(solid.distance([1.0, 1.0, 3.9]) > 0.0);
++    }
++}
+diff --git a/crates/stunt-core/src/scene/film.rs b/crates/stunt-core/src/scene/film.rs
+index 1163832..a94f40c 100644
+--- a/crates/stunt-core/src/scene/film.rs
++++ b/crates/stunt-core/src/scene/film.rs
+@@ -8,7 +8,8 @@ use super::labels::ShapeNames;
+ use crate::anchor::parse_anchor_table;
+ use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
+ use crate::contracts::{
+-    ActorTransform, BankVariables, CameraTransform, PaletteControls, ShapeExtent, SodModelIr,
++    ActorTransform, BankVariables, CameraTransform, PaletteControls, ShapeExtent, ShapeSprite,
++    SodModelIr,
+ };
+ use crate::credits::CreditLines;
+ use crate::flm::{FilmTimeline, FlmError};
+@@ -18,11 +19,12 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
+ use crate::sprite::SpriteImage;
+ use crate::vfs::VfsError;
+ use crate::world::{
+-    Bake, Placements, ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
+-    build_world_placed, place_props_among,
++    Bake, GroundPlane, Placements, ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World,
++    WorldInputs, build_world_placed, place_props_among,
+ };
+ 
+ use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
++use super::blast::{BlastDraw, blast_age, blast_solids, is_blast};
+ use super::projection::{
+     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
+     lifted, max_magnification, min_corner_depth, transform_point,
+@@ -228,6 +230,9 @@ pub struct SceneFrame {
+     pub actors: Vec<ActorDraw>,
+     /// The images the actors' shapes draw at this tick, in actor order.
+     pub sprites: Vec<SpriteDraw>,
++    /// The explosions among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
++    /// ([`BlastDraw`], #1719 spike), in actor order.
++    pub blasts: Vec<BlastDraw>,
+     /// One draw per [`World::view_facing`] prop whose shape is in the table, turned with
+     /// this tick's camera heading; drawn as props, never with a shadow.
+     pub view_facing: Vec<ActorDraw>,
+@@ -673,6 +678,7 @@ impl FilmScene {
+                 world,
+                 actors: Vec::new(),
+                 sprites: Vec::new(),
++                blasts: Vec::new(),
+                 view_facing: Vec::new(),
+                 palette: PaletteControls::default(),
+                 credits: None,
+@@ -780,7 +786,8 @@ impl FilmScene {
+                 bank: AngleBank::REST,
+             });
+         }
+-        let sprites = self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
++        let (sprites, blasts) =
++            self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
+         SceneFrame {
+             tick,
+             view: ViewCamera::from_authored(&record.camera),
+@@ -788,6 +795,7 @@ impl FilmScene {
+             world,
+             actors,
+             sprites,
++            blasts,
+             view_facing,
+             palette: record.palette,
+             credits: self.timeline.credits_at(tick).cloned(),
+@@ -799,11 +807,12 @@ impl FilmScene {
+     }
+ 
+     /// The sprite draws of `draws`, the actor draws [`Self::frame`] made from `actors` in
+-    /// order, at `tick`, seen by `camera`.
++    /// order, at `tick`, seen by `camera`, and the explosions among them ([`BlastDraw`]).
+     ///
+     /// Each sprite's frame comes from its bank word ([`FrameBanks::at`]). Only an `Always` or a
+     /// matching `ActorState` gate is evaluated; a sprite under another gate is drawn, since none has
+-    /// been seen in a stock shape. A frame whose image the scene lacks is not drawn.
++    /// been seen in a stock shape. A frame whose image the scene lacks is not drawn, though an
++    /// explosion's [`BlastDraw`] still is.
+     fn sprite_draws(
+         &self,
+         tick: f32,
+@@ -811,25 +820,32 @@ impl FilmScene {
+         actors: &[ActorTransform],
+         draws: &[ActorDraw],
+         banks: FrameBanks,
+-    ) -> Vec<SpriteDraw> {
++    ) -> (Vec<SpriteDraw>, Vec<BlastDraw>) {
+         let drawn = actors
+             .iter()
+             .filter(|a| self.shapes.contains_key(&a.shape_id));
+         let mut out = Vec::new();
++        let mut blasts = Vec::new();
+         for (index, (actor, draw)) in drawn.zip(draws).enumerate() {
+             let Some(shape) = self.shapes.get(&draw.shape_id) else {
+                 continue;
+             };
+             let mut after = None;
+-            for sprite in &shape.sprites {
++            for (ordinal, sprite) in (0u16..).zip(&shape.sprites) {
+                 if draw.shadow_only || !sprite_gate_open(sprite, draw.state_mask) {
+                     continue;
+                 }
+                 let phase = banks.at(tick, actor.animate()).word(sprite.selector);
+-                let Some(image_id) = sprite
++                let image_id = sprite
+                     .frame(phase)
+-                    .filter(|id| self.images.contains_key(id))
+-                else {
++                    .filter(|id| self.images.contains_key(id));
++                let centre = transform_point(&draw.world_matrix, sprite.anchor);
++                if is_blast(sprite) {
++                    blasts.push(self.blast(
++                        tick, actor, draws, index, centre, sprite, ordinal, phase, image_id,
++                    ));
++                }
++                let Some(image_id) = image_id else {
+                     continue;
+                 };
+                 // Every sprite of a slot shares its one entry in the walk.
+@@ -838,14 +854,70 @@ impl FilmScene {
+                     .clone();
+                 out.push(SpriteDraw {
+                     image_id,
+-                    centre: transform_point(&draw.world_matrix, sprite.anchor),
++                    centre,
+                     size: sprite.size,
+                     actor: index,
+                     after,
+                 });
+             }
+         }
+-        out
++        (out, blasts)
++    }
++
++    /// The explosion `sprite`, the `ordinal`th of `actor`'s shape, whose draw is `draws[index]`,
++    /// at `tick`: anchored at `centre`, its word `word` and its cel `image_id` if drawn.
++    #[expect(clippy::too_many_arguments, reason = "a spike's one call site")]
++    fn blast(
++        &self,
++        tick: f32,
++        actor: &ActorTransform,
++        draws: &[ActorDraw],
++        index: usize,
++        centre: [f32; 3],
++        sprite: &ShapeSprite,
++        ordinal: u16,
++        word: u16,
++        image_id: Option<u16>,
++    ) -> BlastDraw {
++        let age = blast_age(|k| {
++            if k == 0 {
++                return Some(word);
++            }
++            #[expect(clippy::cast_precision_loss, reason = "tick offsets within 64")]
++            let at = tick + k as f32;
++            if at < 0.0 {
++                return None;
++            }
++            let record = self.timeline.sample(at)?;
++            record
++                .actors
++                .iter()
++                .find(|a| a.actor_id == actor.actor_id && a.shape_id == actor.shape_id)
++                .map(ActorTransform::animate)
++        });
++        let [x, y, z] = centre;
++        BlastDraw {
++            source: DrawSource::Actor(actor.actor_id),
++            ordinal,
++            actor: index,
++            centre,
++            size: sprite.size,
++            word,
++            age,
++            image_id,
++            ground: self
++                .world
++                .as_ref()
++                .map_or(GroundPlane::LEVEL_ZERO, |w| w.ground_plane(x, z, y)),
++            solids: blast_solids(
++                centre,
++                sprite.size,
++                index,
++                draws,
++                |id| self.shapes.get(&id),
++                self.world.as_ref().map(|w| &w.placements),
++            ),
++        }
+     }
+ 
+     /// The drawn world placements the scenery walk from `camera` draws after `actor`'s
+diff --git a/crates/stunt-core/src/scene/mod.rs b/crates/stunt-core/src/scene/mod.rs
+index d8be0fb..3e555a6 100644
+--- a/crates/stunt-core/src/scene/mod.rs
++++ b/crates/stunt-core/src/scene/mod.rs
+@@ -16,6 +16,7 @@
+ //! table follows ADR-0001.
+ 
+ mod bank;
++mod blast;
+ mod film;
+ mod labels;
+ mod projection;
+@@ -24,6 +25,10 @@ mod shapes;
+ mod sprite;
+ 
+ pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
++pub use self::blast::{
++    BLAST_AGE_TICKS, BLAST_OWN_ACTOR_METRES, BLAST_SELECTOR, BLAST_SOLID_REACH, BlastDraw,
++    BlastSolid, blast_age, blast_solids, is_blast,
++};
+ pub use self::film::{
+     ActorDraw, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport, SpriteDraw,
+     WorldStats,
+diff --git a/crates/stunt-render/src/lib.rs b/crates/stunt-render/src/lib.rs
+index 785c46a..0541ca8 100644
+--- a/crates/stunt-render/src/lib.rs
++++ b/crates/stunt-render/src/lib.rs
+@@ -23,6 +23,7 @@ mod labels;
+ mod mesh;
+ mod outline;
+ mod palette;
++mod particles;
+ mod pipeline;
+ mod scene_renderer;
+ mod sky;
+diff --git a/crates/stunt-render/src/particles.rs b/crates/stunt-render/src/particles.rs
+new file mode 100644
+index 0000000..3df3961
+--- /dev/null
++++ b/crates/stunt-render/src/particles.rs
+@@ -0,0 +1,949 @@
++//! The modern look's particle explosions (#1719 spike): each explosion of a frame
++//! ([`BlastDraw`]) as lit, noise-textured 3D spheres of fire and smoke and additive spark
++//! streaks, drawn in true depth (`vs_modern_particle` in `mode13h.wgsl`).
++//!
++//! Everything is a pure function of the explosion's entry, so a tick renders the same alone or
++//! inside a span (`[I4]`): each particle's draws come from a hash of its slot, its sprite's
++//! ordinal and its index, and its place is closed-form in the age. The particles start from the
++//! anchor lifted off the ground plane, fly only into the half-space above it, are held their
++//! radius above it, and are pushed out of the solids round the anchor ([`BlastSolid`]), the
++//! object that blows up excepted. Viewer-only, like the rest of the modern look: never scored or
++//! stored (`docs/SPEC.md` `[I3]`).
++//!
++//! A spike: the variants are `DBG_` environment switches ([`Settings::from_env`]).
++
++use glam::Vec3;
++use stunt_core::scene::{BlastDraw, BlastSolid, DrawSource, SceneFrame, SpriteDraw};
++
++use crate::pipeline::ParticlePipelines;
++
++use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
++
++/// What the spike draws (`DBG_PARTICLES`).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum Mode {
++    /// `off`: no particles, the cels as `main` draws them.
++    Off,
++    /// `spheres` (the default): smooth spheres, the explosion cels hidden.
++    Spheres,
++    /// `faceted`: faceted spheres, the cels hidden.
++    Faceted,
++    /// `spheres-over`: smooth spheres over the cels.
++    SpheresOver,
++    /// `only-fire`, `only-smoke`, `only-sparks`: one layer alone, the cels hidden.
++    OnlyFire,
++    OnlySmoke,
++    OnlySparks,
++}
++
++/// The spike's switches, read once a scene.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) struct Settings {
++    pub(crate) mode: Mode,
++    /// `DBG_PARTICLE_SOLIDS=off` clears it: no ground hold, lift or push-out.
++    pub(crate) solids: bool,
++    /// `DBG_PARTICLE_AGE=word` sets it: the age is the word, falling with it.
++    pub(crate) age_word: bool,
++    /// `DBG_PARTICLE_LIGHT=cel` sets it: the light is #1733's, keyed on the drawn cel.
++    pub(crate) light_cel: bool,
++}
++
++impl Default for Settings {
++    fn default() -> Self {
++        Self {
++            mode: Mode::Spheres,
++            solids: true,
++            age_word: false,
++            light_cel: false,
++        }
++    }
++}
++
++impl Settings {
++    /// The switches from the environment.
++    #[must_use]
++    pub(crate) fn from_env() -> Self {
++        let var = |name: &str| std::env::var(name).unwrap_or_default();
++        let mode = match var("DBG_PARTICLES").as_str() {
++            "off" => Mode::Off,
++            "faceted" => Mode::Faceted,
++            "spheres-over" => Mode::SpheresOver,
++            "only-fire" => Mode::OnlyFire,
++            "only-smoke" => Mode::OnlySmoke,
++            "only-sparks" => Mode::OnlySparks,
++            _ => Mode::Spheres,
++        };
++        Self {
++            mode,
++            solids: var("DBG_PARTICLE_SOLIDS") != "off",
++            age_word: var("DBG_PARTICLE_AGE") == "word",
++            light_cel: var("DBG_PARTICLE_LIGHT") == "cel" || mode == Mode::Off,
++        }
++    }
++
++    /// Whether any particle is drawn.
++    pub(crate) fn draws(self) -> bool {
++        self.mode != Mode::Off
++    }
++
++    /// Whether the explosions' cels are hidden.
++    pub(crate) fn hides_cels(self) -> bool {
++        !matches!(self.mode, Mode::Off | Mode::SpheresOver)
++    }
++
++    /// Whether the spheres are faceted.
++    pub(crate) fn faceted(self) -> bool {
++        self.mode == Mode::Faceted
++    }
++
++    fn fire(self) -> bool {
++        !matches!(self.mode, Mode::OnlySmoke | Mode::OnlySparks)
++    }
++
++    fn smoke(self) -> bool {
++        !matches!(self.mode, Mode::OnlyFire | Mode::OnlySparks)
++    }
++
++    fn sparks(self) -> bool {
++        !matches!(self.mode, Mode::OnlyFire | Mode::OnlySmoke)
++    }
++}
++
++/// How many fire spheres, smoke spheres and sparks an explosion has.
++const FIRE: u64 = 60;
++const SMOKE: u64 = 30;
++const SPARKS: u64 = 24;
++
++/// The explosion's reach, as a share of its cel's side: the fire's spread is about this far.
++const REACH: f32 = 0.45;
++
++/// The share of #1733's full light a full fireball gives: the cels' explosion texels cover
++/// about this share of their square.
++const LIGHT_SHARE: f32 = 0.15;
++
++/// The emitter's least height over the ground plane, as a share of the cel's side.
++const LIFT: f32 = 0.25;
++
++/// What a sphere is made of.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum Kind {
++    Fire,
++    Smoke,
++}
++
++/// One sphere, in world `[I1]` metres.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub(crate) struct Sphere {
++    pub(crate) kind: Kind,
++    pub(crate) centre: Vec3,
++    pub(crate) radius: f32,
++    /// Fire: its heat, 1 white-hot to 0 soot. Smoke: its grey's brightness, about 0.45.
++    pub(crate) heat: f32,
++    /// Its opacity.
++    pub(crate) alpha: f32,
++    /// Its noise texture's seed.
++    pub(crate) seed: u32,
++}
++
++/// One spark streak, in world `[I1]` metres.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub(crate) struct Spark {
++    pub(crate) from: Vec3,
++    pub(crate) to: Vec3,
++    pub(crate) width: f32,
++    pub(crate) alpha: f32,
++}
++
++/// One explosion's particles.
++#[derive(Clone, Debug, Default, PartialEq)]
++pub(crate) struct Particles {
++    pub(crate) spheres: Vec<Sphere>,
++    pub(crate) sparks: Vec<Spark>,
++}
++
++/// `splitmix64`'s finaliser.
++fn mix(mut z: u64) -> u64 {
++    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
++    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
++    z ^ (z >> 31)
++}
++
++/// A particle's stream of draws in `0..1`.
++struct Draws(u64);
++
++impl Draws {
++    /// The draws of particle `index` of layer `layer` of the explosion keyed `key`.
++    fn new(key: u64, layer: u64, index: u64) -> Self {
++        Self(mix(
++            key ^ mix(layer.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ mix(index))
++        ))
++    }
++
++    fn next(&mut self) -> f32 {
++        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
++        #[expect(clippy::cast_precision_loss, reason = "24 bits of a draw")]
++        let unit = (mix(self.0) >> 40) as f32 / (1u64 << 24) as f32;
++        unit
++    }
++
++    fn range(&mut self, lo: f32, hi: f32) -> f32 {
++        lo + (hi - lo) * self.next()
++    }
++
++    fn seed(&mut self) -> u32 {
++        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
++        u32::try_from(mix(self.0) >> 32).unwrap_or(0)
++    }
++}
++
++/// The key every particle of `blast` hashes: its slot and its sprite's ordinal.
++fn key(blast: &BlastDraw) -> u64 {
++    let source = match blast.source {
++        DrawSource::Actor(id) => u64::from(id),
++        DrawSource::ViewFacing(index) => (1 << 40) | index as u64,
++        DrawSource::Origin => 2 << 40,
++    };
++    mix(source ^ (u64::from(blast.ordinal) << 48))
++}
++
++/// `(1 - e^(-k t)) / (1 - e^(-k))`: 0 at 0 and 1 at 1, fast then slowing, as under drag.
++fn ease(t: f32, k: f32) -> f32 {
++    (1.0 - (-k * t).exp()) / (1.0 - (-k).exp())
++}
++
++/// Two unit vectors at right angles to `n` and each other.
++fn basis(n: Vec3) -> (Vec3, Vec3) {
++    let helper = if n.x.abs() < 0.9 { Vec3::X } else { Vec3::Z };
++    let t1 = n.cross(helper).normalize();
++    (t1, n.cross(t1))
++}
++
++/// The explosion's frame: its emitter, the ground's unit normal, two axes along the ground and
++/// its offset (`n . p` on the plane).
++struct Frame {
++    emitter: Vec3,
++    up: Vec3,
++    across: (Vec3, Vec3),
++    offset: f32,
++    solids: bool,
++}
++
++impl Frame {
++    fn new(blast: &BlastDraw, solids: bool) -> Self {
++        let up = Vec3::from_array(blast.ground.normal).normalize_or(Vec3::Y);
++        let offset = blast.ground.offset;
++        let mut emitter = Vec3::from_array(blast.centre);
++        if solids {
++            let floor = LIFT * blast.size;
++            let height = up.dot(emitter) - offset;
++            if height < floor {
++                emitter += up * (floor - height);
++            }
++        }
++        Self {
++            emitter,
++            up,
++            across: basis(up),
++            offset,
++            solids,
++        }
++    }
++
++    /// A unit direction at azimuth `turn` (0 to 1) whose share along `up` is `rise`.
++    fn direction(&self, turn: f32, rise: f32) -> Vec3 {
++        let angle = std::f32::consts::TAU * turn;
++        let flat = (1.0 - rise * rise).max(0.0).sqrt();
++        (self.across.0 * angle.cos() + self.across.1 * angle.sin()) * flat + self.up * rise
++    }
++
++    /// The share along `up` of a launch: into the half-space above the ground with the solid
++    /// rules on, anywhere without them.
++    fn rise(&self, draws: &mut Draws, lo: f32) -> f32 {
++        if self.solids {
++            draws.range(lo, 1.0)
++        } else {
++            draws.range(-1.0, 1.0)
++        }
++    }
++
++    /// `p` held at least `radius` above the ground.
++    fn above(&self, p: Vec3, radius: f32) -> Vec3 {
++        let height = self.up.dot(p) - self.offset;
++        if height < radius {
++            p + self.up * (radius - height)
++        } else {
++            p
++        }
++    }
++}
++
++/// `centre` moved out of every solid grown by `radius`, then held `radius` above the ground;
++/// three rounds, so a push out of one solid into another is undone.
++fn settle(frame: &Frame, solids: &[BlastSolid], centre: Vec3, radius: f32) -> Vec3 {
++    let mut p = centre;
++    for _ in 0..3 {
++        for solid in solids {
++            p = Vec3::from_array(solid.push_out(p.to_array(), radius));
++        }
++        p = frame.above(p, radius);
++    }
++    p
++}
++
++/// The particles of `blast` at age `age` (0 to 1) under `settings`.
++#[must_use]
++pub(crate) fn particles(blast: &BlastDraw, age: f32, settings: Settings) -> Particles {
++    let mut out = Particles::default();
++    if age.is_nan() || age <= 0.0 || age >= 1.0 || blast.size <= 0.0 {
++        return out;
++    }
++    let a = age;
++    let frame = Frame::new(blast, settings.solids);
++    let solids: &[BlastSolid] = if settings.solids { &blast.solids } else { &[] };
++    let reach = REACH * blast.size;
++    let key = key(blast);
++    let least = 0.01 * blast.size;
++    let mut sphere = |kind, centre: Vec3, radius: f32, heat, alpha, seed| {
++        if radius < least || alpha <= 0.0 {
++            return;
++        }
++        out.spheres.push(Sphere {
++            kind,
++            centre: if settings.solids {
++                settle(&frame, solids, centre, radius)
++            } else {
++                centre
++            },
++            radius,
++            heat,
++            alpha,
++            seed,
++        });
++    };
++    if settings.fire() {
++        // A burst slowing under drag and rising, swelling, cooling white to soot, and shrinking
++        // by the square root of its fade.
++        let fade = (a / 0.06).min(1.0) * (1.0 - ((a - 0.5) / 0.45).max(0.0)).max(0.0);
++        for i in 0..FIRE {
++            let mut d = Draws::new(key, 0, i);
++            let dir = frame.direction(d.next(), frame.rise(&mut d, 0.05) * 0.75);
++            let speed = d.range(0.15, 1.0).powf(0.7);
++            let spread = reach * 0.85 * speed * ease((a / 0.6).min(1.0), 4.0);
++            let lift = reach * 0.35 * a * a;
++            let radius = reach * (0.14 + 0.26 * (a * 1.6).min(1.0)) * d.range(0.6, 1.2);
++            let heat = (1.45 - 0.85 * a * d.range(0.7, 1.3) - 0.25 * speed).clamp(0.0, 1.0);
++            let seed = d.seed();
++            sphere(
++                Kind::Fire,
++                frame.emitter + dir * spread + frame.up * lift,
++                radius * 0.8 * fade.sqrt(),
++                heat,
++                1.0,
++                seed,
++            );
++        }
++    }
++    if settings.smoke() {
++        // Born from age 0.25 to 0.6, rising and spreading and growing, then shrinking away from
++        // age 0.7; opaque throughout, since overlapping see-through spheres show their seams.
++        let out_fade = (1.0 - (a - 0.7) / 0.3).clamp(0.0, 1.0);
++        for i in 0..SMOKE {
++            let mut d = Draws::new(key, 1, i);
++            let birth = d.range(0.25, 0.6);
++            let dir = frame.direction(d.next(), frame.rise(&mut d, 0.0) * 0.6);
++            let speed = d.range(0.2, 1.0);
++            let size = d.range(0.7, 1.2);
++            let grey = d.range(0.36, 0.55);
++            let seed = d.seed();
++            let t = a - birth;
++            if t <= 0.0 {
++                continue;
++            }
++            let spread = reach * 0.7 * speed * ease((t / 0.7).min(1.0), 3.0);
++            let lift = reach * (0.2 + 1.1 * t) * t;
++            let radius = reach * (0.2 + 0.6 * t) * size * 0.6;
++            let grow = (t / 0.1).min(1.0);
++            sphere(
++                Kind::Smoke,
++                frame.emitter + dir * spread + frame.up * lift,
++                radius * grow * out_fade.sqrt(),
++                grey,
++                1.0,
++                seed,
++            );
++        }
++    }
++    if settings.sparks() {
++        // Ballistic, gone by an age of 0.25 to 0.5.
++        for i in 0..SPARKS {
++            let mut d = Draws::new(key, 2, i);
++            let dir = frame.direction(d.next(), frame.rise(&mut d, 0.2));
++            let speed = reach * d.range(1.4, 2.6) * 1.2;
++            let life = d.range(0.25, 0.5);
++            let alpha = (1.0 - a / life).clamp(0.0, 1.0) * (a / 0.03).min(1.0);
++            if alpha <= 0.0 {
++                continue;
++            }
++            let at = |t: f32| {
++                let p = frame.emitter + dir * speed * t - frame.up * (reach * 3.2 * t * t);
++                if frame.solids { frame.above(p, 0.0) } else { p }
++            };
++            out.sparks.push(Spark {
++                from: at((a - 0.035).max(0.0)),
++                to: at(a),
++                width: reach * 0.035,
++                alpha,
++            });
++        }
++    }
++    out
++}
++
++/// The age `blast` is drawn at under `settings`.
++#[must_use]
++pub(crate) fn age(blast: &BlastDraw, settings: Settings) -> f32 {
++    if settings.age_word {
++        f32::from(blast.word) / 65536.0
++    } else {
++        blast.age
++    }
++}
++
++/// Fire's colour at heat `h` (0 to 1): dark red, orange, yellow, white (`particle_fire` in
++/// `mode13h.wgsl`).
++#[must_use]
++pub(crate) fn fire_ramp(h: f32) -> [f32; 3] {
++    const STOPS: [[f32; 4]; 5] = [
++        [0.0, 0.25, 0.05, 0.02],
++        [0.35, 0.9, 0.25, 0.04],
++        [0.6, 1.0, 0.6, 0.1],
++        [0.8, 1.0, 0.88, 0.45],
++        [1.0, 1.0, 1.0, 0.95],
++    ];
++    let h = h.clamp(0.0, 1.0);
++    for (&[h0, r0, g0, b0], &[h1, r1, g1, b1]) in STOPS.iter().zip(STOPS.iter().skip(1)) {
++        if h <= h1 {
++            let t = (h - h0) / (h1 - h0);
++            return [r0 + (r1 - r0) * t, g0 + (g1 - g0) * t, b0 + (b1 - b0) * t];
++        }
++    }
++    [1.0, 1.0, 0.95]
++}
++
++/// The frame's explosion lights from their fire (#1733's light, moved): one per explosion
++/// with any fire, at its fire spheres' centroid weighted by heat and area, as strong as
++/// [`SPRITE_LIGHT_GAIN`] times the share of a full fireball its heat and area make, coloured by
++/// its mean heat, reaching [`SPRITE_LIGHT_REACH`] times the cel's side; the strongest for their
++/// distance from `eye` kept, as `sprite_lights` keeps them.
++#[must_use]
++pub(crate) fn particle_lights(blasts: &[(f32, &Particles)], eye: Vec3) -> SpriteLights {
++    let mut lit: Vec<(f32, Vec3, f32, [f32; 3])> = blasts
++        .iter()
++        .filter_map(|&(size, particles)| {
++            let reach = REACH * size;
++            let mut weight = 0.0;
++            let mut at = Vec3::ZERO;
++            let mut heat = 0.0;
++            for s in particles.spheres.iter().filter(|s| s.kind == Kind::Fire) {
++                let w = s.heat * s.alpha * s.radius * s.radius;
++                weight += w;
++                at += s.centre * w;
++                heat += s.heat * w;
++            }
++            if weight <= 0.0 || reach <= 0.0 {
++                return None;
++            }
++            let share = LIGHT_SHARE * (weight / (2.0 * reach * reach)).min(1.0);
++            let colour = fire_ramp(heat / weight);
++            let luma = (0.299 * colour[0] + 0.587 * colour[1] + 0.114 * colour[2]).max(1e-4);
++            let strength = SPRITE_LIGHT_GAIN * share;
++            let at = at / weight - eye;
++            let rank = strength / at.length().max(1.0);
++            Some((
++                rank,
++                at,
++                SPRITE_LIGHT_REACH * size,
++                colour.map(|c| c / luma * strength),
++            ))
++        })
++        .collect();
++    lit.sort_by(|a, b| b.0.total_cmp(&a.0));
++    let mut lights = [[0.0; 4]; 2 * SPRITE_LIGHTS];
++    for ([place, colour], (_, at, reach, [r, g, b])) in
++        lights.as_chunks_mut::<2>().0.iter_mut().zip(lit)
++    {
++        *place = [at.x, at.y, at.z, reach];
++        *colour = [r, g, b, 0.0];
++    }
++    lights
++}
++
++/// The lights of `a` and `b` together, the strongest for their distance from the eye kept, a tie
++/// to `a`'s.
++#[must_use]
++pub(crate) fn merge_lights(a: &SpriteLights, b: &SpriteLights) -> SpriteLights {
++    let mut all: Vec<(f32, [[f32; 4]; 2])> = [a, b]
++        .into_iter()
++        .flat_map(|lights| lights.as_chunks::<2>().0.iter().copied())
++        .filter(|[place, _]| place[3] > 0.0)
++        .map(|[place, colour]| {
++            let distance = Vec3::new(place[0], place[1], place[2]).length().max(1.0);
++            (
++                (colour[0] + colour[1] + colour[2]) / distance,
++                [place, colour],
++            )
++        })
++        .collect();
++    all.sort_by(|x, y| y.0.total_cmp(&x.0));
++    let mut lights = [[0.0; 4]; 2 * SPRITE_LIGHTS];
++    for (slot, (_, light)) in lights.as_chunks_mut::<2>().0.iter_mut().zip(all) {
++        *slot = light;
++    }
++    lights
++}
++
++/// One mesh vertex of the unit sphere: its position and normal.
++#[repr(C)]
++#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
++pub(crate) struct SphereVertex {
++    pub(crate) position: [f32; 3],
++    pub(crate) normal: [f32; 3],
++}
++
++/// One sphere as `vs_modern_particle` reads it.
++#[repr(C)]
++#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
++pub(crate) struct SphereInstance {
++    /// Its eye-relative centre, then its radius.
++    pub(crate) centre_radius: [f32; 4],
++    /// x: heat (fire) or grey (smoke); y: opacity; z: the palette's fade; w unused.
++    pub(crate) look: [f32; 4],
++    /// x: the noise seed; y: 0 fire, 1 smoke; z: the plane's layer id; w: the smoke's palette
++    /// index.
++    pub(crate) info: [u32; 4],
++}
++
++/// One spark as `vs_modern_spark` reads it.
++#[repr(C)]
++#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
++pub(crate) struct SparkInstance {
++    /// Its eye-relative tail, then its width.
++    pub(crate) from_width: [f32; 4],
++    /// Its eye-relative head, then its opacity times the palette's fade.
++    pub(crate) to_alpha: [f32; 4],
++}
++
++/// The unit icosphere subdivided `levels` times, as a triangle list wound counter-clockwise
++/// seen from outside: each corner's normal its own direction (smooth) or its face's (faceted).
++#[must_use]
++pub(crate) fn icosphere(levels: u32, faceted: bool) -> Vec<SphereVertex> {
++    const FACES: [[usize; 3]; 20] = [
++        [0, 11, 5],
++        [0, 5, 1],
++        [0, 1, 7],
++        [0, 7, 10],
++        [0, 10, 11],
++        [1, 5, 9],
++        [5, 11, 4],
++        [11, 10, 2],
++        [10, 7, 6],
++        [7, 1, 8],
++        [3, 9, 4],
++        [3, 4, 2],
++        [3, 2, 6],
++        [3, 6, 8],
++        [3, 8, 9],
++        [4, 9, 5],
++        [2, 4, 11],
++        [6, 2, 10],
++        [8, 6, 7],
++        [9, 8, 1],
++    ];
++    let t = 1.0f32.midpoint(5.0f32.sqrt());
++    let corners = [
++        [-1.0, t, 0.0],
++        [1.0, t, 0.0],
++        [-1.0, -t, 0.0],
++        [1.0, -t, 0.0],
++        [0.0, -1.0, t],
++        [0.0, 1.0, t],
++        [0.0, -1.0, -t],
++        [0.0, 1.0, -t],
++        [t, 0.0, -1.0],
++        [t, 0.0, 1.0],
++        [-t, 0.0, -1.0],
++        [-t, 0.0, 1.0],
++    ]
++    .map(|c| Vec3::from_array(c).normalize());
++    let mut triangles: Vec<[Vec3; 3]> = FACES
++        .iter()
++        .map(|f| f.map(|i| corners.get(i).copied().unwrap_or(Vec3::Y)))
++        .collect();
++    for _ in 0..levels {
++        triangles = triangles
++            .iter()
++            .flat_map(|&[a, b, c]| {
++                let (ab, bc, ca) = (
++                    (a + b).normalize(),
++                    (b + c).normalize(),
++                    (c + a).normalize(),
++                );
++                [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]
++            })
++            .collect();
++    }
++    triangles
++        .iter()
++        .flat_map(|&[a, b, c]| {
++            // Counter-clockwise from outside: the face normal points away from the centre.
++            let face = (b - a).cross(c - a);
++            let [a, b, c] = if face.dot(a + b + c) < 0.0 {
++                [a, c, b]
++            } else {
++                [a, b, c]
++            };
++            let flat = (a + b + c).normalize();
++            [a, b, c].map(|p| SphereVertex {
++                position: p.to_array(),
++                normal: if faceted { flat } else { p }.to_array(),
++            })
++        })
++        .collect()
++}
++
++/// A vertex or instance buffer that grows to fit what is written into it.
++#[derive(Debug, Default)]
++struct GrowBuffer {
++    buffer: Option<wgpu::Buffer>,
++    capacity: u64,
++}
++
++impl GrowBuffer {
++    fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, label: &str, bytes: &[u8]) {
++        let needed = bytes.len() as u64;
++        if needed == 0 {
++            return;
++        }
++        if needed > self.capacity {
++            let capacity = needed.next_power_of_two().max(self.capacity * 2);
++            self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
++                label: Some(label),
++                size: capacity,
++                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
++                mapped_at_creation: false,
++            }));
++            self.capacity = capacity;
++        }
++        if let Some(buffer) = &self.buffer {
++            queue.write_buffer(buffer, 0, bytes);
++        }
++    }
++}
++
++/// The palette grey smoke takes: the entry outside the sky's with the least chroma and a luma
++/// nearest 0.45 under the day palette, and that luma.
++fn smoke_grey(day: &[(u8, u8, u8); 256]) -> (u8, f32) {
++    let measure = |(r, g, b): (u8, u8, u8)| {
++        let c = [r, g, b].map(|v| f32::from(v) / 255.0);
++        let [r, g, b] = c;
++        let chroma = r.max(g).max(b) - r.min(g).min(b);
++        (chroma, 0.299 * r + 0.587 * g + 0.114 * b)
++    };
++    let score = |i: u8| {
++        let (chroma, luma) = measure(day.get(usize::from(i)).copied().unwrap_or_default());
++        chroma * 4.0 + (luma - 0.45).abs()
++    };
++    let index = (1..=223u8)
++        .min_by(|&a, &b| score(a).total_cmp(&score(b)))
++        .unwrap_or(1);
++    let colour = day.get(usize::from(index)).copied().unwrap_or_default();
++    (index, measure(colour).1)
++}
++
++/// A scene's particle state on the GPU: the switches, the sphere mesh and each frame's
++/// instances.
++#[derive(Debug)]
++pub(crate) struct ParticleGpu {
++    settings: Settings,
++    mesh: GrowBuffer,
++    mesh_count: u32,
++    spheres: GrowBuffer,
++    sphere_count: u32,
++    sparks: GrowBuffer,
++    spark_count: u32,
++    smoke_index: u8,
++    day_luma: f32,
++}
++
++impl ParticleGpu {
++    /// The switches from the environment and the sphere mesh they pick, uploaded.
++    #[must_use]
++    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
++        let settings = Settings::from_env();
++        let mesh = if settings.faceted() {
++            icosphere(1, true)
++        } else {
++            icosphere(2, false)
++        };
++        let mut buffer = GrowBuffer::default();
++        buffer.write(
++            device,
++            queue,
++            "stunt_particle_sphere_mesh",
++            bytemuck::cast_slice(&mesh),
++        );
++        let day = stunt_core::contracts::PaletteControls::default().film_palette();
++        let (smoke_index, day_luma) = smoke_grey(&day);
++        Self {
++            settings,
++            mesh: buffer,
++            mesh_count: u32::try_from(mesh.len()).unwrap_or(0),
++            spheres: GrowBuffer::default(),
++            sphere_count: 0,
++            sparks: GrowBuffer::default(),
++            spark_count: 0,
++            smoke_index,
++            day_luma,
++        }
++    }
++
++    /// Whether `sprite`'s cel is an explosion's that the particles replace.
++    #[must_use]
++    pub(crate) fn hides(&self, frame: &SceneFrame, sprite: &SpriteDraw) -> bool {
++        self.settings.hides_cels()
++            && frame.blasts.iter().any(|blast| {
++                blast.actor == sprite.actor
++                    && blast.image_id == Some(sprite.image_id)
++                    && blast.centre.map(f32::to_bits) == sprite.centre.map(f32::to_bits)
++            })
++    }
++
++    /// Makes and uploads `frame`'s particles seen from `eye`, and returns their lights unless
++    /// the cels keep theirs (`DBG_PARTICLE_LIGHT=cel`, or no particles).
++    pub(crate) fn prepare(
++        &mut self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        frame: &SceneFrame,
++        eye: Vec3,
++    ) -> Option<SpriteLights> {
++        self.sphere_count = 0;
++        self.spark_count = 0;
++        if !self.settings.draws() {
++            return None;
++        }
++        let made: Vec<(&BlastDraw, Particles)> = frame
++            .blasts
++            .iter()
++            .map(|blast| {
++                (
++                    blast,
++                    particles(blast, age(blast, self.settings), self.settings),
++                )
++            })
++            .collect();
++        let palette = frame.palette.film_palette();
++        let (r, g, b) = palette
++            .get(usize::from(self.smoke_index))
++            .copied()
++            .unwrap_or_default();
++        let luma = 0.299 * f32::from(r) / 255.0
++            + 0.587 * f32::from(g) / 255.0
++            + 0.114 * f32::from(b) / 255.0;
++        let fade = if self.day_luma > 0.0 {
++            (luma / self.day_luma).clamp(0.0, 1.5)
++        } else {
++            1.0
++        };
++        // Far to near, so a fading sphere covers the ones behind it.
++        let mut spheres: Vec<(f32, SphereInstance)> = made
++            .iter()
++            .flat_map(|(blast, p)| {
++                let layer = crate::pipeline::LAYER_FIRST_ACTOR
++                    + u32::try_from(blast.actor).unwrap_or(u32::MAX - 16);
++                p.spheres.iter().map(move |s| (layer, s))
++            })
++            .map(|(layer, s)| {
++                let at = s.centre - eye;
++                (
++                    at.length(),
++                    SphereInstance {
++                        centre_radius: [at.x, at.y, at.z, s.radius],
++                        look: [s.heat, s.alpha, fade, 0.0],
++                        info: [
++                            s.seed,
++                            u32::from(s.kind == Kind::Smoke),
++                            layer,
++                            u32::from(self.smoke_index),
++                        ],
++                    },
++                )
++            })
++            .collect();
++        spheres.sort_by(|a, b| b.0.total_cmp(&a.0));
++        let spheres: Vec<SphereInstance> = spheres.into_iter().map(|(_, s)| s).collect();
++        let sparks: Vec<SparkInstance> = made
++            .iter()
++            .flat_map(|(_, p)| &p.sparks)
++            .map(|s| {
++                let (from, to) = (s.from - eye, s.to - eye);
++                SparkInstance {
++                    from_width: [from.x, from.y, from.z, s.width],
++                    to_alpha: [to.x, to.y, to.z, s.alpha * fade.min(1.0)],
++                }
++            })
++            .collect();
++        self.spheres.write(
++            device,
++            queue,
++            "stunt_particle_spheres",
++            bytemuck::cast_slice(&spheres),
++        );
++        self.sparks.write(
++            device,
++            queue,
++            "stunt_particle_sparks",
++            bytemuck::cast_slice(&sparks),
++        );
++        self.sphere_count = u32::try_from(spheres.len()).unwrap_or(0);
++        self.spark_count = u32::try_from(sparks.len()).unwrap_or(0);
++        (!self.settings.light_cel).then(|| {
++            let lit: Vec<(f32, &Particles)> =
++                made.iter().map(|(blast, p)| (blast.size, p)).collect();
++            particle_lights(&lit, eye)
++        })
++    }
++
++    /// Encodes the frame's spheres, then its sparks, through `pipelines`; the pass has the
++    /// camera and palette groups bound.
++    pub(crate) fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, pipelines: &ParticlePipelines) {
++        if let (Some(mesh), Some(spheres)) = (&self.mesh.buffer, &self.spheres.buffer)
++            && self.sphere_count > 0
++        {
++            rpass.set_pipeline(&pipelines.spheres);
++            rpass.set_vertex_buffer(0, mesh.slice(..));
++            rpass.set_vertex_buffer(1, spheres.slice(..));
++            rpass.draw(0..self.mesh_count, 0..self.sphere_count);
++        }
++        if let Some(sparks) = &self.sparks.buffer
++            && self.spark_count > 0
++        {
++            rpass.set_pipeline(&pipelines.sparks);
++            rpass.set_vertex_buffer(0, sparks.slice(..));
++            rpass.draw(0..4, 0..self.spark_count);
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use stunt_core::world::GroundPlane;
++
++    fn blast(solids: Vec<BlastSolid>) -> BlastDraw {
++        BlastDraw {
++            source: DrawSource::Actor(11),
++            ordinal: 0,
++            actor: 1,
++            centre: [10.0, 0.3, -5.0],
++            size: 8.0,
++            word: 30000,
++            age: 0.5,
++            image_id: None,
++            ground: GroundPlane::LEVEL_ZERO,
++            solids,
++        }
++    }
++
++    #[test]
++    fn the_same_explosion_gives_the_same_particles_and_another_slot_others() {
++        let settings = Settings::default();
++        let a = particles(&blast(Vec::new()), 0.4, settings);
++        assert_eq!(a, particles(&blast(Vec::new()), 0.4, settings));
++        let mut other = blast(Vec::new());
++        other.source = DrawSource::Actor(12);
++        assert_ne!(a, particles(&other, 0.4, settings));
++        assert!(!a.spheres.is_empty() && !a.sparks.is_empty());
++    }
++
++    #[test]
++    fn spheres_stay_above_the_ground_and_out_of_the_solids() {
++        // A wall beside the anchor and a box over it, as INTRO's nearby actors are.
++        let solids = vec![
++            BlastSolid::aligned([12.0, 0.0, -10.0], [13.0, 6.0, 0.0]),
++            BlastSolid::aligned([6.0, 0.0, -7.0], [8.0, 2.0, -3.0]),
++        ];
++        let settings = Settings::default();
++        for age in [0.05, 0.2, 0.4, 0.6, 0.8, 0.95] {
++            let p = particles(&blast(solids.clone()), age, settings);
++            for s in &p.spheres {
++                assert!(
++                    s.centre.y >= s.radius - 1e-4,
++                    "{age}: {s:?} under the ground"
++                );
++                for solid in &solids {
++                    assert!(
++                        solid.distance(s.centre.to_array()) >= s.radius - 1e-3,
++                        "{age}: {s:?} in {solid:?}"
++                    );
++                }
++            }
++            for s in &p.sparks {
++                assert!(s.to.y >= -1e-4 && s.from.y >= -1e-4, "{age}: {s:?}");
++            }
++        }
++        // Without the rules some sphere sinks into the ground.
++        let off = Settings {
++            solids: false,
++            ..settings
++        };
++        let p = particles(&blast(solids), 0.4, off);
++        assert!(p.spheres.iter().any(|s| s.centre.y < s.radius));
++    }
++
++    #[test]
++    fn nothing_is_drawn_before_or_after_the_explosion() {
++        let settings = Settings::default();
++        assert_eq!(
++            particles(&blast(Vec::new()), 0.0, settings),
++            Particles::default()
++        );
++        assert_eq!(
++            particles(&blast(Vec::new()), 1.0, settings),
++            Particles::default()
++        );
++    }
++
++    #[test]
++    fn the_icospheres_are_closed_and_wound_outward() {
++        for (levels, faceted, count) in [(2, false, 320), (1, true, 80)] {
++            let mesh = icosphere(levels, faceted);
++            assert_eq!(mesh.len(), 3 * count);
++            for tri in mesh.chunks(3) {
++                let [a, b, c] = [0, 1, 2].map(|i| Vec3::from_array(tri[i].position));
++                assert!((b - a).cross(c - a).dot(a + b + c) > 0.0);
++                for v in tri {
++                    assert!((Vec3::from_array(v.position).length() - 1.0).abs() < 1e-5);
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn the_light_sits_in_the_fire_and_fades_with_it() {
++        let settings = Settings::default();
++        let early = particles(&blast(Vec::new()), 0.3, settings);
++        let late = particles(&blast(Vec::new()), 0.92, settings);
++        let strength = |p: &Particles| {
++            let lights = particle_lights(&[(8.0, p)], Vec3::ZERO);
++            let [r, g, b, _] = lights[1];
++            (
++                Vec3::from_array([lights[0][0], lights[0][1], lights[0][2]]),
++                r + g + b,
++            )
++        };
++        let (at, early_strength) = strength(&early);
++        assert!((at - Vec3::new(10.0, 0.3, -5.0)).length() < 8.0, "{at}");
++        assert!(early_strength > strength(&late).1);
++    }
++}
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index 188d3ed..bf330bc 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -148,6 +148,19 @@ pub(crate) struct RenderPipelines {
+     pub(crate) shadows: Option<ShadowPipelines>,
+     /// The modern look's textured, blended sprites; `None` in every other look.
+     pub(crate) sprites: Option<SpritePipelines>,
++    /// The modern look's particle explosions (#1719 spike); `None` in every other look.
++    pub(crate) particles: Option<ParticlePipelines>,
++}
++
++/// The modern look's particle explosions (#1719 spike, `crate::particles`): instanced lit
++/// spheres in true depth, then additive spark streaks. Their own pipeline layout binds only the
++/// camera and palette groups.
++#[derive(Debug)]
++pub(crate) struct ParticlePipelines {
++    /// The spheres: depth-tested and depth-writing, premultiplied over, back faces culled.
++    pub(crate) spheres: wgpu::RenderPipeline,
++    /// The sparks: depth-tested, no depth write, added to the colour.
++    pub(crate) sparks: wgpu::RenderPipeline,
+ }
+ 
+ /// The modern look's `OP_ANIMATE` sprites (#1697): each one textured quad sampling its cel from
+@@ -728,6 +741,16 @@ impl RenderPipelines {
+             )
+         });
+ 
++        let particles = (look == Look::Modern).then(|| {
++            particle_pipelines(
++                device,
++                &shader_module,
++                [camera_layout, palette_layout],
++                &targets,
++                &base_depth_stencil,
++            )
++        });
++
+         // Letterbox bars: no vertex data, no bind groups, constant black output.
+         let bar_shader = device.create_shader_module(wgpu::include_wgsl!("shaders/bars.wgsl"));
+         let bar_pipeline = create_pipeline(
+@@ -773,10 +796,113 @@ impl RenderPipelines {
+             no_gouraud,
+             shadows,
+             sprites,
++            particles,
+         }
+     }
+ }
+ 
++/// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
++/// colour target, then the plane when the pass has one), depth-tested from `base_depth`.
++fn particle_pipelines(
++    device: &wgpu::Device,
++    shader: &wgpu::ShaderModule,
++    groups: [&wgpu::BindGroupLayout; 2],
++    targets: &[Option<wgpu::ColorTargetState>],
++    base_depth: &wgpu::DepthStencilState,
++) -> ParticlePipelines {
++    let [camera, palette] = groups;
++    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
++        label: Some("stunt_modern_particle_pipeline_layout"),
++        bind_group_layouts: &[Some(camera), Some(palette)],
++        immediate_size: 0,
++    });
++    let plane = targets.len() > 1;
++    let blended = |blend: wgpu::BlendState, plane_writes: wgpu::ColorWrites| {
++        let mut out = targets.to_vec();
++        if let Some(Some(colour)) = out.first_mut() {
++            colour.blend = Some(blend);
++        }
++        if let Some(Some(plane)) = out.get_mut(1) {
++            plane.write_mask = plane_writes;
++        }
++        out
++    };
++    let over = blended(
++        wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
++        wgpu::ColorWrites::ALL,
++    );
++    let add = wgpu::BlendComponent {
++        src_factor: wgpu::BlendFactor::One,
++        dst_factor: wgpu::BlendFactor::One,
++        operation: wgpu::BlendOperation::Add,
++    };
++    let added = blended(
++        wgpu::BlendState {
++            color: add,
++            alpha: add,
++        },
++        wgpu::ColorWrites::empty(),
++    );
++    let sphere_buffers = [
++        Some(wgpu::VertexBufferLayout {
++            array_stride: size_of::<crate::particles::SphereVertex>() as u64,
++            step_mode: wgpu::VertexStepMode::Vertex,
++            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3],
++        }),
++        Some(wgpu::VertexBufferLayout {
++            array_stride: size_of::<crate::particles::SphereInstance>() as u64,
++            step_mode: wgpu::VertexStepMode::Instance,
++            attributes: &wgpu::vertex_attr_array![2 => Float32x4, 3 => Float32x4, 4 => Uint32x4],
++        }),
++    ];
++    let spark_buffers = [Some(wgpu::VertexBufferLayout {
++        array_stride: size_of::<crate::particles::SparkInstance>() as u64,
++        step_mode: wgpu::VertexStepMode::Instance,
++        attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4],
++    })];
++    let spheres = create_pipeline(
++        device,
++        "stunt_modern_particle_sphere_pipeline",
++        Some(&layout),
++        vertex_state(shader, "vs_modern_particle", &sphere_buffers),
++        fragment_state(
++            shader,
++            if plane {
++                "fs_modern_particle_plane"
++            } else {
++                "fs_modern_particle"
++            },
++            &over,
++        ),
++        wgpu::PrimitiveState {
++            cull_mode: Some(wgpu::Face::Back),
++            ..primitive_state(wgpu::PrimitiveTopology::TriangleList)
++        },
++        base_depth.clone(),
++    );
++    let sparks = create_pipeline(
++        device,
++        "stunt_modern_particle_spark_pipeline",
++        Some(&layout),
++        vertex_state(shader, "vs_modern_spark", &spark_buffers),
++        fragment_state(
++            shader,
++            if plane {
++                "fs_modern_spark_plane"
++            } else {
++                "fs_modern_spark"
++            },
++            &added,
++        ),
++        primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
++        wgpu::DepthStencilState {
++            depth_write_enabled: Some(false),
++            ..base_depth.clone()
++        },
++    );
++    ParticlePipelines { spheres, sparks }
++}
++
+ /// [`SpritePipelines`] over the scene's `groups` (camera, palette, model) and colour `targets`
+ /// (the colour target, then the plane when the pass has one), depth-tested from `base_depth`.
+ fn sprite_pipelines(
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index d57f27a..3191e33 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -62,6 +62,7 @@ use crate::labels::Candidate;
+ use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
+ use crate::outline::Outlined;
+ use crate::palette::PaletteLut;
++use crate::particles::{ParticleGpu, merge_lights};
+ use crate::pipeline::{
+     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
+ };
+@@ -565,6 +566,8 @@ pub(crate) struct SceneRenderer {
+     images: HashMap<u16, GpuModel>,
+     /// The modern look's atlas of the scene's cels; `None` in every other look.
+     atlas: Option<SpriteAtlas>,
++    /// The modern look's particle explosions (#1719 spike); `None` in every other look.
++    particles: Option<ParticleGpu>,
+     /// Each cel's palette indices counted, by image id, for its explosion light
+     /// ([`sprite_lights`]); empty in every look but the modern one.
+     cels: HashMap<u16, CelCounts>,
+@@ -625,6 +628,10 @@ impl SceneRenderer {
+             .sprites
+             .as_ref()
+             .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
++        let particles = pipelines
++            .particles
++            .as_ref()
++            .map(|_| ParticleGpu::new(device, queue));
+         let cels = if atlas.is_some() {
+             scene
+                 .images()
+@@ -668,6 +675,7 @@ impl SceneRenderer {
+             shapes,
+             images,
+             atlas,
++            particles,
+             cels,
+             world,
+             relit: scene.relit_shapes().clone(),
+@@ -749,16 +757,30 @@ impl SceneRenderer {
+         camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
+         camera_resources.upload(queue, &camera_uniform);
+         let eye = controller.eye_position();
+-        let lights = if self.cels.is_empty() || frame.sprites.is_empty() {
++        let particle_lights = self
++            .particles
++            .as_mut()
++            .and_then(|particles| particles.prepare(device, queue, frame, eye));
++        // With the particles' lights, a cel they replace gives none of its own.
++        let lit: Vec<SpriteDraw> = frame
++            .sprites
++            .iter()
++            .filter(|sprite| {
++                particle_lights.is_none()
++                    || !self
++                        .particles
++                        .as_ref()
++                        .is_some_and(|particles| particles.hides(frame, sprite))
++            })
++            .cloned()
++            .collect();
++        let cel_lights = if self.cels.is_empty() || lit.is_empty() {
+             SpriteLights::default()
+         } else {
+-            sprite_lights(
+-                &frame.sprites,
+-                &self.cels,
+-                &frame.palette.film_palette(),
+-                eye,
+-            )
++            sprite_lights(&lit, &self.cels, &frame.palette.film_palette(), eye)
+         };
++        let lights =
++            particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
+         camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
+         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
+ 
+@@ -974,6 +996,13 @@ impl SceneRenderer {
+             .then(|| RasterSquare::new(controller));
+         let mut placed = Vec::new();
+         for sprite in &frame.sprites {
++            if self
++                .particles
++                .as_ref()
++                .is_some_and(|particles| particles.hides(frame, sprite))
++            {
++                continue;
++            }
+             let Some(model) = self.images.get(&sprite.image_id) else {
+                 continue;
+             };
+@@ -1353,6 +1382,14 @@ impl SceneRenderer {
+         if let Some((atlas, sprites)) = modern_sprites {
+             self.draw_modern_sprites(rpass, self.unplaced_sprites(), &sprites.unplaced, atlas);
+         }
++        // The explosions' particles last, in true depth (#1719 spike).
++        if let Some((particles, pipelines)) =
++            self.particles.as_ref().zip(pipelines.particles.as_ref())
++        {
++            rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
++            rpass.set_bind_group(1, &palette.bind_group, &[]);
++            particles.draw(rpass, pipelines);
++        }
+     }
+ 
+     /// The modern look's sprites [`Self::prepared`] holds: those the scenery walk does not place.
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 372b3b3..bc868f9 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -2802,6 +2802,195 @@ fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
+     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
+ }
+ 
++// The modern look's particle explosions (#1719 spike, `particles.rs`, `pipeline.rs`
++// `ParticlePipelines`): each explosion is lit 3D spheres of fire and smoke, one instanced
++// icosphere (smooth normals, or each face's own for the faceted variant), drawn in true depth
++// with premultiplied alpha, then additive spark streaks, depth-tested, writing no depth. Each
++// sphere is textured by seeded 3D value noise taken at its normal, so a faceted sphere's facet
++// takes one value. Fire emits along a heat ramp, limb-darkened, its white core past the bloom's
++// bright pass; cooled fire turns to soot and smoke to a palette grey, both lit by the sun and the
++// sky fill as `modern_colour` lights a facet (no cast shadow). The fog and `modern_finish` end
++// both. Only the camera and palette groups are bound.
++
++struct ParticleVertexInput {
++    @location(0) position: vec3<f32>,
++    @location(1) normal: vec3<f32>,
++    // The sphere's eye-relative centre, then its radius.
++    @location(2) centre_radius: vec4<f32>,
++    // x: heat (fire) or grey (smoke); y: opacity; z: the palette's fade; w unused.
++    @location(3) look: vec4<f32>,
++    // x: the noise seed; y: 0 fire, 1 smoke; z: the plane's layer id; w: the smoke's palette
++    // index.
++    @location(4) info: vec4<u32>,
++};
++
++struct ParticleVertexOutput {
++    @builtin(position) clip_position: vec4<f32>,
++    @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
++    @location(1) @interpolate(perspective) normal: vec3<f32>,
++    @location(2) @interpolate(flat) look: vec4<f32>,
++    @location(3) @interpolate(flat) info: vec4<u32>,
++};
++
++@vertex
++fn vs_modern_particle(in: ParticleVertexInput) -> ParticleVertexOutput {
++    var out: ParticleVertexOutput;
++    out.eye_pos = in.centre_radius.xyz + in.position * in.centre_radius.w;
++    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
++    out.normal = in.normal;
++    out.look = in.look;
++    out.info = in.info;
++    return out;
++}
++
++// A hash of the integer cell `c` under `seed`, in `0..1`.
++fn particle_hash(c: vec3<i32>, seed: u32) -> f32 {
++    var h = bitcast<u32>(c.x) * 747796405u + bitcast<u32>(c.y) * 2891336453u + bitcast<u32>(c.z) * 2654435769u + seed * 362437u;
++    h = (h ^ (h >> 16u)) * 2246822519u;
++    h = (h ^ (h >> 13u)) * 3266489917u;
++    h = h ^ (h >> 16u);
++    return f32(h) * (1.0 / 4294967295.0);
++}
++
++// Value noise at `p` under `seed`, in `0..1`: the cell corners' hashes, smoothly interpolated.
++fn particle_noise(p: vec3<f32>, seed: u32) -> f32 {
++    let i = vec3<i32>(floor(p));
++    let f = fract(p);
++    let u = f * f * (3.0 - 2.0 * f);
++    let x00 = mix(particle_hash(i, seed), particle_hash(i + vec3<i32>(1, 0, 0), seed), u.x);
++    let x10 = mix(particle_hash(i + vec3<i32>(0, 1, 0), seed), particle_hash(i + vec3<i32>(1, 1, 0), seed), u.x);
++    let x01 = mix(particle_hash(i + vec3<i32>(0, 0, 1), seed), particle_hash(i + vec3<i32>(1, 0, 1), seed), u.x);
++    let x11 = mix(particle_hash(i + vec3<i32>(0, 1, 1), seed), particle_hash(i + vec3<i32>(1, 1, 1), seed), u.x);
++    return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
++}
++
++// Three octaves of `particle_noise`, in `0..1`.
++fn particle_texture(p: vec3<f32>, seed: u32) -> f32 {
++    return 0.5 * particle_noise(p, seed) + 0.3 * particle_noise(p * 2.03 + 17.0, seed) + 0.2 * particle_noise(p * 4.1 + 31.0, seed);
++}
++
++// Fire's colour at heat `h`: dark red, orange, yellow, white (`fire_ramp` in `particles.rs`).
++fn particle_fire(h: f32) -> vec3<f32> {
++    let x = clamp(h, 0.0, 1.0);
++    if (x < 0.35) {
++        return mix(vec3<f32>(0.25, 0.05, 0.02), vec3<f32>(0.9, 0.25, 0.04), x / 0.35);
++    }
++    if (x < 0.6) {
++        return mix(vec3<f32>(0.9, 0.25, 0.04), vec3<f32>(1.0, 0.6, 0.1), (x - 0.35) / 0.25);
++    }
++    if (x < 0.8) {
++        return mix(vec3<f32>(1.0, 0.6, 0.1), vec3<f32>(1.0, 0.88, 0.45), (x - 0.6) / 0.2);
++    }
++    return mix(vec3<f32>(1.0, 0.88, 0.45), vec3<f32>(1.0, 1.0, 0.95), (x - 0.8) / 0.2);
++}
++
++// A sphere fragment's finished colour, premultiplied by its opacity.
++fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
++    let n = normalize(in.normal);
++    let seed = in.info.x;
++    let offset = vec3<f32>(f32(seed & 255u), f32((seed >> 8u) & 255u), f32((seed >> 16u) & 255u)) * 0.37;
++    let tex = smoothstep(0.25, 0.75, particle_texture(n * 2.5 + offset, seed));
++    let view = normalize(-in.eye_pos);
++    let facing = max(dot(n, view), 0.0);
++    let lambert = max(dot(n, modern.sun.xyz), 0.0);
++    let up = 0.5 + 0.5 * n.y;
++    let tint = mix(
++        vec3<f32>(1.0),
++        mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
++        modern.fill.z,
++    );
++    let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
++    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
++    var colour: vec3<f32>;
++    if (in.info.y == 0u) {
++        let heat = in.look.x;
++        let glow = clamp(heat * 1.1 * (0.45 + 0.55 * facing) * (0.65 + 0.6 * tex), 0.0, 1.0);
++        let emitted = particle_fire(glow) * in.look.z;
++        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light;
++        colour = mix(emitted, soot, clamp((0.45 - heat) / 0.35, 0.0, 1.0));
++    } else {
++        let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
++        colour = grey * light;
++    }
++    colour = mix(colour, modern_palette(FOG_INDEX), modern_fog_amount(in.eye_pos));
++    colour = modern_finish(colour, in.clip_position.xy);
++    return vec4<f32>(colour * in.look.y, in.look.y);
++}
++
++@fragment
++fn fs_modern_particle(in: ParticleVertexOutput) -> @location(0) vec4<f32> {
++    return particle_colour(in);
++}
++
++@fragment
++fn fs_modern_particle_plane(in: ParticleVertexOutput) -> PlaneOutput {
++    var out: PlaneOutput;
++    out.color = particle_colour(in);
++    out.plane = vec2<u32>(in.info.z << 8u, 0u);
++    return out;
++}
++
++struct SparkVertexOutput {
++    @builtin(position) clip_position: vec4<f32>,
++    @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
++    // -1 to 1 across the streak.
++    @location(1) @interpolate(perspective) across: f32,
++    @location(2) @interpolate(flat) alpha: f32,
++};
++
++// A spark streak as a quad from its tail to its head, `vertex_index` 0 to 3 as a strip, a width
++// across facing the eye and half a width past each end.
++@vertex
++fn vs_modern_spark(
++    @builtin(vertex_index) vertex_index: u32,
++    @location(0) from_width: vec4<f32>,
++    @location(1) to_alpha: vec4<f32>,
++) -> SparkVertexOutput {
++    let tail = from_width.xyz;
++    let head_at = to_alpha.xyz;
++    let width = from_width.w;
++    var along = head_at - tail;
++    if (dot(along, along) < 1e-12) {
++        along = vec3<f32>(0.0, 1e-3, 0.0);
++    }
++    let dir = normalize(along);
++    var side = cross(dir, normalize(0.5 * (tail + head_at)));
++    if (dot(side, side) < 1e-12) {
++        side = cross(dir, vec3<f32>(1.0, 0.0, 0.0));
++    }
++    side = normalize(side) * width;
++    let head = (vertex_index & 2u) != 0u;
++    let right = (vertex_index & 1u) != 0u;
++    let end = select(tail - dir * 0.5 * width, head_at + dir * 0.5 * width, head);
++    let across = select(-1.0, 1.0, right);
++    var out: SparkVertexOutput;
++    out.eye_pos = end + side * across;
++    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
++    out.across = across;
++    out.alpha = to_alpha.w;
++    return out;
++}
++
++// A spark's light, added: hot yellow-white, fading across the streak and with the fog.
++fn spark_colour(in: SparkVertexOutput) -> vec4<f32> {
++    let k = max(1.0 - in.across * in.across, 0.0);
++    let clear = 1.0 - modern_fog_amount(in.eye_pos);
++    return vec4<f32>(vec3<f32>(1.0, 0.85, 0.5) * in.alpha * k * clear, 0.0);
++}
++
++@fragment
++fn fs_modern_spark(in: SparkVertexOutput) -> @location(0) vec4<f32> {
++    return spark_colour(in);
++}
++
++@fragment
++fn fs_modern_spark_plane(in: SparkVertexOutput) -> PlaneOutput {
++    var out: PlaneOutput;
++    out.color = spark_colour(in);
++    out.plane = vec2<u32>(0u);
++    return out;
++}
++
+ // The tangent of the elevation of the last sky band edge, 256 / 14336 (sky.rs `LAST_EDGE`: edge
+ // 14 is the point 14336 out and 256 up): at or below it the sky is the horizon colour.
+ const SKY_HORIZON_TAN: f32 = 0.017857143;
+diff --git a/crates/stunt-score/src/parity_artifacts/tests.rs b/crates/stunt-score/src/parity_artifacts/tests.rs
+index 7bef82c..02a0cac 100644
+--- a/crates/stunt-score/src/parity_artifacts/tests.rs
++++ b/crates/stunt-score/src/parity_artifacts/tests.rs
+@@ -23,6 +23,7 @@ fn frame() -> SceneFrame {
+         world: false,
+         actors: Vec::new(),
+         sprites: Vec::new(),
++        blasts: Vec::new(),
+         view_facing: Vec::new(),
+         palette: PaletteControls {
+             sky: 0x2000,

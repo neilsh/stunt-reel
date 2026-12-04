@@ -23,7 +23,6 @@ fn frame() -> SceneFrame {
         world: false,
         actors: Vec::new(),
         sprites: Vec::new(),
-        blasts: Vec::new(),
         view_facing: Vec::new(),
         palette: PaletteControls {
             sky: 0x2000,
