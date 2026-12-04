@@ -1900,6 +1900,22 @@ fn the_water_reflects_the_sky_toward_the_horizon() {
                 .sum::<f64>()
                 / inside.len() as f64
         };
+        // The reflection peaks at `WATER_REFLECT` of the sky at grazing angles and is weaker
+        // above them, so the far quarter's mean red stays well under the horizon sky's (about
+        // 0.57 of it on lavapipe; 0.97 when the mix overshot by `DETAIL_SCALE`).
+        let sky_red = (0..off.width() as usize)
+            .map(|x| f64::from(pixel(&on, x, top - 2)[0]))
+            .fold(0.0, f64::max);
+        let far_rows: Vec<_> = ocean.iter().filter(|&&(_, y)| y < top + quarter).collect();
+        let far_red = far_rows
+            .iter()
+            .map(|&&(x, y)| f64::from(pixel(&on, x, y)[0]))
+            .sum::<f64>()
+            / far_rows.len() as f64;
+        assert!(
+            far_red < 0.75 * sky_red,
+            "the far water's mean red {far_red:.1} passes the horizon sky's {sky_red:.1}"
+        );
         let (far, near) = (gain(top..top + quarter), gain(height - quarter..height));
         assert!(
             far > near + 10.0,
