@@ -119,7 +119,9 @@ A `LOCATION` worker peaked at about 953 MiB (0.93 GiB) on Linux lavapipe before 
 
 ## Compare its looks in one video
 
-`mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--fps N] [--software-only] [--as-seen|--held]` renders a `references.toml` film once per look and lays each panel beside its reference capture in one labelled video, by default two by two for four views and in one row otherwise.
+`mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--sharp] [--modern-extras LIST] [--fps N] [--software-only] [--as-seen|--held]` renders a `references.toml` film once per look and lays each panel beside its reference capture in one labelled video, by default two by two for four views and in one row otherwise.
+Each look renders at 320x200 and is scaled up `--scale` times without smoothing; with `--sharp` the modern and diagnostic panels render at the scaled size instead, while the capture and Mode 13h panels stay pixel-scaled.
+`--modern-extras` turns on modern-look switches for the modern panel, comma-separated from `bloom`, `detail`, `grade`, `sun-shadows` and `vignette` (each the `stuntreel` flag of that name).
 The capture holds each frame until the next, each starting at the render tick the scorer pairs it with (the first from tick 0), so the panels share one real-time clock; CTRY's capture, a frame about every 11 ticks, looks choppier than the renders.
 
 With `--as-seen` (and `--video-dir DIR`, default the film's `captures-video/<slug>`) the capture panel is instead the film's full-rate video recording, at the frame rate its `meta.json` records (PLAYONE's 2190197/31250 Hz when it records none); `--fps` is ignored with `--as-seen`.

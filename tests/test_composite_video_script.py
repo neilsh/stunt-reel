@@ -77,6 +77,38 @@ def test_panels_lay_out_in_rows_and_the_last_row_is_padded() -> None:
     assert [grid[0, 0, 0], grid[0, 3, 0], grid[2, 0, 0], grid[2, 3, 0]] == [1, 2, 3, 0]
 
 
+def test_sharp_renders_the_viewer_looks_at_the_panel_size_with_the_modern_extras() -> None:
+    args = composite_video.parse_args(
+        ["--out", "x.mp4", "--scale", "2", "--sharp", "--modern-extras", "grade, sun-shadows"]
+    )
+    assert composite_video.look_flags("modern", args) == [
+        "--width", "640", "--height", "400", "--viewport-rows", "370",
+        "--look", "modern", "--grade", "--sun-shadows",
+    ]  # fmt: skip
+    assert composite_video.look_flags("diagnostic", args)[:2] == ["--width", "640"]
+    assert composite_video.look_flags("mode13h", args) == [
+        "--width", "320", "--height", "200", "--viewport-rows", "185", "--look", "mode13h",
+    ]  # fmt: skip
+
+
+def test_without_sharp_every_look_renders_at_320x200() -> None:
+    args = composite_video.parse_args(["--out", "x.mp4"])
+    assert composite_video.render_scale("modern", args) == 1
+    assert composite_video.look_flags("modern", args)[:2] == ["--width", "320"]
+
+
+def test_an_unknown_modern_extra_is_refused() -> None:
+    with pytest.raises(SystemExit):
+        composite_video.parse_args(["--out", "x.mp4", "--modern-extras", "grade,lensflare"])
+
+
+def test_a_panel_is_enlarged_by_repeating_pixels() -> None:
+    panel = np.arange(4, dtype=np.uint8).reshape(1, 2, 2)
+    big = composite_video.enlarge(panel, 2)
+    assert big.shape == (2, 4, 2)
+    assert big[:, :, 0].tolist() == [[0, 0, 2, 2], [0, 0, 2, 2]]
+
+
 def test_video_dir_needs_as_seen_or_held() -> None:
     with pytest.raises(SystemExit):
         composite_video.parse_args(["--out", "x.mp4", "--video-dir", "d"])
