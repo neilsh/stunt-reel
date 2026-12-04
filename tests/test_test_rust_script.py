@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,3 +59,27 @@ def test_shard_count_refuses_a_non_number() -> None:
 )
 def test_passthrough(args: list[str], expected: list[str]) -> None:
     assert test_rust.passthrough(args) == expected
+
+
+def test_main_with_arguments_runs_one_cargo_test_and_returns_its_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 7)
+
+    monkeypatch.setattr(test_rust.subprocess, "run", fake_run)
+    assert test_rust.main(["-p", "stunt-core"]) == 7
+    assert calls == [test_rust.passthrough(["-p", "stunt-core"])]
+
+
+def test_main_fails_when_the_gpu_binary_lists_no_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(test_rust, "gpu_executable", lambda: Path("gpu"))
+
+    def fake_run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 0, stdout="0 tests, 0 benchmarks\n")
+
+    monkeypatch.setattr(test_rust.subprocess, "run", fake_run)
+    assert test_rust.main([]) == 1
