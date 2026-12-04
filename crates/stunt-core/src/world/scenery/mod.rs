@@ -275,7 +275,7 @@ pub struct SceneryShapes {
 /// any camera draws ([`CORNER_DEPTH_FLOOR`] for the default frame).
 ///
 /// `detail` multiplies each gate's split distance, 1 keeping `PLAYONE`'s level of detail
-/// ([`scaled_split`]). A film's archive can lack finer models its camera never needed, so a
+/// ([`scaled_split`]). A film's archive can lack a node's finer models, so a
 /// gate keeps its own split distance when more of the shapes directly behind it (behind no
 /// inner gate) are missing from `shapes` than are placed.
 pub(crate) fn place_props(
