@@ -51,7 +51,7 @@ _Source: [the refit through the walk](../1530_face-13-fill-replay/journal.md#202
 
 ## 2026-12-01: BOMB face 13's darker corners are our screen corners
 
-From section 1, before the 12-bit camera explained the row:
+From section 1, before #1532 traced the row to the camera's 12-bit angles and the other terms:
 
 BOMB ordinal 13 at 1585 and 1904, two corners fitting -2.3 to -3.8 levels darker in the capture and none at 2850, is **our screen corners**, not its levels.
 Traced live on Patch #3, `PLAYONE` hands its filler our corner levels to within 1/256 of a step (`32 + 9/256`, `54 + 26/256`, `53 + 218/256` and `32` at 1588 to 1610 and 1911, against our `32 + 9/256`, `54 + 27/256`, `53 + 219/256` and `32`), from a light 0 to 2 units off ours per component and shade words within 2 of ours (512 to a step).

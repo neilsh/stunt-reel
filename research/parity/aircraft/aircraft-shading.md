@@ -1,5 +1,5 @@
 ---
-summary: "How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain ramp phase."
+summary: "How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain much of the ramp phase."
 sidebar_label: "Aircraft shading"
 ---
 
@@ -18,13 +18,15 @@ These ten-frame figures predate the floored walk corners and the span clip (belo
 _Source: [the classes, walk to camera](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-02-the-actor-mismatches-by-class-through-the-walk-the-red-ramp-fix-and-the-12-bit-camera); [the 12-bit camera](../../../work/2026-12/1552_aircraft-face-corners/journal.md#2026-12-02-the-12-bit-camera-takes-36-of-the-actor-mismatches)._
 
 **The silhouette.**
-Most other-group pixels are the silhouette: after the 12-bit camera, 733 actor pixels where the capture shows the background ("over"), 676 background pixels beside the actor where the capture shows the adjacent face's group ("under") and 547 where another face of the same actor has the capture's group (crease).
+After the 12-bit camera, of the 1,488 other-group pixels 733 are actor pixels where the capture shows the background ("over"), 547 lie where another face of the same actor has the capture's group (crease), 20 where another actor has it and 188 neither; 676 more, outside the class, are background pixels beside the actor where the capture shows the adjacent face's group ("under").
 At the creases the capture took the face below at BOMB (71% of the weight) and the face to the right at INTRO (61%), before the camera.
 _Source: [the silhouette before the camera](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-02-where-the-other-group-pixels-sat-before-the-camera)._
 
 **No span rule tested on our corners explains the silhouette.**
-On ten frames `PLAYONE`'s span rule drawn on our corner pixels in place of our fill and outlines ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends), [`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test)) fixes 23% of the silhouette pixels and breaks nearly as many agreeing ones; none of the eight rules tested meets the plan's bar of 60% fixed, a tenth as many broken and 8 of 10 frames (Ruled out).
-`[Bounded Observation]`: ten frames, lavapipe; the span rule's instructions are `[Established]` static readings and what they do `[Hypothesis]`.
+On ten frames `PLAYONE`'s span rule drawn on our corner pixels in place of our fill and outlines ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends), [`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test)) (left ends by `0xCB18` or `0xCC53`, right ends by `0xCDE6`, both ends and rows inclusive) fixes 23% of the silhouette pixels and breaks nearly as many agreeing ones; none of the eight rules tested meets the plan's bar of 60% fixed, a tenth as many broken and 8 of 10 frames (Ruled out).
+Over whole frames, where it also redraws per-frame scenery, that rule without outlines loses 373 pixels net; with our outlines kept it fixes 494, breaks 208 and gains on all ten frames, taking the class from 1,894 to 1,655.
+The rules that fix most move vertex rows but break 2,000 to 3,000 agreeing pixels; that what moves those rows is local to some corners, not one rule, is `[Hypothesis]`.
+`[Bounded Observation]`: ten frames, lavapipe; the span rule's instructions are `[Established]` static readings and what they do `[Hypothesis]`, the `0xCC53` left walk read for this.
 _Source: [the span rules](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-01-no-span-rule-tested-on-our-corners-explains-the-silhouette-pixels)._
 
 **The red ramp's two steps.**
@@ -38,8 +40,8 @@ So a "dithered" note on these frames is the Gouraud ramp `0x75DB` writes, not a 
 _Source: [no dither pattern](../../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-no-dither-pattern-in-the-captured-aircraft)._
 
 **Flat faces agree; most graded vertex levels do.**
-Per-vertex levels fitted to the capture and to our walk-drawn render by the triangle fan agree within half a level on 145 of 148 vertices of faces whose levels are one value, on 65 of 99 on graded triangles and on 127 of 162 on graded polygons; the graded faces with a vertex beyond 1.5 levels are small and poorly fitted.
-Refitted through the walk itself, two corners pass as level differences: BOMB 958 ordinal 35 (-1.64) and LOCATION 1233 ordinal 21 corner 0 (+1.24); the rest of the fan fit's 28 outliers agree within one level or sit on fits too poor or too thin to tell, and two corners the fan put below their ramp's base fit at the base, the level clamp.
+Per-vertex levels fitted to the capture and to our walk-drawn render, from per-corner weight renders drawn by the triangle fan (single-corner renders through the walk do not add up to weights, as the walk is not linear in its corner values), agree within half a level on 145 of 148 vertices of faces whose levels are one value, on 65 of 99 on graded triangles and on 127 of 162 on graded polygons; the 16 graded faces with a vertex beyond 1.5 levels are small and poorly fitted (a median 32 interior pixels against 74.5 for the other graded faces, and the capture's plane fit misses them by a median 0.78 index RMS against 0.35).
+Refitted through the walk itself (a level difference is a corner more than one level off on a fit within 0.5 index RMS with at least 3 pixels within 2 of the corner), two corners pass as level differences: BOMB 958 ordinal 35 (-1.64) and LOCATION 1233 ordinal 21 corner 0 (+1.24); of the fan fit's 28 outliers, 8 agree within one level, 5 sit on fits missing the capture by more than 0.5 index RMS, 11 are extrapolated from fewer than 3 pixels near the corner and 3 were not refitted (BOMB 1277 ordinal 8, which the walk does not draw), and two corners the fan put below their ramp's base fit at the base, the level clamp.
 `[Bounded Observation]`: ten frames, four films, lavapipe.
 _Source: [the fan fit and the refit](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-01-per-vertex-levels-fitted-by-the-fan-and-refitted-through-the-walk)._
 
@@ -49,21 +51,22 @@ Paired with our ticks by the traced eye (within 0.73 mm), every hull register wi
 The other terms move a row by less than 0.1 either way: the actor's position (lift included) -0.08 to +0.03 with a small bias (mean -0.02), its attitude, the eye, and our decoded vertex against the 16-bit register each within 0.1 and unbiased; the projection takes none.
 Face 13's corners are that bias on points `PLAYONE` puts within 0.02 of a row boundary (-31.004 and -31.017 from 1620 to 1912, -26.998 from 2853), so the eye's, position's and vertex's hundredths decide which row each lands on: 100 of 148 corner rows agree as drawn, 97 with the 12-bit angles, 148 only with every term.
 Clearing a word's low bits always lowers it, by at most 15 BAM (about 0.37 rows); that this always lifts `PLAYONE`'s picture against ours, as on this roll-free chase shot, is `[Hypothesis]` for other rolls and shots; our view and actors are built from the masked words since [#1553](https://github.com/neilsh/stunt-reel/issues/1553), at each slice keyframe ([`coordinates-and-units.md` § 3.4](../../formats/concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)).
-BOMB ordinal 13's corners, fitting -2.3 to -3.8 levels darker in the capture at 1585 and 1904, were this: traced live, `PLAYONE` hands its filler our corner levels to within 1/256 of a step, and its screen corners sat a row higher than ours; the walk fed its traced corners and levels gives the capture on 84 of 92 pixels at 1904.
-`[Bounded Observation]`: one film, one shape, 37 frames, Patch #3.
+BOMB ordinal 13's corners, fitting -2.3 to -3.8 levels darker in the capture at 1585 and 1904, were our screen corners, not their levels: traced live, `PLAYONE` hands its filler our corner levels to within 1/256 of a step, and some of its screen corners sat a row higher than ours at 1588 to 1610 and 1911 and none at 2852 to 2885, which the terms above together, not the 12-bit angles alone, account for; the walk fed its traced corners and levels gives the capture on 84 of 92 pixels at 1904.
+`[Bounded Observation]`: one film, one shape, 37 frames, Patch #3; face 13 one film, one face, Patch #3 under DOSBox-X 2026.10.01.
 _Source: [our BOMB hero sits low by the camera's 12-bit angle lookup](../../../work/2026-12/1532_bomb-hero-projection/journal.md#2026-12-02-our-bomb-hero-sits-low-by-the-cameras-12-bit-angle-lookup), [face 13's corners](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-01-bomb-face-13s-darker-corners-are-our-screen-corners)._
 
-**Corners a row or column off are most of the ramp phase on paired frames.**
-Every Gouraud polygon's corners (each one the corner copier `0xC9D4` passes unclipped; a clipped one is skipped or drawn flat) and 8.8 levels, traced as `GVPOLY` and `GVPOLY16` hand them to the span builder and replayed in draw order through the walk, give the capture on 92.5% to 99.0% of the pixels they cover on six frames (BOMB 958, 1904, 2850 and 3158, LOCATION 134, LAND 12), each traced frame paired with its capture by that share above a floor of 90%.
+**Corners a row or column off explain much of the ramp phase on six paired frames.**
+Every Gouraud polygon's corners (each one the corner copier `0xC9D4` passes unclipped; a clipped one is skipped or drawn flat, and flat polygons are not traced here) and 8.8 levels, traced as `GVPOLY` and `GVPOLY16` hand them to the span builder and replayed in draw order through the walk, give the capture on 92.5% to 99.0% of the pixels they cover on six frames (BOMB 958, 1904, 2850 and 3158, LOCATION 134, LAND 12), each traced frame paired with its capture by that share above a floor of 90%.
 Our faces match a traced polygon with the same corner count and every corner within 4 pixels: 124 of our 125 walked faces do.
 Of the 700 ramp-phase pixels there, after the camera and before the floors, the traced replay gives the capture on 678 and the same replay with our corners on 249, so the corners explain 429 (61%) and `PLAYONE`'s levels and ramp base on our corners, through the ported walk, most of the rest; of the 348 shade-choice pixels the corners explain 176.
+With the floored walk corners (below) the six frames have 548 ramp-phase and 276 shade-choice pixels, of which the corners left still explain 256 (47%) and 112.
 `[Bounded Observation]`: six frames on three films, Patch #3 under DOSBox-X 2026.10.01, lavapipe.
-_Source: [the six before the floors](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-02-six-paired-frames-before-the-floored-walk-corners)._
+_Source: [the floored walk corners](../../../work/2026-12/1595_walk-corner-floors/journal.md#2026-12-02-with-the-floored-walk-corners-off-playones-fall-from-63-to-45), [the six before the floors](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-02-six-paired-frames-before-the-floored-walk-corners)._
 
 **Of the four left out, BOMB 1277 and LOCATION 1233 pair; BOMB 1585 and INTRO 1002 do not.**
 Traced again at other arm ticks and past each capture, a frame agrees with the capture on 91.6% of its pixels at BOMB 1277 and 98.9% at LOCATION 1233.
 At BOMB 1277 all 15 of our walked faces match a traced polygon and the corners explain 166 of the 289 ramp-phase pixels (57%); at LOCATION 1233 all 21 match, 66 of 70 corners agree, and the corners explain 17 of the 145 ramp-phase pixels and none of the 67 shade-choice ones, of which `PLAYONE`'s levels on our corners give 63, so there the 8.8 levels are most of both.
-BOMB 1585 and INTRO 1002 stay unpaired over eleven runs each: under the plan's breakpoints `PLAYONE` drew frames 2 to 4 ticks apart there, never 1584 or 1586 nor 1001 to 1003, and the nearest agree on 89.0% and 76.8%.
+BOMB 1585 and INTRO 1002 stay unpaired over eleven runs each: under the plan's breakpoints `PLAYONE` drew frames 2 to 4 ticks apart there, on one of two tick sets around BOMB 1585 and one around INTRO 1002 whatever the arm tick, never 1584 or 1586 nor 1001 to 1003, and the nearest agree on 89.0% and 76.8%.
 `[Bounded Observation]`: two more paired frames, BOMB and LOCATION, Patch #3 under DOSBox-X 2026.10.01, lavapipe at `e50cefb`.
 _Source: [BOMB 1277 and LOCATION 1233 pair](../../../work/2026-12/1594_retrace-four-aircraft-frames/journal.md#2026-12-02-bomb-1277-and-location-1233-pair-bomb-1585-and-intro-1002-do-not-at-any-arm-tick-tried), [the runs in full](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-02-bomb-1277-and-location-1233-pair-bomb-1585-and-intro-1002-do-not)._
 
@@ -103,12 +106,11 @@ _Source: [the floored walk corners](../../../work/2026-12/1595_walk-corner-floor
 Since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) the renderer fills each Gouraud polygon of a per-frame shape (an aircraft) by `PLAYONE`'s own rule: each vertex's 8.8 shade, stepped down the polygon's left and right edges and across each span as `0xCA5D` and `0x75DB` do ([`terrain-shade.md` § 6](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp), [ADR 0062](../../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
 Scenery and the ground keep the triangle fan with whole vertex levels.
 
-On the ten frames the walk cut the actor mismatches by 41% (to 6,164 of 10,461), fewer on nine frames and 35 more on INTRO 1002; the 8.8 fraction alone, floored over the fan, cut them by 2.8%.
-Over the seven reference films it moved mean SSIM from 0.9298 to 0.9306 on lavapipe, near the noise floor of ±0.002.
+On the ten frames the walk cut the actor mismatches by 41% (to 6,164 of 10,461), fewer on nine frames and 35 more on INTRO 1002; the 8.8 fraction alone, floored over the fan, cut them by 2.8%, and the walk on polygons of four or more corners with the floored fraction on triangles left 6,445, so the walk moves triangles' pixels too.
+Over the seven reference films it moved mean SSIM from 0.9298 to 0.9306 on lavapipe, `balloon` most (+0.0037), with no film and no frame down past the adoption rule's bars; the gain is near the noise floor of ±0.002.
 _Source: [the walk on ten frames and seven films](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-01-the-edge-walk-on-ten-frames-and-seven-films)._
 
 The walk does not change the vertex levels themselves; section 1 gives what the remaining mismatches are.
-
 
 ## Ruled out
 
@@ -118,11 +120,11 @@ The walk does not change the vertex levels themselves; section 1 gives what the 
 * **A shade slot written by two `SHADES` lists**, whose order would then decide a vertex's level: no stock aircraft (`0x7F00..0x7FFF`, 55 shapes, 27 with two to six lists) writes one slot twice ([journal](../../../work/2026-12/1498_vertex-level-offsets/journal.md#2026-12-01-no-stock-aircraft-reuses-a-shade-slot)).
 * **The stored-matrix branch of `0x1CFB`** lighting an aircraft: it also drops the object's own rotation, which the aircraft's drawn shapes show they keep ([`terrain-shade.md`](../../playone-exe/terrain-shade.md) open question 2).
 * **The light or the shade words behind BOMB ordinal 13's darker corners**: traced live, `PLAYONE` hands the filler our corner levels to within 1/256 of a step ([journal](../../../work/2026-12/1518_bomb-actor-light-trace/journal.md#2026-12-01-playone-hands-face-13-the-levels-we-do)).
-* **The fill rule or the frame pairing behind BOMB ordinal 13's darker corners at 1904**: the walk fed `PLAYONE`'s traced corners and levels gives the capture; at 1585, whose drawing frame is not traced, pairing is not excluded ([journal](../../../work/2026-12/1530_face-13-fill-replay/journal.md#2026-12-01-playones-traced-inputs-through-the-walk-give-the-capture)).
+* **The fill rule or the frame pairing behind BOMB ordinal 13's darker corners at 1904**: the walk fed `PLAYONE`'s traced corners and levels gives captures 1904 and 2850 on every pixel both draw as the face; at 1585, whose drawing frame is not traced, pairing is not excluded (50 of 56 from traced 1588) ([journal](../../../work/2026-12/1530_face-13-fill-replay/journal.md#2026-12-01-playones-traced-inputs-through-the-walk-give-the-capture)).
 * **One wrong light per frame as the sole cause** on BOMB's actor (`0x7F0E`, lit by `(98, 32766, -21)` at 958, 1277 and 1904): the best-fitting light change lowers the vertex levels' RMS difference only from 3.22 to 2.75 at 1277 and 1.20 to 1.01 at 1904 ([journal](../../../work/2026-12/1434_aircraft-shading/journal.md#2026-12-01-one-light-error-per-frame-does-not-fit-the-vertex-levels)).
   A light error mixed with another cause is not excluded.
 
-* **In-shape draw order as the cause of the other-group pixels**: drawing actors in list order raises the class from 1,894 to 2,079; `SORT` in facing order is untested but could act only on the creases ([journal](../../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-draw-order-inside-the-shape-is-not-the-cause)).
+* **In-shape draw order as the cause of the other-group pixels**: at the 594 crease pixels the capture shows the later-listed face 61% of the time, and drawing actors in list order raises the class from 1,894 to 2,079; `SORT` in facing order is untested but could act only on the creases ([journal](../../../work/2026-12/1499_edge-coverage/journal.md#2026-12-01-draw-order-inside-the-shape-is-not-the-cause)).
 * **The actor's placement, its attitude, the eye, the projection or the 16-bit registers as the cause of BOMB's hero's row bias**: each moves a hull register's row by less than 0.1 either way, against the 12-bit camera angles' 0.07 to 0.35 (section 1).
 * **Our walked faces' corners as the cause of the over pixels**: on six paired frames `PLAYONE` covers 2 of the 478 with a Gouraud polygon and our corners through the walk leave 414 uncovered too ([journal](../../../work/2026-12/distill-aircraft-shading/journal.md#2026-12-02-six-paired-frames-before-the-floored-walk-corners)).
 * **A later stop tick or another arm tick pairing BOMB 1585 or INTRO 1002**: over eleven runs each the nearest traced frame agrees on 89.0% and 76.8% (section 1).
