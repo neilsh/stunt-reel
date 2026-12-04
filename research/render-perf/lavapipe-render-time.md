@@ -117,6 +117,10 @@ _Source: [per-worker startup](../../work/2026-11/distill-lavapipe-render-time/jo
 **Timing noise.**
 `[Bounded Observation]`, Windows `mesa-dist-win 25.2.8`, Span B, one release binary as both variants of `mise run ab` or run back to back: other processes' load slowed the lavapipe loop (8 spinning processes `19.3%`, 16 `75.2%`), and seven runs on a quiet machine still spread `9.6%` unexplained, so `mise run ab` records other load per run, waits for the machine to be at most `10%` busy and runs an untimed warm-up round; the figures and what was ruled out are in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md).
 
+**The parity look's actor painter (ADR 0066).**
+`[Bounded Observation]`, canonical lavapipe (LLVM 20.1.2), `intro` 2380-2440, 4 rounds: painting actor shapes in list order raised the loop median from 485.2 to 612.2 ms (+26.2%); the per-draw splice ran within 0.3% of #1736's per-draw sort on identical pixels, so the sort was not the cost, and the depth-only second draw, the overdraw of a pass writing no depth and unwelded polygons' extra vertices remain unattributed (`[Hypothesis]`).
+_Source: [the production painter's cost](../../work/2026-12/1751_actor-painter-adoption/journal.md#2026-12-04-the-production-painters-cost-on-lavapipe), [against the prototype](../../work/2026-12/1751_actor-painter-adoption/journal.md#2026-12-04-the-production-painter-against-the-1736-prototype)._
+
 ## 4. Deferred and pending
 
 - **#915 (a) bind-state dedup, defer:** `scene_draw` is at most 1.1% of the loop after #914.
