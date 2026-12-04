@@ -25,8 +25,8 @@ mod sprite;
 
 pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 pub use self::film::{
-    ActorDraw, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport, SpriteDraw,
-    WorldStats,
+    ActorDraw, CelBlend, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport,
+    SpriteDraw, WorldStats,
 };
 pub use self::labels::{ShapeNames, label_lines};
 pub use self::projection::{GateView, ViewCamera};

@@ -2,6 +2,8 @@
 //! one textured quad laid over the scene, its art at a texel's centre in that texel's colour with
 //! a little white on fire, its silhouette feathered, its art upscaled smoothly, no sun shadow on
 //! it where a slab's shadow darkens a wall in its place, its white cores (not its orange) caught by the bloom, and the same every time.
+//! Near a frame switch it fades its cel with the neighbouring frame's (#1718): half and half at
+//! the switch, so the switch steps less than the cels differ.
 //!
 //! The texels are found from the index plane, which takes the nearest texel's index.
 //!
@@ -11,9 +13,14 @@
 use crate::common;
 use crate::draw_order::{push_mesh, vertex};
 use crate::modern::pixel;
-use crate::sprite::{sprite_scene_among, sprite_scene_of};
+use crate::sprite::{scene_drawing, sprite_scene_among, sprite_scene_of};
 
-use stunt_core::contracts::{MODE_13H_PALETTE, SodModelIr};
+use std::collections::HashMap;
+
+use stunt_core::contracts::{
+    MODE_13H_PALETTE, PaletteControls, ShapeSprite, SodModelIr, VisibilityCondition,
+};
+use stunt_core::scene::{CelBlend, FilmScene, SceneFrame, SpriteDraw};
 use stunt_core::sod::ShadeLight;
 use stunt_core::sprite::SpriteImage;
 use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
@@ -419,5 +426,153 @@ fn a_tick_renders_the_same_twice() {
             return;
         };
         assert_eq!(first.rgba(), second.rgba());
+    });
+}
+
+/// The two cels of [`two_cels`]: frame 0 then frame 1.
+const CEL_IDS: [u16; 2] = [0x1F10, 0x1F11];
+
+/// A dark grey: no chroma, low luma, so no white mix.
+fn dark_grey() -> u8 {
+    pick(|c| -chroma(c) * 4.0 - (luma(c) - 0.15).abs())
+}
+
+/// A [`BLOCK_SIZE`] sprite on the film clock (selector `0x10`) whose two frames are a block of
+/// [`grey`] then one of [`dark_grey`]: one sweep every 16 ticks, the switch at tick 8.
+fn two_cels() -> FilmScene {
+    let sprite = ShapeSprite {
+        anchor: [0.0; 3],
+        size: BLOCK_SIZE,
+        selector: 0x10,
+        frames: CEL_IDS.to_vec(),
+        visibility: VisibilityCondition::Always,
+    };
+    let images = HashMap::from([
+        (CEL_IDS[0], block(grey())),
+        (CEL_IDS[1], block(dark_grey())),
+    ]);
+    scene_drawing(
+        [0.0; 3],
+        sprite,
+        images,
+        Vec::new(),
+        PaletteControls::default().sky,
+    )
+}
+
+/// The sprite's draw in `frame`.
+fn the_sprite(frame: &mut SceneFrame) -> &mut SpriteDraw {
+    frame.sprites.first_mut().expect("the sprite draws")
+}
+
+/// Each of `frames` of [`two_cels`] in the modern look on a 1280x960 page; `None` without a GPU
+/// adapter.
+fn shoot_frames(frames: &[SceneFrame]) -> Option<Vec<RenderedPage>> {
+    let scene = two_cels();
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        Offscreen::new(1280, 960),
+        RenderOptions {
+            look: Look::Modern,
+            effects: PLAIN,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(frames.iter().map(|frame| test.draw(frame)).collect())
+}
+
+/// The colour at the page's centre, inside the sprite's art.
+fn centre(page: &RenderedPage) -> [f32; 3] {
+    to_unit(pixel(page, page.width() as usize / 2, middle(page)))
+}
+
+#[test]
+fn at_a_frame_switch_the_two_cels_show_half_and_half() {
+    common::gpu_test(|| {
+        let scene = two_cels();
+        // Tick 8: frame 1 draws, faded with frame 0 by half.
+        let mut switch = scene.frame(8.0);
+        assert_eq!(
+            (
+                the_sprite(&mut switch).image_id,
+                the_sprite(&mut switch).blend
+            ),
+            (
+                CEL_IDS[1],
+                Some(CelBlend {
+                    image_id: CEL_IDS[0],
+                    weight: 0.5
+                })
+            )
+        );
+        let Some(pages) = shoot_frames(&[switch.clone(), switch]) else {
+            return;
+        };
+        let got = centre(&pages[0]);
+        let [a, b] = [grey(), dark_grey()].map(rgb);
+        let want = [0, 1, 2].map(|i| f32::midpoint(a[i], b[i]));
+        assert!(
+            distance(got, want) <= 3.0 / 255.0,
+            "the centre is {got:?}, not the mean {want:?} of {a:?} and {b:?}"
+        );
+        assert_eq!(
+            pages[0].rgba(),
+            pages[1].rgba(),
+            "the same frame drew twice"
+        );
+    });
+}
+
+#[test]
+fn a_switch_on_the_clock_steps_less_with_the_fade() {
+    common::gpu_test(|| {
+        let scene = two_cels();
+        let (before, after) = (scene.frame(7.0), scene.frame(8.0));
+        let unfaded = |mut frame: SceneFrame| {
+            the_sprite(&mut frame).blend = None;
+            frame
+        };
+        let Some(pages) = shoot_frames(&[
+            before.clone(),
+            after.clone(),
+            unfaded(before),
+            unfaded(after),
+        ]) else {
+            return;
+        };
+        let [faded_before, faded_after, plain_before, plain_after] = pages.as_slice() else {
+            unreachable!("four pages");
+        };
+        let faded = distance(centre(faded_before), centre(faded_after));
+        let plain = distance(centre(plain_before), centre(plain_after));
+        assert!(
+            plain > 0.1 && faded < plain / 2.0,
+            "the switch steps {faded} with the fade, {plain} without it"
+        );
+    });
+}
+
+#[test]
+fn fading_a_cel_with_itself_changes_nothing() {
+    common::gpu_test(|| {
+        let scene = two_cels();
+        // Tick 4: half way through frame 0, so no fade.
+        let alone = scene.frame(4.0);
+        assert_eq!(alone.sprites.first().and_then(|s| s.blend), None);
+        let mut with_itself = alone.clone();
+        the_sprite(&mut with_itself).blend = Some(CelBlend {
+            image_id: CEL_IDS[0],
+            weight: 0.5,
+        });
+        let Some(pages) = shoot_frames(&[alone, with_itself]) else {
+            return;
+        };
+        let worst = pages[0]
+            .rgba()
+            .iter()
+            .zip(pages[1].rgba())
+            .map(|(a, b)| a.abs_diff(*b))
+            .max();
+        assert!(worst <= Some(1), "a channel moved by {worst:?}");
     });
 }

@@ -263,6 +263,7 @@ mod tests {
                 size: 1.0,
                 actor: 0,
                 after: None,
+                blend: None,
             })
             .collect();
         (

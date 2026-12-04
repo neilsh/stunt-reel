@@ -32,7 +32,7 @@ use super::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
     decode_res_shapes, decode_res_shapes_among,
 };
-use super::sprite::sprite_gate_open;
+use super::sprite::{cel_blend, sprite_gate_open};
 
 /// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
 /// probe sweeps from (slot `+0x24..+0x2F`, `research/playone-exe/film-load.md` section 5).
@@ -208,6 +208,22 @@ pub struct SpriteDraw {
     /// `None` when the walk gives the slot no place: no world, no decoded header for the
     /// slot's extent, or a node on its path that drops it.
     pub after: Option<Vec<u32>>,
+    /// The neighbouring frame the modern look fades this one with, by how far the bank word
+    /// has gone through it; `None` for no fade. The other looks draw [`Self::image_id`] alone.
+    pub blend: Option<CelBlend>,
+}
+
+/// The frame a [`SpriteDraw`] fades with, and its share.
+///
+/// Near a frame switch the sprite shows both frames, the drawn one at least half, so the cels
+/// cross-fade instead of stepping; the share is a function of the tick's bank word, so a tick
+/// fades the same every time (`[I4]`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CelBlend {
+    /// Image resource of the neighbouring frame, a key of [`FilmScene::image`].
+    pub image_id: u16,
+    /// The neighbouring frame's share, in `(0, 0.5]`; the drawn frame takes the rest.
+    pub weight: f32,
 }
 
 /// Everything to draw at one tick.
@@ -803,7 +819,8 @@ impl FilmScene {
     ///
     /// Each sprite's frame comes from its bank word ([`FrameBanks::at`]). Only an `Always` or a
     /// matching `ActorState` gate is evaluated; a sprite under another gate is drawn, since none has
-    /// been seen in a stock shape. A frame whose image the scene lacks is not drawn.
+    /// been seen in a stock shape. A frame whose image the scene lacks is not drawn, and a
+    /// neighbouring frame whose image it lacks gives no fade ([`SpriteDraw::blend`]).
     fn sprite_draws(
         &self,
         tick: f32,
@@ -832,6 +849,8 @@ impl FilmScene {
                 else {
                     continue;
                 };
+                let blend =
+                    cel_blend(sprite, phase).filter(|b| self.images.contains_key(&b.image_id));
                 // Every sprite of a slot shares its one entry in the walk.
                 let after = after
                     .get_or_insert_with(|| self.drawn_after(camera, actor, shape))
@@ -842,6 +861,7 @@ impl FilmScene {
                     size: sprite.size,
                     actor: index,
                     after,
+                    blend,
                 });
             }
         }

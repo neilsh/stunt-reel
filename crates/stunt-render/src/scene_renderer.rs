@@ -999,6 +999,13 @@ impl SceneRenderer {
                     continue;
                 };
                 uniform = uniform.cel(slot);
+                // A neighbour with no slot in the atlas gives no fade.
+                if let Some((next, weight)) = sprite
+                    .blend
+                    .and_then(|b| Some((atlas.slot(b.image_id)?, b.weight)))
+                {
+                    uniform = uniform.cel_blend(next, weight);
+                }
             }
             let image_id = sprite.image_id;
             let draw = self.stage(
@@ -2003,6 +2010,7 @@ mod tests {
             size: 4.0,
             actor: 0,
             after: None,
+            blend: None,
         };
         let m = Mat4::from_cols_array(&billboard_matrix(&view, Square::of(&sprite)));
         let top_right = m.transform_point3(Vec3::new(0.5, 0.5, 0.0));

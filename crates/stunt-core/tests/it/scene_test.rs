@@ -698,6 +698,7 @@ fn an_animated_shape_draws_its_sprite_at_the_actor() {
             size: 2.0,
             actor: 0,
             after: None,
+            blend: None,
         }]
     );
     assert_eq!(frame.actors[0].shape_id, 7);

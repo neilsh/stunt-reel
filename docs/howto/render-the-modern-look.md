@@ -39,8 +39,12 @@ An `OP_ANIMATE` sprite (an explosion's `EXP1`–`EXP8` cels, the smoke column's 
 Its art is filtered from the 4x4 nearest texels with Gaussian weights, the colour over 0.5 of a texel and the coverage over 0.7, so it upscales without hard texel steps, and its silhouette within the cel feathers over about a texel while solid art, smoke included, stays opaque; an isolated texel fades almost away.
 A texel takes 12% white in proportion to how fiery it is (its chroma from 0.15 to 0.45, or its Rec. 709 luma from 0.75 to 0.90, whichever counts more), so with `--bloom` the white cores clear the bright pass and glow while orange fire mostly stays under it and mid-grey smoke takes no white at all.
 It takes no sun, fill, sun shadow, `--detail` or highlight, but fogs, grades and vignettes like the rest (`sprite_colour` and the `SPRITE_*` constants in `mode13h.wgsl`, the atlas in `sprite_atlas.rs`).
+Its cels cross-fade instead of stepping ([#1718](https://github.com/neilsh/stunt-reel/issues/1718)): with `p` the frame count times the bank word that picks the frame, the drawn frame shows alone half way through its share of `p`, and before or past that it fades with the previous or next frame by up to half, so at a frame switch both sides show the two cels half and half (`cel_blend` in `scene/sprite.rs`).
+The two cels' colour, glow and coverage are mixed before the white, fog and finish, and the light below follows the drawn cel alone (`sprite_light.rs`).
+A sprite on the film clock (bank word `0x10`) loops, so its last frame fades with its first; on any other word nothing fades before the first frame's middle or past the last frame's, and a frame whose neighbour the film lacks (`CTRY.ALL` holds 3 of its explosion's 12) does not fade.
+The fraction comes from the tick's bank word, so a sprite on the film clock fades in whole-tick steps, and a tick fades the same every time.
 A sprite the scenery walk places keeps its place in the draw order; any other is drawn after everything else, hidden by what is nearer but writing no depth, and a ground shadow is not drawn over a sprite where its cel shows.
-The index plane takes the nearest texel's index, the feathered fringe included.
+The index plane takes the drawn cel's nearest texel's index, or under a fade the other cel's where the drawn cel's is transparent, the feathered fringe included.
 On a page or window wider than 4:3, other than a 16:10 page, they draw edge to edge with the view widened to match (Hor+): [Render at 2× or 4×](render-a-film.md#render-at-2-or-4).
 
 ## Lighting and fog

@@ -31,6 +31,10 @@ pub(crate) struct ModelUniform {
     /// target keeps (`shape id + 1`, zero for no shape); the last is nonzero for a blitted
     /// image, whose vertices the parity look leaves where they project.
     pub(crate) layer: [u32; 4],
+    /// The modern look's cel cross-fade ([`stunt_core::scene::CelBlend`]): the first word is
+    /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
+    /// neighbour's weight as `f32` bits; the rest are 0.
+    pub(crate) cel_blend: [u32; 4],
 }
 
 impl ModelUniform {
@@ -44,6 +48,7 @@ impl ModelUniform {
         Self {
             model_matrix,
             layer: [layer, 0, 0, 0],
+            cel_blend: [0; 4],
         }
     }
 
@@ -63,6 +68,14 @@ impl ModelUniform {
         self
     }
 
+    /// This cel uniform fading its cel with the cel in atlas slot `slot` by `weight`, the
+    /// neighbour's share ([`stunt_core::scene::CelBlend::weight`]).
+    #[must_use]
+    pub(crate) fn cel_blend(mut self, slot: u32, weight: f32) -> Self {
+        self.cel_blend = [slot.saturating_add(1), weight.to_bits(), 0, 0];
+        self
+    }
+
     /// This uniform marking its pixels in the plane target as shape `shape_id`'s.
     #[must_use]
     pub(crate) fn with_shape(mut self, shape_id: u16) -> Self {
@@ -79,6 +92,7 @@ impl ModelUniform {
         Self {
             model_matrix,
             layer: [layer, 1, 0, 0],
+            cel_blend: [0; 4],
         }
     }
 }
@@ -1273,7 +1287,7 @@ mod tests {
 
     #[test]
     fn test_model_uniform_size() {
-        assert_eq!(size_of::<ModelUniform>(), 80);
+        assert_eq!(size_of::<ModelUniform>(), 96);
     }
 
     #[test]
