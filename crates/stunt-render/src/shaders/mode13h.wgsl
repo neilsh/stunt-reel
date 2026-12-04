@@ -1948,6 +1948,18 @@ const RIPPLE_OCTAVES = array<vec4<f32>, 3>(
     vec4<f32>(4.0, -0.3, 0.6, 0.3),
     vec4<f32>(1.5, 0.35, -0.25, 0.2),
 );
+// Water besides the ocean (#1760): a terrain or prop facet within `acos(WATER_LEVEL_COS)` of
+// level whose unlit palette colour is in the blue family (`water_colour`) ripples, glints and
+// reflects the sky as the ocean does. `WATER_REFLECT` is the most of the sky colour the
+// reflection mixes in, at grazing angles.
+const WATER_LEVEL_COS: f32 = 0.95;
+const WATER_REFLECT: f32 = 0.8;
+
+// Whether an unlit palette colour reads as water: blue clearly over red, and not under green.
+fn water_colour(c: vec3<f32>) -> bool {
+    return c.b > c.r + 0.08 && c.b >= c.g;
+}
+
 // The ripples' slope scale, rise over run per unit of the octaves' summed noise gradient.
 const RIPPLE_SLOPE: f32 = 0.12;
 // How much a ripple facing the eye brightens the water, per unit of slope toward it, at
@@ -2005,7 +2017,8 @@ fn detail_fade(cell: f32, footprint: f32) -> f32 {
 // green ground takes the grain, so grey slopes, runways and roads stay clean. The ocean (seen from
 // above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
 // off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
-// fades only by the fog mix the caller applies after.
+// fades only by the fog mix the caller applies after. Level water facets (`water_colour`) take
+// the same, and all water mixes toward the reflected sky by Fresnel (`WATER_REFLECT`).
 fn modern_detail(
     base: vec3<f32>,
     in: ModernVertexOutput,
@@ -2020,7 +2033,9 @@ fn modern_detail(
         || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
-    if (in.layer == LAYER_OCEAN && has_normal && surface.y < 0.0) {
+    let lake = (in.layer == LAYER_TERRAIN || in.layer == LAYER_PROP) && has_normal
+        && abs(in.normal.y) > WATER_LEVEL_COS && water_colour(modern_palette(i32(in.palette_index)));
+    if ((in.layer == LAYER_OCEAN || lake) && has_normal && surface.y < 0.0) {
         let slope = ripple_slope(world.xz, modern.detail.z / 50.0, ground_fp);
         let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
         let v = -normalize(surface);
@@ -2032,6 +2047,12 @@ fn modern_detail(
             let glint = GLINT * pow(max(dot(n, h), 0.0), GLINT_POWER);
             colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
         }
+        // Schlick Fresnel toward the sky along the rippled reflection, so water lightens toward
+        // the horizon; a reflection below the horizon is lifted just above it.
+        let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        let r = reflect(-v, n);
+        let sky = modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
+        colour = mix(colour, sky, min(fresnel, 1.0) * WATER_REFLECT * scale * clear);
     }
     if (flat_ground) {
         // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.
@@ -3104,6 +3125,12 @@ fn modern_sky(ndc: vec2<f32>) -> vec3<f32> {
     let ray = normalize(
         modern.sky_ray[0].xyz + raster.x * modern.sky_ray[1].xyz + raster.y * modern.sky_ray[2].xyz,
     );
+    return modern_sky_ray(ray);
+}
+
+// The modern sky's colour along the world-space unit `ray` (`modern_sky`), which water reflects.
+fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
+    let horizon = modern_palette(FOG_INDEX);
     let ground = length(ray.xz);
     var colour = horizon;
     if (ray.y > SKY_HORIZON_TAN * ground) {
