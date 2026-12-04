@@ -15,7 +15,7 @@
   | prod | 585.4 | +0.5% | same |
 
   - `equiv` stores the prototype's frames byte for byte on `intro` 2380-2440, and so does `prod`: on this span the `Lit` gate refresh and the actor-only weld scope change no pixel.
-  - On identical pixels the splice runs within 0.3% of the per-draw sort, inside the rounds' spread (547 to 658 ms for `proto`), so the CPU sort was not the prototype's cost.
+  - On identical pixels the splice runs within 0.5% of the per-draw sort (`equiv` −0.3%, `prod` +0.5%), inside the rounds' spread (547 to 658 ms for `proto`), so the CPU sort was not the prototype's cost.
 - **Verdict**: control: the port reproduces the prototype; the CPU-sort cost hypothesis is ruled out.
 - **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
 
@@ -43,7 +43,7 @@
 - **Question**: what does the committed painter cost the render loop on `intro` 2380-2440, against #1736's +35.2% (413.4 → 558.8 ms, LLVM 20.1.2)?
 - **Method**: the switch on `6c60693`: `mise run ab -- --out work/2026-12/1751_actor-painter-adoption --name actor-painter-production --film <data root>/builds/patch3/VAULT/INTRO.FLM --all <data root>/captures/vault-intro/archives/INTRO.ALL --icd /usr/share/vulkan/icd.d/lvp_icd.json --variant "base DBG_ACTOR_PAINT=0" --variant "paint DBG_ACTOR_PAINT=2" --span 2380..=2440 --adapter lavapipe`, llvmpipe (LLVM 20.1.2), 4 rounds.
 - **Result** ([`actor-painter-production.csv`](actor-painter-production.csv), [summary](actor-painter-production-summary.md)): loop median 485.2 ms → 612.2 ms, +26.2%, slower in 4 of 4 rounds (rounds 430.5 to 542.9 and 584.7 to 763.9 ms).
-  - The identity run above timed the splice against the prototype's per-draw sort on identical pixels at −0.3%, so the CPU sort is not the cost, and +26.2% against +35.2% is inside the two runs' round spread rather than a saving.
+  - The identity run above timed the splice against the prototype's per-draw sort on identical pixels at −0.3% and +0.5%, so the CPU sort is not the cost, and +26.2% against +35.2% is inside the two runs' round spread rather than a saving.
   - `[Hypothesis]`: the cost is the depth-only second draw, the overdraw of painting with no depth write, and the extra vertices of unwelded polygons; none was isolated.
   The GPU cost is unmeasured, by the owner's choice; no figure gates adoption.
 - **Verdict**: control (cost recorded, not a gate).
@@ -56,3 +56,4 @@
 - **Result**: every film's mean SSIM equals the sweep's variant `2` to the figures file's seven places: `ctry` 0.9762658, `intro` 0.9700663, `land` 0.9745368, `balloon` 0.9635228, `traintnl` 0.9678646, `bomb` 0.9704319, `location` 0.9531858; IoU unchanged on every film.
 - **Verdict**: control: the repin measures the swept code.
 - **Lives in**: [`research/parity/expected/lavapipe.toml`](../../../research/parity/expected/lavapipe.toml).
+- **After merging `main`** (#1765, the modern look's aerial haze, which changed `mode13h.wgsl`): `mise run parity` on the combined tree (`crates/` tree `413ab3c`) gives every film the same SSIM and IoU as the repin above to seven places, so the repin was redone only to record the new tree.
