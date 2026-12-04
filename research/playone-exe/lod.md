@@ -276,13 +276,13 @@ _Source: [2026-12-04: a detail factor on bomb's far town](../../work/2026-12/173
 
 ### 4.6 What The Modern Look's Detail Factor Reaches
 
-`[Bounded Observation]`, on lavapipe at 1280×960: eleven frames for the other cuts, three for the factor.
+`[Bounded Observation]`, on lavapipe: eleven frames at 1280×960 for the other cuts, three for the factor, and tick 800 at 640×480 for the cost.
 
 * On these frames the `SP_1NODE` gate is the one distance switch found to change what the modern look's scenery draws, and not only buildings: it holds back houses, trees and forests, a road's colour and a fence or rail line.
 * At factor 8, dropping the `0x1B28` scale cut ([`world-scene-residuals.md`](world-scene-residuals.md) section 6) and scaling the half-pixel prop cull by the factor changed no pixel on 11 frames of five films.
   No census walk of the stock shapes reaches a `BZLT` depth branch ([`sod-opcodes.md`](../formats/sod-opcodes.md) § 2.5).
 * Factor 8 still leaves stand-ins: `BALLOON` 800's horizon forest is bare ground until 16 and its far road takes its dirt colour at 32; `BOMB` 1904's far trees and houses still change between 32 and 64; a fence or rail line in `LOCATION` 2894 appears only at 64.
-* From 8 to 32 one run each put the world build up from 164 to 190 ms on `BALLOON` and from 37 to 73 ms on `BOMB`; the modern look's default is 32.
+* From 8 to 32, at tick 800 and 640×480, one run each put the world build up from 164 to 190 ms on `BALLOON` and from 37 to 73 ms on `BOMB`; the modern look's default is 32.
 
 _Source: [which distance cuts thin the modern look's scenery](../../work/2026-12/1784_modern-scenery-detail-32/journal.md#2026-12-04-which-distance-cuts-thin-the-modern-looks-scenery)._
 
