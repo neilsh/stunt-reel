@@ -127,6 +127,9 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
 /// `ir`'s, whose vertices and vertex windows stay as they were; a mesh node whose windows
 /// leave the buffers, which [`SodModelIr::meshes`] already skips, is left empty.
 ///
+/// A painted shape's [`SodModelIr::paint`] places are rebuilt in step: a copied triangle keeps
+/// its place, and each edge's four triangles take the place of the triangle using the edge.
+///
 /// The lines are wound both ways, like every line; the shader collapses a corner whose
 /// apex's triangle faces away, unless the polygon is two-sided, so a back-facing polygon's
 /// outline is culled with it as `PLAYONE` culls it.
@@ -139,6 +142,8 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32]) -> Outlined {
         .map(|v| word.get(v).copied().unwrap_or(0))
         .collect();
     out.indices = Vec::with_capacity(ir.indices.len().saturating_mul(3));
+    let source_places = ir.paint.as_ref().map(|p| p.places.as_slice());
+    let mut places = source_places.map(|_| Vec::new());
     for node in &mut out.nodes {
         let NodeKind::Mesh {
             vertex_count,
@@ -151,6 +156,14 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32]) -> Outlined {
             continue;
         };
         let source = triangles.get(&node.id).copied().unwrap_or_default();
+        // The place of each of `source`'s triangles, numbered from 0 in `source`.
+        let first = (*index_offset / 3) as usize;
+        let place = |number: usize| {
+            source_places
+                .and_then(|p| p.get(first.saturating_add(number)))
+                .copied()
+                .unwrap_or(0)
+        };
         if source.is_empty() {
             *vertex_count = 0;
         }
@@ -160,15 +173,22 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32]) -> Outlined {
             indices: &mut out.indices,
             apex: &mut apex,
             word: &mut words,
+            places: places.as_mut(),
         };
         if *is_decal {
-            append_decal_fans(&mut sink, &ir.vertices, source);
+            append_decal_fans(&mut sink, &ir.vertices, source, place);
         } else {
             sink.indices.extend_from_slice(source);
-            append_outline(&mut sink, &ir.vertices, source);
+            if let Some(p) = sink.places.as_deref_mut() {
+                p.extend((0..source.len() / 3).map(place));
+            }
+            append_outline(&mut sink, &ir.vertices, source, place);
         }
         *index_offset = start;
         *index_count = arena_index(out.indices.len()).saturating_sub(start);
+    }
+    if let (Some(paint), Some(places)) = (out.paint.as_mut(), places) {
+        paint.places = places;
     }
     Outlined {
         ir: out,
@@ -184,49 +204,74 @@ struct Sink<'a> {
     apex: &'a mut Vec<Apex>,
     /// One shape word per vertex of `vertices`.
     word: &'a mut Vec<u32>,
+    /// A painted shape's place per triangle of `indices`; `None` for any other shape.
+    places: Option<&'a mut Vec<u32>>,
+}
+
+impl Sink<'_> {
+    /// Records `count` triangles just appended at `place`, for a painted shape.
+    fn placed(&mut self, place: u32, count: usize) {
+        if let Some(p) = self.places.as_deref_mut() {
+            p.extend(std::iter::repeat_n(place, count));
+        }
+    }
 }
 
 /// Appends a decal node's `triangles` (indices into `source`) fan by fan, each fan (a run of
 /// triangles sharing their first corner, one decoded polygon) followed by its share of the
 /// node's outline, so a later decal covers an earlier one's outline as it covers its fill:
 /// the decal pass writes no depth to hide it (`[I5]`).
-fn append_decal_fans(sink: &mut Sink<'_>, source: &[SodVertex], triangles: &[u32]) {
+fn append_decal_fans(
+    sink: &mut Sink<'_>,
+    source: &[SodVertex],
+    triangles: &[u32],
+    place: impl Fn(usize) -> u32,
+) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
     let outline = boundary_edges_with_apex(triangles, filled);
     let mut pending: HashMap<(u32, u32), [u32; 3]> = outline
         .iter()
         .map(|&[p, q, r]| ((p.min(q), p.max(q)), [p, q, r]))
         .collect();
+    let mut number: usize = 0;
     for fan in triangles.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
-        for &[a, b, c] in fan {
+        for (k, &[a, b, c]) in fan.iter().enumerate() {
             sink.indices.extend([a, b, c]);
+            sink.placed(place(number.saturating_add(k)), 1);
         }
-        for &[a, b, c] in fan {
+        for (k, &[a, b, c]) in fan.iter().enumerate() {
             for (p, q) in [(a, b), (b, c), (c, a)] {
                 let Some(edge) = pending.remove(&(p.min(q), p.max(q))) else {
                     continue;
                 };
-                push_edge(sink, source, edge);
+                push_edge(sink, source, edge, place(number.saturating_add(k)));
             }
         }
+        number = number.saturating_add(fan.len());
     }
 }
 
 /// Appends the outline of the filled triangles `triangles` (indices into `source`) to
 /// `vertices` and `indices`.
-fn append_outline(sink: &mut Sink<'_>, source: &[SodVertex], triangles: &[u32]) {
+fn append_outline(
+    sink: &mut Sink<'_>,
+    source: &[SodVertex],
+    triangles: &[u32],
+    place: impl Fn(usize) -> u32,
+) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
-    for edge in boundary_edges_with_apex(triangles, filled) {
-        push_edge(sink, source, edge);
+    for (edge, number) in numbered_boundary_edges_with_apex(triangles, filled) {
+        push_edge(sink, source, edge, place(number));
     }
 }
 
 /// Appends the boundary edge `[p, q, apex]` (indices into `source`) as a line quad whose
-/// corners all take the apex's position.
-fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3]) {
+/// corners all take the apex's position, and whose four triangles take `place`.
+fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3], place: u32) {
     let at = |i: u32| source.get(i as usize);
     if let (Some(a), Some(b), Some(c)) = (at(p), at(q), at(r)) {
         push_segment(sink.vertices, sink.indices, a, b);
+        sink.placed(place, 4);
         let [x, y, z] = c.position;
         sink.apex.resize(sink.vertices.len(), [x, y, z, 0.0]);
         // `push_segment` lays two corners at `a`, then two at `b`.
@@ -531,5 +576,55 @@ mod tests {
         let ir = outlined(&quad()).ir;
         let twice = outlined(&ir).ir;
         assert_eq!(twice.vertices.len(), ir.vertices.len() + 4 * 4);
+    }
+
+    /// Two unwelded quads, as a painted decode lays them out, at places 0 and 1.
+    fn painted_quads(decal: bool) -> SodModelIr {
+        let mut ir = quad();
+        let second: Vec<SodVertex> = ir
+            .vertices
+            .iter()
+            .map(|v| SodVertex {
+                position: [v.position[0] + 1.0, v.position[1], v.position[2]],
+                ..*v
+            })
+            .collect();
+        ir.vertices.extend(second);
+        ir.indices.extend([4, 5, 6, 4, 6, 7]);
+        if let Some(NodeKind::Mesh {
+            vertex_count,
+            index_count,
+            is_decal,
+            ..
+        }) = ir.nodes.first_mut().map(|n| &mut n.kind)
+        {
+            *vertex_count = 8;
+            *index_count = 12;
+            *is_decal = decal;
+        }
+        ir.paint = Some(stunt_core::contracts::ListPaint {
+            places: vec![0, 0, 1, 1],
+            sorts: Vec::new(),
+        });
+        ir
+    }
+
+    /// Each outline triangle takes its polygon's place, base or decal, and every triangle
+    /// keeps one.
+    #[test]
+    fn a_painted_outline_takes_its_polygons_place() {
+        for decal in [false, true] {
+            let out = outlined(&painted_quads(decal)).ir;
+            let places = &out.paint.as_ref().expect("painted").places;
+            assert_eq!(places.len(), out.indices.len() / 3, "decal {decal}");
+            // The first quad's fill and four edges, then the second's (decal) or both fills
+            // then both outlines (base).
+            let want: Vec<u32> = if decal {
+                [vec![0; 2 + 16], vec![1; 2 + 16]].concat()
+            } else {
+                [vec![0, 0, 1, 1], vec![0; 16], vec![1; 16]].concat()
+            };
+            assert_eq!(places, &want, "decal {decal}");
+        }
     }
 }

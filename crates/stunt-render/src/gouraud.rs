@@ -257,4 +257,25 @@ mod tests {
         });
         assert_eq!(walked(&ir).ir.rank_spheres[0].vertices, 0..10);
     }
+
+    /// The walk rewrites a fan's triangles in place, so a painted shape's places still name
+    /// each triangle's polygon.
+    #[test]
+    fn walking_keeps_a_painted_shapes_places() {
+        let mut ir = pentagon();
+        ir.gouraud.push(GouraudPolygon {
+            corners: vec![0, 1, 2, 3, 4],
+            values: vec![0x1000; 5],
+            normals: Vec::new(),
+            indices: 0..9,
+        });
+        let paint = stunt_core::contracts::ListPaint {
+            places: vec![3, 3, 3],
+            sorts: Vec::new(),
+        };
+        ir.paint = Some(paint.clone());
+        let w = walked(&ir).ir;
+        assert_eq!(w.indices.len(), ir.indices.len());
+        assert_eq!(w.paint, Some(paint));
+    }
 }

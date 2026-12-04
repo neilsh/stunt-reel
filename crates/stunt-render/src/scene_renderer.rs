@@ -46,7 +46,7 @@ use std::time::{Duration, Instant};
 use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
+    CameraTransform, ListPaint, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
@@ -61,6 +61,7 @@ use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
 use crate::outline::Outlined;
+use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
 use crate::pipeline::{
@@ -297,6 +298,42 @@ struct PreparedDraw {
     /// The body of an actor that casts a shadow, which the modern look's shadows never darken:
     /// its own shadow drawn on it, flattened from its shape, reads as a smudge.
     body: bool,
+    /// A painted actor's body: its triangles in painted order, as runs of
+    /// [`SceneRenderer::paint`]'s indices; `None` for every other draw.
+    paint_runs: Option<Vec<PaintRun>>,
+}
+
+/// A frame's painted actor indices ([`crate::paint::PaintOrder::append`]) and the index buffer
+/// they are uploaded to, which grows to the next power of two and never shrinks.
+#[derive(Debug, Default)]
+struct PaintIndices {
+    indices: Vec<u32>,
+    buffer: Option<wgpu::Buffer>,
+}
+
+impl PaintIndices {
+    /// Writes the frame's indices to the buffer, growing it first if they do not fit.
+    fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if self.indices.is_empty() {
+            return;
+        }
+        let bytes: &[u8] = bytemuck::cast_slice(&self.indices);
+        if self
+            .buffer
+            .as_ref()
+            .is_none_or(|b| b.size() < bytes.len() as u64)
+        {
+            self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("actor_paint_indices"),
+                size: (bytes.len() as u64).next_power_of_two(),
+                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+        }
+        if let Some(buffer) = &self.buffer {
+            queue.write_buffer(buffer, 0, bytes);
+        }
+    }
 }
 
 /// A frame's per-draw uniforms: [`ModelUniform`]s `stride` bytes apart, staged during
@@ -427,6 +464,8 @@ struct LitLayout {
     /// The Gouraud corner buffer, whose shades change with the light where the vertices'
     /// whole levels may not.
     corners: Vec<GpuCorner>,
+    /// A painted shape's places and `SORT`s; the model's paint order holds their gates.
+    paint: Option<ListPaint>,
 }
 
 impl LitLayout {
@@ -437,6 +476,20 @@ impl LitLayout {
             indices: ir.indices.clone(),
             nodes: ir.nodes.clone(),
             corners: corners.to_vec(),
+            paint: ir.paint.clone(),
+        }
+    }
+
+    /// Whether `paint` orders the triangles as the uploaded one does: the same places and
+    /// `SORT` ranges, the gates aside.
+    fn same_order(&self, paint: Option<&ListPaint>) -> bool {
+        let ranges = |p: &ListPaint| -> Vec<(u32, u32, u32)> {
+            p.sorts.iter().map(|s| (s.start, s.mid, s.end)).collect()
+        };
+        match (self.paint.as_ref(), paint) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.places == b.places && ranges(a) == ranges(b),
+            _ => false,
         }
     }
 
@@ -448,6 +501,7 @@ impl LitLayout {
             || self.indices != ir.indices
             || self.nodes != ir.nodes
             || self.corners.len() != corners.len()
+            || !self.same_order(ir.paint.as_ref())
         {
             Refresh::Upload
         } else if self.vertices == ir.vertices && self.corners == corners {
@@ -471,6 +525,16 @@ struct LitShape {
 }
 
 impl LitShape {
+    /// Takes the `SORT` gates of `paint`, a new pose's decode of the same layout: a flag face
+    /// in a part the bank rotates moves with the pose though the layout does not.
+    fn take_gates(&mut self, paint: Option<ListPaint>) {
+        if let (Some(order), Some(new)) = (self.model.paint.as_mut(), paint.as_ref()) {
+            let gates: Vec<_> = new.sorts.iter().map(|s| s.gate).collect();
+            order.set_gates(&gates);
+        }
+        self.layout.paint = paint;
+    }
+
     /// Uploads `shape`, shape `shape_id` decoded under `pose` and outlined, with its corner
     /// buffer `corners` bound through `corner_layout`, as a model of its own.
     fn upload(
@@ -596,6 +660,8 @@ pub(crate) struct SceneRenderer {
     labels: Option<LabelSource>,
     /// The frame's objects that may carry a label; empty without [`Self::labels`].
     candidates: Vec<Candidate>,
+    /// The frame's painted actor indices and their buffer.
+    paint: PaintIndices,
 }
 
 impl SceneRenderer {
@@ -690,6 +756,7 @@ impl SceneRenderer {
             steps: Vec::new(),
             labels: None,
             candidates: Vec::new(),
+            paint: PaintIndices::default(),
             upload_times: UploadTimes {
                 shapes: shapes_time,
                 world: world_time,
@@ -784,6 +851,7 @@ impl SceneRenderer {
         self.steps.clear();
         self.uniforms.clear();
         self.candidates.clear();
+        self.paint.indices.clear();
         let mut world_slices = None;
         if frame.world
             && let Some(StreamedWorld { model: world, .. }) = &self.world
@@ -817,6 +885,7 @@ impl SceneRenderer {
                 decals: untag(&decals),
                 shadow: false,
                 body: false,
+                paint_runs: None,
             });
             world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
         }
@@ -912,6 +981,20 @@ impl SceneRenderer {
                 Some(&view),
                 &verdicts,
             );
+            // The parity look paints an actor's shape in list order under a perspective
+            // camera (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
+            let paint_runs = model
+                .paint
+                .as_ref()
+                .filter(|_| {
+                    camera_resources.look() == Look::Mode13h
+                        && controller.projection == Projection::Perspective
+                })
+                .map(|order| {
+                    let visible: Vec<GpuMeshSlice> = base.iter().chain(&decals).copied().collect();
+                    let flags = order.flags(local_eye, &verdicts);
+                    order.append(&visible, &flags, &mut self.paint.indices)
+                });
             // The shadow draw's facing gates test the flattened faces, as `PLAYONE`'s `REJ`
             // does, so it holds faces the eye-side lists lack (the view slot's, whose eye is
             // inside its shape).
@@ -963,6 +1046,7 @@ impl SceneRenderer {
             let uniform = ModelUniform::new(eye_relative_matrix(eye, &actor.world_matrix), layer);
             let mut draw = self.stage(target, &uniform, (base, decals));
             draw.body = casts;
+            draw.paint_runs = paint_runs;
             self.prepared.push(draw);
             if let Some(&depth) = actor_depths.get(slot) {
                 actor_draws.push((self.prepared.len() - 1, depth));
@@ -1060,6 +1144,7 @@ impl SceneRenderer {
             });
         self.stream_world(device, queue, eye_clip);
         self.uniforms.upload(device, queue, &self.model_layout);
+        self.paint.upload(device, queue);
     }
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
@@ -1198,6 +1283,7 @@ impl SceneRenderer {
                     decals,
                     shadow: false,
                     body: false,
+                    paint_runs: None,
                 },
                 actors,
             });
@@ -1237,12 +1323,14 @@ impl SceneRenderer {
             match lit.layout.refresh(shape_id, &shape.ir, &corners) {
                 Refresh::Keep => {
                     lit.pose = pose;
+                    lit.take_gates(shape.ir.paint);
                     return true;
                 }
                 Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape, &corners) => {
                     lit.pose = pose;
                     lit.layout.vertices = shape.ir.vertices;
                     lit.layout.corners = corners;
+                    lit.take_gates(shape.ir.paint);
                     return true;
                 }
                 Refresh::Rewrite | Refresh::Upload => {}
@@ -1287,6 +1375,7 @@ impl SceneRenderer {
             decals,
             shadow: shadow != 0,
             body: false,
+            paint_runs: None,
         }
     }
 
@@ -1565,6 +1654,40 @@ impl SceneRenderer {
         Some((model, bind_group, offset))
     }
 
+    /// Encodes a painted actor's body in the base pass: its `runs` in painted order, then its
+    /// base and decal slices depth only, so later objects test against it
+    /// (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
+    fn encode_painted(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        draw: &PreparedDraw,
+        runs: &[PaintRun],
+    ) {
+        let (Some(paint), Some(indices), Some((Drawable::Model(gpu), bind_group, offset))) = (
+            pipelines.actor_paint.as_ref(),
+            self.paint.buffer.as_ref(),
+            self.resolve(draw.target),
+        ) else {
+            return;
+        };
+        rpass.set_bind_group(2, bind_group, &[offset]);
+        rpass.set_bind_group(3, gpu.corner_group(&pipelines.no_gouraud), &[]);
+        for run in runs {
+            rpass.set_pipeline(if run.decal {
+                &pipelines.decal_pipeline
+            } else {
+                &paint.paint
+            });
+            gpu.draw_paint(rpass, indices, run.indices.clone());
+        }
+        rpass.set_pipeline(&paint.depth);
+        // Its decals too: a decal whose base is gated off or culled still covers what lies
+        // behind it, as the `traintnl` 1189 houses show (ADR 0066).
+        gpu.draw_slices(rpass, &draw.base);
+        gpu.draw_slices(rpass, &draw.decals);
+    }
+
     /// Encodes `draw`'s decal slices when `decal_pass`, else its base slices through `base`,
     /// with the world's outlines in `edge_instances` brush stamps after its slices.
     fn encode(
@@ -1576,6 +1699,12 @@ impl SceneRenderer {
         base: &wgpu::RenderPipeline,
         edge_instances: u32,
     ) {
+        if let Some(runs) = &draw.paint_runs {
+            if !decal_pass {
+                self.encode_painted(rpass, pipelines, draw, runs);
+            }
+            return;
+        }
         let meshes = if decal_pass { &draw.decals } else { &draw.base };
         if meshes.is_empty() {
             return;
@@ -1851,6 +1980,47 @@ mod tests {
             },
         );
         ir
+    }
+
+    /// `quad`, painted with places `places` and one `SORT` `0..1..2` gated by a face at `z`.
+    fn painted(colour: u8, places: [u32; 2], z: f32) -> SodModelIr {
+        let mut ir = quad(colour, ONE_DIAGONAL);
+        ir.paint = Some(ListPaint {
+            places: places.to_vec(),
+            sorts: vec![stunt_core::contracts::SortBranches {
+                start: 0,
+                mid: 1,
+                end: 2,
+                gate: VisibilityCondition::FacesEye {
+                    point: [0.0, 0.0, z],
+                    normal: [0.0, 0.0, 1.0],
+                    replay: None,
+                },
+            }],
+        });
+        ir
+    }
+
+    /// A pose that moves only a `SORT`'s gate keeps the layout; other places upload.
+    #[test]
+    fn a_moved_sort_gate_keeps_the_layout_and_other_places_upload() {
+        let layout = LitLayout::of(9, &painted(40, [0, 1], 0.0), &[]);
+        assert_eq!(
+            layout.refresh(9, &painted(40, [0, 1], 5.0), &[]),
+            Refresh::Keep
+        );
+        assert_eq!(
+            layout.refresh(9, &painted(41, [0, 1], 5.0), &[]),
+            Refresh::Rewrite
+        );
+        assert_eq!(
+            layout.refresh(9, &painted(40, [1, 0], 0.0), &[]),
+            Refresh::Upload
+        );
+        assert_eq!(
+            layout.refresh(9, &quad(40, ONE_DIAGONAL), &[]),
+            Refresh::Upload
+        );
     }
 
     const ONE_DIAGONAL: [u32; 6] = [0, 2, 1, 0, 3, 2];
