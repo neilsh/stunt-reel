@@ -12,6 +12,8 @@ reversed, so the decal pass compares `GreaterEqual` with a bias of `constant: 2,
 slope_scale: 2.0` toward the viewer, and the decal outlines compare `GreaterEqual` unbiased.
 The compare functions and signs below are those of standard depth.
 
+amended 2026-12-04 by [ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md): in the parity look an actor's decals are painted at their list place in its painted draw, through this pass's pipeline, so the bias decides only ties with other objects.
+
 ## Context
 
 `PLAYONE.EXE` paints with no depth buffer, so a polygon later in a shape's stream covers an
