@@ -585,10 +585,10 @@ index 785c46a..0541ca8 100644
  mod sky;
 diff --git a/crates/stunt-render/src/particles.rs b/crates/stunt-render/src/particles.rs
 new file mode 100644
-index 0000000..1a421fe
+index 0000000..331a7c1
 --- /dev/null
 +++ b/crates/stunt-render/src/particles.rs
-@@ -0,0 +1,1001 @@
+@@ -0,0 +1,1003 @@
 +//! The modern look's particle explosions (#1719 spike): each explosion of a frame
 +//! ([`BlastDraw`]) as lit, noise-textured 3D spheres of fire and smoke and additive spark
 +//! streaks, drawn in true depth (`vs_modern_particle` in `mode13h.wgsl`).
@@ -615,9 +615,9 @@ index 0000000..1a421fe
 +pub(crate) enum Mode {
 +    /// `off`: no particles, the cels as `main` draws them.
 +    Off,
-+    /// `spheres` (the default): smooth spheres, the explosion cels hidden.
++    /// `spheres`: smooth spheres (mockup G), the explosion cels hidden.
 +    Spheres,
-+    /// `faceted`: faceted spheres, the cels hidden.
++    /// `faceted`: faceted spheres (mockup H), the cels hidden.
 +    Faceted,
 +    /// `fire-faceted`: faceted fire, smooth smoke.
 +    FireFaceted,
@@ -625,7 +625,8 @@ index 0000000..1a421fe
 +    SmokeFaceted,
 +    /// `fine-faceted`: faceted spheres of 320 faces, not 80.
 +    FineFaceted,
-+    /// `textured-facets`: faceted spheres lit by face, textured as the smooth ones are.
++    /// `textured-facets` (the default, Neil's pick): faceted spheres lit by face, textured as
++    /// the smooth ones are.
 +    TexturedFacets,
 +    /// `spheres-over`: smooth spheres over the cels.
 +    SpheresOver,
@@ -650,7 +651,7 @@ index 0000000..1a421fe
 +impl Default for Settings {
 +    fn default() -> Self {
 +        Self {
-+            mode: Mode::Spheres,
++            mode: Mode::TexturedFacets,
 +            solids: true,
 +            age_word: false,
 +            light_cel: false,
@@ -669,12 +670,13 @@ index 0000000..1a421fe
 +            "fire-faceted" => Mode::FireFaceted,
 +            "smoke-faceted" => Mode::SmokeFaceted,
 +            "fine-faceted" => Mode::FineFaceted,
-+            "textured-facets" => Mode::TexturedFacets,
 +            "spheres-over" => Mode::SpheresOver,
 +            "only-fire" => Mode::OnlyFire,
 +            "only-smoke" => Mode::OnlySmoke,
 +            "only-sparks" => Mode::OnlySparks,
-+            _ => Mode::Spheres,
++            "spheres" => Mode::Spheres,
++            // `textured-facets`, unset or unknown.
++            _ => Mode::TexturedFacets,
 +        };
 +        Self {
 +            mode,
