@@ -66,14 +66,28 @@ pub(crate) fn sprite_scene_among(
     others: Vec<(u16, SodModelIr, [f32; 3])>,
     sky: u16,
 ) -> FilmScene {
-    let mut shape = SodModelIr::new("SPRITE");
-    shape.sprites.push(ShapeSprite {
+    let sprite = ShapeSprite {
         anchor: [0.0, 0.0, 0.0],
         size,
         selector: SELECTOR,
         frames: vec![IMAGE_ID],
         visibility: VisibilityCondition::Always,
-    });
+    };
+    let images = image.map(|image| (IMAGE_ID, image)).into_iter().collect();
+    scene_drawing(position, sprite, images, others, sky)
+}
+
+/// A film of one actor at `position` whose shape draws only `sprite`, with `images` the scene's
+/// images, beside `others` (as [`sprite_scene_among`]), under the sun of variable 13 `sky`.
+pub(crate) fn scene_drawing(
+    position: [f32; 3],
+    sprite: ShapeSprite,
+    images: HashMap<u16, SpriteImage>,
+    others: Vec<(u16, SodModelIr, [f32; 3])>,
+    sky: u16,
+) -> FilmScene {
+    let mut shape = SodModelIr::new("SPRITE");
+    shape.sprites.push(sprite);
     let actor = |actor_id: u32, shape_id: u16, position_meters: [f32; 3]| ActorTransform {
         actor_id,
         model_name: String::new(),
@@ -91,8 +105,7 @@ pub(crate) fn sprite_scene_among(
         actors.push(actor(id, shape_id, at));
         shapes.insert(shape_id, ir);
     }
-    FilmScene::new(film_with_sky([0.0, 0.0, 8.0], actors, sky), shapes, None)
-        .with_images(image.map(|image| (IMAGE_ID, image)).into_iter().collect())
+    FilmScene::new(film_with_sky([0.0, 0.0, 8.0], actors, sky), shapes, None).with_images(images)
 }
 
 /// A pixel (column, row), the index the blit puts there and the index drawn there.

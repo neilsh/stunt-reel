@@ -161,6 +161,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
     layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image, in the modern look 1 + its cel's slot in `sprite_cels`
+    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -2661,7 +2662,10 @@ fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
 // white texels (`sprite_emissive`) take a little white, enough for white cores to clear the
 // bloom's bright pass while most orange stays under it. No sun, sun shadow, detail or highlight
 // touches the art; the fog does, then `modern_finish`, and the colour is laid over the scene
-// premultiplied by the coverage. The other looks keep `sprite_ir`'s run quads.
+// premultiplied by the coverage. Near a frame switch a sprite fades its cel with the neighbouring
+// frame's (#1718, `model.cel_blend`): both cels are filtered and their colour, glow and coverage
+// mixed by the neighbour's weight before the white, fog and finish. The other looks keep
+// `sprite_ir`'s run quads.
 // Binding 1 is the shadow mask passes' `shadow_box`.
 @group(3) @binding(2) var sprite_atlas: texture_2d<u32>;
 // Each cel's rectangle in `sprite_atlas`: x, y of its top-left texel, then its width and height.
@@ -2719,30 +2723,44 @@ fn sprite_emissive(rgb: vec3<f32>) -> f32 {
     );
 }
 
-// The draw's cel, or an empty one for a draw that names none.
-fn sprite_cel() -> vec4<u32> {
-    if (model.layer.w == 0u || model.layer.w > arrayLength(&sprite_cels)) {
+// The cel in slot `w - 1` of `sprite_cels`, or an empty one for `w` 0 or past the table.
+fn sprite_slot_cel(w: u32) -> vec4<u32> {
+    if (w == 0u || w > arrayLength(&sprite_cels)) {
         return vec4<u32>(0u);
     }
-    return sprite_cels[model.layer.w - 1u];
+    return sprite_cels[w - 1u];
 }
 
-// A sprite fragment's finished colour and, in `a`, its coverage, not yet premultiplied; `a` is 0
-// off the art and where `uv` is not finite (lavapipe's clipper, as `fragment_index` notes).
-fn sprite_colour(in: SpriteVertexOutput) -> vec4<f32> {
-    let cel = sprite_cel();
-    if (cel.z == 0u || cel.w == 0u || is_non_finite(in.uv.x) || is_non_finite(in.uv.y)) {
-        return vec4<f32>(0.0);
+// The draw's cel, or an empty one for a draw that names none.
+fn sprite_cel() -> vec4<u32> {
+    return sprite_slot_cel(model.layer.w);
+}
+
+// The cel the draw fades with, or an empty one for no fade.
+fn sprite_blend_cel() -> vec4<u32> {
+    return sprite_slot_cel(model.cel_blend.x);
+}
+
+// One cel filtered at `uv`: the colour-filter sums of the covered texels' colour (`rgb`) and
+// emissive share (`glow`) and their weight (`shown`), and the coverage filtered over the whole
+// footprint (`cover`, 0 to 1, before the feather).
+struct SpriteFilter {
+    rgb: vec3<f32>,
+    glow: f32,
+    shown: f32,
+    cover: f32,
+};
+
+fn sprite_filter(cel: vec4<u32>, uv: vec2<f32>) -> SpriteFilter {
+    var f: SpriteFilter;
+    if (cel.z == 0u || cel.w == 0u) {
+        return f;
     }
     // `p` in texels, texel centres at whole numbers; the taps are the 4x4 centres round it.
-    let p = clamp(in.uv, vec2<f32>(-1.0), vec2<f32>(2.0)) * vec2<f32>(cel.zw) - 0.5;
+    let p = clamp(uv, vec2<f32>(-1.0), vec2<f32>(2.0)) * vec2<f32>(cel.zw) - 0.5;
     let t0 = vec2<i32>(floor(p)) - 1;
     let k = vec2<f32>(-0.5) / (SPRITE_SOFT * SPRITE_SOFT);
-    var rgb = vec3<f32>(0.0);
-    var glow = 0.0;
-    // The coverage-weighted colour's weight, and the coverage's filtered and whole weights.
-    var shown = 0.0;
-    var cover = 0.0;
+    // The coverage's filtered and whole weights.
     var whole = 0.0;
     for (var i = 0; i < 16; i = i + 1) {
         let t = t0 + vec2<i32>(i & 3, i >> 2u);
@@ -2752,17 +2770,57 @@ fn sprite_colour(in: SpriteVertexOutput) -> vec4<f32> {
         let index = sprite_index(cel, t);
         if (index != 0u) {
             let colour = modern_palette(i32(index));
-            rgb = rgb + w.x * colour;
-            glow = glow + w.x * sprite_emissive(colour);
-            shown = shown + w.x;
-            cover = cover + w.y;
+            f.rgb = f.rgb + w.x * colour;
+            f.glow = f.glow + w.x * sprite_emissive(colour);
+            f.shown = f.shown + w.x;
+            f.cover = f.cover + w.y;
         }
     }
-    if (shown <= 0.0) {
+    f.cover = f.cover / whole;
+    return f;
+}
+
+// A sprite fragment's finished colour and, in `a`, its coverage, not yet premultiplied; `a` is 0
+// off the art and where `uv` is not finite (lavapipe's clipper, as `fragment_index` notes).
+fn sprite_colour(in: SpriteVertexOutput) -> vec4<f32> {
+    if (is_non_finite(in.uv.x) || is_non_finite(in.uv.y)) {
         return vec4<f32>(0.0);
     }
-    cover = cover / whole;
-    var colour = modern_emissive(rgb / shown, SPRITE_WHITE * glow / shown);
+    let drawn = sprite_filter(sprite_cel(), in.uv);
+    var rgb = vec3<f32>(0.0);
+    // The white the colour takes (`modern_emissive`).
+    var white = 0.0;
+    var cover = drawn.cover;
+    let other = sprite_blend_cel();
+    if (other.z == 0u || other.w == 0u) {
+        if (drawn.shown <= 0.0) {
+            return vec4<f32>(0.0);
+        }
+        rgb = drawn.rgb / drawn.shown;
+        white = SPRITE_WHITE * drawn.glow / drawn.shown;
+    } else {
+        // Each cel's mean colour and glow, weighted by its share and its coverage.
+        let next = sprite_filter(other, in.uv);
+        let weight = bitcast<f32>(model.cel_blend.y);
+        let a = select(0.0, (1.0 - weight) * drawn.cover, drawn.shown > 0.0);
+        let b = select(0.0, weight * next.cover, next.shown > 0.0);
+        if (a + b <= 0.0) {
+            return vec4<f32>(0.0);
+        }
+        var glow = 0.0;
+        if (a > 0.0) {
+            rgb = a * drawn.rgb / drawn.shown;
+            glow = a * drawn.glow / drawn.shown;
+        }
+        if (b > 0.0) {
+            rgb = rgb + b * next.rgb / next.shown;
+            glow = glow + b * next.glow / next.shown;
+        }
+        rgb = rgb / (a + b);
+        white = SPRITE_WHITE * glow / (a + b);
+        cover = mix(drawn.cover, next.cover, weight);
+    }
+    var colour = modern_emissive(rgb, white);
     colour = mix(colour, modern_palette(FOG_INDEX), modern_fog_amount(in.eye_pos));
     colour = modern_finish(colour, in.clip_position.xy);
     return vec4<f32>(colour, smoothstep(SPRITE_FEATHER.x, SPRITE_FEATHER.y, cover));
@@ -2777,8 +2835,9 @@ fn fs_modern_sprite(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(c.rgb * c.a, c.a);
 }
 
-// The plane takes the nearest texel's index: an integer target cannot blend, so a feathered
-// fringe fragment writes the sprite's words whole.
+// The plane takes the drawn cel's nearest texel's index, or under a fade the neighbouring cel's
+// where the drawn one's is 0: an integer target cannot blend, so a feathered fringe fragment
+// writes the sprite's words whole.
 @fragment
 fn fs_modern_sprite_plane(in: SpriteVertexOutput) -> PlaneOutput {
     let c = sprite_colour(in);
@@ -2786,7 +2845,11 @@ fn fs_modern_sprite_plane(in: SpriteVertexOutput) -> PlaneOutput {
         discard;
     }
     let cel = sprite_cel();
-    let index = sprite_index(cel, vec2<i32>(floor(in.uv * vec2<f32>(cel.zw))));
+    var index = sprite_index(cel, vec2<i32>(floor(in.uv * vec2<f32>(cel.zw))));
+    let other = sprite_blend_cel();
+    if (index == 0u) {
+        index = sprite_index(other, vec2<i32>(floor(in.uv * vec2<f32>(other.zw))));
+    }
     var out: PlaneOutput;
     out.color = vec4<f32>(c.rgb * c.a, c.a);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
