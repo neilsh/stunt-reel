@@ -22,6 +22,7 @@ mod lines;
 mod modern;
 mod modern_disc;
 mod modern_lamps;
+mod modern_particles;
 mod modern_shadow;
 mod modern_specular;
 mod modern_sprite;

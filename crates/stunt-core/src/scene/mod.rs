@@ -16,6 +16,7 @@
 //! table follows ADR-0001.
 
 mod bank;
+mod blast;
 mod film;
 mod labels;
 mod projection;
@@ -24,6 +25,11 @@ mod shapes;
 mod sprite;
 
 pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
+pub use self::blast::{
+    BLAST_AGE_TICKS, BLAST_ENGULF_SHARE, BLAST_GROUND_CELLS, BLAST_OWN_ACTOR_METRES,
+    BLAST_REST_METRES, BLAST_SELECTOR, BLAST_SOLID_REACH, BlastDraw, BlastGround, BlastSite,
+    BlastSlot, BlastSolid, BlastWords, blast_age, blast_solids, collision_solids, is_blast,
+};
 pub use self::film::{
     ActorDraw, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport, SpriteDraw,
     WorldStats,

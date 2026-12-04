@@ -378,12 +378,13 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 
 #[test]
 fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
-    use stunt_render::ModernEffects;
+    use stunt_render::{Explosions, ModernEffects};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
         ModernEffects {
             antialias: true,
+            explosions: Explosions::TexturedFacets,
             ..ModernEffects::default()
         }
     );
@@ -396,6 +397,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            explosions: Explosions::TexturedFacets,
         }
     );
     assert_eq!(
@@ -407,6 +409,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            explosions: Explosions::TexturedFacets,
         }
     );
     assert_eq!(
@@ -426,13 +429,46 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            explosions: Explosions::TexturedFacets,
         }
     );
 }
 
 #[test]
+fn test_explosions_default_to_textured_facets_in_the_modern_look_and_cels_elsewhere() {
+    use stunt_render::Explosions;
+    let explosions = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .explosions
+    };
+    assert_eq!(
+        explosions(&["--look", "modern", "x.FLM"]),
+        Explosions::TexturedFacets
+    );
+    for (name, mode) in [
+        ("textured-facets", Explosions::TexturedFacets),
+        ("spheres", Explosions::Spheres),
+        ("faceted", Explosions::Faceted),
+        ("cels", Explosions::Cels),
+    ] {
+        assert_eq!(
+            explosions(&["--look", "modern", "--explosions", name, "x.FLM"]),
+            mode
+        );
+    }
+    assert_eq!(explosions(&["x.FLM"]), Explosions::Cels);
+    assert_eq!(
+        explosions(&["--look", "diagnostic", "x.FLM"]),
+        Explosions::Cels
+    );
+}
+
+#[test]
 fn test_detail_is_off_by_default_and_reaches_the_render_options() {
-    use stunt_render::ModernEffects;
+    use stunt_render::{Explosions, ModernEffects};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     assert_eq!(
         effects(&["--look", "modern", "--detail", "-o", "s.png", "x.FLM"]),
@@ -443,6 +479,7 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
             antialias: true,
             bloom: false,
             sun_shadows: false,
+            explosions: Explosions::TexturedFacets,
         }
     );
     assert!(!effects(&["--look", "modern", "x.FLM"]).detail);
@@ -457,14 +494,16 @@ fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
         "--no-antialias",
         "--bloom",
         "--sun-shadows",
+        "--explosions=spheres",
     ] {
         for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
             let mut args = look.to_vec();
             args.extend_from_slice(&[flag, "x.FLM"]);
             let error = parse(&args).expect_err("an effect without the modern look");
             let message = error.to_string();
+            let name = flag.split('=').next().unwrap_or(flag);
             assert!(
-                message.contains(flag) && message.contains("--look modern"),
+                message.contains(name) && message.contains("--look modern"),
                 "{message}"
             );
         }

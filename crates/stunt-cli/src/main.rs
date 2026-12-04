@@ -46,6 +46,7 @@ use std::env;
 
 use config::CliConfig;
 use scene::{SceneSources, attach_label_font, build_timed_scene};
+use stunt_render::Explosions;
 use winit::event_loop::{ControlFlow, EventLoop};
 
 fn main() {
@@ -139,6 +140,9 @@ fn main() {
     };
     if config.labels {
         scene = attach_label_font(scene, &sources);
+    }
+    if config.effects.explosions != Explosions::Cels {
+        scene = scene.with_blasts();
     }
 
     if config.headless {

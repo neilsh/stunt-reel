@@ -79,6 +79,13 @@ _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_int
 
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
 
+**Where an explosion slot stands.**
+`[Bounded Observation]`, two films, from the `.FLM` slots alone.
+In `INTRO`, slot 10 draws shape `0x7F04` moving +x at about 0.06 m a tick until tick 2691, and from 2692 to 2723 draws the explosion `0x0106`, standing still a step further on; slot 16 (`0x0107`, 2710 to 2743) stands at the same point, so what blows up is the slot's own earlier shape, which no slot draws once the explosion starts.
+The other slots within 3 m of that point at 2730 are two `0x0101` shapes at rest, 1.44 m and 2.06 m off, and the truck `0x4150` (slot 12), drawn with a camera `0x3A26` (slot 14) on it, about 2.1 m and 2.3 m off and moving +x at about 2.9 m/s, driving past.
+In `CTRY`, the explosion slot 11 (`0x0107`, 851 to 884) stands exactly on slot 0 (`0x7F37`), at rest from 840 to 890.
+_Source: [The INTRO check](../../work/2026-12/1741_modern-particles-production/journal.md#2026-12-04-particle-explosions-in-production)._
+
 ---
 
 ## 3. The Draw

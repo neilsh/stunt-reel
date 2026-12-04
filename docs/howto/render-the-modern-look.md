@@ -11,6 +11,7 @@ stuntreel --look modern --headless <film and flags> -o still.png
 stuntreel --look modern --grade --vignette --bloom --detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
+stuntreel --look modern --explosions cels <film and flags>
 ```
 
 | Flag | Default | What it does |
@@ -21,6 +22,7 @@ stuntreel --look modern --no-antialias <film and flags>
 | [`--detail`](#surface-detail) | off | grain on the ground; ripples and a sun glint on the ocean |
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
+| [`--explosions`](#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
 
 Each is refused without `--look modern`.
 To render it larger than 320x240, see [Render at 2× or 4×](render-a-film.md#render-at-2-or-4).
@@ -59,8 +61,56 @@ An explosion lights what is round it ([#1715](https://github.com/neilsh/stunt-re
 Its strength is 1.5 times the cel's emissive share (each texel weighted by how fiery the sprite rule above counts it, its chroma from 0.15 to 0.45 or its luma from 0.75 to 0.90, over all the cel's texels, transparent ones included) and its colour the weighted mean of those texels at unit luma, both under the frame's palette, so the light swells and fades with the explosion's cels and with a palette fade, fire lights warm, and mid-grey smoke lights nothing.
 It reaches 4 times the sprite's side, falling off as `(1 - (d / reach)^2)^2`, and a facet takes it by its lambert toward the light, times its unlit palette colour, on top of the sun and fill and past their cap, so a fireball can light a wall above its palette colour, up to white; a pre-shaded polygon takes it about its facet, and a shadow, a facet-less line and a sprite take none.
 The 8 kept are the strongest for their distance from the eye, a tie to the earlier sprite, and they cast no shadow (`sprite_light.rs`, `sprite_light` in `mode13h.wgsl`).
+With [particle explosions](#explosions) an explosion's light comes from its fire instead, and its cels give none; `--explosions cels` keeps this cel light.
 
 The fog is measured to the point each pixel shows on its facet's plane (`modern_surface_point` in `mode13h.wgsl`); a pre-shaded polygon, an `OP_PERFDISK` or `OP_SPHERE` disc, a shadow and a facet-less line take the interpolated position.
+
+## Explosions
+
+`--explosions` picks how an explosion draws; with every choice but `cels` it is lit 3D spheres of fire and smoke and additive spark streaks in true depth, in place of its cels ([#1741](https://github.com/neilsh/stunt-reel/issues/1741)).
+
+| `--explosions` | Spheres |
+|---|---|
+| `textured-facets` (default) | 80 faces, each lit by its face's normal, the noise texture taken at the smooth sphere's normal so it varies across each facet |
+| `spheres` | 320 faces, smooth |
+| `faceted` | 80 faces, each lit and textured by its face's normal, one tone a facet |
+| `cels` | none: the film's cels, as the modern look drew them before |
+
+An explosion is an `OP_ANIMATE` whose bank word is the slot's animate word (selector `0x16`) and whose table holds more than one frame, as the stock explosion shapes' are ([`sod-animate.md` § 2](../../research/playone-exe/sod-animate.md#2-frame-selection)); `SMOKE.BIN`'s smoke column (selector `0x10`) is not one and keeps its cels.
+It is found whether or not the archive holds the cel the word picks, so the particles never blink where a demo archive lacks a cel (`stunt_core::scene::BlastDraw`, `blast.rs`).
+
+**Age.**
+The fire follows an age from 0 to 1: the word over 65536 while it rises; once it falls, the age rises on from the peak's at the last rising step's rate, or at the rate that reaches 1 a tick after the fall's last, whichever is faster, so a fireball never re-ignites as the word falls and has burnt out when the slot goes (`blast_age`).
+A slot whose shape turns into the explosion starts new.
+Each slot's age at every whole tick is worked out once a scene from the timeline sampled once a tick (`BlastWords`), and a fractional tick takes the line between its whole ticks', so a frame samples nothing more.
+
+**Particles.**
+An explosion is 60 fire spheres bursting from the anchor under drag (a closed form in the age), rising, swelling, cooling white to soot and shrinking with the square root of their fade; 30 smoke spheres born from age 0.25 to 0.6, rising, spreading and shrinking away from 0.7; and 24 spark streaks on ballistic arcs, gone by an age of 0.25 to 0.5 (`particles.rs`).
+Fire emits along a heat ramp, limb-darkened and mottled by seeded 3D value noise, its white core past `--bloom`'s bright pass; soot and smoke, a palette grey, take the sun and sky fill; all of it fogs, grades and vignettes like the rest (`particle_colour` in `mode13h.wgsl`).
+Each particle's draws hash its slot, its sprite and its index, so a tick draws the same alone or in a span.
+
+**Solids.**
+No sphere or spark ends inside a solid listed below or under the ground the grid samples:
+
+- The emitter stands at least a quarter of the cel's side above the ground plane under the anchor, and every particle launches into the half-space above that plane.
+- The ground is the terrain's plane at each cell of a 9 by 9 grid 1.5 sides either way of the anchor; a sphere is held its radius above the planes of every cell its footprint covers.
+- The solids are, within 1.5 sides of the anchor, each placement's collision boxes and cubes, a box or cube leading to a nested list that holds a plane standing for what it bounds; a placement whose lists give no box, a view-facing prop and each actor stand as their shape's extent box (an actor's through its matrix).
+  A stand-in placement, a shadow-only actor and a shape with no extent stand for nothing, and a placement's or prop's extent box that holds the anchor is ground the explosion stands on and is left out.
+- What blows up is left out, so the fire engulfs it: the slot's own shape, any actor within 0.5 m of the anchor, and an actor at rest (moved no more than a millimetre over the tick before) whose box, grown by a quarter of the side, holds the anchor.
+  A moving actor is never left out, so a vehicle driving past an explosion pushes the fire aside.
+- A sphere moves along its path from the emitter in four chords and stops where one first comes nearer a solid than its radius, so it cannot tunnel through a thin wall; a chord that starts nearer than that, as beside CTRY's pillar, stops only once it comes nearer still, so fire is thrown away from a wall instead of piling up at the emitter.
+  It is then pushed out of each solid along its nearest face and held above the ground, three rounds, and last shrunk to its clearance from the nearest solid and the ground, or dropped when that is under a hundredth of the side.
+- A spark whose arc, in 16 chords, meets a solid or goes under the ground is not drawn.
+
+In INTRO at tick 2730 the camera truck driving past the explosion (slot 12, about 2 m off and moving 2.9 m/s) stays solid, so the fireball sits above its roof where the original draws the cels over it; what blows up there is slot 10's earlier shape, which the explosion replaces.
+_Source: [The INTRO check](../../work/2026-12/1741_modern-particles-production/journal.md#2026-12-04-particle-explosions-in-production)._
+
+**Draw order and light.**
+The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a sprite, prop or actor behind a sphere is hidden and a nearer one draws over it; the sparks are drawn last, added to the colour, depth-tested but writing no depth, so a spark adds over a nearer sprite.
+The fire lights the scene as #1715's cel light does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
+The particles cast no sun shadow.
+
+**Seams left.** Sparks read weakly on bright ground such as INTRO's sand (additive yellow on yellow); a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
 
 ## Shadows
 
