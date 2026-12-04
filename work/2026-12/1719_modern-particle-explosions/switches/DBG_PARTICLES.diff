@@ -585,10 +585,10 @@ index 785c46a..0541ca8 100644
  mod sky;
 diff --git a/crates/stunt-render/src/particles.rs b/crates/stunt-render/src/particles.rs
 new file mode 100644
-index 0000000..3df3961
+index 0000000..1a421fe
 --- /dev/null
 +++ b/crates/stunt-render/src/particles.rs
-@@ -0,0 +1,949 @@
+@@ -0,0 +1,1001 @@
 +//! The modern look's particle explosions (#1719 spike): each explosion of a frame
 +//! ([`BlastDraw`]) as lit, noise-textured 3D spheres of fire and smoke and additive spark
 +//! streaks, drawn in true depth (`vs_modern_particle` in `mode13h.wgsl`).
@@ -619,6 +619,14 @@ index 0000000..3df3961
 +    Spheres,
 +    /// `faceted`: faceted spheres, the cels hidden.
 +    Faceted,
++    /// `fire-faceted`: faceted fire, smooth smoke.
++    FireFaceted,
++    /// `smoke-faceted`: smooth fire, faceted smoke.
++    SmokeFaceted,
++    /// `fine-faceted`: faceted spheres of 320 faces, not 80.
++    FineFaceted,
++    /// `textured-facets`: faceted spheres lit by face, textured as the smooth ones are.
++    TexturedFacets,
 +    /// `spheres-over`: smooth spheres over the cels.
 +    SpheresOver,
 +    /// `only-fire`, `only-smoke`, `only-sparks`: one layer alone, the cels hidden.
@@ -658,6 +666,10 @@ index 0000000..3df3961
 +        let mode = match var("DBG_PARTICLES").as_str() {
 +            "off" => Mode::Off,
 +            "faceted" => Mode::Faceted,
++            "fire-faceted" => Mode::FireFaceted,
++            "smoke-faceted" => Mode::SmokeFaceted,
++            "fine-faceted" => Mode::FineFaceted,
++            "textured-facets" => Mode::TexturedFacets,
 +            "spheres-over" => Mode::SpheresOver,
 +            "only-fire" => Mode::OnlyFire,
 +            "only-smoke" => Mode::OnlySmoke,
@@ -682,9 +694,24 @@ index 0000000..3df3961
 +        !matches!(self.mode, Mode::Off | Mode::SpheresOver)
 +    }
 +
-+    /// Whether the spheres are faceted.
-+    pub(crate) fn faceted(self) -> bool {
-+        self.mode == Mode::Faceted
++    /// Whether spheres of `kind` are faceted.
++    pub(crate) fn faceted(self, kind: Kind) -> bool {
++        match self.mode {
++            Mode::Faceted | Mode::FineFaceted | Mode::TexturedFacets => true,
++            Mode::FireFaceted => kind == Kind::Fire,
++            Mode::SmokeFaceted => kind == Kind::Smoke,
++            _ => false,
++        }
++    }
++
++    /// The faceted spheres' mesh.
++    fn facet_mesh(self) -> Vec<SphereVertex> {
++        icosphere(if self.mode == Mode::FineFaceted { 2 } else { 1 }, true)
++    }
++
++    /// Whether faceted spheres take their texture from the smooth sphere's normal.
++    fn smooth_texture(self) -> bool {
++        self.mode == Mode::TexturedFacets
 +    }
 +
 +    fn fire(self) -> bool {
@@ -1251,15 +1278,22 @@ index 0000000..3df3961
 +    (index, measure(colour).1)
 +}
 +
++/// One sphere mesh and the frame's instances drawn with it.
++#[derive(Debug, Default)]
++struct SphereSet {
++    mesh: GrowBuffer,
++    mesh_count: u32,
++    spheres: GrowBuffer,
++    sphere_count: u32,
++}
++
 +/// A scene's particle state on the GPU: the switches, the sphere mesh and each frame's
 +/// instances.
 +#[derive(Debug)]
 +pub(crate) struct ParticleGpu {
 +    settings: Settings,
-+    mesh: GrowBuffer,
-+    mesh_count: u32,
-+    spheres: GrowBuffer,
-+    sphere_count: u32,
++    /// The smooth mesh, then the faceted one, each with its instances.
++    meshes: [SphereSet; 2],
 +    sparks: GrowBuffer,
 +    spark_count: u32,
 +    smoke_index: u8,
@@ -1271,26 +1305,22 @@ index 0000000..3df3961
 +    #[must_use]
 +    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
 +        let settings = Settings::from_env();
-+        let mesh = if settings.faceted() {
-+            icosphere(1, true)
-+        } else {
-+            icosphere(2, false)
-+        };
-+        let mut buffer = GrowBuffer::default();
-+        buffer.write(
-+            device,
-+            queue,
-+            "stunt_particle_sphere_mesh",
-+            bytemuck::cast_slice(&mesh),
-+        );
++        let meshes = [icosphere(2, false), settings.facet_mesh()].map(|mesh| {
++            let mut set = SphereSet::default();
++            set.mesh.write(
++                device,
++                queue,
++                "stunt_particle_sphere_mesh",
++                bytemuck::cast_slice(&mesh),
++            );
++            set.mesh_count = u32::try_from(mesh.len()).unwrap_or(0);
++            set
++        });
 +        let day = stunt_core::contracts::PaletteControls::default().film_palette();
 +        let (smoke_index, day_luma) = smoke_grey(&day);
 +        Self {
 +            settings,
-+            mesh: buffer,
-+            mesh_count: u32::try_from(mesh.len()).unwrap_or(0),
-+            spheres: GrowBuffer::default(),
-+            sphere_count: 0,
++            meshes,
 +            sparks: GrowBuffer::default(),
 +            spark_count: 0,
 +            smoke_index,
@@ -1318,7 +1348,9 @@ index 0000000..3df3961
 +        frame: &SceneFrame,
 +        eye: Vec3,
 +    ) -> Option<SpriteLights> {
-+        self.sphere_count = 0;
++        for set in &mut self.meshes {
++            set.sphere_count = 0;
++        }
 +        self.spark_count = 0;
 +        if !self.settings.draws() {
 +            return None;
@@ -1347,7 +1379,12 @@ index 0000000..3df3961
 +            1.0
 +        };
 +        // Far to near, so a fading sphere covers the ones behind it.
-+        let mut spheres: Vec<(f32, SphereInstance)> = made
++        let smooth_texture = if self.settings.smooth_texture() {
++            1.0
++        } else {
++            0.0
++        };
++        let mut spheres: Vec<(f32, bool, SphereInstance)> = made
 +            .iter()
 +            .flat_map(|(blast, p)| {
 +                let layer = crate::pipeline::LAYER_FIRST_ACTOR
@@ -1356,11 +1393,18 @@ index 0000000..3df3961
 +            })
 +            .map(|(layer, s)| {
 +                let at = s.centre - eye;
++                let faceted = self.settings.faceted(s.kind);
 +                (
 +                    at.length(),
++                    faceted,
 +                    SphereInstance {
 +                        centre_radius: [at.x, at.y, at.z, s.radius],
-+                        look: [s.heat, s.alpha, fade, 0.0],
++                        look: [
++                            s.heat,
++                            s.alpha,
++                            fade,
++                            if faceted { smooth_texture } else { 0.0 },
++                        ],
 +                        info: [
 +                            s.seed,
 +                            u32::from(s.kind == Kind::Smoke),
@@ -1372,7 +1416,6 @@ index 0000000..3df3961
 +            })
 +            .collect();
 +        spheres.sort_by(|a, b| b.0.total_cmp(&a.0));
-+        let spheres: Vec<SphereInstance> = spheres.into_iter().map(|(_, s)| s).collect();
 +        let sparks: Vec<SparkInstance> = made
 +            .iter()
 +            .flat_map(|(_, p)| &p.sparks)
@@ -1384,19 +1427,26 @@ index 0000000..3df3961
 +                }
 +            })
 +            .collect();
-+        self.spheres.write(
-+            device,
-+            queue,
-+            "stunt_particle_spheres",
-+            bytemuck::cast_slice(&spheres),
-+        );
++        for (set, faceted) in self.meshes.iter_mut().zip([false, true]) {
++            let these: Vec<SphereInstance> = spheres
++                .iter()
++                .filter(|(_, f, _)| *f == faceted)
++                .map(|(_, _, s)| *s)
++                .collect();
++            set.spheres.write(
++                device,
++                queue,
++                "stunt_particle_spheres",
++                bytemuck::cast_slice(&these),
++            );
++            set.sphere_count = u32::try_from(these.len()).unwrap_or(0);
++        }
 +        self.sparks.write(
 +            device,
 +            queue,
 +            "stunt_particle_sparks",
 +            bytemuck::cast_slice(&sparks),
 +        );
-+        self.sphere_count = u32::try_from(spheres.len()).unwrap_or(0);
 +        self.spark_count = u32::try_from(sparks.len()).unwrap_or(0);
 +        (!self.settings.light_cel).then(|| {
 +            let lit: Vec<(f32, &Particles)> =
@@ -1408,13 +1458,15 @@ index 0000000..3df3961
 +    /// Encodes the frame's spheres, then its sparks, through `pipelines`; the pass has the
 +    /// camera and palette groups bound.
 +    pub(crate) fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, pipelines: &ParticlePipelines) {
-+        if let (Some(mesh), Some(spheres)) = (&self.mesh.buffer, &self.spheres.buffer)
-+            && self.sphere_count > 0
-+        {
-+            rpass.set_pipeline(&pipelines.spheres);
-+            rpass.set_vertex_buffer(0, mesh.slice(..));
-+            rpass.set_vertex_buffer(1, spheres.slice(..));
-+            rpass.draw(0..self.mesh_count, 0..self.sphere_count);
++        for set in &self.meshes {
++            if let (Some(mesh), Some(spheres)) = (&set.mesh.buffer, &set.spheres.buffer)
++                && set.sphere_count > 0
++            {
++                rpass.set_pipeline(&pipelines.spheres);
++                rpass.set_vertex_buffer(0, mesh.slice(..));
++                rpass.set_vertex_buffer(1, spheres.slice(..));
++                rpass.draw(0..set.mesh_count, 0..set.sphere_count);
++            }
 +        }
 +        if let Some(sparks) = &self.sparks.buffer
 +            && self.spark_count > 0
@@ -1801,10 +1853,10 @@ index d57f27a..3191e33 100644
  
      /// The modern look's sprites [`Self::prepared`] holds: those the scenery walk does not place.
 diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
-index 372b3b3..bc868f9 100644
+index 372b3b3..e7562a2 100644
 --- a/crates/stunt-render/src/shaders/mode13h.wgsl
 +++ b/crates/stunt-render/src/shaders/mode13h.wgsl
-@@ -2802,6 +2802,195 @@ fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
+@@ -2802,6 +2802,199 @@ fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
      return vec4<f32>(0.0, 1.0, 0.0, 0.0);
  }
  
@@ -1823,7 +1875,8 @@ index 372b3b3..bc868f9 100644
 +    @location(1) normal: vec3<f32>,
 +    // The sphere's eye-relative centre, then its radius.
 +    @location(2) centre_radius: vec4<f32>,
-+    // x: heat (fire) or grey (smoke); y: opacity; z: the palette's fade; w unused.
++    // x: heat (fire) or grey (smoke); y: opacity; z: the palette's fade; w: 1 to texture by
++    // the smooth sphere's normal, not the mesh's.
 +    @location(3) look: vec4<f32>,
 +    // x: the noise seed; y: 0 fire, 1 smoke; z: the plane's layer id; w: the smoke's palette
 +    // index.
@@ -1836,6 +1889,7 @@ index 372b3b3..bc868f9 100644
 +    @location(1) @interpolate(perspective) normal: vec3<f32>,
 +    @location(2) @interpolate(flat) look: vec4<f32>,
 +    @location(3) @interpolate(flat) info: vec4<u32>,
++    @location(4) @interpolate(perspective) round: vec3<f32>,
 +};
 +
 +@vertex
@@ -1844,6 +1898,7 @@ index 372b3b3..bc868f9 100644
 +    out.eye_pos = in.centre_radius.xyz + in.position * in.centre_radius.w;
 +    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
 +    out.normal = in.normal;
++    out.round = in.position;
 +    out.look = in.look;
 +    out.info = in.info;
 +    return out;
@@ -1895,7 +1950,8 @@ index 372b3b3..bc868f9 100644
 +    let n = normalize(in.normal);
 +    let seed = in.info.x;
 +    let offset = vec3<f32>(f32(seed & 255u), f32((seed >> 8u) & 255u), f32((seed >> 16u) & 255u)) * 0.37;
-+    let tex = smoothstep(0.25, 0.75, particle_texture(n * 2.5 + offset, seed));
++    let tn = select(n, normalize(in.round), in.look.w > 0.5);
++    let tex = smoothstep(0.25, 0.75, particle_texture(tn * 2.5 + offset, seed));
 +    let view = normalize(-in.eye_pos);
 +    let facing = max(dot(n, view), 0.0);
 +    let lambert = max(dot(n, modern.sun.xyz), 0.0);
