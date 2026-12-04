@@ -78,7 +78,7 @@ The fog is measured to the point each pixel shows on its facet's plane (`modern_
 | `cels` | none: the film's cels, as the modern look drew them before |
 
 An explosion is an `OP_ANIMATE` whose bank word is the slot's animate word (selector `0x16`) and whose table holds more than one frame, as the stock explosion shapes' are ([`sod-animate.md` § 2](../../research/playone-exe/sod-animate.md#2-frame-selection)); `SMOKE.BIN`'s smoke column (selector `0x10`) is not one and keeps its cels.
-It is found whether or not the archive holds the cel the word picks, so the particles never blink where a demo archive lacks a cel (`stunt_core::scene::BlastDraw`, `blast.rs`).
+It is found whether or not the archive holds the cel the word picks, so the particles never blink where a demo archive lacks a cel (`stunt_core::scene::BlastDraw`, `scene/blast/mod.rs`).
 
 **Age.**
 The fire follows an age from 0 to 1: the word over 65536 while it rises; once it falls, the age rises on from the peak's at the last rising step's rate, or at the rate that reaches 1 a tick after the fall's last, whichever is faster, so a fireball never re-ignites as the word falls and has burnt out when the slot goes (`blast_age`).

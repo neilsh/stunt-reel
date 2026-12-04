@@ -930,7 +930,7 @@ mod tests {
             let mut state = mix(seed);
             let [cx, cy, cz] = [10.0f32, 0.3, -5.0];
             let mut solids = Vec::new();
-            for _ in 0..(seed % 7 + 1) {
+            for _ in 0..=(seed % 7) {
                 let centre = [
                     cx + draw(&mut state, -9.0, 9.0),
                     draw(&mut state, -1.0, 8.0),

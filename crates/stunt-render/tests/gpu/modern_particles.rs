@@ -167,12 +167,7 @@ fn a_nearer_wall_hides_the_fire() {
     common::gpu_test(|| {
         // The wall 10 m nearer than the explosion, covering the page's left half.
         let wall = (WALL, facet(6.0, FACET_INDEX, UNSHADED), [-6.0, 0.0, 10.0]);
-        let with = scene(
-            [0.0, 0.0, 30.0],
-            Some([0.0; 3]),
-            vec![wall.clone()],
-            HashMap::new(),
-        );
+        let with = scene([0.0, 0.0, 30.0], Some([0.0; 3]), vec![wall], HashMap::new());
         let Some(cels) = shoot(&with, Look::Modern, Explosions::Cels) else {
             return;
         };
