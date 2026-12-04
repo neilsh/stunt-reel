@@ -143,6 +143,8 @@ The superset, rendering straight from `RES\`, and `PLAYONE`'s behaviour on a sup
    Comparing the scenery ids of `CTRY.ALL` and `INTRO.ALL` with the shapes our renderer draws, or finding where `MAKEONE` marks a resource as used, would settle it.
    [`superset.md`](superset.md) section 1 is a first step: the superset adds 1 and 11 props that the archives leave out, consistent with level-of-detail selection.
    Our renders do not depend on the answer: they match the film's own archive within noise on CTRY and INTRO without it ([`superset.md`](superset.md) sections 1 and 2).
+   `BOMB.ALL` lacks the finer levels of its lighthouse's `SP_1NODE` chain, which `SUPERSET.ALL` holds, and 603 gates on `BOMB`'s walk have a shape missing directly behind them, consistent with level-of-detail selection ([`lod.md`](../playone-exe/lod.md#45-bombs-archive-lacks-its-lighthouses-finer-models) section 4.5).
+   _Source: [2026-12-04: which gates keep `PLAYONE`'s split distance](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-which-gates-keep-playones-split-distance)._
 2. Can a film's actor shapes, sounds and the fixed items (palettes, `FASTSPR`, `GAME` sprites) be listed from the `.FLM` alone?
 3. Which sound setting matches each music extension (`.ESS`, `.XMA`, `.XMM`, `.XMP`, `.XMI`), and does the setting change which ids are included or only their source?
    `BALLOON`'s archive from our fixed emulator profile has no music chunk at all.

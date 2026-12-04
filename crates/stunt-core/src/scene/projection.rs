@@ -148,7 +148,7 @@ impl GateView {
     /// [`CameraTransform::lod_keeps_subtree`] on the stored words.
     #[expect(
         clippy::arithmetic_side_effects,
-        reason = "ext and splitdist are 16-bit words and the mantissa a u16, so the i64 maths cannot overflow"
+        reason = "ext is a 16-bit word, splitdist at most 255 times one and the mantissa a u16, so the i64 maths cannot overflow"
     )]
     fn lod_keeps_subtree(&self, point: [f32; 3], ext: i32, splitdist: i32) -> bool {
         if self.len <= 0.0 {

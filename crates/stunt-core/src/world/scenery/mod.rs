@@ -140,7 +140,8 @@ pub(crate) struct LodGate {
     pub(crate) raw: [i32; 3],
     /// The node's extent word.
     pub(crate) ext: i32,
-    /// The node's signed split distance.
+    /// The node's signed split distance, times the walk's `detail` unless the gate kept
+    /// `PLAYONE`'s ([`place_props`]).
     pub(crate) splitdist: i32,
     /// True for the subtree (drawn while near), false for the stand-in (drawn while far).
     pub(crate) near: bool,
@@ -274,9 +275,9 @@ pub struct SceneryShapes {
 /// any camera draws ([`CORNER_DEPTH_FLOOR`] for the default frame).
 ///
 /// `detail` multiplies each gate's split distance, 1 keeping `PLAYONE`'s level of detail
-/// ([`scaled_split`]). A film's archive holds only the shapes its camera path needs at
-/// `PLAYONE`'s level of detail, so a gate keeps its own split distance when more of the shapes
-/// directly behind it (behind no inner gate) are missing from `shapes` than are placed.
+/// ([`scaled_split`]). A film's archive can lack finer models its camera never needed, so a
+/// gate keeps its own split distance when more of the shapes directly behind it (behind no
+/// inner gate) are missing from `shapes` than are placed.
 pub(crate) fn place_props(
     scenery: &[u8],
     shapes: &HashMap<u16, SodModelIr>,

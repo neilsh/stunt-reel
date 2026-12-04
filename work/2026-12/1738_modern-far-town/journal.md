@@ -14,7 +14,7 @@
   - Wall time, rounds 1 to 3: factor 1 54.1, 55.6 and 57.3 s (mean 55.7 s); 4 63.5, 64.6 and 63.8 s (64.0 s, +15%); 8 64.3, 63.6 and 68.7 s (65.5 s, +18%).
     Ticks 1400..=1950 at 640x480 build 4,315 un-baked prop nodes at 1 and 6,697 at 8.
 - **Verdict**: Neil chose factor 8 with a fallback for missing shapes ([plan](https://github.com/neilsh/stunt-reel/issues/1738#issuecomment-7407664229)).
-- **Lives in**: [`lod.md` § 4.5](../../../research/playone-exe/lod.md#45-a-films-archive-lacks-the-finer-models-its-camera-never-needs).
+- **Lives in**: [`lod.md` § 4.5](../../../research/playone-exe/lod.md#45-bombs-archive-lacks-its-lighthouses-finer-models).
 
 ## 2026-12-04: which gates keep `PLAYONE`'s split distance
 
@@ -27,7 +27,7 @@
     Without the fallback the same block at 1904 looks the same with `BOMB.ALL` as with `SUPERSET.ALL`.
   - Keeping a gate only when more shapes behind it are missing than placed draws that block's houses and keeps the lighthouse's stand-in: [`images/bomb-1904-far-town-detail-1-vs-8.png`](images/bomb-1904-far-town-detail-1-vs-8.png), [`images/bomb-1500-far-town-detail-1-vs-8.png`](images/bomb-1500-far-town-detail-1-vs-8.png).
 - **Verdict**: adopted, the majority rule (`place_props`).
-- **Lives in**: [`lod.md` § 4.5](../../../research/playone-exe/lod.md#45-a-films-archive-lacks-the-finer-models-its-camera-never-needs), [§ 5](../../../research/playone-exe/lod.md#5-ruled-out).
+- **Lives in**: [`lod.md` § 4.5](../../../research/playone-exe/lod.md#45-bombs-archive-lacks-its-lighthouses-finer-models), [§ 5](../../../research/playone-exe/lod.md#5-ruled-out).
 
 ## 2026-12-04: the other films at 8
 

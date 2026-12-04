@@ -185,8 +185,8 @@ struct Options {
 }
 
 /// The modern look's default `--scenery-detail`: the factor of the community `si-8x` patch,
-/// which keeps a far town's houses out to about 1,600 m with the default lens
-/// (`research/playone-exe/lod.md`).
+/// which keeps BOMB's far-town houses (split distance 100) out to about 1,600 m with the
+/// default lens (`research/playone-exe/lod.md`).
 pub(crate) const MODERN_SCENERY_DETAIL: u8 = 8;
 
 /// The `--explosions` choices.

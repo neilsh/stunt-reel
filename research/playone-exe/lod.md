@@ -265,9 +265,9 @@ _Found 2026-10-23 at `63bc0d5`; see the [parity log](../../work/2026-10/parity-l
 `[Bounded Observation]` for the scores and pixels, `[Supported Inference]` for the cause.
 _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-what-camera-1-loses)._
 
-### 4.5 A Film's Archive Lacks The Finer Models Its Camera Never Needs
+### 4.5 BOMB's Archive Lacks Its Lighthouse's Finer Models
 
-* `BOMB.ALL` holds the shapes `BOMB`'s own camera path draws at `PLAYONE`'s level of detail, not every level of each `SP_1NODE` chain.
+* `BOMB.ALL` lacks the finer levels of some `SP_1NODE` chains, consistent with `MAKEONE` linking what the film's camera draws at `PLAYONE`'s level of detail ([`linking.md`](../makeone-exe/linking.md) open question 1).
   `BOMB`'s lighthouse island, a chain of gates with split distances 1000, 500, 200 and 60, keeps only its coarse levels in `BOMB.ALL`: at three times the split distances and more it vanishes from tick 1904, leaving a boat, where `SUPERSET.ALL` draws the detailed lighthouse and jetty.
 * The modern look's `--scenery-detail` (8 by default) multiplies each positive split distance, so it keeps a gate at `PLAYONE`'s split distance when more of the shapes directly behind it are missing from the archive than placed ([`render-the-modern-look.md`](../../docs/howto/render-the-modern-look.md#scenery-detail)); the Mode 13h look is unchanged.
 
