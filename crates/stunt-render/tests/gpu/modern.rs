@@ -1838,6 +1838,92 @@ fn the_ripples_move_with_the_tick_on_the_ocean_only_and_fade_with_distance() {
     });
 }
 
+/// A terrain quad in palette `index` with the ocean scene's camera, no actors.
+fn terrain_scene(index: u8) -> FilmScene {
+    let h = 32_000.0;
+    let ir = flat_world([[-h, -h], [h, -h], [h, h], [-h, h]], index, SCENERY_TERRAIN);
+    FilmScene::new(
+        film_looking_at([0.0, 22.0, 0.0], [0.0, 22.0, -1000.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world_of(ir)),
+    )
+}
+
+/// How many pixels differ between ticks 0 and 25 under `--detail`.
+fn moved_pixels(scene: &FilmScene) -> Option<usize> {
+    let before = shoot_scene_at(scene, Look::Modern, DETAIL, 0.0)?;
+    let after = shoot_scene_at(scene, Look::Modern, DETAIL, 25.0)?;
+    let (width, height) = (before.width() as usize, before.height() as usize);
+    Some(
+        (0..width * height)
+            .filter(|n| pixel(&before, n % width, n / width) != pixel(&after, n % width, n / width))
+            .count(),
+    )
+}
+
+#[test]
+fn level_blue_terrain_ripples_as_water_and_green_terrain_does_not() {
+    common::gpu_test(|| {
+        let (Some(blue), Some(green)) = (
+            moved_pixels(&terrain_scene(OCEAN)),
+            moved_pixels(&terrain_scene(green_index())),
+        ) else {
+            return;
+        };
+        assert!(blue > 1000, "only {blue} pixels of blue terrain moved");
+        assert_eq!(green, 0, "{green} pixels of green terrain moved");
+    });
+}
+
+#[test]
+fn the_water_reflects_the_sky_toward_the_horizon() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(32_000.0);
+        let (Some(off), Some(on)) = (
+            shoot_scene_at(&scene, Look::Modern, ModernEffects::default(), 25.0),
+            shoot_scene_at(&scene, Look::Modern, DETAIL, 25.0),
+        ) else {
+            return;
+        };
+        // The mean red (the sky's strongest gain over the blue water) that `--detail` adds in
+        // the quarter of the ocean's rows nearest the horizon and in the quarter nearest the
+        // camera.
+        let ocean = ocean_pixels(&off);
+        let top = ocean.iter().map(|&(_, y)| y).min().expect("ocean rows");
+        let height = off.height() as usize;
+        let quarter = (height - top) / 4;
+        let gain = |rows: std::ops::Range<usize>| {
+            let inside: Vec<_> = ocean.iter().filter(|(_, y)| rows.contains(y)).collect();
+            inside
+                .iter()
+                .map(|&&(x, y)| f64::from(pixel(&on, x, y)[0]) - f64::from(pixel(&off, x, y)[0]))
+                .sum::<f64>()
+                / inside.len() as f64
+        };
+        // The reflection peaks at `WATER_REFLECT` of the sky at grazing angles and is weaker
+        // above them, so the far quarter's mean red stays well under the horizon sky's (about
+        // 0.57 of it on lavapipe; 0.97 when the mix overshot by `DETAIL_SCALE`).
+        let sky_red = (0..off.width() as usize)
+            .map(|x| f64::from(pixel(&on, x, top - 2)[0]))
+            .fold(0.0, f64::max);
+        let far_rows: Vec<_> = ocean.iter().filter(|&&(_, y)| y < top + quarter).collect();
+        let far_red = far_rows
+            .iter()
+            .map(|&&(x, y)| f64::from(pixel(&on, x, y)[0]))
+            .sum::<f64>()
+            / far_rows.len() as f64;
+        assert!(
+            far_red < 0.75 * sky_red,
+            "the far water's mean red {far_red:.1} passes the horizon sky's {sky_red:.1}"
+        );
+        let (far, near) = (gain(top..top + quarter), gain(height - quarter..height));
+        assert!(
+            far > near + 10.0,
+            "the far water gains {far:.1} red, the near {near:.1}"
+        );
+    });
+}
+
 #[test]
 fn the_glint_lies_on_the_ocean_ahead_of_the_camera() {
     common::gpu_test(|| {
