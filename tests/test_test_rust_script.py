@@ -70,7 +70,7 @@ def test_main_with_arguments_runs_one_cargo_test_and_returns_its_code(
         calls.append(argv)
         return subprocess.CompletedProcess(argv, 7)
 
-    monkeypatch.setattr(test_rust.subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "run", fake_run)
     assert test_rust.main(["-p", "stunt-core"]) == 7
     assert calls == [test_rust.passthrough(["-p", "stunt-core"])]
 
@@ -81,5 +81,5 @@ def test_main_fails_when_the_gpu_binary_lists_no_tests(monkeypatch: pytest.Monke
     def fake_run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(argv, 0, stdout="0 tests, 0 benchmarks\n")
 
-    monkeypatch.setattr(test_rust.subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "run", fake_run)
     assert test_rust.main([]) == 1
