@@ -20,7 +20,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--grade`](#grade-vignette-and-bloom) | off | a little more saturation and contrast, a warm shift |
 | [`--vignette`](#grade-vignette-and-bloom) | off | darkens the view's corners |
 | [`--bloom`](#grade-vignette-and-bloom) | off | the sun's glow and near-white surfaces bleed light |
-| [`--detail`](#surface-detail) | off | grain on the ground; ripples, a sun glint and a sky reflection on water |
+| [`--detail`](#surface-detail) | off | ground materials by colour family; ripples, a sun glint and a sky reflection on water |
 | [`--clouds`](#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
@@ -193,11 +193,19 @@ A pixel the halo does not reach gains exactly 0 and is byte-identical to the pag
 `--detail` is not a finish but a surface detail, with the same rules: off by default, and with it off the page is byte-identical to one rendered without the flag.
 The sky, actors and the planes are unchanged, and it adds nothing to walls.
 
-### Ground grain
+### Ground materials
 
-`--detail` gives the ground a grain: a brightness multiplier on the lit base, applied before the fog mix, so distance fades it.
-It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props, and scales by the base colour's greenness (`smoothstep(0.04, 0.12, g - max(r, b))`) and by one minus the fog mix, so grass and fields get it and grey slopes, runways, roads and fogged ground stay clean.
-The grain is two octaves of hashed value noise over the world's x and z, cells of 2 m and 9 m, up to 5% of the colour times `ModernUniform::DETAIL_SCALE` (2.0, so up to 10%); each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
+`--detail` gives the ground a material chosen by the lit base colour's family (`ground_material` in `mode13h.wgsl`), as a colour multiplier applied before the fog mix, so distance fades it.
+It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props; water facets take the water detail instead (below).
+
+- Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a 10% brightness swell with them, clumps of about 6 m and a fine speckle.
+- Warm (sand, dirt): wind ripples of 1.3 m, warped, with dune-scale shading of about 70 m and a speckle.
+- Grey (tarmac, concrete, rock): a fine aggregate of 0.3 m and stains of about 18 m.
+- Blue: nothing.
+
+A terrain facet steeper than about 18 degrees also takes warped strata keyed on height and a mottling, whatever its family.
+The pattern shows at `GROUND_AMP` (0.33, a third softer than the prototype) times `ModernUniform::DETAIL_SCALE` (2.0) times one minus the fog mix; it changes brightness and hue only, with no relief lighting.
+Every pattern keys on world position, so it holds still as the camera moves, and each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
 It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position; so the grain pattern stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
 The ground grain is static.
 

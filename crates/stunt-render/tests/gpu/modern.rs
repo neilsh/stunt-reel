@@ -1203,7 +1203,7 @@ fn grain_at_centre(scene: &FilmScene) -> Option<f64> {
 }
 
 #[test]
-fn the_grain_at_a_ground_point_matches_from_two_camera_positions() {
+fn the_material_at_a_ground_point_matches_from_two_camera_positions() {
     common::gpu_test(|| {
         let index = green_index();
         let mut strongest: f64 = 0.0;
@@ -1273,7 +1273,7 @@ fn ground_and_actor() -> FilmScene {
 }
 
 #[test]
-fn the_grain_keeps_the_index_layer_and_shape_planes() {
+fn the_material_keeps_the_index_layer_and_shape_planes() {
     common::gpu_test(|| {
         for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
             let (Some(plain), Some(grained)) = (
@@ -1355,9 +1355,10 @@ fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
 }
 
 #[test]
-fn the_grain_changes_only_the_ground_and_not_its_mean_brightness() {
+fn the_material_changes_only_the_ground_and_not_its_mean_brightness() {
     common::gpu_test(|| {
-        let scene = ground_and_actor();
+        // Grey ground: grass's 160 m hue patches move a frame's mean on purpose.
+        let scene = ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], grey_index(), true);
         let (Some(off), Some(on)) = (
             shoot_scene(&scene, Look::Modern, ModernEffects::default()),
             shoot_scene(&scene, Look::Modern, DETAIL),
@@ -1396,6 +1397,59 @@ fn the_grain_changes_only_the_ground_and_not_its_mean_brightness() {
             (mean_on / mean_off - 1.0).abs() < 0.02,
             "mean ground brightness {mean_off} became {mean_on}"
         );
+    });
+}
+
+/// The first palette index (`0..224`) of middling brightness whose entry `pick` accepts, as
+/// `(r, g, b)` in 0..255.
+fn index_where(pick: impl Fn(i32, i32, i32) -> bool) -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .find(|&(_, (r, g, b))| {
+            let (r, g, b) = (i32::from(r), i32::from(g), i32::from(b));
+            (60..200).contains(&((r + g + b) / 3)) && pick(r, g, b)
+        })
+        .map(|(i, _)| i)
+        .expect("a matching palette entry")
+}
+
+/// A grey palette index of middling brightness, for tarmac-like ground.
+fn grey_index() -> u8 {
+    index_where(|r, g, b| r.max(g).max(b) - r.min(g).min(b) < 6)
+}
+
+#[test]
+fn each_ground_family_takes_a_material() {
+    common::gpu_test(|| {
+        let warm = index_where(|r, g, b| r >= g && g >= b && r - b > r * 2 / 5);
+        for (name, index) in [
+            ("green", green_index()),
+            ("warm", warm),
+            ("grey", grey_index()),
+        ] {
+            let scene = ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], index, false);
+            let (Some(off), Some(on)) = (
+                shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+                shoot_scene(&scene, Look::Modern, DETAIL),
+            ) else {
+                return;
+            };
+            let mut seen = std::collections::HashSet::new();
+            let mut changed = 0;
+            for (n, &layer) in off.layers().iter().enumerate() {
+                if layer == stunt_render::LAYER_TERRAIN {
+                    let (a, b) = (&off.rgba()[n * 4..n * 4 + 3], &on.rgba()[n * 4..n * 4 + 3]);
+                    changed += usize::from(a != b);
+                    seen.insert([b[0], b[1], b[2]]);
+                }
+            }
+            assert!(
+                changed > 1_000 && seen.len() > 8,
+                "{name} ground (index {index}): {changed} pixels changed, {} colours",
+                seen.len()
+            );
+        }
     });
 }
 
