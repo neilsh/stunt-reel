@@ -140,6 +140,7 @@ The spheres are opaque and drawn after the world's base and decal slices and bef
 
 In the GPU test over a sand-coloured wall (`modern_particles.rs`), `halo` and `hot` differ from the background more than `added`, and `over` less (0.71 of `added` on lavapipe).
 At INTRO's and CTRY's camera distances a spark is one or two pixels across at 640x400, and the blends look much alike there.
+`--spark-width <SCALE>` (0.1 to 10, default 1) multiplies each streak's width, 0.035 of the explosion's reach (`particles.rs`).
 _Source: [Spark blend options recorded](../../work/2026-12/1750_spark-blend/journal.md#2026-12-05-spark-blend-options-recorded)._
 The fire lights the scene as #1715's cel light does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
 The particles cast no sun shadow.

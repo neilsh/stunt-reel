@@ -775,13 +775,14 @@ impl ParticleGpu {
                 }
             })
             .collect();
+        let widen = f32::from(self.spark_style.width_percent) / 100.0;
         let sparks: Vec<SparkInstance> = made
             .iter()
             .flat_map(|(_, p)| &p.sparks)
             .map(|s| {
                 let (from, to) = (s.from - eye, s.to - eye);
                 SparkInstance {
-                    from_width: [from.x, from.y, from.z, s.width],
+                    from_width: [from.x, from.y, from.z, s.width * widen],
                     to_alpha: [to.x, to.y, to.z, s.alpha * fade.min(1.0)],
                 }
             })

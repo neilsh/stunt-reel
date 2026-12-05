@@ -435,6 +435,7 @@ fn the_spark_blends_stand_out_over_bright_ground() {
             let sparks = Sparks {
                 blend,
                 under_sprites: false,
+                ..Sparks::ADDED
             };
             sparks_standing_out(&cels, &shoot_sparks(&scene, sparks).unwrap())
         };
@@ -488,6 +489,7 @@ fn under_sprites_a_nearer_sprite_covers_the_sparks() {
                 let sparks = Sparks {
                     blend,
                     under_sprites,
+                    ..Sparks::ADDED
                 };
                 shoot_sparks(&scene, sparks).unwrap()
             };

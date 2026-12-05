@@ -252,21 +252,30 @@ pub struct ModernEffects {
 }
 
 /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sparks {
     /// How each spark is blended with what is behind it.
     pub blend: SparkBlend,
     /// Draw the sparks before the sprites the scenery walk places, which then cover them as
     /// they cover the fire, rather than last.
     pub under_sprites: bool,
+    /// Each streak's width as a percentage of its default, 0.035 of the explosion's reach.
+    pub width_percent: u16,
 }
 
 impl Sparks {
-    /// The default: added, drawn last.
+    /// The default: added, drawn last, at the default width.
     pub const ADDED: Self = Self {
         blend: SparkBlend::Added,
         under_sprites: false,
+        width_percent: 100,
     };
+}
+
+impl Default for Sparks {
+    fn default() -> Self {
+        Self::ADDED
+    }
 }
 
 /// How a spark is blended with what is behind it.

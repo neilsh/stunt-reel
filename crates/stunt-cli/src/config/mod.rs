@@ -163,6 +163,9 @@ struct Options {
     /// sprite covers them as it covers the fire
     #[arg(long)]
     sparks_under_sprites: bool,
+    /// With --look modern: each spark streak SCALE times its default width (default 1)
+    #[arg(long, value_name = "SCALE", value_parser = parse_spark_width)]
+    spark_width: Option<u16>,
     /// With --look modern: draw the scenery at N times PLAYONE's level of detail, so a far
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
@@ -386,6 +389,7 @@ impl CliConfig {
             explosions,
             sparks,
             sparks_under_sprites,
+            spark_width,
             scenery_detail,
             no_labels,
             headless,
@@ -529,6 +533,7 @@ impl CliConfig {
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
             ("--sparks-under-sprites", sparks_under_sprites),
+            ("--spark-width", spark_width.is_some()),
             ("--scenery-detail", scenery_detail.is_some()),
         ] {
             if on && look != LookArg::Modern {
@@ -602,6 +607,7 @@ impl CliConfig {
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Added, Into::into),
                     under_sprites: sparks_under_sprites,
+                    width_percent: spark_width.unwrap_or(100),
                 },
             },
             scenery_detail: match look {
@@ -740,6 +746,20 @@ fn parse_positive_usize(text: &str) -> Result<usize, String> {
         Ok(n) => Ok(n),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// `--spark-width`'s scale as a whole percentage, 0.1 to 10.
+fn parse_spark_width(text: &str) -> Result<u16, String> {
+    let scale = text.parse::<f32>().map_err(|e| e.to_string())?;
+    if !(0.1..=10.0).contains(&scale) {
+        return Err("must be from 0.1 to 10".to_string());
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked to 10 to 1000 above"
+    )]
+    Ok((scale * 100.0).round() as u16)
 }
 
 /// The highest `--fps`: 20 samples per 50 Hz tick, above any display rate.
