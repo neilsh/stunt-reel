@@ -178,7 +178,7 @@ The sweep flipped `+0x22`–`+0x27`, `+0x2C`–`+0x2F`, `+0x31` and `+0x32` on f
 The sweep tested Locked on all four records and Placed on the Face prop in slot 0.
 Every tested anim word prints within 1 of $\text{value} \times 360 / 65536 \times 50$, so `0x4000` prints 4500 and `0x0001` prints 0; the Yawing, Heading Yaw and Offset Yaw anims print negated, as the yaw angles do, and the roll and pitch anims do not.
 That scale is degrees per second for a word in BAM per tick at 50 Hz, and the heading anims would then be the rates of `+0x28` and `+0x2A`; both readings are `[Supported Inference]`, since no flip shows a prop move.
-Seek, Follow and Attach props were not flipped.
+Seek, Follow and Attach props were not flipped; their in-flight reading is below.
 Where a prop's dump has no line for a field, flipping its bytes showed no change: `+0x22`–`+0x27` on the Spot prop and on the Free prop in a recording slot, whose dumps print no Roll, Pitch or Yaw, and `+0x2C`–`+0x2F` and `+0x32` on the Face prop, whose dump prints no heading or Acceleration.
 `TYPESET` reads `+0x30`–`+0x31` as one method word: on the Spot prop a high byte of `0x01` prints an empty method name and `0x02` to `0x20` print `(null)`, with no other line changed, `0x40` changes nothing, and `0x80` and `0xFF` change which lines it prints; on the Face and Free props every nonzero value tried changes which lines they print.
 
@@ -186,6 +186,10 @@ Where a prop's dump has no line for a field, flipping its bytes showed no change
 `[Bounded Observation]`: one set and one `TYPESET` build (MD5 `40a0c481…`).
 
 _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records)._
+
+**In flight**, `STUNT.EXE` steps the anims and acceleration for every method, moves Face, Free and Seek props by `+0x1E`, and places Spot, Follow and Attach props at distance `+0x1E` from the method object; which fields each method reads and writes, and in what order, is in [`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers). `[Established]`
+
+_Source: [the six prop method handlers in STUNT.EXE](../../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-the-six-prop-method-handlers-in-stuntexe)._
 
 ### 3.2 Prop Behavior Flags (`behavior_flags`, `+0x02`)
 
