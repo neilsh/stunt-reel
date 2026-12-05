@@ -224,6 +224,8 @@ $$X_{\text{dos}} = \frac{X_{\text{fixed32}}}{65536.0}, \quad Y_{\text{dos}} = \f
 
 These are meters in DOS axes; the evaluator then applies $(x, y, z) \rightarrow (-x, -y, z)$ to reach `[I1]` (see § 1.2).
 
+A `.SET` prop record's 16.16 position, the editor formula above, is in the same DOS axes (its altitude stored negated), so it takes the same $(-x, -y, z)$ ([`set.md` § 3.8](../auxiliary/set.md#38-editor-to-world-coordinate-conversion-i1)). `[Supported Inference]`
+
 ### 3.3 Angular Conversions & Natural Modular Arithmetic
 
 Conversion between 16-bit BAM and floating-point radians/degrees is defined as:

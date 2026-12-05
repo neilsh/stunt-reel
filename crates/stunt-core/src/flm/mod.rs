@@ -17,11 +17,11 @@ mod timeline;
 pub(crate) use interpolate::quat_from_euler;
 pub(crate) use interpolate::rotate_quat;
 pub use oracle::{GATE_G04_RMSE_THRESHOLD_METERS, compute_position_rmse};
-pub(crate) use player::dos_to_i1_actor_quat;
 pub use player::{
     SIF_ANIMATES, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW, SIFILM_MAX_OBJ,
     SlotState,
 };
+pub(crate) use player::{dos_to_i1_actor_quat, dos_to_i1_position};
 pub use timeline::{FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS};
 
 /// Camera-space viewing axis that the film's view-slot rotation maps into world space.

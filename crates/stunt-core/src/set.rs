@@ -471,20 +471,16 @@ impl SetProp {
         }
     }
 
-    /// Position in `[I1]` meters: `x / 65536`, `-y / 65536` (the record stores altitude negated),
-    /// `z / 65536`.
+    /// Position in `[I1]` meters: the record is in DOS axes like a film slot (`set.md` § 3.8),
+    /// so its 16.16 meters map as `(-x, -y, z)`.
     #[must_use]
     #[expect(
         clippy::cast_possible_truncation,
         reason = "the record's 16.16 meters are exported as glTF f32"
     )]
     pub fn world_translation(&self) -> [f32; 3] {
-        let [x, y, z] = self.position();
-        [
-            (f64::from(x) / 65536.0) as f32 + 0.0,
-            (-f64::from(y) / 65536.0) as f32 + 0.0,
-            (f64::from(z) / 65536.0) as f32 + 0.0,
-        ]
+        let dos = self.position().map(|v| (f64::from(v) / 65536.0) as f32);
+        crate::flm::dos_to_i1_position(dos)
     }
 
     /// Orientation in `[I1]`, `[x, y, z, w]`: roll, pitch and yaw composed as a film actor's slot
@@ -784,10 +780,10 @@ mod tests {
     }
 
     #[test]
-    fn the_position_is_in_meters_with_the_altitude_negated() {
+    fn the_position_is_in_meters_in_dos_axes() {
         let mut prop = SetProp::new(0);
         prop.set_position([65536 * 10, -65536 * 5, -65536 * 3]);
-        assert_eq!(prop.world_translation(), [10.0, 5.0, -3.0]);
+        assert_eq!(prop.world_translation(), [-10.0, 5.0, -3.0]);
     }
 
     #[test]
@@ -805,5 +801,28 @@ mod tests {
             ..crate::flm::SlotState::default()
         };
         assert_eq!(prop.world_rotation(), slot.actor_rotation_quat());
+    }
+
+    #[test]
+    fn the_position_and_the_rotation_share_one_frame() {
+        let mut prop = SetProp::new(0);
+        prop.set_roll(0x1234);
+        prop.set_pitch(-0x2345);
+        prop.set_yaw(0x3456);
+        let slot = crate::flm::SlotState {
+            rot_bam: [
+                prop.roll().cast_unsigned(),
+                prop.pitch().cast_unsigned(),
+                prop.yaw().cast_unsigned(),
+            ],
+            ..crate::flm::SlotState::default()
+        };
+        let v = [0.3, -0.5, 0.8];
+        let turned_dos = crate::flm::rotate_quat(slot.rotation_quat_dos(), v);
+        let want = crate::flm::dos_to_i1_position(turned_dos);
+        let got = crate::flm::rotate_quat(prop.world_rotation(), crate::flm::dos_to_i1_position(v));
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < 1e-5, "{got:?} != {want:?}");
+        }
     }
 }
