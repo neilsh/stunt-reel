@@ -95,6 +95,12 @@ A synthetic scene exercising the three-record layout of `[FMT-SET-HEADER]`:
 - **Prop**: one 64-byte record (`prop_slot_id = 0`, `behavior_flags = 0x09`, `placement_flags = 0x01`, `object_model_id = 0x0102`, `display_flags = 0x40`).
 - Used by `tests/test_set_schema.py` to prove the schema consumes the header, the `num_events`-driven events and the trailing prop stride offline, and rejects a byte-truncated file.
 
+### 12a. `synthetic_prop_gap.set` (343 bytes)
+Written by stunt-core's `.SET` encoder (`crates/stunt-core/src/set.rs`) from `synthetic_minimal.set`, by the edits in `test_encoder_writes_gap_fixture` (`crates/stunt-core/tests/it/set_codec_test.rs`; `STUNT_BLESS=1` rewrites it):
+- **Header**: `stunt_name` `"PROP GAP"`, `num_events = 1` (the first event of `synthetic_minimal.set`).
+- **Props**: slots 0, 1 and 3, a gap at slot 2; slot 0's trailing word `+0x3E` copies slot 1's flags `0x07 0x01`, and slot 1's stays zero because slot 2 is absent; slot 3 has `display_flags = 0x40`.
+- Used by the Rust round-trip tests and by `tests/test_set_schema.py`, which parses it under `set.ksy`.
+
 ### 13. `parity/v1/` (parity conformance corpus)
 
 The shared wire-contract corpus for the two parity artifact adapters: the Rust port in `crates/stunt-parity` and the Python mirror in `python/stunt_reel/parity_artifacts/` (see [ADR 0011](../../docs/adr/0011-parity-artifacts-are-a-versioned-port.md)). It pins the documents, not a run; the geometry is deliberately tiny (4x3 with a 2-row viewport) so the page bytes are hand-checkable.

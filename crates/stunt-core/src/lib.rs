@@ -20,6 +20,7 @@ pub mod link;
 mod props;
 pub mod reader;
 pub mod scene;
+pub mod set;
 pub mod sod;
 pub mod sprite;
 #[cfg(test)]

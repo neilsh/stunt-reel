@@ -20,12 +20,12 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--grade`](#grade-vignette-and-bloom) | off | a little more saturation and contrast, a warm shift |
 | [`--vignette`](#grade-vignette-and-bloom) | off | darkens the view's corners |
 | [`--bloom`](#grade-vignette-and-bloom) | off | the sun's glow and near-white surfaces bleed light |
-| [`--detail`](#surface-detail) | off | ground materials by colour family; ripples, a sun glint and a sky reflection on water |
+| [`--detail`](#surface-detail) | off | ground materials by colour family; ripples, a sun glint and a sky reflection on water; windows on grey building walls |
 | [`--clouds`](#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--explosions`](#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
-| [`--scenery-detail N`](#scenery-detail) | 8 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
+| [`--scenery-detail N`](#scenery-detail) | 32 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
 
 Each is refused without `--look modern`.
 To render it larger than 320x240, see [Render at 2× or 4×](render-a-film.md#render-at-2-or-4).
@@ -55,10 +55,10 @@ On a page or window wider than 4:3, other than a 16:10 page, they draw edge to e
 ## Scenery detail
 
 The scenery's `SP_1NODE`s draw a coarse stand-in, such as a city block of `OP_BLOCK` squares, beyond a split distance and their subtree's own models within it ([`lod.md`](../../research/playone-exe/lod.md)).
-The modern look multiplies each positive split distance by `--scenery-detail`, 8 by default, the factor of the community `si-8x` patch, except as below; at the default lens a gate keeps its subtree to about twice its split distance in depth ([`lod.md` § 2](../../research/playone-exe/lod.md#2-where-ds0x22a4-comes-from)), so BOMB's far-town blocks, split distance 100, draw their houses to about 1,600 m rather than as blocks ([#1738](https://github.com/neilsh/stunt-reel/issues/1738)); the Mode 13h and diagnostic looks keep `PLAYONE`'s (`scaled_split` and `place_props` in `world/scenery/mod.rs`).
+The modern look multiplies each positive split distance by `--scenery-detail`, 32 by default, four times the community `si-8x` patch's factor ([`lod.md` § 4.6](../../research/playone-exe/lod.md#46-what-the-modern-looks-detail-factor-reaches)), except as below; at the default lens a gate keeps its subtree to about twice its split distance in depth ([`lod.md` § 2](../../research/playone-exe/lod.md#2-where-ds0x22a4-comes-from)), so BOMB's far-town blocks, split distance 100, draw their houses to about 6,400 m rather than as blocks ([#1738](https://github.com/neilsh/stunt-reel/issues/1738)); the Mode 13h and diagnostic looks keep `PLAYONE`'s (`scaled_split` and `place_props` in `world/scenery/mod.rs`).
 A film's archive can lack a node's finer models (`BOMB.ALL` lacks its lighthouse's), so a node whose subtree has more of the shapes directly behind it missing from the archive than placed keeps `PLAYONE`'s split distance and its stand-in: BOMB's lighthouse keeps its stand-in, since `BOMB.ALL` lacks its finer models.
-Rendering from the game's `RES` files (`--game`) treats every shape in them as placeable; that has not been rendered at 8.
-On the whole BOMB film, 8 drew 18% slower than 1 on lavapipe at 640x480 in a cloud session.
+Rendering from the game's `RES` files (`--game`) treats every shape in them as placeable; that has not been rendered at 8 or 32.
+On the whole BOMB film, 8 (the default before 32) drew 18% slower than 1 on lavapipe at 640x480 in a cloud session.
 
 ## Lighting and fog
 
@@ -191,7 +191,7 @@ A pixel the halo does not reach gains exactly 0 and is byte-identical to the pag
 ## Surface detail
 
 `--detail` is not a finish but a surface detail, with the same rules: off by default, and with it off the page is byte-identical to one rendered without the flag.
-The sky, actors and the planes are unchanged, and it adds nothing to walls.
+The sky, actors and the planes are unchanged; of walls, only vertical prop facets in mid greys change ([windows](#building-windows)), building walls and a few others.
 
 ### Ground materials
 
@@ -208,6 +208,15 @@ The pattern shows at `GROUND_AMP` (0.33, a third softer than the prototype) time
 Each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
 It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position; so the material stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
 The ground materials are static.
+
+### Building windows
+
+On a building's walls `--detail` draws a grid of windows ([#1763](https://github.com/neilsh/stunt-reel/issues/1763)), so a city no longer reads as a field of grey boxes (`modern_windows` and the `WINDOW_*` constants in `mode13h.wgsl`).
+A wall is a lit (not pre-shaded) scenery prop facet within about 6 degrees of vertical (`abs(normal.y) <= 0.1`) drawn in the grey ramp's palette entries 36 to 58.
+That leaves out the slate greys (144-159, `LAND`'s hangars), entries 160-166, the ramp's darkest entries (32-35, the side of `LOCATION`'s oil platform) and its near-whites (59-63, `BOMB`'s church spire), which a rule on any neutral grey (the brainstorm prototype's) put windows on, in a sweep of 38 stills across the seven reference films; entries 36-58 also take in `LOCATION`'s bridge piers and its oil derrick's legs, which show a faint grid.
+The panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so no wall below world height 4.6 m takes windows: the lowest floor of a building standing near height 0 stays blank, but one on raised ground does not.
+Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the grid fades toward its mean colour, gone by about 3, so far walls do not shimmer.
+The grid is static, so a tick renders the same every time.
 
 ### Water ripples, glint and sky reflection
 

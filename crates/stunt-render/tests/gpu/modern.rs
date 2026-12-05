@@ -17,8 +17,8 @@ use crate::scene_renderer::world_of;
 use std::collections::HashMap;
 
 use stunt_core::contracts::{
-    ActorTransform, NodeKind, PaletteControls, SCENERY_OCEAN, SCENERY_TERRAIN, SodModelIr,
-    SodVertex, VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    ActorTransform, NodeKind, PaletteControls, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN,
+    SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
@@ -2297,5 +2297,57 @@ fn cloud_shadows_darken_lit_ground_and_never_brighten_it() {
             }
         }
         assert!(darkened, "no cloud shadow fell on the ground");
+    });
+}
+
+/// A scenery prop wall 80 m wide and `height` tall facing the camera 60 m ahead, in palette
+/// `index`, over the sky.
+fn wall_scene(index: u8, height: f32) -> FilmScene {
+    let mut ir = flat_world([[0.0; 2]; 4], index, SCENERY_PROP);
+    ir.vertices = [[-40.0, 0.0], [-40.0, height], [40.0, height], [40.0, 0.0]]
+        .map(|[x, y]| vertex([x, y, -60.0], [0.0, 0.0, 1.0], index, SCENERY_PROP))
+        .to_vec();
+    FilmScene::new(
+        film_looking_at([0.0, 10.0, 0.0], [0.0, 10.0, -60.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world_of(ir)),
+    )
+}
+
+/// How many prop pixels `--detail` changes in `scene`, and how many prop pixels it shows.
+fn detail_changed_wall(scene: &FilmScene) -> Option<(usize, usize)> {
+    let off = shoot_scene_at(scene, Look::Modern, ModernEffects::default(), 25.0)?;
+    let on = shoot_scene_at(scene, Look::Modern, DETAIL, 25.0)?;
+    let width = off.width() as usize;
+    let wall: Vec<usize> = (0..off.layers().len())
+        .filter(|&n| off.layers()[n] == u32::from(SCENERY_PROP))
+        .collect();
+    let changed = wall
+        .iter()
+        .filter(|&&n| pixel(&off, n % width, n / width) != pixel(&on, n % width, n / width))
+        .count();
+    Some((changed, wall.len()))
+}
+
+#[test]
+fn detail_puts_windows_on_grey_walls_above_the_ground_floor_only() {
+    common::gpu_test(|| {
+        let (Some((grey, grey_wall)), Some((slate, slate_wall)), Some((low, low_wall))) = (
+            detail_changed_wall(&wall_scene(45, 40.0)),
+            detail_changed_wall(&wall_scene(150, 40.0)),
+            detail_changed_wall(&wall_scene(45, 4.0)),
+        ) else {
+            return;
+        };
+        assert!(
+            grey_wall > 5000 && slate_wall > 5000 && low_wall > 500,
+            "walls too small"
+        );
+        assert!(
+            grey * 5 > grey_wall,
+            "windows changed only {grey} of {grey_wall} grey wall pixels"
+        );
+        assert_eq!(slate, 0, "{slate} slate grey wall pixels took windows");
+        assert_eq!(low, 0, "{low} ground-floor wall pixels took windows");
     });
 }
