@@ -146,7 +146,7 @@ impl SlotState {
 }
 
 /// Slot angle words `[rz, rx, ry]` as a DOS-axes unit quaternion: [`SlotState::rotation_quat_dos`].
-fn rotation_quat_dos_from_bam(rot_bam: [u16; 3]) -> [f32; 4] {
+pub(crate) fn rotation_quat_dos_from_bam(rot_bam: [u16; 3]) -> [f32; 4] {
     let words = rot_bam.map(angle12);
     if words == [0, 0, 0] {
         [0.0, 0.0, 0.0, 1.0]

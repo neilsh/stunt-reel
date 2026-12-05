@@ -1,11 +1,13 @@
-//! `stuntreel set`: print a `.SET` as JSON or text, and write edited copies.
+//! `stuntreel set`: print a `.SET` as JSON or text, write edited copies, or export its scene
+//! as binary glTF.
 //!
 //! `dump` writes the whole file as JSON: every header field, each event's IF, AND and THEN words,
 //! and each prop's documented fields plus its switch bits. `show` prints the same document for a
 //! person, or exactly `dump`'s JSON with `--json`. `apply` writes a base `.SET` with an edited
 //! document's differing fields; `edit` does the same from `--header`/`--event`/`--prop` flags,
-//! plus raw prop bytes. The bytes are read and written by
-//! [`stunt_core::set`], so a field this command does not name passes through untouched.
+//! plus raw prop bytes. `export-glb` writes the island and the props as a `.glb`. The bytes are
+//! read and written by [`stunt_core::set`], so a field this command does not name passes through
+//! untouched.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -14,8 +16,16 @@ use std::path::{Path, PathBuf};
 
 use clap::{CommandFactory as _, Parser, Subcommand};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
+use sha2::{Digest as _, Sha256};
+use stunt_core::anchor::AnchorPoint;
+use stunt_core::scene::{ArchiveShapes, decode_res_shapes};
 use stunt_core::set::{SetEvent, SetFile, SetProp, ThenSlot};
+use stunt_core::sod::ShadeLight;
+use stunt_core::vfs::res_regions;
+use stunt_gltf::{SetPropNode, export_set_scene};
+
+use crate::scene::{SceneSources, build_scene, read_anchor_table};
 
 /// The JSON document's format tag.
 const FORMAT: &str = "stuntreel-set/1";
@@ -119,7 +129,7 @@ struct PropDoc {
 #[derive(Debug, Parser)]
 #[command(
     bin_name = "stuntreel set",
-    about = "Dump, show, apply or edit a .SET's fields"
+    about = "Dump, show, apply, edit or export a .SET"
 )]
 struct Args {
     #[command(subcommand)]
@@ -177,6 +187,21 @@ enum Cmd {
         #[arg(long = "prop", value_name = "SLOT.FIELD=VALUE")]
         prop: Vec<String>,
     },
+    /// Write the island and the .SET's props as binary glTF (.glb)
+    ExportGlb {
+        /// The .SET file to read
+        #[arg(value_name = "IN.SET")]
+        input: PathBuf,
+        /// The RES directory holding the game's shape files
+        #[arg(long, value_name = "DIR")]
+        res: PathBuf,
+        /// Directory holding the island's scenery data, ANCHORPT.DAT included
+        #[arg(long, value_name = "DIR")]
+        sidata: Option<PathBuf>,
+        /// Output file
+        #[arg(long, value_name = "F.GLB")]
+        out: PathBuf,
+    },
 }
 
 /// Help text for `stuntreel set`, also listed under the main `--help`.
@@ -199,6 +224,12 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
             event,
             prop,
         } => edit_cmd(&input, &out, &header, &event, &prop),
+        Cmd::ExportGlb {
+            input,
+            res,
+            sidata,
+            out,
+        } => export_glb_cmd(&input, &res, sidata.as_deref(), &out),
     }
 }
 
@@ -206,6 +237,123 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
 fn read_set(path: &Path) -> Result<SetFile, String> {
     let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     SetFile::from_bytes(&bytes).map_err(|e| format!("parse {}: {e}", path.display()))
+}
+
+/// Writes `input`'s island and props as a `.glb` to `out`.
+///
+/// The island is built only with `sidata`; without it the props are exported alone.
+fn export_glb_cmd(
+    input: &Path,
+    res: &Path,
+    sidata: Option<&Path>,
+    out: &Path,
+) -> Result<(), String> {
+    let bytes = fs::read(input).map_err(|e| format!("read {}: {e}", input.display()))?;
+    let set = SetFile::from_bytes(&bytes).map_err(|e| format!("parse {}: {e}", input.display()))?;
+    let anchors = match sidata {
+        Some(dir) => read_anchor_table(Some(dir), res)?,
+        None => Vec::new(),
+    };
+    let shapes = read_res_shapes(res, &anchors)?;
+    let world = if let Some(dir) = sidata {
+        let parent = res
+            .parent()
+            .ok_or_else(|| format!("{} has no parent directory", res.display()))?;
+        let scene = build_scene(&SceneSources {
+            flm: None,
+            all: None,
+            game: Some(parent),
+            sod: None,
+            sidata: Some(dir),
+            font: None,
+            max_ticks: None,
+            scenery_detail: 1,
+            paint_actors: false,
+        })?;
+        scene.world().map(|world| world.baked().0)
+    } else {
+        eprintln!("[stuntreel warning] no --sidata: exporting the props without the island");
+        None
+    };
+
+    let doc = dump(&set);
+    let scene_extras = json!({
+        "stuntreel_set": {
+            "header": &doc.header,
+            "events": &doc.events,
+            "sha256": sha256_hex(&bytes),
+        }
+    });
+    let mut props = Vec::with_capacity(set.props().len());
+    for prop in set.props() {
+        let slot = prop.slot();
+        let shape_id = prop.object_model_id();
+        let shape = shapes.shapes.get(&shape_id);
+        if shape.is_none() {
+            eprintln!(
+                "[stuntreel warning] slot {slot}: shape 0x{shape_id:04X} does not resolve; empty node"
+            );
+        }
+        let mut extras = serde_json::to_value(prop_doc(prop))
+            .map_err(|e| format!("serialize prop {slot}: {e}"))?;
+        if let Value::Object(map) = &mut extras {
+            map.insert("stuntreel_slot".to_string(), json!(slot));
+        }
+        props.push(SetPropNode {
+            slot,
+            shape_id,
+            shape,
+            translation: prop.world_translation(),
+            rotation: prop.world_rotation(),
+            extras,
+        });
+    }
+    let glb = export_set_scene(world.as_ref(), &props, scene_extras).map_err(|e| e.to_string())?;
+    fs::write(out, glb).map_err(|e| format!("write {}: {e}", out.display()))?;
+    println!("[stuntreel] wrote {}", out.display());
+    Ok(())
+}
+
+/// The shapes of every `.RES` file in `dir`, read in path order.
+fn read_res_shapes(dir: &Path, anchors: &[AnchorPoint]) -> Result<ArchiveShapes, String> {
+    let entries = fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))?;
+    let mut paths = Vec::new();
+    for entry in entries {
+        let path = entry
+            .map_err(|e| format!("read {}: {e}", dir.display()))?
+            .path();
+        if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("RES"))
+            && path.is_file()
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut files = Vec::with_capacity(paths.len());
+    for path in &paths {
+        let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        files.push(bytes);
+    }
+    let regions = paths
+        .iter()
+        .zip(&files)
+        .map(|(path, bytes)| {
+            res_regions(bytes).map_err(|e| format!("parse {}: {e}", path.display()))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    decode_res_shapes(&regions, anchors, ShadeLight::default()).map_err(|e| e.to_string())
+}
+
+/// Lowercase hex SHA-256 of `bytes`.
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .fold(String::with_capacity(64), |mut out, byte| {
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
 }
 
 /// Writes `input`'s JSON document to `out`, or to stdout.

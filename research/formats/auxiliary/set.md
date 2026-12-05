@@ -148,7 +148,7 @@ A field named *unknown* has no reading yet.
 | `+0x02` | 1 | `u8` | `behavior_flags` | Behavior and interaction bitfield (see § 3.2) | bit 0 set in 2,028; bits 1–2 set in 362, 40 of them in slots 8–39 | `[Supported Inference]` |
 | `+0x03` | 1 | `u8` | `placement_flags` | World placement and shadow bitfield (see § 3.3) | bit 0 set in 2,030 | `[Bounded Observation]` |
 | `+0x04` | 2 | `u16` (LE) | `object_model_id` | Catalog ID mapping `.SOD` geometry: `(res_index << 8) \| item_index` | varies | `[Established]` |
-| `+0x06` | 4 | `i32` (LE) | `coord_x_fixed` | East/West position in 16.16 fixed point: $X = (x_{\text{editor}} - 100000) / 10$; printed E/W | −10030.0 to 10000.0 | `[Established]` |
+| `+0x06` | 4 | `i32` (LE) | `coord_x_fixed` | East/West position in 16.16 fixed point, DOS axes like a film slot (§ 3.8): $x = (x_{\text{editor}} - 100000) / 10$, printed E/W, and $X_{\text{world}} = -x$ | −10030.0 to 10000.0 | `[Established]` scale, `[Supported Inference]` sign |
 | `+0x0A` | 4 | `i32` (LE) | `coord_y_fixed` | Altitude in 16.16 fixed point, negated: $y = -\text{altitude}_{\text{editor}} / 10$, so up is negative | −4107.3 to 0.0 | `[Supported Inference]` |
 | `+0x0E` | 4 | `i32` (LE) | `coord_z_fixed` | North/South position in 16.16 fixed point: $Z = (z_{\text{editor}} - 100000) / 10$; printed N/S | −10030.0 to 10000.0 | `[Established]` |
 | `+0x12` | 2 | `i16` (LE) | `roll_bam` | Roll orientation angle in 16-bit BAM ($0..65535 \equiv 0..2\pi$) | varies | `[Established]` |
@@ -272,21 +272,15 @@ _Source: [collision-window size is the shape](../../../work/2026-12/1798_set-rem
 
 ### 3.8 Editor-to-World Coordinate Conversion (`[I1]`)
 
-All positions within `.SET` are authored in Set Designer editor coordinates ranging from $0$ to $200{,}000$ integer units, with the island center located at $(100000, 0, 100000)$.
-StuntReel transforms these coordinates into the metric right-handed basis ($+X$ Right/East, $+Y$ Up/Altitude, $+Z$ Backward/South, $-Z$ Forward/North) via:
+Set Designer positions run from $0$ to $200{,}000$ editor units, the island center at $(100000, 0, 100000)$; a record stores $x = (x_{\text{editor}} - 100000)/10$ and $z = (z_{\text{editor}} - 100000)/10$ meters as 16.16 fixed point ($\text{raw}/65536$) `[Established]`, and $y = -\text{altitude}_{\text{editor}}/10$ (§ 3.1) `[Supported Inference]`.
+These are meters in DOS axes, the frame of a film slot: `STUNT.EXE`'s loader moves record `+0x02`–`+0x19` to actor `0x00`–`0x17` (§ 3.1), which puts the position at actor `+0x04`–`+0x0F`, the roll, pitch and yaw at `+0x10`–`+0x15` and `+0x18` at `+0x16`, the layout of `PLAYONE.EXE`'s film slot, whose position the view eye `DS:0x2A68` copies in axes with x and y negated against `[I1]` ([`memory-map.md`](../../playone-exe/memory-map.md)).
+So a prop maps to `[I1]` as a film slot does ([`coordinates-and-units.md` § 1.2](../concepts/coordinates-and-units.md#12-right-handed-metric-basis-i1)), its angles through the same turn:
 
-$$X_{\text{world}} = \frac{X_{\text{editor}} - 100000}{10.0} \quad (\text{meters})$$
+$$X_{\text{world}} = -x, \quad Y_{\text{world}} = -y, \quad Z_{\text{world}} = z$$
 
-$$Y_{\text{world}} = \frac{Y_{\text{editor}}}{10.0} \quad (\text{meters})$$
+`[Supported Inference]`: from the shared layout, not yet from a film recorded from a set.
 
-$$Z_{\text{world}} = \frac{Z_{\text{editor}} - 100000}{10.0} \quad (\text{meters})$$
-
-- **Fixed-Point Conversion:** In `.SET` binary storage, coordinates are stored as 32-bit $16.16$ signed fixed-point integers.
-  To obtain floating-point meters:
-  $$\text{pos}_{\text{meters}} = \frac{\text{raw\_i32}}{65536.0}$$
-- **Sign:** a prop record stores its altitude negated, $y = -\text{altitude}_{\text{editor}} / 10$ (§ 3.1), so $Y_{\text{world}} = -y$.
-- **Scale Factor:** Exactly 10 Set Designer editor units equal 1.0 meter in world coordinates.
-  An island width of 200,000 units spans 20,000 meters (20 kilometers).
+_Source: [a prop record is in DOS axes](../../../work/2026-12/1801_set-prop-axes/journal.md#2026-12-05-a-prop-record-is-in-dos-axes)._
 
 ---
 
@@ -329,11 +323,13 @@ The technical specifications for the `.SET` format are synthesized from the foll
 
 - *The trailing word as the editor writing 62 bytes from a table of 60-byte entries*: the actors are 90 bytes apart, and the loader and saver move the record in two runs, the second ending on the next actor's first word ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
 - *Initial view at header `0x3E`*: `STUNT.EXE` reads and writes it at `0x30`, and no TYPESET flip of `0x3E` prints a change ([journal](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)).
+- *A prop's x as `[I1]` X unchanged ($X_{\text{world}} = x$)*: the scale is right, but the record shares a film slot's DOS axes, so X is $-x$ ([journal](../../../work/2026-12/1801_set-prop-axes/journal.md#2026-12-05-a-prop-record-is-in-dos-axes)).
 - *A collision window's size in a prop field*: each size is its own `PRODTOOL.RES` shape ([journal](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-collision-window-size-is-the-shape)).
 - *Bits 1, 3 and 4 of `+0x03` as stored settings*: the loader rebuilds them from the visibility, motion and watch fields ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
 
 ## Open questions
 
+Whether a film recorded from a set starts its slot 0 at that set's prop 1 raw position words, which would confirm § 3.8's DOS axes.
 The backlog in § 4 is this note's open work, in its order there; `[BK-SET-03]`, `[BK-SET-04]` and `[BK-SET-05]` are closed.
 `[BK-SET-02]`'s remaining bytes are `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset, and what `+0x18` draws; `PLAYONE.EXE`'s reads of a film's actors may name them.
 Header `0x36`–`0x51` (`[BK-SET-01]`): whether any reader takes them, and where the handbook's flight tuning is stored.

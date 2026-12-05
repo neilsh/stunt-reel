@@ -38,6 +38,17 @@ fn stdout_json(output: &Output) -> Value {
     serde_json::from_slice(&output.stdout).expect("stdout is JSON")
 }
 
+/// The JSON chunk of a `.glb`.
+fn glb_json(bytes: &[u8]) -> Value {
+    assert!(
+        bytes.len() >= 20,
+        "GLB holds a header and a JSON chunk header"
+    );
+    assert_eq!(&bytes[..4], b"glTF", "GLB magic");
+    let len = u32::from_le_bytes(bytes[12..16].try_into().expect("four length bytes")) as usize;
+    serde_json::from_slice(&bytes[20..20 + len]).expect("GLB JSON chunk")
+}
+
 /// A path as the command line spells it.
 fn text(path: &Path) -> &str {
     path.to_str().expect("UTF-8 path")
@@ -618,4 +629,87 @@ fn edit_event_if_object_1_writes_the_operand_low_byte() {
     );
     assert_eq!(after[EVENT_0 + 1], 5);
     assert_eq!(after[EVENT_0 + 2], before[EVENT_0 + 2]);
+}
+
+#[test]
+fn export_glb_writes_a_node_per_prop_with_its_dump_extras() {
+    let dir = scratch("export-glb");
+    fs::copy(fixture("synthetic_minimal.res"), dir.join("X.RES")).expect("copy RES fixture");
+    let input = fixture("synthetic_minimal.set");
+    let out = dir.join("out.glb");
+    let output = run_set(&[
+        "export-glb",
+        text(&input),
+        "--res",
+        text(&dir),
+        "--out",
+        text(&out),
+    ]);
+    assert!(
+        output.status.success(),
+        "export-glb failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let glb = glb_json(&fs::read(&out).expect("read GLB"));
+    let dump = dump_json(&input);
+    let props = dump["props"].as_array().expect("props array");
+    let nodes = glb["nodes"].as_array().expect("nodes array");
+    assert_eq!(nodes.len(), props.len(), "one node per prop");
+    for prop in props {
+        let slot = prop["slot"].as_u64().expect("slot");
+        let name = format!("slot_{slot:02}");
+        let node = nodes
+            .iter()
+            .find(|node| node["name"] == name.as_str())
+            .unwrap_or_else(|| panic!("{name}"));
+        let mut expected = prop.clone();
+        expected
+            .as_object_mut()
+            .expect("prop object")
+            .insert("stuntreel_slot".to_string(), json!(slot));
+        assert_eq!(node["extras"], expected, "{name} extras");
+    }
+
+    let set = &glb["scenes"][0]["extras"]["stuntreel_set"];
+    assert_eq!(set["header"], dump["header"]);
+    assert_eq!(set["events"], dump["events"]);
+    let sha = set["sha256"].as_str().expect("sha256 string");
+    assert_eq!(sha.len(), 64, "sha256 is 64 hex digits");
+    assert!(
+        sha.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "sha256 is hex: {sha}"
+    );
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("does not resolve"),
+        "stderr has the unresolved-shape warning: {stderr}"
+    );
+}
+
+#[test]
+fn export_glb_refuses_a_missing_res_directory() {
+    let dir = scratch("export-glb-missing-res");
+    let missing = dir.join("NO_RES");
+    let input = fixture("synthetic_minimal.set");
+    let out = dir.join("out.glb");
+    let output = run_set(&[
+        "export-glb",
+        text(&input),
+        "--res",
+        text(&missing),
+        "--out",
+        text(&out),
+    ]);
+    assert!(
+        !output.status.success(),
+        "missing --res directory was accepted"
+    );
+    assert!(!out.exists(), "refused command wrote {}", out.display());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(text(&missing)),
+        "stderr names the missing directory: {stderr}"
+    );
 }
