@@ -94,7 +94,8 @@ The suite's verdict calls a span `moved` when the median change outside the allo
 `LOCATION`'s count here (`20.7 G`) is not section 2's (`28.2 G`): the tree and build differ, and the gap was not traced.
 _Source: [the suite's runs, their provenance and the flm-events read](../../work/2026-11/1332_icount-suite/README.md#provenance)._
 
-A 30-tick span is mostly start-up: on `INTRO 1350..=1379` `SceneRenderer::prepare` is 1.6% of the run inclusive (callgrind, 2026-12-05), so a per-frame cut a 300-tick `perf` profile puts at 15% of CPU can show in the suite only as a far smaller share.
+Start-up weighs more in a 30-tick span than in a long one: on `INTRO 1350..=1379` `SceneRenderer::prepare` is 1.6% of the run inclusive and the scenery walk, film load and world build 22%, 5.5% and 5.1% (callgrind, 2026-12-05), so work a 300-tick `perf` profile puts at 15% of CPU samples is a far smaller share of a suite span.
+#1790's Fx weld hash and relit decode cache moved the three spans `-0.50%`, `-0.80%` and `-0.86%` outside the allocator, mostly the hasher, stores identical.
 _Source: [#1790's journal](../../work/2026-12/1790_relit-decode-cache/journal.md#2026-12-05-instruction-counts-cache-hits-and-prepares-share)._
 
 ## Ruled out
