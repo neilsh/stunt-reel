@@ -40,6 +40,8 @@ from stunt_reel.dbx.boot import dosbox_x_exe, emulator_env
 REPO = Path(__file__).resolve().parents[2]
 HEADER = 0x54
 PROP_SIZE = 64
+#: `+0x02`-`+0x03` are mirrored into the previous stored slot's `+0x3E`-`+0x3F`, this far before.
+MIRROR_GAP = PROP_SIZE - 0x3E + 0x02
 
 #: `[BK-SET-02]`'s unknown bytes and bits (`research/formats/auxiliary/set.md` § 3.1).
 DEFAULT_OFFSETS = "0x18-0x19,0x22-0x27,0x2C-0x2F,0x31-0x33,0x35-0x3D"
@@ -124,6 +126,8 @@ def variants(
 
     *edit* builds each variant from *data*: a bit is flipped by setting it to 1, or to 0 when it
     is already 1. A fill that changes nothing, or repeats an earlier variant, is skipped.
+    An edit of `+0x02`-`+0x03` also changes the previous slot's mirror at `+0x3E`-`+0x3F`; the
+    variant records this slot's byte.
     """
     out: list[Variant] = []
 
@@ -135,7 +139,11 @@ def variants(
                 break
         else:
             return
-        (at,) = changed
+        *mirror, at = changed
+        if mirror and not (
+            len(mirror) == 1 and rel in (0x02, 0x03) and at - mirror[0] == MIRROR_GAP
+        ):
+            raise ValueError(f"{slot}.{spec} changed {len(changed)} bytes, not one")
         old, new = data[at], flipped[at]
         if any(v.slot == slot and v.offset == rel and v.new == new for v in out):
             return
