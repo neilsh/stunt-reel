@@ -121,7 +121,7 @@ class StuntSetImport(bpy.types.Operator, ImportHelper):
                 return {"CANCELLED"}
             bpy.ops.import_scene.gltf(filepath=str(glb))
         for obj in context.scene.objects:
-            if "stuntreel_slot" in obj:
+            if "stuntreel_slot" in obj and "_stuntreel_import" not in obj:
                 matrix = obj.matrix_world
                 obj["_stuntreel_import"] = [
                     matrix[row][col] for row in range(3) for col in range(4)

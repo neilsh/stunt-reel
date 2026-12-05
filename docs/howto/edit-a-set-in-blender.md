@@ -23,7 +23,7 @@ In its preferences set the `stuntreel` executable, the game's `RES` directory an
    The add-on dumps the source set again, puts each prop object's transform and custom properties into that dump, and runs `stuntreel set apply` from the source file, which writes only the fields that differ.
 
 Import stores each prop object's transform in its `_stuntreel_import` custom property; export writes a prop's position only on the axes you moved from it (by more than 0.1 mm), and its roll, pitch and yaw only when you turned it, so a set saved untouched is byte-identical to its source.
-An object without that property, from an import by an older add-on, is compared with its source record instead, within the single-precision rounding of each coordinate.
+An object without that property, from an import by an older add-on, is compared with its source record instead, within the larger of 0.1 mm and 8·2⁻²³ times each coordinate's size (about 1 cm at 10 km), the single-precision rounding it picks up.
 A turned prop's angles are rounded to the game's 16-unit angle steps.
 Deleting or adding objects does not add or remove props.
 
