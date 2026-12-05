@@ -19,7 +19,7 @@ use crate::contracts::shape::{
 };
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
-use crate::sod::decal::{decal_ties, identify_coplanar_decals};
+use crate::sod::decal::{FxBuild, decal_ties, identify_coplanar_decals};
 use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
 
@@ -34,6 +34,9 @@ const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned
 pub const IDENTITY_MATRIX: [f32; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 ];
+
+/// Welded vertex indices by key; nothing iterates it, so its hasher changes no result.
+type WeldMap = HashMap<(WeldKey, bool, u32), u32, FxBuild>;
 
 /// Attribute tuple key used for vertex deduplication per Invariant `[I1]`.
 pub(crate) type WeldKey = (i64, i64, i64, i32, i32, i32, u8, u8);
@@ -164,7 +167,7 @@ pub(crate) fn build_tied_sod_model_ir(
                 format!("{name}_{prefix}_{batch_idx}")
             };
 
-            let mut weld_map: HashMap<(WeldKey, bool, u32), u32> = HashMap::new();
+            let mut weld_map = WeldMap::default();
             process_polygon_batch(
                 &mut ir,
                 root_id,
@@ -278,7 +281,7 @@ fn process_polygon_batch(
     polys: &[Tessellated<'_>],
     is_decal: bool,
     visibility: VisibilityCondition,
-    weld_map: &mut HashMap<(WeldKey, bool, u32), u32>,
+    weld_map: &mut WeldMap,
 ) {
     let vertex_offset = arena_index(ir.vertices.len());
     let index_offset = arena_index(ir.indices.len());
@@ -328,7 +331,7 @@ fn push_polygon(
     tie: bool,
     rank: u32,
     weld: u32,
-    weld_map: &mut HashMap<(WeldKey, bool, u32), u32>,
+    weld_map: &mut WeldMap,
 ) {
     if poly.flags & VERTEX_FLAG_LINE != 0 {
         // A line welds unranked unless the shape is painted.
@@ -416,12 +419,7 @@ fn polygon_centroid(poly: &RawPolygon) -> [f32; 3] {
 /// each endpoint, one per side, wound both ways so back-face culling keeps one. The quad has no
 /// width in the world; the renderer widens it to one pixel on screen. A polygon without two
 /// vertices appends nothing. Its corners weld only to keys with `weld_rank`.
-fn push_line(
-    ir: &mut SodModelIr,
-    poly: &RawPolygon,
-    weld_map: &mut HashMap<(WeldKey, bool, u32), u32>,
-    weld_rank: u32,
-) {
+fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, weld_rank: u32) {
     let [a, b] = poly.vertices[..] else {
         return;
     };

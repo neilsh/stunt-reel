@@ -264,7 +264,7 @@ enum PlaneCell {
 /// of times per query: a fixed seed, so no run differs from another. Nothing iterates a grid,
 /// so the hasher changes no result.
 #[derive(Default)]
-struct FxHasher(u64);
+pub(crate) struct FxHasher(u64);
 
 const FX_SEED: u64 = 0x517c_c1b7_2722_0a95;
 
@@ -284,7 +284,7 @@ impl Hasher for FxHasher {
     }
 }
 
-type FxBuild = BuildHasherDefault<FxHasher>;
+pub(crate) type FxBuild = BuildHasherDefault<FxHasher>;
 
 /// Boxes of at most this many members are scanned in turn; a larger set gets a grid.
 const GRID_MIN: usize = 64;
