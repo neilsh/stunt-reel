@@ -36,6 +36,7 @@ use super::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
     decode_res_shapes_among,
 };
+use super::smoke::{SmokeDraw, SmokePuff, is_smoke, smoke_column};
 use super::sprite::{cel_blend, sprite_gate_open};
 
 /// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
@@ -258,6 +259,9 @@ pub struct SceneFrame {
     /// The explosions among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
     /// ([`BlastDraw`], #1719 spike), in actor order.
     pub blasts: Vec<BlastDraw>,
+    /// The smoke columns among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
+    /// ([`SmokeDraw`]), in actor order.
+    pub smoke: Vec<SmokeDraw>,
     /// One draw per [`World::view_facing`] prop whose shape is in the table, turned with
     /// this tick's camera heading; drawn as props, never with a shadow.
     pub view_facing: Vec<ActorDraw>,
@@ -281,6 +285,10 @@ struct FoundBlast {
     word: u16,
     image_id: Option<u16>,
 }
+
+/// A smoke puff [`FilmScene::sprite_draws`] found, before [`FilmScene::smoke`] gathers it into
+/// its column: the slot's actor id, its draw's index and the puff.
+type FoundPuff = (u32, usize, SmokePuff);
 
 /// A film with the shapes and static world it plays against.
 #[derive(Debug, Clone)]
@@ -310,6 +318,9 @@ pub struct FilmScene {
     /// Whether frames carry their explosions ([`SceneFrame::blasts`]); set by
     /// [`Self::with_blasts`].
     blasts: bool,
+    /// Whether frames carry their smoke columns ([`SceneFrame::smoke`]); set by
+    /// [`Self::with_smoke`].
+    smoke: bool,
     /// What the explosions read every frame, built on the first frame that has any.
     blast_cache: OnceLock<BlastCache>,
 }
@@ -364,6 +375,7 @@ impl FilmScene {
             relit: RelitShapes::default(),
             world_build: Duration::ZERO,
             blasts: false,
+            smoke: false,
             blast_cache: OnceLock::new(),
         };
         scene.index_facing();
@@ -395,6 +407,14 @@ impl FilmScene {
     #[must_use]
     pub fn with_blasts(mut self) -> Self {
         self.blasts = true;
+        self
+    }
+
+    /// Makes each frame carry its smoke columns ([`SceneFrame::smoke`]), which only the modern
+    /// look's particles read; without it the list stays empty and costs nothing.
+    #[must_use]
+    pub fn with_smoke(mut self) -> Self {
+        self.smoke = true;
         self
     }
 
@@ -745,6 +765,7 @@ impl FilmScene {
                 actors: Vec::new(),
                 sprites: Vec::new(),
                 blasts: Vec::new(),
+                smoke: Vec::new(),
                 view_facing: Vec::new(),
                 palette: PaletteControls::default(),
                 credits: None,
@@ -852,15 +873,15 @@ impl FilmScene {
                 bank: AngleBank::REST,
             });
         }
-        let (sprites, found) =
+        let (sprites, found, puffs) =
             self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
-        let blasts = self.blasts(
-            tick,
-            &found,
-            &actors,
-            &view_facing,
-            previous_actors.as_deref(),
-        );
+        let moving = if found.is_empty() && puffs.is_empty() {
+            Vec::new()
+        } else {
+            moving_draws(&actors, previous_actors.as_deref())
+        };
+        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving);
+        let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
         SceneFrame {
             tick,
             view: ViewCamera::from_authored(&record.camera),
@@ -869,6 +890,7 @@ impl FilmScene {
             actors,
             sprites,
             blasts,
+            smoke,
             view_facing,
             palette: record.palette,
             credits: self.timeline.credits_at(tick).cloned(),
@@ -880,8 +902,9 @@ impl FilmScene {
     }
 
     /// The sprite draws of `draws`, the actor draws [`Self::frame`] made from `actors` in
-    /// order, at `tick`, seen by `camera`, and, with [`Self::with_blasts`], the explosions among
-    /// them ([`is_blast`]), drawn cel or not.
+    /// order, at `tick`, seen by `camera`, and, with [`Self::with_blasts`] and
+    /// [`Self::with_smoke`], the explosions ([`is_blast`]) and smoke puffs ([`is_smoke`]) among
+    /// them, drawn cel or not.
     ///
     /// Each sprite's frame comes from its bank word ([`FrameBanks::at`]). Only an `Always` or a
     /// matching `ActorState` gate is evaluated; a sprite under another gate is drawn, since none has
@@ -894,12 +917,13 @@ impl FilmScene {
         actors: &[ActorTransform],
         draws: &[ActorDraw],
         banks: FrameBanks,
-    ) -> (Vec<SpriteDraw>, Vec<FoundBlast>) {
+    ) -> (Vec<SpriteDraw>, Vec<FoundBlast>, Vec<FoundPuff>) {
         let drawn = actors
             .iter()
             .filter(|a| self.shapes.contains_key(&a.shape_id));
         let mut out = Vec::new();
         let mut blasts = Vec::new();
+        let mut puffs = Vec::new();
         for (index, (actor, draw)) in drawn.zip(draws).enumerate() {
             let Some(shape) = self.shapes.get(&draw.shape_id) else {
                 continue;
@@ -925,6 +949,17 @@ impl FilmScene {
                         image_id,
                     });
                 }
+                if self.smoke && is_smoke(sprite) {
+                    puffs.push((
+                        actor.actor_id,
+                        index,
+                        SmokePuff {
+                            ordinal,
+                            centre,
+                            size: sprite.size,
+                        },
+                    ));
+                }
                 let Some(image_id) = image_id else {
                     continue;
                 };
@@ -944,36 +979,24 @@ impl FilmScene {
                 });
             }
         }
-        (out, blasts)
+        (out, blasts, puffs)
     }
 
     /// The [`BlastDraw`]s of the explosions `found` at `tick` among the frame's actor draws
-    /// `draws` and view-facing props `facing`, `previous` the slots a tick before.
+    /// `draws` and view-facing props `facing`, `moving` whether each draw moved over the tick
+    /// before ([`moving_draws`]).
     fn blasts(
         &self,
         tick: f32,
         found: &[FoundBlast],
         draws: &[ActorDraw],
         facing: &[ActorDraw],
-        previous: Option<&[ActorTransform]>,
+        moving: &[bool],
     ) -> Vec<BlastDraw> {
         if found.is_empty() {
             return Vec::new();
         }
         let cache = self.blast_cache.get_or_init(|| self.blast_cache());
-        let moving: Vec<bool> = draws
-            .iter()
-            .map(|draw| {
-                let DrawSource::Actor(id) = draw.source else {
-                    return false;
-                };
-                previous
-                    .into_iter()
-                    .flatten()
-                    .find(|p| p.actor_id == id)
-                    .is_some_and(|p| distance(p.position_meters, draw.position) > BLAST_REST_METRES)
-            })
-            .collect();
         found
             .iter()
             .map(|blast| {
@@ -982,9 +1005,8 @@ impl FilmScene {
                     size: blast.size,
                     own: blast.actor,
                     actors: draws,
-                    moving: &moving,
+                    moving,
                 };
-                let [_, y, _] = blast.centre;
                 BlastDraw {
                     source: DrawSource::Actor(blast.slot.0),
                     ordinal: blast.ordinal,
@@ -994,14 +1016,7 @@ impl FilmScene {
                     word: blast.word,
                     age: cache.words.age(blast.slot, tick).unwrap_or(0.0),
                     image_id: blast.image_id,
-                    ground: self.world.as_ref().map_or_else(
-                        || BlastGround::level(GroundPlane::LEVEL_ZERO),
-                        |w| {
-                            BlastGround::sampled(blast.centre, blast.size, |x, z| {
-                                w.ground_plane(x, z, y)
-                            })
-                        },
-                    ),
+                    ground: self.ground_round(blast.centre, blast.size),
                     solids: blast_solids(
                         &site,
                         |id| cache.extents.get(&id).copied(),
@@ -1011,6 +1026,68 @@ impl FilmScene {
                 }
             })
             .collect()
+    }
+
+    /// The [`SmokeDraw`]s of the smoke `puffs` found among the frame's actor draws `draws` and
+    /// view-facing props `facing`, one a slot in actor order; `moving` as for [`Self::blasts`].
+    /// A column's solids are an explosion's at its foot, its side the column's
+    /// ([`smoke_column`]).
+    fn smoke(
+        &self,
+        puffs: &[FoundPuff],
+        draws: &[ActorDraw],
+        facing: &[ActorDraw],
+        moving: &[bool],
+    ) -> Vec<SmokeDraw> {
+        if puffs.is_empty() {
+            return Vec::new();
+        }
+        let cache = self.blast_cache.get_or_init(|| self.blast_cache());
+        let mut columns: BTreeMap<usize, (u32, Vec<SmokePuff>)> = BTreeMap::new();
+        for &(id, actor, puff) in puffs {
+            columns
+                .entry(actor)
+                .or_insert((id, Vec::new()))
+                .1
+                .push(puff);
+        }
+        columns
+            .into_iter()
+            .filter_map(|(actor, (id, puffs))| {
+                let (puffs, foot, size) = smoke_column(puffs)?;
+                let site = BlastSite {
+                    centre: foot,
+                    size,
+                    own: actor,
+                    actors: draws,
+                    moving,
+                };
+                Some(SmokeDraw {
+                    source: DrawSource::Actor(id),
+                    actor,
+                    puffs,
+                    foot,
+                    size,
+                    ground: self.ground_round(foot, size),
+                    solids: blast_solids(
+                        &site,
+                        |id| cache.extents.get(&id).copied(),
+                        self.world.as_ref().map(|w| &w.placements),
+                        facing,
+                    ),
+                })
+            })
+            .collect()
+    }
+
+    /// The ground round `centre` for a blast or column `size` across ([`BlastGround::sampled`]),
+    /// level at 0 without a world.
+    fn ground_round(&self, centre: [f32; 3], size: f32) -> BlastGround {
+        let [_, y, _] = centre;
+        self.world.as_ref().map_or_else(
+            || BlastGround::level(GroundPlane::LEVEL_ZERO),
+            |w| BlastGround::sampled(centre, size, |x, z| w.ground_plane(x, z, y)),
+        )
     }
 
     /// The scene's [`BlastCache`]: the ages of every slot whose shape has an explosion, and the
@@ -1111,6 +1188,24 @@ impl FilmScene {
             has_own_list: !decode.collision.lists.is_empty(),
         })
     }
+}
+
+/// Whether each of `draws` moved more than [`BLAST_REST_METRES`] since `previous`, the slots a
+/// tick before; a draw that is not a slot's never moved.
+fn moving_draws(draws: &[ActorDraw], previous: Option<&[ActorTransform]>) -> Vec<bool> {
+    draws
+        .iter()
+        .map(|draw| {
+            let DrawSource::Actor(id) = draw.source else {
+                return false;
+            };
+            previous
+                .into_iter()
+                .flatten()
+                .find(|p| p.actor_id == id)
+                .is_some_and(|p| distance(p.position_meters, draw.position) > BLAST_REST_METRES)
+        })
+        .collect()
 }
 
 #[cfg(test)]

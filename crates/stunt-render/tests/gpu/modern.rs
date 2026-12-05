@@ -725,6 +725,7 @@ const GRADE: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
@@ -735,6 +736,7 @@ const VIGNETTE: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
 };
 
@@ -865,6 +867,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 bloom: true,
                 sun_shadows: false,
                 clouds: false,
+                smoke: stunt_render::Smoke::Cels,
                 explosions: stunt_render::Explosions::Cels,
             }),
         ) else {
@@ -1267,6 +1270,7 @@ const DETAIL: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
 };
 
@@ -1316,6 +1320,7 @@ fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
         bloom: false,
         sun_shadows: false,
         clouds: false,
+        smoke: stunt_render::Smoke::Cels,
         explosions: stunt_render::Explosions::Cels,
     };
     let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
@@ -1615,6 +1620,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
 };
 

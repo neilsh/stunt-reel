@@ -11,6 +11,7 @@ stuntreel --look modern --headless <film and flags> -o still.png
 stuntreel --look modern --no-grade --no-vignette --no-bloom --no-detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
+stuntreel --look modern --smoke billboards <film and flags>
 stuntreel --look modern --explosions cels <film and flags>
 stuntreel --look modern --scenery-detail 1 <film and flags>
 ```
@@ -24,6 +25,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--clouds`](#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
+| [`--smoke`](#smoke-columns) | `cels` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
 | [`--explosions`](#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
 | [`--scenery-detail N`](#scenery-detail) | 32 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
 
@@ -95,7 +97,7 @@ The fog is measured to the point each pixel shows on its facet's plane (`modern_
 | `faceted` | 80 faces, each lit and textured by its face's normal, one tone a facet |
 | `cels` | none: the film's cels, as the modern look drew them before |
 
-An explosion is an `OP_ANIMATE` whose bank word is the slot's animate word (selector `0x16`) and whose table holds more than one frame, as the stock explosion shapes' are ([`sod-animate.md` § 2](../../research/playone-exe/sod-animate.md#2-frame-selection)); `SMOKE.BIN`'s smoke column (selector `0x10`) is not one and keeps its cels.
+An explosion is an `OP_ANIMATE` whose bank word is the slot's animate word (selector `0x16`) and whose table holds more than one frame, as the stock explosion shapes' are ([`sod-animate.md` § 2](../../research/playone-exe/sod-animate.md#2-frame-selection)); `SMOKE.BIN`'s smoke column (selector `0x10`) is not one: it is a [smoke column](#smoke-columns).
 It is found whether or not the archive holds the cel the word picks, so the particles never blink where a demo archive lacks a cel (`stunt_core::scene::BlastDraw`, `scene/blast/mod.rs`).
 
 **Age.**
@@ -130,6 +132,37 @@ The fire lights the scene as #1715's cel light does, from the fire spheres' cent
 The particles cast no sun shadow.
 
 **Seams left.** A sprite the scenery walk places draws without a depth test, as the original's walk orders it, so one standing behind the fire still draws over it; sparks read weakly on bright ground such as INTRO's sand (additive yellow on yellow); a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
+
+## Smoke columns
+
+`--smoke` picks how `SMOKE.BIN`'s smoke column draws: its cels, or a steady stream of smoke in place of them ([#1749](https://github.com/neilsh/stunt-reel/issues/1749)).
+
+| `--smoke` | Smoke |
+|---|---|
+| `cels` (default) | the film's cels, as the modern look drew them before |
+| `particles` | opaque lit grey spheres in true depth, as an explosion's smoke, on the `--explosions` style's sphere mesh (the smooth one with `--explosions cels`) |
+| `billboards` | soft lit grey discs facing the eye, blended over the scene |
+
+A smoke column is every `OP_ANIMATE` of one slot whose table holds `SMOKE.BIN`'s four cels, `0x1F11` to `0x1F14`, in any order, swept by the film clock (selector `0x10`), as each of `SMOKE.BIN`'s eleven sprites is ([`sod-animate.md` § 2](../../research/playone-exe/sod-animate.md#2-frame-selection)); shape `0x7E49`'s eight-frame table on the same word is not one (`stunt_core::scene::SmokeDraw`, `scene/smoke.rs`).
+Its puffs run from the lowest centre to the highest, the lowest being the column's foot, and its side is the larger of its height and its largest puff.
+
+**Particles.**
+A column has no age: its cels loop from the clock for as long as the slot stands.
+Its smoke is 40 spheres, each rising over 200 ticks from the foot, lifted to a quarter of the foot puff's side above the ground, along the line through the puffs' centres, from a phase its draws give (`smoke_particles` in `particles.rs`).
+A sphere is 0.8 of the puffs' half side where it stands times a drawn 0.55 to 1 across, set off to the side by up to 0.7 of that half side and turning as it rises; it swells in over the first 0.12 of its life and shrinks away over the last 0.15, so none pops in or out as its age wraps.
+Each sphere's draws hash its slot and its index, and its age is the tick over 200 plus its phase, so a tick draws the same alone or in a span.
+Its grey and its light are an explosion's smoke's, and a column lights nothing.
+
+**Solids.**
+The ground and the solids are an explosion's ([above](#explosions)), taken round the foot at the column's side.
+A sphere's path stops only where its centre comes within a hundredth of the side of a solid, not within its radius, so the column rises past a solid beside it, thinning there, rather than piling up at its foot; the sphere is then pushed out, held above the ground and shrunk to its clearance as a fire sphere is.
+
+**Draw order.**
+The spheres are drawn with an explosion's.
+The discs are drawn after everything opaque and before the sparks, farthest centre first, depth-tested and writing neither depth nor the planes; each is 1.5 times its sphere's radius either way, shaded as the front half of that sphere seen from the eye and lit as a smoke sphere is, its opacity falling to nothing at the rim and broken up by the spheres' noise (`smoke_card_colour` in `mode13h.wgsl`).
+
+**Seams left.** No film in the local corpus places the column (shape `0x3A80`, or `GAME.RES`'s copy `0x010D`), so the recordings put it into INTRO and CTRY in another slot's place; the discs are sorted by their centres alone, so two that overlap can swap order between frames.
+_Source: [Smoke column styles recorded](../../work/2026-12/1749_smoke-particles/journal.md#2026-12-05-smoke-column-styles-recorded)._
 
 ## Shadows
 

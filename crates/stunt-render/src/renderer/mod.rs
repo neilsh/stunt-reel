@@ -247,6 +247,9 @@ pub struct ModernEffects {
     pub sun_shadows: bool,
     /// Clouds: a drifting cumulus layer in the sky, and their shadows on lit facets.
     pub clouds: bool,
+    /// How `SMOKE.BIN`'s smoke columns are drawn. Their cels in `Default`, and in
+    /// `stuntreel --look modern` unless told otherwise.
+    pub smoke: Smoke,
     /// How explosions are drawn. Their cels in `Default`; `stuntreel --look modern` draws
     /// [`Explosions::TexturedFacets`] unless told otherwise.
     pub explosions: Explosions,
@@ -270,6 +273,24 @@ pub enum Explosions {
     Spheres,
     /// Spheres of 80 faces, each lit and textured by its face's normal.
     Faceted,
+}
+
+/// How the modern look draws a smoke column (`stunt_core::scene::SmokeDraw`).
+///
+/// Every mode but [`Self::Cels`] replaces the column's cels with a steady stream of smoke rising
+/// from its foot through its puffs, swelling and fading, kept out of the ground and the solids
+/// round it (`crate::particles`); the scene must be built [`FilmScene::with_smoke`], or no column
+/// is found.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Smoke {
+    /// The column's cels, as the modern look drew them before particles.
+    #[default]
+    Cels,
+    /// Opaque lit grey spheres in true depth, as an explosion's smoke.
+    Particles,
+    /// Soft lit grey discs facing the eye, blended over the scene from the farthest, after
+    /// everything opaque, depth-tested and writing no depth.
+    Billboards,
 }
 
 /// What every open renderer does identically for both destinations.
@@ -568,6 +589,7 @@ impl Renderer {
             &queue,
             &pipelines,
             scene,
+            options.effects.smoke,
             options.effects.explosions,
         );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
@@ -661,6 +683,7 @@ impl Renderer {
             &queue,
             &pipelines,
             scene,
+            options.effects.smoke,
             options.effects.explosions,
         );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {

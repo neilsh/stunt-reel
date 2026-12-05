@@ -1,0 +1,7 @@
+# mise run parity -- --software-only --films ctry,intro
+# llvmpipe (LLVM 20.1.2, 256 bits), cloud session, 2026-12-05
+# branch claude/1749-smoke-particles on main b12f99ed, its changes not yet committed
+ctry  ssim 0.9763  iou 0.9973  idx 0.989  scored 114/121
+      lavapipe expected ssim 0.9762658  iou 0.9973292  delta +0.0000001
+intro ssim 0.9701  iou 0.9913  idx 0.985  scored 209/347
+      lavapipe expected ssim 0.9700663  iou 0.9912612  delta -0.0000001

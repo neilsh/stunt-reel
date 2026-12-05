@@ -431,6 +431,7 @@ fn draw_shapes(
                     }],
                     sprites: Vec::new(),
                     blasts: Vec::new(),
+                    smoke: Vec::new(),
                     view_facing: Vec::new(),
                     palette: PaletteControls::default(),
                     credits: None,
