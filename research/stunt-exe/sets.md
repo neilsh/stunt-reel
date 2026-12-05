@@ -206,6 +206,8 @@ _Source: [the six prop method handlers in STUNT.EXE](../../work/2026-12/1803_pro
 
 1. **`SETS\TEMP.SET` and `SETS\TEMP.$$$.`** The editor writes through temporary files; whether output is atomic, and whether `TEMP.$$$` is a spool like `SPOOL.$$$`, is unestablished.
 2. **The method fields in flight.**
-   Flip Seek, Follow and Attach fields (method object, `+0x1E` at 0, small and fast-path values, offsets, offset anims, acceleration, and an object with nonzero pitch or roll) under `TYPESET` and in a DOSBox-X flight to confirm section 7.1; the list is in section 7.1's source entry.
+   `TYPESET` flips of Seek, Follow and Attach props match section 7.1's field reading, except that a Seek prop's dump hides the roll anim and the Watch-off pitch and yaw anims its handler runs.
+   _Source: [the flips](../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-typeset-byte-flips-on-seek-follow-and-attach-props)._
+   What a flight shows is open: a fast-path Seek speed, the altitude clamp, and Attach's offsets turning with a pitched or rolled object need a DOSBox-X flight, and no `mise` task flies a set.
 3. **How the editor restores the rules after a flight.**
    The engine counts seconds-elapsed and `wait` times down in the records and sets a one-shot rule's IF type to 0 (section 7), and only the run-state bits are cleared at the next flight start; whether the editor reloads the set (perhaps from `TEMP.SET`) was not read.

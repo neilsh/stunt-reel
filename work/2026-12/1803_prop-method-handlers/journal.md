@@ -146,3 +146,38 @@ Every item below was read from the disassembly unless it is marked *guess*.
   - Give the object zero orientation: the two should then coincide (*guess*: assumes `0x04E5` gives the identity matrix at zero angles).
 
 **Next**: run these flips on a local machine and record them under a new dated heading.
+
+## 2026-12-05: TYPESET byte flips on Seek, Follow and Attach props
+
+**Question**: which record bytes `TYPESET` prints for a Seek, Follow or Attach prop, and whether they match the fields the handlers above read ([#1803](https://github.com/neilsh/stunt-reel/issues/1803)).
+
+**Method**: `BOMBING.SET` has no Seek, Follow or Attach prop, so three copies were made with slot 1's (prop #2, the Spot prop "Spotter Plane") method byte `+0x30` (file offset `0x107`) set to `2`, `4` and `5`.
+Each copy was swept with `mise run typeset-flip -- --set <copy> --slots 1 --offsets 0x1A-0x33 --bits "" --out build/tf-<method>` on DOSBox-X 2026.10.01, every single-bit flip and the `0x00` and `0xFF` fills of each byte: 243, 243 and 244 variants; each run's summary line reported 0 with no dump.
+`--bits ""` was needed: with the default bits the sweep stops with `too many values to unpack (expected 1, got 2)`, because `stuntreel set edit` now writes a cleared bit 0 of `+0x02`, or a cleared bit 1, 3 or 4 of `+0x03`, to two file offsets (`0xD5` and `0xD9`, `0xD6` and `0xDA` for this slot).
+No flight was run: no `mise` task drives `STUNT.EXE` through a flight from a set.
+
+**Result**:
+
+| Bytes | Seek prints | Follow and Attach print |
+|---|---|---|
+| `+0x1A`–`+0x1B` | Watch Object | Watch Object |
+| `+0x1C`–`+0x1D` | Method Object | Method Object |
+| `+0x1E`–`+0x1F` | Speed (680 for the word that prints Distance 160) | Distance |
+| `+0x20`–`+0x21` | Zoom | Zoom |
+| `+0x22`–`+0x27` | nothing | nothing |
+| `+0x28`–`+0x2B` | nothing | Offset Pitch, Offset Yaw |
+| `+0x2C`–`+0x2F` | nothing | Offset Pitch Anim, Offset Yaw Anim |
+| `+0x30`–`+0x31` | method word | method word |
+| `+0x32`–`+0x33` | Acceleration | Distance Anim |
+
+- The base dumps print N/S, E/W and Altitude for Seek, from bytes outside the sweep, and no position for Follow or Attach.
+- Seek prints no heading or heading anim, which matches the handler overwriting `+0x44`/`+0x46` each tick and leaving `+0x48`/`+0x4A` without effect.
+- Follow and Attach print the same lines from the same bytes; `TYPESET` does not tell them apart except by the method name.
+- No Seek, Follow or Attach dump prints `+0x22`–`+0x27`.
+  For Follow and Attach that matches the handlers, which skip the tail that steps `+0x40`/`+0x42` and overwrite the roll the roll anim steps.
+  For Seek it does not: Seek runs the tail and keeps its roll, so by the disassembly its roll anim (`+0x22`) acts in flight, and its pitch and yaw anims (`+0x24`–`+0x27`) act while Watch is off, although `TYPESET` prints none of them.
+- *Ruled out*, for these dumps (prop #2, Watch on): that `TYPESET` prints a Seek prop's offsets or heading, or a Follow or Attach prop's speed, from `+0x28`–`+0x2F`.
+
+**Left open**: the in-flight half of the flip list above (fast-path speed, the Y clamp, Attach's rotation with a pitched or rolled object) needs a flight in `STUNT.EXE`, which no task here runs.
+
+**Next**: a task that flies a set in DOSBox-X and logs a prop's position would answer it.
