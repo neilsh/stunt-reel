@@ -394,8 +394,8 @@ impl FlmDocument {
     /// Encode the film.
     ///
     /// Each back-pointer is the previous slice's encoded length, except that one read from the
-    /// file is written back as it was while the slice before it keeps its original length, so
-    /// an unedited film is byte-identical.
+    /// file is written back as it was while the slice now before it has the length read for
+    /// it (an edit, insert or removal can change that), so an unedited film is byte-identical.
     ///
     /// # Errors
     /// What [`Self::validate`] reports, or a slice longer than a `u16` back-pointer can reach.
@@ -435,8 +435,8 @@ impl FlmDocument {
     }
 }
 
-/// Write a header's back-pointer: the stored one while the previous slice keeps its original
-/// length, otherwise that length (`0` before the first slice).
+/// Write a header's back-pointer: the stored one while the slice now before it has the length
+/// read for it, otherwise that slice's length (`0` before the first slice).
 fn push_back(
     out: &mut Vec<u8>,
     stored: Option<(u16, Option<usize>)>,
