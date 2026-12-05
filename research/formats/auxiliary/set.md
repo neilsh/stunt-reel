@@ -13,7 +13,7 @@ Neither `makeone.img` nor `playone.img` contains the `.SET` string — both refe
 - **File Extension:** `.SET`
 - **Magic Bytes:** None.
   `.SET` files begin with an ASCII stunt name string (`0x00`–`0x1D`), and every known set stores `0x08` at byte offset `0x52`, the THEN slot count (§ 2.1).
-- **Typical Container / Storage:** Loose files in `SETS\` or `VAULT\` directories, or packed as raw byte stream resources inside custom `.RES` archives (e.g. `SETS.RES`).
+- **Typical Container / Storage:** Loose files in `SETS\` or `VAULT\` directories; the contest sets are wrapped in the entries of `SCENES.RES` ([`res.md` § 3.7](../res.md#37-the-contest-scenes-in-scenesres)).
 - **Byte Endianness:** Little-endian (standard x86 16-bit real mode).
 - **Engine Lifecycle Role:**
   1. *Staging & Environment Initialization:* Configures global stage parameters including time of day (which modulates palette lighting ramps via Mode 13h DAC lookup tables), initial camera view modes, default vehicle equipment (landing gear, flaps, wheel brakes), and weapon payloads.
@@ -291,6 +291,7 @@ The technical specifications for the `.SET` format are synthesized from the foll
 
 ## Ruled out
 
+- *Contest sets that differ from their `SETS\` replicas, or that live in `STUNT.EXE`*: all 32 sit in `SCENES.RES` and match a replica byte for byte ([journal](../../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)).
 - *`prop_slot_id` as the record index*: it is the slot number, and every retail set skips at least one slot ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
 - *`+0x18`–`+0x1D` as a velocity vector*: `+0x18` is always zero, and `+0x1A` and `+0x1C` hold −1, 0 or a slot number ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
 - *`+0x20`–`+0x33` as a 20-byte trajectory state, `+0x35`–`+0x3F` as padding, and the hidden and locked bits of § 3.4*: the column counts in § 3.1 and § 3.4 contradict each ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).

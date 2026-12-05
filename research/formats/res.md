@@ -99,6 +99,8 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
 ```
 
 #### 1. Prop Resource Archives (`res_index > 0x0F` / `idBase > 0x0F00`)
+
+`SCENES.RES` (`0x90`) is the exception: it carries no name table (§ 3.7).
 - **Containers:** `ACTORS.RES` (`0x3B`), `LETTERS.RES` (`0x3C`), `MARKERS.RES` (`0x3D`), `MILITARY.RES` (`0x3E`), `MISCELLA.RES` (`0x3F`), `STRUCTUR.RES` (`0x40`), `VEHICLES.RES` (`0x41`), `PLANES.RES` (`0x7F`).
 - **Name Slice (`data[ofs[0]..ofs[1]]`):** Contains a packed list of null-terminated (`0x00`) ASCII strings.
 - **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles and Vessels"`, `"Aeroplanes"`).
@@ -146,6 +148,7 @@ When `PLAYONE.EXE`, a `.FLM` choreography stream, or a `.SET` scenery file refer
 
 The catalog of `.RES` indices, recovered from `SITools/ResMaker/indices.txt` and checked against the retail CD-ROM file set.
 The last column follows the § 3.1 rule; for `GAME.RES` it is `[Bounded Observation]`: region 0 of the retail and Patch #3 copies begins with the SOD magic `0x000C`, not a name.
+`SCENES.RES` is the exception to that rule: its region 0 is 4 bytes (`1a 00 de 00`), not a name table (§ 3.7).
 _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-gameres-has-no-name-table)._
 
 | Index (Dec) | Index (Hex) | Archive Filename | Contents & Engine Role | String Table Present? |
@@ -169,7 +172,7 @@ _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradict
 | **127** | `0x7F` | `PLANES.RES` | Primary flyable aircraft models (Curtiss Jenny, F-86, etc.) | Yes |
 | **128** | `0x80` | `SPRITES.RES` | Particle effects: explosions, bullet hits, fire, smoke | Yes |
 | **129** | `0x81` | `ANIMS.RES` | Pre-rendered cinematics and UI transition animations | Yes |
-| **144** | `0x90` | `SCENES.RES` | Set templates and stage backdrop definitions | Yes |
+| **144** | `0x90` | `SCENES.RES` | The 32 contest scenes: briefing text and a `.SET` each (§ 3.7) | No |
 | **191** | `0xBF` | `DIALOG.RES` | Sound stage dialogue audio clips (8-bit PCM) | Yes |
 
 ### 3.4 Compression Flags & Payload Encodings
@@ -274,6 +277,16 @@ _Source: [Retail shapes match SITools developer files byte for byte](../../work/
 | `0x7F37` | PLANES.RES | #54 | Jenny 2 | `JEN_2.BIN` | 7,604 | — |
 | `0x7F38` | PLANES.RES | #55 | Jenny 3 | `JEN_3.BIN` | 7,528 | — |
 
+### 3.7 The Contest Scenes in `SCENES.RES`
+
+The 32 contest sets of the printed handbook (p.82, quoted in [#1799](https://github.com/neilsh/stunt-reel/issues/1799)) are the 32 entries of `RES/SCENES.RES` (`res_index` `0x90`), and each one's `.SET` is byte-identical to its `SETS\` replica; `CTRY`, `LAND`, `PLANES` and `TOD` are the replicas with no scene.
+The byte identity is measured; that these entries are the contest sets rests on their count, their `Scene N` titles and the handbook, since no `STUNT.EXE` reader of `SCENES.RES` was traced. `[Supported Inference]`
+An entry is a byte 0–3 whose meaning is open, the NUL-separated text `Scene N: <title>` and its briefing ended by `00 00`, the `.SET`, and a trailing `0xFF`; the archive's region 0 is 4 bytes, not a name table.
+`test_corpus_contest_scenes_are_the_replicas` in [`set_codec_test.rs`](../../crates/stunt-core/tests/it/set_codec_test.rs) checks every entry against the replicas.
+_Source: [2026-12-05: the contest scenes in SCENES.RES](../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)._
+
+---
+
 ## 4. Open Questions & Analysis Backlog
 
 The following backlog documents unresolved questions and their empirical status:
@@ -287,6 +300,7 @@ The following backlog documents unresolved questions and their empirical status:
 | **Q-RES-05** | European CD-ROM multilingual string tables | French/German releases may include localized prop display strings in `GAME.RES` or `ACTORS.RES`. | `[Bounded Observation]` | Ensure UTF-8 / CP437 decoding handles extended Latin characters gracefully without panic. |
 | **Q-RES-06** | Kaitai `_index` in `pos:`/`size:` | Slicing regions with `repeat: expr` and `offsets[_index + 1]` compiles under KSC 0.11, but the generated Python raises `UnboundLocalError` for the loop variable on every corpus `.RES`. | `[Bounded Observation]` | [`res.ksy`](res.ksy) passes `_index` into a parameterised `segment(i)` type; do not rewrite it into the failed form. |
 | **Q-RES-07** | Dynamic scenery swapping | Whether `SCENERY1.RES`-`SCENERY6.RES` load during flight by player position or are staged from the `.SET` scene configuration. | `[Hypothesis]` | Load the set's scenery archives up front. |
+| **Q-RES-08** | `SCENES.RES` leading byte | Each contest scene (§ 3.7) starts with a byte 0–3 (7, 7, 7 and 11 scenes); no `STUNT.EXE` reader was traced. | `[Bounded Observation]` | Keep the byte; a difficulty or prize tier would fit. |
 
 ---
 
