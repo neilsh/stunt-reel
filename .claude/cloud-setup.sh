@@ -160,8 +160,9 @@ fi
 # headless, or under `xvfb-run` with LIBGL_ALWAYS_SOFTWARE=1 for the GUI. A failure warns and
 # goes on: nothing else depends on it.
 if [ "$MODE" = --cloud ] && ! command -v blender >/dev/null 2>&1; then
-    env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        blender python3-numpy </dev/null ||
+    { env DEBIAN_FRONTEND=noninteractive apt-get update </dev/null &&
+        env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            blender python3-numpy </dev/null; } ||
         echo "[blender-setup] WARNING: could not install blender; the .SET add-on cannot be tried here" >&2
 fi
 
