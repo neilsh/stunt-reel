@@ -43,4 +43,7 @@ Sounds are numbers.
 
 ## Test
 
+A cloud session installs Ubuntu's Blender 4.0 through [`.claude/cloud-setup.sh`](../../.claude/cloud-setup.sh), so `blender -b --python <script>` runs there; the add-on imported, exported and round-tripped retail and community sets byte for byte on it, although the add-on's stated minimum is 4.2.
+For the sidebar, run `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a blender` and capture the display with ImageMagick's `import -window root`.
+
 `tests/test_blender_set.py` tests the conversions in [`convert.py`](../../tools/blender-set/stunt_set/convert.py) and the rule logic in [`rules.py`](../../tools/blender-set/stunt_set/rules.py) without Blender; its round-trip test runs only when `blender` and `stuntreel` are on `PATH`.
