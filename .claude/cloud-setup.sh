@@ -234,6 +234,6 @@ EOF
     echo "[dsh-setup] dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)') ready"
     return 0
 }
-if [ "$MODE" = --cloud ]; then
-    install_dsh
-fi
+case "$MODE" in
+--cloud) install_dsh ;;
+esac
