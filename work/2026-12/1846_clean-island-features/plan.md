@@ -88,6 +88,23 @@ Findings the plan relies on:
 - Record the stand-in path in `docs/ARCHITECTURE.md` routing and a short `research/` or `docs/` section on what the stand-in leaves out (props, terrain relief, interior water, the CTRY barn).
 - Fresh review per AGENTS.md § Committing 5 (NOTICE, docs, research), `mise run check`, PR, README `outcome`.
 
+### 7. Props file values (Claude, scratch only)
+
+Scope added by Neil on 2026-12-05: a committed `props.toml` beside `features.toml`, one row per shape id the stock vault films use (actors and `.SET` props), so actors render without retail shapes.
+- **Scratch derivation** (outside the repo, no committed extractor): collect every actor shape id from the stock `VAULT` films' slices and every prop id from their `.SET` files; for each, read the decoded `SodModelIr` extent (min/max in `[I1]` metres, pivot at the origin implied) and the `map-contacts` flags (`solids`, `flat`).
+  Hand-assign a class word and the flags; draft in this folder as `props-draft.toml` for review.
+- **Row schema:** `[[prop]] id = 0x0123` (the film's own shape reference, needed to match a film actor; no name), `min = [x, y, z]`, `max = [x, y, z]`, `class = "plane" | "car" | "train" | "boat" | "building" | "ramp" | "person" | "tile" | "other"`, `solid = bool`, `pass_through = bool`, `flat = bool`, and `sprite = bool` for explosion and smoke sprites.
+- The `NOTICE.md` entry of step 4 names both files.
+
+### 8. Props reader and stand-in actors (dsh for the reader and mesh, Claude for the wiring)
+
+- **Core (dsh):** in `world/stand_in.rs`, `pub struct PropStandIn { pub id: u16, pub min: [f32; 3], pub max: [f32; 3], pub class: PropClass, pub solid: bool, pub pass_through: bool, pub flat: bool, pub sprite: bool }`, `pub enum PropClass { Plane, Car, Train, Boat, Building, Ramp, Person, Tile, Other }`, `pub const fn class_colour(c: PropClass) -> u8`, and `pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr`: a flat-shaded box over `min..max` in the class colour; a pass-through prop omits its two faces across the longest horizontal axis; a flat tile is one quad at `min.y`; a sprite is a unit icosphere the scene scales by its age.
+  Tests: a box has 6 faces, a pass-through 4, a flat tile 1; colours are distinct per class.
+- **Reader (dsh):** `read_props(path) -> Result<Vec<PropStandIn>, String>` in `stunt-cli/src/island_features.rs`; tests parse the committed file and reject `min > max` on any axis.
+- **Wiring (Claude):** with no retail shapes, `SceneInputs.shapes` is `None`; `load_with_timeline` fills the scene's shape map from the stand-ins for every actor and `.SET` id, so film poses place them unchanged; the sprite path draws the sphere grown over the sprite's life instead of its cels.
+  An id the file lacks draws a 1 m `other` box and is counted in the scene report.
+- **Acceptance:** `mise run check`; the three films render with no `RES` files at all as well as no SIDATA files, in step 6's sheets.
+
 ## Decisions for Neil
 
 1. **Path**: `data/island/features.toml` (issue's suggestion) or under `crates/stunt-cli/`.
@@ -95,3 +112,5 @@ Findings the plan relies on:
 3. **What to keep**: the at-sea runway (a deck), the 128 × 634 m road strip and the 16 small road clusters are out of the draft; CTRY's stunt hits a barn the stand-in does not have, its car is inside the barn's solid for 533 ticks, which the stand-in shows as open ground unless a barn box is added (a sixth feature kind).
 4. **Colours**: palette indices for road, runway, rail and tunnel (step 2).
 5. **Road width**: 8 m stand-in for the grids' streets (the tiles are 2–16 m strips).
+6. **Props acceptance**: whether the films must also render with no `RES` shapes (step 8), or the props file is a fallback only for missing shapes.
+7. **Shape ids in the props file**: the issue says no shape ids in the island file; the props file needs the id to match a film's actor, so it keeps ids but no names.
