@@ -9,8 +9,9 @@
 //! - bloom (`ModernEffects::bloom`): the dual-filter chain of Jimenez, "Next Generation Post
 //!   Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014). A bright pass keeps the
 //!   finished colour whose Rec. 709 luma, with the vignette undone, lies above
-//!   [`BLOOM_THRESHOLD_LOW`], weighted up to [`BLOOM_THRESHOLD_HIGH`]; 13-tap downsamples halve
-//!   it into [`BLOOM_FORMAT`] levels until one is at most [`BLOOM_LEVEL_ROWS`] rows tall (a Karis
+//!   [`BLOOM_THRESHOLD_LOW`], weighted up to [`BLOOM_THRESHOLD_HIGH`]; 13-tap downsamples take
+//!   it to a quarter of the scene ([`BLOOM_FIRST_DIVISOR`]), then halve it, into [`BLOOM_FORMAT`]
+//!   levels until one is at most [`BLOOM_LEVEL_ROWS`] rows tall (a Karis
 //!   average on the first); 9-tap tent upsamples add each level into the next larger one.
 //! - FXAA (`ModernEffects::antialias`), FXAA 3.11 quality preset 12 at its published defaults
 //!   (edge threshold 0.166, minimum 0.0833, sub-pixel 0.75), over Rec. 709 luma of the finished
@@ -38,9 +39,12 @@ pub const BLOOM_THRESHOLD_LOW: f32 = 0.86;
 pub const BLOOM_THRESHOLD_HIGH: f32 = 0.90;
 /// The share of the blurred bright colour added back, over the number of levels summed.
 pub const BLOOM_INTENSITY: f32 = 0.5;
-/// The bloom chain stops at the first level at most this many rows tall, so on a page over 64
+/// The bloom chain stops at the first level at most this many rows tall, so on a page over 128
 /// rows the halo is roughly the same share of the picture, within a factor of two, at any size.
 pub const BLOOM_LEVEL_ROWS: u32 = 32;
+/// The first bloom level is the scene's size over this, rounded up: a quarter, not the half of
+/// Jimenez's chain, which on lavapipe skips the costliest level's two passes (#1791).
+pub const BLOOM_FIRST_DIVISOR: u32 = 4;
 /// The bloom levels' texel format: renderable and filterable on every backend.
 pub(crate) const BLOOM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
@@ -419,10 +423,12 @@ fn texel_of(width: u32, height: u32) -> [f32; 4] {
 }
 
 /// The bloom levels' sizes for a `width` x `height` scene: each half the one before, rounded up,
-/// the first half the scene's, the last the first at most [`BLOOM_LEVEL_ROWS`] rows tall.
+/// the first the scene's over [`BLOOM_FIRST_DIVISOR`], the last the first at most
+/// [`BLOOM_LEVEL_ROWS`] rows tall.
 fn bloom_level_sizes(width: u32, height: u32) -> Vec<(u32, u32)> {
     let half = |v: u32| v.div_ceil(2).max(1);
-    let mut size = (half(width), half(height));
+    let first = |v: u32| v.div_ceil(BLOOM_FIRST_DIVISOR).max(1);
+    let mut size = (first(width), first(height));
     let mut sizes = vec![size];
     while size.1 > BLOOM_LEVEL_ROWS {
         size = (half(size.0), half(size.1));
@@ -437,16 +443,13 @@ mod tests {
 
     #[test]
     fn the_bloom_chain_stops_at_a_level_32_rows_tall() {
-        assert_eq!(
-            bloom_level_sizes(320, 240),
-            [(160, 120), (80, 60), (40, 30)]
-        );
+        assert_eq!(bloom_level_sizes(320, 240), [(80, 60), (40, 30)]);
         assert_eq!(
             bloom_level_sizes(1280, 960),
-            [(640, 480), (320, 240), (160, 120), (80, 60), (40, 30)]
+            [(320, 240), (160, 120), (80, 60), (40, 30)]
         );
         assert_eq!(bloom_level_sizes(1, 1), [(1, 1)]);
-        assert_eq!(bloom_level_sizes(401, 65), [(201, 33), (101, 17)]);
+        assert_eq!(bloom_level_sizes(401, 65), [(101, 17)]);
     }
 
     /// The Rec. 709 luma of an 8-bit colour.

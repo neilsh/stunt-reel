@@ -44,7 +44,10 @@ mod surface;
 
 pub use adapter::AdapterIdentity;
 pub(crate) use post::BLOOM_FORMAT;
-pub use post::{BLOOM_INTENSITY, BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW};
+pub use post::{
+    BLOOM_FIRST_DIVISOR, BLOOM_INTENSITY, BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH,
+    BLOOM_THRESHOLD_LOW,
+};
 
 use crate::labels::{view_columns, view_rows};
 use adapter::{acquire, create_instance, offscreen_adapter, open_device};

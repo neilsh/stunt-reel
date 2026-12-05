@@ -185,7 +185,7 @@ Both are applied to every modern fragment, the sky included, in `modern_finish` 
 
 Bloom lets the sun's glow and near-white surfaces bleed light past their edges, in the same post pass chain as the antialiasing (`renderer/post.rs`, `post.wgsl`).
 A bright pass takes the finished colour, graded, with the vignette undone so a bright corner still blooms, weighted by `smoothstep` of its Rec. 709 luma from `BLOOM_THRESHOLD_LOW` (0.86) to `BLOOM_THRESHOLD_HIGH` (0.90): the sky gradient and the horizon grey that distance fogs to (index 238, about 0.82) take nothing, the sun glow's core and palette whites such as entries 60 to 63 take nearly all.
-It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, each level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so on a page over 64 rows tall the halo is roughly the same share of the picture, within a factor of two, at any size.
+It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, the first level a quarter of the page (`BLOOM_FIRST_DIVISOR`, 4) and each later level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so on a page over 128 rows tall the halo is roughly the same share of the picture, within a factor of two, at any size.
 The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
 A pixel the halo does not reach gains exactly 0 and is byte-identical to the page with `--no-bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--no-bloom` no bloom pass is built.
 
