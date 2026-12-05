@@ -195,10 +195,10 @@ install_dsh() {
     # npm's global bin folder isn't guaranteed to be on PATH for every shell, so link dsh into
     # /usr/local/bin, which always is.
     local npm_bin
-    npm_bin="$(npm prefix -g)/bin"
+    npm_bin="$(npm prefix -g 2>/dev/null || true)/bin"
     if [ -x "$npm_bin/dsh" ]; then
-        if [ -w /usr/local/bin ]; then
-            ln -sf "$npm_bin/dsh" /usr/local/bin/dsh
+        if [ -w /usr/local/bin ] && ln -sf "$npm_bin/dsh" /usr/local/bin/dsh; then
+            :
         else
             warn "/usr/local/bin is not writable; dsh stays at $npm_bin/dsh"
         fi
@@ -223,7 +223,7 @@ EOF
         warn "could not write the headless profile patch under $HOME/.dsh"
     fi
 
-    echo "[dsh-setup] installed dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)')"
+    echo "[dsh-setup] installed dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)')" || true
     return 0
 }
 if [ "$MODE" = --cloud ]; then
