@@ -4,7 +4,8 @@
 
 Cloud session, 4 vCPUs, Ubuntu `mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5`, `--software-only`, warm Mesa shader cache.
 Base `046c7dc`; new is this branch.
-Each cell ran `--headless <film>.FLM --tick-range 12..=14 --look <look> --video … --report-timing` three times, base and new alternating which ran first; peak RSS is the child's `ru_maxrss`.
+Each cell ran `--headless <film>.FLM --tick-range 12..=14 --look <look> --video … --report-timing` three times, base and new alternating which ran first; peak RSS is the largest child `ru_maxrss` of the cell's three runs.
+`--sun-shadows` was not timed: its sun depth pipeline is built outside `RenderPipelines::build`, which this change leaves alone.
 
 | Film | Look | Base `renderer_open` (ms) | New (ms) | Cut (median) | Peak RSS base → new |
 |---|---|---|---|---|---|

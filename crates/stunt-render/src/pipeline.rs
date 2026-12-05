@@ -566,8 +566,8 @@ impl RenderPipelines {
             immediate_size: 0,
         });
 
-        // Lavapipe compiles every pipeline whole, at 40 to 110 ms each, so each pipeline (or
-        // look-only group) is created on a thread of its own (#1787).
+        // Lavapipe compiles every pipeline whole, a `mode13h.wgsl` scene pipeline at 40 to 110 ms,
+        // so each pipeline (or look-only group) is created on a thread of its own (#1787).
         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
         std::thread::scope(|scope| {
             let ground_pipeline = scope.spawn(|| {
