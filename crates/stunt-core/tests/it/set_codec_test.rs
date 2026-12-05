@@ -253,7 +253,7 @@ fn test_corpus_sets_round_trip() {
     eprintln!("{} sets round-trip", paths.len());
 }
 
-/// The 32 contest scenes in `SCENES.RES` (`research/formats/auxiliary/set.md` § 1.1): each is a leading byte 0-3, a briefing ended by two NULs, a `.SET` byte-identical to a `SETS\` replica, and `0xFF`.
+/// The 32 contest scenes in `SCENES.RES` (`research/formats/res.md` § 3.7): each is a leading byte 0-3, a briefing ended by two NULs, a `.SET` byte-identical to a `SETS\` replica, and `0xFF`.
 #[test]
 #[ignore = "requires the game files in corpus/"]
 fn test_corpus_contest_scenes_are_the_replicas() {
