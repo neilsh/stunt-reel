@@ -124,3 +124,21 @@ on_demand = true
 key = "v2/captures-video-location-c7ad6c77739d2165.tar.zst"
 sha256 = "c7ad6c77739d2165128fc4de61c52e5622bdae02b1527665fd192b7a9e464691"
 bytes = 61776522
+
+[corpus-patched-retail]
+into = "builds/patched"
+include = ["**"]
+exclude = []
+on_demand = true
+key = "v2/corpus-patched-retail-25b07455c1671213.tar.zst"
+sha256 = "25b07455c16712132add00833fd642abd1bdee5bbc29b10d1fa4509051cb5218"
+bytes = 7277000
+
+[corpus-community-sets]
+into = "corpus/siarchive/Misc/Sets"
+include = ["**"]
+exclude = []
+on_demand = true
+key = "v2/corpus-community-sets-ad4d18d24080cb97.tar.zst"
+sha256 = "ad4d18d24080cb97b68ca2facaadf1d3c7ffb3477a14f59f482df0fbc4642d63"
+bytes = 192155
