@@ -28,7 +28,7 @@ Spawning five of the modern look's scene pipelines (ground, base, terrain, sprit
 
 1. **Parallel build.**
    In `RenderPipelines::build` (`crates/stunt-render/src/pipeline.rs`), create the pipelines inside one `std::thread::scope`: spawn each scene pipeline, and each look-only group (`ShadowPipelines`, `SpritePipelines`, `ParticlePipelines`, `LampGlowPipeline`, `ActorPaintPipelines`) as one job, then join.
-   The shared layouts, the scene shader module and the bind group stay on the calling thread; each look-only group builds its own layouts on its worker.
+   The shared layouts and the scene shader module stay on the calling thread; the shadow, sprite, particle and lamp-glow groups build their own layouts on their workers.
    A join that panics re-raises the worker's panic (`std::panic::resume_unwind`), so a validation error still fails as today.
    `Renderer::offscreen` and `Renderer::surface` both build through `build`, so the window path changes too; only the offscreen path is measured.
    `sun_depth_pipeline`, labels and the post chain are built in `Renderer::offscreen`/`surface`, outside `build`; leave them unless the timing shows them above 20 ms.
