@@ -177,6 +177,9 @@ fi
 
 # Cloud sessions only: dsh, so the /delegate-to-deepseek skill can run headless workers. A failure
 # warns and returns, never exits. It runs last, so no later step depends on it.
+# By default it runs detached, logging to /tmp/dsh-setup.log: inline, its npm install (about 670
+# packages, a minute) left a project thread's setup output ended after apt with no [dsh-setup]
+# line and no dsh. DSH_FOREGROUND=1 (set by the cloud-session-start hook) runs it inline.
 install_dsh() {
     local DSH_VERSION="${DSH_VERSION:-latest}"  # pin (e.g. 0.2.2-rc.5) for reproducible sessions
     warn() { echo "[dsh-setup] WARNING: $*" >&2; }
@@ -200,7 +203,7 @@ install_dsh() {
     installed="$("$npm_bin/dsh" --version 2>/dev/null || true)"
     if [ -x "$npm_bin/dsh" ] && { [ "$DSH_VERSION" = latest ] || [ "$installed" = "$DSH_VERSION" ]; }; then
         :
-    elif ! npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
+    elif ! timeout 300 npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
         warn "npm install of @deepseek-ai/dsh@${DSH_VERSION} failed"
         return 0
     fi
@@ -235,5 +238,12 @@ EOF
     return 0
 }
 case "$MODE" in
---cloud) install_dsh ;;
+--cloud)
+    if [ "${DSH_FOREGROUND:-}" = 1 ]; then
+        install_dsh
+    else
+        echo "[dsh-setup] installing dsh in the background; log: /tmp/dsh-setup.log"
+        (install_dsh </dev/null >>/tmp/dsh-setup.log 2>&1 &)
+    fi
+    ;;
 esac

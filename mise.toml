@@ -456,7 +456,7 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
 fi
 log=/tmp/cloud-session-start.log
 echo "== $(date -u +%FT%TZ) $(git rev-parse --short HEAD 2>/dev/null) ==" >>"$log"
-if { bash .claude/cloud-setup.sh --cloud &&
+if { DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
      mise run cloud-assets -- fetch --replace-unmarked && mise run game-builds &&
      mise run superset-all; } >>"$log" 2>&1; then
   echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready (log: $log)"

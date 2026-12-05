@@ -7,7 +7,7 @@ A Claude Code cloud session or project thread: a Linux container, 4 CPUs, set up
 
 ## Start-up
 
-- A project thread, or a session with several repositories, loads no repo settings, so the SessionStart hook neither fetches the game archives nor prints `ready`: before work that needs the corpus, a capture or a game build, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` from the checkout.
+- A project thread, or a session with several repositories, loads no repo settings, so the SessionStart hook neither fetches the game archives nor prints `ready`: before work that needs the corpus, a capture or a game build, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` from the checkout (it also installs dsh).
 - Run `git fetch origin main` before `mise run check`: a stale `origin/main` failed `test_pr_lint_branch.py` and `test_work_journal_main.py` in a project thread on 2026-11-27.
 - The cloud setup installs dsh for the `delegate-to-deepseek` skill, and its `[dsh-setup]` line says whether dsh is ready; `dsh headless` already selects the headless profile, so pass no `--profile headless` (it fails with `select a profile only once`).
 
