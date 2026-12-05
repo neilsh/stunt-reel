@@ -34,6 +34,43 @@ def _editor(data: bytes, slots: list[int]) -> tf.PropEdit:
     return edit
 
 
+def _mirroring_editor(data: bytes, slots: list[int]) -> tf.PropEdit:
+    """:func:`_editor`, plus the ``+0x02``-``+0x03`` mirror into the previous consecutive slot."""
+    inner = _editor(data, slots)
+
+    def edit(spec: str) -> bytes:
+        out = bytearray(inner(spec))
+        for i in range(1, len(slots)):
+            if slots[i] == slots[i - 1] + 1:
+                own = tf.HEADER + tf.PROP_SIZE * i
+                prev = own - tf.PROP_SIZE
+                out[prev + 0x3E : prev + 0x40] = out[own + 0x02 : own + 0x04]
+        return bytes(out)
+
+    return edit
+
+
+def test_variants_record_the_own_byte_when_the_flag_is_mirrored() -> None:
+    data = _set([0, 1])
+    vs = tf.variants(data, _mirroring_editor(data, [0, 1]), [1], [], [(0x02, 0), (0x03, 1)])
+    assert [(v.slot, v.offset, v.old, v.new) for v in vs] == [(1, 0x02, 0, 1), (1, 0x03, 0, 2)]
+    assert vs[0].data[tf.HEADER + tf.PROP_SIZE + 0x02] == 1
+    assert vs[0].data[tf.HEADER + 0x3E] == 1
+
+
+def test_variants_refuse_an_edit_changing_unrelated_bytes() -> None:
+    data = _set([0])
+
+    def edit(_spec: str) -> bytes:
+        out = bytearray(data)
+        out[tf.HEADER + 0x18] ^= 1
+        out[tf.HEADER + 0x30] ^= 1
+        return bytes(out)
+
+    with pytest.raises(ValueError, match="changed 2 bytes"):
+        tf.variants(data, edit, [0], [0x18], [])
+
+
 def test_parse_offsets_and_bits() -> None:
     assert tf.parse_offsets("0x18,0x22-0x24") == [0x18, 0x22, 0x23, 0x24]
     assert tf.parse_bits("0x02:0,0x34:7") == [(0x02, 0), (0x34, 7)]
