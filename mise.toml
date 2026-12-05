@@ -582,6 +582,12 @@ description = "[gate] Run Rust unit and integration tests, stunt-render's `gpu` 
 run = "python python/scripts/test_rust.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.fuzz]
+depends = ["ensure"]
+description = "[coverage] Fuzz the stunt-core byte parsers with cargo-fuzz on nightly, seeded from tests/fixtures; never in CI or the gate (mise run fuzz -- [--seconds 60] [--targets set,font])"
+run = "uv run python python/scripts/fuzz_run.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.test-gpu]
 depends = ["ensure"]
 description = "[gate] Run stunt-render's GPU test binary (`gpu`); a test still running past its deadline (60 s, `STUNT_GPU_TEST_DEADLINE_S`) aborts with a HANG line"
