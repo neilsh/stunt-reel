@@ -22,6 +22,7 @@ mod labels;
 mod projection;
 mod shadow;
 mod shapes;
+mod smoke;
 mod sprite;
 
 pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -40,3 +41,4 @@ pub use self::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
     decode_archive_shapes_painted, decode_res_shapes, decode_res_shapes_among,
 };
+pub use self::smoke::{SMOKE_CELS, SMOKE_SELECTOR, SmokeDraw, SmokePuff, is_smoke, smoke_column};

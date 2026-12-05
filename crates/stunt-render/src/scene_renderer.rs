@@ -68,7 +68,7 @@ use crate::particles::{ParticleGpu, merge_lights};
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
-use crate::renderer::{Explosions, Look, UploadTimes};
+use crate::renderer::{Explosions, Look, Smoke, UploadTimes};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
@@ -640,8 +640,8 @@ pub(crate) struct SceneRenderer {
     images: HashMap<u16, GpuModel>,
     /// The modern look's atlas of the scene's cels; `None` in every other look.
     atlas: Option<SpriteAtlas>,
-    /// The modern look's particle explosions; `None` in every other look and for
-    /// [`Explosions::Cels`].
+    /// The modern look's particle explosions and smoke; `None` in every other look and when
+    /// both draw their cels ([`Explosions::Cels`], [`Smoke::Cels`]).
     particles: Option<ParticleGpu>,
     /// Each cel's palette indices counted, by image id, for its explosion light
     /// ([`sprite_lights`]); empty in every look but the modern one.
@@ -685,6 +685,7 @@ impl SceneRenderer {
         queue: &wgpu::Queue,
         pipelines: &RenderPipelines,
         scene: &FilmScene,
+        smoke: Smoke,
         explosions: Explosions,
     ) -> Self {
         let layout = &pipelines.model_bind_group_layout;
@@ -712,7 +713,7 @@ impl SceneRenderer {
         let particles = pipelines
             .particles
             .as_ref()
-            .and_then(|_| ParticleGpu::new(device, queue, explosions));
+            .and_then(|_| ParticleGpu::new(device, queue, smoke, explosions));
         let cels = if atlas.is_some() {
             scene
                 .images()
@@ -848,7 +849,12 @@ impl SceneRenderer {
         let lit: Vec<SpriteDraw> = frame
             .sprites
             .iter()
-            .filter(|sprite| particle_lights.is_none() || !ParticleGpu::hides(frame, sprite))
+            .filter(|sprite| {
+                !self
+                    .particles
+                    .as_ref()
+                    .is_some_and(|p| p.hides(frame, sprite))
+            })
             .cloned()
             .collect();
         let cel_lights = if self.cels.is_empty() || lit.is_empty() {
@@ -1097,7 +1103,11 @@ impl SceneRenderer {
             .then(|| RasterSquare::new(controller));
         let mut placed = Vec::new();
         for sprite in &frame.sprites {
-            if self.particles.is_some() && ParticleGpu::hides(frame, sprite) {
+            if self
+                .particles
+                .as_ref()
+                .is_some_and(|p| p.hides(frame, sprite))
+            {
                 continue;
             }
             let Some(model) = self.images.get(&sprite.image_id) else {
@@ -1520,6 +1530,13 @@ impl SceneRenderer {
         }
         if let Some((atlas, sprites)) = modern_sprites {
             self.draw_modern_sprites(rpass, self.unplaced_sprites(), &sprites.unplaced, atlas);
+        }
+        // The smoke columns' discs after everything opaque: blended from the farthest,
+        // depth-tested, writing no depth.
+        if let Some((particles, pipelines)) = particles {
+            rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+            rpass.set_bind_group(1, &palette.bind_group, &[]);
+            particles.draw_smoke_cards(rpass, pipelines);
         }
         // The sparks last: added, depth-tested, writing no depth.
         if let Some((particles, pipelines)) = particles {

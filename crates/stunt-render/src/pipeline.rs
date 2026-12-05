@@ -1464,15 +1464,18 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) depth: wgpu::RenderPipeline,
 }
 
-/// The modern look's particle explosions (`crate::particles`): instanced lit spheres in true
-/// depth, then additive spark streaks. Their own pipeline layout binds only the camera and
-/// palette groups.
+/// The modern look's particle explosions and smoke (`crate::particles`): instanced lit spheres
+/// in true depth, then additive spark streaks, and a smoke column's blended discs. Their own
+/// pipeline layout binds only the camera and palette groups.
 #[derive(Debug)]
 pub(crate) struct ParticlePipelines {
     /// The spheres: opaque, depth-tested and depth-writing, back faces culled.
     pub(crate) spheres: wgpu::RenderPipeline,
     /// The sparks: depth-tested, no depth write, added to the colour.
     pub(crate) sparks: wgpu::RenderPipeline,
+    /// The smoke columns' discs: depth-tested, no depth write, blended premultiplied over the
+    /// colour, read from the spheres' instance layout.
+    pub(crate) smoke_cards: wgpu::RenderPipeline,
 }
 
 /// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
@@ -1556,7 +1559,39 @@ fn particle_pipelines(
             ..base_depth.clone()
         },
     );
-    ParticlePipelines { spheres, sparks }
+    let mut over = targets.to_vec();
+    if let Some(Some(colour)) = over.first_mut() {
+        colour.blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+    }
+    if let Some(Some(plane)) = over.get_mut(1) {
+        plane.write_mask = wgpu::ColorWrites::empty();
+    }
+    let card_buffers = [Some(wgpu::VertexBufferLayout {
+        array_stride: size_of::<crate::particles::SphereInstance>() as u64,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &wgpu::vertex_attr_array![2 => Float32x4, 3 => Float32x4, 4 => Uint32x4],
+    })];
+    let smoke_cards = create_pipeline(
+        device,
+        "stunt_modern_smoke_card_pipeline",
+        Some(&layout),
+        vertex_state(shader, "vs_modern_smoke_card", &card_buffers),
+        fragment_state(
+            shader,
+            pick("fs_modern_smoke_card", "fs_modern_smoke_card_plane"),
+            &over,
+        ),
+        primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
+        wgpu::DepthStencilState {
+            depth_write_enabled: Some(false),
+            ..base_depth.clone()
+        },
+    );
+    ParticlePipelines {
+        spheres,
+        sparks,
+        smoke_cards,
+    }
 }
 
 /// The result of a scoped thread's job, re-raising its panic on this thread.

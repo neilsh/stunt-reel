@@ -412,3 +412,42 @@ fn a_scene_finds_its_explosions_only_when_asked() {
     assert_eq!(blast.image_id, None);
     assert!(scene.frame(845.0).blasts.is_empty());
 }
+
+#[test]
+fn a_scene_finds_its_smoke_columns_only_when_asked() {
+    const SMOKE: u16 = 0x3A80;
+    let puff = |y: f32, frames: Vec<u16>| ShapeSprite {
+        anchor: [0.0, y, 0.0],
+        size: 2.0,
+        selector: crate::scene::SMOKE_SELECTOR,
+        frames,
+        visibility: VisibilityCondition::Always,
+    };
+    let mut smoke = SodModelIr::new("SMOKE");
+    // Out of height order, and a clock-swept table that is not SMOKE.BIN's.
+    smoke
+        .sprites
+        .push(puff(4.0, vec![0x1F13, 0x1F14, 0x1F11, 0x1F12]));
+    smoke
+        .sprites
+        .push(puff(1.0, crate::scene::SMOKE_CELS.to_vec()));
+    smoke.sprites.push(puff(2.0, (0x1F11..0x1F19).collect()));
+    let shapes = HashMap::from([(SMOKE, smoke)]);
+    let scene = FilmScene::new(ctry_film(SMOKE), shapes, None);
+    assert!(scene.frame(845.0).smoke.is_empty());
+    let scene = scene.with_smoke();
+    let frame = scene.frame(845.0);
+    assert!(frame.blasts.is_empty());
+    let [column] = frame.smoke.as_slice() else {
+        panic!("one column: {:?}", frame.smoke);
+    };
+    assert_eq!(column.source, DrawSource::Actor(3));
+    assert_eq!(
+        column.puffs.iter().map(|p| p.ordinal).collect::<Vec<_>>(),
+        [1, 0]
+    );
+    assert_eq!(column.foot, column.puffs[0].centre);
+    assert!((column.size - 3.0).abs() < 1e-5, "{}", column.size);
+    // Slot 3 is gone by 868, and the explosion there is not smoke.
+    assert!(scene.frame(868.0).smoke.is_empty());
+}

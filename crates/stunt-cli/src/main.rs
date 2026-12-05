@@ -154,6 +154,9 @@ fn main() {
     if config.effects.explosions != Explosions::Cels {
         scene = scene.with_blasts();
     }
+    if config.effects.smoke != stunt_render::Smoke::Cels {
+        scene = scene.with_smoke();
+    }
 
     if config.headless {
         if let Err(e) = headless::run_headless(&config, &mut scene, film, scene_times) {
