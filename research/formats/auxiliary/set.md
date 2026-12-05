@@ -1,5 +1,5 @@
 ---
-summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39) and slot 1; printed prop fields; 129 sets close."
+summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header (time of day, initial view), 67-byte events, one 64-byte record per occupied prop slot; prop flags; collision windows are shapes."
 sidebar_label: ".SET scenery & world layout"
 ---
 # Specification: .SET Scenery & World Layout Format
@@ -44,15 +44,13 @@ Offsets and widths live in [`set.ksy`](set.ksy); the table gives each field's me
 | `crash_penalty` | Cost deducted from budget upon aircraft or prop destruction | `[Established]` |
 | `vehicle_flags` | Initial player vehicle mechanical state bitmask (see § 2.2) | `[Established]` |
 | `reserved2` | Structural alignment byte | `[Bounded Observation]` |
-| `time_of_day` | Simulation time scalar (`0..65535`), modulating palette lighting ramp; encoding unconfirmed (§ 3.5) | `[Bounded Observation]` |
-| `reserved3` | Internal engine padding | `[Bounded Observation]` |
+| `time_of_day` | Time of day: `((word + 0x8000) mod 0x10000) × 1440 / 65536` minutes, so `0x002D` is 12:00 (§ 2.4) | `[Established]` |
+| `initial_view_mode` | Initial view, the editor's `Camera` list and TYPESET's `Init Play View` (§ 2.3) | `[Established]` |
 | `default_camera` | Default active camera rig index (`cam_id - 1`) | `[Established]` |
 | `weapon_type` | Primary player vehicle armament: `0` = None, `1` = Machine Gun, `2` = Missiles, `3` = Bombs | `[Established]` |
 | `max_takes` | Maximum allowed filming retakes (default: `99`) | `[Established]` |
 | `take_penalty` | Budget deduction per retake | `[Established]` |
-| `reserved_settings` | Camera rig tuning and sensitivity parameters | `[Bounded Observation]` |
-| `initial_view_mode` | Initial viewpoint mode index (see § 2.3) | `[Established]` |
-| `reserved4` | Reserved alignment and internal runtime pointers | `[Bounded Observation]` |
+| `reserved_settings`, `reserved4` | `0x36`–`0x51`: no `STUNT.EXE` instruction found reads them by offset, TYPESET prints none of them, and they are 0 in the 36 retail sets (§ 2.4) | `[Bounded Observation]` |
 | `then_slot_count` | THEN slots per event record, 8 in every known set; `STUNT.EXE`'s loader reads 0 as 4 and sizes a record `11 + 7 × slots` ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)) | `[Established]` |
 | `num_events` | Number of event records; the loader reads 0 as 16. Agrees with the printed event count of six of the seven sets that have a dump (1, 1, 8, 2, 2, 10); `REMOTE.SET` stores 1, an all-zero record, and its dump prints no event | `[Bounded Observation]` |
 
@@ -80,16 +78,25 @@ Bit:   7   6   5   4   3   2   1   0
                        +---------- Brakes State: 0 = Off, 1 = On
 ```
 
-### 2.3 Viewpoint Modes (`initial_view_mode`, Offset `0x3E`)
+### 2.3 Viewpoint Modes (`initial_view_mode`, Offset `0x30`)
 
-The viewpoint mode selects the initial camera tracking perspective:
-- `0x00`: Pilot Cockpit (with virtual instrument panel)
-- `0x01`: Pilot Forward View (no cockpit overlay)
-- `0x02`: Left Side Chase View
-- `0x03`: Right Side Chase View
-- `0x04`: Rear Chase View
-- `0x05`: Bomb Bay / Downward View
-- `0x06`: Spotter Plane Observation View
+The initial view is the editor's `Camera` list, in its order: `0` Pilot CP (cockpit drawn), `1` Pilot no CP, `2` Left side, `3` Right side, `4` Rear, `5` Bomb, `6` Spotter; TYPESET's own name table runs past 6 (7 prints `1st Object`).
+The flight start reads it: 1 turns the cockpit off, 6 starts in the spotter view, and 2 to 5 pick the pilot's look direction. `[Established]`
+The retail sets store 0 in 24, 6 in 10 and 1 in 2.
+Header `0x3E`, where this field used to be placed, is read by no instruction found and printed by no TYPESET flip.
+
+_Source: [time of day, initial view, tuning bytes and the shadow and explode bits](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)._
+
+### 2.4 Time of Day and the Unread Header Bytes
+
+The time of day is a fraction of the day offset by half a day: `STUNT.EXE` reads `((word + 0x8000) mod 0x10000) × 1440 / 65536` minutes and writes `h × 60 + m` minutes as `(minutes × 65536 + 0xFFFF) / 1440 − 0x8000`, so 12:00 is `0x002D` and 0:00 `0x802D`; the event `set time` operand uses the same reading ([`set-events.md`](set-events.md#1-file-layout-the-event-table-at-0x54)). `[Established]`
+TYPESET prints the decoded time as `Time of Day`, and every flip of the word that changes the print changes it to the decoded value.
+The flight start hands the word on unchanged; how it lights the scene is [`palette-and-shading.md`](../concepts/palette-and-shading.md)'s question.
+
+Header `0x1E`–`0x26`, `0x2D` and `0x36`–`0x51` print nothing in TYPESET under any single-bit flip or fill, and `0x2D` and `0x36`–`0x51` are read by no `STUNT.EXE` instruction found by DS offset; `0x36`–`0x51` are 0 in all 36 retail sets.
+So the handbook's flight tuning is not shown to live in the header; `[BK-SET-01]` stays open for a whole-header reader. `[Bounded Observation]`
+
+_Source: [time of day, initial view, tuning bytes and the shadow and explode bits](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)._
 
 ---
 
@@ -195,6 +202,8 @@ Bit:   7   6   5   4   3   2   1   0
 ```
 
 Bits 1, 2, 3 and 5 each match one printed switch, Watch, Autozoom, Collision and Explosion, in every printed prop of the 7 dumped sets the corpus holds. `[Supported Inference]`
+Bit 5 is the editor's EXP switch and bit 3 its COLL: on two `BALLOON.SET` props, flipping bit 5 toggles only the printed Explosion and bit 3 only Collision. `[Bounded Observation]`
+_Source: [time of day, initial view, tuning bytes and the shadow and explode bits](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)._
 Bits 4, 6 and 7 are never set in the 2,032 records. `[Bounded Observation]`
 Flipping bit 0 on four `BOMBING.SET` props, and bits 4, 6 and 7 on one, changes no printed line (§ 3.1). `[Bounded Observation]`
 In `STUNT.EXE`, bit 0 is the mark the game clears on every active actor each tick and sets when it moves one, so a set stores whatever it held when saved; set in 2,028 of 2,032 records.
@@ -217,6 +226,7 @@ Bit:   7   6   5   4   3   2   1   0
 ```
 
 Bit 2 matches the printed Shadow switch in every dumped prop. `[Supported Inference]`
+It is the editor's SHD switch: on two `BALLOON.SET` props, flipping it toggles only the printed Shadow. `[Bounded Observation]`
 Bit 0 is set in 2,030 of the 2,032 records, and every dumped prop prints `Placed :On`; clearing it on a `BOMBING.SET` prop prints `Placed :Off` and changes nothing else. `[Bounded Observation]`
 Bit 1 is set in 1,991 records, bit 3 in 882 and bit 4 in 1,810; bits 5 to 7 are never set. `[Bounded Observation]`
 Flipping bits 1, 3 and 4 on four `BOMBING.SET` props, and bits 5 to 7 on one, changes no printed line (§ 3.1). `[Bounded Observation]`
@@ -243,7 +253,17 @@ The size law, its closure on all 129 sets, the byte-flip evidence for each event
 
 The IF, AND and THEN vocabulary `TYPESET.EXE` prints, the `change` property set and the numeric type encodings are in [`set-events.md`](set-events.md#2-event-operators) and [`set-events.md`](set-events.md#3-encoding).
 
-### 3.7 Editor-to-World Coordinate Conversion (`[I1]`)
+### 3.7 Collision Windows
+
+A collision window's size and orientation are its shape: `PRODTOOL.RES` (`0x3A`) holds one shape per size, so prop `+0x04` alone stores them. `[Supported Inference]`
+Items `0x3A02`–`0x3A25` and `0x3A7B`–`0x3A7F` are vertical rectangles facing north and south, named `00010X00002` to `36000X36000`; `0x3A81`–`0x3AA4` (`vt`) are vertical rectangles facing east and west, to 6,000×6,000; `0x3A28`–`0x3A4B` (`hz`) are horizontal, to 6,000×6,000; and `0x3A4C`–`0x3A7A` are 47 spheres of radius 1 to 15,000.
+The names are in editor units (§ 3.8), which the handbook calls feet (*handbook* p.96).
+A rectangle's collision list is one box a few units thick ([`sod.md` § 2.3](../sod.md#23-collision-list)), and a sphere has none; its `bounding_size`, at its scale, is its radius.
+The box matches the name in 108 of the 113 rectangles, and the radius in all 47 spheres, to 3%; `36000X36000` carries `6000X6000`'s box at a coarser scale, 47,990 units square, and the four `vt 0250X…` boxes are permuted among their names. `[Bounded Observation]`
+
+_Source: [collision-window size is the shape](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-collision-window-size-is-the-shape)._
+
+### 3.8 Editor-to-World Coordinate Conversion (`[I1]`)
 
 All positions within `.SET` are authored in Set Designer editor coordinates ranging from $0$ to $200{,}000$ integer units, with the island center located at $(100000, 0, 100000)$.
 StuntReel transforms these coordinates into the metric right-handed basis ($+X$ Right/East, $+Y$ Up/Altitude, $+Z$ Backward/South, $-Z$ Forward/North) via:
@@ -267,7 +287,7 @@ $$Z_{\text{world}} = \frac{Z_{\text{editor}} - 100000}{10.0} \quad (\text{meters
 
 | Item ID | Topic | Description | Evidentiary Tier |
 | :--- | :--- | :--- | :--- |
-| `[BK-SET-01]` | Vehicle Tuning Bytes (`reserved_settings`) | Precise aerodynamic scalar mappings governing flight control sensitivity and elevator response in Set Designer. | `[Unknown]` |
+| `[BK-SET-01]` | Vehicle Tuning Bytes (`reserved_settings`) | Narrowed: header `0x36`–`0x51` are read by no `STUNT.EXE` instruction found by offset, printed by no TYPESET flip and 0 in the retail sets (§ 2.4). Open: whether a whole-header copy hands them to the game, and where the handbook's flight tuning lives. | `[Bounded Observation]` |
 | `[BK-SET-02]` | Unknown Prop Bytes | Narrowed: `STUNT.EXE`'s loader and rule engine name bit 0 of `+0x02` (moved this tick) and bits 1, 3 and 4 of `+0x03` (rebuilt on load), and put `+0x18` in an actor state word the explosion and spawn handlers set (§ 3.1–3.3). Still unknown: what `+0x18` draws, and `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset. | `[Bounded Observation]` |
 | `[BK-SET-03]` | `change` Operand Scales | Closed: `STUNT.EXE`'s printer gives every property's scale, and its rule engine writes each `change` into the prop's own field for that property, so every scale is the prop record's; zoom is 8192 per unit, and `TYPESET`'s 2.5 for `0x4000` is its printer's error ([`set-events.md` § 1](set-events.md#1-file-layout-the-event-table-at-0x54)). | `[Established]` |
 | `[BK-SET-04]` | Prop Record Field Map | Closed: the leading word is the 0-based prop slot, stored for occupied slots and always for slot 1, and the trailing word copies the next slot's flags, on all 129 sets and 2,032 records; the printed dumps name most other fields, and every byte is named or marked unknown with a count (§ 3.1). The unknown bytes are `[BK-SET-02]`. | `[Supported Inference]` |
@@ -301,11 +321,14 @@ The technical specifications for the `.SET` format are synthesized from the foll
 - *`+0x18`–`+0x19` or `+0x35`–`+0x3D` as a printed setting*: no flip of them tried on four `BOMBING.SET` props changes any line `TYPESET` prints, while the printed anims, Acceleration, Distance Anim, Locked and Placed each sit elsewhere ([journal](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records)).
 
 - *The trailing word as the editor writing 62 bytes from a table of 60-byte entries*: the actors are 90 bytes apart, and the loader and saver move the record in two runs, the second ending on the next actor's first word ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
+- *Initial view at header `0x3E`*: `STUNT.EXE` reads and writes it at `0x30`, and no TYPESET flip of `0x3E` prints a change ([journal](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)).
+- *A collision window's size in a prop field*: each size is its own `PRODTOOL.RES` shape ([journal](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-collision-window-size-is-the-shape)).
 - *Bits 1, 3 and 4 of `+0x03` as stored settings*: the loader rebuilds them from the visibility, motion and watch fields ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
 
 ## Open questions
 
 The backlog in § 4 is this note's open work, in its order there; `[BK-SET-03]`, `[BK-SET-04]` and `[BK-SET-05]` are closed.
 `[BK-SET-02]`'s remaining bytes are `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset, and what `+0x18` draws; `PLAYONE.EXE`'s reads of a film's actors may name them.
+Header `0x36`–`0x51` (`[BK-SET-01]`): whether any reader takes them, and where the handbook's flight tuning is stored.
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
 The event record's open questions are in [`set-events.md` § Open questions](set-events.md#open-questions).

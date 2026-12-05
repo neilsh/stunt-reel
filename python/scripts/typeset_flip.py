@@ -9,8 +9,10 @@ Reads a proprietary set and executable from the data root. The default output di
 worktree's gitignored ``build/typeset-flip/`` (``AGENTS.md``). Each run replaces ``<out>/stage``.
 Keep the input set and executable outside that staging directory.
 
+With ``--header``, header bytes are flipped the same way, as slot ``-1``, and no prop is.
+
 Usage: ``mise run typeset-flip -- [--set S] [--slots 1,3,10] [--offsets 0x18,0x22-0x27]
-[--bits 0x02:0,0x03:1] [--out DIR]``.
+[--bits 0x02:0,0x03:1] [--header 0x2E-0x2F,0x36-0x51] [--out DIR]``.
 """
 
 from __future__ import annotations
@@ -63,16 +65,14 @@ def prop_records(data: bytes) -> dict[int, int]:
     }
 
 
-def parse_offsets(spec: str) -> list[int]:
-    """``0x18,0x22-0x24`` → ``[0x18, 0x22, 0x23, 0x24]``; an offset must lie inside the record."""
+def parse_offsets(spec: str, size: int = PROP_SIZE) -> list[int]:
+    """``0x18,0x22-0x24`` → ``[0x18, 0x22, 0x23, 0x24]``; an offset must lie below *size*."""
     out: list[int] = []
     for part in filter(None, spec.split(",")):
         lo, _, hi = part.partition("-")
         for offset in range(int(lo, 0), int(hi or lo, 0) + 1):
-            if not 0 <= offset < PROP_SIZE:
-                raise ValueError(
-                    f"offset 0x{offset:X} is not inside one {PROP_SIZE}-byte prop record"
-                )
+            if not 0 <= offset < size:
+                raise ValueError(f"offset 0x{offset:X} is not inside the {size}-byte record")
             out.append(offset)
     return out
 
@@ -115,6 +115,19 @@ def variants(
             add(slot, rel, 0xFF)
         for rel, bit in bits:
             add(slot, rel, data[records[slot] + rel] ^ 1 << bit)
+    return out
+
+
+def header_variants(data: bytes, offsets: list[int]) -> list[Variant]:
+    """Each single-bit flip and the 0x00 and 0xFF fills of header *offsets*, as slot -1."""
+    out: list[Variant] = []
+    for at in offsets:
+        old = data[at]
+        for new in dict.fromkeys([*(old ^ 1 << bit for bit in range(8)), 0x00, 0xFF]):
+            if new != old:
+                flipped = bytearray(data)
+                flipped[at] = new
+                out.append(Variant(f"V{len(out):04d}", -1, at, old, new, bytes(flipped)))
     return out
 
 
@@ -205,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--slots", default=DEFAULT_SLOTS, help="0-based prop slots to flip")
     ap.add_argument("--offsets", default=DEFAULT_OFFSETS, help="record offsets, each byte flipped")
     ap.add_argument("--bits", default=DEFAULT_BITS, help="offset:bit pairs, each bit flipped")
+    ap.add_argument("--header", help="header offsets, each byte flipped, in place of the props")
     ap.add_argument("--out", type=Path, default=REPO / "build/typeset-flip")
     ap.add_argument("--timeout", type=float, default=600.0)
     args = ap.parse_args(argv)
@@ -216,12 +230,19 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as error:
         print(f"typeset-flip: {error}", file=sys.stderr)
         return 2
-    found = prop_records(data)
-    missing = [s for s in slots if s not in found]
-    if missing:
-        print(f"slots {missing} are not stored; stored: {sorted(found)}", file=sys.stderr)
-        return 2
-    vs = variants(data, slots, offsets, bits)
+    if args.header:
+        try:
+            vs = header_variants(data, parse_offsets(args.header, HEADER))
+        except ValueError as error:
+            print(f"typeset-flip: {error}", file=sys.stderr)
+            return 2
+    else:
+        found = prop_records(data)
+        missing = [s for s in slots if s not in found]
+        if missing:
+            print(f"slots {missing} are not stored; stored: {sorted(found)}", file=sys.stderr)
+            return 2
+        vs = variants(data, slots, offsets, bits)
     stage = args.out / "stage"
     resolved_stage = stage.resolve()
     if resolved_stage != args.out.resolve() / "stage":
