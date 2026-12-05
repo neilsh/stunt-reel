@@ -259,7 +259,7 @@ A collision window's size and orientation are its shape: `PRODTOOL.RES` (`0x3A`)
 Items `0x3A02`–`0x3A25` and `0x3A7B`–`0x3A7F` are vertical rectangles facing north and south, named `00010X00002` to `36000X36000`; `0x3A81`–`0x3AA4` (`vt`) are vertical rectangles facing east and west, to 6,000×6,000; `0x3A28`–`0x3A4B` (`hz`) are horizontal, to 6,000×6,000; and `0x3A4C`–`0x3A7A` are 47 spheres of radius 1 to 15,000.
 The names are in editor units (§ 3.8), which the handbook calls feet (*handbook* p.96).
 A rectangle's collision list is one box a few units thick ([`sod.md` § 2.3](../sod.md#23-collision-list)), and a sphere has none; its `bounding_size`, at its scale, is its radius.
-The box matches the name in 108 of the 113 rectangles, and the radius in all 47 spheres; `36000X36000` carries `6000X6000`'s box at a coarser scale, 47,990 units square, and the four `vt 0250X…` boxes are permuted among their names. `[Bounded Observation]`
+The box matches the name in 108 of the 113 rectangles, and the radius in all 47 spheres, to 3%; `36000X36000` carries `6000X6000`'s box at a coarser scale, 47,990 units square, and the four `vt 0250X…` boxes are permuted among their names. `[Bounded Observation]`
 
 _Source: [collision-window size is the shape](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-collision-window-size-is-the-shape)._
 

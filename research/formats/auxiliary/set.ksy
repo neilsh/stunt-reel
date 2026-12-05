@@ -32,7 +32,7 @@ seq:
     doc: |
       Time of day as a fraction of 24 hours offset by half a day:
       minutes = ((time_of_day + 0x8000) mod 0x10000) * 1440 >> 16, so
-      0x002D is 12:00 (set.md section 2.1).
+      0x002D is 12:00 (set.md section 2.4).
   - id: initial_view_mode
     type: u1
     doc: Initial view, 0 Pilot CP to 6 Spotter (set.md section 2.3).
