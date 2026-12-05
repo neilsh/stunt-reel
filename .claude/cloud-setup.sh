@@ -154,6 +154,17 @@ if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAV
         "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" libvulkan1 </dev/null
 fi
 
+# Cloud sessions only: Blender, for the .SET add-on and `mise run glb-check`. `mise use blender`
+# fails in a cloud session (it needs the GitHub API for blender/blender; download.blender.org is
+# blocked), so take Ubuntu's package, 4.0.x. Its Python needs numpy for the glTF importer. Run it
+# headless, or under `xvfb-run` with LIBGL_ALWAYS_SOFTWARE=1 for the GUI. A failure warns and
+# goes on: nothing else depends on it.
+if [ "$MODE" = --cloud ] && ! command -v blender >/dev/null 2>&1; then
+    env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        blender python3-numpy </dev/null ||
+        echo "[blender-setup] WARNING: could not install blender; the .SET add-on cannot be tried here" >&2
+fi
+
 if [ "$MODE" = --antigravity ]; then
     # Each Antigravity run_command starts a fresh non-interactive login bash shell that sources
     # ~/.profile -> ~/.bashrc: drop the interactive-only guard, put mise's shims ahead of the
