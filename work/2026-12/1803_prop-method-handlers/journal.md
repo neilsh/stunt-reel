@@ -30,9 +30,10 @@ Every item below was read from the disassembly unless it is marked *guess*.
   3. `+0x46 += +0x4A * dt`
   4. `+0x3A += (+0x4E * dt) >> 4` (`sar`)
 - It then does `jmp word [2CA6h + 2*(+0x4C word)]`, with no range check.
-- `DS:0x922A` is written only at `0x6942`, as `[si+0Eh] - [si+12h]`, after which `[si+12h]` takes the old `[si+0Eh]`.
-  *Guess*: it is a tick delta.
-  Readers: `0x13BC`, `0x5519`, `0x5527`, `0x5535`, `0x5543`, `0x5676`, `0x5684` and `0x5794`.
+- `DS:0x922A` has two writers, found with `mise run re-tool -- xref 0x922A --image <STUNT.EXE> --code-end 0x10000`: `0x6942`, as `[si+0Eh] - [si+12h]`, after which `[si+12h]` takes the old `[si+0Eh]`; and `0x8CE6`, in `0x8CD9` (reached from `0x1105`), as `[9206h] - [920Ch]`, after which `[920Ch]` takes the old `[9206h]`.
+  Which runs last before the mover was not read.
+  *Guess*: both are a delta of a tick counter, the second of a global one.
+  The xref finds 57 references; the mover's own readers are `0x5519`, `0x5527`, `0x5535`, `0x5543`, `0x5676`, `0x5684` and `0x5794`, and `0x13BC` is one of the others.
 
 | DS | Word | Method | Entry |
 |---|---|---|---|
@@ -127,7 +128,7 @@ Every item below was read from the disassembly unless it is marked *guess*.
 - **Seek.**
   - Record `+0x1C` (actor `0x38`): the target object.
   - `+0x1E` (`0x3A`): set it to 0, to a small value, and to a value large enough to take the fast path.
-    The fast path needs `|dt*32*speed| >= 0x800000`.
+    The fast path needs `S >= 0x800000` or `S <= -0x7F0001` (`S = dt*32*speed`; the slow path is `-0x80 < S.hi < 0x80`).
   - `+0x28/+0x2A` (`0x44/0x46`) and `+0x2C/+0x2E` (`0x48/0x4A`): expect no effect.
   - `+0x32` (`0x4E`): the speed should ramp.
   - `+0x24/+0x26` (`0x40/0x42`) and the watch bit: expect no effect on the path on the slow path, but an effect on the fast path.
@@ -138,7 +139,7 @@ Every item below was read from the disassembly unless it is marked *guess*.
   - `+0x2C/+0x2E`: the offsets should drift.
   - `+0x32`: the distance should ramp.
   - Expect no effect from `+0x22..+0x27`, the watch and autozoom bits, `+0x1A` (`0x36`) or `+0x20` (`0x3C`).
-  - Check that altitude is clamped when it is placed below the object (Y `<= 0`).
+  - Check that altitude is clamped when the placed Y would be `>= 0` (it is set to 0, so Y `<= 0`).
 - **Attach.**
   - Use the same fields as Follow.
   - Give the object a nonzero pitch or roll: Attach's offsets rotate with the object, and Follow's don't.

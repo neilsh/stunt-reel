@@ -178,7 +178,7 @@ The sweep flipped `+0x22`–`+0x27`, `+0x2C`–`+0x2F`, `+0x31` and `+0x32` on f
 The sweep tested Locked on all four records and Placed on the Face prop in slot 0.
 Every tested anim word prints within 1 of $\text{value} \times 360 / 65536 \times 50$, so `0x4000` prints 4500 and `0x0001` prints 0; the Yawing, Heading Yaw and Offset Yaw anims print negated, as the yaw angles do, and the roll and pitch anims do not.
 That scale is degrees per second for a word in BAM per tick at 50 Hz, and the heading anims would then be the rates of `+0x28` and `+0x2A`; both readings are `[Supported Inference]`, since no flip shows a prop move.
-Seek, Follow and Attach props were not flipped; what the game does with their fields is read from its code below.
+Seek, Follow and Attach props were not flipped; their in-flight reading is below.
 Where a prop's dump has no line for a field, flipping its bytes showed no change: `+0x22`–`+0x27` on the Spot prop and on the Free prop in a recording slot, whose dumps print no Roll, Pitch or Yaw, and `+0x2C`–`+0x2F` and `+0x32` on the Face prop, whose dump prints no heading or Acceleration.
 `TYPESET` reads `+0x30`–`+0x31` as one method word: on the Spot prop a high byte of `0x01` prints an empty method name and `0x02` to `0x20` print `(null)`, with no other line changed, `0x40` changes nothing, and `0x80` and `0xFF` change which lines it prints; on the Face and Free props every nonzero value tried changes which lines they print.
 
@@ -187,13 +187,7 @@ Where a prop's dump has no line for a field, flipping its bytes showed no change
 
 _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records)._
 
-**What the game does with each field in flight.**
-For a prop on `STUNT.EXE`'s per-tick mover (actor `+0x00` bit 7 clear), the mover steps the record's rates before the method runs: roll `+0x12` by `+0x22`, offset or heading pitch `+0x28` by `+0x2C`, yaw `+0x2A` by `+0x2E`, each times the tick delta, then `+0x1E` by `+0x32` times the delta over 16, for every method.
-Face moves along its own pitch and yaw `+0x14`/`+0x16`; Free along `+0x28`/`+0x2A`, except that past a speed threshold it moves along the previous tick's `+0x14`/`+0x16`; Seek aims `+0x28`/`+0x2A` at the method object `+0x1C` each tick and moves as Free; all three step `+0x14`/`+0x16` by the pitch and yaw anims `+0x24`/`+0x26` or aim them at the watch object `+0x1A`.
-Spot, Follow and Attach place the prop at distance `+0x1E` from the method object, on the far side of the offset direction `+0x28`/`+0x2A` (the direction is negated): Spot relative to the object's yaw and half its pitch, with the yaw turned by 180° when that pitch lies within ±90°, and its roll set from half the object's roll; Follow relative to its pitch and yaw; Attach rotated by its full orientation; Follow and Attach copy the object's orientation, and at distance 0 its position too.
-A placed prop's Y is clamped to 0 or below, ground level or above under `coord_y_fixed`'s reading.
-Follow and Attach ignore the pitch and yaw anims, the watch object, and the watch and autozoom bits (§ 3.2); auto zoom caps at `+0x20`.
-`[Established]` for which handler reads and writes which field, in [`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers); the per-tick units rest on the tick delta, which is unread, and no flip of a Seek, Follow or Attach prop has been run.
+**In flight**, `STUNT.EXE` steps the anims and acceleration for every method, moves Face, Free and Seek props by `+0x1E`, and places Spot, Follow and Attach props at distance `+0x1E` from the method object; which fields each method reads and writes, and in what order, is in [`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers). `[Established]`
 
 _Source: [the six prop method handlers in STUNT.EXE](../../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-the-six-prop-method-handlers-in-stuntexe)._
 
@@ -340,6 +334,5 @@ The technical specifications for the `.SET` format are synthesized from the foll
 The backlog in § 4 is this note's open work, in its order there; `[BK-SET-03]`, `[BK-SET-04]` and `[BK-SET-05]` are closed.
 `[BK-SET-02]`'s remaining bytes are `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset, and what `+0x18` draws; `PLAYONE.EXE`'s reads of a film's actors may name them.
 Header `0x36`–`0x51` (`[BK-SET-01]`): whether any reader takes them, and where the handbook's flight tuning is stored.
-Flipping Seek, Follow and Attach fields under `TYPESET` and in a DOSBox-X flight to confirm the method reading above (listed in [`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers)'s source entry).
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
 The event record's open questions are in [`set-events.md` § Open questions](set-events.md#open-questions).

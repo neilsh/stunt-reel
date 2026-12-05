@@ -167,7 +167,7 @@ _Source: [the rule engine and the prop loader in STUNT.EXE](../../work/2026-12/1
 ### 7.1 The prop method handlers
 
 Each tick an actor whose `+0x00` bit 7 is clear and whose handler word `+0x30` is the mover at `0x5512` (bit 7 set diverts to `0x942A`) has the mover step a prop's actor (90 bytes, actor `0x36`–`0x5B` = record `+0x1A`–`+0x3F`), which then jumps through DS `0x2CA6` on the method word (actor `0x4C`, record `+0x30`) with no range check.
-`dt` below is DS `0x922A`, written only at `0x6942` as the difference of two actor words; that it counts ticks is a guess.
+`dt` below is DS `0x922A`, written at `0x6942` as the difference of two actor words and at `0x8CE6` as the difference of two global words (DS `0x9206`, `0x920C`); which writer the mover sees, and that it counts ticks, are unread.
 Angles are 16-bit BAM, positions the 32-bit X, Y, Z at actor `0x04`, `0x08`, `0x0C` (record `+0x06`–`+0x11`), and every rate step is an unsigned `mul` by `dt` keeping the low word, skipped when the rate is 0.
 `[Established]` for the reads and writes and their order, read with `mise run re-tool -- disasm` on the unpacked unpatched build; the step's units rest on `dt`, which is unread.
 
@@ -179,7 +179,7 @@ So acceleration acts on `0x3A` for every method, and the heading anims animate t
 | `0x2CA6` | Face | `0x5556` | The tail (`0x5655`), then the step (`0x578E`) along the prop's own pitch `0x12` and yaw `0x14` |
 | `0x2CA8` | Free | `0x556E` | The step along heading `0x44`/`0x46`, then the tail |
 | `0x2CAA` | Seek | `0x5562` | Aims at the method object (`0x570F(0x38)`), writing its pitch and yaw to `0x44`/`0x46`, then Free's body; the heading anims are overwritten |
-| `0x2CAC` | Spot | `0x557C` | `0x580F`, then the tail: optional live input, sets roll `0x10` to `r >> 1`, or `(0x8000 − r) >> 1` outside ±`0x4000`, from the object's roll `r`; takes yaw = object yaw + `0x46` and pitch = `0x44` + half the object's pitch, adding `0x8000` to the yaw when that pitch is below `0x4000` or at or above `0xC000`; places itself at distance `0x3A` against that direction (the direction is negated) |
+| `0x2CAC` | Spot | `0x557C` | `0x580F` (`0x580F`–`0x589D`: optional live input; sets roll `0x10` to `r >> 1` when `−0x4000 < r ≤ 0x4000`, else `(0x8000 − r) >> 1`, from the object's roll `r`; takes yaw = object yaw + `0x46` and pitch = `0x44` + half the object's pitch, adding `0x8000` to the yaw when that pitch is below `0x4000` or at or above `0xC000`; places itself at distance `0x3A` against that direction (the direction is negated)), then the tail |
 | `0x2CAE` | Follow | `0x5584` | Distance 0 copies the object's position and orientation (9 words); otherwise copies its orientation and places itself at distance `0x3A` against the object's pitch plus `0x44` and yaw plus `0x46` (negated direction) |
 | `0x2CB0` | Attach | `0x55D0` | Distance 0 as Follow; otherwise copies its orientation and places itself at the negated offset direction `0x44`/`0x46` rotated by the object's roll, pitch and yaw matrix (`0x04E5`, `0x06B0`) at distance `0x3A` |
 
@@ -188,8 +188,8 @@ So acceleration acts on `0x3A` for every method, and the heading anims animate t
 - **The tail (`0x5655`)**: if `0x00` bit 2 (autozoom) is set it runs `0x568C`, which sets the camera zoom from the distance to the watch object, floored at `0x2000` on one path and capped at zoom `0x3C`.
   Then, if bit 1 (watch) is set, it aims pitch `0x12` and yaw `0x14` at the watch object `0x36`; otherwise it steps them by `0x40·dt` and `0x42·dt`.
 - **The step (`0x578E`)**: nothing when `0x3A` is 0; else `S = (dt·32)·0x3A` as a signed 32-bit product.
-  While its high word is within ±`0x80`, it moves each axis by `(dir·(S >> 8)) >> 8` along the angles it was given; otherwise it moves `dir·(S >> 16)` along pitch `0x12` and yaw `0x14` instead, so a fast Free or Seek prop travels along the tail's orientation of the previous tick.
-- **Placement (`0x589E`)**: object position plus `(dir·0x3A) >> 8` on each axis, with Y set to 0 when the result is not negative, so a placed prop never goes below `Y = 0`, which is ground level if up is negative Y ([`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40)'s `coord_y_fixed`, `[Supported Inference]`).
+  While its high word `h` satisfies `−0x80 < h < 0x80`, it moves each axis by `(dir·(S >> 8)) >> 8` along the angles it was given; otherwise it moves `dir·(S >> 16)` along pitch `0x12` and yaw `0x14` instead, so a fast Free or Seek prop travels along the tail's orientation of the previous tick.
+- **Placement (`0x589E`)**: object position plus `(dir·0x3A) >> 8` on each axis, with Y set to 0 when the result is not negative, so Y is clamped to ≤ 0 and the prop is never below ground if up is negative Y ([`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40)'s `coord_y_fixed`, `[Supported Inference]`).
 - **Spot's input**: while DS `0x91D5` is nonzero, `0x67AA` reads two input deltas; mode bit 0 adds to the distance (floored at 0), bit 1 zooms (`0x58EC`), and neither adds them, ×8, to the offset angles.
 - Follow and Attach skip the tail, so the watch and autozoom bits and the pitch and yaw anims do nothing on them; Spot, Follow and Attach overwrite the roll anim's work.
 
