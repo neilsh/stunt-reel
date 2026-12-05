@@ -22,6 +22,13 @@ For a one-off that no task covers, run the pinned tool through mise: `mise exec 
 `[tool.uv] required-version` in [`pyproject.toml`](../pyproject.toml) is a floor at the pin, not an exact match: an older uv refuses to run, a newer one runs.
 It cannot be exact because Renovate's `pep621` manager runs its own, newer uv and stops with `tool_version_not_supported` when the project names a different version; raise the floor whenever `mise.toml` raises the pin.
 
+## Nightly for fuzzing
+
+`mise run fuzz` is the one task that uses a toolchain besides the `rust-toolchain.toml` pin: `cargo-fuzz` needs nightly, which it selects with `cargo +nightly`.
+Install both once with `rustup toolchain install nightly --profile minimal` and `cargo +nightly install cargo-fuzz --locked`; the task stops with that hint when either is missing.
+The [`fuzz/`](../fuzz/Cargo.toml) crate declares its own empty workspace and the root `Cargo.toml` excludes it, so `cargo` on the pinned toolchain, the gate, `cargo deny` and CI never build it, and its `Cargo.lock` is not committed.
+CI keeps the never-panics guarantee with the fixed-seed tests in `crates/stunt-core/tests/it/*_fuzz.rs`, which run on stable in `check`.
+
 ## Python dependencies
 
 The Python half runs on the standard library unless a dependency earns its place.

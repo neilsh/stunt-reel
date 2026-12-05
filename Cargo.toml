@@ -3,6 +3,8 @@ resolver = "3"
 members = [
     "crates/*",
 ]
+# The cargo-fuzz crate needs nightly, so it stays out of the stable workspace and the gate.
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
