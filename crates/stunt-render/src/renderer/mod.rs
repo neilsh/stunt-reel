@@ -609,6 +609,8 @@ impl Renderer {
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
             options.look,
+            (options.effects.explosions != Explosions::Cels)
+                .then_some(options.effects.sparks.blend),
         );
         let mut scene_pass = SceneRenderer::new(
             &device,
@@ -703,6 +705,8 @@ impl Renderer {
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
             options.look,
+            (options.effects.explosions != Explosions::Cels)
+                .then_some(options.effects.sparks.blend),
         );
         let mut scene_pass = SceneRenderer::new(
             &device,

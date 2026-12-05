@@ -16,7 +16,7 @@ use glam::Vec3;
 use stunt_core::scene::{BlastDraw, BlastSolid, DrawSource, SceneFrame, SpriteDraw};
 
 use crate::pipeline::ParticlePipelines;
-use crate::renderer::{Explosions, SparkBlend, Sparks};
+use crate::renderer::{Explosions, Sparks};
 use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
 
 impl Explosions {
@@ -838,14 +838,8 @@ impl ParticleGpu {
         if let Some(sparks) = &self.sparks.buffer
             && self.spark_count > 0
         {
-            let passes: &[&wgpu::RenderPipeline] = match self.spark_style.blend {
-                SparkBlend::Added => &[&pipelines.sparks],
-                SparkBlend::Over => &[&pipelines.sparks_over],
-                SparkBlend::Halo => &[&pipelines.spark_halos, &pipelines.sparks],
-                SparkBlend::Hot => &[&pipelines.sparks_hot],
-            };
             rpass.set_vertex_buffer(0, sparks.slice(..));
-            for pipeline in passes {
+            for pipeline in &pipelines.sparks {
                 rpass.set_pipeline(pipeline);
                 rpass.draw(0..4, 0..self.spark_count);
             }
