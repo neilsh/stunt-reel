@@ -548,7 +548,8 @@ impl Renderer {
         };
         let adapter = offscreen_adapter(options)?;
         let (device, queue) = open_device(&adapter)?;
-        let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
+        let camera_resources =
+            CameraGpuResources::new(&device, options.look, options.effects, target.size.height);
         let palette_lut = PaletteLut::new(&device, &queue);
         let pipelines = RenderPipelines::new_with_plane(
             &device,
@@ -631,7 +632,9 @@ impl Renderer {
             .create_surface(window)
             .map_err(|error| RenderError::SurfaceCreate(error.to_string()))?;
         let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
-        let camera_resources = CameraGpuResources::new(&device, options.look, options.effects);
+        // A window is resized at will, so its maps take the most texels.
+        let camera_resources =
+            CameraGpuResources::new(&device, options.look, options.effects, u32::MAX);
         let palette_lut = PaletteLut::new(&device, &queue);
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
         let surface_target = SurfaceTarget::new(
@@ -1089,7 +1092,7 @@ fn encode_sun_map(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("stunt_sun_map_encoder"),
     });
-    for (view, bind_group) in sun.views.iter().zip(&sun.bind_groups) {
+    for ((view, bind_group), clip) in sun.views.iter().zip(&sun.bind_groups).zip(sun.clips()) {
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("stunt_sun_map_pass"),
             color_attachments: &[],
@@ -1105,7 +1108,7 @@ fn encode_sun_map(
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        scene.draw_sun_depth(&mut rpass, pipeline, bind_group);
+        scene.draw_sun_depth(&mut rpass, pipeline, bind_group, clip);
     }
     queue.submit(std::iter::once(encoder.finish()));
 }
