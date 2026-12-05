@@ -136,7 +136,7 @@ impl ModernUniform {
     /// The share of a lit facet's colour the thickest cloud's shadow takes away.
     pub const CLOUD_SHADOW: f32 = 0.3;
 
-    /// The amplitude scale of the ground grain (1 is up to 5% of the colour, 2 up to 10%) and of
+    /// The amplitude scale of the ground materials (times `GROUND_AMP` in `mode13h.wgsl`) and of
     /// the ocean ripples' shading.
     pub const DETAIL_SCALE: f32 = 2.0;
 

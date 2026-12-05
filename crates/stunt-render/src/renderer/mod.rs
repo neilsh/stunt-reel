@@ -231,7 +231,7 @@ pub struct ModernEffects {
     pub grade: bool,
     /// A vignette: the view's corners darkened.
     pub vignette: bool,
-    /// Procedural surface detail: grain on the ground, ripples and a sun glint on the ocean.
+    /// Procedural surface detail: materials on the ground, ripples and a sun glint on the ocean.
     pub detail: bool,
     /// FXAA over the finished colour: polygon edges smoothed. `stuntreel --look modern` turns it
     /// on unless `--no-antialias`.

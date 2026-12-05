@@ -170,7 +170,7 @@ A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, an
 
 ## Antialiasing
 
-The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade, vignette and grain (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
+The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
 `--no-antialias` turns it off: without `--bloom` either, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
@@ -198,22 +198,22 @@ The sky, actors and the planes are unchanged, and it adds nothing to walls.
 `--detail` gives the ground a material chosen by the lit base colour's family (`ground_material` in `mode13h.wgsl`), as a colour multiplier applied before the fog mix, so distance fades it.
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props; water facets take the water detail instead (below).
 
-- Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a 10% brightness swell with them, clumps of about 6 m and a fine speckle.
+- Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a brightness swell with them, clumps of about 6 m and a fine speckle.
 - Warm (sand, dirt): wind ripples of 1.3 m, warped, with dune-scale shading of about 70 m and a speckle.
 - Grey (tarmac, concrete, rock): a fine aggregate of 0.3 m and stains of about 18 m.
 - Blue: nothing.
 
-A terrain facet steeper than about 18 degrees also takes warped strata keyed on height and a mottling, whatever its family.
+A non-blue terrain facet steeper than about 18 degrees (fully by about 32) also takes warped strata keyed on height and a mottling.
 The pattern shows at `GROUND_AMP` (0.33, a third softer than the prototype) times `ModernUniform::DETAIL_SCALE` (2.0) times one minus the fog mix; it changes brightness and hue only, with no relief lighting.
-Every pattern keys on world position, so it holds still as the camera moves, and each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
-It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position; so the grain pattern stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
-The ground grain is static.
+Each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
+It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position; so the material stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
+The ground materials are static.
 
 ### Water ripples, glint and sky reflection
 
 On water `--detail` draws moving ripples and a sun glint instead (`modern_detail`).
 Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose unlit palette colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), so rivers and lakes take it; a blue flat roof would too, though none showed in a sample of 17 frames across the seven reference films.
-The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the grain does, and their slope tilts the water's normal.
+The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the ground materials do, and their slope tilts the water's normal.
 A ripple facing the eye brightens the water and one facing away darkens it, by about 3% RMS at `DETAIL_SCALE` 2, past 11% at about 1 water point in 1,000 (a numpy sample of the shader's noise), scaled by one minus the fog mix.
 They move with the film tick (`ModernUniform::detail[2]`, 50 a second, `[I4]`), not the wall clock, so a tick renders the same page every time, in `-o` stills and `--video` frames alike, and interactive playback's fractional ticks move them smoothly.
 All water also mixes toward the sky colour along the rippled reflection (`modern_sky_ray`), by Schlick Fresnel up to `WATER_REFLECT` (0.8) times one minus the fog mix, so it lightens toward the horizon; a reflection below the horizon is lifted just above it.

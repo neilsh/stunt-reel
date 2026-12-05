@@ -2022,7 +2022,7 @@ const GLINT: f32 = 1.0;
 const GLINT_POWER: f32 = 400.0;
 
 // The ocean's surface slope (rise over run along world x and z) at world `xz`, film time `t`
-// seconds, where a pixel spans `footprint` metres: each octave fades as the grain does.
+// seconds, where a pixel spans `footprint` metres: each octave fades by `detail_fade`.
 fn ripple_slope(xz: vec2<f32>, t: f32, footprint: f32) -> vec2<f32> {
     var slope = vec2<f32>(0.0);
     for (var k = 0; k < 3; k = k + 1) {

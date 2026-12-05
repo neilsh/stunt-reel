@@ -1170,9 +1170,9 @@ fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> Film
     )
 }
 
-/// The grain at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
+/// The material at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
 /// green channel with `--detail` on over the same page with it off, or `None` without an adapter.
-fn grain_at_centre(scene: &FilmScene) -> Option<f64> {
+fn material_at_centre(scene: &FilmScene) -> Option<f64> {
     let page = |detail: bool| {
         let mut test = common::gpu_or_skip_offscreen(
             scene,
@@ -1216,18 +1216,21 @@ fn the_material_at_a_ground_point_matches_from_two_camera_positions() {
             let step = [x / norm * 20.0, -12.0 / norm * 20.0, -85.0 / norm * 20.0];
             let moved = |p: [f32; 3]| [p[0] + step[0], p[1] + step[1], p[2] + step[2]];
             let (Some(near), Some(far)) = (
-                grain_at_centre(&ground_scene(moved(eye), moved(target), index, false)),
-                grain_at_centre(&ground_scene(eye, target, index, false)),
+                material_at_centre(&ground_scene(moved(eye), moved(target), index, false)),
+                material_at_centre(&ground_scene(eye, target, index, false)),
             ) else {
                 return;
             };
             assert!(
                 (near - far).abs() < 0.015,
-                "target x {x}: grain {far:.4} from the far camera and {near:.4} from 20 m nearer"
+                "target x {x}: material {far:.4} from the far camera and {near:.4} from 20 m nearer"
             );
             strongest = strongest.max((far - 1.0).abs()).max((near - 1.0).abs());
         }
-        assert!(strongest > 0.02, "the grain never showed: {strongest:.4}");
+        assert!(
+            strongest > 0.02,
+            "the material never showed: {strongest:.4}"
+        );
     });
 }
 
@@ -1255,7 +1258,7 @@ fn shoot_scene_at(
     Some(test.draw(&scene.frame(tick)))
 }
 
-/// The grain's on switch, nothing else.
+/// The detail on switch, nothing else.
 const DETAIL: ModernEffects = ModernEffects {
     grade: false,
     vignette: false,
@@ -1295,16 +1298,16 @@ fn the_material_keeps_the_index_layer_and_shape_planes() {
 }
 
 #[test]
-fn with_the_grain_off_the_page_is_unchanged() {
+fn with_detail_off_the_page_is_unchanged() {
     common::gpu_test(|| {
         for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
-            with_the_grain_off_this_page_is_unchanged(&scene);
+            with_detail_off_this_page_is_unchanged(&scene);
         }
     });
 }
 
-/// [`with_the_grain_off_the_page_is_unchanged`] for one scene.
-fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
+/// [`with_detail_off_the_page_is_unchanged`] for one scene.
+fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
     let finish = ModernEffects {
         grade: true,
         vignette: true,
@@ -1450,6 +1453,50 @@ fn each_ground_family_takes_a_material() {
                 seen.len()
             );
         }
+    });
+}
+
+#[test]
+fn steep_blue_ground_takes_no_material() {
+    common::gpu_test(|| {
+        let blue = index_where(|r, g, b| b > r + 40 && b >= g);
+        let mut ir = flat_world(
+            [
+                [-300.0, -2000.0],
+                [300.0, -2000.0],
+                [300.0, 300.0],
+                [-300.0, 300.0],
+            ],
+            blue,
+            SCENERY_TERRAIN,
+        );
+        // Tilt the ground about 27 degrees, rising away from the camera: too steep for water.
+        for v in &mut ir.vertices {
+            v.position[1] = -0.5 * v.position[2] - 40.0;
+            v.normal = [0.0, 0.894, 0.447];
+        }
+        let scene = FilmScene::new(
+            film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], Vec::new(), 0x002D),
+            HashMap::new(),
+            Some(world_of(ir)),
+        );
+        let (Some(off), Some(on)) = (
+            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+            shoot_scene(&scene, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        let ground = off
+            .layers()
+            .iter()
+            .filter(|&&l| l == stunt_render::LAYER_TERRAIN)
+            .count();
+        assert!(ground > 1_000, "{ground} ground pixels");
+        assert_eq!(
+            off.rgba(),
+            on.rgba(),
+            "steep blue ground changed under --detail"
+        );
     });
 }
 
