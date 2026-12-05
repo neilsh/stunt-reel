@@ -41,6 +41,15 @@ def _object_extras(obj: bpy.types.Object) -> dict:
     }
 
 
+def _import_baseline(obj: bpy.types.Object) -> tuple[tuple, list] | None:
+    """Return the location and rotation stored at import, or None for an older import."""
+    flat = obj.get("_stuntreel_import")
+    if flat is None or len(flat) != 12:
+        return None
+    rows = [list(flat[row * 4 : row * 4 + 4]) for row in range(3)]
+    return (rows[0][3], rows[1][3], rows[2][3]), [row[:3] for row in rows]
+
+
 def _scene_header(scene: bpy.types.Scene) -> dict | None:
     """Return the imported scene's set header, when it carries one."""
     extras = scene.get("stuntreel_set")
@@ -74,6 +83,12 @@ class StuntSetPreferences(bpy.types.AddonPreferences):
         subtype="DIR_PATH",
     )
 
+    def draw(self, _context: bpy.types.Context) -> None:
+        """Show the three paths."""
+        self.layout.prop(self, "stuntreel")
+        self.layout.prop(self, "res_dir")
+        self.layout.prop(self, "sidata_dir")
+
 
 class StuntSetImport(bpy.types.Operator, ImportHelper):
     """Import a Stunt Island .SET as a glTF scene."""
@@ -105,6 +120,12 @@ class StuntSetImport(bpy.types.Operator, ImportHelper):
                 self.report({"ERROR"}, error.stderr or str(error))
                 return {"CANCELLED"}
             bpy.ops.import_scene.gltf(filepath=str(glb))
+        for obj in context.scene.objects:
+            if "stuntreel_slot" in obj:
+                matrix = obj.matrix_world
+                obj["_stuntreel_import"] = [
+                    matrix[row][col] for row in range(3) for col in range(4)
+                ]
         context.scene["stuntreel_set_path"] = str(source)
         return {"FINISHED"}
 
@@ -151,6 +172,7 @@ class StuntSetExport(bpy.types.Operator, ExportHelper):
                     _object_extras(obj),
                     obj.matrix_world.translation,
                     obj.matrix_world.to_3x3(),
+                    _import_baseline(obj),
                 )
             doc = build_doc(base_doc, _scene_header(context.scene), props_by_slot)
             edits_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")

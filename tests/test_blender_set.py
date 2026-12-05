@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import math
+import random
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -300,3 +302,43 @@ def test_blender_exports_an_untouched_import_byte_identical(tmp_path: Path) -> N
         timeout=300,
     )
     assert out.read_bytes() == source.read_bytes()
+
+
+def _f32(value: float) -> float:
+    """Round *value* to single precision, as glTF and Blender store it."""
+    return float(struct.unpack("<f", struct.pack("<f", value))[0])
+
+
+def _imported(prop: dict[str, Any]) -> tuple[tuple[float, ...], list[list[float]]]:
+    """A prop's transform after the glTF file and Blender each round it to f32."""
+    translation, rotation = convert.prop_to_gltf(prop)
+    gltf = tuple(_f32(v) for v in translation)
+    location = tuple(_f32(v) for v in convert.gltf_to_blender_vec(gltf))
+    matrix = [[_f32(v) for v in row] for row in convert.gltf_to_blender_mat(rotation)]
+    return location, matrix
+
+
+def test_merge_prop_keeps_far_out_untouched_props_verbatim() -> None:
+    rng = random.Random(1802)  # noqa: S311 -- seeded test data
+    far = 10000 * 65536
+    for _ in range(2000):
+        original = _prop(
+            position_x=rng.randint(-far, far),
+            position_y=rng.randint(-far, far),
+            position_z=rng.randint(-far, far),
+            roll=rng.randint(-32768, 32767),
+            pitch=rng.randint(-16384, 16384),
+            yaw=rng.randint(-32768, 32767),
+        )
+        location, matrix = _imported(original)
+        assert convert.merge_prop(original, location, matrix) == original
+        assert convert.merge_prop(original, location, matrix, (location, matrix)) == original
+
+
+def test_merge_prop_with_a_baseline_writes_a_far_out_move() -> None:
+    original = _prop(position_x=327680077, position_z=-655360000)
+    location, matrix = _imported(original)
+    moved = (location[0] + 0.01, location[1], location[2])
+    merged = convert.merge_prop(original, moved, matrix, (location, matrix))
+    assert merged["position_x"] != original["position_x"]
+    assert merged["position_z"] == original["position_z"]

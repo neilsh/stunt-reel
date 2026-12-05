@@ -126,18 +126,33 @@ def blender_to_prop_fields(location: Vec3, matrix: Mat3) -> dict:
     }
 
 
+# Single-precision epsilon; a coordinate crosses f32 twice (glTF, then Blender).
+_F32_EPS = 2.0**-23
+
+
 def merge_prop(
     original: dict,
     location: Vec3,
     matrix: Mat3,
+    baseline: tuple[Vec3, Mat3] | None = None,
     tol_m: float = 1e-4,
     tol_rad: float = 1e-4,
 ) -> dict:
-    """Copy *original*, replacing only position and orientation fields that moved."""
+    """Copy *original*, rewriting a position axis only if it moved and the angles only if turned.
+
+    *baseline* is the object's location and rotation as imported; when given, a change is any
+    difference from it beyond *tol_m* or *tol_rad*. Without it, the comparison is against
+    *original*'s own transform, with *tol_m* widened to the f32 rounding of each coordinate.
+    """
     merged = dict(original)
-    old_location, old_matrix = prop_to_blender(original)
+    if baseline is None:
+        old_location, old_matrix = prop_to_blender(original)
+        tols = [max(tol_m, 8.0 * _F32_EPS * abs(old_location[axis])) for axis in range(3)]
+    else:
+        old_location, old_matrix = baseline
+        tols = [tol_m] * 3
     fields = blender_to_prop_fields(location, matrix)
-    moved = [abs(location[axis] - old_location[axis]) > tol_m for axis in range(3)]
+    moved = [abs(location[axis] - old_location[axis]) > tols[axis] for axis in range(3)]
     if moved[0]:
         merged["position_x"] = fields["position_x"]
     if moved[2]:

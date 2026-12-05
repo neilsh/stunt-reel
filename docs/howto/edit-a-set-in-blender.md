@@ -1,7 +1,7 @@
 # Edit a set in Blender
 
 The add-on in [`tools/blender-set/`](../../tools/blender-set/) opens a `.SET` in Blender, lets you move and turn its props, and saves it back.
-It reads and writes nothing itself: import runs `stuntreel set export-glb` ([`export-a-set.md`](export-a-set.md)), and export runs `stuntreel set dump` and `stuntreel set apply`, so every byte it does not edit comes from the original file.
+It reads and writes no `.SET` bytes itself: import runs `stuntreel set export-glb` ([`export-a-set.md`](export-a-set.md)), and export runs `stuntreel set dump` and `stuntreel set apply`, so every byte it does not edit comes from the original file.
 
 ## Install
 
@@ -20,9 +20,10 @@ In its preferences set the `stuntreel` executable, the game's `RES` directory an
 2. Move or rotate the prop objects.
    Each prop's other fields are custom properties on its object, and the header is in the scene's `stuntreel_set` custom property; edit them there.
 3. File > Export > Stunt Island set (.SET), and pick the output file.
-   The add-on dumps the source set again, writes into it only the fields you changed, and runs `stuntreel set apply` from the source file.
+   The add-on dumps the source set again, puts each prop object's transform and custom properties into that dump, and runs `stuntreel set apply` from the source file, which writes only the fields that differ.
 
-A prop's position is written only on the axes you moved (by more than 0.1 mm), and its roll, pitch and yaw only when you turned it, so a set saved untouched is byte-identical to its source.
+Import stores each prop object's transform in its `_stuntreel_import` custom property; export writes a prop's position only on the axes you moved from it (by more than 0.1 mm), and its roll, pitch and yaw only when you turned it, so a set saved untouched is byte-identical to its source.
+An object without that property, from an import by an older add-on, is compared with its source record instead, within the single-precision rounding of each coordinate.
 A turned prop's angles are rounded to the game's 16-unit angle steps.
 Deleting or adding objects does not add or remove props.
 
