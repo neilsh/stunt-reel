@@ -60,8 +60,16 @@ NATIVE_RATE = (2190197, 31250)
 PANEL = (320, 200)
 #: The viewer-only looks ``--sharp`` renders at the scaled panel size.
 SHARP_LOOKS = frozenset({"diagnostic", "modern"})
-#: The ``stuntreel`` switches ``--modern-extras`` may turn on, each a ``--look modern`` flag.
-MODERN_EXTRAS = ("bloom", "clouds", "detail", "grade", "sun-shadows", "vignette")
+#: The ``stuntreel`` switches ``--modern-extras`` may pass, each a ``--look modern`` flag: the
+#: opt-in extras, and the ``no-`` switches that turn off a finish the modern look has by default.
+MODERN_EXTRAS = (
+    "clouds",
+    "no-bloom",
+    "no-detail",
+    "no-grade",
+    "no-vignette",
+    "sun-shadows",
+)
 #: Label fonts tried in order (Linux, then Windows); with none, fontconfig's sans.
 FONT_FILES = (
     Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
@@ -99,7 +107,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--modern-extras",
         default="",
-        help=f"comma-separated modern-look switches to turn on, from {', '.join(MODERN_EXTRAS)}",
+        help=f"comma-separated modern-look switches to pass, from {', '.join(MODERN_EXTRAS)}",
     )
     parser.add_argument(
         "--as-seen",

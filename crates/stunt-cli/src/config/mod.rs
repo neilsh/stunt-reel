@@ -126,24 +126,25 @@ struct Options {
     /// holds Mode 13h
     #[arg(long, value_enum, value_name = "LOOK", default_value_t = LookArg::Mode13h)]
     look: LookArg,
-    /// With --look modern: grade the colour (a little more saturation and contrast, a warm shift)
+    /// With --look modern: leave the colour ungraded (no added saturation, contrast or warm shift)
     #[arg(long)]
-    grade: bool,
-    /// With --look modern: darken the view's corners
+    no_grade: bool,
+    /// With --look modern: leave the view's corners undarkened
     #[arg(long)]
-    vignette: bool,
-    /// With --look modern: procedural surface detail (materials on the ground, ripples and a sun glint on the ocean)
+    no_vignette: bool,
+    /// With --look modern: no procedural surface detail (ground materials, water ripples and
+    /// glint, building windows)
     #[arg(long)]
-    detail: bool,
+    no_detail: bool,
     /// With --look modern: a drifting cloud layer in the sky, and its shadows on the ground
     #[arg(long)]
     clouds: bool,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
     #[arg(long)]
     no_antialias: bool,
-    /// With --look modern: let the sun's glow and near-white surfaces bleed light
+    /// With --look modern: keep the sun's glow and near-white surfaces from bleeding light
     #[arg(long)]
-    bloom: bool,
+    no_bloom: bool,
     /// With --look modern: cast shadows from the film's sun (buildings, terrain and
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
@@ -266,8 +267,9 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (`--grade`, `--vignette`, `--detail`, `--bloom`, `--sun-shadows`,
-    /// antialiasing unless `--no-antialias`, and particle explosions unless `--explosions cels`);
+    /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
+    /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
+    /// `--clouds`, and particle explosions unless `--explosions cels`);
     /// all off for any other look.
     pub effects: ModernEffects,
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
@@ -345,12 +347,12 @@ impl CliConfig {
             clear_index,
             software_only,
             look,
-            grade,
-            vignette,
-            detail,
+            no_grade,
+            no_vignette,
+            no_detail,
             clouds,
             no_antialias,
-            bloom,
+            no_bloom,
             sun_shadows,
             explosions,
             scenery_detail,
@@ -486,12 +488,12 @@ impl CliConfig {
         }
 
         for (flag, on) in [
-            ("--grade", grade),
-            ("--vignette", vignette),
-            ("--detail", detail),
+            ("--no-grade", no_grade),
+            ("--no-vignette", no_vignette),
+            ("--no-detail", no_detail),
             ("--clouds", clouds),
             ("--no-antialias", no_antialias),
-            ("--bloom", bloom),
+            ("--no-bloom", no_bloom),
             ("--sun-shadows", sun_shadows),
             ("--explosions", explosions.is_some()),
             ("--scenery-detail", scenery_detail.is_some()),
@@ -553,11 +555,11 @@ impl CliConfig {
             software_only,
             look: look.into(),
             effects: ModernEffects {
-                grade,
-                vignette,
-                detail,
+                grade: look == LookArg::Modern && !no_grade,
+                vignette: look == LookArg::Modern && !no_vignette,
+                detail: look == LookArg::Modern && !no_detail,
                 antialias: look == LookArg::Modern && !no_antialias,
-                bloom,
+                bloom: look == LookArg::Modern && !no_bloom,
                 sun_shadows,
                 clouds,
                 explosions: match look {
