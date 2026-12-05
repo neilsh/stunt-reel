@@ -48,3 +48,16 @@ Core glTF cannot animate a camera's field of view, so the file keeps the first t
 A film whose lens never changes writes no channel.
 A reader without the extension may reject the channel (the `gltf` Rust crate 1.4.1 fails to parse a channel with no target node), so `--no-lens-pointer` leaves it out and keeps `extras.yfov_keys`.
 Each actor keeps its shape's rest pose and the world light, as in a single frame; shadows, sprites, palette fades, credits and sound are not exported.
+
+### A set
+
+`stuntreel set export-glb` writes a `.SET` as the island plus one node per stored prop, named `slot_NN`:
+
+```bash
+cargo run -p stunt-cli -- set export-glb <in.set> --res "<game>/RES" \
+    --sidata "<data root>/corpus/siarchive/Developer/FreeFlight/SIDATA" --out build/gltf_output/set.glb
+```
+
+Each prop is placed by [`set.md` § 3.8](../../research/formats/auxiliary/set.md#38-editor-to-world-coordinate-conversion-i1) (`[I1]`, altitude negated) and turned by its roll, pitch and yaw as a film actor's angles are; its `extras` are its `set dump` object plus `stuntreel_slot`.
+The scene's `extras.stuntreel_set` holds the header, the events and the source file's SHA-256.
+A prop whose shape does not resolve from `--res` is an empty node and a warning; without `--sidata` there is no island.

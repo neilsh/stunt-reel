@@ -471,6 +471,37 @@ impl SetProp {
         }
     }
 
+    /// Position in `[I1]` meters: `x / 65536`, `-y / 65536` (the record stores altitude negated),
+    /// `z / 65536`.
+    #[must_use]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the record's 16.16 meters are exported as glTF f32"
+    )]
+    pub fn world_translation(&self) -> [f32; 3] {
+        let [x, y, z] = self.position();
+        [
+            (f64::from(x) / 65536.0) as f32 + 0.0,
+            (-f64::from(y) / 65536.0) as f32 + 0.0,
+            (f64::from(z) / 65536.0) as f32 + 0.0,
+        ]
+    }
+
+    /// Orientation in `[I1]`, `[x, y, z, w]`: roll, pitch and yaw composed as a film actor's slot
+    /// angle words `[rz, rx, ry]` are.
+    #[must_use]
+    pub fn world_rotation(&self) -> [f32; 4] {
+        let slot = crate::flm::SlotState {
+            rot_bam: [
+                self.roll().cast_unsigned(),
+                self.pitch().cast_unsigned(),
+                self.yaw().cast_unsigned(),
+            ],
+            ..crate::flm::SlotState::default()
+        };
+        crate::flm::dos_to_i1_actor_quat(slot.rotation_quat_dos())
+    }
+
     /// True when display bit 6 hides the prop.
     #[must_use]
     pub fn hidden(&self) -> bool {
@@ -738,5 +769,41 @@ impl SetFile {
             out.extend_from_slice(&bytes);
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_zero_prop_is_the_origin_and_the_identity() {
+        let prop = SetProp::new(0);
+        assert_eq!(prop.world_translation(), [0.0, 0.0, 0.0]);
+        assert_eq!(prop.world_rotation(), [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn the_position_is_in_meters_with_the_altitude_negated() {
+        let mut prop = SetProp::new(0);
+        prop.set_position([65536 * 10, -65536 * 5, -65536 * 3]);
+        assert_eq!(prop.world_translation(), [10.0, 5.0, -3.0]);
+    }
+
+    #[test]
+    fn the_rotation_is_the_film_actors_slot_rotation() {
+        let mut prop = SetProp::new(0);
+        prop.set_roll(0x1234);
+        prop.set_pitch(-0x2345);
+        prop.set_yaw(0x3456);
+        let slot = crate::flm::SlotState {
+            rot_bam: [
+                prop.roll().cast_unsigned(),
+                prop.pitch().cast_unsigned(),
+                prop.yaw().cast_unsigned(),
+            ],
+            ..crate::flm::SlotState::default()
+        };
+        assert_eq!(prop.world_rotation(), slot.actor_rotation_quat());
     }
 }
