@@ -559,310 +559,347 @@ impl RenderPipelines {
             )
         };
 
-        let ground_pipeline = scene_pipeline(
-            "stunt_mode13h_ground_pipeline",
-            model_primitive,
-            ground_depth_stencil.clone(),
-        );
-        let base_pipeline = scene_pipeline(
-            "stunt_mode13h_base_pipeline",
-            model_primitive,
-            base_depth_stencil.clone(),
-        );
-        let terrain_pipeline = create_pipeline(
-            device,
-            "stunt_mode13h_terrain_pipeline",
-            Some(&pipeline_layout),
-            vertex_state(&shader_module, "vs_terrain", &vertex_buffers),
-            fragment_state(&shader_module, terrain_fragment, &targets),
-            model_primitive,
-            base_depth_stencil.clone(),
-        );
-        let sprite_pipeline = scene_pipeline(
-            "stunt_mode13h_sprite_pipeline",
-            model_primitive,
-            wgpu::DepthStencilState {
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                ..base_depth_stencil.clone()
-            },
-        );
-        let decal_pipeline = scene_pipeline(
-            "stunt_mode13h_decal_pipeline",
-            model_primitive,
-            decal_depth_stencil.clone(),
-        );
-        // A painted actor's decal runs draw through `decal_pipeline`, whose state is the
-        // model primitive with the `[I5]` decal depth: the bias then decides only ties with
-        // other objects
-        // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
-        let actor_paint = (look == Look::Mode13h).then(|| ActorPaintPipelines {
-            paint: scene_pipeline(
-                "stunt_actor_paint_pipeline",
-                model_primitive,
-                depth_stencil(
-                    depth_format,
-                    false,
-                    wgpu::CompareFunction::Greater,
-                    wgpu::DepthBiasState::default(),
-                ),
-            ),
-            depth: {
-                let mut targets = targets.clone();
-                for target in targets.iter_mut().flatten() {
-                    target.write_mask = wgpu::ColorWrites::empty();
-                }
-                create_pipeline(
-                    device,
-                    "stunt_actor_paint_depth_pipeline",
-                    Some(&pipeline_layout),
-                    vertex_state(&shader_module, scene_vertex, &vertex_buffers),
-                    fragment_state(&shader_module, scene_fragment, &targets),
-                    model_primitive,
-                    base_depth_stencil.clone(),
-                )
-            },
-        });
-
-        let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
-        let ground_edge_pipeline = scene_pipeline(
-            "stunt_ground_edge_pipeline",
-            edge_primitive,
-            ground_depth_stencil,
-        );
-        // The parity look's world outlines write each terrain line's depth from its patch's
-        // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
-        let edge_pipeline = match look {
-            Look::Mode13h => create_pipeline(
-                device,
-                "stunt_edge_pipeline",
-                Some(&pipeline_layout),
-                vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
-                fragment_state(
-                    &shader_module,
-                    if plane_format.is_some() {
-                        "fs_edge_plane"
-                    } else {
-                        "fs_edge"
-                    },
-                    &targets,
-                ),
-                edge_primitive,
-                base_depth_stencil.clone(),
-            ),
-            Look::Modern | Look::Diagnostic => scene_pipeline(
-                "stunt_edge_pipeline",
-                edge_primitive,
-                base_depth_stencil.clone(),
-            ),
-        };
-        let edge_decal_pipeline = scene_pipeline(
-            "stunt_edge_decal_pipeline",
-            edge_primitive,
-            edge_decal_depth_stencil,
-        );
-
-        // The modern look draws a shadow's colour in the composite, so its main pass writes the
-        // plane alone.
-        let shadow_pipeline = if look == Look::Modern {
-            let mut targets = targets.clone();
-            if let Some(Some(colour)) = targets.first_mut() {
-                colour.write_mask = wgpu::ColorWrites::empty();
-            }
-            create_pipeline(
-                device,
-                "stunt_modern_shadow_pipeline",
-                Some(&pipeline_layout),
-                vertex_state(&shader_module, scene_vertex, &vertex_buffers),
-                fragment_state(&shader_module, scene_fragment, &targets),
-                primitive,
-                decal_depth_stencil.clone(),
-            )
-        } else {
-            scene_pipeline(
-                "stunt_mode13h_shadow_pipeline",
-                primitive,
-                decal_depth_stencil.clone(),
-            )
-        };
-        let shadows = (look == Look::Modern).then(|| {
-            let box_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("stunt_shadow_box_layout"),
-                // Binding 0 is `gouraud_corners`, which `vs_modern` reads; the mask passes bind
-                // one zeroed corner there.
-                entries: &[
-                    gouraud_corner_entry(),
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Storage { read_only: false },
-                            has_dynamic_offset: false,
-                            min_binding_size: SHADOW_BOX_SIZE,
-                        },
-                        count: None,
-                    },
-                ],
-            });
-            let mask_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("stunt_shadow_mask_pipeline_layout"),
-                bind_group_layouts: &[
-                    Some(camera_layout),
-                    Some(palette_layout),
-                    Some(&model_bind_group_layout),
-                    Some(&box_layout),
-                ],
-                immediate_size: 0,
-            });
-            let mask_pipeline = |label, entry, write_mask, primitive, depth_stencil| {
-                let targets = [Some(wgpu::ColorTargetState {
-                    format: SHADOW_MASK_FORMAT,
-                    blend: None,
-                    write_mask,
-                })];
-                create_pipeline(
-                    device,
-                    label,
-                    Some(&mask_layout),
-                    vertex_state(&shader_module, "vs_modern", &vertex_buffers),
-                    fragment_state(&shader_module, entry, &targets),
-                    primitive,
-                    depth_stencil,
-                )
-            };
-            let always_depth_stencil = wgpu::DepthStencilState {
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                ..base_depth_stencil.clone()
-            };
-            let (blur, composite, mask_layout, sampler) =
-                shadow_composite(device, color_format, camera_layout);
-            ShadowPipelines {
-                mask: mask_pipeline(
-                    "stunt_modern_shadow_mask_pipeline",
-                    "fs_modern_shadow_mask",
-                    wgpu::ColorWrites::RED,
-                    primitive,
-                    decal_depth_stencil.clone(),
-                ),
-                footprint: mask_pipeline(
-                    "stunt_modern_shadow_footprint_pipeline",
-                    "fs_modern_shadow_mask",
-                    wgpu::ColorWrites::BLUE,
-                    primitive,
-                    always_depth_stencil.clone(),
-                ),
-                body: mask_pipeline(
-                    "stunt_modern_shadow_body_pipeline",
-                    "fs_modern_shadow_clear",
-                    wgpu::ColorWrites::GREEN,
-                    model_primitive,
-                    decal_depth_stencil.clone(),
-                ),
-                sprite_clear: mask_pipeline(
-                    "stunt_modern_shadow_sprite_clear_pipeline",
-                    "fs_modern_shadow_clear",
-                    wgpu::ColorWrites::RED,
-                    model_primitive,
-                    always_depth_stencil,
-                ),
-                decal_clear: mask_pipeline(
-                    "stunt_modern_shadow_decal_clear_pipeline",
-                    "fs_modern_shadow_clear",
-                    wgpu::ColorWrites::RED,
-                    model_primitive,
-                    decal_depth_stencil.clone(),
-                ),
-                blur,
-                composite,
-                mask_layout,
-                box_layout,
-                sampler,
-            }
-        });
-
-        let particles = (look == Look::Modern).then(|| {
-            particle_pipelines(
-                device,
-                &shader_module,
-                [camera_layout, palette_layout],
-                &targets,
-                &base_depth_stencil,
-            )
-        });
-
-        let sprites = (look == Look::Modern).then(|| {
-            sprite_pipelines(
-                device,
-                &shader_module,
-                &vertex_buffers,
-                [camera_layout, palette_layout, &model_bind_group_layout],
-                &targets,
-                &base_depth_stencil,
-                model_primitive,
-            )
-        });
-
-        let lamp_glow = (look == Look::Modern).then(|| {
-            lamp_glow_pipeline(
-                device,
-                &shader_module,
-                &vertex_buffers,
-                [camera_layout, palette_layout, &model_bind_group_layout],
-                color_format,
-                model_primitive,
-            )
-        });
-
-        // Letterbox bars: no vertex data, no bind groups, constant black output.
         let bar_shader = device.create_shader_module(wgpu::include_wgsl!("shaders/bars.wgsl"));
-        let bar_pipeline = create_pipeline(
-            device,
-            "stunt_letterbox_bar_pipeline",
-            None,
-            vertex_state(&bar_shader, "vs_main", &[]),
-            fragment_state(&bar_shader, fragment_entry, &targets),
-            primitive,
-            overlay_depth_stencil.clone(),
-        );
-
-        // Sky: first draw of the pass, ignores and never writes depth. It needs no model matrix.
         let sky_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("stunt_sky_pipeline_layout"),
             bind_group_layouts: &[Some(camera_layout), Some(palette_layout)],
             immediate_size: 0,
         });
-        let sky_pipeline = create_pipeline(
-            device,
-            "stunt_sky_pipeline",
-            Some(&sky_layout),
-            vertex_state(&shader_module, "vs_sky", &[]),
-            fragment_state(&shader_module, sky_fragment_entry, &targets),
-            primitive,
-            overlay_depth_stencil,
-        );
 
-        Self {
-            ground_pipeline,
-            ground_edge_pipeline,
-            base_pipeline,
-            terrain_pipeline,
-            sprite_pipeline,
-            decal_pipeline,
-            shadow_pipeline,
-            edge_pipeline,
-            edge_decal_pipeline,
-            particles,
-            actor_paint,
-            sky_pipeline,
-            bar_pipeline,
-            model_bind_group_layout,
-            gouraud_bind_group_layout,
-            no_gouraud,
-            shadows,
-            sprites,
-            lamp_glow,
-        }
+        // Lavapipe compiles every pipeline whole, a `mode13h.wgsl` scene pipeline at 40 to 110 ms,
+        // so each pipeline (or look-only group) is created on a thread of its own (#1787).
+        let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
+        std::thread::scope(|scope| {
+            let ground_pipeline = scope.spawn(|| {
+                scene_pipeline(
+                    "stunt_mode13h_ground_pipeline",
+                    model_primitive,
+                    ground_depth_stencil.clone(),
+                )
+            });
+            let base_pipeline = scope.spawn(|| {
+                scene_pipeline(
+                    "stunt_mode13h_base_pipeline",
+                    model_primitive,
+                    base_depth_stencil.clone(),
+                )
+            });
+            let terrain_pipeline = scope.spawn(|| {
+                create_pipeline(
+                    device,
+                    "stunt_mode13h_terrain_pipeline",
+                    Some(&pipeline_layout),
+                    vertex_state(&shader_module, "vs_terrain", &vertex_buffers),
+                    fragment_state(&shader_module, terrain_fragment, &targets),
+                    model_primitive,
+                    base_depth_stencil.clone(),
+                )
+            });
+            let sprite_pipeline = scope.spawn(|| {
+                scene_pipeline(
+                    "stunt_mode13h_sprite_pipeline",
+                    model_primitive,
+                    wgpu::DepthStencilState {
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::Always),
+                        ..base_depth_stencil.clone()
+                    },
+                )
+            });
+            let decal_pipeline = scope.spawn(|| {
+                scene_pipeline(
+                    "stunt_mode13h_decal_pipeline",
+                    model_primitive,
+                    decal_depth_stencil.clone(),
+                )
+            });
+            // A painted actor's decal runs draw through `decal_pipeline`, whose state is the
+            // model primitive with the `[I5]` decal depth: the bias then decides only ties with
+            // other objects
+            // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
+            let actor_paint = scope.spawn(|| {
+                (look == Look::Mode13h).then(|| ActorPaintPipelines {
+                    paint: scene_pipeline(
+                        "stunt_actor_paint_pipeline",
+                        model_primitive,
+                        depth_stencil(
+                            depth_format,
+                            false,
+                            wgpu::CompareFunction::Greater,
+                            wgpu::DepthBiasState::default(),
+                        ),
+                    ),
+                    depth: {
+                        let mut targets = targets.clone();
+                        for target in targets.iter_mut().flatten() {
+                            target.write_mask = wgpu::ColorWrites::empty();
+                        }
+                        create_pipeline(
+                            device,
+                            "stunt_actor_paint_depth_pipeline",
+                            Some(&pipeline_layout),
+                            vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                            fragment_state(&shader_module, scene_fragment, &targets),
+                            model_primitive,
+                            base_depth_stencil.clone(),
+                        )
+                    },
+                })
+            });
+
+            let ground_edge_pipeline = scope.spawn(|| {
+                scene_pipeline(
+                    "stunt_ground_edge_pipeline",
+                    edge_primitive,
+                    ground_depth_stencil.clone(),
+                )
+            });
+            // The parity look's world outlines write each terrain line's depth from its patch's
+            // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
+            let edge_pipeline = scope.spawn(|| match look {
+                Look::Mode13h => create_pipeline(
+                    device,
+                    "stunt_edge_pipeline",
+                    Some(&pipeline_layout),
+                    vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
+                    fragment_state(
+                        &shader_module,
+                        if plane_format.is_some() {
+                            "fs_edge_plane"
+                        } else {
+                            "fs_edge"
+                        },
+                        &targets,
+                    ),
+                    edge_primitive,
+                    base_depth_stencil.clone(),
+                ),
+                Look::Modern | Look::Diagnostic => scene_pipeline(
+                    "stunt_edge_pipeline",
+                    edge_primitive,
+                    base_depth_stencil.clone(),
+                ),
+            });
+            let edge_decal_pipeline = scope.spawn(|| {
+                scene_pipeline(
+                    "stunt_edge_decal_pipeline",
+                    edge_primitive,
+                    edge_decal_depth_stencil.clone(),
+                )
+            });
+
+            // The modern look draws a shadow's colour in the composite, so its main pass writes the
+            // plane alone.
+            let shadow_pipeline = scope.spawn(|| {
+                if look == Look::Modern {
+                    let mut targets = targets.clone();
+                    if let Some(Some(colour)) = targets.first_mut() {
+                        colour.write_mask = wgpu::ColorWrites::empty();
+                    }
+                    create_pipeline(
+                        device,
+                        "stunt_modern_shadow_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                        fragment_state(&shader_module, scene_fragment, &targets),
+                        primitive,
+                        decal_depth_stencil.clone(),
+                    )
+                } else {
+                    scene_pipeline(
+                        "stunt_mode13h_shadow_pipeline",
+                        primitive,
+                        decal_depth_stencil.clone(),
+                    )
+                }
+            });
+            let shadows = scope.spawn(|| {
+                (look == Look::Modern).then(|| {
+                    let box_layout =
+                        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                            label: Some("stunt_shadow_box_layout"),
+                            // Binding 0 is `gouraud_corners`, which `vs_modern` reads; the mask passes bind
+                            // one zeroed corner there.
+                            entries: &[
+                                gouraud_corner_entry(),
+                                wgpu::BindGroupLayoutEntry {
+                                    binding: 1,
+                                    visibility: wgpu::ShaderStages::FRAGMENT,
+                                    ty: wgpu::BindingType::Buffer {
+                                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                                        has_dynamic_offset: false,
+                                        min_binding_size: SHADOW_BOX_SIZE,
+                                    },
+                                    count: None,
+                                },
+                            ],
+                        });
+                    let mask_layout =
+                        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                            label: Some("stunt_shadow_mask_pipeline_layout"),
+                            bind_group_layouts: &[
+                                Some(camera_layout),
+                                Some(palette_layout),
+                                Some(&model_bind_group_layout),
+                                Some(&box_layout),
+                            ],
+                            immediate_size: 0,
+                        });
+                    let mask_pipeline = |label, entry, write_mask, primitive, depth_stencil| {
+                        let targets = [Some(wgpu::ColorTargetState {
+                            format: SHADOW_MASK_FORMAT,
+                            blend: None,
+                            write_mask,
+                        })];
+                        create_pipeline(
+                            device,
+                            label,
+                            Some(&mask_layout),
+                            vertex_state(&shader_module, "vs_modern", &vertex_buffers),
+                            fragment_state(&shader_module, entry, &targets),
+                            primitive,
+                            depth_stencil,
+                        )
+                    };
+                    let always_depth_stencil = wgpu::DepthStencilState {
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::Always),
+                        ..base_depth_stencil.clone()
+                    };
+                    let (blur, composite, mask_layout, sampler) =
+                        shadow_composite(device, color_format, camera_layout);
+                    ShadowPipelines {
+                        mask: mask_pipeline(
+                            "stunt_modern_shadow_mask_pipeline",
+                            "fs_modern_shadow_mask",
+                            wgpu::ColorWrites::RED,
+                            primitive,
+                            decal_depth_stencil.clone(),
+                        ),
+                        footprint: mask_pipeline(
+                            "stunt_modern_shadow_footprint_pipeline",
+                            "fs_modern_shadow_mask",
+                            wgpu::ColorWrites::BLUE,
+                            primitive,
+                            always_depth_stencil.clone(),
+                        ),
+                        body: mask_pipeline(
+                            "stunt_modern_shadow_body_pipeline",
+                            "fs_modern_shadow_clear",
+                            wgpu::ColorWrites::GREEN,
+                            model_primitive,
+                            decal_depth_stencil.clone(),
+                        ),
+                        sprite_clear: mask_pipeline(
+                            "stunt_modern_shadow_sprite_clear_pipeline",
+                            "fs_modern_shadow_clear",
+                            wgpu::ColorWrites::RED,
+                            model_primitive,
+                            always_depth_stencil,
+                        ),
+                        decal_clear: mask_pipeline(
+                            "stunt_modern_shadow_decal_clear_pipeline",
+                            "fs_modern_shadow_clear",
+                            wgpu::ColorWrites::RED,
+                            model_primitive,
+                            decal_depth_stencil.clone(),
+                        ),
+                        blur,
+                        composite,
+                        mask_layout,
+                        box_layout,
+                        sampler,
+                    }
+                })
+            });
+
+            let particles = scope.spawn(|| {
+                (look == Look::Modern).then(|| {
+                    particle_pipelines(
+                        device,
+                        &shader_module,
+                        [camera_layout, palette_layout],
+                        &targets,
+                        &base_depth_stencil,
+                    )
+                })
+            });
+
+            let sprites = scope.spawn(|| {
+                (look == Look::Modern).then(|| {
+                    sprite_pipelines(
+                        device,
+                        &shader_module,
+                        &vertex_buffers,
+                        [camera_layout, palette_layout, &model_bind_group_layout],
+                        &targets,
+                        &base_depth_stencil,
+                        model_primitive,
+                    )
+                })
+            });
+
+            let lamp_glow = scope.spawn(|| {
+                (look == Look::Modern).then(|| {
+                    lamp_glow_pipeline(
+                        device,
+                        &shader_module,
+                        &vertex_buffers,
+                        [camera_layout, palette_layout, &model_bind_group_layout],
+                        color_format,
+                        model_primitive,
+                    )
+                })
+            });
+
+            // Letterbox bars: no vertex data, no bind groups, constant black output.
+            let bar_pipeline = scope.spawn(|| {
+                create_pipeline(
+                    device,
+                    "stunt_letterbox_bar_pipeline",
+                    None,
+                    vertex_state(&bar_shader, "vs_main", &[]),
+                    fragment_state(&bar_shader, fragment_entry, &targets),
+                    primitive,
+                    overlay_depth_stencil.clone(),
+                )
+            });
+
+            // Sky: first draw of the pass, ignores and never writes depth. It needs no model matrix.
+            let sky_pipeline = scope.spawn(|| {
+                create_pipeline(
+                    device,
+                    "stunt_sky_pipeline",
+                    Some(&sky_layout),
+                    vertex_state(&shader_module, "vs_sky", &[]),
+                    fragment_state(&shader_module, sky_fragment_entry, &targets),
+                    primitive,
+                    overlay_depth_stencil.clone(),
+                )
+            });
+
+            Self {
+                ground_pipeline: join(ground_pipeline),
+                ground_edge_pipeline: join(ground_edge_pipeline),
+                base_pipeline: join(base_pipeline),
+                terrain_pipeline: join(terrain_pipeline),
+                sprite_pipeline: join(sprite_pipeline),
+                decal_pipeline: join(decal_pipeline),
+                shadow_pipeline: join(shadow_pipeline),
+                edge_pipeline: join(edge_pipeline),
+                edge_decal_pipeline: join(edge_decal_pipeline),
+                particles: join(particles),
+                actor_paint: join(actor_paint),
+                sky_pipeline: join(sky_pipeline),
+                bar_pipeline: join(bar_pipeline),
+                model_bind_group_layout: model_bind_group_layout.clone(),
+                gouraud_bind_group_layout: gouraud_bind_group_layout.clone(),
+                no_gouraud: no_gouraud.clone(),
+                shadows: join(shadows),
+                sprites: join(sprites),
+                lamp_glow: join(lamp_glow),
+            }
+        })
     }
 }
 
@@ -1520,6 +1557,13 @@ fn particle_pipelines(
         },
     );
     ParticlePipelines { spheres, sparks }
+}
+
+/// The result of a scoped thread's job, re-raising its panic on this thread.
+fn join<T>(handle: std::thread::ScopedJoinHandle<'_, T>) -> T {
+    handle
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 #[cfg(test)]
