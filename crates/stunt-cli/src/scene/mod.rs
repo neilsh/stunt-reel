@@ -16,6 +16,7 @@
 //! 4. its grandparent directory;
 //! 5. `sidata/` or `SIDATA/` inside the parent directory (a sibling of the archive's directory).
 
+use crate::island_features::StandIn;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -161,6 +162,9 @@ pub(crate) struct SceneSources<'a> {
     /// display-list order, as the parity look draws them
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub(crate) paint_actors: bool,
+    /// The clean-room stand-in island (`--stand-in-island`): the world is built from it, never
+    /// from the scenery files, and its boxes fill in for missing actor shapes.
+    pub(crate) stand_in: Option<&'a StandIn>,
 }
 
 /// Builds the film scene once and prints its diagnostics.
@@ -299,6 +303,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             src.flm
                 .map_or_else(|| game_search_base(tree), Path::to_path_buf),
         ),
+        (None, None) if src.stand_in.is_some() => (ShapeFiles::None, PathBuf::new()),
         (None, None) => {
             let model = load_or_create_model(src.sod, src.sidata, src.paint_actors)?;
             println!("[stuntreel] scene: single model {}", model.name);
@@ -312,21 +317,39 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         }
     };
 
-    let anchors = read_scenery_file(src.sidata, &base, "ANCHORPT.DAT")?;
-    let map = read_scenery_file(src.sidata, &base, "MAP.BIN")?;
-    let scenery = read_scenery_file(src.sidata, &base, "SCENERY.scn")?;
+    let (anchors, map, scenery) = if let Some(stand_in) = src.stand_in {
+        let f = &stand_in.features;
+        println!(
+            "[stuntreel] scene: stand-in island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
+            f.grids.len(),
+            f.runways.len(),
+            f.rails.len(),
+            f.boxes.len(),
+            stand_in.props.len()
+        );
+        (None, None, None)
+    } else {
+        (
+            read_scenery_file(src.sidata, &base, "ANCHORPT.DAT")?,
+            read_scenery_file(src.sidata, &base, "MAP.BIN")?,
+            read_scenery_file(src.sidata, &base, "SCENERY.scn")?,
+        )
+    };
     let regions = files.split()?;
     let inputs = SceneInputs {
         film: &[],
-        shapes: Some(match &files {
-            ShapeFiles::Archive(bytes) => ShapeSource::Archive(bytes),
-            ShapeFiles::Res { .. } => ShapeSource::Res(&regions),
-        }),
+        shapes: match &files {
+            ShapeFiles::Archive(bytes) => Some(ShapeSource::Archive(bytes)),
+            ShapeFiles::Res { .. } => Some(ShapeSource::Res(&regions)),
+            ShapeFiles::None => None,
+        },
         anchors: anchors.as_deref(),
         map: map.as_deref(),
         scenery: scenery.as_deref(),
         scenery_detail: src.scenery_detail,
         paint_actors: src.paint_actors,
+        stand_in: src.stand_in.map(|s| &s.features),
+        stand_in_props: src.stand_in.map_or(&[], |s| s.props.as_slice()),
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
@@ -340,6 +363,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
     // read `ARCHIVE #N` alone.
     let (archive, scene) = match &files {
         ShapeFiles::Archive(bytes) => (Some(bytes.as_slice()), scene),
+        ShapeFiles::None => (None, scene),
         ShapeFiles::Res { .. } => (
             None,
             scene.with_shape_names(ShapeNames::from_regions(&regions)),
@@ -357,6 +381,8 @@ enum ShapeFiles {
         dir: PathBuf,
         files: Vec<(PathBuf, Vec<u8>)>,
     },
+    /// No shape files: every actor draws its stand-in box (`--stand-in-island`).
+    None,
 }
 
 impl ShapeFiles {
@@ -425,7 +451,7 @@ fn game_search_base(tree: &Path) -> PathBuf {
 pub(crate) fn read_res_files(tree: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
     match read_res_tree(tree)? {
         ShapeFiles::Res { files, .. } => Ok(files),
-        ShapeFiles::Archive(_) => Ok(Vec::new()),
+        ShapeFiles::Archive(_) | ShapeFiles::None => Ok(Vec::new()),
     }
 }
 

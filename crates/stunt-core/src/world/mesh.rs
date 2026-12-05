@@ -44,7 +44,7 @@ impl PropModels<'_> {
 }
 
 /// Half-width of the ocean and fallback ground quads, in metres.
-const WORLD_EXTENT: f32 = 32000.0;
+pub(super) const WORLD_EXTENT: f32 = 32000.0;
 /// `SodVertex::flags` bit for unshaded faces.
 pub(super) const FLAGS_UNSHADED: u8 = 0x04;
 /// Palette index of the ocean quad.
@@ -389,7 +389,7 @@ fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX; the counts are growth since the offsets"
 )]
-fn push_mesh_node(
+pub(super) fn push_mesh_node(
     ir: &mut SodModelIr,
     name: &str,
     parent: NodeId,

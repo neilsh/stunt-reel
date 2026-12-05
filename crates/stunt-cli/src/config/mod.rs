@@ -181,6 +181,11 @@ struct Options {
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
+    /// Play on the clean-room stand-in island in DIR (`--stand-in-island=DIR`) (default the repository's data/island)
+    /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; its props.toml boxes stand in for
+    /// actor shapes the archive or game tree lacks, or for all of them with neither
+    #[arg(long, value_name = "DIR", num_args = 0..=1, require_equals = true, default_missing_value = "data/island")]
+    stand_in_island: Option<PathBuf>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -337,6 +342,8 @@ pub(crate) struct CliConfig {
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
     /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
     pub scenery_detail: u8,
+    /// `--stand-in-island`'s directory; `data/island`, the default, is searched for upward.
+    pub stand_in_island: Option<PathBuf>,
     /// Whether actor shapes are painted in display-list order: the parity look only
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
@@ -422,6 +429,7 @@ impl CliConfig {
             sparks_over_sprites,
             spark_width,
             scenery_detail,
+            stand_in_island,
             no_labels,
             headless,
             report_memory,
@@ -650,6 +658,7 @@ impl CliConfig {
                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
+            stand_in_island,
             paint_actors: look == LookArg::Mode13h,
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,

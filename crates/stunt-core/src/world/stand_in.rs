@@ -1,0 +1,901 @@
+//! Stand-in island geometry: a synthetic world and the shapes that stand in for its props.
+
+use crate::contracts::{
+    NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex,
+    VisibilityCondition, arena_index,
+};
+
+use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
+use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
+
+/// Palette index of the stand-in sea (`[I3]`).
+pub const SEA_COLOUR: u8 = 208;
+/// Palette index of the stand-in land (`[I3]`).
+pub const LAND_COLOUR: u8 = 195;
+/// Palette index of the stand-in roads (`[I3]`).
+pub const ROAD_COLOUR: u8 = 11;
+/// Palette index of the stand-in runways (`[I3]`).
+pub const RUNWAY_COLOUR: u8 = 9;
+/// Palette index of the stand-in rails (`[I3]`).
+pub const RAIL_COLOUR: u8 = 7;
+
+/// `SodVertex::flags` bit of a two-sided polygon.
+const FLAGS_TWO_SIDED: u8 = 0x02;
+/// Number of rim vertices around the stand-in land disc.
+const COAST_SEGMENTS: u16 = 64;
+/// The 20 faces of the icosahedron, as indices into its 12 vertices.
+const ICOSAHEDRON_FACES: [[usize; 3]; 20] = [
+    [0, 11, 5],
+    [0, 5, 1],
+    [0, 1, 7],
+    [0, 7, 10],
+    [0, 10, 11],
+    [1, 5, 9],
+    [5, 11, 4],
+    [11, 10, 2],
+    [10, 7, 6],
+    [7, 1, 8],
+    [3, 9, 4],
+    [3, 4, 2],
+    [3, 2, 6],
+    [3, 6, 8],
+    [3, 8, 9],
+    [4, 9, 5],
+    [2, 4, 11],
+    [6, 2, 10],
+    [8, 6, 7],
+    [9, 8, 1],
+];
+
+/// Everything the stand-in island holds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IslandFeatures {
+    /// The island's land disc.
+    pub coast: Coast,
+    /// City street grids.
+    pub grids: Vec<CityGrid>,
+    /// Runways.
+    pub runways: Vec<Runway>,
+    /// Rail lines.
+    pub rails: Vec<Rail>,
+    /// Tunnels and buildings.
+    pub boxes: Vec<StandInBox>,
+}
+
+/// The island's land disc.
+#[expect(
+    missing_copy_implementations,
+    reason = "a stand-in description is cloned, not copied"
+)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Coast {
+    /// Centre in `[x, z]`.
+    pub centre: [f32; 2],
+    /// Radius in metres.
+    pub radius: f32,
+}
+
+/// A city street grid.
+///
+/// Streets run along `x` at `corner.z + offset.z + k*block` and along `z` at
+/// `corner.x + offset.x + k*block`, for every `k >= 0` with the line still inside
+/// `corner..corner + size`; each street spans the grid's full size.
+#[expect(
+    missing_copy_implementations,
+    reason = "a stand-in description is cloned, not copied"
+)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct CityGrid {
+    /// Minimum `[x, z]` corner before rotation.
+    pub corner: [f32; 2],
+    /// Extent `[x, z]` before rotation.
+    pub size: [f32; 2],
+    /// First street's `[x, z]` offset from `corner`.
+    pub offset: [f32; 2],
+    /// Rotation about `corner` in degrees, turning `+x` toward `-z`.
+    pub heading_deg: f32,
+    /// Spacing between streets.
+    pub block: f32,
+    /// Width of each street.
+    pub road_width: f32,
+}
+
+/// A runway strip.
+#[expect(
+    missing_copy_implementations,
+    reason = "a stand-in description is cloned, not copied"
+)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Runway {
+    /// The two end points of its centre line, in `[x, z]`.
+    pub ends: [[f32; 2]; 2],
+    /// Width of the strip.
+    pub width: f32,
+}
+
+/// A rail polyline.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rail {
+    /// The polyline's points in `[x, z]`.
+    pub points: Vec<[f32; 2]>,
+    /// Width of each segment's strip.
+    pub width: f32,
+}
+
+/// A box standing on the island: a tunnel or building.
+///
+/// `open`, if set, is the axis whose two end faces are left out.
+#[expect(
+    missing_copy_implementations,
+    reason = "a stand-in description is cloned, not copied"
+)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct StandInBox {
+    /// Minimum corner.
+    pub min: [f32; 3],
+    /// Maximum corner.
+    pub max: [f32; 3],
+    /// Axis whose two end faces are left out, or `None` for a closed box.
+    pub open: Option<Axis>,
+    /// Palette index of its faces (`[I3]`).
+    pub colour: u8,
+}
+
+/// Axis along which an open [`StandInBox`] leaves out its two end faces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Axis {
+    /// The `x` axis.
+    X,
+    /// The `z` axis.
+    Z,
+}
+
+/// Rectangle of `width` centred on segment `a`-`b`, its corners turning from `+x` toward `+z`
+/// as the ocean quad's do, so the ground pass draws it; `a == b` gives four copies of `a`.
+#[must_use]
+#[expect(
+    clippy::float_cmp,
+    reason = "the degenerate segment is exactly the same pair of points"
+)]
+pub fn strip_quad(a: [f32; 2], b: [f32; 2], width: f32) -> [[f32; 2]; 4] {
+    if a == b {
+        return [a; 4];
+    }
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
+    let half = width * 0.5 / len;
+    let perp = [-d[1] * half, d[0] * half];
+    [
+        [a[0] + perp[0], a[1] + perp[1]],
+        [a[0] - perp[0], a[1] - perp[1]],
+        [b[0] - perp[0], b[1] - perp[1]],
+        [b[0] + perp[0], b[1] + perp[1]],
+    ]
+}
+
+/// Centre lines of `grid`'s streets, `x`-running first, rotated by `heading_deg`
+/// about `corner`, turning `+x` toward `-z`.
+#[must_use]
+pub fn grid_streets(grid: &CityGrid) -> Vec<([f32; 2], [f32; 2])> {
+    if grid.block <= 0.0 {
+        return Vec::new();
+    }
+    let (sin, cos) = grid.heading_deg.to_radians().sin_cos();
+    let rotate = |p: [f32; 2]| {
+        let dx = p[0] - grid.corner[0];
+        let dz = p[1] - grid.corner[1];
+        [
+            grid.corner[0] + dx * cos + dz * sin,
+            grid.corner[1] - dx * sin + dz * cos,
+        ]
+    };
+    let mut streets = Vec::new();
+    let min_x = grid.corner[0];
+    let max_x = grid.corner[0] + grid.size[0];
+    let min_z = grid.corner[1];
+    let max_z = grid.corner[1] + grid.size[1];
+    // Streets running along x, at increasing z.
+    let mut z = grid.corner[1] + grid.offset[1];
+    loop {
+        if z > max_z {
+            break;
+        }
+        if z >= min_z {
+            streets.push((rotate([min_x, z]), rotate([max_x, z])));
+        }
+        z += grid.block;
+    }
+    // Streets running along z, at increasing x.
+    let mut x = grid.corner[0] + grid.offset[0];
+    loop {
+        if x > max_x {
+            break;
+        }
+        if x >= min_x {
+            streets.push((rotate([x, min_z]), rotate([x, max_z])));
+        }
+        x += grid.block;
+    }
+    streets
+}
+
+/// The box's faces, each wound outward, less the two faces perpendicular to `open`.
+#[must_use]
+pub fn box_faces(b: &StandInBox) -> Vec<[[f32; 3]; 4]> {
+    let [min_x, min_y, min_z] = b.min;
+    let [max_x, max_y, max_z] = b.max;
+    let mut faces = Vec::with_capacity(6);
+    if b.open != Some(Axis::X) {
+        faces.push([
+            [min_x, min_y, min_z],
+            [min_x, min_y, max_z],
+            [min_x, max_y, max_z],
+            [min_x, max_y, min_z],
+        ]);
+        faces.push([
+            [max_x, min_y, min_z],
+            [max_x, max_y, min_z],
+            [max_x, max_y, max_z],
+            [max_x, min_y, max_z],
+        ]);
+    }
+    faces.push([
+        [min_x, min_y, min_z],
+        [max_x, min_y, min_z],
+        [max_x, min_y, max_z],
+        [min_x, min_y, max_z],
+    ]);
+    faces.push([
+        [min_x, max_y, min_z],
+        [min_x, max_y, max_z],
+        [max_x, max_y, max_z],
+        [max_x, max_y, min_z],
+    ]);
+    if b.open != Some(Axis::Z) {
+        faces.push([
+            [min_x, min_y, min_z],
+            [min_x, max_y, min_z],
+            [max_x, max_y, min_z],
+            [max_x, min_y, min_z],
+        ]);
+        faces.push([
+            [min_x, min_y, max_z],
+            [max_x, min_y, max_z],
+            [max_x, max_y, max_z],
+            [min_x, max_y, max_z],
+        ]);
+    }
+    faces
+}
+
+/// The stand-in island as one `WORLD` model: box faces on `WORLD_BASE`, ground nodes below.
+#[must_use]
+pub fn build_stand_in_world(f: &IslandFeatures) -> World {
+    let mut ir = SodModelIr::new("WORLD");
+    for b in &f.boxes {
+        push_box_shape(&mut ir, b, SCENERY_PROP);
+    }
+    let base_vertices = arena_index(ir.vertices.len());
+    let base_indices = arena_index(ir.indices.len());
+    let root_base = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        IDENTITY_MATRIX,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: base_vertices,
+            index_offset: 0,
+            index_count: base_indices,
+            is_decal: false,
+        },
+    );
+    let always = VisibilityCondition::Always;
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        push_ground_quad(ir, world_quad(), -1.0, SEA_COLOUR, SCENERY_OCEAN);
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        push_coast(ir, &f.coast);
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        for grid in &f.grids {
+            for (a, b) in grid_streets(grid) {
+                push_ground_quad(
+                    ir,
+                    strip_quad(a, b, grid.road_width),
+                    0.0,
+                    ROAD_COLOUR,
+                    SCENERY_TERRAIN,
+                );
+            }
+        }
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        for runway in &f.runways {
+            let [a, b] = runway.ends;
+            push_ground_quad(
+                ir,
+                strip_quad(a, b, runway.width),
+                0.0,
+                RUNWAY_COLOUR,
+                SCENERY_TERRAIN,
+            );
+        }
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        for rail in &f.rails {
+            for pair in rail.points.windows(2) {
+                if let &[a, b] = pair {
+                    push_ground_quad(
+                        ir,
+                        strip_quad(a, b, rail.width),
+                        0.0,
+                        RAIL_COLOUR,
+                        SCENERY_TERRAIN,
+                    );
+                }
+            }
+        }
+    });
+    let bounds = ir.extent().unwrap_or(ShapeExtent {
+        min: [0.0; 3],
+        max: [0.0; 3],
+        radius: 0.0,
+    });
+    World {
+        ir,
+        terrain_patches: 0,
+        props_placed: 0,
+        bounds,
+        scenery_stop: None,
+        terrain: TerrainSurface::default(),
+        tap_failures: Vec::new(),
+        view_facing: Vec::new(),
+        gate_nodes: Vec::new(),
+        prop_runs: Vec::new(),
+        placements: PlacementRecords::default(),
+        unbaked: UnbakedProps::default(),
+        terrain_runs: Vec::new(),
+        ground_order: GroundOrder::default(),
+    }
+}
+
+/// What a stand-in prop stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PropClass {
+    /// An aircraft.
+    Plane,
+    /// A car.
+    Car,
+    /// A train.
+    Train,
+    /// A boat.
+    Boat,
+    /// A building.
+    Building,
+    /// A ramp.
+    Ramp,
+    /// A person.
+    Person,
+    /// Ground tile.
+    Tile,
+    /// Anything else.
+    Other,
+}
+
+/// Palette index of `c` (`[I3]`).
+#[must_use]
+pub const fn class_colour(c: PropClass) -> u8 {
+    match c {
+        PropClass::Plane => 56,
+        PropClass::Car => 26,
+        PropClass::Train => 136,
+        PropClass::Boat => 204,
+        PropClass::Building => 24,
+        PropClass::Ramp => 77,
+        PropClass::Person => 202,
+        PropClass::Tile => 47,
+        PropClass::Other => 160,
+    }
+}
+
+/// A prop's stand-in box and how to draw it.
+#[expect(
+    missing_copy_implementations,
+    reason = "a stand-in description is cloned, not copied"
+)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the four flags describe independent stand-in properties"
+)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct PropStandIn {
+    /// Resource ID the shape replaces.
+    pub id: u16,
+    /// Minimum corner of its box.
+    pub min: [f32; 3],
+    /// Maximum corner of its box.
+    pub max: [f32; 3],
+    /// What it stands for.
+    pub class: PropClass,
+    /// Whether it blocks movement.
+    pub solid: bool,
+    /// Whether its two end faces along the longer `x` or `z` extent are left out.
+    pub pass_through: bool,
+    /// Whether it is one quad on the bottom face instead of a box.
+    pub flat: bool,
+    /// Whether it is an icosahedron at its box centre instead of a box.
+    pub sprite: bool,
+}
+
+/// The shape drawing `p`: its sprite, flat quad or box in its class colour.
+#[must_use]
+pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
+    let colour = class_colour(p.class);
+    let mut ir = SodModelIr::new(format!("STAND_IN_{:04X}", p.id));
+    if p.sprite {
+        let centre = [
+            p.min[0].midpoint(p.max[0]),
+            p.min[1].midpoint(p.max[1]),
+            p.min[2].midpoint(p.max[2]),
+        ];
+        let extent = [
+            p.max[0] - p.min[0],
+            p.max[1] - p.min[1],
+            p.max[2] - p.min[2],
+        ];
+        let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
+        push_icosahedron(&mut ir, centre, radius, colour);
+    } else if p.flat {
+        push_flat_top(&mut ir, p, colour);
+    } else {
+        let open = p.pass_through.then(|| {
+            if p.max[0] - p.min[0] >= p.max[2] - p.min[2] {
+                Axis::X
+            } else {
+                Axis::Z
+            }
+        });
+        let b = StandInBox {
+            min: p.min,
+            max: p.max,
+            open,
+            colour,
+        };
+        push_box_shape(&mut ir, &b, 0);
+    }
+    let vertex_count = arena_index(ir.vertices.len());
+    let index_count = arena_index(ir.indices.len());
+    ir.allocate_node(
+        "STAND_IN",
+        None,
+        IDENTITY_MATRIX,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count,
+            index_offset: 0,
+            index_count,
+            is_decal: false,
+        },
+    );
+    ir
+}
+
+/// The world-spanning corners of the stand-in ocean quad.
+fn world_quad() -> [[f32; 2]; 4] {
+    let e = WORLD_EXTENT;
+    [[-e, -e], [e, -e], [e, e], [-e, e]]
+}
+
+/// Appends a flat, unshaded quad at height `y`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn push_ground_quad(
+    ir: &mut SodModelIr,
+    corners: [[f32; 2]; 4],
+    y: f32,
+    colour: u8,
+    scenery_class: u8,
+) {
+    let start = arena_index(ir.vertices.len());
+    for [x, z] in corners {
+        push_vertex(ir, [x, y, z], UP, colour, FLAGS_UNSHADED, scenery_class);
+    }
+    ir.indices
+        .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+}
+
+/// Appends the land disc as an upward fan.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices and the rim's bounded coordinates are far from overflow"
+)]
+fn push_coast(ir: &mut SodModelIr, coast: &Coast) {
+    let start = arena_index(ir.vertices.len());
+    push_vertex(
+        ir,
+        [coast.centre[0], 0.0, coast.centre[1]],
+        UP,
+        LAND_COLOUR,
+        FLAGS_UNSHADED,
+        SCENERY_TERRAIN,
+    );
+    for i in 0..COAST_SEGMENTS {
+        let angle = std::f32::consts::TAU * f32::from(i) / f32::from(COAST_SEGMENTS);
+        let (sin, cos) = angle.sin_cos();
+        push_vertex(
+            ir,
+            [
+                coast.centre[0] + coast.radius * cos,
+                0.0,
+                coast.centre[1] + coast.radius * sin,
+            ],
+            UP,
+            LAND_COLOUR,
+            FLAGS_UNSHADED,
+            SCENERY_TERRAIN,
+        );
+    }
+    for i in 0..COAST_SEGMENTS {
+        let next = (i + 1) % COAST_SEGMENTS;
+        ir.indices.extend_from_slice(&[
+            start,
+            start + 1 + u32::from(i),
+            start + 1 + u32::from(next),
+        ]);
+    }
+}
+
+/// Appends a box's faces, each with its outward normal.
+fn push_box_shape(ir: &mut SodModelIr, b: &StandInBox, scenery_class: u8) {
+    for face in box_faces(b) {
+        let normal = face_normal(face);
+        push_quad(ir, face, normal, b.colour, FLAGS_TWO_SIDED, scenery_class);
+    }
+}
+
+/// Appends one quad with an explicit normal, wound as given.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn push_quad(
+    ir: &mut SodModelIr,
+    corners: [[f32; 3]; 4],
+    normal: [f32; 3],
+    colour: u8,
+    flags: u8,
+    scenery_class: u8,
+) {
+    let start = arena_index(ir.vertices.len());
+    for position in corners {
+        push_vertex(ir, position, normal, colour, flags, scenery_class);
+    }
+    ir.indices
+        .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+}
+
+/// Appends one vertex with the fields a stand-in leaves zero.
+fn push_vertex(
+    ir: &mut SodModelIr,
+    position: [f32; 3],
+    normal: [f32; 3],
+    colour: u8,
+    flags: u8,
+    scenery_class: u8,
+) {
+    ir.vertices.push(SodVertex {
+        position,
+        normal,
+        palette_index: colour,
+        flags,
+        scenery_class,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+    });
+}
+
+/// The quad on `p`'s bottom face, wound upward.
+fn push_flat_top(ir: &mut SodModelIr, p: &PropStandIn, colour: u8) {
+    let [min_x, min_y, min_z] = p.min;
+    let [max_x, _, max_z] = p.max;
+    push_quad(
+        ir,
+        [
+            [min_x, min_y, min_z],
+            [min_x, min_y, max_z],
+            [max_x, min_y, max_z],
+            [max_x, min_y, min_z],
+        ],
+        UP,
+        colour,
+        FLAGS_TWO_SIDED,
+        0,
+    );
+}
+
+/// Appends an icosahedron of `radius` about `centre`, three vertices per face.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn push_icosahedron(ir: &mut SodModelIr, centre: [f32; 3], radius: f32, colour: u8) {
+    let phi = 1.0f32.midpoint(5.0f32.sqrt());
+    let unit = [
+        [0.0, 1.0, phi],
+        [0.0, 1.0, -phi],
+        [0.0, -1.0, phi],
+        [0.0, -1.0, -phi],
+        [1.0, phi, 0.0],
+        [1.0, -phi, 0.0],
+        [-1.0, phi, 0.0],
+        [-1.0, -phi, 0.0],
+        [phi, 0.0, 1.0],
+        [phi, 0.0, -1.0],
+        [-phi, 0.0, 1.0],
+        [-phi, 0.0, -1.0],
+    ];
+    let scale = radius / (1.0 + phi * phi).sqrt();
+    for face in ICOSAHEDRON_FACES {
+        let (Some(&va), Some(&vb), Some(&vc)) =
+            (unit.get(face[0]), unit.get(face[1]), unit.get(face[2]))
+        else {
+            continue;
+        };
+        let place = |v: [f32; 3]| {
+            [
+                centre[0] + v[0] * scale,
+                centre[1] + v[1] * scale,
+                centre[2] + v[2] * scale,
+            ]
+        };
+        let a = place(va);
+        let mut b = place(vb);
+        let mut c = place(vc);
+        let mut normal = triangle_normal(a, b, c);
+        let centroid = [
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        ];
+        let outward = normal[0] * (centroid[0] - centre[0])
+            + normal[1] * (centroid[1] - centre[1])
+            + normal[2] * (centroid[2] - centre[2]);
+        if outward < 0.0 {
+            std::mem::swap(&mut b, &mut c);
+            normal = [-normal[0], -normal[1], -normal[2]];
+        }
+        let start = arena_index(ir.vertices.len());
+        for position in [a, b, c] {
+            push_vertex(ir, position, normal, colour, FLAGS_TWO_SIDED, 0);
+        }
+        ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
+    }
+}
+
+/// The outward unit normal of the first three corners of `face`.
+fn face_normal(face: [[f32; 3]; 4]) -> [f32; 3] {
+    triangle_normal(face[0], face[1], face[2])
+}
+
+/// The unit normal of triangle `a`-`b`-`c`, or `UP` when it has no area.
+fn triangle_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
+    let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if len > 0.0 {
+        [n[0] / len, n[1] / len, n[2] / len]
+    } else {
+        UP
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grid_streets_follow_the_block_and_offset() {
+        let grid = CityGrid {
+            corner: [0.0, 0.0],
+            size: [128.0, 128.0],
+            offset: [0.0, 0.0],
+            heading_deg: 0.0,
+            block: 64.0,
+            road_width: 8.0,
+        };
+        assert_eq!(
+            grid_streets(&grid),
+            [
+                ([0.0, 0.0], [128.0, 0.0]),
+                ([0.0, 64.0], [128.0, 64.0]),
+                ([0.0, 128.0], [128.0, 128.0]),
+                ([0.0, 0.0], [0.0, 128.0]),
+                ([64.0, 0.0], [64.0, 128.0]),
+                ([128.0, 0.0], [128.0, 128.0]),
+            ],
+            "three x-running streets come first, then three z-running"
+        );
+        let grid = CityGrid {
+            offset: [31.0, 31.0],
+            ..grid
+        };
+        assert_eq!(
+            grid_streets(&grid),
+            [
+                ([0.0, 31.0], [128.0, 31.0]),
+                ([0.0, 95.0], [128.0, 95.0]),
+                ([31.0, 0.0], [31.0, 128.0]),
+                ([95.0, 0.0], [95.0, 128.0]),
+            ],
+            "two streets on each axis"
+        );
+    }
+
+    #[test]
+    fn strip_quad_is_centred_and_winds_up() {
+        let quad = strip_quad([0.0, 0.0], [10.0, 0.0], 2.0);
+        assert_eq!(
+            quad,
+            [[0.0, 1.0], [0.0, -1.0], [10.0, -1.0], [10.0, 1.0]],
+            "the rectangle runs width 2 about the segment"
+        );
+        assert_eq!(strip_quad([1.0, 2.0], [1.0, 2.0], 3.0), [[1.0, 2.0]; 4]);
+        let first = [quad[1][0] - quad[0][0], quad[1][1] - quad[0][1]];
+        let second = [quad[2][0] - quad[0][0], quad[2][1] - quad[0][1]];
+        let area = first[0] * second[1] - first[1] * second[0];
+        assert!(
+            area > 0.0,
+            "the corners turn as the ocean quad's, from +x toward +z"
+        );
+    }
+
+    #[test]
+    fn box_faces_leave_out_the_open_axis() {
+        let closed = StandInBox {
+            min: [-1.0, -1.0, -1.0],
+            max: [1.0, 1.0, 1.0],
+            open: None,
+            colour: LAND_COLOUR,
+        };
+        assert_eq!(box_faces(&closed).len(), 6, "a closed box has six faces");
+        let open = StandInBox {
+            open: Some(Axis::X),
+            ..closed
+        };
+        let faces = box_faces(&open);
+        assert_eq!(faces.len(), 4, "a tunnel keeps its four other faces");
+        for face in &faces {
+            let all_min_x = face.iter().all(|p| p[0] <= open.min[0]);
+            let all_max_x = face.iter().all(|p| p[0] >= open.max[0]);
+            assert!(
+                !(all_min_x || all_max_x),
+                "no kept face lies wholly at an open end"
+            );
+        }
+    }
+
+    #[test]
+    fn build_stand_in_world_has_a_base_and_ground() {
+        let features = IslandFeatures {
+            coast: Coast {
+                centre: [12.0, -7.0],
+                radius: 80.0,
+            },
+            grids: vec![CityGrid {
+                corner: [-30.0, -30.0],
+                size: [60.0, 60.0],
+                offset: [4.0, 4.0],
+                heading_deg: 15.0,
+                block: 20.0,
+                road_width: 4.0,
+            }],
+            runways: vec![Runway {
+                ends: [[-50.0, 10.0], [50.0, 10.0]],
+                width: 6.0,
+            }],
+            rails: vec![Rail {
+                points: vec![[0.0, 0.0], [20.0, 20.0], [40.0, 0.0]],
+                width: 1.0,
+            }],
+            boxes: vec![StandInBox {
+                min: [-5.0, 0.0, -5.0],
+                max: [5.0, 6.0, 5.0],
+                open: Some(Axis::X),
+                colour: LAND_COLOUR,
+            }],
+        };
+        let world = build_stand_in_world(&features);
+        assert_eq!(world.ir.name, "WORLD");
+        let root = world
+            .ir
+            .nodes
+            .iter()
+            .find(|node| node.name == "WORLD_BASE")
+            .expect("WORLD_BASE root");
+        assert_eq!(root.parent, None, "WORLD_BASE is a root node");
+        assert!(
+            world
+                .ir
+                .nodes
+                .iter()
+                .any(|node| node.name == GROUND_NODE && node.parent == Some(root.id)),
+            "a ground node hangs under WORLD_BASE"
+        );
+        assert!(
+            world.bounds.max[0] >= features.coast.centre[0] + features.coast.radius - 1.0,
+            "the ocean reaches past the coast"
+        );
+        assert!(!world.ir.vertices.is_empty(), "the world has geometry");
+    }
+
+    #[test]
+    fn stand_in_shape_geometry_follows_the_flags() {
+        let boxed = PropStandIn {
+            id: 1,
+            min: [-1.0, -2.0, -3.0],
+            max: [1.0, 2.0, 3.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+        };
+        assert_eq!(stand_in_shape(&boxed).indices.len(), 36, "six box faces");
+        let mut open = boxed;
+        open.pass_through = true;
+        assert_eq!(
+            stand_in_shape(&open).indices.len(),
+            24,
+            "four faces with the two z ends open"
+        );
+        let mut flat = open;
+        flat.flat = true;
+        assert_eq!(
+            stand_in_shape(&flat).indices.len(),
+            6,
+            "flat wins over pass-through"
+        );
+        let mut sprite = flat;
+        sprite.sprite = true;
+        assert_eq!(
+            stand_in_shape(&sprite).indices.len(),
+            60,
+            "sprite wins over the rest"
+        );
+    }
+
+    #[test]
+    fn class_colours_are_distinct() {
+        let classes = [
+            PropClass::Plane,
+            PropClass::Car,
+            PropClass::Train,
+            PropClass::Boat,
+            PropClass::Building,
+            PropClass::Ramp,
+            PropClass::Person,
+            PropClass::Tile,
+            PropClass::Other,
+        ];
+        let colours = classes.map(class_colour);
+        assert_eq!(colours, [56, 26, 136, 204, 24, 77, 202, 47, 160]);
+        let mut sorted = colours.to_vec();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(
+            sorted.len(),
+            classes.len(),
+            "every class has its own colour"
+        );
+    }
+}

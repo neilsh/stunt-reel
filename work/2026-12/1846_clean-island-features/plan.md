@@ -9,7 +9,7 @@ Each step is marked **dsh** (DeepSeek-ready: exact files, signatures, tests, acc
 
 ## The derived values
 
-[`features-draft.toml`](features-draft.toml) holds every value with its derivation in comments; the scratch scripts are in the project files (`1846-clean-island/`), not the repo.
+`features-draft.toml` held every value with its derivation in comments (removed; superseded by `data/island/features.toml`); the scratch scripts are in the project files (`1846-clean-island/`), not the repo.
 
 | Feature | Count | Source |
 | :--- | :--- | :--- |
@@ -114,3 +114,19 @@ Scope added by Neil on 2026-12-05: a committed `props.toml` beside `features.tom
 5. **Road width**: 8 m stand-in for the grids' streets (the tiles are 2–16 m strips).
 6. **Props acceptance**: whether the films must also render with no `RES` shapes (step 8), or the props file is a fallback only for missing shapes.
 7. **Shape ids in the props file**: the issue says no shape ids in the island file; the props file needs the id to match a film's actor, so it keeps ids but no names.
+
+## Amendments at implementation (2026-12-05)
+
+Neil answered the decisions with the recommendations (issue comment), and the plan review (PR 1847 comment 7447274682) found five blocking points; the implementation follows these, which override the steps above where they differ.
+
+- **Decisions.** Path `data/island/features.toml`; coast centre (701, 1032), radius 9200 m (about 1.76× the land's 151.4 km²); the 320 m at-sea runway is kept as a strip on the disc; the road strip and the 15 small road clusters are left out; streets 8 m; `props.toml` keeps shape ids without names; stand-in shapes fill in only for shapes the game files do not supply.
+- **Equal-area disc.** At radius 6943 m grid 1, grid 2, both east runways and LAND's 808 m runway lie wholly in the sea, and both ends of rail 1, rail 2's east end and the at-sea runway partly; it was not chosen. The 9200 m disc is about 1.76× the land's area.
+- **Rails** are 1 m wide, as every track tile measures 4 × 1 m.
+- **Grids** carry a per-axis street `offset` from `corner`; grid 2's z-running streets are 31 m in from its corner's x.
+- **`[I7]` and NOTICE.md** both name the two data files as a documented exception.
+- **Boxes.** Tunnels and the CTRY barn are one `[[box]]` kind with a class and an optional open axis; the barn is open along x, because CTRY's plane tries to fly through it and fails (Neil, 2026-12-05).
+- **Props** are carried by a `stand_in_props` field of `SceneInputs`; actor flags are hand-set, not from `map-contacts`; sprites (explosions, smoke) are a static icosahedron for now.
+- **Colours.** Sea is the game's ocean index 208 (`MAP.BIN`'s sea code 76 is a map colour code, palette 76 being tan), land 195, roads, runways and rails dark greys.
+- **Not built.** The stand-in is opt-in (`--stand-in-island[=DIR]`, default `data/island` found upward from the working directory or the executable), not an automatic fallback when the scenery files are missing, and there is no `--island-features`; stand-ins fill only actor shapes, not `.SET` props, and the scene report does not count them; the world's `terrain` is empty, so ground probes find no surface; there is no CLI or film-level test of the stand-in path, only unit tests of the geometry and the reader.
+- **Pictures** (retail, stand-in with game shapes, stand-in with no game files) are in the project files under `1846-clean-island/renders/`, not committed, as `NOTICE.md` § Illustrative comparison images covers captures beside renders, not two renders.
+- **Scratch inputs.** The scratch scripts' `/tmp` inputs were not kept; the committed files were rechecked by hand against `map-contacts` output and the plan review's recomputation.

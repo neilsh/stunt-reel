@@ -19,8 +19,9 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, GroundPlane, Placements, ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World,
-    WorldInputs, build_world_placed, place_props_among,
+    Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropStandIn, ScnStop,
+    SlotEntry, TapFailure, UnbakedProps, World, WorldInputs, build_stand_in_world,
+    build_world_placed, place_props_among, stand_in_shape,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -68,6 +69,12 @@ pub struct SceneInputs<'a> {
     /// look draws them
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
+    /// The clean-room stand-in island: when set, the world is built from it alone and
+    /// `anchors`, `map` and `scenery` are ignored (`world::build_stand_in_world`).
+    pub stand_in: Option<&'a IslandFeatures>,
+    /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
+    /// shape missing from both draws a 1 m box. Empty leaves such actors undrawn.
+    pub stand_in_props: &'a [PropStandIn],
 }
 
 /// Why a film scene could not be built.
@@ -112,6 +119,31 @@ pub struct SceneReport {
     pub world: Option<WorldStats>,
     /// Placed `OP_TAP` shapes the world drew partly or not at all ([`World::tap_failures`]).
     pub tap_failures: Vec<TapFailure>,
+}
+
+/// Adds a stand-in box for each of `actors` that `shapes` lacks: its row of `props`, else a
+/// 1 m `other` box. Shape 0, which every film's empty slots name, gets none.
+fn fill_stand_in_shapes(
+    shapes: &mut HashMap<u16, SodModelIr>,
+    actors: &HashSet<u16>,
+    props: &[PropStandIn],
+) {
+    for &id in actors.iter().filter(|&&id| id != 0) {
+        if let Entry::Vacant(slot) = shapes.entry(id) {
+            let fallback = PropStandIn {
+                id,
+                min: [-0.5, 0.0, -0.5],
+                max: [0.5, 1.0, 0.5],
+                class: PropClass::Other,
+                solid: false,
+                pass_through: false,
+                flat: false,
+                sprite: false,
+            };
+            let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
+            slot.insert(stand_in_shape(prop));
+        }
+    }
 }
 
 /// The shapes a `--game` scene decodes, among the `present` ids of its `RES` items, and the
@@ -577,7 +609,7 @@ impl FilmScene {
         // The world build ignores a shape's paint, so a painted actor shape placed as a
         // prop draws by depth.
         let painted = |id: u16| inputs.paint_actors && actor_shapes.contains(&id);
-        let decoded = match inputs.shapes {
+        let mut decoded = match inputs.shapes {
             Some(ShapeSource::Archive(bytes)) => {
                 decode_archive_shapes_painted(bytes, &anchors, light, painted)
                     .map_err(SceneError::Archive)?
@@ -615,24 +647,31 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
+        if !inputs.stand_in_props.is_empty() {
+            fill_stand_in_shapes(&mut decoded.shapes, &actor_shapes, inputs.stand_in_props);
+        }
         let world_started = Instant::now();
-        let world = build_world_placed(
-            &WorldInputs {
-                anchors: &anchors,
-                map: inputs.map,
-                scenery: inputs.scenery,
-                view_eyes: &eyes,
-                max_zoom,
-                max_lod_shift,
-                min_corner_depth,
-                scenery_detail: inputs.scenery_detail,
-                anchored_shapes: &decoded.anchored,
-                light,
-            },
-            &decoded.shapes,
-            Bake::Shared,
-            placements,
-        );
+        let world = if let Some(features) = inputs.stand_in {
+            Some(build_stand_in_world(features))
+        } else {
+            build_world_placed(
+                &WorldInputs {
+                    anchors: &anchors,
+                    map: inputs.map,
+                    scenery: inputs.scenery,
+                    view_eyes: &eyes,
+                    max_zoom,
+                    max_lod_shift,
+                    min_corner_depth,
+                    scenery_detail: inputs.scenery_detail,
+                    anchored_shapes: &decoded.anchored,
+                    light,
+                },
+                &decoded.shapes,
+                Bake::Shared,
+                placements,
+            )
+        };
         let world_build = walk_time.saturating_add(world_started.elapsed());
         let report = SceneReport {
             skipped: decoded.skipped,

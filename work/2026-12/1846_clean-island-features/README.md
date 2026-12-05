@@ -2,9 +2,9 @@
 title: "Play stock films on a minimal clean-room island file"
 started: 2026-12-05
 issue: 1846
-outcome: ""
+outcome: "Built: `--stand-in-island` plays CTRY, LAND and TRAINTNL on data/island/features.toml with props.toml boxes for missing shapes; renders in project files 1846-clean-island/renders/"
 ---
 
 # Play stock films on a minimal clean-room island file
 
-Plan: [`plan.md`](plan.md); draft values: [`features-draft.toml`](features-draft.toml).
+Plan: [`plan.md`](plan.md); values: [`data/island/features.toml`](../../../data/island/features.toml) and [`props.toml`](../../../data/island/props.toml).
