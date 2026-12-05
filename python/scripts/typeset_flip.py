@@ -9,7 +9,8 @@ Reads a proprietary set and executable from the data root. The default output di
 worktree's gitignored ``build/typeset-flip/`` (``AGENTS.md``). Each run replaces ``<out>/stage``.
 Keep the input set and executable outside that staging directory.
 
-With ``--header``, header bytes are flipped the same way, as slot ``-1``, and no prop is.
+Prop variants are built by ``stuntreel set edit --prop <slot>.byte[0xNN]=<v>``, which locates the
+record and refuses the bytes the writer owns. With ``--header``, header bytes are flipped the same way, as slot ``-1``, and no prop is.
 
 Usage: ``mise run typeset-flip -- [--set S] [--slots 1,3,10] [--offsets 0x18,0x22-0x27]
 [--bits 0x02:0,0x03:1] [--header 0x2E-0x2F,0x36-0x51] [--out DIR]``.
@@ -25,17 +26,18 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from stunt_reel import link
 from stunt_reel.dataroot import corpus_root, data_root
 from stunt_reel.dbx.boot import dosbox_x_exe, emulator_env
 
 REPO = Path(__file__).resolve().parents[2]
 HEADER = 0x54
-EVENT_SIZE = 67
 PROP_SIZE = 64
-NUM_EVENTS_AT = 0x53
 
 #: `[BK-SET-02]`'s unknown bytes and bits (`research/formats/auxiliary/set.md` § 3.1).
 DEFAULT_OFFSETS = "0x18-0x19,0x22-0x27,0x2C-0x2F,0x31-0x33,0x35-0x3D"
@@ -56,13 +58,32 @@ class Variant:
     data: bytes
 
 
-def prop_records(data: bytes) -> dict[int, int]:
-    """Map each stored prop slot to its record's file offset."""
-    start = HEADER + EVENT_SIZE * data[NUM_EVENTS_AT]
-    return {
-        data[at] | data[at + 1] << 8: at
-        for at in range(start, len(data) - PROP_SIZE + 1, PROP_SIZE)
-    }
+#: Applies one ``--prop`` edit spec (``"<slot>.byte[0xNN]=<v>"``) to the input set; returns the bytes.
+PropEdit = Callable[[str], bytes]
+
+
+def stuntreel_set(set_path: Path) -> tuple[list[int], PropEdit]:
+    """The stored prop slots of *set_path* (``stuntreel set dump``) and an editor for it."""
+    binary = link.ensure_binary()
+    dumped = subprocess.run(  # noqa: S603 - argv built here: the release binary
+        [str(binary), "set", "dump", str(set_path)], capture_output=True, text=True, check=True
+    )
+    slots = [prop["slot"] for prop in json.loads(dumped.stdout)["props"]]
+
+    def edit(spec: str) -> bytes:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "OUT.SET"
+            done = subprocess.run(  # noqa: S603 - argv built here: the release binary
+                [str(binary), "set", "edit", str(set_path), str(out), "--prop", spec],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if done.returncode:
+                raise ValueError(f"stuntreel set edit --prop {spec}: {done.stderr.strip()}")
+            return out.read_bytes()
+
+    return slots, edit
 
 
 def parse_offsets(spec: str, size: int = PROP_SIZE) -> list[int]:
@@ -91,31 +112,46 @@ def parse_bits(spec: str) -> list[tuple[int, int]]:
 
 
 def variants(
-    data: bytes, slots: list[int], offsets: list[int], bits: list[tuple[int, int]]
+    data: bytes,
+    edit: PropEdit,
+    slots: list[int],
+    offsets: list[int],
+    bits: list[tuple[int, int]],
 ) -> list[Variant]:
-    """Each single-bit flip and the 0x00 and 0xFF fills of *offsets*, plus each of *bits*."""
-    records = prop_records(data)
+    """Each single-bit flip and the 0x00 and 0xFF fills of *offsets*, plus each of *bits*.
+
+    *edit* builds each variant from *data*: a bit is flipped by setting it to 1, or to 0 when it
+    is already 1. A fill that changes nothing, or repeats an earlier variant, is skipped.
+    """
     out: list[Variant] = []
 
-    def add(slot: int, rel: int, new: int) -> None:
-        at = records[slot] + rel
-        old = data[at]
-        if new == old or any(v.slot == slot and v.offset == rel and v.new == new for v in out):
+    def add(slot: int, rel: int, *specs: str) -> None:
+        for spec in specs:
+            flipped = edit(f"{slot}.{spec}")
+            changed = [i for i, (a, b) in enumerate(zip(data, flipped, strict=True)) if a != b]
+            if changed:
+                break
+        else:
             return
-        flipped = bytearray(data)
-        flipped[at] = new
-        out.append(Variant(f"V{len(out):04d}", slot, rel, old, new, bytes(flipped)))
+        (at,) = changed
+        old, new = data[at], flipped[at]
+        if any(v.slot == slot and v.offset == rel and v.new == new for v in out):
+            return
+        out.append(Variant(f"V{len(out):04d}", slot, rel, old, new, flipped))
 
     for slot in slots:
         for rel in offsets:
-            old = data[records[slot] + rel]
             for bit in range(8):
-                add(slot, rel, old ^ 1 << bit)
-            add(slot, rel, 0x00)
-            add(slot, rel, 0xFF)
+                add(slot, rel, *_flip(rel, bit))
+            add(slot, rel, f"byte[0x{rel:02X}]=0")
+            add(slot, rel, f"byte[0x{rel:02X}]=0xFF")
         for rel, bit in bits:
-            add(slot, rel, data[records[slot] + rel] ^ 1 << bit)
+            add(slot, rel, *_flip(rel, bit))
     return out
+
+
+def _flip(rel: int, bit: int) -> tuple[str, str]:
+    return f"bit[0x{rel:02X}:{bit}]=1", f"bit[0x{rel:02X}:{bit}]=0"
 
 
 def header_variants(data: bytes, offsets: list[int]) -> list[Variant]:
@@ -237,12 +273,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"typeset-flip: {error}", file=sys.stderr)
             return 2
     else:
-        found = prop_records(data)
+        found, edit = stuntreel_set(args.set)
         missing = [s for s in slots if s not in found]
         if missing:
             print(f"slots {missing} are not stored; stored: {sorted(found)}", file=sys.stderr)
             return 2
-        vs = variants(data, slots, offsets, bits)
+        try:
+            vs = variants(data, edit, slots, offsets, bits)
+        except ValueError as error:
+            print(f"typeset-flip: {error}", file=sys.stderr)
+            return 2
     stage = args.out / "stage"
     resolved_stage = stage.resolve()
     if resolved_stage != args.out.resolve() / "stage":
