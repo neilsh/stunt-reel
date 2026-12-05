@@ -154,6 +154,14 @@ fn test_prop_slot_rules() {
 }
 
 #[test]
+fn test_writer_refuses_replaced_slot_word() {
+    let (_, mut set) = minimal();
+    set.insert_prop(SetProp::new(3)).unwrap();
+    *set.prop_mut(3).unwrap() = SetProp::new(0);
+    assert!(matches!(set.to_bytes(), Err(SetError::BadSlots { .. })));
+}
+
+#[test]
 fn test_flag_edit_updates_previous_slot_copy() {
     let bytes = fixture("synthetic_prop_gap.set");
     let mut set = SetFile::from_bytes(&bytes).unwrap();

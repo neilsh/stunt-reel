@@ -395,7 +395,8 @@ pub struct ThenSlot {
 }
 
 /// One 64-byte prop record (`set.md` § 3.1). The slot word and the trailing next-slot copy
-/// have no setter: [`SetFile`] owns them.
+/// have no setter: [`SetFile`] owns them, and its writer refuses slot words a whole-record
+/// replacement put out of order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SetProp([u8; PROP_LEN]);
 
@@ -691,8 +692,10 @@ impl SetFile {
     /// copied into its `+0x3E`–`+0x3F`; other bytes are written as held.
     ///
     /// # Errors
-    /// [`SetError::TooManyEvents`] past 255 events.
+    /// [`SetError::TooManyEvents`] past 255 events; [`SetError::BadSlots`] when an edit through
+    /// [`Self::prop_mut`] left the slot words out of order, repeated, past 39 or without slot 0.
     pub fn to_bytes(&self) -> Result<Vec<u8>, SetError> {
+        check_slots(&self.props)?;
         let num_events = u8::try_from(self.events.len())
             .map_err(|_| SetError::TooManyEvents(self.events.len()))?;
         let mut out = Vec::with_capacity(
