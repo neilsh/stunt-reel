@@ -1,7 +1,8 @@
 //! Pins the modern look's particle explosions (`particles.rs`, `vs_modern_particle` in
 //! `mode13h.wgsl`): a nearer wall hides the fire, a wall beside it keeps it on the far side, no
 //! particle sinks under the ground, the fire lights a wall with no cel drawn, a nearer sprite
-//! draws over it, `Explosions::Cels` and Mode 13h are untouched, and a tick draws the same twice.
+//! draws over it, `Explosions::Cels` and Mode 13h are untouched, a tick draws the same twice, the
+//! spark blends stand out over bright ground, and sparks under sprites are covered by one.
 //!
 //! Each scene has one explosion: an actor whose shape draws a selector-`0x16` sprite of two
 //! frames, its animate word at half way (age 0.5), and no cel images, so only particles draw it.
@@ -21,7 +22,9 @@ use stunt_core::contracts::{
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sprite::SpriteImage;
-use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{
+    Explosions, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage, SparkBlend, Sparks,
+};
 
 /// The explosion's shape id, a wall's and a sprite's.
 const BLAST: u16 = 0x0107;
@@ -74,10 +77,21 @@ fn scene_looking_at(
     others: Vec<(u16, SodModelIr, [f32; 3])>,
     images: HashMap<u16, SpriteImage>,
 ) -> FilmScene {
+    scene_aged(eye, target, at.map(|at| (at, HALF)), others, images)
+}
+
+/// [`scene_looking_at`] with the explosion at `(anchor, animate word)`.
+fn scene_aged(
+    eye: [f32; 3],
+    target: [f32; 3],
+    at: Option<([f32; 3], u16)>,
+    others: Vec<(u16, SodModelIr, [f32; 3])>,
+    images: HashMap<u16, SpriteImage>,
+) -> FilmScene {
     let mut actors = Vec::new();
     let mut shapes = HashMap::new();
-    if let Some(at) = at {
-        actors.push(actor(0, BLAST, at, HALF));
+    if let Some((at, word)) = at {
+        actors.push(actor(0, BLAST, at, word));
         shapes.insert(BLAST, sprite_shape(SIZE, 0x16, vec![0x1F10, 0x1F11]));
     }
     for (id, (shape_id, ir, position)) in (1..).zip(others) {
@@ -345,5 +359,156 @@ fn a_tick_draws_the_same_twice() {
         };
         let second = shoot(&with, Look::Modern, Explosions::TexturedFacets).unwrap();
         assert_eq!(first.rgba(), second.rgba());
+    });
+}
+
+/// `scene`'s tick 0 in the modern look with textured-facet explosions and `sparks`.
+fn shoot_sparks(scene: &FilmScene, sparks: Sparks) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::new(WIDTH, HEIGHT),
+        RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                explosions: Explosions::TexturedFacets,
+                sparks,
+                ..ModernEffects::default()
+            },
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// An animate word at which the sparks have flown past the fire: an age of 0.375.
+const SPARKING: u16 = 0x6000;
+
+/// The day palette's index below the sky bands (224 on) nearest a bright sand, (224, 196, 128).
+fn sand_index() -> u8 {
+    let day = PaletteControls::default().film_palette();
+    (1..224u8)
+        .min_by_key(|&i| {
+            let (r, g, b) = day[usize::from(i)];
+            let d = |c: u8, to: i32| (i32::from(c) - to).pow(2);
+            d(r, 224) + d(g, 196) + d(b, 128)
+        })
+        .expect("indices to pick from")
+}
+
+/// The RGB distance from `a` to `b`.
+fn distance(a: [u8; 3], b: [u8; 3]) -> f32 {
+    a.iter()
+        .zip(b)
+        .map(|(&p, q)| (f32::from(p) - f32::from(q)).powi(2))
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// The RGB distance from `cels` to `fire`, summed over the pixels the fire spheres leave
+/// uncovered: how much the sparks stand out against what is behind them.
+fn sparks_standing_out(cels: &RenderedPage, fire: &RenderedPage) -> f32 {
+    let w = WIDTH as usize;
+    (0..HEIGHT as usize)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| fire.layers()[y * w + x] != actor_layer(0))
+        .map(|(x, y)| distance(pixel(fire, x, y), pixel(cels, x, y)))
+        .sum()
+}
+
+#[test]
+fn the_spark_blends_stand_out_over_bright_ground() {
+    common::gpu_test(|| {
+        // An explosion in front of a bright unshaded wall filling the view, past the
+        // fire's light (4 sides).
+        let wall = (WALL, facet(80.0, sand_index(), UNSHADED), [0.0, 0.0, -40.0]);
+        let scene = scene_aged(
+            [0.0, 2.0, 12.0],
+            [0.0, 2.0, 0.0],
+            Some(([0.0; 3], SPARKING)),
+            vec![wall],
+            HashMap::new(),
+        );
+        let Some(cels) = shoot(&scene, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        let standing = |blend| {
+            let sparks = Sparks {
+                blend,
+                under_sprites: false,
+                ..Sparks::ADDED
+            };
+            sparks_standing_out(&cels, &shoot_sparks(&scene, sparks).unwrap())
+        };
+        let added = standing(SparkBlend::Added);
+        assert!(added > 0.0, "the sparks show past the fire");
+        // The halo and the hot spark stand out more than the added one. The over spark, a deep
+        // orange round a white core, stands out less here (0.71 of added on lavapipe), its
+        // streaks a pixel or two wide, so its floor is half.
+        for (blend, floor) in [
+            (SparkBlend::Over, 0.5),
+            (SparkBlend::Halo, 1.0),
+            (SparkBlend::Hot, 1.0),
+        ] {
+            let n = standing(blend);
+            assert!(
+                n > floor * added,
+                "{blend:?}: {n} stands out, added {added}"
+            );
+        }
+        // The default, hot and wider, stands out more than the hot spark at the base width.
+        let base_hot = standing(SparkBlend::Hot);
+        let default = sparks_standing_out(&cels, &shoot_sparks(&scene, Sparks::default()).unwrap());
+        assert!(
+            default > base_hot,
+            "default {default}, hot at base width {base_hot}"
+        );
+    });
+}
+
+#[test]
+fn under_sprites_a_nearer_sprite_covers_the_sparks() {
+    common::gpu_test(|| {
+        // A 6 m all-orange sprite 6 m in front of the explosion, over its middle.
+        let sprite = (
+            SPRITE,
+            sprite_shape(6.0, 0x10, vec![0x1F20]),
+            [0.0, 2.0, 6.0],
+        );
+        let scene = scene_aged(
+            [0.0, 2.0, 14.0],
+            [0.0, 2.0, 0.0],
+            Some(([0.0; 3], SPARKING)),
+            vec![sprite],
+            HashMap::from([(0x1F20, block(orange()))]),
+        );
+        let Some(cels) = shoot(&scene, Look::Modern, Explosions::Cels) else {
+            return;
+        };
+        let w = WIDTH as usize;
+        let covered: Vec<_> = (0..HEIGHT as usize)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .filter(|&(x, y)| cels.indices()[y * w + x] == orange())
+            .collect();
+        assert!(covered.len() > 500, "the sprite covers the middle");
+        // The sprite's pixels that the sparks' blend changes: none where no spark shows.
+        let shown = |under_sprites| {
+            let page = |blend| {
+                let sparks = Sparks {
+                    blend,
+                    under_sprites,
+                    ..Sparks::ADDED
+                };
+                shoot_sparks(&scene, sparks).unwrap()
+            };
+            let (added, halo) = (page(SparkBlend::Added), page(SparkBlend::Halo));
+            (covered.iter())
+                .filter(|&&(x, y)| pixel(&added, x, y) != pixel(&halo, x, y))
+                .count()
+        };
+        assert!(
+            shown(false) > 0,
+            "drawn last, a spark shows over the sprite"
+        );
+        assert_eq!(shown(true), 0, "drawn first, the sprite covers every spark");
     });
 }

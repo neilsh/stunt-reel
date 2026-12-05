@@ -21,7 +21,7 @@ use stunt_core::scene::{
 };
 
 use crate::pipeline::ParticlePipelines;
-use crate::renderer::{Explosions, Smoke};
+use crate::renderer::{Explosions, Smoke, Sparks};
 use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
 
 impl Explosions {
@@ -858,6 +858,7 @@ fn smoke_grey(day: &[(u8, u8, u8); 256]) -> (u8, f32) {
 pub(crate) struct ParticleGpu {
     smoke: Smoke,
     mode: Explosions,
+    spark_style: Sparks,
     mesh: GrowBuffer,
     mesh_count: u32,
     spheres: GrowBuffer,
@@ -875,14 +876,15 @@ pub(crate) struct ParticleGpu {
 const SMOKE_CARD_OPACITY: f32 = 0.8;
 
 impl ParticleGpu {
-    /// The particles of `smoke` and explosions `mode`, its sphere mesh uploaded; `None` when
-    /// both draw their cels.
+    /// The particles of `smoke` and explosions `mode` with sparks drawn as `spark_style`, its
+    /// sphere mesh uploaded; `None` when both draw their cels.
     #[must_use]
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         smoke: Smoke,
         mode: Explosions,
+        spark_style: Sparks,
     ) -> Option<Self> {
         if smoke == Smoke::Cels && mode == Explosions::Cels {
             return None;
@@ -900,6 +902,7 @@ impl ParticleGpu {
         Some(Self {
             smoke,
             mode,
+            spark_style,
             mesh,
             mesh_count: u32::try_from(vertices.len()).unwrap_or(0),
             spheres: GrowBuffer::default(),
@@ -996,6 +999,7 @@ impl ParticleGpu {
                 }
             })
             .collect();
+        let widen = f32::from(self.spark_style.width_percent) / 100.0;
         let mut cards: Vec<(f32, SphereInstance)> = cards
             .iter()
             .map(|s| {
@@ -1023,7 +1027,7 @@ impl ParticleGpu {
             .map(|s| {
                 let (from, to) = (s.from - eye, s.to - eye);
                 SparkInstance {
-                    from_width: [from.x, from.y, from.z, s.width],
+                    from_width: [from.x, from.y, from.z, s.width * widen],
                     to_alpha: [to.x, to.y, to.z, s.alpha * fade.min(1.0)],
                 }
             })
@@ -1071,16 +1075,23 @@ impl ParticleGpu {
         pipelines: &ParticlePipelines,
     ) {
         if let Some(cards) = &self.smoke_cards.buffer
+            && let Some(pipeline) = &pipelines.smoke_cards
             && self.smoke_card_count > 0
         {
-            rpass.set_pipeline(&pipelines.smoke_cards);
+            rpass.set_pipeline(pipeline);
             rpass.set_vertex_buffer(0, cards.slice(..));
             rpass.draw(0..4, 0..self.smoke_card_count);
         }
     }
 
-    /// Encodes the frame's sparks through `pipelines`; the pass has the camera and palette
-    /// groups bound.
+    /// Whether the sparks are drawn before the scenery walk's sprites ([`Sparks::under_sprites`]).
+    #[must_use]
+    pub(crate) fn sparks_under_sprites(&self) -> bool {
+        self.spark_style.under_sprites
+    }
+
+    /// Encodes the frame's sparks through `pipelines` in their blend, a halo's first; the pass
+    /// has the camera and palette groups bound.
     pub(crate) fn draw_sparks(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -1089,9 +1100,11 @@ impl ParticleGpu {
         if let Some(sparks) = &self.sparks.buffer
             && self.spark_count > 0
         {
-            rpass.set_pipeline(&pipelines.sparks);
             rpass.set_vertex_buffer(0, sparks.slice(..));
-            rpass.draw(0..4, 0..self.spark_count);
+            for pipeline in &pipelines.sparks {
+                rpass.set_pipeline(pipeline);
+                rpass.draw(0..4, 0..self.spark_count);
+            }
         }
     }
 }

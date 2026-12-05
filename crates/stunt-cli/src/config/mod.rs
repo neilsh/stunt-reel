@@ -7,7 +7,7 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
-use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions};
+use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions, SparkBlend, Sparks};
 
 use crate::{export, film_slots, link, set_cmd, shape_catalog, shape_views, sod_census, sod_trace};
 
@@ -159,6 +159,19 @@ struct Options {
     /// faceted (each facet one tone) or cels (the film's flat explosion images)
     #[arg(long, value_enum, value_name = "STYLE")]
     explosions: Option<ExplosionsArg>,
+    /// With --look modern: how particle explosions blend their sparks: hot (white-hot, twice
+    /// as bright, for bloom; the default), added (yellow-white light added), over (a deep
+    /// orange streak with a white core over what is behind) or halo (a dark halo, then the
+    /// added light)
+    #[arg(long, value_enum, value_name = "BLEND")]
+    sparks: Option<SparkBlendArg>,
+    /// With --look modern: draw the sparks last, over the sprites the scenery walk
+    /// places, rather than before them (where a placed sprite covers them)
+    #[arg(long)]
+    sparks_over_sprites: bool,
+    /// With --look modern: each spark streak SCALE times its base width (default 2.5)
+    #[arg(long, value_name = "SCALE", value_parser = parse_spark_width)]
+    spark_width: Option<u16>,
     /// With --look modern: draw the scenery at N times PLAYONE's level of detail, so a far
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
@@ -232,6 +245,26 @@ impl From<ExplosionsArg> for Explosions {
             ExplosionsArg::Spheres => Self::Spheres,
             ExplosionsArg::Faceted => Self::Faceted,
             ExplosionsArg::Cels => Self::Cels,
+        }
+    }
+}
+
+/// The `--sparks` choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum SparkBlendArg {
+    Added,
+    Over,
+    Halo,
+    Hot,
+}
+
+impl From<SparkBlendArg> for SparkBlend {
+    fn from(blend: SparkBlendArg) -> Self {
+        match blend {
+            SparkBlendArg::Added => Self::Added,
+            SparkBlendArg::Over => Self::Over,
+            SparkBlendArg::Halo => Self::Halo,
+            SparkBlendArg::Hot => Self::Hot,
         }
     }
 }
@@ -380,6 +413,9 @@ impl CliConfig {
             sun_shadows,
             smoke,
             explosions,
+            sparks,
+            sparks_over_sprites,
+            spark_width,
             scenery_detail,
             no_labels,
             headless,
@@ -522,6 +558,9 @@ impl CliConfig {
             ("--sun-shadows", sun_shadows),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
+            ("--sparks", sparks.is_some()),
+            ("--sparks-over-sprites", sparks_over_sprites),
+            ("--spark-width", spark_width.is_some()),
             ("--scenery-detail", scenery_detail.is_some()),
         ] {
             if on && look != LookArg::Modern {
@@ -592,6 +631,11 @@ impl CliConfig {
                 explosions: match look {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
+                },
+                sparks: Sparks {
+                    blend: sparks.map_or(SparkBlend::Hot, Into::into),
+                    under_sprites: !sparks_over_sprites,
+                    width_percent: spark_width.unwrap_or(Sparks::DEFAULT.width_percent),
                 },
             },
             scenery_detail: match look {
@@ -730,6 +774,20 @@ fn parse_positive_usize(text: &str) -> Result<usize, String> {
         Ok(n) => Ok(n),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// `--spark-width`'s scale as a whole percentage, 0.1 to 10.
+fn parse_spark_width(text: &str) -> Result<u16, String> {
+    let scale = text.parse::<f32>().map_err(|e| e.to_string())?;
+    if !(0.1..=10.0).contains(&scale) {
+        return Err("must be from 0.1 to 10".to_string());
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked to 10 to 1000 above"
+    )]
+    Ok((scale * 100.0).round() as u16)
 }
 
 /// The highest `--fps`: 20 samples per 50 Hz tick, above any display rate.
