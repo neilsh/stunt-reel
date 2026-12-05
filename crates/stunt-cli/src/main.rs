@@ -11,7 +11,7 @@
 //! models that stop on an unimplemented `.SOD` opcode; `shape-views` draws orthographic
 //! views of an archive's shapes with a geometry-hash manifest; `shape-catalog` catalogs every
 //! stock shape of a game tree with what each film shows of it; `link` records a film's `.ALL` as a
-//! manifest and rebuilds it. Every film-to-frame
+//! manifest and rebuilds it; `set` prints and edits a `.SET`. Every film-to-frame
 //! decision goes through [`stunt_core::scene::FilmScene`] and
 //! [`stunt_render::Renderer`], the same path for headless and windowed playback.
 //!
@@ -32,6 +32,7 @@ mod page_slot;
 mod parity;
 mod playback;
 mod scene;
+mod set_cmd;
 mod shape_catalog;
 mod shape_views;
 mod sod_census;
@@ -68,6 +69,13 @@ fn main() {
         }
         Some("film-slots") => {
             if let Err(e) = film_slots::run(subcommand_args) {
+                eprintln!("[stuntreel error] {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some("set") => {
+            if let Err(e) = set_cmd::run(subcommand_args) {
                 eprintln!("[stuntreel error] {e}");
                 std::process::exit(1);
             }
