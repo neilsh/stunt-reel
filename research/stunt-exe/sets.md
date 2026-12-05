@@ -75,10 +75,14 @@ The code that prints a rule is the code that reads its fields, and it sits in th
 | `0xD2F4`–`0xD40A` | Value converters: time of day, positions, angles, anims, speed, acceleration, distance, zoom; `0xC7B0`–`0xC7CA` the switches and object numbers |
 | DS `0x5036` | The `change` property's converter table, 24 words; shape and method, printed specially, hold 0, and zoom's entry is skipped |
 | `0xCCEE`–`0xCD5E` | The loader: header to DS `0xC79C`, header `0x52` as THEN slots per record (0 read as 4), `0x53` as the event count (0 read as 16) |
+| `0xD303`, `0xE09D`–`0xE0F3` | The time-of-day dialog: encodes `h × 60 + m` into header `0x2E` and decodes it with `0xD2F4`, the hour and minute arrows wrapping at 24 and 60 |
+| `0xDFD2`–`0xE1DD` | The stunt-settings dialog: header `0x27` to `0x35` to and from its controls; header `0x30` is the `Camera` list (DS `0x4620`, rows at DS `0x385E`), the initial view |
+| `0x3859`–`0x38B8` | The flight start: header `0x30` turns the cockpit off (1), starts the spotter view (6) or sets the look direction (2 to 5); header `0x2E` to DS `0xB730` |
 
 The field map these give, per condition and action, is in [`set-events.md` § 1](../formats/auxiliary/set-events.md#1-file-layout-the-event-table-at-0x54).
 
 _Source: [the rule formatter in STUNT.EXE and a TYPESET check](../../work/2026-12/1608_set-event-fields/journal.md#2026-12-02-the-rule-formatter-in-stuntexe-and-a-typeset-check)._
+_Source: the last three rows, [time of day, initial view, tuning bytes and the shadow and explode bits](../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)._
 
 ## 5. The retail install and TYPESET.EXE
 

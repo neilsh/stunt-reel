@@ -29,8 +29,13 @@ seq:
     type: u1
   - id: time_of_day
     type: u2
-  - id: reserved3
+    doc: |
+      Time of day as a fraction of 24 hours offset by half a day:
+      minutes = ((time_of_day + 0x8000) mod 0x10000) * 1440 >> 16, so
+      0x002D is 12:00 (set.md section 2.1).
+  - id: initial_view_mode
     type: u1
+    doc: Initial view, 0 Pilot CP to 6 Spotter (set.md section 2.3).
   - id: default_camera
     type: u1
   - id: weapon_type
@@ -41,10 +46,8 @@ seq:
     type: u2
   - id: reserved_settings
     size: 8
-  - id: initial_view_mode
-    type: u1
   - id: reserved4
-    size: 19
+    size: 20
   - id: then_slot_count
     type: u1
     valid: 8

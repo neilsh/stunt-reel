@@ -92,12 +92,26 @@ fn test_header_setters_touch_only_their_bytes() {
     assert_eq!(diff(&bytes, &set.to_bytes().unwrap()), [0x34, 0x35]);
     let (_, mut set) = minimal();
     set.header_mut().set_initial_view_mode(7);
-    assert_eq!(diff(&bytes, &set.to_bytes().unwrap()), [0x3E]);
+    assert_eq!(diff(&bytes, &set.to_bytes().unwrap()), [0x30]);
     let (_, mut set) = minimal();
     assert_eq!(
         set.header_mut().set_stunt_name(&[b'A'; 31]),
         Err(SetError::NameTooLong(31))
     );
+}
+
+#[test]
+fn test_time_of_day_minutes_match_the_editor() {
+    let (_, mut set) = minimal();
+    for (minutes, word) in [(720, 0x002D), (900, 0x202D), (540, 0xE02D), (0, 0x802D)] {
+        set.header_mut().set_time_of_day_minutes(minutes);
+        assert_eq!(set.header().time_of_day(), word);
+        assert_eq!(set.header().time_of_day_minutes(), minutes);
+    }
+    for minutes in 0..1440 {
+        set.header_mut().set_time_of_day_minutes(minutes);
+        assert_eq!(set.header().time_of_day_minutes(), minutes);
+    }
 }
 
 #[test]

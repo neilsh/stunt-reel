@@ -57,6 +57,16 @@ def test_variants_flip_each_bit_and_fill_once() -> None:
     assert all(len(v.name) <= 8 for v in vs)
 
 
+def test_header_variants_flip_header_bytes_as_slot_minus_one() -> None:
+    data = _set([0])
+    vs = tf.header_variants(data, tf.parse_offsets("0x2E", tf.HEADER))
+    assert [v.new for v in vs] == [1, 2, 4, 8, 16, 32, 64, 128, 0xFF]
+    assert {v.slot for v in vs} == {-1}
+    assert all(v.data[0x2E] == v.new for v in vs)
+    with pytest.raises(ValueError, match="84-byte"):
+        tf.parse_offsets("0x54", tf.HEADER)
+
+
 def test_dump_diff_ignores_print_header_and_names_section() -> None:
     base = "File Name :BASE.SET\nPrinted at :Mon\n\nProp #1\nRoll :0\tRoll Anim :0\nProp #2\nX :1\n"
     same = (

@@ -193,7 +193,7 @@ impl SetHeader {
         u16
     );
     word_field!(
-        /// Time of day.
+        /// Time of day, the raw word; [`Self::time_of_day_minutes`] decodes it.
         time_of_day,
         set_time_of_day,
         0x2E,
@@ -228,12 +228,32 @@ impl SetHeader {
         u16
     );
     word_field!(
-        /// Initial view mode.
+        /// Initial view: 0 Pilot CP, 1 Pilot no CP, 2 Left side, 3 Right side, 4 Rear, 5 Bomb, 6 Spotter.
         initial_view_mode,
         set_initial_view_mode,
-        0x3E,
+        0x30,
         u8
     );
+
+    /// Time of day in minutes after midnight, 0..1440, as `STUNT.EXE` reads [`Self::time_of_day`].
+    #[must_use]
+    pub fn time_of_day_minutes(&self) -> u16 {
+        let word = u32::from(self.time_of_day().wrapping_add(0x8000));
+        u16::try_from((word * 1440) >> 16).unwrap_or(u16::MAX)
+    }
+
+    /// Writes the time of day as `STUNT.EXE`'s editor does, from minutes after midnight.
+    ///
+    /// # Panics
+    /// When `minutes` is 1440 or more.
+    pub fn set_time_of_day_minutes(&mut self, minutes: u16) {
+        assert!(
+            minutes < 1440,
+            "time of day {minutes} is not below 1440 minutes"
+        );
+        let word = ((u32::from(minutes) << 16) | 0xFFFF) / 1440;
+        self.set_time_of_day(u16::try_from(word).unwrap_or(u16::MAX).wrapping_sub(0x8000));
+    }
 
     /// Vehicle flags; read-only, since not every bit is documented.
     #[must_use]
