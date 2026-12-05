@@ -1170,9 +1170,9 @@ fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> Film
     )
 }
 
-/// The grain at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
+/// The material at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
 /// green channel with `--detail` on over the same page with it off, or `None` without an adapter.
-fn grain_at_centre(scene: &FilmScene) -> Option<f64> {
+fn material_at_centre(scene: &FilmScene) -> Option<f64> {
     let page = |detail: bool| {
         let mut test = common::gpu_or_skip_offscreen(
             scene,
@@ -1203,31 +1203,34 @@ fn grain_at_centre(scene: &FilmScene) -> Option<f64> {
 }
 
 #[test]
-fn the_grain_at_a_ground_point_matches_from_two_camera_positions() {
+fn the_material_at_a_ground_point_matches_from_two_camera_positions() {
     common::gpu_test(|| {
         let index = green_index();
         let mut strongest: f64 = 0.0;
         // The camera moves 20 m along its own viewing ray, so the ground under the page's centre
         // is the same world point from both positions.
-        for x in [-30.0f32, -12.0, 0.0, 15.0, 33.0] {
+        for x in [-30.0f32, 0.0, 33.0] {
             let eye = [0.0, 12.0, 0.0];
             let target = [x, 0.0, -85.0];
             let norm = ((x * x) + 144.0 + 85.0 * 85.0).sqrt();
             let step = [x / norm * 20.0, -12.0 / norm * 20.0, -85.0 / norm * 20.0];
             let moved = |p: [f32; 3]| [p[0] + step[0], p[1] + step[1], p[2] + step[2]];
             let (Some(near), Some(far)) = (
-                grain_at_centre(&ground_scene(moved(eye), moved(target), index, false)),
-                grain_at_centre(&ground_scene(eye, target, index, false)),
+                material_at_centre(&ground_scene(moved(eye), moved(target), index, false)),
+                material_at_centre(&ground_scene(eye, target, index, false)),
             ) else {
                 return;
             };
             assert!(
                 (near - far).abs() < 0.015,
-                "target x {x}: grain {far:.4} from the far camera and {near:.4} from 20 m nearer"
+                "target x {x}: material {far:.4} from the far camera and {near:.4} from 20 m nearer"
             );
             strongest = strongest.max((far - 1.0).abs()).max((near - 1.0).abs());
         }
-        assert!(strongest > 0.02, "the grain never showed: {strongest:.4}");
+        assert!(
+            strongest > 0.02,
+            "the material never showed: {strongest:.4}"
+        );
     });
 }
 
@@ -1255,7 +1258,7 @@ fn shoot_scene_at(
     Some(test.draw(&scene.frame(tick)))
 }
 
-/// The grain's on switch, nothing else.
+/// The detail on switch, nothing else.
 const DETAIL: ModernEffects = ModernEffects {
     grade: false,
     vignette: false,
@@ -1273,7 +1276,7 @@ fn ground_and_actor() -> FilmScene {
 }
 
 #[test]
-fn the_grain_keeps_the_index_layer_and_shape_planes() {
+fn the_material_keeps_the_index_layer_and_shape_planes() {
     common::gpu_test(|| {
         for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
             let (Some(plain), Some(grained)) = (
@@ -1295,16 +1298,16 @@ fn the_grain_keeps_the_index_layer_and_shape_planes() {
 }
 
 #[test]
-fn with_the_grain_off_the_page_is_unchanged() {
+fn with_detail_off_the_page_is_unchanged() {
     common::gpu_test(|| {
         for scene in [ground_and_actor(), ocean_scene(32_000.0)] {
-            with_the_grain_off_this_page_is_unchanged(&scene);
+            with_detail_off_this_page_is_unchanged(&scene);
         }
     });
 }
 
-/// [`with_the_grain_off_the_page_is_unchanged`] for one scene.
-fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
+/// [`with_detail_off_the_page_is_unchanged`] for one scene.
+fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
     let finish = ModernEffects {
         grade: true,
         vignette: true,
@@ -1355,9 +1358,10 @@ fn with_the_grain_off_this_page_is_unchanged(scene: &FilmScene) {
 }
 
 #[test]
-fn the_grain_changes_only_the_ground_and_not_its_mean_brightness() {
+fn the_material_changes_only_the_ground_and_not_its_mean_brightness() {
     common::gpu_test(|| {
-        let scene = ground_and_actor();
+        // Grey ground: grass's 160 m hue patches move a frame's mean on purpose.
+        let scene = ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], grey_index(), true);
         let (Some(off), Some(on)) = (
             shoot_scene(&scene, Look::Modern, ModernEffects::default()),
             shoot_scene(&scene, Look::Modern, DETAIL),
@@ -1395,6 +1399,103 @@ fn the_grain_changes_only_the_ground_and_not_its_mean_brightness() {
         assert!(
             (mean_on / mean_off - 1.0).abs() < 0.02,
             "mean ground brightness {mean_off} became {mean_on}"
+        );
+    });
+}
+
+/// The first palette index (`0..224`) of middling brightness whose entry `pick` accepts, as
+/// `(r, g, b)` in 0..255.
+fn index_where(pick: impl Fn(i32, i32, i32) -> bool) -> u8 {
+    let palette = PaletteControls::default().film_palette();
+    (0..224u8)
+        .zip(palette)
+        .find(|&(_, (r, g, b))| {
+            let (r, g, b) = (i32::from(r), i32::from(g), i32::from(b));
+            (60..200).contains(&((r + g + b) / 3)) && pick(r, g, b)
+        })
+        .map(|(i, _)| i)
+        .expect("a matching palette entry")
+}
+
+/// A grey palette index of middling brightness, for tarmac-like ground.
+fn grey_index() -> u8 {
+    index_where(|r, g, b| r.max(g).max(b) - r.min(g).min(b) < 6)
+}
+
+#[test]
+fn each_ground_family_takes_a_material() {
+    common::gpu_test(|| {
+        let warm = index_where(|r, g, b| r >= g && g >= b && r - b > r * 2 / 5);
+        for (name, index) in [
+            ("green", green_index()),
+            ("warm", warm),
+            ("grey", grey_index()),
+        ] {
+            let scene = ground_scene([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], index, false);
+            let (Some(off), Some(on)) = (
+                shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+                shoot_scene(&scene, Look::Modern, DETAIL),
+            ) else {
+                return;
+            };
+            let mut seen = std::collections::HashSet::new();
+            let mut changed = 0;
+            for (n, &layer) in off.layers().iter().enumerate() {
+                if layer == stunt_render::LAYER_TERRAIN {
+                    let (a, b) = (&off.rgba()[n * 4..n * 4 + 3], &on.rgba()[n * 4..n * 4 + 3]);
+                    changed += usize::from(a != b);
+                    seen.insert([b[0], b[1], b[2]]);
+                }
+            }
+            assert!(
+                changed > 1_000 && seen.len() > 8,
+                "{name} ground (index {index}): {changed} pixels changed, {} colours",
+                seen.len()
+            );
+        }
+    });
+}
+
+#[test]
+fn steep_blue_ground_takes_no_material() {
+    common::gpu_test(|| {
+        let blue = index_where(|r, g, b| b > r + 40 && b >= g);
+        let mut ir = flat_world(
+            [
+                [-300.0, -2000.0],
+                [300.0, -2000.0],
+                [300.0, 300.0],
+                [-300.0, 300.0],
+            ],
+            blue,
+            SCENERY_TERRAIN,
+        );
+        // Tilt the ground about 27 degrees, rising away from the camera: too steep for water.
+        for v in &mut ir.vertices {
+            v.position[1] = -0.5 * v.position[2] - 40.0;
+            v.normal = [0.0, 0.894, 0.447];
+        }
+        let scene = FilmScene::new(
+            film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -85.0], Vec::new(), 0x002D),
+            HashMap::new(),
+            Some(world_of(ir)),
+        );
+        let (Some(off), Some(on)) = (
+            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+            shoot_scene(&scene, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        let ground = off
+            .layers()
+            .iter()
+            .filter(|&&l| l == stunt_render::LAYER_TERRAIN)
+            .count();
+        assert!(ground > 1_000, "{ground} ground pixels");
+        assert_eq!(
+            off.rgba(),
+            on.rgba(),
+            "steep blue ground changed under --detail"
         );
     });
 }

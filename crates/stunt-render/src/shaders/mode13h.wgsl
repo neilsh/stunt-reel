@@ -2022,7 +2022,7 @@ const GLINT: f32 = 1.0;
 const GLINT_POWER: f32 = 400.0;
 
 // The ocean's surface slope (rise over run along world x and z) at world `xz`, film time `t`
-// seconds, where a pixel spans `footprint` metres: each octave fades as the grain does.
+// seconds, where a pixel spans `footprint` metres: each octave fades by `detail_fade`.
 fn ripple_slope(xz: vec2<f32>, t: f32, footprint: f32) -> vec2<f32> {
     var slope = vec2<f32>(0.0);
     for (var k = 0; k < 3; k = k + 1) {
@@ -2063,10 +2063,102 @@ fn detail_fade(cell: f32, footprint: f32) -> f32 {
     return smoothstep(2.0, 4.0, cell / max(footprint, 1e-4));
 }
 
+// The share of a ground material's pattern that shows at full `--detail`, about a third softer
+// than the brainstorm prototype's 0.5.
+const GROUND_AMP: f32 = 0.33;
+// A rotation for successive noise octaves, so their lattices do not line up.
+const GROUND_ROT: mat2x2<f32> = mat2x2<f32>(0.8, -0.6, 0.6, 0.8);
+
+// Value noise in -1..1 summed over `n` octaves from cells of `cell` metres at world `p`, each
+// octave half the last's weight and faded by `detail_fade` at footprint `fp`.
+fn ground_fbm(p: vec2<f32>, cell: f32, n: i32, fp: f32) -> f32 {
+    var q = p / cell;
+    var c = cell;
+    var a = 0.5;
+    var sum = 0.0;
+    var norm = 0.0;
+    for (var i = 0; i < n; i = i + 1) {
+        sum = sum + a * detail_noise(q) * detail_fade(c, fp);
+        norm = norm + a;
+        q = GROUND_ROT * q * 2.03 + vec2<f32>(7.1, 3.3);
+        c = c / 2.03;
+        a = a * 0.5;
+    }
+    return sum / norm;
+}
+
+// `colour` with the surface material of level ground or a hill whose lit colour is `base`, at
+// `world`, footprint `fp`, `strength` the detail scale times the fog's clear share. The family
+// follows `base`: green takes hue patches, clumps and speckle (grass); warm takes warped wind
+// ripples and dune shading (sand, dirt); grey takes fine aggregate and stains (tarmac, concrete,
+// rock); blue takes nothing. A terrain slope adds warped strata and mottling. Patterns key on
+// world position alone, so they hold still as the camera moves, and change brightness, not
+// lighting (no relief).
+fn ground_material(
+    colour: vec3<f32>,
+    base: vec3<f32>,
+    in: ModernVertexOutput,
+    world: vec3<f32>,
+    fp: f32,
+    strength: f32,
+) -> vec3<f32> {
+    if (base.b > base.r + 0.08 && base.b >= base.g) {
+        return colour;
+    }
+    let xz = world.xz;
+    let mx = max(base.r, max(base.g, base.b));
+    let mn = min(base.r, min(base.g, base.b));
+    let sat = (mx - mn) / max(mx, 1e-3);
+    let green = smoothstep(0.03, 0.10, base.g - max(base.r, base.b));
+    let warm = select(0.0, 1.0, base.r >= base.g && base.g >= base.b)
+        * smoothstep(0.2, 0.35, sat) * (1.0 - green);
+    let grey = (1.0 - smoothstep(0.08, 0.2, sat)) * (1.0 - green);
+    var f = in.facet;
+    if (dot(f, f) == 0.0) {
+        f = in.normal;
+    }
+    let slope = select(0.0, 1.0 - smoothstep(0.85, 0.95, abs(f.y)), dot(f, f) > 0.0);
+    var k = vec3<f32>(1.0);
+    if (green > 0.0) {
+        let m = ground_fbm(xz, 160.0, 2, fp);
+        // Yellow-green to blue-green, scaled to keep the colour's luma, so the patches shift hue
+        // and only the 10% term below moves brightness.
+        let tint = mix(vec3<f32>(0.90, 1.0, 1.05), vec3<f32>(1.12, 1.04, 0.78), 0.5 + 0.5 * m);
+        let luma = vec3<f32>(0.299, 0.587, 0.114);
+        let hue = tint * dot(base, luma) / max(dot(base * tint, luma), 1e-4);
+        let clumps = ground_fbm(xz, 6.0, 2, fp);
+        let fine = detail_noise(GROUND_ROT * xz / 0.7) * detail_fade(0.7, fp);
+        let g = hue * (1.0 + 0.10 * m) * (1.0 + 0.12 * clumps) * (1.0 + 0.08 * fine);
+        k = mix(k, g, green);
+    }
+    if (warm > 0.0) {
+        let dir = normalize(vec2<f32>(0.8, 0.6));
+        let warp = 2.5 * ground_fbm(xz, 14.0, 2, fp);
+        let ripple = sin((dot(xz, dir) + warp) / 1.3 * 6.2831853) * detail_fade(1.3, fp);
+        let dune = ground_fbm(xz, 70.0, 2, fp);
+        let speck = detail_noise(xz / 0.25) * detail_fade(0.25, fp);
+        let w = (1.0 + 0.05 * ripple) * (1.0 + 0.09 * dune) * (1.0 + 0.05 * speck);
+        k = mix(k, vec3<f32>(w), warm);
+    }
+    if (grey > 0.0) {
+        let speck = detail_noise(GROUND_ROT * xz / 0.3) * detail_fade(0.3, fp);
+        let stain = ground_fbm(xz, 18.0, 3, fp);
+        k = mix(k, vec3<f32>((1.0 + 0.06 * speck) * (1.0 + 0.07 * stain)), grey);
+    }
+    if (slope > 0.0 && in.layer == LAYER_TERRAIN) {
+        let warp = 1.5 * ground_fbm(xz, 60.0, 2, fp);
+        let strata = detail_noise(vec2<f32>(world.y / 7.0 + warp, 0.37)) * detail_fade(7.0, fp);
+        let mottle = ground_fbm(xz + world.y, 25.0, 3, fp);
+        let rock = (1.0 + 0.06 * strata) * (1.0 + 0.08 * mottle);
+        k = k * mix(vec3<f32>(1.0), vec3<f32>(rock), slope);
+    }
+    return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP);
+}
+
 // `base` with the surface detail of the fragment whose pixel shows the eye-relative point
 // `surface`, `fw` that point's change over a pixel, `clear` the share of the colour the fog leaves
 // (one minus its mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only
-// green ground takes the grain, so grey slopes, runways and roads stay clean. The ocean (seen from
+// level ground and hills take a material by colour family (`ground_material`). The ocean (seen from
 // above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
 // off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
 // fades only by the fog mix the caller applies after. Level water facets (`water_colour`) take
@@ -2106,13 +2198,8 @@ fn modern_detail(
         let sky = modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
         colour = mix(colour, sky, min(fresnel, 1.0) * WATER_REFLECT * clear);
     }
-    if (flat_ground) {
-        // Ground grain: two octaves of value noise, cells of 2 m and 9 m, up to 5% on green.
-        let green = smoothstep(0.04, 0.12, base.g - max(base.r, base.b));
-        let amp = 0.05 * green * scale * clear;
-        let grain = 0.5 * detail_noise(world.xz / 2.0) * detail_fade(2.0, ground_fp)
-            + 0.5 * detail_noise(world.xz / 9.0) * detail_fade(9.0, ground_fp);
-        colour = colour * (1.0 + amp * grain);
+    if (flat_ground && !lake && in.layer != LAYER_OCEAN) {
+        colour = ground_material(colour, base, in, world, ground_fp, clear * scale);
     }
     return colour;
 }
