@@ -1,8 +1,10 @@
-//! `stuntreel set`: a `.SET` as JSON, and the same document as text.
+//! `stuntreel set`: print a `.SET` as JSON or text, and write edited copies.
 //!
-//! `dump` writes the whole file: every header field, each event's IF, AND and THEN words, and
-//! each prop's documented fields plus its switch bits. `show` prints the same document for a
-//! person, or exactly `dump`'s JSON with `--json`. The bytes are read and written by
+//! `dump` writes the whole file as JSON: every header field, each event's IF, AND and THEN words,
+//! and each prop's documented fields plus its switch bits. `show` prints the same document for a
+//! person, or exactly `dump`'s JSON with `--json`. `apply` writes a base `.SET` with an edited
+//! document's differing fields; `edit` does the same from `--header`/`--event`/`--prop` flags,
+//! plus raw prop bytes. The bytes are read and written by
 //! [`stunt_core::set`], so a field this command does not name passes through untouched.
 
 use std::collections::BTreeSet;
@@ -117,7 +119,7 @@ struct PropDoc {
 #[derive(Debug, Parser)]
 #[command(
     bin_name = "stuntreel set",
-    about = "Print a .SET's fields as JSON or text"
+    about = "Dump, show, apply or edit a .SET's fields"
 )]
 struct Args {
     #[command(subcommand)]
@@ -326,7 +328,7 @@ fn prop_doc(prop: &SetProp) -> PropDoc {
 fn show_text(doc: &SetDoc) -> String {
     let mut out = String::new();
     out.push_str("[header]\n");
-    let _ = writeln!(out, "name = \"{}\"", doc.header.stunt_name);
+    let _ = writeln!(out, "stunt_name = \"{}\"", doc.header.stunt_name);
     let _ = writeln!(out, "recording_mode = {}", doc.header.recording_mode);
     let _ = writeln!(out, "first_take_bonus = {}", doc.header.first_take_bonus);
     let _ = writeln!(out, "crash_penalty = {}", doc.header.crash_penalty);
@@ -746,10 +748,50 @@ fn edit_doc(doc: &mut SetDoc, kind: EditKind, spec: &str) -> Result<(), String> 
     let mut value = serde_json::to_value(&*doc).map_err(|e| format!("{spec}: {e}"))?;
     let leaf = find_leaf(&mut value, kind, left, spec)?;
     set_leaf(leaf, text, spec)?;
-    if matches!(kind, EditKind::Prop) {
-        sync_prop_switches(&mut value, left, spec)?;
+    match kind {
+        EditKind::Prop => sync_prop_switches(&mut value, left, spec)?,
+        EditKind::Event => sync_event_if_word(&mut value, left, spec)?,
+        EditKind::Header => {}
     }
     *doc = serde_json::from_value(value).map_err(|e| format!("{spec}: {e}"))?;
+    Ok(())
+}
+
+/// Keeps an event's `if_operand` and its two bytes, `if_object_1` (low) and `if_object_2`
+/// (high), in step after one leaf edit.
+fn sync_event_if_word(value: &mut Value, left: &str, spec: &str) -> Result<(), String> {
+    let (index, field) = left
+        .split_once('.')
+        .ok_or_else(|| format!("{spec}: expected INDEX.FIELD"))?;
+    let index: usize = index
+        .parse()
+        .map_err(|_| format!("{spec}: event index {index} is not a number"))?;
+    let event = value
+        .get_mut("events")
+        .and_then(|events| events.get_mut(index))
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| format!("{spec}: no event {index}"))?;
+    let int =
+        |event: &Map<String, Value>, key: &str| event.get(key).and_then(Value::as_i64).unwrap_or(0);
+    match field {
+        "if_operand" => {
+            let [low, high] = u16::try_from(int(event, "if_operand"))
+                .map_err(|e| format!("{spec}: {e}"))?
+                .to_le_bytes();
+            event.insert("if_object_1".into(), Value::from(i8::from_le_bytes([low])));
+            event.insert("if_object_2".into(), Value::from(i8::from_le_bytes([high])));
+        }
+        "if_object_1" | "if_object_2" => {
+            let byte = |key: &str| {
+                i8::try_from(int(event, key))
+                    .map(|v| v.to_le_bytes()[0])
+                    .map_err(|e| format!("{spec}: {e}"))
+            };
+            let word = u16::from_le_bytes([byte("if_object_1")?, byte("if_object_2")?]);
+            event.insert("if_operand".into(), Value::from(word));
+        }
+        _ => {}
+    }
     Ok(())
 }
 

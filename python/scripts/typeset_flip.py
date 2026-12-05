@@ -10,7 +10,9 @@ worktree's gitignored ``build/typeset-flip/`` (``AGENTS.md``). Each run replaces
 Keep the input set and executable outside that staging directory.
 
 Prop variants are built by ``stuntreel set edit --prop <slot>.byte[0xNN]=<v>``, which locates the
-record and refuses the bytes the writer owns. With ``--header``, header bytes are flipped the same way, as slot ``-1``, and no prop is.
+record and refuses the bytes the writer owns.
+With ``--header``, header bytes are patched in place instead, as slot ``-1``, because ``set edit``
+has no raw header escape; no prop is flipped then.
 
 Usage: ``mise run typeset-flip -- [--set S] [--slots 1,3,10] [--offsets 0x18,0x22-0x27]
 [--bits 0x02:0,0x03:1] [--header 0x2E-0x2F,0x36-0x51] [--out DIR]``.

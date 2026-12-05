@@ -555,3 +555,67 @@ fn raw_edit_refuses_writer_bytes() {
         }
     }
 }
+
+/// Runs `set edit --event <spec>` on the minimal fixture; returns (base, output) bytes, or `None`
+/// when the fixture has no event.
+fn edit_event(name: &str, spec: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+    let base = fixture("synthetic_minimal.set");
+    if dump_json(&base)["events"]
+        .as_array()
+        .is_none_or(Vec::is_empty)
+    {
+        return None;
+    }
+    let out = scratch(name).join("out.set");
+    let edit = run_set(&["edit", text(&base), text(&out), "--event", spec]);
+    assert!(
+        edit.status.success(),
+        "edit --event {spec} failed: {}",
+        String::from_utf8_lossy(&edit.stderr)
+    );
+    Some((
+        fs::read(&base).expect("read base"),
+        fs::read(&out).expect("read output"),
+    ))
+}
+
+/// Event 0's first byte in the file: events follow the 0x54-byte header.
+const EVENT_0: usize = 0x54;
+
+#[test]
+fn edit_event_if_type_changes_only_its_byte() {
+    let Some((before, after)) = edit_event("edit-event-if-type", "0.if_type=+1") else {
+        return;
+    };
+    assert_eq!(differing_offsets(&before, &after), vec![EVENT_0]);
+    assert_eq!(after[EVENT_0], before[EVENT_0].wrapping_add(1));
+}
+
+#[test]
+fn edit_event_if_operand_writes_both_object_bytes() {
+    let Some((before, after)) = edit_event("edit-event-if-operand", "0.if_operand=0x8102") else {
+        return;
+    };
+    assert!(
+        differing_offsets(&before, &after)
+            .iter()
+            .all(|at| (EVENT_0 + 1..=EVENT_0 + 2).contains(at)),
+        "if_operand touched bytes outside event +1..+2"
+    );
+    assert_eq!(&after[EVENT_0 + 1..=EVENT_0 + 2], &[0x02, 0x81]);
+}
+
+#[test]
+fn edit_event_if_object_1_writes_the_operand_low_byte() {
+    let Some((before, after)) = edit_event("edit-event-if-object-1", "0.if_object_1=5") else {
+        return;
+    };
+    assert!(
+        differing_offsets(&before, &after)
+            .iter()
+            .all(|&at| at == EVENT_0 + 1),
+        "if_object_1 touched bytes other than event +1"
+    );
+    assert_eq!(after[EVENT_0 + 1], 5);
+    assert_eq!(after[EVENT_0 + 2], before[EVENT_0 + 2]);
+}
