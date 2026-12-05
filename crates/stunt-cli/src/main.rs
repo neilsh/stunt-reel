@@ -10,8 +10,10 @@
 //! writes outputs (PNG, ffmpeg video, the `parity` subcommand). `sod-census` reports the corpus
 //! models that stop on an unimplemented `.SOD` opcode; `shape-views` draws orthographic
 //! views of an archive's shapes with a geometry-hash manifest; `shape-catalog` catalogs every
-//! stock shape of a game tree with what each film shows of it; `link` records a film's `.ALL` as a
-//! manifest and rebuilds it; `set` prints and edits a `.SET`. Every film-to-frame
+//! stock shape of a game tree with what each film shows of it; `map-contacts` surveys which
+//! island placements each film touches, passes near or frames and the ground runs under its
+//! actors; `link` records a film's `.ALL` as a manifest and rebuilds it; `set` prints and edits
+//! a `.SET`. Every film-to-frame
 //! decision goes through [`stunt_core::scene::FilmScene`] and
 //! [`stunt_render::Renderer`], the same path for headless and windowed playback.
 //!
@@ -27,6 +29,7 @@ mod export;
 mod film_slots;
 mod headless;
 mod link;
+mod map_contacts;
 mod memory_report;
 mod page_slot;
 mod parity;
@@ -97,6 +100,13 @@ fn main() {
         }
         Some("shape-views") => {
             if let Err(e) = shape_views::run(subcommand_args) {
+                eprintln!("[stuntreel error] {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some("map-contacts") => {
+            if let Err(e) = map_contacts::run(subcommand_args) {
                 eprintln!("[stuntreel error] {e}");
                 std::process::exit(1);
             }
