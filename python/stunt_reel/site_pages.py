@@ -20,6 +20,7 @@ from stunt_reel.markdown_links import (
     URL_SCHEME_REGEX,
     prose,
 )
+from stunt_reel.parity_history import EXPECTED, PAGE, history_page, is_shallow, read_history
 
 __all__ = [
     "BASE",
@@ -427,6 +428,7 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
     ``public/media`` and ``src/generated/`` (``sidebar.json``; ``redirects.json``, from
     ``redirects.toml`` by `redirect_urls`, empty without one; and ``tiers.json`` when the repo
     has ``docs/SPEC.md``: the tiers the pages' evidence tags badge), replacing what was there.
+    The repo's ``research/parity/expected/lavapipe.toml`` also writes ``parity-history.md``.
 
     Returns the pages written and the images copied. Raises ValueError, naming the file, for a
     page, section or redirect that cannot be published, an unreadable file, or two sources
@@ -486,6 +488,14 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
         target.parent.mkdir(parents=True, exist_ok=True)
         page = page_text(text, source, site, images, title=titles.get(source))
         target.write_bytes(page.encode("utf-8"))
+    parity_page: str | None = None
+    if (root / EXPECTED).is_file():
+        if PAGE in written:
+            raise ValueError(f"{written[PAGE]} and {EXPECTED} both write {PAGE}")
+        parity_page = history_page(read_history(root), is_shallow(root))
+        target = docs / PAGE
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(parity_page.encode("utf-8"))
     for image in sorted(images):
         target = media / image
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -512,6 +522,8 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
         else:
             groups[section.group] = [entry]
             sidebar.append({"label": section.group, "items": groups[section.group]})
+    if parity_page is not None:
+        sidebar.insert(1, {"label": "Parity over time", "slug": PAGE.removesuffix(".md")})
     generated.mkdir(parents=True)
     spec = root / "docs/SPEC.md"
     tiers: list[dict[str, str]] = []
