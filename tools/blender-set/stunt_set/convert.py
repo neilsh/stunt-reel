@@ -179,13 +179,20 @@ def _deep_copy(value: object) -> object:
     return value
 
 
-def build_doc(base_doc: dict, header: dict | None, props_by_slot: dict[int, dict]) -> dict:
-    """Copy *base_doc* with the header and prop fields the transforms supply replaced."""
+def build_doc(
+    base_doc: dict,
+    header: dict | None,
+    props_by_slot: dict[int, dict],
+    events: list[dict] | None = None,
+) -> dict:
+    """Copy *base_doc* with the header, event and prop fields the caller supplies replaced."""
     doc = _deep_copy(base_doc)
     if header is not None:
         for key in doc.get("header", {}):
             if key in header:
                 doc["header"][key] = header[key]
+    if events is not None:
+        doc["events"] = _deep_copy(events)
     for index, prop in enumerate(doc.get("props", [])):
         replacement = props_by_slot.get(prop.get("slot"))
         if replacement is None:
@@ -194,6 +201,11 @@ def build_doc(base_doc: dict, header: dict | None, props_by_slot: dict[int, dict
             if key in replacement:
                 doc["props"][index][key] = replacement[key]
     return doc
+
+
+def export_events(*, loaded: bool, events: list[dict]) -> list[dict] | None:
+    """Return *events* to export, or None to keep the base set's when the scene never loaded them."""
+    return events if loaded else None
 
 
 def doc_changes(a: dict, b: dict) -> list[str]:

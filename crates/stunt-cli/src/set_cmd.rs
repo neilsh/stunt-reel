@@ -21,6 +21,9 @@ use sha2::{Digest as _, Sha256};
 use stunt_core::anchor::AnchorPoint;
 use stunt_core::scene::{ArchiveShapes, decode_res_shapes};
 use stunt_core::set::{SetEvent, SetFile, SetProp, ThenSlot};
+use stunt_core::set_vocab::{
+    AND_TYPES, CHANGE_PROPERTIES, Clause, FINISH_RESULTS, IF_TYPES, METHODS, THEN_TYPES,
+};
 use stunt_core::sod::ShadeLight;
 use stunt_core::vfs::res_regions;
 use stunt_gltf::{SetPropNode, export_set_scene};
@@ -129,7 +132,7 @@ struct PropDoc {
 #[derive(Debug, Parser)]
 #[command(
     bin_name = "stuntreel set",
-    about = "Dump, show, apply, edit or export a .SET"
+    about = "Dump, show, apply, edit or export a .SET, or print its rule vocabulary"
 )]
 struct Args {
     #[command(subcommand)]
@@ -202,6 +205,12 @@ enum Cmd {
         #[arg(long, value_name = "F.GLB")]
         out: PathBuf,
     },
+    /// Print the rule vocabulary: each IF, AND and THEN type and its operands
+    Vocab {
+        /// Print JSON instead of text
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 /// Help text for `stuntreel set`, also listed under the main `--help`.
@@ -224,6 +233,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
             event,
             prop,
         } => edit_cmd(&input, &out, &header, &event, &prop),
+        Cmd::Vocab { json } => vocab_cmd(json),
         Cmd::ExportGlb {
             input,
             res,
@@ -537,6 +547,81 @@ fn show_text(doc: &SetDoc) -> String {
         let _ = writeln!(out, "shadow = {}", prop.shadow);
         let _ = writeln!(out, "placed = {}", prop.placed);
         let _ = writeln!(out, "locked = {}", prop.locked);
+    }
+    out
+}
+
+/// Writes or prints the rule vocabulary.
+fn vocab_cmd(json: bool) -> Result<(), String> {
+    if json {
+        let text = serde_json::to_string_pretty(&vocab_json())
+            .map_err(|e| format!("serialize vocabulary: {e}"))?;
+        println!("{text}");
+    } else {
+        print!("{}", vocab_text());
+    }
+    Ok(())
+}
+
+/// The rule vocabulary as the JSON document.
+fn vocab_json() -> Value {
+    json!({
+        "format": "stuntreel-set-vocab/1",
+        "if": IF_TYPES.iter().map(clause_json).collect::<Vec<_>>(),
+        "and": AND_TYPES.iter().map(clause_json).collect::<Vec<_>>(),
+        "then": THEN_TYPES.iter().map(clause_json).collect::<Vec<_>>(),
+        "finish_results": FINISH_RESULTS,
+        "change_properties": CHANGE_PROPERTIES
+            .iter()
+            .map(|property| json!({
+                "code": property.code,
+                "name": property.name,
+                "scale": property.scale.key(),
+            }))
+            .collect::<Vec<_>>(),
+        "methods": METHODS,
+    })
+}
+
+/// One clause as the JSON object.
+fn clause_json(clause: &Clause) -> Value {
+    json!({
+        "code": clause.code,
+        "name": clause.name,
+        "template": clause.template,
+        "operands": clause
+            .operands
+            .iter()
+            .map(|operand| json!({
+                "name": operand.name,
+                "field": operand.field,
+                "part": operand.part.key(),
+                "kind": operand.kind.key(),
+            }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// The rule vocabulary as one line per clause and change property.
+fn vocab_text() -> String {
+    let mut out = String::new();
+    for (kind, clauses) in [("if", IF_TYPES), ("and", AND_TYPES), ("then", THEN_TYPES)] {
+        for clause in clauses {
+            let _ = writeln!(
+                out,
+                "{kind} {} {}: {}",
+                clause.code, clause.name, clause.template
+            );
+        }
+    }
+    for property in CHANGE_PROPERTIES {
+        let _ = writeln!(
+            out,
+            "change {} {} ({})",
+            property.code,
+            property.name,
+            property.scale.key()
+        );
     }
     out
 }
@@ -1465,5 +1550,24 @@ mod tests {
         ];
         expected_prop.sort_unstable();
         assert_eq!(prop_keys, expected_prop);
+    }
+
+    #[test]
+    fn vocab_json_lists_every_clause_and_the_dword_change_operand() {
+        let value = vocab_json();
+        assert_eq!(value["if"].as_array().map(Vec::len), Some(5));
+        assert_eq!(value["and"].as_array().map(Vec::len), Some(9));
+        assert_eq!(value["then"].as_array().map(Vec::len), Some(17));
+        assert_eq!(value["then"][6]["operands"][2]["part"], "dword");
+    }
+
+    #[test]
+    fn vocab_json_matches_the_pinned_fixture() {
+        let pinned = include_str!("../../../tests/fixtures/set_vocab.json");
+        let text = serde_json::to_string_pretty(&vocab_json()).unwrap() + "\n";
+        assert_eq!(
+            pinned, text,
+            "regenerate tests/fixtures/set_vocab.json with `stuntreel set vocab --json`"
+        );
     }
 }

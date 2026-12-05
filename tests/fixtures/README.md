@@ -109,6 +109,10 @@ Written by stunt-core's `.SET` encoder (`crates/stunt-core/src/set.rs`) from `sy
 - **Props**: slots 0, 1 and 3, a gap at slot 2; slot 0's trailing word `+0x3E` copies slot 1's flags `0x07 0x01`, and slot 1's stays zero because slot 2 is absent; slot 3 has `display_flags = 0x40`.
 - Used by the Rust round-trip tests and by `tests/test_set_schema.py`, which parses it under `set.ksy`.
 
+### 12b. `set_vocab.json`
+The output of `stuntreel set vocab --json`, the `.SET` rule vocabulary in `crates/stunt-core/src/set_vocab.rs`; no game data.
+`vocab_json_matches_the_pinned_fixture` in `crates/stunt-cli/src/set_cmd.rs` fails when the table and this file differ (regenerate it with that command), so `tests/test_blender_set.py` tests the Blender add-on's rule logic against the Rust table without building it.
+
 ### 13. `parity/v1/` (parity conformance corpus)
 
 The shared wire-contract corpus for the two parity artifact adapters: the Rust port in `crates/stunt-parity` and the Python mirror in `python/stunt_reel/parity_artifacts/` (see [ADR 0011](../../docs/adr/0011-parity-artifacts-are-a-versioned-port.md)). It pins the documents, not a run; the geometry is deliberately tiny (4x3 with a 2-row viewport) so the page bytes are hand-checkable.

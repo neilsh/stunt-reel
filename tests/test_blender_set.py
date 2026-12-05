@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import math
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -16,6 +18,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "blender-set"))
 
 from stunt_set import convert  # type: ignore[import-not-found]
+
+# isort: split
+from stunt_set import rules  # type: ignore[import-not-found, unused-ignore]
 
 _HEADER = {
     "stunt_name": "TEST",
@@ -342,3 +347,295 @@ def test_merge_prop_with_a_baseline_writes_a_far_out_move() -> None:
     merged = convert.merge_prop(original, moved, matrix, (location, matrix))
     assert merged["position_x"] != original["position_x"]
     assert merged["position_z"] == original["position_z"]
+
+
+# The Rust table's own output, pinned by `vocab_json_matches_the_pinned_fixture` in set_cmd.rs.
+_VOCAB: dict[str, Any] = rules.load_vocab(
+    (Path(__file__).resolve().parent / "fixtures" / "set_vocab.json").read_text(encoding="utf-8")
+)
+
+
+def _random_event(rng: random.Random) -> dict[str, Any]:
+    """A random event with the dump document's shape."""
+    event: dict[str, Any] = {
+        "if_type": rng.randrange(256),
+        "if_object_1": rng.randint(-128, 127),
+        "if_object_2": rng.randint(-128, 127),
+        "if_operand": rng.randrange(65536),
+        "if_flags": rng.randrange(256),
+        "and": [{"kind": rng.randrange(256), "operand": rng.randrange(65536)} for _ in range(2)],
+        "then": [
+            {
+                "action_type": rng.randrange(256),
+                "target": rng.randint(-128, 127),
+                "secondary_operand": rng.randrange(256),
+                "operand": rng.randrange(65536),
+                "sound_flags": rng.randrange(256),
+                "sound_output": rng.randrange(256),
+            }
+            for _ in range(8)
+        ],
+    }
+    return event
+
+
+def test_load_vocab_requires_the_format_tag() -> None:
+    loaded = rules.load_vocab(json.dumps(_VOCAB))
+    assert loaded["format"] == "stuntreel-set-vocab/1"
+    assert rules.clause(loaded, "then", 6) is not None
+    assert rules.clause(loaded, "then", 99) is None
+    with pytest.raises(ValueError, match="stuntreel-set-vocab/1"):
+        rules.load_vocab('{"format": "other"}')
+
+
+def test_ticks_round_trip_every_word() -> None:
+    for ticks in range(rules.MAX_TICKS + 1):
+        assert rules.seconds_to_ticks(rules.ticks_to_seconds(ticks)) == ticks
+
+
+def test_seconds_cap_at_the_655_second_limit() -> None:
+    assert rules.MAX_TICKS == 0x7FFF
+    assert rules.seconds_to_ticks(655.34) == 0x7FFF
+    assert rules.seconds_to_ticks(1000.0) == 0x7FFF
+
+
+def test_events_export_only_after_a_load() -> None:
+    assert convert.export_events(loaded=False, events=[]) is None
+    assert convert.export_events(loaded=True, events=[]) == []
+
+
+def test_mph_round_trip_every_word() -> None:
+    for word in range(65536):
+        assert rules.mph_to_word(rules.word_to_mph(word)) == word
+
+
+def test_minutes_round_trip_every_word() -> None:
+    for word in range(65536):
+        assert rules.minutes_to_word(rules.word_to_minutes(word)) == word
+
+
+def test_time_of_day_zero_is_noon() -> None:
+    assert rules.word_to_minutes(0) == 720.0
+    assert rules.format_time_of_day(0) == "12:00"
+
+
+def test_read_and_write_each_part_round_trip() -> None:
+    byte_record = {"if_object_1": 0, "if_object_2": 0, "if_operand": 0}
+    rules.write_part(byte_record, "if_object_1", "byte", -5)
+    assert rules.read_part(byte_record, "if_object_1", "byte") == -5
+    rules.write_part(byte_record, "if_object_2", "byte", 7)
+    assert rules.read_part(byte_record, "if_object_2", "byte") == 7
+
+    word_record = {"operand": 0}
+    rules.write_part(word_record, "operand", "word", 0x1234)
+    assert rules.read_part(word_record, "operand", "word") == 0x1234
+
+    byte_parts = {"operand": 0}
+    rules.write_part(byte_parts, "operand", "low_byte", 0x12)
+    assert rules.read_part(byte_parts, "operand", "low_byte") == 0x12
+    rules.write_part(byte_parts, "operand", "high_byte", -1)
+    assert rules.read_part(byte_parts, "operand", "high_byte") == -1
+
+    dword = {"operand": 0, "sound_flags": 0, "sound_output": 0}
+    rules.write_part(dword, "operand", "dword", -2)
+    assert rules.read_part(dword, "operand", "dword") == -2
+
+
+def test_writing_an_if_object_sets_the_overlapping_operand_bytes() -> None:
+    record = {"if_object_1": 0, "if_object_2": 0, "if_operand": 0}
+    rules.write_part(record, "if_object_1", "byte", -1)
+    assert record["if_operand"] & 0xFF == 0xFF
+    rules.write_part(record, "if_object_2", "byte", -2)
+    assert record["if_operand"] == 0xFEFF
+    assert rules.read_part(record, "if_object_2", "byte") == -2
+    rules.write_part(record, "if_operand", "word", 0x0102)
+    assert record["if_object_1"] == 2
+    assert record["if_object_2"] == 1
+
+
+def test_a_dword_change_splits_into_its_three_bytes() -> None:
+    record = {"operand": 0, "sound_flags": 0, "sound_output": 0}
+    rules.write_part(record, "operand", "dword", -2)
+    assert record["operand"] == 0xFFFE
+    assert record["sound_flags"] == 0xFF
+    assert record["sound_output"] == 0xFF
+
+
+def test_and_flag_operands_are_the_words_low_and_high_bytes() -> None:
+    record = {"operand": 0}
+    rules.write_part(record, "operand", "low_byte", -1)
+    rules.write_part(record, "operand", "high_byte", 2)
+    assert record["operand"] == 0x02FF
+    assert rules.read_part(record, "operand", "low_byte") == -1
+    assert rules.read_part(record, "operand", "high_byte") == 2
+
+
+def test_one_shot_toggling_keeps_the_run_state_bits() -> None:
+    assert rules.is_one_shot(0x00)
+    assert not rules.is_one_shot(0x80)
+    assert rules.with_one_shot(0x85, True) == 0x05
+    assert rules.with_one_shot(0x05, False) == 0x85
+    assert rules.with_one_shot(0x7F, True) == 0x7F
+    assert rules.with_one_shot(0x00, False) == 0x80
+
+
+def test_sound_flags_and_output_pack_and_unpack() -> None:
+    flags = rules.pack_sound_flags(True, 2, 4)
+    assert flags == 0x9C
+    assert rules.sound_flags_fields(flags) == (True, 2, 4)
+    assert rules.pack_sound_flags(False, 1, 1, keep=0xA5) == 0x21
+    output = rules.pack_sound_output(True, True)
+    assert output == 0x02
+    assert rules.sound_output_fields(output) == (True, False)
+    assert rules.pack_sound_output(False, True, keep=0xFC) == 0xFD
+    assert rules.sound_output_fields(0xFD) == (False, True)
+
+
+def test_set_clause_type_clears_operands_only_when_the_type_changes() -> None:
+    event = {
+        "if_type": 1,
+        "if_object_1": 3,
+        "if_object_2": 4,
+        "if_operand": 0x0403,
+        "if_flags": 0x81,
+    }
+    rules.set_clause_type(event, "if", 1)
+    assert event["if_object_1"] == 3
+    assert event["if_operand"] == 0x0403
+    rules.set_clause_type(event, "if", 2)
+    assert event["if_object_1"] == 0
+    assert event["if_object_2"] == 0
+    assert event["if_operand"] == 0
+    assert event["if_flags"] == 0x81
+
+    clause_record = {"kind": 5, "operand": 0x1234}
+    rules.set_clause_type(clause_record, "and", 5)
+    assert clause_record["operand"] == 0x1234
+    rules.set_clause_type(clause_record, "and", 7)
+    assert clause_record == {"kind": 7, "operand": 0}
+
+    then = {
+        "action_type": 1,
+        "target": 3,
+        "secondary_operand": 4,
+        "operand": 5,
+        "sound_flags": 6,
+        "sound_output": 7,
+    }
+    rules.set_clause_type(then, "then", 1)
+    assert then["operand"] == 5
+    rules.set_clause_type(then, "then", 6)
+    assert then == {
+        "action_type": 6,
+        "target": 0,
+        "secondary_operand": 0,
+        "operand": 0,
+        "sound_flags": 0,
+        "sound_output": 0,
+    }
+
+
+def test_flatten_and_unflatten_are_inverse_on_random_events() -> None:
+    rng = random.Random(1797)  # noqa: S311 -- seeded test data
+    for _ in range(200):
+        event = _random_event(rng)
+        assert rules.unflatten_event(rules.flatten_event(event)) == event
+
+
+def test_unflatten_uses_the_dump_document_key_order() -> None:
+    event = rules.unflatten_event(
+        rules.flatten_event(_random_event(random.Random(7)))  # noqa: S311
+    )
+    assert list(event) == [
+        "if_type",
+        "if_object_1",
+        "if_object_2",
+        "if_operand",
+        "if_flags",
+        "and",
+        "then",
+    ]
+    assert list(event["and"][0]) == ["kind", "operand"]
+    assert list(event["then"][3]) == [
+        "action_type",
+        "target",
+        "secondary_operand",
+        "operand",
+        "sound_flags",
+        "sound_output",
+    ]
+
+
+def test_empty_event_has_every_field_zero() -> None:
+    event = rules.empty_event()
+    assert event["if_flags"] == 0
+    assert len(event["and"]) == 2
+    assert len(event["then"]) == 8
+    assert all(entry["kind"] == 0 for entry in event["and"])
+    assert all(slot["action_type"] == 0 for slot in event["then"])
+
+
+def test_change_display_scales_the_32_bit_value() -> None:
+    assert rules.change_display(_VOCAB, 1, 65536) == "100010.0"
+    assert rules.change_display(_VOCAB, 2, -65536) == "10.0"
+    assert rules.change_display(_VOCAB, 3, 0) == "100000.0"
+    assert rules.change_display(_VOCAB, 4, 16384) == "90.0 deg"
+    assert rules.change_display(_VOCAB, 5, -32768) == "-180.0 deg"
+    assert rules.change_display(_VOCAB, 6, 16384) == "-90.0 deg"
+    assert rules.change_display(_VOCAB, 7, 16384) == "4500.0 deg/s"
+    assert rules.change_display(_VOCAB, 9, 16384) == "-4500.0 deg/s"
+    assert rules.change_display(_VOCAB, 14, 6554) == "545.4 mph"
+    assert rules.change_display(_VOCAB, 15, 16384) == "4261.2"
+    assert rules.change_display(_VOCAB, 16, 8192) == "1.00"
+    assert rules.change_display(_VOCAB, 17, 4) == "object 5"
+    assert rules.change_display(_VOCAB, 18, 2) == "Seek"
+    assert rules.change_display(_VOCAB, 18, 7) == "method 7"
+    assert rules.change_display(_VOCAB, 20, 0x0202) == "on"
+    assert rules.change_display(_VOCAB, 20, 0) == "off"
+    assert rules.change_display(_VOCAB, 0, 0x1234) == "shape 0x1234"
+    assert rules.change_display(_VOCAB, 23, 16384) == "320.0"
+    assert rules.change_display(_VOCAB, 99, 5) == "5"
+
+
+def test_describe_names_the_clauses_and_skips_empty_slots() -> None:
+    event: dict[str, Any] = rules.empty_event()
+    event["if_type"] = 1
+    event["and"][0]["kind"] = 5
+    event["then"][0]["action_type"] = 1
+    event["then"][1]["action_type"] = 2
+    assert rules.describe(_VOCAB, event) == "IF hits AND flag equals THEN award, play"
+
+
+def test_describe_prints_unknown_codes_as_raw_numbers() -> None:
+    event: dict[str, Any] = rules.empty_event()
+    event["if_type"] = 9
+    assert rules.describe(_VOCAB, event) == "IF if 9 THEN do nothing"
+    event["then"][0]["action_type"] = 99
+    assert rules.describe(_VOCAB, event) == "IF if 9 THEN then 99"
+
+
+def test_build_doc_with_events_replaces_the_list_and_without_keeps_it() -> None:
+    base = _base_doc()
+    first: dict[str, Any] = rules.empty_event()
+    other: dict[str, Any] = rules.empty_event()
+    other["if_type"] = 3
+    base["events"] = [first]
+    kept = convert.build_doc(base, None, {})
+    assert kept["events"] == [first]
+    replaced = convert.build_doc(base, None, {}, [other])
+    assert replaced["events"] == [other]
+    assert base["events"] == [first]
+
+
+def test_rules_source_has_no_blender_import() -> None:
+    source = (
+        Path(__file__).resolve().parents[1] / "tools" / "blender-set" / "stunt_set" / "rules.py"
+    ).read_text(encoding="utf-8")
+    assert (
+        re.search(
+            r"^(?:from|import)\s+(?:bpy|bpy_extras|mathutils)\b",
+            source,
+            re.MULTILINE,
+        )
+        is None
+    )

@@ -1,0 +1,569 @@
+{
+  "and": [
+    {
+      "code": 0,
+      "name": "nothing",
+      "operands": [],
+      "template": ""
+    },
+    {
+      "code": 1,
+      "name": "before",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "ticks",
+          "name": "time",
+          "part": "word"
+        }
+      ],
+      "template": "it's before \\1p seconds"
+    },
+    {
+      "code": 2,
+      "name": "after",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "ticks",
+          "name": "time",
+          "part": "word"
+        }
+      ],
+      "template": "it's after \\1p seconds"
+    },
+    {
+      "code": 3,
+      "name": "event happened",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "event",
+          "name": "event",
+          "part": "word"
+        }
+      ],
+      "template": "event #\\1w has happened"
+    },
+    {
+      "code": 4,
+      "name": "event not happened",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "event",
+          "name": "event",
+          "part": "word"
+        }
+      ],
+      "template": "event #\\1w hasnt happened"
+    },
+    {
+      "code": 5,
+      "name": "flag equals",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "flag",
+          "name": "flag",
+          "part": "low_byte"
+        },
+        {
+          "field": "operand",
+          "kind": "flag_value",
+          "name": "value",
+          "part": "high_byte"
+        }
+      ],
+      "template": "flag #\\1b = \\2b"
+    },
+    {
+      "code": 6,
+      "name": "flag differs",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "flag",
+          "name": "flag",
+          "part": "low_byte"
+        },
+        {
+          "field": "operand",
+          "kind": "flag_value",
+          "name": "value",
+          "part": "high_byte"
+        }
+      ],
+      "template": "flag #\\1b <> \\2b"
+    },
+    {
+      "code": 7,
+      "name": "speed below",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "mph",
+          "name": "speed",
+          "part": "word"
+        }
+      ],
+      "template": "plane's speed < \\1m mph"
+    },
+    {
+      "code": 8,
+      "name": "speed above",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "mph",
+          "name": "speed",
+          "part": "word"
+        }
+      ],
+      "template": "plane's speed > \\1m mph"
+    }
+  ],
+  "change_properties": [
+    {
+      "code": 0,
+      "name": "shape",
+      "scale": "shape"
+    },
+    {
+      "code": 1,
+      "name": "WE position",
+      "scale": "position_we"
+    },
+    {
+      "code": 2,
+      "name": "altitude",
+      "scale": "altitude"
+    },
+    {
+      "code": 3,
+      "name": "SN position",
+      "scale": "position_sn"
+    },
+    {
+      "code": 4,
+      "name": "roll",
+      "scale": "angle"
+    },
+    {
+      "code": 5,
+      "name": "pitch",
+      "scale": "angle_pitch"
+    },
+    {
+      "code": 6,
+      "name": "yaw",
+      "scale": "angle_negated"
+    },
+    {
+      "code": 7,
+      "name": "roll anim",
+      "scale": "anim"
+    },
+    {
+      "code": 8,
+      "name": "pitch anim",
+      "scale": "anim"
+    },
+    {
+      "code": 9,
+      "name": "yaw anim",
+      "scale": "anim_negated"
+    },
+    {
+      "code": 10,
+      "name": "heading pitch",
+      "scale": "angle"
+    },
+    {
+      "code": 11,
+      "name": "heading yaw",
+      "scale": "angle_negated"
+    },
+    {
+      "code": 12,
+      "name": "heading pitch anim",
+      "scale": "anim"
+    },
+    {
+      "code": 13,
+      "name": "heading yaw anim",
+      "scale": "anim_negated"
+    },
+    {
+      "code": 14,
+      "name": "speed",
+      "scale": "mph"
+    },
+    {
+      "code": 15,
+      "name": "acceleration",
+      "scale": "acceleration"
+    },
+    {
+      "code": 16,
+      "name": "zoom",
+      "scale": "zoom"
+    },
+    {
+      "code": 17,
+      "name": "watch obj",
+      "scale": "object"
+    },
+    {
+      "code": 18,
+      "name": "method",
+      "scale": "method"
+    },
+    {
+      "code": 19,
+      "name": "method obj",
+      "scale": "object"
+    },
+    {
+      "code": 20,
+      "name": "visibility",
+      "scale": "switch"
+    },
+    {
+      "code": 21,
+      "name": "collideability",
+      "scale": "switch"
+    },
+    {
+      "code": 22,
+      "name": "auto zoom",
+      "scale": "switch"
+    },
+    {
+      "code": 23,
+      "name": "distance",
+      "scale": "distance"
+    }
+  ],
+  "finish_results": [
+    "success",
+    "general failure",
+    "too high",
+    "too low",
+    "off to the right",
+    "off to the left",
+    "too far away",
+    "too close",
+    "too early",
+    "too late",
+    "missed mark",
+    "hospital",
+    "crash OK"
+  ],
+  "format": "stuntreel-set-vocab/1",
+  "if": [
+    {
+      "code": 0,
+      "name": "never",
+      "operands": [],
+      "template": "never"
+    },
+    {
+      "code": 1,
+      "name": "hits",
+      "operands": [
+        {
+          "field": "if_object_1",
+          "kind": "object_if",
+          "name": "object",
+          "part": "byte"
+        },
+        {
+          "field": "if_object_2",
+          "kind": "object_if",
+          "name": "hit object",
+          "part": "byte"
+        }
+      ],
+      "template": "\\1O hits \\2O"
+    },
+    {
+      "code": 2,
+      "name": "crashes",
+      "operands": [
+        {
+          "field": "if_object_1",
+          "kind": "object_if",
+          "name": "object",
+          "part": "byte"
+        }
+      ],
+      "template": "\\1O crashes"
+    },
+    {
+      "code": 3,
+      "name": "seconds elapsed",
+      "operands": [
+        {
+          "field": "if_operand",
+          "kind": "ticks",
+          "name": "time",
+          "part": "word"
+        }
+      ],
+      "template": "\\1p seconds have elapsed"
+    },
+    {
+      "code": 4,
+      "name": "weapon count",
+      "operands": [
+        {
+          "field": "if_operand",
+          "kind": "count",
+          "name": "count",
+          "part": "word"
+        }
+      ],
+      "template": "weapon count = \\1w"
+    }
+  ],
+  "methods": [
+    "Face",
+    "Free",
+    "Seek",
+    "Spot",
+    "Follow",
+    "Attach"
+  ],
+  "then": [
+    {
+      "code": 0,
+      "name": "do nothing",
+      "operands": [],
+      "template": "do nothing"
+    },
+    {
+      "code": 1,
+      "name": "award",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "money",
+          "name": "amount",
+          "part": "word"
+        }
+      ],
+      "template": "award $\\3w"
+    },
+    {
+      "code": 2,
+      "name": "play",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "sound",
+          "name": "sound",
+          "part": "word"
+        },
+        {
+          "field": "sound_flags",
+          "kind": "sound_flags",
+          "name": "flags",
+          "part": "byte"
+        },
+        {
+          "field": "sound_output",
+          "kind": "sound_output",
+          "name": "output",
+          "part": "byte"
+        }
+      ],
+      "template": "play \\s"
+    },
+    {
+      "code": 3,
+      "name": "cut to",
+      "operands": [
+        {
+          "field": "target",
+          "kind": "object_then",
+          "name": "camera",
+          "part": "byte"
+        }
+      ],
+      "template": "cut to \\1o"
+    },
+    {
+      "code": 4,
+      "name": "set time",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "time_of_day",
+          "name": "time",
+          "part": "word"
+        }
+      ],
+      "template": "set time to \\3t"
+    },
+    {
+      "code": 5,
+      "name": "finish",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "finish",
+          "name": "result",
+          "part": "word"
+        }
+      ],
+      "template": "finish - \\r"
+    },
+    {
+      "code": 6,
+      "name": "change",
+      "operands": [
+        {
+          "field": "target",
+          "kind": "object_then",
+          "name": "object",
+          "part": "byte"
+        },
+        {
+          "field": "secondary_operand",
+          "kind": "change_property",
+          "name": "property",
+          "part": "byte"
+        },
+        {
+          "field": "operand",
+          "kind": "change_value",
+          "name": "value",
+          "part": "dword"
+        }
+      ],
+      "template": "change \\1o's \\2v to \\x"
+    },
+    {
+      "code": 7,
+      "name": "wait",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "ticks",
+          "name": "time",
+          "part": "word"
+        }
+      ],
+      "template": "wait \\3p seconds"
+    },
+    {
+      "code": 8,
+      "name": "start recording",
+      "operands": [],
+      "template": "start recording"
+    },
+    {
+      "code": 9,
+      "name": "stop recording",
+      "operands": [],
+      "template": "stop recording"
+    },
+    {
+      "code": 10,
+      "name": "stop",
+      "operands": [
+        {
+          "field": "target",
+          "kind": "object_then",
+          "name": "object",
+          "part": "byte"
+        }
+      ],
+      "template": "stop \\1o"
+    },
+    {
+      "code": 11,
+      "name": "kill",
+      "operands": [
+        {
+          "field": "target",
+          "kind": "object_then",
+          "name": "object",
+          "part": "byte"
+        }
+      ],
+      "template": "kill \\1o"
+    },
+    {
+      "code": 12,
+      "name": "explode",
+      "operands": [
+        {
+          "field": "target",
+          "kind": "object_then",
+          "name": "object",
+          "part": "byte"
+        }
+      ],
+      "template": "explode \\1o"
+    },
+    {
+      "code": 13,
+      "name": "fade",
+      "operands": [
+        {
+          "field": "operand",
+          "kind": "percent",
+          "name": "percent",
+          "part": "word"
+        }
+      ],
+      "template": "fade to \\3w%"
+    },
+    {
+      "code": 14,
+      "name": "set flag",
+      "operands": [
+        {
+          "field": "secondary_operand",
+          "kind": "flag",
+          "name": "flag",
+          "part": "byte"
+        },
+        {
+          "field": "operand",
+          "kind": "flag_value",
+          "name": "value",
+          "part": "low_byte"
+        }
+      ],
+      "template": "set flag #\\2b to \\3b"
+    },
+    {
+      "code": 15,
+      "name": "modify flag",
+      "operands": [
+        {
+          "field": "secondary_operand",
+          "kind": "flag",
+          "name": "flag",
+          "part": "byte"
+        },
+        {
+          "field": "operand",
+          "kind": "flag_value",
+          "name": "value",
+          "part": "low_byte"
+        }
+      ],
+      "template": "modify flag #\\2b by \\3b"
+    },
+    {
+      "code": 16,
+      "name": "stop recording if autoediting",
+      "operands": [],
+      "template": "stop recording if autoediting"
+    }
+  ]
+}
