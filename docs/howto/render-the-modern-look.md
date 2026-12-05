@@ -8,7 +8,7 @@ The film and its flags are those of [Render a film in the native engine](render-
 stuntreel --look modern <film and flags>
 stuntreel --look modern --headless <film and flags> --video film.mp4
 stuntreel --look modern --headless <film and flags> -o still.png
-stuntreel --look modern --grade --vignette --bloom --detail <film and flags>
+stuntreel --look modern --no-grade --no-vignette --no-bloom --no-detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
 stuntreel --look modern --explosions cels <film and flags>
@@ -17,10 +17,10 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 
 | Flag | Default | What it does |
 |---|---|---|
-| [`--grade`](#grade-vignette-and-bloom) | off | a little more saturation and contrast, a warm shift |
-| [`--vignette`](#grade-vignette-and-bloom) | off | darkens the view's corners |
-| [`--bloom`](#grade-vignette-and-bloom) | off | the sun's glow and near-white surfaces bleed light |
-| [`--detail`](#surface-detail) | off | ground materials by colour family; ripples, a sun glint and a sky reflection on water; windows on grey building walls |
+| [`--no-grade`](#grade-vignette-and-bloom) | on | grade: more saturation and contrast, a warm shift |
+| [`--no-vignette`](#grade-vignette-and-bloom) | on | vignette: darker corners |
+| [`--no-bloom`](#grade-vignette-and-bloom) | on | bloom: the sun's glow and near-white surfaces bleed light |
+| [`--no-detail`](#surface-detail) | on | detail: ground materials by colour family; ripples, a sun glint and a sky reflection on water; windows on grey building walls |
 | [`--clouds`](#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
@@ -36,14 +36,14 @@ The modern and diagnostic looks draw every vertex where it projects, so on a lar
 Lines, outlines, a block's size and the back-face test's one-pixel threshold keep their Mode 13h sizes as a style.
 So a line is one Mode 13h pixel wide scaled to the page, never a hair on a large one, and FXAA smooths its edges ([`lines.rs`](../../crates/stunt-render/tests/gpu/lines.rs)).
 An `OP_BLOCK` (a distant stand-in, such as BOMB's far town) changes shape by its colour ([#1700](https://github.com/neilsh/stunt-reel/issues/1700)).
-A block in a vivid colour (at full brightness, its brightest channel 0.9 or more and its HSV saturation 0.85 or more: the palette's pure hues, not its greys or sky blues) that is neither pre-shaded nor a shadow is a lamp: a round blob of radius `h + 1` Mode 13h pixels, `h` the parity square's half-side, whose centre takes white as an `OP_DOT` lamp's does but without the flicker, so with `--bloom` a bright one's core glows.
+A block in a vivid colour (at full brightness, its brightest channel 0.9 or more and its HSV saturation 0.85 or more: the palette's pure hues, not its greys or sky blues) that is neither pre-shaded nor a shadow is a lamp: a round blob of radius `h + 1` Mode 13h pixels, `h` the parity square's half-side, whose centre takes white as an `OP_DOT` lamp's does but without the flicker, so with bloom on a bright one's core glows.
 Any other block is a mass: the parity square with its corners rounded to half its half-side, its outer half Mode 13h pixel mixed up to 0.3 toward the horizon's colour on top of the distance fog (a wider or stronger rim reads as a pale frame on blocks a few pixels across) (`modern_outside_sphere`, `block_lamp_core`, `block_rim_fog` and the `BLOCK_*` constants in `mode13h.wgsl`).
-An `OP_DOT` (a lamp, as on LAND's runway) is the exception: where the other looks plot its one pixel, the modern look draws a round disc 1.5 Mode 13h columns in radius within 50 m, shrinking to 0.75 from 100 m out ([#1693](https://github.com/neilsh/stunt-reel/issues/1693)): its inner 0.35 an opaque core up to half white at the centre so `--bloom` haloes it, and round it a glow over the finished scene, fading out by the rim, unless the scene hides its core or it lies in a decal ([#1722](https://github.com/neilsh/stunt-reel/issues/1722)).
+An `OP_DOT` (a lamp, as on LAND's runway) is the exception: where the other looks plot its one pixel, the modern look draws a round disc 1.5 Mode 13h columns in radius within 50 m, shrinking to 0.75 from 100 m out ([#1693](https://github.com/neilsh/stunt-reel/issues/1693)): its inner 0.35 an opaque core up to half white at the centre so bloom haloes it, and round it a glow over the finished scene, fading out by the rim, unless the scene hides its core or it lies in a decal ([#1722](https://github.com/neilsh/stunt-reel/issues/1722)).
 The white mix flickers by a tenth at 1.5 Hz of film time, out of step between lamps (a shape's copies share them), repeatable per tick, and the lamp fogs like a line (`lamp_clip`, `lamp_core`, `fs_modern_lamp_glow` and the `LAMP_*` constants in `mode13h.wgsl`, `renderer/lamps.rs`).
 An `OP_ANIMATE` sprite (an explosion's `EXP1`–`EXP8` cels, the smoke column's puffs, a community billboard) is the other: where the Mode 13h and diagnostic looks fill its texels as square runs, the modern look draws it as one quad sampling its cel, laid over the scene ([#1697](https://github.com/neilsh/stunt-reel/issues/1697)).
 Its art is filtered from the 4x4 nearest texels with Gaussian weights, the colour over 0.5 of a texel and the coverage over 0.7, so it upscales without hard texel steps, and its silhouette within the cel feathers over about a texel while solid art, smoke included, stays opaque; an isolated texel fades almost away.
-A texel takes 12% white in proportion to how fiery it is (its chroma from 0.15 to 0.45, or its Rec. 709 luma from 0.75 to 0.90, whichever counts more), so with `--bloom` the white cores clear the bright pass and glow while orange fire mostly stays under it and mid-grey smoke takes no white at all.
-It takes no sun, fill, sun shadow, `--detail` or highlight, but fogs, grades and vignettes like the rest (`sprite_colour` and the `SPRITE_*` constants in `mode13h.wgsl`, the atlas in `sprite_atlas.rs`).
+A texel takes 12% white in proportion to how fiery it is (its chroma from 0.15 to 0.45, or its Rec. 709 luma from 0.75 to 0.90, whichever counts more), so with bloom the white cores clear the bright pass and glow while orange fire mostly stays under it and mid-grey smoke takes no white at all.
+It takes no sun, fill, sun shadow, surface detail or highlight, but fogs, grades and vignettes like the rest (`sprite_colour` and the `SPRITE_*` constants in `mode13h.wgsl`, the atlas in `sprite_atlas.rs`).
 Its cels cross-fade instead of stepping ([#1718](https://github.com/neilsh/stunt-reel/issues/1718)): with `p` the frame count times the bank word that picks the frame, the drawn frame shows alone half way through its share of `p`, and before or past that it fades with the previous or next frame by up to half, so at a frame switch both sides show the two cels half and half (`cel_blend` in `scene/sprite.rs`).
 The two cels' colour, glow and coverage are mixed before the white, fog and finish, and the light below follows the drawn cel alone (`sprite_light.rs`).
 A sprite on the film clock (selector `0x10`) loops, so its last frame fades with its first; on any other selector nothing fades before the first frame's middle or past the last frame's, and a frame whose neighbour the film lacks (`CTRY.ALL` holds 3 of its explosion's 12) does not fade.
@@ -105,7 +105,7 @@ Each slot's age at every whole tick is worked out once a scene from the timeline
 
 **Particles.**
 An explosion is 60 fire spheres bursting from the anchor under drag (a closed form in the age), rising, swelling, cooling white to soot and shrinking with the square root of their fade; 30 smoke spheres born from age 0.25 to 0.6, rising, spreading and shrinking away from 0.7; and 24 spark streaks on ballistic arcs, gone by an age of 0.25 to 0.5 (`particles.rs`).
-Fire emits along a heat ramp, limb-darkened and mottled by seeded 3D value noise, its white core past `--bloom`'s bright pass; soot and smoke, a palette grey, take the sun and sky fill; all of it fogs, grades and vignettes like the rest (`particle_colour` in `mode13h.wgsl`).
+Fire emits along a heat ramp, limb-darkened and mottled by seeded 3D value noise, its white core past bloom's bright pass; soot and smoke, a palette grey, take the sun and sky fill; all of it fogs, grades and vignettes like the rest (`particle_colour` in `mode13h.wgsl`).
 Each particle's draws hash its slot, its sprite and its index, so a tick draws the same alone or in a span.
 
 **Solids.**
@@ -188,30 +188,30 @@ A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, an
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: without `--bloom` either, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: with `--no-bloom` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
 
-Three finishes sit on top, `--grade`, `--vignette` and `--bloom`, each its own flag, off by default; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
+Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
 
-`--grade` raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
-`--vignette` darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
+The grade raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
+The vignette darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
 Both are applied to every modern fragment, the sky included, in `modern_finish` in the modern section of `mode13h.wgsl`; any letterbox bars are neither graded nor vignetted, and the planes are unchanged.
 
-`--bloom` lets the sun's glow and near-white surfaces bleed light past their edges, in the same post pass chain as the antialiasing (`renderer/post.rs`, `post.wgsl`).
+Bloom lets the sun's glow and near-white surfaces bleed light past their edges, in the same post pass chain as the antialiasing (`renderer/post.rs`, `post.wgsl`).
 A bright pass takes the finished colour, graded, with the vignette undone so a bright corner still blooms, weighted by `smoothstep` of its Rec. 709 luma from `BLOOM_THRESHOLD_LOW` (0.86) to `BLOOM_THRESHOLD_HIGH` (0.90): the sky gradient and the horizon grey that distance fogs to (index 238, about 0.82) take nothing, the sun glow's core and palette whites such as entries 60 to 63 take nearly all.
 It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, each level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so on a page over 64 rows tall the halo is roughly the same share of the picture, within a factor of two, at any size.
 The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
-A pixel the halo does not reach gains exactly 0 and is byte-identical to the page without `--bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--bloom` off no bloom pass is built.
+A pixel the halo does not reach gains exactly 0 and is byte-identical to the page with `--no-bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--no-bloom` no bloom pass is built.
 
 ## Surface detail
 
-`--detail` is not a finish but a surface detail, with the same rules: off by default, and with it off the page is byte-identical to one rendered without the flag.
+Surface detail, not a finish, has their rules: on by default, and with `--no-detail` the page is byte-identical to one without it.
 The sky, actors and the planes are unchanged; of walls, only vertical prop facets in mid greys change ([windows](#building-windows)), building walls and a few others.
 
 ### Ground materials
 
-`--detail` gives the ground a material chosen by the lit base colour's family (`ground_material` in `mode13h.wgsl`), as a colour multiplier applied before the fog mix, so distance fades it.
+Surface detail gives the ground a material chosen by the lit base colour's family (`ground_material` in `mode13h.wgsl`), as a colour multiplier applied before the fog mix, so distance fades it.
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props; water facets take the water detail instead (below).
 
 - Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a brightness swell with them, clumps of about 6 m and a fine speckle.
@@ -227,7 +227,7 @@ The ground materials are static.
 
 ### Building windows
 
-On a building's walls `--detail` draws a grid of windows ([#1763](https://github.com/neilsh/stunt-reel/issues/1763)), so a city no longer reads as a field of grey boxes (`modern_windows` and the `WINDOW_*` constants in `mode13h.wgsl`).
+On a building's walls surface detail draws a grid of windows ([#1763](https://github.com/neilsh/stunt-reel/issues/1763)), so a city no longer reads as a field of grey boxes (`modern_windows` and the `WINDOW_*` constants in `mode13h.wgsl`).
 A wall is a lit (not pre-shaded) scenery prop facet within about 6 degrees of vertical (`abs(normal.y) <= 0.1`) drawn in the grey ramp's palette entries 36 to 58.
 That leaves out the slate greys (144-159, `LAND`'s hangars), entries 160-166, the ramp's darkest entries (32-35, the side of `LOCATION`'s oil platform) and its near-whites (59-63, `BOMB`'s church spire), which a rule on any neutral grey (the brainstorm prototype's) put windows on, in a sweep of 38 stills across the seven reference films; entries 36-58 also take in `LOCATION`'s bridge piers and its oil derrick's legs, which show a faint grid.
 The panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so no wall below world height 4.6 m takes windows: the lowest floor of a building standing near height 0 stays blank, but one on raised ground does not.
@@ -236,7 +236,7 @@ The grid is static, so a tick renders the same every time.
 
 ### Water ripples, glint and sky reflection
 
-On water `--detail` draws moving ripples and a sun glint instead (`modern_detail`).
+On water surface detail draws moving ripples and a sun glint instead (`modern_detail`).
 Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose unlit palette colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), so rivers and lakes take it; a blue flat roof would too, though none showed in a sample of 17 frames across the seven reference films.
 The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the ground materials do, and their slope tilts the water's normal.
 A ripple facing the eye brightens the water and one facing away darkens it, by about 3% RMS at `DETAIL_SCALE` 2, past 11% at about 1 water point in 1,000 (a numpy sample of the shader's noise), scaled by one minus the fog mix.

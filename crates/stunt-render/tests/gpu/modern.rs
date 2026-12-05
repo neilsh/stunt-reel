@@ -1174,7 +1174,7 @@ fn ground_scene(eye: [f32; 3], target: [f32; 3], index: u8, actor: bool) -> Film
 }
 
 /// The material at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
-/// green channel with `--detail` on over the same page with it off, or `None` without an adapter.
+/// green channel with surface detail on over the same page with it off, or `None` without an adapter.
 fn material_at_centre(scene: &FilmScene) -> Option<f64> {
     let page = |detail: bool| {
         let mut test = common::gpu_or_skip_offscreen(
@@ -1500,7 +1500,7 @@ fn steep_blue_ground_takes_no_material() {
         assert_eq!(
             off.rgba(),
             on.rgba(),
-            "steep blue ground changed under --detail"
+            "steep blue ground changed under surface detail"
         );
     });
 }
@@ -1962,7 +1962,7 @@ fn terrain_scene(index: u8) -> FilmScene {
     )
 }
 
-/// How many pixels differ between ticks 0 and 25 under `--detail`.
+/// How many pixels differ between ticks 0 and 25 with surface detail on.
 fn moved_pixels(scene: &FilmScene) -> Option<usize> {
     let before = shoot_scene_at(scene, Look::Modern, DETAIL, 0.0)?;
     let after = shoot_scene_at(scene, Look::Modern, DETAIL, 25.0)?;
@@ -1998,7 +1998,7 @@ fn the_water_reflects_the_sky_toward_the_horizon() {
         ) else {
             return;
         };
-        // The mean red (the sky's strongest gain over the blue water) that `--detail` adds in
+        // The mean red (the sky's strongest gain over the blue water) that surface detail adds in
         // the quarter of the ocean's rows nearest the horizon and in the quarter nearest the
         // camera.
         let ocean = ocean_pixels(&off);
@@ -2320,7 +2320,7 @@ fn wall_scene(index: u8, height: f32) -> FilmScene {
     )
 }
 
-/// How many prop pixels `--detail` changes in `scene`, and how many prop pixels it shows.
+/// How many prop pixels surface detail changes in `scene`, and how many prop pixels it shows.
 fn detail_changed_wall(scene: &FilmScene) -> Option<(usize, usize)> {
     let off = shoot_scene_at(scene, Look::Modern, ModernEffects::default(), 25.0)?;
     let on = shoot_scene_at(scene, Look::Modern, DETAIL, 25.0)?;

@@ -29,7 +29,7 @@ use crate::camera::ModernUniform;
 /// The luma below which the bloom takes nothing.
 ///
 /// Rec. 709 luma of the finished colour, vignette undone; above the day horizon's grey (index
-/// 238, about 0.82), which distant ground fogs to, also after `--grade` lifts it.
+/// 238, about 0.82), which distant ground fogs to, also after the grade lifts it.
 pub const BLOOM_THRESHOLD_LOW: f32 = 0.86;
 /// The luma from which the bloom takes the whole colour.
 ///
@@ -454,7 +454,7 @@ mod tests {
         (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
     }
 
-    /// What `--grade` makes of `rgb` (8-bit), by the formula in `modern_finish`.
+    /// What the grade makes of `rgb` (8-bit), by the formula in `modern_finish`.
     fn graded(rgb: [f32; 3]) -> [f32; 3] {
         let l = luma(rgb) * 255.0;
         let warm = [1.0, 0.35, -1.0];

@@ -19,7 +19,7 @@ Interactive playback follows the authored 50 Hz timeline and interpolates betwee
 stuntreel --look modern <film and flags as above>
 ```
 
-`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, and smooths polygon edges; `--grade`, `--vignette`, `--bloom`, `--detail` and `--sun-shadows` add to it.
+`--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, smooths polygon edges, and grades, vignettes, blooms and adds surface detail, each of which a `--no-` flag turns off; `--sun-shadows` adds to it.
 [Render the modern look](render-the-modern-look.md) covers each part and flag.
 
 ## See what each pixel is
@@ -31,7 +31,7 @@ stuntreel --look diagnostic --headless <film and flags as above> -o still.png
 ```
 
 `--look diagnostic` colours each object by what it is, outlines it and lays a world grid over the ground, to read which object a pixel belongs to and which draws over which.
-It has no lighting, fog, grade or vignette, so `--grade` and `--vignette` stay modern-only; like `--look modern` it is a viewer, and `--out-dir` refuses it.
+It has no lighting, fog, grade or vignette, so `--no-grade` and `--no-vignette` stay modern-only; like `--look modern` it is a viewer, and `--out-dir` refuses it.
 Each filled object's colour (not the overlay, a shadow or an outline) is its base colour times a facing factor, `0.55 + 0.45 * abs(normal . view)`, which keeps it reading as solid; a fragment with no facet normal (pre-shaded, disc, a line with no facet) takes `0.45 + 0.75 * luma` of its palette colour at full brightness, at most 1.2.
 `hue(k)` is HSV with hue `fract(k * 0.618034)`, saturation 0.6 and value 1.
 
@@ -121,7 +121,7 @@ A `LOCATION` worker peaked at about 953 MiB (0.93 GiB) on Linux lavapipe before 
 
 `mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--sharp] [--modern-extras LIST] [--fps N] [--software-only] [--as-seen|--held]` renders a `references.toml` film once per look and lays each panel beside its reference capture in one labelled video, by default two by two for four views and in one row otherwise.
 Each look renders at 320x200 and is scaled up `--scale` times without smoothing; with `--sharp` the modern and diagnostic panels render at the scaled size instead, while the capture and Mode 13h panels stay pixel-scaled.
-`--modern-extras` turns on modern-look switches for the modern panel, comma-separated from `bloom`, `detail`, `grade`, `sun-shadows` and `vignette` (each the `stuntreel` flag of that name).
+`--modern-extras` passes modern-look switches to the modern panel, comma-separated from `clouds`, `no-bloom`, `no-detail`, `no-grade`, `no-vignette` and `sun-shadows` (each the `stuntreel` flag of that name).
 The capture holds each frame until the next, each starting at the render tick the scorer pairs it with (the first from tick 0), so the panels share one real-time clock; CTRY's capture, a frame about every 11 ticks, looks choppier than the renders.
 
 With `--as-seen` (and `--video-dir DIR`, default the film's `captures-video/<slug>`) the capture panel is instead the film's full-rate video recording, at the frame rate its `meta.json` records (PLAYONE's 2190197/31250 Hz when it records none); `--fps` is ignored with `--as-seen`.

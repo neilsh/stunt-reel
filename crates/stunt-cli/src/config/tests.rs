@@ -341,8 +341,8 @@ fn test_the_diagnostic_look_reaches_the_render_options_and_refuses_the_render_st
     let error = parse(&["--look", "diagnostic", "--out-dir", "d", "x.FLM"])
         .expect_err("diagnostic look with a render store");
     assert!(error.to_string().contains("--look diagnostic"), "{error}");
-    let error = parse(&["--look", "diagnostic", "--grade", "x.FLM"])
-        .expect_err("--grade finishes the modern look");
+    let error = parse(&["--look", "diagnostic", "--no-grade", "x.FLM"])
+        .expect_err("--no-grade unfinishes the modern look");
     assert!(error.to_string().contains("--look modern"), "{error}");
 }
 
@@ -377,68 +377,82 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 }
 
 #[test]
-fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
+fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
     use stunt_render::{Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
+    let finished = ModernEffects {
+        grade: true,
+        vignette: true,
+        detail: true,
+        antialias: true,
+        bloom: true,
+        sun_shadows: false,
+        clouds: false,
+        explosions: Explosions::TexturedFacets,
+        sparks: Sparks::ADDED,
+    };
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
-        ModernEffects {
-            antialias: true,
-            explosions: Explosions::TexturedFacets,
-            sparks: Sparks::default(),
-            ..ModernEffects::default()
-        }
+        finished
     );
     assert_eq!(
-        effects(&["--look", "modern", "--grade", "-o", "s.png", "x.FLM"]),
-        ModernEffects {
-            grade: true,
-            vignette: false,
-            detail: false,
-            antialias: true,
-            bloom: false,
-            sun_shadows: false,
-            clouds: false,
-            explosions: Explosions::TexturedFacets,
-            sparks: Sparks::default(),
-        }
-    );
-    assert_eq!(
-        effects(&["--look", "modern", "--vignette", "x.FLM"]),
+        effects(&["--look", "modern", "--no-grade", "-o", "s.png", "x.FLM"]),
         ModernEffects {
             grade: false,
-            vignette: true,
+            ..finished
+        }
+    );
+    assert_eq!(
+        effects(&["--look", "modern", "--no-vignette", "x.FLM"]),
+        ModernEffects {
+            vignette: false,
+            ..finished
+        }
+    );
+    assert_eq!(
+        effects(&["--look", "modern", "--no-detail", "x.FLM"]),
+        ModernEffects {
             detail: false,
-            antialias: true,
+            ..finished
+        }
+    );
+    assert_eq!(
+        effects(&["--look", "modern", "--no-bloom", "--no-antialias", "x.FLM"]),
+        ModernEffects {
             bloom: false,
-            sun_shadows: false,
-            clouds: false,
-            explosions: Explosions::TexturedFacets,
-            sparks: Sparks::default(),
+            antialias: false,
+            ..finished
         }
     );
     assert_eq!(
         effects(&[
             "--look",
             "modern",
-            "--grade",
-            "--vignette",
+            "--no-grade",
+            "--no-vignette",
+            "--no-detail",
+            "--no-bloom",
             "--video",
             "v.mp4",
             "x.FLM"
         ]),
         ModernEffects {
-            grade: true,
-            vignette: true,
-            detail: false,
             antialias: true,
-            bloom: false,
-            sun_shadows: false,
-            clouds: false,
             explosions: Explosions::TexturedFacets,
-            sparks: Sparks::default(),
+            ..ModernEffects::default()
         }
     );
+}
+
+#[test]
+fn test_the_modern_finishes_are_off_in_the_other_looks() {
+    use stunt_render::ModernEffects;
+    let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
+    for look in [&[][..], &["--look", "mode13h"], &["--look", "diagnostic"]] {
+        let mut args = look.to_vec();
+        args.push("x.FLM");
+        assert_eq!(effects(&args), ModernEffects::default(), "{look:?}");
+    }
 }
 
 #[test]
@@ -474,34 +488,13 @@ fn test_explosions_default_to_textured_facets_in_the_modern_look_and_cels_elsewh
 }
 
 #[test]
-fn test_detail_is_off_by_default_and_reaches_the_render_options() {
-    use stunt_render::{Explosions, ModernEffects, Sparks};
-    let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
-    assert_eq!(
-        effects(&["--look", "modern", "--detail", "-o", "s.png", "x.FLM"]),
-        ModernEffects {
-            grade: false,
-            vignette: false,
-            detail: true,
-            antialias: true,
-            bloom: false,
-            sun_shadows: false,
-            clouds: false,
-            explosions: Explosions::TexturedFacets,
-            sparks: Sparks::default(),
-        }
-    );
-    assert!(!effects(&["--look", "modern", "x.FLM"]).detail);
-}
-
-#[test]
-fn test_grade_vignette_and_detail_are_refused_without_the_modern_look() {
+fn test_the_finish_flags_are_refused_without_the_modern_look() {
     for flag in [
-        "--grade",
-        "--vignette",
-        "--detail",
+        "--no-grade",
+        "--no-vignette",
+        "--no-detail",
         "--no-antialias",
-        "--bloom",
+        "--no-bloom",
         "--sun-shadows",
         "--explosions=spheres",
         "--scenery-detail=4",
@@ -538,22 +531,6 @@ fn test_scenery_detail_is_thirty_two_by_default_in_the_modern_look_and_one_elsew
 }
 
 #[test]
-fn test_bloom_is_off_by_default_and_reaches_the_render_options() {
-    let bloom = |args: &[&str]| parse(args).expect("parses").render_options().effects.bloom;
-    assert!(!bloom(&["--look", "modern", "-o", "s.png", "x.FLM"]));
-    assert!(bloom(&[
-        "--look", "modern", "--bloom", "-o", "s.png", "x.FLM"
-    ]));
-    assert!(bloom(&[
-        "--look",
-        "modern",
-        "--bloom",
-        "--no-antialias",
-        "x.FLM"
-    ]));
-}
-
-#[test]
 fn test_antialias_is_on_by_default_in_the_modern_look_only() {
     let antialias = |args: &[&str]| {
         parse(args)
@@ -584,8 +561,8 @@ fn test_the_render_store_still_refuses_the_modern_look_with_effects() {
     let error = parse(&[
         "--look",
         "modern",
-        "--grade",
-        "--vignette",
+        "--no-grade",
+        "--no-vignette",
         "--out-dir",
         "d",
         "x.FLM",
