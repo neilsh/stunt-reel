@@ -9,6 +9,7 @@ A Claude Code cloud session or project thread: a Linux container, 4 CPUs, set up
 
 - A project thread, or a session with several repositories, loads no repo settings, so the SessionStart hook neither fetches the game archives nor prints `ready`: before work that needs the corpus, a capture or a game build, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` from the checkout.
 - Run `git fetch origin main` before `mise run check`: a stale `origin/main` failed `test_pr_lint_branch.py` and `test_work_journal_main.py` in a project thread on 2026-11-27.
+- The cloud setup installs dsh for the `delegate-to-deepseek` skill, and its `[dsh-setup]` line says whether dsh is ready; `dsh headless` already selects the headless profile, so pass no `--profile headless` (it fails with `select a profile only once`).
 
 ## GitHub: REST only
 
@@ -50,7 +51,6 @@ When a sweep's stderr ends a film's line with `check it on the GPU`, more than h
 
 `capture-ref` and `make-all` run here (dosbox-automation), when the data root lies outside `/root`.
 `debug-x` breakpoint plans run here too, on DOSBox-X built from source: run `mise run dosbox-x-build` once per container first (about 6 minutes; [`cloud-sessions.md`](../../../docs/cloud-sessions.md#running-dosbox-xs-debugger)).
-`.claude/cloud-setup.sh` installs dsh at session start (its `[dsh-setup]` line is in `/tmp/cloud-session-start.log`), so the `delegate-to-deepseek` skill runs `dsh headless` workers here; `dsh headless` already selects the headless profile, so pass no `--profile headless`.
 The session lacks a window for `play`, GPU timing, Orca, Antigravity, the owner's `wrangler login`, and data-root files no cloud archive holds ([`manifests/cloud-assets.toml`](../../../manifests/cloud-assets.toml)).
 Work that needs one goes to [`local-windows`](local-windows.md):
 
