@@ -174,3 +174,66 @@ if [ "$MODE" = --antigravity ]; then
         grep -qxF "$line" "$bashrc" || printf '%s\n' "$line" >>"$bashrc"
     done
 fi
+
+# Cloud sessions only: dsh, so the /delegate-to-deepseek skill can run headless workers. A failure
+# warns and returns, never exits. It runs last, so no later step depends on it.
+install_dsh() {
+    local DSH_VERSION="${DSH_VERSION:-latest}"  # pin (e.g. 0.2.2-rc.5) for reproducible sessions
+    warn() { echo "[dsh-setup] WARNING: $*" >&2; }
+    if [ -z "${HOME:-}" ]; then
+        warn "HOME is unset; skipping dsh"
+        return 0
+    fi
+
+    # dsh needs Node >= 22.19
+    if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; then
+        warn "dsh needs Node >= 22.19, found $(node -v 2>/dev/null || echo none); skipping install"
+        return 0
+    fi
+
+    # npm's global bin folder isn't guaranteed to be on PATH for every shell, so link dsh into
+    # /usr/local/bin, which always is.
+    local npm_bin installed
+    npm_bin="$(npm prefix -g 2>/dev/null || true)/bin"
+    # A rerun skips the install when dsh is already there: at the pinned version, or any version
+    # for "latest" (so latest is not upgraded on a rerun; bump the pin or clear the install to move it).
+    installed="$("$npm_bin/dsh" --version 2>/dev/null || true)"
+    if [ -x "$npm_bin/dsh" ] && { [ "$DSH_VERSION" = latest ] || [ "$installed" = "$DSH_VERSION" ]; }; then
+        :
+    elif ! npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
+        warn "npm install of @deepseek-ai/dsh@${DSH_VERSION} failed"
+        return 0
+    fi
+    if [ -x "$npm_bin/dsh" ]; then
+        if [ -w /usr/local/bin ] && ln -sf "$npm_bin/dsh" /usr/local/bin/dsh; then
+            :
+        else
+            warn "/usr/local/bin is not writable; dsh stays at $npm_bin/dsh"
+        fi
+    else
+        warn "dsh not found in $npm_bin after install"
+    fi
+
+    # Verify with a minimal PATH, the way a fresh shell would see it.
+    if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh --version >/dev/null 2>&1; then
+        warn "dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
+    fi
+
+    # Pin the headless profile to deepseek-flash. This is dsh's user patch layer, applied on every
+    # `dsh headless` run, so no flag is needed. dsh creates the rest of the profile on first run.
+    if ! { mkdir -p "$HOME/.dsh/profiles/headless" && cat >"$HOME/.dsh/profiles/headless/cordis.patch.yml" <<'EOF'
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: deepseek-flash
+EOF
+    }; then
+        warn "could not write the headless profile patch under $HOME/.dsh"
+    fi
+
+    echo "[dsh-setup] dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)') ready"
+    return 0
+}
+if [ "$MODE" = --cloud ]; then
+    install_dsh
+fi
