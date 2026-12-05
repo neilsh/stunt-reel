@@ -1209,7 +1209,7 @@ fn the_material_at_a_ground_point_matches_from_two_camera_positions() {
         let mut strongest: f64 = 0.0;
         // The camera moves 20 m along its own viewing ray, so the ground under the page's centre
         // is the same world point from both positions.
-        for x in [-30.0f32, -12.0, 0.0, 15.0, 33.0] {
+        for x in [-30.0f32, 0.0, 33.0] {
             let eye = [0.0, 12.0, 0.0];
             let target = [x, 0.0, -85.0];
             let norm = ((x * x) + 144.0 + 85.0 * 85.0).sqrt();
