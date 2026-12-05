@@ -11,7 +11,7 @@ stuntreel --look modern --headless <film and flags> -o still.png
 stuntreel --look modern --no-grade --no-vignette --no-bloom --no-detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
-stuntreel --look modern --smoke billboards <film and flags>
+stuntreel --look modern --smoke cels <film and flags>
 stuntreel --look modern --explosions cels <film and flags>
 stuntreel --look modern --scenery-detail 1 <film and flags>
 ```
@@ -25,7 +25,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--clouds`](#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
-| [`--smoke`](#smoke-columns) | `cels` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
+| [`--smoke`](#smoke-columns) | `billboards` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
 | [`--explosions`](#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
 | [`--scenery-detail N`](#scenery-detail) | 32 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
 
@@ -154,9 +154,9 @@ _Source: [Spark blend options recorded](../../work/2026-12/1750_spark-blend/jour
 
 | `--smoke` | Smoke |
 |---|---|
-| `cels` (default) | the film's cels, as the modern look drew them before |
+| `cels` | the film's cels, as the modern look drew them before |
 | `particles` | opaque lit grey spheres in true depth, as an explosion's smoke, on the `--explosions` style's sphere mesh (the smooth one with `--explosions cels`) |
-| `billboards` | soft lit grey discs facing the eye, blended over the scene |
+| `billboards` (default) | soft lit grey discs facing the eye, blended over the scene |
 
 A smoke column is every `OP_ANIMATE` of one slot whose table holds `SMOKE.BIN`'s four cels, `0x1F11` to `0x1F14`, in any order, swept by the film clock (selector `0x10`), as each of `SMOKE.BIN`'s eleven sprites is ([`sod-animate.md` § 2](../../research/playone-exe/sod-animate.md#2-frame-selection)); shape `0x7E49`'s eight-frame table on the same word is not one (`stunt_core::scene::SmokeDraw`, `scene/smoke.rs`).
 Its puffs run from the lowest centre to the highest, the lowest being the column's foot, and its side is the larger of its height and its largest puff.

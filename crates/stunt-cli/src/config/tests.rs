@@ -388,7 +388,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         bloom: true,
         sun_shadows: false,
         clouds: false,
-        smoke: stunt_render::Smoke::Cels,
+        smoke: Smoke::Billboards,
         explosions: Explosions::TexturedFacets,
         sparks: Sparks::DEFAULT,
     };
@@ -439,6 +439,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         ]),
         ModernEffects {
             antialias: true,
+            smoke: Smoke::Billboards,
             explosions: Explosions::TexturedFacets,
             ..ModernEffects::default()
         }
@@ -489,10 +490,10 @@ fn test_explosions_default_to_textured_facets_in_the_modern_look_and_cels_elsewh
 }
 
 #[test]
-fn test_smoke_draws_its_cels_unless_the_modern_look_asks_for_particles() {
+fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
     use stunt_render::Smoke;
     let smoke = |args: &[&str]| parse(args).expect("parses").render_options().effects.smoke;
-    assert_eq!(smoke(&["--look", "modern", "x.FLM"]), Smoke::Cels);
+    assert_eq!(smoke(&["--look", "modern", "x.FLM"]), Smoke::Billboards);
     for (name, mode) in [
         ("cels", Smoke::Cels),
         ("particles", Smoke::Particles),

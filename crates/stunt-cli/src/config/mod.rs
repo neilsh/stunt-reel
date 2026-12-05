@@ -7,7 +7,9 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
-use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions, SparkBlend, Sparks};
+use stunt_render::{
+    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks,
+};
 
 use crate::{export, film_slots, link, set_cmd, shape_catalog, shape_views, sod_census, sod_trace};
 
@@ -150,8 +152,8 @@ struct Options {
     #[arg(long)]
     sun_shadows: bool,
     /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
-    /// smoke images; the default), particles (a stream of lit smoke spheres, kept out of
-    /// solids) or billboards (the stream as soft discs blended over the scene)
+    /// smoke images), particles (a stream of lit smoke spheres, kept out of solids) or
+    /// billboards (the stream as soft discs blended over the scene; the default)
     #[arg(long, value_enum, value_name = "STYLE")]
     smoke: Option<SmokeArg>,
     /// With --look modern: how explosions are drawn: textured-facets (lit faceted spheres of
@@ -219,7 +221,7 @@ enum SmokeArg {
     Billboards,
 }
 
-impl From<SmokeArg> for stunt_render::Smoke {
+impl From<SmokeArg> for Smoke {
     fn from(smoke: SmokeArg) -> Self {
         match smoke {
             SmokeArg::Cels => Self::Cels,
@@ -325,8 +327,8 @@ pub(crate) struct CliConfig {
     pub look: Look,
     /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
     /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
-    /// `--clouds`, particle explosions unless `--explosions cels`, and particle smoke with
-    /// `--smoke particles` or `billboards`);
+    /// `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
+    /// `--smoke cels`);
     /// all off for any other look.
     pub effects: ModernEffects,
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
@@ -627,7 +629,10 @@ impl CliConfig {
                 bloom: look == LookArg::Modern && !no_bloom,
                 sun_shadows,
                 clouds,
-                smoke: smoke.map_or_default(Into::into),
+                smoke: match look {
+                    LookArg::Modern => smoke.map_or(Smoke::Billboards, Into::into),
+                    LookArg::Mode13h | LookArg::Diagnostic => Smoke::Cels,
+                },
                 explosions: match look {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
