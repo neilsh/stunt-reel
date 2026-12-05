@@ -683,23 +683,21 @@ impl GpuModel {
         .collect_world()
     }
 
-    /// Draws `range` of `indices`, a list of this model's vertex indices
-    /// ([`crate::paint::PaintOrder::append`]); nothing for a model without buffers.
-    ///
-    /// The pipeline and bind groups must already be set.
-    pub(crate) fn draw_paint(
+    /// Binds this model's vertex buffers and `indices`, a list of its vertex indices
+    /// ([`crate::paint::PaintOrder::append`]), for `draw_indexed` calls on ranges of that list;
+    /// false, binding nothing, for a model without buffers.
+    pub(crate) fn bind_paint(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         indices: &wgpu::Buffer,
-        range: Range<u32>,
-    ) {
+    ) -> bool {
         let Some(buffers) = self.buffers.as_ref() else {
-            return;
+            return false;
         };
         rpass.set_vertex_buffer(0, buffers.vertices.slice(..));
         rpass.set_vertex_buffer(1, buffers.apex.slice(..));
         rpass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-        rpass.draw_indexed(range, 0, 0..1);
+        true
     }
 
     /// Encodes `meshes` into `rpass`; nothing for a model without buffers.

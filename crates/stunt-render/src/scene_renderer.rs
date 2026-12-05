@@ -1720,19 +1720,25 @@ impl SceneRenderer {
         };
         rpass.set_bind_group(2, bind_group, &[offset]);
         rpass.set_bind_group(3, gpu.corner_group(&pipelines.no_gouraud), &[]);
+        if !gpu.bind_paint(rpass, indices) {
+            return;
+        }
         for run in runs {
             rpass.set_pipeline(if run.decal {
                 &pipelines.decal_pipeline
             } else {
                 &paint.paint
             });
-            gpu.draw_paint(rpass, indices, run.indices.clone());
+            rpass.draw_indexed(run.indices.clone(), 0, 0..1);
         }
         rpass.set_pipeline(&paint.depth);
-        // Its decals too: a decal whose base is gated off or culled still covers what lies
-        // behind it, as the `traintnl` 1189 houses show (ADR 0066).
-        gpu.draw_slices(rpass, &draw.base);
-        gpu.draw_slices(rpass, &draw.decals);
+        // Its decals' depth too: a decal whose base is gated off or culled still covers what
+        // lies behind it, as the `traintnl` 1189 houses show (ADR 0066). The runs hold every
+        // visible base and decal triangle, one after another, so one draw writes it all, in an
+        // order the depth test makes irrelevant (#1789).
+        if let (Some(first), Some(last)) = (runs.first(), runs.last()) {
+            rpass.draw_indexed(first.indices.start..last.indices.end, 0, 0..1);
+        }
     }
 
     /// Encodes `draw`'s decal slices when `decal_pass`, else its base slices through `base`,
