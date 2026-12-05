@@ -94,7 +94,7 @@ cargo_home = "{{vars.primary}}/.cache/cargo"
 data_root = "{{vars.primary}}.data"
 
 [tasks.play]
-description = "Play a film in PLAYONE.EXE on dosbox-automation (mise run play -- --film corpus/stisldem/VAULT/INTRO.FLM)"
+description = "[capture] Play a film in PLAYONE.EXE on dosbox-automation (mise run play -- --film corpus/stisldem/VAULT/INTRO.FLM)"
 run = "uv run python python/scripts/play.py"
 
 # init, ensure and seed run bare `python`, so they work before this checkout has a virtualenv;
@@ -102,7 +102,7 @@ run = "uv run python python/scripts/play.py"
 # pyproject.toml's requires-python floor, and otherwise reports the interpreter it found and the
 # version needed (#854). "uv run" would sync .venv before the first task, which ensure must not.
 [tasks.init]
-description = "Seed target/, set core.hooksPath and sync .venv now, rather than at the first task; links nothing (mise run init -- --migrate moves an in-checkout corpus into the data root)"
+description = "[worktree] Seed target/, set core.hooksPath and sync .venv now, rather than at the first task; links nothing (mise run init -- --migrate moves an in-checkout corpus into the data root)"
 # Plain python, not "uv run": init runs uv sync itself, and works before any environment
 # exists. PYTHONPATH names the package source, which is all it imports.
 # STUNT_CARGO_HOME is the cache path the seed judges donors by: the one cargo tasks use.
@@ -110,112 +110,116 @@ run = "python python/scripts/worktree_init.py init"
 env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.ensure]
-description = "Seed an empty target/ and set core.hooksPath and blame.ignoreRevsFile, under a lock; every task that builds Rust runs it first (ADR 0036)"
+description = "[worktree] Seed an empty target/ and set core.hooksPath and blame.ignoreRevsFile, under a lock; every task that builds Rust runs it first (ADR 0036)"
 hide = true
 quiet = true
 run = "python python/scripts/worktree_init.py ensure"
 env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.seed]
-description = "Clone a built target/ from another checkout into this one's empty target/ (ADR 0030)"
+description = "[worktree] Clone a built target/ from another checkout into this one's empty target/ (ADR 0030)"
 run = "python python/scripts/worktree_init.py seed"
 env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.clean]
-description = "Report this worktree's build outputs; remove them with --yes (mise run clean -- --yes), or rotate parity render trees only (mise run clean -- --parity --keep 3 --yes)"
+description = "[worktree] Report this worktree's build outputs; remove them with --yes (mise run clean -- --yes), or rotate parity render trees only (mise run clean -- --parity --keep 3 --yes)"
 run = "uv run python python/scripts/worktree_init.py clean"
 
 [tasks.reap]
-description = "Remove worktrees, Orca workspaces included (through orca worktree rm; live or nested ones are skipped), whose branch is already in main or was squash-merged (a merged PR whose head is the branch tip, read with gh), or, with --reviews, a detached review-* checkout nothing under it or in its git dir changed for 1 hour, unlinking their links first; with --targets, the target/ of a worktree outside the pool (T3 Code's included) whose branch has merged or whose HEAD is detached; removes nothing while 20 GB or more is free unless --force, or while the files it runs differ from origin/main's unless --allow-stale-script (mise run reap -- --yes [--force] [--min-free-gb N] [--allow-stale-script] [--cherry] [--prune] [--stash-dirty] [--discard-untracked] [--reviews] [--targets])"
+description = "[worktree] Remove worktrees, Orca workspaces included (through orca worktree rm; live or nested ones are skipped), whose branch is already in main or was squash-merged (a merged PR whose head is the branch tip, read with gh), or, with --reviews, a detached review-* checkout nothing under it or in its git dir changed for 1 hour, unlinking their links first; with --targets, the target/ of a worktree outside the pool (T3 Code's included) whose branch has merged or whose HEAD is detached; removes nothing while 20 GB or more is free unless --force, or while the files it runs differ from origin/main's unless --allow-stale-script (mise run reap -- --yes [--force] [--min-free-gb N] [--allow-stale-script] [--cherry] [--prune] [--stash-dirty] [--discard-untracked] [--reviews] [--targets])"
 run = "uv run python python/scripts/worktree_init.py reap"
 
 [tasks.review-worktree]
-description = "Make a review's detached worktree at <primary>/.claude/worktrees/review-<PR or sha7> from any checkout or worktree (a PR number fetches its head from origin; a SHA is taken locally, an unpushed one included, else a full SHA is fetched from origin); an existing path gets a suffix (review-977b); the last output line is the absolute path (mise run review-worktree -- <PR number | SHA>)"
+description = "[worktree] Make a review's detached worktree at <primary>/.claude/worktrees/review-<PR or sha7> from any checkout or worktree (a PR number fetches its head from origin; a SHA is taken locally, an unpushed one included, else a full SHA is fetched from origin); an existing path gets a suffix (review-977b); the last output line is the absolute path (mise run review-worktree -- <PR number | SHA>)"
 run = "uv run python python/scripts/worktree_init.py review"
 
 [tasks.glb-check]
-description = "Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); needs `npm ci` in tools/glb-check and blender or f3d on PATH"
+description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); needs `npm ci` in tools/glb-check and blender or f3d on PATH"
 run = "uv run python python/scripts/glb_check.py"
 
 [tasks.pr-threads]
-description = "A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
+description = "[work] A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
 run = "uv run python python/scripts/pr_threads.py"
 
 [tasks.merge-bar]
-description = "Whether a pull request meets the unattended merge bar, one line per condition then PASS or FAIL: <reasons>: base, CI at the head, the clean review comment at the head, the Fixes/Part of line (naming --issue, when given), a failing `links` line listing each link target the cloud proxy rewrote into inline code, the body's attribution line (a note, never a failure), open threads and review-body findings, draft, and a failing `human paths` line naming each changed path under docs/adr/ or equal to crates/stunt-core/Cargo.toml or research/parity/references.toml (from REST pulls/<n>/files); the pin and date checks run in CI through pytest -m docs and before a push through mise run pr-lint; never arms or merges. Uses GraphQL, or in a cloud session REST (mise run merge-bar -- <number> [--issue N])"
+description = "[work] Whether a pull request meets the unattended merge bar, one line per condition then PASS or FAIL: <reasons>: base, CI at the head, the clean review comment at the head, the Fixes/Part of line (naming --issue, when given), a failing `links` line listing each link target the cloud proxy rewrote into inline code, the body's attribution line (a note, never a failure), open threads and review-body findings, draft, and a failing `human paths` line naming each changed path under docs/adr/ or equal to crates/stunt-core/Cargo.toml or research/parity/references.toml (from REST pulls/<n>/files); the pin and date checks run in CI through pytest -m docs and before a push through mise run pr-lint; never arms or merges. Uses GraphQL, or in a cloud session REST (mise run merge-bar -- <number> [--issue N])"
 run = "uv run python python/scripts/merge_bar.py"
 
 [tasks.pr-lint]
-description = "Fail a branch and its PR body on the defects reviewers check by hand, naming each: a changed research/parity/expected/<class>.toml whose crates pin is not git rev-parse HEAD:crates with crates/ clean, a YYYY-MM-DD added under work/, research/ or docs/ that is later than the local day or a journal heading before its issue folder started date, a body with no `Fixes`, `Closes` or `Part of #N` line, a body naming a local path (a Windows drive path, a UNC path, /Users/, /c/Users/ or \\Users\\) anywhere outside a URL, and a body with no prose `Route:` line whose model-tier, escalated (with its reason and clause), `(named)` mark and refactor values are the ones docs/harness.md gives, where `--hand` notes a route failure on Neil's own PR instead of failing it; a body whose last line is not a Claude Code attribution line only prints a `note attribution:` line, never a failure, and an evergreen doc the branch grows past its size budget or a changed research note whose summary: is over 200 characters only prints a `note budget:` line; CI runs the pin and date checks through pytest -m docs; reads the working tree, so run it in the implementer's checkout before a push (mise run pr-lint -- [--hand] <pr-body-file> [<base>])"
+description = "[work] Fail a branch and its PR body on the defects reviewers check by hand, naming each: a changed research/parity/expected/<class>.toml whose crates pin is not git rev-parse HEAD:crates with crates/ clean, a YYYY-MM-DD added under work/, research/ or docs/ that is later than the local day or a journal heading before its issue folder started date, a body with no `Fixes`, `Closes` or `Part of #N` line, a body naming a local path (a Windows drive path, a UNC path, /Users/, /c/Users/ or \\Users\\) anywhere outside a URL, and a body with no prose `Route:` line whose model-tier, escalated (with its reason and clause), `(named)` mark and refactor values are the ones docs/harness.md gives, where `--hand` notes a route failure on Neil's own PR instead of failing it; a body whose last line is not a Claude Code attribution line only prints a `note attribution:` line, never a failure, and an evergreen doc the branch grows past its size budget or a changed research note whose summary: is over 200 characters only prints a `note budget:` line; CI runs the pin and date checks through pytest -m docs; reads the working tree, so run it in the implementer's checkout before a push (mise run pr-lint -- [--hand] <pr-body-file> [<base>])"
 run = "uv run python python/scripts/pr_lint.py"
 
 [tasks.project-sync]
-description = "Set the owner's Issue Radar project's Status and Priority from each issue's labels and state, as the project-sync workflow does; needs gh with project scope (mise run project-sync -- <issue>... | --all)"
+description = "[work] Set the owner's Issue Radar project's Status and Priority from each issue's labels and state, as the project-sync workflow does; needs gh with project scope (mise run project-sync -- <issue>... | --all)"
 run = "uv run python python/scripts/project_sync.py --repo neilsh/stunt-reel --owner neilsh --project 1"
 
 [tasks.label-sync]
-description = "Dry-run or apply the canonical GitHub issue labels from python/scripts/labels.py via REST (mise run label-sync [-- --apply])"
+description = "[work] Dry-run or apply the canonical GitHub issue labels from python/scripts/labels.py via REST (mise run label-sync [-- --apply])"
 run = "uv run python python/scripts/label_sync.py"
 
 [tasks.now]
-description = "The UTC time to the minute and the local day, for a stop time or a dated record; the same command in Bash and PowerShell"
+description = "[session] The UTC time to the minute and the local day, for a stop time or a dated record; the same command in Bash and PowerShell"
 run = '''python -c "import datetime as d; print(d.datetime.now(d.UTC).isoformat(timespec='minutes'), 'local day', d.date.today())"'''
 
+[tasks.help]
+description = "[session] The tasks by group, each with its description's first clause (mise run help -- [--group NAME] [--hidden])"
+run = "uv run python python/scripts/task_help.py"
+
 [tasks.queue]
-description = "The unattended queue: open PRs in stack order, then open status:ready-for-agent and status:needs-plan issues sorted by priority, one line each with ready or the mechanical reason to skip it; prints no bodies"
+description = "[work] The unattended queue: open PRs in stack order, then open status:ready-for-agent and status:needs-plan issues sorted by priority, one line each with ready or the mechanical reason to skip it; prints no bodies"
 run = "uv run python python/scripts/work_queue.py"
 
 [tasks.work]
-description = "Start a work item's folder, work/<YYYY-MM>/<issue>_<slug>/, filing its GitHub issue first unless --issue names one; or list every work folder with its issue's status (mise run work -- new <slug> (--issue N | --problem TEXT [--title TEXT]) | list [--status active|landed|abandoned])"
+description = "[work] Start a work item's folder, work/<YYYY-MM>/<issue>_<slug>/, filing its GitHub issue first unless --issue names one; or list every work folder with its issue's status (mise run work -- new <slug> (--issue N | --problem TEXT [--title TEXT]) | list [--status active|landed|abandoned])"
 run = "uv run python python/scripts/work.py"
 
 [tasks.site-prep]
-description = "Write the research site's Starlight content (site/src/content/docs, site/public/media, the sidebar) from the published set in site/published.toml; mise run site runs it first"
+description = "[site] Write the research site's Starlight content (site/src/content/docs, site/public/media, the sidebar) from the published set in site/published.toml; mise run site runs it first"
 # `python`, not `uv run`: site_prep.py imports only the standard library and the
 # repository's own Python package, so the Pages job must not sync a virtualenv's dev group.
 run = "python python/scripts/site_prep.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.site]
-description = "Build the research site into site/dist: mise run site-prep, then Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
+description = "[site] Build the research site into site/dist: mise run site-prep, then Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
 depends = ["site-prep"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run build"]
 
 [tasks.site-serve]
-description = "Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep"
+description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep"
 depends = ["site-prep"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [tasks.site-preview]
-description = "Serve the built site/dist at http://localhost:4322/stunt-reel/, after mise run site; the site-dist entry in .claude/launch.json runs it"
+description = "[site] Serve the built site/dist at http://localhost:4322/stunt-reel/, after mise run site; the site-dist entry in .claude/launch.json runs it"
 dir = "{{config_root}}/site"
 run = "bun run preview --port 4322"
 
 [tasks.knowledge-map]
-description = "Rewrite research/MAP.md, every research note listed by folder with its summary: frontmatter, or exit 1 naming it when it is stale (mise run knowledge-map -- --write | --check [--root DIR]); mise run fix runs --write"
+description = "[docs] Rewrite research/MAP.md, every research note listed by folder with its summary: frontmatter, or exit 1 naming it when it is stale (mise run knowledge-map -- --write | --check [--root DIR]); mise run fix runs --write"
 run = "uv run python python/scripts/knowledge_map.py"
 
 [tasks.doc-health]
-description = "Report, worst first and never failing: evergreen docs over their size budget (20 KB, or 32 KB under research/), research notes without a summary: or with one over 200 characters, session-style headings, Open questions items already answered or struck out, work folders that break the layout, and work folders whose issue is open with no commit in 14 days or closed with no outcome (gh needed for those two; mise run doc-health [-- --json] [--root DIR])"
+description = "[docs] Report, worst first and never failing: evergreen docs over their size budget (20 KB, or 32 KB under research/), research notes without a summary: or with one over 200 characters, session-style headings, Open questions items already answered or struck out, work folders that break the layout, and work folders whose issue is open with no commit in 14 days or closed with no outcome (gh needed for those two; mise run doc-health [-- --json] [--root DIR])"
 run = "uv run python python/scripts/doc_health.py"
 
 [tasks.claim-words]
-description = "List each added line under an AGENTS.md Committing rule 5 path that holds one of the rule's over-broad words as a whole word, with the line and its nearest evidence tier; advisory, exits 0 whatever it finds (mise run claim-words -- [<base>])"
+description = "[docs] List each added line under an AGENTS.md Committing rule 5 path that holds one of the rule's over-broad words as a whole word, with the line and its nearest evidence tier; advisory, exits 0 whatever it finds (mise run claim-words -- [<base>])"
 run = "uv run python python/scripts/claim_words.py"
 
 [tasks.links]
-description = "Check every external (http or https) link in the docs with lychee, listing the dead ones; work/ is skipped through .ignore; needs the network (mise run links)"
+description = "[docs] Check every external (http or https) link in the docs with lychee, listing the dead ones; work/ is skipped through .ignore; needs the network (mise run links)"
 run = "lychee --no-progress --scheme http --scheme https ."
 
 [tasks.move-docs]
-description = "Apply a moves file: --phase move runs git mv for each [[move]], writes each [[folder]] README, relinks the section links each [[split]] maps and rewrites every link and repo path to the moved files in the files that stay; --phase inside then rewrites the moved files' own links; both print the old-to-new table for the PR body (mise run move-docs -- apply <moves.toml> --phase move|inside [--dry-run] [--root DIR])"
+description = "[docs] Apply a moves file: --phase move runs git mv for each [[move]], writes each [[folder]] README, relinks the section links each [[split]] maps and rewrites every link and repo path to the moved files in the files that stay; --phase inside then rewrites the moved files' own links; both print the old-to-new table for the PR body (mise run move-docs -- apply <moves.toml> --phase move|inside [--dry-run] [--root DIR])"
 run = "uv run python python/scripts/move_docs.py"
 
 [tasks.build-at]
 depends = ["ensure"]
-description = "Build stunt-cli from a git revision with an isolated target dir (mise run build-at -- <rev> <out>)"
+description = "[worktree] Build stunt-cli from a git revision with an isolated target dir (mise run build-at -- <rev> <out>)"
 run = "uv run python python/scripts/build_at.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -223,45 +227,45 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 # This and capture-video and make-all build the release binary that `stuntreel link` needs to
 # rebuild a film's .ALL.
 depends = ["ensure"]
-description = "Capture PLAYONE.EXE Mode 13h frames for visual parity into captures/<film>/frames/ (default CTRY; mise run capture-ref -- --film corpus/stisldem/VAULT/INTRO.FLM)"
+description = "[capture] Capture PLAYONE.EXE Mode 13h frames for visual parity into captures/<film>/frames/ (default CTRY; mise run capture-ref -- --film corpus/stisldem/VAULT/INTRO.FLM)"
 run = "uv run python python/scripts/capture_playone_reference.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.capture-video]
-description = "Record a film as one AVI with its tick and palette log into captures-video/<film>/ (mise run capture-video -- --film corpus/stisldem/VAULT/CTRY.FLM)"
+description = "[capture] Record a film as one AVI with its tick and palette log into captures-video/<film>/ (mise run capture-video -- --film corpus/stisldem/VAULT/CTRY.FLM)"
 depends = ["ensure"]
 run = "uv run python python/scripts/capture_video.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.stream-encode]
-description = "Encode a capture-video --stream directory's stream.log into a lossless stream.mkv and stream.json beside it, removing the log with --delete-log (mise run stream-encode -- <dir> [--delete-log])"
+description = "[capture] Encode a capture-video --stream directory's stream.log into a lossless stream.mkv and stream.json beside it, removing the log with --delete-log (mise run stream-encode -- <dir> [--delete-log])"
 run = "uv run python python/scripts/stream_encode.py"
 
 [tasks.video-derive]
-description = "Derive a video capture's render_tick and palette_step columns into derived.json beside its meta.json (local only), check it against the pinned frames, compare two recordings, test the pairing rule on run-end frames, derive a pinned capture's previous-frame slot words, or read bank word 0x12 at its pages (mise run video-derive -- derive ctry | reference-check ctry | replay A B | pairing --dir D [--render STORE] [--stream | --drop-held] | whole --dir D [--rows 0,184] | prev-words ctry [--out DIR | --replace] | bank-words ctry --dir D [--table FILE] [--out DIR | --replace])"
+description = "[capture] Derive a video capture's render_tick and palette_step columns into derived.json beside its meta.json (local only), check it against the pinned frames, compare two recordings, test the pairing rule on run-end frames, derive a pinned capture's previous-frame slot words, or read bank word 0x12 at its pages (mise run video-derive -- derive ctry | reference-check ctry | replay A B | pairing --dir D [--render STORE] [--stream | --drop-held] | whole --dir D [--rows 0,184] | prev-words ctry [--out DIR | --replace] | bank-words ctry --dir D [--table FILE] [--out DIR | --replace])"
 run = "uv run python python/scripts/video_derive.py"
 
 [tasks.capture-swap]
-description = "Swap a finished --out capture into a film's store capture, keeping the replaced one at <data root>/bench/<film>/pinned-<digest8> (mise run capture-swap -- vault-ctry <run dir>)"
+description = "[capture] Swap a finished --out capture into a film's store capture, keeping the replaced one at <data root>/bench/<film>/pinned-<digest8> (mise run capture-swap -- vault-ctry <run dir>)"
 run = "uv run python python/scripts/capture_swap.py"
 
 [tasks.capture-digest]
-description = "Print a capture's content hash and the references.toml entry that would promote it (mise run capture-digest -- vault-ctry)"
+description = "[capture] Print a capture's content hash and the references.toml entry that would promote it (mise run capture-digest -- vault-ctry)"
 run = "uv run python python/scripts/capture_digest.py"
 
 [tasks.make-all]
-description = "Generate a film's .ALL with MAKEONE.EXE on dosbox-automation into captures/<film>/archives/, or --out DIR (mise run make-all -- --film corpus/stuntisl/VAULT/BALLOON.FLM [--game-root builds/unpatched] [--out DIR])"
+description = "[capture] Generate a film's .ALL with MAKEONE.EXE on dosbox-automation into captures/<film>/archives/, or --out DIR (mise run make-all -- --film corpus/stuntisl/VAULT/BALLOON.FLM [--game-root builds/unpatched] [--out DIR])"
 depends = ["ensure"]
 run = "uv run python python/scripts/make_all.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.game-builds]
-description = "Build the unpatched and the Patch #3 game trees under <data root>/builds/ with a manifest of what the patch changes (mise run game-builds)"
+description = "[capture] Build the unpatched and the Patch #3 game trees under <data root>/builds/ with a manifest of what the patch changes (mise run game-builds)"
 run = "uv run python python/scripts/game_builds.py"
 
 [tasks.sweep]
 depends = ["ensure"]
-description = "Candidate sweep: render and score DBG_* variants on every reference film, judged against the first value's variant (mise run sweep -- --var DBG_X=0,1 [--record WORK_FOLDER --topic WORDS [--track evidence|heuristic [--target film:lo-hi ... [--images DIR [--crop x0,y0,x1,y1]]]]] [--films ctry] [--probe iou] [--keep-best] [--jobs N] [--no-build] [--reuse DIR] [--retime N])"
+description = "[parity] Candidate sweep: render and score DBG_* variants on every reference film, judged against the first value's variant (mise run sweep -- --var DBG_X=0,1 [--record WORK_FOLDER --topic WORDS [--track evidence|heuristic [--target film:lo-hi ... [--images DIR [--crop x0,y0,x1,y1]]]]] [--films ctry] [--probe iou] [--keep-best] [--jobs N] [--no-build] [--reuse DIR] [--retime N])"
 run = "uv run python python/scripts/parity_sweep.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -269,169 +273,169 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 # Builds nothing, but imports parity_pipeline, so it names the shared cargo home and seeds target/ like
 # the tasks that do (tests/test_worktree_layout.py).
 depends = ["ensure"]
-description = "Time variants of a headless render in interleaved rounds (two binaries, or one binary under env-var variants) on lavapipe or the GPU; writes a CSV of every run and a summary into a work folder, refusing while another stuntreel, cargo or rustc runs or other processes load the CPUs (mise run ab -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--adapter lavapipe|gpu] [--rounds N] [--order alternate|rotate] [--warmup N] [--max-load SHARE] [--force] | --summarize CSV)"
+description = "[perf] Time variants of a headless render in interleaved rounds (two binaries, or one binary under env-var variants) on lavapipe or the GPU; writes a CSV of every run and a summary into a work folder, refusing while another stuntreel, cargo or rustc runs or other processes load the CPUs (mise run ab -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--adapter lavapipe|gpu] [--rounds N] [--order alternate|rotate] [--warmup N] [--max-load SHARE] [--force] | --summarize CSV)"
 run = "uv run python python/scripts/ab.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.icount]
 # Builds nothing, but imports parity_pipeline through ab_timing, so it names the shared cargo home like ab.
 depends = ["ensure"]
-description = "Count a headless lavapipe render's instructions under Cachegrind on two or more builds, several repeats each; writes a CSV and a summary (whole run, outside glibc's allocator, change against the baseline's median and its repeat range, top functions) into a work folder and fails when a store differs from the baseline's (mise run icount -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--repeats N] [--top N])"
+description = "[perf] Count a headless lavapipe render's instructions under Cachegrind on two or more builds, several repeats each; writes a CSV and a summary (whole run, outside glibc's allocator, change against the baseline's median and its repeat range, top functions) into a work folder and fails when a store differs from the baseline's (mise run icount -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--repeats N] [--top N])"
 run = "uv run python python/scripts/icount.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.icount-suite]
 depends = ["ensure"]
-description = "Count the three standard spans (LOCATION 3680..=3709, INTRO 2500..=2529, INTRO 1350..=1379) on a baseline and a new binary in parallel and print each span's change outside glibc's allocator against its repeat range and measured spread, with a verdict; the standard cloud check for a CPU-side perf change (mise run icount-suite -- --out WORK_FOLDER --baseline PATH --new PATH [--repeats N] [--jobs N])"
+description = "[perf] Count the three standard spans (LOCATION 3680..=3709, INTRO 2500..=2529, INTRO 1350..=1379) on a baseline and a new binary in parallel and print each span's change outside glibc's allocator against its repeat range and measured spread, with a verdict; the standard cloud check for a CPU-side perf change (mise run icount-suite -- --out WORK_FOLDER --baseline PATH --new PATH [--repeats N] [--jobs N])"
 run = "uv run python python/scripts/icount_suite.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.judge]
-description = "Judge a candidate's parity reports against a baseline's by the adoption rule, printing the sweep's table and winner line, or judge a sweep's recorded figures again and compare its winner line (mise run judge -- <baseline report dir> <candidate report dir> [--target film:lo-hi ...] [--track evidence|heuristic] [--data-root DIR] | --recheck <work folder>/sweeps/<topic>.toml)"
+description = "[parity] Judge a candidate's parity reports against a baseline's by the adoption rule, printing the sweep's table and winner line, or judge a sweep's recorded figures again and compare its winner line (mise run judge -- <baseline report dir> <candidate report dir> [--target film:lo-hi ...] [--track evidence|heuristic] [--data-root DIR] | --recheck <work folder>/sweeps/<topic>.toml)"
 run = "uv run python python/scripts/parity_judge.py"
 
 [tasks.parity]
 depends = ["ensure"]
-description = "Parity baseline: render every reference film with the current binary and print the headline scores (mise run parity -- [--films ctry,intro] [--jobs N] [--workers N] [--no-build] [--no-render] [--reuse DIR] [--retime N] [--software-only])"
+description = "[parity] Parity baseline: render every reference film with the current binary and print the headline scores (mise run parity -- [--films ctry,intro] [--jobs N] [--workers N] [--no-build] [--no-render] [--reuse DIR] [--retime N] [--software-only])"
 run = "uv run python python/scripts/parity_run.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.parity-repin]
-description = "Regenerate research/parity/expected/<class>.toml from every reference film's current parity report, measured on this clean crates/ tree; the class defaults to the reports' adapter class; writes nothing and says why otherwise (mise run parity-repin -- [--class gpu|lavapipe])"
+description = "[parity] Regenerate research/parity/expected/<class>.toml from every reference film's current parity report, measured on this clean crates/ tree; the class defaults to the reports' adapter class; writes nothing and says why otherwise (mise run parity-repin -- [--class gpu|lavapipe])"
 run = "uv run python python/scripts/parity_repin.py"
 
 [tasks.agreement]
 depends = ["ensure"]
-description = "Class agreement between lavapipe and the GPU (#908): measure two render roots, pin the last measurement with the gpu repin, or run the unattended batch (mise run agreement -- measure --gpu ROOT --lavapipe ROOT | pin [--accept REASON] | batch [--if-due] [--post] [--lavapipe-command CMD] [--lavapipe-driver-command CMD])"
+description = "[parity] Class agreement between lavapipe and the GPU (#908): measure two render roots, pin the last measurement with the gpu repin, or run the unattended batch (mise run agreement -- measure --gpu ROOT --lavapipe ROOT | pin [--accept REASON] | batch [--if-due] [--post] [--lavapipe-command CMD] [--lavapipe-driver-command CMD])"
 run = "uv run python python/scripts/parity_agreement.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.parity-bench]
-description = "Parity metric bench: plant faults, score metrics against recapture noise (mise run parity-bench -- run --film ctry --recapture DIR [--render DIR] | run --films ctry,land (recapture-noise table) | plant --render DIR --out DIR --fault shift_x:4@500-599 | errors-make --film ctry [--calibrate] [--batch] | errors-disputes --film ctry | errors-score --film ctry [--against FILE] [--batch] | errors-example --film ctry --tick T --category ID | errors-table --films vault-ctry,vault-land)"
+description = "[parity] Parity metric bench: plant faults, score metrics against recapture noise (mise run parity-bench -- run --film ctry --recapture DIR [--render DIR] | run --films ctry,land (recapture-noise table) | plant --render DIR --out DIR --fault shift_x:4@500-599 | errors-make --film ctry [--calibrate] [--batch] | errors-disputes --film ctry | errors-score --film ctry [--against FILE] [--batch] | errors-example --film ctry --tick T --category ID | errors-table --films vault-ctry,vault-land)"
 run = "uv run python python/scripts/parity_bench.py"
 
 [tasks.parity-residue]
-description = "Count the index-plane pixels two render-store trees differ on, film by film (mise run parity-residue -- <render root A> <render root B> [--films f1,f2] [--ticks t1,t2]), or compare one tree across machines by per-tick hash (<render root A> --write-hashes FILE | --against-hashes FILE); exits 1 when a film's tick sets differ or a film is missing from a root"
+description = "[parity] Count the index-plane pixels two render-store trees differ on, film by film (mise run parity-residue -- <render root A> <render root B> [--films f1,f2] [--ticks t1,t2]), or compare one tree across machines by per-tick hash (<render root A> --write-hashes FILE | --against-hashes FILE); exits 1 when a film's tick sets differ or a film is missing from a root"
 run = "uv run python python/scripts/parity_residue.py"
 
 [tasks.parity-probe]
 depends = ["ensure"]
-description = "Diagnostic probes on one capture/render pair (mise run parity-probe -- crop|shift|iou|retime|index|register|edges ... ; index prints where one palette index lies in the capture and in our render; register asks whether a tick offset or a page shift lands our backdrop on the capture's; edges says which way and how far each layer's mismatched edges sit, per side of the view centre; summary prints the scores a journal entry quotes)"
+description = "[parity] Diagnostic probes on one capture/render pair (mise run parity-probe -- crop|shift|iou|retime|index|register|edges ... ; index prints where one palette index lies in the capture and in our render; register asks whether a tick offset or a page shift lands our backdrop on the capture's; edges says which way and how far each layer's mismatched edges sit, per side of the view centre; summary prints the scores a journal entry quotes)"
 run = "uv run python python/scripts/parity_probe.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.frame]
 depends = ["ensure"]
-description = "Render film ticks in one process and write each beside its reference capture frame (mise run frame -- --film intro --ticks 48,92,1009 [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1]; --var draws one panel per value after the capture)"
+description = "[parity] Render film ticks in one process and write each beside its reference capture frame (mise run frame -- --film intro --ticks 48,92,1009 [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1]; --var draws one panel per value after the capture)"
 run = "uv run python python/scripts/parity_frame.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.shape-diff]
 depends = ["ensure"]
-description = "Run stuntreel shape-views once per DBG_* value and draw only the shapes whose geometry hash changed (mise run shape-diff -- --var DBG_X=0,1 [--shapes IDS|FILE] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
+description = "[re] Run stuntreel shape-views once per DBG_* value and draw only the shapes whose geometry hash changed (mise run shape-diff -- --var DBG_X=0,1 [--shapes IDS|FILE] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
 run = "uv run python python/scripts/shape_diff.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.batch-parity]
 depends = ["ensure"]
-description = "Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR])"
+description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR])"
 run = "uv run python python/scripts/batch_parity.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.verify-docs]
-description = "Verify the formats catalog: structure, evidentiary tiers, links, asset isolation"
+description = "[docs] Verify the formats catalog: structure, evidentiary tiers, links, asset isolation"
 run = "uv run python python/scripts/verify_formats_docs.py"
 
 [tasks.skill-eval]
-description = "Dry-run a prompt through headless claude -p and report which skills each run loaded (mise run skill-eval -- --skill NAME --model opus|haiku --phase baseline|with --prompt-file PATH [--reps 3])"
+description = "[session] Dry-run a prompt through headless claude -p and report which skills each run loaded (mise run skill-eval -- --skill NAME --model opus|haiku --phase baseline|with --prompt-file PATH [--reps 3])"
 run = "uv run python python/scripts/skill_eval.py"
 
 [tasks.unlzexe]
-description = "Unpack PLAYONE.EXE with LZEXE 0.91, by default the data root's corpus/stuntisl/PLAYONE.EXE to its build/re/playone.img (mise run unlzexe -- [<exe> <out>] [--mz])"
+description = "[re] Unpack PLAYONE.EXE with LZEXE 0.91, by default the data root's corpus/stuntisl/PLAYONE.EXE to its build/re/playone.img (mise run unlzexe -- [<exe> <out>] [--mz])"
 run = "uv run python python/scripts/unlzexe.py"
 
 [tasks.typeset-flip]
-description = "Flip .SET prop-record or header bytes, print each variant with TYPESET.EXE under silent DOSBox-X and diff the dumps (mise run typeset-flip -- [--set S] [--slots 1,3,10] [--offsets 0x18,0x22-0x27] [--bits 0x02:0] [--header 0x2E-0x30] [--out DIR])"
+description = "[re] Flip .SET prop-record or header bytes, print each variant with TYPESET.EXE under silent DOSBox-X and diff the dumps (mise run typeset-flip -- [--set S] [--slots 1,3,10] [--offsets 0x18,0x22-0x27] [--bits 0x02:0] [--header 0x2E-0x30] [--out DIR])"
 run = "uv run python python/scripts/typeset_flip.py"
 
 [tasks.ghidra-sod-table]
-description = "Create a function at each .SOD VM dispatch handler in Ghidra headless, name it from the opcode table, and save the project under build/re/ghidra/ (mise run ghidra-sod-table -- [--build unpatched|patch3] [--parse-only] [--exe PATH]; needs Ghidra 12.1.x with analyzeHeadless on PATH or in GHIDRA_INSTALL_DIR)"
+description = "[re] Create a function at each .SOD VM dispatch handler in Ghidra headless, name it from the opcode table, and save the project under build/re/ghidra/ (mise run ghidra-sod-table -- [--build unpatched|patch3] [--parse-only] [--exe PATH]; needs Ghidra 12.1.x with analyzeHeadless on PATH or in GHIDRA_INSTALL_DIR)"
 run = "uv run python python/scripts/ghidra_sod_dispatch.py"
 
 [tasks.debug-x]
-description = "Run a breakpoint plan on DOSBox-X's debugger (mise run debug-x -- --plan tools/dosbox-x/plans/smoke.toml [--film F] [--build patch3])"
+description = "[re] Run a breakpoint plan on DOSBox-X's debugger (mise run debug-x -- --plan tools/dosbox-x/plans/smoke.toml [--film F] [--build patch3])"
 run = "uv run python python/scripts/debug_x.py"
 
 [tasks.dosbox-x-build]
-description = "Build the pinned DOSBox-X with its debugger for Linux into the tool cache, for debug-x in a cloud session; skips a current build, about 6 minutes on 4 CPUs (mise run dosbox-x-build [-- --force])"
+description = "[session] Build the pinned DOSBox-X with its debugger for Linux into the tool cache, for debug-x in a cloud session; skips a current build, about 6 minutes on 4 CPUs (mise run dosbox-x-build [-- --force])"
 run = "uv run python python/scripts/dosbox_x_build.py"
 
 [tasks.gvpoly-stream]
-description = "List the GVPOLY polygons in a debug-x JSONL by object and ramp base (mise run gvpoly-stream -- <jsonl> [--handlers 0x995C,0x9A24] [--json out.json])"
+description = "[re] List the GVPOLY polygons in a debug-x JSONL by object and ramp base (mise run gvpoly-stream -- <jsonl> [--handlers 0x995C,0x9A24] [--json out.json])"
 run = "uv run python python/scripts/gvpoly_stream.py"
 
 [tasks.pair-builds]
-description = "Pair two builds' functions with an iced-x86 decode and map offsets (mise run pair-builds -- [--ds 0x0542,0x8072@0x824] [--code 0x196C] [--unpaired])"
+description = "[re] Pair two builds' functions with an iced-x86 decode and map offsets (mise run pair-builds -- [--ds 0x0542,0x8072@0x824] [--code 0x196C] [--unpaired])"
 run = "uv run python python/scripts/pair_builds.py"
 
 [tasks.re-tool]
-description = "Static reading of PLAYONE.EXE: disasm <start> <end> | xref <imm16> [--code-end 0xD510] | xref <exe> --string TEXT | --offset 0x22C2 --ds 0x163D | callers <offset> [--code-end 0xD510] (near call/jmp/jcc only) | vm-handler <opcode> [--vm-seg 0x824] [--work-seg 0x15D4]; disasm, callers, vm-handler and xref <imm16> take --image F (mise run re-tool -- disasm 0x7571 0x75DB)"
+description = "[re] Static reading of PLAYONE.EXE: disasm <start> <end> | xref <imm16> [--code-end 0xD510] | xref <exe> --string TEXT | --offset 0x22C2 --ds 0x163D | callers <offset> [--code-end 0xD510] (near call/jmp/jcc only) | vm-handler <opcode> [--vm-seg 0x824] [--work-seg 0x15D4]; disasm, callers, vm-handler and xref <imm16> take --image F (mise run re-tool -- disasm 0x7571 0x75DB)"
 run = "uv run python python/scripts/re_tool.py"
 
 [tasks.scene-ground]
-description = "Walk PLAYONE's embedded scene tree and compare its Ground polygons with MAP.BIN (mise run scene-ground -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN)"
+description = "[re] Walk PLAYONE's embedded scene tree and compare its Ground polygons with MAP.BIN (mise run scene-ground -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN)"
 run = "uv run python python/scripts/scene_ground.py"
 
 [tasks.scene-patches]
-description = "For each MAP.BIN patch with no polygon in PLAYONE's scene tree, check SCENERY.scn, byte scans, OP_TAP operands and the polygons under it (mise run scene-patches -- build/re/playone.img <MAP.BIN> --scn <SCENERY.scn> --scan <dir>)"
+description = "[re] For each MAP.BIN patch with no polygon in PLAYONE's scene tree, check SCENERY.scn, byte scans, OP_TAP operands and the polygons under it (mise run scene-patches -- build/re/playone.img <MAP.BIN> --scn <SCENERY.scn> --scan <dir>)"
 run = "uv run python python/scripts/scene_patches.py"
 
 [tasks.scene-walk]
-description = "Print a film's slot and eye positions at a tick, and with --slot N replay that slot through PLAYONE's scenery draw walk (mise run scene-walk -- corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11])"
+description = "[re] Print a film's slot and eye positions at a tick, and with --slot N replay that slot through PLAYONE's scenery draw walk (mise run scene-walk -- corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11])"
 depends = ["ensure"]
 run = "uv run python python/scripts/scene_walk.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.flm-events]
-description = "Dump the film-level events of one .FLM film (mise run flm-events -- corpus/.../CTRY.FLM [--sounds])"
+description = "[re] Dump the film-level events of one .FLM film (mise run flm-events -- corpus/.../CTRY.FLM [--sounds])"
 run = "uv run python python/scripts/flm_events.py"
 
 [tasks.composite-video]
-description = "Compose one labelled video of a reference film's capture and renders, panels in a grid (mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--sharp] [--modern-extras LIST] [--software-only] [--as-seen|--held [--video-dir DIR]])"
+description = "[parity] Compose one labelled video of a reference film's capture and renders, panels in a grid (mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--sharp] [--modern-extras LIST] [--software-only] [--as-seen|--held [--video-dir DIR]])"
 depends = ["ensure"]
 run = "uv run python python/scripts/composite_video.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.superset-all]
-description = "Build one .ALL holding every stock shape in the game's RES/, for rendering a film without its own archive (mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL])"
+description = "[capture] Build one .ALL holding every stock shape in the game's RES/, for rendering a film without its own archive (mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL])"
 depends = ["ensure"]
 run = "uv run python python/scripts/superset_all.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.shape-catalog]
-description = "Catalog every stock shape and what each retail vault film shows of it, into <data root>/catalog/shapes/ (mise run shape-catalog -- [--frame-step N] [--top N] [--out DIR])"
+description = "[re] Catalog every stock shape and what each retail vault film shows of it, into <data root>/catalog/shapes/ (mise run shape-catalog -- [--frame-step N] [--top N] [--out DIR])"
 depends = ["ensure"]
 run = "uv run python python/scripts/shape_catalog.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.capture-compare]
-description = "Compare two frame captures of one film page by page, paired by film_tick, or by render tick with --pair render: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render])"
+description = "[capture] Compare two frame captures of one film page by page, paired by film_tick, or by render tick with --pair render: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render])"
 run = "uv run python python/scripts/capture_compare.py"
 
 [tasks.pad-all]
-description = "Copy a film's .ALL with chunks added: those another archive has, or inert ones (mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES) [--first-id 0xF001] [--fill 0x00])"
+description = "[capture] Copy a film's .ALL with chunks added: those another archive has, or inert ones (mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES) [--first-id 0xF001] [--fill 0x00])"
 run = "uv run python python/scripts/pad_all.py"
 
 [tasks.stub-sound-samples]
-description = "Copy a .ALL with every sound sample stubbed, as captures play it, and print both hashes (mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL])"
+description = "[capture] Copy a .ALL with every sound sample stubbed, as captures play it, and print both hashes (mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL])"
 run = "uv run python python/scripts/stub_sound_samples.py"
 
 [tasks.cloud-assets]
-description = "Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; verify downloads and unpacks to a temp dir, leaving the data root alone; ADR 0039)"
+description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; verify downloads and unpacks to a temp dir, leaving the data root alone; ADR 0039)"
 run = "uv run python python/scripts/cloud_assets.py"
 
 [tasks.cloud-session-start]
-description = "The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, build the game trees and SUPERSET.ALL (ADR 0039)"
+description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, build the game trees and SUPERSET.ALL (ADR 0039)"
 hide = true
 # The hook runs on every session start; outside a cloud session it does nothing, so a local
 # machine never reaches the cloud setup's apt or mise install. It reruns .claude/cloud-setup.sh
@@ -477,7 +481,7 @@ fi
 run_windows = "exit 0"
 
 [tasks.session-environment]
-description = "The SessionStart hook's environment line: which environment of the working-in-an-environment skill this session runs in"
+description = "[session] The SessionStart hook's environment line: which environment of the working-in-an-environment skill this session runs in"
 hide = true
 # Runs at startup, resume, clear and compact, so the line survives compaction in a long run.
 # Only a cloud session is told to read its file at once; local-windows reads it on demand.
@@ -493,13 +497,13 @@ fi
 run_windows = "echo environment: local-windows"
 
 [tasks.adversarial]
-description = "Adversarial stress suite over the formats catalog's constraints and claims"
+description = "[gate] Adversarial stress suite over the formats catalog's constraints and claims"
 run = "uv run python python/scripts/adversarial_formats_challenge.py"
 
 # Development & Quality Assurance Tasks
 [tasks.lint-rust]
 depends = ["ensure"]
-description = "Run Rust Clippy lints across all crates"
+description = "[gate] Run Rust Clippy lints across all crates"
 run = "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings"
 # Check-profile artifacts live in their own target directory so the clippy lane and the
 # build-profile test lane can compile at the same time instead of queueing on one lock.
@@ -508,43 +512,43 @@ run = "cargo clippy --locked --workspace --all-targets --all-features -- -D warn
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/check", CARGO_INCREMENTAL = "0" }
 
 [tasks.lint-py]
-description = "Run Ruff linter on Python codebase"
+description = "[gate] Run Ruff linter on Python codebase"
 run = "uv run ruff check ."
 
 # The module layers of python/stunt_reel and the scripts above them, as tach.toml states them
 # (ADR 0050); a step of the gate's Python half.
 [tasks.check-layers]
-description = "Check python/stunt_reel's module layers against tach.toml (tach check, ADR 0050)"
+description = "[gate] Check python/stunt_reel's module layers against tach.toml (tach check, ADR 0050)"
 run = "uv run tach check"
 
 [tasks.lint]
-description = "Run all Rust and Python linters"
+description = "[gate] Run all Rust and Python linters"
 depends = ["lint-rust", "lint-py"]
 
 [tasks.fmt-rust]
-description = "Format Rust source files"
+description = "[gate] Format Rust source files"
 run = "cargo fmt"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.fmt-py]
-description = "Format Python source files"
+description = "[gate] Format Python source files"
 run = "uv run ruff format"
 
 [tasks.fmt]
-description = "Format all Rust and Python code"
+description = "[gate] Format all Rust and Python code"
 depends = ["fmt-rust", "fmt-py"]
 
 [tasks.fmt-check-rust]
-description = "Check Rust formatting"
+description = "[gate] Check Rust formatting"
 run = "cargo fmt --check"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.fmt-check-py]
-description = "Check Python formatting"
+description = "[gate] Check Python formatting"
 run = "uv run ruff format --check ."
 
 [tasks.fmt-check]
-description = "Verify all code formatting"
+description = "[gate] Verify all code formatting"
 depends = ["fmt-check-rust", "fmt-check-py"]
 
 # Applies every automatic fix the gate's lint and format steps can: the gate's `fmt-check-rust`,
@@ -554,7 +558,7 @@ depends = ["fmt-check-rust", "fmt-check-py"]
 # an unfixable finding from stopping the format; the next `check-py` still reports it. Last, it
 # regenerates research/MAP.md, which the docs test test_research_map_is_current checks.
 [tasks.fix]
-description = "Apply every automatic fix the gate's lint and format steps can (ruff check --fix, ruff format, cargo fmt) and regenerate research/MAP.md"
+description = "[gate] Apply every automatic fix the gate's lint and format steps can (ruff check --fix, ruff format, cargo fmt) and regenerate research/MAP.md"
 run = [
   { task = "fmt-rust" },
   "uv run ruff check --fix --exit-zero .",
@@ -563,7 +567,7 @@ run = [
 ]
 
 [tasks.typecheck]
-description = "Run Python static type checking (mypy), once as Windows and once as Linux"
+description = "[gate] Run Python static type checking (mypy), once as Windows and once as Linux"
 # mypy prunes `sys.platform` branches for the platform it analyses, so a check on one OS
 # passes code the other reports as unreachable; CI typechecks on Linux, most work happens on
 # Windows. Each platform keeps its own cache so neither run invalidates the other.
@@ -574,19 +578,19 @@ run = [
 
 [tasks.test-rust]
 depends = ["ensure"]
-description = "Run Rust unit and integration tests, stunt-render's `gpu` binary as STUNT_GPU_SHARDS (default 3) child processes beside the rest"
+description = "[gate] Run Rust unit and integration tests, stunt-render's `gpu` binary as STUNT_GPU_SHARDS (default 3) child processes beside the rest"
 run = "python python/scripts/test_rust.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.test-gpu]
 depends = ["ensure"]
-description = "Run stunt-render's GPU test binary (`gpu`); a test still running past its deadline (60 s, `STUNT_GPU_TEST_DEADLINE_S`) aborts with a HANG line"
+description = "[gate] Run stunt-render's GPU test binary (`gpu`); a test still running past its deadline (60 s, `STUNT_GPU_TEST_DEADLINE_S`) aborts with a HANG line"
 run = "cargo test --locked -p stunt-render --test gpu"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.cov-rust]
 depends = ["ensure"]
-description = "Test coverage of the whole Rust workspace (GPU tests included; they skip without an adapter, and STUNT_REQUIRE_GPU=1 fails instead); prints the summary and writes target/coverage/lcov.info (the CI `coverage` job)"
+description = "[coverage] Test coverage of the whole Rust workspace (GPU tests included; they skip without an adapter, and STUNT_REQUIRE_GPU=1 fails instead); prints the summary and writes target/coverage/lcov.info (the CI `coverage` job)"
 # Stable toolchain: line and region coverage, no --branch or doctests (nightly). The regex drops
 # the integration test files (crates/*/tests/) and the registry sources (CARGO_HOME sits inside
 # the checkout, where llvm-cov does not take them for dependencies) from the denominator;
@@ -605,21 +609,21 @@ run = [
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.test-py]
-description = "Run Python pytest suite; `mise run test-py -- <path> [-k <expr>]` runs part of it"
+description = "[gate] Run Python pytest suite; `mise run test-py -- <path> [-k <expr>]` runs part of it"
 run = "uv run pytest"
 
 [tasks.test]
-description = "Run all test suites (Rust & Python)"
+description = "[gate] Run all test suites (Rust & Python)"
 depends = ["test-rust", "test-py"]
 
 [tasks.deny]
-description = "Check dependency advisories, licenses, and sources"
+description = "[gate] Check dependency advisories, licenses, and sources"
 run = "cargo deny check"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.doc]
 depends = ["ensure"]
-description = "Build rustdoc with warnings denied"
+description = "[gate] Build rustdoc with warnings denied"
 run = "cargo doc --workspace --no-deps --all-features"
 # rustdoc reads its dependencies' metadata, the same units clippy builds in target/check; in
 # target/ it would build a second copy of them (192 MB) beside the test lane's. It turns off
@@ -628,7 +632,7 @@ env = { RUSTDOCFLAGS = "-D warnings", CARGO_HOME = "{{vars.cargo_home}}", CARGO_
 
 [tasks.check-rust-matrix]
 depends = ["ensure"]
-description = "Test stunt-core without optional features, in a target directory of its own"
+description = "[gate] Test stunt-core without optional features, in a target directory of its own"
 # cargo test also builds the plain library for the integration tests, so the old
 # `cargo check` prefix compiled the same no-default-features library a second time for no extra
 # coverage. The private directory keeps this build from invalidating the all-features
@@ -637,7 +641,7 @@ run = "cargo test -p stunt-core --no-default-features"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/matrix", CARGO_INCREMENTAL = "0" }
 
 [tasks.cov-py]
-description = "Test coverage of python/stunt_reel and python/scripts (lines and branches, subprocesses included); prints the report and writes target/coverage/coverage.xml and coverage.json (the CI `coverage` job)"
+description = "[coverage] Test coverage of python/stunt_reel and python/scripts (lines and branches, subprocesses included); prints the report and writes target/coverage/coverage.xml and coverage.json (the CI `coverage` job)"
 # [tool.coverage] in pyproject.toml holds the scope and the parallel data files; pytest-cov
 # combines them, the nine subprocess-starting test files' interpreters included.
 # The first command removes the last run's files, so a failed run leaves none for cov-summary.
@@ -647,7 +651,7 @@ run = [
 ]
 
 [tasks.cov-summary]
-description = "The coverage tables (per crate, per package) from the files cov-rust and cov-py wrote, as Markdown for a job summary (python/scripts/cov_summary.py)"
+description = "[coverage] The coverage tables (per crate, per package) from the files cov-rust and cov-py wrote, as Markdown for a job summary (python/scripts/cov_summary.py)"
 run = "python python/scripts/cov_summary.py"
 
 # The three gate tasks dispatch one script (ADR 0014; lanes: ADR 0016). The step list is the
@@ -657,37 +661,37 @@ run = "python python/scripts/cov_summary.py"
 # hands itself to the pinned interpreter through python_pin.guard, then checks the uv on PATH
 # before any step uses it, which is why it is not `uv run` (issue #884).
 [tasks.check-rust]
-description = "Rust half of the gate (fmt, clippy, test, doc, no-default-features matrix), one line per step"
+description = "[gate] Rust half of the gate (fmt, clippy, test, doc, no-default-features matrix), one line per step"
 run = "python python/scripts/gate.py rust"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.check-py]
-description = "Python half of the gate (fmt, lint, module layers, mypy, pytest), one line per step"
+description = "[gate] Python half of the gate (fmt, lint, module layers, mypy, pytest), one line per step"
 run = "python python/scripts/gate.py py"
 
 [tasks.check-docs]
-description = "Documentation half of the gate (the documentation tests, test-py-docs), one line per step"
+description = "[gate] Documentation half of the gate (the documentation tests, test-py-docs), one line per step"
 run = "python python/scripts/gate.py docs"
 
 [tasks.check]
-description = "Quality gate for what the branch changes (`mise run check -- --full` runs everything): one line per step, PASS/FAIL verdict, full log in target/check.log"
+description = "[gate] Quality gate for what the branch changes (`mise run check -- --full` runs everything): one line per step, PASS/FAIL verdict, full log in target/check.log"
 run = "python python/scripts/gate.py all"
 
 [tasks.test-docs]
-description = "Documentation invariants only: anchors, Markdown links, cited paths (part of test-py; the pre-commit hook runs it on every commit, checking only the work notes the branch changes; test-py-docs checks every frozen record)"
+description = "[gate] Documentation invariants only: anchors, Markdown links, cited paths (part of test-py; the pre-commit hook runs it on every commit, checking only the work notes the branch changes; test-py-docs checks every frozen record)"
 run = "uv run pytest tests/test_doc_invariants.py -q"
 env = { STUNT_DOC_LINKS_CHANGED_WORK = "1" }
 
 [tasks.test-py-docs]
-description = "Documentation tests only (`pytest -m docs`: anchors and links, the formats catalog, the schema contract); the gate's docs step"
+description = "[gate] Documentation tests only (`pytest -m docs`: anchors and links, the formats catalog, the schema contract); the gate's docs step"
 run = "uv run pytest -m docs"
 
 [tasks.check-work-frozen]
-description = "Staged files added to a frozen work folder, or a staged change to its README outcome (python/scripts/check_work_frozen.py, work/README.md Lifecycle); a pre-commit hook. `-- --branch` checks the branch since the gate's base"
+description = "[gate] Staged files added to a frozen work folder, or a staged change to its README outcome (python/scripts/check_work_frozen.py, work/README.md Lifecycle); a pre-commit hook. `-- --branch` checks the branch since the gate's base"
 run = "uv run python python/scripts/check_work_frozen.py"
 
 [tasks.commit-msg-check]
-description = "A commit message's Conventional Commit subject, and its Fresh-review trailer on a work spec or plan; with --subject, a pull request title's subject only (python/scripts/check_commit_msg.py, AGENTS.md, Committing); the commit-msg hook"
+description = "[gate] A commit message's Conventional Commit subject, and its Fresh-review trailer on a work spec or plan; with --subject, a pull request title's subject only (python/scripts/check_commit_msg.py, AGENTS.md, Committing); the commit-msg hook"
 # `python`, not `uv run`: check_commit_msg.py is standard-library only, so the PR title
 # workflow must not sync a virtualenv's dev group to run it.
 run = "python python/scripts/check_commit_msg.py"
@@ -695,11 +699,11 @@ run = "python python/scripts/check_commit_msg.py"
 # The committed hook (.githooks/pre-commit, installed by mise run init) runs this and nothing
 # else. prek.toml's local hooks are leaf tasks of this file like the gate's (ADR 0014): no second copy.
 [tasks.pre-commit]
-description = "What the pre-commit hook runs: prek over prek.toml (ADR 0026)"
+description = "[gate] What the pre-commit hook runs: prek over prek.toml (ADR 0026)"
 run = "prek run --quiet --config prek.toml"
 
 [tasks.check-windows]
-description = "Windows full gate (gate.py all --full: fmt, lint, module layers, typecheck, rustdoc, both test suites and the no-default-features matrix in parallel lanes; the Kaitai compiler and prek are required, and GPU tests skip without a driver)"
+description = "[gate] Windows full gate (gate.py all --full: fmt, lint, module layers, typecheck, rustdoc, both test suites and the no-default-features matrix in parallel lanes; the Kaitai compiler and prek are required, and GPU tests skip without a driver)"
 run = "python python/scripts/gate.py all --full"
 
 # The Windows-only behaviour is all in the Python tree — junctions, reparse points, the
@@ -709,23 +713,23 @@ run = "python python/scripts/gate.py all --full"
 # tests/test_windows_marker.py fails one that checks the platform without it. The module-layers
 # test carries it too, so a pull request proves tach runs on Windows (ADR 0050).
 [tasks.check-windows-smoke]
-description = "Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
+description = "[gate] Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
 run = "uv run pytest -m windows"
 
 [tasks.verify-corpus]
-description = "Compile research/formats/**/*.ksy and check them against local corpus/ files (opt-in; corpus is gitignored)"
+description = "[session] Compile research/formats/**/*.ksy and check them against local corpus/ files (opt-in; corpus is gitignored)"
 run = "uv run python python/scripts/verify_schemas_corpus.py"
 
 [tasks.sod-census]
 # The corpus is the one dataroot.corpus_root() finds, handed over in STUNT_CORPUS by
 # run_with_corpus.py rather than worked out again here; `-- --corpus DIR` names another.
 depends = ["ensure"]
-description = "Census of corpus .SOD models that stop on unimplemented opcodes, joined to the films placing them (opt-in; corpus is gitignored; mise run sod-census -- [--format markdown])"
+description = "[re] Census of corpus .SOD models that stop on unimplemented opcodes, joined to the films placing them (opt-in; corpus is gitignored; mise run sod-census -- [--format markdown])"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sod-census"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.test-corpus]
 depends = ["ensure"]
-description = "Run the Rust tests that read the game files, which test-rust skips (opt-in; corpus is gitignored)"
+description = "[gate] Run the Rust tests that read the game files, which test-rust skips (opt-in; corpus is gitignored)"
 run = "uv run python python/scripts/run_with_corpus.py cargo test --locked -p stunt-core -- --ignored"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }

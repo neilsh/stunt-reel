@@ -1,6 +1,6 @@
 # Task map
 
-A quick map of the `mise` tasks a developer runs most, mostly one row each; `mise tasks` lists every task, and the gate script, its step list, the pre-commit hook, its lanes and CI are in [quality gate](quality-gate.md).
+A quick map of the `mise` tasks a developer runs most, mostly one row each; `mise run help` lists the tasks by group (`-- --hidden` adds the hidden ones; `mise tasks` lists them flat), and the gate script, its step list, the pre-commit hook, its lanes and CI are in [quality gate](quality-gate.md).
 For setup and project layout see the [development guide](development.md).
 
 | Task | Runs |
