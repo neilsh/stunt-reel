@@ -265,14 +265,13 @@ _Source: [collision-window size is the shape](../../../work/2026-12/1798_set-rem
 
 ### 3.8 Editor-to-World Coordinate Conversion (`[I1]`)
 
-Set Designer positions run from $0$ to $200{,}000$ editor units, the island center at $(100000, 0, 100000)$, and 10 editor units are one meter: a record stores $x = (x_{\text{editor}} - 100000)/10$, $y = -\text{altitude}_{\text{editor}}/10$ and $z = (z_{\text{editor}} - 100000)/10$ meters as 16.16 fixed point ($\text{raw}/65536$). `[Established]`
+Set Designer positions run from $0$ to $200{,}000$ editor units, the island center at $(100000, 0, 100000)$; a record stores $x = (x_{\text{editor}} - 100000)/10$ and $z = (z_{\text{editor}} - 100000)/10$ meters as 16.16 fixed point ($\text{raw}/65536$) `[Established]`, and $y = -\text{altitude}_{\text{editor}}/10$ (§ 3.1) `[Supported Inference]`.
 These are meters in DOS axes, the frame of a film slot: `STUNT.EXE`'s loader moves record `+0x02`–`+0x19` to actor `0x00`–`0x17` (§ 3.1), which puts the position at actor `+0x04`–`+0x0F`, the roll, pitch and yaw at `+0x10`–`+0x15` and `+0x18` at `+0x16`, the layout of `PLAYONE.EXE`'s film slot, whose position the view eye `DS:0x2A68` copies in axes with x and y negated against `[I1]` ([`memory-map.md`](../../playone-exe/memory-map.md)).
 So a prop maps to `[I1]` as a film slot does ([`coordinates-and-units.md` § 1.2](../concepts/coordinates-and-units.md#12-right-handed-metric-basis-i1)), its angles through the same turn:
 
 $$X_{\text{world}} = -x, \quad Y_{\text{world}} = -y, \quad Z_{\text{world}} = z$$
 
 `[Supported Inference]`: from the shared layout, not yet from a film recorded from a set.
-An island 200,000 units wide spans 20 km.
 
 _Source: [a prop record is in DOS axes](../../../work/2026-12/1801_set-prop-axes/journal.md#2026-12-05-a-prop-record-is-in-dos-axes)._
 

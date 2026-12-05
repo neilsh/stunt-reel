@@ -817,6 +817,12 @@ mod tests {
             ],
             ..crate::flm::SlotState::default()
         };
+        prop.set_position([65536 * 7, -65536 * 2, 65536 * 4]);
+        let dos_position = [7.0, -2.0, 4.0];
+        assert_eq!(
+            prop.world_translation(),
+            crate::flm::dos_to_i1_position(dos_position)
+        );
         let v = [0.3, -0.5, 0.8];
         let turned_dos = crate::flm::rotate_quat(slot.rotation_quat_dos(), v);
         let want = crate::flm::dos_to_i1_position(turned_dos);
