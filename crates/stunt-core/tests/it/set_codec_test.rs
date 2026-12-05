@@ -253,7 +253,7 @@ fn test_corpus_sets_round_trip() {
     eprintln!("{} sets round-trip", paths.len());
 }
 
-/// The 32 contest scenes in `SCENES.RES` (`research/formats/auxiliary/set.md` § 1.1): each is a rating byte, a briefing ended by two NULs, a `.SET` byte-identical to a `SETS\` replica, and `0xFF`.
+/// The 32 contest scenes in `SCENES.RES` (`research/formats/auxiliary/set.md` § 1.1): each is a leading byte 0-3, a briefing ended by two NULs, a `.SET` byte-identical to a `SETS\` replica, and `0xFF`.
 #[test]
 #[ignore = "requires the game files in corpus/"]
 fn test_corpus_contest_scenes_are_the_replicas() {
@@ -276,7 +276,7 @@ fn test_corpus_contest_scenes_are_the_replicas() {
         .collect();
     assert_eq!(scenes.len(), 32);
     for (n, scene) in scenes.iter().enumerate() {
-        assert!(scene[0] <= 3, "scene {}: rating {}", n + 1, scene[0]);
+        assert!(scene[0] <= 3, "scene {}: leading byte {}", n + 1, scene[0]);
         assert_eq!(scene.last(), Some(&0xFF), "scene {}", n + 1);
         let body = scene[1..]
             .windows(2)

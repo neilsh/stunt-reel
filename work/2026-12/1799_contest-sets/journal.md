@@ -2,7 +2,7 @@
 
 ## 2026-12-05: the contest scenes in SCENES.RES
 
-**Question**: where the 32 Stunt Pilot of the Year contest sets live, given the handbook's "the contest sets use different files that you do not have access to" (p.82) ([#1799](https://github.com/neilsh/stunt-reel/issues/1799)).
+**Question**: where the 32 Stunt Pilot of the Year contest sets live, given the handbook's "the contest sets use different files that you do not have access to" (printed handbook p.82, as quoted in [#1799](https://github.com/neilsh/stunt-reel/issues/1799)).
 
 **Method**: on commit `1eb1fa1`, with `corpus-stuntisl` fetched by `mise run cloud-assets -- fetch corpus-stuntisl corpus-patches`.
 A Python scan read every file under `corpus/stuntisl/` outside `SETS\` for the first 20 bytes of each of the 36 `SETS\*.SET` titles, and for a 20-character printable run whose byte `0x52` is 8 (`then_slot_count`).
@@ -12,7 +12,7 @@ A Python scan read every file under `corpus/stuntisl/` outside `SETS\` for the f
 **Result**:
 
 Only `RES/SCENES.RES` (99,063 bytes, `res_index` `0x90`, `item_count` 33) holds replica titles; the signature scan's one other hit, at `0x7C71` of `RES/COMMNSND.SMP`, is sample data, and the unpacked `STUNT.EXE` has none.
-Its region 0 is 4 bytes (`1a 00 de 00`), not a name table; regions 1–32 are the 32 contest scenes, and region 33 is empty.
+Its region 0 is 4 bytes (`1a 00 de 00`), not a name table; regions 1–32 are the 32 contest scenes and no region follows.
 Each scene is:
 
 | Bytes | Content |
@@ -24,9 +24,9 @@ Each scene is:
 
 All 32 sets parse with `SetFile::from_bytes` and write back unchanged, and each equals a replica; the four replicas with no scene are `CTRY`, `LAND`, `PLANES` and `TOD`.
 Scene order runs `TAKEOFF`, `LNDBRDGE`, `BARNSTRM`, `ALCATRAZ`, `BLNCTCH`, `CASTLE`, `BURGER`, `FORMATN`, `MIDAIR`, `METEOR`, `STOPJEEP`, `DUCK`, `LANDBLD`, `SAVEUN`, `HIGHWAY`, `TRAINTNL`, `STOPARMR`, `AQUEDUCT`, `BILLBRD`, `JENNYFB`, `GOALPOST`, `TOWERBLL`, `TRAIN`, `UN`, `JUNGLE`, `BALLOON`, `STALL`, `OBSTACLE`, `FASTBRDG`, `CITYRDAR`, `PULLOUT`, `FASTTURN`.
-The unpacked `STUNT.EXE` names `res\*.res` (`0x17715`) and `Scene #` (`0x151C2`) but no `SCENES`, so it reaches the archive by index, as `PLAYONE.EXE` does its others.
+The unpacked `STUNT.EXE` names `res\*.res` (`0x17715`) and `Scene #` (`0x151C2`) but no `SCENES` name string was found.
 
 **Ruled out**: contest sets that differ from their replicas: every scene's set matches one byte for byte.
-Contest sets in `STUNT.EXE` or another install file: none outside `SCENES.RES` carries a set title or header.
+Contest sets in `STUNT.EXE` or another install file: no other title or signature hit is a set (the one `COMMNSND.SMP` hit is sample data).
 
 **Open**: what the leading byte means (a difficulty or a prize tier would fit four values); no `STUNT.EXE` reader of it was traced.

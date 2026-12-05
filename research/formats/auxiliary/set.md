@@ -22,7 +22,7 @@ Neither `makeone.img` nor `playone.img` contains the `.SET` string — both refe
 
 ### 1.1 The Contest Scenes in `SCENES.RES`
 
-The handbook's 32 contest sets (p.82) are the 32 entries of `RES/SCENES.RES` (`res_index` `0x90`), and each one's `.SET` is byte-identical to its `SETS\` replica; `CTRY`, `LAND`, `PLANES` and `TOD` are the replicas with no scene. `[Established]`
+The 32 contest sets of the printed handbook (p.82, quoted in [#1799](https://github.com/neilsh/stunt-reel/issues/1799)) are the 32 entries of `RES/SCENES.RES` (`res_index` `0x90`), and each one's `.SET` is byte-identical to its `SETS\` replica; `CTRY`, `LAND`, `PLANES` and `TOD` are the replicas with no scene. `[Established]`
 An entry is a byte 0–3 whose meaning is open, the NUL-separated text `Scene N: <title>` and its briefing ended by `00 00`, the `.SET`, and a trailing `0xFF`; the archive's region 0 is 4 bytes, not a name table.
 `test_corpus_contest_scenes_are_the_replicas` in [`set_codec_test.rs`](../../../crates/stunt-core/tests/it/set_codec_test.rs) checks every entry against the replicas.
 _Source: [2026-12-05: the contest scenes in SCENES.RES](../../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)._
@@ -298,7 +298,7 @@ The technical specifications for the `.SET` format are synthesized from the foll
 
 ## Ruled out
 
-- *Contest sets that differ from their `SETS\\` replicas, or that live in `STUNT.EXE`*: all 32 sit in `SCENES.RES` and match a replica byte for byte ([journal](../../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)).
+- *Contest sets that differ from their `SETS\` replicas, or that live in `STUNT.EXE`*: all 32 sit in `SCENES.RES` and match a replica byte for byte ([journal](../../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)).
 - *`prop_slot_id` as the record index*: it is the slot number, and every retail set skips at least one slot ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
 - *`+0x18`–`+0x1D` as a velocity vector*: `+0x18` is always zero, and `+0x1A` and `+0x1C` hold −1, 0 or a slot number ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
 - *`+0x20`–`+0x33` as a 20-byte trajectory state, `+0x35`–`+0x3F` as padding, and the hidden and locked bits of § 3.4*: the column counts in § 3.1 and § 3.4 contradict each ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
