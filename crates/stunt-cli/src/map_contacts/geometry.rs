@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use stunt_core::contracts::ShapeExtent;
 
-/// A subject this close to a target's solid, or inside its extent box, touches it.
+/// A subject this close to a target's solid, or to its extent box, touches it.
 pub(crate) const TOUCH_M: f32 = 1.0;
 /// A subject this close to a target's extent box passes near it.
 pub(crate) const NEAR_M: f32 = 10.0;
@@ -143,7 +143,7 @@ pub(crate) enum Kind {
     Near,
     /// Inside the extent box, clear of every solid.
     Box,
-    /// Within [`TOUCH_M`] of a solid, or inside the extent box with no solids.
+    /// Within [`TOUCH_M`] of a solid.
     Solid,
 }
 

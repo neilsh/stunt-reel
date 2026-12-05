@@ -279,7 +279,7 @@ impl FilmRow {
 
     /// Whether the film gets a row for this placement at all.
     pub(crate) fn is_written(&self) -> bool {
-        self.contact_ticks() > 0 || self.framed_ticks > 0
+        self.contact_ticks() > 0 || self.near_ticks > 0 || self.framed_ticks > 0
     }
 }
 
@@ -678,7 +678,7 @@ pub(crate) fn films_csv(document: &Document) -> String {
             .iter()
             .filter(|row| row.framed_ticks > 0)
             .count();
-        let path: f32 = film.ground.iter().map(|run| run.path_m).sum();
+        let path: f32 = film.ground.iter().map(|run| run.path_m).sum::<f32>() + 0.0;
         let error = film.error.as_deref().map_or_else(String::new, quote);
         let _ = writeln!(
             out,

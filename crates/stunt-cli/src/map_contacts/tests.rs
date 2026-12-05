@@ -435,3 +435,11 @@ fn the_document_has_exactly_the_schema_keys_and_no_shape_names() {
     assert!(!text.contains("vertices"));
     assert!(!text.contains("polygons"));
 }
+
+#[test]
+fn a_near_only_unframed_row_is_written() {
+    let mut row = FilmRow::new(0);
+    assert!(!row.is_written());
+    row.near_ticks = 3;
+    assert!(row.is_written());
+}
