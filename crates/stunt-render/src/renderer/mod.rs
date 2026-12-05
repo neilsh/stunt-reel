@@ -215,8 +215,9 @@ pub enum Look {
     Diagnostic,
 }
 
-/// The optional finish `--look modern` puts on its colours, each off in `Default`
-/// (`stuntreel --look modern` turns `antialias` on).
+/// The optional finishes `--look modern` puts on its colours, each off in `Default`.
+/// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
+/// each `stuntreel --no-<name>` turns one off.
 ///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
 /// without them. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as

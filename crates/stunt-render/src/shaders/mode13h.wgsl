@@ -1515,7 +1515,7 @@ fn fs_sky_plane(in: SkyVertexOutput) -> PlaneOutput {
 // an OP_DOT is a glowing disc (`lamp_clip`). The plane output keeps `fragment_index`'s
 // whole index.
 // Its sky (`fs_sky_modern`) is a smooth gradient reusing `vs_sky`. Both end in `modern_finish`, the
-// optional colour grade and vignette (`--grade`, `--vignette`); the letterbox bars have their own
+// optional colour grade and vignette (the grade and vignette fields); the letterbox bars have their own
 // pipeline and take neither.
 
 // The sun and fog the modern entry points read (camera.rs `ModernUniform`).
@@ -1546,7 +1546,7 @@ struct ModernUniform {
     // xyz: the eye's world position in [I1] axes (the diagnostic grid adds it to an eye-relative
     // position); w unused.
     eye: vec4<f32>,
-    // The procedural surface detail (`--detail`, `modern_detail`): x is 1 when it is on and 0
+    // The procedural surface detail (`ModernEffects::detail`, `modern_detail`): x is 1 when it is on and 0
     // when it is off and skipped; y: the amplitude scale (1 is the base amplitude); z: the
     // frame's film tick, fractional between ticks, which the ocean's ripples move by; w: where the
     // ocean glint's sun stands (`glint_sun`).
@@ -1948,7 +1948,7 @@ fn modern_finish(colour: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
     return rgb;
 }
 
-// The optional procedural surface detail (`--detail`): a brightness multiplier on the lit base,
+// The optional procedural surface detail (`ModernEffects::detail`): a brightness multiplier on the lit base,
 // applied before the fog mix so distance fades it. Each octave fades out where its cells are
 // under about 2 px (from `fwidth` of the eye-relative position, whose derivative is the world's),
 // so far ground does not shimmer. The ground is static; the ocean's ripples move with the film
@@ -2063,7 +2063,7 @@ fn detail_fade(cell: f32, footprint: f32) -> f32 {
     return smoothstep(2.0, 4.0, cell / max(footprint, 1e-4));
 }
 
-// The share of a ground material's pattern that shows at full `--detail`, about a third softer
+// The share of a ground material's pattern that shows at full surface detail, about a third softer
 // than the brainstorm prototype's 0.5.
 const GROUND_AMP: f32 = 0.33;
 // A rotation for successive noise octaves, so their lattices do not line up.
@@ -2204,7 +2204,7 @@ fn modern_detail(
     return colour;
 }
 
-// The window grid `--detail` puts on a building's walls ([#1763]): a scenery prop facet within
+// The window grid surface detail puts on a building's walls ([#1763]): a scenery prop facet within
 // about 6 degrees of vertical drawn in the grey ramp's entries `WINDOW_FIRST..=WINDOW_LAST`,
 // which leaves out the slate greys (144-159: LAND's hangars), entries 160-166, the
 // ramp's darkest entries (LOCATION's oil platform) and its near-whites (BOMB's church spire). Panes sit on world-space cells
