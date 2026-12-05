@@ -378,7 +378,7 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 
 #[test]
 fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
-    use stunt_render::{Explosions, ModernEffects};
+    use stunt_render::{Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     let finished = ModernEffects {
         grade: true,
@@ -390,6 +390,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         clouds: false,
         smoke: Smoke::Billboards,
         explosions: Explosions::TexturedFacets,
+        sparks: Sparks::DEFAULT,
     };
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),

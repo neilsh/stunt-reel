@@ -17,6 +17,7 @@ mod contracts_vfs_test;
 mod fixtures_test;
 mod flm_axes_test;
 mod flm_camera_test;
+mod flm_codec_test;
 mod flm_fuzz;
 mod flm_spec;
 mod flm_timeline_props;
