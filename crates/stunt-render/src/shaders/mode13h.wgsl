@@ -2117,6 +2117,64 @@ fn modern_detail(
     return colour;
 }
 
+// The window grid `--detail` puts on a building's walls ([#1763]): a scenery prop facet within
+// about 6 degrees of vertical drawn in the grey ramp's entries `WINDOW_FIRST..=WINDOW_LAST`,
+// which leaves out the slate greys (144-159: LAND's hangars), entries 160-166, the
+// ramp's darkest entries (LOCATION's oil platform) and its near-whites (BOMB's church spire). Panes sit on world-space cells
+// `WINDOW_COLUMN` wide and `WINDOW_FLOOR` tall, from one floor above world height `WINDOW_BASE`
+// (walls do not know their base, so the ground floor is measured from there), each a dark glass
+// mixed with the sky reflected about the wall and varied per cell. Where a cell spans under about
+// 12 pixels the grid fades toward its mean colour, gone by about 3, so far walls do not shimmer.
+// The grid is static, so a tick renders the same every time ([I4]).
+const WINDOW_COLUMN: f32 = 3.2;
+const WINDOW_FLOOR: f32 = 3.6;
+const WINDOW_BASE: f32 = 1.0;
+const WINDOW_FIRST: u32 = 36u;
+const WINDOW_LAST: u32 = 58u;
+const WINDOW_VERTICAL: f32 = 0.1;
+const WINDOW_GLASS: vec3<f32> = vec3<f32>(0.10, 0.13, 0.17);
+
+// Whether the fragment `in` takes windows.
+fn window_wall(in: ModernVertexOutput) -> bool {
+    return in.layer == LAYER_PROP && dot(in.normal, in.normal) > 0.0
+        && abs(in.normal.y) <= WINDOW_VERTICAL
+        && in.palette_index >= WINDOW_FIRST && in.palette_index <= WINDOW_LAST;
+}
+
+// `colour` with the windows of the fragment `in` showing the eye-relative point `surface`, `fw`
+// that point's change over a pixel and `clear` the share of the colour the fog leaves.
+fn modern_windows(
+    colour: vec3<f32>,
+    in: ModernVertexOutput,
+    surface: vec3<f32>,
+    fw: vec3<f32>,
+    clear: f32,
+) -> vec3<f32> {
+    if (!window_wall(in)) {
+        return colour;
+    }
+    let world = surface + modern.eye.xyz;
+    let along = normalize(vec2<f32>(-in.normal.z, in.normal.x));
+    let uv = vec2<f32>(dot(world.xz, along) / WINDOW_COLUMN, (world.y - WINDOW_BASE) / WINDOW_FLOOR);
+    if (uv.y < 1.0) {
+        return colour;
+    }
+    let cell = vec2<i32>(floor(uv));
+    let f = fract(uv);
+    let fpx = max(length(fw), 1e-4) / WINDOW_COLUMN;
+    let aa = max(fpx * 1.5, 0.02);
+    let wx = smoothstep(0.18 - aa, 0.18 + aa, f.x) * (1.0 - smoothstep(0.82 - aa, 0.82 + aa, f.x));
+    let wy = smoothstep(0.25 - aa, 0.25 + aa, f.y) * (1.0 - smoothstep(0.80 - aa, 0.80 + aa, f.y));
+    let r = reflect(normalize(surface), in.normal);
+    let sky = modern_sky_ray(normalize(vec3<f32>(r.x, abs(r.y) * 0.6 + 0.05, r.z)));
+    let far = smoothstep(0.08, 0.3, fpx);
+    let h = mix(detail_hash(cell), 0.5, far);
+    let glass = mix(WINDOW_GLASS, sky * 0.85, 0.45 + 0.3 * h);
+    // The panes cover 0.64 of a cell across and 0.55 up.
+    let mask = mix(wx * wy, 0.64 * 0.55, far);
+    return mix(colour, glass, mask * clear);
+}
+
 // The eye-relative point the fragment's pixel centre sees on the facet's plane. Where vertices
 // are snapped to Mode 13h pixels (`playone_vertex`) but the `eye_pos` they carry is exact, the
 // interpolated `eye_pos` lies in the facet's plane but off the point the pixel shows, by a
@@ -2677,6 +2735,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     base = modern_emissive(base, lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
+        base = modern_windows(base, in, surface, fw, 1.0 - amount);
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
     let fog = modern_palette(FOG_INDEX);
