@@ -252,3 +252,43 @@ fn test_corpus_sets_round_trip() {
     }
     eprintln!("{} sets round-trip", paths.len());
 }
+
+/// The 32 contest scenes in `SCENES.RES` (`research/formats/auxiliary/set.md` § 1.1): each is a rating byte, a briefing ended by two NULs, a `.SET` byte-identical to a `SETS\` replica, and `0xFF`.
+#[test]
+#[ignore = "requires the game files in corpus/"]
+fn test_corpus_contest_scenes_are_the_replicas() {
+    let root = std::env::var_os("STUNT_CORPUS")
+        .map_or_else(
+            || crate::test_support::workspace_root().join("corpus"),
+            PathBuf::from,
+        )
+        .join("stuntisl");
+    let res = fs::read(root.join("RES/SCENES.RES")).unwrap();
+    let regions = stunt_core::vfs::res_regions(&res).unwrap();
+    assert_eq!(regions.index, 0x90);
+    let mut replicas = Vec::new();
+    collect_sets(&root.join("SETS"), &mut replicas);
+    let replicas: Vec<Vec<u8>> = replicas.iter().map(|p| fs::read(p).unwrap()).collect();
+    let scenes: Vec<&[u8]> = regions.regions[1..]
+        .iter()
+        .copied()
+        .filter(|r| !r.is_empty())
+        .collect();
+    assert_eq!(scenes.len(), 32);
+    for (n, scene) in scenes.iter().enumerate() {
+        assert!(scene[0] <= 3, "scene {}: rating {}", n + 1, scene[0]);
+        assert_eq!(scene.last(), Some(&0xFF), "scene {}", n + 1);
+        let body = scene[1..]
+            .windows(2)
+            .position(|w| w == [0, 0])
+            .map(|p| &scene[p + 3..scene.len() - 1])
+            .unwrap();
+        let set = SetFile::from_bytes(body).unwrap_or_else(|e| panic!("scene {}: {e}", n + 1));
+        assert_eq!(set.to_bytes().unwrap(), body, "scene {}", n + 1);
+        assert!(
+            replicas.iter().any(|r| r == body),
+            "scene {}: no replica",
+            n + 1
+        );
+    }
+}

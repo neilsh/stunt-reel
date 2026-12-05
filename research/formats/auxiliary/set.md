@@ -1,5 +1,5 @@
 ---
-summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39) and slot 1; printed prop fields; 129 sets close."
+summary: "`.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39) and slot 1; printed prop fields; contest sets in SCENES.RES; 129 sets close."
 sidebar_label: ".SET scenery & world layout"
 ---
 # Specification: .SET Scenery & World Layout Format
@@ -13,12 +13,19 @@ Neither `makeone.img` nor `playone.img` contains the `.SET` string — both refe
 - **File Extension:** `.SET`
 - **Magic Bytes:** None.
   `.SET` files begin with an ASCII stunt name string (`0x00`–`0x1D`), and every known set stores `0x08` at byte offset `0x52`, the THEN slot count (§ 2.1).
-- **Typical Container / Storage:** Loose files in `SETS\` or `VAULT\` directories, or packed as raw byte stream resources inside custom `.RES` archives (e.g. `SETS.RES`).
+- **Typical Container / Storage:** Loose files in `SETS\` or `VAULT\` directories; the contest sets are wrapped in the entries of `SCENES.RES` (§ 1.1).
 - **Byte Endianness:** Little-endian (standard x86 16-bit real mode).
 - **Engine Lifecycle Role:**
   1. *Staging & Environment Initialization:* Configures global stage parameters including time of day (which modulates palette lighting ramps via Mode 13h DAC lookup tables), initial camera view modes, default vehicle equipment (landing gear, flaps, wheel brakes), and weapon payloads.
   2. *Prop Entity Instantiation:* Allocates and positions both static scenery props (buildings, trees, runway lights) and dynamic actor entities (aircraft, ground vehicles, cameras) in world space.
   3. *Scripted Event Triggering:* Drives deterministic gameplay and cinematic triggers (timed explosions, dynamic camera cuts, audio cue playback, and vehicle autopilot takeover).
+
+### 1.1 The Contest Scenes in `SCENES.RES`
+
+The handbook's 32 contest sets (p.82) are the 32 entries of `RES/SCENES.RES` (`res_index` `0x90`), and each one's `.SET` is byte-identical to its `SETS\` replica; `CTRY`, `LAND`, `PLANES` and `TOD` are the replicas with no scene. `[Established]`
+An entry is a byte 0–3 whose meaning is open, the NUL-separated text `Scene N: <title>` and its briefing ended by `00 00`, the `.SET`, and a trailing `0xFF`; the archive's region 0 is 4 bytes, not a name table.
+`test_corpus_contest_scenes_are_the_replicas` in [`set_codec_test.rs`](../../../crates/stunt-core/tests/it/set_codec_test.rs) checks every entry against the replicas.
+_Source: [2026-12-05: the contest scenes in SCENES.RES](../../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)._
 
 **Governing invariants:** [`[I1]`](../../../docs/SPEC.md#i1-metric-right-handed-coordinates-attribute-preserving-vertex-welding--anglefov-normalization).
 **Contract and code:** [`contracts/shape/mod.rs`](../../../crates/stunt-core/src/contracts/shape/mod.rs) and [`contracts/vfs.rs`](../../../crates/stunt-core/src/contracts/vfs.rs).
@@ -291,6 +298,7 @@ The technical specifications for the `.SET` format are synthesized from the foll
 
 ## Ruled out
 
+- *Contest sets that differ from their `SETS\\` replicas, or that live in `STUNT.EXE`*: all 32 sit in `SCENES.RES` and match a replica byte for byte ([journal](../../../work/2026-12/1799_contest-sets/journal.md#2026-12-05-the-contest-scenes-in-scenesres)).
 - *`prop_slot_id` as the record index*: it is the slot number, and every retail set skips at least one slot ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
 - *`+0x18`–`+0x1D` as a velocity vector*: `+0x18` is always zero, and `+0x1A` and `+0x1C` hold −1, 0 or a slot number ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
 - *`+0x20`–`+0x33` as a 20-byte trajectory state, `+0x35`–`+0x3F` as padding, and the hidden and locked bits of § 3.4*: the column counts in § 3.1 and § 3.4 contradict each ([journal](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-17-prop-slot-words-and-per-offset-columns-on-the-retail-sets)).
@@ -306,5 +314,6 @@ The technical specifications for the `.SET` format are synthesized from the foll
 
 The backlog in § 4 is this note's open work, in its order there; `[BK-SET-03]`, `[BK-SET-04]` and `[BK-SET-05]` are closed.
 `[BK-SET-02]`'s remaining bytes are `+0x35`–`+0x3D`, which no `STUNT.EXE` instruction found reads by offset, and what `+0x18` draws; `PLAYONE.EXE`'s reads of a film's actors may name them.
+What the leading byte of a `SCENES.RES` contest scene means (§ 1.1) is open; no `STUNT.EXE` reader of it was traced.
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
 The event record's open questions are in [`set-events.md` § Open questions](set-events.md#open-questions).

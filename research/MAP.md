@@ -21,7 +21,7 @@
 - [`formats/auxiliary/scenery-bin.md`](formats/auxiliary/scenery-bin.md): `SCENERY.BIN`, `SD.EXE`'s paged store of the prop graph (64-byte blocks of object and link records), and `SQUISHED.BIN`, its compacted copy; the source of the scenery tree's prop half.
 - [`formats/auxiliary/scenery.md`](formats/auxiliary/scenery.md): `SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree widened to 32-bit words: node types, the `SP_1NODE` level-of-detail rule, and how a prop's height is set.
 - [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md): `.SET` event records ([FMT-SET-HEADER]): 67-byte rules from 0x54 (size law, 129 sets), each clause's operands and `change` scales from `STUNT.EXE`'s printer and rule engine, and type codes.
-- [`formats/auxiliary/set.md`](formats/auxiliary/set.md): `.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39) and slot 1; printed prop fields; 129 sets close.
+- [`formats/auxiliary/set.md`](formats/auxiliary/set.md): `.SET` stage ([FMT-SET-HEADER]): 84-byte header, 67-byte events from 0x54, one 64-byte record per occupied prop slot (0-39) and slot 1; printed prop fields; contest sets in SCENES.RES; 129 sets close.
 - [`formats/auxiliary/sio.md`](formats/auxiliary/sio.md): `.SIO` SLICE modeller format ([FMT-SIO-RECORDS]): `Sds` magic, grid byte, 0x12 vertex and 0x06 midpoint records, `FF FF 00 00` trailer; the tool compiling `.SIO` to `.SOD` is unidentified.
 - [`formats/auxiliary/spr.md`](formats/auxiliary/spr.md): `.SPR` image ([FMT-SPR-HEADER]): width, height, encoding, raw or span-coded rows from byte 6; colour 0 keyed by the scaled blit; `PCX2SPR`'s byte-4 offset; the `MAKESPR` billboard.
 

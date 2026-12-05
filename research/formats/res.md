@@ -169,7 +169,7 @@ _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradict
 | **127** | `0x7F` | `PLANES.RES` | Primary flyable aircraft models (Curtiss Jenny, F-86, etc.) | Yes |
 | **128** | `0x80` | `SPRITES.RES` | Particle effects: explosions, bullet hits, fire, smoke | Yes |
 | **129** | `0x81` | `ANIMS.RES` | Pre-rendered cinematics and UI transition animations | Yes |
-| **144** | `0x90` | `SCENES.RES` | Set templates and stage backdrop definitions | Yes |
+| **144** | `0x90` | `SCENES.RES` | The 32 contest scenes: briefing text and a `.SET` each ([`set.md` § 1.1](auxiliary/set.md#11-the-contest-scenes-in-scenesres)) | Yes |
 | **191** | `0xBF` | `DIALOG.RES` | Sound stage dialogue audio clips (8-bit PCM) | Yes |
 
 ### 3.4 Compression Flags & Payload Encodings
