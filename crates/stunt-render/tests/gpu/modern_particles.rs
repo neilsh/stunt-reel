@@ -455,6 +455,13 @@ fn the_spark_blends_stand_out_over_bright_ground() {
                 "{blend:?}: {n} stands out, added {added}"
             );
         }
+        // The default, hot and wider, stands out more than the hot spark at the base width.
+        let base_hot = standing(SparkBlend::Hot);
+        let default = sparks_standing_out(&cels, &shoot_sparks(&scene, Sparks::default()).unwrap());
+        assert!(
+            default > base_hot,
+            "default {default}, hot at base width {base_hot}"
+        );
     });
 }
 

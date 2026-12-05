@@ -389,7 +389,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         sun_shadows: false,
         clouds: false,
         explosions: Explosions::TexturedFacets,
-        sparks: Sparks::ADDED,
+        sparks: Sparks::DEFAULT,
     };
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),

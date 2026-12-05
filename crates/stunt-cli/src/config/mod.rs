@@ -154,16 +154,17 @@ struct Options {
     /// faceted (each facet one tone) or cels (the film's flat explosion images)
     #[arg(long, value_enum, value_name = "STYLE")]
     explosions: Option<ExplosionsArg>,
-    /// With --look modern: how particle explosions blend their sparks: added (yellow-white
-    /// light added; the default), over (a white-hot core and orange rim over what is behind),
-    /// halo (a dark halo, then the added light) or hot (white-hot, twice as bright, for --bloom)
+    /// With --look modern: how particle explosions blend their sparks: hot (white-hot, twice
+    /// as bright, for bloom; the default), added (yellow-white light added), over (a deep
+    /// orange streak with a white core over what is behind) or halo (a dark halo, then the
+    /// added light)
     #[arg(long, value_enum, value_name = "BLEND")]
     sparks: Option<SparkBlendArg>,
-    /// With --look modern: draw the sparks before the sprites the scenery walk places, so a
-    /// sprite covers them as it covers the fire
+    /// With --look modern: draw the sparks last, over the sprites the scenery walk
+    /// places, rather than before them (where a sprite covers them as it covers the fire)
     #[arg(long)]
-    sparks_under_sprites: bool,
-    /// With --look modern: each spark streak SCALE times its default width (default 1)
+    sparks_over_sprites: bool,
+    /// With --look modern: each spark streak SCALE times its base width (default 2.5)
     #[arg(long, value_name = "SCALE", value_parser = parse_spark_width)]
     spark_width: Option<u16>,
     /// With --look modern: draw the scenery at N times PLAYONE's level of detail, so a far
@@ -388,7 +389,7 @@ impl CliConfig {
             sun_shadows,
             explosions,
             sparks,
-            sparks_under_sprites,
+            sparks_over_sprites,
             spark_width,
             scenery_detail,
             no_labels,
@@ -532,7 +533,7 @@ impl CliConfig {
             ("--sun-shadows", sun_shadows),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
-            ("--sparks-under-sprites", sparks_under_sprites),
+            ("--sparks-over-sprites", sparks_over_sprites),
             ("--spark-width", spark_width.is_some()),
             ("--scenery-detail", scenery_detail.is_some()),
         ] {
@@ -605,9 +606,9 @@ impl CliConfig {
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
                 sparks: Sparks {
-                    blend: sparks.map_or(SparkBlend::Added, Into::into),
-                    under_sprites: sparks_under_sprites,
-                    width_percent: spark_width.unwrap_or(100),
+                    blend: sparks.map_or(SparkBlend::Hot, Into::into),
+                    under_sprites: !sparks_over_sprites,
+                    width_percent: spark_width.unwrap_or(Sparks::DEFAULT.width_percent),
                 },
             },
             scenery_detail: match look {

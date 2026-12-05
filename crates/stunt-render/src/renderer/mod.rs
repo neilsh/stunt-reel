@@ -264,17 +264,24 @@ pub struct Sparks {
 }
 
 impl Sparks {
-    /// The default: added, drawn last, at the default width.
+    /// The sparks as #1741 drew them: added, drawn last, at the base width.
     pub const ADDED: Self = Self {
         blend: SparkBlend::Added,
         under_sprites: false,
         width_percent: 100,
     };
+
+    /// The default: hot, under the walk's sprites, 2.5 times the base width.
+    pub const DEFAULT: Self = Self {
+        blend: SparkBlend::Hot,
+        under_sprites: true,
+        width_percent: 250,
+    };
 }
 
 impl Default for Sparks {
     fn default() -> Self {
-        Self::ADDED
+        Self::DEFAULT
     }
 }
 
