@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from stunt_reel.flm_walk import FlmWalkError, SliceView, walk_film
@@ -47,3 +49,14 @@ def test_a_header_only_trailer_still_ends_the_stream() -> None:
     data = b"FILM" + SLICE + _header(len(SLICE), 0)
 
     assert walk_film(data) == [SliceView(0, 4, 9, 0, 0, 0)]
+
+
+def test_the_encoder_fixture_walks() -> None:
+    """`synthetic_epilogue_filler.flm` is stunt-core's `FlmDocument` output (`flm_codec_test.rs`)."""
+    data = (Path(__file__).parent / "fixtures" / "synthetic_epilogue_filler.flm").read_bytes()
+    views = walk_film(data)
+    assert [v.end - v.start for v in views] == [36, 46, 46]
+    # Slot 1 stops moving at slice 2's create, after slice 2's masks were taken.
+    assert [v.moves for v in views] == [0, 0b11, 0b11]
+    assert data[views[-1].end + 2] == 0xFF
+    assert data[views[-1].end + 3 :] == b"\x1a" * 5

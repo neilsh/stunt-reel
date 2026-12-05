@@ -8,11 +8,13 @@
 //! shapes) convert them to `[I1]`, so every evaluated record, camera included, is already
 //! `[I1]` and consumers apply no further axis heuristic.
 
+mod document;
 mod interpolate;
 mod oracle;
 mod player;
 mod timeline;
 
+pub use document::{Create, Epilogue, FlmDocument, Interp, Op, Slice};
 #[cfg(test)]
 pub(crate) use interpolate::quat_from_euler;
 pub(crate) use interpolate::rotate_quat;
