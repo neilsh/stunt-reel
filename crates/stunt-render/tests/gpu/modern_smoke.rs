@@ -6,12 +6,15 @@
 //! Each scene has one smoke column: an actor whose shape draws three clock-swept sprites of
 //! `SMOKE.BIN`'s four cels stacked 4 m high.
 //!
+//! The pages are small and each test opens one renderer per smoke mode it draws, so each stays
+//! well inside the watchdog on a slow runner.
+//!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use std::collections::HashMap;
 
-use crate::common;
+use crate::common::{self, TestRenderer};
 use crate::draw_order::film_looking_at;
 use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel};
 use crate::modern_sprite::{block, orange};
@@ -28,8 +31,11 @@ const COLUMN: u16 = 0x3A80;
 const WALL: u16 = 11;
 
 /// The page's size.
-const WIDTH: u32 = 320;
-const HEIGHT: u32 = 240;
+const WIDTH: u32 = 160;
+const HEIGHT: u32 = 120;
+
+/// Where every scene is seen from.
+const EYE: [f32; 3] = [0.0, 2.0, 20.0];
 
 fn actor(actor_id: u32, shape_id: u16, position_meters: [f32; 3]) -> ActorTransform {
     ActorTransform {
@@ -60,16 +66,15 @@ fn column() -> SodModelIr {
     shape
 }
 
-/// Each smoke cel as an all-orange block.
-fn orange_cels() -> HashMap<u16, SpriteImage> {
-    SMOKE_CELS.map(|id| (id, block(orange()))).into()
+/// Each smoke cel as an all-`index` block.
+fn cels_of(index: u8) -> HashMap<u16, SpriteImage> {
+    SMOKE_CELS.map(|id| (id, block(index))).into()
 }
 
-/// A scene seen from `eye` towards 2 m over the origin with the column at the origin (none
+/// A scene seen from [`EYE`] towards 2 m over the origin with the column at the origin (none
 /// when `smoke` is off) and `others` (shape id, shape, position), the columns found
 /// ([`FilmScene::with_smoke`]).
 fn scene(
-    eye: [f32; 3],
     smoke: bool,
     others: Vec<(u16, SodModelIr, [f32; 3])>,
     images: HashMap<u16, SpriteImage>,
@@ -84,15 +89,15 @@ fn scene(
         actors.push(actor(id, shape_id, position));
         shapes.insert(shape_id, ir);
     }
-    let film = film_looking_at(eye, [0.0, 2.0, 0.0], actors, PaletteControls::default().sky);
+    let film = film_looking_at(EYE, [0.0, 2.0, 0.0], actors, PaletteControls::default().sky);
     FilmScene::new(film, shapes, None)
         .with_images(images)
         .with_smoke()
 }
 
-/// `scene`'s tick 0 in `look` with `smoke`, every other effect off; `None` without a GPU.
-fn shoot(scene: &FilmScene, look: Look, smoke: Smoke) -> Option<RenderedPage> {
-    let mut test = common::gpu_or_skip_offscreen(
+/// A renderer over `scene` in `look` with `smoke`, every other effect off; `None` without a GPU.
+fn open(scene: &FilmScene, look: Look, smoke: Smoke) -> Option<TestRenderer> {
+    common::gpu_or_skip_offscreen(
         scene,
         Offscreen::new(WIDTH, HEIGHT),
         RenderOptions {
@@ -103,8 +108,13 @@ fn shoot(scene: &FilmScene, look: Look, smoke: Smoke) -> Option<RenderedPage> {
             },
             ..RenderOptions::default()
         },
-    )?;
-    Some(test.draw(&scene.frame(0.0)))
+    )
+}
+
+/// `scene`'s tick 0 drawn by a renderer opened for it in `look` with `smoke`; `None` without a
+/// GPU.
+fn shoot(scene: &FilmScene, look: Look, smoke: Smoke) -> Option<RenderedPage> {
+    Some(open(scene, look, smoke)?.draw(&scene.frame(0.0)))
 }
 
 /// The pixels (column, row) whose colour differs between `a` and `b`.
@@ -116,27 +126,35 @@ fn differing(a: &RenderedPage, b: &RenderedPage) -> Vec<(usize, usize)> {
         .collect()
 }
 
-/// How many of `page`'s pixels are the orange cels' index.
-fn orange_pixels(page: &RenderedPage) -> usize {
-    page.indices().iter().filter(|&&i| i == orange()).count()
+/// How many of `page`'s pixels are palette entry `index`.
+fn count(page: &RenderedPage, index: u8) -> usize {
+    page.indices().iter().filter(|&&i| i == index).count()
 }
 
 #[test]
 fn the_smoke_draws_in_place_of_its_cels() {
     common::gpu_test(|| {
-        let empty = scene([0.0, 2.0, 20.0], false, Vec::new(), orange_cels());
-        let with = scene([0.0, 2.0, 20.0], true, Vec::new(), orange_cels());
-        let Some(nothing) = shoot(&empty, Look::Modern, Smoke::Cels) else {
+        // Found once: `orange` builds the film palette.
+        let orange = orange();
+        let empty = scene(false, Vec::new(), cels_of(orange));
+        let with = scene(true, Vec::new(), cels_of(orange));
+        let Some(mut renderer) = open(&with, Look::Modern, Smoke::Cels) else {
             return;
         };
-        let cels = shoot(&with, Look::Modern, Smoke::Cels).unwrap();
-        assert!(orange_pixels(&cels) > 500, "{}", orange_pixels(&cels));
+        // The empty scene's frame has no actors, so the column's renderer draws it as its own
+        // would.
+        let nothing = renderer.draw(&empty.frame(0.0));
+        assert_eq!(count(&nothing, orange), 0);
+        let cels = renderer.draw(&with.frame(0.0));
+        let cel_pixels = count(&cels, orange);
+        assert!(cel_pixels > 125, "{cel_pixels}");
         for mode in [Smoke::Particles, Smoke::Billboards] {
             let smoke = shoot(&with, Look::Modern, mode).unwrap();
-            assert_eq!(orange_pixels(&smoke), 0, "{mode:?}: a cel still draws");
+            assert_eq!(count(&smoke, orange), 0, "{mode:?}: a cel still draws");
+            let covered = differing(&nothing, &smoke).len();
             assert!(
-                differing(&nothing, &smoke).len() > 500,
-                "{mode:?}: the smoke covers some hundreds of pixels"
+                covered > 125,
+                "{mode:?}: the smoke covers only {covered} pixels"
             );
         }
     });
@@ -147,7 +165,7 @@ fn a_nearer_wall_hides_the_smoke() {
     common::gpu_test(|| {
         // The wall 8 m nearer than the column, covering the page's left half.
         let wall = (WALL, facet(6.0, FACET_INDEX, UNSHADED), [-6.0, 0.0, 8.0]);
-        let with = scene([0.0, 2.0, 20.0], true, vec![wall], HashMap::new());
+        let with = scene(true, vec![wall], HashMap::new());
         let Some(cels) = shoot(&with, Look::Modern, Smoke::Cels) else {
             return;
         };
@@ -156,7 +174,7 @@ fn a_nearer_wall_hides_the_smoke() {
             .filter(|&(_, &l)| l == wall_layer)
             .map(|(i, _)| i)
             .collect();
-        assert!(covered.len() > 1000, "the wall covers {}", covered.len());
+        assert!(covered.len() > 250, "the wall covers {}", covered.len());
         for mode in [Smoke::Particles, Smoke::Billboards] {
             let smoke = shoot(&with, Look::Modern, mode).unwrap();
             let w = WIDTH as usize;
@@ -182,7 +200,7 @@ fn a_nearer_wall_hides_the_smoke() {
 #[test]
 fn the_smoke_discs_leave_the_planes_alone() {
     common::gpu_test(|| {
-        let with = scene([0.0, 2.0, 20.0], true, Vec::new(), HashMap::new());
+        let with = scene(true, Vec::new(), HashMap::new());
         let Some(cels) = shoot(&with, Look::Modern, Smoke::Cels) else {
             return;
         };
@@ -199,10 +217,11 @@ fn the_smoke_discs_leave_the_planes_alone() {
 #[test]
 fn cels_and_mode_13h_are_untouched_by_the_smoke() {
     common::gpu_test(|| {
-        let with = scene([0.0, 2.0, 20.0], true, Vec::new(), orange_cels());
+        let orange = cels_of(orange());
+        let with = scene(true, Vec::new(), orange.clone());
         let without = FilmScene::new(
             film_looking_at(
-                [0.0, 2.0, 20.0],
+                EYE,
                 [0.0, 2.0, 0.0],
                 vec![actor(0, COLUMN, [0.0; 3])],
                 PaletteControls::default().sky,
@@ -210,13 +229,15 @@ fn cels_and_mode_13h_are_untouched_by_the_smoke() {
             HashMap::from([(COLUMN, column())]),
             None,
         )
-        .with_images(orange_cels());
+        .with_images(orange);
         assert!(without.frame(0.0).smoke.is_empty());
         assert_eq!(with.frame(0.0).smoke.len(), 1);
-        let Some(plain) = shoot(&without, Look::Modern, Smoke::Cels) else {
+        // The two scenes differ only in the frames they hand the renderer.
+        let Some(mut renderer) = open(&with, Look::Modern, Smoke::Cels) else {
             return;
         };
-        let cels = shoot(&with, Look::Modern, Smoke::Cels).unwrap();
+        let plain = renderer.draw(&without.frame(0.0));
+        let cels = renderer.draw(&with.frame(0.0));
         assert_eq!(plain.rgba(), cels.rgba());
         let before = shoot(&without, Look::Mode13h, Smoke::Cels).unwrap();
         for mode in [Smoke::Particles, Smoke::Billboards] {
@@ -231,7 +252,7 @@ fn cels_and_mode_13h_are_untouched_by_the_smoke() {
 #[test]
 fn a_smoke_tick_draws_the_same_twice() {
     common::gpu_test(|| {
-        let with = scene([0.0, 2.0, 20.0], true, Vec::new(), HashMap::new());
+        let with = scene(true, Vec::new(), HashMap::new());
         for mode in [Smoke::Particles, Smoke::Billboards] {
             let Some(first) = shoot(&with, Look::Modern, mode) else {
                 return;
