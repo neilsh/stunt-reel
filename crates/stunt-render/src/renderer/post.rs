@@ -89,7 +89,8 @@ pub(super) struct PostTargets {
 
 /// The bloom chain's levels and the bind group each pass reads through.
 struct BloomTargets {
-    /// Each level, half the size of the one before, the first half the scene's.
+    /// Each level, half the size of the one before, the first the scene's over
+    /// [`BLOOM_FIRST_DIVISOR`].
     levels: Vec<wgpu::TextureView>,
     /// Per level, the downsample into it: from the scene for the first, else the level before.
     down: Vec<wgpu::BindGroup>,
