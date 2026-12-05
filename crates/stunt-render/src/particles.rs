@@ -1,10 +1,13 @@
-//! The modern look's particle explosions: each explosion of a frame ([`BlastDraw`]) as lit,
-//! noise-textured 3D spheres of fire and smoke and additive spark streaks, drawn in true depth
-//! (`vs_modern_particle` in `mode13h.wgsl`), in place of its cels ([`Explosions`]).
+//! The modern look's particle explosions and smoke: each explosion of a frame ([`BlastDraw`]) as
+//! lit, noise-textured 3D spheres of fire and smoke and additive spark streaks, drawn in true
+//! depth (`vs_modern_particle` in `mode13h.wgsl`), in place of its cels ([`Explosions`]); and each
+//! smoke column ([`SmokeDraw`]) as a steady stream of smoke spheres in place of its cels
+//! ([`Smoke`]).
 //!
-//! Everything is a pure function of the explosion's entry, so a tick renders the same alone or
-//! inside a span (`[I4]`): each particle's draws come from a hash of its slot, its sprite's
-//! ordinal and its index, and its place is closed-form in the age. The particles start from the
+//! Everything is a pure function of the explosion's entry, or the column's and the tick, so a
+//! tick renders the same alone or inside a span (`[I4]`): each particle's draws come from a hash
+//! of its slot, its sprite's ordinal (a column's slot alone) and its index, and its place is
+//! closed-form in the age. The particles start from the
 //! anchor lifted off the ground, fly only into the half-space above it, and never end inside a
 //! solid round the anchor ([`BlastSolid`]) or under the ground ([`stunt_core::scene::BlastGround`]):
 //! each sphere stops where its path first meets a solid, is pushed out of the solids and held
@@ -13,10 +16,12 @@
 //! (`docs/SPEC.md` `[I3]`).
 
 use glam::Vec3;
-use stunt_core::scene::{BlastDraw, BlastSolid, DrawSource, SceneFrame, SpriteDraw};
+use stunt_core::scene::{
+    BlastDraw, BlastGround, BlastSolid, DrawSource, SMOKE_CELS, SceneFrame, SmokeDraw, SpriteDraw,
+};
 
 use crate::pipeline::ParticlePipelines;
-use crate::renderer::{Explosions, Sparks};
+use crate::renderer::{Explosions, Smoke, Sparks};
 use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
 
 impl Explosions {
@@ -25,7 +30,8 @@ impl Explosions {
         matches!(self, Self::Faceted | Self::TexturedFacets)
     }
 
-    /// The sphere mesh: 80 faces faceted, else 320 smooth.
+    /// The sphere mesh: 80 faces faceted, else 320 smooth (also for [`Self::Cels`], whose
+    /// mesh only a smoke column's spheres take).
     fn mesh(self) -> Vec<SphereVertex> {
         if self.faceted() {
             icosphere(1, true)
@@ -122,12 +128,16 @@ impl Draws {
 
 /// The key every particle of `blast` hashes: its slot and its sprite's ordinal.
 fn key(blast: &BlastDraw) -> u64 {
-    let source = match blast.source {
+    mix(source_key(blast.source) ^ (u64::from(blast.ordinal) << 48))
+}
+
+/// A slot's part of a particle's key.
+fn source_key(source: DrawSource) -> u64 {
+    match source {
         DrawSource::Actor(id) => u64::from(id),
         DrawSource::ViewFacing(index) => (1 << 40) | index as u64,
         DrawSource::Origin => 2 << 40,
-    };
-    mix(source ^ (u64::from(blast.ordinal) << 48))
+    }
 }
 
 /// `(1 - e^(-k t)) / (1 - e^(-k))`: 0 at 0 and 1 at 1, fast then slowing, as under drag.
@@ -255,27 +265,65 @@ fn nearing(solid: &BlastSolid, from: Vec3, to: Vec3, near: f32) -> Option<f32> {
     Some(out)
 }
 
-/// `centre` moved out of every solid grown by `radius`, then held `radius` above the ground;
-/// three rounds, so a push out of one solid into another is undone.
-fn settle(blast: &BlastDraw, centre: Vec3, radius: f32) -> Vec3 {
-    let mut p = centre.to_array();
-    for _ in 0..3 {
-        for solid in &blast.solids {
-            p = solid.push_out(p, radius);
-        }
-        p = blast.ground.above(p, radius);
-    }
-    Vec3::from_array(p)
+/// What keeps a sphere out: the ground and the solids round its explosion or column.
+#[derive(Clone, Copy)]
+struct Keep<'a> {
+    ground: &'a BlastGround,
+    solids: &'a [BlastSolid],
 }
 
-/// How far `p` is from the nearest solid and the ground under a footprint of `radius` round it.
-fn clearance(blast: &BlastDraw, p: Vec3, radius: f32) -> f32 {
-    let p = p.to_array();
-    blast
-        .solids
-        .iter()
-        .map(|s| s.distance(p))
-        .fold(blast.ground.height(p, radius), f32::min)
+impl<'a> Keep<'a> {
+    fn of_blast(blast: &'a BlastDraw) -> Self {
+        Self {
+            ground: &blast.ground,
+            solids: &blast.solids,
+        }
+    }
+
+    fn of_smoke(smoke: &'a SmokeDraw) -> Self {
+        Self {
+            ground: &smoke.ground,
+            solids: &smoke.solids,
+        }
+    }
+
+    /// `centre` moved out of every solid grown by `radius`, then held `radius` above the
+    /// ground; three rounds, so a push out of one solid into another is undone.
+    fn settle(self, centre: Vec3, radius: f32) -> Vec3 {
+        let mut p = centre.to_array();
+        for _ in 0..3 {
+            for solid in self.solids {
+                p = solid.push_out(p, radius);
+            }
+            p = self.ground.above(p, radius);
+        }
+        Vec3::from_array(p)
+    }
+
+    /// How far `p` is from the nearest solid and the ground under a footprint of `radius` round
+    /// it.
+    fn clearance(self, p: Vec3, radius: f32) -> f32 {
+        let p = p.to_array();
+        self.solids
+            .iter()
+            .map(|s| s.distance(p))
+            .fold(self.ground.height(p, radius), f32::min)
+    }
+
+    /// A sphere of `radius` along `path` (0 its start, 1 now): stopped where its path first
+    /// comes nearer a solid than `reach` ([`march`]), settled, then shrunk to its clearance;
+    /// `None` once that is under `least`.
+    fn place(
+        self,
+        path: &dyn Fn(f32) -> Vec3,
+        radius: f32,
+        reach: f32,
+        least: f32,
+    ) -> Option<(Vec3, f32)> {
+        let centre = self.settle(march(self.solids, reach, path), radius);
+        let radius = radius.min(self.clearance(centre, radius));
+        (radius >= least).then_some((centre, radius))
+    }
 }
 
 /// The particles of `blast` at its age.
@@ -302,15 +350,14 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
         if radius < least {
             return;
         }
-        let (centre, radius) = if rules {
-            let centre = settle(blast, march(&blast.solids, radius, path), radius);
-            (centre, radius.min(clearance(blast, centre, radius)))
+        let placed = if rules {
+            Keep::of_blast(blast).place(path, radius, radius, least)
         } else {
-            (path(1.0), radius)
+            Some((path(1.0), radius))
         };
-        if radius < least {
+        let Some((centre, radius)) = placed else {
             return;
-        }
+        };
         out.spheres.push(Sphere {
             kind,
             centre,
@@ -407,6 +454,152 @@ fn spark_hits(blast: &BlastDraw, a: f32, at: &impl Fn(f32) -> Vec3) -> bool {
         from = to;
     }
     false
+}
+
+/// How many smoke spheres a column's stream has.
+const COLUMN_SPHERES: u64 = 40;
+
+/// The ticks a column's smoke sphere takes from the foot to the top.
+const COLUMN_LIFE_TICKS: f32 = 200.0;
+
+/// A column's spheres' share of its puffs' half side.
+const COLUMN_GIRTH: f32 = 0.8;
+
+/// The smoke of `smoke`'s column at film `tick`: [`COLUMN_SPHERES`] spheres, each rising from
+/// the foot through the puffs' centres over [`COLUMN_LIFE_TICKS`] from its own phase, the
+/// puffs' half side times a drawn share wide where it stands, set off to the side by part of
+/// that and turning, swelling in at the foot and shrinking away before the top so no sphere
+/// pops in or out as its age wraps; kept out of the ground and the solids as an explosion's are.
+#[must_use]
+pub(crate) fn smoke_particles(smoke: &SmokeDraw, tick: f32) -> Particles {
+    let mut out = Particles::default();
+    let Some(column) = Column::new(smoke) else {
+        return out;
+    };
+    if !tick.is_finite() {
+        return out;
+    }
+    let keep = Keep::of_smoke(smoke);
+    let key = mix(source_key(smoke.source) ^ (3 << 56));
+    let least = 0.01 * smoke.size;
+    for i in 0..COLUMN_SPHERES {
+        let mut d = Draws::new(key, 3, i);
+        let phase = d.next();
+        let turn = d.next();
+        let twist = d.range(-0.5, 0.5);
+        let aside = d.range(0.0, 0.7);
+        let girth = d.range(0.55, 1.0);
+        let grey = d.range(0.36, 0.55);
+        let seed = d.seed();
+        let a = (tick / COLUMN_LIFE_TICKS + phase).rem_euclid(1.0);
+        let swell = smoothstep(0.0, 0.12, a) * (1.0 - smoothstep(0.85, 1.0, a));
+        let at = |age: f32| {
+            let (centre, half) = column.at(age);
+            let (u, v) = column.across;
+            let angle = std::f32::consts::TAU * (turn + twist * age);
+            centre + (u * angle.cos() + v * angle.sin()) * (half * aside * age.sqrt())
+        };
+        let radius = column.at(a).1 * COLUMN_GIRTH * girth * swell;
+        if radius < least {
+            continue;
+        }
+        let path = |share: f32| at(a * share);
+        // The path stops only where its centre comes within `least` of a solid: a column rises
+        // past what stands beside it, thinning there, rather than piling up at its foot.
+        let Some((centre, radius)) = keep.place(&path, radius, least, least) else {
+            continue;
+        };
+        out.spheres.push(Sphere {
+            kind: Kind::Smoke,
+            centre,
+            radius,
+            heat: grey,
+            seed,
+        });
+    }
+    out
+}
+
+/// `0` below `lo`, `1` above `hi`, and the smooth Hermite step between.
+fn smoothstep(lo: f32, hi: f32, x: f32) -> f32 {
+    let t = ((x - lo) / (hi - lo)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A smoke column's path: the line through its puffs' centres from the foot, lifted so the
+/// foot stands a [`LIFT`] of its puff's side above the ground under it.
+struct Column {
+    /// The centres, lifted, and each one's half side.
+    points: Vec<(Vec3, f32)>,
+    /// Each point's distance along the line from the foot.
+    lengths: Vec<f32>,
+    /// Two unit axes at right angles to the line's direction from the foot to its top.
+    across: (Vec3, Vec3),
+}
+
+impl Column {
+    /// `smoke`'s path; `None` without a puff. A single puff, or puffs that share one centre,
+    /// rise from it along the ground's normal by its side.
+    fn new(smoke: &SmokeDraw) -> Option<Self> {
+        let first = smoke.puffs.first()?;
+        let plane = smoke.ground.anchor;
+        let up = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
+        let foot = Vec3::from_array(smoke.foot);
+        let floor = LIFT * first.size;
+        let height = up.dot(foot) - plane.offset;
+        let lift = up * (floor - height).max(0.0);
+        let mut points: Vec<(Vec3, f32)> = smoke
+            .puffs
+            .iter()
+            .map(|p| (Vec3::from_array(p.centre) + lift, 0.5 * p.size))
+            .collect();
+        let mut lengths = Vec::with_capacity(points.len());
+        let mut along = 0.0;
+        let mut last = points.first().map_or(foot, |p| p.0);
+        for (p, _) in &points {
+            along += p.distance(last);
+            last = *p;
+            lengths.push(along);
+        }
+        if along <= 1e-4 {
+            let half = 0.5 * first.size;
+            points = vec![(foot + lift, half), (foot + lift + up * first.size, half)];
+            lengths = vec![0.0, first.size];
+        }
+        let rise = (points.last()?.0 - points.first()?.0).normalize_or(up);
+        Some(Self {
+            points,
+            lengths,
+            across: basis(rise),
+        })
+    }
+
+    /// The point `share` (0 to 1) of the way along the line, and the half side there, each the
+    /// line between its two nearest puffs'.
+    fn at(&self, share: f32) -> (Vec3, f32) {
+        let total = self.lengths.last().copied().unwrap_or(0.0);
+        let along = share.clamp(0.0, 1.0) * total;
+        let next = self
+            .lengths
+            .iter()
+            .position(|&l| l >= along)
+            .unwrap_or_else(|| self.lengths.len().saturating_sub(1));
+        let (Some(&(b, hb)), Some(&lb)) = (self.points.get(next), self.lengths.get(next)) else {
+            return (Vec3::ZERO, 0.0);
+        };
+        let Some(prev) = next.checked_sub(1) else {
+            return (b, hb);
+        };
+        let (Some(&(a, ha)), Some(&la)) = (self.points.get(prev), self.lengths.get(prev)) else {
+            return (b, hb);
+        };
+        let t = if lb > la {
+            (along - la) / (lb - la)
+        } else {
+            1.0
+        };
+        (a.lerp(b, t), ha + (hb - ha) * t)
+    }
 }
 
 /// Fire's colour at heat `h` (0 to 1): dark red, orange, yellow, white (`particle_fire` in
@@ -663,6 +856,7 @@ fn smoke_grey(day: &[(u8, u8, u8); 256]) -> (u8, f32) {
 /// A scene's particle state on the GPU: the mode, the sphere mesh and each frame's instances.
 #[derive(Debug)]
 pub(crate) struct ParticleGpu {
+    smoke: Smoke,
     mode: Explosions,
     spark_style: Sparks,
     mesh: GrowBuffer,
@@ -673,19 +867,26 @@ pub(crate) struct ParticleGpu {
     spark_count: u32,
     smoke_index: u8,
     day_luma: f32,
+    /// [`Smoke::Billboards`]' discs, farthest first.
+    smoke_cards: GrowBuffer,
+    smoke_card_count: u32,
 }
 
+/// What a smoke disc's opacity is scaled by ([`Smoke::Billboards`]), before its rim and its noise.
+const SMOKE_CARD_OPACITY: f32 = 0.8;
+
 impl ParticleGpu {
-    /// The particles of `mode` with sparks drawn as `spark_style`, its sphere mesh uploaded;
-    /// `None` for [`Explosions::Cels`].
+    /// The particles of `smoke` and explosions `mode` with sparks drawn as `spark_style`, its
+    /// sphere mesh uploaded; `None` when both draw their cels.
     #[must_use]
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        smoke: Smoke,
         mode: Explosions,
         spark_style: Sparks,
     ) -> Option<Self> {
-        if mode == Explosions::Cels {
+        if smoke == Smoke::Cels && mode == Explosions::Cels {
             return None;
         }
         let vertices = mode.mesh();
@@ -699,6 +900,7 @@ impl ParticleGpu {
         let day = stunt_core::contracts::PaletteControls::default().film_palette();
         let (smoke_index, day_luma) = smoke_grey(&day);
         Some(Self {
+            smoke,
             mode,
             spark_style,
             mesh,
@@ -709,17 +911,27 @@ impl ParticleGpu {
             spark_count: 0,
             smoke_index,
             day_luma,
+            smoke_cards: GrowBuffer::default(),
+            smoke_card_count: 0,
         })
     }
 
-    /// Whether `sprite`'s cel is an explosion's, which the particles replace.
+    /// Whether `sprite`'s cel is an explosion's or a smoke column's that the particles replace.
     #[must_use]
-    pub(crate) fn hides(frame: &SceneFrame, sprite: &SpriteDraw) -> bool {
-        frame.blasts.iter().any(|blast| {
-            blast.actor == sprite.actor
-                && blast.image_id == Some(sprite.image_id)
-                && blast.centre.map(f32::to_bits) == sprite.centre.map(f32::to_bits)
-        })
+    pub(crate) fn hides(&self, frame: &SceneFrame, sprite: &SpriteDraw) -> bool {
+        let blast = self.mode != Explosions::Cels
+            && frame.blasts.iter().any(|blast| {
+                blast.actor == sprite.actor
+                    && blast.image_id == Some(sprite.image_id)
+                    && blast.centre.map(f32::to_bits) == sprite.centre.map(f32::to_bits)
+            });
+        let smoke = self.smoke != Smoke::Cels
+            && SMOKE_CELS.contains(&sprite.image_id)
+            && frame
+                .smoke
+                .iter()
+                .any(|column| column.actor == sprite.actor);
+        blast || smoke
     }
 
     /// Makes and uploads `frame`'s particles seen from `eye`, and returns the lights of their
@@ -731,10 +943,22 @@ impl ParticleGpu {
         frame: &SceneFrame,
         eye: Vec3,
     ) -> SpriteLights {
-        let made: Vec<(&BlastDraw, Particles)> = frame
+        let made: Vec<(usize, f32, Particles)> = frame
             .blasts
             .iter()
-            .map(|blast| (blast, particles(blast)))
+            .filter(|_| self.mode != Explosions::Cels)
+            .map(|blast| (blast.actor, blast.size, particles(blast)))
+            .chain(
+                (frame.smoke.iter())
+                    .filter(|_| self.smoke == Smoke::Particles)
+                    .map(|smoke| (smoke.actor, smoke.size, smoke_particles(smoke, frame.tick))),
+            )
+            .collect();
+        let cards: Vec<Sphere> = frame
+            .smoke
+            .iter()
+            .filter(|_| self.smoke == Smoke::Billboards)
+            .flat_map(|smoke| smoke_particles(smoke, frame.tick).spheres)
             .collect();
         let palette = frame.palette.film_palette();
         let (r, g, b) = palette
@@ -756,9 +980,9 @@ impl ParticleGpu {
         };
         let spheres: Vec<SphereInstance> = made
             .iter()
-            .flat_map(|(blast, p)| {
+            .flat_map(|(actor, _, p)| {
                 let layer = crate::pipeline::LAYER_FIRST_ACTOR
-                    + u32::try_from(blast.actor).unwrap_or(u32::MAX - 16);
+                    + u32::try_from(*actor).unwrap_or(u32::MAX - 16);
                 p.spheres.iter().map(move |s| (layer, s))
             })
             .map(|(layer, s)| {
@@ -776,9 +1000,30 @@ impl ParticleGpu {
             })
             .collect();
         let widen = f32::from(self.spark_style.width_percent) / 100.0;
+        let mut cards: Vec<(f32, SphereInstance)> = cards
+            .iter()
+            .map(|s| {
+                let at = s.centre - eye;
+                let card = SphereInstance {
+                    centre_radius: [at.x, at.y, at.z, s.radius],
+                    look: [s.heat, SMOKE_CARD_OPACITY, fade, 0.0],
+                    info: [s.seed, 1, 0, u32::from(self.smoke_index)],
+                };
+                (at.length(), card)
+            })
+            .collect();
+        cards.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let cards: Vec<SphereInstance> = cards.into_iter().map(|(_, card)| card).collect();
+        self.smoke_cards.write(
+            device,
+            queue,
+            "stunt_particle_smoke_cards",
+            bytemuck::cast_slice(&cards),
+        );
+        self.smoke_card_count = u32::try_from(cards.len()).unwrap_or(0);
         let sparks: Vec<SparkInstance> = made
             .iter()
-            .flat_map(|(_, p)| &p.sparks)
+            .flat_map(|(_, _, p)| &p.sparks)
             .map(|s| {
                 let (from, to) = (s.from - eye, s.to - eye);
                 SparkInstance {
@@ -801,7 +1046,7 @@ impl ParticleGpu {
             bytemuck::cast_slice(&sparks),
         );
         self.spark_count = u32::try_from(sparks.len()).unwrap_or(0);
-        let lit: Vec<(f32, &Particles)> = made.iter().map(|(blast, p)| (blast.size, p)).collect();
+        let lit: Vec<(f32, &Particles)> = made.iter().map(|(_, size, p)| (*size, p)).collect();
         particle_lights(&lit, eye)
     }
 
@@ -819,6 +1064,23 @@ impl ParticleGpu {
             rpass.set_vertex_buffer(0, mesh.slice(..));
             rpass.set_vertex_buffer(1, spheres.slice(..));
             rpass.draw(0..self.mesh_count, 0..self.sphere_count);
+        }
+    }
+
+    /// Encodes the frame's smoke discs through `pipelines`, farthest first; the pass has the
+    /// camera and palette groups bound.
+    pub(crate) fn draw_smoke_cards(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &ParticlePipelines,
+    ) {
+        if let Some(cards) = &self.smoke_cards.buffer
+            && let Some(pipeline) = &pipelines.smoke_cards
+            && self.smoke_card_count > 0
+        {
+            rpass.set_pipeline(pipeline);
+            rpass.set_vertex_buffer(0, cards.slice(..));
+            rpass.draw(0..4, 0..self.smoke_card_count);
         }
     }
 
@@ -850,7 +1112,7 @@ impl ParticleGpu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stunt_core::scene::BlastGround;
+    use stunt_core::scene::{BlastGround, SmokePuff};
     use stunt_core::world::GroundPlane;
 
     fn blast(solids: Vec<BlastSolid>) -> BlastDraw {
@@ -881,7 +1143,7 @@ mod tests {
     /// drawn streak is outside every solid and above the ground.
     fn assert_kept_out(blast: &BlastDraw, p: &Particles, what: &str) {
         for s in &p.spheres {
-            let room = clearance(blast, s.centre, s.radius);
+            let room = Keep::of_blast(blast).clearance(s.centre, s.radius);
             assert!(room >= s.radius - 1e-3, "{what}: {s:?} has {room}");
         }
         for s in &p.sparks {
@@ -1073,5 +1335,151 @@ mod tests {
             "{place}"
         );
         assert!(early_strength > strength(&late).1);
+    }
+
+    /// `SMOKE.BIN`'s column standing on level ground at `foot`: its eleven puffs' heights and
+    /// sides as the shape's words give them (`SMOKE.SOD`), in metres.
+    fn column(solids: Vec<BlastSolid>) -> SmokeDraw {
+        const RISE: [f32; 11] = [
+            0.0, 200.0, 500.0, 1200.0, 1800.0, 3000.0, 4000.0, 5100.0, 5500.0, 5800.0, 6100.0,
+        ];
+        const SIDE: [f32; 11] = [
+            600.0, 900.0, 1300.0, 2100.0, 2900.0, 3600.0, 2900.0, 2100.0, 1300.0, 900.0, 600.0,
+        ];
+        let foot = [10.0, 0.0, -5.0];
+        let puffs: Vec<SmokePuff> = (0u16..)
+            .zip(RISE.iter().zip(SIDE))
+            .map(|(ordinal, (&rise, side))| SmokePuff {
+                ordinal,
+                centre: [foot[0], rise * 0.001_726_6, foot[2]],
+                size: side / 1024.0,
+            })
+            .collect();
+        SmokeDraw {
+            source: DrawSource::Actor(4),
+            actor: 2,
+            puffs,
+            foot,
+            size: 10.53,
+            ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
+            solids,
+        }
+    }
+
+    /// Every sphere is its radius clear of every solid and the ground.
+    fn assert_column_kept_out(smoke: &SmokeDraw, p: &Particles, what: &str) {
+        for s in &p.spheres {
+            let room = Keep::of_smoke(smoke).clearance(s.centre, s.radius);
+            assert!(room >= s.radius - 1e-3, "{what}: {s:?} has {room}");
+        }
+    }
+
+    #[test]
+    fn a_column_draws_the_same_at_a_tick_and_another_slot_draws_another() {
+        let a = smoke_particles(&column(Vec::new()), 731.25);
+        assert_eq!(a, smoke_particles(&column(Vec::new()), 731.25));
+        let mut other = column(Vec::new());
+        other.source = DrawSource::Actor(5);
+        assert_ne!(a, smoke_particles(&other, 731.25));
+        assert!(a.sparks.is_empty());
+        assert!(a.spheres.iter().all(|s| s.kind == Kind::Smoke));
+    }
+
+    #[test]
+    fn a_column_streams_steadily_from_its_foot_to_its_top() {
+        let smoke = column(Vec::new());
+        let volume = |p: &Particles| p.spheres.iter().map(|s| s.radius.powi(3)).sum::<f32>();
+        let frames: Vec<Particles> = (0..800u16)
+            .map(|k| smoke_particles(&smoke, 100.0 + f32::from(k) * 0.5))
+            .collect();
+        let counts: Vec<usize> = frames.iter().map(|p| p.spheres.len()).collect();
+        let (least, most) = (counts.iter().min(), counts.iter().max());
+        assert!(
+            least.is_some_and(|&l| l >= 30) && most.is_some_and(|&m| m <= 40),
+            "{least:?} to {most:?}"
+        );
+        // No sphere pops in or out as its age wraps: the stream's volume moves little a step.
+        let mean = frames.iter().map(volume).sum::<f32>() / 800.0;
+        for (k, pair) in frames.windows(2).enumerate() {
+            let step = (volume(&pair[1]) - volume(&pair[0])).abs();
+            assert!(step < 0.05 * mean, "step {k}: {step} of {mean}");
+        }
+        // Over a life the stream fills the column from its foot to near its top.
+        let heights: Vec<f32> = frames
+            .iter()
+            .flat_map(|p| p.spheres.iter().map(|s| s.centre.y))
+            .collect();
+        let low = heights.iter().copied().fold(f32::INFINITY, f32::min);
+        let high = heights.iter().copied().fold(0.0, f32::max);
+        assert!(low < 1.0 && high > 9.5, "{low} to {high}");
+    }
+
+    #[test]
+    fn column_spheres_stay_above_the_ground_and_out_of_the_solids_in_random_scenes() {
+        for seed in 0..48u64 {
+            let mut state = mix(seed ^ 0x5A0E);
+            let [cx, _, cz] = column(Vec::new()).foot;
+            let mut solids = Vec::new();
+            for _ in 0..=(seed % 7) {
+                let centre = [
+                    cx + draw(&mut state, -6.0, 6.0),
+                    draw(&mut state, -1.0, 12.0),
+                    cz + draw(&mut state, -6.0, 6.0),
+                ];
+                let half = [0; 3].map(|_| draw(&mut state, 0.05, 2.5));
+                solids.push(BlastSolid::aligned(
+                    [0, 1, 2].map(|i| centre[i] - half[i]),
+                    [0, 1, 2].map(|i| centre[i] + half[i]),
+                ));
+            }
+            // A pillar beside the foot and a roof over the column, every other scene.
+            if seed % 2 == 0 {
+                solids.push(BlastSolid::aligned(
+                    [cx + 0.9, 0.0, cz - 1.0],
+                    [cx + 2.9, 5.6, cz + 1.0],
+                ));
+                solids.push(BlastSolid::aligned(
+                    [cx - 4.0, 7.0, cz - 4.0],
+                    [cx + 4.0, 7.4, cz + 4.0],
+                ));
+            }
+            let tilt = [draw(&mut state, -0.3, 0.3), draw(&mut state, -0.3, 0.3)];
+            let mut smoke = column(solids);
+            smoke.ground = BlastGround::sampled(smoke.foot, smoke.size, |x, z| {
+                let normal = Vec3::new(-tilt[0], 1.0, -tilt[1]).normalize();
+                let height = tilt[0] * (x - cx) + tilt[1] * (z - cz);
+                GroundPlane {
+                    normal: normal.to_array(),
+                    offset: normal.dot(Vec3::new(x, height, z)),
+                }
+            });
+            for tick in [0.0, 37.5, 90.0, 155.0, 199.0, 1234.5] {
+                let p = smoke_particles(&smoke, tick);
+                assert_column_kept_out(&smoke, &p, &format!("seed {seed} tick {tick}"));
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_rises_through_a_roof_over_the_column() {
+        let [cx, _, cz] = column(Vec::new()).foot;
+        let roof = BlastSolid::aligned([cx - 6.0, 5.0, cz - 6.0], [cx + 6.0, 5.2, cz + 6.0]);
+        for k in 0..40u16 {
+            let p = smoke_particles(&column(vec![roof]), f32::from(k) * 5.0);
+            for s in &p.spheres {
+                assert!(s.centre.y + s.radius <= 5.0 + 1e-3, "{k}: {s:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_column_without_puffs_draws_nothing() {
+        let mut smoke = column(Vec::new());
+        smoke.puffs.clear();
+        assert_eq!(smoke_particles(&smoke, 50.0), Particles::default());
+        assert_eq!(
+            smoke_particles(&column(Vec::new()), f32::NAN),
+            Particles::default()
+        );
     }
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 lazy from pathlib import Path
 
@@ -9,17 +10,28 @@ import pytest
 import typeset_flip as tf
 
 
-def _set(slots: list[int], events: int = 1) -> bytes:
-    """A synthetic set: zero header with *events* at 0x53, zero events, one record per slot."""
-    header = bytearray(tf.HEADER)
-    header[tf.NUM_EVENTS_AT] = events
+def _set(slots: list[int]) -> bytes:
+    """A synthetic set: zero header, no events, one zero record per slot."""
     records = b"".join(bytes([s, 0]) + bytes(tf.PROP_SIZE - 2) for s in slots)
-    return bytes(header) + bytes(tf.EVENT_SIZE * events) + records
+    return bytes(tf.HEADER) + records
 
 
-def test_prop_records_map_stored_slots_to_offsets() -> None:
-    start = tf.HEADER + tf.EVENT_SIZE
-    assert tf.prop_records(_set([0, 3])) == {0: start, 3: start + tf.PROP_SIZE}
+def _editor(data: bytes, slots: list[int]) -> tf.PropEdit:
+    """A stand-in for ``stuntreel set edit --prop`` on a set built by :func:`_set`."""
+
+    def edit(spec: str) -> bytes:
+        m = re.fullmatch(r"(\d+)\.(byte|bit)\[(0x[0-9A-F]+)(?::(\d))?\]=(\w+)", spec)
+        assert m, spec
+        slot, kind, off, bit, value = m.groups()
+        at = tf.HEADER + tf.PROP_SIZE * slots.index(int(slot)) + int(off, 0)
+        out = bytearray(data)
+        if kind == "byte":
+            out[at] = int(value, 0)
+        else:
+            out[at] = out[at] & ~(1 << int(bit)) | int(value) << int(bit)
+        return bytes(out)
+
+    return edit
 
 
 def test_parse_offsets_and_bits() -> None:
@@ -46,15 +58,23 @@ def test_parse_bits_refuses_a_bit_or_offset_outside_the_record(spec: str, messag
 
 def test_variants_flip_each_bit_and_fill_once() -> None:
     data = _set([0, 3])
-    vs = tf.variants(data, [3], [0x18], [(0x18, 0), (0x34, 7)])
+    vs = tf.variants(data, _editor(data, [0, 3]), [3], [0x18], [(0x18, 0), (0x34, 7)])
     # Eight bit flips and 0xFF; the 0x00 fill equals the old byte, and 0x18:0 repeats a flip.
     assert [v.new for v in vs] == [1, 2, 4, 8, 16, 32, 64, 128, 0xFF, 0x80]
-    at = tf.prop_records(data)[3] + 0x18
+    assert [v.old for v in vs] == [0] * len(vs)
+    at = tf.HEADER + tf.PROP_SIZE + 0x18
     first = vs[0]
     assert first.data[at] == 1
     assert sum(a != b for a, b in zip(first.data, data, strict=True)) == 1
     assert len({v.name for v in vs}) == len(vs)
     assert all(len(v.name) <= 8 for v in vs)
+
+
+def test_variants_flip_a_set_bit_to_zero() -> None:
+    data = bytearray(_set([0]))
+    data[tf.HEADER + 0x18] = 0x01
+    vs = tf.variants(bytes(data), _editor(bytes(data), [0]), [0], [], [(0x18, 0)])
+    assert [(v.old, v.new) for v in vs] == [(0x01, 0x00)]
 
 
 def test_header_variants_flip_header_bytes_as_slot_minus_one() -> None:
@@ -91,9 +111,11 @@ def test_summarize_names_changed_values_or_layout() -> None:
 
 def _main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake: object, *extra: str) -> int:
     set_path, exe = tmp_path / "S.SET", tmp_path / "TYPESET.EXE"
-    set_path.write_bytes(_set([0]))
+    data = _set([0])
+    set_path.write_bytes(data)
     exe.write_bytes(b"MZ")
     monkeypatch.setattr(tf, "run_typeset", fake)
+    monkeypatch.setattr(tf, "stuntreel_set", lambda _path: ([0], _editor(data, [0])))
     argv = ["--set", str(set_path), "--typeset", str(exe), "--out", str(tmp_path / "out")]
     return tf.main([*argv, "--slots", "0", "--offsets", "0x18", "--bits", "", *extra])
 

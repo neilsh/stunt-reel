@@ -725,6 +725,7 @@ const GRADE: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
 };
@@ -736,6 +737,7 @@ const VIGNETTE: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
 };
@@ -867,6 +869,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 bloom: true,
                 sun_shadows: false,
                 clouds: false,
+                smoke: stunt_render::Smoke::Cels,
                 explosions: stunt_render::Explosions::Cels,
                 sparks: stunt_render::Sparks::ADDED,
             }),
@@ -1270,6 +1273,7 @@ const DETAIL: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
 };
@@ -1320,6 +1324,7 @@ fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
         bloom: false,
         sun_shadows: false,
         clouds: false,
+        smoke: stunt_render::Smoke::Cels,
         explosions: stunt_render::Explosions::Cels,
         sparks: stunt_render::Sparks::ADDED,
     };
@@ -1620,6 +1625,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
 };
@@ -2072,23 +2078,28 @@ fn the_glint_lies_on_the_ocean_ahead_of_the_camera() {
 }
 
 /// The column of the facet's left edge on the page's middle row in `look`, on a 1280x960 page
-/// (four page pixels to a Mode 13h pixel), seen from `(x, 0, 10)` looking down -z; and how many
-/// page pixels the true edge moves per metre the eye moves.
+/// (four page pixels to a Mode 13h pixel), seen from each `(x, 0, 10)` of `xs` looking down -z;
+/// and how many page pixels the true edge moves per metre the eye moves.
+///
+/// One renderer draws every eye through a camera override: opening one per eye made the test
+/// the `gpu` binary's slowest, past its deadline on a slow runner.
 #[expect(
     clippy::unwrap_in_result,
     reason = "None is a missing GPU adapter; a page without the facet is the test's failure"
 )]
-fn left_edge_at(look: Look, x: f32) -> Option<(usize, f32)> {
-    let scene = FilmScene::with_single_model(
-        film_looking_at(
-            [x, 0.0, 10.0],
-            [x, 0.0, 0.0],
-            Vec::new(),
-            PaletteControls::default().sky,
-        ),
-        facet(2.0, FACET_INDEX, UNSHADED),
-    );
-    let frame = scene.frame(0.0);
+fn left_edges_at(look: Look, xs: &[f32]) -> Option<Vec<(usize, f32)>> {
+    let scene_from = |x: f32| {
+        FilmScene::with_single_model(
+            film_looking_at(
+                [x, 0.0, 10.0],
+                [x, 0.0, 0.0],
+                Vec::new(),
+                PaletteControls::default().sky,
+            ),
+            facet(2.0, FACET_INDEX, UNSHADED),
+        )
+    };
+    let scene = scene_from(0.0);
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
         Offscreen::new(1280, 960),
@@ -2097,19 +2108,26 @@ fn left_edge_at(look: Look, x: f32) -> Option<(usize, f32)> {
             ..RenderOptions::default()
         },
     )?;
-    let page = test.draw(&frame);
-    let mut controller = stunt_render::CameraController::default();
-    controller.set_authored_transform(frame.view);
-    let project = |px: f32| {
-        let clip = controller.world_view_proj() * glam::Vec4::new(px, 0.0, 0.0, 1.0);
-        clip.x / clip.w * 640.0
-    };
-    let width = page.width() as usize;
-    let row = page.height() as usize / 2;
-    let column = (0..width)
-        .find(|&c| page.indices().get(row * width + c) == Some(&FACET_INDEX))
-        .expect("the facet crosses the middle row");
-    Some((column, project(1.0) - project(0.0)))
+    let frame = scene.frame(0.0);
+    let edges = xs
+        .iter()
+        .map(|&x| {
+            let mut controller = stunt_render::CameraController::default();
+            controller.set_authored_transform(scene_from(x).frame(0.0).view);
+            let page = test.draw_with(&frame, Some(&controller));
+            let project = |px: f32| {
+                let clip = controller.world_view_proj() * glam::Vec4::new(px, 0.0, 0.0, 1.0);
+                clip.x / clip.w * 640.0
+            };
+            let width = page.width() as usize;
+            let row = page.height() as usize / 2;
+            let column = (0..width)
+                .find(|&c| page.indices().get(row * width + c) == Some(&FACET_INDEX))
+                .expect("the facet crosses the middle row");
+            (column, project(1.0) - project(0.0))
+        })
+        .collect();
+    Some(edges)
 }
 
 /// On a large page the modern look moves an edge a page pixel at a time as the eye moves a
@@ -2118,15 +2136,19 @@ fn left_edge_at(look: Look, x: f32) -> Option<(usize, f32)> {
 #[test]
 fn a_modern_edge_moves_smoothly_on_a_large_page() {
     common::gpu_test(|| {
-        let Some((_, per_metre)) = left_edge_at(Look::Modern, 0.0) else {
+        let Some(&[(_, per_metre)]) = left_edges_at(Look::Modern, &[0.0]).as_deref() else {
             return;
         };
         // One page pixel of the true edge's motion per step, the eye moving right.
         let step = 1.0 / per_metre;
+        let xs: Vec<f32> = (0..=8u8).map(|k| (f32::from(k) + 0.3) * step).collect();
         let edges = |look: Look| -> Option<Vec<usize>> {
-            (0..=8u8)
-                .map(|k| left_edge_at(look, (f32::from(k) + 0.3) * step).map(|(c, _)| c))
-                .collect()
+            Some(
+                left_edges_at(look, &xs)?
+                    .into_iter()
+                    .map(|(c, _)| c)
+                    .collect(),
+            )
         };
         let (Some(modern), Some(parity)) = (edges(Look::Modern), edges(Look::Mode13h)) else {
             return;
@@ -2177,13 +2199,15 @@ fn a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle() {
                 return;
             };
             // Hor+: the 4:3 view's pixels are the 16:9 one's middle 480 columns, one for one.
+            // Found once, not per pixel: a palette per pixel took most of the test's run in debug.
+            let darkest = darkest_index();
             let mut differ = 0;
             let mut facet = 0;
             for y in 0..360 {
                 for x in 0..480 {
                     let (narrow, wide_at) = (y * 480 + x, y * 640 + x + 80);
                     let index = four_three.indices()[narrow];
-                    facet += usize::from(index == darkest_index());
+                    facet += usize::from(index == darkest);
                     differ += usize::from(index != wide.indices()[wide_at]);
                 }
             }

@@ -24,6 +24,7 @@ mod flm_timeline_test;
 mod font_spec;
 mod ground_split_test;
 mod link_spec;
+mod parsers_fuzz;
 mod scene_test;
 mod set_codec_test;
 mod sod_budget_corpus_test;

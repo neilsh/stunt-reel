@@ -3278,6 +3278,99 @@ fn fs_modern_particle_plane(in: ParticleVertexOutput) -> PlaneOutput {
     return out;
 }
 
+// A smoke column's soft disc (`Smoke::Billboards` in `particles.rs`): a quad facing the eye,
+// `vertex_index` 0 to 3 as a strip, `SMOKE_CARD_SCALE` times the sphere's radius either way, read
+// from the spheres' instance layout. Its fragments are a sphere's front half seen from the eye,
+// lit as a smoke sphere is, its opacity falling to 0 at the rim and broken up by the sphere's
+// noise; blended premultiplied over the scene, depth-tested, writing no depth.
+struct SmokeCardOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
+    // -1 to 1 along the disc's right and up.
+    @location(1) @interpolate(perspective) corner: vec2<f32>,
+    @location(2) @interpolate(flat) look: vec4<f32>,
+    @location(3) @interpolate(flat) info: vec4<u32>,
+    // The disc's right, up and toward-the-eye axes.
+    @location(4) @interpolate(flat) right: vec3<f32>,
+    @location(5) @interpolate(flat) up: vec3<f32>,
+    @location(6) @interpolate(flat) toward: vec3<f32>,
+};
+
+const SMOKE_CARD_SCALE: f32 = 1.5;
+
+@vertex
+fn vs_modern_smoke_card(
+    @builtin(vertex_index) vertex_index: u32,
+    @location(2) centre_radius: vec4<f32>,
+    @location(3) look: vec4<f32>,
+    @location(4) info: vec4<u32>,
+) -> SmokeCardOutput {
+    let centre = centre_radius.xyz;
+    let toward = normalize(-centre);
+    var right = cross(vec3<f32>(0.0, 1.0, 0.0), toward);
+    if (dot(right, right) < 1e-8) {
+        right = vec3<f32>(1.0, 0.0, 0.0);
+    }
+    right = normalize(right);
+    let up = cross(toward, right);
+    let corner = vec2<f32>(
+        select(-1.0, 1.0, (vertex_index & 1u) != 0u),
+        select(-1.0, 1.0, (vertex_index & 2u) != 0u),
+    );
+    let half = centre_radius.w * SMOKE_CARD_SCALE;
+    var out: SmokeCardOutput;
+    out.eye_pos = centre + (right * corner.x + up * corner.y) * half;
+    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
+    out.corner = corner;
+    out.look = look;
+    out.info = info;
+    out.right = right;
+    out.up = up;
+    out.toward = toward;
+    return out;
+}
+
+// A smoke disc fragment's finished colour, premultiplied by its opacity, and the opacity.
+fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
+    let r2 = dot(in.corner, in.corner);
+    if (r2 >= 1.0) {
+        discard;
+    }
+    let depth = sqrt(1.0 - r2);
+    let n = normalize(in.right * in.corner.x + in.up * in.corner.y + in.toward * depth);
+    let seed = in.info.x;
+    let offset = vec3<f32>(f32(seed & 255u), f32((seed >> 8u) & 255u), f32((seed >> 16u) & 255u)) * 0.37;
+    let tex = particle_texture(vec3<f32>(in.corner * 2.2, depth) + offset, seed);
+    let lambert = max(dot(n, modern.sun.xyz), 0.0);
+    let up = 0.5 + 0.5 * n.y;
+    let tint = mix(
+        vec3<f32>(1.0),
+        mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
+        modern.fill.z,
+    );
+    let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
+    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+    let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.8 + 0.4 * tex);
+    var colour = modern_atmosphere(grey * light, in.eye_pos);
+    colour = modern_finish(colour, in.clip_position.xy);
+    let rim = smoothstep(0.0, 0.6, 1.0 - r2);
+    let alpha = clamp(in.look.y * rim * smoothstep(0.2, 0.6, tex) * 1.4, 0.0, 1.0);
+    return vec4<f32>(colour * alpha, alpha);
+}
+
+@fragment
+fn fs_modern_smoke_card(in: SmokeCardOutput) -> @location(0) vec4<f32> {
+    return smoke_card_colour(in);
+}
+
+@fragment
+fn fs_modern_smoke_card_plane(in: SmokeCardOutput) -> PlaneOutput {
+    var out: PlaneOutput;
+    out.color = smoke_card_colour(in);
+    out.plane = vec2<u32>(0u);
+    return out;
+}
+
 struct SparkVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(perspective) eye_pos: vec3<f32>,

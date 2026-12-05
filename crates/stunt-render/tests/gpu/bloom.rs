@@ -14,8 +14,8 @@ use stunt_core::contracts::{PaletteControls, SodModelIr, VERTEX_FLAG_PRESHADED};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
 use stunt_render::{
-    BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_LOW, Look, ModernEffects, Offscreen, RenderOptions,
-    RenderedPage,
+    BLOOM_FIRST_DIVISOR, BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_LOW, Look, ModernEffects, Offscreen,
+    RenderOptions, RenderedPage,
 };
 
 /// Bloom alone.
@@ -27,6 +27,7 @@ const BLOOM: ModernEffects = ModernEffects {
     bloom: true,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
 };
@@ -64,19 +65,22 @@ fn brightness(rgb: [u8; 3]) -> u32 {
 }
 
 /// How far in page pixels the bloom chain reaches from a bright pixel on a page `height` rows
-/// tall: the first downsample's 13 taps (2 pixels and a bilinear one), each later downsample's
-/// (3 of its source level's texels), each upsample's tent (2 of its source's texels), and the
-/// composite's bilinear tap, with a pixel to spare.
+/// tall, level `i`'s texel `d << i` page pixels for `d` = [`BLOOM_FIRST_DIVISOR`]: the first
+/// downsample's 13 taps (2 pixels and a bilinear one), each later downsample's (3 of its source
+/// level's texels), each upsample's tent (2 of its source's texels), and the composite's bilinear
+/// tap (a first-level texel), with a pixel to spare.
 fn reach(height: u32) -> usize {
+    let d = BLOOM_FIRST_DIVISOR as usize;
     let mut levels = 1;
-    let mut rows = height.div_ceil(2);
+    let mut rows = height.div_ceil(BLOOM_FIRST_DIVISOR);
     while rows > BLOOM_LEVEL_ROWS {
         rows = rows.div_ceil(2);
         levels += 1;
     }
-    let down = 3 * ((1 << levels) - 1);
-    let up = 8 * ((1 << (levels - 1)) - 1);
-    down + up + 3
+    let doublings = (1 << (levels - 1)) - 1;
+    let down = 3 + 3 * d * doublings;
+    let up = 4 * d * doublings;
+    down + up + d + 1
 }
 
 /// `ir` at the origin seen from `eye` looking at `target` in a film whose variable 13 is `sky`, in
@@ -187,6 +191,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
 };

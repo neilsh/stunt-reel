@@ -1,0 +1,88 @@
+# cargo-fuzz targets for the stunt-core byte parsers, run on nightly only by `mise run fuzz`
+# (docs/toolchain.md); never by CI or the gate. The root `Cargo.toml` excludes this crate.
+[package]
+name = "stunt-core-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+stunt-core = { path = "../crates/stunt-core" }
+
+# An empty workspace of its own keeps this crate out of the root one.
+[workspace]
+
+[[bin]]
+name = "vfs"
+path = "fuzz_targets/vfs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sod"
+path = "fuzz_targets/sod.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "flm"
+path = "fuzz_targets/flm.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "set"
+path = "fuzz_targets/set.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "font"
+path = "fuzz_targets/font.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sprite"
+path = "fuzz_targets/sprite.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "anchor"
+path = "fuzz_targets/anchor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "collision"
+path = "fuzz_targets/collision.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scenery"
+path = "fuzz_targets/scenery.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "regions"
+path = "fuzz_targets/regions.rs"
+test = false
+doc = false
+bench = false

@@ -8,7 +8,7 @@
 use crate::mesh::ApexVertex;
 use stunt_core::contracts::SodVertex;
 
-use crate::renderer::{Look, SparkBlend};
+use crate::renderer::{Explosions, Look, ModernEffects, Smoke, SparkBlend};
 
 pub use stunt_core::frame::{
     LAYER_FIRST_ACTOR, LAYER_NONE, LAYER_OCEAN, LAYER_OVERLAY, LAYER_PROP, LAYER_TERRAIN,
@@ -379,7 +379,7 @@ impl RenderPipelines {
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
-        particles: Option<SparkBlend>,
+        effects: ModernEffects,
     ) -> Self {
         Self::build(
             device,
@@ -389,7 +389,7 @@ impl RenderPipelines {
             camera_layout,
             palette_layout,
             look,
-            particles,
+            effects,
         )
     }
 
@@ -402,7 +402,7 @@ impl RenderPipelines {
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
-        particles: Option<SparkBlend>,
+        effects: ModernEffects,
     ) -> Self {
         Self::build(
             device,
@@ -412,13 +412,13 @@ impl RenderPipelines {
             camera_layout,
             palette_layout,
             look,
-            particles,
+            effects,
         )
     }
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "the formats, layouts, look and particles each vary"
+        reason = "the formats, layouts, look and effects each vary"
     )]
     fn build(
         device: &wgpu::Device,
@@ -428,7 +428,7 @@ impl RenderPipelines {
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
-        particles: Option<SparkBlend>,
+        effects: ModernEffects,
     ) -> Self {
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
@@ -823,14 +823,21 @@ impl RenderPipelines {
             });
 
             let particles = scope.spawn(|| {
-                particles.filter(|_| look == Look::Modern).map(|blend| {
+                // Only what the effects draw: the sparks' blend for particle explosions, the
+                // discs for billboard smoke.
+                let sparks =
+                    (effects.explosions != Explosions::Cels).then_some(effects.sparks.blend);
+                let cards = effects.smoke == Smoke::Billboards;
+                let any = sparks.is_some() || effects.smoke != Smoke::Cels;
+                (look == Look::Modern && any).then(|| {
                     particle_pipelines(
                         device,
                         &shader_module,
                         [camera_layout, palette_layout],
                         &targets,
                         &base_depth_stencil,
-                        blend,
+                        sparks,
+                        cards,
                     )
                 })
             });
@@ -1474,9 +1481,9 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) depth: wgpu::RenderPipeline,
 }
 
-/// The modern look's particle explosions (`crate::particles`): instanced lit spheres in true
-/// depth, then additive spark streaks. Their own pipeline layout binds only the camera and
-/// palette groups.
+/// The modern look's particle explosions and smoke (`crate::particles`): instanced lit spheres
+/// in true depth, then additive spark streaks, and a smoke column's blended discs. Their own
+/// pipeline layout binds only the camera and palette groups.
 #[derive(Debug)]
 pub(crate) struct ParticlePipelines {
     /// The spheres: opaque, depth-tested and depth-writing, back faces culled.
@@ -1484,6 +1491,10 @@ pub(crate) struct ParticlePipelines {
     /// The sparks in `blend`, each pass in draw order (a halo's first): depth-tested, no depth
     /// write.
     pub(crate) sparks: Vec<wgpu::RenderPipeline>,
+    /// The smoke columns' discs: depth-tested, no depth write, blended premultiplied over the
+    /// colour, read from the spheres' instance layout.
+    /// `None` unless smoke draws as billboards.
+    pub(crate) smoke_cards: Option<wgpu::RenderPipeline>,
 }
 
 /// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
@@ -1495,7 +1506,8 @@ fn particle_pipelines(
     groups: [&wgpu::BindGroupLayout; 2],
     targets: &[Option<wgpu::ColorTargetState>],
     base_depth: &wgpu::DepthStencilState,
-    blend: SparkBlend,
+    sparks: Option<SparkBlend>,
+    smoke_cards: bool,
 ) -> ParticlePipelines {
     let [camera, palette] = groups;
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1594,15 +1606,15 @@ fn particle_pipelines(
             &added,
         )
     };
-    let sparks = match blend {
-        SparkBlend::Added => vec![added_spark()],
-        SparkBlend::Over => vec![spark(
+    let sparks = match sparks {
+        Some(SparkBlend::Added) => vec![added_spark()],
+        Some(SparkBlend::Over) => vec![spark(
             "stunt_modern_particle_spark_over_pipeline",
             "vs_modern_spark",
             "fs_modern_spark_over",
             &over,
         )],
-        SparkBlend::Halo => vec![
+        Some(SparkBlend::Halo) => vec![
             spark(
                 "stunt_modern_particle_spark_halo_pipeline",
                 "vs_modern_spark_halo",
@@ -1611,14 +1623,49 @@ fn particle_pipelines(
             ),
             added_spark(),
         ],
-        SparkBlend::Hot => vec![spark(
+        Some(SparkBlend::Hot) => vec![spark(
             "stunt_modern_particle_spark_hot_pipeline",
             "vs_modern_spark",
             "fs_modern_spark_hot",
             &added,
         )],
+        None => Vec::new(),
     };
-    ParticlePipelines { spheres, sparks }
+    let mut card_over = targets.to_vec();
+    if let Some(Some(colour)) = card_over.first_mut() {
+        colour.blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+    }
+    if let Some(Some(plane)) = card_over.get_mut(1) {
+        plane.write_mask = wgpu::ColorWrites::empty();
+    }
+    let card_buffers = [Some(wgpu::VertexBufferLayout {
+        array_stride: size_of::<crate::particles::SphereInstance>() as u64,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &wgpu::vertex_attr_array![2 => Float32x4, 3 => Float32x4, 4 => Uint32x4],
+    })];
+    let smoke_cards = smoke_cards.then(|| {
+        create_pipeline(
+            device,
+            "stunt_modern_smoke_card_pipeline",
+            Some(&layout),
+            vertex_state(shader, "vs_modern_smoke_card", &card_buffers),
+            fragment_state(
+                shader,
+                pick("fs_modern_smoke_card", "fs_modern_smoke_card_plane"),
+                &card_over,
+            ),
+            primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
+            wgpu::DepthStencilState {
+                depth_write_enabled: Some(false),
+                ..base_depth.clone()
+            },
+        )
+    });
+    ParticlePipelines {
+        spheres,
+        sparks,
+        smoke_cards,
+    }
 }
 
 /// The result of a scoped thread's job, re-raising its panic on this thread.

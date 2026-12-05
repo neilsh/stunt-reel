@@ -65,6 +65,8 @@ For the animate word (`0x3EF8..0x3F13`, while `SIF_ANIMATES` is set) it is `star
 **Corpus use.**
 `[Bounded Observation]`; a census of every operand set of the corpus's unique models (92: selector `0x10` 72, `0` 12, `0x16` 8) found no use of `0x12`, `0x14`, `0x18` or `0x1A`, and every set with selector `0` has one frame.
 The multi-frame tables use `0x16` (shapes `0x0105`–`0x010C` and `EXP1.BIN`–`EXP8.BIN`, 12 frames each) or `0x10` (`0x3A80`/`SMOKE.BIN`, 4 frames; `0x7E49`, 8 frames).
+`SMOKE.BIN` is eleven such sprites in a column up the shape's axis, each sweeping cels `0x1F11` to `0x1F14` from its own one of the four, sized 600 at the foot to 3,600 in the middle and 600 at the top (the macro's sizes; `[Established]`, static, from the shipped bytes and `SMOKE.SOD`).
+_Source: [Smoke column styles recorded](../../work/2026-12/1749_smoke-particles/journal.md#2026-12-05-smoke-column-styles-recorded)._
 The single-frame ones (`MINE`, `DAVEFIRE`, the Death Star, the `MAC` logos, the `0x7Cxx` and `0x7E22`/`0x7E26` shapes) use `0x10` or `0`; with one frame the word does not matter.
 `CTRY.FLM` keys its explosion slot (11, shape `0x0107`) at 0, 24576, 47104 and 4096 over ticks 851–885, and `CTRY.ALL` holds only frames `0x1F02`, `0x1F06` and `0x1F07` of the twelve: values the interpolated sweep passes through, not the keys themselves (`[Supported Inference]`, one film).
 

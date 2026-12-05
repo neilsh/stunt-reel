@@ -9,7 +9,7 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 use stunt_core::scene::RotorArm;
 use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions, SparkBlend, Sparks};
 
-use crate::{export, film_slots, link, shape_catalog, shape_views, sod_census, sod_trace};
+use crate::{export, film_slots, link, set_cmd, shape_catalog, shape_views, sod_census, sod_trace};
 
 /// Options as clap parses them, before cross-option rules and companion discovery.
 #[derive(Debug, Parser)]
@@ -149,6 +149,11 @@ struct Options {
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
+    /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
+    /// smoke images; the default), particles (a stream of lit smoke spheres, kept out of
+    /// solids) or billboards (the stream as soft discs blended over the scene)
+    #[arg(long, value_enum, value_name = "STYLE")]
+    smoke: Option<SmokeArg>,
     /// With --look modern: how explosions are drawn: textured-facets (lit faceted spheres of
     /// fire and smoke with sparks, kept out of solids; the default), spheres (smooth),
     /// faceted (each facet one tone) or cels (the film's flat explosion images)
@@ -205,6 +210,24 @@ struct Options {
 /// factor: of 8, 16, 32 and 64, the first that gives `BALLOON`'s far road its colour
 /// (`research/playone-exe/lod.md` section 4.6).
 pub(crate) const MODERN_SCENERY_DETAIL: u8 = 32;
+
+/// The `--smoke` choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum SmokeArg {
+    Cels,
+    Particles,
+    Billboards,
+}
+
+impl From<SmokeArg> for stunt_render::Smoke {
+    fn from(smoke: SmokeArg) -> Self {
+        match smoke {
+            SmokeArg::Cels => Self::Cels,
+            SmokeArg::Particles => Self::Particles,
+            SmokeArg::Billboards => Self::Billboards,
+        }
+    }
+}
 
 /// The `--explosions` choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -302,7 +325,8 @@ pub(crate) struct CliConfig {
     pub look: Look,
     /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
     /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
-    /// `--clouds`, and particle explosions unless `--explosions cels`);
+    /// `--clouds`, particle explosions unless `--explosions cels`, and particle smoke with
+    /// `--smoke particles` or `billboards`);
     /// all off for any other look.
     pub effects: ModernEffects,
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
@@ -387,6 +411,7 @@ impl CliConfig {
             no_antialias,
             no_bloom,
             sun_shadows,
+            smoke,
             explosions,
             sparks,
             sparks_over_sprites,
@@ -531,6 +556,7 @@ impl CliConfig {
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
             ("--sun-shadows", sun_shadows),
+            ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
             ("--sparks-over-sprites", sparks_over_sprites),
@@ -601,6 +627,7 @@ impl CliConfig {
                 bloom: look == LookArg::Modern && !no_bloom,
                 sun_shadows,
                 clouds,
+                smoke: smoke.map_or_default(Into::into),
                 explosions: match look {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
@@ -778,7 +805,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
@@ -793,6 +820,7 @@ fn after_help() -> String {
         indent(&sod_census::usage()),
         indent(&sod_trace::usage()),
         indent(&film_slots::usage()),
+        indent(&set_cmd::usage()),
         indent(&link::usage()),
     )
 }

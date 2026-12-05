@@ -388,6 +388,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         bloom: true,
         sun_shadows: false,
         clouds: false,
+        smoke: stunt_render::Smoke::Cels,
         explosions: Explosions::TexturedFacets,
         sparks: Sparks::DEFAULT,
     };
@@ -488,6 +489,21 @@ fn test_explosions_default_to_textured_facets_in_the_modern_look_and_cels_elsewh
 }
 
 #[test]
+fn test_smoke_draws_its_cels_unless_the_modern_look_asks_for_particles() {
+    use stunt_render::Smoke;
+    let smoke = |args: &[&str]| parse(args).expect("parses").render_options().effects.smoke;
+    assert_eq!(smoke(&["--look", "modern", "x.FLM"]), Smoke::Cels);
+    for (name, mode) in [
+        ("cels", Smoke::Cels),
+        ("particles", Smoke::Particles),
+        ("billboards", Smoke::Billboards),
+    ] {
+        assert_eq!(smoke(&["--look", "modern", "--smoke", name, "x.FLM"]), mode);
+    }
+    assert_eq!(smoke(&["x.FLM"]), Smoke::Cels);
+}
+
+#[test]
 fn test_the_finish_flags_are_refused_without_the_modern_look() {
     for flag in [
         "--no-grade",
@@ -496,6 +512,7 @@ fn test_the_finish_flags_are_refused_without_the_modern_look() {
         "--no-antialias",
         "--no-bloom",
         "--sun-shadows",
+        "--smoke=particles",
         "--explosions=spheres",
         "--scenery-detail=4",
     ] {

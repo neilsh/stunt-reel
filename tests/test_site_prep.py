@@ -92,6 +92,19 @@ def test_prepare_writes_pages_media_and_sidebar(repo: Path) -> None:
     ]
 
 
+def test_prepare_writes_the_parity_history_page(repo: Path) -> None:
+    _write(
+        repo / "research/parity/expected/lavapipe.toml",
+        "[ctry]\nssim = 0.95\niou = 0.94\n",
+    )
+    prepare(repo, repo / "site")
+    docs = repo / "site/src/content/docs"
+    assert (docs / "parity-history.md").is_file()
+    assert "History unavailable" in (docs / "parity-history.md").read_text(encoding="utf-8")
+    sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
+    assert sidebar[1] == {"label": "Parity over time", "slug": "parity-history"}
+
+
 def test_prepare_writes_no_tiers_without_a_spec(repo: Path) -> None:
     prepare(repo, repo / "site")
     assert json.loads((repo / "site/src/generated/tiers.json").read_text()) == []
