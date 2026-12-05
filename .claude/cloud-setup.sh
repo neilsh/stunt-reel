@@ -181,7 +181,7 @@ fi
 # packages, a minute) left a project thread's setup output ended after apt with no [dsh-setup]
 # line and no dsh. DSH_FOREGROUND=1 (set by the cloud-session-start hook) runs it inline.
 install_dsh() {
-    local DSH_VERSION="${DSH_VERSION:-latest}"  # pin (e.g. 0.2.2-rc.5) for reproducible sessions
+    local DSH_VERSION="${DSH_VERSION:-0.2.2-rc.5}"  # pinned so an upstream release cannot change a thread unannounced; bump deliberately
     warn() { echo "[dsh-setup] WARNING: $*" >&2; }
     if [ -z "${HOME:-}" ]; then
         warn "HOME is unset; skipping dsh"
@@ -220,18 +220,6 @@ install_dsh() {
     # Verify with a minimal PATH, the way a fresh shell would see it.
     if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh --version >/dev/null 2>&1; then
         warn "dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
-    fi
-
-    # Pin the headless profile to deepseek-flash. This is dsh's user patch layer, applied on every
-    # `dsh headless` run, so no flag is needed. dsh creates the rest of the profile on first run.
-    if ! { mkdir -p "$HOME/.dsh/profiles/headless" && cat >"$HOME/.dsh/profiles/headless/cordis.patch.yml" <<'EOF'
-- id: agent-default-model
-  config:
-    provider: deepseek-official
-    model: deepseek-flash
-EOF
-    }; then
-        warn "could not write the headless profile patch under $HOME/.dsh"
     fi
 
     echo "[dsh-setup] dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)') ready"
