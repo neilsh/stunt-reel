@@ -55,14 +55,12 @@ def group_of(description: str) -> tuple[str, str] | None:
     return (match.group(1), match.group(2)) if match else None
 
 
-def first_clause(text: str) -> str:
-    """*text* up to its first `` (``, ``; `` or ``: ``, stripped; whole text if none."""
-    end = len(text)
-    for marker in (" (", "; ", ": "):
-        at = text.find(marker)
-        if at != -1:
-            end = min(end, at)
-    return text[:end].strip()
+def first_clause(text: str, limit: int = 80) -> str:
+    """*text* without a trailing ``(mise run ...)`` usage, cut at ``; `` and to *limit* characters."""
+    text = text.split(" (mise run", 1)[0].split("; ", 1)[0].strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",:") + " …"
 
 
 def render(tasks: dict[str, dict[str, object]], group: str | None, hidden: bool) -> str:

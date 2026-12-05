@@ -47,7 +47,13 @@ def test_every_group_has_at_least_one_task() -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("A (b)", "A"), ("A; b", "A"), ("A: b", "A"), ("A", "A")],
+    [
+        ("A (b) c (mise run x)", "A (b) c"),
+        ("A; b", "A"),
+        ("A: b", "A: b"),
+        ("A", "A"),
+        ("word " * 30, ("word " * 16).strip() + " …"),
+    ],
 )
 def test_first_clause(text: str, expected: str) -> None:
     assert task_help.first_clause(text) == expected
@@ -58,10 +64,10 @@ def test_render_lists_the_groups_in_display_order() -> None:
     assert text == (
         "gate: Quality gate and its steps\n"
         "  apple  Apple\n"
-        "  zebra  Zebra\n"
+        "  zebra  Zebra: last\n"
         "\n"
         "site: Research site\n"
-        "  site-build  Build the site"
+        "  site-build  Build the site (fast)"
     )
     assert "untagged" not in text
 
@@ -73,7 +79,7 @@ def test_render_hides_a_hidden_task_until_asked() -> None:
 
 def test_render_takes_one_group_when_named() -> None:
     assert task_help.render(TASKS, "site", False) == (
-        "site: Research site\n  site-build  Build the site"
+        "site: Research site\n  site-build  Build the site (fast)"
     )
 
 

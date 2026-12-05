@@ -118,7 +118,7 @@ One task per file in [`docs/howto/`](howto/):
 
 The gate script, its step list, the pre-commit hook, its lanes and CI are in [quality gate](quality-gate.md).
 
-A quick map of the common tasks (the gate and its halves, formatting, lint, typecheck, coverage, the capture and parity tools) is [`tasks.md`](tasks.md); `mise run help` lists every task by group (`-- --group parity` for one group), and `mise tasks` lists them flat.
+A quick map of the common tasks (the gate and its halves, formatting, lint, typecheck, coverage, the capture and parity tools) is [`tasks.md`](tasks.md); `mise run help` lists the tasks by group (`-- --group parity` for one group, `-- --hidden` adds the hidden ones), and `mise tasks` lists them flat.
 
 ### Commit messages
 
