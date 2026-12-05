@@ -171,10 +171,10 @@ No flight was run: no `mise` task drives `STUNT.EXE` through a flight from a set
 | `+0x32`–`+0x33` | Acceleration | Distance Anim |
 
 - The base dumps print N/S, E/W and Altitude for Seek, from bytes outside the sweep, and no position for Follow or Attach.
-- Seek prints no heading or heading anim, which matches the handler overwriting `+0x44`/`+0x46` each tick and leaving `+0x48`/`+0x4A` without effect.
+- Seek prints no heading or heading anim, which matches the handler overwriting actor `0x44`/`0x46` each tick and leaving actor `0x48`/`0x4A` without effect.
 - Follow and Attach print the same lines from the same bytes; `TYPESET` does not tell them apart except by the method name.
 - No Seek, Follow or Attach dump prints `+0x22`–`+0x27`.
-  For Follow and Attach that matches the handlers, which skip the tail that steps `+0x40`/`+0x42` and overwrite the roll the roll anim steps.
+  For Follow and Attach that matches the handlers, which skip the tail that steps actor `0x40`/`0x42` and overwrite the roll the roll anim steps.
   For Seek it does not: Seek runs the tail and keeps its roll, so by the disassembly its roll anim (`+0x22`) acts in flight, and its pitch and yaw anims (`+0x24`–`+0x27`) act while Watch is off, although `TYPESET` prints none of them.
 - *Ruled out*, for these dumps (prop #2, Watch on): that `TYPESET` prints a Seek prop's offsets or heading, or a Follow or Attach prop's speed, from `+0x28`–`+0x2F`.
 
