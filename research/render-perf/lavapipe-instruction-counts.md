@@ -94,6 +94,9 @@ The suite's verdict calls a span `moved` when the median change outside the allo
 `LOCATION`'s count here (`20.7 G`) is not section 2's (`28.2 G`): the tree and build differ, and the gap was not traced.
 _Source: [the suite's runs, their provenance and the flm-events read](../../work/2026-11/1332_icount-suite/README.md#provenance)._
 
+A 30-tick span is mostly start-up: on `INTRO 1350..=1379` `SceneRenderer::prepare` is 1.6% of the run inclusive (callgrind, 2026-12-05), so a per-frame cut a 300-tick `perf` profile puts at 15% of CPU can show in the suite only as a far smaller share.
+_Source: [#1790's journal](../../work/2026-12/1790_relit-decode-cache/journal.md#2026-12-05-instruction-counts-cache-hits-and-prepares-share)._
+
 ## Ruled out
 
 * **Pinning Rust's hash seed from the environment**: `std`'s `RandomState` has no such switch; the count moved `0.0017%` outside the allocator without it, so it is not needed; [journal](../../work/2026-11/1122_instruction-count-gate/journal.md#2026-11-27-instruction-counts-of-lavapipe-renders-in-a-cloud-session).

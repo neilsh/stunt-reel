@@ -260,9 +260,9 @@ enum PlaneCell {
     Bounds(Box<BoundsIndex>),
 }
 
-/// A fixed multiply-rotate hasher (`FxHash`'s mix) for the grid keys, which are looked up dozens
-/// of times per query: a fixed seed, so no run differs from another. Nothing iterates a grid,
-/// so the hasher changes no result.
+/// A fixed multiply-rotate hasher (`FxHash`'s mix) with a fixed seed, so no run differs from
+/// another; for hot maps nothing iterates (the grids here, the tessellator's weld map), where
+/// the hasher changes no result.
 #[derive(Default)]
 pub(crate) struct FxHasher(u64);
 
