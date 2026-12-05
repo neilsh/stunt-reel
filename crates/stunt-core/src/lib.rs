@@ -21,6 +21,7 @@ mod props;
 pub mod reader;
 pub mod scene;
 pub mod set;
+pub mod set_vocab;
 pub mod sod;
 pub mod sprite;
 #[cfg(test)]
