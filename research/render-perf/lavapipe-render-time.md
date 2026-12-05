@@ -95,6 +95,8 @@ _Source: [`FilmScene::frame`, #942 and #944](../../work/2026-11/distill-lavapipe
 Over the 61 ticks, INTRO's extra is mostly gathering the solids near each blast (`blast_solids`, 135.9 M) and sampling the ground grid (47.0 M), and CTRY's the particles (31.7 M) and the ground grid (27.1 M); the age track is built once a scene (11.9 M on INTRO).
 The three binaries' wall-clock loops scattered 493 to 674 ms with no order, so no wall-clock cost resolves at that size; Mode 13h renders build no blast.
 _Source: [particle explosions in production](../../work/2026-12/1741_modern-particles-production/journal.md#2026-12-04-particle-explosions-in-production)._
+On the RTX 4070 (NVIDIA 621.40, `811daa1a`), `INTRO 2700..=2760` at 1280x960 with `--bloom` and video, `[Bounded Observation]`, one machine, 4 rounds: the loop took 748.1 ms at the median with `--explosions textured-facets` and 731.6 ms with `cels`, +16.5 ms (+2.3%, about 0.27 ms a frame), slower in 3 of 4 rounds; each variant's rounds spread 28.6 to 40.2 ms and their ranges overlap, so 4 rounds do not separate the cost from the spread between rounds.
+_Source: [explosions against cels on the RTX 4070](../../work/2026-12/1748_gpu-particle-timing/journal.md#2026-12-05-explosions-against-cels-on-the-rtx-4070)._
 
 What the world's base and decal draws cost the loop, and where lavapipe spends it, are in [`lavapipe-world-draws.md`](lavapipe-world-draws.md).
 
