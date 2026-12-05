@@ -59,7 +59,7 @@ use crate::camera::{
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
-use crate::mesh::{GpuMeshSlice, GpuModel, TaggedSlices, WorldSlices};
+use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps};
 use crate::outline::Outlined;
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
@@ -301,6 +301,9 @@ struct PreparedDraw {
     /// A painted actor's body: its triangles in painted order, as runs of
     /// [`SceneRenderer::paint`]'s indices; `None` for every other draw.
     paint_runs: Option<Vec<PaintRun>>,
+    /// A shape's box in its own space and its eye-relative matrix, which a sun map's depth pass
+    /// tests to skip a caster outside the map (#1788); `None` draws into every map.
+    caster_box: Option<(Mat4, NodeBounds)>,
 }
 
 /// A frame's painted actor indices ([`crate::paint::PaintOrder::append`]) and the index buffer
@@ -886,6 +889,7 @@ impl SceneRenderer {
                 shadow: false,
                 body: false,
                 paint_runs: None,
+                caster_box: None,
             });
             world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
         }
@@ -922,12 +926,15 @@ impl SceneRenderer {
                     let matrix = Mat4::from_cols_array(&prop.world_matrix);
                     labels.candidate(shape_id, false, &matrix, eye, &rotation_proj)
                 }));
+            let caster_box = caster_box(model, &model_matrix);
             let uniform = ModelUniform::new(model_matrix, LAYER_PROP).with_shape(shape_id);
-            self.push_draw(
+            let mut draw = self.stage(
                 |uniform| Target::Shape { shape_id, uniform },
                 &uniform,
                 meshes,
             );
+            draw.caster_box = caster_box;
+            self.prepared.push(draw);
         }
         // Each slot's depth along the view axis, as `PLAYONE`'s entry sort compares actors: at
         // the slot's position, not the model matrix's lifted origin
@@ -1030,6 +1037,8 @@ impl SceneRenderer {
                     Target::Shape { shape_id, uniform }
                 }
             };
+            let model_matrix = eye_relative_matrix(eye, &actor.world_matrix);
+            let caster_box = caster_box(model, &model_matrix);
             let casts = shadow.is_some();
             if let Some((relative, meshes)) = shadow {
                 let uniform = ModelUniform::shadow(relative, layer);
@@ -1043,9 +1052,10 @@ impl SceneRenderer {
                     let matrix = Mat4::from_cols_array(&actor.world_matrix);
                     labels.candidate(shape_id, true, &matrix, eye, &rotation_proj)
                 }));
-            let uniform = ModelUniform::new(eye_relative_matrix(eye, &actor.world_matrix), layer);
+            let uniform = ModelUniform::new(model_matrix, layer);
             let mut draw = self.stage(target, &uniform, (base, decals));
             draw.body = casts;
+            draw.caster_box = caster_box;
             draw.paint_runs = paint_runs;
             self.prepared.push(draw);
             if let Some(&depth) = actor_depths.get(slot) {
@@ -1284,6 +1294,7 @@ impl SceneRenderer {
                     shadow: false,
                     body: false,
                     paint_runs: None,
+                    caster_box: None,
                 },
                 actors,
             });
@@ -1376,6 +1387,7 @@ impl SceneRenderer {
             shadow: shadow != 0,
             body: false,
             paint_runs: None,
+            caster_box: None,
         }
     }
 
@@ -1590,11 +1602,17 @@ impl SceneRenderer {
         rpass: &mut wgpu::RenderPass<'_>,
         pipeline: &wgpu::RenderPipeline,
         sun_bind_group: &wgpu::BindGroup,
+        sun_clip: Mat4,
     ) {
         rpass.set_pipeline(pipeline);
         rpass.set_bind_group(0, sun_bind_group, &[]);
-        let casts =
-            |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
+        let casts = |draw: &&PreparedDraw| {
+            !draw.shadow
+                && !matches!(draw.target, Target::Image { .. })
+                && draw
+                    .caster_box
+                    .is_none_or(|(matrix, bounds)| frustum_keeps(sun_clip * matrix, bounds))
+        };
         for draw in self.prepared.iter().filter(casts) {
             self.encode_slices(rpass, draw, &draw.base);
             self.encode_slices(rpass, draw, &draw.decals);
@@ -1967,6 +1985,13 @@ fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
 /// looks drop it (`research/parity/drawing/terrain-loss.md` § 4).
 fn outlines_in_world(vertex: &SodVertex) -> bool {
     crate::outline::outlines(vertex) && vertex.scenery_class != SCENERY_OCEAN
+}
+
+/// [`PreparedDraw::caster_box`] for `model` drawn through the eye-relative `matrix`: `None` when
+/// it has no box, or disc rims the lens may move off it.
+fn caster_box(model: &GpuModel, matrix: &[f32; 16]) -> Option<(Mat4, NodeBounds)> {
+    let bounds = model.bounds.filter(|_| !model.discs)?;
+    Some((Mat4::from_cols_array(matrix), bounds))
 }
 
 #[cfg(test)]

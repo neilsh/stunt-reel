@@ -250,7 +250,7 @@ fn model_bounds(roots: &[NodeId], bounds: &[Option<NodeBounds>]) -> Option<NodeB
 /// The test has no margin: `view_proj` is an `f32` product the GPU does not form, so a box
 /// within rounding of a plane can fall either way; such a box covers no more than a
 /// sub-pixel sliver of the view.
-fn frustum_keeps(view_proj: Mat4, bounds: NodeBounds) -> bool {
+pub(crate) fn frustum_keeps(view_proj: Mat4, bounds: NodeBounds) -> bool {
     let [x, y, z, w] = [
         view_proj.row(0),
         view_proj.row(1),

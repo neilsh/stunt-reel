@@ -301,17 +301,24 @@ impl SunShadows {
     /// How far ahead of the eye along the view each map's centre stands, a share of its range.
     const AHEAD: f32 = 0.5;
 
-    /// Each map's width and height in texels.
-    const SIZE: u32 = 2048;
+    /// The fewest and most texels across a map: a map's raster cost grows with its area, so a
+    /// small page draws small maps (#1788).
+    const SIZES: (u32, u32) = (1024, 2048);
     /// Half the near map's width in metres; the middle and far maps reach 5 and 25 times as far.
     const NEAR: f32 = 30.0;
 
-    /// The maps `--sun-shadows` draws: [`Self::SIZE`] texels, reaching [`Self::NEAR`] and 5 and
-    /// 25 times as far.
+    /// The maps `--sun-shadows` draws for a page `page_height` rows tall: the power of two at or
+    /// above four texels a row, within [`Self::SIZES`], reaching [`Self::NEAR`] and 5 and 25
+    /// times as far.
     #[must_use]
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(page_height: u32) -> Self {
+        let (least, most) = Self::SIZES;
         Self {
-            size: Self::SIZE,
+            size: page_height
+                .saturating_mul(4)
+                .checked_next_power_of_two()
+                .unwrap_or(most)
+                .clamp(least, most),
             ranges: [Self::NEAR, 5.0 * Self::NEAR, 25.0 * Self::NEAR],
         }
     }
@@ -1012,6 +1019,16 @@ pub(crate) struct SunMap {
     pub(crate) bind_groups: [wgpu::BindGroup; SUN_CASCADES],
     /// Whether the last [`CameraGpuResources::upload_look`] had a sun high enough to cast.
     casting: std::cell::Cell<bool>,
+    /// Each map's matrix as the last [`CameraGpuResources::upload_look`] wrote it.
+    matrices: std::cell::Cell<[Mat4; SUN_CASCADES]>,
+}
+
+impl SunMap {
+    /// Each map's matrix from eye-relative position to its clip space, near to far, as the last
+    /// [`CameraGpuResources::upload_look`] wrote it.
+    pub(crate) fn clips(&self) -> [Mat4; SUN_CASCADES] {
+        self.matrices.get()
+    }
 }
 
 /// The sun shadow map's format.
@@ -1061,12 +1078,18 @@ impl CameraGpuResources {
         self.look
     }
 
-    /// Instantiates buffer and bind group on the device.
+    /// Instantiates buffer and bind group on the device, sizing the sun maps for a page
+    /// `page_height` rows tall ([`SunShadows::new`]).
     #[expect(
         clippy::expect_used,
         reason = "the buffer is created with `mapped_at_creation: true`, so its range is mapped"
     )]
-    pub(crate) fn new(device: &wgpu::Device, look: Look, effects: ModernEffects) -> Self {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        look: Look,
+        effects: ModernEffects,
+        page_height: u32,
+    ) -> Self {
         let bind_group_layout = Self::create_bind_group_layout(device);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stunt_camera_uniform_buffer"),
@@ -1093,7 +1116,8 @@ impl CameraGpuResources {
             .copy_from_slice(bytemuck::bytes_of(&ModernUniform::default()));
         modern_buffer.unmap();
 
-        let shadows = (look == Look::Modern && effects.sun_shadows).then(SunShadows::new);
+        let shadows =
+            (look == Look::Modern && effects.sun_shadows).then(|| SunShadows::new(page_height));
         // One-texel maps stand in when sun shadows are off, which no shader samples.
         let size = shadows.map_or(1, |shadows| shadows.size);
         let map = device.create_texture(&wgpu::TextureDescriptor {
@@ -1193,6 +1217,7 @@ impl CameraGpuResources {
                 layout,
                 bind_groups,
                 casting: std::cell::Cell::new(false),
+                matrices: std::cell::Cell::new([Mat4::IDENTITY; SUN_CASCADES]),
             }
         });
 
@@ -1242,6 +1267,8 @@ impl CameraGpuResources {
                     queue.write_buffer(buffer, 0, bytemuck::bytes_of(matrix));
                 }
                 sun.casting.set(uniform.sun_shadow[0] != 0.0);
+                sun.matrices
+                    .set(uniform.sun_view.map(|m| Mat4::from_cols_array_2d(&m)));
             }
             #[expect(
                 clippy::indexing_slicing,
@@ -1306,6 +1333,17 @@ fn lens_unit_scales(zoom: f32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sun_maps_take_four_texels_a_page_row_within_1024_to_2048() {
+        let size = |rows| SunShadows::new(rows).size;
+        assert_eq!(size(200), 1024);
+        assert_eq!(size(240), 1024);
+        assert_eq!(size(300), 2048);
+        assert_eq!(size(480), 2048);
+        assert_eq!(size(960), 2048);
+        assert_eq!(size(u32::MAX), 2048, "a window takes the most");
+    }
 
     #[test]
     fn a_widened_view_keeps_its_vertical_field_and_raster_pixel_and_widens_the_rest() {
