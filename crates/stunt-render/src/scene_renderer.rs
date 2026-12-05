@@ -41,6 +41,7 @@
 //! Complies with `[I1]` (frames arrive in right-handed metres) and `[I5]`.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use glam::{Mat4, Vec3};
@@ -518,6 +519,12 @@ impl LitLayout {
 /// The light and angle bank an actor's shape is decoded under.
 type Pose = (ShadeLight, AngleBank);
 
+/// A relit decode outlined, with its Gouraud corners ([`outlined_shape`]).
+type LitDecode = (Outlined, Vec<GpuCorner>);
+
+/// The most relit decodes [`SceneRenderer`] keeps before it drops them all.
+const DECODE_CACHE_MAX: usize = 1024;
+
 /// An actor's shape decoded under the actor's own light and bank, with the decode last
 /// uploaded.
 #[derive(Debug)]
@@ -646,6 +653,9 @@ pub(crate) struct SceneRenderer {
     /// Each actor's shape decoded under its own light and bank, by actor index in the frame;
     /// `None` for an actor drawn under the scene's light at rest.
     lit: Vec<Option<LitShape>>,
+    /// The relit decodes, outlined, by shape and pose (`None` for a decode that failed), so a
+    /// pose seen before is not decoded again; cleared past [`DECODE_CACHE_MAX`] entries.
+    decodes: HashMap<(u16, Pose), Option<Rc<LitDecode>>>,
     uniforms: DrawUniforms,
     model_layout: wgpu::BindGroupLayout,
     /// The layout of a shape's Gouraud corner buffer's bind group (`@group(3)`).
@@ -751,6 +761,7 @@ impl SceneRenderer {
             world,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
+            decodes: HashMap::new(),
             uniforms: DrawUniforms::new(device),
             model_layout: layout.clone(),
             corner_layout: pipelines.gouraud_bind_group_layout.clone(),
@@ -1316,7 +1327,7 @@ impl SceneRenderer {
         shape_id: u16,
         pose: Pose,
     ) -> bool {
-        let Some(entry) = self.lit.get_mut(slot) else {
+        let Some(entry) = self.lit.get(slot) else {
             return false;
         };
         if entry
@@ -1325,23 +1336,27 @@ impl SceneRenderer {
         {
             return true;
         }
-        let Some(ir) = self.relit.decode(shape_id, pose.0, pose.1) else {
+        let decoded = self.decode(shape_id, pose);
+        let Some(entry) = self.lit.get_mut(slot) else {
+            return false;
+        };
+        let Some(decoded) = decoded else {
             *entry = None;
             return false;
         };
-        let (shape, corners) = outlined_shape(&ir);
+        let (shape, corners) = &*decoded;
         if let Some(lit) = entry.as_mut() {
-            match lit.layout.refresh(shape_id, &shape.ir, &corners) {
+            match lit.layout.refresh(shape_id, &shape.ir, corners) {
                 Refresh::Keep => {
                     lit.pose = pose;
-                    lit.take_gates(shape.ir.paint);
+                    lit.take_gates(shape.ir.paint.clone());
                     return true;
                 }
-                Refresh::Rewrite if lit.model.rewrite_vertices(queue, &shape, &corners) => {
+                Refresh::Rewrite if lit.model.rewrite_vertices(queue, shape, corners) => {
                     lit.pose = pose;
-                    lit.layout.vertices = shape.ir.vertices;
-                    lit.layout.corners = corners;
-                    lit.take_gates(shape.ir.paint);
+                    lit.layout.vertices.clone_from(&shape.ir.vertices);
+                    lit.layout.corners.clone_from(corners);
+                    lit.take_gates(shape.ir.paint.clone());
                     return true;
                 }
                 Refresh::Rewrite | Refresh::Upload => {}
@@ -1353,9 +1368,26 @@ impl SceneRenderer {
             &self.corner_layout,
             shape_id,
             pose,
-            (&shape, &corners),
+            (shape, corners),
         ));
         true
+    }
+
+    /// Shape `shape_id` decoded under `pose` and outlined, from [`Self::decodes`] when it holds
+    /// the pair; `None` when the scene keeps no stream for the shape or it fails to decode.
+    fn decode(&mut self, shape_id: u16, pose: Pose) -> Option<Rc<LitDecode>> {
+        if self.decodes.len() >= DECODE_CACHE_MAX && !self.decodes.contains_key(&(shape_id, pose)) {
+            self.decodes.clear();
+        }
+        let relit = &self.relit;
+        self.decodes
+            .entry((shape_id, pose))
+            .or_insert_with(|| {
+                relit
+                    .decode(shape_id, pose.0, pose.1)
+                    .map(|ir| Rc::new(outlined_shape(&ir)))
+            })
+            .clone()
     }
 
     /// Queues a draw of the target `target` names for the next per-draw uniform, filled with

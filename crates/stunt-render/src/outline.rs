@@ -93,6 +93,7 @@ pub(crate) fn own_apexes_of<'a>(
 }
 
 /// A shape with its outlines, and each vertex's apex.
+#[derive(Debug)]
 pub(crate) struct Outlined {
     /// The shape with each mesh node's outline drawn after its triangles ([`outlined`]).
     pub ir: SodModelIr,
