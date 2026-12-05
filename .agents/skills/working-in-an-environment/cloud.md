@@ -50,7 +50,8 @@ When a sweep's stderr ends a film's line with `check it on the GPU`, more than h
 
 `capture-ref` and `make-all` run here (dosbox-automation), when the data root lies outside `/root`.
 `debug-x` breakpoint plans run here too, on DOSBox-X built from source: run `mise run dosbox-x-build` once per container first (about 6 minutes; [`cloud-sessions.md`](../../../docs/cloud-sessions.md#running-dosbox-xs-debugger)).
-The session lacks a window for `play`, GPU timing, Orca, dsh, Antigravity, the owner's `wrangler login`, and data-root files no cloud archive holds ([`manifests/cloud-assets.toml`](../../../manifests/cloud-assets.toml)).
+`.claude/cloud-setup.sh` installs dsh at session start (its `[dsh-setup]` line is in `/tmp/cloud-session-start.log`), so the `delegate-to-deepseek` skill runs `dsh headless` workers here; `dsh headless` already selects the headless profile, so pass no `--profile headless`.
+The session lacks a window for `play`, GPU timing, Orca, Antigravity, the owner's `wrangler login`, and data-root files no cloud archive holds ([`manifests/cloud-assets.toml`](../../../manifests/cloud-assets.toml)).
 Work that needs one goes to [`local-windows`](local-windows.md):
 
 - **An issue** gains `env:local-only` and swaps its state label for `status:ready-for-agent` when its body says exactly what to run there, `status:needs-plan` when it needs local planning, otherwise `status:needs-triage`; the body names the resource.
