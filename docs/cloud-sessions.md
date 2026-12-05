@@ -66,7 +66,7 @@ It never touches a folder without a pin file, such as the primary machine's corp
 An archive marked `on_demand = true` in the manifest is left out of a bare `fetch` and `verify`, so the hook skips it ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md#amendment-2026-11-27-on-demand-archives)).
 The video captures are such archives, one per film: fetch one with `mise run cloud-assets -- fetch captures-video-<film>` (for example `captures-video-ctry`), which unpacks `capture.avi` and `meta.json` (and `stream.mkv` and `stream.json`) into `captures-video/<slug>/` of the data root (`captures-video/vault-ctry/` for `captures-video-ctry`).
 The primary machine's patched install is another: `mise run cloud-assets -- fetch corpus-patched-retail` unpacks its `builds/patched` into `builds/patched/` of the data root.
-No task reads that folder ([harness setup](harness-setup.md)); it is there for checks that want that exact tree, and like `builds/patch3` its `SETS/` holds no `BOMBING.SET`.
+No task reads that folder ([harness setup](harness-setup.md)).
 The community sets, `BOMBING.SET` among them, are a third: `mise run cloud-assets -- fetch corpus-community-sets` unpacks them into `corpus/siarchive/Misc/Sets/`.
 An archive with no pin stops `fetch` with `has no pin`.
 `mise run cloud-assets -- status` shows each pin and what its folder holds, reading nothing remote.
