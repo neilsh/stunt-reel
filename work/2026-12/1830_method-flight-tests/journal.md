@@ -14,7 +14,7 @@ The plan arms after the boot's start click: `step-h` at image `0x579D` had a 150
 The ten flights ended `reason=timeout`; each probe that the method reaches hit its budget (150 for `step-h`, `place-pre` and `place-post`, 100 for `attach`).
 `build/flight-sets/dtlog.txt` is a SEEK4 flight with no breakpoints, flown by Opus's hand-driving script `recon.py` along the same UI path, reading DS `0x9200`–`0x922F` every 0.3 s of wall clock (`dtlog:60` after the start click).
 The UI path and the click (poking the game's mouse words DS `0x91F6`/`0x91F8`, the moved flag `0x91CE`, and the button byte `0x91F4` held with the debugger's `FM` freeze, since a timer callback rewrites it each tick) were found by Opus driving the debugger link by hand, reading A000 page dumps with the palette at DS `0x9294` and the hotspot lists through DS `0x34CC`; [`stunt.py`](../../../python/stunt_reel/dbx/stunt.py) replays them.
-The traces, `variants.json`, `dtlog.txt`, `analyze.py` and `recon.py` are kept in the project's files under `1830-flight-tests/`; the traces are also reproducible with the commands above.
+The traces, `variants.json`, `dtlog.txt`, `analyze.py` and `recon.py` were left in `build/flight-sets/` and copied to the project thread's files under `1830-flight-tests/`; the traces are also reproducible with the commands above.
 The subject is the hit's captured SI actor whose `+0x4C` method is the variant's `3.method` and whose `+0x38` method object is 10; its SI is `0x9B86` (39814), and the `attach` probe's `DS:0xB6C6` table slot 3 holds `0x9B86` and slot 10 `0x9DFC` (40444).
 The other handlers that fire are the two Spot props, SI `0x9AD2` (method 3, object 0) and SI `0x9B2C` (method 3, object 10).
 The figures below are the output of `build/flight-sets/analyze.py`, run with `mise exec -- uv run python build/flight-sets/analyze.py`; the lines are quoted verbatim.
@@ -169,6 +169,9 @@ SEEK4 (`speed 0x7FFF`) has 73 hits with `|h| >= 0x80`, from `dt=0x000C h=0x00BF`
 SEEK1, SEEK2 and SEEK3 have 0 hits with `|h| >= 0x80` at their observed `dt` (at most 0x0011, 0x0011 and 0x0014).
 The smallest integer `dt` that reaches `h >= 0x80` by the formula is 1024 at speed `0x0100` (1023 gives `h=0x007F`, 1024 gives `0x0080`), 128 at `0x0800` (127 gives `0x007F`, 128 gives `0x0080`), 32 at `0x2000` (31 gives `0x007C`, 32 gives `0x0080`) and 9 at `0x7FFF` (8 gives `0x007F`, 9 gives `0x008F`).
 
+A fresh review found that `analyze.py` computes `dt·32` without the 16-bit wrap of the code's `shl ax,5`: at speed `0x0100` and `dt` 1024 the code's `h` is `0xFF80` (−0x80), not the `0x0080` quoted above, and the fast path is taken either way, so the threshold of 1024 stands.
+At the observed `dt` (at most 20) `dt·32` stays below `0x8000`, so the 600 matches are unaffected.
+
 **3. The clamp.**
 
 CLAMPU's subject has `DX:AX=0x000C7FE0` = 819168 (+12.5) against object Y −229376 (−3.5), and place-post stores 0, so the unclamped Y was at or above 0 and was stored as 0.
@@ -178,7 +181,7 @@ That fits [`set.md` § 3.1](../../../research/formats/auxiliary/set.md#31-prop-r
 
 **4. Attach against Follow.**
 
-The five placed variants each had 50 subject `place-pre` hits; the `attach` probe's table confirmed the subject and object pointers (slot 3 `0x9B86`, slot 10 `0x9DFC`).
+The six placed variants each had 50 subject `place-pre` hits; the `attach` probe's table confirmed the subject and object pointers (slot 3 `0x9B86`, slot 10 `0x9DFC`).
 At `place-pre` X and Z of this tick are stored and Y is not, so the target is X and Z from the subject actor and Y from `DX:AX`: ATTFLAT `(0,0,1048448)` (16.0 along Z), ATTPIT `(0,0,1048448)`, ATTROL `(0,741344,741344)` (11.31, 11.31) and FOLPIT `(0,741440,741408)`.
 The object's yaw is `0x4000` in every variant (BOMBING.SET's slot 10); its roll/pitch are 0/0, 0/`0x2000`, `0x2000`/0 and 0/`0x2000`, and the subject's roll/pitch/yaw equal the object's in each.
 ATTROL's and FOLPIT's targets have Y +511968 and +512064 (+7.8) and place-post stores 0.
@@ -188,7 +191,7 @@ The issue's expectation that Attach turns with pitch and roll while Follow does 
 
 **Ruled out**:
 
-- *Follow ignores the object's pitch*: with offset pitch 0 a Follow that ignored it would place the prop level with the object, but FOLPIT's target is 11.31 off in Y, the offset turned 45° by the object's pitch `0x2000`.
+- *Follow ignores the object's pitch*: with offset pitch 0 a Follow that ignored it would target a point level with the object, but FOLPIT's pre-clamp target is 11.31 off in Y, the offset turned 45° by the object's pitch `0x2000`.
 
 **Left open**:
 
