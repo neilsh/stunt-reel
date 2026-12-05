@@ -365,6 +365,13 @@ description = "[re] Flip .SET prop-record or header bytes, print each variant wi
 run = "uv run python python/scripts/typeset_flip.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.flight-sets]
+# Builds the release binary: variants come from `stuntreel set edit`.
+depends = ["ensure"]
+description = "[re] Write STUNT.EXE flight-test set variants for the method handlers (mise run flight-sets -- [--set S] [--out DIR])"
+run = "uv run python python/scripts/flight_sets.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.ghidra-sod-table]
 description = "[re] Create a function at each .SOD VM dispatch handler in Ghidra headless, name it from the opcode table, and save the project under build/re/ghidra/ (mise run ghidra-sod-table -- [--build unpatched|patch3] [--parse-only] [--exe PATH]; needs Ghidra 12.1.x with analyzeHeadless on PATH or in GHIDRA_INSTALL_DIR)"
 run = "uv run python python/scripts/ghidra_sod_dispatch.py"

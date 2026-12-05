@@ -194,6 +194,9 @@ _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../../work/202
 
 _Source: [the six prop method handlers in STUNT.EXE](../../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-the-six-prop-method-handlers-in-stuntexe)._
 
+In flight, a Follow prop placed with offset pitch `0x4000` reached Y +12.5, 16 below its object at −3.5 in this row's sense, and was clamped to 0, and with `0xC000` reached −19.5 and kept it ([`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers)); a clamp of positive Y fits up being negative, but no flight shows which way is up. `[Bounded Observation]`
+_Source: [flying the method handlers in STUNT.EXE](../../../work/2026-12/1830_method-flight-tests/journal.md#2026-12-05-flying-the-method-handlers-in-stuntexe)._
+
 ### 3.2 Prop Behavior Flags (`behavior_flags`, `+0x02`)
 
 ```

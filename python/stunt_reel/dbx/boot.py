@@ -134,8 +134,8 @@ def emulator_stdio(*, platform: str = sys.platform) -> Iterator[int | None]:
         os.close(master)
 
 
-def render_conf(template: str, *, mount: Path, cycles: int) -> str:
-    """The conf for one run: *template* with its mount path and cycle count filled in."""
+def render_conf(template: str, *, mount: Path, cycles: int | str) -> str:
+    """*template* with its mount path and cycles (a count or ``"max"``) filled in."""
     return template.replace("{mount}", mount.as_posix()).replace("{cycles}", str(cycles))
 
 

@@ -167,9 +167,12 @@ _Source: [the rule engine and the prop loader in STUNT.EXE](../../work/2026-12/1
 ### 7.1 The prop method handlers
 
 Each tick an actor whose `+0x00` bit 7 is clear and whose handler word `+0x30` is the mover at `0x5512` (bit 7 set diverts to `0x942A`) has the mover step a prop's actor (90 bytes, actor `0x36`–`0x5B` = record `+0x1A`–`+0x3F`), which then jumps through DS `0x2CA6` on the method word (actor `0x4C`, record `+0x30`) with no range check.
-`dt` below is DS `0x922A`, written at `0x6942` as the difference of two actor words and at `0x8CE6` as the difference of two global words (DS `0x9206`, `0x920C`); which writer the mover sees, and that it counts ticks, are unread.
+`dt` below is DS `0x922A`, written at `0x6942` as the difference of two actor words and at `0x8CE6` as the difference of two global words (DS `0x9206`, `0x920C`).
+In flight the mover's `dt` is a small count: a SEEK4 flight with no breakpoints read `922A` as 0 or 1 at every 0.3 s poll while the timer counter `9206` rose at 47.8 per wall second (about 50 Hz) and `920C` stayed 0, so the `0x8CE6` writer, which would leave `920C` at the previous `9206`, did not run there, and a `dt` of 0 or 1 fits a count of 50 Hz ticks per frame `[Bounded Observation]`.
+Breakpoints slow the frames, and with the probes armed `dt` reached 20.
+Which two events the `0x6942` writer's actor words bracket is unread.
 Angles are 16-bit BAM, positions the 32-bit X, Y, Z at actor `0x04`, `0x08`, `0x0C` (record `+0x06`–`+0x11`), and every rate step is an unsigned `mul` by `dt` keeping the low word, skipped when the rate is 0.
-`[Established]` for the reads and writes and their order, read with `mise run re-tool -- disasm` on the unpacked unpatched build; the step's units rest on `dt`, which is unread.
+`[Established]` for the reads and writes and their order, read with `mise run re-tool -- disasm` on the unpacked unpatched build.
 
 **Before every handler**, in this order: roll `0x10 += 0x3E·dt`, heading pitch `0x44 += 0x48·dt`, heading yaw `0x46 += 0x4A·dt`, then speed or distance `0x3A += (0x4E·dt) >> 4` (arithmetic shift).
 So acceleration acts on `0x3A` for every method, and the heading anims animate the offset angles of Spot, Follow and Attach as well.
@@ -188,12 +191,21 @@ So acceleration acts on `0x3A` for every method, and the heading anims animate t
 - **The tail (`0x5655`)**: if `0x00` bit 2 (autozoom) is set it runs `0x568C`, which sets the camera zoom from the distance to the watch object, floored at `0x2000` on one path and capped at zoom `0x3C`.
   Then, if bit 1 (watch) is set, it aims pitch `0x12` and yaw `0x14` at the watch object `0x36`; otherwise it steps them by `0x40·dt` and `0x42·dt`.
 - **The step (`0x578E`)**: nothing when `0x3A` is 0; else `S = (dt·32)·0x3A` as a signed 32-bit product.
+  In flight the high word of that product matched `DX` at `0x579D` in 600 of 600 hits of the four Seek speeds, and only speed `0x7FFF` crossed the threshold, in 73 of 150 hits, all at `dt` of 12 or more `[Bounded Observation]`.
+  By the formula the fast path needs `dt` of at least 9 at speed `0x7FFF`, 32 at `0x2000`, 128 at `0x0800` and 1024 at `0x0100`, so at the 0 or 1 of an unslowed flight no speed takes it, and speed `0x7FFF` takes it from a `dt` of 9.
   While its high word `h` satisfies `−0x80 < h < 0x80`, it moves each axis by `(dir·(S >> 8)) >> 8` along the angles it was given; otherwise it moves `dir·(S >> 16)` along pitch `0x12` and yaw `0x14` instead, so a fast Free or Seek prop travels along the tail's orientation of the previous tick.
-- **Placement (`0x589E`)**: object position plus `(dir·0x3A) >> 8` on each axis, with Y set to 0 when the result is not negative, so Y is clamped to ≤ 0 and the prop is never below ground if up is negative Y ([`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40)'s `coord_y_fixed`, `[Supported Inference]`).
+- **Placement (`0x589E`)**: object position plus `(dir·0x3A) >> 8` on each axis, with Y set to 0 when the result is not negative, so Y is clamped to ≤ 0.
+  In flight a Follow prop at distance `0x2000` (16.0) with offset pitch `0x4000` reached Y = +12.5, 16 below its object at −3.5, and was stored at 0; with offset pitch `0xC000` it reached −19.5 and kept it.
+  So offset pitch `0x4000` points to +Y and `0xC000` to −Y, and the clamp holds a placed prop at Y ≤ 0 `[Bounded Observation]`; that fits [`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40)'s up-is-negative `coord_y_fixed`, whose sign no flight shows (`[Supported Inference]`).
+- **Attach and Follow with a turned object**: with offset pitch 0, offset yaw `0x4000` and distance 16.0, against an object at yaw `0x4000`, an Attach prop sat 16.0 along Z from the object both with the object level and pitched `0x2000`, and at (0, 11.31, 11.31) with the object rolled `0x2000`; a Follow prop with the object pitched `0x2000` also sat at (0, 11.31, 11.31) `[Bounded Observation]`.
+  Each prop copied the object's roll, pitch and yaw.
+  The handlers account for all four: an offset at yaw `0x4000` lies on the object's pitch axis, so Attach's rotation by the object's matrix leaves it under pitch and turns it 45° under roll (16 × sin 45° = 11.31), while Follow adds the object's pitch to the offset pitch and turns it 45° `[Supported Inference]`.
+  Both rotated targets fell below Y = 0 (Y +7.8) and were stored at 0.
 - **Spot's input**: while DS `0x91D5` is nonzero, `0x67AA` reads two input deltas; mode bit 0 adds to the distance (floored at 0), bit 1 zooms (`0x58EC`), and neither adds them, ×8, to the offset angles.
 - Follow and Attach skip the tail, so the watch and autozoom bits and the pitch and yaw anims do nothing on them; Spot, Follow and Attach overwrite the roll anim's work.
 
 _Source: [the six prop method handlers in STUNT.EXE](../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-the-six-prop-method-handlers-in-stuntexe)._
+_Source: [flying the method handlers in STUNT.EXE](../../work/2026-12/1830_method-flight-tests/journal.md#2026-12-05-flying-the-method-handlers-in-stuntexe)._
 
 ## Ruled out
 
@@ -201,6 +213,7 @@ _Source: [the six prop method handlers in STUNT.EXE](../../work/2026-12/1803_pro
 - *The stub as a DOS file infector*: it issues no DOS call of its own, unhooks INT 21h after one patch, and no other executable in the data root (`corpus/`, `builds/`, `stage/`) carries its handler code; only the three copies of this `STUNT.EXE` do (section 5).
 - *PLAYONE or MAKEONE reading `.SET`*: neither image contains the string, and both reference only the `VAULT` trio.
 - *The event record as a union with no fixed split*: the clauses sit at fixed offsets, and only the operands within a clause overlap by condition or action (section 4).
+- *A Follow prop ignoring its object's pitch*: with offset pitch 0 and the object pitched `0x2000`, the prop sat 11.31 off in Y, the offset turned 45° ([flights](../../work/2026-12/1830_method-flight-tests/journal.md#2026-12-05-flying-the-method-handlers-in-stuntexe)).
 
 ## Open questions
 
@@ -208,6 +221,7 @@ _Source: [the six prop method handlers in STUNT.EXE](../../work/2026-12/1803_pro
 2. **The method fields in flight.**
    `TYPESET` flips of Seek, Follow and Attach props match section 7.1's field reading, except that a Seek prop's dump hides the roll anim and the Watch-off pitch and yaw anims its handler runs.
    _Source: [the flips](../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-typeset-byte-flips-on-seek-follow-and-attach-props)._
-   What a flight shows is open: a fast-path Seek speed, the altitude clamp, and Attach's offsets turning with a pitched or rolled object need a DOSBox-X flight, and no `mise` task flies a set.
+   Flights of Seek, Follow and Attach props (section 7.1) settled `dt`'s size, the fast-path speeds, which offset pitch the clamp catches, and Attach's and Follow's offsets for one offset.
+   Still open: whether Attach turns an offset off the object's pitch axis with its pitch, whether Follow ignores the object's roll, and whether a fast Seek prop moves along the previous tick's orientation; none was flown.
 3. **How the editor restores the rules after a flight.**
    The engine counts seconds-elapsed and `wait` times down in the records and sets a one-shot rule's IF type to 0 (section 7), and only the run-state bits are cleared at the next flight start; whether the editor reloads the set (perhaps from `TEMP.SET`) was not read.

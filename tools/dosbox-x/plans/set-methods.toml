@@ -1,0 +1,42 @@
+# #1830: the prop method handlers in STUNT.EXE, flown on the build/flight-sets variants.
+# Every probe is armed once the flight starts (the boot makes the start click before the plan
+# arms), so the hit budgets end the run; the STUNT clock does not start at 0, so no stop_tick.
+# Offsets are the unpatched image's, as in research/stunt-exe/sets.md section 7.1.
+[run]
+# The field is an int for PLAYONE plans; the STUNT boot overrides it with the conf's "max".
+cycles = 8000
+
+# The mover's step (0x578E: SI = actor) just after `imul word [si+3Ah]` at 0x579A, where DX is
+# the high word h of dt*32*speed and 0x579D tests it against 0x80. Capture dt and the actor.
+[[probe]]
+name = "step-h"
+kind = "break"
+at = 0x579D
+hits = 150
+capture = ["mem:DS:0x922A:2", "mem:DS:SI:90"]
+
+# The placement (0x589E: SI = subject, DI = object) at its clamp test 0x58DF, after the Y
+# result's high word DX is in place; capture both actors before the store.
+[[probe]]
+name = "place-pre"
+kind = "break"
+at = 0x58DF
+hits = 150
+capture = ["mem:DS:SI:90", "mem:DS:DI:90"]
+
+# The placement's return 0x58EB, after 0x58E5/0x58E8 store the final Y to [si+8],[si+0Ah].
+[[probe]]
+name = "place-post"
+kind = "break"
+at = 0x58EB
+hits = 150
+capture = ["mem:DS:SI:90"]
+
+# The Attach entry (0x55D0: SI = subject), whose 0x38 method object indexes DS:0xB6C6; capture
+# the 40-word actor pointer table with the subject actor.
+[[probe]]
+name = "attach"
+kind = "break"
+at = 0x55D0
+hits = 100
+capture = ["mem:DS:SI:90", "mem:DS:0xB6C6:80"]
