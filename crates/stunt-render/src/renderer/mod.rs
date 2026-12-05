@@ -247,8 +247,8 @@ pub struct ModernEffects {
     pub sun_shadows: bool,
     /// Clouds: a drifting cumulus layer in the sky, and their shadows on lit facets.
     pub clouds: bool,
-    /// How `SMOKE.BIN`'s smoke columns are drawn. Their cels in `Default`, and in
-    /// `stuntreel --look modern` unless told otherwise.
+    /// How `SMOKE.BIN`'s smoke columns are drawn. Their cels in `Default`; `stuntreel --look modern`
+    /// draws [`Smoke::Billboards`] unless told otherwise.
     pub smoke: Smoke,
     /// How explosions are drawn. Their cels in `Default`; `stuntreel --look modern` draws
     /// [`Explosions::TexturedFacets`] unless told otherwise.
