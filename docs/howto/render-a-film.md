@@ -128,6 +128,15 @@ With `--as-seen` (and `--video-dir DIR`, default the film's `captures-video/<slu
 Each recorded frame shows, torn frames included, and each render panel shows the film tick that frame's `render_tick` names; a tick past a render's end shows its last frame.
 `render_tick` comes from `derived.json` when one lies beside `meta.json` (a stale one is refused, not re-derived) and is derived in memory otherwise.
 A recording whose frame count differs from its log's rows is refused.
+
+## Regenerate the README showcase video
+
+`mise run readme-showcase -- [--out PATH] [--bitrate-kbps N] [--modern-extras LIST] [--reuse]` rebuilds the README's stitched video from the current renderer.
+It runs `composite-video --held --sharp --columns 2 --scale 2` once per film (INTRO, LOCATION, TRAINTNL, BOMB), cuts the five clips listed in `python/scripts/readme_showcase.py` (film tick `T` is at `(T - 4) / 50` s of a `--held` composite), joins them with hard cuts and encodes two-pass H.264 at `--bitrate-kbps` (default 1350), writing the mp4 and its poster to `target/readme-showcase/`.
+The Modern panel passes `--modern-extras sun-shadows`; bloom, detail, grade and vignette are on by default, and `--modern-extras sun-shadows,clouds` adds the cloud layer.
+Each film needs its recording first: `mise run cloud-assets -- fetch captures-video-<film>`, which the default fetch omits.
+The command exits 2 when the mp4 exceeds [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos)'s 5 MB cap; rerun with `--reuse` and a lower bitrate.
+Committing the result and swapping the README's links is a separate step, and the inline player needs an uploaded `user-attachments` URL that only the web upload makes.
 The render panels are decoded from 50 Hz `--look` videos that the renderer encodes with x264.
 With `--held`, the capture panel's rows 0..191 show the recording's `stream.mkv` picture through the palette at the displayed frame, and over a frame that `stream.json` lists as held (or that the stream lacks) it repeats the last finished picture, with the render panels at that picture's `render_tick`.
 Before the first finished picture, the AVI frame shows as recorded.

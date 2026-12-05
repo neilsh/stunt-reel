@@ -413,6 +413,12 @@ depends = ["ensure"]
 run = "uv run python python/scripts/composite_video.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.readme-showcase]
+description = "[parity] Regenerate the README showcase video from the current renderer: five 2x2 clips, stitched, two-pass encoded under the 5 MB cap (mise run readme-showcase -- [--out PATH] [--bitrate-kbps N] [--reuse]); needs cloud-assets fetch captures-video-<film>"
+depends = ["ensure"]
+run = "uv run python python/scripts/readme_showcase.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.superset-all]
 description = "[capture] Build one .ALL holding every stock shape in the game's RES/, for rendering a film without its own archive (mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL])"
 depends = ["ensure"]
