@@ -143,6 +143,8 @@ def test_committed_manifest_names_the_spec_archives() -> None:
                 "corpus-patches",
                 "corpus-stisldem",
                 "corpus-stuntisl",
+                "corpus-patched-retail",
+                "corpus-community-sets",
                 *(f"captures-video-{f}" for f in VIDEO_FILMS),
             ]
         ),
@@ -150,6 +152,7 @@ def test_committed_manifest_names_the_spec_archives() -> None:
     assert m.archives["corpus-freeflight"].into == "corpus/siarchive/Developer/FreeFlight"
 
 
+ON_DEMAND_CORPUS = ("corpus-patched-retail", "corpus-community-sets")
 VIDEO_FILMS = ("balloon", "bomb", "ctry", "intro", "land", "location", "traintnl")
 
 
@@ -167,8 +170,11 @@ def test_committed_video_archives_are_on_demand_and_pinned() -> None:
         assert a.key is not None
         assert a.sha256 is not None
     assert not any(
-        a.on_demand for n, a in m.archives.items() if not n.startswith("captures-video-")
+        a.on_demand
+        for n, a in m.archives.items()
+        if not n.startswith("captures-video-") and n not in ON_DEMAND_CORPUS
     )
+    assert all(m.archives[n].on_demand for n in ON_DEMAND_CORPUS)
 
 
 def test_committed_manifest_is_what_manifest_text_writes() -> None:
