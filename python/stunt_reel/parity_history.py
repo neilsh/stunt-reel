@@ -17,6 +17,8 @@ import tomllib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from stunt_reel.git_env import isolated_env
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -79,6 +81,7 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
             capture_output=True,
             text=True,
             check=False,
+            env=isolated_env(keep_index=False),
         )
     except FileNotFoundError, OSError, UnicodeDecodeError:
         return None

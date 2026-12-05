@@ -16,6 +16,7 @@ on:
       - "docs/adr/**"
       - "site/**"
       - "python/stunt_reel/site_pages.py"
+      - "python/stunt_reel/parity_history.py"
       - "python/stunt_reel/frontmatter.py"
       - "python/stunt_reel/markdown_links.py"
       - "python/scripts/site_prep.py"
