@@ -293,7 +293,7 @@ pub(crate) struct CliConfig {
     /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
     /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
     /// `--clouds`, particle explosions unless `--explosions cels`, and particle smoke with
-    /// `--smoke particles`);
+    /// `--smoke particles` or `billboards`);
     /// all off for any other look.
     pub effects: ModernEffects,
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
