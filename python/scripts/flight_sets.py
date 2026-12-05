@@ -42,65 +42,41 @@ def variants(subject: int, obj: int) -> dict[str, list[str]]:
         f"{obj}.byte[0x2F]=0",
         f"{obj}.acceleration=0",
     ]
-    attach = [
-        f"{subject}.method=5",
-        f"{subject}.speed=0x2000",
-        f"{subject}.byte[0x28]=0",
-        f"{subject}.byte[0x29]=0",
-        f"{subject}.byte[0x2A]=0x00",
-        f"{subject}.byte[0x2B]=0x40",
-    ]
-    follow = [f"{subject}.method=4", *attach[1:]]
+    base = [*subject_base, *object_base]
+
+    def follow(pitch_hi: int) -> list[str]:
+        """Follow at distance 0x2000 with offset pitch ``pitch_hi << 8`` and offset yaw 0."""
+        return [
+            f"{subject}.method=4",
+            f"{subject}.speed=0x2000",
+            f"{subject}.byte[0x28]=0x00",
+            f"{subject}.byte[0x29]=0x{pitch_hi:02X}",
+            f"{subject}.byte[0x2A]=0",
+            f"{subject}.byte[0x2B]=0",
+        ]
+
+    def offset_on(method: int, pitch: int, roll: int) -> list[str]:
+        """*method* at distance 0x2000, offset yaw 0x4000, against an object at *pitch*, *roll*."""
+        return [
+            f"{subject}.method={method}",
+            f"{subject}.speed=0x2000",
+            f"{subject}.byte[0x28]=0",
+            f"{subject}.byte[0x29]=0",
+            f"{subject}.byte[0x2A]=0x00",
+            f"{subject}.byte[0x2B]=0x40",
+            f"{obj}.pitch={pitch:#x}" if pitch else f"{obj}.pitch=0",
+            f"{obj}.roll={roll:#x}" if roll else f"{obj}.roll=0",
+        ]
+
     out: dict[str, list[str]] = {}
     for number, speed in enumerate(SEEK_SPEEDS, start=1):
-        out[f"SEEK{number}"] = [
-            *subject_base,
-            *object_base,
-            f"{subject}.method=2",
-            f"{subject}.speed=0x{speed:04X}",
-        ]
-    out["CLAMPU"] = [
-        *subject_base,
-        *object_base,
-        f"{subject}.method=4",
-        f"{subject}.speed=0x2000",
-        f"{subject}.byte[0x28]=0x00",
-        f"{subject}.byte[0x29]=0x40",
-        f"{subject}.byte[0x2A]=0",
-        f"{subject}.byte[0x2B]=0",
-    ]
-    out["CLAMPD"] = [
-        *subject_base,
-        *object_base,
-        f"{subject}.method=4",
-        f"{subject}.speed=0x2000",
-        f"{subject}.byte[0x28]=0x00",
-        f"{subject}.byte[0x29]=0xC0",
-        f"{subject}.byte[0x2A]=0",
-        f"{subject}.byte[0x2B]=0",
-    ]
-    out["ATTFLAT"] = [*subject_base, *object_base, *attach, f"{obj}.pitch=0", f"{obj}.roll=0"]
-    out["ATTPIT"] = [
-        *subject_base,
-        *object_base,
-        *attach,
-        f"{obj}.pitch=0x2000",
-        f"{obj}.roll=0",
-    ]
-    out["ATTROL"] = [
-        *subject_base,
-        *object_base,
-        *attach,
-        f"{obj}.pitch=0",
-        f"{obj}.roll=0x2000",
-    ]
-    out["FOLPIT"] = [
-        *subject_base,
-        *object_base,
-        *follow,
-        f"{obj}.pitch=0x2000",
-        f"{obj}.roll=0",
-    ]
+        out[f"SEEK{number}"] = [*base, f"{subject}.method=2", f"{subject}.speed=0x{speed:04X}"]
+    out["CLAMPU"] = [*base, *follow(0x40)]
+    out["CLAMPD"] = [*base, *follow(0xC0)]
+    out["ATTFLAT"] = [*base, *offset_on(5, 0, 0)]
+    out["ATTPIT"] = [*base, *offset_on(5, 0x2000, 0)]
+    out["ATTROL"] = [*base, *offset_on(5, 0, 0x2000)]
+    out["FOLPIT"] = [*base, *offset_on(4, 0x2000, 0)]
     return out
 
 

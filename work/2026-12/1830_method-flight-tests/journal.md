@@ -159,7 +159,7 @@ At `step-h` the subject's `dt` takes the counts above: SEEK1 0x0000=31, 0x0001=4
 The unbroken SEEK4 flight shows the `9206` counter rising from 0 to 763 in 15.946 wall seconds, `47.849` counts per wall second, while `920C` stays 0 and `922A` is 0 or 1 (`0x0000=47 0x0001=7` after the reset).
 So the mover's `dt` is a small integer, not the change in `9206` across the 0.3 s poll, and the `0x8CE6` writer (which would set `920C` to the previous `9206`) did not advance `920C` after the reset.
 The traces do not show which writer supplies the 0 or 1 or which two events it brackets; the 0 or 1 is consistent with a per-frame delta of a counter near 48 Hz.
-Breakpoints slow the frames: the four Seek step probes ran to their 150-hit budget, and `dt` reaches 0x0014 (20) at SEEK3, above the unbroken flight's 0 or 1.
+With the probes armed the four Seek step probes ran to their 150-hit budget and `dt` reached 0x0014 (20) at SEEK3, against 0 or 1 with no probes armed; that breakpoints lengthen the frames is likely but not measured.
 
 **2. Seek's fast path.**
 
@@ -169,7 +169,7 @@ SEEK4 (`speed 0x7FFF`) has 73 hits with `|h| >= 0x80`, from `dt=0x000C h=0x00BF`
 SEEK1, SEEK2 and SEEK3 have 0 hits with `|h| >= 0x80` at their observed `dt` (at most 0x0011, 0x0011 and 0x0014).
 The smallest integer `dt` that reaches `h >= 0x80` by the formula is 1024 at speed `0x0100` (1023 gives `h=0x007F`, 1024 gives `0x0080`), 128 at `0x0800` (127 gives `0x007F`, 128 gives `0x0080`), 32 at `0x2000` (31 gives `0x007C`, 32 gives `0x0080`) and 9 at `0x7FFF` (8 gives `0x007F`, 9 gives `0x008F`).
 
-A fresh review found that `analyze.py` computes `dt·32` without the 16-bit wrap of the code's `shl ax,5`: at speed `0x0100` and `dt` 1024 the code's `h` is `0xFF80` (−0x80), not the `0x0080` quoted above, and the fast path is taken either way, so the threshold of 1024 stands.
+A fresh review found that `analyze.py` computes `dt·32` as an unbounded integer, but the code's `shl ax,5` keeps 16 bits, so `dt·32` reaches the sign bit at `dt` 1024 and `imul` reads `0x8000` as −0x8000: at speed `0x0100` and `dt` 1024 the code's `h` is `0xFF80` (−0x80), not the `0x0080` quoted above, and the fast path is taken either way, so the threshold of 1024 stands.
 At the observed `dt` (at most 20) `dt·32` stays below `0x8000`, so the 600 matches are unaffected.
 
 **3. The clamp.**
