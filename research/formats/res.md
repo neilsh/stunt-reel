@@ -99,6 +99,8 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
 ```
 
 #### 1. Prop Resource Archives (`res_index > 0x0F` / `idBase > 0x0F00`)
+
+`GAME.RES` and `SCENES.RES` are the exceptions: neither carries a name table (§ 3.3, § 3.7).
 - **Containers:** `ACTORS.RES` (`0x3B`), `LETTERS.RES` (`0x3C`), `MARKERS.RES` (`0x3D`), `MILITARY.RES` (`0x3E`), `MISCELLA.RES` (`0x3F`), `STRUCTUR.RES` (`0x40`), `VEHICLES.RES` (`0x41`), `PLANES.RES` (`0x7F`).
 - **Name Slice (`data[ofs[0]..ofs[1]]`):** Contains a packed list of null-terminated (`0x00`) ASCII strings.
 - **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles and Vessels"`, `"Aeroplanes"`).
@@ -146,6 +148,7 @@ When `PLAYONE.EXE`, a `.FLM` choreography stream, or a `.SET` scenery file refer
 
 The catalog of `.RES` indices, recovered from `SITools/ResMaker/indices.txt` and checked against the retail CD-ROM file set.
 The last column follows the § 3.1 rule; for `GAME.RES` it is `[Bounded Observation]`: region 0 of the retail and Patch #3 copies begins with the SOD magic `0x000C`, not a name.
+`SCENES.RES` is the second exception: its region 0 is 4 bytes (`1a 00 de 00`), not a name table (§ 3.7).
 _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-gameres-has-no-name-table)._
 
 | Index (Dec) | Index (Hex) | Archive Filename | Contents & Engine Role | String Table Present? |
