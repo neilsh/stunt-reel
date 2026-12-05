@@ -177,10 +177,9 @@ fi
 
 # Cloud sessions only: dsh, so the /delegate-to-deepseek skill can run headless workers. A failure
 # warns and returns, never exits. It runs last, so no later step depends on it.
-# The environment's setup script (CLAUDE_CODE_REMOTE unset) starts it detached, logging to
-# /tmp/dsh-setup.log: run inline, its npm install (about 670 packages, a minute) left fresh
-# sessions' setup ended mid-install with no [dsh-setup] line. A rerun with CLAUDE_CODE_REMOTE=true
-# (the SessionStart hook, or by hand) installs it in the foreground.
+# By default it runs detached, logging to /tmp/dsh-setup.log: inline, its npm install (about 670
+# packages, a minute) left a project thread's setup output ended after apt with no [dsh-setup]
+# line and no dsh. DSH_FOREGROUND=1 (set by the cloud-session-start hook) runs it inline.
 install_dsh() {
     local DSH_VERSION="${DSH_VERSION:-latest}"  # pin (e.g. 0.2.2-rc.5) for reproducible sessions
     warn() { echo "[dsh-setup] WARNING: $*" >&2; }
@@ -240,7 +239,7 @@ EOF
 }
 case "$MODE" in
 --cloud)
-    if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
+    if [ "${DSH_FOREGROUND:-}" = 1 ]; then
         install_dsh
     else
         echo "[dsh-setup] installing dsh in the background; log: /tmp/dsh-setup.log"
