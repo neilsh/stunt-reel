@@ -31,7 +31,7 @@ def test_the_five_clips_total_the_showcase_length() -> None:
     assert sum(clip.length for clip in readme_showcase.CLIPS) == 27.7
 
 
-def test_the_composite_renders_the_sharp_modern_panel_with_every_extra() -> None:
+def test_the_composite_renders_the_sharp_modern_panel_with_sun_shadows() -> None:
     args = readme_showcase.parse_args([])
     command = readme_showcase.composite_command(readme_showcase.CLIPS[0], Path("x.mp4"), args)
     assert "--held" in command

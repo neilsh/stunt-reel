@@ -1,7 +1,7 @@
 """Regenerate the README showcase video: render, cut, stitch and encode the five clips.
 
 Each clip is a 2x2 ``composite-video`` of one film (capture, Classic, Modern, Diagnostic) with
-the Modern panel sharp and the opt-in extras on, rendered from the checked-out renderer, so a rerun
+the Modern panel sharp and sun shadows on, rendered from the checked-out renderer, so a rerun
 picks up the current modern look. The clips are cut from the ``--held`` timeline, where film
 tick ``T`` is at ``(T - 4) / 50`` seconds, joined with hard cuts and encoded two-pass H.264
 under NOTICE.md's committed-clip cap. Needs ``cloud-assets fetch captures-video-<film>`` for
@@ -20,7 +20,7 @@ from pathlib import Path
 SIZE_CAP_BYTES = 5 * 1024 * 1024
 TICKS_PER_SECOND = 50
 TICK_ORIGIN = 4
-# Bloom, detail, grade and vignette are on by default now; only the opt-in extras are listed.
+# Bloom, detail, grade and vignette are on by default now; only the opt-in sun-shadows is passed (clouds stays off).
 MODERN_EXTRAS = "sun-shadows"
 FPS = 25
 
