@@ -843,4 +843,71 @@ mod tests {
         assert_eq!(Scale::PositionWe.key(), "position_we");
         assert_eq!(Scale::AngleNegated.key(), "angle_negated");
     }
+
+    /// The IF or THEN clause byte an operand starts at.
+    fn offset(operand: &Operand) -> usize {
+        match (operand.field, operand.part) {
+            ("if_object_2" | "secondary_operand", _) => 2,
+            ("operand", Part::HighByte) => 4,
+            ("operand", _) => 3,
+            ("sound_flags", _) => 5,
+            ("sound_output", _) => 6,
+            _ => 1,
+        }
+    }
+
+    /// The `\N` offsets a template prints.
+    fn template_offsets(template: &str) -> Vec<usize> {
+        let mut out: Vec<usize> = template
+            .split('\\')
+            .skip(1)
+            .filter_map(|rest| rest.chars().next()?.to_digit(10))
+            .filter_map(|digit| usize::try_from(digit).ok())
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Checks each template offset against the operands' implied offsets.
+    fn templates_match(clauses: &[Clause], and_clause: bool) {
+        for clause in clauses {
+            let mut printed: Vec<usize> = clause
+                .operands
+                .iter()
+                .filter(|operand| {
+                    !matches!(
+                        operand.kind,
+                        OperandKind::Sound
+                            | OperandKind::SoundFlags
+                            | OperandKind::SoundOutput
+                            | OperandKind::Finish
+                            | OperandKind::ChangeValue
+                    )
+                })
+                .map(|operand| {
+                    if and_clause {
+                        if operand.part == Part::HighByte { 2 } else { 1 }
+                    } else {
+                        offset(operand)
+                    }
+                })
+                .collect();
+            printed.sort_unstable();
+            printed.dedup();
+            assert_eq!(
+                template_offsets(clause.template),
+                printed,
+                "{} template offsets",
+                clause.name
+            );
+        }
+    }
+
+    #[test]
+    fn each_template_offset_is_an_operand_offset() {
+        templates_match(IF_TYPES, false);
+        templates_match(AND_TYPES, true);
+        templates_match(THEN_TYPES, false);
+    }
 }

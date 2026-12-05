@@ -203,6 +203,11 @@ def build_doc(
     return doc
 
 
+def export_events(*, loaded: bool, events: list[dict]) -> list[dict] | None:
+    """Return *events* to export, or None to keep the base set's when the scene never loaded them."""
+    return events if loaded else None
+
+
 def doc_changes(a: dict, b: dict) -> list[str]:
     """Return the dotted paths whose leaf values differ between two documents."""
     changes: list[str] = []

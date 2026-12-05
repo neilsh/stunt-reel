@@ -8,7 +8,7 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import events
+from . import convert, events
 from .convert import build_doc, doc_changes, merge_prop
 
 _IMPORT_FILTER = "*.SET;*.set"
@@ -188,8 +188,9 @@ class StuntSetExport(bpy.types.Operator, ExportHelper):
                     obj.matrix_world.to_3x3(),
                     _import_baseline(obj),
                 )
-            event_list = (
-                events.scene_events(context.scene) if "stuntreel_set" in context.scene else None
+            event_list = convert.export_events(
+                loaded=bool(context.scene.get(events.EVENTS_LOADED)),
+                events=events.scene_events(context.scene),
             )
             doc = build_doc(base_doc, _scene_header(context.scene), props_by_slot, event_list)
             edits_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")

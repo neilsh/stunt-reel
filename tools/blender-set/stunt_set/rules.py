@@ -12,6 +12,8 @@ TICKS_PER_SECOND = 50
 MAX_EVENTS = 64  # the authoring limit
 THEN_SLOTS = 8
 AND_CLAUSES = 2
+MAX_TICKS = 0x7FFF  # 655.34 s, the longest time the game prints right
+MAX_SECONDS = MAX_TICKS / TICKS_PER_SECOND
 
 _FORMAT = "stuntreel-set-vocab/1"
 _MAX_WORD = 0xFFFF
@@ -50,8 +52,8 @@ def ticks_to_seconds(ticks: int) -> float:
 
 
 def seconds_to_ticks(seconds: float) -> int:
-    """Convert *seconds* to the nearest 50 Hz tick word."""
-    return max(0, min(_MAX_WORD, round(seconds * TICKS_PER_SECOND)))
+    """Convert *seconds* to the nearest 50 Hz tick count, clamped to 0..MAX_TICKS."""
+    return max(0, min(MAX_TICKS, round(seconds * TICKS_PER_SECOND)))
 
 
 def word_to_mph(word: int) -> float:

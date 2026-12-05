@@ -349,211 +349,10 @@ def test_merge_prop_with_a_baseline_writes_a_far_out_move() -> None:
     assert merged["position_z"] == original["position_z"]
 
 
-_VOCAB: dict[str, Any] = {
-    "format": "stuntreel-set-vocab/1",
-    "if": [
-        {"code": 0, "name": "never", "template": "never", "operands": []},
-        {
-            "code": 1,
-            "name": "hits",
-            "template": r"\1O hits \2O",
-            "operands": [
-                {
-                    "name": "object",
-                    "field": "if_object_1",
-                    "part": "byte",
-                    "kind": "object_if",
-                },
-                {
-                    "name": "hit object",
-                    "field": "if_object_2",
-                    "part": "byte",
-                    "kind": "object_if",
-                },
-            ],
-        },
-        {
-            "code": 3,
-            "name": "seconds elapsed",
-            "template": r"\1p seconds have elapsed",
-            "operands": [
-                {
-                    "name": "time",
-                    "field": "if_operand",
-                    "part": "word",
-                    "kind": "ticks",
-                }
-            ],
-        },
-        {
-            "code": 4,
-            "name": "weapon count",
-            "template": r"weapon count = \1w",
-            "operands": [
-                {
-                    "name": "count",
-                    "field": "if_operand",
-                    "part": "word",
-                    "kind": "count",
-                }
-            ],
-        },
-    ],
-    "and": [
-        {"code": 0, "name": "nothing", "template": "", "operands": []},
-        {
-            "code": 5,
-            "name": "flag equals",
-            "template": r"flag #\1b = \2b",
-            "operands": [
-                {
-                    "name": "flag",
-                    "field": "operand",
-                    "part": "low_byte",
-                    "kind": "flag",
-                },
-                {
-                    "name": "value",
-                    "field": "operand",
-                    "part": "high_byte",
-                    "kind": "flag_value",
-                },
-            ],
-        },
-        {
-            "code": 7,
-            "name": "speed below",
-            "template": r"plane's speed < \1m mph",
-            "operands": [
-                {
-                    "name": "speed",
-                    "field": "operand",
-                    "part": "word",
-                    "kind": "mph",
-                }
-            ],
-        },
-    ],
-    "then": [
-        {"code": 0, "name": "do nothing", "template": "do nothing", "operands": []},
-        {
-            "code": 1,
-            "name": "award",
-            "template": r"award $\3w",
-            "operands": [
-                {
-                    "name": "amount",
-                    "field": "operand",
-                    "part": "word",
-                    "kind": "money",
-                }
-            ],
-        },
-        {
-            "code": 2,
-            "name": "play",
-            "template": r"play \s",
-            "operands": [
-                {
-                    "name": "sound",
-                    "field": "operand",
-                    "part": "word",
-                    "kind": "sound",
-                },
-                {
-                    "name": "flags",
-                    "field": "sound_flags",
-                    "part": "byte",
-                    "kind": "sound_flags",
-                },
-                {
-                    "name": "output",
-                    "field": "sound_output",
-                    "part": "byte",
-                    "kind": "sound_output",
-                },
-            ],
-        },
-        {
-            "code": 6,
-            "name": "change",
-            "template": r"change \1o's \2v to \x",
-            "operands": [
-                {
-                    "name": "object",
-                    "field": "target",
-                    "part": "byte",
-                    "kind": "object_then",
-                },
-                {
-                    "name": "property",
-                    "field": "secondary_operand",
-                    "part": "byte",
-                    "kind": "change_property",
-                },
-                {
-                    "name": "value",
-                    "field": "operand",
-                    "part": "dword",
-                    "kind": "change_value",
-                },
-            ],
-        },
-        {
-            "code": 14,
-            "name": "set flag",
-            "template": r"set flag #\2b to \3b",
-            "operands": [
-                {
-                    "name": "flag",
-                    "field": "secondary_operand",
-                    "part": "byte",
-                    "kind": "flag",
-                },
-                {
-                    "name": "value",
-                    "field": "operand",
-                    "part": "low_byte",
-                    "kind": "flag_value",
-                },
-            ],
-        },
-    ],
-    "finish_results": [
-        "success",
-        "general failure",
-        "too high",
-        "too low",
-        "off to the right",
-        "off to the left",
-        "too far away",
-        "too close",
-        "too early",
-        "too late",
-        "missed mark",
-        "hospital",
-        "crash OK",
-    ],
-    "change_properties": [
-        {"code": 0, "name": "shape", "scale": "shape"},
-        {"code": 1, "name": "WE position", "scale": "position_we"},
-        {"code": 2, "name": "altitude", "scale": "altitude"},
-        {"code": 3, "name": "SN position", "scale": "position_sn"},
-        {"code": 4, "name": "roll", "scale": "angle"},
-        {"code": 5, "name": "pitch", "scale": "angle_pitch"},
-        {"code": 6, "name": "yaw", "scale": "angle_negated"},
-        {"code": 7, "name": "roll anim", "scale": "anim"},
-        {"code": 9, "name": "yaw anim", "scale": "anim_negated"},
-        {"code": 14, "name": "speed", "scale": "mph"},
-        {"code": 15, "name": "acceleration", "scale": "acceleration"},
-        {"code": 16, "name": "zoom", "scale": "zoom"},
-        {"code": 17, "name": "watch obj", "scale": "object"},
-        {"code": 18, "name": "method", "scale": "method"},
-        {"code": 20, "name": "visibility", "scale": "switch"},
-        {"code": 23, "name": "distance", "scale": "distance"},
-    ],
-    "methods": ["Face", "Free", "Seek", "Spot", "Follow", "Attach"],
-}
+# The Rust table's own output, pinned by `vocab_json_matches_the_pinned_fixture` in set_cmd.rs.
+_VOCAB: dict[str, Any] = rules.load_vocab(
+    (Path(__file__).resolve().parent / "fixtures" / "set_vocab.json").read_text(encoding="utf-8")
+)
 
 
 def _random_event(rng: random.Random) -> dict[str, Any]:
@@ -590,8 +389,19 @@ def test_load_vocab_requires_the_format_tag() -> None:
 
 
 def test_ticks_round_trip_every_word() -> None:
-    for ticks in range(65536):
+    for ticks in range(rules.MAX_TICKS + 1):
         assert rules.seconds_to_ticks(rules.ticks_to_seconds(ticks)) == ticks
+
+
+def test_seconds_cap_at_the_655_second_limit() -> None:
+    assert rules.MAX_TICKS == 0x7FFF
+    assert rules.seconds_to_ticks(655.34) == 0x7FFF
+    assert rules.seconds_to_ticks(1000.0) == 0x7FFF
+
+
+def test_events_export_only_after_a_load() -> None:
+    assert convert.export_events(loaded=False, events=[]) is None
+    assert convert.export_events(loaded=True, events=[]) == []
 
 
 def test_mph_round_trip_every_word() -> None:

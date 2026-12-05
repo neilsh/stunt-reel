@@ -107,12 +107,16 @@ def dict_to_event(item: object, event: dict[str, object]) -> None:
         item.thens.remove(len(item.thens) - 1)
 
 
+EVENTS_LOADED = "_stuntreel_events_loaded"
+
+
 def load_events(scene: bpy.types.Scene, events: list[dict[str, object]]) -> None:
     """Replace the scene's events with *events*."""
     scene.stuntreel_events.clear()
     for event in events:
         dict_to_event(scene.stuntreel_events.add(), event)
     scene.stuntreel_event_index = 0
+    scene[EVENTS_LOADED] = True
 
 
 def scene_events(scene: bpy.types.Scene) -> list[dict[str, object]]:
@@ -577,23 +581,7 @@ def _finish_items(item: object, context: bpy.types.Context) -> list[_EnumItem]:
 
 def _property_items(item: object, context: bpy.types.Context) -> list[_EnumItem]:
     """The change property dropdown's items."""
-    vocab = _vocab(context.scene)
-    code = _get_property(item)
-    key = (id(vocab), "change_properties", code)
-    cached = _SPECIAL_ITEMS.get(key)
-    if cached is not None:
-        return cached
-    items: list[_EnumItem] = []
-    entries = vocab.get("change_properties") if vocab is not None else None
-    if isinstance(entries, list):
-        for entry in entries:
-            if isinstance(entry, dict):
-                item_code = int(entry.get("code", -1))
-                items.append((str(item_code), str(entry.get("name", item_code)), "", item_code))
-    if not any(item[3] == code for item in items):
-        items.append(("raw", f"raw {code}", "", code))
-    _SPECIAL_ITEMS[key] = items
-    return items
+    return _clause_items(_vocab(context.scene), "change_properties", _get_property(item))
 
 
 class StuntAnd(bpy.types.PropertyGroup):
@@ -636,6 +624,7 @@ class StuntAnd(bpy.types.PropertyGroup):
         set=_set_and_seconds,
         precision=2,
         min=0.0,
+        max=rules.MAX_SECONDS,
     )
     mph: bpy.props.FloatProperty(
         name="Mph",
@@ -674,6 +663,7 @@ class StuntThen(bpy.types.PropertyGroup):
         set=_set_then_seconds,
         precision=2,
         min=0.0,
+        max=rules.MAX_SECONDS,
     )
     time_minutes: bpy.props.FloatProperty(
         name="Time",
@@ -782,6 +772,7 @@ class StuntEvent(bpy.types.PropertyGroup):
         set=_set_if_seconds,
         precision=2,
         min=0.0,
+        max=rules.MAX_SECONDS,
     )
     if_count: bpy.props.IntProperty(
         name="Count",
