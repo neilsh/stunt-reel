@@ -2018,8 +2018,11 @@ const RIPPLE_SLOPE: f32 = 0.12;
 // amplitude scale 1.
 const RIPPLE_SHADE: f32 = 0.3;
 // The glint's strength at its centre and its Blinn-Phong exponent.
-const GLINT: f32 = 1.0;
-const GLINT_POWER: f32 = 400.0;
+const GLINT: f32 = 0.5;
+const GLINT_POWER: f32 = 600.0;
+// The share of the ripples' slope the glint's normal takes: calmer than the shading's, so the sun
+// path breaks into fewer, steadier flecks.
+const GLINT_SLOPE: f32 = 0.5;
 
 // The ocean's surface slope (rise over run along world x and z) at world `xz`, film time `t`
 // seconds, where a pixel spans `footprint` metres: each octave fades by `detail_fade`.
@@ -2160,7 +2163,7 @@ fn ground_material(
 // (one minus its mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only
 // level ground and hills take a material by colour family (`ground_material`). The ocean (seen from
 // above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
-// off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
+// off them (`glint_sun`), Blinn-Phong on a calmer rippled normal (`GLINT_SLOPE`) mixed toward the sun colour; the glint
 // fades only by the fog mix the caller applies after. Level water facets (`water_colour`) take
 // the same, and all water mixes toward the reflected sky by Fresnel (`WATER_REFLECT`).
 fn modern_detail(
@@ -2188,7 +2191,8 @@ fn modern_detail(
         let sun = glint_sun();
         if (sun.y > 0.0) {
             let h = normalize(sun + v);
-            let glint = GLINT * pow(max(dot(n, h), 0.0), GLINT_POWER);
+            let ng = normalize(vec3<f32>(-slope.x * GLINT_SLOPE, 1.0, -slope.y * GLINT_SLOPE));
+            let glint = GLINT * pow(max(dot(ng, h), 0.0), GLINT_POWER);
             colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
         }
         // Schlick Fresnel toward the sky along the rippled reflection, so water lightens toward

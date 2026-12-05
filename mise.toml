@@ -139,7 +139,7 @@ run = "uv run python python/scripts/glb_check.py"
 
 [tasks.blender-set-zip]
 description = "[re] Zip the Blender .SET add-on in tools/blender-set to build/stunt_set.zip, ready for Blender's Install from Disk (mise run blender-set-zip)"
-run = "mkdir -p build && rm -f build/stunt_set.zip && cd tools/blender-set && rm -rf stunt_set/__pycache__ && uv run python -m zipfile -c ../../build/stunt_set.zip stunt_set"
+run = "uv run python python/scripts/blender_set_zip.py"
 
 [tasks.pr-threads]
 description = "[work] A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
@@ -418,6 +418,12 @@ run = "uv run python python/scripts/flm_events.py"
 description = "[parity] Compose one labelled video of a reference film's capture and renders, panels in a grid (mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--sharp] [--modern-extras LIST] [--software-only] [--as-seen|--held [--video-dir DIR]])"
 depends = ["ensure"]
 run = "uv run python python/scripts/composite_video.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.readme-showcase]
+description = "[parity] Regenerate the README showcase video from the current renderer: five 2x2 clips, stitched, two-pass encoded under the 5 MB cap (mise run readme-showcase -- [--out PATH] [--bitrate-kbps N] [--reuse]); needs cloud-assets fetch captures-video-<film>"
+depends = ["ensure"]
+run = "uv run python python/scripts/readme_showcase.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.superset-all]

@@ -8,6 +8,7 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
+from . import convert, events
 from .convert import build_doc, doc_changes, merge_prop
 
 _IMPORT_FILTER = "*.SET;*.set"
@@ -120,6 +121,19 @@ class StuntSetImport(bpy.types.Operator, ImportHelper):
                 self.report({"ERROR"}, error.stderr or str(error))
                 return {"CANCELLED"}
             bpy.ops.import_scene.gltf(filepath=str(glb))
+        try:
+            vocab = subprocess.run(  # noqa: S603
+                [prefs.stuntreel, "set", "vocab", "--json"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            context.scene["stuntreel_set_vocab"] = vocab.stdout
+        except (subprocess.CalledProcessError, OSError) as error:
+            self.report({"WARNING"}, f"Could not load the rule vocabulary: {error}")
+        extras = _plain(context.scene.get("stuntreel_set"))
+        if isinstance(extras, dict) and isinstance(extras.get("events"), list):
+            events.load_events(context.scene, extras["events"])
         for obj in context.scene.objects:
             if "stuntreel_slot" in obj and "_stuntreel_import" not in obj:
                 matrix = obj.matrix_world
@@ -174,7 +188,11 @@ class StuntSetExport(bpy.types.Operator, ExportHelper):
                     obj.matrix_world.to_3x3(),
                     _import_baseline(obj),
                 )
-            doc = build_doc(base_doc, _scene_header(context.scene), props_by_slot)
+            event_list = convert.export_events(
+                loaded=bool(context.scene.get(events.EVENTS_LOADED)),
+                events=events.scene_events(context.scene),
+            )
+            doc = build_doc(base_doc, _scene_header(context.scene), props_by_slot, event_list)
             edits_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
             try:
                 _run(
@@ -210,6 +228,7 @@ def _menu_export(_self: bpy.types.Menu, _context: bpy.types.Context) -> None:
 
 def register() -> None:
     """Register the add-on's classes and menu entries."""
+    events.register()
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.TOPBAR_MT_file_import.append(_menu_import)
@@ -222,3 +241,4 @@ def unregister() -> None:
     bpy.types.TOPBAR_MT_file_import.remove(_menu_import)
     for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)
+    events.unregister()
