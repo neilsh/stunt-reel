@@ -154,7 +154,7 @@ struct Options {
     #[arg(long, value_enum, value_name = "STYLE")]
     explosions: Option<ExplosionsArg>,
     /// With --look modern: draw the scenery at N times PLAYONE's level of detail, so a far
-    /// town shows its houses rather than their stand-ins (default 8; 1 is PLAYONE's)
+    /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
@@ -187,10 +187,10 @@ struct Options {
     shard: Option<usize>,
 }
 
-/// The modern look's default `--scenery-detail`: the factor of the community `si-8x` patch,
-/// which keeps BOMB's far-town houses (split distance 100) out to about 1,600 m with the
-/// default lens (`research/playone-exe/lod.md`).
-pub(crate) const MODERN_SCENERY_DETAIL: u8 = 8;
+/// The modern look's default `--scenery-detail`: four times the community `si-8x` patch's
+/// factor: of 8, 16, 32 and 64, the first that gives `BALLOON`'s far road its colour
+/// (`research/playone-exe/lod.md` section 4.6).
+pub(crate) const MODERN_SCENERY_DETAIL: u8 = 32;
 
 /// The `--explosions` choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]

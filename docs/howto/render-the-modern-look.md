@@ -25,7 +25,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--sun-shadows`](#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun |
 | [`--no-antialias`](#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--explosions`](#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
-| [`--scenery-detail N`](#scenery-detail) | 8 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
+| [`--scenery-detail N`](#scenery-detail) | 32 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
 
 Each is refused without `--look modern`.
 To render it larger than 320x240, see [Render at 2× or 4×](render-a-film.md#render-at-2-or-4).
@@ -55,10 +55,10 @@ On a page or window wider than 4:3, other than a 16:10 page, they draw edge to e
 ## Scenery detail
 
 The scenery's `SP_1NODE`s draw a coarse stand-in, such as a city block of `OP_BLOCK` squares, beyond a split distance and their subtree's own models within it ([`lod.md`](../../research/playone-exe/lod.md)).
-The modern look multiplies each positive split distance by `--scenery-detail`, 8 by default, the factor of the community `si-8x` patch, except as below; at the default lens a gate keeps its subtree to about twice its split distance in depth ([`lod.md` § 2](../../research/playone-exe/lod.md#2-where-ds0x22a4-comes-from)), so BOMB's far-town blocks, split distance 100, draw their houses to about 1,600 m rather than as blocks ([#1738](https://github.com/neilsh/stunt-reel/issues/1738)); the Mode 13h and diagnostic looks keep `PLAYONE`'s (`scaled_split` and `place_props` in `world/scenery/mod.rs`).
+The modern look multiplies each positive split distance by `--scenery-detail`, 32 by default, four times the community `si-8x` patch's factor ([`lod.md` § 4.6](../../research/playone-exe/lod.md#46-what-the-modern-looks-detail-factor-reaches)), except as below; at the default lens a gate keeps its subtree to about twice its split distance in depth ([`lod.md` § 2](../../research/playone-exe/lod.md#2-where-ds0x22a4-comes-from)), so BOMB's far-town blocks, split distance 100, draw their houses to about 6,400 m rather than as blocks ([#1738](https://github.com/neilsh/stunt-reel/issues/1738)); the Mode 13h and diagnostic looks keep `PLAYONE`'s (`scaled_split` and `place_props` in `world/scenery/mod.rs`).
 A film's archive can lack a node's finer models (`BOMB.ALL` lacks its lighthouse's), so a node whose subtree has more of the shapes directly behind it missing from the archive than placed keeps `PLAYONE`'s split distance and its stand-in: BOMB's lighthouse keeps its stand-in, since `BOMB.ALL` lacks its finer models.
-Rendering from the game's `RES` files (`--game`) treats every shape in them as placeable; that has not been rendered at 8.
-On the whole BOMB film, 8 drew 18% slower than 1 on lavapipe at 640x480 in a cloud session.
+Rendering from the game's `RES` files (`--game`) treats every shape in them as placeable; that has not been rendered at 8 or 32.
+On the whole BOMB film, 8 (the default before 32) drew 18% slower than 1 on lavapipe at 640x480 in a cloud session.
 
 ## Lighting and fog
 
