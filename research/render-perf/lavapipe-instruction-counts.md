@@ -5,8 +5,8 @@ sidebar_label: "Instruction counts on lavapipe"
 # Parity: Instruction Counts of a Lavapipe Render
 
 * **Scope**: whether a Valgrind instruction count of a short headless render on lavapipe can gate a perf change without a quiet machine, beside the wall-time runs of `mise run ab` ([`time-a-headless-render.md`](../../docs/howto/time-a-headless-render.md) § 3), whose noise is in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md) and [`lavapipe-ab-pair-count.md`](lavapipe-ab-pair-count.md).
-* **Sources**: `#1122`'s runs in a Claude cloud session (Intel Xeon @ 2.10 GHz, 4 vCPUs, `avx2` and `avx512f`), Valgrind 3.22.0, Ubuntu 24.04's `mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5` with `LP_NUM_THREADS=1`, release builds of `70b0f76`, of PR #951 (`7728e1e3`) and of its parent; section 7 adds `#1332`'s runs of one release build of `e8e4284` on a cloud container of the same kind; section 6 adds `#1154`'s runs of `70b0f76` on the owner's laptop under WSL 2.
-  * **Evidence tier**: `[Bounded Observation]` throughout: 3 repeats a span, one loaded run, one day; one machine but for section 6's second; section 7's runs are a second day.
+* **Sources**: `#1122`'s runs in a Claude cloud session (Intel Xeon @ 2.10 GHz, 4 vCPUs, `avx2` and `avx512f`), Valgrind 3.22.0, Ubuntu 24.04's `mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5` with `LP_NUM_THREADS=1`, release builds of `70b0f76`, of PR #951 (`7728e1e3`) and of its parent; section 7 adds `#1332`'s runs of one release build of `e8e4284` on a cloud container of the same kind, and `#1790`'s suite and callgrind runs of its branch against `484c617` (2026-12-05); section 6 adds `#1154`'s runs of `70b0f76` on the owner's laptop under WSL 2.
+  * **Evidence tier**: `[Bounded Observation]` throughout: 3 repeats a span, one loaded run, one day; one machine but for section 6's second; section 7's runs are later days.
 * **Spans**: `B30` and `B60` are the first 30 and 60 ticks of Span B (`LOCATION 3680..=3709`, `3680..=3739`), `C30` and `C60` those of Span C (`INTRO 2500..=2529`, `2500..=2559`); section 7 adds `INTRO 1350..=1379`, all rendered with `mise run ab`'s film, `.ALL`, `--sidata` and render flags.
 
 ## 1. Setup
