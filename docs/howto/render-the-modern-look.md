@@ -191,7 +191,7 @@ A pixel the halo does not reach gains exactly 0 and is byte-identical to the pag
 ## Surface detail
 
 `--detail` is not a finish but a surface detail, with the same rules: off by default, and with it off the page is byte-identical to one rendered without the flag.
-The sky, actors and the planes are unchanged; of walls, only grey building walls change ([windows](#building-windows)).
+The sky, actors and the planes are unchanged; of walls, only vertical prop facets in mid greys change ([windows](#building-windows)), building walls and a few others.
 
 ### Ground grain
 
@@ -204,9 +204,9 @@ The ground grain is static.
 ### Building windows
 
 On a building's walls `--detail` draws a grid of windows ([#1763](https://github.com/neilsh/stunt-reel/issues/1763)), so a city no longer reads as a field of grey boxes (`modern_windows` and the `WINDOW_*` constants in `mode13h.wgsl`).
-A wall is a scenery prop facet within about 6 degrees of vertical (`abs(normal.y) <= 0.1`) drawn in the grey ramp's palette entries 36 to 58.
-That leaves out the slate greys (144-159, `LAND`'s hangars), the far greys (160-166), the ramp's darkest entries (32-35, the side of `LOCATION`'s oil platform) and its near-whites (59-63, `BOMB`'s church spire), which a rule on any neutral grey (the brainstorm prototype's) put windows on, in a sweep of 38 stills across the seven reference films; entries 36-58 also take in `LOCATION`'s bridge piers and its oil derrick's legs, which show a faint grid.
-The panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so the lowest floor of every building, and any wall under 4.6 m, stays blank.
+A wall is a lit (not pre-shaded) scenery prop facet within about 6 degrees of vertical (`abs(normal.y) <= 0.1`) drawn in the grey ramp's palette entries 36 to 58.
+That leaves out the slate greys (144-159, `LAND`'s hangars), entries 160-166, the ramp's darkest entries (32-35, the side of `LOCATION`'s oil platform) and its near-whites (59-63, `BOMB`'s church spire), which a rule on any neutral grey (the brainstorm prototype's) put windows on, in a sweep of 38 stills across the seven reference films; entries 36-58 also take in `LOCATION`'s bridge piers and its oil derrick's legs, which show a faint grid.
+The panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so no wall below world height 4.6 m takes windows: the lowest floor of a building standing near height 0 stays blank, but one on raised ground does not.
 Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the grid fades toward its mean colour, gone by about 3, so far walls do not shimmer.
 The grid is static, so a tick renders the same every time.
 

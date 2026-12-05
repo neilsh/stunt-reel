@@ -2119,7 +2119,7 @@ fn modern_detail(
 
 // The window grid `--detail` puts on a building's walls ([#1763]): a scenery prop facet within
 // about 6 degrees of vertical drawn in the grey ramp's entries `WINDOW_FIRST..=WINDOW_LAST`,
-// which leaves out the slate greys (144-159: LAND's hangars), the far greys (160-166), the
+// which leaves out the slate greys (144-159: LAND's hangars), entries 160-166, the
 // ramp's darkest entries (LOCATION's oil platform) and its near-whites (BOMB's church spire). Panes sit on world-space cells
 // `WINDOW_COLUMN` wide and `WINDOW_FLOOR` tall, from one floor above world height `WINDOW_BASE`
 // (walls do not know their base, so the ground floor is measured from there), each a dark glass
