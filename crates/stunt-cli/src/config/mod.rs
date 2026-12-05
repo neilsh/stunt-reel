@@ -132,7 +132,7 @@ struct Options {
     /// With --look modern: darken the view's corners
     #[arg(long)]
     vignette: bool,
-    /// With --look modern: procedural surface detail (grain on the ground, ripples and a sun glint on the ocean)
+    /// With --look modern: procedural surface detail (materials on the ground, ripples and a sun glint on the ocean)
     #[arg(long)]
     detail: bool,
     /// With --look modern: a drifting cloud layer in the sky, and its shadows on the ground
