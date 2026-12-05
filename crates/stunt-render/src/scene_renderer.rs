@@ -1488,7 +1488,8 @@ impl SceneRenderer {
         let particles = self.particles.as_ref().zip(pipelines.particles.as_ref());
         if let Some((particles, pipelines)) = particles {
             particles.draw_spheres(rpass, pipelines);
-            // `Sparks::under_sprites`: the sparks here, so what the walk places covers them.
+            // `Sparks::under_sprites`: the sparks here, so a placed sprite and a nearer prop, actor
+            // or unplaced sprite cover them; the sparks write no depth, so one behind does too.
             if particles.sparks_under_sprites() {
                 particles.draw_sparks(rpass, pipelines);
             }

@@ -161,7 +161,7 @@ struct Options {
     #[arg(long, value_enum, value_name = "BLEND")]
     sparks: Option<SparkBlendArg>,
     /// With --look modern: draw the sparks last, over the sprites the scenery walk
-    /// places, rather than before them (where a sprite covers them as it covers the fire)
+    /// places, rather than before them (where a placed sprite covers them)
     #[arg(long)]
     sparks_over_sprites: bool,
     /// With --look modern: each spark streak SCALE times its base width (default 2.5)

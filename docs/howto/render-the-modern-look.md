@@ -126,7 +126,7 @@ _Source: [The INTRO check](../../work/2026-12/1741_modern-particles-production/j
 
 **Draw order and light.**
 The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it.
-The sparks are drawn right after the spheres, depth-tested but writing no depth, so what the scenery walk places covers them as it covers the spheres, a sprite behind the fire included; `--sparks-over-sprites` draws them last instead, so a spark shows over a nearer sprite.
+The sparks are drawn right after the spheres, depth-tested but writing no depth, so a sprite the scenery walk places covers them wherever it stands, and a nearer prop, actor or unplaced sprite covers them; `--sparks-over-sprites` draws them last instead, so a spark shows over a nearer sprite.
 The fire lights the scene as #1715's cel light does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
 The particles cast no sun shadow.
 
@@ -142,9 +142,9 @@ The particles cast no sun shadow.
 
 In the GPU test over a sand-coloured wall (`modern_particles.rs`), `halo` and `hot` differ from the background more than `added`, and `over` less (0.71 of `added` on lavapipe).
 At the base width a spark is one or two pixels across at 640x400 at INTRO's and CTRY's camera distances, and the blends look much alike there; at 2.5 times it, `hot` shows on INTRO's sand.
-_Source: [Spark blend options recorded](../../work/2026-12/1750_spark-blend/journal.md#2026-12-05-spark-blend-options-recorded)._
+_Source: [Spark blend options recorded](../../work/2026-12/1750_spark-blend/journal.md#2026-12-05-spark-blend-options-recorded) and [Spark widths recorded](../../work/2026-12/1750_spark-blend/journal.md#2026-12-05-spark-widths-recorded)._
 
-**Seams left.** A sprite the scenery walk places draws without a depth test, as the original's walk orders it, so one standing behind the fire still draws over it and over its sparks; at 2.5 times the base width a spark reads as a soft streak rather than a fine one; a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
+**Seams left.** A sprite the scenery walk places draws without a depth test, as the original's walk orders it, so one standing behind the fire still draws over it and over its sparks; the sparks write no depth, so a prop, actor or unplaced sprite drawn behind a spark also covers it, where one behind a sphere is hidden; at 2.5 times the base width a spark reads as a soft streak rather than a fine one; a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
 
 ## Shadows
 

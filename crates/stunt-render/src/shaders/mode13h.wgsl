@@ -3367,7 +3367,7 @@ fn spark_halo_colour(in: SparkVertexOutput) -> vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 0.6 * spark_cover(in));
 }
 
-// `--sparks hot`: added, white-hot and twice as bright, so `--bloom`'s bright pass takes it.
+// `--sparks hot`: added, white-hot and twice as bright, so bloom's bright pass takes it.
 fn spark_hot_colour(in: SparkVertexOutput) -> vec4<f32> {
     return vec4<f32>(vec3<f32>(2.0, 1.95, 1.8) * spark_cover(in), 0.0);
 }
