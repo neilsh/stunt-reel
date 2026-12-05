@@ -137,6 +137,10 @@ run = "uv run python python/scripts/worktree_init.py review"
 description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); needs `npm ci` in tools/glb-check and blender or f3d on PATH"
 run = "uv run python python/scripts/glb_check.py"
 
+[tasks.blender-set-zip]
+description = "[re] Zip the Blender .SET add-on in tools/blender-set to build/stunt_set.zip, ready for Blender's Install from Disk (mise run blender-set-zip)"
+run = "mkdir -p build && rm -f build/stunt_set.zip && cd tools/blender-set && rm -rf stunt_set/__pycache__ && uv run python -m zipfile -c ../../build/stunt_set.zip stunt_set"
+
 [tasks.pr-threads]
 description = "[work] A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
 run = "uv run python python/scripts/pr_threads.py"
