@@ -237,6 +237,7 @@ const PLAIN: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// The runway and bridge lamps' palette index, vivid enough to make a block a lamp.

@@ -1473,6 +1473,12 @@ pub(crate) struct ParticlePipelines {
     pub(crate) spheres: wgpu::RenderPipeline,
     /// The sparks: depth-tested, no depth write, added to the colour.
     pub(crate) sparks: wgpu::RenderPipeline,
+    /// The sparks blended premultiplied over the colour (`SparkBlend::Over`).
+    pub(crate) sparks_over: wgpu::RenderPipeline,
+    /// The sparks' wider dark halos, blended over the colour (`SparkBlend::Halo`).
+    pub(crate) spark_halos: wgpu::RenderPipeline,
+    /// The sparks white-hot and brighter, added (`SparkBlend::Hot`).
+    pub(crate) sparks_hot: wgpu::RenderPipeline,
 }
 
 /// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
@@ -1496,16 +1502,34 @@ fn particle_pipelines(
         dst_factor: wgpu::BlendFactor::One,
         operation: wgpu::BlendOperation::Add,
     };
-    let mut added = targets.to_vec();
-    if let Some(Some(colour)) = added.first_mut() {
-        colour.blend = Some(wgpu::BlendState {
-            color: add,
-            alpha: add,
-        });
-    }
-    if let Some(Some(plane)) = added.get_mut(1) {
-        plane.write_mask = wgpu::ColorWrites::empty();
-    }
+    // The colour target blended by `blend`, the plane left alone.
+    let blended = |blend: wgpu::BlendState| {
+        let mut out = targets.to_vec();
+        if let Some(Some(colour)) = out.first_mut() {
+            colour.blend = Some(blend);
+        }
+        if let Some(Some(plane)) = out.get_mut(1) {
+            plane.write_mask = wgpu::ColorWrites::empty();
+        }
+        out
+    };
+    let added = blended(wgpu::BlendState {
+        color: add,
+        alpha: add,
+    });
+    // Premultiplied over; the target's alpha kept.
+    let over = blended(wgpu::BlendState {
+        color: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+            operation: wgpu::BlendOperation::Add,
+        },
+        alpha: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        },
+    });
     let sphere_buffers = [
         Some(wgpu::VertexBufferLayout {
             array_stride: size_of::<crate::particles::SphereVertex>() as u64,
@@ -1540,23 +1564,48 @@ fn particle_pipelines(
         },
         base_depth.clone(),
     );
-    let sparks = create_pipeline(
-        device,
-        "stunt_modern_particle_spark_pipeline",
-        Some(&layout),
-        vertex_state(shader, "vs_modern_spark", &spark_buffers),
-        fragment_state(
-            shader,
-            pick("fs_modern_spark", "fs_modern_spark_plane"),
+    let spark = |label: &str, vertex: &str, fragment: &str, colour: &[Option<_>]| {
+        let plane_entry = format!("{fragment}_plane");
+        create_pipeline(
+            device,
+            label,
+            Some(&layout),
+            vertex_state(shader, vertex, &spark_buffers),
+            fragment_state(shader, if plane { &plane_entry } else { fragment }, colour),
+            primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
+            wgpu::DepthStencilState {
+                depth_write_enabled: Some(false),
+                ..base_depth.clone()
+            },
+        )
+    };
+    ParticlePipelines {
+        spheres,
+        sparks: spark(
+            "stunt_modern_particle_spark_pipeline",
+            "vs_modern_spark",
+            "fs_modern_spark",
             &added,
         ),
-        primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
-        wgpu::DepthStencilState {
-            depth_write_enabled: Some(false),
-            ..base_depth.clone()
-        },
-    );
-    ParticlePipelines { spheres, sparks }
+        sparks_over: spark(
+            "stunt_modern_particle_spark_over_pipeline",
+            "vs_modern_spark",
+            "fs_modern_spark_over",
+            &over,
+        ),
+        spark_halos: spark(
+            "stunt_modern_particle_spark_halo_pipeline",
+            "vs_modern_spark_halo",
+            "fs_modern_spark_halo",
+            &over,
+        ),
+        sparks_hot: spark(
+            "stunt_modern_particle_spark_hot_pipeline",
+            "vs_modern_spark",
+            "fs_modern_spark_hot",
+            &added,
+        ),
+    }
 }
 
 /// The result of a scoped thread's job, re-raising its panic on this thread.

@@ -7,7 +7,7 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
-use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions};
+use stunt_render::{Explosions, Look, ModernEffects, Offscreen, RenderOptions, SparkBlend, Sparks};
 
 use crate::{export, film_slots, link, shape_catalog, shape_views, sod_census, sod_trace};
 
@@ -153,6 +153,15 @@ struct Options {
     /// faceted (each facet one tone) or cels (the film's flat explosion images)
     #[arg(long, value_enum, value_name = "STYLE")]
     explosions: Option<ExplosionsArg>,
+    /// With --look modern: how particle explosions blend their sparks: added (yellow-white
+    /// light added; the default), over (a white-hot core and orange rim over what is behind),
+    /// halo (a dark halo, then the added light) or hot (white-hot, twice as bright, for --bloom)
+    #[arg(long, value_enum, value_name = "BLEND")]
+    sparks: Option<SparkBlendArg>,
+    /// With --look modern: draw the sparks before the sprites the scenery walk places, so a
+    /// sprite covers them as it covers the fire
+    #[arg(long)]
+    sparks_under_sprites: bool,
     /// With --look modern: draw the scenery at N times PLAYONE's level of detail, so a far
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
@@ -208,6 +217,26 @@ impl From<ExplosionsArg> for Explosions {
             ExplosionsArg::Spheres => Self::Spheres,
             ExplosionsArg::Faceted => Self::Faceted,
             ExplosionsArg::Cels => Self::Cels,
+        }
+    }
+}
+
+/// The `--sparks` choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum SparkBlendArg {
+    Added,
+    Over,
+    Halo,
+    Hot,
+}
+
+impl From<SparkBlendArg> for SparkBlend {
+    fn from(blend: SparkBlendArg) -> Self {
+        match blend {
+            SparkBlendArg::Added => Self::Added,
+            SparkBlendArg::Over => Self::Over,
+            SparkBlendArg::Halo => Self::Halo,
+            SparkBlendArg::Hot => Self::Hot,
         }
     }
 }
@@ -353,6 +382,8 @@ impl CliConfig {
             bloom,
             sun_shadows,
             explosions,
+            sparks,
+            sparks_under_sprites,
             scenery_detail,
             no_labels,
             headless,
@@ -494,6 +525,8 @@ impl CliConfig {
             ("--bloom", bloom),
             ("--sun-shadows", sun_shadows),
             ("--explosions", explosions.is_some()),
+            ("--sparks", sparks.is_some()),
+            ("--sparks-under-sprites", sparks_under_sprites),
             ("--scenery-detail", scenery_detail.is_some()),
         ] {
             if on && look != LookArg::Modern {
@@ -563,6 +596,10 @@ impl CliConfig {
                 explosions: match look {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
+                },
+                sparks: Sparks {
+                    blend: sparks.map_or(SparkBlend::Added, Into::into),
+                    under_sprites: sparks_under_sprites,
                 },
             },
             scenery_detail: match look {

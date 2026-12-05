@@ -125,11 +125,26 @@ In INTRO at tick 2730 the camera truck driving past the explosion (slot 12, abou
 _Source: [The INTRO check](../../work/2026-12/1741_modern-particles-production/journal.md#2026-12-04-particle-explosions-in-production)._
 
 **Draw order and light.**
-The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it; the sparks are drawn last, added to the colour, depth-tested but writing no depth, so a spark adds over a nearer sprite.
+The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it; the sparks are drawn last, depth-tested but writing no depth, so a spark shows over a nearer sprite.
+`--sparks-under-sprites` draws them right after the spheres instead, so what the scenery walk places covers them as it covers the spheres, a sprite behind the fire included.
+
+**Spark blend.**
+`--sparks` picks how a spark blends with what is behind it ([#1750](https://github.com/neilsh/stunt-reel/issues/1750)):
+
+| `--sparks` | Spark |
+|---|---|
+| `added` (default) | yellow-white light added to the colour |
+| `over` | premultiplied over at twice the added spark's coverage: a deep orange streak with a white core, hiding what is behind it |
+| `halo` | a dark halo three times as wide blended over first (0.6 of the coverage), then the added light |
+| `hot` | white-hot light at twice the brightness, added, so `--bloom`'s bright pass takes it |
+
+In the GPU test over a sand-coloured wall (`modern_particles.rs`), `halo` and `hot` differ from the background more than `added`, and `over` less (0.71 of `added` on lavapipe).
+At INTRO's and CTRY's camera distances a spark is one or two pixels across at 640x400, and the blends look much alike there.
+_Source: [Spark blend options recorded](../../work/2026-12/1750_spark-blend/journal.md#2026-12-05-spark-blend-options-recorded)._
 The fire lights the scene as #1715's cel light does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
 The particles cast no sun shadow.
 
-**Seams left.** A sprite the scenery walk places draws without a depth test, as the original's walk orders it, so one standing behind the fire still draws over it; sparks read weakly on bright ground such as INTRO's sand (additive yellow on yellow); a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
+**Seams left.** A sprite the scenery walk places draws without a depth test, as the original's walk orders it, so one standing behind the fire still draws over it; sparks read weakly on bright ground such as INTRO's sand with the default blend (additive yellow on yellow); a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
 
 ## Shadows
 

@@ -378,13 +378,14 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 
 #[test]
 fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
-    use stunt_render::{Explosions, ModernEffects};
+    use stunt_render::{Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
         ModernEffects {
             antialias: true,
             explosions: Explosions::TexturedFacets,
+            sparks: Sparks::default(),
             ..ModernEffects::default()
         }
     );
@@ -399,6 +400,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             sun_shadows: false,
             clouds: false,
             explosions: Explosions::TexturedFacets,
+            sparks: Sparks::default(),
         }
     );
     assert_eq!(
@@ -412,6 +414,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             sun_shadows: false,
             clouds: false,
             explosions: Explosions::TexturedFacets,
+            sparks: Sparks::default(),
         }
     );
     assert_eq!(
@@ -433,6 +436,7 @@ fn test_grade_and_vignette_are_off_by_default_and_reach_the_render_options() {
             sun_shadows: false,
             clouds: false,
             explosions: Explosions::TexturedFacets,
+            sparks: Sparks::default(),
         }
     );
 }
@@ -471,7 +475,7 @@ fn test_explosions_default_to_textured_facets_in_the_modern_look_and_cels_elsewh
 
 #[test]
 fn test_detail_is_off_by_default_and_reaches_the_render_options() {
-    use stunt_render::{Explosions, ModernEffects};
+    use stunt_render::{Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     assert_eq!(
         effects(&["--look", "modern", "--detail", "-o", "s.png", "x.FLM"]),
@@ -484,6 +488,7 @@ fn test_detail_is_off_by_default_and_reaches_the_render_options() {
             sun_shadows: false,
             clouds: false,
             explosions: Explosions::TexturedFacets,
+            sparks: Sparks::default(),
         }
     );
     assert!(!effects(&["--look", "modern", "x.FLM"]).detail);

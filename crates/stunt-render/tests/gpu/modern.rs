@@ -726,6 +726,7 @@ const GRADE: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
@@ -736,6 +737,7 @@ const VIGNETTE: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -866,6 +868,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 sun_shadows: false,
                 clouds: false,
                 explosions: stunt_render::Explosions::Cels,
+                sparks: stunt_render::Sparks::ADDED,
             }),
         ) else {
             return;
@@ -1268,6 +1271,7 @@ const DETAIL: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// Ground and an actor under a level camera, over the sky.
@@ -1317,6 +1321,7 @@ fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
         sun_shadows: false,
         clouds: false,
         explosions: stunt_render::Explosions::Cels,
+        sparks: stunt_render::Sparks::ADDED,
     };
     let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
         shoot_scene(scene, Look::Modern, ModernEffects::default()),
@@ -1616,6 +1621,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// A pre-shaded square of half-width `s` in palette `index`, facing the camera at `+z` and turned

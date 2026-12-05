@@ -35,6 +35,7 @@ const PLAIN: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// The cel's columns: [`ORANGE_COLUMNS`] of fire, [`GREY_COLUMNS`] of smoke, then transparent ones.

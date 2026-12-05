@@ -3294,9 +3294,30 @@ fn vs_modern_spark(
     @location(0) from_width: vec4<f32>,
     @location(1) to_alpha: vec4<f32>,
 ) -> SparkVertexOutput {
+    return spark_quad(vertex_index, from_width, to_alpha, 1.0);
+}
+
+// The spark's dark halo (`--sparks halo`): its quad `SPARK_HALO_WIDTH` times as wide.
+@vertex
+fn vs_modern_spark_halo(
+    @builtin(vertex_index) vertex_index: u32,
+    @location(0) from_width: vec4<f32>,
+    @location(1) to_alpha: vec4<f32>,
+) -> SparkVertexOutput {
+    return spark_quad(vertex_index, from_width, to_alpha, SPARK_HALO_WIDTH);
+}
+
+const SPARK_HALO_WIDTH: f32 = 3.0;
+
+fn spark_quad(
+    vertex_index: u32,
+    from_width: vec4<f32>,
+    to_alpha: vec4<f32>,
+    widen: f32,
+) -> SparkVertexOutput {
     let tail = from_width.xyz;
     let head_at = to_alpha.xyz;
-    let width = from_width.w;
+    let width = from_width.w * widen;
     var along = head_at - tail;
     if (dot(along, along) < 1e-12) {
         along = vec3<f32>(0.0, 1e-3, 0.0);
@@ -3326,6 +3347,38 @@ fn spark_colour(in: SparkVertexOutput) -> vec4<f32> {
     return vec4<f32>(vec3<f32>(1.0, 0.85, 0.5) * in.alpha * k * clear, 0.0);
 }
 
+// A spark's coverage: 1 on the streak's axis, 0 at its edges, faded with the fog.
+fn spark_cover(in: SparkVertexOutput) -> f32 {
+    let k = max(1.0 - in.across * in.across, 0.0);
+    return in.alpha * k * (1.0 - modern_fog_amount(in.eye_pos));
+}
+
+// `--sparks over`: premultiplied over, a white-hot core and a deep orange rim, at twice the
+// added spark's coverage, so the spark hides what is behind it rather than lighting it.
+fn spark_over_colour(in: SparkVertexOutput) -> vec4<f32> {
+    let a = min(2.0 * spark_cover(in), 1.0);
+    let core = max(1.0 - abs(in.across) * 3.0, 0.0);
+    let rgb = mix(vec3<f32>(0.85, 0.24, 0.03), vec3<f32>(1.0, 0.97, 0.85), core);
+    return vec4<f32>(rgb * a, a);
+}
+
+// `--sparks halo`: the dark halo, drawn over what is there before the added core.
+fn spark_halo_colour(in: SparkVertexOutput) -> vec4<f32> {
+    return vec4<f32>(0.0, 0.0, 0.0, 0.6 * spark_cover(in));
+}
+
+// `--sparks hot`: added, white-hot and twice as bright, so `--bloom`'s bright pass takes it.
+fn spark_hot_colour(in: SparkVertexOutput) -> vec4<f32> {
+    return vec4<f32>(vec3<f32>(2.0, 1.95, 1.8) * spark_cover(in), 0.0);
+}
+
+fn spark_plane(color: vec4<f32>) -> PlaneOutput {
+    var out: PlaneOutput;
+    out.color = color;
+    out.plane = vec2<u32>(0u);
+    return out;
+}
+
 @fragment
 fn fs_modern_spark(in: SparkVertexOutput) -> @location(0) vec4<f32> {
     return spark_colour(in);
@@ -3333,10 +3386,37 @@ fn fs_modern_spark(in: SparkVertexOutput) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_modern_spark_plane(in: SparkVertexOutput) -> PlaneOutput {
-    var out: PlaneOutput;
-    out.color = spark_colour(in);
-    out.plane = vec2<u32>(0u);
-    return out;
+    return spark_plane(spark_colour(in));
+}
+
+@fragment
+fn fs_modern_spark_over(in: SparkVertexOutput) -> @location(0) vec4<f32> {
+    return spark_over_colour(in);
+}
+
+@fragment
+fn fs_modern_spark_over_plane(in: SparkVertexOutput) -> PlaneOutput {
+    return spark_plane(spark_over_colour(in));
+}
+
+@fragment
+fn fs_modern_spark_halo(in: SparkVertexOutput) -> @location(0) vec4<f32> {
+    return spark_halo_colour(in);
+}
+
+@fragment
+fn fs_modern_spark_halo_plane(in: SparkVertexOutput) -> PlaneOutput {
+    return spark_plane(spark_halo_colour(in));
+}
+
+@fragment
+fn fs_modern_spark_hot(in: SparkVertexOutput) -> @location(0) vec4<f32> {
+    return spark_hot_colour(in);
+}
+
+@fragment
+fn fs_modern_spark_hot_plane(in: SparkVertexOutput) -> PlaneOutput {
+    return spark_plane(spark_hot_colour(in));
 }
 
 // The tangent of the elevation of the last sky band edge, 256 / 14336 (sky.rs `LAST_EDGE`: edge

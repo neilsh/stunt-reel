@@ -68,7 +68,7 @@ use crate::particles::{ParticleGpu, merge_lights};
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
-use crate::renderer::{Explosions, Look, UploadTimes};
+use crate::renderer::{Explosions, Look, Sparks, UploadTimes};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
@@ -686,6 +686,7 @@ impl SceneRenderer {
         pipelines: &RenderPipelines,
         scene: &FilmScene,
         explosions: Explosions,
+        sparks: Sparks,
     ) -> Self {
         let layout = &pipelines.model_bind_group_layout;
         // Shapes drawn per frame (actors and view-facing props such as the flat trees) take
@@ -712,7 +713,7 @@ impl SceneRenderer {
         let particles = pipelines
             .particles
             .as_ref()
-            .and_then(|_| ParticleGpu::new(device, queue, explosions));
+            .and_then(|_| ParticleGpu::new(device, queue, explosions, sparks));
         let cels = if atlas.is_some() {
             scene
                 .images()
@@ -1487,6 +1488,10 @@ impl SceneRenderer {
         let particles = self.particles.as_ref().zip(pipelines.particles.as_ref());
         if let Some((particles, pipelines)) = particles {
             particles.draw_spheres(rpass, pipelines);
+            // `Sparks::under_sprites`: the sparks here, so what the walk places covers them.
+            if particles.sparks_under_sprites() {
+                particles.draw_sparks(rpass, pipelines);
+            }
         }
         // Each placed sprite over everything drawn so far, then the props the scenery walk
         // draws after it and the actors nearer than it, depth-tested against the world.
@@ -1521,8 +1526,10 @@ impl SceneRenderer {
         if let Some((atlas, sprites)) = modern_sprites {
             self.draw_modern_sprites(rpass, self.unplaced_sprites(), &sprites.unplaced, atlas);
         }
-        // The sparks last: added, depth-tested, writing no depth.
-        if let Some((particles, pipelines)) = particles {
+        // Otherwise the sparks last: blended, depth-tested, writing no depth.
+        if let Some((particles, pipelines)) = particles
+            && !particles.sparks_under_sprites()
+        {
             rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
             rpass.set_bind_group(1, &palette.bind_group, &[]);
             particles.draw_sparks(rpass, pipelines);

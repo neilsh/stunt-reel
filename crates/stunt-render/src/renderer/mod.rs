@@ -246,6 +246,40 @@ pub struct ModernEffects {
     /// How explosions are drawn. Their cels in `Default`; `stuntreel --look modern` draws
     /// [`Explosions::TexturedFacets`] unless told otherwise.
     pub explosions: Explosions,
+    /// How the particle explosions' sparks are blended and when they are drawn.
+    pub sparks: Sparks,
+}
+
+/// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Sparks {
+    /// How each spark is blended with what is behind it.
+    pub blend: SparkBlend,
+    /// Draw the sparks before the sprites the scenery walk places, which then cover them as
+    /// they cover the fire, rather than last.
+    pub under_sprites: bool,
+}
+
+impl Sparks {
+    /// The default: added, drawn last.
+    pub const ADDED: Self = Self {
+        blend: SparkBlend::Added,
+        under_sprites: false,
+    };
+}
+
+/// How a spark is blended with what is behind it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SparkBlend {
+    /// Yellow-white light added to the colour.
+    #[default]
+    Added,
+    /// Premultiplied over: a white-hot core and an orange rim that hide part of what is behind.
+    Over,
+    /// A wider dark halo blended over first, then the added light.
+    Halo,
+    /// White-hot light at twice the brightness, added, so `bloom` spreads it.
+    Hot,
 }
 
 /// How the modern look draws an explosion (`stunt_core::scene::BlastDraw`).
@@ -565,6 +599,7 @@ impl Renderer {
             &pipelines,
             scene,
             options.effects.explosions,
+            options.effects.sparks,
         );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
@@ -658,6 +693,7 @@ impl Renderer {
             &pipelines,
             scene,
             options.effects.explosions,
+            options.effects.sparks,
         );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(

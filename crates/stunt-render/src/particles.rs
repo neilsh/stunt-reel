@@ -16,7 +16,7 @@ use glam::Vec3;
 use stunt_core::scene::{BlastDraw, BlastSolid, DrawSource, SceneFrame, SpriteDraw};
 
 use crate::pipeline::ParticlePipelines;
-use crate::renderer::Explosions;
+use crate::renderer::{Explosions, SparkBlend, Sparks};
 use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
 
 impl Explosions {
@@ -664,6 +664,7 @@ fn smoke_grey(day: &[(u8, u8, u8); 256]) -> (u8, f32) {
 #[derive(Debug)]
 pub(crate) struct ParticleGpu {
     mode: Explosions,
+    spark_style: Sparks,
     mesh: GrowBuffer,
     mesh_count: u32,
     spheres: GrowBuffer,
@@ -675,12 +676,14 @@ pub(crate) struct ParticleGpu {
 }
 
 impl ParticleGpu {
-    /// The particles of `mode`, its sphere mesh uploaded; `None` for [`Explosions::Cels`].
+    /// The particles of `mode` with sparks drawn as `spark_style`, its sphere mesh uploaded;
+    /// `None` for [`Explosions::Cels`].
     #[must_use]
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         mode: Explosions,
+        spark_style: Sparks,
     ) -> Option<Self> {
         if mode == Explosions::Cels {
             return None;
@@ -697,6 +700,7 @@ impl ParticleGpu {
         let (smoke_index, day_luma) = smoke_grey(&day);
         Some(Self {
             mode,
+            spark_style,
             mesh,
             mesh_count: u32::try_from(vertices.len()).unwrap_or(0),
             spheres: GrowBuffer::default(),
@@ -817,8 +821,14 @@ impl ParticleGpu {
         }
     }
 
-    /// Encodes the frame's sparks through `pipelines`; the pass has the camera and palette
-    /// groups bound.
+    /// Whether the sparks are drawn before the scenery walk's sprites ([`Sparks::under_sprites`]).
+    #[must_use]
+    pub(crate) fn sparks_under_sprites(&self) -> bool {
+        self.spark_style.under_sprites
+    }
+
+    /// Encodes the frame's sparks through `pipelines` in their blend, a halo's first; the pass
+    /// has the camera and palette groups bound.
     pub(crate) fn draw_sparks(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -827,9 +837,17 @@ impl ParticleGpu {
         if let Some(sparks) = &self.sparks.buffer
             && self.spark_count > 0
         {
-            rpass.set_pipeline(&pipelines.sparks);
+            let passes: &[&wgpu::RenderPipeline] = match self.spark_style.blend {
+                SparkBlend::Added => &[&pipelines.sparks],
+                SparkBlend::Over => &[&pipelines.sparks_over],
+                SparkBlend::Halo => &[&pipelines.spark_halos, &pipelines.sparks],
+                SparkBlend::Hot => &[&pipelines.sparks_hot],
+            };
             rpass.set_vertex_buffer(0, sparks.slice(..));
-            rpass.draw(0..4, 0..self.spark_count);
+            for pipeline in passes {
+                rpass.set_pipeline(pipeline);
+                rpass.draw(0..4, 0..self.spark_count);
+            }
         }
     }
 }

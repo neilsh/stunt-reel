@@ -28,6 +28,7 @@ const BLOOM: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// `effects` with bloom on as well.
@@ -187,6 +188,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     sun_shadows: false,
     clouds: false,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 #[test]
