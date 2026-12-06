@@ -8,7 +8,10 @@ Reviewed by a fresh Fable reviewer on 2026-12-06 and revised; the owner chose th
 1. The kit is the demo's own set, unmodified: unpatched `PLAYONE.EXE` (102,703 bytes), `PFONT.BIN`, `VDATA.BIN`, `VAULT\CTRY` and `VAULT\INTRO` `.FLM` and `.ALL`, and a short `README.md` of ours.
 2. It is one `.zip` (about 232 KB), not `.tar.zst` (about 199 KB, but a browser needs a zstd decoder).
 3. It lives in a separate public R2 bucket; the repository pins it and holds none of its bytes.
-4. Left out: `DRIVER1.BIN` to `DRIVER3.BIN` (a Miles Design copyright string), the DOS setup files, our `MAKEONE` rebuilds, community films.
+4. The real island is used whenever the kit is present (`<data root>/playone-dist/`, or `--player <PLAYONE.EXE or zip>`); `--stand-in-island` forces the clean-room island, which is also the fallback.
+5. Bucket `stunt-reel-public-assets`, served from its `r2.dev` URL until a custom domain; key `v1/playone-dist-<sha256[:16]>.zip`, built reproducibly; pinned in its own `manifests/public-assets.toml`; fetched with no credentials.
+6. The README lists the contents, quotes the grant, names the source and carries the disclaimer; it makes no claim about running the player in DOS.
+7. Left out: `DRIVER1.BIN` to `DRIVER3.BIN` (a Miles Design copyright string), the DOS setup files, our `MAKEONE` rebuilds, community films.
 
 ## Facts the steps rely on
 
@@ -22,7 +25,7 @@ Reviewed by a fresh Fable reviewer on 2026-12-06 and revised; the owner chose th
 ## Steps
 
 1. **ADR 0067** (this PR): proposed; the owner accepts it.
-2. **Bucket and upload** (owner, on Legion): make the public bucket and its CORS rule, choose a custom domain or the `r2.dev` URL, build the zip from `corpus/stisldem` plus the README, upload it, and commit its pin. A `cloud-assets` change lets `fetch` read the public bucket without credentials.
+2. **Bucket and upload**: a script builds the zip reproducibly from `corpus/stisldem` plus the README and writes `manifests/public-assets.toml`, and `cloud-assets fetch` (or a sibling task) downloads and unpacks it without credentials; the owner makes the bucket, enables `r2.dev` and CORS, and uploads from Legion.
 3. **Island loader** (sub-issue): unpack the image in Rust (a port of `stunt_reel.unlzexe`), read the 16-bit tree directly, build the ground from its leaves and coarse `SP_GROUND` polygons (today's terrain mesh, surface and split gates come from `MAP.BIN`, so this is a new path, including a tree-side rule for record 0 over record 120), and take anchors from the image's table.
    Score CTRY and INTRO against the references before any default changes.
    Tests use a new synthetic tree and anchor fixture.

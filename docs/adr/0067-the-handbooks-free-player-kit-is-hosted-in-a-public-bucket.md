@@ -16,7 +16,7 @@ Once a loader reads the island from the image, the player's image and a film's t
 ## Decision
 
 * **What the kit holds.**
-  The demo's own files, unmodified, as Disney distributed them: `PLAYONE.EXE` (the unpatched build, 102,703 bytes), `PFONT.BIN`, `VDATA.BIN`, and `CTRY` and `INTRO` `.FLM` and `.ALL` under `VAULT\`, plus a short `README.md` of ours that quotes the handbook's grant and names the source.
+  The demo's own files, unmodified, as Disney distributed them: `PLAYONE.EXE` (the unpatched build, 102,703 bytes), `PFONT.BIN`, `VDATA.BIN`, and `CTRY` and `INTRO` `.FLM` and `.ALL` under `VAULT\`, plus a short `README.md` of ours that lists the contents, quotes the handbook's grant, names the source and carries the project's disclaimer.
   Every game file is one the handbook lists.
   The grant names "the films you've created"; that it covers Disney's own demo films, which Disney itself distributed for viewing with the player, is our inference.
 * **What it leaves out.**
@@ -28,11 +28,13 @@ Once a loader reads the island from the image, the player's image and a film's t
   Nothing in it is unpacked, extracted or rewritten; `stuntreel` and a web player unpack the image and read the island at load time.
   No `.exe` URL is served, so a filter that blocks executables by file name does not see one.
 * **A separate public bucket.**
-  The kit lives in its own public R2 bucket, apart from `stunt-reel-internal-assets`, under a content-named key like ADR 0039's but ending `.zip`.
-  `manifests/cloud-assets.toml` (or a sibling manifest) pins its key, sha256 and size; the repository commits the pin, never the bytes.
+  The kit lives in its own public R2 bucket, `stunt-reel-public-assets`, apart from `stunt-reel-internal-assets`, at a content-named key, `v1/playone-dist-<sha256[:16]>.zip`, the suffix taken from the zip's bytes; the zip is built with a fixed file order and timestamps so a rebuild gives the same bytes.
+  It is served from the bucket's `r2.dev` URL until a custom domain replaces it.
+  `manifests/public-assets.toml` pins its URL, key, sha256 and size; the repository commits the pin, never the bytes.
+  Fetching it needs no credentials: a plain HTTPS download, checked against the pin, unpacked into `<data root>/playone-dist/`.
   Taking the kit down is deleting its object, with no history to rewrite; this departs from ADR 0039's rule that objects are never deleted, for this bucket only.
-* **Stand-ins stay the default.**
-  The clean-room island and props remain what a render uses without the kit, and the kit's island is used only when it is present.
+* **The real island when the kit is present.**
+  `stuntreel` reads the island from the kit's `PLAYONE.EXE` when it finds `<data root>/playone-dist/`, or the image or zip `--player` names; without the kit, or with `--stand-in-island`, it uses the clean-room island and props.
 * **Tests stay synthetic.**
   No test reads the kit; tests of the image reader use a synthetic tree and anchor fixture.
 
@@ -53,4 +55,5 @@ Once a loader reads the island from the image, the player's image and a film's t
 
 * A contributor without the retail game can fetch the kit and render the stock demo films on the real island once the island loader lands.
 * The grant is a 1992 manual's sentence, not a licence; the project relies on it for these files only and stays ready to remove the object.
-* The bucket's public URL, CORS rule and upload need the owner's Cloudflare account; uploads keep ADR 0039's owner-only `wrangler login`.
+* The bucket, its `r2.dev` URL, its CORS rule and the upload need the owner's Cloudflare account; uploads keep ADR 0039's owner-only `wrangler login`.
+* Cloudflare rate-limits `r2.dev`, so a web player waits for a custom domain; changing the URL changes only the pin.
