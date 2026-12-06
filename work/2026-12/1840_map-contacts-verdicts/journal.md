@@ -13,3 +13,17 @@ The tables are (the community one in [`community-films.md`](community-films.md))
 **Verdict**: adopted as a record; no code relied on it yet.
 
 **Lives in**: [`island-feature-dependence.md`](../../../research/parity/surveys/island-feature-dependence.md).
+
+## 2026-12-06: what kind of scenery the community films touch
+
+**Question**: how much more island detail the clean-room stand-in island (#1846) needs for the community films, by the kind of scenery each film touches.
+
+**Method**: a full `stuntreel map-contacts` run on `main` over all 407 community films in 4 parallel shards, merged; per film, the placements with `solid_ticks` or `box_ticks` above 0, split by kind with the rules in [`community-film-kinds.md`](community-film-kinds.md), recomputed in Python from `contacts.csv`, `placements.csv` and `ground.csv`.
+The verdicts match the earlier run: 350, 28, 26, 3.
+
+**Result**: 350 films touch island scenery; 53 touch only flat kinds, 71 only flat kinds and big solids, and 279 a low or 3 to 40 m solid; 266 collide with a solid (18,239 film and placement rows, 8,484 distinct placements); 49 have a ground run over ground above 5 m.
+The full CSVs hold positions and shape ids, so they stay out of the repository.
+
+**Verdict**: adopted as a record; it sizes the layered stand-in island Neil chose (roads and flat ground, then big solids, then town blocks and trees, then terrain).
+
+**Lives in**: [`community-film-kinds.md`](community-film-kinds.md).

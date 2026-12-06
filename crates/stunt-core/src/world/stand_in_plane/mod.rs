@@ -112,6 +112,14 @@ pub(super) const RING_SIDES: usize = 8;
 /// (`stuntreel sod-census --rot`).
 pub const PROPELLER_OPERAND: u16 = 0x14;
 
+/// The bank operand whose word is film variable 12, the landing gear's angle
+/// (`research/playone-exe/angle-bank.md` § 5.1).
+pub const GEAR_OPERAND: u16 = 0x18;
+
+/// The negation of [`GEAR_OPERAND`], for the gear leg mirrored across the centreline
+/// (`research/playone-exe/angle-bank.md` § 5.1).
+pub const GEAR_MIRROR_OPERAND: u16 = 0x1A;
+
 /// The point at unit-box `u` in `p`'s box, in model metres.
 #[must_use]
 pub(super) fn unit_to_box(p: &PropStandIn, u: [f32; 3]) -> [f32; 3] {

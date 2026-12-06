@@ -12,7 +12,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use stunt_core::contracts::palette::get_palette_rgb;
-use stunt_core::world::{PlaneKind, PropClass, PropStandIn, stand_in_shape};
+use stunt_core::world::{PROPELLER_OPERAND, PlaneKind, PropClass, PropStandIn, stand_in_shape};
 use stunt_plane_wasm::mesh::{parse_row, plane_mesh};
 
 /// Reads a committed island data file.
@@ -125,7 +125,7 @@ fn every_plane_row_builds_inside_its_prop_box() {
             "plane {id:#06x} colours are rgb triples"
         );
         assert_eq!(
-            mesh.parts.len() % 8,
+            mesh.parts.len() % 9,
             0,
             "plane {id:#06x} parts are eight floats each"
         );
@@ -180,12 +180,22 @@ fn prop_preset_has_one_part_and_jet_has_none() {
     let max = [4.0, 2.5, 7.0];
     let prop = plane_mesh(&PlaneKind::Prop.spec(), min, max, false).unwrap();
     let vertices = prop.positions.len() as f32 / 3.0;
-    let mut parts = prop.parts.as_chunks::<8>().0.iter();
-    let part = parts.next().expect("the prop preset turns one part");
-    assert!(
-        parts.next().is_none(),
-        "the prop preset turns exactly one part"
+    let propellers = |parts: &[f32]| -> Vec<[f32; 9]> {
+        parts
+            .as_chunks::<9>()
+            .0
+            .iter()
+            .filter(|p| (p[8] - f32::from(PROPELLER_OPERAND)).abs() < 0.5)
+            .copied()
+            .collect()
+    };
+    let spinning = propellers(&prop.parts);
+    assert_eq!(
+        spinning.len(),
+        1,
+        "the prop preset turns exactly one propeller"
     );
+    let part = spinning[0];
     let offset = part[6];
     let count = part[7];
     assert!(offset >= 0.0 && count > 0.0, "the prop part holds vertices");
@@ -195,7 +205,10 @@ fn prop_preset_has_one_part_and_jet_has_none() {
         offset + count
     );
     let jet = plane_mesh(&PlaneKind::Jet.spec(), min, max, false).unwrap();
-    assert!(jet.parts.is_empty(), "the jet preset turns no part");
+    assert!(
+        propellers(&jet.parts).is_empty(),
+        "the jet preset turns no propeller"
+    );
 }
 
 #[test]

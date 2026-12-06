@@ -54,8 +54,8 @@ pub use stand_in::{
 };
 pub use stand_in_gen::{GENERATORS, generator_mesh};
 pub use stand_in_plane::{
-    Canopy, CanopyKind, Engine, EngineKind, Fuselage, Gear, Nose, PROPELLER_OPERAND, PlaneKind,
-    PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
+    Canopy, CanopyKind, Engine, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear,
+    Nose, PROPELLER_OPERAND, PlaneKind, PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
 };
 pub use tap_props::{TapFailure, TapFailureReason};
 pub use terrain::{GroundPlane, TerrainRun, TerrainSurface};
