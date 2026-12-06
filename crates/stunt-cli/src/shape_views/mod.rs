@@ -62,6 +62,9 @@ struct Options {
     /// Directory searched first for ANCHORPT.DAT
     #[arg(long, value_name = "DIR")]
     sidata: Option<PathBuf>,
+    /// Draw each shape that has a stand-in prop in the committed `data/island` as that stand-in
+    #[arg(long = "stand-in")]
+    stand_in: bool,
     /// Output directory for one PNG per shape (named by its hex id) and manifest.json
     #[arg(long, value_name = "DIR")]
     out: PathBuf,
@@ -346,7 +349,22 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
         shapes.retain(|id, _| ids.contains(id));
         errors.retain(|id, _| ids.contains(id));
     }
+    if options.stand_in {
+        swap_in_stand_ins(&crate::island_features::default_dir(), &mut shapes)?;
+    }
     Ok((shapes, errors))
+}
+
+/// Replaces each shape that has a stand-in prop in `dir` with that stand-in; the others keep
+/// their game geometry.
+fn swap_in_stand_ins(dir: &Path, shapes: &mut BTreeMap<u16, SodModelIr>) -> Result<(), ViewsError> {
+    let stand_in = crate::island_features::read_stand_in(dir)?;
+    for prop in &stand_in.props {
+        if let Some(shape) = shapes.get_mut(&prop.id) {
+            *shape = stunt_core::world::stand_in_shape(prop);
+        }
+    }
+    Ok(())
 }
 
 /// Draws each shape's `views` into `out/<ID>.png` and returns the manifest rows of the
