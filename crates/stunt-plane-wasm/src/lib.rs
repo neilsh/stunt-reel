@@ -1,5 +1,6 @@
 //! WebAssembly bindings for the plane stand-in builder.
 
+pub mod catalog;
 pub mod mesh;
 
 use wasm_bindgen::prelude::*;
@@ -67,4 +68,24 @@ pub fn build_plane(
     let spec = parse_row(row).map_err(|e| JsError::new(&e))?;
     let mesh = plane_mesh(&spec, min, max, smooth).map_err(|e| JsError::new(&e))?;
     Ok(PlaneGeometry { mesh })
+}
+
+/// Every committed `planes.toml` row with its `props.toml` box, as JSON
+/// (`[{id, aircraft, min, max, spec}]`).
+///
+/// # Errors
+/// Returns an error when the compiled-in data does not parse.
+#[wasm_bindgen]
+pub fn committed_planes() -> Result<String, JsError> {
+    catalog::committed_planes_json().map_err(|e| JsError::new(&e))
+}
+
+/// The plane row `row` (as [`build_plane`] reads it) written as one `planes.toml` entry.
+///
+/// # Errors
+/// Returns an error when the row does not parse.
+#[wasm_bindgen]
+pub fn plane_row_toml(row: &str, id: u16, aircraft: &str) -> Result<String, JsError> {
+    let spec = parse_row(row).map_err(|e| JsError::new(&e))?;
+    catalog::plane_row_toml(id, aircraft, &spec).map_err(|e| JsError::new(&e))
 }

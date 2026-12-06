@@ -184,15 +184,24 @@ description = "[site] Write the research site's Starlight content (site/src/cont
 run = "python python/scripts/site_prep.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
+[tasks.wasm-plane]
+description = "[site] Build the web plane toy's WebAssembly (crates/stunt-plane-wasm) into site/src/wasm/plane; mise run site runs it first. Needs wasm-bindgen 0.2.129 on PATH: cargo install --locked wasm-bindgen-cli --version 0.2.129"
+depends = ["ensure"]
+run = [
+  "cargo build --locked --release -p stunt-plane-wasm --target wasm32-unknown-unknown",
+  "wasm-bindgen --target web --out-dir site/src/wasm/plane {{config_root}}/target/wasm32-unknown-unknown/release/stunt_plane_wasm.wasm",
+]
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.site]
-description = "[site] Build the research site into site/dist: mise run site-prep, then Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
-depends = ["site-prep"]
+description = "[site] Build the research site into site/dist: mise run site-prep and wasm-plane, then Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
+depends = ["site-prep", "wasm-plane"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run build"]
 
 [tasks.site-serve]
-description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep"
-depends = ["site-prep"]
+description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep and wasm-plane"
+depends = ["site-prep", "wasm-plane"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 

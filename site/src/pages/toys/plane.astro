@@ -1,0 +1,35 @@
+---
+// The web plane toy (#1891): edit a planes.toml row and see the stand-in plane the generator
+// (crates/stunt-plane-wasm) builds from it. A page of its own, outside Starlight's content.
+const base = import.meta.env.BASE_URL;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plane toy · Stunt Reel</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #8fb3d9; font: 13px system-ui, sans-serif; }
+      #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #bar { position: fixed; left: 12px; top: 12px; color: #fff; text-shadow: 0 1px 2px #0008; max-width: 50vw; }
+      #bar a { color: #fff; }
+      #bar h1 { font-size: 16px; margin: 0 0 4px; }
+      #status { margin-top: 4px; white-space: pre-wrap; }
+      #status.error { color: #ffd0d0; font-weight: 600; }
+      #toml { position: fixed; left: 12px; bottom: 12px; width: min(420px, 45vw); height: 30vh; display: none; font: 12px ui-monospace, monospace; background: #111c; color: #eee; border: 0; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="bar">
+      <h1>Plane toy</h1>
+      <div>Drag to orbit, scroll to zoom. Every slider is a <code>planes.toml</code> field. <a href={base}>Stunt Reel</a></div>
+      <div id="status"></div>
+    </div>
+    <textarea id="toml" readonly></textarea>
+    <script>
+      import "../../toys/plane/main.ts";
+    </script>
+  </body>
+</html>

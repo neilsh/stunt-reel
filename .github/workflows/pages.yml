@@ -15,6 +15,12 @@ on:
       - "docs/howto/**"
       - "docs/adr/**"
       - "site/**"
+      - "crates/stunt-core/**"
+      - "crates/stunt-plane-wasm/**"
+      - "data/island/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
       - "python/stunt_reel/site_pages.py"
       - "python/stunt_reel/parity_history.py"
       - "python/stunt_reel/frontmatter.py"
@@ -51,8 +57,9 @@ jobs:
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           # No uv: site-prep runs on the pinned interpreter and imports only the standard
-          # library and this repository's package, so nothing needs a virtualenv.
-          install_args: bun python
+          # library and this repository's package, so nothing needs a virtualenv. Rust and
+          # wasm-bindgen build the plane toy's WebAssembly (mise run wasm-plane, #1891).
+          install_args: bun python rust
       - name: Cache bun
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -69,6 +76,16 @@ jobs:
             echo "::error file=site/bun.lock::bun.lock resolves $n copies of katex; keep one with the override in site/package.json"
             exit 1
           fi
+      # wasm-bindgen's CLI, built from crates.io at the version Cargo.toml pins the crate to.
+      - name: Cache wasm-bindgen
+        id: wasm-bindgen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/wasm-bindgen
+          key: ${{ runner.os }}-wasm-bindgen-0.2.129
+      - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
+        run: mise exec -- cargo install --locked wasm-bindgen-cli --version 0.2.129 --root ~/.local/wasm-bindgen
+      - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       - run: mise run site
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
