@@ -1,0 +1,203 @@
+//! Fits third-party model packs (`assets/packs/`) to stand-in props by `data/island/prop_assets.toml`:
+//! each model becomes a [`StandInMesh`] with one palette index per triangle (`[I3]`).
+
+use std::path::Path;
+
+use serde::Deserialize;
+use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::world::{PropStandIn, StandInMesh};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AssetsFile {
+    #[serde(default)]
+    asset: Vec<AssetRow>,
+}
+
+/// One mapping row: a prop id, or every prop of a class, to models under `assets/packs/`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AssetRow {
+    #[serde(default)]
+    id: Option<u16>,
+    #[serde(default)]
+    class: Option<String>,
+    models: Vec<String>,
+    #[serde(default)]
+    yaw: u8,
+}
+
+/// Gives each of `props` the model its `prop_assets.toml` row names, reading models from
+/// `packs`: an `id` row wins over a `class` row, and a class row with several models picks by
+/// the prop's id. A missing mapping file leaves every prop as it was.
+pub(crate) fn apply_prop_assets(
+    props: &mut [PropStandIn],
+    mapping: &Path,
+    packs: &Path,
+) -> Result<(), String> {
+    let Ok(text) = std::fs::read_to_string(mapping) else {
+        return Ok(());
+    };
+    let file: AssetsFile =
+        toml::from_str(&text).map_err(|e| format!("{}: {e}", mapping.display()))?;
+    let mut cache: std::collections::HashMap<(String, u8), StandInMesh> =
+        std::collections::HashMap::new();
+    for p in props.iter_mut() {
+        let class = format!("{:?}", p.class).to_lowercase();
+        let row = file.asset.iter().find(|r| r.id == Some(p.id)).or_else(|| {
+            file.asset
+                .iter()
+                .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
+        });
+        let Some(row) = row else { continue };
+        let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1)) else {
+            continue;
+        };
+        let key = (model.clone(), row.yaw);
+        let mesh = if let Some(m) = cache.get(&key) {
+            m.clone()
+        } else {
+            let mut m = load_glb(&packs.join(model))?;
+            m.yaw_quarters = row.yaw % 4;
+            cache.insert(key, m.clone());
+            m
+        };
+        p.mesh = Some(mesh);
+        p.plane = None;
+    }
+    Ok(())
+}
+
+/// The palette index nearest `rgb` in RGB distance.
+fn nearest_index(rgb: [f32; 3]) -> u8 {
+    let dist = |&(_, (r, g, b)): &(usize, (u8, u8, u8))| {
+        let d = [
+            f32::from(r) - rgb[0],
+            f32::from(g) - rgb[1],
+            f32::from(b) - rgb[2],
+        ];
+        d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+    };
+    MODE_13H_PALETTE
+        .iter()
+        .copied()
+        .enumerate()
+        .min_by(|a, b| dist(a).total_cmp(&dist(b)))
+        .and_then(|(i, _)| u8::try_from(i).ok())
+        .unwrap_or(0)
+}
+
+/// Texel of `image` at `uv`, wrapped, as 0–255 RGB.
+fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
+    let channels = match image.format {
+        gltf::image::Format::R8G8B8 => 3,
+        gltf::image::Format::R8G8B8A8 => 4,
+        _ => return None,
+    };
+    let w = usize::try_from(image.width).ok()?;
+    let h = usize::try_from(image.height).ok()?;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss,
+        reason = "a wrapped coordinate in [0, 1) times an image side is a small non-negative texel"
+    )]
+    let texel = |t: f32, len: usize| -> Option<usize> {
+        Some(((t.rem_euclid(1.0) * len as f32) as usize).min(len.checked_sub(1)?))
+    };
+    let x = texel(uv[0], w)?;
+    let y = texel(uv[1], h)?;
+    let at = (y * w + x) * channels;
+    let &[r, g, b] = image.pixels.get(at..at + 3)? else {
+        return None;
+    };
+    Some([f32::from(r), f32::from(g), f32::from(b)])
+}
+
+/// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
+/// coloured by its material's base colour times its texture at the triangle's centre.
+fn load_glb(path: &Path) -> Result<StandInMesh, String> {
+    let (doc, buffers, images) =
+        gltf::import(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut mesh = StandInMesh::default();
+    let scene = doc
+        .default_scene()
+        .or_else(|| doc.scenes().next())
+        .ok_or_else(|| format!("{}: no scene", path.display()))?;
+    let mut stack: Vec<(gltf::Node<'_>, glam::Mat4)> =
+        scene.nodes().map(|n| (n, glam::Mat4::IDENTITY)).collect();
+    while let Some((node, parent)) = stack.pop() {
+        let world = parent * glam::Mat4::from_cols_array_2d(&node.transform().matrix());
+        stack.extend(node.children().map(|c| (c, world)));
+        let Some(m) = node.mesh() else { continue };
+        for prim in m.primitives() {
+            let reader = prim.reader(|b| buffers.get(b.index()).map(|d| &d.0[..]));
+            let Some(positions) = reader.read_positions() else {
+                continue;
+            };
+            let positions: Vec<[f32; 3]> = positions
+                .map(|q| world.transform_point3(glam::Vec3::from(q)).to_array())
+                .collect();
+            let uvs: Option<Vec<[f32; 2]>> =
+                reader.read_tex_coords(0).map(|t| t.into_f32().collect());
+            let pbr = prim.material().pbr_metallic_roughness();
+            let factor = pbr.base_color_factor();
+            let texture = pbr
+                .base_color_texture()
+                .and_then(|t| images.get(t.texture().source().index()));
+            let indices: Vec<u32> = match reader.read_indices() {
+                Some(i) => i.into_u32().collect(),
+                None => (0..u32::try_from(positions.len()).unwrap_or(0)).collect(),
+            };
+            for tri in indices.as_chunks::<3>().0 {
+                let idx = tri.map(|i| usize::try_from(i).unwrap_or(usize::MAX));
+                let [Some(a), Some(b), Some(c)] = idx.map(|i| positions.get(i).copied()) else {
+                    continue;
+                };
+                let mut rgb = [factor[0] * 255.0, factor[1] * 255.0, factor[2] * 255.0];
+                if let (Some(image), Some(uvs)) = (texture, &uvs) {
+                    let uv = idx
+                        .iter()
+                        .filter_map(|&i| uvs.get(i))
+                        .fold([0.0, 0.0], |a, u| [a[0] + u[0] / 3.0, a[1] + u[1] / 3.0]);
+                    if let Some(t) = sample(image, uv) {
+                        rgb = [
+                            rgb[0] * t[0] / 255.0,
+                            rgb[1] * t[1] / 255.0,
+                            rgb[2] * t[2] / 255.0,
+                        ];
+                    }
+                }
+                mesh.triangles.push(([a, b, c], nearest_index(rgb)));
+            }
+        }
+    }
+    Ok(mesh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn black_and_white_map_to_their_palette_entries() {
+        assert_eq!(
+            MODE_13H_PALETTE[usize::from(nearest_index([0.0, 0.0, 0.0]))],
+            (0, 0, 0)
+        );
+        let (r, g, b) = MODE_13H_PALETTE[usize::from(nearest_index([255.0, 255.0, 255.0]))];
+        assert!(r > 240 && g > 240 && b > 240);
+    }
+
+    #[test]
+    fn every_committed_mapping_model_loads_with_triangles() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/island/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        for model in file.asset.iter().flat_map(|r| &r.models) {
+            let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
+            assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
+        }
+    }
+}

@@ -140,6 +140,7 @@ fn fill_stand_in_shapes(
                 flat: false,
                 sprite: false,
                 plane: None,
+                mesh: None,
             };
             let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
             slot.insert(stand_in_shape(prop));

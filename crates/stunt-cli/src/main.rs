@@ -35,6 +35,7 @@ mod memory_report;
 mod page_slot;
 mod parity;
 mod playback;
+mod prop_assets;
 mod scene;
 mod set_cmd;
 mod shape_catalog;
