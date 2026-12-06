@@ -81,11 +81,11 @@ Key credits:
 
 ## Stand-in model packs
 
-`assets/packs/` holds third-party 3D models drawn in place of missing game shapes on the clean-room stand-in island (`data/island/prop_assets.toml`); none is derived from game files.
+`assets/packs/` holds third-party 3D models, made independently of the game, that the clean-room stand-in island can draw in place of missing game shapes; `data/island/prop_assets.toml` names the ones it draws.
 
-- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Industrial, Roads) and Train kits under CC0 1.0, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`.
+- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt` is Kenney's CC0 text.
   Credit is not required by CC0 and is given here with thanks.
 
-A pack is admitted only under CC0; its `PACK.toml` names its licence, source and version.
+Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence, source and version.
 
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.
