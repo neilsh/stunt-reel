@@ -396,7 +396,7 @@ mod tests {
     fn a_plane_row_replaces_its_props_preset() {
         let row = "[[prop]]\nid = 0x7F04\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"prop\"\n";
         let mut props = parse_props(row).expect("prop parses");
-        let planes = "[[plane]]\nid = 0x7F04\naircraft = \"triplane\"\ngear = \"none\"\n[[plane.wings]]\ny = 0.5\nz = 0.7\nspan = 1.0\nchord = [0.2, 0.2]\n";
+        let planes = "[[plane]]\nid = 0x7F04\naircraft = \"triplane\"\ngear = \"none\"\n[[plane.wings]]\nmount = 0.5\nalong = 0.7\nspan = 1.0\nchord = [0.2, 0.2]\n";
         apply_planes(&mut props, planes).expect("plane row parses");
         let spec = props[0].plane.as_ref().expect("a spec");
         assert_eq!(spec.wings.len(), 1);

@@ -9,8 +9,8 @@
 )]
 
 use super::{
-    Canopy, CanopyKind, Engine, EngineKind, Fuselage, Gear, Nose, PlaneSpec, Profile, Ramp, Tail,
-    TailKind, Wing,
+    Canopy, CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Nose, PlaneSpec,
+    Profile, Ramp, Tail, TailKind, Wing,
 };
 
 /// A propeller fighter: a deep fighter fuselage, a straight wing, and a nose propeller.
@@ -28,11 +28,12 @@ pub fn prop_preset() -> PlaneSpec {
         }),
         canopy: Some(Canopy {
             kind: CanopyKind::Bubble,
-            z: [0.6, 0.78],
+            along: [0.6316, 0.8211],
         }),
         wings: vec![Wing {
-            y: 0.5,
-            z: 0.76,
+            mount: 0.6667,
+            gap: 0.0,
+            along: 0.8,
             span: 1.0,
             chord: [0.21, 0.21],
             sweep: 0.0,
@@ -44,14 +45,16 @@ pub fn prop_preset() -> PlaneSpec {
         tail: Some(Tail {
             kind: TailKind::Conventional,
             fin_height: 0.45,
-            fin_chord: 0.16,
+            fin_chord: 0.1684,
             tailplane_span: 0.4,
-            tailplane_chord: 0.14,
+            tailplane_chord: 0.1474,
             paint: Ramp::Red,
         }),
         engines: vec![Engine {
             kind: EngineKind::Prop,
-            at: [0.5, 0.38, 0.95],
+            on: EngineOn::Part(EnginePart::Nose),
+            at: [0.0, 0.0, 0.0],
+            mirror: false,
             length: 0.0,
             radius: 0.33,
         }],
@@ -74,11 +77,12 @@ pub fn jet_preset() -> PlaneSpec {
         }),
         canopy: Some(Canopy {
             kind: CanopyKind::Bubble,
-            z: [0.55, 0.8],
+            along: [0.55, 0.8],
         }),
         wings: vec![Wing {
-            y: 0.32,
-            z: 0.65,
+            mount: -0.3077,
+            gap: 0.0,
+            along: 0.65,
             span: 1.0,
             chord: [0.4, 0.1],
             sweep: 0.43,

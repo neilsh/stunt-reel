@@ -1,9 +1,11 @@
-# Parametric plane stand-ins by shape id (issue #1884). Ours: each row's numbers were chosen by
-# hand, by eye, from renders of the shape and the real aircraft it depicts
-# (`aircraft`). Every length is a share of the shape's box in props.toml: x across (0.5 on the
-# centreline), y up, z tail (0) to nose (1); a plane whose parts overshoot the box is shrunk
-# back into it. No game geometry. Types: stunt-core
-# world/stand_in_plane/spec.rs. A row replaces its prop's `plane` preset.
+# Parametric plane stand-ins by shape id (issues #1884, #1905). Ours: each row's numbers were
+# chosen by hand, by eye, from renders of the shape and the real aircraft it depicts
+# (`aircraft`). Lengths are shares of the shape's box in props.toml (x across, 0.5 on the
+# centreline; y up; z tail 0 to nose 1), and parts hang off one another: the canopy, wings and
+# tail sit on the fuselage (`along` its length, `mount` in its half-heights), each engine on the
+# nose, the fuselage or a wing. A plane whose parts overshoot the box is shrunk back into it.
+# No game geometry. Types and units: stunt-core world/stand_in_plane/spec.rs. A row replaces its
+# prop's `plane` preset.
 
 [[plane]]
 id = 0x7F02
@@ -19,10 +21,10 @@ nose = "point"
 paint = "white"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.6
+mount = -0.2857
+along = 0.6
 span = 1.0
 chord = [0.35, 0.12]
 sweep = 0.25
@@ -41,8 +43,8 @@ id = 0x7F03
 aircraft = "hang glider"
 gear = "none"
 [[plane.wings]]
-y = 0.85
-z = 1.0
+mount = 0.85
+along = 1.0
 span = 1.0
 chord = [0.95, 0.05]
 sweep = 0.85
@@ -63,24 +65,26 @@ profile = "fighter"
 nose = "cowl"
 paint = "red"
 [[plane.wings]]
-y = 0.92
-z = 0.78
+mount = 1.0
+gap = 0.31
+along = 0.78
 span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "red"
 [[plane.wings]]
-y = 0.64
-z = 0.76
+mount = 1.0
+gap = 0.03
+along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "red"
 [[plane.wings]]
-y = 0.36
-z = 0.76
+mount = -0.5625
+along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
@@ -95,7 +99,8 @@ tailplane_chord = 0.13
 paint = "red"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.45, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
 
@@ -113,16 +118,17 @@ profile = "fighter"
 nose = "cowl"
 paint = "white"
 [[plane.wings]]
-y = 0.8
-z = 0.78
+mount = 1.0
+gap = 0.19
+along = 0.78
 span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "red"
 [[plane.wings]]
-y = 0.4
-z = 0.76
+mount = -0.3125
+along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
@@ -137,7 +143,8 @@ tailplane_chord = 0.13
 paint = "red"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.45, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
 
@@ -155,10 +162,10 @@ nose = "cowl"
 paint = "grey"
 [plane.canopy]
 kind = "bubble"
-z = [0.5, 0.68]
+along = [0.5, 0.68]
 [[plane.wings]]
-y = 0.36
-z = 0.74
+mount = -0.5
+along = 0.74
 span = 1.0
 chord = [0.24, 0.14]
 sweep = 0.03
@@ -173,7 +180,8 @@ tailplane_chord = 0.13
 paint = "grey"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.47, 0.99]
+on = "nose"
+at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 
@@ -191,16 +199,18 @@ profile = "slim"
 nose = "round"
 paint = "yellow"
 [[plane.wings]]
-y = 0.8
-z = 0.78
+mount = 1.0
+gap = 0.31
+along = 0.8211
 span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "yellow"
 [[plane.wings]]
-y = 0.4
-z = 0.76
+mount = -1.0
+gap = -0.01
+along = 0.8
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
@@ -209,13 +219,14 @@ paint = "yellow"
 [plane.tail]
 kind = "conventional"
 fin_height = 0.4
-fin_chord = 0.16
+fin_chord = 0.1684
 tailplane_span = 0.38
-tailplane_chord = 0.13
+tailplane_chord = 0.1368
 paint = "yellow"
 [[plane.engines]]
 kind = "pusher"
-at = [0.5, 0.6, 0.6]
+on = "fuselage"
+at = [0.0, 3.75, 0.6316]
 length = 0.12
 radius = 0.3
 
@@ -233,10 +244,10 @@ nose = "point"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.66
+mount = -0.2857
+along = 0.66
 span = 1.0
 chord = [0.5, 0.08]
 sweep = 0.4
@@ -264,10 +275,10 @@ nose = "point"
 paint = "white"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.62
+mount = -0.2857
+along = 0.62
 span = 1.0
 chord = [0.42, 0.08]
 sweep = 0.5
@@ -295,10 +306,10 @@ nose = "point"
 paint = "yellow"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.82
+mount = -0.2857
+along = 0.82
 span = 1.0
 chord = [0.75, 0.04]
 sweep = 0.7
@@ -326,10 +337,10 @@ nose = "point"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.5
-z = 0.62
+mount = 0.7143
+along = 0.62
 span = 1.0
 chord = [0.42, 0.08]
 sweep = 0.35
@@ -357,10 +368,10 @@ nose = "round"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.7, 0.85]
+along = [0.7, 0.85]
 [[plane.wings]]
-y = 0.32
-z = 0.62
+mount = -0.5333
+along = 0.62
 span = 1.0
 chord = [0.2, 0.14]
 sweep = 0.02
@@ -375,12 +386,9 @@ tailplane_chord = 0.12
 paint = "olive"
 [[plane.engines]]
 kind = "jet"
-at = [0.42, 0.62, 0.42]
-length = 0.2
-radius = 0.18
-[[plane.engines]]
-kind = "jet"
-at = [0.58, 0.62, 0.42]
+on = "fuselage"
+at = [-0.08, 1.4667, 0.42]
+mirror = true
 length = 0.2
 radius = 0.18
 
@@ -398,10 +406,10 @@ nose = "point"
 paint = "grey"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.62
+mount = -0.2857
+along = 0.62
 span = 1.0
 chord = [0.28, 0.14]
 sweep = 0.2
@@ -416,12 +424,9 @@ tailplane_chord = 0.17
 paint = "grey"
 [[plane.engines]]
 kind = "jet"
-at = [0.3, 0.3, 0.66]
-length = 0.25
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-at = [0.7, 0.3, 0.66]
+on = 0
+at = [-0.4, -0.06, 0.12]
+mirror = true
 length = 0.25
 radius = 0.12
 
@@ -439,10 +444,11 @@ nose = "cowl"
 paint = "white"
 [plane.canopy]
 kind = "bubble"
-z = [0.6, 0.76]
+along = [0.6, 0.76]
 [[plane.wings]]
-y = 0.68
-z = 0.7
+mount = 1.0
+gap = 0.06
+along = 0.7
 span = 1.0
 chord = [0.2, 0.18]
 sweep = 0.0
@@ -457,7 +463,8 @@ tailplane_chord = 0.13
 paint = "blue"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.42, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
 
@@ -475,10 +482,10 @@ nose = "point"
 paint = "white"
 [plane.canopy]
 kind = "windows"
-z = [0.4, 0.85]
+along = [0.4, 0.85]
 [[plane.wings]]
-y = 0.3
-z = 0.6
+mount = -0.625
+along = 0.6
 span = 1.0
 chord = [0.3, 0.1]
 sweep = 0.3
@@ -493,12 +500,9 @@ tailplane_chord = 0.12
 paint = "red"
 [[plane.engines]]
 kind = "jet"
-at = [0.4, 0.52, 0.32]
-length = 0.15
-radius = 0.13
-[[plane.engines]]
-kind = "jet"
-at = [0.6, 0.52, 0.32]
+on = "fuselage"
+at = [-0.1, 0.75, 0.32]
+mirror = true
 length = 0.15
 radius = 0.13
 
@@ -516,10 +520,10 @@ nose = "cowl"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.5, 0.68]
+along = [0.5, 0.68]
 [[plane.wings]]
-y = 0.36
-z = 0.74
+mount = -0.5
+along = 0.74
 span = 1.0
 chord = [0.24, 0.14]
 sweep = 0.03
@@ -534,7 +538,8 @@ tailplane_chord = 0.13
 paint = "olive"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.47, 0.99]
+on = "nose"
+at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 
@@ -552,10 +557,10 @@ nose = "cowl"
 paint = "yellow"
 [plane.canopy]
 kind = "bubble"
-z = [0.5, 0.68]
+along = [0.5, 0.68]
 [[plane.wings]]
-y = 0.36
-z = 0.74
+mount = -0.5
+along = 0.74
 span = 1.0
 chord = [0.24, 0.14]
 sweep = 0.03
@@ -570,7 +575,8 @@ tailplane_chord = 0.13
 paint = "yellow"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.47, 0.99]
+on = "nose"
+at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 
@@ -588,10 +594,10 @@ nose = "round"
 paint = "black"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.8]
+along = [0.34, 0.7]
 [[plane.wings]]
-y = 0.42
-z = 0.72
+mount = -0.2
+along = 0.54
 span = 1.0
 chord = [0.2, 0.12]
 sweep = 0.0
@@ -600,18 +606,15 @@ paint = "grey"
 [plane.tail]
 kind = "twin"
 fin_height = 0.4
-fin_chord = 0.12
+fin_chord = 0.24
 tailplane_span = 0.38
-tailplane_chord = 0.1
+tailplane_chord = 0.2
 paint = "black"
 [[plane.engines]]
 kind = "prop"
-at = [0.31, 0.45, 0.99]
-length = 0.95
-radius = 0.3
-[[plane.engines]]
-kind = "prop"
-at = [0.69, 0.45, 0.99]
+on = 0
+at = [-0.38, 0.0186, 0.27]
+mirror = true
 length = 0.95
 radius = 0.3
 
@@ -629,10 +632,10 @@ nose = "point"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.62
+mount = -0.2857
+along = 0.62
 span = 1.0
 chord = [0.28, 0.14]
 sweep = 0.2
@@ -647,12 +650,9 @@ tailplane_chord = 0.17
 paint = "olive"
 [[plane.engines]]
 kind = "jet"
-at = [0.3, 0.3, 0.66]
-length = 0.25
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-at = [0.7, 0.3, 0.66]
+on = 0
+at = [-0.4, -0.06, 0.12]
+mirror = true
 length = 0.25
 radius = 0.12
 
@@ -670,10 +670,10 @@ nose = "point"
 paint = "white"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.62
+mount = -0.2857
+along = 0.62
 span = 1.0
 chord = [0.45, 0.1]
 sweep = 0.55
@@ -701,16 +701,17 @@ profile = "fighter"
 nose = "cowl"
 paint = "grey"
 [[plane.wings]]
-y = 0.8
-z = 0.78
+mount = 1.0
+gap = 0.19
+along = 0.78
 span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "white"
 [[plane.wings]]
-y = 0.4
-z = 0.76
+mount = -0.3125
+along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
@@ -725,7 +726,8 @@ tailplane_chord = 0.13
 paint = "grey"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.45, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
 
@@ -743,16 +745,17 @@ profile = "fighter"
 nose = "cowl"
 paint = "olive"
 [[plane.wings]]
-y = 0.8
-z = 0.78
+mount = 1.0
+gap = 0.19
+along = 0.78
 span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "olive"
 [[plane.wings]]
-y = 0.4
-z = 0.76
+mount = -0.3125
+along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
@@ -767,7 +770,8 @@ tailplane_chord = 0.13
 paint = "olive"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.45, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
 
@@ -785,16 +789,16 @@ nose = "cowl"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.5, 0.68]
+along = [0.5, 0.68]
 [[plane.wings]]
-y = 0.45
-z = 0.74
+mount = 0.0
+along = 0.74
 span = 1.0
 chord = [0.24, 0.14]
 sweep = 0.03
 dihedral = 0.06
-paint = "olive"
 gull = [0.35, 0.12]
+paint = "olive"
 [plane.tail]
 kind = "conventional"
 fin_height = 0.45
@@ -804,7 +808,8 @@ tailplane_chord = 0.13
 paint = "olive"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.47, 0.99]
+on = "nose"
+at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 
@@ -822,10 +827,10 @@ nose = "cowl"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.5, 0.68]
+along = [0.5, 0.68]
 [[plane.wings]]
-y = 0.36
-z = 0.74
+mount = -0.5
+along = 0.74
 span = 1.0
 chord = [0.24, 0.14]
 sweep = 0.03
@@ -840,7 +845,8 @@ tailplane_chord = 0.13
 paint = "olive"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.47, 0.99]
+on = "nose"
+at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 
@@ -849,8 +855,8 @@ id = 0x7F1C
 aircraft = "B-2 Spirit"
 gear = "none"
 [[plane.wings]]
-y = 0.5
-z = 1.0
+mount = 0.5
+along = 1.0
 span = 1.0
 chord = [1.0, 0.12]
 sweep = 0.55
@@ -870,8 +876,8 @@ profile = "slim"
 nose = "point"
 paint = "black"
 [[plane.wings]]
-y = 0.3
-z = 0.85
+mount = -0.25
+along = 0.85
 span = 1.0
 chord = [0.8, 0.1]
 sweep = 0.72
@@ -899,10 +905,10 @@ nose = "point"
 paint = "yellow"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.62
+mount = -0.2857
+along = 0.62
 span = 1.0
 chord = [0.5, 0.08]
 sweep = 0.45
@@ -930,10 +936,10 @@ nose = "point"
 paint = "black"
 [plane.canopy]
 kind = "bubble"
-z = [0.72, 0.82]
+along = [0.72, 0.82]
 [[plane.wings]]
-y = 0.3
-z = 0.62
+mount = -0.3333
+along = 0.62
 span = 1.0
 chord = [0.55, 0.1]
 sweep = 0.5
@@ -948,12 +954,9 @@ tailplane_chord = 0.0
 paint = "black"
 [[plane.engines]]
 kind = "jet"
-at = [0.3, 0.32, 0.7]
-length = 0.55
-radius = 0.17
-[[plane.engines]]
-kind = "jet"
-at = [0.7, 0.32, 0.7]
+on = 0
+at = [-0.4, 0.02, 0.28]
+mirror = true
 length = 0.55
 radius = 0.17
 
@@ -971,10 +974,10 @@ nose = "round"
 paint = "white"
 [plane.canopy]
 kind = "windows"
-z = [0.15, 0.9]
+along = [0.15, 0.9]
 [[plane.wings]]
-y = 0.3
-z = 0.6
+mount = -0.8571
+along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
 sweep = 0.3
@@ -989,12 +992,9 @@ tailplane_chord = 0.1
 paint = "red"
 [[plane.engines]]
 kind = "jet"
-at = [0.3, 0.22, 0.58]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-at = [0.7, 0.22, 0.58]
+on = 0
+at = [-0.4, -0.112, 0.1]
+mirror = true
 length = 0.12
 radius = 0.12
 
@@ -1012,10 +1012,10 @@ nose = "round"
 paint = "olive"
 [plane.canopy]
 kind = "windows"
-z = [0.15, 0.9]
+along = [0.15, 0.9]
 [[plane.wings]]
-y = 0.3
-z = 0.6
+mount = -0.8571
+along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
 sweep = 0.3
@@ -1030,12 +1030,9 @@ tailplane_chord = 0.1
 paint = "olive"
 [[plane.engines]]
 kind = "jet"
-at = [0.38, 0.6, 0.25]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-at = [0.62, 0.6, 0.25]
+on = "fuselage"
+at = [-0.12, 1.2857, 0.25]
+mirror = true
 length = 0.12
 radius = 0.12
 
@@ -1053,10 +1050,10 @@ nose = "round"
 paint = "yellow"
 [plane.canopy]
 kind = "windows"
-z = [0.15, 0.9]
+along = [0.15, 0.9]
 [[plane.wings]]
-y = 0.3
-z = 0.6
+mount = -0.8571
+along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
 sweep = 0.05
@@ -1071,22 +1068,21 @@ tailplane_chord = 0.1
 paint = "yellow"
 [[plane.engines]]
 kind = "prop"
-at = [0.18, 0.3, 0.65]
+on = 0
+at = [-0.64, -0.0512, 0.082]
 length = 0.15
 radius = 0.2
 [[plane.engines]]
 kind = "prop"
-at = [0.33, 0.3, 0.65]
+on = 0
+at = [-0.34, -0.0272, 0.067]
+mirror = true
 length = 0.15
 radius = 0.2
 [[plane.engines]]
 kind = "prop"
-at = [0.67, 0.3, 0.65]
-length = 0.15
-radius = 0.2
-[[plane.engines]]
-kind = "prop"
-at = [0.82, 0.3, 0.65]
+on = 0
+at = [0.64, -0.0512, 0.082]
 length = 0.15
 radius = 0.2
 
@@ -1104,10 +1100,10 @@ nose = "round"
 paint = "grey"
 [plane.canopy]
 kind = "windows"
-z = [0.15, 0.9]
+along = [0.15, 0.9]
 [[plane.wings]]
-y = 0.6
-z = 0.6
+mount = 0.9
+along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
 sweep = 0.3
@@ -1122,22 +1118,21 @@ tailplane_chord = 0.1
 paint = "grey"
 [[plane.engines]]
 kind = "jet"
-at = [0.2, 0.45, 0.6]
+on = "fuselage"
+at = [-0.3, 0.15, 0.6]
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
-at = [0.33, 0.45, 0.6]
+on = "fuselage"
+at = [-0.17, 0.15, 0.6]
+mirror = true
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
-at = [0.67, 0.45, 0.6]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-at = [0.8, 0.45, 0.6]
+on = "fuselage"
+at = [0.3, 0.15, 0.6]
 length = 0.12
 radius = 0.12
 
@@ -1155,10 +1150,10 @@ nose = "cowl"
 paint = "red"
 [plane.canopy]
 kind = "bubble"
-z = [0.5, 0.68]
+along = [0.5, 0.68]
 [[plane.wings]]
-y = 0.36
-z = 0.74
+mount = -0.5
+along = 0.74
 span = 1.0
 chord = [0.24, 0.14]
 sweep = 0.03
@@ -1173,7 +1168,8 @@ tailplane_chord = 0.13
 paint = "red"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.47, 0.99]
+on = "nose"
+at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 
@@ -1191,10 +1187,10 @@ nose = "round"
 paint = "yellow"
 [plane.canopy]
 kind = "bubble"
-z = [0.68, 0.82]
+along = [0.68, 0.82]
 [[plane.wings]]
-y = 0.42
-z = 0.7
+mount = -0.1765
+along = 0.7
 span = 1.0
 chord = [0.22, 0.12]
 sweep = 0.0
@@ -1209,12 +1205,9 @@ tailplane_chord = 0.13
 paint = "yellow"
 [[plane.engines]]
 kind = "prop"
-at = [0.3, 0.42, 0.9]
-length = 0.3
-radius = 0.3
-[[plane.engines]]
-kind = "prop"
-at = [0.7, 0.42, 0.9]
+on = 0
+at = [-0.4, -0.016, 0.2]
+mirror = true
 length = 0.3
 radius = 0.3
 
@@ -1232,16 +1225,16 @@ nose = "cowl"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.5, 0.68]
+along = [0.5, 0.68]
 [[plane.wings]]
-y = 0.42
-z = 0.74
+mount = -0.1667
+along = 0.74
 span = 1.0
 chord = [0.24, 0.14]
 sweep = 0.03
 dihedral = 0.06
-paint = "olive"
 gull = [0.35, 0.15]
+paint = "olive"
 [plane.tail]
 kind = "conventional"
 fin_height = 0.45
@@ -1251,7 +1244,8 @@ tailplane_chord = 0.13
 paint = "olive"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.47, 0.99]
+on = "nose"
+at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 
@@ -1269,10 +1263,11 @@ nose = "cowl"
 paint = "white"
 [plane.canopy]
 kind = "bubble"
-z = [0.6, 0.74]
+along = [0.6, 0.74]
 [[plane.wings]]
-y = 0.72
-z = 0.72
+mount = 1.0
+gap = 0.07
+along = 0.72
 span = 1.0
 chord = [0.18, 0.18]
 sweep = 0.0
@@ -1287,7 +1282,8 @@ tailplane_chord = 0.13
 paint = "blue"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.45, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
 
@@ -1305,10 +1301,10 @@ nose = "point"
 paint = "black"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.72]
+along = [0.62, 0.72]
 [[plane.wings]]
-y = 0.4
-z = 0.6
+mount = 0.0
+along = 0.6
 span = 1.0
 chord = [0.18, 0.08]
 sweep = 0.03
@@ -1336,10 +1332,10 @@ nose = "point"
 paint = "black"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.72]
+along = [0.62, 0.72]
 [[plane.wings]]
-y = 0.4
-z = 0.6
+mount = 0.0
+along = 0.6
 span = 1.0
 chord = [0.18, 0.08]
 sweep = 0.03
@@ -1367,10 +1363,10 @@ nose = "point"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.36
-z = 0.62
+mount = -0.2857
+along = 0.62
 span = 1.0
 chord = [0.45, 0.12]
 sweep = 0.4
@@ -1398,10 +1394,10 @@ nose = "round"
 paint = "grey"
 [plane.canopy]
 kind = "windows"
-z = [0.15, 0.9]
+along = [0.15, 0.9]
 [[plane.wings]]
-y = 0.55
-z = 0.6
+mount = 0.9286
+along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
 sweep = 0.1
@@ -1416,32 +1412,33 @@ tailplane_chord = 0.1
 paint = "grey"
 [[plane.engines]]
 kind = "pusher"
-at = [0.15, 0.3, 0.5]
+on = "fuselage"
+at = [-0.35, -0.8571, 0.5]
 length = 0.15
 radius = 0.3
 [[plane.engines]]
 kind = "pusher"
-at = [0.25, 0.3, 0.5]
+on = "fuselage"
+at = [-0.25, -0.8571, 0.5]
 length = 0.15
 radius = 0.3
 [[plane.engines]]
 kind = "pusher"
-at = [0.35, 0.3, 0.5]
+on = "fuselage"
+at = [-0.15, -0.8571, 0.5]
+mirror = true
 length = 0.15
 radius = 0.3
 [[plane.engines]]
 kind = "pusher"
-at = [0.65, 0.3, 0.5]
+on = "fuselage"
+at = [0.25, -0.8571, 0.5]
 length = 0.15
 radius = 0.3
 [[plane.engines]]
 kind = "pusher"
-at = [0.75, 0.3, 0.5]
-length = 0.15
-radius = 0.3
-[[plane.engines]]
-kind = "pusher"
-at = [0.85, 0.3, 0.5]
+on = "fuselage"
+at = [0.35, -0.8571, 0.5]
 length = 0.15
 radius = 0.3
 
@@ -1459,16 +1456,17 @@ profile = "fighter"
 nose = "cowl"
 paint = "yellow"
 [[plane.wings]]
-y = 0.8
-z = 0.78
+mount = 1.0
+gap = 0.19
+along = 0.78
 span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "yellow"
 [[plane.wings]]
-y = 0.4
-z = 0.76
+mount = -0.3125
+along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
@@ -1483,7 +1481,8 @@ tailplane_chord = 0.13
 paint = "yellow"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.45, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
 
@@ -1501,10 +1500,10 @@ nose = "point"
 paint = "grey"
 [plane.canopy]
 kind = "bubble"
-z = [0.62, 0.82]
+along = [0.62, 0.82]
 [[plane.wings]]
-y = 0.45
-z = 0.62
+mount = 0.3571
+along = 0.62
 span = 1.0
 chord = [0.35, 0.12]
 sweep = 0.35
@@ -1532,10 +1531,10 @@ nose = "round"
 paint = "olive"
 [plane.canopy]
 kind = "bubble"
-z = [0.72, 0.82]
+along = [0.72, 0.82]
 [[plane.wings]]
-y = 0.52
-z = 0.7
+mount = 0.4667
+along = 0.7
 span = 1.0
 chord = [0.2, 0.1]
 sweep = 0.0
@@ -1550,12 +1549,9 @@ tailplane_chord = 0.1
 paint = "olive"
 [[plane.engines]]
 kind = "prop"
-at = [0.32, 0.5, 0.88]
-length = 0.3
-radius = 0.3
-[[plane.engines]]
-kind = "prop"
-at = [0.68, 0.5, 0.88]
+on = 0
+at = [-0.36, -0.0488, 0.18]
+mirror = true
 length = 0.3
 radius = 0.3
 
@@ -1573,10 +1569,10 @@ nose = "round"
 paint = "grey"
 [plane.canopy]
 kind = "windows"
-z = [0.15, 0.9]
+along = [0.15, 0.9]
 [[plane.wings]]
-y = 0.3
-z = 0.6
+mount = -0.8571
+along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
 sweep = 0.35
@@ -1591,22 +1587,21 @@ tailplane_chord = 0.1
 paint = "grey"
 [[plane.engines]]
 kind = "jet"
-at = [0.2, 0.25, 0.58]
+on = 0
+at = [-0.6, -0.098, 0.19]
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
-at = [0.33, 0.25, 0.58]
+on = 0
+at = [-0.34, -0.0772, 0.099]
+mirror = true
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
-at = [0.67, 0.25, 0.58]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-at = [0.8, 0.25, 0.58]
+on = 0
+at = [0.6, -0.098, 0.19]
 length = 0.12
 radius = 0.12
 
@@ -1624,10 +1619,10 @@ nose = "round"
 paint = "white"
 [plane.canopy]
 kind = "windows"
-z = [0.15, 0.9]
+along = [0.15, 0.9]
 [[plane.wings]]
-y = 0.3
-z = 0.6
+mount = -0.8571
+along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
 sweep = 0.35
@@ -1642,22 +1637,21 @@ tailplane_chord = 0.1
 paint = "white"
 [[plane.engines]]
 kind = "jet"
-at = [0.2, 0.2, 0.6]
+on = 0
+at = [-0.6, -0.148, 0.21]
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
-at = [0.33, 0.2, 0.6]
+on = 0
+at = [-0.34, -0.1272, 0.119]
+mirror = true
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
-at = [0.67, 0.2, 0.6]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-at = [0.8, 0.2, 0.6]
+on = 0
+at = [0.6, -0.148, 0.21]
 length = 0.12
 radius = 0.12
 
@@ -1675,16 +1669,17 @@ profile = "fighter"
 nose = "cowl"
 paint = "white"
 [[plane.wings]]
-y = 0.8
-z = 0.78
+mount = 1.0
+gap = 0.19
+along = 0.78
 span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "blue"
 [[plane.wings]]
-y = 0.4
-z = 0.76
+mount = -0.3125
+along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
@@ -1699,6 +1694,7 @@ tailplane_chord = 0.13
 paint = "blue"
 [[plane.engines]]
 kind = "prop"
-at = [0.5, 0.45, 0.99]
+on = "nose"
+at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
