@@ -134,15 +134,18 @@ function frame(boxMin: number[], boxMax: number[]) {
   grid.scale.setScalar(s);
 }
 
-// Propellers: turn each part's vertices about its pivot and axis from their rest positions.
+// Propellers (bank operand 0x14): turn each one's vertices about its pivot and axis from their
+// rest positions. Gear hinges (0x18, 0x1A) stay at rest, gear down.
+const PROPELLER = 0x14;
 const q = new THREE.Quaternion();
 const v = new THREE.Vector3();
 const axis = new THREE.Vector3();
 function spin(t: number) {
   if (!parts.length) return;
   const pos = plane.geometry.getAttribute("position") as THREE.BufferAttribute;
-  for (let p = 0; p < parts.length; p += 8) {
-    const [px, py, pz, ax, ay, az, off, count] = parts.subarray(p, p + 8);
+  for (let p = 0; p < parts.length; p += 9) {
+    const [px, py, pz, ax, ay, az, off, count, operand] = parts.subarray(p, p + 9);
+    if (operand !== PROPELLER) continue;
     q.setFromAxisAngle(axis.set(ax, ay, az), state.spin ? t * 0.02 : 0);
     for (let i = off; i < off + count; i++) {
       v.set(rest[i * 3] - px, rest[i * 3 + 1] - py, rest[i * 3 + 2] - pz).applyQuaternion(q);
