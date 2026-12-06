@@ -75,7 +75,7 @@ instead of three (6 s to 2 s), since each refused loopback connect on Windows re
 - A warm gate is bounded by two lanes together: `test-rust`, where two `stunt-render` GPU test
   binaries run one after the other for about 21 s, and `test-py`, whose floor is the 14.6 s bench
   fixture plus worker startup. Speeding up either alone gains a few seconds.
-- CI's `quality` job runs `mise run check`, so it runs xdist on the runner's cores; the `coverage`
+- CI's `quality` jobs run the gate's halves (`check-rust`, `check-py`), so it runs xdist on the runner's cores; the `coverage`
   job sets the same `PYTEST_ADDOPTS` before `mise run cov-py`, so the tests it measures run on the
   gate's schedule too. `check-windows` is a mise `depends` chain that never goes through gate.py and
   stays serial.

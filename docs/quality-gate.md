@@ -12,7 +12,8 @@ It reads the paths changed since the merge base with `origin/main` (with `main` 
 Rust paths run the Rust half, Python paths the Python half, and a run without the Python half adds the docs half.
 It runs the full gate, and prints why, on `mise run check -- --full`, when `CI` is set, for any other path, when nothing changed, and when git cannot say (neither `origin/main` nor `main`); `-- --base <ref>` counts from another branch.
 The gate prints its scope and the paths behind it first.
-CI's `quality` job runs `mise run check` with `CI` set, so the full gate, except on a docs-only pull request, where it calls `check-docs` directly ([ADR 0047](adr/0047-ci-scopes-a-docs-only-pull-request.md)).
+CI's `quality` job runs the full gate as two parallel jobs, `mise run check-rust` and `mise run check-py`, and `quality-result` passes under the required name `Quality gate (ubuntu)` only when both do; on a docs-only pull request the Python job calls `check-docs` instead ([ADR 0047](adr/0047-ci-scopes-a-docs-only-pull-request.md)).
+Each job uploads its `target/check.log`, which holds per-step timings, and in the Python job pytest's 25 slowest tests.
 Individual tasks:
 
 The pre-commit hook is installed by `mise run init` (`core.hooksPath = .githooks`) and holds no command of its own: it runs `mise run pre-commit`, which is [prek](https://github.com/j178/prek) over [`prek.toml`](../prek.toml) ([ADR 0026](adr/0026-commit-hooks-run-the-gates-own-tasks.md)). prek sets unstaged edits aside first, so the hooks check what is being committed.
@@ -37,7 +38,7 @@ Its instrumented build has a cargo cache key of its own.
 The cargo cache falls back to the newest previous lockfile through `restore-keys`, so a dependency bump rebuilds a delta instead of the whole workspace — a cold gate run measured 10m40 against 4m19 warm.
 Each job installs only the toolchain its task list uses (`rust`, `python`, `uv`, `prek`, and Java with the Kaitai compiler where `test-py` runs), because `mise run` otherwise installs every tool `mise.toml` declares before its first task — compiling `cargo-deny` and `cargo-llvm-cov` from source and downloading DOSBox inside the gate — so the jobs that use mise set `MISE_AUTO_INSTALL=false`.
 Corpus- and emulator-dependent tasks stay local.
-A docs-only pull request, one whose changed paths are all docs by the gate's own classifier (`gate.py scope`, read by the `scope` job), runs less ([ADR 0047](adr/0047-ci-scopes-a-docs-only-pull-request.md)): `quality` runs `mise run check-docs` without lavapipe, Rust or the cargo cache, and `windows-smoke`, `msrv` and `deny` skip; the workflow is set up so that if `scope` fails, they all run.
+A docs-only pull request, one whose changed paths are all docs by the gate's own classifier (`gate.py scope`, read by the `scope` job), runs less ([ADR 0047](adr/0047-ci-scopes-a-docs-only-pull-request.md)): `quality`'s Python job runs `mise run check-docs` without lavapipe, Rust or the cargo cache and its Rust job runs no check, and `windows-smoke`, `msrv` and `deny` skip; the workflow is set up so that if `scope` fails, they all run.
 Pushes to `main` stay full, so a failure only the full gate catches shows there after the merge.
 A ruleset on `main` requires five checks by display name — `Quality gate (ubuntu)`, `Windows smoke`, `MSRV check`, `Dependency policy` and `PR title` — and blocks force pushes and deletion; repository admins may bypass it to push straight to `main`.
 GitHub documents that a job skipped by its own `if:` reports as passing, while a workflow-level `paths:` filter would leave a required check pending, so the scoping lives in job conditions, and those display names must not change.
