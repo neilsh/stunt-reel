@@ -60,6 +60,10 @@ const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
     (1.00, 0.53, 0.01, 0.01),
 ];
 
+/// The bank operand whose word is a bird's wing phase, which the game bird shape's `ROTX` reads
+/// (`stuntreel sod-census --rot`).
+const WING_OPERAND: u16 = 0x1A;
+
 /// The helicopter cabin's rings along `z`, tail end to nose, as `(z, centre y, half-width,
 /// half-height)`.
 const CABIN_RINGS: [(f32, f32, f32, f32); 4] = [
@@ -260,13 +264,29 @@ fn hull_ring((z, bottom, top): (f32, f32, f32)) -> [[f32; 3]; 4] {
     ]
 }
 
-/// The bird as a lofted body with spread wings, a tail and a beak, in a unit box.
+/// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
+/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`, as the game's bird shape's
+/// `ROTX` turns its own (`stuntreel sod-census --rot`).
 fn bird() -> StandInMesh {
     let mut mesh = StandInMesh::default();
     let rings = BIRD_RINGS.map(bird_ring);
     loft(&mut mesh, &rings, BODY, BODY, BODY);
+    let start = mesh.triangles.len();
     cuboid(&mut mesh, [0.0, 0.50, 0.40], [0.45, 0.53, 0.65], BODY);
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: [0.45, 0.515, 0.525],
+        axis: [0.0, 0.0, 1.0],
+        operand: WING_OPERAND,
+    });
+    let start = mesh.triangles.len();
     cuboid(&mut mesh, [0.55, 0.50, 0.40], [1.0, 0.53, 0.65], BODY);
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: [0.55, 0.515, 0.525],
+        axis: [0.0, 0.0, -1.0],
+        operand: WING_OPERAND,
+    });
     cuboid(&mut mesh, [0.40, 0.49, 0.0], [0.60, 0.51, 0.15], BODY);
     cuboid(&mut mesh, [0.49, 0.51, 0.95], [0.51, 0.53, 1.0], BASKET);
     mesh
@@ -617,6 +637,32 @@ mod tests {
             mesh.triangles.len(),
             84,
             "I is 7 merged boxes of 12 triangles"
+        );
+    }
+
+    #[test]
+    fn bird_wings_flap_on_word_0x1a() {
+        let mesh = generator_mesh("bird").expect("bird has a mesh");
+        assert_eq!(mesh.parts.len(), 2, "bird has one part per wing");
+        for part in &mesh.parts {
+            assert_eq!(part.operand, 0x1A, "a wing turns on word 0x1A");
+            assert!(
+                part.triangles.start < part.triangles.end,
+                "a wing has triangles"
+            );
+            assert!(
+                part.triangles.end <= mesh.triangles.len(),
+                "a wing's triangles lie in the mesh"
+            );
+        }
+        assert_ne!(
+            mesh.parts[0].axis, mesh.parts[1].axis,
+            "the wings turn opposite ways"
+        );
+        assert_eq!(
+            mesh.parts[0].axis.map(|value| -value),
+            mesh.parts[1].axis,
+            "the wings' axes are opposite"
         );
     }
 
