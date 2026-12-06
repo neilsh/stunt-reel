@@ -6,6 +6,7 @@ use crate::contracts::{
 };
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
+use super::stand_in_plane::PlaneKind;
 use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
 
 /// Palette index of the stand-in sea (`[I3]`).
@@ -20,7 +21,7 @@ pub const RUNWAY_COLOUR: u8 = 9;
 pub const RAIL_COLOUR: u8 = 7;
 
 /// `SodVertex::flags` bit of a two-sided polygon.
-const FLAGS_TWO_SIDED: u8 = 0x02;
+pub(super) const FLAGS_TWO_SIDED: u8 = 0x02;
 /// Number of rim vertices around the stand-in land disc.
 const COAST_SEGMENTS: u16 = 64;
 /// The 20 faces of the icosahedron, as indices into its 12 vertices.
@@ -426,9 +427,11 @@ pub struct PropStandIn {
     pub flat: bool,
     /// Whether it is an icosahedron at its box centre instead of a box.
     pub sprite: bool,
+    /// The plane model it draws as instead of a box, if any.
+    pub plane: Option<PlaneKind>,
 }
 
-/// The shape drawing `p`: its sprite, flat quad or box in its class colour.
+/// The shape drawing `p` in its class colour: its sprite, plane model, flat quad or box.
 #[must_use]
 pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
     let colour = class_colour(p.class);
@@ -446,6 +449,8 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
         ];
         let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
         push_icosahedron(&mut ir, centre, radius, colour);
+    } else if let Some(kind) = p.plane {
+        super::stand_in_plane::push_plane(&mut ir, p, kind, colour);
     } else if p.flat {
         push_flat_top(&mut ir, p, colour);
     } else {
@@ -550,7 +555,7 @@ fn push_coast(ir: &mut SodModelIr, coast: &Coast) {
 }
 
 /// Appends a box's faces, each with its outward normal.
-fn push_box_shape(ir: &mut SodModelIr, b: &StandInBox, scenery_class: u8) {
+pub(super) fn push_box_shape(ir: &mut SodModelIr, b: &StandInBox, scenery_class: u8) {
     for face in box_faces(b) {
         let normal = face_normal(face);
         push_quad(ir, face, normal, b.colour, FLAGS_TWO_SIDED, scenery_class);
@@ -562,7 +567,7 @@ fn push_box_shape(ir: &mut SodModelIr, b: &StandInBox, scenery_class: u8) {
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
 )]
-fn push_quad(
+pub(super) fn push_quad(
     ir: &mut SodModelIr,
     corners: [[f32; 3]; 4],
     normal: [f32; 3],
@@ -678,7 +683,7 @@ fn push_icosahedron(ir: &mut SodModelIr, centre: [f32; 3], radius: f32, colour: 
 }
 
 /// The outward unit normal of the first three corners of `face`.
-fn face_normal(face: [[f32; 3]; 4]) -> [f32; 3] {
+pub(super) fn face_normal(face: [[f32; 3]; 4]) -> [f32; 3] {
     triangle_normal(face[0], face[1], face[2])
 }
 
@@ -849,6 +854,7 @@ mod tests {
             pass_through: false,
             flat: false,
             sprite: false,
+            plane: None,
         };
         assert_eq!(stand_in_shape(&boxed).indices.len(), 36, "six box faces");
         let mut open = boxed;

@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use stunt_core::world::{
-    Axis, CityGrid, Coast, IslandFeatures, PropClass, PropStandIn, Rail, Runway, StandInBox,
-    class_colour,
+    Axis, CityGrid, Coast, IslandFeatures, PlaneKind, PropClass, PropStandIn, Rail, Runway,
+    StandInBox, class_colour,
 };
 
 /// Palette index of a stand-in tunnel's walls (`[I3]`).
@@ -225,6 +225,8 @@ struct PropRow {
     pass_through: bool,
     flat: bool,
     sprite: bool,
+    #[serde(default)]
+    plane: Option<String>,
 }
 
 fn prop_class(word: &str) -> Result<PropClass, String> {
@@ -239,6 +241,14 @@ fn prop_class(word: &str) -> Result<PropClass, String> {
         "tile" => PropClass::Tile,
         "other" => PropClass::Other,
         other => return Err(format!("unknown class {other:?}")),
+    })
+}
+
+fn plane_kind(word: &str) -> Result<PlaneKind, String> {
+    Ok(match word {
+        "prop" => PlaneKind::Prop,
+        "jet" => PlaneKind::Jet,
+        other => return Err(format!("unknown plane {other:?}")),
     })
 }
 
@@ -258,6 +268,7 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
                 pass_through: p.pass_through,
                 flat: p.flat,
                 sprite: p.sprite,
+                plane: p.plane.as_deref().map(plane_kind).transpose()?,
             })
         })
         .collect()
