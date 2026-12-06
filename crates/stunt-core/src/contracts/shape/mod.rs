@@ -559,8 +559,8 @@ pub struct RankSphere {
     pub radius: f32,
 }
 
-/// One Gouraud polygon of a shape, as decoded: its corners, their shades and normals, and
-/// its fan.
+/// One Gouraud polygon of a shape, as decoded or as a stand-in builds it: its corners, their
+/// shades and normals, and its fan.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GouraudPolygon {
     /// The corners in stream order, as indices into [`SodModelIr::vertices`]; welded
@@ -568,8 +568,9 @@ pub struct GouraudPolygon {
     pub corners: Vec<u32>,
     /// Each corner's 8.8 shade, `(palette index << 8) | fraction`.
     pub values: Vec<u16>,
-    /// Each corner's authored normal, the `SHADES` normal its shade was lit by, in the model
-    /// frame and of unit length (zero where none was written); empty when not decoded.
+    /// Each corner's normal its shade was lit by, in the model frame and of unit length (zero
+    /// where none was written): a decoded shape's `SHADES` normal, a stand-in's smooth body
+    /// normal; empty when a decode wrote none.
     /// Only the modern look reads it, for its highlight (`[I3]` exempt).
     pub normals: Vec<[f32; 3]>,
     /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
