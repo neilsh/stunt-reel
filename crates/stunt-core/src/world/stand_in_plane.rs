@@ -4,7 +4,6 @@
 use super::stand_in::{
     FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
 };
-use crate::contracts::VERTEX_FLAG_PRESHADED;
 use crate::contracts::shape::SodModelIr;
 
 /// Which plane model a plane prop draws as.
@@ -147,17 +146,11 @@ fn grey_shade(normal: [f32; 3]) -> u8 {
     GREY_RAMP.saturating_add(level)
 }
 
-/// Appends `quad` pre-shaded on the grey ramp by its facing.
+/// Appends `quad` on the grey ramp by its facing, which the Mode 13h look draws as is; left
+/// unmarked as pre-shaded so the modern look lights it by its normal too.
 fn push_lit(ir: &mut SodModelIr, quad: [[f32; 3]; 4]) {
     let normal = face_normal(quad);
-    push_quad(
-        ir,
-        quad,
-        normal,
-        grey_shade(normal),
-        FLAGS_TWO_SIDED | VERTEX_FLAG_PRESHADED,
-        0,
-    );
+    push_quad(ir, quad, normal, grey_shade(normal), FLAGS_TWO_SIDED, 0);
 }
 
 /// Appends `corners` as a closed slab swept by `offset`, so it fills from every side as a box
