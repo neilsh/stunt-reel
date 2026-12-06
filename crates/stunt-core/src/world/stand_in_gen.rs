@@ -4,7 +4,24 @@ use super::stand_in::StandInMesh;
 use super::stand_in_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 
 /// Generator names [`generator_mesh`] knows.
-pub const GENERATORS: &[&str] = &["balloon", "paraglider", "boat", "bird"];
+pub const GENERATORS: &[&str] = &[
+    "balloon",
+    "paraglider",
+    "boat",
+    "bird",
+    "letter:A",
+    "letter:D",
+    "letter:I",
+    "letter:L",
+    "letter:N",
+    "letter:S",
+    "letter:T",
+    "letter:U",
+    "camera_rig",
+    "egg",
+    "fried_egg",
+    "post",
+];
 
 /// Gores around the balloon's envelope.
 const GORES: usize = 12;
@@ -62,6 +79,75 @@ const HULL: Paint = Paint {
     bright: 12,
 };
 
+/// The block letters: the dark end of the palette's blue ramp.
+const LETTER: Paint = Paint {
+    base: 0,
+    dim: 8,
+    bright: 13,
+};
+
+/// The fried egg's yolk: the light end of the 32-level sand ramp.
+const YOLK: Paint = Paint {
+    base: 64,
+    dim: 20,
+    bright: 30,
+};
+
+/// A camera tripod leg's width and depth in plan.
+const LEG_WIDTH: f32 = 0.04;
+
+/// Bands of latitude from the egg's top pole to its bottom pole.
+const EGG_BANDS: usize = 6;
+
+/// Segments around the egg's vertical axis.
+const EGG_SEGMENTS: usize = 8;
+
+/// Sides of the fried egg's white.
+const WHITE_SIDES: usize = 16;
+
+/// Sides of the fried egg's yolk.
+const YOLK_SIDES: usize = 12;
+
+/// The glyph of `letter:A`, one row per string top to bottom, `#` filled.
+const LETTER_A: [&str; 7] = [
+    ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#",
+];
+
+/// The glyph of `letter:D`.
+const LETTER_D: [&str; 7] = [
+    "####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####.",
+];
+
+/// The glyph of `letter:I`.
+const LETTER_I: [&str; 7] = [
+    "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####",
+];
+
+/// The glyph of `letter:L`.
+const LETTER_L: [&str; 7] = [
+    "#....", "#....", "#....", "#....", "#....", "#....", "#####",
+];
+
+/// The glyph of `letter:N`.
+const LETTER_N: [&str; 7] = [
+    "#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#",
+];
+
+/// The glyph of `letter:S`.
+const LETTER_S: [&str; 7] = [
+    ".####", "#....", "#....", ".###.", "....#", "....#", "####.",
+];
+
+/// The glyph of `letter:T`.
+const LETTER_T: [&str; 7] = [
+    "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#..",
+];
+
+/// The glyph of `letter:U`.
+const LETTER_U: [&str; 7] = [
+    "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###.",
+];
+
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<StandInMesh> {
@@ -70,6 +156,18 @@ pub fn generator_mesh(name: &str) -> Option<StandInMesh> {
         "paraglider" => Some(paraglider()),
         "boat" => Some(boat()),
         "bird" => Some(bird()),
+        "letter:A" => Some(letter(LETTER_A)),
+        "letter:D" => Some(letter(LETTER_D)),
+        "letter:I" => Some(letter(LETTER_I)),
+        "letter:L" => Some(letter(LETTER_L)),
+        "letter:N" => Some(letter(LETTER_N)),
+        "letter:S" => Some(letter(LETTER_S)),
+        "letter:T" => Some(letter(LETTER_T)),
+        "letter:U" => Some(letter(LETTER_U)),
+        "camera_rig" => Some(camera_rig()),
+        "egg" => Some(egg()),
+        "fried_egg" => Some(fried_egg()),
+        "post" => Some(post()),
         _ => None,
     }
 }
@@ -161,6 +259,139 @@ fn bird_ring((z, y, half_width, half_height): (f32, f32, f32, f32)) -> [[f32; 3]
         [0.5 + half_width, y + half_height, z],
         [0.5 - half_width, y + half_height, z],
     ]
+}
+
+/// The block letter `rows` as one merged box per run of filled cells, in a unit box.
+fn letter(rows: [&str; 7]) -> StandInMesh {
+    let mut mesh = StandInMesh::default();
+    for (row, glyph) in rows.iter().enumerate() {
+        let mut run: Option<(usize, usize)> = None;
+        for (column, cell) in glyph.bytes().enumerate() {
+            if cell == b'#' {
+                let start = run.map_or(column, |(start, _)| start);
+                run = Some((start, column));
+            } else if let Some((start, end)) = run.take() {
+                push_letter_run(&mut mesh, start, end, row);
+            }
+        }
+        if let Some((start, end)) = run {
+            push_letter_run(&mut mesh, start, end, row);
+        }
+    }
+    mesh
+}
+
+/// Appends the run `start..=end` of glyph `row`'s filled cells as one box.
+fn push_letter_run(mesh: &mut StandInMesh, start: usize, end: usize, row: usize) {
+    let x0 = start as f32 / 5.0;
+    let x1 = (end as f32 + 1.0) / 5.0;
+    let top = 1.0 - row as f32 / 7.0;
+    let bottom = 1.0 - (row as f32 + 1.0) / 7.0;
+    cuboid(mesh, [x0, bottom, 0.0], [x1, top, 1.0], LETTER);
+}
+
+/// The camera rig as a tripod, head, body, lens and film reel, in a unit box.
+fn camera_rig() -> StandInMesh {
+    let mut mesh = StandInMesh::default();
+    for (x, z) in [(0.18, 0.18), (0.78, 0.18), (0.48, 0.78)] {
+        cuboid(
+            &mut mesh,
+            [x, 0.0, z],
+            [x + LEG_WIDTH, 0.55, z + LEG_WIDTH],
+            DARK,
+        );
+    }
+    cuboid(&mut mesh, [0.40, 0.55, 0.40], [0.60, 0.60, 0.60], DARK);
+    cuboid(&mut mesh, [0.30, 0.60, 0.30], [0.70, 0.90, 0.75], BODY);
+    cuboid(&mut mesh, [0.42, 0.68, 0.75], [0.58, 0.84, 1.0], GLASS);
+    cuboid(&mut mesh, [0.35, 0.90, 0.35], [0.65, 1.0, 0.65], DARK);
+    mesh
+}
+
+/// The egg as a closed latitude-longitude ellipsoid, in a unit box.
+fn egg() -> StandInMesh {
+    let mut mesh = StandInMesh::default();
+    let ring = |band: usize, segment: usize| -> [f32; 3] {
+        let latitude =
+            core::f32::consts::FRAC_PI_2 - core::f32::consts::PI * band as f32 / EGG_BANDS as f32;
+        let (sin_latitude, cos_latitude) = latitude.sin_cos();
+        let angle = core::f32::consts::TAU * segment as f32 / EGG_SEGMENTS as f32;
+        let (sin, cos) = angle.sin_cos();
+        let radius = if band == 0 || band == EGG_BANDS {
+            0.0
+        } else {
+            0.5 * cos_latitude
+        };
+        [
+            0.5 + radius * cos,
+            0.5 + 0.5 * sin_latitude,
+            0.5 + radius * sin,
+        ]
+    };
+    let around = || (0..EGG_SEGMENTS).zip((1..EGG_SEGMENTS).chain(core::iter::once(0)));
+    for band in 0..EGG_BANDS {
+        let below = band.saturating_add(1);
+        for (segment, next) in around() {
+            let b0 = ring(band, segment);
+            let b1 = ring(band, next);
+            let f0 = ring(below, segment);
+            let f1 = ring(below, next);
+            if band == 0 {
+                tri(&mut mesh, b0, f1, f0, CREAM);
+            } else if below == EGG_BANDS {
+                tri(&mut mesh, b0, b1, f0, CREAM);
+            } else {
+                tri(&mut mesh, b0, b1, f1, CREAM);
+                tri(&mut mesh, b0, f1, f0, CREAM);
+            }
+        }
+    }
+    mesh
+}
+
+/// The fried egg as a cream white under a yolk, in a unit box.
+fn fried_egg() -> StandInMesh {
+    let mut mesh = StandInMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.3, WHITE_SIDES, CREAM);
+    prism(&mut mesh, (0.62, 0.42), 0.18, 0.3, 1.0, YOLK_SIDES, YOLK);
+    mesh
+}
+
+/// The post as a pole flying a flag, in a unit box.
+fn post() -> StandInMesh {
+    let mut mesh = StandInMesh::default();
+    cuboid(&mut mesh, [0.45, 0.0, 0.45], [0.55, 0.85, 0.55], HULL);
+    cuboid(&mut mesh, [0.55, 0.65, 0.48], [1.0, 1.0, 0.52], TAIL);
+    mesh
+}
+
+/// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
+fn prism(
+    mesh: &mut StandInMesh,
+    (x, z): (f32, f32),
+    radius: f32,
+    low: f32,
+    high: f32,
+    sides: usize,
+    paint: Paint,
+) {
+    let ring = |segment: usize, y: f32| -> [f32; 3] {
+        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
+        let (sin, cos) = angle.sin_cos();
+        [x + radius * cos, y, z + radius * sin]
+    };
+    let around = || (0..sides).zip((1..sides).chain(core::iter::once(0)));
+    let low_centre = [x, low, z];
+    let high_centre = [x, high, z];
+    for (segment, next) in around() {
+        let b0 = ring(segment, low);
+        let b1 = ring(next, low);
+        let t0 = ring(segment, high);
+        let t1 = ring(next, high);
+        quad(mesh, [b0, t0, t1, b1], paint);
+        tri(mesh, low_centre, b0, b1, paint);
+        tri(mesh, high_centre, t1, t0, paint);
+    }
 }
 
 /// Appends a closed loft through `rings`, each four corners counter-clockwise about `+z`: sides
@@ -285,8 +516,8 @@ mod tests {
         for &name in GENERATORS {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             assert!(
-                mesh.triangles.len() >= 40,
-                "{name} has at least 40 triangles; the boat and bird have fewer than 100"
+                mesh.triangles.len() >= 24,
+                "{name} has at least 24 triangles; the post is two boxes"
             );
             assert_eq!(mesh.yaw_quarters, 0, "{name} has no yaw quarters");
             for (corners, _) in &mesh.triangles {
@@ -305,6 +536,21 @@ mod tests {
     #[test]
     fn an_unknown_generator_has_no_mesh() {
         assert!(generator_mesh("nope").is_none());
+    }
+
+    #[test]
+    fn an_unknown_letter_has_no_mesh() {
+        assert!(generator_mesh("letter:Q").is_none());
+    }
+
+    #[test]
+    fn a_letter_fills_only_its_glyph() {
+        let mesh = generator_mesh("letter:I").expect("I has a mesh");
+        assert_eq!(
+            mesh.triangles.len(),
+            84,
+            "I is 7 merged boxes of 12 triangles"
+        );
     }
 
     #[test]
