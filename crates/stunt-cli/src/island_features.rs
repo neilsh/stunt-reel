@@ -100,6 +100,8 @@ struct BoxRow {
     min: [f32; 3],
     max: [f32; 3],
     open: Option<String>,
+    #[serde(default)]
+    wall: f32,
 }
 
 fn positive(value: f32, what: &str) -> Result<f32, String> {
@@ -177,6 +179,9 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
         .into_iter()
         .map(|b| {
             ordered(b.min, b.max, "box")?;
+            if b.wall < 0.0 {
+                return Err(format!("box wall must not be negative, is {}", b.wall));
+            }
             let colour = match b.class.as_str() {
                 "tunnel" => TUNNEL_COLOUR,
                 other => class_colour(prop_class(other)?),
@@ -185,6 +190,7 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
                 min: b.min,
                 max: b.max,
                 open: axis(b.open.as_deref(), "box")?,
+                wall: b.wall,
                 colour,
             })
         })
