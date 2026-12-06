@@ -5,7 +5,7 @@
 //!
 //! Everything here is a pure function of the film tick (`[I4]`): the age is read back and
 //! forward through the slot's animate word ([`BlastWords`]), never carried between frames.
-//! `docs/howto/render-the-modern-look.md` describes the rules.
+//! `docs/modern-look-particles.md` describes the rules.
 
 use std::collections::{BTreeMap, BTreeSet};
 
