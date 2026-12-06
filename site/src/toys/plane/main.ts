@@ -3,6 +3,7 @@
 // sun and sky fill, as the modern look does; "Mode 13h" shows the flat palette colours as built.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import GUI from "lil-gui";
 import init, { build_plane, committed_planes, plane_row_toml } from "../../wasm/plane/stunt_plane_wasm.js";
 import * as S from "./schema";
@@ -15,6 +16,16 @@ const planes: Plane[] = JSON.parse(committed_planes());
 const canvas = document.getElementById("view") as HTMLCanvasElement;
 const status = document.getElementById("status")!;
 const tomlBox = document.getElementById("toml") as HTMLTextAreaElement;
+const guiHost = document.getElementById("gui")!;
+const handle = document.getElementById("handle")!;
+const phone = window.matchMedia("(max-width: 700px)");
+
+// The phone sheet's handle collapses the controls to give the plane the whole screen.
+handle.addEventListener("click", () => {
+  const collapsed = document.body.classList.toggle("collapsed");
+  handle.textContent = collapsed ? "Show controls" : "Hide controls";
+  handle.setAttribute("aria-expanded", String(!collapsed));
+});
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(window.devicePixelRatio);
@@ -22,6 +33,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
+controls.autoRotate = true; // a slow orbit, about a turn a minute; the editor can stop it
+controls.autoRotateSpeed = 1;
 
 // Sky gradient, as the modern look's sky: horizon haze to a deeper zenith.
 const sky = new THREE.Mesh(
@@ -184,15 +197,27 @@ function optional(parent: GUI, name: string, make: () => any, fill: (f: GUI, o: 
 function buildGui() {
   const open = gui ? gui.save() : null;
   gui?.destroy();
-  gui = new GUI({ title: "Plane" });
+  gui = new GUI({ title: "Plane", container: guiHost });
   gui.add(state, "pick", Object.fromEntries(planes.map((p, i) => [`${hex(p.id)} ${p.aircraft}`, i]))).name("committed plane").onChange(load);
   gui.add(state, "look", ["modern", "mode13h"]).onChange(rebuild);
   gui.add(state, "spin").name("spin propellers");
+  gui.add(controls, "autoRotate").name("orbit camera");
   gui.add({ copy }, "copy").name("Copy as TOML");
+  gui.add({ glb }, "glb").name("Download .glb");
+  // The box edits as a centre and a size per axis; props.toml keeps min and max.
   const box = gui.addFolder("box (metres, from props.toml)");
   for (const [k, label] of [[0, "x"], [1, "y"], [2, "z"]] as const) {
-    box.add(state.min, k, -40, 40, 0.1).name(`min ${label}`).onChange(rebuild);
-    box.add(state.max, k, -40, 40, 0.1).name(`max ${label}`).onChange(rebuild);
+    const axis = {
+      centre: (state.min[k] + state.max[k]) / 2,
+      size: state.max[k] - state.min[k],
+    };
+    const apply = () => {
+      state.min[k] = axis.centre - axis.size / 2;
+      state.max[k] = axis.centre + axis.size / 2;
+      rebuild();
+    };
+    box.add(axis, "centre", -40, 40, 0.1).name(`centre ${label}`).onChange(apply);
+    box.add(axis, "size", 0, 80, 0.1).name(`size ${label}`).onChange(apply);
   }
   box.close();
   const general = gui.addFolder("plane");
@@ -264,6 +289,14 @@ function buildGui() {
   if (open) {
     try { gui.load(open); } catch { /* the folders changed */ }
   }
+  // On a phone one section is open at a time, so the sheet stays short.
+  for (const f of gui.folders) {
+    f.onOpenClose((changed: GUI) => {
+      if (changed !== f || changed._closed || !phone.matches) return;
+      for (const other of gui.folders) if (other !== f) other.close();
+    });
+  }
+  if (phone.matches && !open) for (const f of gui.folders) f.close();
 }
 
 function load(i: number) {
@@ -295,13 +328,33 @@ async function copy() {
   }
 }
 
+// The plane as built, propellers at rest, in a standard vertex-coloured material, as a binary glTF.
+async function glb() {
+  try {
+    const geometry = plane.geometry.clone();
+    geometry.setAttribute("position", new THREE.BufferAttribute(rest.slice(), 3));
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    mesh.name = `${hex(state.id)} ${state.aircraft}`;
+    const data = (await new GLTFExporter().parseAsync(mesh, { binary: true })) as ArrayBuffer;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type: "model/gltf-binary" }));
+    a.download = `plane-${hex(state.id)}.glb`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    geometry.dispose();
+  } catch (e) {
+    status.textContent = String(e);
+    status.className = "error";
+  }
+}
+
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-window.addEventListener("resize", resize);
+new ResizeObserver(resize).observe(canvas);
 resize();
 const start = Number(new URLSearchParams(location.search).get("plane") ?? "");
 load(Math.max(0, planes.findIndex((p) => p.id === start)));

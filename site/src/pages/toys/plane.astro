@@ -9,23 +9,50 @@ const base = import.meta.env.BASE_URL;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Plane toy · Stunt Reel</title>
-    <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #8fb3d9; font: 13px system-ui, sans-serif; }
-      #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-      #bar { position: fixed; left: 12px; top: 12px; color: #fff; text-shadow: 0 1px 2px #0008; max-width: 50vw; }
-      #bar a { color: #fff; }
+    <style is:global>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #8fb3d9; font: 13px system-ui, sans-serif; overscroll-behavior: none; }
+      /* The canvas fills what the control panel leaves: the left of the screen on a desktop, the top
+         on a phone. touch-action lets OrbitControls take one-finger orbit and pinch zoom. */
+      #view { position: fixed; left: 0; top: 0; right: var(--panel-w); bottom: 0; width: calc(100% - var(--panel-w)); height: 100%; display: block; touch-action: none; }
+      :root { --panel-w: 320px; --sheet-h: 0px; }
+      #bar { position: fixed; left: 12px; top: 12px; right: calc(var(--panel-w) + 12px); color: #fff; text-shadow: 0 1px 2px #0008; pointer-events: none; }
+      #bar a { color: #fff; pointer-events: auto; }
       #bar h1 { font-size: 16px; margin: 0 0 4px; }
       #status { margin-top: 4px; white-space: pre-wrap; }
       #status.error { color: #ffd0d0; font-weight: 600; }
-      #toml { position: fixed; left: 12px; bottom: 12px; width: min(420px, 45vw); height: 30vh; display: none; font: 12px ui-monospace, monospace; background: #111c; color: #eee; border: 0; padding: 8px; }
+      #panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w); display: flex; flex-direction: column; background: #1f1f1f; }
+      #handle { display: none; }
+      #gui { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+      #gui .lil-gui.lil-root { width: 100%; }
+      #toml { position: fixed; left: 12px; bottom: calc(var(--sheet-h) + 12px); width: min(420px, calc(100% - var(--panel-w) - 24px)); height: 30vh; display: none; font: 12px ui-monospace, monospace; background: #111c; color: #eee; border: 0; padding: 8px; box-sizing: border-box; }
+      /* Touch screens: larger rows and 16 px inputs (no zoom on focus). */
+      @media (pointer: coarse) {
+        #gui .lil-gui { --widget-height: 34px; --title-height: 40px; --font-size: 15px; --input-font-size: 16px; --padding: 6px; --spacing: 6px; --name-width: 40%; --slider-input-width: 30%; --checkbox-size: 22px; }
+      }
+      /* Phones: the controls are a bottom sheet under the plane, collapsed to its handle on demand. */
+      @media (max-width: 700px) {
+        :root { --panel-w: 0px; --sheet-h: 50vh; }
+        body.collapsed { --sheet-h: 48px; }
+        #view { right: 0; width: 100%; bottom: var(--sheet-h); height: calc(100% - var(--sheet-h)); }
+        #bar { right: 12px; font-size: 12px; }
+        #bar .help { display: none; }
+        #panel { top: auto; left: 0; width: auto; height: var(--sheet-h); border-radius: 14px 14px 0 0; box-shadow: 0 -2px 10px #0006; }
+        #handle { display: block; flex: none; height: 48px; width: 100%; border: 0; background: none; color: #eee; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+        #handle::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 6px; border-radius: 2px; background: #888; }
+        body.collapsed #gui { display: none; }
+      }
     </style>
   </head>
   <body>
     <canvas id="view"></canvas>
     <div id="bar">
       <h1>Plane toy</h1>
-      <div>Drag to orbit, scroll to zoom. Every slider is a <code>planes.toml</code> field. <a href={base}>Stunt Reel</a></div>
+      <div class="help">Drag to orbit, scroll or pinch to zoom. Every control is a <code>planes.toml</code> field. <a href={base}>Stunt Reel</a></div>
       <div id="status"></div>
+    </div>
+    <div id="panel">
+      <button id="handle" type="button" aria-expanded="true">Hide controls</button>
+      <div id="gui"></div>
     </div>
     <textarea id="toml" readonly></textarea>
     <script>
