@@ -100,6 +100,12 @@ struct FeaturesFile {
     runway: Vec<RunwayRow>,
     #[serde(default)]
     rail: Vec<RailRow>,
+    #[serde(default)]
+    road: Vec<RailRow>,
+    #[serde(default)]
+    lot: Vec<RunwayRow>,
+    #[serde(default)]
+    water: Vec<RailRow>,
     #[serde(default, rename = "box")]
     boxes: Vec<BoxRow>,
 }
@@ -174,8 +180,25 @@ fn axis(open: Option<&str>, what: &str) -> Result<Option<Axis>, String> {
     }
 }
 
-/// Parses the stand-in island's features, rejecting a non-positive width, radius or block,
-/// a rail of fewer than 2 points and a box whose `min` exceeds its `max`.
+/// `rows` as polylines named `what` in errors, rejecting one of fewer than 2 points or a
+/// non-positive width.
+fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, String> {
+    rows.into_iter()
+        .map(|r| {
+            if r.points.len() < 2 {
+                return Err(format!("{what} needs 2 points, has {}", r.points.len()));
+            }
+            Ok(Rail {
+                width: positive(r.width, &format!("{what} width"))?,
+                points: r.points,
+            })
+        })
+        .collect()
+}
+
+/// Parses the stand-in island's features, rejecting a non-positive width (of a runway, lot, rail,
+/// road or water), radius or block, a rail, road or water line of fewer than 2 points and a box
+/// whose `min` exceeds its `max`.
 pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
     let file: FeaturesFile = toml::from_str(text).map_err(|e| e.to_string())?;
     let coast = Coast {
@@ -206,16 +229,16 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
             })
         })
         .collect::<Result<_, String>>()?;
-    let rails = file
-        .rail
+    let rails = polylines(file.rail, "rail")?;
+    let roads = polylines(file.road, "road")?;
+    let water = polylines(file.water, "water")?;
+    let lots = file
+        .lot
         .into_iter()
         .map(|r| {
-            if r.points.len() < 2 {
-                return Err(format!("rail needs 2 points, has {}", r.points.len()));
-            }
-            Ok(Rail {
-                width: positive(r.width, "rail width")?,
-                points: r.points,
+            Ok(Runway {
+                ends: r.ends,
+                width: positive(r.width, "lot width")?,
             })
         })
         .collect::<Result<_, String>>()?;
@@ -244,10 +267,12 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
         coast,
         grids,
         runways,
+        lots,
+        water,
         rails,
         boxes,
         districts: Vec::new(),
-        roads: Vec::new(),
+        roads,
     })
 }
 
@@ -358,8 +383,23 @@ mod tests {
             (f.grids.len(), f.runways.len(), f.rails.len(), f.boxes.len()),
             (2, 4, 2, 2)
         );
+        assert!(
+            f.roads.len() > 100 && f.lots.len() > 10,
+            "layer 1 (#1894) is present"
+        );
         assert!((f.coast.radius - 9200.0).abs() < f32::EPSILON);
         assert!(stand_in.props.len() > 50);
+    }
+
+    #[test]
+    fn water_parses_as_polylines() {
+        let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[water]]\npoints = [[0, 0], [10, 0]]\nwidth = 12\n";
+        let f = parse_island_features(text).expect("parses");
+        assert_eq!(f.water.len(), 1);
+        let one =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[water]]\npoints = [[0, 0]]\nwidth = 12\n";
+        let err = parse_island_features(one).expect_err("one point");
+        assert!(err.contains("water needs 2 points"), "{err}");
     }
 
     #[test]
@@ -367,6 +407,34 @@ mod tests {
         let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[runway]]\nends = [[0, 0], [1, 0]]\nwidth = 0\n";
         let err = parse_island_features(text).unwrap_err();
         assert!(err.contains("runway width"), "{err}");
+    }
+
+    #[test]
+    fn a_road_and_a_lot_parse() {
+        let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[road]]\npoints = [[0, 0], [10, 0], [20, 5]]\nwidth = 4\n[[lot]]\nends = [[0, 0], [20, 0]]\nwidth = 30\n";
+        let f = parse_island_features(text).expect("road and lot parse");
+        assert_eq!(f.roads.len(), 1);
+        assert_eq!(f.roads[0].points.len(), 3);
+        assert_eq!(f.roads[0].width, 4.0);
+        assert_eq!(f.lots.len(), 1);
+        assert_eq!(f.lots[0].ends, [[0.0, 0.0], [20.0, 0.0]]);
+        assert_eq!(f.lots[0].width, 30.0);
+    }
+
+    #[test]
+    fn a_road_needs_two_points() {
+        let text =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[road]]\npoints = [[0, 0]]\nwidth = 4\n";
+        let err = parse_island_features(text).unwrap_err();
+        assert!(err.contains("road needs 2 points"), "{err}");
+    }
+
+    #[test]
+    fn a_zero_lot_width_is_refused_by_name() {
+        let text =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[lot]]\nends = [[0, 0], [1, 0]]\nwidth = 0\n";
+        let err = parse_island_features(text).unwrap_err();
+        assert!(err.contains("lot width"), "{err}");
     }
 
     #[test]

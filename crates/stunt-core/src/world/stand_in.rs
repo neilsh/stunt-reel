@@ -15,6 +15,8 @@ pub const SEA_COLOUR: u8 = 208;
 pub const LAND_COLOUR: u8 = 195;
 /// Palette index of the stand-in roads (`[I3]`).
 pub const ROAD_COLOUR: u8 = 11;
+/// Palette index of a flat lot or apron (`[I3]`).
+pub const LOT_COLOUR: u8 = 10;
 /// Palette index of the stand-in runways (`[I3]`).
 pub const RUNWAY_COLOUR: u8 = 9;
 /// Palette index of the stand-in rails (`[I3]`).
@@ -57,6 +59,10 @@ pub struct IslandFeatures {
     pub grids: Vec<CityGrid>,
     /// Runways.
     pub runways: Vec<Runway>,
+    /// Flat lots and aprons, each a strip like a runway.
+    pub lots: Vec<Runway>,
+    /// Rivers, moats and harbour basins inland, as polylines in the sea colour.
+    pub water: Vec<Rail>,
     /// Rail lines.
     pub rails: Vec<Rail>,
     /// Roads outside the grids, as polylines in the road colour.
@@ -500,6 +506,33 @@ pub fn build_stand_in_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
     });
     push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
         push_coast(ir, &f.coast);
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        for water in &f.water {
+            for pair in water.points.windows(2) {
+                if let &[a, b] = pair {
+                    push_ground_quad(
+                        ir,
+                        strip_quad(a, b, water.width),
+                        0.0,
+                        SEA_COLOUR,
+                        SCENERY_TERRAIN,
+                    );
+                }
+            }
+        }
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        for lot in &f.lots {
+            let [a, b] = lot.ends;
+            push_ground_quad(
+                ir,
+                strip_quad(a, b, lot.width),
+                0.0,
+                LOT_COLOUR,
+                SCENERY_TERRAIN,
+            );
+        }
     });
     push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
         for grid in &f.grids {
@@ -1166,6 +1199,8 @@ mod tests {
                 ends: [[-50.0, 10.0], [50.0, 10.0]],
                 width: 6.0,
             }],
+            lots: Vec::new(),
+            water: Vec::new(),
             districts: Vec::new(),
             roads: Vec::new(),
             rails: vec![Rail {
@@ -1202,6 +1237,40 @@ mod tests {
             "the ocean reaches past the coast"
         );
         assert!(!world.ir.vertices.is_empty(), "the world has geometry");
+    }
+
+    #[test]
+    fn a_lot_is_drawn_across_its_strip() {
+        let features = IslandFeatures {
+            coast: Coast {
+                centre: [12.0, -7.0],
+                radius: 80.0,
+            },
+            grids: Vec::new(),
+            runways: Vec::new(),
+            lots: vec![Runway {
+                ends: [[0.0, 0.0], [100.0, 0.0]],
+                width: 20.0,
+            }],
+            water: Vec::new(),
+            rails: Vec::new(),
+            roads: Vec::new(),
+            boxes: Vec::new(),
+            districts: Vec::new(),
+        };
+        let world = build_stand_in_world(&features, &[]);
+        assert!(
+            world
+                .ir
+                .vertices
+                .iter()
+                .any(|v| v.palette_index == LOT_COLOUR),
+            "the lot is drawn in the lot colour"
+        );
+        assert!(
+            world.bounds.min[0] <= 0.0 && world.bounds.max[0] >= 100.0,
+            "the world's bounds span the lot's x extent"
+        );
     }
 
     /// A prop plane's spinner and blades turn on the propeller word about the box's nose axis,
