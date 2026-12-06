@@ -121,12 +121,12 @@ pub struct SceneReport {
     pub tap_failures: Vec<TapFailure>,
 }
 
-/// Highest a wheeled stand-in's box floor may ride above the flat stand-in ground and still be
+/// Highest a car, train or plane stand-in's box floor may ride above the flat stand-in ground and still be
 /// lowered onto it: the film drives it on the island's own, slightly raised, ground.
 const MAX_GROUND_GAP: f32 = 0.6;
 
 /// Adds a stand-in box for each of `actors` that `shapes` lacks: its row of `props`, else a
-/// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car or train
+/// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car, train or plane
 /// model whose lowest film height (`lowest`, by shape) leaves its box floor up to
 /// [`MAX_GROUND_GAP`] above `y = 0` is stretched down to it, so its wheels touch the flat
 /// stand-in ground.
@@ -151,9 +151,16 @@ fn fill_stand_in_shapes(
                 mesh: None,
             };
             let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
-            let wheeled = matches!(prop.class, PropClass::Car | PropClass::Train);
+            let wheeled = matches!(
+                prop.class,
+                PropClass::Car | PropClass::Train | PropClass::Plane
+            );
             let gap = lowest.get(&id).map_or(0.0, |y| y + prop.min[1]);
-            if wheeled && prop.mesh.is_some() && gap > 0.0 && gap <= MAX_GROUND_GAP {
+            if wheeled
+                && (prop.mesh.is_some() || prop.plane.is_some())
+                && gap > 0.0
+                && gap <= MAX_GROUND_GAP
+            {
                 let mut grounded = prop.clone();
                 grounded.min[1] -= gap;
                 slot.insert(stand_in_shape(&grounded));
