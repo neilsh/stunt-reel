@@ -19,8 +19,8 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropStandIn, ScnStop,
-    SlotEntry, TapFailure, UnbakedProps, World, WorldInputs, build_stand_in_world,
+    Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropStandIn, Rail,
+    ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs, build_stand_in_world,
     build_world_placed, place_props_among, stand_in_shape,
 };
 
@@ -121,12 +121,20 @@ pub struct SceneReport {
     pub tap_failures: Vec<TapFailure>,
 }
 
+/// Highest a wheeled stand-in's box floor may ride above the flat stand-in ground and still be
+/// lowered onto it: the film drives it on the island's own, slightly raised, ground.
+const MAX_GROUND_GAP: f32 = 0.6;
+
 /// Adds a stand-in box for each of `actors` that `shapes` lacks: its row of `props`, else a
-/// 1 m `other` box. Shape 0, which every film's empty slots name, gets none.
+/// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car or train
+/// model whose lowest film height (`lowest`, by shape) leaves its box floor up to
+/// [`MAX_GROUND_GAP`] above `y = 0` is stretched down to it, so its wheels touch the flat
+/// stand-in ground.
 fn fill_stand_in_shapes(
     shapes: &mut HashMap<u16, SodModelIr>,
     actors: &HashSet<u16>,
     props: &[PropStandIn],
+    lowest: &HashMap<u16, f32>,
 ) {
     for &id in actors.iter().filter(|&&id| id != 0) {
         if let Entry::Vacant(slot) = shapes.entry(id) {
@@ -143,9 +151,67 @@ fn fill_stand_in_shapes(
                 mesh: None,
             };
             let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
-            slot.insert(stand_in_shape(prop));
+            let wheeled = matches!(prop.class, PropClass::Car | PropClass::Train);
+            let gap = lowest.get(&id).map_or(0.0, |y| y + prop.min[1]);
+            if wheeled && prop.mesh.is_some() && gap > 0.0 && gap <= MAX_GROUND_GAP {
+                let mut grounded = prop.clone();
+                grounded.min[1] -= gap;
+                slot.insert(stand_in_shape(&grounded));
+            } else {
+                slot.insert(stand_in_shape(prop));
+            }
         }
     }
+}
+
+/// Width of the road a stand-in car's ground track lays down, in `[I1]` metres.
+const CAR_ROAD_WIDTH: f32 = 3.0;
+/// Track points closer than this to the last kept one are dropped.
+const CAR_ROAD_STEP: f32 = 4.0;
+/// Highest a car may be and still count as on the ground.
+const CAR_ROAD_MAX_Y: f32 = 1.5;
+
+/// A road strip along each car actor's ground track (as `Rail`s of [`CAR_ROAD_WIDTH`]), from
+/// its positions at most [`CAR_ROAD_MAX_Y`] high, thinned to [`CAR_ROAD_STEP`]; a track breaks
+/// where the car leaves the ground.
+fn car_roads(timeline: &FilmTimeline, props: &[PropStandIn]) -> Vec<Rail> {
+    let is_car = |id: u16| {
+        props
+            .iter()
+            .any(|p| p.id == id && p.class == PropClass::Car)
+    };
+    let mut open: HashMap<u32, Vec<[f32; 2]>> = HashMap::new();
+    let mut roads = Vec::new();
+    for slice in timeline.slices() {
+        for actor in &slice.record.actors {
+            if !is_car(actor.shape_id) {
+                continue;
+            }
+            let [x, y, z] = actor.position_meters;
+            if y > CAR_ROAD_MAX_Y {
+                if let Some(points) = open.remove(&actor.actor_id) {
+                    roads.push(points);
+                }
+                continue;
+            }
+            let points = open.entry(actor.actor_id).or_default();
+            let far = points
+                .last()
+                .is_none_or(|&[px, pz]| (x - px).hypot(z - pz) >= CAR_ROAD_STEP);
+            if far {
+                points.push([x, z]);
+            }
+        }
+    }
+    roads.extend(open.into_values());
+    roads
+        .into_iter()
+        .filter(|points| points.len() >= 2)
+        .map(|points| Rail {
+            points,
+            width: CAR_ROAD_WIDTH,
+        })
+        .collect()
 }
 
 /// The shapes a `--game` scene decodes, among the `present` ids of its `RES` items, and the
@@ -650,7 +716,20 @@ impl FilmScene {
         };
 
         if !inputs.stand_in_props.is_empty() {
-            fill_stand_in_shapes(&mut decoded.shapes, &actor_shapes, inputs.stand_in_props);
+            let mut lowest: HashMap<u16, f32> = HashMap::new();
+            for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {
+                let y = actor.position_meters[1];
+                lowest
+                    .entry(actor.shape_id)
+                    .and_modify(|low| *low = low.min(y))
+                    .or_insert(y);
+            }
+            fill_stand_in_shapes(
+                &mut decoded.shapes,
+                &actor_shapes,
+                inputs.stand_in_props,
+                &lowest,
+            );
         }
         let world_started = Instant::now();
         let world = if let Some(features) = inputs.stand_in {
@@ -664,7 +743,12 @@ impl FilmScene {
                     std::iter::once(slice.record.camera.eye).chain(actors)
                 })
                 .collect();
-            Some(build_stand_in_world(features, &clear))
+            // Cars drive on roads: each wheeled actor's ground track becomes a road strip.
+            let mut features = features.clone();
+            features
+                .roads
+                .extend(car_roads(&timeline, inputs.stand_in_props));
+            Some(build_stand_in_world(&features, &clear))
         } else {
             build_world_placed(
                 &WorldInputs {

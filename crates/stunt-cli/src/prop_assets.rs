@@ -24,6 +24,7 @@ struct DistrictRow {
     models: Vec<String>,
     lots: u8,
     height: [f32; 2],
+    width: f32,
 }
 
 /// One mapping row: a prop id, or every prop of a class, to models under `assets/packs/`.
@@ -94,6 +95,7 @@ pub(crate) fn apply_prop_assets(
             models,
             lots: row.lots,
             height: row.height,
+            width: row.width,
         });
     }
     Ok(())
