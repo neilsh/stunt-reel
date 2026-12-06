@@ -10,6 +10,13 @@ No game executables, films, archives, artwork, audio, or manual scans are distri
 `corpus/` is gitignored, and you must supply your own lawfully obtained copy of any retail files.
 Tests run offline against synthetic fixtures.
 
+## Distribution terms of the player
+
+The Stunt Island handbook, Chapter 8, "PLAYONE Program" (OCR in `corpus/siarchive/Docs/Manual/SIManual.txt`), lists the files a film is distributed with: `PLAYONE.EXE`, the film's `.FLM` and `.ALL`, `VDATA.BIN`, `SETUP.BAT`, `INSTALL.EXE`, `INSTALL.CFG`, `PFONT.BIN` and `DRIVER1.BIN` to `DRIVER3.BIN`.
+It then says: "The files listed may be copied and distributed freely, as can the films you've created. However, all other files that make up the Stunt Island program are copyrighted and it is illegal to distribute them to others."
+That is a 1992 statement by the publisher, not a licence text, and it covers only those files.
+This repository still distributes none of them.
+
 ## Game-derived data
 
 Two small tables are committed because the renderer needs them for format fidelity, and four small data files so the stock films can play without the game's island and shapes.
