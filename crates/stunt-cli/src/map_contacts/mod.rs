@@ -67,6 +67,9 @@ struct Args {
     /// against, adding recall.csv; repeat to compare islands in one pass
     #[arg(long = "stand-in-island", value_name = "DIR")]
     stand_in_islands: Vec<PathBuf>,
+    /// Skip the per-tick framing test, the slowest pass, leaving every framed figure at zero
+    #[arg(long)]
+    skip_framed: bool,
 }
 
 /// Help text for `stuntreel map-contacts`, also listed under the main `--help`.
@@ -486,6 +489,9 @@ fn film_pass(
             }
         }
 
+        if args.skip_framed {
+            continue;
+        }
         if let Some(direction) = forward(view.eye, view.target) {
             let focal = focal_px(view.fov_degrees);
             for (index, target) in island.targets.iter().enumerate() {

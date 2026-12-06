@@ -32,8 +32,9 @@ Each step is marked **dsh** (DeepSeek-ready) or **Claude**.
 ## 3. Layer 1 values (Claude, scratch)
 
 From a full-island `placements.csv` and shape names, in scratch under `/mnt/project-files/1894-island-layer1/`:
-- flat road, rail and runway pieces, classed by shape name (placements carry no rotation, so a diagonal piece's box is squarish and the 3:1 test misses it; the name does not), clustered by touching boxes, and each cluster chained through its piece centres into polylines and simplified (Douglas–Peucker, 4 m), spurs under 32 m dropped;
-- flat patches of 200 m or more, merged where they overlap, as `[[lot]]` rectangles rounded to whole metres.
+- flat road, rail and runway pieces, classed by shape name (placements carry no rotation, so a diagonal piece's box is squarish and the 3:1 test misses it; the name does not), clustered by touching boxes, and traced as the skeleton of their centres on a grid (80 m for motorways, 12 m for town roads, 16 m for rails, 20 m for bridge decks), each chain's points pulled to the mean of the piece centres near them and simplified (Douglas–Peucker, 8 m); spurs under three cells are dropped. Widths are ours: motorway 16 m, town road 8 m, rail 2 m, deck 20 m.
+- paved lots and aprons (the concrete, dock, parking and airfield-base placements), merged where they touch, as `[[lot]]` rectangles rounded to whole metres where a cluster of at least 4,000 m² fills 60 % of its box.
+  As built, the flat patches of 200 m or more turned out to be fields and woods, not lots; they stay land and wait for layer 3.
 The existing grids, runways and rails stay; a new polyline is dropped where every point lies within 8 m of an existing street, rail or runway strip.
 
 ## 4. Figures and notes (Claude)
