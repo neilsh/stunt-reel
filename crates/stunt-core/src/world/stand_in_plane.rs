@@ -4,7 +4,8 @@
 use super::stand_in::{
     FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
 };
-use crate::contracts::shape::SodModelIr;
+use crate::contracts::arena_index;
+use crate::contracts::shape::{SodModelIr, SodVertex, VERTEX_FLAG_DISC};
 
 /// Which plane model a plane prop draws as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +80,28 @@ const PROP_FIN: ([f32; 3], [f32; 3]) = ([0.49, 0.50, 0.00], [0.51, 0.95, 0.16]);
 
 /// The propeller plane's canopy.
 const PROP_CANOPY: ([f32; 3], [f32; 3]) = ([0.44, 0.54, 0.60], [0.56, 0.64, 0.78]);
+
+/// The prop plane's main wheels: unit-box centre of each, on axles along `x`.
+const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 0.72]];
+
+/// A wheel's radius as a share of the box's height.
+const WHEEL_RADIUS: f32 = 0.07;
+
+/// The legs from the fuselage down to each wheel.
+const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
+    ([0.38, 0.07, 0.715], [0.40, 0.30, 0.725]),
+    ([0.60, 0.07, 0.715], [0.62, 0.30, 0.725]),
+];
+
+/// Rim corners of a stand-in wheel disc.
+const WHEEL_SEGMENTS: usize = 16;
+
+/// The tyres: the dark end of the shadow ramp.
+const TYRE: Paint = Paint {
+    base: 0,
+    dim: 2,
+    bright: 4,
+};
 
 /// The propeller blades: one cross of two thin plates at the nose.
 const PROP_BLADES: [([f32; 3], [f32; 3]); 2] = [
@@ -212,6 +235,13 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
             for blade in PROP_BLADES {
                 boxed(ir, blade, DARK);
             }
+            for leg in PROP_LEGS {
+                boxed(ir, leg, DARK);
+            }
+            let radius = WHEEL_RADIUS * (p.max[1] - p.min[1]);
+            for centre in PROP_WHEELS {
+                push_wheel(ir, place(centre), radius);
+            }
         }
         PlaneKind::Jet => {
             loft(ir, &JET_FUSELAGE, BODY, DARK);
@@ -271,6 +301,56 @@ fn push_slab(ir: &mut SodModelIr, corners: [[f32; 3]; 4], offset: [f32; 3], pain
     }
 }
 
+/// Appends an `OP_PERFDISK`-style disc of `radius` metres about `centre`, upright and facing
+/// along `x`, wound both ways: a [`VERTEX_FLAG_DISC`] fan whose corners' normals point to the
+/// centre, so the renderer draws it as a disc as it does a game wheel.
+fn push_wheel(ir: &mut SodModelIr, centre: [f32; 3], radius: f32) {
+    let colour = shade([1.0, 0.0, 0.0], TYRE);
+    let rim: [[f32; 3]; WHEEL_SEGMENTS] = core::array::from_fn(|i| {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "i and WHEEL_SEGMENTS are below 16"
+        )]
+        let a = core::f32::consts::TAU * i as f32 / WHEEL_SEGMENTS as f32;
+        [
+            centre[0],
+            centre[1] + radius * a.sin(),
+            centre[2] + radius * a.cos(),
+        ]
+    });
+    for reversed in [false, true] {
+        let start = arena_index(ir.vertices.len());
+        let corners: Vec<[f32; 3]> = if reversed {
+            rim.iter().rev().copied().collect()
+        } else {
+            rim.to_vec()
+        };
+        for position in corners {
+            ir.vertices.push(SodVertex {
+                position,
+                normal: [
+                    centre[0] - position[0],
+                    centre[1] - position[1],
+                    centre[2] - position[2],
+                ],
+                palette_index: colour,
+                flags: VERTEX_FLAG_DISC,
+                scenery_class: 0,
+                decal_tie: 0,
+                list_rank: 0,
+                floor_bias: 0.0,
+            });
+        }
+        for i in 1..arena_index(WHEEL_SEGMENTS).saturating_sub(1) {
+            ir.indices.extend_from_slice(&[
+                start,
+                start.saturating_add(i),
+                start.saturating_add(i).saturating_add(1),
+            ]);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -292,6 +372,7 @@ mod tests {
         let boxes = PROP_BOXES
             .iter()
             .chain(&PROP_BLADES)
+            .chain(&PROP_LEGS)
             .chain([&PROP_FIN, &PROP_CANOPY])
             .flat_map(|(a, b)| [*a, *b]);
         let rings = PROP_FUSELAGE
