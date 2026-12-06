@@ -20,7 +20,7 @@ All four are game-derived and are not relicensed by this project:
   It is committed in two places, kept identical so the Rust table cannot drift from its pin: `crates/stunt-core/src/contracts/palette/mod.rs` and the test pin `tests/fixtures/mode13h_palette.json`.
 - `SOD_SCALE_TABLE` (18 floating-point entries), the scale table from the community `SODParse/SOD.H` (Dave Palmowski), matching the historical `DECODE.C` implementation.
   It is committed once, in `crates/stunt-core/src/sod/vm.rs`.
-- `data/island/features.toml` and `data/island/props.toml`, the clean-room stand-in island and actor boxes (#1846).
+- `data/island/features.toml`, `data/island/props.toml` and `data/island/prop_assets.toml`, the clean-room stand-in island, actor boxes (#1846) and the pack model a shape draws as (#1851).
   They hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props.toml`, so a film's actor finds its box.
   `props.toml` also marks each plane shape `prop` or `jet` (#1850): `prop` where `stuntreel sod-census --rot` on the stock corpus reports the shape running `ROTZ` on word `0x14`, the propeller turn ([`sod-vm-generators.md`](research/playone-exe/sod-vm-generators.md)), and `jet` by default for the other fixed-wing planes; the plane models it picks are our own.
   Beyond those game-derived positions, sizes, each actor shape's bounding box and plane kind, they hold no names, shape geometry or bytes of a game file, and no tool that extracts the positions, sizes or boxes is committed.
@@ -83,9 +83,9 @@ Key credits:
 
 `assets/packs/` holds third-party 3D models, made independently of the game, that the clean-room stand-in island can draw in place of missing game shapes; `data/island/prop_assets.toml` names the ones it draws.
 
-- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt` is Kenney's CC0 text.
+- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt`, kept as found, is Kenney's standard CC0 text and is headed with another kit's name (Castle Kit), which this pack does not hold.
   Credit is not required by CC0 and is given here with thanks.
 
-Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence, source and version.
+Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence, source and the source's commit or version.
 
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.

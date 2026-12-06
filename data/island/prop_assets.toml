@@ -5,11 +5,11 @@
 # on each axis to fill its prop's box. Props without a row keep their box or plane model.
 
 [[asset]]
-id = 0x4142 # a car with a light bar
+id = 0x4142
 models = ["kenney/car/police.glb"]
 
 [[asset]]
-id = 0x4111 # a box truck
+id = 0x4111
 models = ["kenney/car/delivery.glb"]
 
 [[asset]]

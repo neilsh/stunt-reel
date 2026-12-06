@@ -502,7 +502,7 @@ pub struct PropStandIn {
     /// The plane model it draws as instead of a box, if any.
     pub plane: Option<PlaneKind>,
     /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
-    pub mesh: Option<std::sync::Arc<StandInMesh>>,
+    pub mesh: Option<StandInMesh>,
 }
 
 /// A triangle mesh a prop draws as, in its own model space (`y` up), with one palette index per

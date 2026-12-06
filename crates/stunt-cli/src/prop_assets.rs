@@ -2,7 +2,6 @@
 //! each model becomes a [`StandInMesh`] with one palette index per triangle (`[I3]`).
 
 use std::path::Path;
-use std::sync::Arc;
 
 use serde::Deserialize;
 use stunt_core::contracts::MODE_13H_PALETTE;
@@ -41,7 +40,7 @@ pub(crate) fn apply_prop_assets(
     };
     let file: AssetsFile =
         toml::from_str(&text).map_err(|e| format!("{}: {e}", mapping.display()))?;
-    let mut cache: std::collections::HashMap<(String, u8), Arc<StandInMesh>> =
+    let mut cache: std::collections::HashMap<(String, u8), StandInMesh> =
         std::collections::HashMap::new();
     for p in props.iter_mut() {
         let class = format!("{:?}", p.class).to_lowercase();
@@ -56,12 +55,11 @@ pub(crate) fn apply_prop_assets(
         };
         let key = (model.clone(), row.yaw);
         let mesh = if let Some(m) = cache.get(&key) {
-            Arc::clone(m)
+            m.clone()
         } else {
             let mut m = load_glb(&packs.join(model))?;
             m.yaw_quarters = row.yaw % 4;
-            let m = Arc::new(m);
-            cache.insert(key, Arc::clone(&m));
+            cache.insert(key, m.clone());
             m
         };
         p.mesh = Some(mesh);
@@ -192,20 +190,14 @@ mod tests {
     }
 
     #[test]
-    fn the_committed_mapping_loads_every_model() {
+    fn every_committed_mapping_model_loads_with_triangles() {
         let root = crate::test_support::workspace_root();
-        let mut props = crate::island_features::read_props(&root.join("data/island/props.toml"))
-            .expect("props parse");
-        apply_prop_assets(
-            &mut props,
-            &root.join("data/island/prop_assets.toml"),
-            &root.join("assets/packs"),
-        )
-        .expect("mapping loads");
-        assert!(
-            props
-                .iter()
-                .any(|p| p.mesh.as_ref().is_some_and(|m| !m.triangles.is_empty()))
-        );
+        let text = std::fs::read_to_string(root.join("data/island/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        for model in file.asset.iter().flat_map(|r| &r.models) {
+            let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
+            assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
+        }
     }
 }
