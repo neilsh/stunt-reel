@@ -145,6 +145,8 @@ def test_committed_manifest_names_the_spec_archives() -> None:
                 "corpus-stuntisl",
                 "corpus-patched-retail",
                 "corpus-community-sets",
+                "corpus-community-films",
+                "corpus-community-films-all",
                 *(f"captures-video-{f}" for f in VIDEO_FILMS),
             ]
         ),
@@ -152,7 +154,12 @@ def test_committed_manifest_names_the_spec_archives() -> None:
     assert m.archives["corpus-freeflight"].into == "corpus/siarchive/Developer/FreeFlight"
 
 
-ON_DEMAND_CORPUS = ("corpus-patched-retail", "corpus-community-sets")
+ON_DEMAND_CORPUS = (
+    "corpus-patched-retail",
+    "corpus-community-sets",
+    "corpus-community-films",
+    "corpus-community-films-all",
+)
 VIDEO_FILMS = ("balloon", "bomb", "ctry", "intro", "land", "location", "traintnl")
 
 
@@ -216,7 +223,9 @@ def test_on_demand_round_trips_through_the_manifest_text(tmp_path: Path) -> None
 
 
 def test_no_archive_folder_contains_another() -> None:
-    folders = [PurePosixPath(a.into.lower()) for a in read_manifest().archives.values()]
+    # Alternative selections of one folder (corpus-community-films and its -all superset)
+    # share it: fetching either replaces the folder whole.
+    folders = {PurePosixPath(a.into.lower()) for a in read_manifest().archives.values()}
     for one, other in itertools.permutations(folders, 2):
         assert not one.is_relative_to(other), f"{one} lies in {other}"
 
