@@ -307,6 +307,7 @@ fn the_document_has_exactly_the_schema_keys_and_no_shape_names() {
         point_ticks: 0,
         rows,
         ground: vec![ground_run(25.0)],
+        recall: None,
     };
     let document = assemble(&[target], vec![film], WorldReport::default(), None);
     let value = serde_json::to_value(&document).expect("serialise");
@@ -442,4 +443,55 @@ fn a_near_only_unframed_row_is_written() {
     assert!(!row.is_written());
     row.near_ticks = 3;
     assert!(row.is_written());
+}
+
+fn stand_in(text: &str) -> super::recall::StandInTargets {
+    let features = crate::island_features::parse_island_features(text).expect("features parse");
+    super::recall::StandInTargets::new(&features)
+}
+
+const RUNWAY_AND_SHED: &str = "[coast]\ncentre = [0, 0]\nradius = 1000\n\
+    [[runway]]\nends = [[0, 0], [100, 0]]\nwidth = 20\n\
+    [[box]]\nclass = \"building\"\nmin = [200, 0, 0]\nmax = [210, 5, 10]\n";
+
+fn subject(x: f32, y: f32, z: f32) -> Aabb {
+    Aabb {
+        min: [x - 1.0, y, z - 1.0],
+        max: [x + 1.0, y + 2.0, z + 1.0],
+    }
+}
+
+#[test]
+fn a_flat_contact_on_a_stand_in_strip_is_matched_whatever_its_height() {
+    let targets = stand_in(RUNWAY_AND_SHED);
+    let mut recall = super::recall::Recall::default();
+    recall.add(Some(false), &targets, subject(50.0, 30.0, 5.0));
+    recall.add(Some(false), &targets, subject(50.0, 0.0, 40.0));
+    assert_eq!((recall.flat, recall.flat_matched), (2, 1));
+}
+
+#[test]
+fn a_solid_contact_is_matched_only_by_a_stand_in_box() {
+    let targets = stand_in(RUNWAY_AND_SHED);
+    let mut recall = super::recall::Recall::default();
+    recall.add(Some(true), &targets, subject(50.0, 0.0, 5.0));
+    recall.add(Some(true), &targets, subject(205.0, 4.0, 5.0));
+    assert_eq!((recall.solid, recall.solid_matched), (2, 1));
+}
+
+#[test]
+fn touching_only_the_stand_in_counts_as_extra() {
+    let targets = stand_in(RUNWAY_AND_SHED);
+    let mut recall = super::recall::Recall::default();
+    recall.add(None, &targets, subject(50.0, 0.0, 5.0));
+    recall.add(None, &targets, subject(50.0, 30.0, 5.0));
+    assert_eq!(recall.extra, 1);
+}
+
+#[test]
+fn a_long_strip_is_cut_into_pieces_no_longer_than_its_width_or_16_m() {
+    let pieces = super::recall::pieces([0.0, 0.0], [100.0, 0.0], 8.0);
+    assert_eq!(pieces.len(), 7);
+    let wide = super::recall::pieces([0.0, 0.0], [100.0, 0.0], 50.0);
+    assert_eq!(wide.len(), 2);
 }

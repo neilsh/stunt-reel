@@ -10,6 +10,7 @@
 //! counts, never a shape name, vertex or polygon, so they stay in the data root (`NOTICE.md`).
 
 mod geometry;
+mod recall;
 mod report;
 #[cfg(test)]
 mod tests;
@@ -34,6 +35,7 @@ use geometry::{
     Aabb, GROUND_M, GroundSample, Target, TickHit, candidates, cell_coordinate, contact, focal_px,
     forward, framed_px_with_focal, ground_runs,
 };
+use recall::{Recall, StandInTargets};
 use report::{Document, FilmResult, FilmRow, WorldReport};
 
 /// `map-contacts` options as clap parses them.
@@ -61,6 +63,10 @@ struct Args {
     /// Commit recorded in the output
     #[arg(long, value_name = "SHA")]
     commit: Option<String>,
+    /// Stand-in island directory whose features.toml each film's contacts are replayed
+    /// against, adding recall.csv
+    #[arg(long = "stand-in-island", value_name = "DIR")]
+    stand_in_island: Option<PathBuf>,
 }
 
 /// Help text for `stuntreel map-contacts`, also listed under the main `--help`.
@@ -87,6 +93,9 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     )?;
     write(&args.out.join("ground.csv"), &report::ground_csv(&document))?;
     write(&args.out.join("films.csv"), &report::films_csv(&document))?;
+    if args.stand_in_island.is_some() {
+        write(&args.out.join("recall.csv"), &report::recall_csv(&document))?;
+    }
     println!(
         "[stuntreel] map-contacts: {} targets, {} placements, {} films in {:.1} s -> {}",
         document.world.targets,
@@ -118,9 +127,17 @@ fn build(args: &Args) -> Result<Document, String> {
         return Err("no film: pass --film or --film-list".to_string());
     }
     let island = load_island(args)?;
+    let stand_in = args
+        .stand_in_island
+        .as_deref()
+        .map(|dir| {
+            crate::island_features::read_island_features(&dir.join("features.toml"))
+                .map(|features| StandInTargets::new(&features))
+        })
+        .transpose()?;
     let results = films
         .iter()
-        .map(|film| film_pass(args, film, &island))
+        .map(|film| film_pass(args, film, &island, stand_in.as_ref()))
         .collect::<Vec<_>>();
     Ok(report::assemble(
         &island.targets,
@@ -320,7 +337,12 @@ struct Subject {
 }
 
 /// Surveys one film, recording a failure instead of stopping the run.
-fn film_pass(args: &Args, film: &Path, island: &Island) -> FilmResult {
+fn film_pass(
+    args: &Args,
+    film: &Path,
+    island: &Island,
+    stand_in: Option<&StandInTargets>,
+) -> FilmResult {
     let name = film.file_name().map_or_else(
         || film.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
@@ -359,6 +381,7 @@ fn film_pass(args: &Args, film: &Path, island: &Island) -> FilmResult {
     let mut frames = vec![geometry::FrameState::default(); island.targets.len()];
     let mut ground_samples: BTreeMap<Option<u32>, Vec<GroundSample>> = BTreeMap::new();
     let mut point_ticks = 0u64;
+    let mut recall = stand_in.map(|_| Recall::default());
 
     for tick in 0..ticks {
         #[expect(
@@ -405,6 +428,8 @@ fn film_pass(args: &Args, film: &Path, island: &Island) -> FilmResult {
 
         let mut tick_hits: BTreeMap<u32, TickHit> = BTreeMap::new();
         for subject in &subjects {
+            // `None` until the subject touches a placement, then whether any it touches is solid.
+            let mut retail: Option<bool> = None;
             for index in candidates(&island.grid, subject.bounds) {
                 let Some(target) = usize::try_from(index)
                     .ok()
@@ -413,8 +438,16 @@ fn film_pass(args: &Args, film: &Path, island: &Island) -> FilmResult {
                     continue;
                 };
                 if let Some(hit) = contact(subject.bounds, target) {
+                    if hit.kind != geometry::Kind::Near {
+                        let [_, height, _] = target.extent.size();
+                        let solid = height >= geometry::FLAT_M;
+                        retail = Some(retail.unwrap_or(false) || solid);
+                    }
                     tick_hits.entry(index).or_default().add(subject.slot, hit);
                 }
+            }
+            if let (Some(recall), Some(stand_in)) = (recall.as_mut(), stand_in) {
+                recall.add(retail, stand_in, subject.bounds);
             }
         }
         for (index, hit) in tick_hits {
@@ -481,5 +514,6 @@ fn film_pass(args: &Args, film: &Path, island: &Island) -> FilmResult {
         point_ticks,
         rows,
         ground: ground_runs(&ground_samples),
+        recall,
     }
 }

@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 use serde::Serialize;
 
 use super::geometry::{FLAT_M, GROUND_RUN_MIN_M, GroundRun, Kind, Target, TickHit, round2};
+use super::recall::Recall;
 
 /// The document schema version; bump on any change a reader must know.
 pub(crate) const SCHEMA: u32 = 1;
@@ -173,6 +174,9 @@ pub(crate) struct FilmDoc {
     pub(crate) depends: Option<&'static str>,
     /// Its placement rows.
     pub(crate) placements: Vec<FilmPlacementDoc>,
+    /// Contact recall against the stand-in island, with `--stand-in-island` only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) recall: Option<Recall>,
     /// Its ground runs.
     pub(crate) ground: Vec<GroundDoc>,
 }
@@ -302,6 +306,8 @@ pub(crate) struct FilmResult {
     pub(crate) rows: BTreeMap<u32, FilmRow>,
     /// Ground runs.
     pub(crate) ground: Vec<GroundRun>,
+    /// Contact recall against the stand-in island, with `--stand-in-island` only.
+    pub(crate) recall: Option<Recall>,
 }
 
 impl FilmResult {
@@ -316,6 +322,7 @@ impl FilmResult {
             point_ticks: 0,
             rows: BTreeMap::new(),
             ground: Vec::new(),
+            recall: None,
         }
     }
 }
@@ -458,6 +465,7 @@ fn film_doc(film: FilmResult, targets: &[Target]) -> FilmDoc {
         point_ticks,
         rows,
         ground,
+        recall,
     } = film;
     if let Some(error) = error {
         return FilmDoc {
@@ -469,6 +477,7 @@ fn film_doc(film: FilmResult, targets: &[Target]) -> FilmDoc {
             point_ticks,
             depends: None,
             placements: Vec::new(),
+            recall: None,
             ground: Vec::new(),
         };
     }
@@ -506,6 +515,7 @@ fn film_doc(film: FilmResult, targets: &[Target]) -> FilmDoc {
         point_ticks,
         depends: Some(depends),
         placements,
+        recall,
         ground,
     }
 }
@@ -715,6 +725,26 @@ fn optional_tick(value: Option<u32>) -> String {
 }
 
 /// A CSV field quoted with doubled quotes, as the film name always is.
+/// One row per film that has recall counts: `film,flat,flat_matched,solid,solid_matched,extra`.
+pub(crate) fn recall_csv(document: &Document) -> String {
+    let mut out = String::from("film,flat,flat_matched,solid,solid_matched,extra\n");
+    for film in &document.films {
+        if let Some(r) = film.recall {
+            let _ = writeln!(
+                out,
+                "{},{},{},{},{},{}",
+                quote(&film.name),
+                r.flat,
+                r.flat_matched,
+                r.solid,
+                r.solid_matched,
+                r.extra
+            );
+        }
+    }
+    out
+}
+
 fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('"', "\"\""))
 }

@@ -100,6 +100,10 @@ struct FeaturesFile {
     runway: Vec<RunwayRow>,
     #[serde(default)]
     rail: Vec<RailRow>,
+    #[serde(default)]
+    road: Vec<RailRow>,
+    #[serde(default)]
+    lot: Vec<RunwayRow>,
     #[serde(default, rename = "box")]
     boxes: Vec<BoxRow>,
 }
@@ -174,8 +178,9 @@ fn axis(open: Option<&str>, what: &str) -> Result<Option<Axis>, String> {
     }
 }
 
-/// Parses the stand-in island's features, rejecting a non-positive width, radius or block,
-/// a rail of fewer than 2 points and a box whose `min` exceeds its `max`.
+/// Parses the stand-in island's features, rejecting a non-positive width (of a runway, lot, rail
+/// or road), radius or block, a rail or road of fewer than 2 points and a box whose `min` exceeds
+/// its `max`.
 pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
     let file: FeaturesFile = toml::from_str(text).map_err(|e| e.to_string())?;
     let coast = Coast {
@@ -219,6 +224,29 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
             })
         })
         .collect::<Result<_, String>>()?;
+    let roads = file
+        .road
+        .into_iter()
+        .map(|r| {
+            if r.points.len() < 2 {
+                return Err(format!("road needs 2 points, has {}", r.points.len()));
+            }
+            Ok(Rail {
+                width: positive(r.width, "road width")?,
+                points: r.points,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    let lots = file
+        .lot
+        .into_iter()
+        .map(|r| {
+            Ok(Runway {
+                ends: r.ends,
+                width: positive(r.width, "lot width")?,
+            })
+        })
+        .collect::<Result<_, String>>()?;
     let boxes = file
         .boxes
         .into_iter()
@@ -244,10 +272,11 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
         coast,
         grids,
         runways,
+        lots,
         rails,
         boxes,
         districts: Vec::new(),
-        roads: Vec::new(),
+        roads,
     })
 }
 
@@ -367,6 +396,34 @@ mod tests {
         let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[runway]]\nends = [[0, 0], [1, 0]]\nwidth = 0\n";
         let err = parse_island_features(text).unwrap_err();
         assert!(err.contains("runway width"), "{err}");
+    }
+
+    #[test]
+    fn a_road_and_a_lot_parse() {
+        let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[road]]\npoints = [[0, 0], [10, 0], [20, 5]]\nwidth = 4\n[[lot]]\nends = [[0, 0], [20, 0]]\nwidth = 30\n";
+        let f = parse_island_features(text).expect("road and lot parse");
+        assert_eq!(f.roads.len(), 1);
+        assert_eq!(f.roads[0].points.len(), 3);
+        assert_eq!(f.roads[0].width, 4.0);
+        assert_eq!(f.lots.len(), 1);
+        assert_eq!(f.lots[0].ends, [[0.0, 0.0], [20.0, 0.0]]);
+        assert_eq!(f.lots[0].width, 30.0);
+    }
+
+    #[test]
+    fn a_road_needs_two_points() {
+        let text =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[road]]\npoints = [[0, 0]]\nwidth = 4\n";
+        let err = parse_island_features(text).unwrap_err();
+        assert!(err.contains("road needs 2 points"), "{err}");
+    }
+
+    #[test]
+    fn a_zero_lot_width_is_refused_by_name() {
+        let text =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[lot]]\nends = [[0, 0], [1, 0]]\nwidth = 0\n";
+        let err = parse_island_features(text).unwrap_err();
+        assert!(err.contains("lot width"), "{err}");
     }
 
     #[test]
