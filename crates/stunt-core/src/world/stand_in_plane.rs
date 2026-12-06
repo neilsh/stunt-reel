@@ -19,35 +19,35 @@ pub enum PlaneKind {
 /// A palette ramp a part is shaded on (`[I3]`): its first index, and the levels its faces span
 /// from edge-on to facing [`LIGHT`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Paint {
-    base: u8,
-    dim: u8,
-    bright: u8,
+pub(super) struct Paint {
+    pub(super) base: u8,
+    pub(super) dim: u8,
+    pub(super) bright: u8,
 }
 
 /// The body: the 32-level grey ramp, levels 12 to 31.
-const BODY: Paint = Paint {
+pub(super) const BODY: Paint = Paint {
     base: 32,
     dim: 12,
     bright: 31,
 };
 
 /// The tail fin: the 16-level red ramp, levels 7 to 13.
-const TAIL: Paint = Paint {
+pub(super) const TAIL: Paint = Paint {
     base: 16,
     dim: 7,
     bright: 13,
 };
 
 /// The canopy: the dark end of the grey ramp.
-const GLASS: Paint = Paint {
+pub(super) const GLASS: Paint = Paint {
     base: 32,
     dim: 0,
     bright: 6,
 };
 
 /// The propeller and exhaust: the upper shadow ramp, about as dark as the canopy's darkest greys.
-const DARK: Paint = Paint {
+pub(super) const DARK: Paint = Paint {
     base: 0,
     dim: 6,
     bright: 9,
@@ -256,13 +256,13 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
 }
 
 /// Fixed light direction the plane models are shaded by: high, ahead and to the right.
-const LIGHT: [f32; 3] = [0.37, 0.84, 0.40];
+pub(super) const LIGHT: [f32; 3] = [0.37, 0.84, 0.40];
 
 /// The index on `paint`'s ramp of a face with unit `normal`: its dim level edge-on to [`LIGHT`]
 /// up to its bright level facing it or directly away, either side counting as the front of a
 /// two-sided face.
 #[must_use]
-fn shade(normal: [f32; 3], paint: Paint) -> u8 {
+pub(super) fn shade(normal: [f32; 3], paint: Paint) -> u8 {
     let lit = (normal[0] * LIGHT[0] + normal[1] * LIGHT[1] + normal[2] * LIGHT[2]).abs();
     let span = f32::from(paint.bright.saturating_sub(paint.dim));
     let step = (span * lit.clamp(0.0, 1.0)).round();

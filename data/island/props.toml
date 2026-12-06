@@ -7,6 +7,7 @@
 # `plane` picks a clean-room plane model (issue #1850): "prop" for a shape whose walk turns a part by
 # ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`), "jet" for every other
 # fixed-wing plane by default; 0x3E57's rotor turns by ROTY and ROTX, not ROTZ, so it stays a box.
+# `generator` (ours, issue #1863) draws the prop as a named procedural mesh from stunt-core's stand_in_gen.
 
 [[prop]]
 id = 0x0101
@@ -377,6 +378,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "balloon"
 
 [[prop]]
 id = 0x4135
