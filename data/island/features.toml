@@ -64,3 +64,668 @@ min = [3172, 0, 2486]
 max = [3188, 2, 2490]
 open = "x"
 wall = 2                # out to the barn's own 8 m width and 4 m height
+
+# Layer 1 (#1894): the road, motorway, rail and runway network beyond the grids above, and the
+# paved lots and aprons, traced once from the island's flat placements by throwaway analysis
+# (snapped to a grid, simplified to within 8 m) and given our own widths. A line every point of
+# which lies within 8 m plus its width of a street, rail or runway above is left out.
+
+[[road]]  # motorway
+points = [[2311,2567],[2400,2640]]
+width = 16
+
+[[road]]  # motorway
+points = [[2311,2567],[2363,2598],[2400,2640]]
+width = 16
+
+[[road]]  # motorway
+points = [[2311,2567],[2240,2554],[-858,2554]]
+width = 16
+
+[[road]]  # motorway
+points = [[3520,3760],[3442,3682]]
+width = 16
+
+[[road]]  # motorway
+points = [[3520,3760],[3600,3840]]
+width = 16
+
+[[road]]  # motorway
+points = [[3520,3760],[3600,3840]]
+width = 16
+
+[[road]]  # motorway
+points = [[3520,3760],[3442,3682]]
+width = 16
+
+[[road]]  # motorway
+points = [[-3762,2551],[-3760,344]]
+width = 16
+
+[[road]]  # motorway
+points = [[-3762,2551],[-3680,2562],[-2080,2562]]
+width = 16
+
+[[road]]  # motorway
+points = [[-3762,2551],[-4161,2572]]
+width = 16
+
+[[road]]  # motorway
+points = [[4649,-4288],[6240,-4288],[6325,-4300]]
+width = 16
+
+[[road]]  # motorway
+points = [[6400,-4332],[6325,-4300]]
+width = 16
+
+[[road]]  # motorway
+points = [[6400,-4332],[6400,-4244]]
+width = 16
+
+[[road]]  # motorway
+points = [[6400,-4332],[6480,-4332]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4800,5616],[-4789,5510]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4800,5616],[-4720,5604]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4800,5616],[-6698,5616]]
+width = 16
+
+[[road]]  # motorway
+points = [[6480,-4244],[6560,-4244]]
+width = 16
+
+[[road]]  # motorway
+points = [[6480,-4244],[6400,-4244]]
+width = 16
+
+[[road]]  # motorway
+points = [[6480,-4244],[6480,-4332]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4370,2562],[-4161,2572]]
+width = 16
+
+[[road]]  # motorway
+points = [[-3760,344],[-3697,344],[-3628,366],[-2276,1716],[-2249,1769],[-2242,1840],[-2241,2234],[-2217,2306],[-2063,2463]]
+width = 16
+
+[[road]]  # motorway
+points = [[-3760,344],[-4142,344]]
+width = 16
+
+[[road]]  # motorway
+points = [[4877,6789],[4858,6742],[4818,6702]]
+width = 16
+
+[[road]]  # motorway
+points = [[4877,6789],[5040,6812],[5422,6815]]
+width = 16
+
+[[road]]  # motorway
+points = [[4877,6789],[4800,6812]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4789,5510],[-4751,5548],[-4720,5604]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4789,5510],[-6021,4278]]
+width = 16
+
+[[road]]  # motorway
+points = [[-3420,-282],[-3420,198]]
+width = 16
+
+[[road]]  # motorway
+points = [[-2006,2546],[-2028,2498],[-2063,2463]]
+width = 16
+
+[[road]]  # motorway
+points = [[-2006,2546],[-1062,2554]]
+width = 16
+
+[[road]]  # motorway
+points = [[-2006,2546],[-2080,2562]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4161,2572],[-4162,2780]]
+width = 16
+
+[[road]]  # motorway
+points = [[3922,5920],[3922,6720],[3932,6804]]
+width = 16
+
+[[road]]  # motorway
+points = [[3922,5920],[4018,5902]]
+width = 16
+
+[[road]]  # motorway
+points = [[3922,5920],[3937,5847]]
+width = 16
+
+[[road]]  # motorway
+points = [[3922,7332],[3922,6880],[3932,6804]]
+width = 16
+
+[[road]]  # motorway
+points = [[2480,2720],[2400,2640]]
+width = 16
+
+[[road]]  # motorway
+points = [[2480,2720],[2560,2800]]
+width = 16
+
+[[road]]  # motorway
+points = [[2480,2720],[2560,2800]]
+width = 16
+
+[[road]]  # motorway
+points = [[2480,2720],[2400,2640]]
+width = 16
+
+[[road]]  # motorway
+points = [[2560,2800],[2640,2880]]
+width = 16
+
+[[road]]  # motorway
+points = [[2560,2800],[2640,2880]]
+width = 16
+
+[[road]]  # motorway
+points = [[7034,2766],[7034,3738]]
+width = 16
+
+[[road]]  # motorway
+points = [[6640,-4332],[6640,-4244]]
+width = 16
+
+[[road]]  # motorway
+points = [[6640,-4332],[6718,-4331]]
+width = 16
+
+[[road]]  # motorway
+points = [[6640,-4332],[6560,-4332]]
+width = 16
+
+[[road]]  # motorway
+points = [[6714,-4244],[6640,-4244]]
+width = 16
+
+[[road]]  # motorway
+points = [[6714,-4244],[6718,-4331]]
+width = 16
+
+[[road]]  # motorway
+points = [[6714,-4244],[6769,-4263],[6771,-4305],[6718,-4331]]
+width = 16
+
+[[road]]  # motorway
+points = [[3120,3360],[3207,3447]]
+width = 16
+
+[[road]]  # motorway
+points = [[3120,3360],[3040,3280]]
+width = 16
+
+[[road]]  # motorway
+points = [[3120,3360],[3207,3447]]
+width = 16
+
+[[road]]  # motorway
+points = [[3120,3360],[3040,3280]]
+width = 16
+
+[[road]]  # motorway
+points = [[3937,5847],[3984,5868],[4018,5902]]
+width = 16
+
+[[road]]  # motorway
+points = [[3937,5847],[3930,4250],[3910,4159]]
+width = 16
+
+[[road]]  # motorway
+points = [[3040,3280],[2960,3200]]
+width = 16
+
+[[road]]  # motorway
+points = [[3040,3280],[2960,3200]]
+width = 16
+
+[[road]]  # motorway
+points = [[3600,3840],[3680,3920]]
+width = 16
+
+[[road]]  # motorway
+points = [[3600,3840],[3680,3920]]
+width = 16
+
+[[road]]  # motorway
+points = [[3680,3920],[3760,4000]]
+width = 16
+
+[[road]]  # motorway
+points = [[3680,3920],[3760,4000]]
+width = 16
+
+[[road]]  # motorway
+points = [[6560,-4244],[6640,-4244]]
+width = 16
+
+[[road]]  # motorway
+points = [[6560,-4244],[6560,-4332]]
+width = 16
+
+[[road]]  # motorway
+points = [[6480,-4332],[6560,-4332]]
+width = 16
+
+[[road]]  # motorway
+points = [[-4720,5604],[-4674,5626],[-4629,5670],[-2710,7588],[-2640,7619],[3718,7622]]
+width = 16
+
+[[road]]  # motorway
+points = [[2640,2880],[2720,2960]]
+width = 16
+
+[[road]]  # motorway
+points = [[2640,2880],[2720,2960]]
+width = 16
+
+[[road]]  # motorway
+points = [[2720,2960],[2796,3036]]
+width = 16
+
+[[road]]  # motorway
+points = [[2720,2960],[2796,3036]]
+width = 16
+
+[[road]]  # motorway
+points = [[3207,3447],[3276,3516]]
+width = 16
+
+[[road]]  # motorway
+points = [[3207,3447],[3276,3516]]
+width = 16
+
+[[road]]  # motorway
+points = [[3276,3516],[3360,3600]]
+width = 16
+
+[[road]]  # motorway
+points = [[3276,3516],[3360,3600]]
+width = 16
+
+[[road]]  # motorway
+points = [[3760,4000],[3840,4080]]
+width = 16
+
+[[road]]  # motorway
+points = [[3760,4000],[3840,4080]]
+width = 16
+
+[[road]]  # motorway
+points = [[3840,4080],[3910,4159]]
+width = 16
+
+[[road]]  # motorway
+points = [[3840,4080],[3910,4159]]
+width = 16
+
+[[road]]  # motorway
+points = [[4018,5902],[4818,6702]]
+width = 16
+
+[[road]]  # motorway
+points = [[6400,-4244],[6330,-4271],[6325,-4300]]
+width = 16
+
+[[road]]  # motorway
+points = [[7316,4184],[4014,4184],[3910,4159]]
+width = 16
+
+[[road]]  # motorway
+points = [[2796,3036],[2880,3120]]
+width = 16
+
+[[road]]  # motorway
+points = [[2796,3036],[2880,3120]]
+width = 16
+
+[[road]]  # motorway
+points = [[2880,3120],[2960,3200]]
+width = 16
+
+[[road]]  # motorway
+points = [[2880,3120],[2960,3200]]
+width = 16
+
+[[road]]  # motorway
+points = [[3932,6804],[4800,6812]]
+width = 16
+
+[[road]]  # motorway
+points = [[3442,3682],[3360,3600]]
+width = 16
+
+[[road]]  # motorway
+points = [[3442,3682],[3360,3600]]
+width = 16
+
+[[road]]  # motorway
+points = [[-2080,2562],[-2063,2463]]
+width = 16
+
+[[road]]  # motorway
+points = [[4800,6812],[4818,6702]]
+width = 16
+
+[[road]]
+points = [[-6814,5516],[-6835,5528]]
+width = 8
+
+[[road]]
+points = [[-6911,5578],[-6911,5562]]
+width = 8
+
+[[road]]
+points = [[-6911,5578],[-6899,5592]]
+width = 8
+
+[[road]]
+points = [[-6911,5578],[-6924,5582]]
+width = 8
+
+[[road]]
+points = [[3795,7644],[3761,7662],[3740,7655],[3749,7632],[3733,7607]]
+width = 8
+
+[[road]]
+points = [[3697,7596],[3731,7584]]
+width = 8
+
+[[road]]
+points = [[3891,4182],[3889,4138]]
+width = 8
+
+[[road]]
+points = [[3967,7608],[3967,7596]]
+width = 8
+
+[[road]]
+points = [[-6834,5604],[-6834,5592]]
+width = 8
+
+[[road]]
+points = [[3932,5867],[3970,5868]]
+width = 8
+
+[[road]]
+points = [[3923,7524],[3946,7528]]
+width = 8
+
+[[road]]
+points = [[3923,7524],[3900,7520]]
+width = 8
+
+[[road]]
+points = [[-6863,5593],[-6836,5592]]
+width = 8
+
+[[road]]
+points = [[3875,7608],[3877,7573]]
+width = 8
+
+[[road]]
+points = [[4051,7584],[4033,7596],[4033,7612]]
+width = 8
+
+[[road]]
+points = [[3956,7493],[3946,7528]]
+width = 8
+
+[[road]]
+points = [[-6881,5626],[-6902,5612],[-6899,5592]]
+width = 8
+
+[[road]]
+points = [[-6834,5592],[-6836,5592]]
+width = 8
+
+[[road]]
+points = [[-6834,5592],[-6834,5580]]
+width = 8
+
+[[road]]
+points = [[3777,7612],[3777,7596],[3795,7596]]
+width = 8
+
+[[road]]
+points = [[-6835,5580],[-6835,5568]]
+width = 8
+
+[[road]]
+points = [[-6835,5580],[-6836,5592]]
+width = 8
+
+[[road]]
+points = [[-6835,5580],[-6834,5580]]
+width = 8
+
+[[road]]
+points = [[3817,7678],[3828,7690],[3820,7717]]
+width = 8
+
+[[road]]
+points = [[3859,7644],[3877,7648]]
+width = 8
+
+[[road]]
+points = [[3898,7655],[3923,7656]]
+width = 8
+
+[[road]]
+points = [[3898,7655],[3889,7662],[3877,7648]]
+width = 8
+
+[[road]]
+points = [[3987,7740],[3969,7740],[3969,7724],[3987,7728]]
+width = 8
+
+[[road]]
+points = [[-6934,5738],[-6929,5722],[-6962,5697]]
+width = 8
+
+[[road]]
+points = [[-6929,5532],[-6907,5528]]
+width = 8
+
+[[road]]
+points = [[-6720,5617],[-6715,5590]]
+width = 8
+
+[[road]]
+points = [[3950,5830],[3942,5816],[3921,5818],[3921,5802],[3936,5799],[3922,5774]]
+width = 8
+
+[[road]]
+points = [[3866,7459],[3880,7464],[3891,7452],[3903,7404],[3922,7392]]
+width = 8
+
+[[road]]
+points = [[3900,7520],[3887,7532],[3890,7557]]
+width = 8
+
+[[road]]
+points = [[-6673,5520],[-6698,5519]]
+width = 8
+
+[[road]]
+points = [[3967,7596],[3967,7583]]
+width = 8
+
+[[road]]
+points = [[3967,7596],[3987,7596]]
+width = 8
+
+[[road]]
+points = [[3890,7557],[3877,7573]]
+width = 8
+
+[[road]]
+points = [[3890,7557],[3875,7562],[3877,7573]]
+width = 8
+
+[[road]]
+points = [[-6706,5546],[-6703,5574],[-6715,5590]]
+width = 8
+
+[[road]]
+points = [[-6715,5590],[-6737,5568],[-6734,5521],[-6719,5512]]
+width = 8
+
+[[road]]
+points = [[3857,7548],[3839,7548],[3839,7532],[3857,7536]]
+width = 8
+
+[[road]]
+points = [[3967,7583],[3987,7584]]
+width = 8
+
+[[road]]
+points = [[3967,7583],[3967,7572]]
+width = 8
+
+[[road]]
+points = [[-6865,5580],[-6899,5592]]
+width = 8
+
+[[road]]
+points = [[3828,7622],[3818,7658],[3794,7656]]
+width = 8
+
+[[road]]
+points = [[-6863,5520],[-6835,5528]]
+width = 8
+
+[[road]]
+points = [[-6834,5580],[-6834,5568]]
+width = 8
+
+[[road]]
+points = [[3877,7648],[3877,7632]]
+width = 8
+
+[[road]]
+points = [[-6907,5544],[-6907,5528]]
+width = 8
+
+[[road]]
+points = [[-6958,5524],[-6963,5544],[-6936,5553]]
+width = 8
+
+[[road]]
+points = [[-6958,5524],[-6947,5512],[-6927,5520]]
+width = 8
+
+[[road]]
+points = [[3923,7656],[3946,7656],[3960,7622]]
+width = 8
+
+[[road]]
+points = [[-6698,5519],[-6707,5526],[-6719,5512]]
+width = 8
+
+[[road]]
+points = [[-6835,5557],[-6835,5528]]
+width = 8
+
+[[road]]
+points = [[-6835,5604],[-6836,5592]]
+width = 8
+
+[[road]]
+points = [[2945,3188],[2945,2568]]
+width = 8
+
+[[road]]
+points = [[3946,7528],[3945,7548],[3967,7562]]
+width = 8
+
+[[road]]
+points = [[-6896,5489],[-6907,5528]]
+width = 8
+
+[[road]]  # deck
+points = [[6742,4184],[4042,4184]]
+width = 20
+
+[[runway]]
+ends = [[6248, -4160], [6912, -4160]]
+width = 128
+
+[[runway]]
+ends = [[6248, -4416], [7168, -4416]]
+width = 128
+
+[[lot]]
+ends = [[4570, -4320], [4570, -4184]]
+width = 92
+
+[[lot]]
+ends = [[6480, -4288], [6576, -4288]]
+width = 80
+
+[[lot]]
+ends = [[6528, -4202], [6656, -4202]]
+width = 44
+
+[[lot]]
+ends = [[6608, -4288], [6704, -4288]]
+width = 80
+
+[[lot]]
+ends = [[6528, -4374], [6784, -4374]]
+width = 44
+
+[[lot]]
+ends = [[7380, 4212], [7500, 4212]]
+width = 60
+
+[[lot]]
+ends = [[7548, 4128], [7668, 4128]]
+width = 60
+
+[[lot]]
+ends = [[6848, 2624], [7232, 2624]]
+width = 384
+
+[[lot]]
+ends = [[5008, 6847], [5328, 6847]]
+width = 34
+
+[[lot]]
+ends = [[-2876, 494], [-2756, 494]]
+width = 60
+
+[[lot]]
+ends = [[-2708, 410], [-2588, 410]]
+width = 60
+
+[[lot]]
+ends = [[-2540, 326], [-2420, 326]]
+width = 60
+
+[[lot]]
+ends = [[-4150, 2820], [-4150, 2956]]
+width = 92

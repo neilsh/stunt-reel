@@ -307,7 +307,7 @@ fn the_document_has_exactly_the_schema_keys_and_no_shape_names() {
         point_ticks: 0,
         rows,
         ground: vec![ground_run(25.0)],
-        recall: None,
+        recall: Vec::new(),
     };
     let document = assemble(&[target], vec![film], WorldReport::default(), None);
     let value = serde_json::to_value(&document).expect("serialise");

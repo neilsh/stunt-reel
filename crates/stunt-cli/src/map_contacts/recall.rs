@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use stunt_core::world::{IslandFeatures, grid_streets, strip_quad};
 
-use super::geometry::{Aabb, GRID_CELL_M, TOUCH_M, candidates, cell_coordinate, gap};
+use super::geometry::{Aabb, TOUCH_M, candidates, cell_coordinate, gap};
 
 /// Longest flat piece a stand-in strip is cut into, unless the strip is wider.
 const PIECE_M: f32 = 16.0;
@@ -207,9 +207,8 @@ fn grown(bounds: Aabb) -> Aabb {
     }
 }
 
-/// The candidate grid of `boxes`, by [`GRID_CELL_M`] cell.
+/// The candidate grid of `boxes`, by the contact grid's cell.
 fn index(boxes: &[Aabb]) -> BTreeMap<(i32, i32), Vec<u32>> {
-    debug_assert!(GRID_CELL_M > 0.0);
     let mut grid: BTreeMap<(i32, i32), Vec<u32>> = BTreeMap::new();
     for (i, b) in boxes.iter().enumerate() {
         let Ok(i) = u32::try_from(i) else { break };

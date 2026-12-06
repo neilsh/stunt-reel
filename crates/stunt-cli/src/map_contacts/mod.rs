@@ -64,9 +64,9 @@ struct Args {
     #[arg(long, value_name = "SHA")]
     commit: Option<String>,
     /// Stand-in island directory whose features.toml each film's contacts are replayed
-    /// against, adding recall.csv
+    /// against, adding recall.csv; repeat to compare islands in one pass
     #[arg(long = "stand-in-island", value_name = "DIR")]
-    stand_in_island: Option<PathBuf>,
+    stand_in_islands: Vec<PathBuf>,
 }
 
 /// Help text for `stuntreel map-contacts`, also listed under the main `--help`.
@@ -93,8 +93,16 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     )?;
     write(&args.out.join("ground.csv"), &report::ground_csv(&document))?;
     write(&args.out.join("films.csv"), &report::films_csv(&document))?;
-    if args.stand_in_island.is_some() {
-        write(&args.out.join("recall.csv"), &report::recall_csv(&document))?;
+    if !args.stand_in_islands.is_empty() {
+        let islands: Vec<String> = args
+            .stand_in_islands
+            .iter()
+            .map(|dir| dir.display().to_string())
+            .collect();
+        write(
+            &args.out.join("recall.csv"),
+            &report::recall_csv(&document, &islands),
+        )?;
     }
     println!(
         "[stuntreel] map-contacts: {} targets, {} placements, {} films in {:.1} s -> {}",
@@ -127,17 +135,17 @@ fn build(args: &Args) -> Result<Document, String> {
         return Err("no film: pass --film or --film-list".to_string());
     }
     let island = load_island(args)?;
-    let stand_in = args
-        .stand_in_island
-        .as_deref()
+    let stand_ins = args
+        .stand_in_islands
+        .iter()
         .map(|dir| {
             crate::island_features::read_island_features(&dir.join("features.toml"))
                 .map(|features| StandInTargets::new(&features))
         })
-        .transpose()?;
+        .collect::<Result<Vec<_>, _>>()?;
     let results = films
         .iter()
-        .map(|film| film_pass(args, film, &island, stand_in.as_ref()))
+        .map(|film| film_pass(args, film, &island, &stand_ins))
         .collect::<Vec<_>>();
     Ok(report::assemble(
         &island.targets,
@@ -341,7 +349,7 @@ fn film_pass(
     args: &Args,
     film: &Path,
     island: &Island,
-    stand_in: Option<&StandInTargets>,
+    stand_ins: &[StandInTargets],
 ) -> FilmResult {
     let name = film.file_name().map_or_else(
         || film.display().to_string(),
@@ -381,7 +389,7 @@ fn film_pass(
     let mut frames = vec![geometry::FrameState::default(); island.targets.len()];
     let mut ground_samples: BTreeMap<Option<u32>, Vec<GroundSample>> = BTreeMap::new();
     let mut point_ticks = 0u64;
-    let mut recall = stand_in.map(|_| Recall::default());
+    let mut recall = vec![Recall::default(); stand_ins.len()];
 
     for tick in 0..ticks {
         #[expect(
@@ -446,7 +454,7 @@ fn film_pass(
                     tick_hits.entry(index).or_default().add(subject.slot, hit);
                 }
             }
-            if let (Some(recall), Some(stand_in)) = (recall.as_mut(), stand_in) {
+            for (recall, stand_in) in recall.iter_mut().zip(stand_ins) {
                 recall.add(retail, stand_in, subject.bounds);
             }
         }

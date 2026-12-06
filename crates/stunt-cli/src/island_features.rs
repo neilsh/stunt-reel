@@ -385,7 +385,11 @@ mod tests {
         let f = &stand_in.features;
         assert_eq!(
             (f.grids.len(), f.runways.len(), f.rails.len(), f.boxes.len()),
-            (2, 4, 2, 2)
+            (2, 6, 2, 2)
+        );
+        assert!(
+            f.roads.len() > 100 && f.lots.len() > 10,
+            "layer 1 (#1894) is present"
         );
         assert!((f.coast.radius - 9200.0).abs() < f32::EPSILON);
         assert!(stand_in.props.len() > 50);

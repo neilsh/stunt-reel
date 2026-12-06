@@ -174,9 +174,9 @@ pub(crate) struct FilmDoc {
     pub(crate) depends: Option<&'static str>,
     /// Its placement rows.
     pub(crate) placements: Vec<FilmPlacementDoc>,
-    /// Contact recall against the stand-in island, with `--stand-in-island` only.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) recall: Option<Recall>,
+    /// Contact recall against each `--stand-in-island`, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) recall: Vec<Recall>,
     /// Its ground runs.
     pub(crate) ground: Vec<GroundDoc>,
 }
@@ -306,8 +306,8 @@ pub(crate) struct FilmResult {
     pub(crate) rows: BTreeMap<u32, FilmRow>,
     /// Ground runs.
     pub(crate) ground: Vec<GroundRun>,
-    /// Contact recall against the stand-in island, with `--stand-in-island` only.
-    pub(crate) recall: Option<Recall>,
+    /// Contact recall against each `--stand-in-island`, in order.
+    pub(crate) recall: Vec<Recall>,
 }
 
 impl FilmResult {
@@ -322,7 +322,7 @@ impl FilmResult {
             point_ticks: 0,
             rows: BTreeMap::new(),
             ground: Vec::new(),
-            recall: None,
+            recall: Vec::new(),
         }
     }
 }
@@ -477,7 +477,7 @@ fn film_doc(film: FilmResult, targets: &[Target]) -> FilmDoc {
             point_ticks,
             depends: None,
             placements: Vec::new(),
-            recall: None,
+            recall: Vec::new(),
             ground: Vec::new(),
         };
     }
@@ -725,15 +725,17 @@ fn optional_tick(value: Option<u32>) -> String {
 }
 
 /// A CSV field quoted with doubled quotes, as the film name always is.
-/// One row per film that has recall counts: `film,flat,flat_matched,solid,solid_matched,extra`.
-pub(crate) fn recall_csv(document: &Document) -> String {
-    let mut out = String::from("film,flat,flat_matched,solid,solid_matched,extra\n");
+/// One row per film and stand-in island, `islands` naming them in order:
+/// `film,island,flat,flat_matched,solid,solid_matched,extra`.
+pub(crate) fn recall_csv(document: &Document, islands: &[String]) -> String {
+    let mut out = String::from("film,island,flat,flat_matched,solid,solid_matched,extra\n");
     for film in &document.films {
-        if let Some(r) = film.recall {
+        for (r, island) in film.recall.iter().zip(islands) {
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{}",
+                "{},{},{},{},{},{},{}",
                 quote(&film.name),
+                quote(island),
                 r.flat,
                 r.flat_matched,
                 r.solid,
