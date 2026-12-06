@@ -59,6 +59,8 @@ pub struct IslandFeatures {
     pub runways: Vec<Runway>,
     /// Rail lines.
     pub rails: Vec<Rail>,
+    /// Roads outside the grids, as polylines in the road colour.
+    pub roads: Vec<Rail>,
     /// Tunnels and buildings.
     pub boxes: Vec<StandInBox>,
     /// Buildings filling the blocks of `grids`, by grid index; a grid without an entry, or with
@@ -75,6 +77,8 @@ pub struct District {
     pub lots: u8,
     /// Lowest and highest building height in metres.
     pub height: [f32; 2],
+    /// Widest a building may be across `x` and `z`; a lot wider than this centres it.
+    pub width: f32,
 }
 
 /// The island's land disc.
@@ -249,7 +253,7 @@ const fn lot_hash(a: u32, b: u32) -> u32 {
 }
 
 /// Fills every whole block of `grid` with `district.lots` squared buildings, kept a street's
-/// half width plus 3 m from each street's centre line, each a model and height picked by the
+/// half width plus 3 m from each street's centre line (more where `district.width` narrows it), each a model and height picked by the
 /// lot's hash and facing the nearer street along `z`. Only an unrotated grid is filled.
 #[expect(
     clippy::cast_precision_loss,
@@ -300,9 +304,11 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                     let t = ((h >> 8) & 0xFF) as f32 / 255.0;
                     let height =
                         (district.height[1] - district.height[0]).mul_add(t, district.height[0]);
-                    let lx = (i as f32).mul_add(lot, x0 + margin + 1.0);
-                    let lz = (j as f32).mul_add(lot, z0 + margin + 1.0);
-                    let (min, max) = ([lx, 0.0, lz], [lx + lot - 2.0, height, lz + lot - 2.0]);
+                    let side = (lot - 2.0).min(district.width);
+                    let inset = (lot - side) * 0.5;
+                    let lx = (i as f32).mul_add(lot, x0 + margin + inset);
+                    let lz = (j as f32).mul_add(lot, z0 + margin + inset);
+                    let (min, max) = ([lx, 0.0, lz], [lx + side, height, lz + side]);
                     let blocked = clear.iter().any(|&[x, y, z]| {
                         x > min[0] - LOT_CLEARANCE
                             && x < max[0] + LOT_CLEARANCE
@@ -505,6 +511,21 @@ pub fn build_stand_in_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
                     ROAD_COLOUR,
                     SCENERY_TERRAIN,
                 );
+            }
+        }
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        for road in &f.roads {
+            for pair in road.points.windows(2) {
+                if let &[a, b] = pair {
+                    push_ground_quad(
+                        ir,
+                        strip_quad(a, b, road.width),
+                        0.0,
+                        ROAD_COLOUR,
+                        SCENERY_TERRAIN,
+                    );
+                }
             }
         }
     });
@@ -1098,6 +1119,7 @@ mod tests {
                 width: 6.0,
             }],
             districts: Vec::new(),
+            roads: Vec::new(),
             rails: vec![Rail {
                 points: vec![[0.0, 0.0], [20.0, 20.0], [40.0, 0.0]],
                 width: 1.0,
@@ -1215,6 +1237,7 @@ mod tests {
             }],
             lots: 2,
             height: [5.0, 5.0],
+            width: 100.0,
         };
         let count = |clear: &[[f32; 3]]| {
             let mut ir = SodModelIr::new("T");

@@ -69,26 +69,30 @@ id = 0x3B3E
 models = ["kenney/nature/tree_thin.glb"]
 
 # City grids of features.toml, by their 0-based order there, filled with buildings: each block
-# holds `lots` x `lots` buildings, each a model and a height between `height`'s two values
-# picked by the lot's position. The first grid is the larger city, the second the town.
+# holds `lots` x `lots` buildings at most `width` across, each a model and a height between
+# `height`'s two values
+# picked by the lot's position. Heights and lot sizes are scaled to the films'
+# vehicles, whose boxes are small (a car about 1.4 m long). The first grid is the larger city, the second the town.
 [[district]]
 grid = 0
-lots = 2
-height = [14, 48]
+lots = 4
+width = 9
+height = [6, 18]
 models = [
-  "kenney/city-commercial/building-a.glb",
-  "kenney/city-commercial/building-c.glb",
-  "kenney/city-commercial/building-e.glb",
-  "kenney/city-commercial/building-g.glb",
-  "kenney/city-commercial/building-skyscraper-a.glb",
-  "kenney/city-commercial/building-skyscraper-c.glb",
-  "kenney/city-commercial/building-skyscraper-e.glb",
+  "kenney/city-commercial/low-detail-building-a.glb",
+  "kenney/city-commercial/low-detail-building-c.glb",
+  "kenney/city-commercial/low-detail-building-e.glb",
+  "kenney/city-commercial/low-detail-building-g.glb",
+  "kenney/city-commercial/low-detail-building-i.glb",
+  "kenney/city-commercial/low-detail-building-l.glb",
+  "kenney/city-commercial/low-detail-building-n.glb",
 ]
 
 [[district]]
 grid = 1
-lots = 3
-height = [6, 11]
+lots = 4
+width = 6
+height = [3, 4.5]
 models = [
   "kenney/city-suburban/building-type-a.glb",
   "kenney/city-suburban/building-type-c.glb",
