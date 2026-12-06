@@ -1226,7 +1226,11 @@ mod tests {
             |p: &PropStandIn, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
         let plane = prop(Some(PlaneKind::Prop.spec()), None);
         let ir = stand_in_shape(&plane);
-        let turns: Vec<_> = ir.joint_turns().copied().collect();
+        let turns: Vec<_> = ir
+            .joint_turns()
+            .filter(|turn| turn.operand == PROPELLER_OPERAND)
+            .copied()
+            .collect();
         let [spin] = turns.as_slice() else {
             panic!("one propeller, got {turns:?}");
         };
@@ -1238,11 +1242,14 @@ mod tests {
             (spin.vertex_offset + spin.vertex_count) as usize <= ir.vertices.len(),
             "the propeller's run lies in the model"
         );
+        let jet = stand_in_shape(&prop(Some(PlaneKind::Jet.spec()), None));
+        let jet_turns: Vec<_> = jet
+            .joint_turns()
+            .filter(|turn| turn.operand == PROPELLER_OPERAND)
+            .collect();
         assert!(
-            stand_in_shape(&prop(Some(PlaneKind::Jet.spec()), None))
-                .joint_turns()
-                .next()
-                .is_none()
+            jet_turns.is_empty(),
+            "the jet preset has no propeller, got {jet_turns:?}"
         );
 
         let heli = prop(None, generator_mesh("helicopter"));
