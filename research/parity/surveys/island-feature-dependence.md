@@ -76,6 +76,25 @@ _Source: [Community films table](../../../work/2026-12/1840_map-contacts-verdict
 
 _Source: [2026-12-06: which films depend on exact island features](../../../work/2026-12/1840_map-contacts-verdicts/journal.md#2026-12-06-which-films-depend-on-exact-island-features)._
 
+## Stand-in recall
+
+`stuntreel map-contacts --stand-in-island DIR` (issue #1894) replays each film's contacts against the clean-room stand-in island: a subject-tick (the camera or one actor at one tick) touching a flat placement counts as reproduced when its footprint comes within 1 m of a stand-in road, rail, runway, lot or water strip in `x` and `z`, height ignored; one touching a placement that is not flat counts as reproduced only within 1 m of a stand-in `[[box]]`.
+A flat placement is one under 0.05 m tall; a subject-tick touching any taller placement counts as solid only, and one that only passes near counts in neither.
+The figure counts footprint overlap with height ignored and leaves out the roads a film's own cars lay down, so it is neither an upper nor a lower bound on what a render shows.
+
+Run on all 407 `siarchive/Films/` films and the 10 `stuntisl/VAULT` films at commit `5e306e4`, layer 0 the #1846 file and layer 1 the #1894 file:
+
+| | Layer 0 | Layer 1 |
+|---|---:|---:|
+| Flat subject-ticks reproduced (of 18,330,677) | 5,246,050 (28.6 %) | 11,199,000 (61.1 %) |
+| Solid subject-ticks reproduced (of 9,858,629) | 169,075 (1.7 %) | 169,075 (1.7 %) |
+| Films with flat recall of 50 % or more (of 311 with flat contacts) | 103 | 206 |
+| Films with flat recall of 90 % or more | 66 | 152 |
+
+Layer 1 adds no solid, so solid recall is unchanged; big solids are layer 2.
+
+_Source: [per-film recall table](../../../work/2026-12/1894_island-layer1/recall.csv), [#1894 work folder](../../../work/2026-12/1894_island-layer1/README.md)._
+
 ## Ruled out
 
 None yet.
