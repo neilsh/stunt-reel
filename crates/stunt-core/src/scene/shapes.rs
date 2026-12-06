@@ -310,7 +310,7 @@ mod posable_tests {
             pass_through: false,
             flat: false,
             sprite: false,
-            plane: Some(plane),
+            plane: Some(PlaneKind::spec(plane)),
             mesh: None,
         };
         let spinning = stand_in_shape(&prop(PlaneKind::Prop));

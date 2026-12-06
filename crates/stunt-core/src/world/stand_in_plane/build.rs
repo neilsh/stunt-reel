@@ -4,16 +4,8 @@
 //! (`0`) to the nose (`1`). [`push_spec`] places them and returns one [`JointTurn`] per
 //! propeller.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the spec builder is wired to the plane mapping in the next step"
-    )
-)]
-
 use super::{
-    BODY, Canopy, CanopyKind, DARK, Engine, EngineKind, Fuselage, GLASS, Gear, Nose, PROP_LEGS,
+    Canopy, CanopyKind, DARK, Engine, EngineKind, Fuselage, GLASS, Gear, Nose, PROP_LEGS,
     PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropStandIn, Ramp, Ring, Tail,
     TailKind, WHEEL_RADIUS, Wing, push_box, push_loft, push_slab, push_wheel, unit_to_box,
 };
@@ -293,15 +285,17 @@ fn push_nacelle(ir: &mut SodModelIr, p: &PropStandIn, e: &Engine, radii: [f32; 4
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let back = e.at[2] - e.length;
     let front = e.at[2];
+    // `radius` is a share of the box's height; the ring's half-width is a share of its width.
+    let aspect = (p.max[1] - p.min[1]) / (p.max[0] - p.min[0]).max(f32::EPSILON);
     let rings: Vec<Ring> = FOUR_STATIONS
         .into_iter()
         .zip(radii)
         .map(|(t, radius)| {
             let r = e.radius * radius;
-            [back + (front - back) * t, e.at[1], r, r]
+            [back + (front - back) * t, e.at[1], r * aspect, r]
         })
         .collect();
-    push_loft_at(ir, &place, &rings, e.at[0], BODY, DARK);
+    push_loft_at(ir, &place, &rings, e.at[0], ramp(Ramp::Grey), DARK);
 }
 
 /// Appends a propeller at `prop_z` and its [`JointTurn`]; `direction` points its spinner.
@@ -314,14 +308,15 @@ fn push_propeller(
 ) -> JointTurn {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let start = arena_index(ir.vertices.len());
+    let aspect = (p.max[1] - p.min[1]) / (p.max[0] - p.min[0]).max(f32::EPSILON);
     let spinner = [
-        [prop_z, e.at[1], e.radius * 0.3, e.radius * 0.3],
+        [prop_z, e.at[1], e.radius * 0.3 * aspect, e.radius * 0.3],
         [prop_z + direction * 0.04, e.at[1], 0.0, 0.0],
     ];
     push_loft_at(ir, &place, &spinner, e.at[0], DARK, DARK);
     let half_thickness = 0.0025;
     let half_width = 0.005;
-    let half_x = e.radius * (p.max[1] - p.min[1]) / (p.max[0] - p.min[0]);
+    let half_x = e.radius * aspect;
     push_box(
         ir,
         &place,

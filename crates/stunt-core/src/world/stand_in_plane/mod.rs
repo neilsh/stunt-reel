@@ -5,21 +5,7 @@ mod build;
 mod presets;
 mod spec;
 
-#[cfg_attr(
-    not(test),
-    expect(
-        unused_imports,
-        reason = "re-exported for the next step's plane mapping"
-    )
-)]
 pub(super) use build::push_spec;
-#[cfg_attr(
-    not(test),
-    expect(
-        unused_imports,
-        reason = "re-exported for the next step's plane mapping"
-    )
-)]
 #[expect(
     unreachable_pub,
     reason = "the presets are re-exported through the private plane module"
@@ -43,6 +29,17 @@ pub enum PlaneKind {
     Prop,
     /// Swept wing, pointed nose.
     Jet,
+}
+
+impl PlaneKind {
+    /// The preset plane this kind draws as.
+    #[must_use]
+    pub fn spec(self) -> PlaneSpec {
+        match self {
+            Self::Prop => prop_preset(),
+            Self::Jet => jet_preset(),
+        }
+    }
 }
 
 /// A palette ramp a part is shaded on (`[I3]`): its first index, and the levels its faces span
@@ -85,31 +82,6 @@ pub(super) const DARK: Paint = Paint {
 /// One cross-section of a lofted body: unit-box `z`, centre `y`, and half-width and half-height.
 pub(super) type Ring = [f32; 4];
 
-/// The propeller plane's fuselage, tail to nose (`+z`), centred on `x = 0.5`.
-const PROP_FUSELAGE: [Ring; 6] = [
-    [0.00, 0.52, 0.015, 0.03],
-    [0.18, 0.46, 0.045, 0.08],
-    [0.55, 0.38, 0.085, 0.17],
-    [0.85, 0.38, 0.095, 0.18],
-    [0.93, 0.38, 0.080, 0.15],
-    [0.95, 0.38, 0.050, 0.09],
-];
-
-/// The propeller spinner, ahead of the cowl.
-const PROP_SPINNER: [Ring; 2] = [[0.95, 0.38, 0.03, 0.06], [0.99, 0.38, 0.0, 0.0]];
-
-/// The propeller plane's flat parts as unit boxes: wing, tailplane.
-const PROP_BOXES: [([f32; 3], [f32; 3]); 2] = [
-    ([0.00, 0.50, 0.55], [1.00, 0.56, 0.76]),
-    ([0.30, 0.47, 0.02], [0.70, 0.50, 0.16]),
-];
-
-/// The propeller plane's fin.
-const PROP_FIN: ([f32; 3], [f32; 3]) = ([0.49, 0.50, 0.00], [0.51, 0.95, 0.16]);
-
-/// The propeller plane's canopy.
-const PROP_CANOPY: ([f32; 3], [f32; 3]) = ([0.44, 0.54, 0.60], [0.56, 0.64, 0.78]);
-
 /// The prop plane's main wheels: unit-box centre of each, on axles along `x`.
 pub(super) const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 0.72]];
 
@@ -132,64 +104,6 @@ const TYRE: Paint = Paint {
     bright: 4,
 };
 
-/// The propeller blades: one cross of two thin plates at the nose.
-const PROP_BLADES: [([f32; 3], [f32; 3]); 2] = [
-    ([0.34, 0.37, 0.97], [0.66, 0.39, 0.975]),
-    ([0.49, 0.05, 0.97], [0.51, 0.71, 0.975]),
-];
-
-/// The jet's fuselage, tail to the nose point, centred on `x = 0.5`.
-const JET_FUSELAGE: [Ring; 6] = [
-    [0.00, 0.36, 0.050, 0.08],
-    [0.10, 0.36, 0.065, 0.12],
-    [0.55, 0.36, 0.065, 0.13],
-    [0.75, 0.35, 0.055, 0.11],
-    [0.90, 0.34, 0.030, 0.06],
-    [1.00, 0.33, 0.000, 0.00],
-];
-
-/// The jet's canopy, a smaller loft riding on the fuselage.
-const JET_CANOPY: [Ring; 4] = [
-    [0.55, 0.47, 0.000, 0.00],
-    [0.62, 0.48, 0.035, 0.05],
-    [0.72, 0.47, 0.030, 0.04],
-    [0.80, 0.45, 0.000, 0.00],
-];
-
-/// The jet's flat surfaces, each four corners: swept wings, tailplanes, fin.
-const JET_PLATES: [[[f32; 3]; 4]; 5] = [
-    [
-        [0.44, 0.32, 0.65],
-        [0.00, 0.32, 0.22],
-        [0.00, 0.32, 0.12],
-        [0.44, 0.32, 0.25],
-    ],
-    [
-        [0.56, 0.32, 0.65],
-        [1.00, 0.32, 0.22],
-        [1.00, 0.32, 0.12],
-        [0.56, 0.32, 0.25],
-    ],
-    [
-        [0.44, 0.38, 0.18],
-        [0.24, 0.38, 0.02],
-        [0.24, 0.38, 0.00],
-        [0.44, 0.38, 0.02],
-    ],
-    [
-        [0.56, 0.38, 0.18],
-        [0.76, 0.38, 0.02],
-        [0.76, 0.38, 0.00],
-        [0.56, 0.38, 0.02],
-    ],
-    [
-        [0.50, 0.46, 0.24],
-        [0.50, 1.00, 0.04],
-        [0.50, 1.00, 0.00],
-        [0.50, 0.46, 0.02],
-    ],
-];
-
 /// Sides of a lofted body's cross-section.
 pub(super) const RING_SIDES: usize = 8;
 
@@ -197,61 +111,10 @@ pub(super) const RING_SIDES: usize = 8;
 /// (`stuntreel sod-census --rot`).
 pub const PROPELLER_OPERAND: u16 = 0x14;
 
-/// The propeller's hub in the unit box: the spinner's axis at the blades.
-const PROP_HUB: [f32; 3] = [0.5, 0.38, 0.97];
-
-/// Appends the `kind` plane model, stretched to `p`'s box, to `ir`, each part shaded on its ramp,
-/// and returns its turning parts: a prop plane's spinner and blades on [`PROPELLER_OPERAND`]
-/// about `+z`, as the game's `ROTZ` turns them.
-pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) -> Vec<JointTurn> {
-    let place = |u: [f32; 3]| unit_to_box(p, u);
-    let boxed = |ir: &mut SodModelIr, part: ([f32; 3], [f32; 3]), paint: Paint| {
-        push_box(ir, &place, part, paint);
-    };
-    let loft = |ir: &mut SodModelIr, rings: &[Ring], paint: Paint, tail_cap: Paint| {
-        push_loft(ir, &place, rings, paint, tail_cap);
-    };
-    let thin_x = 0.02 * (p.max[0] - p.min[0]);
-    let thin_y = 0.02 * (p.max[1] - p.min[1]);
-    match kind {
-        PlaneKind::Prop => {
-            loft(ir, &PROP_FUSELAGE, BODY, BODY);
-            for part in PROP_BOXES {
-                boxed(ir, part, BODY);
-            }
-            boxed(ir, PROP_FIN, TAIL);
-            boxed(ir, PROP_CANOPY, GLASS);
-            for leg in PROP_LEGS {
-                boxed(ir, leg, DARK);
-            }
-            let radius = WHEEL_RADIUS * (p.max[1] - p.min[1]);
-            for centre in PROP_WHEELS {
-                push_wheel(ir, place(centre), radius);
-            }
-            let start = arena_index(ir.vertices.len());
-            loft(ir, &PROP_SPINNER, DARK, DARK);
-            for blade in PROP_BLADES {
-                boxed(ir, blade, DARK);
-            }
-            vec![JointTurn {
-                operand: PROPELLER_OPERAND,
-                pivot: place(PROP_HUB),
-                axis: [0.0, 0.0, 1.0],
-                vertex_offset: start,
-                vertex_count: arena_index(ir.vertices.len()).saturating_sub(start),
-            }]
-        }
-        PlaneKind::Jet => {
-            loft(ir, &JET_FUSELAGE, BODY, DARK);
-            loft(ir, &JET_CANOPY, GLASS, GLASS);
-            let [wings @ .., fin] = JET_PLATES;
-            for plate in wings {
-                push_slab(ir, plate.map(place), [0.0, thin_y, 0.0], BODY);
-            }
-            push_slab(ir, fin.map(place), [thin_x, 0.0, 0.0], TAIL);
-            Vec::new()
-        }
-    }
+/// Appends `spec`'s plane, stretched to `p`'s box, to `ir`, each part shaded on its ramp, and
+/// returns its turning parts: each propeller's spinner and blades on [`PROPELLER_OPERAND`].
+pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
+    push_spec(ir, p, spec)
 }
 
 /// The point at unit-box `u` in `p`'s box, in model metres.
@@ -443,27 +306,5 @@ mod tests {
             "the back of a two-sided face"
         );
         assert_eq!(shade(LIGHT, TAIL), 29, "the fin's brightest red");
-    }
-
-    #[test]
-    fn every_unit_corner_lies_in_the_unit_box() {
-        let boxes = PROP_BOXES
-            .iter()
-            .chain(&PROP_BLADES)
-            .chain(&PROP_LEGS)
-            .chain([&PROP_FIN, &PROP_CANOPY])
-            .flat_map(|(a, b)| [*a, *b]);
-        let rings = PROP_FUSELAGE
-            .iter()
-            .chain(&PROP_SPINNER)
-            .chain(&JET_FUSELAGE)
-            .chain(&JET_CANOPY)
-            .flat_map(|&[z, y, rx, ry]| [[0.5 - rx, y - ry, z], [0.5 + rx, y + ry, z]]);
-        let corners = boxes
-            .chain(rings)
-            .chain(JET_PLATES.iter().flatten().copied());
-        for c in corners {
-            assert!(c.iter().all(|v| (0.0..=1.0).contains(v)), "{c:?}");
-        }
     }
 }

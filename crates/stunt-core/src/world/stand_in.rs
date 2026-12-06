@@ -6,7 +6,7 @@ use crate::contracts::{
 };
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
-use super::stand_in_plane::PlaneKind;
+use super::stand_in_plane::PlaneSpec;
 use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
 
 /// Palette index of the stand-in sea (`[I3]`).
@@ -642,7 +642,7 @@ pub struct PropStandIn {
     /// Whether it is an icosahedron at its box centre instead of a box.
     pub sprite: bool,
     /// The plane model it draws as instead of a box, if any.
-    pub plane: Option<PlaneKind>,
+    pub plane: Option<PlaneSpec>,
     /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
     pub mesh: Option<StandInMesh>,
 }
@@ -696,8 +696,8 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
         ];
         let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
         push_icosahedron(&mut ir, centre, radius, colour);
-    } else if let Some(kind) = p.plane {
-        turns = super::stand_in_plane::push_plane(&mut ir, p, kind);
+    } else if let Some(spec) = &p.plane {
+        turns = super::stand_in_plane::push_plane(&mut ir, p, spec);
     } else if p.flat {
         push_flat_top(&mut ir, p, colour);
     } else {
@@ -1224,7 +1224,7 @@ mod tests {
         };
         let inside =
             |p: &PropStandIn, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
-        let plane = prop(Some(PlaneKind::Prop), None);
+        let plane = prop(Some(PlaneKind::Prop.spec()), None);
         let ir = stand_in_shape(&plane);
         let turns: Vec<_> = ir.joint_turns().copied().collect();
         let [spin] = turns.as_slice() else {
@@ -1240,7 +1240,7 @@ mod tests {
             "the propeller is the last run"
         );
         assert!(
-            stand_in_shape(&prop(Some(PlaneKind::Jet), None))
+            stand_in_shape(&prop(Some(PlaneKind::Jet.spec()), None))
                 .joint_turns()
                 .next()
                 .is_none()

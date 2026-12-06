@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use stunt_core::world::{
-    Axis, CityGrid, Coast, IslandFeatures, PlaneKind, PropClass, PropStandIn, Rail, Runway,
-    StandInBox, class_colour, generator_mesh,
+    Axis, CityGrid, Coast, IslandFeatures, PlaneKind, PlaneSpec, PropClass, PropStandIn, Rail,
+    Runway, StandInBox, class_colour, generator_mesh,
 };
 
 /// Palette index of a stand-in tunnel's walls (`[I3]`).
@@ -37,6 +37,11 @@ pub(crate) fn default_dir() -> PathBuf {
 /// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
 pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
     let mut props = read_props(&dir.join("props.toml"))?;
+    let planes = dir.join("planes.toml");
+    if planes.is_file() {
+        apply_planes(&mut props, &read_text(&planes)?)
+            .map_err(|e| format!("{}: {e}", planes.display()))?;
+    }
     let mut features = read_island_features(&dir.join("features.toml"))?;
     crate::prop_assets::apply_prop_assets(
         &mut props,
@@ -45,6 +50,39 @@ pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
         &dir.join("../../assets/packs"),
     )?;
     Ok(StandIn { features, props })
+}
+
+/// Gives each prop a `planes.toml` row names its plane spec (issue #1884), replacing its `plane`
+/// preset; rejects a row whose id has no prop or appears twice, or an unknown field.
+pub(crate) fn apply_planes(props: &mut [PropStandIn], text: &str) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct PlanesFile {
+        #[serde(default)]
+        plane: Vec<toml::Table>,
+    }
+    let file: PlanesFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    let mut seen = std::collections::BTreeSet::new();
+    for mut row in file.plane {
+        let id = row
+            .remove("id")
+            .and_then(|v| v.as_integer())
+            .and_then(|v| u16::try_from(v).ok())
+            .ok_or("a plane row needs an integer `id`")?;
+        // `aircraft` names what the row was modelled on; it is for people, not the builder.
+        row.remove("aircraft");
+        if !seen.insert(id) {
+            return Err(format!("plane {id:#06x} appears twice"));
+        }
+        let spec: PlaneSpec = row
+            .try_into()
+            .map_err(|e: toml::de::Error| format!("plane {id:#06x}: {e}"))?;
+        let prop = props
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or_else(|| format!("plane {id:#06x} has no prop in props.toml"))?;
+        prop.plane = Some(spec);
+    }
+    Ok(())
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
@@ -284,7 +322,12 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
                 pass_through: p.pass_through,
                 flat: p.flat,
                 sprite: p.sprite,
-                plane: p.plane.as_deref().map(plane_kind).transpose()?,
+                plane: p
+                    .plane
+                    .as_deref()
+                    .map(plane_kind)
+                    .transpose()?
+                    .map(PlaneKind::spec),
                 mesh: p
                     .generator
                     .as_deref()
@@ -340,9 +383,27 @@ mod tests {
             )
         };
         let props = parse_props(&row("prop")).expect("prop parses");
-        assert_eq!(props.first().and_then(|p| p.plane), Some(PlaneKind::Prop));
+        assert_eq!(
+            props.first().and_then(|p| p.plane.clone()),
+            Some(PlaneKind::Prop.spec())
+        );
         let err = parse_props(&row("glider")).unwrap_err();
         assert!(err.contains("unknown plane"), "{err}");
+    }
+
+    #[test]
+    fn a_plane_row_replaces_its_props_preset() {
+        let row = "[[prop]]\nid = 0x7F04\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"prop\"\n";
+        let mut props = parse_props(row).expect("prop parses");
+        let planes = "[[plane]]\nid = 0x7F04\naircraft = \"triplane\"\ngear = \"none\"\n[[plane.wings]]\ny = 0.5\nz = 0.7\nspan = 1.0\nchord = [0.2, 0.2]\n";
+        apply_planes(&mut props, planes).expect("plane row parses");
+        let spec = props[0].plane.as_ref().expect("a spec");
+        assert_eq!(spec.wings.len(), 1);
+        assert!(spec.fuselage.is_none());
+        let err = apply_planes(&mut props, "[[plane]]\nid = 9\n").unwrap_err();
+        assert!(err.contains("no prop"), "{err}");
+        let err = apply_planes(&mut props, "[[plane]]\nid = 0x7F04\nwingz = 1\n").unwrap_err();
+        assert!(err.contains("unknown field"), "{err}");
     }
 
     #[test]

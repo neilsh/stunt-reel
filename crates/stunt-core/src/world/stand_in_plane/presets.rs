@@ -3,13 +3,6 @@
 //! They approximate the fixed models [`super::PlaneKind`] drew before a [`super::PlaneSpec`]
 //! described them, and are the defaults a prop's mapping falls back to.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the presets are wired to the plane mapping in the next step"
-    )
-)]
 #![expect(
     unreachable_pub,
     reason = "the presets are re-exported through the private plane module"
