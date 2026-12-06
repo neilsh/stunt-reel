@@ -56,8 +56,8 @@ class = "tunnel"
 min = [-1162, 0, 7267]
 max = [-1146, 12, 7279]
 open = "x"
-[[box]]                 # the barn CTRY's plane tries, and fails, to fly through
+[[box]]                 # the passage through the barn CTRY's plane tries, and fails, to fly through
 class = "building"
-min = [3172, 0, 2484]
-max = [3188, 6, 2492]
+min = [3172, 0, 2486]
+max = [3188, 2, 2490]
 open = "x"
