@@ -1,5 +1,5 @@
 ---
-summary: "Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census."
+summary: "Bank words `0x10`..`0x1A` per frame from the clock and film variables 10 and 12, their readers, the rotor arm by `0x12`, the `ROT*` census; `0x18`/`0x1A` turn landing gear."
 sidebar_label: "Angle bank & film variables"
 ---
 # `PLAYONE.EXE`: the Angle Bank and Film Variables 10 and 12
@@ -211,10 +211,20 @@ _Source: [corpus `ROT*` census finds no scenery or view-facing reader and no `0x
   The view setup `0x11FC` and the slot pass `0x13EA`, followed through their far calls, reach no bank read, so over the calls resolved the camera does not read the bank, and word `0x10` does not move CTRY's viewpoint (`[Supported Inference]`).
   _Source: [the frame's far, word-table and register calls read no other clock](../../work/2026-11/826_ctry-film-step-clock/journal.md#2026-11-28-the-frames-far-word-table-and-register-calls-read-no-other-clock)._
 
+### 5.1 What Words `0x18` and `0x1A` Turn: the Landing Gear
+
+`[Bounded Observation]`, five `PLANES` shapes (`F16X`, `ZEROG`, `CRSRGX`, `SR71GX`, `FLYDUCK`) decoded at ±45° on each word.
+In the five, every part that turns on `0x18` or `0x1A` is a landing-gear leg, hinged at its top: `F16X`'s main legs (`0x18`) and nose leg (`0x1A`), and the main legs of `CRSRGX` and `FLYDUCK` (`0x1A`), swing fore-aft; `ZEROG`'s and `SR71GX`'s main legs swing sideways, the left on `0x18` and the right on `0x1A`, which section 1 makes `−0x18`, so the pair mirrors.
+That makes film variable 12 the gear's angle (`[Supported Inference]`; the census's other `ROT*` planes and `MILITARY.RES` `0x3E39` were not decoded).
+On `F16X`, `ZEROG`, `CRSRGX` and `SR71GX` a negative `0x18` (−45°) draws no main or nose leg, read as a gear-up branch from the sheets (the branch itself not disassembled).
+No wing, tailplane or fin polygon moves on either word in the five.
+_Source: [words 0x18 and 0x1A swing landing-gear legs](../../work/2026-12/1873_gear-words/journal.md#2026-12-06-words-0x18-and-0x1a-swing-landing-gear-legs)._
+
 ---
 
 ## Ruled out
 
+* **Words `0x18` and `0x1A` as control surfaces** ([#1873](https://github.com/neilsh/stunt-reel/issues/1873), section 5.1): in the five shapes decoded they turn landing-gear legs, and no wing, tailplane or fin polygon moves in the five shapes decoded. [Journal](../../work/2026-12/1873_gear-words/journal.md#2026-12-06-words-0x18-and-0x1a-swing-landing-gear-legs).
 * **A per-actor value for operands `0x10`..`0x14`, `0x18`, `0x1A`.**
   One caller per frame, before the object loop; `BX = 0x4888` on every stop; no writer but `0x1D96` in the bank watch. [Journal](../../work/2026-11/456_film-vars-10-12/journal.md#2026-11-13-the-bank-writer-read-and-broken-on).
 * **`0x8120` as the sign of var 10's change** ([`palette-fade.md`](palette-fade.md) § 3.2 before this note): it is the change itself, saturated at 255; the live stops show `0x7F00`, `0xA000`, `0x4800` and others.

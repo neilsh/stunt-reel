@@ -95,7 +95,7 @@
 ## playone-exe
 
 - [`playone-exe/actor-shadow.md`](playone-exe/actor-shadow.md): How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane and box height, the flattened index-0 redraw under work:0x806C, the view slot's shadow, and the view cull as its altitude cutoff.
-- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census.
+- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x1A` per frame from the clock and film variables 10 and 12, their readers, the rotor arm by `0x12`, the `ROT*` census; `0x18`/`0x1A` turn landing gear.
 - [`playone-exe/capture-dosbox-automation.md`](playone-exe/capture-dosbox-automation.md): dosbox-automation 0.85.1 as capture emulator: frame-locked capture of `film_tick`, bit-identical `CTRY.FLM` runs, sound samples that make replays differ, torn pages, DAC lag, the Lua budget.
 - [`playone-exe/debugger-plans.md`](playone-exe/debugger-plans.md): How `mise run debug-x` breakpoint plans run on DOSBox-X: boot and key entry, image offset to live `CS:IP` mapping on both builds, the `BPM` watch filter that names a writer, and the hit loop.
 - [`playone-exe/dosbox-x-legacy.md`](playone-exe/dosbox-x-legacy.md): What the retired DOSBox-X capture harness established, for reading old captures: link framing, debugger verbs and crashes, the session protocol, late wall-paced tags, speed tests and capture ends.
