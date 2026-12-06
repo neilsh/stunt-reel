@@ -33,11 +33,18 @@ pub(crate) fn default_dir() -> PathBuf {
         .unwrap_or_else(|| relative.to_path_buf())
 }
 
-/// Reads `features.toml` and `props.toml` from `dir`.
+/// Reads `features.toml` and `props.toml` from `dir`, giving props the pack models
+/// `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
 pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
+    let mut props = read_props(&dir.join("props.toml"))?;
+    crate::prop_assets::apply_prop_assets(
+        &mut props,
+        &dir.join("prop_assets.toml"),
+        &dir.join("../../assets/packs"),
+    )?;
     Ok(StandIn {
         features: read_island_features(&dir.join("features.toml"))?,
-        props: read_props(&dir.join("props.toml"))?,
+        props,
     })
 }
 
@@ -275,6 +282,7 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
                 flat: p.flat,
                 sprite: p.sprite,
                 plane: p.plane.as_deref().map(plane_kind).transpose()?,
+                mesh: None,
             })
         })
         .collect()

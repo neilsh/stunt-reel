@@ -79,4 +79,13 @@ Key credits:
 - **Adrian Stephens** — original Assembly Line engine developer.
 - **Neil Halelamien** — original `.SET` format notes (2004).
 
+## Stand-in model packs
+
+`assets/packs/` holds third-party 3D models drawn in place of missing game shapes on the clean-room stand-in island (`data/island/prop_assets.toml`); none is derived from game files.
+
+- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Industrial, Roads) and Train kits under CC0 1.0, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`.
+  Credit is not required by CC0 and is given here with thanks.
+
+A pack is admitted only under CC0; its `PACK.toml` names its licence, source and version.
+
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.

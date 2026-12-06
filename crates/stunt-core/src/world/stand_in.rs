@@ -478,10 +478,6 @@ pub const fn class_colour(c: PropClass) -> u8 {
 
 /// A prop's stand-in box and how to draw it.
 #[expect(
-    missing_copy_implementations,
-    reason = "a stand-in description is cloned, not copied"
-)]
-#[expect(
     clippy::struct_excessive_bools,
     reason = "the four flags describe independent stand-in properties"
 )]
@@ -505,6 +501,19 @@ pub struct PropStandIn {
     pub sprite: bool,
     /// The plane model it draws as instead of a box, if any.
     pub plane: Option<PlaneKind>,
+    /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
+    pub mesh: Option<std::sync::Arc<StandInMesh>>,
+}
+
+/// A triangle mesh a prop draws as, in its own model space (`y` up), with one palette index per
+/// triangle (`[I3]`); [`stand_in_shape`] turns and stretches it into the prop's box.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StandInMesh {
+    /// Triangles as three corners and a palette index.
+    pub triangles: Vec<([[f32; 3]; 3], u8)>,
+    /// Quarter turns about `+y` applied before fitting, on top of the turn that lines the
+    /// mesh's longer horizontal axis up with the box's.
+    pub yaw_quarters: u8,
 }
 
 /// The shape drawing `p` in its class colour: its sprite, plane model, flat quad or box.
@@ -512,7 +521,9 @@ pub struct PropStandIn {
 pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
     let colour = class_colour(p.class);
     let mut ir = SodModelIr::new(format!("STAND_IN_{:04X}", p.id));
-    if p.sprite {
+    if let Some(mesh) = &p.mesh {
+        push_fitted_mesh(&mut ir, p, mesh);
+    } else if p.sprite {
         let centre = [
             p.min[0].midpoint(p.max[0]),
             p.min[1].midpoint(p.max[1]),
@@ -679,6 +690,68 @@ fn push_vertex(
         list_rank: 0,
         floor_bias: 0.0,
     });
+}
+
+/// Turns `[x, y, z]` a quarter about `+y`, `+x` toward `-z`.
+const fn quarter_turn([x, y, z]: [f32; 3]) -> [f32; 3] {
+    [z, y, -x]
+}
+
+/// Bounds `(min, max)` of `points`.
+fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    for q in points {
+        for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(q) {
+            *l = l.min(v);
+            *h = h.max(v);
+        }
+    }
+    (lo, hi)
+}
+
+/// Appends `mesh` turned so its longer horizontal axis runs along the box's (then
+/// `yaw_quarters` more) and stretched on each axis to fill `p`'s box, so it keeps the measured
+/// footprint. A glTF triangle's counter-clockwise front is reversed into the stand-in shapes'
+/// clockwise one, and its normal points out of that front.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn push_fitted_mesh(ir: &mut SodModelIr, p: &PropStandIn, mesh: &StandInMesh) {
+    let corners = || mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied());
+    let (lo, hi) = bounds(corners());
+    let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
+    let box_long_x = p.max[0] - p.min[0] >= p.max[2] - p.min[2];
+    let turns = (mesh.yaw_quarters + u8::from(mesh_long_x != box_long_x)) % 4;
+    let turn = |mut q: [f32; 3]| {
+        for _ in 0..turns {
+            q = quarter_turn(q);
+        }
+        q
+    };
+    let (lo, hi) = bounds(corners().map(turn));
+    let [sx, sy, sz] = [0, 1, 2].map(|i| {
+        let along = |v: [f32; 3]| v.get(i).copied().unwrap_or(0.0);
+        (along(p.max) - along(p.min)) / (along(hi) - along(lo)).max(1e-6)
+    });
+    let place = |q: [f32; 3]| {
+        let [x, y, z] = turn(q);
+        [
+            (x - lo[0]).mul_add(sx, p.min[0]),
+            (y - lo[1]).mul_add(sy, p.min[1]),
+            (z - lo[2]).mul_add(sz, p.min[2]),
+        ]
+    };
+    for (tri, colour) in &mesh.triangles {
+        let [a, c, b] = tri.map(place);
+        let normal = triangle_normal(a, c, b);
+        let start = arena_index(ir.vertices.len());
+        for position in [a, b, c] {
+            push_vertex(ir, position, normal, *colour, 0, 0);
+        }
+        ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
+    }
 }
 
 /// The quad on `p`'s bottom face, wound upward.
@@ -942,6 +1015,7 @@ mod tests {
     #[test]
     fn stand_in_shape_geometry_follows_the_flags() {
         let boxed = PropStandIn {
+            mesh: None,
             id: 1,
             min: [-1.0, -2.0, -3.0],
             max: [1.0, 2.0, 3.0],

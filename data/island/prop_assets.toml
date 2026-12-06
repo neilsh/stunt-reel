@@ -1,0 +1,40 @@
+# Third-party models drawn for stand-in props instead of their boxes (issue #1851).
+# Each row maps a prop `id`, or every prop of a `class` in props.toml, to models under
+# assets/packs/; a class row with several models picks one by the prop's id. `yaw` adds quarter
+# turns about +y after the model's long axis is lined up with the prop's box. A model is stretched
+# on each axis to fill its prop's box. Props without a row keep their box or plane model.
+
+[[asset]]
+id = 0x4142 # a car with a light bar
+models = ["kenney/car/police.glb"]
+
+[[asset]]
+id = 0x4111 # a box truck
+models = ["kenney/car/delivery.glb"]
+
+[[asset]]
+class = "car"
+models = [
+  "kenney/car/sedan.glb",
+  "kenney/car/van.glb",
+  "kenney/car/suv.glb",
+  "kenney/car/taxi.glb",
+  "kenney/car/truck.glb",
+  "kenney/car/hatchback-sports.glb",
+]
+
+[[asset]]
+class = "train"
+models = [
+  "kenney/train/train-electric-city-a.glb",
+  "kenney/train/train-locomotive-passenger-a.glb",
+  "kenney/train/train-carriage-box.glb",
+]
+
+[[asset]]
+class = "building"
+models = [
+  "kenney/city-suburban/building-type-a.glb",
+  "kenney/city-industrial/building-a.glb",
+  "kenney/city-suburban/building-type-f.glb",
+]
