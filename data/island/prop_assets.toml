@@ -38,3 +38,32 @@ models = [
   "kenney/city-industrial/building-a.glb",
   "kenney/city-suburban/building-type-f.glb",
 ]
+
+# Trees (issue #1851): our own pick of Kenney nature trees per tree prop.
+[[asset]]
+id = 0x3B2A
+models = ["kenney/nature/tree_default.glb"]
+
+[[asset]]
+id = 0x3B2C
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x3B2E
+models = ["kenney/nature/tree_fat.glb"]
+
+[[asset]]
+id = 0x3B30
+models = ["kenney/nature/tree_default_dark.glb"]
+
+[[asset]]
+id = 0x3B39
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x3B3A
+models = ["kenney/nature/tree_oak_dark.glb"]
+
+[[asset]]
+id = 0x3B3E
+models = ["kenney/nature/tree_thin.glb"]
