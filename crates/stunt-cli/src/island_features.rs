@@ -252,7 +252,7 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
     })
 }
 
-/// Parses the actor boxes, rejecting an unknown class and a `min` exceeding its `max`.
+/// Parses the actor boxes, rejecting an unknown class or plane kind and a `min` exceeding its `max`.
 pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
     let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
     file.prop
@@ -307,5 +307,18 @@ mod tests {
         let text = "[[prop]]\nid = 1\nmin = [1, 0, 0]\nmax = [0, 1, 1]\nclass = \"car\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\n";
         let err = parse_props(text).unwrap_err();
         assert!(err.contains("exceeds"), "{err}");
+    }
+
+    #[test]
+    fn a_plane_kind_parses_and_an_unknown_one_is_refused() {
+        let row = |plane: &str| {
+            format!(
+                "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"{plane}\"\n"
+            )
+        };
+        let props = parse_props(&row("prop")).expect("prop parses");
+        assert_eq!(props.first().and_then(|p| p.plane), Some(PlaneKind::Prop));
+        let err = parse_props(&row("glider")).unwrap_err();
+        assert!(err.contains("unknown plane"), "{err}");
     }
 }

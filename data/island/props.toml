@@ -1,11 +1,12 @@
 # Stand-in boxes for the actor shapes of the stock vault films (issue #1846).
 # Game-derived functional data (NOTICE.md): each row is a film's shape reference and the extent of
-# its decoded shape in [I1] metres about the shape origin, rounded to 0.1 m; class and flags are ours.
+# its decoded shape in [I1] metres about the shape origin, rounded to 0.1 m; class and flags are ours, except
+# `plane`, which is game-derived (see below).
 # Beyond each shape's bounding box, no names, shape geometry or bytes of a game file. Read by stunt-cli's island_features module; a
 # stand-in draws only for a shape the game files do not supply.
 # `plane` picks a clean-room plane model (issue #1850): "prop" for a shape whose walk turns a part by
 # ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`), "jet" for every other
-# fixed-wing plane; 0x3E57's rotor turns by ROTY, so it stays a box.
+# fixed-wing plane by default; 0x3E57's rotor turns by ROTY and ROTX, not ROTZ, so it stays a box.
 
 [[prop]]
 id = 0x0101
