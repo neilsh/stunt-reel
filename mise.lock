@@ -335,6 +335,7 @@ specifiers = ["1.100.0"]
 [tools.rust.options]
 components = "clippy,llvm-tools,rustfmt"
 profile = "minimal"
+targets = "wasm32-unknown-unknown"
 
 [[tools.uv]]
 version = "0.13.1"
