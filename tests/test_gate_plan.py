@@ -73,7 +73,7 @@ def _verdict(failed: list[str], half: str) -> str:
 
 def test_a_passing_run_names_no_next_command() -> None:
     line = _verdict([], "all")
-    assert line.startswith("[gate] PASS 10/10 steps")
+    assert line.startswith("[gate] PASS 11/11 steps")
     assert "re-run" not in line
     assert "fix:" not in line
 
@@ -163,7 +163,7 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
         )
         and "fmt" not in str(tasks[step]["run"])
     }
-    assert {"lint-rust", "test-rust", "doc", "check-rust-matrix"} <= set(target_dirs)
+    assert {"lint-rust", "test-rust", "doc", "check-rust-matrix", "check-wasm"} <= set(target_dirs)
     for step, target in target_dirs.items():
         for other, other_target in target_dirs.items():
             same_lane = gate.STEP_LANES[step] == gate.STEP_LANES[other]

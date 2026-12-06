@@ -2245,6 +2245,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "stunt-plane-wasm"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "stunt-core",
+ "toml",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "stunt-render"
 version = "0.1.0"
 dependencies = [

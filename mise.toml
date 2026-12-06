@@ -13,7 +13,7 @@ lockfile = true
 # `minimal` profile, which omits both; rustup's `default` profile would add them but
 # also pull rust-docs, which the gate never uses. `minimal` is stated here too so a
 # developer machine's default profile cannot reintroduce rust-docs on a fresh install.
-rust = { version = "1.100.0", profile = "minimal", components = "llvm-tools,rustfmt,clippy" }
+rust = { version = "1.100.0", profile = "minimal", components = "llvm-tools,rustfmt,clippy", targets = "wasm32-unknown-unknown" }
 
 # Python & modern packaging toolchain
 python = "3.15.2"
@@ -672,6 +672,12 @@ description = "[gate] Test stunt-core without optional features, in a target dir
 run = "cargo test -p stunt-core --no-default-features"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/matrix", CARGO_INCREMENTAL = "0" }
 
+[tasks.check-wasm]
+depends = ["ensure"]
+description = "[gate] Check the web plane toy crate (stunt-plane-wasm) builds for wasm32, in a target directory of its own"
+run = "cargo check --locked -p stunt-plane-wasm --target wasm32-unknown-unknown"
+env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/wasm", CARGO_INCREMENTAL = "0" }
+
 [tasks.cov-py]
 description = "[coverage] Test coverage of python/stunt_reel and python/scripts (lines and branches, subprocesses included); prints the report and writes target/coverage/coverage.xml and coverage.json (the CI `coverage` job)"
 # [tool.coverage] in pyproject.toml holds the scope and the parallel data files; pytest-cov
@@ -693,7 +699,7 @@ run = "python python/scripts/cov_summary.py"
 # hands itself to the pinned interpreter through python_pin.guard, then checks the uv on PATH
 # before any step uses it, which is why it is not `uv run` (issue #884).
 [tasks.check-rust]
-description = "[gate] Rust half of the gate (fmt, clippy, test, doc, no-default-features matrix), one line per step"
+description = "[gate] Rust half of the gate (fmt, clippy, test, doc, no-default-features matrix, wasm32 check), one line per step"
 run = "python python/scripts/gate.py rust"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
