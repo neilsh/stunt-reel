@@ -33,7 +33,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
-controls.autoRotate = true; // a slow orbit, about a turn a minute; the editor can stop it
+controls.autoRotate = true; // a slow orbit, a turn a minute at 60 fps; the editor can stop it
 controls.autoRotateSpeed = 1;
 
 // Sky gradient, as the modern look's sky: horizon haze to a deeper zenith.
@@ -194,8 +194,15 @@ function optional(parent: GUI, name: string, make: () => any, fill: (f: GUI, o: 
   f.close();
 }
 
+// A top-level folder's title without its count, so "wings (2)" stays the same section after an add.
+function section(f: GUI) {
+  return f._title.replace(/ \(\d+\)$/, "");
+}
+
 function buildGui() {
   const open = gui ? gui.save() : null;
+  // lil-gui's save() keeps values, not which folders are open, so keep the open top-level titles.
+  const opened = gui ? new Set(gui.folders.filter((f) => !f._closed).map(section)) : null;
   gui?.destroy();
   gui = new GUI({ title: "Plane", container: guiHost });
   gui.add(state, "pick", Object.fromEntries(planes.map((p, i) => [`${hex(p.id)} ${p.aircraft}`, i]))).name("committed plane").onChange(load);
@@ -296,7 +303,8 @@ function buildGui() {
       for (const other of gui.folders) if (other !== f) other.close();
     });
   }
-  if (phone.matches && !open) for (const f of gui.folders) f.close();
+  if (opened) for (const f of gui.folders) f.open(opened.has(section(f)));
+  else if (phone.matches) for (const f of gui.folders) f.close();
 }
 
 function load(i: number) {
@@ -333,6 +341,8 @@ async function glb() {
   try {
     const geometry = plane.geometry.clone();
     geometry.setAttribute("position", new THREE.BufferAttribute(rest.slice(), 3));
+    // The flat look builds no normals (zeros here); give the file real ones.
+    if (state.look !== "modern") geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     mesh.name = `${hex(state.id)} ${state.aircraft}`;
     const data = (await new GLTFExporter().parseAsync(mesh, { binary: true })) as ArrayBuffer;
