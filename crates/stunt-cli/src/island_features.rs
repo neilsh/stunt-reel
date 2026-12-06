@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use stunt_core::world::{
     Axis, CityGrid, Coast, IslandFeatures, PlaneKind, PropClass, PropStandIn, Rail, Runway,
-    StandInBox, class_colour,
+    StandInBox, class_colour, generator_mesh,
 };
 
 /// Palette index of a stand-in tunnel's walls (`[I3]`).
@@ -240,6 +240,8 @@ struct PropRow {
     sprite: bool,
     #[serde(default)]
     plane: Option<String>,
+    #[serde(default)]
+    generator: Option<String>,
 }
 
 fn prop_class(word: &str) -> Result<PropClass, String> {
@@ -265,7 +267,7 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
     })
 }
 
-/// Parses the actor boxes, rejecting an unknown class or plane kind and a `min` exceeding its `max`.
+/// Parses the actor boxes, rejecting an unknown class, plane kind or generator and a `min` exceeding its `max`.
 pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
     let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
     file.prop
@@ -282,7 +284,13 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
                 flat: p.flat,
                 sprite: p.sprite,
                 plane: p.plane.as_deref().map(plane_kind).transpose()?,
-                mesh: None,
+                mesh: p
+                    .generator
+                    .as_deref()
+                    .map(|name| {
+                        generator_mesh(name).ok_or_else(|| format!("unknown generator {name:?}"))
+                    })
+                    .transpose()?,
             })
         })
         .collect()
@@ -334,5 +342,21 @@ mod tests {
         assert_eq!(props.first().and_then(|p| p.plane), Some(PlaneKind::Prop));
         let err = parse_props(&row("glider")).unwrap_err();
         assert!(err.contains("unknown plane"), "{err}");
+    }
+
+    #[test]
+    fn a_generator_parses_and_an_unknown_one_is_refused() {
+        let row = |generator: &str| {
+            format!(
+                "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"other\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\ngenerator = \"{generator}\"\n"
+            )
+        };
+        let props = parse_props(&row("balloon")).expect("balloon parses");
+        assert!(
+            props.first().is_some_and(|p| p.mesh.is_some()),
+            "balloon has a mesh"
+        );
+        let err = parse_props(&row("nope")).unwrap_err();
+        assert!(err.contains("unknown generator"), "{err}");
     }
 }
