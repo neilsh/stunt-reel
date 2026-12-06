@@ -1,8 +1,14 @@
-//! A plane stand-in's parameters (issue #1884): our own description of a plane's parts, each
-//! length a share of the prop's measured box (a plane that overshoots it is shrunk back in), read from `data/island/planes.toml`. No game
-//! geometry.
+//! A plane stand-in's parameters (issues #1884, #1905): our own description of a plane's parts,
+//! read from `data/island/planes.toml`, in shares of the prop's measured box (a plane that
+//! overshoots it is shrunk back in). No game geometry.
 //!
 //! Unit-box axes: `x` across (span, `0.5` on the centreline), `y` up, `z` tail (`0`) to nose (`1`).
+//!
+//! Parts hang off one another so that changing one part carries the parts on it (#1905). The
+//! fuselage frame measures `along` the fuselage (its tail end `0`, its nose `1`) and in
+//! half-heights from its centreline; a plane with no fuselage uses the box (`along` is `z`, the
+//! centreline at `y = 0`, a half-height of `1`). Wings sit in that frame, the canopy and tail on
+//! the fuselage, and each engine on the nose, the fuselage or a wing.
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -123,8 +129,8 @@ pub struct Canopy {
     /// What it is.
     #[cfg_attr(feature = "serde", serde(default))]
     pub kind: CanopyKind,
-    /// Its back and front along `z`.
-    pub z: [f32; 2],
+    /// Its back and front, as shares of the fuselage's length from its tail end.
+    pub along: [f32; 2],
 }
 
 /// One lifting surface pair (both sides), as a flat closed slab.
@@ -135,10 +141,15 @@ pub struct Canopy {
     serde(deny_unknown_fields)
 )]
 pub struct Wing {
-    /// Height `y` of its root.
-    pub y: f32,
-    /// `z` of its root's leading edge.
-    pub z: f32,
+    /// Its root's height in fuselage half-heights above the centreline, `-1` (low wing) to `1`
+    /// (high wing); a value past `±1` counts as `±1`.
+    pub mount: f32,
+    /// Added to the height [`Wing::mount`] gives (share of `y`). With `mount` at `±1` it lifts a
+    /// parasol or stacked wing clear of the fuselage's top, or drops it below its bottom.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub gap: f32,
+    /// Its root's leading edge, as a share of the fuselage's length from its tail end.
+    pub along: f32,
     /// Total span, tip to tip (share of `x`).
     pub span: f32,
     /// Chord at the root and at the tip (share of `z`).
@@ -191,11 +202,12 @@ pub struct Tail {
     pub kind: TailKind,
     /// The fin's height above the fuselage centreline (share of `y`).
     pub fin_height: f32,
-    /// The fin's root chord (share of `z`); its leading edge sweeps back to the top.
+    /// The fin's root chord (share of the fuselage's length); its leading edge sweeps back to
+    /// the top.
     pub fin_chord: f32,
     /// The tailplane's span (share of `x`); `0` for none.
     pub tailplane_span: f32,
-    /// The tailplane's root chord (share of `z`).
+    /// The tailplane's root chord (share of the fuselage's length).
     pub tailplane_chord: f32,
     /// The fin's paint.
     #[cfg_attr(feature = "serde", serde(default))]
@@ -218,6 +230,31 @@ pub enum EngineKind {
     Jet,
 }
 
+/// A part an engine hangs on, other than a wing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum EnginePart {
+    /// The fuselage's nose.
+    Nose,
+    /// The fuselage's side or top (tail-mounted jets, a pusher between wings).
+    Fuselage,
+}
+
+/// What an engine hangs on: `"nose"`, `"fuselage"`, or a wing by its index in
+/// [`PlaneSpec::wings`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(untagged))]
+pub enum EngineOn {
+    /// A wing, by index.
+    Wing(u8),
+    /// The nose or the fuselage.
+    Part(EnginePart),
+}
+
 /// One engine.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(
@@ -228,8 +265,18 @@ pub enum EngineKind {
 pub struct Engine {
     /// What it is.
     pub kind: EngineKind,
-    /// Its axis's `x` and `y`, and the `z` of its front.
+    /// What it hangs on.
+    pub on: EngineOn,
+    /// Where its axis and front sit on [`Engine::on`]. On the nose: `x` from the centreline
+    /// (share of `x`), `y` in fuselage half-heights from the centreline, `z` from the nose
+    /// (share of `z`). On the fuselage: the same `x` and `y`, and `z` as a share of the
+    /// fuselage's length from its tail end. On a wing: `x` as a signed share of the wing's
+    /// half-span, and `y` and `z` from the wing's leading edge at that station (shares of `y`
+    /// and `z`), following its sweep and dihedral but not a gull bend.
     pub at: [f32; 3],
+    /// Whether a second engine sits at the mirror image across the centreline.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub mirror: bool,
     /// Its nacelle's length (share of `z`); `0` for a nose propeller with no nacelle.
     #[cfg_attr(feature = "serde", serde(default))]
     pub length: f32,

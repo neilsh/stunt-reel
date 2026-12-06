@@ -4,6 +4,7 @@
 
 mod build;
 mod presets;
+mod resolve;
 mod spec;
 
 pub(super) use build::push_spec as push_plane;
@@ -13,8 +14,8 @@ pub(super) use build::push_spec as push_plane;
 )]
 pub use presets::{jet_preset, prop_preset};
 pub use spec::{
-    Canopy, CanopyKind, Engine, EngineKind, Fuselage, Gear, Nose, PlaneSpec, Profile, Ramp, Tail,
-    TailKind, Wing,
+    Canopy, CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Nose, PlaneSpec,
+    Profile, Ramp, Tail, TailKind, Wing,
 };
 
 use super::stand_in::{

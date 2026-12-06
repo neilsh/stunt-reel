@@ -4,11 +4,11 @@
 //! (`0`) to the nose (`1`). [`push_spec`] places them and returns one [`JointTurn`] per moving
 //! part: each propeller and each gear leg.
 
+use super::resolve::{Placed, PlacedCanopy, PlacedEngine, PlacedTail, PlacedWing, place};
 use super::{
-    Canopy, CanopyKind, DARK, Engine, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND,
-    GLASS, Gear, Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile,
-    PropStandIn, Ramp, Ring, Tail, TailKind, WHEEL_RADIUS, Wing, push_box, push_loft, push_slab,
-    push_wheel, unit_to_box,
+    CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear, Nose,
+    PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropStandIn, Ramp, Ring,
+    TailKind, WHEEL_RADIUS, push_box, push_loft, push_slab, push_wheel, unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
 use crate::contracts::{JointTurn, arena_index};
@@ -82,6 +82,7 @@ pub(super) fn ramp(r: Ramp) -> Paint {
 /// once, measuring the overshoot, and building again into a box shrunk by it, so normals and
 /// wheel discs stay consistent.
 pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
+    let spec = &place(spec);
     let mut trial = SodModelIr::new(String::new());
     build_parts(&mut trial, p, spec);
     let mut lo = p.min;
@@ -113,7 +114,7 @@ pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) 
 
 /// Appends each of `spec`'s parts; parts may reach a little past the box. Returns the turns of
 /// every moving part it appended.
-fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
+fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &Placed) -> Vec<JointTurn> {
     let mut turns = Vec::new();
     if let Some(fuselage) = spec.fuselage {
         push_fuselage(ir, p, &fuselage);
@@ -174,7 +175,7 @@ fn push_fuselage(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage) {
 }
 
 /// Appends the glazing: a bubble over the fuselage, or a window strip on each side.
-fn push_canopy(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, c: &Canopy) {
+fn push_canopy(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, c: &PlacedCanopy) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     match c.kind {
         CanopyKind::None => {}
@@ -211,7 +212,7 @@ fn push_canopy(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, c: &Canopy) {
 }
 
 /// Appends `wing`'s two halves, split at a gull bend if it has one.
-fn push_wing(ir: &mut SodModelIr, p: &PropStandIn, wing: &Wing) {
+fn push_wing(ir: &mut SodModelIr, p: &PropStandIn, wing: &PlacedWing) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let rise = 0.02 * (p.max[1] - p.min[1]);
     let paint = ramp(wing.paint);
@@ -244,7 +245,7 @@ fn push_wing(ir: &mut SodModelIr, p: &PropStandIn, wing: &Wing) {
 }
 
 /// Appends a pair of struts between each adjacent pair of stacked wings.
-fn push_struts(ir: &mut SodModelIr, p: &PropStandIn, wings: &[Wing]) {
+fn push_struts(ir: &mut SodModelIr, p: &PropStandIn, wings: &[PlacedWing]) {
     for pair in wings.windows(2) {
         let [first, second] = pair else {
             continue;
@@ -273,7 +274,7 @@ fn push_struts(ir: &mut SodModelIr, p: &PropStandIn, wings: &[Wing]) {
 }
 
 /// Appends the fin or fins and the tailplane, if the tail is not [`TailKind::None`].
-fn push_tail(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, tail: &Tail) {
+fn push_tail(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, tail: &PlacedTail) {
     if tail.kind == TailKind::None {
         return;
     }
@@ -304,7 +305,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, tail: &Tail) {
             TailKind::T => f.y + tail.fin_height,
             _ => f.y,
         };
-        let wing = Wing {
+        let wing = PlacedWing {
             y,
             z: z0 + tail.tailplane_chord,
             span: tail.tailplane_span,
@@ -319,7 +320,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, tail: &Tail) {
 }
 
 /// Appends a nacelle with four section `radii` from `at.z - length` to `at.z`.
-fn push_nacelle(ir: &mut SodModelIr, p: &PropStandIn, e: &Engine, radii: [f32; 4]) {
+fn push_nacelle(ir: &mut SodModelIr, p: &PropStandIn, e: &PlacedEngine, radii: [f32; 4]) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let back = e.at[2] - e.length;
     let front = e.at[2];
@@ -340,7 +341,7 @@ fn push_nacelle(ir: &mut SodModelIr, p: &PropStandIn, e: &Engine, radii: [f32; 4
 fn push_propeller(
     ir: &mut SodModelIr,
     p: &PropStandIn,
-    e: &Engine,
+    e: &PlacedEngine,
     prop_z: f32,
     direction: f32,
 ) -> JointTurn {
@@ -399,7 +400,7 @@ fn push_propeller(
 }
 
 /// Appends one engine, returning its [`JointTurn`] when it has a propeller.
-fn push_engine(ir: &mut SodModelIr, p: &PropStandIn, e: &Engine) -> Option<JointTurn> {
+fn push_engine(ir: &mut SodModelIr, p: &PropStandIn, e: &PlacedEngine) -> Option<JointTurn> {
     match e.kind {
         EngineKind::Jet => {
             push_nacelle(ir, p, e, [0.9, 1.0, 1.0, 0.9]);
@@ -421,7 +422,7 @@ fn push_engine(ir: &mut SodModelIr, p: &PropStandIn, e: &Engine) -> Option<Joint
 }
 
 /// Appends the landing gear and returns one [`JointTurn`] per leg.
-fn push_gear(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
+fn push_gear(ir: &mut SodModelIr, p: &PropStandIn, spec: &Placed) -> Vec<JointTurn> {
     let first = spec.wings.first();
     match spec.gear {
         Gear::None => Vec::new(),
@@ -525,6 +526,8 @@ mod tests {
     use crate::sod::{AngleBank, pose_joints};
     use crate::world::{PropClass, PropStandIn, stand_in_shape};
 
+    use super::super::resolve::place;
+    use super::super::{Engine, EngineOn, EnginePart, Wing};
     use super::super::{jet_preset, prop_preset};
     use super::push_spec as spec_builder;
 
@@ -741,32 +744,15 @@ mod tests {
     fn four_prop_engines_give_four_disjoint_vertex_runs() {
         let p = test_box();
         let mut spec = empty_spec();
-        spec.engines = vec![
-            Engine {
-                kind: EngineKind::Prop,
-                at: [0.2, 0.5, 0.5],
-                length: 0.2,
-                radius: 0.1,
-            },
-            Engine {
-                kind: EngineKind::Prop,
-                at: [0.4, 0.5, 0.5],
-                length: 0.2,
-                radius: 0.1,
-            },
-            Engine {
-                kind: EngineKind::Prop,
-                at: [0.6, 0.5, 0.5],
-                length: 0.2,
-                radius: 0.1,
-            },
-            Engine {
-                kind: EngineKind::Prop,
-                at: [0.8, 0.5, 0.5],
-                length: 0.2,
-                radius: 0.1,
-            },
-        ];
+        let engine = |x: f32| Engine {
+            kind: EngineKind::Prop,
+            on: EngineOn::Part(EnginePart::Fuselage),
+            at: [x, 0.5, 0.5],
+            mirror: true,
+            length: 0.2,
+            radius: 0.1,
+        };
+        spec.engines = vec![engine(-0.3), engine(-0.1)];
         let mut ir = SodModelIr::new("FOUR");
         let turns = spec_builder(&mut ir, &p, &spec);
         assert_eq!(turns.len(), 4, "one turn per propeller");
@@ -785,8 +771,9 @@ mod tests {
     fn a_biplane_has_more_triangles_than_a_monoplane() {
         let p = test_box();
         let wing = Wing {
-            y: 0.45,
-            z: 0.7,
+            mount: 0.45,
+            gap: 0.0,
+            along: 0.7,
             span: 1.0,
             chord: [0.2, 0.2],
             sweep: 0.0,
@@ -797,7 +784,10 @@ mod tests {
         let mut monoplane = empty_spec();
         monoplane.wings = vec![wing];
         let mut biplane = monoplane.clone();
-        biplane.wings.push(Wing { y: 0.25, ..wing });
+        biplane.wings.push(Wing {
+            mount: 0.25,
+            ..wing
+        });
         biplane.struts = true;
         let triangles = |spec: &PlaneSpec| {
             let mut ir = SodModelIr::new("TRIANGLES");
@@ -808,6 +798,73 @@ mod tests {
             triangles(&biplane) > triangles(&monoplane),
             "the strutted biplane should add struts and a second wing"
         );
+    }
+
+    fn placed_engine_x(spec: &PlaneSpec) -> Vec<[f32; 3]> {
+        place(spec).engines.iter().map(|e| e.at).collect()
+    }
+
+    #[test]
+    fn a_wing_engine_follows_its_wing_and_a_canopy_its_fuselage() {
+        let mut spec = prop_preset();
+        spec.wings[0].along = 0.5;
+        spec.engines = vec![Engine {
+            kind: EngineKind::Jet,
+            on: EngineOn::Wing(0),
+            at: [0.5, -0.05, 0.02],
+            mirror: true,
+            length: 0.2,
+            radius: 0.1,
+        }];
+        let before = placed_engine_x(&spec);
+        spec.wings[0].along = 0.6;
+        spec.wings[0].mount = -1.0;
+        let after = placed_engine_x(&spec);
+        let fuselage = spec.fuselage.expect("the preset has a fuselage");
+        let length = fuselage.z[1] - fuselage.z[0];
+        for (b, a) in before.iter().zip(&after) {
+            assert!((a[2] - b[2] - 0.1 * length).abs() < 1e-6, "{b:?} -> {a:?}");
+            assert!(a[1] < b[1], "lowering the wing lowers its engine");
+        }
+        assert_eq!(after.len(), 2, "a mirrored engine is two");
+        assert!(
+            (after[0][0] + after[1][0] - 1.0).abs() < 1e-6,
+            "mirrored across the centreline"
+        );
+
+        let canopy_before = place(&spec).canopy.expect("canopy").z;
+        if let Some(f) = spec.fuselage.as_mut() {
+            f.z = [0.2, 1.0];
+        }
+        let canopy_after = place(&spec).canopy.expect("canopy").z;
+        assert!(
+            canopy_after[0] > canopy_before[0],
+            "the canopy moves with the fuselage"
+        );
+    }
+
+    #[test]
+    fn a_mount_past_one_half_height_rests_on_the_fuselage_plus_its_gap() {
+        let mut spec = prop_preset();
+        let f = spec.fuselage.expect("fuselage");
+        spec.wings[0].mount = 3.0;
+        spec.wings[0].gap = 0.1;
+        let y = place(&spec).wings[0].y;
+        assert!((y - (f.y + f.half_height + 0.1)).abs() < 1e-6, "{y}");
+    }
+
+    #[test]
+    fn an_engine_on_a_missing_wing_is_dropped() {
+        let mut spec = empty_spec();
+        spec.engines = vec![Engine {
+            kind: EngineKind::Jet,
+            on: EngineOn::Wing(3),
+            at: [0.5, 0.0, 0.0],
+            mirror: false,
+            length: 0.2,
+            radius: 0.1,
+        }];
+        assert!(place(&spec).engines.is_empty());
     }
 
     #[test]

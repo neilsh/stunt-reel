@@ -199,6 +199,14 @@ function section(f: GUI) {
   return f._title.replace(/ \(\d+\)$/, "");
 }
 
+// Drops wing `i` and the engines on it, renumbering the engines on later wings.
+function removeWing(i: number) {
+  state.spec.wings.splice(i, 1);
+  state.spec.engines = (state.spec.engines ?? [])
+    .filter((e: any) => e.on !== i)
+    .map((e: any) => (typeof e.on === "number" && e.on > i ? { ...e, on: e.on - 1 } : e));
+}
+
 function buildGui() {
   const open = gui ? gui.save() : null;
   // lil-gui's save() keeps values, not which folders are open, so keep the open top-level titles.
@@ -244,14 +252,14 @@ function buildGui() {
   });
   optional(gui, "canopy", S.newCanopy, (f, o) => {
     choice(f, o, "kind", S.CANOPIES);
-    pair(f, o, "z", S.SHARE, ["back", "front"]);
+    pair(f, o, "along", S.SHARE, ["back", "front"]);
   });
   optional(gui, "tail", S.newTail, (f, o) => {
     choice(f, o, "kind", S.TAILS);
     slider(f, o, "fin_height", S.SHARE);
-    slider(f, o, "fin_chord", S.SHARE);
+    slider(f, o, "fin_chord", S.SHARE, "fin_chord (of fuselage)");
     slider(f, o, "tailplane_span", S.SHARE);
-    slider(f, o, "tailplane_chord", S.SHARE);
+    slider(f, o, "tailplane_chord", S.SHARE, "tailplane_chord (of fuselage)");
     choice(f, o, "paint", S.RAMPS);
   });
 
@@ -260,8 +268,10 @@ function buildGui() {
   wings.add({ add: () => { state.spec.wings.push(S.newWing()); buildGui(); rebuild(); } }, "add").name("+ add wing");
   state.spec.wings.forEach((w: any, i: number) => {
     const f = wings.addFolder(`wing ${i + 1}`);
-    slider(f, w, "y", S.SHARE);
-    slider(f, w, "z", S.SHARE);
+    w.gap ??= 0;
+    slider(f, w, "mount", S.SIGNED, "mount (low -1, high 1)");
+    slider(f, w, "gap", S.SIGNED, "gap (added to mount height)");
+    slider(f, w, "along", S.SHARE, "along fuselage");
     slider(f, w, "span", S.SHARE);
     pair(f, w, "chord", S.SHARE, ["root", "tip"]);
     slider(f, w, "sweep", S.SIGNED);
@@ -275,7 +285,7 @@ function buildGui() {
     });
     if (w.gull) pair(f, w, "gull", S.SHARE, ["at", "drop"]);
     choice(f, w, "paint", S.RAMPS);
-    f.add({ remove: () => { state.spec.wings.splice(i, 1); buildGui(); rebuild(); } }, "remove").name("remove wing");
+    f.add({ remove: () => { removeWing(i); buildGui(); rebuild(); } }, "remove").name("remove wing");
     f.close();
   });
 
@@ -285,8 +295,13 @@ function buildGui() {
   state.spec.engines.forEach((e: any, i: number) => {
     const f = engines.addFolder(`engine ${i + 1}`);
     choice(f, e, "kind", S.ENGINES);
-    for (const [k, label] of [[0, "at x"], [1, "at y"], [2, "at z"]] as const) {
-      f.add(e.at, k, 0, 1, 0.01).name(label).onChange(rebuild);
+    const anchors: Record<string, string | number> = { nose: "nose", fuselage: "fuselage" };
+    state.spec.wings.forEach((_: any, w: number) => { anchors[`wing ${w + 1}`] = w; });
+    f.add(e, "on", anchors).name("on").onChange(() => { buildGui(); rebuild(); });
+    e.mirror ??= false;
+    f.add(e, "mirror").name("mirrored pair").onChange(rebuild);
+    for (const [k, label] of S.engineAxes(e.on)) {
+      f.add(e.at, k, -1, 1, 0.01).name(label).onChange(rebuild);
     }
     slider(f, e, "length", S.SHARE);
     slider(f, e, "radius", [0, 0.5, 0.005]);
