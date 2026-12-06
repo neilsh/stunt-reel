@@ -4,7 +4,9 @@
 //! (`0`) to the nose (`1`). [`push_spec`] places them and returns one [`JointTurn`] per moving
 //! part: each propeller and each gear leg.
 
-use super::resolve::{Placed, PlacedCanopy, PlacedEngine, PlacedTail, PlacedWing, place};
+use super::resolve::{
+    Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedTail, PlacedWing, place,
+};
 use super::{
     CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear, Nose,
     PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropStandIn, Ramp, Ring,
@@ -121,6 +123,9 @@ fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &Placed) -> Vec<Joint
         if let Some(canopy) = spec.canopy {
             push_canopy(ir, p, &fuselage, &canopy);
         }
+        if let Some(dome) = spec.dome {
+            push_dome(ir, p, &fuselage, &dome);
+        }
     }
     for wing in &spec.wings {
         push_wing(ir, p, wing);
@@ -208,6 +213,39 @@ fn push_canopy(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, c: &PlacedCan
                 push_box(ir, &place, window, GLASS);
             }
         }
+    }
+}
+
+/// Appends the radar dome: a lens-shaped disc, and a pylon from the fuselage's top up to it.
+fn push_dome(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, d: &PlacedDome) {
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    // `radius` is a share of the box's depth; the ring's half-width is a share of its width.
+    let aspect = (p.max[2] - p.min[2]) / (p.max[0] - p.min[0]).max(f32::EPSILON);
+    let rings: Vec<Ring> = FOUR_STATIONS
+        .into_iter()
+        .zip([0.0, 0.95, 0.95, 0.0])
+        .map(|(t, factor)| {
+            [
+                d.z - d.radius + 2.0 * d.radius * t,
+                d.y,
+                d.radius * aspect * factor,
+                d.thickness * factor,
+            ]
+        })
+        .collect();
+    push_loft(ir, &place, &rings, ramp(d.paint), DARK);
+    let lo = [
+        0.5 - 0.15 * f.half_width,
+        f.y + 0.8 * f.half_height,
+        d.z - 0.3 * d.radius,
+    ];
+    let hi = [
+        0.5 + 0.15 * f.half_width,
+        d.y - d.thickness * 0.5,
+        d.z + 0.3 * d.radius,
+    ];
+    if hi[1] > lo[1] {
+        push_box(ir, &place, (lo, hi), ramp(d.paint));
     }
 }
 
@@ -527,7 +565,7 @@ mod tests {
     use crate::world::{PropClass, PropStandIn, stand_in_shape};
 
     use super::super::resolve::place;
-    use super::super::{Engine, EngineOn, EnginePart, Wing};
+    use super::super::{Dome, Engine, EngineOn, EnginePart, Wing};
     use super::super::{jet_preset, prop_preset};
     use super::push_spec as spec_builder;
 
@@ -552,6 +590,7 @@ mod tests {
         PlaneSpec {
             fuselage: None,
             canopy: None,
+            dome: None,
             wings: Vec::new(),
             struts: false,
             tail: None,
@@ -840,6 +879,41 @@ mod tests {
         assert!(
             canopy_after[0] > canopy_before[0],
             "the canopy moves with the fuselage"
+        );
+    }
+
+    #[test]
+    fn a_dome_adds_triangles_above_the_fuselage() {
+        let p = test_box();
+        let mut spec = prop_preset();
+        spec.dome = Some(Dome {
+            along: 0.4,
+            height: 2.5,
+            radius: 0.12,
+            thickness: 0.04,
+            paint: Ramp::Grey,
+        });
+        let build = |spec: &PlaneSpec| {
+            let mut ir = SodModelIr::new("DOME");
+            let _turns = spec_builder(&mut ir, &p, spec);
+            ir
+        };
+        let max_y = |ir: &SodModelIr| {
+            ir.vertices
+                .iter()
+                .map(|vertex| vertex.position[1])
+                .fold(f32::MIN, f32::max)
+        };
+        let with_dome = build(&spec);
+        spec.dome = None;
+        let without_dome = build(&spec);
+        assert!(
+            with_dome.indices.len() > without_dome.indices.len(),
+            "the dome should add triangles"
+        );
+        assert!(
+            max_y(&with_dome) > max_y(&without_dome),
+            "the dome should sit above the fuselage"
         );
     }
 

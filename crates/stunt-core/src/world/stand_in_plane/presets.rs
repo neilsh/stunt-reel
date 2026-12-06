@@ -30,6 +30,7 @@ pub fn prop_preset() -> PlaneSpec {
             kind: CanopyKind::Bubble,
             along: [0.6316, 0.8211],
         }),
+        dome: None,
         wings: vec![Wing {
             mount: 0.6667,
             gap: 0.0,
@@ -79,6 +80,7 @@ pub fn jet_preset() -> PlaneSpec {
             kind: CanopyKind::Bubble,
             along: [0.55, 0.8],
         }),
+        dome: None,
         wings: vec![Wing {
             mount: -0.3077,
             gap: 0.0,
