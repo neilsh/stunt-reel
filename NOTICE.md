@@ -12,8 +12,8 @@ Tests run offline against synthetic fixtures.
 
 ## Game-derived data
 
-Two small tables are committed because the renderer needs them for format fidelity, and three small data files so the stock films can play without the game's island and shapes.
-All five are game-derived and are not relicensed by this project:
+Two small tables are committed because the renderer needs them for format fidelity, and four small data files so the stock films can play without the game's island and shapes.
+The tables and the first three data files are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
   It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
@@ -24,6 +24,8 @@ All five are game-derived and are not relicensed by this project:
   `features.toml` and `props.toml` hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props.toml`, so a film's actor finds its box; `prop_assets.toml` holds only shape references, our classes and paths to pack models.
   `props.toml` also marks each plane shape `prop` or `jet` (#1850): `prop` where `stuntreel sod-census --rot` on the stock corpus reports the shape running `ROTZ` on word `0x14`, the propeller turn ([`sod-vm-generators.md`](research/playone-exe/sod-vm-generators.md)), and `jet` by default for the other fixed-wing planes; the plane models it picks are our own.
   Beyond those game-derived positions, sizes, each actor shape's bounding box and plane kind, they hold no names, shape geometry or bytes of a game file, and no tool that extracts the positions, sizes or boxes is committed.
+- `data/island/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props.toml` box, chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
+  A row replaces the shape's `prop` or `jet` preset, so a shape the census calls `jet` may still draw with a propeller.
 
 ## Archive manifests
 

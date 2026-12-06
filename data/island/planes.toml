@@ -1,0 +1,1704 @@
+# Parametric plane stand-ins by shape id (issue #1884). Ours: each row's numbers were chosen by
+# hand, by eye, from renders of the shape and the real aircraft it depicts
+# (`aircraft`). Every length is a share of the shape's box in props.toml: x across (0.5 on the
+# centreline), y up, z tail (0) to nose (1); a plane whose parts overshoot the box is shrunk
+# back into it. No game geometry. Types: stunt-core
+# world/stand_in_plane/spec.rs. A row replaces its prop's `plane` preset.
+
+[[plane]]
+id = 0x7F02
+aircraft = "light sport jet"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "white"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.6
+span = 1.0
+chord = [0.35, 0.12]
+sweep = 0.25
+dihedral = 0.0
+paint = "white"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "red"
+
+[[plane]]
+id = 0x7F03
+aircraft = "hang glider"
+gear = "none"
+[[plane.wings]]
+y = 0.85
+z = 1.0
+span = 1.0
+chord = [0.95, 0.05]
+sweep = 0.85
+dihedral = 0.0
+paint = "olive"
+
+[[plane]]
+id = 0x7F04
+aircraft = "Fokker Dr.I triplane"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "red"
+[[plane.wings]]
+y = 0.92
+z = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "red"
+[[plane.wings]]
+y = 0.64
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "red"
+[[plane.wings]]
+y = 0.36
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "red"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "red"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.45, 0.99]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F05
+aircraft = "aerobatic biplane"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "white"
+[[plane.wings]]
+y = 0.8
+z = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "red"
+[[plane.wings]]
+y = 0.4
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "red"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "red"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.45, 0.99]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F06
+aircraft = "P-51 Mustang"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "grey"
+[plane.canopy]
+kind = "bubble"
+z = [0.5, 0.68]
+[[plane.wings]]
+y = 0.36
+z = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "grey"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "grey"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.47, 0.99]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F07
+aircraft = "early pusher biplane"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 0.95]
+y = 0.45
+half_width = 0.02
+half_height = 0.04
+profile = "slim"
+nose = "round"
+paint = "yellow"
+[[plane.wings]]
+y = 0.8
+z = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "yellow"
+[[plane.wings]]
+y = 0.4
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "yellow"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "yellow"
+[[plane.engines]]
+kind = "pusher"
+at = [0.5, 0.6, 0.6]
+length = 0.12
+radius = 0.3
+
+[[plane]]
+id = 0x7F09
+aircraft = "F-16"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.66
+span = 1.0
+chord = [0.5, 0.08]
+sweep = 0.4
+dihedral = 0.0
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "olive"
+
+[[plane]]
+id = 0x7F0A
+aircraft = "swept research jet"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "white"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.62
+span = 1.0
+chord = [0.42, 0.08]
+sweep = 0.5
+dihedral = 0.0
+paint = "white"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "grey"
+
+[[plane]]
+id = 0x7F0B
+aircraft = "delta-wing fighter"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "yellow"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.82
+span = 1.0
+chord = [0.75, 0.04]
+sweep = 0.7
+dihedral = 0.0
+paint = "yellow"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.0
+tailplane_chord = 0.17
+paint = "yellow"
+
+[[plane]]
+id = 0x7F0D
+aircraft = "Harrier"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.5
+z = 0.62
+span = 1.0
+chord = [0.42, 0.08]
+sweep = 0.35
+dihedral = -0.1
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "olive"
+
+[[plane]]
+id = 0x7F0F
+aircraft = "A-10 Thunderbolt II"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.15
+profile = "fighter"
+nose = "round"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.7, 0.85]
+[[plane.wings]]
+y = 0.32
+z = 0.62
+span = 1.0
+chord = [0.2, 0.14]
+sweep = 0.02
+dihedral = 0.05
+paint = "olive"
+[plane.tail]
+kind = "twin"
+fin_height = 0.6
+fin_chord = 0.14
+tailplane_span = 0.5
+tailplane_chord = 0.12
+paint = "olive"
+[[plane.engines]]
+kind = "jet"
+at = [0.42, 0.62, 0.42]
+length = 0.2
+radius = 0.18
+[[plane.engines]]
+kind = "jet"
+at = [0.58, 0.62, 0.42]
+length = 0.2
+radius = 0.18
+
+[[plane]]
+id = 0x7F10
+aircraft = "Me 262"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "grey"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.62
+span = 1.0
+chord = [0.28, 0.14]
+sweep = 0.2
+dihedral = 0.0
+paint = "grey"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "grey"
+[[plane.engines]]
+kind = "jet"
+at = [0.3, 0.3, 0.66]
+length = 0.25
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.7, 0.3, 0.66]
+length = 0.25
+radius = 0.12
+
+[[plane]]
+id = 0x7F11
+aircraft = "Cessna 172"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.08
+half_height = 0.2
+profile = "fighter"
+nose = "cowl"
+paint = "white"
+[plane.canopy]
+kind = "bubble"
+z = [0.6, 0.76]
+[[plane.wings]]
+y = 0.68
+z = 0.7
+span = 1.0
+chord = [0.2, 0.18]
+sweep = 0.0
+dihedral = 0.04
+paint = "white"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.5
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "blue"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.42, 0.99]
+length = 0.0
+radius = 0.33
+
+[[plane]]
+id = 0x7F12
+aircraft = "business jet"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.07
+half_height = 0.16
+profile = "tube"
+nose = "point"
+paint = "white"
+[plane.canopy]
+kind = "windows"
+z = [0.4, 0.85]
+[[plane.wings]]
+y = 0.3
+z = 0.6
+span = 1.0
+chord = [0.3, 0.1]
+sweep = 0.3
+dihedral = 0.08
+paint = "red"
+[plane.tail]
+kind = "t"
+fin_height = 0.7
+fin_chord = 0.2
+tailplane_span = 0.35
+tailplane_chord = 0.12
+paint = "red"
+[[plane.engines]]
+kind = "jet"
+at = [0.4, 0.52, 0.32]
+length = 0.15
+radius = 0.13
+[[plane.engines]]
+kind = "jet"
+at = [0.6, 0.52, 0.32]
+length = 0.15
+radius = 0.13
+
+[[plane]]
+id = 0x7F13
+aircraft = "A6M Zero"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.5, 0.68]
+[[plane.wings]]
+y = 0.36
+z = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.47, 0.99]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F14
+aircraft = "Bf 109"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "yellow"
+[plane.canopy]
+kind = "bubble"
+z = [0.5, 0.68]
+[[plane.wings]]
+y = 0.36
+z = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "yellow"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "yellow"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.47, 0.99]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F15
+aircraft = "P-38 Lightning"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.45, 0.95]
+y = 0.45
+half_width = 0.05
+half_height = 0.15
+profile = "fighter"
+nose = "round"
+paint = "black"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.8]
+[[plane.wings]]
+y = 0.42
+z = 0.72
+span = 1.0
+chord = [0.2, 0.12]
+sweep = 0.0
+dihedral = 0.03
+paint = "grey"
+[plane.tail]
+kind = "twin"
+fin_height = 0.4
+fin_chord = 0.12
+tailplane_span = 0.38
+tailplane_chord = 0.1
+paint = "black"
+[[plane.engines]]
+kind = "prop"
+at = [0.31, 0.45, 0.99]
+length = 0.95
+radius = 0.3
+[[plane.engines]]
+kind = "prop"
+at = [0.69, 0.45, 0.99]
+length = 0.95
+radius = 0.3
+
+[[plane]]
+id = 0x7F16
+aircraft = "Me 262 (camouflage)"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.62
+span = 1.0
+chord = [0.28, 0.14]
+sweep = 0.2
+dihedral = 0.0
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "olive"
+[[plane.engines]]
+kind = "jet"
+at = [0.3, 0.3, 0.66]
+length = 0.25
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.7, 0.3, 0.66]
+length = 0.25
+radius = 0.12
+
+[[plane]]
+id = 0x7F17
+aircraft = "swept jet"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "white"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.62
+span = 1.0
+chord = [0.45, 0.1]
+sweep = 0.55
+dihedral = 0.0
+paint = "white"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "grey"
+
+[[plane]]
+id = 0x7F18
+aircraft = "WWI biplane (roundels)"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "grey"
+[[plane.wings]]
+y = 0.8
+z = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "white"
+[[plane.wings]]
+y = 0.4
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "white"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "grey"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.45, 0.99]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F19
+aircraft = "SE5a biplane"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "olive"
+[[plane.wings]]
+y = 0.8
+z = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "olive"
+[[plane.wings]]
+y = 0.4
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.45, 0.99]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F1A
+aircraft = "F4U Corsair"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.5, 0.68]
+[[plane.wings]]
+y = 0.45
+z = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "olive"
+gull = [0.35, 0.12]
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.47, 0.99]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F1B
+aircraft = "Spitfire"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.5, 0.68]
+[[plane.wings]]
+y = 0.36
+z = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.47, 0.99]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F1C
+aircraft = "B-2 Spirit"
+gear = "none"
+[[plane.wings]]
+y = 0.5
+z = 1.0
+span = 1.0
+chord = [1.0, 0.12]
+sweep = 0.55
+dihedral = 0.0
+paint = "black"
+
+[[plane]]
+id = 0x7F1D
+aircraft = "F-117 Nighthawk"
+gear = "none"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.35
+half_width = 0.08
+half_height = 0.2
+profile = "slim"
+nose = "point"
+paint = "black"
+[[plane.wings]]
+y = 0.3
+z = 0.85
+span = 1.0
+chord = [0.8, 0.1]
+sweep = 0.72
+dihedral = 0.0
+paint = "black"
+[plane.tail]
+kind = "twin"
+fin_height = 0.6
+fin_chord = 0.18
+tailplane_span = 0.3
+tailplane_chord = 0.0
+paint = "black"
+
+[[plane]]
+id = 0x7F1E
+aircraft = "twin-tail fighter"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "yellow"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.62
+span = 1.0
+chord = [0.5, 0.08]
+sweep = 0.45
+dihedral = 0.0
+paint = "yellow"
+[plane.tail]
+kind = "twin"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.5
+tailplane_chord = 0.17
+paint = "yellow"
+
+[[plane]]
+id = 0x7F1F
+aircraft = "SR-71 Blackbird"
+gear = "none"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.35
+half_width = 0.05
+half_height = 0.15
+profile = "slim"
+nose = "point"
+paint = "black"
+[plane.canopy]
+kind = "bubble"
+z = [0.72, 0.82]
+[[plane.wings]]
+y = 0.3
+z = 0.62
+span = 1.0
+chord = [0.55, 0.1]
+sweep = 0.5
+dihedral = 0.0
+paint = "black"
+[plane.tail]
+kind = "twin"
+fin_height = 0.7
+fin_chord = 0.2
+tailplane_span = 0.4
+tailplane_chord = 0.0
+paint = "black"
+[[plane.engines]]
+kind = "jet"
+at = [0.3, 0.32, 0.7]
+length = 0.55
+radius = 0.17
+[[plane.engines]]
+kind = "jet"
+at = [0.7, 0.32, 0.7]
+length = 0.55
+radius = 0.17
+
+[[plane]]
+id = 0x7F20
+aircraft = "Boeing 737"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.055
+half_height = 0.14
+profile = "tube"
+nose = "round"
+paint = "white"
+[plane.canopy]
+kind = "windows"
+z = [0.15, 0.9]
+[[plane.wings]]
+y = 0.3
+z = 0.6
+span = 1.0
+chord = [0.22, 0.07]
+sweep = 0.3
+dihedral = 0.08
+paint = "grey"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.75
+fin_chord = 0.16
+tailplane_span = 0.36
+tailplane_chord = 0.1
+paint = "red"
+[[plane.engines]]
+kind = "jet"
+at = [0.3, 0.22, 0.58]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.7, 0.22, 0.58]
+length = 0.12
+radius = 0.12
+
+[[plane]]
+id = 0x7F21
+aircraft = "tail-engined airliner"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.055
+half_height = 0.14
+profile = "tube"
+nose = "round"
+paint = "olive"
+[plane.canopy]
+kind = "windows"
+z = [0.15, 0.9]
+[[plane.wings]]
+y = 0.3
+z = 0.6
+span = 1.0
+chord = [0.22, 0.07]
+sweep = 0.3
+dihedral = 0.08
+paint = "olive"
+[plane.tail]
+kind = "t"
+fin_height = 0.75
+fin_chord = 0.16
+tailplane_span = 0.36
+tailplane_chord = 0.1
+paint = "olive"
+[[plane.engines]]
+kind = "jet"
+at = [0.38, 0.6, 0.25]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.62, 0.6, 0.25]
+length = 0.12
+radius = 0.12
+
+[[plane]]
+id = 0x7F22
+aircraft = "Lockheed Constellation"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.055
+half_height = 0.14
+profile = "tube"
+nose = "round"
+paint = "yellow"
+[plane.canopy]
+kind = "windows"
+z = [0.15, 0.9]
+[[plane.wings]]
+y = 0.3
+z = 0.6
+span = 1.0
+chord = [0.22, 0.07]
+sweep = 0.05
+dihedral = 0.08
+paint = "yellow"
+[plane.tail]
+kind = "twin"
+fin_height = 0.75
+fin_chord = 0.16
+tailplane_span = 0.36
+tailplane_chord = 0.1
+paint = "yellow"
+[[plane.engines]]
+kind = "prop"
+at = [0.18, 0.3, 0.65]
+length = 0.15
+radius = 0.2
+[[plane.engines]]
+kind = "prop"
+at = [0.33, 0.3, 0.65]
+length = 0.15
+radius = 0.2
+[[plane.engines]]
+kind = "prop"
+at = [0.67, 0.3, 0.65]
+length = 0.15
+radius = 0.2
+[[plane.engines]]
+kind = "prop"
+at = [0.82, 0.3, 0.65]
+length = 0.15
+radius = 0.2
+
+[[plane]]
+id = 0x7F23
+aircraft = "C-5 Galaxy"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.055
+half_height = 0.2
+profile = "tube"
+nose = "round"
+paint = "grey"
+[plane.canopy]
+kind = "windows"
+z = [0.15, 0.9]
+[[plane.wings]]
+y = 0.6
+z = 0.6
+span = 1.0
+chord = [0.22, 0.07]
+sweep = 0.3
+dihedral = 0.08
+paint = "grey"
+[plane.tail]
+kind = "t"
+fin_height = 0.65
+fin_chord = 0.16
+tailplane_span = 0.36
+tailplane_chord = 0.1
+paint = "grey"
+[[plane.engines]]
+kind = "jet"
+at = [0.2, 0.45, 0.6]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.33, 0.45, 0.6]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.67, 0.45, 0.6]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.8, 0.45, 0.6]
+length = 0.12
+radius = 0.12
+
+[[plane]]
+id = 0x7F24
+aircraft = "aerobatic monoplane"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "red"
+[plane.canopy]
+kind = "bubble"
+z = [0.5, 0.68]
+[[plane.wings]]
+y = 0.36
+z = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "red"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "red"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.47, 0.99]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F25
+aircraft = "de Havilland Mosquito"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.06
+half_height = 0.17
+profile = "fighter"
+nose = "round"
+paint = "yellow"
+[plane.canopy]
+kind = "bubble"
+z = [0.68, 0.82]
+[[plane.wings]]
+y = 0.42
+z = 0.7
+span = 1.0
+chord = [0.22, 0.12]
+sweep = 0.0
+dihedral = 0.04
+paint = "yellow"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "yellow"
+[[plane.engines]]
+kind = "prop"
+at = [0.3, 0.42, 0.9]
+length = 0.3
+radius = 0.3
+[[plane.engines]]
+kind = "prop"
+at = [0.7, 0.42, 0.9]
+length = 0.3
+radius = 0.3
+
+[[plane]]
+id = 0x7F26
+aircraft = "Ju 87 Stuka"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.5, 0.68]
+[[plane.wings]]
+y = 0.42
+z = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "olive"
+gull = [0.35, 0.15]
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.47, 0.99]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F27
+aircraft = "Piper Cub"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.2
+profile = "fighter"
+nose = "cowl"
+paint = "white"
+[plane.canopy]
+kind = "bubble"
+z = [0.6, 0.74]
+[[plane.wings]]
+y = 0.72
+z = 0.72
+span = 1.0
+chord = [0.18, 0.18]
+sweep = 0.0
+dihedral = 0.0
+paint = "white"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "blue"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.45, 0.99]
+length = 0.0
+radius = 0.33
+
+[[plane]]
+id = 0x7F28
+aircraft = "U-2"
+gear = "none"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.04
+half_height = 0.25
+profile = "slim"
+nose = "point"
+paint = "black"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.72]
+[[plane.wings]]
+y = 0.4
+z = 0.6
+span = 1.0
+chord = [0.18, 0.08]
+sweep = 0.03
+dihedral = 0.05
+paint = "black"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.12
+tailplane_span = 0.3
+tailplane_chord = 0.1
+paint = "black"
+
+[[plane]]
+id = 0x7F29
+aircraft = "U-2"
+gear = "none"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.04
+half_height = 0.25
+profile = "slim"
+nose = "point"
+paint = "black"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.72]
+[[plane.wings]]
+y = 0.4
+z = 0.6
+span = 1.0
+chord = [0.18, 0.08]
+sweep = 0.03
+dihedral = 0.05
+paint = "black"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.12
+tailplane_span = 0.3
+tailplane_chord = 0.1
+paint = "black"
+
+[[plane]]
+id = 0x7F2B
+aircraft = "F-4 Phantom"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.36
+z = 0.62
+span = 1.0
+chord = [0.45, 0.12]
+sweep = 0.4
+dihedral = 0.1
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "olive"
+
+[[plane]]
+id = 0x7F2C
+aircraft = "six-engine pusher bomber"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.055
+half_height = 0.14
+profile = "tube"
+nose = "round"
+paint = "grey"
+[plane.canopy]
+kind = "windows"
+z = [0.15, 0.9]
+[[plane.wings]]
+y = 0.55
+z = 0.6
+span = 1.0
+chord = [0.22, 0.07]
+sweep = 0.1
+dihedral = 0.08
+paint = "grey"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.75
+fin_chord = 0.16
+tailplane_span = 0.36
+tailplane_chord = 0.1
+paint = "grey"
+[[plane.engines]]
+kind = "pusher"
+at = [0.15, 0.3, 0.5]
+length = 0.15
+radius = 0.3
+[[plane.engines]]
+kind = "pusher"
+at = [0.25, 0.3, 0.5]
+length = 0.15
+radius = 0.3
+[[plane.engines]]
+kind = "pusher"
+at = [0.35, 0.3, 0.5]
+length = 0.15
+radius = 0.3
+[[plane.engines]]
+kind = "pusher"
+at = [0.65, 0.3, 0.5]
+length = 0.15
+radius = 0.3
+[[plane.engines]]
+kind = "pusher"
+at = [0.75, 0.3, 0.5]
+length = 0.15
+radius = 0.3
+[[plane.engines]]
+kind = "pusher"
+at = [0.85, 0.3, 0.5]
+length = 0.15
+radius = 0.3
+
+[[plane]]
+id = 0x7F2D
+aircraft = "Sopwith Pup"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "yellow"
+[[plane.wings]]
+y = 0.8
+z = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "yellow"
+[[plane.wings]]
+y = 0.4
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "yellow"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "yellow"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.45, 0.99]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F2E
+aircraft = "MiG-15"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
+nose = "point"
+paint = "grey"
+[plane.canopy]
+kind = "bubble"
+z = [0.62, 0.82]
+[[plane.wings]]
+y = 0.45
+z = 0.62
+span = 1.0
+chord = [0.35, 0.12]
+sweep = 0.35
+dihedral = -0.05
+paint = "grey"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "red"
+
+[[plane]]
+id = 0x7F2F
+aircraft = "B-25 Mitchell"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.05
+half_height = 0.15
+profile = "fighter"
+nose = "round"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+z = [0.72, 0.82]
+[[plane.wings]]
+y = 0.52
+z = 0.7
+span = 1.0
+chord = [0.2, 0.1]
+sweep = 0.0
+dihedral = 0.08
+paint = "olive"
+[plane.tail]
+kind = "twin"
+fin_height = 0.35
+fin_chord = 0.12
+tailplane_span = 0.35
+tailplane_chord = 0.1
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+at = [0.32, 0.5, 0.88]
+length = 0.3
+radius = 0.3
+[[plane.engines]]
+kind = "prop"
+at = [0.68, 0.5, 0.88]
+length = 0.3
+radius = 0.3
+
+[[plane]]
+id = 0x7F30
+aircraft = "four-jet airliner"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.055
+half_height = 0.14
+profile = "tube"
+nose = "round"
+paint = "grey"
+[plane.canopy]
+kind = "windows"
+z = [0.15, 0.9]
+[[plane.wings]]
+y = 0.3
+z = 0.6
+span = 1.0
+chord = [0.22, 0.07]
+sweep = 0.35
+dihedral = 0.08
+paint = "grey"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.75
+fin_chord = 0.16
+tailplane_span = 0.36
+tailplane_chord = 0.1
+paint = "grey"
+[[plane.engines]]
+kind = "jet"
+at = [0.2, 0.25, 0.58]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.33, 0.25, 0.58]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.67, 0.25, 0.58]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.8, 0.25, 0.58]
+length = 0.12
+radius = 0.12
+
+[[plane]]
+id = 0x7F35
+aircraft = "Boeing 747"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.055
+half_height = 0.14
+profile = "tube"
+nose = "round"
+paint = "white"
+[plane.canopy]
+kind = "windows"
+z = [0.15, 0.9]
+[[plane.wings]]
+y = 0.3
+z = 0.6
+span = 1.0
+chord = [0.22, 0.07]
+sweep = 0.35
+dihedral = 0.08
+paint = "grey"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.5
+fin_chord = 0.16
+tailplane_span = 0.36
+tailplane_chord = 0.1
+paint = "white"
+[[plane.engines]]
+kind = "jet"
+at = [0.2, 0.2, 0.6]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.33, 0.2, 0.6]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.67, 0.2, 0.6]
+length = 0.12
+radius = 0.12
+[[plane.engines]]
+kind = "jet"
+at = [0.8, 0.2, 0.6]
+length = 0.12
+radius = 0.12
+
+[[plane]]
+id = 0x7F37
+aircraft = "aerobatic biplane (blue)"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "white"
+[[plane.wings]]
+y = 0.8
+z = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "blue"
+[[plane.wings]]
+y = 0.4
+z = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "blue"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "blue"
+[[plane.engines]]
+kind = "prop"
+at = [0.5, 0.45, 0.99]
+length = 0.0
+radius = 0.38

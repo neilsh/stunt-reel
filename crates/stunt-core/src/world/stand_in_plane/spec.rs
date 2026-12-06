@@ -1,0 +1,286 @@
+//! A plane stand-in's parameters (issue #1884): our own description of a plane's parts, each
+//! length a share of the prop's measured box (a plane that overshoots it is shrunk back in), read from `data/island/planes.toml`. No game
+//! geometry.
+//!
+//! Unit-box axes: `x` across (span, `0.5` on the centreline), `y` up, `z` tail (`0`) to nose (`1`).
+
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
+
+/// A palette ramp (`[I3]`) a part is painted on, by name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum Ramp {
+    /// Light grey to white.
+    #[default]
+    White,
+    /// Mid grey.
+    Grey,
+    /// Near black.
+    Black,
+    /// Red.
+    Red,
+    /// Yellow and tan.
+    Yellow,
+    /// Olive drab.
+    Olive,
+    /// Blue.
+    Blue,
+    /// Dark glazing.
+    Glass,
+}
+
+/// The cross-section shape of the fuselage along its length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum Profile {
+    /// Deep at the cockpit, tapering to a thin tail: piston fighters and light planes.
+    #[default]
+    Fighter,
+    /// Even width almost to the tail, rounded nose: airliners and transports.
+    Tube,
+    /// Long and thin, pointed: jets.
+    Slim,
+}
+
+/// What closes the fuselage's front.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum Nose {
+    /// A blunt cowl with a spinner (a nose propeller sits here).
+    #[default]
+    Cowl,
+    /// A sharp point.
+    Point,
+    /// A rounded blunt end.
+    Round,
+}
+
+/// The fuselage: a loft along `z`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Fuselage {
+    /// Tail end and nose end along `z`.
+    pub z: [f32; 2],
+    /// Centreline height `y` at its deepest section.
+    pub y: f32,
+    /// Widest half-width (share of `x`).
+    pub half_width: f32,
+    /// Deepest half-height (share of `y`).
+    pub half_height: f32,
+    /// How its section changes along its length.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub profile: Profile,
+    /// Its front end.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub nose: Nose,
+    /// Its paint.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub paint: Ramp,
+}
+
+/// The canopy or cabin glazing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum CanopyKind {
+    /// A raised bubble on top of the fuselage.
+    #[default]
+    Bubble,
+    /// A strip of windows along each side (airliners).
+    Windows,
+    /// No glazing drawn.
+    None,
+}
+
+/// The canopy, over a span of the fuselage.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Canopy {
+    /// What it is.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub kind: CanopyKind,
+    /// Its back and front along `z`.
+    pub z: [f32; 2],
+}
+
+/// One lifting surface pair (both sides), as a flat closed slab.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Wing {
+    /// Height `y` of its root.
+    pub y: f32,
+    /// `z` of its root's leading edge.
+    pub z: f32,
+    /// Total span, tip to tip (share of `x`).
+    pub span: f32,
+    /// Chord at the root and at the tip (share of `z`).
+    pub chord: [f32; 2],
+    /// How far back the tip's leading edge sits behind the root's (share of `z`); negative
+    /// sweeps forward.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub sweep: f32,
+    /// How far up the tip sits above the root (share of `y`); negative for anhedral.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub dihedral: f32,
+    /// A gull bend: the share of the half-span where the wing turns from going down to going
+    /// out, and how far down the bend sits (share of `y`). `None` for a straight wing.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub gull: Option<[f32; 2]>,
+    /// Its paint.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub paint: Ramp,
+}
+
+/// The tail's arrangement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum TailKind {
+    /// One fin on the centreline, the tailplane at its foot.
+    #[default]
+    Conventional,
+    /// One fin, the tailplane on its top.
+    T,
+    /// Two fins at the tailplane's tips.
+    Twin,
+    /// No tail (flying wings, hang gliders).
+    None,
+}
+
+/// The tail.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Tail {
+    /// Its arrangement.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub kind: TailKind,
+    /// The fin's height above the fuselage centreline (share of `y`).
+    pub fin_height: f32,
+    /// The fin's root chord (share of `z`); its leading edge sweeps back to the top.
+    pub fin_chord: f32,
+    /// The tailplane's span (share of `x`); `0` for none.
+    pub tailplane_span: f32,
+    /// The tailplane's root chord (share of `z`).
+    pub tailplane_chord: f32,
+    /// The fin's paint.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub paint: Ramp,
+}
+
+/// What an engine is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum EngineKind {
+    /// A propeller facing forward, with a nacelle behind it unless it sits on the nose.
+    Prop,
+    /// A propeller facing backward at the back of its nacelle.
+    Pusher,
+    /// A jet pod: a short open-looking cylinder.
+    Jet,
+}
+
+/// One engine.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Engine {
+    /// What it is.
+    pub kind: EngineKind,
+    /// Its axis's `x` and `y`, and the `z` of its front.
+    pub at: [f32; 3],
+    /// Its nacelle's length (share of `z`); `0` for a nose propeller with no nacelle.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub length: f32,
+    /// Its nacelle's radius and, for a propeller, its blade length (share of `y`).
+    pub radius: f32,
+}
+
+/// The landing gear.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum Gear {
+    /// Two main wheels forward, the tail on the ground.
+    #[default]
+    Taildragger,
+    /// Two main wheels behind the centre of the wing, one under the nose.
+    Tricycle,
+    /// Nothing below the plane.
+    None,
+}
+
+/// A whole plane stand-in: parts placed in the unit box, fitted to the prop's box when drawn.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct PlaneSpec {
+    /// The fuselage, or none for a flying wing or hang glider.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub fuselage: Option<Fuselage>,
+    /// The canopy, if drawn.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub canopy: Option<Canopy>,
+    /// Every wing, top to bottom: two for a biplane, three for a triplane.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub wings: Vec<Wing>,
+    /// Interplane struts: whether struts join each pair of stacked wings.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub struts: bool,
+    /// The tail, if any.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub tail: Option<Tail>,
+    /// The engines.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub engines: Vec<Engine>,
+    /// The landing gear.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub gear: Gear,
+}
