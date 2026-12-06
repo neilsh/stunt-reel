@@ -20,7 +20,8 @@ pub struct PlaneMesh {
     pub colors: Vec<u8>,
     /// Triangle indices into `positions`.
     pub indices: Vec<u32>,
-    /// Eight floats per articulated part: pivot `xyz`, axis `xyz`, vertex offset and count.
+    /// Nine floats per articulated part: pivot `xyz`, axis `xyz`, vertex offset and count, and the
+    /// angle-bank operand that turns it (`0x14` a propeller, `0x18`/`0x1A` landing gear).
     pub parts: Vec<f32>,
 }
 
@@ -137,6 +138,7 @@ pub fn plane_mesh(
                 turn.axis[2],
                 turn.vertex_offset as f32,
                 turn.vertex_count as f32,
+                f32::from(turn.operand),
             ]
         })
         .collect();
