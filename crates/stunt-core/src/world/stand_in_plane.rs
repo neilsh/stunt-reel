@@ -132,8 +132,8 @@ const LIGHT: [f32; 3] = [0.37, 0.84, 0.40];
 /// First index of the 32-level grey ramp the plane models are shaded on (`[I3]`).
 const GREY_RAMP: u8 = 32;
 
-/// The grey-ramp index of a face with unit `normal`: level 12 facing away from [`LIGHT`] up to
-/// level 31 facing it, either side counting as the front of a two-sided face.
+/// The grey-ramp index of a face with unit `normal`: level 12 edge-on to [`LIGHT`] up to level 31
+/// facing it or directly away, either side counting as the front of a two-sided face.
 #[must_use]
 fn grey_shade(normal: [f32; 3]) -> u8 {
     let lit = (normal[0] * LIGHT[0] + normal[1] * LIGHT[1] + normal[2] * LIGHT[2]).abs();
@@ -185,8 +185,13 @@ mod tests {
 
     #[test]
     fn a_face_toward_the_light_is_brighter_than_one_edge_on() {
-        assert!(grey_shade(LIGHT) > grey_shade([0.0, 0.0, 1.0]));
+        assert_eq!(grey_shade([0.84, -0.37, 0.0]), 44, "edge-on");
         assert_eq!(grey_shade(LIGHT), 63);
+        assert_eq!(
+            grey_shade(LIGHT.map(|v| -v)),
+            63,
+            "the back of a two-sided face"
+        );
     }
 
     #[test]
