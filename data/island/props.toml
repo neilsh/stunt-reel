@@ -58,6 +58,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "egg"
 
 [[prop]]
 id = 0x010F
@@ -68,6 +69,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "fried_egg"
 
 [[prop]]
 id = 0x3A26
@@ -78,6 +80,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "camera_rig"
 
 [[prop]]
 id = 0x3B2A
@@ -158,6 +161,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:A"
 
 [[prop]]
 id = 0x3C84
@@ -168,6 +172,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:D"
 
 [[prop]]
 id = 0x3C8E
@@ -178,6 +183,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:I"
 
 [[prop]]
 id = 0x3C94
@@ -188,6 +194,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:L"
 
 [[prop]]
 id = 0x3C98
@@ -198,6 +205,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:N"
 
 [[prop]]
 id = 0x3CA2
@@ -208,6 +216,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:S"
 
 [[prop]]
 id = 0x3CA4
@@ -218,6 +227,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:T"
 
 [[prop]]
 id = 0x3CA6
@@ -228,6 +238,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "letter:U"
 
 [[prop]]
 id = 0x3D2D
@@ -238,6 +249,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "post"
 
 [[prop]]
 id = 0x3E57
