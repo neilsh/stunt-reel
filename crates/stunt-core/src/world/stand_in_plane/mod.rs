@@ -1,8 +1,30 @@
 //! Clean-room low-poly plane stand-ins (issue #1850): one propeller plane and one jet, authored
 //! here in a unit box and stretched to a plane prop's measured box. No game geometry.
 
+mod build;
+mod presets;
 mod spec;
 
+#[cfg_attr(
+    not(test),
+    expect(
+        unused_imports,
+        reason = "re-exported for the next step's plane mapping"
+    )
+)]
+pub(super) use build::push_spec;
+#[cfg_attr(
+    not(test),
+    expect(
+        unused_imports,
+        reason = "re-exported for the next step's plane mapping"
+    )
+)]
+#[expect(
+    unreachable_pub,
+    reason = "the presets are re-exported through the private plane module"
+)]
+pub use presets::{jet_preset, prop_preset};
 pub use spec::{
     Canopy, CanopyKind, Engine, EngineKind, Fuselage, Gear, Nose, PlaneSpec, Profile, Ramp, Tail,
     TailKind, Wing,
@@ -89,13 +111,13 @@ const PROP_FIN: ([f32; 3], [f32; 3]) = ([0.49, 0.50, 0.00], [0.51, 0.95, 0.16]);
 const PROP_CANOPY: ([f32; 3], [f32; 3]) = ([0.44, 0.54, 0.60], [0.56, 0.64, 0.78]);
 
 /// The prop plane's main wheels: unit-box centre of each, on axles along `x`.
-const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 0.72]];
+pub(super) const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 0.72]];
 
 /// A wheel's radius as a share of the box's height.
-const WHEEL_RADIUS: f32 = 0.07;
+pub(super) const WHEEL_RADIUS: f32 = 0.07;
 
 /// The legs from the fuselage down to each wheel.
-const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
+pub(super) const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
     ([0.38, 0.07, 0.715], [0.40, 0.30, 0.725]),
     ([0.60, 0.07, 0.715], [0.62, 0.30, 0.725]),
 ];
