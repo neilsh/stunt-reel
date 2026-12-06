@@ -526,7 +526,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
         let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
         push_icosahedron(&mut ir, centre, radius, colour);
     } else if let Some(kind) = p.plane {
-        super::stand_in_plane::push_plane(&mut ir, p, kind, colour);
+        super::stand_in_plane::push_plane(&mut ir, p, kind);
     } else if p.flat {
         push_flat_top(&mut ir, p, colour);
     } else {

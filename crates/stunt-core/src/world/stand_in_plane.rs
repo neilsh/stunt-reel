@@ -2,8 +2,9 @@
 //! here in a unit box and stretched to a plane prop's measured box. No game geometry.
 
 use super::stand_in::{
-    FLAGS_TWO_SIDED, PropStandIn, StandInBox, face_normal, push_box_shape, push_quad,
+    FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
 };
+use crate::contracts::VERTEX_FLAG_PRESHADED;
 use crate::contracts::shape::SodModelIr;
 
 /// Which plane model a plane prop draws as.
@@ -77,8 +78,8 @@ const JET_PLATES: [[[f32; 3]; 4]; 5] = [
 /// Apex of the jet's nose cone in the unit box; its base is the fuselage's front face.
 const JET_NOSE: [f32; 3] = [0.50, 0.33, 1.00];
 
-/// Appends the `kind` plane model, stretched to `p`'s box, to `ir` in `colour`.
-pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind, colour: u8) {
+/// Appends the `kind` plane model, stretched to `p`'s box, to `ir`, pre-shaded on the grey ramp.
+pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) {
     let place = |u: [f32; 3]| -> [f32; 3] {
         [
             p.min[0] + u[0] * (p.max[0] - p.min[0]),
@@ -91,9 +92,12 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind, 
             min: place(lo),
             max: place(hi),
             open: None,
-            colour,
+            wall: 0.0,
+            colour: GREY_RAMP,
         };
-        push_box_shape(ir, &b, 0);
+        for face in box_faces(&b) {
+            push_lit(ir, face);
+        }
     };
     match kind {
         PlaneKind::Prop => {
@@ -108,28 +112,57 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind, 
             let [wings @ .., fin] = JET_PLATES;
             let up = [0.0, 0.02 * (p.max[1] - p.min[1]), 0.0];
             for plate in wings {
-                push_slab(ir, plate.map(place), up, colour);
+                push_slab(ir, plate.map(place), up);
             }
-            push_slab(
-                ir,
-                fin.map(place),
-                [0.02 * (p.max[0] - p.min[0]), 0.0, 0.0],
-                colour,
-            );
+            push_slab(ir, fin.map(place), [0.02 * (p.max[0] - p.min[0]), 0.0, 0.0]);
             let ([x0, y0, _], [x1, y1, z1]) = JET_FUSELAGE;
             let apex = place(JET_NOSE);
             let [a, b, c, d] = [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map(place);
             for (from, to) in [(a, b), (b, c), (c, d), (d, a)] {
                 let tri = [from, to, apex, apex];
-                push_quad(ir, tri, face_normal(tri), colour, FLAGS_TWO_SIDED, 0);
+                push_lit(ir, tri);
             }
         }
     }
 }
 
+/// Fixed light direction the plane models are pre-shaded by: high, ahead and to the right.
+const LIGHT: [f32; 3] = [0.37, 0.84, 0.40];
+
+/// First index of the 32-level grey ramp the plane models are shaded on (`[I3]`).
+const GREY_RAMP: u8 = 32;
+
+/// The grey-ramp index of a face with unit `normal`: level 12 facing away from [`LIGHT`] up to
+/// level 31 facing it, either side counting as the front of a two-sided face.
+#[must_use]
+fn grey_shade(normal: [f32; 3]) -> u8 {
+    let lit = (normal[0] * LIGHT[0] + normal[1] * LIGHT[1] + normal[2] * LIGHT[2]).abs();
+    let level = (12.0 + 19.0 * lit.clamp(0.0, 1.0)).round();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "level is clamped to 12..=31"
+    )]
+    let level = level as u8;
+    GREY_RAMP.saturating_add(level)
+}
+
+/// Appends `quad` pre-shaded on the grey ramp by its facing.
+fn push_lit(ir: &mut SodModelIr, quad: [[f32; 3]; 4]) {
+    let normal = face_normal(quad);
+    push_quad(
+        ir,
+        quad,
+        normal,
+        grey_shade(normal),
+        FLAGS_TWO_SIDED | VERTEX_FLAG_PRESHADED,
+        0,
+    );
+}
+
 /// Appends `corners` as a closed slab swept by `offset`, so it fills from every side as a box
 /// does; a lone quad drew only its outline from below.
-fn push_slab(ir: &mut SodModelIr, corners: [[f32; 3]; 4], offset: [f32; 3], colour: u8) {
+fn push_slab(ir: &mut SodModelIr, corners: [[f32; 3]; 4], offset: [f32; 3]) {
     let lift = |c: [f32; 3]| [c[0] + offset[0], c[1] + offset[1], c[2] + offset[2]];
     let [a, b, c, d] = corners;
     let top = corners.map(lift);
@@ -142,13 +175,19 @@ fn push_slab(ir: &mut SodModelIr, corners: [[f32; 3]; 4], offset: [f32; 3], colo
         [c, tc, td, d],
         [d, td, ta, a],
     ] {
-        push_quad(ir, quad, face_normal(quad), colour, FLAGS_TWO_SIDED, 0);
+        push_lit(ir, quad);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_face_toward_the_light_is_brighter_than_one_edge_on() {
+        assert!(grey_shade(LIGHT) > grey_shade([0.0, 0.0, 1.0]));
+        assert_eq!(grey_shade(LIGHT), 63);
+    }
 
     #[test]
     fn every_unit_corner_lies_in_the_unit_box() {
