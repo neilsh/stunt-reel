@@ -857,3 +857,12 @@ def test_changed_paths_ignores_a_common_dir_naming_another_checkout(
     monkeypatch.setenv("GIT_COMMON_DIR", str(other / ".git"))
 
     assert changed_paths(repo) == ["ours.rs"]
+
+
+def test_a_callers_pytest_addopts_follows_the_gates() -> None:
+    """CI's `--durations` reaches test-py without dropping the gate's xdist flags."""
+    gate_opts = gate.STEP_ENV["test-py"]["PYTEST_ADDOPTS"]
+    env = gate.step_env("test-py", {"PYTEST_ADDOPTS": "--durations=25"})
+    assert env["PYTEST_ADDOPTS"] == f"{gate_opts} --durations=25"
+    assert gate.step_env("test-py", {})["PYTEST_ADDOPTS"] == gate_opts
+    assert gate.step_env("lint-py", {"PYTEST_ADDOPTS": "-x"})["PYTEST_ADDOPTS"] == "-x"
