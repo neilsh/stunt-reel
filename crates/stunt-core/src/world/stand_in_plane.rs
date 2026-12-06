@@ -45,11 +45,11 @@ const GLASS: Paint = Paint {
     bright: 6,
 };
 
-/// The propeller and exhaust: the upper shadow ramp, darker than the canopy's greys.
+/// The propeller and exhaust: the upper shadow ramp, about as dark as the canopy's darkest greys.
 const DARK: Paint = Paint {
     base: 0,
     dim: 6,
-    bright: 11,
+    bright: 9,
 };
 
 /// One cross-section of a lofted body: unit-box `z`, centre `y`, and half-width and half-height.
@@ -178,7 +178,14 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
                 .zip(front)
                 .zip(front.iter().cycle().skip(1))
             {
-                push_lit(ir, [b0, b1, f1, f0], paint);
+                // Start the quad at a corner whose first triangle has area, so a segment from a
+                // point ring still takes its own normal.
+                let quad = if b0 == b1 {
+                    [b1, f1, f0, b0]
+                } else {
+                    [b0, b1, f1, f0]
+                };
+                push_lit(ir, quad, paint);
             }
         }
         for (cap, cap_paint) in [(placed.first(), tail_cap), (placed.last(), paint)] {
