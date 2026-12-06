@@ -53,7 +53,10 @@ pub use stand_in::{
     box_faces, build_stand_in_world, class_colour, grid_streets, stand_in_shape, strip_quad,
 };
 pub use stand_in_gen::{GENERATORS, generator_mesh};
-pub use stand_in_plane::{PROPELLER_OPERAND, PlaneKind};
+pub use stand_in_plane::{
+    Canopy, CanopyKind, Engine, EngineKind, Fuselage, Gear, Nose, PROPELLER_OPERAND, PlaneKind,
+    PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
+};
 pub use tap_props::{TapFailure, TapFailureReason};
 pub use terrain::{GroundPlane, TerrainRun, TerrainSurface};
 pub use unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};

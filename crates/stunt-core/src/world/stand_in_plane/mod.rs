@@ -1,6 +1,13 @@
 //! Clean-room low-poly plane stand-ins (issue #1850): one propeller plane and one jet, authored
 //! here in a unit box and stretched to a plane prop's measured box. No game geometry.
 
+mod spec;
+
+pub use spec::{
+    Canopy, CanopyKind, Engine, EngineKind, Fuselage, Gear, Nose, PlaneSpec, Profile, Ramp, Tail,
+    TailKind, Wing,
+};
+
 use super::stand_in::{
     FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
 };
@@ -54,7 +61,7 @@ pub(super) const DARK: Paint = Paint {
 };
 
 /// One cross-section of a lofted body: unit-box `z`, centre `y`, and half-width and half-height.
-type Ring = [f32; 4];
+pub(super) type Ring = [f32; 4];
 
 /// The propeller plane's fuselage, tail to nose (`+z`), centred on `x = 0.5`.
 const PROP_FUSELAGE: [Ring; 6] = [
@@ -162,7 +169,7 @@ const JET_PLATES: [[[f32; 3]; 4]; 5] = [
 ];
 
 /// Sides of a lofted body's cross-section.
-const RING_SIDES: usize = 8;
+pub(super) const RING_SIDES: usize = 8;
 
 /// The bank operand whose word is a propeller's phase, which every prop plane's `ROTZ` reads
 /// (`stuntreel sod-census --rot`).
@@ -175,60 +182,12 @@ const PROP_HUB: [f32; 3] = [0.5, 0.38, 0.97];
 /// and returns its turning parts: a prop plane's spinner and blades on [`PROPELLER_OPERAND`]
 /// about `+z`, as the game's `ROTZ` turns them.
 pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) -> Vec<JointTurn> {
-    let place = |u: [f32; 3]| -> [f32; 3] {
-        [
-            p.min[0] + u[0] * (p.max[0] - p.min[0]),
-            p.min[1] + u[1] * (p.max[1] - p.min[1]),
-            p.min[2] + u[2] * (p.max[2] - p.min[2]),
-        ]
-    };
-    let boxed = |ir: &mut SodModelIr, (lo, hi): ([f32; 3], [f32; 3]), paint: Paint| {
-        let b = StandInBox {
-            min: place(lo),
-            max: place(hi),
-            open: None,
-            wall: 0.0,
-            colour: paint.base,
-        };
-        for face in box_faces(&b) {
-            push_lit(ir, face, paint);
-        }
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    let boxed = |ir: &mut SodModelIr, part: ([f32; 3], [f32; 3]), paint: Paint| {
+        push_box(ir, &place, part, paint);
     };
     let loft = |ir: &mut SodModelIr, rings: &[Ring], paint: Paint, tail_cap: Paint| {
-        let ring_at = |[z, y, rx, ry]: Ring| -> [[f32; 3]; RING_SIDES] {
-            core::array::from_fn(|i| {
-                #[expect(clippy::cast_precision_loss, reason = "i and RING_SIDES are below 8")]
-                let a = core::f32::consts::TAU * i as f32 / RING_SIDES as f32;
-                place([0.5 + rx * a.cos(), y + ry * a.sin(), z])
-            })
-        };
-        let placed: Vec<_> = rings.iter().map(|&r| ring_at(r)).collect();
-        for (back, front) in placed.iter().zip(placed.iter().skip(1)) {
-            for (((&b0, &b1), &f0), &f1) in back
-                .iter()
-                .zip(back.iter().cycle().skip(1))
-                .zip(front)
-                .zip(front.iter().cycle().skip(1))
-            {
-                // Start the quad at a corner whose first triangle has area, so a segment from a
-                // point ring still takes its own normal.
-                let point_back = b0.iter().zip(b1).all(|(a, b)| (a - b).abs() < 1e-6);
-                let quad = if point_back {
-                    [b1, f1, f0, b0]
-                } else {
-                    [b0, b1, f1, f0]
-                };
-                push_lit(ir, quad, paint);
-            }
-        }
-        for (cap, cap_paint) in [(placed.first(), tail_cap), (placed.last(), paint)] {
-            let Some([hub, rest @ ..]) = cap else {
-                continue;
-            };
-            for (&a, &b) in rest.iter().zip(rest.iter().skip(1)) {
-                push_lit(ir, [*hub, a, b, b], cap_paint);
-            }
-        }
+        push_loft(ir, &place, rings, paint, tail_cap);
     };
     let thin_x = 0.02 * (p.max[0] - p.min[0]);
     let thin_y = 0.02 * (p.max[1] - p.min[1]);
@@ -273,6 +232,80 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
     }
 }
 
+/// The point at unit-box `u` in `p`'s box, in model metres.
+#[must_use]
+pub(super) fn unit_to_box(p: &PropStandIn, u: [f32; 3]) -> [f32; 3] {
+    [
+        p.min[0] + u[0] * (p.max[0] - p.min[0]),
+        p.min[1] + u[1] * (p.max[1] - p.min[1]),
+        p.min[2] + u[2] * (p.max[2] - p.min[2]),
+    ]
+}
+
+/// Appends the unit-box cuboid `(lo, hi)`, placed by `place`, lit on `paint`.
+pub(super) fn push_box(
+    ir: &mut SodModelIr,
+    place: &impl Fn([f32; 3]) -> [f32; 3],
+    (lo, hi): ([f32; 3], [f32; 3]),
+    paint: Paint,
+) {
+    let b = StandInBox {
+        min: place(lo),
+        max: place(hi),
+        open: None,
+        wall: 0.0,
+        colour: paint.base,
+    };
+    for face in box_faces(&b) {
+        push_lit(ir, face, paint);
+    }
+}
+
+/// Appends a closed loft through unit-box `rings` (each `[z, y, half_width, half_height]`,
+/// centred on `x = 0.5`), placed by `place`: sides and nose cap on `paint`, tail cap on `tail_cap`.
+pub(super) fn push_loft(
+    ir: &mut SodModelIr,
+    place: &impl Fn([f32; 3]) -> [f32; 3],
+    rings: &[Ring],
+    paint: Paint,
+    tail_cap: Paint,
+) {
+    let ring_at = |[z, y, rx, ry]: Ring| -> [[f32; 3]; RING_SIDES] {
+        core::array::from_fn(|i| {
+            #[expect(clippy::cast_precision_loss, reason = "i and RING_SIDES are below 8")]
+            let a = core::f32::consts::TAU * i as f32 / RING_SIDES as f32;
+            place([0.5 + rx * a.cos(), y + ry * a.sin(), z])
+        })
+    };
+    let placed: Vec<_> = rings.iter().map(|&r| ring_at(r)).collect();
+    for (back, front) in placed.iter().zip(placed.iter().skip(1)) {
+        for (((&b0, &b1), &f0), &f1) in back
+            .iter()
+            .zip(back.iter().cycle().skip(1))
+            .zip(front)
+            .zip(front.iter().cycle().skip(1))
+        {
+            // Start the quad at a corner whose first triangle has area, so a segment from a
+            // point ring still takes its own normal.
+            let point_back = b0.iter().zip(b1).all(|(a, b)| (a - b).abs() < 1e-6);
+            let quad = if point_back {
+                [b1, f1, f0, b0]
+            } else {
+                [b0, b1, f1, f0]
+            };
+            push_lit(ir, quad, paint);
+        }
+    }
+    for (cap, cap_paint) in [(placed.first(), tail_cap), (placed.last(), paint)] {
+        let Some([hub, rest @ ..]) = cap else {
+            continue;
+        };
+        for (&a, &b) in rest.iter().zip(rest.iter().skip(1)) {
+            push_lit(ir, [*hub, a, b, b], cap_paint);
+        }
+    }
+}
+
 /// Fixed light direction the plane models are shaded by: high, ahead and to the right.
 pub(super) const LIGHT: [f32; 3] = [0.37, 0.84, 0.40];
 
@@ -295,14 +328,19 @@ pub(super) fn shade(normal: [f32; 3], paint: Paint) -> u8 {
 
 /// Appends `quad` on `paint`'s ramp by its facing, which the Mode 13h look draws as is; left
 /// unmarked as pre-shaded so the modern look lights it by its normal too.
-fn push_lit(ir: &mut SodModelIr, quad: [[f32; 3]; 4], paint: Paint) {
+pub(super) fn push_lit(ir: &mut SodModelIr, quad: [[f32; 3]; 4], paint: Paint) {
     let normal = face_normal(quad);
     push_quad(ir, quad, normal, shade(normal, paint), FLAGS_TWO_SIDED, 0);
 }
 
 /// Appends `corners` as a closed slab swept by `offset`, so it fills from every side as a box
 /// does; a lone quad drew only its outline from below.
-fn push_slab(ir: &mut SodModelIr, corners: [[f32; 3]; 4], offset: [f32; 3], paint: Paint) {
+pub(super) fn push_slab(
+    ir: &mut SodModelIr,
+    corners: [[f32; 3]; 4],
+    offset: [f32; 3],
+    paint: Paint,
+) {
     let lift = |c: [f32; 3]| [c[0] + offset[0], c[1] + offset[1], c[2] + offset[2]];
     let [a, b, c, d] = corners;
     let top = corners.map(lift);
@@ -322,7 +360,7 @@ fn push_slab(ir: &mut SodModelIr, corners: [[f32; 3]; 4], offset: [f32; 3], pain
 /// Appends an `OP_PERFDISK`-style disc of `radius` metres about `centre`, upright and facing
 /// along `x`, wound both ways: a [`VERTEX_FLAG_DISC`] fan whose corners' normals point to the
 /// centre, so the renderer draws it as a disc as it does a game wheel.
-fn push_wheel(ir: &mut SodModelIr, centre: [f32; 3], radius: f32) {
+pub(super) fn push_wheel(ir: &mut SodModelIr, centre: [f32; 3], radius: f32) {
     let colour = shade([1.0, 0.0, 0.0], TYRE);
     let rim: [[f32; 3]; WHEEL_SEGMENTS] = core::array::from_fn(|i| {
         #[expect(
