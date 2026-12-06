@@ -272,7 +272,30 @@ pub enum NodeKind {
         joint_tag: String,
         /// Column-major 4x4 rest-pose transform applied before animation.
         rest_matrix: [f32; 16],
+        /// The angle-bank word that turns the joint's vertices, for an authored shape; `None`
+        /// for a joint nothing turns. A decoded shape's `ROT*` turn its parts as it decodes
+        /// instead.
+        #[cfg_attr(feature = "serde", serde(default))]
+        turn: Option<JointTurn>,
     },
+}
+
+/// How an authored shape's part turns with the angle bank, as a decoded shape's part turns
+/// under `OP_ROTX`, `OP_ROTY` or `OP_ROTZ` (`crate::sod::pose_joints`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct JointTurn {
+    /// The bank operand whose word is the angle, `0x10` to `0x1A` (`0x14` spins propellers).
+    pub operand: u16,
+    /// The point the part turns about, in model metres (`[I1]`).
+    pub pivot: [f32; 3],
+    /// Unit axis the part turns about, right-handed: a word of a quarter turn turns it a quarter
+    /// turn counter-clockwise looking down the axis toward the pivot.
+    pub axis: [f32; 3],
+    /// First vertex of the part in the model's vertex buffer.
+    pub vertex_offset: u32,
+    /// Number of vertices the part owns.
+    pub vertex_count: u32,
 }
 
 /// A single node in the flat arena-allocated scene hierarchy.
@@ -591,6 +614,29 @@ impl SodModelIr {
     #[must_use]
     pub fn decode(&self) -> Option<&DecodeRecord> {
         self.decode.as_ref()
+    }
+
+    /// Each [`JointTurn`] of the shape's joints, in node order.
+    pub fn joint_turns(&self) -> impl Iterator<Item = &JointTurn> {
+        self.nodes.iter().filter_map(|node| match &node.kind {
+            NodeKind::ArticulatedJoint {
+                turn: Some(turn), ..
+            } => Some(turn),
+            _ => None,
+        })
+    }
+
+    /// The bank operands the shape's part turns read, ascending and once each: its decode's
+    /// `ROT*` operands, else its [`JointTurn`]s'.
+    #[must_use]
+    pub fn bank_operands(&self) -> Vec<u16> {
+        if let Some(decode) = &self.decode {
+            return decode.bank_operands.clone();
+        }
+        let mut operands: Vec<u16> = self.joint_turns().map(|t| t.operand).collect();
+        operands.sort_unstable();
+        operands.dedup();
+        operands
     }
 
     /// The collision lists of the decoded stream; `None` for an authored shape.

@@ -6,7 +6,8 @@
 # stand-in draws only for a shape the game files do not supply.
 # `plane` picks a clean-room plane model (issue #1850): "prop" for a shape whose walk turns a part by
 # ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`), "jet" for every other
-# fixed-wing plane by default; 0x3E57's rotor turns by ROTY and ROTX, not ROTZ, so it stays a box.
+# fixed-wing plane by default; 0x3E57's rotors turn by ROTY and ROTX on 0x14, not ROTZ, so it draws as
+# the `helicopter` generator instead. A prop plane's propeller and the helicopter's rotors spin by word 0x14 (issue #1864).
 # `generator` (ours, issue #1863) draws the prop as a named procedural mesh from stunt-core's stand_in_gen.
 
 [[prop]]
@@ -260,6 +261,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "helicopter"
 
 [[prop]]
 id = 0x4010

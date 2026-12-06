@@ -1,6 +1,7 @@
 //! Clean-room procedural stand-in meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
-use super::stand_in::StandInMesh;
+use super::stand_in::{MeshPart, StandInMesh};
+use super::stand_in_plane::PROPELLER_OPERAND;
 use super::stand_in_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 
 /// Generator names [`generator_mesh`] knows.
@@ -21,6 +22,7 @@ pub const GENERATORS: &[&str] = &[
     "egg",
     "fried_egg",
     "post",
+    "helicopter",
 ];
 
 /// Gores around the balloon's envelope.
@@ -57,6 +59,24 @@ const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
     (0.85, 0.52, 0.05, 0.06),
     (1.00, 0.53, 0.01, 0.01),
 ];
+
+/// The helicopter cabin's rings along `z`, tail end to nose, as `(z, centre y, half-width,
+/// half-height)`.
+const CABIN_RINGS: [(f32, f32, f32, f32); 4] = [
+    (0.45, 0.42, 0.12, 0.20),
+    (0.70, 0.40, 0.13, 0.24),
+    (0.88, 0.37, 0.10, 0.18),
+    (0.97, 0.34, 0.04, 0.08),
+];
+
+/// The helicopter's tail boom rings, tail end to cabin.
+const BOOM_RINGS: [(f32, f32, f32, f32); 2] = [(0.0, 0.58, 0.02, 0.03), (0.46, 0.50, 0.05, 0.08)];
+
+/// The main rotor's hub in the unit box.
+const MAIN_HUB: [f32; 3] = [0.5, 0.94, 0.6];
+
+/// The tail rotor's hub, on the boom's right side.
+const TAIL_HUB: [f32; 3] = [0.56, 0.58, 0.05];
 
 /// The light stripe: the grey ramp's bright end.
 const CREAM: Paint = Paint {
@@ -168,6 +188,7 @@ pub fn generator_mesh(name: &str) -> Option<StandInMesh> {
         "egg" => Some(egg()),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
+        "helicopter" => Some(helicopter()),
         _ => None,
     }
 }
@@ -248,6 +269,52 @@ fn bird() -> StandInMesh {
     cuboid(&mut mesh, [0.55, 0.50, 0.40], [1.0, 0.53, 0.65], BODY);
     cuboid(&mut mesh, [0.40, 0.49, 0.0], [0.60, 0.51, 0.15], BODY);
     cuboid(&mut mesh, [0.49, 0.51, 0.95], [0.51, 0.53, 1.0], BASKET);
+    mesh
+}
+
+/// The helicopter as a cabin, tail boom, fin and skids under a four-blade main rotor and a
+/// two-blade tail rotor, nose toward `+z`, in a unit box; the rotor spans less than its length,
+/// so the fit keeps the nose along a box's longer axis. Both rotors turn on the propeller
+/// word, the main rotor about `y` and the tail rotor about `x`, as the game's rotor shape's
+/// `ROTY` and `ROTX` on word `0x14` turn its own (`stuntreel sod-census --rot`).
+fn helicopter() -> StandInMesh {
+    let mut mesh = StandInMesh::default();
+    loft(&mut mesh, &CABIN_RINGS.map(bird_ring), BODY, BODY, BODY);
+    loft(&mut mesh, &BOOM_RINGS.map(bird_ring), BODY, BODY, BODY);
+    cuboid(&mut mesh, [0.40, 0.42, 0.80], [0.60, 0.60, 0.90], GLASS);
+    cuboid(&mut mesh, [0.49, 0.56, 0.0], [0.51, 0.82, 0.08], TAIL);
+    for x in [0.36, 0.62] {
+        cuboid(&mut mesh, [x, 0.0, 0.35], [x + 0.02, 0.03, 0.95], DARK);
+        for z in [0.50, 0.78] {
+            cuboid(&mut mesh, [x, 0.03, z], [x + 0.02, 0.22, z + 0.02], DARK);
+        }
+    }
+    cuboid(&mut mesh, [0.48, 0.62, 0.58], [0.52, 0.92, 0.62], DARK);
+    let start = mesh.triangles.len();
+    cuboid(&mut mesh, [0.46, 0.92, 0.56], [0.54, 0.96, 0.64], DARK);
+    for (min, max) in [
+        ([0.54, 0.93, 0.585], [0.95, 0.95, 0.615]),
+        ([0.05, 0.93, 0.585], [0.46, 0.95, 0.615]),
+        ([0.485, 0.93, 0.64], [0.515, 0.95, 0.95]),
+        ([0.485, 0.93, 0.25], [0.515, 0.95, 0.56]),
+    ] {
+        cuboid(&mut mesh, min, max, DARK);
+    }
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: MAIN_HUB,
+        axis: [0.0, -1.0, 0.0],
+        operand: PROPELLER_OPERAND,
+    });
+    let start = mesh.triangles.len();
+    cuboid(&mut mesh, [0.55, 0.43, 0.04], [0.57, 0.73, 0.06], DARK);
+    cuboid(&mut mesh, [0.55, 0.57, 0.0], [0.57, 0.59, 0.10], DARK);
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: TAIL_HUB,
+        axis: [1.0, 0.0, 0.0],
+        operand: PROPELLER_OPERAND,
+    });
     mesh
 }
 
