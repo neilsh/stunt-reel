@@ -20,7 +20,7 @@ stuntreel --look modern <film and flags as above>
 ```
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, fogs distance toward a smooth horizon sky, smooths polygon edges, and grades, vignettes, blooms and adds surface detail, each of which a `--no-` flag turns off; `--sun-shadows` adds to it.
-[Render the modern look](render-the-modern-look.md) covers each part and flag.
+[Render the modern look](render-the-modern-look.md) covers each flag, and [The modern look](../modern-look.md) each part.
 
 ## See what each pixel is
 

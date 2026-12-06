@@ -94,7 +94,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Score a render change against `PLAYONE`](howto/score-a-render-change.md): capture a reference, render, score and compare
 - [Judge a candidate against a baseline](howto/judge-a-candidate-against-a-baseline.md): the sweep's verdict, pictures and figures, and `mise run judge`
 - [Render a film in the native engine](howto/render-a-film.md): interactive, at an interval, or at chosen ticks
-- [Render the modern look](howto/render-the-modern-look.md): lighting, fog, sky, shadows, antialiasing, grade, vignette, bloom and surface detail
+- [Render the modern look](howto/render-the-modern-look.md): its commands and flags; how each part draws is in [The modern look](modern-look.md)
 - [Export a film to video or glTF](howto/export-a-film.md)
 - [Export a set to glTF](howto/export-a-set.md)
 - [Edit a set in Blender](howto/edit-a-set-in-blender.md)
