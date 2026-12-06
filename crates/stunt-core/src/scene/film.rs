@@ -654,7 +654,17 @@ impl FilmScene {
         }
         let world_started = Instant::now();
         let world = if let Some(features) = inputs.stand_in {
-            Some(build_stand_in_world(features))
+            // Lots stay clear of every point the film's cameras and actors pass through, so no
+            // stand-in building swallows a shot or an actor.
+            let clear: Vec<[f32; 3]> = timeline
+                .slices()
+                .iter()
+                .flat_map(|slice| {
+                    let actors = slice.record.actors.iter().map(|a| a.position_meters);
+                    std::iter::once(slice.record.camera.eye).chain(actors)
+                })
+                .collect();
+            Some(build_stand_in_world(features, &clear))
         } else {
             build_world_placed(
                 &WorldInputs {
