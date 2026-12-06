@@ -118,6 +118,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
 
   * Retail binaries and data files (`corpus/`) are gitignored, never committed or downloaded in CI.
     Two small game-derived tables are committed as documented exceptions because `[I3]` rendering needs them: the 256-entry master palette and the 18-entry SOD scale table.
+    The clean-room stand-in island's two data files (`data/island/`: feature positions and sizes, and actor box extents by shape reference) are a further documented exception.
     Illustrative comparison images, and composite videos holding at most 10 s of captured footage per clip, that a note cites are the third exception.
     All are credited and not relicensed ([`NOTICE.md`][notice]).
   * `crates/stunt-core` may depend on small, pure-Rust crates that do no I/O and touch no windowing, GPU, audio or emulator code, so unit and contract tests compile and run 100% offline in $< 2\text{ seconds}$.

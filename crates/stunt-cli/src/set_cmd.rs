@@ -279,6 +279,7 @@ fn export_glb_cmd(
             max_ticks: None,
             scenery_detail: 1,
             paint_actors: false,
+            stand_in: None,
         })?;
         scene.world().map(|world| world.baked().0)
     } else {

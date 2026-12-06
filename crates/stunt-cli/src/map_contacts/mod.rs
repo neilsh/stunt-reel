@@ -348,6 +348,7 @@ fn film_pass(args: &Args, film: &Path, island: &Island) -> FilmResult {
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,
+        stand_in: None,
     }) {
         Ok(scene) => scene,
         Err(error) => return FilmResult::failed(name, path, sha, error),
