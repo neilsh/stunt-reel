@@ -114,7 +114,9 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
   `[Bounded Observation]`: the counts of nine archives and one shape on one retail build.
   _Source: [Diagnostic labels](../../work/2026-11/1193_diagnostic-labels/journal.md#2026-11-28-which-string-names-which-prop-region)._
 
-  `[Bounded Observation]` In `PLANES.RES` (`0x7F`) every named plane, `0x7F02` ("F86 Sabre") to `0x7F38` ("Jenny 3"), looks like its string in top and side `stuntreel shape-views` renders of the retail shapes; none needs another name (#1914).
+  `[Bounded Observation]` In the retail `PLANES.RES` (`0x7F`), compared by eye in top and side `stuntreel shape-views` renders (#1914), each named real aircraft from `0x7F02` ("F86 Sabre") to `0x7F35` ("Shuttle on 747") matches its string's type: wing count, engine count and layout, tail.
+  Two read loosely: `0x7F25` ("Messer. BF110") shows its twin fins but no clear second nacelle from above, and `0x7F2D` ("Sopwith Triplane") reads as a biplane from the side.
+  Fictional or generic names (Red Hawk `0x7F0C`, Duck `0x7F0E`, Pterodactyl `0x7F31`, Silver Falcon `0x7F32`, Jenny 1 to 3 `0x7F36`..`0x7F38`) cannot be checked this way.
   `data/island/planes.toml` labels its stand-ins by these names.
 - **String Table Termination:** The string table ends with an extra null byte (`0x00\0x00`) or is bounded by `ofs[1]`.
 
