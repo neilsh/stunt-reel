@@ -65,7 +65,7 @@ max = [3188, 2, 2490]
 open = "x"
 wall = 2                # out to the barn's own 8 m width and 4 m height
 
-# Layer 1 (#1894): the road, motorway, rail and bridge-deck network beyond the grids above, the
+# Layer 1 (#1894): the road, motorway and bridge-deck network beyond the grids above, the
 # rivers, moat and harbour basins inland, and the paved lots and aprons, traced once from the
 # island's flat placements by throwaway analysis (snapped to a grid, simplified to within 8 m)
 # and given our own widths. A line every point of which lies within 8 m plus its width of a

@@ -724,7 +724,6 @@ fn optional_tick(value: Option<u32>) -> String {
     value.map_or_else(String::new, |tick| tick.to_string())
 }
 
-/// A CSV field quoted with doubled quotes, as the film name always is.
 /// One row per film and stand-in island, `islands` naming them in order:
 /// `film,island,flat,flat_matched,solid,solid_matched,extra`.
 pub(crate) fn recall_csv(document: &Document, islands: &[String]) -> String {
@@ -747,6 +746,7 @@ pub(crate) fn recall_csv(document: &Document, islands: &[String]) -> String {
     out
 }
 
+/// A CSV field quoted with doubled quotes, as the film name always is.
 fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('"', "\"\""))
 }

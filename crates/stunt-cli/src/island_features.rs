@@ -180,6 +180,22 @@ fn axis(open: Option<&str>, what: &str) -> Result<Option<Axis>, String> {
     }
 }
 
+/// `rows` as polylines named `what` in errors, rejecting one of fewer than 2 points or a
+/// non-positive width.
+fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, String> {
+    rows.into_iter()
+        .map(|r| {
+            if r.points.len() < 2 {
+                return Err(format!("{what} needs 2 points, has {}", r.points.len()));
+            }
+            Ok(Rail {
+                width: positive(r.width, &format!("{what} width"))?,
+                points: r.points,
+            })
+        })
+        .collect()
+}
+
 /// Parses the stand-in island's features, rejecting a non-positive width (of a runway, lot, rail,
 /// road or water), radius or block, a rail, road or water line of fewer than 2 points and a box
 /// whose `min` exceeds its `max`.
@@ -213,45 +229,9 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
             })
         })
         .collect::<Result<_, String>>()?;
-    let rails = file
-        .rail
-        .into_iter()
-        .map(|r| {
-            if r.points.len() < 2 {
-                return Err(format!("rail needs 2 points, has {}", r.points.len()));
-            }
-            Ok(Rail {
-                width: positive(r.width, "rail width")?,
-                points: r.points,
-            })
-        })
-        .collect::<Result<_, String>>()?;
-    let roads = file
-        .road
-        .into_iter()
-        .map(|r| {
-            if r.points.len() < 2 {
-                return Err(format!("road needs 2 points, has {}", r.points.len()));
-            }
-            Ok(Rail {
-                width: positive(r.width, "road width")?,
-                points: r.points,
-            })
-        })
-        .collect::<Result<_, String>>()?;
-    let water = file
-        .water
-        .into_iter()
-        .map(|r| {
-            if r.points.len() < 2 {
-                return Err(format!("water needs 2 points, has {}", r.points.len()));
-            }
-            Ok(Rail {
-                width: positive(r.width, "water width")?,
-                points: r.points,
-            })
-        })
-        .collect::<Result<_, String>>()?;
+    let rails = polylines(file.rail, "rail")?;
+    let roads = polylines(file.road, "road")?;
+    let water = polylines(file.water, "water")?;
     let lots = file
         .lot
         .into_iter()
