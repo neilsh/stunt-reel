@@ -13,7 +13,7 @@ Format analysis, documentation, and modern reconstruction for *Stunt Island* (19
 No game assets or executables are distributed.
 You need your own lawfully obtained copy of the files you want to analyse or play — see [Legal & assets](#legal--assets).
 
-[![Four panels of the INTRO film at a fireball: the original player's capture, Classic (Mode 13h), Modern and Diagnostic renders](work/2026-12/1842_readme-showcase-script-run/images/intro-2735-readme-showcase-script.jpg)](work/2026-12/1842_readme-showcase-script-run/images/intro-2650-readme-showcase-script.mp4)
+https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 
 *Five clips from `INTRO.FLM`, `LOCATION.FLM`, `TRAINTNL.FLM` and `BOMB.FLM`, 28 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders ([play the clip](work/2026-12/1842_readme-showcase-script-run/images/intro-2650-readme-showcase-script.mp4)).*
 
