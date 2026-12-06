@@ -170,6 +170,8 @@ const CAR_ROAD_WIDTH: f32 = 3.0;
 const CAR_ROAD_STEP: f32 = 4.0;
 /// Highest a car may be and still count as on the ground.
 const CAR_ROAD_MAX_Y: f32 = 1.5;
+/// How far a car road runs on past each end of its track, so it doesn't stop under the car.
+const CAR_ROAD_RUN_ON: f32 = 30.0;
 
 /// A road strip along each car actor's ground track (as `Rail`s of [`CAR_ROAD_WIDTH`]), from
 /// its positions at most [`CAR_ROAD_MAX_Y`] high, thinned to [`CAR_ROAD_STEP`]; a track breaks
@@ -195,23 +197,46 @@ fn car_roads(timeline: &FilmTimeline, props: &[PropStandIn]) -> Vec<Rail> {
                 continue;
             }
             let points = open.entry(actor.actor_id).or_default();
-            let far = points
-                .last()
-                .is_none_or(|&[px, pz]| (x - px).hypot(z - pz) >= CAR_ROAD_STEP);
-            if far {
-                points.push([x, z]);
+            // The last point always follows the car; it is kept once the car is a step past it.
+            match points.as_mut_slice() {
+                [.., [px, pz], last] if (x - *px).hypot(z - *pz) < CAR_ROAD_STEP => {
+                    *last = [x, z];
+                }
+                _ => points.push([x, z]),
             }
         }
     }
     roads.extend(open.into_values());
     roads
         .into_iter()
-        .filter(|points| points.len() >= 2)
+        .filter_map(|mut points| {
+            run_on(&mut points);
+            (points.len() >= 2).then_some(points)
+        })
         .map(|points| Rail {
             points,
             width: CAR_ROAD_WIDTH,
         })
         .collect()
+}
+
+/// Extends both ends of a road by [`CAR_ROAD_RUN_ON`] along its end segments.
+fn run_on(points: &mut [[f32; 2]]) {
+    let extend = |end: [f32; 2], inner: [f32; 2]| {
+        let (dx, dz) = (end[0] - inner[0], end[1] - inner[1]);
+        let len = dx.hypot(dz);
+        if len < 0.01 {
+            return end;
+        }
+        let k = CAR_ROAD_RUN_ON / len;
+        [end[0] + dx * k, end[1] + dz * k]
+    };
+    if let [first, second, ..] = points {
+        *first = extend(*first, *second);
+    }
+    if let [.., inner, last] = points {
+        *last = extend(*last, *inner);
+    }
 }
 
 /// The shapes a `--game` scene decodes, among the `present` ids of its `RES` items, and the
@@ -743,7 +768,7 @@ impl FilmScene {
                     std::iter::once(slice.record.camera.eye).chain(actors)
                 })
                 .collect();
-            // Cars drive on roads: each wheeled actor's ground track becomes a road strip.
+            // Cars drive on roads: each car actor's ground track becomes a road strip.
             let mut features = features.clone();
             features
                 .roads
