@@ -1,13 +1,14 @@
 //! Builds a plane stand-in's parts from a [`PlaneSpec`], fitted to a prop's measured box.
 //!
 //! Every length in a spec is a share of the box: `x` across, `y` up, and `z` from the tail
-//! (`0`) to the nose (`1`). [`push_spec`] places them and returns one [`JointTurn`] per
-//! propeller.
+//! (`0`) to the nose (`1`). [`push_spec`] places them and returns one [`JointTurn`] per moving
+//! part: each propeller and each gear leg.
 
 use super::{
-    Canopy, CanopyKind, DARK, Engine, EngineKind, Fuselage, GLASS, Gear, Nose, PROP_LEGS,
-    PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropStandIn, Ramp, Ring, Tail,
-    TailKind, WHEEL_RADIUS, Wing, push_box, push_loft, push_slab, push_wheel, unit_to_box,
+    Canopy, CanopyKind, DARK, Engine, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND,
+    GLASS, Gear, Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile,
+    PropStandIn, Ramp, Ring, Tail, TailKind, WHEEL_RADIUS, Wing, push_box, push_loft, push_slab,
+    push_wheel, unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
 use crate::contracts::{JointTurn, arena_index};
@@ -74,7 +75,8 @@ pub(super) fn ramp(r: Ramp) -> Paint {
     }
 }
 
-/// Appends `spec`'s parts, fitted to `p`'s box, to `ir`; returns one [`JointTurn`] per propeller.
+/// Appends `spec`'s parts, fitted to `p`'s box, to `ir`; returns one [`JointTurn`] per moving
+/// part: each propeller and each gear leg.
 ///
 /// Parts that reach past the box (a nose spinner, a tall fin) are pulled back in by building
 /// once, measuring the overshoot, and building again into a box shrunk by it, so normals and
@@ -109,7 +111,8 @@ pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) 
     build_parts(ir, &inner, spec)
 }
 
-/// Appends each of `spec`'s parts; parts may reach a little past the box.
+/// Appends each of `spec`'s parts; parts may reach a little past the box. Returns the turns of
+/// every moving part it appended.
 fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
     let mut turns = Vec::new();
     if let Some(fuselage) = spec.fuselage {
@@ -134,7 +137,7 @@ fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<Jo
             turns.push(turn);
         }
     }
-    push_gear(ir, p, spec);
+    turns.extend(push_gear(ir, p, spec));
     turns
 }
 
@@ -417,45 +420,71 @@ fn push_engine(ir: &mut SodModelIr, p: &PropStandIn, e: &Engine) -> Option<Joint
     }
 }
 
-/// Appends the landing gear: two main legs and wheels, plus a nose leg for a tricycle.
-fn push_gear(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) {
+/// Appends the landing gear and returns one [`JointTurn`] per leg.
+fn push_gear(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
     let first = spec.wings.first();
     match spec.gear {
-        Gear::None => {}
+        Gear::None => Vec::new(),
         Gear::Taildragger => {
             let z = first.map_or(0.7, |wing| wing.z);
-            push_main_gear(ir, p, z);
+            push_main_gear(
+                ir,
+                p,
+                z,
+                [GEAR_OPERAND, GEAR_MIRROR_OPERAND],
+                [0.0, 0.0, 1.0],
+            )
         }
         Gear::Tricycle => {
             let z = first.map_or(0.7, |wing| wing.z - 0.6 * wing.chord[0]);
-            push_main_gear(ir, p, z);
+            let mut turns = push_main_gear(ir, p, z, [GEAR_OPERAND; 2], [-1.0, 0.0, 0.0]);
             if let Some(fuselage) = spec.fuselage {
-                push_nose_gear(ir, p, fuselage.z[1] - 0.08);
+                turns.push(push_nose_gear(ir, p, fuselage.z[1] - 0.08));
             }
+            turns
         }
     }
 }
 
-/// Appends the two main legs and wheels at unit `z`.
-fn push_main_gear(ir: &mut SodModelIr, p: &PropStandIn, z: f32) {
+/// Appends each main leg with its wheel at unit `z`, returning one [`JointTurn`] per leg on its
+/// entry of `operands`.
+fn push_main_gear(
+    ir: &mut SodModelIr,
+    p: &PropStandIn,
+    z: f32,
+    operands: [u16; 2],
+    axis: [f32; 3],
+) -> Vec<JointTurn> {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let radius = WHEEL_RADIUS * (p.max[1] - p.min[1]);
-    for wheel in PROP_WHEELS {
-        push_wheel(ir, unit_to_box(p, [wheel[0], WHEEL_RADIUS, z]), radius);
-    }
-    for (lo, hi) in PROP_LEGS {
-        push_box(
-            ir,
-            &place,
-            ([lo[0], lo[1], z - 0.005], [hi[0], hi[1], z + 0.005]),
-            DARK,
-        );
-    }
+    PROP_LEGS
+        .into_iter()
+        .zip(PROP_WHEELS)
+        .zip(operands)
+        .map(|(((lo, hi), wheel), operand)| {
+            let start = arena_index(ir.vertices.len());
+            push_box(
+                ir,
+                &place,
+                ([lo[0], lo[1], z - 0.005], [hi[0], hi[1], z + 0.005]),
+                DARK,
+            );
+            push_wheel(ir, unit_to_box(p, [wheel[0], WHEEL_RADIUS, z]), radius);
+            JointTurn {
+                operand,
+                pivot: place([lo[0].midpoint(hi[0]), hi[1], z]),
+                axis,
+                vertex_offset: start,
+                vertex_count: arena_index(ir.vertices.len()).saturating_sub(start),
+            }
+        })
+        .collect()
 }
 
-/// Appends the nose leg and wheel at unit `z`.
-fn push_nose_gear(ir: &mut SodModelIr, p: &PropStandIn, z: f32) {
+/// Appends the nose leg with its wheel at unit `z`, returning its [`JointTurn`].
+fn push_nose_gear(ir: &mut SodModelIr, p: &PropStandIn, z: f32) -> JointTurn {
     let place = |u: [f32; 3]| unit_to_box(p, u);
+    let start = arena_index(ir.vertices.len());
     push_box(
         ir,
         &place,
@@ -467,6 +496,13 @@ fn push_nose_gear(ir: &mut SodModelIr, p: &PropStandIn, z: f32) {
         unit_to_box(p, [0.5, WHEEL_RADIUS, z]),
         WHEEL_RADIUS * (p.max[1] - p.min[1]),
     );
+    JointTurn {
+        operand: GEAR_MIRROR_OPERAND,
+        pivot: place([0.5, 0.30, z]),
+        axis: [-1.0, 0.0, 0.0],
+        vertex_offset: start,
+        vertex_count: arena_index(ir.vertices.len()).saturating_sub(start),
+    }
 }
 
 /// Appends a closed loft through `rings` centred on unit `centre_x` instead of `0.5`.
@@ -486,7 +522,8 @@ fn push_loft_at(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::{PropClass, PropStandIn};
+    use crate::sod::{AngleBank, pose_joints};
+    use crate::world::{PropClass, PropStandIn, stand_in_shape};
 
     use super::super::{jet_preset, prop_preset};
     use super::push_spec as spec_builder;
@@ -528,6 +565,24 @@ mod tests {
             .all(|(axis, &value)| (p.min[axis] - 1e-3..=p.max[axis] + 1e-3).contains(&value))
     }
 
+    /// The mean position of the vertices in `turns`' runs of `ir`.
+    fn mean_position(ir: &SodModelIr, turns: &[&JointTurn]) -> [f32; 3] {
+        let mut sum = [0.0f32; 3];
+        let mut count = 0u16;
+        for turn in turns {
+            let start = turn.vertex_offset as usize;
+            let end = start.saturating_add(turn.vertex_count as usize);
+            for vertex in ir.vertices.get(start..end).into_iter().flatten() {
+                for (total, value) in sum.iter_mut().zip(vertex.position) {
+                    *total += value;
+                }
+                count = count.saturating_add(1);
+            }
+        }
+        let count = f32::from(count.max(1));
+        sum.map(|total| total / count)
+    }
+
     #[test]
     fn every_preset_vertex_lies_in_its_box() {
         let p = test_box();
@@ -549,7 +604,10 @@ mod tests {
     fn only_the_prop_preset_turns_a_propeller() {
         let p = test_box();
         let mut prop_ir = SodModelIr::new("PROP");
-        let turns = spec_builder(&mut prop_ir, &p, &prop_preset());
+        let turns: Vec<_> = spec_builder(&mut prop_ir, &p, &prop_preset())
+            .into_iter()
+            .filter(|turn| turn.operand == PROPELLER_OPERAND)
+            .collect();
         assert_eq!(turns.len(), 1, "the prop preset has one propeller");
         assert!(
             inside(&p, turns[0].pivot),
@@ -557,8 +615,126 @@ mod tests {
         );
 
         let mut jet_ir = SodModelIr::new("JET");
-        let jet_turns = spec_builder(&mut jet_ir, &p, &jet_preset());
-        assert!(jet_turns.is_empty(), "the jet preset has no propeller");
+        let jet_turns = spec_builder(&mut jet_ir, &p, &jet_preset())
+            .into_iter()
+            .filter(|turn| turn.operand == PROPELLER_OPERAND)
+            .count();
+        assert_eq!(jet_turns, 0, "the jet preset has no propeller");
+    }
+
+    #[test]
+    fn tricycle_gear_turns_on_0x18_and_nose_on_0x1a() {
+        let mut p = test_box();
+        let mut spec = jet_preset();
+        spec.gear = Gear::Tricycle;
+        p.plane = Some(spec);
+        let ir = stand_in_shape(&p);
+        let gear: Vec<JointTurn> = ir
+            .joint_turns()
+            .copied()
+            .filter(|turn| [GEAR_OPERAND, GEAR_MIRROR_OPERAND].contains(&turn.operand))
+            .collect();
+        assert_eq!(gear.len(), 3, "two main legs and one nose leg");
+        let mains: Vec<&JointTurn> = gear
+            .iter()
+            .filter(|turn| turn.operand == GEAR_OPERAND)
+            .collect();
+        let nose_count = gear
+            .iter()
+            .filter(|turn| turn.operand == GEAR_MIRROR_OPERAND)
+            .count();
+        assert_eq!(mains.len(), 2, "both main legs turn on 0x18");
+        assert_eq!(nose_count, 1, "the nose leg turns on 0x1A");
+        for turn in &gear {
+            assert_eq!(turn.axis, [-1.0, 0.0, 0.0], "the gear swings fore-aft");
+            assert!(inside(&p, turn.pivot), "{turn:?} pivots outside the box");
+            assert!(turn.vertex_count > 0, "{turn:?} has no vertices");
+        }
+        let mut runs: Vec<(usize, usize)> = gear
+            .iter()
+            .map(|turn| {
+                let start = turn.vertex_offset as usize;
+                (start, start.saturating_add(turn.vertex_count as usize))
+            })
+            .collect();
+        runs.sort_unstable();
+        for pair in runs.windows(2) {
+            let [earlier, later] = pair else {
+                continue;
+            };
+            assert!(earlier.1 <= later.0, "gear vertex runs overlap");
+        }
+        assert!(
+            runs.last()
+                .is_some_and(|&(_, end)| end <= ir.vertices.len()),
+            "a gear run leaves the model"
+        );
+
+        let posed = pose_joints(&ir, AngleBank::new([0, 0, 0, 0, 0x2000, 0]))
+            .expect("a tricycle has joint turns");
+        let rest = mean_position(&ir, &mains);
+        let turned = mean_position(&posed, &mains);
+        assert!(
+            turned[2] > rest[2],
+            "the main wheels swing toward +z: {rest:?} -> {turned:?}"
+        );
+        let in_gear = |i: usize| runs.iter().any(|&(start, end)| (start..end).contains(&i));
+        for (i, (before, after)) in ir.vertices.iter().zip(&posed.vertices).enumerate() {
+            if !in_gear(i) {
+                assert_eq!(
+                    before.position, after.position,
+                    "vertex {i} outside the gear moved"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn taildragger_legs_fold_inward() {
+        let mut p = test_box();
+        p.plane = Some(prop_preset());
+        let ir = stand_in_shape(&p);
+        let gear: Vec<JointTurn> = ir
+            .joint_turns()
+            .copied()
+            .filter(|turn| [GEAR_OPERAND, GEAR_MIRROR_OPERAND].contains(&turn.operand))
+            .collect();
+        let [left, right] = gear.as_slice() else {
+            panic!("two gear legs, got {gear:?}");
+        };
+        assert_eq!(left.operand, GEAR_OPERAND, "the left leg turns on 0x18");
+        assert_eq!(right.operand, GEAR_MIRROR_OPERAND, "the right leg on 0x1A");
+        assert_eq!(left.axis, [0.0, 0.0, 1.0]);
+        assert_eq!(right.axis, [0.0, 0.0, 1.0]);
+        assert!(
+            left.pivot[0] < right.pivot[0],
+            "the left leg sits on the smaller x"
+        );
+        assert!(inside(&p, left.pivot) && inside(&p, right.pivot));
+
+        let posed = pose_joints(&ir, AngleBank::new([0, 0, 0, 0, 0x2000, 0xE000]))
+            .expect("a taildragger has joint turns");
+        let left_rest = mean_position(&ir, &[left]);
+        let left_turned = mean_position(&posed, &[left]);
+        let right_rest = mean_position(&ir, &[right]);
+        let right_turned = mean_position(&posed, &[right]);
+        assert!(
+            left_turned[0] > left_rest[0],
+            "the left wheel folds inward: {left_rest:?} -> {left_turned:?}"
+        );
+        assert!(
+            right_turned[0] < right_rest[0],
+            "the right wheel folds inward: {right_rest:?} -> {right_turned:?}"
+        );
+        for (side, rest, turned) in [
+            ("left", left_rest, left_turned),
+            ("right", right_rest, right_turned),
+        ] {
+            assert!(
+                turned[1] > rest[1],
+                "the {side} wheel rises: {rest:?} -> {turned:?}"
+            );
+        }
     }
 
     #[test]
