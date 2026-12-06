@@ -80,12 +80,14 @@ jobs:
     # carries the required check's name.
     # The lavapipe GPU tests were the whole of test-rust's 330 s, three shards sharing four
     # cores (#1898), so the rust half deals them across three jobs by STUNT_GPU_PART: the
-    # `rust` lane runs the rest of the half and part 1, the `rust-gpu*` lanes only test-rust.
+    # `rust-gpu*` lanes run only their part of test-rust, and the `rust` lane the rest of the
+    # half with the non-GPU tests (part 0), which beside a GPU part had slowed it by 100 s.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { lane: rust, half: rust, task: check-rust, gpu_part: "1/3", cache: rust }
+          - { lane: rust, half: rust, task: check-rust, gpu_part: "0/3", cache: rust }
+          - { lane: rust-gpu1, half: rust, task: test-rust, gpu_part: "1/3", cache: rust-gpu }
           - { lane: rust-gpu2, half: rust, task: test-rust, gpu_part: "2/3", cache: rust-gpu }
           - { lane: rust-gpu3, half: rust, task: test-rust, gpu_part: "3/3", cache: rust-gpu }
           - { lane: py, half: py, task: check-py, cache: py }

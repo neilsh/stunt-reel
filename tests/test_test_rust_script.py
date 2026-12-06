@@ -47,12 +47,14 @@ def test_shard_count_refuses_a_non_number() -> None:
         test_rust.shard_count({test_rust.SHARDS_ENV: "three"})
 
 
-@pytest.mark.parametrize(("raw", "expected"), [("", (1, 1)), ("2/3", (2, 3)), (" 1/2 ", (1, 2))])
-def test_gpu_part(raw: str, expected: tuple[int, int]) -> None:
+@pytest.mark.parametrize(
+    ("raw", "expected"), [("", None), ("2/3", (2, 3)), (" 1/2 ", (1, 2)), ("0/3", (0, 3))]
+)
+def test_gpu_part(raw: str, expected: tuple[int, int] | None) -> None:
     assert test_rust.gpu_part({test_rust.PART_ENV: raw}) == expected
 
 
-@pytest.mark.parametrize("raw", ["3", "0/2", "3/2", "a/b"])
+@pytest.mark.parametrize("raw", ["3", "-1/2", "3/2", "0/0", "a/b"])
 def test_gpu_part_refuses_a_bad_value(raw: str) -> None:
     with pytest.raises(SystemExit):
         test_rust.gpu_part({test_rust.PART_ENV: raw})
