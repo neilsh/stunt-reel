@@ -22,7 +22,8 @@ All four are game-derived and are not relicensed by this project:
   It is committed once, in `crates/stunt-core/src/sod/vm.rs`.
 - `data/island/features.toml` and `data/island/props.toml`, the clean-room stand-in island and actor boxes (#1846).
   They hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props.toml`, so a film's actor finds its box.
-  Beyond those game-derived positions, sizes and each actor shape's bounding box, they hold no names, shape geometry or bytes of a game file, and no tool that extracts them is committed.
+  `props.toml` also marks each plane shape `prop` or `jet` (#1850): `prop` where `stuntreel sod-census --rot` on the stock corpus reports the shape running `ROTZ` on word `0x14`, the propeller turn ([`sod-vm-generators.md`](research/playone-exe/sod-vm-generators.md)), and `jet` by default for the other fixed-wing planes; the plane models it picks are our own.
+  Beyond those game-derived positions, sizes, each actor shape's bounding box and plane kind, they hold no names, shape geometry or bytes of a game file, and no tool that extracts the positions, sizes or boxes is committed.
 
 ## Archive manifests
 

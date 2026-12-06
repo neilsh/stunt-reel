@@ -1,8 +1,12 @@
 # Stand-in boxes for the actor shapes of the stock vault films (issue #1846).
 # Game-derived functional data (NOTICE.md): each row is a film's shape reference and the extent of
-# its decoded shape in [I1] metres about the shape origin, rounded to 0.1 m; class and flags are ours.
+# its decoded shape in [I1] metres about the shape origin, rounded to 0.1 m; class and flags are ours, except
+# `plane`, which is game-derived (see below).
 # Beyond each shape's bounding box, no names, shape geometry or bytes of a game file. Read by stunt-cli's island_features module; a
 # stand-in draws only for a shape the game files do not supply.
+# `plane` picks a clean-room plane model (issue #1850): "prop" for a shape whose walk turns a part by
+# ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`), "jet" for every other
+# fixed-wing plane by default; 0x3E57's rotor turns by ROTY and ROTX, not ROTZ, so it stays a box.
 
 [[prop]]
 id = 0x0101
@@ -473,6 +477,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F03
@@ -483,6 +488,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F04
@@ -493,6 +499,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F05
@@ -503,6 +510,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F06
@@ -513,6 +521,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F07
@@ -523,6 +532,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F08
@@ -533,6 +543,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F09
@@ -543,6 +554,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F0A
@@ -553,6 +565,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F0B
@@ -563,6 +576,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F0D
@@ -573,6 +587,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F0E
@@ -593,6 +608,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F10
@@ -603,6 +619,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F11
@@ -613,6 +630,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F12
@@ -623,6 +641,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F13
@@ -633,6 +652,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F14
@@ -643,6 +663,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F15
@@ -653,6 +674,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F16
@@ -663,6 +685,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F17
@@ -673,6 +696,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F18
@@ -683,6 +707,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F19
@@ -693,6 +718,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F1A
@@ -703,6 +729,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F1B
@@ -713,6 +740,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F1C
@@ -723,6 +751,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F1D
@@ -733,6 +762,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F1E
@@ -743,6 +773,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F1F
@@ -753,6 +784,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F20
@@ -763,6 +795,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F21
@@ -773,6 +806,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F22
@@ -783,6 +817,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F23
@@ -793,6 +828,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F24
@@ -803,6 +839,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F25
@@ -813,6 +850,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F26
@@ -823,6 +861,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F27
@@ -833,6 +872,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F28
@@ -843,6 +883,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F29
@@ -853,6 +894,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F2B
@@ -863,6 +905,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F2C
@@ -873,6 +916,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F2D
@@ -883,6 +927,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F2E
@@ -893,6 +938,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F2F
@@ -903,6 +949,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "prop"
 
 [[prop]]
 id = 0x7F30
@@ -913,6 +960,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F31
@@ -933,6 +981,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
 
 [[prop]]
 id = 0x7F37
@@ -943,3 +992,4 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+plane = "jet"
