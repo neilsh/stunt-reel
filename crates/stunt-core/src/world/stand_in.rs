@@ -137,6 +137,9 @@ pub struct StandInBox {
     pub max: [f32; 3],
     /// Axis whose two end faces are left out, or `None` for a closed box.
     pub open: Option<Axis>,
+    /// Thickness of an open box's side walls and roof, in metres, built outside `min..max`
+    /// (which stays the passage); 0 draws them as single faces. Ignored for a closed box.
+    pub wall: f32,
     /// Palette index of its faces (`[I3]`).
     pub colour: u8,
 }
@@ -220,8 +223,16 @@ pub fn grid_streets(grid: &CityGrid) -> Vec<([f32; 2], [f32; 2])> {
 }
 
 /// The box's faces, each wound outward, less the two faces perpendicular to `open`.
+///
+/// An open box with a `wall` is a tube of that thickness around `min..max`, floor included,
+/// with its ends framed, each face once each way round.
 #[must_use]
 pub fn box_faces(b: &StandInBox) -> Vec<[[f32; 3]; 4]> {
+    if let Some(axis) = b.open
+        && b.wall > 0.0
+    {
+        return tube_faces(b, axis);
+    }
     let [min_x, min_y, min_z] = b.min;
     let [max_x, max_y, max_z] = b.max;
     let mut faces = Vec::with_capacity(6);
@@ -265,6 +276,71 @@ pub fn box_faces(b: &StandInBox) -> Vec<[[f32; 3]; 4]> {
             [min_x, max_y, max_z],
         ]);
     }
+    faces
+}
+
+/// [`box_faces`] of an open box with walls: inner walls, roof and floor, outer walls and
+/// roof, and at each end a frame of three strips, each face once each way round.
+fn tube_faces(b: &StandInBox, axis: Axis) -> Vec<[[f32; 3]; 4]> {
+    // Work in (along, across, up) and map back to (x, y, z).
+    let [min_x, y0, min_z] = b.min;
+    let [max_x, y1, max_z] = b.max;
+    let ((a0, a1), (c0, c1)) = match axis {
+        Axis::X => ((min_x, max_x), (min_z, max_z)),
+        Axis::Z => ((min_z, max_z), (min_x, max_x)),
+    };
+    let to_xyz = |along: f32, across: f32, up: f32| match axis {
+        Axis::X => [along, up, across],
+        Axis::Z => [across, up, along],
+    };
+    let w = b.wall;
+    let quad = |q: [[f32; 3]; 4]| q.map(|[al, ac, up]| to_xyz(al, ac, up));
+    let mut faces = Vec::with_capacity(14);
+    // Walls at constant `across`, spanning along a0..a1.
+    for (across, lo, hi) in [
+        (c0, y0, y1),
+        (c1, y0, y1),
+        (c0 - w, y0, y1 + w),
+        (c1 + w, y0, y1 + w),
+    ] {
+        faces.push(quad([
+            [a0, across, lo],
+            [a1, across, lo],
+            [a1, across, hi],
+            [a0, across, hi],
+        ]));
+    }
+    // Floor, inner roof and outer roof, at constant `up`.
+    for (up, lo, hi) in [(y0, c0, c1), (y1, c0, c1), (y1 + w, c0 - w, c1 + w)] {
+        faces.push(quad([
+            [a0, lo, up],
+            [a1, lo, up],
+            [a1, hi, up],
+            [a0, hi, up],
+        ]));
+    }
+    // End frames: left and right posts and the lintel, at each end.
+    for along in [a0, a1] {
+        for (lo_c, hi_c, lo_y, hi_y) in [
+            (c0 - w, c0, y0, y1 + w),
+            (c1, c1 + w, y0, y1 + w),
+            (c0, c1, y1, y1 + w),
+        ] {
+            faces.push(quad([
+                [along, lo_c, lo_y],
+                [along, hi_c, lo_y],
+                [along, hi_c, hi_y],
+                [along, lo_c, hi_y],
+            ]));
+        }
+    }
+    // The renderer culls by winding and these faces are seen from both sides, so each goes in
+    // both ways round.
+    let reversed: Vec<_> = faces
+        .iter()
+        .map(|&[p0, p1, p2, p3]| [p0, p3, p2, p1])
+        .collect();
+    faces.extend(reversed);
     faces
 }
 
@@ -460,6 +536,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
             min: p.min,
             max: p.max,
             open,
+            wall: 0.0,
             colour,
         };
         push_box_shape(&mut ir, &b, 0);
@@ -765,6 +842,7 @@ mod tests {
             min: [-1.0, -1.0, -1.0],
             max: [1.0, 1.0, 1.0],
             open: None,
+            wall: 0.0,
             colour: LAND_COLOUR,
         };
         assert_eq!(box_faces(&closed).len(), 6, "a closed box has six faces");
@@ -782,6 +860,23 @@ mod tests {
                 "no kept face lies wholly at an open end"
             );
         }
+        let walled = StandInBox { wall: 0.5, ..open };
+        let faces = box_faces(&walled);
+        assert_eq!(
+            faces.len(),
+            26,
+            "inner 4, outer 3, two end frames of 3, each both ways round"
+        );
+        let reach = |axis: usize| {
+            faces
+                .iter()
+                .flatten()
+                .map(|p| p[axis])
+                .fold(f32::NEG_INFINITY, f32::max)
+        };
+        assert!((reach(1) - 1.5).abs() < 1e-6, "the roof is a wall thick");
+        assert!((reach(2) - 1.5).abs() < 1e-6, "the sides are a wall thick");
+        assert!((reach(0) - 1.0).abs() < 1e-6, "the length is the passage's");
     }
 
     #[test]
@@ -811,6 +906,7 @@ mod tests {
                 min: [-5.0, 0.0, -5.0],
                 max: [5.0, 6.0, 5.0],
                 open: Some(Axis::X),
+                wall: 1.0,
                 colour: LAND_COLOUR,
             }],
         };

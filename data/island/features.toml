@@ -50,14 +50,17 @@ width = 1
 points = [[-894, 7423], [3710, 7423]]
 width = 1
 
-# Boxes standing on the island; `open` leaves out the two end faces across that axis.
+# Boxes standing on the island; `open` leaves out the two end faces across that axis, and
+# `wall` gives an open box's sides and roof that thickness outside min..max (the passage).
 [[box]]                 # the tunnel TRAINTNL's train runs through, on rail 1
 class = "tunnel"
 min = [-1162, 0, 7267]
 max = [-1146, 12, 7279]
 open = "x"
+wall = 2
 [[box]]                 # the passage through the barn CTRY's plane tries, and fails, to fly through
 class = "building"
 min = [3172, 0, 2486]
 max = [3188, 2, 2490]
 open = "x"
+wall = 2                # out to the barn's own 8 m width and 4 m height
