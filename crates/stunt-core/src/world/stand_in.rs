@@ -1,8 +1,8 @@
 //! Stand-in island geometry: a synthetic world and the shapes that stand in for its props.
 
 use crate::contracts::{
-    NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex,
-    VisibilityCondition, arena_index,
+    JointTurn, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr,
+    SodVertex, VisibilityCondition, arena_index,
 };
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
@@ -656,6 +656,23 @@ pub struct StandInMesh {
     /// Quarter turns about `+y` applied before fitting, on top of the turn that lines the
     /// mesh's longer horizontal axis up with the box's.
     pub yaw_quarters: u8,
+    /// Runs of [`Self::triangles`] that turn with the angle bank, such as a rotor.
+    pub parts: Vec<MeshPart>,
+}
+
+/// A run of a [`StandInMesh`]'s triangles that turns about a pivot by an angle-bank word, as a
+/// game shape's `ROT*` turns a part ([`JointTurn`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeshPart {
+    /// The part's triangles, as a range of [`StandInMesh::triangles`].
+    pub triangles: core::ops::Range<usize>,
+    /// The point it turns about, in the mesh's space.
+    pub pivot: [f32; 3],
+    /// The unit axis it turns about in the mesh's space, which must be `±x`, `±y` or `±z`;
+    /// right-handed as [`JointTurn::axis`] is.
+    pub axis: [f32; 3],
+    /// The bank operand whose word turns it.
+    pub operand: u16,
 }
 
 /// The shape drawing `p` in its class colour: its sprite, plane model, flat quad or box.
@@ -663,8 +680,9 @@ pub struct StandInMesh {
 pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
     let colour = class_colour(p.class);
     let mut ir = SodModelIr::new(format!("STAND_IN_{:04X}", p.id));
+    let mut turns = Vec::new();
     if let Some(mesh) = &p.mesh {
-        push_fitted_mesh(&mut ir, p, mesh, 0);
+        turns = push_fitted_mesh(&mut ir, p, mesh, 0);
     } else if p.sprite {
         let centre = [
             p.min[0].midpoint(p.max[0]),
@@ -679,7 +697,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
         let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
         push_icosahedron(&mut ir, centre, radius, colour);
     } else if let Some(kind) = p.plane {
-        super::stand_in_plane::push_plane(&mut ir, p, kind);
+        turns = super::stand_in_plane::push_plane(&mut ir, p, kind);
     } else if p.flat {
         push_flat_top(&mut ir, p, colour);
     } else {
@@ -714,6 +732,19 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
             is_decal: false,
         },
     );
+    for turn in turns {
+        ir.allocate_node(
+            "STAND_IN_PART",
+            None,
+            IDENTITY_MATRIX,
+            VisibilityCondition::Always,
+            NodeKind::ArticulatedJoint {
+                joint_tag: format!("BANK_{:02X}", turn.operand),
+                rest_matrix: IDENTITY_MATRIX,
+                turn: Some(turn),
+            },
+        );
+    }
     ir
 }
 
@@ -860,7 +891,13 @@ fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
 )]
-fn push_fitted_mesh(ir: &mut SodModelIr, p: &PropStandIn, mesh: &StandInMesh, scenery_class: u8) {
+fn push_fitted_mesh(
+    ir: &mut SodModelIr,
+    p: &PropStandIn,
+    mesh: &StandInMesh,
+    scenery_class: u8,
+) -> Vec<JointTurn> {
+    let base = arena_index(ir.vertices.len());
     let corners = || mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied());
     let (lo, hi) = bounds(corners());
     let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
@@ -894,6 +931,17 @@ fn push_fitted_mesh(ir: &mut SodModelIr, p: &PropStandIn, mesh: &StandInMesh, sc
         }
         ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
     }
+    // The stretch is positive on each axis, so an axis-aligned turn axis keeps its direction.
+    mesh.parts
+        .iter()
+        .map(|part| JointTurn {
+            operand: part.operand,
+            pivot: place(part.pivot),
+            axis: turn(part.axis),
+            vertex_offset: base + 3 * arena_index(part.triangles.start),
+            vertex_count: 3 * arena_index(part.triangles.len()),
+        })
+        .collect()
 }
 
 /// The quad on `p`'s bottom face, wound upward.
@@ -1156,6 +1204,71 @@ mod tests {
         assert!(!world.ir.vertices.is_empty(), "the world has geometry");
     }
 
+    /// A prop plane's spinner and blades turn on the propeller word about the box's nose axis,
+    /// and the helicopter's main and tail rotors turn on it about `-y` and `+x`, their pivots
+    /// inside the box.
+    #[test]
+    fn prop_planes_and_the_helicopter_turn_their_rotors_on_word_0x14() {
+        use crate::world::{PROPELLER_OPERAND, PlaneKind, generator_mesh};
+        let prop = |plane, mesh| PropStandIn {
+            id: 7,
+            min: [-4.4, -0.2, -5.8],
+            max: [4.4, 2.5, 6.9],
+            class: PropClass::Plane,
+            solid: false,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane,
+            mesh,
+        };
+        let inside =
+            |p: &PropStandIn, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
+        let plane = prop(Some(PlaneKind::Prop), None);
+        let ir = stand_in_shape(&plane);
+        let turns: Vec<_> = ir.joint_turns().copied().collect();
+        let [spin] = turns.as_slice() else {
+            panic!("one propeller, got {turns:?}");
+        };
+        assert_eq!(spin.operand, PROPELLER_OPERAND);
+        assert_eq!(spin.axis, [0.0, 0.0, 1.0]);
+        assert!(inside(&plane, spin.pivot));
+        assert!(spin.vertex_count > 0);
+        assert_eq!(
+            (spin.vertex_offset + spin.vertex_count) as usize,
+            ir.vertices.len(),
+            "the propeller is the last run"
+        );
+        assert!(
+            stand_in_shape(&prop(Some(PlaneKind::Jet), None))
+                .joint_turns()
+                .next()
+                .is_none()
+        );
+
+        let heli = prop(None, generator_mesh("helicopter"));
+        let ir = stand_in_shape(&heli);
+        let turns: Vec<_> = ir.joint_turns().copied().collect();
+        let [main, tail] = turns.as_slice() else {
+            panic!("two rotors, got {turns:?}");
+        };
+        assert_eq!(main.axis, [0.0, -1.0, 0.0]);
+        assert_eq!(tail.axis, [1.0, 0.0, 0.0]);
+        for t in [main, tail] {
+            assert_eq!(t.operand, PROPELLER_OPERAND);
+            assert!(inside(&heli, t.pivot), "{t:?}");
+            assert!(
+                (t.vertex_offset + t.vertex_count) as usize <= ir.vertices.len(),
+                "{t:?}"
+            );
+        }
+        assert!(main.pivot[1] > tail.pivot[1], "the main rotor sits on top");
+        assert!(
+            main.pivot[2] > tail.pivot[2],
+            "the tail rotor is at the back"
+        );
+    }
+
     #[test]
     fn stand_in_shape_geometry_follows_the_flags() {
         let boxed = PropStandIn {
@@ -1234,6 +1347,7 @@ mod tests {
             models: vec![StandInMesh {
                 triangles: vec![tri],
                 yaw_quarters: 0,
+                parts: Vec::new(),
             }],
             lots: 2,
             height: [5.0, 5.0],

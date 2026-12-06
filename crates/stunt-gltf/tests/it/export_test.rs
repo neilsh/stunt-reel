@@ -396,6 +396,7 @@ fn hierarchy_visibility_and_joints_are_preserved() {
         NodeKind::ArticulatedJoint {
             joint_tag: "PROPELLER".into(),
             rest_matrix: stunt_core::sod::IDENTITY_MATRIX,
+            turn: None,
         },
     );
     ir.allocate_node(

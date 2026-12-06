@@ -815,10 +815,13 @@ impl FilmScene {
         };
         let mut streams = decoded.streams;
         streams.retain(|id, _| actor_shapes.contains(id));
+        let relit = RelitShapes::new(streams, light)
+            .with_paint(inputs.paint_actors)
+            .with_posable(decoded.shapes.iter().map(|(&id, shape)| (id, shape)));
         Ok((
             Self::new(timeline, decoded.shapes, world)
                 .with_images(decoded.images)
-                .with_relit_shapes(RelitShapes::new(streams, light).with_paint(inputs.paint_actors))
+                .with_relit_shapes(relit)
                 .with_world_build(world_build),
             report,
         ))
@@ -989,9 +992,13 @@ impl FilmScene {
                     }),
                     shadow_only: a.view,
                     light,
-                    bank: shape.decode().map_or(AngleBank::REST, |decode| {
-                        banks.at(tick, a.animate()).only(&decode.bank_operands)
-                    }),
+                    bank: match shape.decode() {
+                        Some(decode) => banks.at(tick, a.animate()).only(&decode.bank_operands),
+                        None if shape.joint_turns().next().is_some() => {
+                            banks.at(tick, a.animate()).only(&shape.bank_operands())
+                        }
+                        None => AngleBank::REST,
+                    },
                 }
             })
             .collect();

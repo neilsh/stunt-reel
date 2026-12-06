@@ -4,8 +4,8 @@
 use super::stand_in::{
     FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
 };
-use crate::contracts::arena_index;
 use crate::contracts::shape::{SodModelIr, SodVertex, VERTEX_FLAG_DISC};
+use crate::contracts::{JointTurn, arena_index};
 
 /// Which plane model a plane prop draws as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,8 +164,17 @@ const JET_PLATES: [[[f32; 3]; 4]; 5] = [
 /// Sides of a lofted body's cross-section.
 const RING_SIDES: usize = 8;
 
-/// Appends the `kind` plane model, stretched to `p`'s box, to `ir`, each part shaded on its ramp.
-pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) {
+/// The bank operand whose word is a propeller's phase, which every prop plane's `ROTZ` reads
+/// (`stuntreel sod-census --rot`).
+pub const PROPELLER_OPERAND: u16 = 0x14;
+
+/// The propeller's hub in the unit box: the spinner's axis at the blades.
+const PROP_HUB: [f32; 3] = [0.5, 0.38, 0.97];
+
+/// Appends the `kind` plane model, stretched to `p`'s box, to `ir`, each part shaded on its ramp,
+/// and returns its turning parts: a prop plane's spinner and blades on [`PROPELLER_OPERAND`]
+/// about `+z`, as the game's `ROTZ` turns them.
+pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) -> Vec<JointTurn> {
     let place = |u: [f32; 3]| -> [f32; 3] {
         [
             p.min[0] + u[0] * (p.max[0] - p.min[0]),
@@ -226,15 +235,11 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
     match kind {
         PlaneKind::Prop => {
             loft(ir, &PROP_FUSELAGE, BODY, BODY);
-            loft(ir, &PROP_SPINNER, DARK, DARK);
             for part in PROP_BOXES {
                 boxed(ir, part, BODY);
             }
             boxed(ir, PROP_FIN, TAIL);
             boxed(ir, PROP_CANOPY, GLASS);
-            for blade in PROP_BLADES {
-                boxed(ir, blade, DARK);
-            }
             for leg in PROP_LEGS {
                 boxed(ir, leg, DARK);
             }
@@ -242,6 +247,18 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
             for centre in PROP_WHEELS {
                 push_wheel(ir, place(centre), radius);
             }
+            let start = arena_index(ir.vertices.len());
+            loft(ir, &PROP_SPINNER, DARK, DARK);
+            for blade in PROP_BLADES {
+                boxed(ir, blade, DARK);
+            }
+            vec![JointTurn {
+                operand: PROPELLER_OPERAND,
+                pivot: place(PROP_HUB),
+                axis: [0.0, 0.0, 1.0],
+                vertex_offset: start,
+                vertex_count: arena_index(ir.vertices.len()).saturating_sub(start),
+            }]
         }
         PlaneKind::Jet => {
             loft(ir, &JET_FUSELAGE, BODY, DARK);
@@ -251,6 +268,7 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
                 push_slab(ir, plate.map(place), [0.0, thin_y, 0.0], BODY);
             }
             push_slab(ir, fin.map(place), [thin_x, 0.0, 0.0], TAIL);
+            Vec::new()
         }
     }
 }
