@@ -15,6 +15,7 @@ The renderer walks it in `world/scenery/mod.rs` for prop placements.
 - **Copy in `PLAYONE.EXE`** (`[Established]`, byte comparison of the unpacked load image, 2026-10-23).
   The tree is the start of the stack segment: MZ `SS = 0x2286`, image offset `0x22860`, running to the image's end (29,558 words).
   Patch #3 `PLAYONE.EXE` holds it too ([`world-scene.md`](../../playone-exe/world-scene.md) section 2), and both `STUNT.EXE` builds hold its ground polygons.
+  The unpacked images are 200,524 bytes (unpatched) and 192,028 (Patch #3); the Patch #3 copy runs from image `0x20730` to its end, and the two copies are byte-identical, 59,116 bytes each (`[Established]`, byte comparison of the two images, 2026-12-06).
   Alberto Marnetto's `si-free-flight-2` reads the tree from this segment (see [`corpus/README.md`](../../../corpus/README.md#external-references-not-in-the-corpus)).
 - **The file is that copy, widened** (`[Established]`, 2026-11-06).
   Start with the image from `0x22860` to its end, then:
