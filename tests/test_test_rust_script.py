@@ -130,9 +130,12 @@ def test_main_runs_what_the_gpu_part_names(
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     ran: list[list[str]] = []
-    monkeypatch.setattr(
-        test_rust, "_run", lambda argv, _cwd, _env: (ran.append(list(argv)), (0, "", 0.0))[1]
-    )
+
+    def fake_job(argv: list[str], _cwd: object, _env: object) -> tuple[int, str, float]:
+        ran.append(list(argv))
+        return 0, "", 0.0
+
+    monkeypatch.setattr(test_rust, "_run", fake_job)
     assert test_rust.main([]) == 0
     assert bool(built) == built_gpu
     assert (test_rust.CARGO in ran) == ran_workspace
