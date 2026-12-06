@@ -12,8 +12,8 @@ Tests run offline against synthetic fixtures.
 
 ## Game-derived data
 
-Two small tables are committed because the renderer needs them for format fidelity, and two small data files so the stock films can play without the game's island and shapes.
-All four are game-derived and are not relicensed by this project:
+Two small tables are committed because the renderer needs them for format fidelity, and three small data files so the stock films can play without the game's island and shapes.
+All five are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
   It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
@@ -21,7 +21,7 @@ All four are game-derived and are not relicensed by this project:
 - `SOD_SCALE_TABLE` (18 floating-point entries), the scale table from the community `SODParse/SOD.H` (Dave Palmowski), matching the historical `DECODE.C` implementation.
   It is committed once, in `crates/stunt-core/src/sod/vm.rs`.
 - `data/island/features.toml`, `data/island/props.toml` and `data/island/prop_assets.toml`, the clean-room stand-in island, actor boxes (#1846) and the pack model a shape draws as (#1851).
-  They hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props.toml`, so a film's actor finds its box.
+  `features.toml` and `props.toml` hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props.toml`, so a film's actor finds its box; `prop_assets.toml` holds only shape references, our classes and paths to pack models.
   `props.toml` also marks each plane shape `prop` or `jet` (#1850): `prop` where `stuntreel sod-census --rot` on the stock corpus reports the shape running `ROTZ` on word `0x14`, the propeller turn ([`sod-vm-generators.md`](research/playone-exe/sod-vm-generators.md)), and `jet` by default for the other fixed-wing planes; the plane models it picks are our own.
   Beyond those game-derived positions, sizes, each actor shape's bounding box and plane kind, they hold no names, shape geometry or bytes of a game file, and no tool that extracts the positions, sizes or boxes is committed.
 
