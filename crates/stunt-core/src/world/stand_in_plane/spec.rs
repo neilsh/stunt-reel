@@ -144,8 +144,8 @@ pub struct Wing {
     /// Its root's height in fuselage half-heights above the centreline, `-1` (low wing) to `1`
     /// (high wing); a value past `±1` counts as `±1`.
     pub mount: f32,
-    /// How far its root sits above (or, negative, below) the fuselage's top or bottom, for a
-    /// parasol or stacked wing (share of `y`).
+    /// Added to the height [`Wing::mount`] gives (share of `y`). With `mount` at `±1` it lifts a
+    /// parasol or stacked wing clear of the fuselage's top, or drops it below its bottom.
     #[cfg_attr(feature = "serde", serde(default))]
     pub gap: f32,
     /// Its root's leading edge, as a share of the fuselage's length from its tail end.
@@ -272,7 +272,7 @@ pub struct Engine {
     /// (share of `z`). On the fuselage: the same `x` and `y`, and `z` as a share of the
     /// fuselage's length from its tail end. On a wing: `x` as a signed share of the wing's
     /// half-span, and `y` and `z` from the wing's leading edge at that station (shares of `y`
-    /// and `z`).
+    /// and `z`), following its sweep and dihedral but not a gull bend.
     pub at: [f32; 3],
     /// Whether a second engine sits at the mirror image across the centreline.
     #[cfg_attr(feature = "serde", serde(default))]

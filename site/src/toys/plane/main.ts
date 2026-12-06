@@ -270,7 +270,7 @@ function buildGui() {
     const f = wings.addFolder(`wing ${i + 1}`);
     w.gap ??= 0;
     slider(f, w, "mount", S.SIGNED, "mount (low -1, high 1)");
-    slider(f, w, "gap", S.SIGNED, "gap above/below fuselage");
+    slider(f, w, "gap", S.SIGNED, "gap (added to mount height)");
     slider(f, w, "along", S.SHARE, "along fuselage");
     slider(f, w, "span", S.SHARE);
     pair(f, w, "chord", S.SHARE, ["root", "tip"]);
