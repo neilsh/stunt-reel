@@ -96,3 +96,46 @@ def test_main_fails_when_the_gpu_binary_lists_no_tests(monkeypatch: pytest.Monke
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert test_rust.main([]) == 1
+
+
+@pytest.mark.parametrize(
+    ("part", "built_gpu", "ran_workspace", "gpu_tests"),
+    [
+        ("", True, True, ["a", "b", "c", "d"]),
+        ("0/2", False, True, []),
+        ("2/2", True, False, ["b", "d"]),
+    ],
+)
+def test_main_runs_what_the_gpu_part_names(
+    monkeypatch: pytest.MonkeyPatch,
+    part: str,
+    built_gpu: bool,
+    ran_workspace: bool,
+    gpu_tests: list[str],
+) -> None:
+    monkeypatch.setenv(test_rust.PART_ENV, part)
+    monkeypatch.setenv(test_rust.SHARDS_ENV, "1")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    built: list[bool] = []
+
+    def fake_executable() -> Path:
+        built.append(True)
+        return Path("gpu")
+
+    monkeypatch.setattr(test_rust, "gpu_executable", fake_executable)
+    listing = "".join(f"{name}: test\n" for name in "abcd")
+
+    def fake_run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 0, stdout=listing)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    ran: list[list[str]] = []
+    monkeypatch.setattr(
+        test_rust, "_run", lambda argv, _cwd, _env: (ran.append(list(argv)), (0, "", 0.0))[1]
+    )
+    assert test_rust.main([]) == 0
+    assert bool(built) == built_gpu
+    assert (test_rust.CARGO in ran) == ran_workspace
+    assert [
+        name for argv in ran if argv[:2] == ["gpu", "--exact"] for name in argv[2:]
+    ] == gpu_tests
