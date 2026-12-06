@@ -79,7 +79,7 @@ const HULL: Paint = Paint {
     bright: 12,
 };
 
-/// The block letters: the dark end of the palette's blue ramp.
+/// The block letters: the shadow ramp's upper levels.
 const LETTER: Paint = Paint {
     base: 0,
     dim: 8,
@@ -301,14 +301,14 @@ fn camera_rig() -> StandInMesh {
             DARK,
         );
     }
-    cuboid(&mut mesh, [0.40, 0.55, 0.40], [0.60, 0.60, 0.60], DARK);
+    cuboid(&mut mesh, [0.18, 0.55, 0.18], [0.82, 0.60, 0.82], DARK);
     cuboid(&mut mesh, [0.30, 0.60, 0.30], [0.70, 0.90, 0.75], BODY);
     cuboid(&mut mesh, [0.42, 0.68, 0.75], [0.58, 0.84, 1.0], GLASS);
     cuboid(&mut mesh, [0.35, 0.90, 0.35], [0.65, 1.0, 0.65], DARK);
     mesh
 }
 
-/// The egg as a closed latitude-longitude ellipsoid, in a unit box.
+/// The egg as a closed latitude-longitude sphere in a unit box, which the fit stretches into an ellipsoid.
 fn egg() -> StandInMesh {
     let mut mesh = StandInMesh::default();
     let ring = |band: usize, segment: usize| -> [f32; 3] {
