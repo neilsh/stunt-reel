@@ -109,6 +109,16 @@ def test_every_dependent_runs_unless_scope_succeeded_and_skips_it() -> None:
     assert "needs:" not in _job("windows")
 
 
+def test_the_required_quality_check_passes_only_when_both_halves_pass() -> None:
+    """The split gate reports through one job that keeps the required check's name."""
+    result = _job("quality-result")
+    assert re.search(r"^    name: Quality gate \(ubuntu\)$", result, re.MULTILINE)
+    assert re.search(r"^    needs: quality$", result, re.MULTILINE)
+    assert _job_if(result) == "${{ !cancelled() }}"
+    assert '[ "$RESULT" = success ]' in result
+    assert "half: [rust, py]" in _job("quality")
+
+
 def test_msrv_skips_only_when_scope_succeeded_and_the_pins_agree_or_docs_only() -> None:
     """A failed or skipped `scope` leaves the output empty, so `main`'s push run still checks."""
     condition = _job_if(_job("msrv"))
@@ -126,7 +136,7 @@ def test_a_docs_only_quality_run_runs_check_docs_and_skips_the_full_gate() -> No
     on_docs = "if: env.DOCS_ONLY == 'true'"
     off_docs = "if: env.DOCS_ONLY != 'true'"
     assert on_docs in _step(quality, "run: mise run check-docs")
-    assert off_docs in _step(quality, "run: mise run check\n")
+    assert off_docs in _step(quality, "run: mise run check-${{ matrix.half }}\n")
     assert off_docs in _step(quality, "mesa-vulkan-drivers")
     assert off_docs in _step(quality, "actions/cache@")
     install = re.search(r"install_args: (.+)", quality)

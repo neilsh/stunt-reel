@@ -8,9 +8,11 @@ on:
   # request, so it must not be a subset of what main gets.
   workflow_dispatch:
 
+# A newer push supersedes a pull request's or branch's run, but every push to main keeps
+# its own gate and coverage run (#1902).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -70,7 +72,16 @@ jobs:
           [ "$fail" -eq 0 ] || exit 1
 
   quality:
-    name: Quality gate (ubuntu)
+    name: Quality gate (ubuntu, ${{ matrix.half }})
+    # The gate's Rust and Python halves run as separate jobs: side by side on one 4-vCPU
+    # runner, test-rust and test-py took about 400 s each and contended for the cores
+    # (gate log lines of runs 47660900555 and 47691865111).
+    # Together the two halves are the full gate (gate.py STEPS). `quality-result` below
+    # carries the required check's name.
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [rust, py]
     # The full gate on main, on manual runs and on every pull request that is not docs-only;
     # a docs-only pull request runs the docs half instead (ADR 0047). The ubuntu job is the
     # one that runs the GPU tests, so it installs a software Vulkan driver; see ADR 0006.
@@ -183,8 +194,11 @@ jobs:
           # The root Cargo.toml joins the hash because its [profile] tables decide how every
           # dependency builds: on a key that still hit, a profile change rebuilt those
           # dependencies on every run and never saved them.
-          key: ${{ runner.os }}-cargo-v3-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          # One entry per half: the py job builds little Rust, and a shared key would let its
+          # near-empty save win the race and leave the Rust build uncached.
+          key: ${{ runner.os }}-cargo-v3-${{ matrix.half }}-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
+            ${{ runner.os }}-cargo-v3-${{ matrix.half }}-
             ${{ runner.os }}-cargo-v3-
       - name: Install Python environment
         run: uv sync --locked --all-groups
@@ -195,14 +209,26 @@ jobs:
           # STUNT_REQUIRE_GPU=1 makes a missing adapter fail the GPU tests instead of
           # skipping them.
           STUNT_REQUIRE_GPU: "1"
-        run: mise run check
+          # The slowest tests, in target/check.log (uploaded below), to direct #1898.
+          PYTEST_ADDOPTS: --durations=25
+        run: mise run check-${{ matrix.half }}
       - name: Run the docs half
         # A docs-only pull request (ADR 0047): the documentation tests, with the Kaitai
         # compiler required as in the full gate.
-        if: env.DOCS_ONLY == 'true'
+        if: env.DOCS_ONLY == 'true' && matrix.half == 'py'
         timeout-minutes: 10
         run: mise run check-docs
+      - name: Upload the gate log
+        # Every step's full output, per-step timings and pytest's --durations among them.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-log-${{ matrix.half }}
+          path: target/check.log
+          if-no-files-found: ignore
       - name: Commit-hook built-ins on the changes
+        # Once per run, so in the py job only.
+        if: matrix.half == 'py'
         # ADR 0026: a commit made with --no-verify, or pushed straight to main, still gets the
         # prek built-ins. The local hooks are skipped: the gate above ran the format, lint and
         # doc checks (frozen work folders among them, tests/test_work_frozen.py), and
@@ -225,6 +251,22 @@ jobs:
             set -- --all-files
           fi
           mise exec -- prek run --config prek.toml "$@"
+
+  quality-result:
+    name: Quality gate (ubuntu)
+    # The `main` ruleset requires this name, so the split gate reports through it: it passes
+    # only when both halves of `quality` passed.
+    needs: quality
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed
+        env:
+          RESULT: ${{ needs.quality.result }}
+        run: |
+          echo "quality: $RESULT"
+          [ "$RESULT" = success ]
 
   coverage:
     name: Test coverage (ubuntu)

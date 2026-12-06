@@ -584,6 +584,19 @@ def _git_local_env_vars() -> frozenset[str]:
     return frozenset(proc.stdout.split()) if proc.returncode == 0 else frozenset()
 
 
+def step_env(task: str, inherited: Mapping[str, str]) -> dict[str, str]:
+    """The environment `task` runs with: `inherited`, then the gate's own for it.
+
+    A step's `PYTEST_ADDOPTS` follows the gate's with the caller's, so CI can add flags such as
+    `--durations` without dropping the gate's xdist ones.
+    """
+    env = {**inherited, "MISE_QUIET": "1", **STEP_ENV.get(task, {})}
+    extra = inherited.get("PYTEST_ADDOPTS", "").strip()
+    if extra and "PYTEST_ADDOPTS" in STEP_ENV.get(task, {}):
+        env["PYTEST_ADDOPTS"] = f"{STEP_ENV[task]['PYTEST_ADDOPTS']} {extra}"
+    return env
+
+
 def _step(mise: str, task: str, timeout: float) -> tuple[int, str, float]:
     """Run one mise task, returning its exit code, combined output and duration."""
     # A gate run under `git rebase --exec` or a hook inherits GIT_DIR and its kin; a step's git
@@ -591,7 +604,7 @@ def _step(mise: str, task: str, timeout: float) -> tuple[int, str, float]:
     inherited = {k: v for k, v in os.environ.items() if k not in _git_local_env_vars()}
     # MISE_QUIET silences the child mise's own tool-resolution chatter, which would
     # otherwise repeat once per step in the log.
-    env = {**inherited, "MISE_QUIET": "1", **STEP_ENV.get(task, {})}
+    env = step_env(task, inherited)
     started = time.monotonic()
     code, output = run_bounded([mise, "run", task], env, timeout)
     return code, output, time.monotonic() - started
