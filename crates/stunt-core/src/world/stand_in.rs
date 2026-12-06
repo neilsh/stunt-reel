@@ -61,6 +61,8 @@ pub struct IslandFeatures {
     pub runways: Vec<Runway>,
     /// Flat lots and aprons, each a strip like a runway.
     pub lots: Vec<Runway>,
+    /// Rivers, moats and harbour basins inland, as polylines in the sea colour.
+    pub water: Vec<Rail>,
     /// Rail lines.
     pub rails: Vec<Rail>,
     /// Roads outside the grids, as polylines in the road colour.
@@ -504,6 +506,21 @@ pub fn build_stand_in_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
     });
     push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
         push_coast(ir, &f.coast);
+    });
+    push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
+        for water in &f.water {
+            for pair in water.points.windows(2) {
+                if let &[a, b] = pair {
+                    push_ground_quad(
+                        ir,
+                        strip_quad(a, b, water.width),
+                        0.0,
+                        SEA_COLOUR,
+                        SCENERY_TERRAIN,
+                    );
+                }
+            }
+        }
     });
     push_mesh_node(&mut ir, GROUND_NODE, root_base, always, false, |ir| {
         for lot in &f.lots {
@@ -1183,6 +1200,7 @@ mod tests {
                 width: 6.0,
             }],
             lots: Vec::new(),
+            water: Vec::new(),
             districts: Vec::new(),
             roads: Vec::new(),
             rails: vec![Rail {
@@ -1234,6 +1252,7 @@ mod tests {
                 ends: [[0.0, 0.0], [100.0, 0.0]],
                 width: 20.0,
             }],
+            water: Vec::new(),
             rails: Vec::new(),
             roads: Vec::new(),
             boxes: Vec::new(),

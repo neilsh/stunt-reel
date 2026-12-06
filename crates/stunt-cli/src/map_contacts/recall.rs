@@ -1,7 +1,7 @@
 //! Contact recall: how many of a film's island contacts the clean-room stand-in island
 //! reproduces (`--stand-in-island`).
 //!
-//! The stand-in's streets, roads, rails, runways and lots become flat pieces at `y = 0`; its
+//! The stand-in's streets, roads, rails, runways, lots and water become flat pieces at `y = 0`; its
 //! `[[box]]` entries become solid boxes. A subject-tick that touches a flat placement is matched
 //! by a flat piece within [`TOUCH_M`] in `x` and `z`, height ignored, since the stand-in has no
 //! relief; one that touches a placement that is not flat is matched only by a stand-in box, by
@@ -41,7 +41,12 @@ impl StandInTargets {
             let [a, b] = strip.ends;
             flat.extend(pieces(a, b, strip.width));
         }
-        for line in features.rails.iter().chain(&features.roads) {
+        for line in features
+            .rails
+            .iter()
+            .chain(&features.roads)
+            .chain(&features.water)
+        {
             for pair in line.points.windows(2) {
                 if let &[a, b] = pair {
                     flat.extend(pieces(a, b, line.width));

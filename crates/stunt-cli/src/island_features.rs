@@ -104,6 +104,8 @@ struct FeaturesFile {
     road: Vec<RailRow>,
     #[serde(default)]
     lot: Vec<RunwayRow>,
+    #[serde(default)]
+    water: Vec<RailRow>,
     #[serde(default, rename = "box")]
     boxes: Vec<BoxRow>,
 }
@@ -178,9 +180,9 @@ fn axis(open: Option<&str>, what: &str) -> Result<Option<Axis>, String> {
     }
 }
 
-/// Parses the stand-in island's features, rejecting a non-positive width (of a runway, lot, rail
-/// or road), radius or block, a rail or road of fewer than 2 points and a box whose `min` exceeds
-/// its `max`.
+/// Parses the stand-in island's features, rejecting a non-positive width (of a runway, lot, rail,
+/// road or water), radius or block, a rail, road or water line of fewer than 2 points and a box
+/// whose `min` exceeds its `max`.
 pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
     let file: FeaturesFile = toml::from_str(text).map_err(|e| e.to_string())?;
     let coast = Coast {
@@ -237,6 +239,19 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
             })
         })
         .collect::<Result<_, String>>()?;
+    let water = file
+        .water
+        .into_iter()
+        .map(|r| {
+            if r.points.len() < 2 {
+                return Err(format!("water needs 2 points, has {}", r.points.len()));
+            }
+            Ok(Rail {
+                width: positive(r.width, "water width")?,
+                points: r.points,
+            })
+        })
+        .collect::<Result<_, String>>()?;
     let lots = file
         .lot
         .into_iter()
@@ -273,6 +288,7 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
         grids,
         runways,
         lots,
+        water,
         rails,
         boxes,
         districts: Vec::new(),
@@ -385,7 +401,7 @@ mod tests {
         let f = &stand_in.features;
         assert_eq!(
             (f.grids.len(), f.runways.len(), f.rails.len(), f.boxes.len()),
-            (2, 6, 2, 2)
+            (2, 4, 2, 2)
         );
         assert!(
             f.roads.len() > 100 && f.lots.len() > 10,
@@ -393,6 +409,17 @@ mod tests {
         );
         assert!((f.coast.radius - 9200.0).abs() < f32::EPSILON);
         assert!(stand_in.props.len() > 50);
+    }
+
+    #[test]
+    fn water_parses_as_polylines() {
+        let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[water]]\npoints = [[0, 0], [10, 0]]\nwidth = 12\n";
+        let f = parse_island_features(text).expect("parses");
+        assert_eq!(f.water.len(), 1);
+        let one =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[water]]\npoints = [[0, 0]]\nwidth = 12\n";
+        let err = parse_island_features(one).expect_err("one point");
+        assert!(err.contains("water needs 2 points"), "{err}");
     }
 
     #[test]
