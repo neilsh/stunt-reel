@@ -1542,6 +1542,12 @@ paint = "grey"
 [plane.canopy]
 kind = "windows"
 along = [0.15, 0.9]
+[plane.dome]
+along = 0.3
+height = 2.6
+radius = 0.13
+thickness = 0.035
+paint = "white"
 [[plane.wings]]
 mount = -0.8571
 along = 0.6

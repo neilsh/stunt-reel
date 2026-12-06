@@ -26,6 +26,16 @@ pub(super) struct PlacedCanopy {
     pub(super) z: [f32; 2],
 }
 
+/// The radar dome placed in the unit box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct PlacedDome {
+    pub(super) z: f32,
+    pub(super) y: f32,
+    pub(super) radius: f32,
+    pub(super) thickness: f32,
+    pub(super) paint: Ramp,
+}
+
 /// The tail with its chords in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct PlacedTail {
@@ -51,6 +61,7 @@ pub(super) struct PlacedEngine {
 pub(super) struct Placed {
     pub(super) fuselage: Option<Fuselage>,
     pub(super) canopy: Option<PlacedCanopy>,
+    pub(super) dome: Option<PlacedDome>,
     pub(super) wings: Vec<PlacedWing>,
     pub(super) struts: bool,
     pub(super) tail: Option<PlacedTail>,
@@ -148,6 +159,13 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
         canopy: spec.canopy.map(|c| PlacedCanopy {
             kind: c.kind,
             z: c.along.map(|a| frame.z(a)),
+        }),
+        dome: spec.dome.map(|d| PlacedDome {
+            z: frame.z(d.along),
+            y: frame.y(d.height),
+            radius: d.radius,
+            thickness: d.thickness,
+            paint: d.paint,
         }),
         wings,
         struts: spec.struts,

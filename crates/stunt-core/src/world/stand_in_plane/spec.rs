@@ -133,6 +133,26 @@ pub struct Canopy {
     pub along: [f32; 2],
 }
 
+/// A radar dome: a flat disc on a pylon above the fuselage (E-3 Sentry).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Dome {
+    /// Its centre, as a share of the fuselage's length from its tail end.
+    pub along: f32,
+    /// Its centre's height in fuselage half-heights above the centreline.
+    pub height: f32,
+    /// Its radius (share of `z`).
+    pub radius: f32,
+    /// Its half-thickness (share of `y`).
+    pub thickness: f32,
+    /// Its paint.
+    pub paint: Ramp,
+}
+
 /// One lifting surface pair (both sides), as a flat closed slab.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(
@@ -315,6 +335,9 @@ pub struct PlaneSpec {
     /// The canopy, if drawn.
     #[cfg_attr(feature = "serde", serde(default))]
     pub canopy: Option<Canopy>,
+    /// A radar dome, if any.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub dome: Option<Dome>,
     /// Every wing, top to bottom: two for a biplane, three for a triplane.
     #[cfg_attr(feature = "serde", serde(default))]
     pub wings: Vec<Wing>,
