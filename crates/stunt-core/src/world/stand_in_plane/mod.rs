@@ -21,7 +21,7 @@ use super::stand_in::{
     FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
 };
 use crate::contracts::arena_index;
-use crate::contracts::shape::{SodModelIr, SodVertex, VERTEX_FLAG_DISC};
+use crate::contracts::shape::{GouraudPolygon, SodModelIr, SodVertex, VERTEX_FLAG_DISC};
 
 /// Which plane model a plane prop draws as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,22 +158,63 @@ pub(super) fn push_loft(
         })
     };
     let placed: Vec<_> = rings.iter().map(|&r| ring_at(r)).collect();
-    for (back, front) in placed.iter().zip(placed.iter().skip(1)) {
-        for (((&b0, &b1), &f0), &f1) in back
-            .iter()
-            .zip(back.iter().cycle().skip(1))
-            .zip(front)
-            .zip(front.iter().cycle().skip(1))
-        {
+    // The box's metres per unit along x and y, to turn a ring's unit half-sizes into metres.
+    let origin = place([0.0; 3]);
+    let scale_x = place([1.0, 0.0, 0.0])[0] - origin[0];
+    let scale_y = place([0.0, 1.0, 0.0])[1] - origin[1];
+    // The smooth normal at a ring's corner `i`: the ellipse's outward normal, or none on a
+    // point ring.
+    let smooth = |&[_, _, rx, ry]: &Ring, i: usize| -> Option<[f32; 3]> {
+        let (half_x, half_y) = (rx * scale_x, ry * scale_y);
+        if half_x.abs() < 1e-6 || half_y.abs() < 1e-6 {
+            return None;
+        }
+        #[expect(clippy::cast_precision_loss, reason = "i and RING_SIDES are below 8")]
+        let a = core::f32::consts::TAU * (i % RING_SIDES) as f32 / RING_SIDES as f32;
+        let (x, y) = (a.cos() / half_x, a.sin() / half_y);
+        let length = x.hypot(y);
+        Some([x / length, y / length, 0.0])
+    };
+    for (segment, (back, front)) in placed.iter().zip(placed.iter().skip(1)).enumerate() {
+        let (Some(back_ring), Some(front_ring)) =
+            (rings.get(segment), rings.get(segment.saturating_add(1)))
+        else {
+            continue;
+        };
+        for i in 0..RING_SIDES {
+            let next = i.saturating_add(1) % RING_SIDES;
+            let (Some(&b0), Some(&b1), Some(&f0), Some(&f1)) =
+                (back.get(i), back.get(next), front.get(i), front.get(next))
+            else {
+                continue;
+            };
             // Start the quad at a corner whose first triangle has area, so a segment from a
             // point ring still takes its own normal.
             let point_back = b0.iter().zip(b1).all(|(a, b)| (a - b).abs() < 1e-6);
-            let quad = if point_back {
-                [b1, f1, f0, b0]
+            let (quad, corners) = if point_back {
+                (
+                    [b1, f1, f0, b0],
+                    [
+                        (back_ring, next),
+                        (front_ring, next),
+                        (front_ring, i),
+                        (back_ring, i),
+                    ],
+                )
             } else {
-                [b0, b1, f1, f0]
+                (
+                    [b0, b1, f1, f0],
+                    [
+                        (back_ring, i),
+                        (back_ring, next),
+                        (front_ring, next),
+                        (front_ring, i),
+                    ],
+                )
             };
-            push_lit(ir, quad, paint);
+            let face = face_normal(quad);
+            let normals = corners.map(|(ring, k)| smooth(ring, k).unwrap_or(face));
+            push_smooth(ir, quad, normals, paint);
         }
     }
     for (cap, cap_paint) in [(placed.first(), tail_cap), (placed.last(), paint)] {
@@ -184,6 +225,41 @@ pub(super) fn push_loft(
             push_lit(ir, [*hub, a, b, b], cap_paint);
         }
     }
+}
+
+/// Appends `quad` flat-shaded on `paint` as [`push_lit`] does, and as a Gouraud polygon whose
+/// corners take their shades from `normals`, so a lofted body shades smoothly across its faces.
+pub(super) fn push_smooth(
+    ir: &mut SodModelIr,
+    quad: [[f32; 3]; 4],
+    normals: [[f32; 3]; 4],
+    paint: Paint,
+) {
+    let first = arena_index(ir.vertices.len());
+    let fan = arena_index(ir.indices.len());
+    push_lit(ir, quad, paint);
+    ir.gouraud.push(GouraudPolygon {
+        corners: (first..first.saturating_add(4)).collect(),
+        values: normals.iter().map(|&n| shade_8_8(n, paint)).collect(),
+        normals: normals.to_vec(),
+        indices: fan..fan.saturating_add(6),
+    });
+}
+
+/// [`shade`]'s level for a unit `normal` on `paint` as an 8.8 Gouraud value, keeping the
+/// fraction between levels.
+#[must_use]
+pub(super) fn shade_8_8(normal: [f32; 3], paint: Paint) -> u16 {
+    let lit = (normal[0] * LIGHT[0] + normal[1] * LIGHT[1] + normal[2] * LIGHT[2]).abs();
+    let span = f32::from(paint.bright.saturating_sub(paint.dim));
+    let level = f32::from(paint.base) + f32::from(paint.dim) + span * lit.clamp(0.0, 1.0);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "level is a palette index below 256, so times 256 fits u16"
+    )]
+    let value = (level * 256.0).round().min(f32::from(u16::MAX)) as u16;
+    value
 }
 
 /// Fixed light direction the plane models are shaded by: high, ahead and to the right.
@@ -290,6 +366,40 @@ pub(super) fn push_wheel(ir: &mut SodModelIr, centre: [f32; 3], radius: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lofted_body_is_gouraud_shaded_on_its_ramp() {
+        let mut ir = SodModelIr::new("loft");
+        let rings: [Ring; 3] = [
+            [0.0, 0.5, 0.0, 0.0],
+            [0.5, 0.5, 0.2, 0.3],
+            [1.0, 0.5, 0.0, 0.0],
+        ];
+        push_loft(&mut ir, &|u| u, &rings, BODY, DARK);
+        assert_eq!(
+            ir.gouraud.len(),
+            2 * RING_SIDES,
+            "one polygon per side quad"
+        );
+        let lowest = u16::from(BODY.base + BODY.dim) << 8;
+        let highest = u16::from(BODY.base + BODY.bright) << 8;
+        for polygon in &ir.gouraud {
+            assert_eq!(polygon.corners.len(), 4);
+            assert_eq!(polygon.indices.len(), 6);
+            for &value in &polygon.values {
+                assert!((lowest..=highest).contains(&value), "{value:#x}");
+            }
+        }
+        let values: std::collections::BTreeSet<_> = ir
+            .gouraud
+            .iter()
+            .flat_map(|p| p.values.iter().copied())
+            .collect();
+        assert!(
+            values.len() > 2,
+            "corners shade differently around the body"
+        );
+    }
 
     #[test]
     fn a_face_toward_the_light_is_brighter_than_one_edge_on() {
