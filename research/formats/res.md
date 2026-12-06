@@ -113,6 +113,9 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
   `parse_res` names payload $i$ (region $i + 1$) with string $i + 1$, skipping the category title at string 0; a label reads the table through `res_names` (`crates/stunt-core/src/vfs/res.rs`).
   `[Bounded Observation]`: the counts of nine archives and one shape on one retail build.
   _Source: [Diagnostic labels](../../work/2026-11/1193_diagnostic-labels/journal.md#2026-11-28-which-string-names-which-prop-region)._
+
+  `[Bounded Observation]` In `PLANES.RES` (`0x7F`) every named plane, `0x7F02` ("F86 Sabre") to `0x7F38` ("Jenny 3"), looks like its string in top and side `stuntreel shape-views` renders of the retail shapes; none needs another name (#1914).
+  `data/island/planes.toml` labels its stand-ins by these names.
 - **String Table Termination:** The string table ends with an extra null byte (`0x00\0x00`) or is bounded by `ofs[1]`.
 
 #### 2. Scenery Resource Archives (`res_index <= 0x0F` / `idBase <= 0x0F00`)

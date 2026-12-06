@@ -9,7 +9,7 @@
 
 [[plane]]
 id = 0x7F02
-aircraft = "light sport jet"
+aircraft = "F-86 Sabre"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -53,7 +53,7 @@ paint = "olive"
 
 [[plane]]
 id = 0x7F04
-aircraft = "Fokker Dr.I triplane"
+aircraft = "Fokker Dr.I"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -106,7 +106,7 @@ radius = 0.38
 
 [[plane]]
 id = 0x7F05
-aircraft = "aerobatic biplane"
+aircraft = "Pitts Special"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -150,7 +150,7 @@ radius = 0.38
 
 [[plane]]
 id = 0x7F06
-aircraft = "P-51 Mustang"
+aircraft = "P-51D Mustang"
 gear = "taildragger"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -187,7 +187,7 @@ radius = 0.4
 
 [[plane]]
 id = 0x7F07
-aircraft = "early pusher biplane"
+aircraft = "Curtiss June Bug"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -232,7 +232,7 @@ radius = 0.3
 
 [[plane]]
 id = 0x7F09
-aircraft = "F-16"
+aircraft = "F-16C Falcon"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -263,7 +263,7 @@ paint = "olive"
 
 [[plane]]
 id = 0x7F0A
-aircraft = "swept research jet"
+aircraft = "F/A-18 Hornet"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -294,7 +294,7 @@ paint = "grey"
 
 [[plane]]
 id = 0x7F0B
-aircraft = "delta-wing fighter"
+aircraft = "Mirage 2000"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -325,7 +325,7 @@ paint = "yellow"
 
 [[plane]]
 id = 0x7F0D
-aircraft = "Harrier"
+aircraft = "MiG-25 Foxbat"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -394,7 +394,7 @@ radius = 0.18
 
 [[plane]]
 id = 0x7F10
-aircraft = "Me 262"
+aircraft = "A-6E Intruder"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -470,7 +470,7 @@ radius = 0.33
 
 [[plane]]
 id = 0x7F12
-aircraft = "business jet"
+aircraft = "Learjet 60"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -545,7 +545,7 @@ radius = 0.4
 
 [[plane]]
 id = 0x7F14
-aircraft = "Bf 109"
+aircraft = "Bf 109G"
 gear = "taildragger"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -620,7 +620,7 @@ radius = 0.3
 
 [[plane]]
 id = 0x7F16
-aircraft = "Me 262 (camouflage)"
+aircraft = "BAe Hawk"
 gear = "taildragger"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -658,7 +658,7 @@ radius = 0.12
 
 [[plane]]
 id = 0x7F17
-aircraft = "swept jet"
+aircraft = "F-15C Eagle"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -689,7 +689,7 @@ paint = "grey"
 
 [[plane]]
 id = 0x7F18
-aircraft = "WWI biplane (roundels)"
+aircraft = "Bristol Bulldog"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -733,7 +733,7 @@ radius = 0.38
 
 [[plane]]
 id = 0x7F19
-aircraft = "SE5a biplane"
+aircraft = "Sopwith Camel"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -865,7 +865,7 @@ paint = "black"
 
 [[plane]]
 id = 0x7F1D
-aircraft = "F-117 Nighthawk"
+aircraft = "F-117A Nighthawk"
 gear = "none"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -893,7 +893,7 @@ paint = "black"
 
 [[plane]]
 id = 0x7F1E
-aircraft = "twin-tail fighter"
+aircraft = "MiG-29 Fulcrum"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -962,7 +962,7 @@ radius = 0.17
 
 [[plane]]
 id = 0x7F20
-aircraft = "Boeing 737"
+aircraft = "Douglas DC-10"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -997,10 +997,16 @@ at = [-0.4, -0.112, 0.1]
 mirror = true
 length = 0.12
 radius = 0.12
+[[plane.engines]]
+kind = "jet"
+on = "fuselage"
+at = [0.0, 1.4, 0.12]
+length = 0.12
+radius = 0.12
 
 [[plane]]
 id = 0x7F21
-aircraft = "tail-engined airliner"
+aircraft = "Boeing 727"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1038,7 +1044,7 @@ radius = 0.12
 
 [[plane]]
 id = 0x7F22
-aircraft = "Lockheed Constellation"
+aircraft = "Boeing 737"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1056,45 +1062,33 @@ mount = -0.8571
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
-sweep = 0.05
+sweep = 0.3
 dihedral = 0.08
 paint = "yellow"
 [plane.tail]
-kind = "twin"
+kind = "conventional"
 fin_height = 0.75
 fin_chord = 0.16
 tailplane_span = 0.36
 tailplane_chord = 0.1
 paint = "yellow"
 [[plane.engines]]
-kind = "prop"
+kind = "jet"
 on = 0
-at = [-0.64, -0.0512, 0.082]
-length = 0.15
-radius = 0.2
-[[plane.engines]]
-kind = "prop"
-on = 0
-at = [-0.34, -0.0272, 0.067]
+at = [-0.36, -0.11, 0.1]
 mirror = true
-length = 0.15
-radius = 0.2
-[[plane.engines]]
-kind = "prop"
-on = 0
-at = [0.64, -0.0512, 0.082]
-length = 0.15
-radius = 0.2
+length = 0.12
+radius = 0.12
 
 [[plane]]
 id = 0x7F23
-aircraft = "C-5 Galaxy"
+aircraft = "Boeing 747"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
 y = 0.42
 half_width = 0.055
-half_height = 0.2
+half_height = 0.16
 profile = "tube"
 nose = "round"
 paint = "grey"
@@ -1102,7 +1096,7 @@ paint = "grey"
 kind = "windows"
 along = [0.15, 0.9]
 [[plane.wings]]
-mount = 0.9
+mount = -0.8571
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -1110,7 +1104,7 @@ sweep = 0.3
 dihedral = 0.08
 paint = "grey"
 [plane.tail]
-kind = "t"
+kind = "conventional"
 fin_height = 0.65
 fin_chord = 0.16
 tailplane_span = 0.36
@@ -1118,27 +1112,22 @@ tailplane_chord = 0.1
 paint = "grey"
 [[plane.engines]]
 kind = "jet"
-on = "fuselage"
-at = [-0.3, 0.15, 0.6]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-on = "fuselage"
-at = [-0.17, 0.15, 0.6]
+on = 0
+at = [-0.36, -0.11, 0.08]
 mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.11
 [[plane.engines]]
 kind = "jet"
-on = "fuselage"
-at = [0.3, 0.15, 0.6]
+on = 0
+at = [-0.66, -0.11, 0.1]
+mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.11
 
 [[plane]]
 id = 0x7F24
-aircraft = "aerobatic monoplane"
+aircraft = "Piper Cherokee"
 gear = "taildragger"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1175,7 +1164,7 @@ radius = 0.4
 
 [[plane]]
 id = 0x7F25
-aircraft = "de Havilland Mosquito"
+aircraft = "Bf 110"
 gear = "taildragger"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1213,7 +1202,7 @@ radius = 0.3
 
 [[plane]]
 id = 0x7F26
-aircraft = "Ju 87 Stuka"
+aircraft = "Ju 87D Stuka"
 gear = "taildragger"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1251,7 +1240,7 @@ radius = 0.4
 
 [[plane]]
 id = 0x7F27
-aircraft = "Piper Cub"
+aircraft = "Beechcraft V35 Bonanza"
 gear = "taildragger"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1289,7 +1278,7 @@ radius = 0.33
 
 [[plane]]
 id = 0x7F28
-aircraft = "U-2"
+aircraft = "Lockheed TR-1"
 gear = "none"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1320,7 +1309,7 @@ paint = "black"
 
 [[plane]]
 id = 0x7F29
-aircraft = "U-2"
+aircraft = "Lockheed U-2"
 gear = "none"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1351,7 +1340,7 @@ paint = "black"
 
 [[plane]]
 id = 0x7F2B
-aircraft = "F-4 Phantom"
+aircraft = "F-4E Phantom II"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1382,7 +1371,7 @@ paint = "olive"
 
 [[plane]]
 id = 0x7F2C
-aircraft = "six-engine pusher bomber"
+aircraft = "Tupolev Tu-142 Bear"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1396,11 +1385,11 @@ paint = "grey"
 kind = "windows"
 along = [0.15, 0.9]
 [[plane.wings]]
-mount = 0.9286
+mount = -0.3
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
-sweep = 0.1
+sweep = 0.3
 dihedral = 0.08
 paint = "grey"
 [plane.tail]
@@ -1411,40 +1400,23 @@ tailplane_span = 0.36
 tailplane_chord = 0.1
 paint = "grey"
 [[plane.engines]]
-kind = "pusher"
-on = "fuselage"
-at = [-0.35, -0.8571, 0.5]
-length = 0.15
-radius = 0.3
-[[plane.engines]]
-kind = "pusher"
-on = "fuselage"
-at = [-0.25, -0.8571, 0.5]
-length = 0.15
-radius = 0.3
-[[plane.engines]]
-kind = "pusher"
-on = "fuselage"
-at = [-0.15, -0.8571, 0.5]
+kind = "prop"
+on = 0
+at = [-0.3, -0.11, 0.0]
 mirror = true
-length = 0.15
-radius = 0.3
+length = 0.18
+radius = 0.24
 [[plane.engines]]
-kind = "pusher"
-on = "fuselage"
-at = [0.25, -0.8571, 0.5]
-length = 0.15
-radius = 0.3
-[[plane.engines]]
-kind = "pusher"
-on = "fuselage"
-at = [0.35, -0.8571, 0.5]
-length = 0.15
-radius = 0.3
+kind = "prop"
+on = 0
+at = [-0.62, -0.11, 0.0]
+mirror = true
+length = 0.18
+radius = 0.24
 
 [[plane]]
 id = 0x7F2D
-aircraft = "Sopwith Pup"
+aircraft = "Sopwith Triplane"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -1454,7 +1426,7 @@ half_width = 0.07
 half_height = 0.16
 profile = "fighter"
 nose = "cowl"
-paint = "yellow"
+paint = "olive"
 [[plane.wings]]
 mount = 1.0
 gap = 0.19
@@ -1463,7 +1435,7 @@ span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "yellow"
+paint = "olive"
 [[plane.wings]]
 mount = -0.3125
 along = 0.76
@@ -1471,7 +1443,7 @@ span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "yellow"
+paint = "olive"
 [plane.tail]
 kind = "conventional"
 fin_height = 0.4
@@ -1519,7 +1491,7 @@ paint = "red"
 
 [[plane]]
 id = 0x7F2F
-aircraft = "B-25 Mitchell"
+aircraft = "Ju 88A"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1557,7 +1529,7 @@ radius = 0.3
 
 [[plane]]
 id = 0x7F30
-aircraft = "four-jet airliner"
+aircraft = "E-3 Sentry (AWACS)"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1607,7 +1579,7 @@ radius = 0.12
 
 [[plane]]
 id = 0x7F35
-aircraft = "Boeing 747"
+aircraft = "Shuttle Carrier (747 with Space Shuttle)"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
@@ -1657,7 +1629,7 @@ radius = 0.12
 
 [[plane]]
 id = 0x7F37
-aircraft = "aerobatic biplane (blue)"
+aircraft = "Curtiss JN-4 Jenny (PLANES.RES \"Jenny 2\")"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
