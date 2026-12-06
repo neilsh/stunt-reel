@@ -61,6 +61,20 @@ pub struct IslandFeatures {
     pub rails: Vec<Rail>,
     /// Tunnels and buildings.
     pub boxes: Vec<StandInBox>,
+    /// Buildings filling the blocks of `grids`, by grid index; a grid without an entry, or with
+    /// no models, stays empty.
+    pub districts: Vec<Option<District>>,
+}
+
+/// The buildings that fill one city grid's blocks.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct District {
+    /// Models picked from by each lot's hash.
+    pub models: Vec<StandInMesh>,
+    /// Lots per block side: each block holds `lots * lots` buildings.
+    pub lots: u8,
+    /// Lowest and highest building height in metres.
+    pub height: [f32; 2],
 }
 
 /// The island's land disc.
@@ -223,6 +237,104 @@ pub fn grid_streets(grid: &CityGrid) -> Vec<([f32; 2], [f32; 2])> {
     streets
 }
 
+/// Metres a district building keeps from any point a film's camera or actors pass through.
+pub(super) const LOT_CLEARANCE: f32 = 6.0;
+
+/// A small integer hash of `a` and `b`, for picking a lot's model and height.
+const fn lot_hash(a: u32, b: u32) -> u32 {
+    let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^ (h >> 12)
+}
+
+/// Fills every whole block of `grid` with `district.lots` squared buildings, kept a street's
+/// half width plus 3 m from each street's centre line, each a model and height picked by the
+/// lot's hash and facing the nearer street along `z`. Only an unrotated grid is filled.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "lot and block counts are small integers"
+)]
+fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clear: &[[f32; 3]]) {
+    let lots = u32::from(district.lots.max(1));
+    if district.models.is_empty() || grid.heading_deg != 0.0 || grid.block <= 0.0 {
+        return;
+    }
+    let margin = grid.road_width * 0.5 + 2.0;
+    let lot = (grid.block - 2.0 * margin) / lots as f32;
+    if lot <= 2.0 {
+        return;
+    }
+    let start = [
+        grid.corner[0] + grid.offset[0],
+        grid.corner[1] + grid.offset[1],
+    ];
+    let end = [grid.corner[0] + grid.size[0], grid.corner[1] + grid.size[1]];
+    let blocks = |span: f32| -> u32 {
+        let n = ((span + 0.5) / grid.block).floor().clamp(0.0, 1024.0);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped to 0..=1024 above"
+        )]
+        let n = n as u32;
+        n
+    };
+    for bx in 0..blocks(end[0] - start[0]) {
+        let x0 = (bx as f32).mul_add(grid.block, start[0]);
+        for bz in 0..blocks(end[1] - start[1]) {
+            let z0 = (bz as f32).mul_add(grid.block, start[1]);
+            for i in 0..lots {
+                for j in 0..lots {
+                    let h = lot_hash(
+                        bx.wrapping_mul(lots).wrapping_add(i),
+                        bz.wrapping_mul(lots).wrapping_add(j),
+                    );
+                    let pick = usize::try_from(h)
+                        .unwrap_or(0)
+                        .checked_rem(district.models.len())
+                        .unwrap_or(0);
+                    let Some(model) = district.models.get(pick) else {
+                        continue;
+                    };
+                    let t = ((h >> 8) & 0xFF) as f32 / 255.0;
+                    let height =
+                        (district.height[1] - district.height[0]).mul_add(t, district.height[0]);
+                    let lx = (i as f32).mul_add(lot, x0 + margin + 1.0);
+                    let lz = (j as f32).mul_add(lot, z0 + margin + 1.0);
+                    let (min, max) = ([lx, 0.0, lz], [lx + lot - 2.0, height, lz + lot - 2.0]);
+                    let blocked = clear.iter().any(|&[x, y, z]| {
+                        x > min[0] - LOT_CLEARANCE
+                            && x < max[0] + LOT_CLEARANCE
+                            && z > min[2] - LOT_CLEARANCE
+                            && z < max[2] + LOT_CLEARANCE
+                            && y < max[1] + LOT_CLEARANCE
+                    });
+                    if blocked {
+                        continue;
+                    }
+                    let mut mesh = model.clone();
+                    // Face the nearer street along z: the low lots south, the high lots north.
+                    mesh.yaw_quarters = if j.saturating_mul(2) < lots { 2 } else { 0 };
+                    let p = PropStandIn {
+                        id: 0,
+                        min,
+                        max,
+                        class: PropClass::Building,
+                        solid: false,
+                        pass_through: false,
+                        flat: false,
+                        sprite: false,
+                        plane: None,
+                        mesh: None,
+                    };
+                    push_fitted_mesh(ir, &p, &mesh, SCENERY_PROP);
+                }
+            }
+        }
+    }
+}
+
 /// The box's faces, each wound outward, less the two faces perpendicular to `open`.
 ///
 /// An open box with a `wall` is a tube of that thickness around `min..max`, floor included,
@@ -345,12 +457,21 @@ fn tube_faces(b: &StandInBox, axis: Axis) -> Vec<[[f32; 3]; 4]> {
     faces
 }
 
-/// The stand-in island as one `WORLD` model: box faces on `WORLD_BASE`, ground nodes below.
+/// The stand-in island as one `WORLD` model: box faces and district buildings on
+/// `WORLD_BASE`, ground nodes below.
+///
+/// A district lot holding any of the `clear` points (with a
+/// 6 m margin, below its building's height plus that margin) stays empty.
 #[must_use]
-pub fn build_stand_in_world(f: &IslandFeatures) -> World {
+pub fn build_stand_in_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
     let mut ir = SodModelIr::new("WORLD");
     for b in &f.boxes {
         push_box_shape(&mut ir, b, SCENERY_PROP);
+    }
+    for (grid, district) in f.grids.iter().zip(&f.districts) {
+        if let Some(district) = district {
+            push_district(&mut ir, grid, district, clear);
+        }
     }
     let base_vertices = arena_index(ir.vertices.len());
     let base_indices = arena_index(ir.indices.len());
@@ -522,7 +643,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
     let colour = class_colour(p.class);
     let mut ir = SodModelIr::new(format!("STAND_IN_{:04X}", p.id));
     if let Some(mesh) = &p.mesh {
-        push_fitted_mesh(&mut ir, p, mesh);
+        push_fitted_mesh(&mut ir, p, mesh, 0);
     } else if p.sprite {
         let centre = [
             p.min[0].midpoint(p.max[0]),
@@ -718,7 +839,7 @@ fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
 )]
-fn push_fitted_mesh(ir: &mut SodModelIr, p: &PropStandIn, mesh: &StandInMesh) {
+fn push_fitted_mesh(ir: &mut SodModelIr, p: &PropStandIn, mesh: &StandInMesh, scenery_class: u8) {
     let corners = || mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied());
     let (lo, hi) = bounds(corners());
     let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
@@ -748,7 +869,7 @@ fn push_fitted_mesh(ir: &mut SodModelIr, p: &PropStandIn, mesh: &StandInMesh) {
         let normal = triangle_normal(a, c, b);
         let start = arena_index(ir.vertices.len());
         for position in [a, b, c] {
-            push_vertex(ir, position, normal, *colour, 0, 0);
+            push_vertex(ir, position, normal, *colour, 0, scenery_class);
         }
         ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
     }
@@ -976,6 +1097,7 @@ mod tests {
                 ends: [[-50.0, 10.0], [50.0, 10.0]],
                 width: 6.0,
             }],
+            districts: Vec::new(),
             rails: vec![Rail {
                 points: vec![[0.0, 0.0], [20.0, 20.0], [40.0, 0.0]],
                 width: 1.0,
@@ -988,7 +1110,7 @@ mod tests {
                 colour: LAND_COLOUR,
             }],
         };
-        let world = build_stand_in_world(&features);
+        let world = build_stand_in_world(&features, &[]);
         assert_eq!(world.ir.name, "WORLD");
         let root = world
             .ir
@@ -1072,6 +1194,43 @@ mod tests {
             sorted.len(),
             classes.len(),
             "every class has its own colour"
+        );
+    }
+
+    #[test]
+    fn a_district_fills_its_lots_and_leaves_a_clear_point_s_lot_empty() {
+        let grid = CityGrid {
+            corner: [0.0, 0.0],
+            size: [64.0, 64.0],
+            offset: [0.0, 0.0],
+            heading_deg: 0.0,
+            block: 64.0,
+            road_width: 8.0,
+        };
+        let tri = ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7);
+        let district = District {
+            models: vec![StandInMesh {
+                triangles: vec![tri],
+                yaw_quarters: 0,
+            }],
+            lots: 2,
+            height: [5.0, 5.0],
+        };
+        let count = |clear: &[[f32; 3]]| {
+            let mut ir = SodModelIr::new("T");
+            push_district(&mut ir, &grid, &district, clear);
+            ir.indices.len() / 3
+        };
+        assert_eq!(count(&[]), 4, "one triangle per lot, four lots");
+        assert_eq!(
+            count(&[[15.0, 1.0, 15.0]]),
+            3,
+            "a point in a lot empties it"
+        );
+        assert_eq!(
+            count(&[[15.0, 40.0, 15.0]]),
+            4,
+            "a point high above leaves it"
         );
     }
 }

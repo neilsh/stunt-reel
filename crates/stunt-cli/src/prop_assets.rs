@@ -5,13 +5,25 @@ use std::path::Path;
 
 use serde::Deserialize;
 use stunt_core::contracts::MODE_13H_PALETTE;
-use stunt_core::world::{PropStandIn, StandInMesh};
+use stunt_core::world::{District, IslandFeatures, PropStandIn, StandInMesh};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AssetsFile {
     #[serde(default)]
     asset: Vec<AssetRow>,
+    #[serde(default)]
+    district: Vec<DistrictRow>,
+}
+
+/// Buildings for one city grid of `features.toml`, by its 0-based order there.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DistrictRow {
+    grid: usize,
+    models: Vec<String>,
+    lots: u8,
+    height: [f32; 2],
 }
 
 /// One mapping row: a prop id, or every prop of a class, to models under `assets/packs/`.
@@ -27,11 +39,13 @@ struct AssetRow {
     yaw: u8,
 }
 
-/// Gives each of `props` the model its `prop_assets.toml` row names, reading models from
-/// `packs`: an `id` row wins over a `class` row, and a class row with several models picks by
-/// the prop's id. A missing mapping file leaves every prop as it was.
+/// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
+/// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
+/// `class` row, and a class row with several models picks by the prop's id. A missing mapping
+/// file leaves everything as it was.
 pub(crate) fn apply_prop_assets(
     props: &mut [PropStandIn],
+    features: &mut IslandFeatures,
     mapping: &Path,
     packs: &Path,
 ) -> Result<(), String> {
@@ -64,6 +78,23 @@ pub(crate) fn apply_prop_assets(
         };
         p.mesh = Some(mesh);
         p.plane = None;
+    }
+    features.districts = vec![None; features.grids.len()];
+    for row in &file.district {
+        let slot = features
+            .districts
+            .get_mut(row.grid)
+            .ok_or_else(|| format!("{}: no grid {}", mapping.display(), row.grid))?;
+        let models = row
+            .models
+            .iter()
+            .map(|m| load_glb(&packs.join(m)))
+            .collect::<Result<_, _>>()?;
+        *slot = Some(District {
+            models,
+            lots: row.lots,
+            height: row.height,
+        });
     }
     Ok(())
 }
@@ -195,7 +226,8 @@ mod tests {
         let text = std::fs::read_to_string(root.join("data/island/prop_assets.toml"))
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
-        for model in file.asset.iter().flat_map(|r| &r.models) {
+        let districts = file.district.iter().flat_map(|r| &r.models);
+        for model in file.asset.iter().flat_map(|r| &r.models).chain(districts) {
             let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
         }
