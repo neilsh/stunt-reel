@@ -1,7 +1,8 @@
 # Parametric plane stand-ins by shape id (issue #1884). Ours: each row's numbers were chosen by
 # hand, by eye, from renders of the shape and the real aircraft it depicts
 # (`aircraft`). Every length is a share of the shape's box in props.toml: x across (0.5 on the
-# centreline), y up, z tail (0) to nose (1). No game geometry. Types: stunt-core
+# centreline), y up, z tail (0) to nose (1); a plane whose parts overshoot the box is shrunk
+# back into it. No game geometry. Types: stunt-core
 # world/stand_in_plane/spec.rs. A row replaces its prop's `plane` preset.
 
 [[plane]]

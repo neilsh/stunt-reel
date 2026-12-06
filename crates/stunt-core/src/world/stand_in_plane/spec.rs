@@ -1,5 +1,5 @@
 //! A plane stand-in's parameters (issue #1884): our own description of a plane's parts, each
-//! length a share of the prop's measured box, read from `data/island/planes.toml`. No game
+//! length a share of the prop's measured box (a plane that overshoots it is shrunk back in), read from `data/island/planes.toml`. No game
 //! geometry.
 //!
 //! Unit-box axes: `x` across (span, `0.5` on the centreline), `y` up, `z` tail (`0`) to nose (`1`).

@@ -75,11 +75,38 @@ pub(super) fn ramp(r: Ramp) -> Paint {
 }
 
 /// Appends `spec`'s parts, fitted to `p`'s box, to `ir`; returns one [`JointTurn`] per propeller.
+///
+/// Parts that reach past the box (a nose spinner, a tall fin) are pulled back in by building
+/// once, measuring the overshoot, and building again into a box shrunk by it, so normals and
+/// wheel discs stay consistent.
 pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
-    let first = ir.vertices.len();
-    let mut turns = build_parts(ir, p, spec);
-    fit_into_box(ir, first, &mut turns, p);
-    turns
+    let mut trial = SodModelIr::new(String::new());
+    build_parts(&mut trial, p, spec);
+    let mut lo = p.min;
+    let mut hi = p.max;
+    for v in &trial.vertices {
+        for ((l, h), q) in lo.iter_mut().zip(hi.iter_mut()).zip(v.position) {
+            *l = l.min(q);
+            *h = h.max(q);
+        }
+    }
+    let mut inner = p.clone();
+    for ((((min, max), l), h), (out_min, out_max)) in p
+        .min
+        .into_iter()
+        .zip(p.max)
+        .zip(lo)
+        .zip(hi)
+        .zip(inner.min.iter_mut().zip(inner.max.iter_mut()))
+    {
+        let span = h - l;
+        if span > f32::EPSILON {
+            let scale = (max - min) / span;
+            *out_min = min + (min - l) * scale;
+            *out_max = min + (max - l) * scale;
+        }
+    }
+    build_parts(ir, &inner, spec)
 }
 
 /// Appends each of `spec`'s parts; parts may reach a little past the box.
@@ -109,39 +136,6 @@ fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<Jo
     }
     push_gear(ir, p, spec);
     turns
-}
-
-/// Squeezes the vertices from `first` on, and `turns`' pivots, back into `p`'s box along each
-/// axis where a part (a spinner, a tall fin, a low nacelle) reached past it, so the plane
-/// fills exactly its measured box.
-fn fit_into_box(ir: &mut SodModelIr, first: usize, turns: &mut [JointTurn], p: &PropStandIn) {
-    let Some(added) = ir.vertices.get(first..) else {
-        return;
-    };
-    let mut lo = p.min;
-    let mut hi = p.max;
-    for v in added {
-        for ((l, h), q) in lo.iter_mut().zip(hi.iter_mut()).zip(v.position) {
-            *l = l.min(q);
-            *h = h.max(q);
-        }
-    }
-    let fit = |q: [f32; 3]| -> [f32; 3] {
-        let mut out = q;
-        for ((((o, l), h), min), max) in out.iter_mut().zip(lo).zip(hi).zip(p.min).zip(p.max) {
-            let span = h - l;
-            if span > f32::EPSILON {
-                *o = min + (*o - l) / span * (max - min);
-            }
-        }
-        out
-    };
-    for v in ir.vertices.iter_mut().skip(first) {
-        v.position = fit(v.position);
-    }
-    for turn in turns {
-        turn.pivot = fit(turn.pivot);
-    }
 }
 
 /// Appends the fuselage loft: its sections along `z`, with its nose overridden by [`Nose`].
