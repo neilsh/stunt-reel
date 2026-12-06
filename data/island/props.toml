@@ -1011,4 +1011,4 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-plane = "prop"
+plane = "jet"

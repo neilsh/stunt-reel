@@ -76,6 +76,14 @@ pub(super) fn ramp(r: Ramp) -> Paint {
 
 /// Appends `spec`'s parts, fitted to `p`'s box, to `ir`; returns one [`JointTurn`] per propeller.
 pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
+    let first = ir.vertices.len();
+    let mut turns = build_parts(ir, p, spec);
+    fit_into_box(ir, first, &mut turns, p);
+    turns
+}
+
+/// Appends each of `spec`'s parts; parts may reach a little past the box.
+fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
     let mut turns = Vec::new();
     if let Some(fuselage) = spec.fuselage {
         push_fuselage(ir, p, &fuselage);
@@ -101,6 +109,39 @@ pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) 
     }
     push_gear(ir, p, spec);
     turns
+}
+
+/// Squeezes the vertices from `first` on, and `turns`' pivots, back into `p`'s box along each
+/// axis where a part (a spinner, a tall fin, a low nacelle) reached past it, so the plane
+/// fills exactly its measured box.
+fn fit_into_box(ir: &mut SodModelIr, first: usize, turns: &mut [JointTurn], p: &PropStandIn) {
+    let Some(added) = ir.vertices.get(first..) else {
+        return;
+    };
+    let mut lo = p.min;
+    let mut hi = p.max;
+    for v in added {
+        for ((l, h), q) in lo.iter_mut().zip(hi.iter_mut()).zip(v.position) {
+            *l = l.min(q);
+            *h = h.max(q);
+        }
+    }
+    let fit = |q: [f32; 3]| -> [f32; 3] {
+        let mut out = q;
+        for ((((o, l), h), min), max) in out.iter_mut().zip(lo).zip(hi).zip(p.min).zip(p.max) {
+            let span = h - l;
+            if span > f32::EPSILON {
+                *o = min + (*o - l) / span * (max - min);
+            }
+        }
+        out
+    };
+    for v in ir.vertices.iter_mut().skip(first) {
+        v.position = fit(v.position);
+    }
+    for turn in turns {
+        turn.pivot = fit(turn.pivot);
+    }
 }
 
 /// Appends the fuselage loft: its sections along `z`, with its nose overridden by [`Nose`].
@@ -453,7 +494,8 @@ mod tests {
     use super::*;
     use crate::world::{PropClass, PropStandIn};
 
-    use super::super::{jet_preset, prop_preset, push_spec as spec_builder};
+    use super::super::{jet_preset, prop_preset};
+    use super::push_spec as spec_builder;
 
     /// The box the acceptance tests fit every preset into.
     fn test_box() -> PropStandIn {

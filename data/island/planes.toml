@@ -1072,22 +1072,22 @@ paint = "yellow"
 kind = "prop"
 at = [0.18, 0.3, 0.65]
 length = 0.15
-radius = 0.35
+radius = 0.2
 [[plane.engines]]
 kind = "prop"
 at = [0.33, 0.3, 0.65]
 length = 0.15
-radius = 0.35
+radius = 0.2
 [[plane.engines]]
 kind = "prop"
 at = [0.67, 0.3, 0.65]
 length = 0.15
-radius = 0.35
+radius = 0.2
 [[plane.engines]]
 kind = "prop"
 at = [0.82, 0.3, 0.65]
 length = 0.15
-radius = 0.35
+radius = 0.2
 
 [[plane]]
 id = 0x7F23

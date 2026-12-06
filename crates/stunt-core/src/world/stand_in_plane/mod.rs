@@ -1,11 +1,12 @@
-//! Clean-room low-poly plane stand-ins (issue #1850): one propeller plane and one jet, authored
-//! here in a unit box and stretched to a plane prop's measured box. No game geometry.
+//! Clean-room low-poly plane stand-ins (issues #1850, #1884): a plane described by our own
+//! [`PlaneSpec`] of parts in a unit box, built and fitted to a plane prop's measured box; the
+//! prop and jet presets stand in for planes `planes.toml` has no row for. No game geometry.
 
 mod build;
 mod presets;
 mod spec;
 
-pub(super) use build::push_spec;
+pub(super) use build::push_spec as push_plane;
 #[expect(
     unreachable_pub,
     reason = "the presets are re-exported through the private plane module"
@@ -19,8 +20,8 @@ pub use spec::{
 use super::stand_in::{
     FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
 };
+use crate::contracts::arena_index;
 use crate::contracts::shape::{SodModelIr, SodVertex, VERTEX_FLAG_DISC};
-use crate::contracts::{JointTurn, arena_index};
 
 /// Which plane model a plane prop draws as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,12 +111,6 @@ pub(super) const RING_SIDES: usize = 8;
 /// The bank operand whose word is a propeller's phase, which every prop plane's `ROTZ` reads
 /// (`stuntreel sod-census --rot`).
 pub const PROPELLER_OPERAND: u16 = 0x14;
-
-/// Appends `spec`'s plane, stretched to `p`'s box, to `ir`, each part shaded on its ramp, and
-/// returns its turning parts: each propeller's spinner and blades on [`PROPELLER_OPERAND`].
-pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
-    push_spec(ir, p, spec)
-}
 
 /// The point at unit-box `u` in `p`'s box, in model metres.
 #[must_use]

@@ -233,7 +233,7 @@ pub struct Engine {
     /// Its nacelle's length (share of `z`); `0` for a nose propeller with no nacelle.
     #[cfg_attr(feature = "serde", serde(default))]
     pub length: f32,
-    /// Its nacelle's radius, or its propeller disc's radius for a propeller (share of `y`).
+    /// Its nacelle's radius and, for a propeller, its blade length (share of `y`).
     pub radius: f32,
 }
 

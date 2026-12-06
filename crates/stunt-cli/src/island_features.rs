@@ -33,7 +33,8 @@ pub(crate) fn default_dir() -> PathBuf {
         .unwrap_or_else(|| relative.to_path_buf())
 }
 
-/// Reads `features.toml` and `props.toml` from `dir`, giving props and city grids the pack
+/// Reads `features.toml` and `props.toml` from `dir`, applying `planes.toml`'s plane specs when
+/// present, and giving props and city grids the pack
 /// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
 pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
     let mut props = read_props(&dir.join("props.toml"))?;
@@ -52,7 +53,7 @@ pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
     Ok(StandIn { features, props })
 }
 
-/// Gives each prop a `planes.toml` row names its plane spec (issue #1884), replacing its `plane`
+/// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
 /// preset; rejects a row whose id has no prop or appears twice, or an unknown field.
 pub(crate) fn apply_planes(props: &mut [PropStandIn], text: &str) -> Result<(), String> {
     #[derive(Deserialize)]
@@ -404,6 +405,35 @@ mod tests {
         assert!(err.contains("no prop"), "{err}");
         let err = apply_planes(&mut props, "[[plane]]\nid = 0x7F04\nwingz = 1\n").unwrap_err();
         assert!(err.contains("unknown field"), "{err}");
+        let err = apply_planes(
+            &mut props,
+            "[[plane]]\nid = 0x7F04\n[[plane]]\nid = 0x7F04\n",
+        )
+        .unwrap_err();
+        assert!(err.contains("twice"), "{err}");
+    }
+
+    #[test]
+    fn every_committed_plane_fits_its_box() {
+        let stand_in = read_stand_in(&default_dir()).expect("committed stand-ins load");
+        let planes: Vec<_> = stand_in
+            .props
+            .iter()
+            .filter(|p| p.plane.is_some())
+            .collect();
+        assert!(planes.len() >= 45, "{}", planes.len());
+        for p in planes {
+            let shape = stunt_core::world::stand_in_shape(p);
+            for v in &shape.vertices {
+                let inside = (0..3)
+                    .all(|i| p.min[i] - 1e-3 <= v.position[i] && v.position[i] <= p.max[i] + 1e-3);
+                assert!(
+                    inside,
+                    "{:#06x}: {:?} outside {:?}..{:?}",
+                    p.id, v.position, p.min, p.max
+                );
+            }
+        }
     }
 
     #[test]
