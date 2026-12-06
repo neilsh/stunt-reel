@@ -240,7 +240,7 @@ pub fn grid_streets(grid: &CityGrid) -> Vec<([f32; 2], [f32; 2])> {
 /// Metres a district building keeps from any point a film's camera or actors pass through.
 pub(super) const LOT_CLEARANCE: f32 = 6.0;
 
-/// A small integer hash of `a` and `b`, for picking a lot's model, height and facing.
+/// A small integer hash of `a` and `b`, for picking a lot's model and height.
 const fn lot_hash(a: u32, b: u32) -> u32 {
     let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
     h ^= h >> 15;
@@ -249,8 +249,8 @@ const fn lot_hash(a: u32, b: u32) -> u32 {
 }
 
 /// Fills every whole block of `grid` with `district.lots` squared buildings, kept a street's
-/// half width plus 2 m off each street, each a model, height and quarter turn picked by the
-/// lot's hash. Only an unrotated grid is filled.
+/// half width plus 3 m from each street's centre line, each a model and height picked by the
+/// lot's hash and facing the nearer street along `z`. Only an unrotated grid is filled.
 #[expect(
     clippy::cast_precision_loss,
     reason = "lot and block counts are small integers"
