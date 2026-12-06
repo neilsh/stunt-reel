@@ -1,11 +1,5 @@
 //! The committed-plane catalogue and the `planes.toml` writer.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::indexing_slicing,
-    reason = "test fixtures"
-)]
-
 use stunt_plane_wasm::catalog::{committed_planes_json, plane_row_toml};
 use stunt_plane_wasm::mesh::parse_row;
 
