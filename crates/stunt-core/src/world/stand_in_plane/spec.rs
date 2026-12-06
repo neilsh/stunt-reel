@@ -7,7 +7,7 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-/// A palette ramp a part is painted on, by name; see [`super::ramp`].
+/// A palette ramp (`[I3]`) a part is painted on, by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[cfg_attr(
     feature = "serde",

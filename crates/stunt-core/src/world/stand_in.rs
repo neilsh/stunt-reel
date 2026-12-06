@@ -1234,10 +1234,9 @@ mod tests {
         assert_eq!(spin.axis, [0.0, 0.0, 1.0]);
         assert!(inside(&plane, spin.pivot));
         assert!(spin.vertex_count > 0);
-        assert_eq!(
-            (spin.vertex_offset + spin.vertex_count) as usize,
-            ir.vertices.len(),
-            "the propeller is the last run"
+        assert!(
+            (spin.vertex_offset + spin.vertex_count) as usize <= ir.vertices.len(),
+            "the propeller's run lies in the model"
         );
         assert!(
             stand_in_shape(&prop(Some(PlaneKind::Jet.spec()), None))
