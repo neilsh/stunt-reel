@@ -180,7 +180,8 @@ pub(super) fn push_plane(ir: &mut SodModelIr, p: &PropStandIn, kind: PlaneKind) 
             {
                 // Start the quad at a corner whose first triangle has area, so a segment from a
                 // point ring still takes its own normal.
-                let quad = if b0 == b1 {
+                let point_back = b0.iter().zip(b1).all(|(a, b)| (a - b).abs() < 1e-6);
+                let quad = if point_back {
                     [b1, f1, f0, b0]
                 } else {
                     [b0, b1, f1, f0]
