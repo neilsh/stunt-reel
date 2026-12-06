@@ -101,23 +101,53 @@ pub(crate) fn apply_prop_assets(
     Ok(())
 }
 
-/// The palette index nearest `rgb` in RGB distance.
+/// How much a palette entry's loss of chroma against the texel counts beyond plain `OKLab`
+/// distance, so a saturated texel keeps its colour rather than snapping to a grey of equal
+/// lightness (issue #1865).
+const CHROMA_LOSS_WEIGHT: f32 = 2.0;
+
+/// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less
+/// saturated than the texel counting its chroma loss again by [`CHROMA_LOSS_WEIGHT`].
 fn nearest_index(rgb: [f32; 3]) -> u8 {
-    let dist = |&(_, (r, g, b)): &(usize, (u8, u8, u8))| {
-        let d = [
-            f32::from(r) - rgb[0],
-            f32::from(g) - rgb[1],
-            f32::from(b) - rgb[2],
-        ];
-        d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+    let [l, a, b] = oklab(rgb);
+    let chroma = a.hypot(b);
+    let dist = |&(_, (r, g, bl)): &(usize, (u8, u8, u8))| {
+        let [l2, a2, b2] = oklab([f32::from(r), f32::from(g), f32::from(bl)]);
+        let loss = (chroma - a2.hypot(b2)).max(0.0);
+        let d = [l - l2, a - a2, b - b2];
+        CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
     };
     MODE_13H_PALETTE
         .iter()
         .copied()
         .enumerate()
-        .min_by(|a, b| dist(a).total_cmp(&dist(b)))
+        .min_by(|x, y| dist(x).total_cmp(&dist(y)))
         .and_then(|(i, _)| u8::try_from(i).ok())
         .unwrap_or(0)
+}
+
+/// `rgb` (0-255 sRGB per channel) as `OKLab` `[L, a, b]`.
+fn oklab(rgb: [f32; 3]) -> [f32; 3] {
+    let [r, g, b] = rgb.map(|c| {
+        let c = c / 255.0;
+        if c <= 0.040_45 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    let lms = [
+        0.051_445_993f32.mul_add(b, 0.412_221_47f32.mul_add(r, 0.536_332_54 * g)),
+        0.107_396_96f32.mul_add(b, 0.211_903_5f32.mul_add(r, 0.680_699_5 * g)),
+        0.629_978_7f32.mul_add(b, 0.088_302_46f32.mul_add(r, 0.281_718_85 * g)),
+    ]
+    .map(f32::cbrt);
+    let [l, m, s] = lms;
+    [
+        (-0.004_072_047f32).mul_add(s, 0.210_454_26f32.mul_add(l, 0.793_617_8 * m)),
+        0.450_593_7f32.mul_add(s, 1.977_998_5f32.mul_add(l, -2.428_592_2 * m)),
+        (-0.808_675_77f32).mul_add(s, 0.025_904_037f32.mul_add(l, 0.782_771_77 * m)),
+    ]
 }
 
 /// Texel of `image` at `uv`, wrapped, as 0–255 RGB.
@@ -220,6 +250,30 @@ mod tests {
         );
         let (r, g, b) = MODE_13H_PALETTE[usize::from(nearest_index([255.0, 255.0, 255.0]))];
         assert!(r > 240 && g > 240 && b > 240);
+    }
+
+    #[test]
+    fn a_saturated_green_keeps_its_colour() {
+        // Kenney's roof green snapped by RGB distance to a grey-green of equal lightness.
+        let i = nearest_index([97.0, 203.0, 139.0]);
+        let (r, g, b) = MODE_13H_PALETTE
+            .get(usize::from(i))
+            .copied()
+            .unwrap_or_default();
+        assert!(
+            g > r && g > b && u16::from(g) > u16::from(b) + 40,
+            "{i}: {r},{g},{b}"
+        );
+    }
+
+    #[test]
+    fn a_pure_red_stays_red() {
+        let i = nearest_index([255.0, 0.0, 0.0]);
+        let (r, g, b) = MODE_13H_PALETTE
+            .get(usize::from(i))
+            .copied()
+            .unwrap_or_default();
+        assert!(r > 150 && g < 100 && b < 100, "{i}: {r},{g},{b}");
     }
 
     #[test]
