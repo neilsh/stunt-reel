@@ -1,0 +1,5 @@
+name = "kenney"
+licence = "CC0-1.0"
+source = "https://github.com/shorepine/kenney"
+commit = "3694c6879e487c108f55677be7dd2ca75b07cc3b"
+upstream = "https://kenney.nl"
