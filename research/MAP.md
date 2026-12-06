@@ -89,7 +89,7 @@
 - [`parity/surveys/attribution.md`](parity/surveys/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
 - [`parity/surveys/batch-vault-films.md`](parity/surveys/batch-vault-films.md): Reads the ten retail vault films through the batch survey: the vision-model error readout, their render-store scores and capture rates, and the suspects rescored on the stride plan.
 - [`parity/surveys/batch.md`](parity/surveys/batch.md): Survey of corpus films through `mise run batch-parity`'s archive, capture, render and score stages: the score spread of the 79 of 529 scored when it stopped, stage costs, capture failures, rescores.
-- [`parity/surveys/island-feature-dependence.md`](parity/surveys/island-feature-dependence.md): Per film, whether it depends on exact island features: 350 of 407 community films and 7 of 10 retail vault films touch a placement; counts only, no positions or names.
+- [`parity/surveys/island-feature-dependence.md`](parity/surveys/island-feature-dependence.md): Per film, which island features it touches, passes near, frames or walks on, by stuntreel map-contacts: 350 of 407 community and 7 of 10 vault films touch a placement; counts only, no shape names.
 - [`parity/surveys/reference-readouts.md`](parity/surveys/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
 
 ## playone-exe
