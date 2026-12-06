@@ -83,7 +83,7 @@ Key credits:
 
 `assets/packs/` holds third-party 3D models, made independently of the game, that the clean-room stand-in island can draw in place of missing game shapes; `data/island/prop_assets.toml` names the ones it draws.
 
-- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt`, kept as found, is Kenney's standard CC0 text and is headed with another kit's name (Castle Kit), which this pack does not hold.
+- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Commercial, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt`, kept as found, is Kenney's standard CC0 text and is headed with another kit's name (Castle Kit), which this pack does not hold.
   Credit is not required by CC0 and is given here with thanks.
 
 Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence, source and the source's commit or version.

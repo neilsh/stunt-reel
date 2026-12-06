@@ -33,19 +33,18 @@ pub(crate) fn default_dir() -> PathBuf {
         .unwrap_or_else(|| relative.to_path_buf())
 }
 
-/// Reads `features.toml` and `props.toml` from `dir`, giving props the pack models
-/// `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
+/// Reads `features.toml` and `props.toml` from `dir`, giving props and city grids the pack
+/// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
 pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
     let mut props = read_props(&dir.join("props.toml"))?;
+    let mut features = read_island_features(&dir.join("features.toml"))?;
     crate::prop_assets::apply_prop_assets(
         &mut props,
+        &mut features,
         &dir.join("prop_assets.toml"),
         &dir.join("../../assets/packs"),
     )?;
-    Ok(StandIn {
-        features: read_island_features(&dir.join("features.toml"))?,
-        props,
-    })
+    Ok(StandIn { features, props })
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
@@ -208,6 +207,7 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
         runways,
         rails,
         boxes,
+        districts: Vec::new(),
     })
 }
 

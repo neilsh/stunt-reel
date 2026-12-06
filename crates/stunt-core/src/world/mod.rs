@@ -47,9 +47,9 @@ pub use scenery::{
 pub(crate) use scenery::{Placements, place_props_among};
 pub use slot_order::SlotEntry;
 pub use stand_in::{
-    Axis, CityGrid, Coast, IslandFeatures, LAND_COLOUR, PropClass, PropStandIn, RAIL_COLOUR,
-    ROAD_COLOUR, RUNWAY_COLOUR, Rail, Runway, SEA_COLOUR, StandInBox, StandInMesh, box_faces,
-    build_stand_in_world, class_colour, grid_streets, stand_in_shape, strip_quad,
+    Axis, CityGrid, Coast, District, IslandFeatures, LAND_COLOUR, PropClass, PropStandIn,
+    RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR, Rail, Runway, SEA_COLOUR, StandInBox, StandInMesh,
+    box_faces, build_stand_in_world, class_colour, grid_streets, stand_in_shape, strip_quad,
 };
 pub use stand_in_plane::PlaneKind;
 pub use tap_props::{TapFailure, TapFailureReason};
