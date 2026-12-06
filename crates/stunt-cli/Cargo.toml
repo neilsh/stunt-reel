@@ -27,6 +27,6 @@ image.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 clap = { version = "4.6", features = ["derive", "env"] }
-toml = "1.1"
+toml.workspace = true
 sha2.workspace = true
 gltf = { version = "1.4.1", default-features = false, features = ["import", "utils", "names"] }
