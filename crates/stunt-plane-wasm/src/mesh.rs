@@ -1,7 +1,7 @@
 //! Builds a plane's open-model triangle data from a `PlaneSpec` row, for a web viewer.
 
 use stunt_core::contracts::palette::get_palette_rgb;
-use stunt_core::contracts::shape::{GouraudPolygon, SodModelIr, VERTEX_FLAG_DISC};
+use stunt_core::contracts::shape::{GouraudPolygon, NodeKind, SodModelIr, VERTEX_FLAG_DISC};
 use stunt_core::world::{PlaneSpec, PropClass, PropOpenModel, open_model_shape};
 
 /// The most wings a plane row may hold.
@@ -23,6 +23,41 @@ pub struct PlaneMesh {
     /// Nine floats per articulated part: pivot `xyz`, axis `xyz`, vertex offset and count, and the
     /// angle-bank operand that turns it (`0x14` a propeller, `0x18`/`0x1A` landing gear).
     pub parts: Vec<f32>,
+}
+
+/// The share of the box's diagonal a marking is lifted off the face it paints.
+const DECAL_LIFT: f32 = 0.002;
+
+/// Lifts each decal node's vertices off the face it paints along their normals, since the web
+/// viewer has no ordered decal pass (`[I5]`) to draw coplanar markings over their faces.
+fn lift_decals(ir: &mut SodModelIr, min: [f32; 3], max: [f32; 3]) {
+    let diagonal = min
+        .iter()
+        .zip(max)
+        .map(|(lo, hi)| (hi - lo).powi(2))
+        .sum::<f32>()
+        .sqrt();
+    let lift = DECAL_LIFT * diagonal;
+    let ranges: Vec<_> = ir
+        .nodes
+        .iter()
+        .filter_map(|node| match node.kind {
+            NodeKind::Mesh {
+                vertex_offset,
+                vertex_count,
+                is_decal: true,
+                ..
+            } => Some(vertex_offset as usize..(vertex_offset + vertex_count) as usize),
+            _ => None,
+        })
+        .collect();
+    for range in ranges {
+        for vertex in ir.vertices.get_mut(range).into_iter().flatten() {
+            for (p, n) in vertex.position.iter_mut().zip(vertex.normal) {
+                *p += n * lift;
+            }
+        }
+    }
 }
 
 /// Parses one plane row from JSON or TOML.
@@ -111,7 +146,8 @@ pub fn plane_mesh(
         mesh: None,
         colour: None,
     };
-    let ir = open_model_shape(&prop);
+    let mut ir = open_model_shape(&prop);
+    lift_decals(&mut ir, min, max);
     let positions: Vec<f32> = ir.vertices.iter().flat_map(|v| v.position).collect();
     let mut colors: Vec<u8> = ir
         .vertices

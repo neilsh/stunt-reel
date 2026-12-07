@@ -138,11 +138,17 @@ fn every_plane_row_builds_inside_its_prop_box() {
                 "plane {id:#06x} index {index} is inside {vertices} vertices"
             );
         }
+        // Markings are lifted off their faces by a fifth of a percent of the box's diagonal.
+        let diagonal = (0..3)
+            .map(|a| (max[a] - min[a]).powi(2))
+            .sum::<f32>()
+            .sqrt();
+        let slack = 1e-3 + 0.002 * diagonal;
         for (vertex, position) in mesh.positions.as_chunks::<3>().0.iter().enumerate() {
             for axis in 0..3 {
                 let value = position[axis];
                 assert!(
-                    value >= min[axis] - 1e-3 && value <= max[axis] + 1e-3,
+                    value >= min[axis] - slack && value <= max[axis] + slack,
                     "plane {id:#06x} vertex {vertex} axis {axis} = {value} is outside \
                      {min:?}..{max:?}"
                 );

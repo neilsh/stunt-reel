@@ -721,6 +721,7 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     let colour = p.colour.unwrap_or_else(|| class_colour(p.class));
     let mut ir = SodModelIr::new(format!("OPEN_MODEL_{:04X}", p.id));
     let mut turns = Vec::new();
+    let mut decals = None;
     if let Some(mesh) = &p.mesh {
         turns = push_fitted_mesh(&mut ir, p, mesh, 0);
     } else if p.sprite {
@@ -737,7 +738,9 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
         let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
         push_icosahedron(&mut ir, centre, radius, colour);
     } else if let Some(spec) = &p.plane {
-        turns = super::open_model_plane::push_plane(&mut ir, p, spec);
+        let built = super::open_model_plane::push_plane(&mut ir, p, spec);
+        turns = built.turns;
+        decals = Some(built.decals);
     } else if p.flat {
         push_flat_top(&mut ir, p, colour);
     } else {
@@ -759,6 +762,7 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     }
     let vertex_count = arena_index(ir.vertices.len());
     let index_count = arena_index(ir.indices.len());
+    let (decal_vertex, decal_index) = decals.unwrap_or((vertex_count, index_count));
     ir.allocate_node(
         "OPEN_MODEL",
         None,
@@ -766,12 +770,28 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
         VisibilityCondition::Always,
         NodeKind::Mesh {
             vertex_offset: 0,
-            vertex_count,
+            vertex_count: decal_vertex,
             index_offset: 0,
-            index_count,
+            index_count: decal_index,
             is_decal: false,
         },
     );
+    if decal_index < index_count {
+        // A plane's markings (#1962), drawn after its parts in the ordered decal pass (`[I5]`).
+        ir.allocate_node(
+            "OPEN_MODEL_DECAL",
+            None,
+            IDENTITY_MATRIX,
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: decal_vertex,
+                vertex_count: vertex_count.saturating_sub(decal_vertex),
+                index_offset: decal_index,
+                index_count: index_count.saturating_sub(decal_index),
+                is_decal: true,
+            },
+        );
+    }
     for turn in turns {
         ir.allocate_node(
             "OPEN_MODEL_PART",

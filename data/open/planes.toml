@@ -5,7 +5,8 @@
 # tail sit on the fuselage (`along` its length, `mount` in its half-heights), each engine on the
 # nose, the fuselage or a wing. A plane whose parts overshoot the box is shrunk back into it.
 # No game geometry. Types and units: stunt-core world/open_model_plane/spec.rs. A row replaces its
-# prop's `plane` preset.
+# prop's `plane` preset. Markings (#1962) follow public photographs of the real aircraft: national
+# insignia, fin flash and airline cheatlines; no game art.
 
 [[plane]]
 id = 0x7F02
@@ -37,6 +38,10 @@ fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "red"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F03
@@ -103,6 +108,10 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
+[plane.markings]
+[plane.markings.insignia]
+kind = "cross"
+colours = ["white", "black"]
 
 [[plane]]
 id = 0x7F05
@@ -147,6 +156,8 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
+[plane.markings]
+cheatline = "red"
 
 [[plane]]
 id = 0x7F06
@@ -184,6 +195,10 @@ on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F07
@@ -260,6 +275,10 @@ fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F0A
@@ -291,6 +310,10 @@ fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "grey"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F0B
@@ -322,6 +345,11 @@ fin_chord = 0.24
 tailplane_span = 0.0
 tailplane_chord = 0.17
 paint = "yellow"
+[plane.markings]
+fin_flash = ["blue", "white", "red"]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["red", "white", "blue"]
 
 [[plane]]
 id = 0x7F0D
@@ -353,6 +381,11 @@ fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["red"]
+on = "wings"
 
 [[plane]]
 id = 0x7F0F
@@ -391,6 +424,10 @@ at = [-0.08, 1.4667, 0.42]
 mirror = true
 length = 0.2
 radius = 0.18
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["black"]
 
 [[plane]]
 id = 0x7F10
@@ -429,6 +466,10 @@ at = [-0.4, -0.06, 0.12]
 mirror = true
 length = 0.25
 radius = 0.12
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F11
@@ -467,6 +508,8 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
+[plane.markings]
+cheatline = "blue"
 
 [[plane]]
 id = 0x7F12
@@ -505,6 +548,8 @@ at = [-0.1, 0.75, 0.32]
 mirror = true
 length = 0.15
 radius = 0.13
+[plane.markings]
+cheatline = "red"
 
 [[plane]]
 id = 0x7F13
@@ -542,6 +587,10 @@ on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
+[plane.markings]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["white", "red"]
 
 [[plane]]
 id = 0x7F14
@@ -579,6 +628,10 @@ on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
+[plane.markings]
+[plane.markings.insignia]
+kind = "cross"
+colours = ["white", "black"]
 
 [[plane]]
 id = 0x7F15
@@ -617,6 +670,10 @@ at = [-0.38, 0.0186, 0.27]
 mirror = true
 length = 0.95
 radius = 0.3
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F16
@@ -655,6 +712,11 @@ at = [-0.4, -0.06, 0.12]
 mirror = true
 length = 0.25
 radius = 0.12
+[plane.markings]
+fin_flash = ["red", "white", "blue"]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["blue", "white", "red"]
 
 [[plane]]
 id = 0x7F17
@@ -686,6 +748,10 @@ fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "grey"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F18
@@ -730,6 +796,11 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
+[plane.markings]
+fin_flash = ["blue", "white", "red"]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["blue", "white", "red"]
 
 [[plane]]
 id = 0x7F19
@@ -774,6 +845,11 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
+[plane.markings]
+fin_flash = ["blue", "white", "red"]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["blue", "white", "red"]
 
 [[plane]]
 id = 0x7F1A
@@ -812,6 +888,10 @@ on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F1B
@@ -849,6 +929,11 @@ on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
+[plane.markings]
+fin_flash = ["red", "white", "blue"]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["yellow", "blue", "white", "red"]
 
 [[plane]]
 id = 0x7F1C
@@ -921,6 +1006,11 @@ fin_chord = 0.24
 tailplane_span = 0.5
 tailplane_chord = 0.17
 paint = "yellow"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["red"]
+on = "wings"
 
 [[plane]]
 id = 0x7F1F
@@ -1003,6 +1093,8 @@ on = "fuselage"
 at = [0.0, 1.4, 0.12]
 length = 0.12
 radius = 0.12
+[plane.markings]
+cheatline = "red"
 
 [[plane]]
 id = 0x7F21
@@ -1041,6 +1133,8 @@ at = [-0.12, 1.2857, 0.25]
 mirror = true
 length = 0.12
 radius = 0.12
+[plane.markings]
+cheatline = "yellow"
 
 [[plane]]
 id = 0x7F22
@@ -1079,6 +1173,8 @@ at = [-0.36, -0.11, 0.1]
 mirror = true
 length = 0.12
 radius = 0.12
+[plane.markings]
+cheatline = "red"
 
 [[plane]]
 id = 0x7F23
@@ -1124,6 +1220,8 @@ at = [-0.66, -0.11, 0.1]
 mirror = true
 length = 0.12
 radius = 0.11
+[plane.markings]
+cheatline = "blue"
 
 [[plane]]
 id = 0x7F24
@@ -1161,6 +1259,8 @@ on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
+[plane.markings]
+cheatline = "white"
 
 [[plane]]
 id = 0x7F25
@@ -1199,6 +1299,10 @@ at = [-0.4, -0.016, 0.2]
 mirror = true
 length = 0.3
 radius = 0.3
+[plane.markings]
+[plane.markings.insignia]
+kind = "cross"
+colours = ["white", "black"]
 
 [[plane]]
 id = 0x7F26
@@ -1237,6 +1341,10 @@ on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
+[plane.markings]
+[plane.markings.insignia]
+kind = "cross"
+colours = ["white", "black"]
 
 [[plane]]
 id = 0x7F27
@@ -1275,6 +1383,8 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
+[plane.markings]
+cheatline = "blue"
 
 [[plane]]
 id = 0x7F28
@@ -1368,6 +1478,10 @@ fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F2C
@@ -1413,6 +1527,11 @@ at = [-0.62, -0.11, 0.0]
 mirror = true
 length = 0.18
 radius = 0.24
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["red"]
+on = "wings"
 
 [[plane]]
 id = 0x7F2D
@@ -1457,6 +1576,11 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
+[plane.markings]
+fin_flash = ["blue", "white", "red"]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["blue", "white", "red"]
 
 [[plane]]
 id = 0x7F2E
@@ -1488,6 +1612,10 @@ fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "red"
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["red"]
 
 [[plane]]
 id = 0x7F2F
@@ -1526,6 +1654,10 @@ at = [-0.36, -0.0488, 0.18]
 mirror = true
 length = 0.3
 radius = 0.3
+[plane.markings]
+[plane.markings.insignia]
+kind = "cross"
+colours = ["white", "black"]
 
 [[plane]]
 id = 0x7F30
@@ -1582,6 +1714,10 @@ on = 0
 at = [0.6, -0.098, 0.19]
 length = 0.12
 radius = 0.12
+[plane.markings]
+[plane.markings.insignia]
+kind = "star"
+colours = ["blue", "white"]
 
 [[plane]]
 id = 0x7F35
@@ -1632,6 +1768,8 @@ on = 0
 at = [0.6, -0.148, 0.21]
 length = 0.12
 radius = 0.12
+[plane.markings]
+cheatline = "blue"
 
 [[plane]]
 id = 0x7F37
@@ -1676,3 +1814,8 @@ on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
+[plane.markings]
+fin_flash = ["red", "white", "blue"]
+[plane.markings.insignia]
+kind = "roundel"
+colours = ["blue", "white", "red"]

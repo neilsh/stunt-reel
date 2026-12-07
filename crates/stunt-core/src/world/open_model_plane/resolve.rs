@@ -2,8 +2,8 @@
 //! builder.
 
 use super::{
-    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, PlaneSpec, Ramp, Tail,
-    TailKind, Wing,
+    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Markings, PlaneSpec,
+    Ramp, Tail, TailKind, Wing,
 };
 
 /// A wing placed in the unit box.
@@ -67,6 +67,7 @@ pub(super) struct Placed {
     pub(super) tail: Option<PlacedTail>,
     pub(super) engines: Vec<PlacedEngine>,
     pub(super) gear: Gear,
+    pub(super) markings: Markings,
 }
 
 /// The fuselage frame: tail end and length along `z`, centreline `y`, half-height.
@@ -179,5 +180,6 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
         }),
         engines,
         gear: spec.gear,
+        markings: spec.markings.clone(),
     }
 }
