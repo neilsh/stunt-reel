@@ -93,11 +93,9 @@ struct Options {
     font: Option<PathBuf>,
     /// Play on the island in this PLAYONE.EXE (the playone-dist kit's, or a Patch #3 build)
     /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; without the flag, a PLAYONE.EXE found
-    /// where those files are searched for is used when SCENERY.scn is not found
-    /// Play on the island in this PLAYONE.EXE (the playone-dist kit's, or a Patch #3 build)
-    /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; a film with no archive or game tree
-    /// draws every shape as an open model on it (default: the kit's, found in the data root);
-    /// with --open-models and an archive or game tree it is not used
+    /// where those files are searched for is used when SCENERY.scn is not found; a film with no
+    /// archive, game tree or model draws every shape as an open model on it (default: the kit's,
+    /// found in the data root); with --open-models and an archive or game tree it is not used
     #[arg(long, value_name = "PLAYONE.EXE")]
     player: Option<PathBuf>,
     /// Render the film to a video container (.mp4, .webm, .mkv, .avi) via ffmpeg
