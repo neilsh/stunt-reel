@@ -399,6 +399,7 @@ mod tests {
             paint_actors: false,
             stand_in: None,
             font: None,
+            player: None,
         })
         .expect("synthetic film loads");
         let config =

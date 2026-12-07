@@ -189,6 +189,7 @@ mod tests {
     /// A leaf whose plane `y = 1` (DOS axes, so up) faces every eye above it.
     fn leaf(path: Option<u32>, anchors: &[usize], colour: u8) -> GroundLeaf {
         GroundLeaf {
+            leaf: 0,
             path,
             colour,
             anchors: anchors.to_vec(),

@@ -96,7 +96,7 @@ fn world(anchors: &[AnchorPoint], map: &[u8], scenery: Option<&[u8]>) -> World {
     let inputs = WorldInputs {
         anchors,
         map: Some(map),
-        scenery,
+        scenery: scenery.map(Into::into),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,

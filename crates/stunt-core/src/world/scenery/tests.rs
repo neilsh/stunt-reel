@@ -951,3 +951,151 @@ fn a_node_names_its_offsets_in_the_file_and_in_playones_tree() {
     assert_eq!(ScnNode(10).tree_offset(), Some(18));
     assert_eq!(ScnNode(0).tree_offset(), None);
 }
+
+/// `words` (`SCENERY.scn` form) as `PLAYONE`'s 16-bit tree: without the leading word, each
+/// word's low half, and the non-zero links at word indices `links` 2 lower.
+fn image_of(words: &[i32], links: &[usize]) -> Vec<u8> {
+    words
+        .iter()
+        .enumerate()
+        .skip(1)
+        .flat_map(|(i, &w)| {
+            let w = if links.contains(&i) && w != 0 {
+                w - 2
+            } else {
+                w
+            };
+            let [lo, hi, ..] = w.to_le_bytes();
+            [lo, hi]
+        })
+        .collect()
+}
+
+/// An `SP_LIST` of an `SP_POS` before an `SP_1NODE` over a leaf, and an `SP_GROUND` whose
+/// coarse polygon is anchors 0, 1, 2 (colour 7) and whose one `SP_GLEAF` is 3, 4, 5
+/// (colour 8); with the word indices of the links the walk reads.
+fn mixed_tree() -> (Vec<i32>, Vec<usize>) {
+    let anchor = |n: i32| n * 0x1C;
+    let words = vec![
+        0,
+        // 1: SP_LIST of 5 and 17.
+        20,
+        ptr(5),
+        ptr(17),
+        0,
+        // 5: SP_POS (-300, 0, 0) -> 10.
+        0,
+        -300,
+        0,
+        0,
+        ptr(10),
+        // 10: SP_1NODE -> 15.
+        2,
+        i32::from(STAND_IN),
+        10,
+        105,
+        ptr(15),
+        // 15: SP_LEAF.
+        10,
+        i32::from(LEAF),
+        // 17: SP_GROUND splitdist 200, centre (5, 0, 5), ptr 35, no next; its coarse leaf
+        // starts at the ptr word (23): normal, distance, colour, count, corners.
+        12,
+        200,
+        0,
+        5,
+        0,
+        5,
+        ptr(35),
+        0,
+        0,
+        -1,
+        0,
+        1,
+        0,
+        7,
+        3,
+        anchor(0),
+        anchor(1),
+        anchor(2),
+        // 35: SP_GLEAF, no next.
+        14,
+        0,
+        0,
+        -1,
+        0,
+        1,
+        0,
+        8,
+        3,
+        anchor(3),
+        anchor(4),
+        anchor(5),
+    ];
+    (words, vec![2, 3, 9, 14, 23, 24, 36])
+}
+
+#[test]
+fn playones_own_tree_walks_as_its_widened_file_does() {
+    let (words, links) = mixed_tree();
+    let ids = shapes(&[LEAF, STAND_IN]);
+    let file = place(&words, &[LEAF, STAND_IN]);
+    let image_bytes = image_of(&words, &links);
+    let image = place_props(
+        SceneryTree::Image(&image_bytes),
+        &ids,
+        &[],
+        1,
+        CORNER_DEPTH_FLOOR,
+        1,
+    );
+    assert_eq!(file.stop, None);
+    assert_eq!(image.stop, None);
+    assert_eq!(placed(&image), placed(&file));
+    // With no camera path the 1-node keeps only its near branch.
+    assert_eq!(placed_shapes(&file), [LEAF]);
+    assert_eq!(image.ground_leaves, file.ground_leaves);
+    assert_eq!(image.grounds, file.grounds);
+    assert_eq!(
+        scenery_shape_ids(SceneryTree::Image(&image_bytes)),
+        scenery_shape_ids(&scn(&words))
+    );
+}
+
+#[test]
+fn playones_own_tree_gives_its_ground_and_split_group() {
+    use crate::anchor::AnchorPoint;
+    let (words, links) = mixed_tree();
+    let image_bytes = image_of(&words, &links);
+    let walked = place_props(
+        SceneryTree::Image(&image_bytes),
+        &shapes(&[]),
+        &[],
+        1,
+        CORNER_DEPTH_FLOOR,
+        1,
+    );
+    let flat = |x: i16, z: i16| AnchorPoint { x, y: 0, z };
+    let mut anchors = vec![
+        flat(0, 0),
+        flat(10, 0),
+        flat(0, 10),
+        flat(0, 0),
+        flat(5, 0),
+        flat(0, 5),
+    ];
+    let (areas, groups) =
+        crate::world::ground_split::tree_ground(&anchors, &walked.ground_leaves, &walked.grounds);
+    let polygons: Vec<_> = areas.iter().map(|a| (a.color, a.verts.clone())).collect();
+    assert_eq!(polygons, [(7, vec![0, 1, 2]), (8, vec![3, 4, 5])]);
+    assert_eq!(groups.len(), 1);
+    assert_eq!((groups[0].coarse, groups[0].fine.as_slice()), (0, &[1][..]));
+    assert_eq!((groups[0].centre, groups[0].splitdist), ([5, 0, 5], 200));
+
+    // A finer patch with a sentinel corner leaves both sides drawn, ungated.
+    anchors[4].y = -32768;
+    let (areas, groups) =
+        crate::world::ground_split::tree_ground(&anchors, &walked.ground_leaves, &walked.grounds);
+    assert_eq!(areas.len(), 2);
+    assert!(groups.is_empty());
+}

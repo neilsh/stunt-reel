@@ -12,7 +12,7 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::VisibilityCondition;
 
 use super::map_bin::{MapArea, MapLink};
-use super::scenery::GroundNode;
+use super::scenery::{GroundLeaf, GroundNode};
 
 /// How far a node's centre may lie from its coarse polygon's mean corner, per axis in raw
 /// island units. The compiled centre is that mean in integers: the corpus tree's twelve
@@ -62,11 +62,7 @@ pub(super) fn verified_groups(
         let Some(fine) = fine_patches(links, &by_record, coarse, first) else {
             continue;
         };
-        let drawn = |area: &MapArea| {
-            area.verts
-                .iter()
-                .all(|&v| anchors.get(v).is_some_and(AnchorPoint::is_valid))
-        };
+        let drawn = |area: &MapArea| drawn(anchors, area);
         if !areas.get(coarse).is_some_and(drawn)
             || !fine.iter().all(|&f| areas.get(f).is_some_and(drawn))
         {
@@ -106,6 +102,64 @@ pub(super) fn verified_groups(
         .filter(|(node, _)| claims.get(node) == Some(&1))
         .map(|(_, group)| group)
         .collect()
+}
+
+/// Whether every corner of `area` is a valid anchor, so the world draws it.
+fn drawn(anchors: &[AnchorPoint], area: &MapArea) -> bool {
+    area.verts
+        .iter()
+        .all(|&v| anchors.get(v).is_some_and(AnchorPoint::is_valid))
+}
+
+/// The terrain of a tree with no `MAP.BIN`: one area per distinct Ground polygon of `leaves`,
+/// in walk order, and the groups of `nodes`.
+///
+/// A polygon with fewer than three corners or a corner past `anchors` is left out. A node is
+/// a group when its chain is all `SP_GLEAF`s and every member is drawn throughout; otherwise
+/// its coarse polygon and finer patches all draw ungated, the rule [`verified_groups`] keeps
+/// for `MAP.BIN` record 0 over record 120 (`research/playone-exe/world-scene.md` section 2).
+pub(super) fn tree_ground(
+    anchors: &[AnchorPoint],
+    leaves: &[GroundLeaf],
+    nodes: &[GroundNode],
+) -> (Vec<MapArea>, Vec<SplitGroup>) {
+    let mut by_leaf: HashMap<usize, usize> = HashMap::new();
+    let mut areas = Vec::new();
+    for leaf in leaves {
+        if leaf.anchors.len() < 3
+            || leaf.anchors.iter().any(|&a| a >= anchors.len())
+            || by_leaf.contains_key(&leaf.leaf)
+        {
+            continue;
+        }
+        by_leaf.insert(leaf.leaf, areas.len());
+        areas.push(MapArea {
+            color: leaf.colour,
+            verts: leaf.anchors.clone(),
+        });
+    }
+    let groups = nodes
+        .iter()
+        .filter(|node| node.all_leaves && !node.fine_leaves.is_empty())
+        .filter_map(|node| {
+            let coarse = *by_leaf.get(&node.coarse_leaf)?;
+            let fine = node
+                .fine_leaves
+                .iter()
+                .map(|leaf| by_leaf.get(leaf).copied())
+                .collect::<Option<Vec<usize>>>()?;
+            let all_drawn = std::iter::once(coarse)
+                .chain(fine.iter().copied())
+                .all(|a| areas.get(a).is_some_and(|area| drawn(anchors, area)));
+            all_drawn.then_some(SplitGroup {
+                coarse,
+                fine,
+                centre: node.centre,
+                splitdist: node.splitdist,
+            })
+        })
+        .collect();
+    (areas, groups)
 }
 
 /// The area indices of the finer patches listed from record `first`, or `None` when the list
@@ -233,6 +287,8 @@ mod tests {
             centre: [5, 0, 5],
             patches: 1,
             all_leaves: true,
+            coarse_leaf: at.saturating_add(6),
+            fine_leaves: Vec::new(),
         }
     }
 

@@ -23,3 +23,11 @@ The owner's steps on Legion, from the primary checkout, with `wrangler login` do
 3. A Pages run (`workflow_dispatch` or the next push to `main` on its paths); then a cloud thread runs `mise run public-assets -- fetch` once.
 
 After that fetch, ADR 0067 can be accepted and the policy text amended (plan step 4), with the owner's yes.
+
+### The island loader (#1920)
+
+`stunt-core`'s `island` module unpacks a `PLAYONE.EXE` and reads its 16-bit scenery tree and anchor table; the scenery walk reads that tree directly (`SceneryTree::Image`), and with no `MAP.BIN` the terrain comes from the tree's Ground polygons and `SP_GROUND` groups.
+`stuntreel --player <PLAYONE.EXE>` uses it, and a `PLAYONE.EXE` found where the scenery files are searched for is used when no `SCENERY.scn` is, so the kit's films play on it with no flag.
+Checked against FreeFlight's `SIDATA` on CTRY and INTRO with the unpatched build, and CTRY tick 0 with Patch #3 ([`anchorpt.md`](../../../research/formats/auxiliary/anchorpt.md) section 3.2).
+A found `PLAYONE.EXE` that does not load is warned about and skipped; `--player`'s is an error.
+Not done: scoring CTRY and INTRO against the parity references on this island (patch 131 was one of five patches `[BK-MAP-08]` drew together; its own effect is unmeasured), needed before a render with `SIDATA` switches to it; the auto stand-in fallback when neither is found; the hybrid with stand-in models (#1928).

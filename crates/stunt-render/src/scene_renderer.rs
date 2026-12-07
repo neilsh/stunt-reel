@@ -2414,7 +2414,7 @@ mod tests {
         let inputs = WorldInputs {
             anchors: &[],
             map: None,
-            scenery: Some(&scenery),
+            scenery: Some((&scenery).into()),
             view_eyes: &eyes,
             max_zoom: 1.0,
             max_lod_shift: 1,
@@ -2579,7 +2579,7 @@ mod tests {
         let inputs = WorldInputs {
             anchors: &[],
             map: None,
-            scenery: Some(&scenery),
+            scenery: Some((&scenery).into()),
             view_eyes: &[[0.0, -20.0, 40.0]],
             max_zoom: 1.0,
             max_lod_shift: 1,
