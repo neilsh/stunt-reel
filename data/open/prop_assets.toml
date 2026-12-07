@@ -335,3 +335,25 @@ models = ["kenney/nature/tree_pineRoundC.glb"]
 [[asset]]
 id = 0x0595
 models = ["kenney/nature/tree_palm.glb"]
+
+# The three sand cliffs (issue #1981) are terraces of the Modular Terrain pack's 1 m cliff pieces
+# (assets/packs/modular-terrain/): `heights` holds layers per cell, one string per x cell and one
+# base-36 digit per z cell; `path_rows` are the x cells whose tops are a path (the road notch);
+# `colours` replace the pack's material colours. The mesh is stretched to the prop's box.
+[[terrace]]
+id = 0x05DE
+heights = ["2222", "4444", "6666", "8888", "aaaa", "aaaa", "7777", "7777", "aaaa", "aaaa", "8888", "6666", "4444", "2222"]
+path_rows = [6, 7]
+colours = { Rock = [210, 180, 130], Grass = [230, 212, 160], Dirt = [110, 118, 140] }
+
+[[terrace]]
+id = 0x05E8
+heights = ["222", "444", "666", "666", "444", "444", "666", "666", "444", "222"]
+path_rows = [4, 5]
+colours = { Rock = [210, 180, 130], Grass = [230, 212, 160], Dirt = [110, 118, 140] }
+
+[[terrace]]
+id = 0x05EE
+heights = ["875431", "764320", "653210", "542100", "431000", "320000", "210000", "100000"]
+colours = { Rock = [210, 180, 130], Grass = [230, 212, 160] }
+yaw = 1

@@ -1,0 +1,10 @@
+name = "modular-terrain"
+licence = "CC0-1.0"
+source = "https://opengameart.org/content/modular-terrain"
+upstream = "Keith at Fertile Soil Productions"
+# The download, modular_terrain_collections.zip, names no version; HASHES.tsv pins its files.
+archive = "modular_terrain_collections.zip"
+archive_sha256 = "79915a60bf2c74f23aef7175134b19ad949ddd07d56d3b3bb9aa3374dfc5ba4d"
+# The zip's folders "Modular Terrain Cliff", "... Hilly" and "... Beach" are renamed cliff/, hilly/
+# and beach/; every file is kept as found. The zip holds no licence file: the CC0 grant is the
+# OpenGameArt page's.

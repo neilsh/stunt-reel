@@ -16,6 +16,8 @@ struct AssetsFile {
     asset: Vec<AssetRow>,
     #[serde(default)]
     district: Vec<DistrictRow>,
+    #[serde(default)]
+    terrace: Vec<crate::terrace::TerraceRow>,
 }
 
 /// Buildings for one city grid of `features.toml`, by its 0-based order there.
@@ -42,7 +44,8 @@ struct AssetRow {
     yaw: u8,
 }
 
-/// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
+/// Gives each of `props` the model its `prop_assets.toml` row names (a `terrace` row's cliff built
+/// from the Modular Terrain pack), and each city grid a
 /// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
 /// `class` row, a class row skips a prop that already has a generator's mesh, and a class row
 /// with several models picks by the prop's id. A missing mapping
@@ -90,6 +93,15 @@ pub(crate) fn apply_prop_assets(
         };
         p.mesh = Some(mesh);
         p.plane = None;
+    }
+    for row in &file.terrace {
+        let mesh = crate::terrace::terrace_mesh(row, &packs.join("modular-terrain"), |rgb| {
+            nearest_index_in(rgb, snap, 0, SNAP_ENTRIES)
+        })?;
+        for p in props.iter_mut().filter(|p| p.id == row.id) {
+            p.mesh = Some(mesh.clone());
+            p.plane = None;
+        }
     }
     features.districts = vec![None; features.grids.len()];
     for row in &file.district {
@@ -295,6 +307,24 @@ mod tests {
             let mesh =
                 load_glb(&root.join("assets/packs").join(model), &MODE_13H_PALETTE).expect(model);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
+        }
+    }
+
+    #[test]
+    fn every_committed_terrace_builds_from_the_pack() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        assert!(!file.terrace.is_empty());
+        for row in &file.terrace {
+            let mesh = crate::terrace::terrace_mesh(
+                row,
+                &root.join("assets/packs/modular-terrain"),
+                nearest_index,
+            )
+            .expect("terrace builds");
+            assert!(!mesh.triangles.is_empty(), "terrace {:#06x}", row.id);
         }
     }
 

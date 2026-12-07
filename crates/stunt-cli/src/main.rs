@@ -44,6 +44,7 @@ mod shape_catalog;
 mod shape_views;
 mod sod_census;
 mod sod_trace;
+mod terrace;
 #[cfg(test)]
 mod test_support;
 mod timing_report;
