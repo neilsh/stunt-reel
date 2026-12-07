@@ -12,8 +12,8 @@ use stunt_render::{
 };
 
 use crate::{
-    export, film_slots, link, map_contacts, set_cmd, shape_catalog, shape_views, sod_census,
-    sod_trace,
+    export, film_shapes, film_slots, link, map_contacts, set_cmd, shape_catalog, shape_views,
+    sod_census, sod_trace,
 };
 
 /// Options as clap parses them, before cross-option rules and companion discovery.
@@ -838,7 +838,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
@@ -854,6 +854,7 @@ fn after_help() -> String {
         indent(&sod_census::usage()),
         indent(&sod_trace::usage()),
         indent(&film_slots::usage()),
+        indent(&film_shapes::usage()),
         indent(&set_cmd::usage()),
         indent(&link::usage()),
     )
