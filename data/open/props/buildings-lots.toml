@@ -35,7 +35,7 @@ id = 0x02CF
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 20.0, 21.0]
 solid = true
-generator = "town_block:7"
+generator = "hangar:open:grey"
 
 [[prop]]
 id = 0x02D1
