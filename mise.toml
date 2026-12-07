@@ -459,6 +459,12 @@ depends = ["ensure"]
 run = "uv run python python/scripts/map_contacts.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.open-model-score]
+description = "[re] Score each corpus film's contacts and framing drawn with data/open's open models (recall, actor-in-rock, framing) into <data root>/catalog/open-model-score/ (mise run open-model-score -- [--vault-only] [--limit N] [--out DIR] [--data-root DIR])"
+depends = ["ensure"]
+run = "uv run python python/scripts/open_model_score.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.capture-compare]
 description = "[capture] Compare two frame captures of one film page by page, paired by film_tick, or by render tick with --pair render: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render])"
 run = "uv run python python/scripts/capture_compare.py"
