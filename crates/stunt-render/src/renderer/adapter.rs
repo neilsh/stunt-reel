@@ -92,7 +92,7 @@ fn is_cpu_adapter(info: &wgpu::AdapterInfo) -> bool {
 /// [`OFFSCREEN_BACKENDS`]: a median 1.39 s per one-tick render with Vulkan first, against 3.15 s
 /// with every backend), against about 30 ms for a device. A process that opens several
 /// offscreen renderers, as the GPU integration tests do, pays that once: the adapter keeps its
-/// instance alive, and each renderer still opens a device of its own. A process that found no
+/// instance alive, and each `GpuContext` opens a device of its own (the Linux GPU tests share one). A process that found no
 /// adapter keeps finding none.
 pub(super) fn offscreen_adapter(options: RenderOptions) -> Result<wgpu::Adapter, RenderError> {
     static PREFERRED: OnceLock<Option<wgpu::Adapter>> = OnceLock::new();

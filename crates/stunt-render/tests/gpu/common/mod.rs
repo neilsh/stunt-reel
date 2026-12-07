@@ -84,7 +84,7 @@ pub(crate) fn gpu_test(body: impl FnOnce() + Send) {
 /// Linux only for now: elsewhere each test opens its own device, until a run on Windows'
 /// NVIDIA driver shows a device outliving its test's thread does not revive the loader-lock
 /// deadlock [`GPU_TEST_LOCK`] guards against.
-fn shared_context(software_only: bool) -> Result<Arc<GpuContext>, RenderError> {
+pub(crate) fn shared_context(software_only: bool) -> Result<Arc<GpuContext>, RenderError> {
     let options = RenderOptions {
         software_only,
         ..RenderOptions::default()

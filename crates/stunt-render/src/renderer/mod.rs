@@ -602,8 +602,8 @@ impl fmt::Debug for Renderer {
 
 /// An offscreen device and the scene pipelines made on it, which several [`Renderer`]s can share.
 ///
-/// Making the scene pipelines is most of opening an offscreen renderer (about 0.3 s in the
-/// parity look and 0.8 s in the modern look on lavapipe, #1910); renderers opened with
+/// Making the scene pipelines is most of opening an offscreen renderer on lavapipe (#1910);
+/// renderers opened with
 /// [`Renderer::offscreen_on`] on one context make each `(look, effects)` set once.
 pub struct GpuContext {
     adapter: wgpu::Adapter,
@@ -642,6 +642,14 @@ impl GpuContext {
             queue,
             pipelines: Mutex::new(Vec::new()),
         })
+    }
+
+    /// Number of `(look, effects)` pipeline sets made on this context so far.
+    pub fn pipeline_sets(&self) -> usize {
+        self.pipelines
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     /// The offscreen scene pipelines for *look* and *effects*, made on first use.
