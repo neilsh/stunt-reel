@@ -1,8 +1,10 @@
-"""The handbook's free PLAYONE kit, a zip in the public R2 bucket (ADR 0067).
+"""The handbook's free PLAYONE kit, a zip the project site serves (ADR 0067).
 
-``manifests/public-assets.toml`` pins the zip: bucket, public base URL, key, sha256 and size.
-:func:`build_zip` makes the same bytes from the same files on any machine, and :func:`fetch`
-downloads it with no credentials and unpacks it into ``<data root>/playone-dist/``.
+``manifests/public-assets.toml`` pins the zip: the private bucket it is uploaded to, the site
+URL it is served under, its key, sha256 and size. :func:`build_zip` makes the same bytes from
+the same files on any machine. :func:`download` reads it from the private bucket when the R2
+variables are set (a cloud session, the Pages deploy), else from the site with no credentials;
+:func:`fetch` unpacks it into ``<data root>/playone-dist/``.
 """
 
 from __future__ import annotations
@@ -16,11 +18,21 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from stunt_reel.cloud_assets import CURL_ARGV, CloudAssetsError, CurlRunner, _curl, curl_config
+from stunt_reel.cloud_assets import (
+    CURL_ARGV,
+    REQUIRED_ENV,
+    REST_HOST,
+    CloudAssetsError,
+    CurlRunner,
+    _credentials,
+    _curl,
+    _redacted,
+    curl_config,
+)
 from stunt_reel.dataroot import REPO_ROOT
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
 __all__ = [
     "INTO",
@@ -30,6 +42,7 @@ __all__ = [
     "README_PATH",
     "Pin",
     "build_zip",
+    "download",
     "fetch",
     "key_for",
     "manifest_text",
@@ -76,7 +89,7 @@ class Pin:
 
     @property
     def url(self) -> str:
-        """The no-credential URL of the zip."""
+        """The zip's URL on the project site, which needs no credentials."""
         return f"{self.base_url.rstrip('/')}/{self.key}"
 
 
@@ -97,7 +110,8 @@ def read_pin(path: Path = MANIFEST_PATH) -> Pin:
 def manifest_text(pin: Pin) -> str:
     """The text of ``manifests/public-assets.toml`` for *pin*."""
     return (
-        "# The handbook's free PLAYONE kit in the public R2 bucket (ADR 0067).\n"
+        "# The handbook's free PLAYONE kit: uploaded to the private R2 bucket, served by the\n"
+        "# project site under base_url (ADR 0067).\n"
         "# `mise run public-assets -- build` rewrites the key, sha256 and bytes lines.\n"
         "[playone-dist]\n"
         f'bucket = "{pin.bucket}"\n'
@@ -150,32 +164,34 @@ def _check_members(names: Sequence[str], into: Path) -> None:
             raise CloudAssetsError(f"playone-dist: member {name} lands outside {into}")
 
 
-def fetch(pin: Pin, data_root: Path, *, run: CurlRunner = _curl) -> str:
-    """Puts the pinned kit in ``<data_root>/playone-dist/``; returns one line saying what it did.
+def _source_url(pin: Pin, env: Mapping[str, str]) -> tuple[str, tuple[str, str] | None]:
+    """Where :func:`download` reads *pin*: the private bucket when :data:`REQUIRED_ENV` is set."""
+    if not env.get(REQUIRED_ENV[0]):
+        return pin.url, None
+    account, key_pair = _credentials(env)
+    if key_pair is None:
+        # As in cloud_assets: the agent proxy's Bearer token reads R2's REST API.
+        base = f"https://{REST_HOST}/client/v4/accounts/{account}/r2/buckets/{pin.bucket}/objects"
+        return f"{base}/{pin.key}", None
+    return f"https://{account}.r2.cloudflarestorage.com/{pin.bucket}/{pin.key}", key_pair
 
-    A folder holding the pinned key is kept; one holding another key is replaced; one without
-    :data:`PIN_FILE` is left alone, since fetch did not write it. Raises CloudAssetsError when
-    curl fails, the bytes differ from the pin, or the zip cannot be unpacked.
+
+def download(pin: Pin, work: Path, env: Mapping[str, str], *, run: CurlRunner = _curl) -> bytes:
+    """The pinned zip's bytes, checked against *pin*; *work* holds the partial download.
+
+    Raises:
+        MissingCredentials: half of the R2 key pair is set.
+        CloudAssetsError: curl failed or the bytes differ from the pin.
     """
-    if not pin.base_url:
-        raise CloudAssetsError(
-            f"playone-dist: {MANIFEST_PATH.name} has no base_url yet; the bucket's public "
-            "r2.dev URL goes there once the owner enables it"
-        )
-    into = data_root / INTO
-    held = _held_pin(into)
-    if into.exists() and held == pin.key:
-        return f"skipped playone-dist: {into} holds its pin"
-    if into.exists() and held is None:
-        return f"skipped playone-dist: {into} exists without {PIN_FILE}, so fetch leaves it"
-    part = data_root / f".{INTO}.zip.part"
+    url, key_pair = _source_url(pin, env)
+    part = work / f".{INTO}.zip.part"
     part.parent.mkdir(parents=True, exist_ok=True)
     try:
-        result = run(CURL_ARGV, curl_config(pin.url, part, None))
+        result = run(CURL_ARGV, curl_config(url, part, key_pair))
         if result.returncode != 0:
+            detail = _redacted(result.stderr.strip(), key_pair or ()) or "no message"
             raise CloudAssetsError(
-                f"playone-dist: curl could not download {pin.url} "
-                f"(exit {result.returncode}): {result.stderr.strip() or 'no message'}"
+                f"playone-dist: curl could not download {url} (exit {result.returncode}): {detail}"
             )
         data = part.read_bytes()
     finally:
@@ -183,9 +199,26 @@ def fetch(pin: Pin, data_root: Path, *, run: CurlRunner = _curl) -> str:
     digest = hashlib.sha256(data).hexdigest()
     if len(data) != pin.bytes or digest != pin.sha256:
         raise CloudAssetsError(
-            f"playone-dist: {pin.url} has {len(data)} bytes and sha256 {digest[:12]}, "
+            f"playone-dist: {pin.key} has {len(data)} bytes and sha256 {digest[:12]}, "
             f"but the pin is {pin.bytes} bytes and sha256 {pin.sha256[:12]}"
         )
+    return data
+
+
+def fetch(pin: Pin, data_root: Path, env: Mapping[str, str], *, run: CurlRunner = _curl) -> str:
+    """Puts the pinned kit in ``<data_root>/playone-dist/``; returns one line saying what it did.
+
+    A folder holding the pinned key is kept; one holding another key is replaced; one without
+    :data:`PIN_FILE` is left alone, since fetch did not write it. Raises CloudAssetsError when
+    :func:`download` fails or the zip cannot be unpacked.
+    """
+    into = data_root / INTO
+    held = _held_pin(into)
+    if into.exists() and held == pin.key:
+        return f"skipped playone-dist: {into} holds its pin"
+    if into.exists() and held is None:
+        return f"skipped playone-dist: {into} exists without {PIN_FILE}, so fetch leaves it"
+    data = download(pin, data_root, env, run=run)
     new = into.with_name(f"{INTO}.new")
     shutil.rmtree(new, ignore_errors=True)
     new.mkdir()
