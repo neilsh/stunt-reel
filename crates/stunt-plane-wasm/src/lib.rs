@@ -1,4 +1,4 @@
-//! WebAssembly bindings for the plane stand-in builder.
+//! WebAssembly bindings for the plane open model builder.
 
 pub mod catalog;
 pub mod mesh;

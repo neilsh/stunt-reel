@@ -174,7 +174,7 @@ pub(crate) struct FilmDoc {
     pub(crate) depends: Option<&'static str>,
     /// Its placement rows.
     pub(crate) placements: Vec<FilmPlacementDoc>,
-    /// Contact recall against each `--stand-in-island`, in order.
+    /// Contact recall against each `--open-models`, in order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) recall: Vec<Recall>,
     /// Its ground runs.
@@ -306,7 +306,7 @@ pub(crate) struct FilmResult {
     pub(crate) rows: BTreeMap<u32, FilmRow>,
     /// Ground runs.
     pub(crate) ground: Vec<GroundRun>,
-    /// Contact recall against each `--stand-in-island`, in order.
+    /// Contact recall against each `--open-models`, in order.
     pub(crate) recall: Vec<Recall>,
 }
 
@@ -724,7 +724,7 @@ fn optional_tick(value: Option<u32>) -> String {
     value.map_or_else(String::new, |tick| tick.to_string())
 }
 
-/// One row per film and stand-in island, `islands` naming them in order:
+/// One row per film and open-model island, `islands` naming them in order:
 /// `film,island,flat,flat_matched,solid,solid_matched,extra`.
 pub(crate) fn recall_csv(document: &Document, islands: &[String]) -> String {
     let mut out = String::from("film,island,flat,flat_matched,solid,solid_matched,extra\n");

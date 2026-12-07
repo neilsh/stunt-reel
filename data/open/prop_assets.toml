@@ -1,4 +1,4 @@
-# Third-party models drawn for stand-in props instead of their boxes (issue #1851).
+# Third-party models drawn for open-model props instead of their boxes (issue #1851).
 # Each row maps a prop `id`, or every prop of a `class` in props.toml, to models under
 # assets/packs/; a class row with several models picks one by the prop's id. `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box. A model is stretched

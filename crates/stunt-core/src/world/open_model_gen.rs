@@ -1,8 +1,8 @@
-//! Clean-room procedural stand-in meshes by generator name (issue #1863), authored in a unit box; no game geometry.
+//! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
-use super::stand_in::{MeshPart, StandInMesh};
-use super::stand_in_plane::PROPELLER_OPERAND;
-use super::stand_in_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+use super::open_model::{MeshPart, OpenModelMesh};
+use super::open_model_plane::PROPELLER_OPERAND;
+use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 
 /// Generator names [`generator_mesh`] knows.
 pub const GENERATORS: &[&str] = &[
@@ -174,7 +174,7 @@ const LETTER_U: [&str; 7] = [
 
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
-pub fn generator_mesh(name: &str) -> Option<StandInMesh> {
+pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "balloon" => Some(balloon()),
         "paraglider" => Some(paraglider()),
@@ -198,8 +198,8 @@ pub fn generator_mesh(name: &str) -> Option<StandInMesh> {
 }
 
 /// The balloon as an envelope, basket and four ropes, in a unit box.
-fn balloon() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn balloon() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     push_envelope(&mut mesh);
     cuboid(&mut mesh, [0.44, 0.00, 0.44], [0.56, 0.08, 0.56], BASKET);
     for x in [0.445, 0.545] {
@@ -211,8 +211,8 @@ fn balloon() -> StandInMesh {
 }
 
 /// The paraglider as a two-tone canopy over a pilot, in a unit box.
-fn paraglider() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn paraglider() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     for (i, next) in (0..CELLS).zip(1..=CELLS) {
         let x0 = i as f32 / CELLS as f32;
         let x1 = next as f32 / CELLS as f32;
@@ -244,8 +244,8 @@ fn canopy_height(i: usize) -> f32 {
 }
 
 /// The boat as a cream-decked hull, a cabin and a roof, in a unit box.
-fn boat() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn boat() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     let rings = HULL_SECTIONS.map(hull_ring);
     loft(&mut mesh, &rings, HULL, CREAM, HULL);
     cuboid(&mut mesh, [0.25, 0.35, 0.15], [0.75, 0.75, 0.50], CREAM);
@@ -267,8 +267,8 @@ fn hull_ring((z, bottom, top): (f32, f32, f32)) -> [[f32; 3]; 4] {
 /// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
 /// on [`WING_OPERAND`], the left about `+z` and the right about `-z`, as the game's bird shape's
 /// `ROTX` turns its own (`stuntreel sod-census --rot`).
-fn bird() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn bird() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     let rings = BIRD_RINGS.map(bird_ring);
     loft(&mut mesh, &rings, BODY, BODY, BODY);
     let start = mesh.triangles.len();
@@ -297,8 +297,8 @@ fn bird() -> StandInMesh {
 /// so the fit keeps the nose along a box's longer axis. Both rotors turn on the propeller
 /// word, the main rotor about `y` and the tail rotor about `x`, as the game's rotor shape's
 /// `ROTY` and `ROTX` on word `0x14` turn its own (`stuntreel sod-census --rot`).
-fn helicopter() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn helicopter() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     loft(&mut mesh, &CABIN_RINGS.map(bird_ring), BODY, BODY, BODY);
     loft(&mut mesh, &BOOM_RINGS.map(bird_ring), BODY, BODY, BODY);
     cuboid(&mut mesh, [0.40, 0.42, 0.80], [0.60, 0.60, 0.90], GLASS);
@@ -349,8 +349,8 @@ fn bird_ring((z, y, half_width, half_height): (f32, f32, f32, f32)) -> [[f32; 3]
 }
 
 /// The block letter `rows` as one merged box per run of filled cells, in a unit box.
-fn letter(rows: [&str; 7]) -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn letter(rows: [&str; 7]) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     for (row, glyph) in rows.iter().enumerate() {
         let mut run: Option<(usize, usize)> = None;
         for (column, cell) in glyph.bytes().enumerate() {
@@ -369,7 +369,7 @@ fn letter(rows: [&str; 7]) -> StandInMesh {
 }
 
 /// Appends the run `start..=end` of glyph `row`'s filled cells as one box.
-fn push_letter_run(mesh: &mut StandInMesh, start: usize, end: usize, row: usize) {
+fn push_letter_run(mesh: &mut OpenModelMesh, start: usize, end: usize, row: usize) {
     let x0 = start as f32 / 5.0;
     let x1 = (end as f32 + 1.0) / 5.0;
     let top = 1.0 - row as f32 / 7.0;
@@ -378,8 +378,8 @@ fn push_letter_run(mesh: &mut StandInMesh, start: usize, end: usize, row: usize)
 }
 
 /// The camera rig as a tripod, head, body, lens and film reel, in a unit box.
-fn camera_rig() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn camera_rig() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     for (x, z) in [(0.18, 0.18), (0.78, 0.18), (0.48, 0.78)] {
         cuboid(
             &mut mesh,
@@ -396,8 +396,8 @@ fn camera_rig() -> StandInMesh {
 }
 
 /// The egg as a closed latitude-longitude sphere in a unit box, which the fit stretches into an ellipsoid.
-fn egg() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn egg() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     let ring = |band: usize, segment: usize| -> [f32; 3] {
         let latitude =
             core::f32::consts::FRAC_PI_2 - core::f32::consts::PI * band as f32 / EGG_BANDS as f32;
@@ -437,16 +437,16 @@ fn egg() -> StandInMesh {
 }
 
 /// The fried egg as a cream white under a yolk, in a unit box.
-fn fried_egg() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn fried_egg() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.3, WHITE_SIDES, CREAM);
     prism(&mut mesh, (0.62, 0.42), 0.18, 0.3, 1.0, YOLK_SIDES, YOLK);
     mesh
 }
 
 /// The post as a pole flying a flag, in a unit box.
-fn post() -> StandInMesh {
-    let mut mesh = StandInMesh::default();
+fn post() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.45, 0.0, 0.45], [0.55, 0.85, 0.55], HULL);
     cuboid(&mut mesh, [0.55, 0.65, 0.48], [1.0, 1.0, 0.52], TAIL);
     mesh
@@ -454,7 +454,7 @@ fn post() -> StandInMesh {
 
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
 fn prism(
-    mesh: &mut StandInMesh,
+    mesh: &mut OpenModelMesh,
     (x, z): (f32, f32),
     radius: f32,
     low: f32,
@@ -483,7 +483,7 @@ fn prism(
 
 /// Appends a closed loft through `rings`, each four corners counter-clockwise about `+z`: sides
 /// on `side`, top on `top`, and both ends on `end`.
-fn loft(mesh: &mut StandInMesh, rings: &[[[f32; 3]; 4]], side: Paint, top: Paint, end: Paint) {
+fn loft(mesh: &mut OpenModelMesh, rings: &[[[f32; 3]; 4]], side: Paint, top: Paint, end: Paint) {
     for (back, front) in rings.iter().zip(rings.iter().skip(1)) {
         for (i, (((&b, &b_next), &f), &f_next)) in back
             .iter()
@@ -505,7 +505,7 @@ fn loft(mesh: &mut StandInMesh, rings: &[[[f32; 3]; 4]], side: Paint, top: Paint
 }
 
 /// Appends the envelope's 12 gores and its bottom cap, gore `k` red when even and cream when odd.
-fn push_envelope(mesh: &mut StandInMesh) {
+fn push_envelope(mesh: &mut OpenModelMesh) {
     let ring = |k: usize, y: f32, radius: f32| -> [f32; 3] {
         let angle = core::f32::consts::TAU * k as f32 / GORES as f32;
         let (sin, cos) = angle.sin_cos();
@@ -556,7 +556,7 @@ fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
 }
 
 /// Appends `a`-`b`-`c` wound outward, coloured on `paint` by its unit normal.
-fn tri(mesh: &mut StandInMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
+fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
     let [ax, ay, az] = a;
     let [bx, by, bz] = b;
     let [cx, cy, cz] = c;
@@ -569,7 +569,7 @@ fn tri(mesh: &mut StandInMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Pai
 }
 
 /// Appends the nonzero-area triangles of `corners` on `paint`.
-fn quad(mesh: &mut StandInMesh, corners: [[f32; 3]; 4], paint: Paint) {
+fn quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], paint: Paint) {
     let [a, b, c, d] = corners;
     for [x, y, z] in [[a, b, c], [a, c, d]] {
         if area_squared([x, y, z]) > 0.0 {
@@ -579,7 +579,7 @@ fn quad(mesh: &mut StandInMesh, corners: [[f32; 3]; 4], paint: Paint) {
 }
 
 /// Appends the 12 outward triangles of the box `min..max` on `paint`.
-fn cuboid(mesh: &mut StandInMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
+fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
     let [x0, y0, z0] = min;
     let [x1, y1, z1] = max;
     for corners in [

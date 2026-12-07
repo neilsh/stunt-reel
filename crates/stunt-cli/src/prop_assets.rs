@@ -1,11 +1,11 @@
-//! Fits third-party model packs (`assets/packs/`) to stand-in props by `data/island/prop_assets.toml`:
-//! each model becomes a [`StandInMesh`] with one palette index per triangle (`[I3]`).
+//! Fits third-party model packs (`assets/packs/`) to open-model props by `data/open/prop_assets.toml`:
+//! each model becomes a [`OpenModelMesh`] with one palette index per triangle (`[I3]`).
 
 use std::path::Path;
 
 use serde::Deserialize;
 use stunt_core::contracts::MODE_13H_PALETTE;
-use stunt_core::world::{District, IslandFeatures, PropStandIn, StandInMesh};
+use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,7 +45,7 @@ struct AssetRow {
 /// `class` row, and a class row with several models picks by the prop's id. A missing mapping
 /// file leaves everything as it was.
 pub(crate) fn apply_prop_assets(
-    props: &mut [PropStandIn],
+    props: &mut [PropOpenModel],
     features: &mut IslandFeatures,
     mapping: &Path,
     packs: &Path,
@@ -55,7 +55,7 @@ pub(crate) fn apply_prop_assets(
     };
     let file: AssetsFile =
         toml::from_str(&text).map_err(|e| format!("{}: {e}", mapping.display()))?;
-    let mut cache: std::collections::HashMap<(String, u8), StandInMesh> =
+    let mut cache: std::collections::HashMap<(String, u8), OpenModelMesh> =
         std::collections::HashMap::new();
     for p in props.iter_mut() {
         let class = format!("{:?}", p.class).to_lowercase();
@@ -179,10 +179,10 @@ fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
 
 /// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
 /// coloured by its material's base colour times its texture at the triangle's centre.
-fn load_glb(path: &Path) -> Result<StandInMesh, String> {
+fn load_glb(path: &Path) -> Result<OpenModelMesh, String> {
     let (doc, buffers, images) =
         gltf::import(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut mesh = StandInMesh::default();
+    let mut mesh = OpenModelMesh::default();
     let scene = doc
         .default_scene()
         .or_else(|| doc.scenes().next())
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn every_committed_mapping_model_loads_with_triangles() {
         let root = crate::test_support::workspace_root();
-        let text = std::fs::read_to_string(root.join("data/island/prop_assets.toml"))
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
         let districts = file.district.iter().flat_map(|r| &r.models);

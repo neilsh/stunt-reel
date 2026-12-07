@@ -1,10 +1,10 @@
-//! Contact recall: how many of a film's island contacts the clean-room stand-in island
-//! reproduces (`--stand-in-island`).
+//! Contact recall: how many of a film's island contacts the clean-room open-model island
+//! reproduces (`--open-models`).
 //!
-//! The stand-in's streets, roads, rails, runways, lots and water become flat pieces at `y = 0`; its
+//! The open model's streets, roads, rails, runways, lots and water become flat pieces at `y = 0`; its
 //! `[[box]]` entries become solid boxes. A subject-tick that touches a flat placement is matched
-//! by a flat piece within [`TOUCH_M`] in `x` and `z`, height ignored, since the stand-in has no
-//! relief; one that touches a placement that is not flat is matched only by a stand-in box, by
+//! by a flat piece within [`TOUCH_M`] in `x` and `z`, height ignored, since the open model has no
+//! relief; one that touches a placement that is not flat is matched only by an open-model box, by
 //! the 3D gap.
 
 use std::collections::BTreeMap;
@@ -14,12 +14,12 @@ use stunt_core::world::{IslandFeatures, grid_streets, strip_quad};
 
 use super::geometry::{Aabb, TOUCH_M, candidates, cell_coordinate, gap};
 
-/// Longest flat piece a stand-in strip is cut into, unless the strip is wider.
+/// Longest flat piece an open-model strip is cut into, unless the strip is wider.
 const PIECE_M: f32 = 16.0;
 
-/// The stand-in island as boxes the recall pass tests.
+/// The open-model island as boxes the recall pass tests.
 #[derive(Debug, Default)]
-pub(crate) struct StandInTargets {
+pub(crate) struct OpenModelTargets {
     /// Flat pieces of every strip, at `y = 0`.
     pub(crate) flat: Vec<Aabb>,
     /// Solid boxes.
@@ -28,7 +28,7 @@ pub(crate) struct StandInTargets {
     solid_grid: BTreeMap<(i32, i32), Vec<u32>>,
 }
 
-impl StandInTargets {
+impl OpenModelTargets {
     /// The flat pieces and solid boxes of `features`.
     pub(crate) fn new(features: &IslandFeatures) -> Self {
         let mut flat = Vec::new();
@@ -107,35 +107,40 @@ impl StandInTargets {
 pub(crate) struct Recall {
     /// Subject-ticks touching only flat placements.
     pub(crate) flat: u64,
-    /// Of those, the ones touching a stand-in flat piece.
+    /// Of those, the ones touching an open-model flat piece.
     pub(crate) flat_matched: u64,
     /// Subject-ticks touching a placement that is not flat.
     pub(crate) solid: u64,
-    /// Of those, the ones touching a stand-in box.
+    /// Of those, the ones touching an open-model box.
     pub(crate) solid_matched: u64,
-    /// Subject-ticks touching the stand-in but no placement.
+    /// Subject-ticks touching the open model but no placement.
     pub(crate) extra: u64,
 }
 
 impl Recall {
     /// Counts one subject-tick: `retail` is `None` with no placement contact, else whether any
     /// touched placement is solid (not flat).
-    pub(crate) fn add(&mut self, retail: Option<bool>, stand_in: &StandInTargets, bounds: Aabb) {
+    pub(crate) fn add(
+        &mut self,
+        retail: Option<bool>,
+        open_model: &OpenModelTargets,
+        bounds: Aabb,
+    ) {
         match retail {
             Some(true) => {
                 self.solid = self.solid.saturating_add(1);
-                if stand_in.touches_solid(bounds) {
+                if open_model.touches_solid(bounds) {
                     self.solid_matched = self.solid_matched.saturating_add(1);
                 }
             }
             Some(false) => {
                 self.flat = self.flat.saturating_add(1);
-                if stand_in.touches_flat(bounds) {
+                if open_model.touches_flat(bounds) {
                     self.flat_matched = self.flat_matched.saturating_add(1);
                 }
             }
             None => {
-                if stand_in.touches_solid(bounds) || touches_ground_piece(stand_in, bounds) {
+                if open_model.touches_solid(bounds) || touches_ground_piece(open_model, bounds) {
                     self.extra = self.extra.saturating_add(1);
                 }
             }
@@ -144,13 +149,13 @@ impl Recall {
 }
 
 /// Whether `bounds` stands on a flat piece: within [`TOUCH_M`] of it in 3D.
-fn touches_ground_piece(stand_in: &StandInTargets, bounds: Aabb) -> bool {
-    candidates(&stand_in.flat_grid, grown(bounds))
+fn touches_ground_piece(open_model: &OpenModelTargets, bounds: Aabb) -> bool {
+    candidates(&open_model.flat_grid, grown(bounds))
         .into_iter()
         .any(|i| {
             usize::try_from(i)
                 .ok()
-                .and_then(|i| stand_in.flat.get(i))
+                .and_then(|i| open_model.flat.get(i))
                 .is_some_and(|piece| gap(bounds, *piece) <= TOUCH_M)
         })
 }

@@ -1,11 +1,11 @@
 ---
-title: "Combine the PLAYONE island layout with stand-in models"
+title: "Combine the PLAYONE island layout with open models"
 started: 2026-12-07
 issue: 1928
 outcome: ""
 ---
 
-# Combine the PLAYONE island layout with stand-in models
+# Combine the PLAYONE island layout with open models
 
 Plan: [`plan.md`](plan.md).
 

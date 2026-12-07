@@ -1,4 +1,4 @@
-//! Builds a plane stand-in's parts from a [`PlaneSpec`], fitted to a prop's measured box.
+//! Builds a plane's open-model parts from a [`PlaneSpec`], fitted to a prop's measured box.
 //!
 //! Every length in a spec is a share of the box: `x` across, `y` up, and `z` from the tail
 //! (`0`) to the nose (`1`). [`push_spec`] places them and returns one [`JointTurn`] per moving
@@ -9,8 +9,8 @@ use super::resolve::{
 };
 use super::{
     CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear, Nose,
-    PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropStandIn, Ramp, Ring,
-    TailKind, WHEEL_RADIUS, push_box, push_loft, push_slab, push_wheel, unit_to_box,
+    PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropOpenModel, Ramp,
+    Ring, TailKind, WHEEL_RADIUS, push_box, push_loft, push_slab, push_wheel, unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
 use crate::contracts::{JointTurn, arena_index};
@@ -83,7 +83,11 @@ pub(super) fn ramp(r: Ramp) -> Paint {
 /// Parts that reach past the box (a nose spinner, a tall fin) are pulled back in by building
 /// once, measuring the overshoot, and building again into a box shrunk by it, so normals and
 /// wheel discs stay consistent.
-pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) -> Vec<JointTurn> {
+pub(crate) fn push_spec(
+    ir: &mut SodModelIr,
+    p: &PropOpenModel,
+    spec: &PlaneSpec,
+) -> Vec<JointTurn> {
     let spec = &place(spec);
     let mut trial = SodModelIr::new(String::new());
     build_parts(&mut trial, p, spec);
@@ -116,7 +120,7 @@ pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropStandIn, spec: &PlaneSpec) 
 
 /// Appends each of `spec`'s parts; parts may reach a little past the box. Returns the turns of
 /// every moving part it appended.
-fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &Placed) -> Vec<JointTurn> {
+fn build_parts(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<JointTurn> {
     let mut turns = Vec::new();
     if let Some(fuselage) = spec.fuselage {
         push_fuselage(ir, p, &fuselage);
@@ -148,7 +152,7 @@ fn build_parts(ir: &mut SodModelIr, p: &PropStandIn, spec: &Placed) -> Vec<Joint
 }
 
 /// Appends the fuselage loft: its sections along `z`, with its nose overridden by [`Nose`].
-fn push_fuselage(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage) {
+fn push_fuselage(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let profile = match f.profile {
         Profile::Fighter => FIGHTER_PROFILE,
@@ -180,7 +184,7 @@ fn push_fuselage(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage) {
 }
 
 /// Appends the glazing: a bubble over the fuselage, or a window strip on each side.
-fn push_canopy(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, c: &PlacedCanopy) {
+fn push_canopy(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, c: &PlacedCanopy) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     match c.kind {
         CanopyKind::None => {}
@@ -217,7 +221,7 @@ fn push_canopy(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, c: &PlacedCan
 }
 
 /// Appends the radar dome: a lens-shaped disc, and a pylon from the fuselage's top up to it.
-fn push_dome(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, d: &PlacedDome) {
+fn push_dome(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, d: &PlacedDome) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     // `radius` is a share of the box's depth; the ring's half-width is a share of its width.
     let aspect = (p.max[2] - p.min[2]) / (p.max[0] - p.min[0]).max(f32::EPSILON);
@@ -250,7 +254,7 @@ fn push_dome(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, d: &PlacedDome)
 }
 
 /// Appends `wing`'s two halves, split at a gull bend if it has one.
-fn push_wing(ir: &mut SodModelIr, p: &PropStandIn, wing: &PlacedWing) {
+fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let rise = 0.02 * (p.max[1] - p.min[1]);
     let paint = ramp(wing.paint);
@@ -283,7 +287,7 @@ fn push_wing(ir: &mut SodModelIr, p: &PropStandIn, wing: &PlacedWing) {
 }
 
 /// Appends a pair of struts between each adjacent pair of stacked wings.
-fn push_struts(ir: &mut SodModelIr, p: &PropStandIn, wings: &[PlacedWing]) {
+fn push_struts(ir: &mut SodModelIr, p: &PropOpenModel, wings: &[PlacedWing]) {
     for pair in wings.windows(2) {
         let [first, second] = pair else {
             continue;
@@ -312,7 +316,7 @@ fn push_struts(ir: &mut SodModelIr, p: &PropStandIn, wings: &[PlacedWing]) {
 }
 
 /// Appends the fin or fins and the tailplane, if the tail is not [`TailKind::None`].
-fn push_tail(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, tail: &PlacedTail) {
+fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) {
     if tail.kind == TailKind::None {
         return;
     }
@@ -358,7 +362,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropStandIn, f: &Fuselage, tail: &PlacedTa
 }
 
 /// Appends a nacelle with four section `radii` from `at.z - length` to `at.z`.
-fn push_nacelle(ir: &mut SodModelIr, p: &PropStandIn, e: &PlacedEngine, radii: [f32; 4]) {
+fn push_nacelle(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine, radii: [f32; 4]) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let back = e.at[2] - e.length;
     let front = e.at[2];
@@ -378,7 +382,7 @@ fn push_nacelle(ir: &mut SodModelIr, p: &PropStandIn, e: &PlacedEngine, radii: [
 /// Appends a propeller at `prop_z` and its [`JointTurn`]; `direction` points its spinner.
 fn push_propeller(
     ir: &mut SodModelIr,
-    p: &PropStandIn,
+    p: &PropOpenModel,
     e: &PlacedEngine,
     prop_z: f32,
     direction: f32,
@@ -438,7 +442,7 @@ fn push_propeller(
 }
 
 /// Appends one engine, returning its [`JointTurn`] when it has a propeller.
-fn push_engine(ir: &mut SodModelIr, p: &PropStandIn, e: &PlacedEngine) -> Option<JointTurn> {
+fn push_engine(ir: &mut SodModelIr, p: &PropOpenModel, e: &PlacedEngine) -> Option<JointTurn> {
     match e.kind {
         EngineKind::Jet => {
             push_nacelle(ir, p, e, [0.9, 1.0, 1.0, 0.9]);
@@ -460,7 +464,7 @@ fn push_engine(ir: &mut SodModelIr, p: &PropStandIn, e: &PlacedEngine) -> Option
 }
 
 /// Appends the landing gear and returns one [`JointTurn`] per leg.
-fn push_gear(ir: &mut SodModelIr, p: &PropStandIn, spec: &Placed) -> Vec<JointTurn> {
+fn push_gear(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<JointTurn> {
     let first = spec.wings.first();
     match spec.gear {
         Gear::None => Vec::new(),
@@ -489,7 +493,7 @@ fn push_gear(ir: &mut SodModelIr, p: &PropStandIn, spec: &Placed) -> Vec<JointTu
 /// entry of `operands`.
 fn push_main_gear(
     ir: &mut SodModelIr,
-    p: &PropStandIn,
+    p: &PropOpenModel,
     z: f32,
     operands: [u16; 2],
     axis: [f32; 3],
@@ -521,7 +525,7 @@ fn push_main_gear(
 }
 
 /// Appends the nose leg with its wheel at unit `z`, returning its [`JointTurn`].
-fn push_nose_gear(ir: &mut SodModelIr, p: &PropStandIn, z: f32) -> JointTurn {
+fn push_nose_gear(ir: &mut SodModelIr, p: &PropOpenModel, z: f32) -> JointTurn {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let start = arena_index(ir.vertices.len());
     push_box(
@@ -562,7 +566,7 @@ fn push_loft_at(
 mod tests {
     use super::*;
     use crate::sod::{AngleBank, pose_joints};
-    use crate::world::{PropClass, PropStandIn, stand_in_shape};
+    use crate::world::{PropClass, PropOpenModel, open_model_shape};
 
     use super::super::resolve::place;
     use super::super::{Dome, Engine, EngineOn, EnginePart, Wing};
@@ -570,8 +574,8 @@ mod tests {
     use super::push_spec as spec_builder;
 
     /// The box the acceptance tests fit every preset into.
-    fn test_box() -> PropStandIn {
-        PropStandIn {
+    fn test_box() -> PropOpenModel {
+        PropOpenModel {
             id: 1,
             min: [-2.0, 0.0, -3.0],
             max: [2.0, 1.5, 3.0],
@@ -600,7 +604,7 @@ mod tests {
     }
 
     /// Whether `point` lies in `p`'s box within a millimetre.
-    fn inside(p: &PropStandIn, point: [f32; 3]) -> bool {
+    fn inside(p: &PropOpenModel, point: [f32; 3]) -> bool {
         point
             .iter()
             .enumerate()
@@ -670,7 +674,7 @@ mod tests {
         let mut spec = jet_preset();
         spec.gear = Gear::Tricycle;
         p.plane = Some(spec);
-        let ir = stand_in_shape(&p);
+        let ir = open_model_shape(&p);
         let gear: Vec<JointTurn> = ir
             .joint_turns()
             .copied()
@@ -735,7 +739,7 @@ mod tests {
     fn taildragger_legs_fold_inward() {
         let mut p = test_box();
         p.plane = Some(prop_preset());
-        let ir = stand_in_shape(&p);
+        let ir = open_model_shape(&p);
         let gear: Vec<JointTurn> = ir
             .joint_turns()
             .copied()

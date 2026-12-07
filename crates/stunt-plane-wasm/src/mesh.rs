@@ -1,8 +1,8 @@
-//! Builds a plane stand-in's triangle data from a `PlaneSpec` row, for a web viewer.
+//! Builds a plane's open-model triangle data from a `PlaneSpec` row, for a web viewer.
 
 use stunt_core::contracts::palette::get_palette_rgb;
 use stunt_core::contracts::shape::{GouraudPolygon, SodModelIr, VERTEX_FLAG_DISC};
-use stunt_core::world::{PlaneSpec, PropClass, PropStandIn, stand_in_shape};
+use stunt_core::world::{PlaneSpec, PropClass, PropOpenModel, open_model_shape};
 
 /// The most wings a plane row may hold.
 const MAX_WINGS: usize = 8;
@@ -98,7 +98,7 @@ pub fn plane_mesh(
             spec.engines.len()
         ));
     }
-    let prop = PropStandIn {
+    let prop = PropOpenModel {
         id: 0,
         min,
         max,
@@ -110,7 +110,7 @@ pub fn plane_mesh(
         plane: Some(spec.clone()),
         mesh: None,
     };
-    let ir = stand_in_shape(&prop);
+    let ir = open_model_shape(&prop);
     let positions: Vec<f32> = ir.vertices.iter().flat_map(|v| v.position).collect();
     let mut colors: Vec<u8> = ir
         .vertices

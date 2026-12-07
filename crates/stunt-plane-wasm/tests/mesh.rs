@@ -12,7 +12,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use stunt_core::contracts::palette::get_palette_rgb;
-use stunt_core::world::{PROPELLER_OPERAND, PlaneKind, PropClass, PropStandIn, stand_in_shape};
+use stunt_core::world::{PROPELLER_OPERAND, PlaneKind, PropClass, PropOpenModel, open_model_shape};
 use stunt_plane_wasm::mesh::{parse_row, plane_mesh};
 
 /// Reads a committed island data file.
@@ -20,7 +20,7 @@ fn read(name: &str) -> String {
     let path = PathBuf::from(
         std::env::var_os("CARGO_MANIFEST_DIR").expect("cargo test sets CARGO_MANIFEST_DIR"),
     )
-    .join("../../data/island")
+    .join("../../data/open")
     .join(name);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
@@ -236,7 +236,7 @@ fn the_first_flat_vertex_takes_its_palette_colour() {
     let max = [4.0, 2.5, 7.0];
     let spec = PlaneKind::Prop.spec();
     let mesh = plane_mesh(&spec, min, max, false).unwrap();
-    let prop = PropStandIn {
+    let prop = PropOpenModel {
         id: 0,
         min,
         max,
@@ -248,7 +248,7 @@ fn the_first_flat_vertex_takes_its_palette_colour() {
         plane: Some(spec),
         mesh: None,
     };
-    let ir = stand_in_shape(&prop);
+    let ir = open_model_shape(&prop);
     let first = ir.vertices.first().expect("the preset has vertices");
     let (r, g, b) = get_palette_rgb(first.palette_index);
     assert_eq!(
@@ -291,7 +291,7 @@ fn bad_inputs_return_errors() {
 fn a_smooth_gouraud_corner_takes_its_shade_colour() {
     let spec = PlaneKind::Prop.spec();
     let (min, max) = ([-4.0, -0.5, -6.0], [4.0, 2.5, 7.0]);
-    let ir = stand_in_shape(&PropStandIn {
+    let ir = open_model_shape(&PropOpenModel {
         id: 0,
         min,
         max,

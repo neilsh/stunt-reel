@@ -2,10 +2,10 @@
 
 use stunt_core::world::PlaneSpec;
 
-/// `data/island/planes.toml`, compiled in so the page needs no second fetch.
-const PLANES_TOML: &str = include_str!("../../../data/island/planes.toml");
-/// `data/island/props.toml`, for each plane row's box.
-const PROPS_TOML: &str = include_str!("../../../data/island/props.toml");
+/// `data/open/planes.toml`, compiled in so the page needs no second fetch.
+const PLANES_TOML: &str = include_str!("../../../data/open/planes.toml");
+/// `data/open/props.toml`, for each plane row's box.
+const PROPS_TOML: &str = include_str!("../../../data/open/props.toml");
 
 /// Every committed plane row as a JSON array of `{id, aircraft, min, max, spec}`, in file order;
 /// `spec` is the row without `id` and `aircraft`.

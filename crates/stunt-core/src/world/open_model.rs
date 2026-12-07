@@ -1,4 +1,4 @@
-//! Stand-in island geometry: a synthetic world and the shapes that stand in for its props.
+//! Open-model island geometry: a synthetic world and the shapes that stand in for its props.
 
 use crate::contracts::{
     JointTurn, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr,
@@ -6,25 +6,25 @@ use crate::contracts::{
 };
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
-use super::stand_in_plane::PlaneSpec;
+use super::open_model_plane::PlaneSpec;
 use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
 
-/// Palette index of the stand-in sea (`[I3]`).
+/// Palette index of the open-model sea (`[I3]`).
 pub const SEA_COLOUR: u8 = 208;
-/// Palette index of the stand-in land (`[I3]`).
+/// Palette index of the open-model land (`[I3]`).
 pub const LAND_COLOUR: u8 = 195;
-/// Palette index of the stand-in roads (`[I3]`).
+/// Palette index of the open-model roads (`[I3]`).
 pub const ROAD_COLOUR: u8 = 11;
 /// Palette index of a flat lot or apron (`[I3]`).
 pub const LOT_COLOUR: u8 = 10;
-/// Palette index of the stand-in runways (`[I3]`).
+/// Palette index of the open-model runways (`[I3]`).
 pub const RUNWAY_COLOUR: u8 = 9;
-/// Palette index of the stand-in rails (`[I3]`).
+/// Palette index of the open-model rails (`[I3]`).
 pub const RAIL_COLOUR: u8 = 7;
 
 /// `SodVertex::flags` bit of a two-sided polygon.
 pub(super) const FLAGS_TWO_SIDED: u8 = 0x02;
-/// Number of rim vertices around the stand-in land disc.
+/// Number of rim vertices around the open-model land disc.
 const COAST_SEGMENTS: u16 = 64;
 /// The 20 faces of the icosahedron, as indices into its 12 vertices.
 const ICOSAHEDRON_FACES: [[usize; 3]; 20] = [
@@ -50,7 +50,7 @@ const ICOSAHEDRON_FACES: [[usize; 3]; 20] = [
     [9, 8, 1],
 ];
 
-/// Everything the stand-in island holds.
+/// Everything the open-model island holds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IslandFeatures {
     /// The island's land disc.
@@ -68,7 +68,7 @@ pub struct IslandFeatures {
     /// Roads outside the grids, as polylines in the road colour.
     pub roads: Vec<Rail>,
     /// Tunnels and buildings.
-    pub boxes: Vec<StandInBox>,
+    pub boxes: Vec<OpenModelBox>,
     /// Buildings filling the blocks of `grids`, by grid index; a grid without an entry, or with
     /// no models, stays empty.
     pub districts: Vec<Option<District>>,
@@ -78,7 +78,7 @@ pub struct IslandFeatures {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct District {
     /// Models picked from by each lot's hash.
-    pub models: Vec<StandInMesh>,
+    pub models: Vec<OpenModelMesh>,
     /// Lots per block side: each block holds `lots * lots` buildings.
     pub lots: u8,
     /// Lowest and highest building height in metres.
@@ -90,7 +90,7 @@ pub struct District {
 /// The island's land disc.
 #[expect(
     missing_copy_implementations,
-    reason = "a stand-in description is cloned, not copied"
+    reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Coast {
@@ -107,7 +107,7 @@ pub struct Coast {
 /// `corner..corner + size`; each street spans the grid's full size.
 #[expect(
     missing_copy_implementations,
-    reason = "a stand-in description is cloned, not copied"
+    reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
 pub struct CityGrid {
@@ -128,7 +128,7 @@ pub struct CityGrid {
 /// A runway strip.
 #[expect(
     missing_copy_implementations,
-    reason = "a stand-in description is cloned, not copied"
+    reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Runway {
@@ -152,10 +152,10 @@ pub struct Rail {
 /// `open`, if set, is the axis whose two end faces are left out.
 #[expect(
     missing_copy_implementations,
-    reason = "a stand-in description is cloned, not copied"
+    reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
-pub struct StandInBox {
+pub struct OpenModelBox {
     /// Minimum corner.
     pub min: [f32; 3],
     /// Maximum corner.
@@ -169,7 +169,7 @@ pub struct StandInBox {
     pub colour: u8,
 }
 
-/// Axis along which an open [`StandInBox`] leaves out its two end faces.
+/// Axis along which an open [`OpenModelBox`] leaves out its two end faces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
     /// The `x` axis.
@@ -328,7 +328,7 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                     let mut mesh = model.clone();
                     // Face the nearer street along z: the low lots south, the high lots north.
                     mesh.yaw_quarters = if j.saturating_mul(2) < lots { 2 } else { 0 };
-                    let p = PropStandIn {
+                    let p = PropOpenModel {
                         id: 0,
                         min,
                         max,
@@ -352,7 +352,7 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
 /// An open box with a `wall` is a tube of that thickness around `min..max`, floor included,
 /// with its ends framed, each face once each way round.
 #[must_use]
-pub fn box_faces(b: &StandInBox) -> Vec<[[f32; 3]; 4]> {
+pub fn box_faces(b: &OpenModelBox) -> Vec<[[f32; 3]; 4]> {
     if let Some(axis) = b.open
         && b.wall > 0.0
     {
@@ -406,7 +406,7 @@ pub fn box_faces(b: &StandInBox) -> Vec<[[f32; 3]; 4]> {
 
 /// [`box_faces`] of an open box with walls: inner walls, roof and floor, outer walls and
 /// roof, and at each end a frame of three strips, each face once each way round.
-fn tube_faces(b: &StandInBox, axis: Axis) -> Vec<[[f32; 3]; 4]> {
+fn tube_faces(b: &OpenModelBox, axis: Axis) -> Vec<[[f32; 3]; 4]> {
     // Work in (along, across, up) and map back to (x, y, z).
     let [min_x, y0, min_z] = b.min;
     let [max_x, y1, max_z] = b.max;
@@ -469,13 +469,13 @@ fn tube_faces(b: &StandInBox, axis: Axis) -> Vec<[[f32; 3]; 4]> {
     faces
 }
 
-/// The stand-in island as one `WORLD` model: box faces and district buildings on
+/// The open-model island as one `WORLD` model: box faces and district buildings on
 /// `WORLD_BASE`, ground nodes below.
 ///
 /// A district lot holding any of the `clear` points (with a
 /// 6 m margin, below its building's height plus that margin) stays empty.
 #[must_use]
-pub fn build_stand_in_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
+pub fn build_open_model_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
     let mut ir = SodModelIr::new("WORLD");
     for b in &f.boxes {
         push_box_shape(&mut ir, b, SCENERY_PROP);
@@ -612,7 +612,7 @@ pub fn build_stand_in_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
     }
 }
 
-/// What a stand-in prop stands for.
+/// What an open-model prop stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PropClass {
     /// An aircraft.
@@ -651,13 +651,13 @@ pub const fn class_colour(c: PropClass) -> u8 {
     }
 }
 
-/// A prop's stand-in box and how to draw it.
+/// A prop's open-model box and how to draw it.
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "the four flags describe independent stand-in properties"
+    reason = "the four flags describe independent open model properties"
 )]
 #[derive(Clone, Debug, PartialEq)]
-pub struct PropStandIn {
+pub struct PropOpenModel {
     /// Resource ID the shape replaces.
     pub id: u16,
     /// Minimum corner of its box.
@@ -677,13 +677,13 @@ pub struct PropStandIn {
     /// The plane model it draws as instead of a box, if any.
     pub plane: Option<PlaneSpec>,
     /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
-    pub mesh: Option<StandInMesh>,
+    pub mesh: Option<OpenModelMesh>,
 }
 
 /// A triangle mesh a prop draws as, in its own model space (`y` up), with one palette index per
-/// triangle (`[I3]`); [`stand_in_shape`] turns and stretches it into the prop's box.
+/// triangle (`[I3]`); [`open_model_shape`] turns and stretches it into the prop's box.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct StandInMesh {
+pub struct OpenModelMesh {
     /// Triangles as three corners and a palette index.
     pub triangles: Vec<([[f32; 3]; 3], u8)>,
     /// Quarter turns about `+y` applied before fitting, on top of the turn that lines the
@@ -693,11 +693,11 @@ pub struct StandInMesh {
     pub parts: Vec<MeshPart>,
 }
 
-/// A run of a [`StandInMesh`]'s triangles that turns about a pivot by an angle-bank word, as a
+/// A run of a [`OpenModelMesh`]'s triangles that turns about a pivot by an angle-bank word, as a
 /// game shape's `ROT*` turns a part ([`JointTurn`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeshPart {
-    /// The part's triangles, as a range of [`StandInMesh::triangles`].
+    /// The part's triangles, as a range of [`OpenModelMesh::triangles`].
     pub triangles: core::ops::Range<usize>,
     /// The point it turns about, in the mesh's space.
     pub pivot: [f32; 3],
@@ -710,9 +710,9 @@ pub struct MeshPart {
 
 /// The shape drawing `p` in its class colour: its sprite, plane model, flat quad or box.
 #[must_use]
-pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
+pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     let colour = class_colour(p.class);
-    let mut ir = SodModelIr::new(format!("STAND_IN_{:04X}", p.id));
+    let mut ir = SodModelIr::new(format!("OPEN_MODEL_{:04X}", p.id));
     let mut turns = Vec::new();
     if let Some(mesh) = &p.mesh {
         turns = push_fitted_mesh(&mut ir, p, mesh, 0);
@@ -730,7 +730,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
         let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
         push_icosahedron(&mut ir, centre, radius, colour);
     } else if let Some(spec) = &p.plane {
-        turns = super::stand_in_plane::push_plane(&mut ir, p, spec);
+        turns = super::open_model_plane::push_plane(&mut ir, p, spec);
     } else if p.flat {
         push_flat_top(&mut ir, p, colour);
     } else {
@@ -741,7 +741,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
                 Axis::Z
             }
         });
-        let b = StandInBox {
+        let b = OpenModelBox {
             min: p.min,
             max: p.max,
             open,
@@ -753,7 +753,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
     let vertex_count = arena_index(ir.vertices.len());
     let index_count = arena_index(ir.indices.len());
     ir.allocate_node(
-        "STAND_IN",
+        "OPEN_MODEL",
         None,
         IDENTITY_MATRIX,
         VisibilityCondition::Always,
@@ -767,7 +767,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
     );
     for turn in turns {
         ir.allocate_node(
-            "STAND_IN_PART",
+            "OPEN_MODEL_PART",
             None,
             IDENTITY_MATRIX,
             VisibilityCondition::Always,
@@ -781,7 +781,7 @@ pub fn stand_in_shape(p: &PropStandIn) -> SodModelIr {
     ir
 }
 
-/// The world-spanning corners of the stand-in ocean quad.
+/// The world-spanning corners of the open-model ocean quad.
 fn world_quad() -> [[f32; 2]; 4] {
     let e = WORLD_EXTENT;
     [[-e, -e], [e, -e], [e, e], [-e, e]]
@@ -849,7 +849,7 @@ fn push_coast(ir: &mut SodModelIr, coast: &Coast) {
 }
 
 /// Appends a box's faces, each with its outward normal.
-pub(super) fn push_box_shape(ir: &mut SodModelIr, b: &StandInBox, scenery_class: u8) {
+pub(super) fn push_box_shape(ir: &mut SodModelIr, b: &OpenModelBox, scenery_class: u8) {
     for face in box_faces(b) {
         let normal = face_normal(face);
         push_quad(ir, face, normal, b.colour, FLAGS_TWO_SIDED, scenery_class);
@@ -877,7 +877,7 @@ pub(super) fn push_quad(
         .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
 }
 
-/// Appends one vertex with the fields a stand-in leaves zero.
+/// Appends one vertex with the fields an open model leaves zero.
 fn push_vertex(
     ir: &mut SodModelIr,
     position: [f32; 3],
@@ -918,7 +918,7 @@ fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
 
 /// Appends `mesh` turned so its longer horizontal axis runs along the box's (then
 /// `yaw_quarters` more) and stretched on each axis to fill `p`'s box, so it keeps the measured
-/// footprint. A glTF triangle's counter-clockwise front is reversed into the stand-in shapes'
+/// footprint. A glTF triangle's counter-clockwise front is reversed into the open-model shapes'
 /// clockwise one, and its normal points out of that front.
 #[expect(
     clippy::arithmetic_side_effects,
@@ -926,8 +926,8 @@ fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
 )]
 fn push_fitted_mesh(
     ir: &mut SodModelIr,
-    p: &PropStandIn,
-    mesh: &StandInMesh,
+    p: &PropOpenModel,
+    mesh: &OpenModelMesh,
     scenery_class: u8,
 ) -> Vec<JointTurn> {
     let base = arena_index(ir.vertices.len());
@@ -978,7 +978,7 @@ fn push_fitted_mesh(
 }
 
 /// The quad on `p`'s bottom face, wound upward.
-fn push_flat_top(ir: &mut SodModelIr, p: &PropStandIn, colour: u8) {
+fn push_flat_top(ir: &mut SodModelIr, p: &PropOpenModel, colour: u8) {
     let [min_x, min_y, min_z] = p.min;
     let [max_x, _, max_z] = p.max;
     push_quad(
@@ -1139,7 +1139,7 @@ mod tests {
 
     #[test]
     fn box_faces_leave_out_the_open_axis() {
-        let closed = StandInBox {
+        let closed = OpenModelBox {
             min: [-1.0, -1.0, -1.0],
             max: [1.0, 1.0, 1.0],
             open: None,
@@ -1147,7 +1147,7 @@ mod tests {
             colour: LAND_COLOUR,
         };
         assert_eq!(box_faces(&closed).len(), 6, "a closed box has six faces");
-        let open = StandInBox {
+        let open = OpenModelBox {
             open: Some(Axis::X),
             ..closed
         };
@@ -1161,7 +1161,7 @@ mod tests {
                 "no kept face lies wholly at an open end"
             );
         }
-        let walled = StandInBox { wall: 0.5, ..open };
+        let walled = OpenModelBox { wall: 0.5, ..open };
         let faces = box_faces(&walled);
         assert_eq!(
             faces.len(),
@@ -1181,7 +1181,7 @@ mod tests {
     }
 
     #[test]
-    fn build_stand_in_world_has_a_base_and_ground() {
+    fn build_open_model_world_has_a_base_and_ground() {
         let features = IslandFeatures {
             coast: Coast {
                 centre: [12.0, -7.0],
@@ -1207,7 +1207,7 @@ mod tests {
                 points: vec![[0.0, 0.0], [20.0, 20.0], [40.0, 0.0]],
                 width: 1.0,
             }],
-            boxes: vec![StandInBox {
+            boxes: vec![OpenModelBox {
                 min: [-5.0, 0.0, -5.0],
                 max: [5.0, 6.0, 5.0],
                 open: Some(Axis::X),
@@ -1215,7 +1215,7 @@ mod tests {
                 colour: LAND_COLOUR,
             }],
         };
-        let world = build_stand_in_world(&features, &[]);
+        let world = build_open_model_world(&features, &[]);
         assert_eq!(world.ir.name, "WORLD");
         let root = world
             .ir
@@ -1258,7 +1258,7 @@ mod tests {
             boxes: Vec::new(),
             districts: Vec::new(),
         };
-        let world = build_stand_in_world(&features, &[]);
+        let world = build_open_model_world(&features, &[]);
         assert!(
             world
                 .ir
@@ -1279,7 +1279,7 @@ mod tests {
     #[test]
     fn prop_planes_and_the_helicopter_turn_their_rotors_on_word_0x14() {
         use crate::world::{PROPELLER_OPERAND, PlaneKind, generator_mesh};
-        let prop = |plane, mesh| PropStandIn {
+        let prop = |plane, mesh| PropOpenModel {
             id: 7,
             min: [-4.4, -0.2, -5.8],
             max: [4.4, 2.5, 6.9],
@@ -1292,9 +1292,9 @@ mod tests {
             mesh,
         };
         let inside =
-            |p: &PropStandIn, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
+            |p: &PropOpenModel, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
         let plane = prop(Some(PlaneKind::Prop.spec()), None);
-        let ir = stand_in_shape(&plane);
+        let ir = open_model_shape(&plane);
         let turns: Vec<_> = ir
             .joint_turns()
             .filter(|turn| turn.operand == PROPELLER_OPERAND)
@@ -1311,7 +1311,7 @@ mod tests {
             (spin.vertex_offset + spin.vertex_count) as usize <= ir.vertices.len(),
             "the propeller's run lies in the model"
         );
-        let jet = stand_in_shape(&prop(Some(PlaneKind::Jet.spec()), None));
+        let jet = open_model_shape(&prop(Some(PlaneKind::Jet.spec()), None));
         let jet_turns: Vec<_> = jet
             .joint_turns()
             .filter(|turn| turn.operand == PROPELLER_OPERAND)
@@ -1322,7 +1322,7 @@ mod tests {
         );
 
         let heli = prop(None, generator_mesh("helicopter"));
-        let ir = stand_in_shape(&heli);
+        let ir = open_model_shape(&heli);
         let turns: Vec<_> = ir.joint_turns().copied().collect();
         let [main, tail] = turns.as_slice() else {
             panic!("two rotors, got {turns:?}");
@@ -1345,8 +1345,8 @@ mod tests {
     }
 
     #[test]
-    fn stand_in_shape_geometry_follows_the_flags() {
-        let boxed = PropStandIn {
+    fn open_model_shape_geometry_follows_the_flags() {
+        let boxed = PropOpenModel {
             mesh: None,
             id: 1,
             min: [-1.0, -2.0, -3.0],
@@ -1358,25 +1358,25 @@ mod tests {
             sprite: false,
             plane: None,
         };
-        assert_eq!(stand_in_shape(&boxed).indices.len(), 36, "six box faces");
+        assert_eq!(open_model_shape(&boxed).indices.len(), 36, "six box faces");
         let mut open = boxed;
         open.pass_through = true;
         assert_eq!(
-            stand_in_shape(&open).indices.len(),
+            open_model_shape(&open).indices.len(),
             24,
             "four faces with the two z ends open"
         );
         let mut flat = open;
         flat.flat = true;
         assert_eq!(
-            stand_in_shape(&flat).indices.len(),
+            open_model_shape(&flat).indices.len(),
             6,
             "flat wins over pass-through"
         );
         let mut sprite = flat;
         sprite.sprite = true;
         assert_eq!(
-            stand_in_shape(&sprite).indices.len(),
+            open_model_shape(&sprite).indices.len(),
             60,
             "sprite wins over the rest"
         );
@@ -1419,7 +1419,7 @@ mod tests {
         };
         let tri = ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7);
         let district = District {
-            models: vec![StandInMesh {
+            models: vec![OpenModelMesh {
                 triangles: vec![tri],
                 yaw_quarters: 0,
                 parts: Vec::new(),

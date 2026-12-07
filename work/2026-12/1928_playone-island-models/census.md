@@ -7,7 +7,7 @@ Stock membership is `stuntreel shape-catalog --game <stuntisl>` (2,516 stock ids
 Files, ids and counts only:
 
 - [`film-shapes.csv`](film-shapes.csv): one row per shape id any film creates, ranked by in-scope film-use.
-  Columns: `res` (stock `RES` file, or `custom`), `tree` (`near`, `far` or empty), `row` (`yes` when `data/island/props.toml` has a row), `films`, `films_in_scope`, `creates`.
+  Columns: `res` (stock `RES` file, or `custom`), `tree` (`near`, `far` or empty), `row` (`yes` when `data/open/props.toml` has a row), `films`, `films_in_scope`, `creates`.
 - [`films.csv`](films.csv): one row per film, path under the data root's `corpus/`.
   Columns: `in_scope` (every shape id is stock), `shapes`, `uncovered` (stock ids without a `props.toml` row), `custom`.
 

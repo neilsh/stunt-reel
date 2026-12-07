@@ -42,12 +42,12 @@ The tables and the first three data files are game-derived and are not relicense
   The web plane toy (`crates/stunt-plane-wasm`, #1891) compiles this table into the WebAssembly the project site serves at `toys/plane/`, so a previewed plane takes its palette colours from it.
 - `SOD_SCALE_TABLE` (18 floating-point entries), the scale table from the community `SODParse/SOD.H` (Dave Palmowski), matching the historical `DECODE.C` implementation.
   It is committed once, in `crates/stunt-core/src/sod/vm.rs`.
-- `data/island/features.toml`, `data/island/props.toml` and `data/island/prop_assets.toml`, the clean-room stand-in island, actor boxes (#1846) and the pack model a shape draws as (#1851).
+- `data/open/features.toml`, `data/open/props.toml` and `data/open/prop_assets.toml`, the clean-room open-model island, actor boxes (#1846) and the pack model a shape draws as (#1851).
   `features.toml` and `props.toml` hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props.toml`, so a film's actor finds its box; `prop_assets.toml` holds only shape references, our classes and paths to pack models.
   `props.toml` also marks each plane shape `prop` or `jet` (#1850): `prop` where `stuntreel sod-census --rot` on the stock corpus reports the shape running `ROTZ` on word `0x14`, the propeller turn ([`sod-vm-generators.md`](research/playone-exe/sod-vm-generators.md)), and `jet` by default for the other fixed-wing planes; the plane models it picks are our own.
   Since #1894, `features.toml` also holds the island's road, motorway and bridge-deck network, its rivers, moat and harbour basins, and its paved lots at reduced resolution: polylines and strips traced once, outside this repository, through the centres of the island's flat road, water and lot placements, snapped to a grid (80 m for motorways, 12 to 48 m for the rest), simplified to within 8 m and given our own widths, so it is the island's layout in outline, not its tiles.
   Beyond those game-derived positions, sizes, each actor shape's bounding box and plane kind, they hold no names, shape geometry or bytes of a game file, and no tool that extracts the positions, sizes or boxes is committed.
-- `data/island/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props.toml` box or of its stand-in fuselage and wings (#1905), chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
+- `data/open/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props.toml` box or of its open model fuselage and wings (#1905), chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
   A row replaces the shape's `prop` or `jet` preset, so a shape the census calls `jet` may still draw with a propeller.
 
 ## Archive manifests
@@ -104,9 +104,9 @@ Key credits:
 - **Adrian Stephens** — original Assembly Line engine developer.
 - **Neil Halelamien** — original `.SET` format notes (2004).
 
-## Stand-in model packs
+## Open model packs
 
-`assets/packs/` holds third-party 3D models, made independently of the game, that the clean-room stand-in island can draw in place of missing game shapes; `data/island/prop_assets.toml` names the ones it draws.
+`assets/packs/` holds third-party 3D models, made independently of the game, that the clean-room open-model island can draw in place of missing game shapes; `data/open/prop_assets.toml` names the ones it draws.
 
 - **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Commercial, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt`, kept as found, is Kenney's standard CC0 text and is headed with another kit's name (Castle Kit), which this pack does not hold.
   Credit is not required by CC0 and is given here with thanks.

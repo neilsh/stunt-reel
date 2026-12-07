@@ -1,4 +1,4 @@
-// Every PlaneSpec field (crates/stunt-core/src/world/stand_in_plane/spec.rs) the editor shows:
+// Every PlaneSpec field (crates/stunt-core/src/world/open_model_plane/spec.rs) the editor shows:
 // shares of the prop box (x across with 0.5 on the centreline, y up, z tail 0 to nose 1), with
 // the canopy, wings, tail and engines placed on the fuselage or a wing (#1905).
 export const RAMPS = ["white", "grey", "black", "red", "yellow", "olive", "blue", "glass"];

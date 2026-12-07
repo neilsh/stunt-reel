@@ -62,9 +62,9 @@ struct Options {
     /// Directory searched first for ANCHORPT.DAT
     #[arg(long, value_name = "DIR")]
     sidata: Option<PathBuf>,
-    /// Draw each shape that has a stand-in prop in the committed `data/island` as that stand-in
-    #[arg(long = "stand-in")]
-    stand_in: bool,
+    /// Draw each shape that has an open-model prop in the committed `data/open` as that open model
+    #[arg(long = "open-models", alias = "stand-in")]
+    open_models: bool,
     /// Output directory for one PNG per shape (named by its hex id) and manifest.json
     #[arg(long, value_name = "DIR")]
     out: PathBuf,
@@ -349,19 +349,22 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
         shapes.retain(|id, _| ids.contains(id));
         errors.retain(|id, _| ids.contains(id));
     }
-    if options.stand_in {
-        swap_in_stand_ins(&crate::island_features::default_dir(), &mut shapes)?;
+    if options.open_models {
+        swap_in_open_models(&crate::island_features::default_dir(), &mut shapes)?;
     }
     Ok((shapes, errors))
 }
 
-/// Replaces each shape that has a stand-in prop in `dir` with that stand-in; the others keep
+/// Replaces each shape that has an open-model prop in `dir` with that open model; the others keep
 /// their game geometry.
-fn swap_in_stand_ins(dir: &Path, shapes: &mut BTreeMap<u16, SodModelIr>) -> Result<(), ViewsError> {
-    let stand_in = crate::island_features::read_stand_in(dir)?;
-    for prop in &stand_in.props {
+fn swap_in_open_models(
+    dir: &Path,
+    shapes: &mut BTreeMap<u16, SodModelIr>,
+) -> Result<(), ViewsError> {
+    let open_model = crate::island_features::read_open_models(dir)?;
+    for prop in &open_model.props {
         if let Some(shape) = shapes.get_mut(&prop.id) {
-            *shape = stunt_core::world::stand_in_shape(prop);
+            *shape = stunt_core::world::open_model_shape(prop);
         }
     }
     Ok(())

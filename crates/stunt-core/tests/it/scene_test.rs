@@ -95,8 +95,8 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         scenery: None,
         scenery_detail: 1,
         paint_actors: false,
-        stand_in: None,
-        stand_in_props: &[],
+        open_models: None,
+        open_model_props: &[],
     }
 }
 

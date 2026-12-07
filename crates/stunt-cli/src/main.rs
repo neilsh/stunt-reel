@@ -150,19 +150,19 @@ fn main() {
         return;
     }
 
-    let stand_in = config.stand_in_island.as_deref().map(|dir| {
-        let dir = if dir == std::path::Path::new("data/island") {
+    let open_model = config.open_models.as_deref().map(|dir| {
+        let dir = if dir == std::path::Path::new("data/open") {
             island_features::default_dir()
         } else {
             dir.to_path_buf()
         };
-        island_features::read_stand_in(&dir).unwrap_or_else(|e| {
-            eprintln!("[stuntreel error] stand-in island: {e}");
+        island_features::read_open_models(&dir).unwrap_or_else(|e| {
+            eprintln!("[stuntreel error] open-model island: {e}");
             std::process::exit(1);
         })
     });
     let sources = SceneSources {
-        stand_in: stand_in.as_ref(),
+        open_models: open_model.as_ref(),
         flm: config.flm_path.as_deref(),
         all: config.all_path.as_deref(),
         game: config.game_dir.as_deref(),

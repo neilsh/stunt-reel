@@ -11,7 +11,7 @@ It amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md) (its Con
 The handbook's Chapter 8 lists the files a film is passed on with and says "The files listed may be copied and distributed freely, as can the films you've created" ([`NOTICE.md`](../../NOTICE.md) § Distribution terms of the player).
 `PLAYONE.EXE` holds the island: its unpacked image carries the scenery tree, whose ground leaves and coarse ground polygons are the ground the player draws, and the 231 authored anchor records ([`scenery.md`](../../research/formats/auxiliary/scenery.md) § 1, [`world-scene.md`](../../research/playone-exe/world-scene.md) § 2, [`anchorpt.md`](../../research/formats/auxiliary/anchorpt.md) § 1).
 Our renderer takes only shapes from a film's `.ALL` ([`superset.md`](../../research/makeone-exe/superset.md) § 1), and today reads the island from FreeFlight's `SIDATA` files (`ANCHORPT.DAT`, `MAP.BIN`, `SCENERY.scn`), which are not ours to distribute.
-Once a loader reads the island from the image, the kit's files (the player's image, `PFONT.BIN` for credits text, and a film's two files) are all a render needs; until then a contributor without those files renders only on the clean-room stand-in island, and a web player could not show the real one at all.
+Once a loader reads the island from the image, the kit's files (the player's image, `PFONT.BIN` for credits text, and a film's two files) are all a render needs; until then a contributor without those files renders only on the clean-room open-model island, and a web player could not show the real one at all.
 
 ## Decision
 
@@ -34,7 +34,7 @@ Once a loader reads the island from the image, the kit's files (the player's ima
   Fetching it needs no credentials: a plain HTTPS download from the site, checked against the pin, unpacked into `<data root>/playone-dist/`; a cloud session, which cannot reach the site, reads the private bucket with its own credentials instead.
   Taking the kit down is a site deploy without it and deleting its object, with no git history to rewrite; this departs from ADR 0039's rule that objects are never deleted, for this object only.
 * **The real island when the kit is present.**
-  `stuntreel` reads the island from the kit's `PLAYONE.EXE` when it finds `<data root>/playone-dist/`, or the image or zip `--player` names; without the kit, or with `--stand-in-island`, it uses the clean-room island and props.
+  `stuntreel` reads the island from the kit's `PLAYONE.EXE` when it finds `<data root>/playone-dist/`, or the image or zip `--player` names; without the kit, or with `--open-models`, it uses the clean-room island and props.
 * **Tests stay synthetic.**
   No test reads the kit; tests of the image reader use a synthetic tree and anchor fixture.
 

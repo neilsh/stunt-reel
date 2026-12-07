@@ -6,7 +6,7 @@
 //! survives becomes a [`Target`]: its extent box, its collision solids, and the code-8 top boxes
 //! an actor can stand on. Every film then samples its own timeline with no renderer; each tick's
 //! subjects are the camera eye and every drawable actor's extent box through its world matrix.
-//! `contacts.json` and four CSVs go to `--out`, and `recall.csv` with `--stand-in-island`. The files hold ids, positions, sizes and
+//! `contacts.json` and four CSVs go to `--out`, and `recall.csv` with `--open-models`. The files hold ids, positions, sizes and
 //! counts, never a shape name, vertex or polygon, so they stay in the data root (`NOTICE.md`).
 
 mod geometry;
@@ -35,7 +35,7 @@ use geometry::{
     Aabb, GROUND_M, GroundSample, Target, TickHit, candidates, cell_coordinate, contact, focal_px,
     forward, framed_px_with_focal, ground_runs,
 };
-use recall::{Recall, StandInTargets};
+use recall::{OpenModelTargets, Recall};
 use report::{Document, FilmResult, FilmRow, WorldReport};
 
 /// `map-contacts` options as clap parses them.
@@ -63,10 +63,10 @@ struct Args {
     /// Commit recorded in the output
     #[arg(long, value_name = "SHA")]
     commit: Option<String>,
-    /// Stand-in island directory whose features.toml each film's contacts are replayed
+    /// Open-model island directory whose features.toml each film's contacts are replayed
     /// against, adding recall.csv; repeat to compare islands in one pass
-    #[arg(long = "stand-in-island", value_name = "DIR")]
-    stand_in_islands: Vec<PathBuf>,
+    #[arg(long = "open-models", alias = "stand-in-island", value_name = "DIR")]
+    open_models: Vec<PathBuf>,
     /// Skip the per-tick framing test, the slowest pass, leaving every framed figure at zero
     #[arg(long)]
     skip_framed: bool,
@@ -96,9 +96,9 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     )?;
     write(&args.out.join("ground.csv"), &report::ground_csv(&document))?;
     write(&args.out.join("films.csv"), &report::films_csv(&document))?;
-    if !args.stand_in_islands.is_empty() {
+    if !args.open_models.is_empty() {
         let islands: Vec<String> = args
-            .stand_in_islands
+            .open_models
             .iter()
             .map(|dir| dir.display().to_string())
             .collect();
@@ -138,17 +138,17 @@ fn build(args: &Args) -> Result<Document, String> {
         return Err("no film: pass --film or --film-list".to_string());
     }
     let island = load_island(args)?;
-    let stand_ins = args
-        .stand_in_islands
+    let open_models = args
+        .open_models
         .iter()
         .map(|dir| {
             crate::island_features::read_island_features(&dir.join("features.toml"))
-                .map(|features| StandInTargets::new(&features))
+                .map(|features| OpenModelTargets::new(&features))
         })
         .collect::<Result<Vec<_>, _>>()?;
     let results = films
         .iter()
-        .map(|film| film_pass(args, film, &island, &stand_ins))
+        .map(|film| film_pass(args, film, &island, &open_models))
         .collect::<Vec<_>>();
     Ok(report::assemble(
         &island.targets,
@@ -352,7 +352,7 @@ fn film_pass(
     args: &Args,
     film: &Path,
     island: &Island,
-    stand_ins: &[StandInTargets],
+    open_models: &[OpenModelTargets],
 ) -> FilmResult {
     let name = film.file_name().map_or_else(
         || film.display().to_string(),
@@ -382,7 +382,7 @@ fn film_pass(
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,
-        stand_in: None,
+        open_models: None,
     }) {
         Ok(scene) => scene,
         Err(error) => return FilmResult::failed(name, path, sha, error),
@@ -393,7 +393,7 @@ fn film_pass(
     let mut frames = vec![geometry::FrameState::default(); island.targets.len()];
     let mut ground_samples: BTreeMap<Option<u32>, Vec<GroundSample>> = BTreeMap::new();
     let mut point_ticks = 0u64;
-    let mut recall = vec![Recall::default(); stand_ins.len()];
+    let mut recall = vec![Recall::default(); open_models.len()];
 
     for tick in 0..ticks {
         #[expect(
@@ -458,8 +458,8 @@ fn film_pass(
                     tick_hits.entry(index).or_default().add(subject.slot, hit);
                 }
             }
-            for (recall, stand_in) in recall.iter_mut().zip(stand_ins) {
-                recall.add(retail, stand_in, subject.bounds);
+            for (recall, open_model) in recall.iter_mut().zip(open_models) {
+                recall.add(retail, open_model, subject.bounds);
             }
         }
         for (index, hit) in tick_hits {

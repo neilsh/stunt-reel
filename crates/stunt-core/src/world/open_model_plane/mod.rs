@@ -1,4 +1,4 @@
-//! Clean-room low-poly plane stand-ins (issues #1850, #1884): a plane described by our own
+//! Clean-room low-poly plane open models (issues #1850, #1884): a plane described by our own
 //! [`PlaneSpec`] of parts in a unit box, built and fitted to a plane prop's measured box; the
 //! prop and jet presets stand in for planes `planes.toml` has no row for. No game geometry.
 
@@ -18,8 +18,8 @@ pub use spec::{
     PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
 };
 
-use super::stand_in::{
-    FLAGS_TWO_SIDED, PropStandIn, StandInBox, box_faces, face_normal, push_quad,
+use super::open_model::{
+    FLAGS_TWO_SIDED, OpenModelBox, PropOpenModel, box_faces, face_normal, push_quad,
 };
 use crate::contracts::arena_index;
 use crate::contracts::shape::{GouraudPolygon, SodModelIr, SodVertex, VERTEX_FLAG_DISC};
@@ -96,7 +96,7 @@ pub(super) const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
     ([0.60, 0.07, 0.715], [0.62, 0.30, 0.725]),
 ];
 
-/// Rim corners of a stand-in wheel disc.
+/// Rim corners of an open-model wheel disc.
 const WHEEL_SEGMENTS: usize = 16;
 
 /// The tyres: the dark end of the shadow ramp.
@@ -123,7 +123,7 @@ pub const GEAR_MIRROR_OPERAND: u16 = 0x1A;
 
 /// The point at unit-box `u` in `p`'s box, in model metres.
 #[must_use]
-pub(super) fn unit_to_box(p: &PropStandIn, u: [f32; 3]) -> [f32; 3] {
+pub(super) fn unit_to_box(p: &PropOpenModel, u: [f32; 3]) -> [f32; 3] {
     [
         p.min[0] + u[0] * (p.max[0] - p.min[0]),
         p.min[1] + u[1] * (p.max[1] - p.min[1]),
@@ -138,7 +138,7 @@ pub(super) fn push_box(
     (lo, hi): ([f32; 3], [f32; 3]),
     paint: Paint,
 ) {
-    let b = StandInBox {
+    let b = OpenModelBox {
         min: place(lo),
         max: place(hi),
         open: None,

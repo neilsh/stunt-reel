@@ -1,4 +1,4 @@
-# Clean-room stand-in island for the stock vault films (issue #1846).
+# Clean-room open-model island for the stock vault films (issue #1846).
 # Game-derived functional data (NOTICE.md): positions and sizes worked out once by throwaway
 # analysis of the full-island placements and MAP.BIN, outside this repository, then rounded and
 # simplified by hand. Beyond those positions and sizes, no shape ids, names, shape geometry or
@@ -18,7 +18,7 @@ size = [384, 386]
 offset = [0, 0]
 heading = 0
 block = 64
-road_width = 8          # stand-in width; the game's street strips are 2 to 16 m
+road_width = 8          # open model width; the game's street strips are 2 to 16 m
 
 [[grid]]
 corner = [-7024, 5424]
