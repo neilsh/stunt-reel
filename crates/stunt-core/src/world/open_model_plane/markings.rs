@@ -17,6 +17,10 @@ const DISC_SIDES: usize = 16;
 /// The share of a face's narrower size an insignia's radius takes.
 const INSIGNIA_FILL: f32 = 0.42;
 
+/// The share of the distance from an insignia's centre to its face's nearest edge that its
+/// radius may take, so it never hangs past the face.
+const EDGE_MARGIN: f32 = 0.9;
+
 /// The span share, from root to tip of the outer panel, where a wing's insignia is centred.
 const WING_INSIGNIA_AT: f32 = 0.7;
 
@@ -65,7 +69,8 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     let forward = unit(sub(bilinear(&quad, 1.0, 0.5), bilinear(&quad, 0.0, 0.5)));
                     let across = length(sub(bilinear(&quad, s, 1.0), bilinear(&quad, s, 0.0)));
                     let along = length(sub(bilinear(&quad, 1.0, 0.5), bilinear(&quad, 0.0, 0.5)));
-                    let radius = INSIGNIA_FILL * across.min(along);
+                    let radius =
+                        (INSIGNIA_FILL * across.min(along)).min(EDGE_MARGIN * inset(centre, &quad));
                     let up = upward(cross(normal, forward));
                     push_insignia(
                         ir,
@@ -173,7 +178,9 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     let forward = unit(sub(at(s, 0.0), at(s, 1.0)));
                     let chord = length(sub(at(s, 0.0), at(s, 1.0)));
                     let span = length(sub(at(1.0, 0.5), at(0.0, 0.5)));
-                    let radius = (INSIGNIA_FILL * chord).min((WINGTIP_FROM - s) * span);
+                    let radius = (INSIGNIA_FILL * chord)
+                        .min((WINGTIP_FROM - s) * span)
+                        .min(EDGE_MARGIN * inset(centre, &quad));
                     let side = unit(cross(normal, forward));
                     push_insignia(
                         ir,
@@ -223,6 +230,25 @@ fn side_faces(
 /// The point at `s` from back to front and `t` from corner 0 to corner 1 of a fuselage `quad`.
 fn bilinear(quad: &Panel, s: f32, t: f32) -> [f32; 3] {
     lerp(lerp(quad[0], quad[1], t), lerp(quad[3], quad[2], t), s)
+}
+
+/// The distance from `point`, in `quad`'s plane, to the nearest of its edges.
+fn inset(point: [f32; 3], quad: &Panel) -> f32 {
+    let mut nearest = f32::INFINITY;
+    for (k, &a) in quad.iter().enumerate() {
+        let Some(&b) = quad.get(k.saturating_add(1).checked_rem(quad.len()).unwrap_or(0)) else {
+            continue;
+        };
+        let edge = sub(b, a);
+        let span = dot(edge, edge);
+        let t = if span > 1e-12 {
+            (dot(sub(point, a), edge) / span).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        nearest = nearest.min(length(sub(point, lerp(a, b, t))));
+    }
+    nearest
 }
 
 /// The `z` of a fuselage `quad`'s back (`0`) or front (`1`) edge.
