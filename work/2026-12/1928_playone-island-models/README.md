@@ -18,7 +18,7 @@ Palette, sky and fonts do not come from it.
 `--look modern` draws smoke and explosions procedurally but finds them through the shapes' sprite records, so it still needs `SMOKE.BIN` and the explosion shapes.
 So step 5 must supply those shapes or their sprite tables, and every other sprite's cel images, whichever look is used; the classic look also needs the smoke and explosion cels.
 Step 3: [`census.md`](census.md).
-Step 4 note: the lift is `+ground_y_offset * scale_factor` (what the decoder adds to y), not the plan's `−ground_y_offset >> scale_index`; with that sign 86 of the 91 measurable `props.toml` rows equal extent plus lift within 0.05 m.
+Step 4 note: the lift is `+ground_y_offset * scale_factor` (what the decoder adds to y), not the plan's `−ground_y_offset >> scale_index`; with that sign about 86 of the 91 measurable `props.toml` rows equal extent plus lift within 0.05 m.
 
 Step 4 (2026-12-07): [`data/open/shapes.csv`](../../../data/open/shapes.csv), 2,341 stock ids (1,504 tree ids and 837 film ids).
 Columns: `min_*`/`max_*` the decoded box in the shape's own axes without the lift, `lift`, `family` (shape catalog), `category` (near scenery ids only), and three contact counts.

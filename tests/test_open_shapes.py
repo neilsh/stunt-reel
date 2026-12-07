@@ -29,10 +29,12 @@ def test_ids_are_unique_and_boxes_ordered() -> None:
 def test_each_props_row_holds_its_measured_extent_plus_lift() -> None:
     shapes = _shapes()
     props = tomllib.loads((OPEN / "props.toml").read_text())["prop"]
+    checked = 0
     for prop in props:
         row = shapes.get(prop["id"])
         if row is None or not row["min_x"]:
             continue
+        checked += 1
         lift = float(row["lift"])
         for i, a in enumerate(AXES):
             lo = float(row[f"min_{a}"]) + (lift if a == "y" else 0.0)
@@ -42,3 +44,4 @@ def test_each_props_row_holds_its_measured_extent_plus_lift() -> None:
             assert lo - SLACK <= prop["min"][i], ident
             assert prop["max"][i] >= hi - SLACK, ident
             assert hi + SLACK >= prop["max"][i], ident
+    assert checked >= 90

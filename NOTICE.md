@@ -33,8 +33,8 @@ On the strength of it, the project site serves the demo's own player and its CTR
 
 ## Game-derived data
 
-Two small tables are committed because the renderer needs them for format fidelity, and four small data files so the stock films can play without the game's island and shapes.
-The tables and the first three data files are game-derived and are not relicensed by this project:
+Two small tables are committed because the renderer needs them for format fidelity, and five small data files so the stock films can play without the game's island and shapes.
+The tables and the first four data files are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
   It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
