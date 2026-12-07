@@ -288,4 +288,56 @@ mod tests {
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
         }
     }
+
+    /// Tree rows from before the proportion guard (issue #1928), stretched past it; the trees family refits them.
+    const STRETCH_GUARD_EXEMPT: [u16; 4] = [0x3B2A, 0x3B2E, 0x3B30, 0x3B3A];
+
+    /// The plan's proportion guard: stretching a model to its prop's box may change its aspect by at
+    /// most this factor between any two axes, the horizontal axes compared long to long.
+    const MAX_STRETCH: f32 = 1.5;
+
+    #[test]
+    fn every_id_mapping_stretches_its_model_within_the_guard() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let props = crate::island_features::parse_props(
+            &std::fs::read_to_string(root.join("data/open/props.toml")).expect("props read"),
+        )
+        .expect("props parse");
+        let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
+        let mut checked = 0;
+        for row in &file.asset {
+            let Some(id) = row.id else { continue };
+            let Some(prop) = props.iter().find(|p| p.id == id) else {
+                continue;
+            };
+            if STRETCH_GUARD_EXEMPT.contains(&id) {
+                continue;
+            }
+            let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
+            for model in &row.models {
+                let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
+                let mut lo = [f32::INFINITY; 3];
+                let mut hi = [f32::NEG_INFINITY; 3];
+                for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+                    for i in 0..3 {
+                        lo[i] = lo[i].min(corner[i]);
+                        hi[i] = hi[i].max(corner[i]);
+                    }
+                }
+                let own = sorted([0, 1, 2].map(|i| hi[i] - lo[i]));
+                let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
+                let worst = stretch.iter().copied().fold(0.0f32, f32::max)
+                    / stretch.iter().copied().fold(f32::INFINITY, f32::min);
+                assert!(
+                    worst <= MAX_STRETCH + 1e-3,
+                    "{id:#06x} {model}: stretch ratio {worst}"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked >= 29, "only {checked} id mappings checked");
+    }
 }

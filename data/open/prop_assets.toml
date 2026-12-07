@@ -101,3 +101,122 @@ models = [
   "kenney/city-suburban/building-type-k.glb",
   "kenney/city-suburban/building-type-n.glb",
 ]
+
+# Scenery buildings (issue #1928 step 7): the Kenney city model whose proportions are nearest the
+# shape's box, within 1.5 times per axis (the prop_assets stretch-guard test).
+
+[[asset]]
+id = 0x0209
+models = ["kenney/city-industrial/building-p.glb"]
+
+[[asset]]
+id = 0x020A
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x0260
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x035A
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x03CA
+models = ["kenney/city-suburban/building-type-m.glb"]
+
+[[asset]]
+id = 0x03CD
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x03F0
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x03F7
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x03FD
+models = ["kenney/city-suburban/building-type-m.glb"]
+
+[[asset]]
+id = 0x040E
+models = ["kenney/city-commercial/building-k.glb"]
+
+[[asset]]
+id = 0x040F
+models = ["kenney/city-suburban/building-type-f.glb"]
+
+[[asset]]
+id = 0x050A
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x059F
+models = ["kenney/city-industrial/building-s.glb"]
+
+[[asset]]
+id = 0x05A2
+models = ["kenney/city-industrial/building-p.glb"]
+
+[[asset]]
+id = 0x0601
+models = ["kenney/city-suburban/building-type-p.glb"]
+
+[[asset]]
+id = 0x0606
+models = ["kenney/city-industrial/building-p.glb"]
+
+[[asset]]
+id = 0x060E
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x060F
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0623
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0626
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0629
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0638
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x063D
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x0674
+models = ["kenney/city-industrial/building-j.glb"]
+
+[[asset]]
+id = 0x06B9
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x06BB
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x06C5
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x06D2
+models = ["kenney/city-industrial/building-s.glb"]
+
+[[asset]]
+id = 0x06E3
+models = ["kenney/city-suburban/building-type-m.glb"]
