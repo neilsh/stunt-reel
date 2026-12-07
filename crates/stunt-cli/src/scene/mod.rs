@@ -29,13 +29,14 @@ use stunt_core::contracts::{
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS};
 use stunt_core::font::PFont;
+use stunt_core::island::PlayerIsland;
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
 use stunt_core::scene::{
     FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource, WorldStats,
 };
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, SodStop, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::UnbakedProps;
+use stunt_core::world::{SceneryTree, UnbakedProps};
 use stunt_parity::FilmId;
 
 use crate::link::find_ci;
@@ -144,6 +145,65 @@ pub(crate) fn read_anchor_table(
         .map_or_default(|data| parse_anchor_table(&data)))
 }
 
+/// The island's tables as read from disk: `SIDATA`'s files, or a `PLAYONE.EXE`'s image.
+#[derive(Default)]
+struct Island {
+    /// `ANCHORPT.DAT`, or the image's anchor records.
+    anchors: Option<Vec<u8>>,
+    /// `MAP.BIN`; never with `from_player`.
+    map: Option<Vec<u8>>,
+    /// `SCENERY.scn`, or the image's 16-bit tree when `from_player`.
+    scenery: Option<Vec<u8>>,
+    /// Whether the tables came from a `PLAYONE.EXE`.
+    from_player: bool,
+}
+
+/// The island for a scene whose archive is `base`: `--player`'s, else the scenery files,
+/// else a `PLAYONE.EXE` found as a scenery file when `SCENERY.scn` is not, as the
+/// playone-dist kit holds one beside its `VAULT` (ADR 0067).
+///
+/// # Errors
+///
+/// A located file that cannot be read, or a `--player` with no island in it; a found
+/// `PLAYONE.EXE` with none is warned about and passed over.
+fn read_island(src: &SceneSources<'_>, base: &Path) -> Result<Island, String> {
+    if let Some(player) = src.player {
+        return player_island(player);
+    }
+    let scenery = read_scenery_file(src.sidata, base, "SCENERY.scn")?;
+    if scenery.is_none()
+        && let Some(player) = find_scenery_file(src.sidata, base, "PLAYONE.EXE")?
+    {
+        match player_island(&player) {
+            Ok(island) => return Ok(island),
+            Err(e) => eprintln!("[stuntreel warning] {e}; not used"),
+        }
+    }
+    Ok(Island {
+        anchors: read_scenery_file(src.sidata, base, "ANCHORPT.DAT")?,
+        map: read_scenery_file(src.sidata, base, "MAP.BIN")?,
+        scenery,
+        from_player: false,
+    })
+}
+
+/// The island in the `PLAYONE.EXE` at `path`.
+fn player_island(path: &Path) -> Result<Island, String> {
+    let island = PlayerIsland::from_exe(&read_file(path)?)
+        .map_err(|e| format!("island from {}: {e}", path.display()))?;
+    println!(
+        "[stuntreel] scene: island from {} ({} PLAYONE)",
+        path.display(),
+        island.build
+    );
+    Ok(Island {
+        anchors: Some(island.anchor_table),
+        map: None,
+        scenery: Some(island.tree),
+        from_player: true,
+    })
+}
+
 /// Which files to build a scene from, as chosen on the command line.
 pub(crate) struct SceneSources<'a> {
     pub(crate) flm: Option<&'a Path>,
@@ -154,6 +214,9 @@ pub(crate) struct SceneSources<'a> {
     pub(crate) sidata: Option<&'a Path>,
     /// `PFONT.BIN` for the credits; `None` looks it up as a scenery file.
     pub(crate) font: Option<&'a Path>,
+    /// `PLAYONE.EXE` whose island the world is built from (`--player`); `None` uses the
+    /// scenery files, or a `PLAYONE.EXE` found as one ([`read_island`]).
+    pub(crate) player: Option<&'a Path>,
     /// Length of the synthetic orbit; real films are capped by the caller.
     pub(crate) max_ticks: Option<usize>,
     /// How many times `PLAYONE`'s level of detail the scenery draws at; 1 is `PLAYONE`'s.
@@ -317,7 +380,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         }
     };
 
-    let (anchors, map, scenery) = if let Some(stand_in) = src.stand_in {
+    let island = if let Some(stand_in) = src.stand_in {
         let f = &stand_in.features;
         println!(
             "[stuntreel] scene: stand-in island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
@@ -327,13 +390,15 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             f.boxes.len(),
             stand_in.props.len()
         );
-        (None, None, None)
+        Island::default()
     } else {
-        (
-            read_scenery_file(src.sidata, &base, "ANCHORPT.DAT")?,
-            read_scenery_file(src.sidata, &base, "MAP.BIN")?,
-            read_scenery_file(src.sidata, &base, "SCENERY.scn")?,
-        )
+        read_island(src, &base)?
+    };
+    let (anchors, map) = (island.anchors.as_deref(), island.map.as_deref());
+    let scenery = match (&island.scenery, island.from_player) {
+        (Some(bytes), true) => Some(SceneryTree::Image(bytes)),
+        (Some(bytes), false) => Some(SceneryTree::Scn(bytes)),
+        (None, _) => None,
     };
     let regions = files.split()?;
     let inputs = SceneInputs {
@@ -343,9 +408,9 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             ShapeFiles::Res { .. } => Some(ShapeSource::Res(&regions)),
             ShapeFiles::None => None,
         },
-        anchors: anchors.as_deref(),
-        map: map.as_deref(),
-        scenery: scenery.as_deref(),
+        anchors,
+        map,
+        scenery,
         scenery_detail: src.scenery_detail,
         paint_actors: src.paint_actors,
         stand_in: src.stand_in.map(|s| &s.features),
@@ -355,7 +420,12 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
         .map_err(|e| files.describe(&e, &regions, &base))?;
     let world_build = scene.world_build();
-    print_report(&scene, &report, anchors.is_some());
+    let anchor_source = if island.from_player {
+        "PLAYONE.EXE"
+    } else {
+        "ANCHORPT.DAT"
+    };
+    print_report(&scene, &report, anchors.is_some().then_some(anchor_source));
     // The renderer uploads every shape the scene holds, and a scene holds the shapes its world
     // places, baked into the world mesh, too (research/makeone-exe/superset.md section 2).
     let scene = scene.drawn_only();
@@ -505,7 +575,7 @@ fn partial_shapes(scene: &FilmScene) -> Vec<(u16, SodStop)> {
 }
 
 /// Prints what loaded: models, partial SODs, anchors, world, and the film's extent.
-fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool) {
+fn print_report(scene: &FilmScene, report: &SceneReport, anchors: Option<&str>) {
     let partial = partial_shapes(scene);
     println!(
         "[stuntreel] scene: {} models loaded, {} skipped, {} partial",
@@ -527,10 +597,10 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
     }
     println!(
         "[stuntreel] anchors: {}",
-        match (report.anchors_loaded, anchor_file_found) {
-            (true, _) => "loaded from ANCHORPT.DAT",
-            (false, true) => "ANCHORPT.DAT found but empty",
-            (false, false) => "ANCHORPT.DAT not found",
+        match (report.anchors_loaded, anchors) {
+            (true, Some(source)) => format!("loaded from {source}"),
+            (false, Some(source)) => format!("{source} found but empty"),
+            (_, None) => "ANCHORPT.DAT not found".to_string(),
         }
     );
     match (&report.world, scene.world()) {

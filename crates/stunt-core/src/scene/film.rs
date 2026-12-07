@@ -20,8 +20,8 @@ use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
     Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropStandIn, Rail,
-    ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs, build_stand_in_world,
-    build_world_placed, place_props_among, stand_in_shape,
+    SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
+    build_stand_in_world, build_world_placed, place_props_among, stand_in_shape,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -60,8 +60,8 @@ pub struct SceneInputs<'a> {
     pub anchors: Option<&'a [u8]>,
     /// `MAP.BIN` bytes (terrain patches).
     pub map: Option<&'a [u8]>,
-    /// `SCENERY.scn` bytes (prop placements).
-    pub scenery: Option<&'a [u8]>,
+    /// The scenery tree: prop placements, and for an `Image` tree the ground, `map` ignored.
+    pub scenery: Option<SceneryTree<'a>>,
     /// How many times `PLAYONE`'s level of detail the scenery draws at: 1 is `PLAYONE`'s
     /// (`WorldInputs::scenery_detail`).
     pub scenery_detail: u8,
@@ -261,8 +261,8 @@ fn run_on(points: &mut [[f32; 2]]) {
 fn wanted_shapes(
     present: &HashSet<u16>,
     actor_shapes: &HashSet<u16>,
-    scenery: Option<&[u8]>,
-    place: impl FnOnce(&[u8], &HashSet<u16>) -> Placements,
+    scenery: Option<SceneryTree<'_>>,
+    place: impl FnOnce(SceneryTree<'_>, &HashSet<u16>) -> Placements,
 ) -> (Option<HashSet<u16>>, Option<Placements>) {
     let mut wanted = actor_shapes.clone();
     let Some(bytes) = scenery else {

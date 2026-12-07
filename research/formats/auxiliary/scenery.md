@@ -7,7 +7,7 @@ summary: "`SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree wide
 
 `SCENERY.scn` is the island's scenery tree: a BSP of partition, level-of-detail, position and leaf nodes that places every permanent prop and carries the ground polygons.
 It is one of the three tables in a `SIDATA\` directory, beside [`ANCHORPT.DAT`](anchorpt.md) and [`MAP.BIN`](map.md).
-The renderer walks it in `world/scenery/mod.rs` for prop placements.
+The renderer walks it in `world/scenery/mod.rs` for prop placements, in either form: this file, or the image's own 16-bit tree (`SceneryTree::Image`, which adds the 2 to each non-zero link as it reads it).
 
 - **Origin.**
   The game does not ship this file.

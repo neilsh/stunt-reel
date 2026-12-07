@@ -25,7 +25,7 @@ use stunt_core::contracts::SodModelIr;
 use stunt_core::scene::{DrawSource, collision_solids, decode_res_shapes};
 use stunt_core::sod::ShadeLight;
 use stunt_core::vfs::res_regions;
-use stunt_core::world::{TerrainSurface, WorldInputs, build_world};
+use stunt_core::world::{SceneryTree, TerrainSurface, WorldInputs, build_world};
 use stunt_score::sha256;
 
 use crate::scene::{
@@ -202,7 +202,7 @@ fn load_island(args: &Args) -> Result<Island, String> {
         &WorldInputs {
             anchors: &anchors,
             map: map.as_deref(),
-            scenery: Some(&scenery),
+            scenery: Some(SceneryTree::Scn(&scenery)),
             view_eyes: &[],
             max_zoom: 1.0,
             max_lod_shift: 0,
@@ -378,6 +378,7 @@ fn film_pass(
         sod: None,
         sidata: args.sidata.as_deref(),
         font: None,
+        player: None,
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,

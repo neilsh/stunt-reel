@@ -13,7 +13,8 @@ use super::map_bin::parse_map_bin_linked;
 use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
 use super::placed::PlacementRecords;
 use super::scenery::{
-    LodGate, Placement, Placements, ScnStop, place_props, reaches_a_pixel, scale_reach_may_drop,
+    LodGate, Placement, Placements, SceneryTree, ScnStop, place_props, reaches_a_pixel,
+    scale_reach_may_drop,
 };
 use super::tap_props::{TapFailure, anchored_models};
 use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
@@ -26,8 +27,9 @@ pub struct WorldInputs<'a> {
     pub anchors: &'a [AnchorPoint],
     /// Raw `MAP.BIN` bytes (30-byte terrain patch records), if found.
     pub map: Option<&'a [u8]>,
-    /// Raw `SCENERY.scn` bytes (little-endian 32-bit BSP words), if found.
-    pub scenery: Option<&'a [u8]>,
+    /// The scenery tree, if found. An [`SceneryTree::Image`] tree's Ground polygons are the
+    /// terrain, and `map` is ignored.
+    pub scenery: Option<SceneryTree<'a>>,
     /// Camera eye positions in time order, in `[I1]` metres. Props that stay sub-pixel along
     /// the polyline through them are not built; empty keeps every prop. They also choose each
     /// `SP_1NODE`'s level of detail (both in the `scenery` module), and which props carry
@@ -283,8 +285,15 @@ pub(crate) fn build_world_placed(
         chains: &placements.chains,
     };
 
+    // `PLAYONE`'s own tree comes with no `MAP.BIN`: its Ground polygons are the terrain.
+    let (map_areas, groups) = if let Some(SceneryTree::Image(_)) = inputs.scenery {
+        ground_split::tree_ground(pts, &placements.ground_leaves, &placements.grounds)
+    } else {
+        let groups =
+            ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
+        (map_areas, groups)
+    };
     let terrain = TerrainSurface::new(pts, &map_areas, base_y);
-    let groups = ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
     let (ir, prop_runs, spans, unbaked, terrain_runs) = build_world_ir_with(
         pts, &map_areas, &terrain, &fixed, &models, base_y, &gates, bake,
@@ -446,7 +455,7 @@ mod tests {
         let inputs = WorldInputs {
             anchors,
             map: None,
-            scenery: Some(&scenery),
+            scenery: Some((&scenery).into()),
             view_eyes: &eyes,
             max_zoom: 1.0,
             max_lod_shift: 1,
@@ -514,7 +523,7 @@ mod tests {
             let inputs = WorldInputs {
                 anchors: &[],
                 map: None,
-                scenery: Some(&scenery),
+                scenery: Some((&scenery).into()),
                 view_eyes: &eyes,
                 max_zoom: 1.0,
                 max_lod_shift: 0,
