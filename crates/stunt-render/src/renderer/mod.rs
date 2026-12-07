@@ -625,7 +625,7 @@ impl Renderer {
         let (device, queue) = open_device(&adapter)?;
         let camera_resources =
             CameraGpuResources::new(&device, options.look, options.effects, target.size.height);
-        let palette_lut = PaletteLut::new(&device, &queue);
+        let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let pipelines = RenderPipelines::new_with_plane(
             &device,
             COLOR_FORMAT,
@@ -713,7 +713,7 @@ impl Renderer {
         // A window is resized at will, so its maps take the most texels.
         let camera_resources =
             CameraGpuResources::new(&device, options.look, options.effects, u32::MAX);
-        let palette_lut = PaletteLut::new(&device, &queue);
+        let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
         let surface_target = SurfaceTarget::new(
             surface,
@@ -936,7 +936,7 @@ impl Renderer {
                 .map(|(font, lines)| -> Overlay {
                     let font = font.clone();
                     let lines = lines.clone();
-                    let palette = frame.palette.film_palette();
+                    let palette = palette_lut.palette();
                     Box::new(move |page| {
                         paint_credits(page, &font, &lines, frame_rect, viewport_rows, &palette);
                     })

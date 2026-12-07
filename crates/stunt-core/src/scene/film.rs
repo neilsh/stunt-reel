@@ -1,5 +1,6 @@
 //! The film scene: the timeline bound to its shapes and world, and the frame it draws.
 
+use crate::island_palette::IslandPalette;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
@@ -451,6 +452,9 @@ pub struct FilmScene {
     placed_extents: HashMap<u16, ShapeExtent>,
     /// Frames of the shapes' sprites, by resource id.
     images: HashMap<u16, SpriteImage>,
+    /// The open-model island's palette, applied over every frame's film palette; `None` keeps
+    /// the game's.
+    island_palette: Option<IslandPalette>,
     /// The actors' shape streams, to decode again under each actor's light.
     relit: RelitShapes,
     /// Wall-clock time [`Self::load_with_timeline`] spent building the world, the scenery walk
@@ -514,6 +518,7 @@ impl FilmScene {
             shape_names: ShapeNames::default(),
             placed_extents: HashMap::new(),
             images: HashMap::new(),
+            island_palette: None,
             relit: RelitShapes::default(),
             world_build: Duration::ZERO,
             blasts: false,
@@ -572,6 +577,19 @@ impl FilmScene {
     pub fn with_images(mut self, images: HashMap<u16, SpriteImage>) -> Self {
         self.images = images;
         self
+    }
+
+    /// Draws the scene in `palette` over the film's own (issue #1949).
+    #[must_use]
+    pub fn with_island_palette(mut self, palette: IslandPalette) -> Self {
+        self.island_palette = Some(palette);
+        self
+    }
+
+    /// The open-model island's palette, when the scene draws in one.
+    #[must_use]
+    pub fn island_palette(&self) -> Option<&IslandPalette> {
+        self.island_palette.as_ref()
     }
 
     /// Records how long the world took to build.

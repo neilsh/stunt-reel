@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::island_palette::IslandPalette;
 
 use serde::Deserialize;
 use stunt_core::sprite::SpriteImage;
@@ -27,6 +29,8 @@ pub(crate) struct OpenModels {
     /// The explosion and smoke cels by image id (`crate::open_model_cels`); empty when the
     /// pack is not beside the directory.
     pub(crate) cels: HashMap<u16, SpriteImage>,
+    /// `palette.toml`'s recolouring; `None` when the directory has none.
+    pub(crate) palette: Option<IslandPalette>,
 }
 
 /// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
@@ -241,6 +245,17 @@ pub(crate) fn find_kit_player() -> Option<PathBuf> {
 /// present, and giving props and city grids the pack
 /// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
 pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
+    let palette_toml = dir.join("palette.toml");
+    let palette = if palette_toml.is_file() {
+        parse_palette(&read_text(&palette_toml)?)
+            .map_err(|e| format!("{}: {e}", palette_toml.display()))?
+    } else {
+        None
+    };
+    // Pack models snap to the colours the island will draw, so they keep their own.
+    let snap = palette
+        .as_ref()
+        .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
     let mut props = read_props(&dir.join("props.toml"))?;
     let planes = dir.join("planes.toml");
     if planes.is_file() {
@@ -253,6 +268,7 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
         &mut features,
         &dir.join("prop_assets.toml"),
         &dir.join("../../assets/packs"),
+        &snap,
     )?;
     let shapes_csv = dir.join("shapes.csv");
     let shapes = if shapes_csv.is_file() {
@@ -280,7 +296,19 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
         shapes,
         hills,
         cels,
+        palette,
     })
+}
+
+/// Parses `palette.toml`: its `anchors`, each an `[r, g, b]` triple; `None` when it lists none.
+pub(crate) fn parse_palette(text: &str) -> Result<Option<IslandPalette>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PaletteFile {
+        anchors: Vec<(u8, u8, u8)>,
+    }
+    let file: PaletteFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    Ok(IslandPalette::new(&file.anchors))
 }
 
 /// Parses `hills.toml`, rejecting an unknown field, an id given twice or a hill with fewer than
@@ -832,6 +860,7 @@ mod tests {
             shapes,
             hills: Vec::new(),
             cels: HashMap::new(),
+            palette: None,
         };
         let car = open.lookup(0x0101, Role::Scenery).expect("props row");
         assert_eq!(
@@ -889,5 +918,20 @@ mod tests {
         let open = read_open_models(&default_dir()).expect("committed open models");
         assert!(open.shapes.len() > 2000);
         assert!(open.shapes.iter().any(|r| r.bounds.is_none()));
+    }
+
+    #[test]
+    fn the_committed_island_palette_loads_its_anchors() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        let palette = open.palette.expect("data/open/palette.toml");
+        let out = palette.apply(&MODE_13H_PALETTE);
+        assert_ne!(out[..200], MODE_13H_PALETTE[..200]);
+        assert_eq!(out[200..], MODE_13H_PALETTE[200..]);
+    }
+
+    #[test]
+    fn a_palette_file_with_an_unknown_field_is_refused() {
+        parse_palette("anchors = []\ntint = 1").unwrap_err();
+        assert_eq!(parse_palette("anchors = []"), Ok(None));
     }
 }

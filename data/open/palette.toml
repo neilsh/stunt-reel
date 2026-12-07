@@ -1,0 +1,13 @@
+# The open-model island's palette (issue #1949): when open models draw, each scene palette entry
+# (0-199) keeps its OKLab lightness and takes the hue and chroma of the nearest colour below.
+# Neil picked these 18 Kenney-style colours on 2026-12-07 (#1928 follow-ups, mock-up v2).
+# Films with their own .ALL keep the game's palette.
+anchors = [
+  [96, 178, 80], [72, 150, 70], [58, 120, 62], [140, 196, 90], # grass and leaf greens
+  [230, 212, 160], [210, 180, 130], [170, 130, 95], [130, 95, 70], # sand, dirt, wood
+  [150, 160, 180], [110, 118, 140], [81, 85, 102], # rock, road, asphalt
+  [90, 160, 220], [60, 110, 180], # blues
+  [200, 80, 75], [150, 60, 60], # reds
+  [230, 235, 240], # white
+  [120, 90, 160], [230, 140, 70], # purple, orange
+]

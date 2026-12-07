@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::island_palette::oklab;
 use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel};
 
 #[derive(Deserialize)]
@@ -50,6 +51,7 @@ pub(crate) fn apply_prop_assets(
     features: &mut IslandFeatures,
     mapping: &Path,
     packs: &Path,
+    snap: &[(u8, u8, u8); 256],
 ) -> Result<(), String> {
     let Ok(text) = std::fs::read_to_string(mapping) else {
         return Ok(());
@@ -80,7 +82,7 @@ pub(crate) fn apply_prop_assets(
         let mesh = if let Some(m) = cache.get(&key) {
             m.clone()
         } else {
-            let mut m = load_glb(&packs.join(model))?;
+            let mut m = load_glb(&packs.join(model), snap)?;
             m.yaw_quarters = row.yaw % 4;
             cache.insert(key, m.clone());
             m
@@ -97,7 +99,7 @@ pub(crate) fn apply_prop_assets(
         let models = row
             .models
             .iter()
-            .map(|m| load_glb(&packs.join(m)))
+            .map(|m| load_glb(&packs.join(m), snap))
             .collect::<Result<_, _>>()?;
         *slot = Some(District {
             models,
@@ -121,19 +123,20 @@ const SNAP_ENTRIES: usize = 200;
 
 /// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less
 /// saturated than the texel counting its chroma loss again by [`CHROMA_LOSS_WEIGHT`].
+#[cfg(test)]
 fn nearest_index(rgb: [f32; 3]) -> u8 {
-    nearest_index_in(rgb, 0, SNAP_ENTRIES)
+    nearest_index_in(rgb, &MODE_13H_PALETTE, 0, SNAP_ENTRIES)
 }
 
-/// The palette index nearest `rgb`, as [`nearest_index`] picks, among every entry from `first`
+/// The palette index nearest `rgb`, as `nearest_index` picks, among every entry from `first`
 /// on, so a sprite cel's pixel never lands on the transparent index 0; a cel may take the
 /// effect colours a model may not.
 pub(crate) fn nearest_index_from(rgb: [f32; 3], first: usize) -> u8 {
-    nearest_index_in(rgb, first, MODE_13H_PALETTE.len())
+    nearest_index_in(rgb, &MODE_13H_PALETTE, first, MODE_13H_PALETTE.len())
 }
 
-/// The palette index nearest `rgb` among the entries `first..end`.
-fn nearest_index_in(rgb: [f32; 3], first: usize, end: usize) -> u8 {
+/// The index of `palette` nearest `rgb` among the entries `first..end`.
+fn nearest_index_in(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize, end: usize) -> u8 {
     let [l, a, b] = oklab(rgb);
     let chroma = a.hypot(b);
     let dist = |&(_, (r, g, bl)): &(usize, (u8, u8, u8))| {
@@ -142,7 +145,7 @@ fn nearest_index_in(rgb: [f32; 3], first: usize, end: usize) -> u8 {
         let d = [l - l2, a - a2, b - b2];
         CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
     };
-    MODE_13H_PALETTE
+    palette
         .iter()
         .copied()
         .enumerate()
@@ -151,30 +154,6 @@ fn nearest_index_in(rgb: [f32; 3], first: usize, end: usize) -> u8 {
         .min_by(|x, y| dist(x).total_cmp(&dist(y)))
         .and_then(|(i, _)| u8::try_from(i).ok())
         .unwrap_or(0)
-}
-
-/// `rgb` (0-255 sRGB per channel) as `OKLab` `[L, a, b]`.
-fn oklab(rgb: [f32; 3]) -> [f32; 3] {
-    let [r, g, b] = rgb.map(|c| {
-        let c = c / 255.0;
-        if c <= 0.040_45 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    });
-    let lms = [
-        0.051_445_993f32.mul_add(b, 0.412_221_47f32.mul_add(r, 0.536_332_54 * g)),
-        0.107_396_96f32.mul_add(b, 0.211_903_5f32.mul_add(r, 0.680_699_5 * g)),
-        0.629_978_7f32.mul_add(b, 0.088_302_46f32.mul_add(r, 0.281_718_85 * g)),
-    ]
-    .map(f32::cbrt);
-    let [l, m, s] = lms;
-    [
-        (-0.004_072_047f32).mul_add(s, 0.210_454_26f32.mul_add(l, 0.793_617_8 * m)),
-        0.450_593_7f32.mul_add(s, 1.977_998_5f32.mul_add(l, -2.428_592_2 * m)),
-        (-0.808_675_77f32).mul_add(s, 0.025_904_037f32.mul_add(l, 0.782_771_77 * m)),
-    ]
 }
 
 /// Texel of `image` at `uv`, wrapped, as 0–255 RGB.
@@ -206,7 +185,7 @@ fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
 
 /// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
 /// coloured by its material's base colour times its texture at the triangle's centre.
-fn load_glb(path: &Path) -> Result<OpenModelMesh, String> {
+fn load_glb(path: &Path, snap: &[(u8, u8, u8); 256]) -> Result<OpenModelMesh, String> {
     let (doc, buffers, images) =
         gltf::import(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut mesh = OpenModelMesh::default();
@@ -258,7 +237,8 @@ fn load_glb(path: &Path) -> Result<OpenModelMesh, String> {
                         ];
                     }
                 }
-                mesh.triangles.push(([a, b, c], nearest_index(rgb)));
+                mesh.triangles
+                    .push(([a, b, c], nearest_index_in(rgb, snap, 0, SNAP_ENTRIES)));
             }
         }
     }
@@ -311,7 +291,8 @@ mod tests {
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
         let districts = file.district.iter().flat_map(|r| &r.models);
         for model in file.asset.iter().flat_map(|r| &r.models).chain(districts) {
-            let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
+            let mesh =
+                load_glb(&root.join("assets/packs").join(model), &MODE_13H_PALETTE).expect(model);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
         }
     }
@@ -339,7 +320,8 @@ mod tests {
             };
             let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
             for model in &row.models {
-                let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
+                let mesh = load_glb(&root.join("assets/packs").join(model), &MODE_13H_PALETTE)
+                    .expect(model);
                 let mut lo = [f32::INFINITY; 3];
                 let mut hi = [f32::NEG_INFINITY; 3];
                 for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
