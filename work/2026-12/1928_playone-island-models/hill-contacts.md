@@ -9,6 +9,8 @@ What the map-contacts survey of 2026-12-06 (`map-contacts-full`, 407 films, kept
   0x0213 (15 films) and 0x0448 (12) are the most used.
 - Solid ticks do not mean an actor stops there: TRAINTNL's train runs through 0x05E6's bore with 221 solid ticks, so a solid tick can be a bore or passage too.
 - Follow-up #1966: draw the box-only hills from their anchors or a tighter shape.
+  None of the 14 has an `OP_TAP` (`stuntreel sod-trace` on `SUPERSET.ALL`: their walks are `PUTV`/`POLYZ` meshes), so none can draw as anchor sheets.
+  They draw as non-solid `props.toml` generators fitted to their boxes from `shape-views`: `hill:peak` mounds (0x0213, 0x02A5, 0x02A6, 0x03DA, 0x0445-0x0448), `hill:corner` slopes (0x0401, 0x042A, 0x0443, 0x05EE) and `hill:notch` cliffs with a road notch along `z` (0x05DE, 0x05E8).
 
 ## TRAINTNL's mountain
 
