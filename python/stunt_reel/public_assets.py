@@ -126,7 +126,8 @@ def build_zip(source: Path, readme: Path = README_PATH) -> bytes:
     """The kit zip: :data:`KIT_FILES` from *source*, then *readme* as ``README.md``.
 
     Members are deflated in a fixed order with fixed timestamps and permissions, so the same
-    files always give the same bytes. Raises CloudAssetsError when a file is missing.
+    files give the same bytes under the same zlib; zlib-ng (Windows Python 3.15) deflates
+    differently from stock zlib, so the pin, not a rebuild, is the reference. Raises CloudAssetsError when a file is missing.
     """
     members = [(name, source / name) for name in KIT_FILES] + [("README.md", readme)]
     out = io.BytesIO()
