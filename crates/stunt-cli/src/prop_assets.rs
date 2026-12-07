@@ -42,7 +42,8 @@ struct AssetRow {
 
 /// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
 /// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
-/// `class` row, and a class row with several models picks by the prop's id. A missing mapping
+/// `class` row, a class row skips a prop that already has a generator's mesh, and a class row
+/// with several models picks by the prop's id. A missing mapping
 /// file leaves everything as it was.
 pub(crate) fn apply_prop_assets(
     props: &mut [PropOpenModel],
@@ -59,11 +60,18 @@ pub(crate) fn apply_prop_assets(
         std::collections::HashMap::new();
     for p in props.iter_mut() {
         let class = format!("{:?}", p.class).to_lowercase();
-        let row = file.asset.iter().find(|r| r.id == Some(p.id)).or_else(|| {
+        // A class row never replaces the mesh a prop's own `generator` gave it.
+        let by_class = || {
             file.asset
                 .iter()
                 .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
-        });
+                .filter(|_| p.mesh.is_none())
+        };
+        let row = file
+            .asset
+            .iter()
+            .find(|r| r.id == Some(p.id))
+            .or_else(by_class);
         let Some(row) = row else { continue };
         let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1)) else {
             continue;
@@ -106,9 +114,26 @@ pub(crate) fn apply_prop_assets(
 /// lightness (issue #1865).
 const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 
+/// The palette entries a model snaps to: the scene ramps below 200. Entries from 200 hold effect
+/// colours (orange, magenta, yellow), the sky gradient (224-238, which a film's night fade
+/// rewrites) and the interface's, so a texel snapped there drew orange or sky blue (issue #1928).
+const SNAP_ENTRIES: usize = 200;
+
 /// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less
 /// saturated than the texel counting its chroma loss again by [`CHROMA_LOSS_WEIGHT`].
 fn nearest_index(rgb: [f32; 3]) -> u8 {
+    nearest_index_in(rgb, 0, SNAP_ENTRIES)
+}
+
+/// The palette index nearest `rgb`, as [`nearest_index`] picks, among every entry from `first`
+/// on, so a sprite cel's pixel never lands on the transparent index 0; a cel may take the
+/// effect colours a model may not.
+pub(crate) fn nearest_index_from(rgb: [f32; 3], first: usize) -> u8 {
+    nearest_index_in(rgb, first, MODE_13H_PALETTE.len())
+}
+
+/// The palette index nearest `rgb` among the entries `first..end`.
+fn nearest_index_in(rgb: [f32; 3], first: usize, end: usize) -> u8 {
     let [l, a, b] = oklab(rgb);
     let chroma = a.hypot(b);
     let dist = |&(_, (r, g, bl)): &(usize, (u8, u8, u8))| {
@@ -121,6 +146,8 @@ fn nearest_index(rgb: [f32; 3]) -> u8 {
         .iter()
         .copied()
         .enumerate()
+        .take(end)
+        .skip(first)
         .min_by(|x, y| dist(x).total_cmp(&dist(y)))
         .and_then(|(i, _)| u8::try_from(i).ok())
         .unwrap_or(0)
@@ -287,5 +314,51 @@ mod tests {
             let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
         }
+    }
+
+    /// The plan's proportion guard: stretching a model to its prop's box may change its aspect by at
+    /// most this factor between any two axes, the horizontal axes compared long to long.
+    const MAX_STRETCH: f32 = 1.5;
+
+    #[test]
+    fn every_id_mapping_stretches_its_model_within_the_guard() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let props = crate::island_features::parse_props(
+            &std::fs::read_to_string(root.join("data/open/props.toml")).expect("props read"),
+        )
+        .expect("props parse");
+        let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
+        let mut checked = 0;
+        for row in &file.asset {
+            let Some(id) = row.id else { continue };
+            let Some(prop) = props.iter().find(|p| p.id == id) else {
+                continue;
+            };
+            let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
+            for model in &row.models {
+                let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
+                let mut lo = [f32::INFINITY; 3];
+                let mut hi = [f32::NEG_INFINITY; 3];
+                for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+                    for i in 0..3 {
+                        lo[i] = lo[i].min(corner[i]);
+                        hi[i] = hi[i].max(corner[i]);
+                    }
+                }
+                let own = sorted([0, 1, 2].map(|i| hi[i] - lo[i]));
+                let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
+                let worst = stretch.iter().copied().fold(0.0f32, f32::max)
+                    / stretch.iter().copied().fold(f32::INFINITY, f32::min);
+                assert!(
+                    worst <= MAX_STRETCH + 1e-3,
+                    "{id:#06x} {model}: stretch ratio {worst}"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked >= 29, "only {checked} id mappings checked");
     }
 }

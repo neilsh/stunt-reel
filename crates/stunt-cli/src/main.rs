@@ -33,6 +33,7 @@ mod island_features;
 mod link;
 mod map_contacts;
 mod memory_report;
+mod open_model_cels;
 mod page_slot;
 mod parity;
 mod playback;

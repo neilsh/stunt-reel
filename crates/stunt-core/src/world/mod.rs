@@ -29,6 +29,8 @@ mod open_hill;
 mod open_model;
 mod open_model_gen;
 mod open_model_plane;
+mod open_model_sprites;
+mod open_model_vehicle;
 mod placed;
 mod probe;
 mod scenery;
@@ -54,6 +56,11 @@ pub use open_model_plane::{
     GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Nose, PROPELLER_OPERAND, PlaneKind, PlaneSpec,
     Profile, Ramp, Tail, TailKind, Wing,
 };
+pub use open_model_sprites::{
+    EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,
+    open_model_sprite_shape, open_model_sprites,
+};
+pub use open_model_vehicle::{VEHICLE_COLOURS, VEHICLE_KINDS};
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
 pub use probe::ProbeActor;
 pub use scenery::{

@@ -2,9 +2,11 @@
 //! (`data/open/props.toml`), issue #1846, and the catch-all boxes of `data/open/shapes.csv`
 //! that every other stock shape draws as (issue #1928).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
     Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, PlaneKind, PlaneSpec, PropClass,
     PropOpenModel, Rail, Runway, class_colour, generator_mesh,
@@ -22,6 +24,9 @@ pub(crate) struct OpenModels {
     pub(crate) shapes: Vec<ShapeRow>,
     /// `hills.toml`'s `OP_TAP` hills; empty when the directory has none.
     pub(crate) hills: Vec<OpenHill>,
+    /// The explosion and smoke cels by image id (`crate::open_model_cels`); empty when the
+    /// pack is not beside the directory.
+    pub(crate) cels: HashMap<u16, SpriteImage>,
 }
 
 /// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
@@ -263,11 +268,18 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     } else {
         Vec::new()
     };
+    let pack = dir.join("../../assets/packs/kenney/smoke-particles");
+    let cels = if pack.is_dir() {
+        crate::open_model_cels::read_cels(&pack)?
+    } else {
+        HashMap::new()
+    };
     Ok(OpenModels {
         features,
         props,
         shapes,
         hills,
+        cels,
     })
 }
 
@@ -561,6 +573,9 @@ struct PropRow {
     plane: Option<String>,
     #[serde(default)]
     generator: Option<String>,
+    /// Quarter turns about `+y` for the `generator`'s mesh, on top of its long-axis fit.
+    #[serde(default)]
+    yaw: Option<u8>,
 }
 
 fn prop_class(word: &str) -> Result<PropClass, String> {
@@ -593,6 +608,9 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropOpenModel>, String> {
         .into_iter()
         .map(|p| {
             ordered(p.min, p.max, &format!("prop {:#06x}", p.id))?;
+            if p.yaw.is_some() && p.generator.is_none() {
+                return Err(format!("prop {:#06x}: yaw needs a generator", p.id));
+            }
             Ok(PropOpenModel {
                 id: p.id,
                 min: p.min,
@@ -612,7 +630,10 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropOpenModel>, String> {
                     .generator
                     .as_deref()
                     .map(|name| {
-                        generator_mesh(name).ok_or_else(|| format!("unknown generator {name:?}"))
+                        let mut mesh = generator_mesh(name)
+                            .ok_or_else(|| format!("unknown generator {name:?}"))?;
+                        mesh.yaw_quarters = p.yaw.unwrap_or(0) % 4;
+                        Ok::<_, String>(mesh)
                     })
                     .transpose()?,
                 colour: None,
@@ -773,6 +794,18 @@ mod tests {
         );
         let err = parse_props(&row("nope")).unwrap_err();
         assert!(err.contains("unknown generator"), "{err}");
+        let turned = parse_props(&format!("{}yaw = 3\n", row("hedge"))).expect("yaw parses");
+        assert_eq!(
+            turned
+                .first()
+                .and_then(|p| p.mesh.as_ref())
+                .map(|m| m.yaw_quarters),
+            Some(3),
+            "yaw turns the generator's mesh"
+        );
+        let err =
+            parse_props(&row("hedge").replace("generator = \"hedge\"", "yaw = 1")).unwrap_err();
+        assert!(err.contains("yaw needs a generator"), "{err}");
     }
 
     /// One lookup, in order: a `props.toml` row (its model, else its box, as written), then the
@@ -798,6 +831,7 @@ mod tests {
             props,
             shapes,
             hills: Vec::new(),
+            cels: HashMap::new(),
         };
         let car = open.lookup(0x0101, Role::Scenery).expect("props row");
         assert_eq!(

@@ -2,7 +2,8 @@
 # Each row maps a prop `id`, or every prop of a `class` in props.toml, to models under
 # assets/packs/; a class row with several models picks one by the prop's id. `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box. A model is stretched
-# on each axis to fill its prop's box. Props without a row keep their box or plane model.
+# on each axis to fill its prop's box. An id row wins over the prop's `generator`; a class row never replaces a
+# generator. Props without a row keep their generator, plane model or box.
 
 [[asset]]
 id = 0x4142
@@ -41,28 +42,12 @@ models = [
 
 # Trees (issue #1851): our own pick of Kenney nature trees per tree prop.
 [[asset]]
-id = 0x3B2A
-models = ["kenney/nature/tree_default.glb"]
-
-[[asset]]
 id = 0x3B2C
 models = ["kenney/nature/tree_oak.glb"]
 
 [[asset]]
-id = 0x3B2E
-models = ["kenney/nature/tree_fat.glb"]
-
-[[asset]]
-id = 0x3B30
-models = ["kenney/nature/tree_default_dark.glb"]
-
-[[asset]]
 id = 0x3B39
 models = ["kenney/nature/tree_detailed.glb"]
-
-[[asset]]
-id = 0x3B3A
-models = ["kenney/nature/tree_oak_dark.glb"]
 
 [[asset]]
 id = 0x3B3E
@@ -101,3 +86,252 @@ models = [
   "kenney/city-suburban/building-type-k.glb",
   "kenney/city-suburban/building-type-n.glb",
 ]
+
+# Scenery buildings (issue #1928 step 7): the Kenney city model whose proportions are nearest the
+# shape's box, within 1.5 times per axis (the prop_assets stretch-guard test).
+
+[[asset]]
+id = 0x0209
+models = ["kenney/city-industrial/building-p.glb"]
+
+[[asset]]
+id = 0x020A
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x0260
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x035A
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x03CA
+models = ["kenney/city-suburban/building-type-m.glb"]
+
+[[asset]]
+id = 0x03CD
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x03F0
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x03F7
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x03FD
+models = ["kenney/city-suburban/building-type-m.glb"]
+
+[[asset]]
+id = 0x040E
+models = ["kenney/city-commercial/building-k.glb"]
+
+[[asset]]
+id = 0x040F
+models = ["kenney/city-suburban/building-type-f.glb"]
+
+[[asset]]
+id = 0x050A
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x059F
+models = ["kenney/city-industrial/building-s.glb"]
+
+[[asset]]
+id = 0x05A2
+models = ["kenney/city-industrial/building-p.glb"]
+
+[[asset]]
+id = 0x0601
+models = ["kenney/city-suburban/building-type-p.glb"]
+
+[[asset]]
+id = 0x0606
+models = ["kenney/city-industrial/building-p.glb"]
+
+[[asset]]
+id = 0x060E
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x060F
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0623
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0626
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0629
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x0638
+models = ["kenney/city-commercial/building-i.glb"]
+
+[[asset]]
+id = 0x063D
+models = ["kenney/city-commercial/building-e.glb"]
+
+[[asset]]
+id = 0x0674
+models = ["kenney/city-industrial/building-j.glb"]
+
+[[asset]]
+id = 0x06B9
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x06BB
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x06C5
+models = ["kenney/city-industrial/building-q.glb"]
+
+[[asset]]
+id = 0x06D2
+models = ["kenney/city-industrial/building-s.glb"]
+
+[[asset]]
+id = 0x06E3
+models = ["kenney/city-suburban/building-type-m.glb"]
+
+# Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
+# of the vehicle and military shapes draw props.toml `vehicle:` generators.
+[[asset]]
+id = 0x4120
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4121
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4126
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4127
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4128
+models = ["kenney/car/garbage-truck.glb"]
+
+[[asset]]
+id = 0x4149
+models = ["kenney/car/ambulance.glb"]
+
+# Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
+# guard (one bushy tree, 0x0364, takes a Kenney bush); trees outside the guard, bush clumps and tree
+# rows draw a generator (props.toml).
+
+[[asset]]
+id = 0x021E
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0221
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x0297
+models = ["kenney/nature/tree_plateau.glb"]
+
+[[asset]]
+id = 0x029A
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x029D
+models = ["kenney/nature/tree_oak_dark.glb"]
+
+[[asset]]
+id = 0x04AE
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x04B1
+models = ["kenney/nature/tree_plateau.glb"]
+
+[[asset]]
+id = 0x04B4
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x0508
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x050E
+models = ["kenney/nature/tree_oak_dark.glb"]
+
+[[asset]]
+id = 0x0511
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0596
+models = ["kenney/nature/tree_fat.glb"]
+
+[[asset]]
+id = 0x0599
+models = ["kenney/nature/tree_default_dark.glb"]
+
+[[asset]]
+id = 0x059C
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0755
+models = ["kenney/nature/tree_fat.glb"]
+
+[[asset]]
+id = 0x0758
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x0364
+models = ["kenney/nature/plant_bushDetailed.glb"]
+
+[[asset]]
+id = 0x0501
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0507
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x03A1
+models = ["kenney/nature/tree_cone_dark.glb"]
+
+[[asset]]
+id = 0x03A5
+models = ["kenney/nature/tree_cone.glb"]
+
+[[asset]]
+id = 0x03A9
+models = ["kenney/nature/tree_pineDefaultA.glb"]
+
+[[asset]]
+id = 0x03AD
+models = ["kenney/nature/tree_pineRoundA.glb"]
+
+[[asset]]
+id = 0x03B1
+models = ["kenney/nature/tree_pineRoundC.glb"]
+
+[[asset]]
+id = 0x0595
+models = ["kenney/nature/tree_palm.glb"]
