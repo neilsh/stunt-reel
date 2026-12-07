@@ -278,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lone_column_has_four_outer_corners_per_layer_and_no_top() {
+    fn a_lone_column_is_one_outer_corner_piece_per_layer_with_no_top() {
         let p = placements(&[vec![2]], &[]);
         assert_eq!(p.len(), 2);
         assert!(p.iter().all(|(f, _, _, _)| f.contains("Corner_Outer")));
