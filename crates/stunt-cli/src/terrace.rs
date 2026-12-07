@@ -20,6 +20,10 @@ pub(crate) struct TerraceRow {
     /// Colours (0–255 sRGB) that replace the pack's material colours, by material name.
     #[serde(default)]
     colours: HashMap<String, [u8; 3]>,
+    /// Build from the smooth hill-slope pieces instead of the stacked cliff walls: each slope
+    /// climbs one layer over two cells, so heights that step every two cells meet as one slope.
+    #[serde(default)]
+    slopes: bool,
     #[serde(default)]
     pub(crate) yaw: u8,
 }
@@ -194,6 +198,63 @@ fn placements(heights: &[Vec<u32>], path: &[usize]) -> Vec<Placement> {
     out
 }
 
+/// The hill-slope pieces for `heights`: on each cell's top, a slope down each side that faces a
+/// lower cell (it covers the cell and its lower neighbour), an outer corner where two such sides
+/// meet, an inner corner where only a diagonal cell is lower, else a flat top; `path` cells' flat
+/// tops are a path.
+fn slope_placements(heights: &[Vec<u32>], path: &[usize]) -> Vec<Placement> {
+    let at = |x: i64, z: i64| -> u32 {
+        let (Ok(x), Ok(z)) = (usize::try_from(x), usize::try_from(z)) else {
+            return 0;
+        };
+        heights.get(x).and_then(|r| r.get(z)).copied().unwrap_or(0)
+    };
+    let mut out = Vec::new();
+    for (xi, row) in heights.iter().enumerate() {
+        for (zi, &h) in row.iter().enumerate() {
+            let Some(y) = h.checked_sub(1) else {
+                continue;
+            };
+            let (x, z) = (
+                i64::try_from(xi).unwrap_or(i64::MAX),
+                i64::try_from(zi).unwrap_or(i64::MAX),
+            );
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "cell indices and layers are small"
+            )]
+            let c = [xi as f32 + 0.5, y as f32, zi as f32 + 0.5];
+            let low = SIDES.map(|(a, b)| at(x + i64::from(a), z + i64::from(b)) < h);
+            if let Some(q) = (0..4u8).find(|&q| side(&low, q) && side(&low, q + 1)) {
+                out.push(("hilly/Hill_Corner_Outer_2x2.obj", c, q, false));
+                continue;
+            }
+            let walls: Vec<u8> = (0..4u8).filter(|&q| side(&low, q)).collect();
+            if !walls.is_empty() {
+                out.extend(
+                    walls
+                        .into_iter()
+                        .map(|q| ("hilly/Hill_Side.obj", c, q, false)),
+                );
+                continue;
+            }
+            let inner = (0..4u8).find(|&q| {
+                let (a, b) = (side(&SIDES, q), side(&SIDES, q + 1));
+                at(x + i64::from(a.0 + b.0), z + i64::from(a.1 + b.1)) < h
+            });
+            let [cx, cy, cz] = c;
+            out.push(match inner {
+                Some(q) => ("hilly/Hill_Corner_Inner_2x2.obj", c, q, false),
+                None if path.contains(&xi) => {
+                    ("hilly/Path_Center.obj", [cx, cy + 1.2, cz], 0, true)
+                }
+                None => ("hilly/Grass_Flat.obj", [cx, cy + 1.0, cz], 0, false),
+            });
+        }
+    }
+    out
+}
+
 /// The cliff piece of layer `kind` (`Base`, `Mid` or `Top`) and shape `shape`.
 fn piece(kind: &str, shape: &str) -> &'static str {
     match (kind, shape) {
@@ -236,7 +297,13 @@ pub(crate) fn terrace_mesh(
         ..OpenModelMesh::default()
     };
     let mut snapped: HashMap<String, u8> = HashMap::new();
-    for (file, [ox, oy, oz], q, on_path) in placements(&heights(row)?, &row.path_rows) {
+    let heights = heights(row)?;
+    let placed = if row.slopes {
+        slope_placements(&heights, &row.path_rows)
+    } else {
+        placements(&heights, &row.path_rows)
+    };
+    for (file, [ox, oy, oz], q, on_path) in placed {
         if !pieces.contains_key(file) {
             let obj: PathBuf = pack.join(file);
             let mtl = load_mtl(&obj.with_extension("mtl"))?;
