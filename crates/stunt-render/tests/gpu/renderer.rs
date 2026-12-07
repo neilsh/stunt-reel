@@ -829,3 +829,86 @@ fn a_four_by_three_page_is_the_whole_view() {
         }
     });
 }
+
+#[test]
+fn a_renderer_on_cached_pipelines_draws_as_a_renderer_with_its_own_device() {
+    common::gpu_test(|| {
+        let scene = scene_with_model(model(
+            vec![
+                vertex(-1.0, -1.0, 40, 0),
+                vertex(1.0, -1.0, 40, 0),
+                vertex(0.0, 1.0, 40, 0),
+            ],
+            vec![0, 2, 1],
+            false,
+        ));
+        let context = stunt_render::GpuContext::offscreen(RenderOptions::default());
+        let context = match context {
+            Ok(context) => context,
+            Err(error) => {
+                assert!(!common::require_gpu(), "no adapter: {error}");
+                common::report_skip(&format!("no adapter: {error}"));
+                return;
+            }
+        };
+        let modern = RenderOptions {
+            look: stunt_render::Look::Modern,
+            ..RenderOptions::default()
+        };
+        let open = |options: RenderOptions| {
+            let sink = common::RecordingSink::default();
+            let renderer = stunt_render::Renderer::offscreen_on(
+                &context,
+                &scene,
+                Offscreen::default(),
+                Box::new(sink.clone()),
+                options,
+            );
+            (renderer, sink)
+        };
+        let draw = |(mut renderer, sink): (stunt_render::Renderer, common::RecordingSink)| {
+            renderer
+                .draw(&scene.frame(0.0), None)
+                .expect("offscreen draw succeeds");
+            sink.take()
+        };
+        // The first open makes the parity set and the second the modern one; the third binds
+        // the cached parity set with layouts its own renderer made.
+        let first = draw(open(RenderOptions::default()));
+        drop(draw(open(modern)));
+        let cached = draw(open(RenderOptions::default()));
+        assert_eq!(
+            context.pipeline_sets(),
+            2,
+            "an equal look and effects reuses its set"
+        );
+        let sink = common::RecordingSink::default();
+        let mut own = stunt_render::Renderer::offscreen(
+            &scene,
+            Offscreen::default(),
+            Box::new(sink.clone()),
+            RenderOptions::default(),
+        )
+        .expect("an adapter that opened the context opens its own device");
+        own.draw(&scene.frame(0.0), None)
+            .expect("offscreen draw succeeds");
+        let fresh = sink.take();
+        assert_eq!(cached, fresh);
+        assert_eq!(first, fresh);
+    });
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn consecutive_gpu_tests_share_one_context() {
+    let open = || {
+        let mut shared = None;
+        common::gpu_test(|| shared = common::shared_context(false).ok());
+        shared
+    };
+    let (Some(first), Some(second)) = (open(), open()) else {
+        assert!(!common::require_gpu(), "no adapter");
+        return;
+    };
+    assert!(std::sync::Arc::ptr_eq(&first, &second));
+}

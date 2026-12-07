@@ -57,6 +57,10 @@ The join is the point (`[Bounded Observation]`, one NVIDIA RTX 4070 laptop): a t
 For the same reason a test that builds its own `wgpu::Instance` leaves out `Backends::GL`: wgpu ends the WGL thread after the instance drops, outside any lock.
 _Source: [2026-11-07: GPU tests hang on an NVIDIA laptop](../work/2026-11/distill-development/journal.md#2026-11-07-gpu-tests-hang-on-an-nvidia-laptop)._
 
+On Linux the tests of one process share one device and its scene pipelines (`GpuContext`, `common::shared_context`), since making the pipelines took most of opening a renderer on lavapipe; elsewhere each test opens its own device until a run on NVIDIA's Windows driver shows sharing keeps clear of the deadlock above.
+One run each on a 4-vCPU cloud box (lavapipe, warm Mesa cache, one process, `--test-threads 4`) took the whole binary 71 s against 418 s on main ([#1910](https://github.com/neilsh/stunt-reel/issues/1910)).
+CI's Mesa shader cache is keyed by the runner's CPU flags. `[Hypothesis]` lavapipe's entries are machine code for the CPU that saved them, and restoring another runner model's entries is why GPU shards crashed with SIGILL (exit -4) after a cache restore in three runs on 2026-12-07 (#1910).
+
 ## A PermissionError on Windows
 
 On this machine's Dev Drive (`E:`, ReFS), the gate now and then fails a Python test with `PermissionError: [Errno 13] Permission denied` or `[WinError 5] Access is denied` on a file the test does not hold, and a rerun passes.
