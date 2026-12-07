@@ -150,14 +150,42 @@ fn main() {
         return;
     }
 
-    let open_model = config.open_models.as_deref().map(|dir| {
+    // A film with no archive, game tree or model plays on the kit island with open models
+    // (issue #1928): `--player`'s, else the kit's found in the data root.
+    let kit_player = (config.flm_path.is_some()
+        && config.all_path.is_none()
+        && config.game_dir.is_none()
+        && config.sod_path.is_none())
+    .then(|| {
+        config
+            .player_path
+            .clone()
+            .or_else(island_features::find_kit_player)
+    })
+    .flatten();
+    if config.force_open_models && kit_player.is_none() {
+        eprintln!(
+            "[stuntreel error] --force-open-models needs the playone-dist kit; fetch it with \
+             `mise run public-assets -- fetch` or name its PLAYONE.EXE with --player"
+        );
+        std::process::exit(1);
+    }
+    let mut config = config;
+    if kit_player.is_some() && !config.clear_index_named {
+        config.clear_index = 233;
+    }
+    let open_models_dir = config
+        .open_models
+        .clone()
+        .or_else(|| kit_player.is_some().then(|| "data/open".into()));
+    let open_model = open_models_dir.as_deref().map(|dir| {
         let dir = if dir == std::path::Path::new("data/open") {
             island_features::default_dir()
         } else {
             dir.to_path_buf()
         };
         island_features::read_open_models(&dir).unwrap_or_else(|e| {
-            eprintln!("[stuntreel error] open-model island: {e}");
+            eprintln!("[stuntreel error] open models: {e}");
             std::process::exit(1);
         })
     });
@@ -169,7 +197,8 @@ fn main() {
         sod: config.sod_path.as_deref(),
         sidata: config.sidata_dir.as_deref(),
         font: config.font_path.as_deref(),
-        player: config.player_path.as_deref(),
+        player: kit_player.as_deref().or(config.player_path.as_deref()),
+        kit_layout: kit_player.is_some(),
         max_ticks: config.max_ticks,
         scenery_detail: config.scenery_detail,
         paint_actors: config.paint_actors,

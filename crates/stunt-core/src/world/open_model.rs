@@ -339,6 +339,7 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                         sprite: false,
                         plane: None,
                         mesh: None,
+                        colour: None,
                     };
                     push_fitted_mesh(ir, &p, &mesh, SCENERY_PROP);
                 }
@@ -678,6 +679,8 @@ pub struct PropOpenModel {
     pub plane: Option<PlaneSpec>,
     /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
     pub mesh: Option<OpenModelMesh>,
+    /// Palette index its box, flat quad or sprite draws in instead of its class colour (`[I3]`).
+    pub colour: Option<u8>,
 }
 
 /// A triangle mesh a prop draws as, in its own model space (`y` up), with one palette index per
@@ -708,10 +711,10 @@ pub struct MeshPart {
     pub operand: u16,
 }
 
-/// The shape drawing `p` in its class colour: its sprite, plane model, flat quad or box.
+/// The shape drawing `p` in its colour, else its class colour: its sprite, plane model, flat quad or box.
 #[must_use]
 pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
-    let colour = class_colour(p.class);
+    let colour = p.colour.unwrap_or_else(|| class_colour(p.class));
     let mut ir = SodModelIr::new(format!("OPEN_MODEL_{:04X}", p.id));
     let mut turns = Vec::new();
     if let Some(mesh) = &p.mesh {
@@ -1290,6 +1293,7 @@ mod tests {
             sprite: false,
             plane,
             mesh,
+            colour: None,
         };
         let inside =
             |p: &PropOpenModel, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
@@ -1348,6 +1352,7 @@ mod tests {
     fn open_model_shape_geometry_follows_the_flags() {
         let boxed = PropOpenModel {
             mesh: None,
+            colour: None,
             id: 1,
             min: [-1.0, -2.0, -3.0],
             max: [1.0, 2.0, 3.0],

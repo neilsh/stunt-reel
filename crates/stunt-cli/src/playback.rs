@@ -398,6 +398,7 @@ mod tests {
             scenery_detail: 1,
             paint_actors: false,
             open_models: None,
+            kit_layout: false,
             font: None,
             player: None,
         })

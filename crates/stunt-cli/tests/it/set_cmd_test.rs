@@ -14,6 +14,8 @@ use super::workers_test::{stuntreel, workspace_root};
 /// Runs `stuntreel set <args> <input>`.
 fn set_output(args: &[&str], input: &Path) -> Output {
     Command::new(stuntreel())
+        // No data root, so a film with no .ALL never finds the kit island.
+        .env("STUNT_DATA_ROOT", "")
         .arg("set")
         .args(args)
         .arg(input)
@@ -24,6 +26,8 @@ fn set_output(args: &[&str], input: &Path) -> Output {
 /// Runs `stuntreel set <args>`.
 fn run_set(args: &[&str]) -> Output {
     Command::new(stuntreel())
+        // No data root, so a film with no .ALL never finds the kit island.
+        .env("STUNT_DATA_ROOT", "")
         .arg("set")
         .args(args)
         .output()

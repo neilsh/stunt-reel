@@ -16,7 +16,7 @@
 //! 4. its grandparent directory;
 //! 5. `sidata/` or `SIDATA/` inside the parent directory (a sibling of the archive's directory).
 
-use crate::island_features::OpenModels;
+use crate::island_features::{OpenModels, Role};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -228,6 +228,11 @@ pub(crate) struct SceneSources<'a> {
     /// The clean-room open-model island (`--open-models`): the world is built from it, never
     /// from the scenery files, and its boxes fill in for missing actor shapes.
     pub(crate) open_models: Option<&'a OpenModels>,
+    /// With `open_models` and no archive or game tree: build the world from `player`'s island
+    /// (the playone-dist kit's) with every shape, scenery and actor, drawn as its open model
+    /// ([`OpenModels::lookup`]), rather than from `features.toml` (issue #1928). No `.ALL` is
+    /// read.
+    pub(crate) kit_layout: bool,
 }
 
 /// Builds the film scene once and prints its diagnostics.
@@ -380,7 +385,21 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         }
     };
 
-    let island = if let Some(open_model) = src.open_models {
+    let kit = src
+        .open_models
+        .filter(|_| src.kit_layout && matches!(files, ShapeFiles::None));
+    let island = if let Some(open_model) = kit {
+        let player = src
+            .player
+            .ok_or("open models on the kit island need its PLAYONE.EXE")?;
+        let island = player_island(player)?;
+        println!(
+            "[stuntreel] scene: open models on the kit island ({} prop rows, {} shapes.csv rows)",
+            open_model.props.len(),
+            open_model.shapes.len()
+        );
+        island
+    } else if let Some(open_model) = src.open_models {
         let f = &open_model.features;
         println!(
             "[stuntreel] scene: open-model island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
@@ -401,6 +420,11 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         (None, _) => None,
     };
     let regions = files.split()?;
+    let (actor_models, scenery_models) = match (kit, src.open_models) {
+        (Some(open_model), _) => (open_model.actors(), open_model.all(Role::Scenery)),
+        (None, Some(open_model)) => (open_model.props.clone(), Vec::new()),
+        (None, None) => (Vec::new(), Vec::new()),
+    };
     let inputs = SceneInputs {
         film: &[],
         shapes: match &files {
@@ -411,10 +435,17 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         anchors,
         map,
         scenery,
+        // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as their
+        // catch-all boxes: near shapes at every distance took 6.5 times the frame time on CTRY
+        // (work/2026-12/1928_playone-island-models/README.md).
         scenery_detail: src.scenery_detail,
         paint_actors: src.paint_actors,
-        open_models: src.open_models.map(|s| &s.features),
-        open_model_props: src.open_models.map_or(&[], |s| s.props.as_slice()),
+        open_models: src
+            .open_models
+            .filter(|_| kit.is_none())
+            .map(|s| &s.features),
+        open_model_props: &actor_models,
+        open_model_scenery: &scenery_models,
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)

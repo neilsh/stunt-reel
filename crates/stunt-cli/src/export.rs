@@ -185,6 +185,7 @@ fn film_scene(
         scenery_detail: 1,
         paint_actors: false,
         open_models: None,
+        kit_layout: false,
     })
 }
 

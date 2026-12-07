@@ -383,6 +383,7 @@ fn film_pass(
         scenery_detail: 1,
         paint_actors: false,
         open_models: None,
+        kit_layout: false,
     }) {
         Ok(scene) => scene,
         Err(error) => return FilmResult::failed(name, path, sha, error),

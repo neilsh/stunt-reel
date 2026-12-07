@@ -94,7 +94,9 @@ struct Options {
     /// Play on the island in this PLAYONE.EXE (the playone-dist kit's, or a Patch #3 build)
     /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; without the flag, a PLAYONE.EXE found
     /// where those files are searched for is used when SCENERY.scn is not found
-    #[arg(long, value_name = "PLAYONE.EXE", conflicts_with = "open_models")]
+    /// A film with no .ALL beside it plays on this island with open models for every shape
+    /// (default: the playone-dist kit's, found in the data root)
+    #[arg(long, value_name = "PLAYONE.EXE")]
     player: Option<PathBuf>,
     /// Render the film to a video container (.mp4, .webm, .mkv, .avi) via ffmpeg
     #[arg(long, value_name = "FILE")]
@@ -186,9 +188,10 @@ struct Options {
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
-    /// Play on the clean-room open-model island in DIR (`--open-models=DIR`) (default the repository's data/open)
-    /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; its props.toml boxes stand in for
-    /// actor shapes the archive or game tree lacks, or for all of them with neither
+    /// Open models from DIR (`--open-models=DIR`) (default the repository's data/open): a film
+    /// with no archive or game tree draws every shape as one on the kit island when the kit is
+    /// found, else plays on DIR's features.toml island; with an archive or game tree, the
+    /// features.toml island, its props.toml boxes standing in for the actor shapes it lacks
     #[arg(
         long = "open-models",
         alias = "stand-in-island",
@@ -198,6 +201,10 @@ struct Options {
         default_missing_value = "data/open"
     )]
     open_models: Option<PathBuf>,
+    /// Play the film on the kit island with open models even when its .ALL is beside it,
+    /// which is then not read (a film with no .ALL plays so whenever the kit is found)
+    #[arg(long, conflicts_with_all = ["all", "game", "sod"])]
+    force_open_models: bool,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -358,6 +365,10 @@ pub(crate) struct CliConfig {
     pub scenery_detail: u8,
     /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
     pub open_models: Option<PathBuf>,
+    /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
+    pub force_open_models: bool,
+    /// Whether `--clear-index` named `clear_index`.
+    pub clear_index_named: bool,
     /// Whether actor shapes are painted in display-list order: the parity look only
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
@@ -445,6 +456,7 @@ impl CliConfig {
             spark_width,
             scenery_detail,
             open_models,
+            force_open_models,
             no_labels,
             headless,
             report_memory,
@@ -550,7 +562,13 @@ impl CliConfig {
         }
 
         // With `--game` the shapes need no archive, so none is looked for beside the film.
-        if sod_path.is_none() && game_dir.is_none() {
+        if force_open_models && (flm_path.is_none() || all_path.is_some()) {
+            return Err(
+                "--force-open-models plays a film without its archive; name its .FLM only"
+                    .to_string(),
+            );
+        }
+        if sod_path.is_none() && game_dir.is_none() && !force_open_models {
             if let Some(flm) = &flm_path
                 && all_path.is_none()
             {
@@ -627,6 +645,7 @@ impl CliConfig {
         };
 
         let has_shapes = all_path.is_some() || game_dir.is_some();
+        let clear_index_named = clear_index.is_some();
         let clear_index = clear_index.unwrap_or(if has_shapes { 233 } else { 180 });
 
         Ok(Self {
@@ -675,6 +694,8 @@ impl CliConfig {
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
             open_models,
+            force_open_models,
+            clear_index_named,
             paint_actors: look == LookArg::Mode13h,
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
