@@ -86,7 +86,7 @@ pub(crate) struct Built {
     pub(crate) decals: (u32, u32),
 }
 
-/// Appends `spec`'s parts, fitted to `p`'s box, to `ir`, then its markings as coplanar decals
+/// Appends `spec`'s parts, fitted to `p`'s box, to `ir`, then its markings as decals
 /// (`[I5]`) over them.
 ///
 /// Parts that reach past the box (a nose spinner, a tall fin) are pulled back in by building

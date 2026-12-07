@@ -353,7 +353,7 @@ pub struct PlaneSpec {
     /// The landing gear.
     #[cfg_attr(feature = "serde", serde(default))]
     pub gear: Gear,
-    /// Painted markings drawn as coplanar decals (`[I5]`) over the parts.
+    /// Painted markings, drawn in the decal pass (`[I5]`) over the parts.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Markings::is_empty")
@@ -372,7 +372,8 @@ pub enum InsigniaKind {
     /// Concentric discs, outermost colour first; one colour is a plain disc.
     #[default]
     Roundel,
-    /// A five-pointed star of the last colour, on a disc of the first when there are two.
+    /// A five-pointed star of the last colour, on a disc of the first when there are two or
+    /// more; colours between them are unused.
     Star,
     /// A straight-armed cross: an outline of the first colour around a cross of the last.
     Cross,

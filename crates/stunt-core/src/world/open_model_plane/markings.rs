@@ -1,7 +1,7 @@
 //! A plane's painted markings (#1962): national insignia, fin flash and band, cheatline and
-//! wingtips, appended after its parts as polygons in the planes of the faces they paint, so the
-//! ordered decal pass draws them over those faces (`[I5]`). Our own designs, after photographs of
-//! the real aircraft; no game art.
+//! wingtips, appended after its parts in the ordered decal pass (`[I5]`): fuselage and fin
+//! markings in the planes of the faces they paint, wing markings [`WING_LIFT`] above the wing.
+//! Our own designs, after photographs of the real aircraft; no game art.
 
 use super::build::{Panel, fin_quads, fuselage_rings, ramp, wing_panels, wing_rise};
 use super::resolve::Placed;
@@ -28,13 +28,13 @@ const WING_INSIGNIA_AT: f32 = 0.7;
 const WINGTIP_FROM: f32 = 0.85;
 
 /// How far wing markings stand above the wing's upper face, as a share of the wing's thickness.
+/// A workaround: lying in the wing's plane, one wing's insignia lost to the wing (#1973).
 const WING_LIFT: f32 = 0.5;
 
 /// The share across a fuselage side face, from its widest edge, that the cheatline spans.
 const CHEATLINE: [f32; 2] = [0.08, 0.32];
 
-/// Appends `spec`'s markings, fitted to `p`'s box, as flat polygons in the planes of the faces
-/// they paint.
+/// Appends `spec`'s markings, fitted to `p`'s box, as flat polygons on the faces they paint.
 pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) {
     let m: &Markings = &spec.markings;
     if m.is_empty() {
@@ -292,9 +292,8 @@ fn face_normal_of(quad: &Panel) -> [f32; 3] {
 /// Appends an insignia of `kind` and `colours` of `radius` metres about `centre`, in the plane
 /// spanned by `axes` (across, then the way a star points).
 ///
-/// Its colours never overlap: the Mode 13h look paints an actor's polygons back to front
-/// without a depth test between coplanar ones, so a smaller disc laid over a larger one could
-/// sort under it.
+/// Its colours never overlap, so no draw order between coplanar markings can put a smaller disc
+/// under a larger one.
 fn push_insignia(
     ir: &mut SodModelIr,
     kind: InsigniaKind,
@@ -620,7 +619,7 @@ mod tests {
             .collect();
         // Wing markings stand `WING_LIFT` of the wing's thickness above it; the rest lie in
         // their face's plane.
-        let lift = WING_LIFT * 0.02 * 1.5 + 1e-4;
+        let lift = WING_LIFT * wing_rise(&prop(Markings::default())) + 1e-4;
         let mut lifted = 0;
         for t in ir.indices[decal_at as usize..].as_chunks::<3>().0 {
             let decal = triangle(&ir, t);
