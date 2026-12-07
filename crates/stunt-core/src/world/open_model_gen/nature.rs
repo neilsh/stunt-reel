@@ -48,6 +48,7 @@ pub(super) const SOLID: &[&str] = &[
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:portal",
+    "barn:open",
     "bridge:deck",
     "bridge:arch",
     "bridge:arch:half",
@@ -88,6 +89,13 @@ const TRUNK: Paint = Paint {
     dim: 2,
     bright: 9,
 };
+/// Barn walls: the red ramp's bright levels.
+const BARN_RED: Paint = Paint {
+    base: 16,
+    dim: 6,
+    bright: 13,
+};
+
 const TIMBER: Paint = Paint {
     base: 64,
     dim: 4,
@@ -171,6 +179,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:portal" => tunnel_portal(),
+        "barn:open" => barn_open(),
         "bridge:deck" => bridge_deck(),
         "bridge:arch" => bridge_arch(false),
         "bridge:arch:half" => bridge_arch(true),
@@ -501,6 +510,52 @@ fn tunnel_mountain(mirror: bool) -> OpenModelMesh {
     mesh
 }
 
+/// Height of the barn's through passage, a share of the box height.
+const BARN_PASSAGE_TOP: f32 = 0.51;
+/// The barn passage's side, a share of the box depth from each wall.
+const BARN_PASSAGE_SIDE: f32 = 0.25;
+
+/// A gambrel barn along `x` with a passage through it from end to end, in a unit box.
+fn barn_open() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let (side, top) = (BARN_PASSAGE_SIDE, BARN_PASSAGE_TOP);
+    let (eave, knee) = (0.19, 0.76);
+    // Each piece is a profile in (z, y) run along x: [near-low, far-low, near-high, far-high].
+    let pieces: [[[f32; 2]; 4]; 4] = [
+        [[0.0, 0.0], [side, 0.0], [0.0, eave], [side, knee]],
+        [
+            [1.0 - side, 0.0],
+            [1.0, 0.0],
+            [1.0 - side, knee],
+            [1.0, eave],
+        ],
+        [[side, top], [0.5, top], [side, knee], [0.5, 1.0]],
+        [
+            [0.5, top],
+            [1.0 - side, top],
+            [0.5, 1.0],
+            [1.0 - side, knee],
+        ],
+    ];
+    for profile in pieces {
+        hexahedron(
+            &mut mesh,
+            |x, y, z| {
+                let [lo_near, lo_far, hi_near, hi_far] = profile;
+                let [pz, py] = match (y, z) {
+                    (false, false) => lo_near,
+                    (false, true) => lo_far,
+                    (true, false) => hi_near,
+                    (true, true) => hi_far,
+                };
+                [if x { 1.0 } else { 0.0 }, py, pz]
+            },
+            BARN_RED,
+        );
+    }
+    mesh
+}
+
 /// A portal wall facing `±x`: the wall across `z` with an open arch at its foot, centred.
 fn tunnel_portal() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -756,6 +811,27 @@ mod tests {
                         "{name}: {a:?} {b:?} {c:?} blocks the bore at {p:?}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_barn_passage_is_open_end_to_end() {
+        let mesh = mesh("barn:open").expect("barn:open");
+        // A face that covers a point of the passage, seen along x, would block it.
+        for (z, y) in [(0.3, 0.05), (0.5, 0.25), (0.7, 0.45), (0.5, 0.48)] {
+            let p = [
+                BARN_PASSAGE_SIDE + (1.0 - 2.0 * BARN_PASSAGE_SIDE) * z,
+                BARN_PASSAGE_TOP * y,
+            ];
+            for ([a, b, c], _) in &mesh.triangles {
+                let cross = |u: &[f32; 3], v: &[f32; 3]| {
+                    (v[2] - u[2]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[2])
+                };
+                let (d0, d1, d2) = (cross(a, b), cross(b, c), cross(c, a));
+                let inside = (d0 > 1e-6 && d1 > 1e-6 && d2 > 1e-6)
+                    || (d0 < -1e-6 && d1 < -1e-6 && d2 < -1e-6);
+                assert!(!inside, "{a:?} {b:?} {c:?} blocks the passage at {p:?}");
             }
         }
     }
