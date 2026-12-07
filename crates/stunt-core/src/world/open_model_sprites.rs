@@ -1,4 +1,4 @@
-//! The sprite tables of the stock shapes that draw only sprites (the nine in the game's `RES`
+//! The sprite tables of the stock shapes that draw only sprites (the ten in the game's `RES`
 //! files that carry any sprite): the explosion sizes and the smoke
 //! columns, so a film without a `.ALL` still draws its blasts and smoke (issue #1928).
 //!
