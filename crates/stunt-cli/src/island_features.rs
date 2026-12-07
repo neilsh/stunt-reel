@@ -889,6 +889,23 @@ mod tests {
         assert_eq!(actors[3].max, [0.0; 3]);
     }
 
+    /// The hills films pass only through the empty part of (map-contacts survey, issue #1966).
+    const BOX_ONLY_HILLS: [u16; 14] = [
+        0x0213, 0x02A5, 0x02A6, 0x03DA, 0x0401, 0x042A, 0x0443, 0x0445, 0x0446, 0x0447, 0x0448,
+        0x05DE, 0x05E8, 0x05EE,
+    ];
+
+    #[test]
+    fn no_box_only_hill_draws_as_a_catch_all_box() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        for id in BOX_ONLY_HILLS {
+            let row = open.props.iter().find(|p| p.id == id);
+            let row = row.unwrap_or_else(|| panic!("{id:#06x} has no props.toml row"));
+            assert!(row.mesh.is_some(), "{id:#06x} draws a generator");
+            assert!(!row.solid, "{id:#06x} is not solid");
+        }
+    }
+
     #[test]
     fn the_committed_hills_cover_every_blank_hill_row_and_bad_rows_are_refused() {
         let open = read_open_models(&default_dir()).expect("committed open models");
