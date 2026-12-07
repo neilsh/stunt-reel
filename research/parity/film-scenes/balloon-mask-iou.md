@@ -58,9 +58,9 @@ Our decoder runs the program on model-space floats and moves each vertex by its 
 _Source: [the canopy's vector program sets the walls' facing flag](../../../work/2026-12/1703_canopy-rej-integer/journal.md#2026-12-03-the-canopys-vector-program-sets-the-walls-facing-flag)._
 
 Since #1707 an actor's `REJ` gates take the verdict of its register program replayed in integers per draw ([facing flags](../../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)), which passes the right wall.
-At 749 the capture's wall covers 110 pixels of rows 60 to 123; ours drew none of them, 44 after #1707 and 55 since list-order painting (ADR 0066), every one where the capture does, and fills column 225 from row 64 to 96 (`[Bounded Observation]`, one frame).
+At 749 the capture's wall covers 110 pixels of rows 60 to 123; ours drew none of them, 44 after #1707 and 55 since list-order painting (ADR 0066), every one where the capture does; after #1707 it filled column 225 from row 64 to 96, and since ADR 0066 it draws 36 of the capture's 38 wall pixels there in rows 60 to 99 (`[Bounded Observation]`, one frame).
 The capture's wall is two columns wide there, and its second column is the top face's in ours, as in rows 100 to 123: `PLAYONE` paints the wall over the top faces' edge column, which ours leaves to the top face.
-_Source: [an integer register replay decides `REJ`'s gates per draw](../../../work/2026-12/1707_rej-replay/journal.md#2026-12-03-an-integer-register-replay-decides-rejs-gates-per-draw)._
+_Source: [an integer register replay decides `REJ`'s gates per draw](../../../work/2026-12/1707_rej-replay/journal.md#2026-12-03-an-integer-register-replay-decides-rejs-gates-per-draw), [#1713's re-measure](https://github.com/neilsh/stunt-reel/issues/1713)._
 
 ## Ruled out
 
