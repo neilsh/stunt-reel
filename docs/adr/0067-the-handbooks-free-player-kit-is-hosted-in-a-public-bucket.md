@@ -2,8 +2,8 @@
 
 ## Status
 
-proposed 2026-12-06 for [#1918](https://github.com/neilsh/stunt-reel/issues/1918); the owner chose the kit's contents and its form in the project thread, recorded in the [plan's decisions](../../work/2026-12/1918_playone-dist/plan.md#decisions); on 2026-12-07 the owner replaced the separate public bucket with a copy the Pages deploy takes from the private one.
-When accepted it amends `SPEC.md` § 1 principle 1 and `[I7]`, AGENTS.md directive 1, `README.md`'s statements that no game assets are distributed, and `NOTICE.md` § No game assets and § Distribution terms of the player: the project distributes these files from its site, and the repository still commits none of their bytes.
+accepted 2026-12-07 (proposed 2026-12-06) for [#1918](https://github.com/neilsh/stunt-reel/issues/1918); the owner chose the kit's contents and its form in the project thread, recorded in the [plan's decisions](../../work/2026-12/1918_playone-dist/plan.md#decisions); on 2026-12-07 the owner replaced the separate public bucket with a copy the Pages deploy takes from the private one.
+It amends `SPEC.md` § 1 principle 1 and `[I7]`, AGENTS.md directive 1, `README.md`'s statements that no game assets are distributed, and `NOTICE.md` § No game assets and § Distribution terms of the player: the project distributes these files from its site, and the repository still commits none of their bytes.
 It amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md) (its Context's "Game data must not become public") for this kit alone, and adds an amended-by line to its Status; the kit's object sits in `stunt-reel-internal-assets` with the rest, and only the site copy is public.
 
 ## Context
@@ -24,7 +24,7 @@ Once a loader reads the island from the image, the kit's files (the player's ima
   `SETUP.BAT`, `INSTALL.EXE` and `INSTALL.CFG`, the setup tools the handbook says configure the sound options.
   Archives we link ourselves with `MAKEONE` (the Patch #3 references pin such rebuilds), community films, and every file the handbook does not list.
 * **One unmodified `.zip`.**
-  The kit is one deflate `.zip` (about 232 KB), the form films and the player were commonly traded in.
+  The kit is one deflate `.zip` (233,565 bytes as uploaded), the form films and the player were commonly traded in.
   Nothing in it is unpacked, extracted or rewritten; `stuntreel` and a web player unpack the image and read the island at load time.
   No `.exe` URL is served, so a filter that blocks executables by file name does not see one.
 * **Kept in the private bucket, served from the project site.**

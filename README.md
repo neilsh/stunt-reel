@@ -14,7 +14,8 @@ Format analysis, documentation, and modern reconstruction for *Stunt Island* (19
 > Formats, APIs, command lines and documentation change without notice, and parts of the rendering are known to differ from the original.
 > It is developed in collaboration with AI coding agents; [`AGENTS.md`](AGENTS.md) is the contributor guide.
 
-No game assets or executables are distributed.
+No game assets or executables are committed.
+The project site serves one exception, the handbook's freely distributable PLAYONE kit (see [Legal & assets](#legal--assets)).
 You need your own lawfully obtained copy of the files you want to analyse or play — see [Legal & assets](#legal--assets).
 
 https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
@@ -88,7 +89,8 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 *Stunt Island* and related marks are trademarks of The Walt Disney Company.
 This is an unofficial, non-commercial research and preservation project: it is not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line.
 
-No game assets, executables, or original data files are distributed.
+No game assets, executables, or original data files are committed to this repository.
+The one game file set the project distributes is the PLAYONE kit, which the Stunt Island handbook's Chapter 8 says may be copied and distributed freely: the demo's unmodified `PLAYONE.EXE`, `PFONT.BIN`, `VDATA.BIN` and the CTRY and INTRO films, served as a zip from the project site and fetched with `mise run public-assets -- fetch` ([`NOTICE.md`](NOTICE.md)).
 `corpus/` is gitignored and every test runs offline against synthetic fixtures; you must supply your own lawfully obtained copy of any retail files.
 Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — as are three small data files for a clean-room stand-in island (`data/island/`); all are credited and described in [`NOTICE.md`](NOTICE.md).
 Quoted manual text and cited community research remain under their original terms.

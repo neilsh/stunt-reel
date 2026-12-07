@@ -16,7 +16,8 @@ A licence to the code is not a licence to a name: see [`TRADEMARKS.md`](TRADEMAR
 
 ## No game assets
 
-No game executables, films, archives, artwork, audio, or manual scans are distributed here.
+No game executables, films, archives, artwork, audio, or manual scans are committed here.
+The one exception the project distributes, from its site rather than this repository, is the PLAYONE kit below.
 `corpus/` is gitignored, and you must supply your own lawfully obtained copy of any retail files.
 Tests run offline against synthetic fixtures.
 
@@ -25,7 +26,9 @@ Tests run offline against synthetic fixtures.
 The Stunt Island handbook, Chapter 8, "PLAYONE Program" (OCR in `corpus/siarchive/Docs/Manual/SIManual.txt`), lists the files a film is distributed with: `PLAYONE.EXE`, the film's `.FLM` and `.ALL`, `VDATA.BIN`, `SETUP.BAT`, `INSTALL.EXE`, `INSTALL.CFG`, `PFONT.BIN` and `DRIVER1.BIN` to `DRIVER3.BIN`.
 It then says: "The files listed may be copied and distributed freely, as can the films you've created. However, all other files that make up the Stunt Island program are copyrighted and it is illegal to distribute them to others."
 That is a 1992 statement by the publisher, not a licence text, and it covers only those files.
-This repository still distributes none of them.
+On the strength of it, the project site serves the demo disk's own `PLAYONE.EXE`, `PFONT.BIN`, `VDATA.BIN` and its `CTRY` and `INTRO` `.FLM` and `.ALL`, unmodified, with a README of ours, as one zip at <https://neilsh.github.io/stunt-reel/kit/v1/playone-dist-09f5de7722dafbb1.zip> ([ADR 0067](docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)).
+It leaves out `DRIVER1.BIN` to `DRIVER3.BIN`, which carry a Miles Design copyright string, and the DOS setup files.
+This repository commits none of the kit's bytes, only its pin in `manifests/public-assets.toml`, and the project will take the kit down if asked.
 
 ## Game-derived data
 
