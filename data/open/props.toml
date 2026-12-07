@@ -1082,7 +1082,7 @@ solid = true
 pass_through = false
 flat = false
 sprite = false
-generator = "building:gable:grey"
+generator = "barn:open"
 
 [[prop]]
 id = 0x02C9
