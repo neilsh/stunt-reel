@@ -26,6 +26,10 @@ on:
       - "python/stunt_reel/frontmatter.py"
       - "python/stunt_reel/markdown_links.py"
       - "python/scripts/site_prep.py"
+      - "python/stunt_reel/public_assets.py"
+      - "python/stunt_reel/cloud_assets.py"
+      - "python/scripts/public_assets.py"
+      - "manifests/public-assets.toml"
       - "pyproject.toml"
       - "uv.lock"
       - "mise.toml"
@@ -87,6 +91,22 @@ jobs:
         run: mise exec -- cargo install --locked wasm-bindgen-cli --version 0.2.129 --root ~/.local/wasm-bindgen
       - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       - run: mise run site
+      # The handbook's free PLAYONE kit (ADR 0067): copied from the private bucket into the
+      # site at its pinned key, so the site serves it under manifests/public-assets.toml's
+      # base_url. Runs straight on the pinned interpreter, as site-prep does; skipped with a
+      # warning until the R2 read secrets exist.
+      - name: Stage the PLAYONE kit
+        if: github.event_name != 'pull_request'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ]; then
+            echo "::warning::R2 secrets unset; the site deploys without the PLAYONE kit"
+            exit 0
+          fi
+          PYTHONPATH=python mise exec -- python python/scripts/public_assets.py stage site/dist/kit
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

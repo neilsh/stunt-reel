@@ -82,11 +82,11 @@ def test_fetch_unpacks_without_credentials_then_skips(tmp_path: Path) -> None:
     data = public_assets.build_zip(_source(tmp_path), _readme(tmp_path))
     pin, calls = _pin_and_runner(data)
     root = tmp_path / "root"
-    line = public_assets.fetch(pin, root, run=_runner(data, calls))
+    line = public_assets.fetch(pin, root, {}, run=_runner(data, calls))
     assert line.startswith("fetched")
     assert (root / "playone-dist" / "VAULT" / "INTRO.ALL").read_bytes() == b"VAULT/INTRO.ALL"
     assert "\nuser = " not in calls[0]  # no key pair is sent
-    assert public_assets.fetch(pin, root, run=_runner(data, calls)).startswith("skipped")
+    assert public_assets.fetch(pin, root, {}, run=_runner(data, calls)).startswith("skipped")
     assert len(calls) == 1
 
 
@@ -94,7 +94,7 @@ def test_fetch_rejects_bytes_that_differ_from_the_pin(tmp_path: Path) -> None:
     data = public_assets.build_zip(_source(tmp_path), _readme(tmp_path))
     pin, calls = _pin_and_runner(data)
     with pytest.raises(CloudAssetsError, match="but the pin"):
-        public_assets.fetch(pin, tmp_path / "root", run=_runner(data + b"x", calls))
+        public_assets.fetch(pin, tmp_path / "root", {}, run=_runner(data + b"x", calls))
     assert not (tmp_path / "root" / "playone-dist").exists()
 
 
@@ -102,13 +102,31 @@ def test_fetch_leaves_a_folder_it_did_not_write(tmp_path: Path) -> None:
     data = public_assets.build_zip(_source(tmp_path), _readme(tmp_path))
     pin, calls = _pin_and_runner(data)
     (tmp_path / "root" / "playone-dist").mkdir(parents=True)
-    assert public_assets.fetch(pin, tmp_path / "root", run=_runner(data, calls)).startswith(
+    assert public_assets.fetch(pin, tmp_path / "root", {}, run=_runner(data, calls)).startswith(
         "skipped"
     )
     assert calls == []
 
 
-def test_fetch_needs_a_base_url(tmp_path: Path) -> None:
-    pin = public_assets.Pin("b", "", "v1/k.zip", "ab", 3)
-    with pytest.raises(CloudAssetsError, match="base_url"):
-        public_assets.fetch(pin, tmp_path)
+def test_download_reads_the_site_without_r2_variables(tmp_path: Path) -> None:
+    data = public_assets.build_zip(_source(tmp_path), _readme(tmp_path))
+    pin, calls = _pin_and_runner(data)
+    assert public_assets.download(pin, tmp_path, {}, run=_runner(data, calls)) == data
+    assert f'url = "https://pub.example/{pin.key}"' in calls[0]
+
+
+def test_download_reads_the_private_bucket_with_a_key_pair(tmp_path: Path) -> None:
+    data = public_assets.build_zip(_source(tmp_path), _readme(tmp_path))
+    pin, calls = _pin_and_runner(data)
+    env = {"R2_ACCOUNT_ID": "acct", "R2_ACCESS_KEY_ID": "id", "R2_SECRET_ACCESS_KEY": "s"}
+    public_assets.download(pin, tmp_path, env, run=_runner(data, calls))
+    assert f'url = "https://acct.r2.cloudflarestorage.com/b/{pin.key}"' in calls[0]
+    assert 'user = "id:s"' in calls[0]
+
+
+def test_download_reads_the_rest_api_with_only_an_account(tmp_path: Path) -> None:
+    data = public_assets.build_zip(_source(tmp_path), _readme(tmp_path))
+    pin, calls = _pin_and_runner(data)
+    public_assets.download(pin, tmp_path, {"R2_ACCOUNT_ID": "acct"}, run=_runner(data, calls))
+    assert "api.cloudflare.com/client/v4/accounts/acct/r2/buckets/b/objects/" in calls[0]
+    assert "\nuser = " not in calls[0]
