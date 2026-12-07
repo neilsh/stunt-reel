@@ -469,6 +469,10 @@ run = "uv run python python/scripts/stub_sound_samples.py"
 description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; verify downloads and unpacks to a temp dir, leaving the data root alone; ADR 0039)"
 run = "uv run python python/scripts/cloud_assets.py"
 
+[tasks.public-assets]
+description = "[session] Build or fetch the handbook's free PLAYONE kit zip in the public R2 bucket; fetch needs no credentials (mise run public-assets -- [--data-root DIR] build|fetch|status; ADR 0067)"
+run = "uv run python python/scripts/public_assets.py"
+
 [tasks.cloud-session-start]
 description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, build the game trees and SUPERSET.ALL (ADR 0039)"
 hide = true
