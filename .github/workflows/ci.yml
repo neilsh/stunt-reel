@@ -185,9 +185,12 @@ jobs:
           # commit-hook built-ins below. A docs-only run leaves out rust: check-docs starts and
           # passes without it (ADR 0047).
           install_args: ${{ env.DOCS_ONLY == 'true' && 'python uv java github:kaitai-io/kaitai_struct_compiler prek' || 'rust python uv java github:kaitai-io/kaitai_struct_compiler prek' }}
-      - name: Cache Cargo
+      - name: Restore the Cargo cache
         if: env.DOCS_ONLY != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cargo-cache
+        # #1901: only a push to main saves it (the step after the tests). An entry is ~1.9 GB,
+        # and a save per pull request would evict others under the 10 GB repository limit.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -241,6 +244,17 @@ jobs:
           PYTEST_ADDOPTS: --durations=25
           STUNT_GPU_PART: ${{ matrix.gpu_part }}
         run: mise run ${{ matrix.task }}
+      - name: Save the Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .cache/cargo/registry
+            .cache/cargo/git
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the Mesa shader cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -519,10 +533,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Cache Cargo
+      - name: Restore the Cargo cache
+        id: cargo-cache
+        # #1901: only a push to main saves it, as in `quality`.
         # The msrv job has its own key: it builds with rustup's 1.100, not mise's toolchain and
         # CARGO_HOME, so sharing the gate's cache would rebuild the workspace on every hit.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -537,6 +553,15 @@ jobs:
       - name: Install Rust 1.100
         run: rustup toolchain install 1.100 --profile minimal
       - run: cargo +1.100 check --workspace --all-features --locked
+      - name: Save the Cargo cache
+        if: ${{ github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
   deny:
     name: Dependency policy
