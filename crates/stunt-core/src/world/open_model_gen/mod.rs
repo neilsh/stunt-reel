@@ -1078,7 +1078,7 @@ fn push_envelope(mesh: &mut OpenModelMesh) {
 }
 
 /// The squared area of `a`-`b`-`c`: zero when the corners are collinear.
-fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
+pub(super) fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
     let [ax, ay, az] = a;
     let [bx, by, bz] = b;
     let [cx, cy, cz] = c;

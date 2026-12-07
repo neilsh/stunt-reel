@@ -47,8 +47,8 @@ pub use open_hill::OpenHill;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAND_COLOUR, LOT_COLOUR, MeshPart,
     OpenModelBox, OpenModelMesh, PropClass, PropOpenModel, RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR,
-    Rail, Runway, SEA_COLOUR, box_faces, build_open_model_world, class_colour, grid_streets,
-    open_model_shape, strip_quad,
+    Rail, Runway, SEA_COLOUR, SmoothTriangle, box_faces, build_open_model_world, class_colour,
+    grid_streets, open_model_shape, strip_quad,
 };
 pub use open_model_gen::{GENERATORS, generator_mesh};
 pub use open_model_plane::{

@@ -1,12 +1,13 @@
 //! Open-model island geometry: a synthetic world and the shapes that stand in for its props.
 
+use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
     JointTurn, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr,
     SodVertex, VisibilityCondition, arena_index,
 };
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
-use super::open_model_plane::PlaneSpec;
+use super::open_model_plane::{Paint, PlaneSpec, shade_8_8};
 use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
 
 /// Palette index of the open-model sea (`[I3]`).
@@ -694,6 +695,20 @@ pub struct OpenModelMesh {
     pub yaw_quarters: u8,
     /// Runs of [`Self::triangles`] that turn with the angle bank, such as a rotor.
     pub parts: Vec<MeshPart>,
+    /// Triangles that also shade smoothly across their corners, as a lofted body does.
+    pub smooth: Vec<SmoothTriangle>,
+}
+
+/// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
+/// normals on a palette ramp (`[I3]`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SmoothTriangle {
+    /// The triangle, as an index into [`OpenModelMesh::triangles`].
+    pub triangle: usize,
+    /// Each corner's unit normal in the mesh's space, in the triangle's corner order.
+    pub normals: [[f32; 3]; 3],
+    /// The palette indices the ramp runs from, edge-on to the light, to facing it.
+    pub ramp: [u8; 2],
 }
 
 /// A run of a [`OpenModelMesh`]'s triangles that turns about a pivot by an angle-bank word, as a
@@ -982,14 +997,39 @@ fn push_fitted_mesh(
             (z - lo[2]).mul_add(sz, p.min[2]),
         ]
     };
-    for (tri, colour) in &mesh.triangles {
+    let mut smooth = mesh.smooth.iter().peekable();
+    for (index, (tri, colour)) in mesh.triangles.iter().enumerate() {
         let [a, c, b] = tri.map(place);
         let normal = triangle_normal(a, c, b);
         let start = arena_index(ir.vertices.len());
         for position in [a, b, c] {
             push_vertex(ir, position, normal, *colour, 0, scenery_class);
         }
+        let fan = arena_index(ir.indices.len());
         ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
+        let Some(s) = smooth.next_if(|s| s.triangle == index) else {
+            continue;
+        };
+        // A normal turns with the mesh and stretches by the inverse of its scale.
+        let fit_normal = |n: [f32; 3]| {
+            let [x, y, z] = turn(n);
+            let n = [x / sx, y / sy, z / sz];
+            let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
+            n.map(|v| v / length)
+        };
+        let [na, nc, nb] = s.normals.map(fit_normal);
+        let normals = vec![na, nb, nc];
+        let paint = Paint {
+            base: s.ramp[0],
+            dim: 0,
+            bright: s.ramp[1].saturating_sub(s.ramp[0]),
+        };
+        ir.gouraud.push(GouraudPolygon {
+            corners: (start..start + 3).collect(),
+            values: normals.iter().map(|&n| shade_8_8(n, paint)).collect(),
+            normals,
+            indices: fan..fan + 3,
+        });
     }
     // The stretch is positive on each axis, so an axis-aligned turn axis keeps its direction.
     mesh.parts
@@ -1450,8 +1490,7 @@ mod tests {
         let district = District {
             models: vec![OpenModelMesh {
                 triangles: vec![tri],
-                yaw_quarters: 0,
-                parts: Vec::new(),
+                ..OpenModelMesh::default()
             }],
             lots: 2,
             height: [5.0, 5.0],

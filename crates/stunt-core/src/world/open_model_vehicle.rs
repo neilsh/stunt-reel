@@ -5,8 +5,8 @@
 //! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:sedan:red`; the open-model fit
 //! stretches it to the shape's measured box.
 
-use super::open_model::OpenModelMesh;
-use super::open_model_gen::{cuboid, gable_roof, loft, prism, quad, tri};
+use super::open_model::{OpenModelMesh, SmoothTriangle};
+use super::open_model_gen::{area_squared, cuboid, gable_roof, loft, prism, tri};
 use super::open_model_plane::{DARK, Paint};
 
 /// The vehicle kinds a `vehicle:<kind>:<colour>` row may name.
@@ -216,7 +216,7 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         "hovercraft" => hovercraft(mesh, p),
         "locomotive" => locomotive(mesh, p),
         "steam_locomotive" => steam_locomotive(mesh, p),
-        "box_car" => rail_car(mesh, p, 1.0),
+        "box_car" => box_car(mesh, p),
         "passenger_car" => passenger_car(mesh, p),
         "tank_car" => tank_car(mesh, p),
         "flat_car" => flat_car(mesh, p),
@@ -242,6 +242,14 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         }
     }
     let span = [NARROW, 1.0, 1.0];
+    // A normal stretches by the inverse of its axis's scale.
+    let [ix, iy, iz] = [0, 1, 2].map(|i| {
+        let along = |v: [f32; 3]| v.get(i).copied().unwrap_or(1.0);
+        (along(hi) - along(lo)) / along(span)
+    });
+    for s in &mut m.smooth {
+        s.normals = s.normals.map(|[x, y, z]| unit([x * ix, y * iy, z * iz]));
+    }
     for (corners, _) in &mut m.triangles {
         for corner in corners {
             for (((v, l), h), s) in corner.iter_mut().zip(lo).zip(hi).zip(span) {
@@ -271,7 +279,7 @@ enum Load {
 }
 
 /// Sides of a lathed body.
-const SIDES: usize = 10;
+const SIDES: usize = 14;
 
 /// Appends a wheel pair, one block each side, centred at `z` with `half` length and `height`.
 fn axle(mesh: &mut OpenModelMesh, z: f32, half: f32, height: f32) {
@@ -654,48 +662,274 @@ fn hovercraft(mesh: &mut OpenModelMesh, p: Paint) {
     }
 }
 
-/// Appends two bogies under a rail vehicle.
-fn bogies(mesh: &mut OpenModelMesh) {
-    for z in [0.06, 0.76] {
-        cuboid(mesh, [0.12, 0.0, z], [0.88, 0.14, z + 0.18], TYRE);
+/// Wheel radius of a rail vehicle's bogie wheels.
+const RAIL_WHEEL: f32 = 0.065;
+
+/// Appends a wheel each side, the axle along `x`, centred at height `y` and length `z`.
+fn wheel_pair(mesh: &mut OpenModelMesh, (y, z): (f32, f32), radius: f32, p: Paint) {
+    for (x0, x1) in [(0.06, 0.15), (0.85, 0.94)] {
+        lathe_x(
+            mesh,
+            (y, z),
+            &[(x0, radius, radius), (x1, radius, radius)],
+            p,
+        );
     }
 }
 
-/// The diesel or electric locomotive: a long body with cab windows at the front.
+/// Appends a two-axle bogie centred at length `z`: a dark frame and four wheels.
+fn bogie(mesh: &mut OpenModelMesh, z: f32) {
+    cuboid(mesh, [0.16, 0.05, z - 0.1], [0.84, 0.15, z + 0.1], DARK);
+    for dz in [-0.055, 0.055] {
+        wheel_pair(mesh, (RAIL_WHEEL, z + dz), RAIL_WHEEL, TYRE);
+    }
+}
+
+/// Appends two bogies under a rail vehicle.
+fn bogies(mesh: &mut OpenModelMesh) {
+    for z in [0.15, 0.85] {
+        bogie(mesh, z);
+    }
+}
+
+/// Appends a smooth body lofted along `z` through `(z, half width, bottom, top)` sections
+/// centred on `x = 0.5`, each a rectangle whose corners are rounded by `round` of its smaller
+/// half size; both ends capped flat.
+#[expect(
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::cast_precision_loss,
+    reason = "ring and section indices stay below the rings' 16 corners and the sections given"
+)]
+fn rounded_loft(mesh: &mut OpenModelMesh, sections: &[(f32, f32, f32, f32)], round: f32, p: Paint) {
+    const ARC: usize = 4;
+    let ring = |&(z, half_w, y0, y1): &(f32, f32, f32, f32)| -> Vec<[f32; 3]> {
+        let half_h = (y1 - y0) / 2.0;
+        let r = round * half_w.min(half_h);
+        let yc = y0 + half_h;
+        let mut points = Vec::with_capacity(4 * ARC);
+        for (corner, (sx, sy)) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)]
+            .into_iter()
+            .enumerate()
+        {
+            for k in 0..ARC {
+                #[expect(clippy::cast_precision_loss, reason = "corner and k are below 4")]
+                let angle =
+                    core::f32::consts::FRAC_PI_2 * (corner as f32 + k as f32 / (ARC - 1) as f32);
+                let (sin, cos) = angle.sin_cos();
+                points.push([
+                    0.5 + sx * (half_w - r) + r * cos,
+                    yc + sy * (half_h - r) + r * sin,
+                    z,
+                ]);
+            }
+        }
+        points
+    };
+    let rings: Vec<Vec<[f32; 3]>> = sections.iter().map(ring).collect();
+    let n = 4 * ARC;
+    let at = |s: usize, i: usize| rings[s][i % n];
+    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let face = |s: usize, i: usize| -> [f32; 3] {
+        let d1 = sub(at(s + 1, i + 1), at(s, i));
+        let d2 = sub(at(s + 1, i), at(s, i + 1));
+        cross(d1, d2)
+    };
+    let normal = |s: usize, i: usize| -> [f32; 3] {
+        let mut sum = [0.0; 3];
+        for fs in [s.checked_sub(1), (s + 1 < rings.len()).then_some(s)]
+            .into_iter()
+            .flatten()
+        {
+            for fi in [i + n - 1, i] {
+                let f = face(fs, fi % n);
+                sum = [sum[0] + f[0], sum[1] + f[1], sum[2] + f[2]];
+            }
+        }
+        unit(sum)
+    };
+    for s in 0..rings.len().saturating_sub(1) {
+        for i in 0..n {
+            let corners = [at(s, i), at(s, i + 1), at(s + 1, i + 1), at(s + 1, i)];
+            let normals = [
+                normal(s, i),
+                normal(s, (i + 1) % n),
+                normal(s + 1, (i + 1) % n),
+                normal(s + 1, i),
+            ];
+            smooth_quad(mesh, corners, normals, p);
+        }
+    }
+    if let (Some(first), Some(last)) = (rings.first(), rings.last()) {
+        let centre = |r: &[[f32; 3]]| {
+            let k = 1.0 / r.len() as f32;
+            r.iter().fold([0.0; 3], |c, q| {
+                [c[0] + q[0] * k, c[1] + q[1] * k, c[2] + q[2] * k]
+            })
+        };
+        let (c0, c1) = (centre(first), centre(last));
+        for i in 0..n {
+            let j = (i + 1) % n;
+            if area_squared([c0, first[j], first[i]]) > 0.0 {
+                tri(mesh, c0, first[j], first[i], p);
+            }
+            if area_squared([c1, last[i], last[j]]) > 0.0 {
+                tri(mesh, c1, last[i], last[j], p);
+            }
+        }
+    }
+}
+
+/// A rail vehicle's body between its ends, `(z, half width, bottom, top)`, with ends rounded in
+/// by `nose` at the front and `tail` at the back.
+fn rail_body(top: f32, nose: f32, tail: f32) -> Vec<(f32, f32, f32, f32)> {
+    let (y0, hw) = (0.14, 0.47);
+    let end = |z: f32, k: f32| (z, hw - 0.06 * k, y0 + 0.06 * k, top - 0.12 * k);
+    vec![
+        end(0.0, tail),
+        end(0.015, tail * 0.45),
+        (0.04, hw, y0, top),
+        (0.96, hw, y0, top),
+        end(0.985, nose * 0.45),
+        end(1.0, nose),
+    ]
+}
+
+/// Appends a row of `count` window panes each side between lengths `z0` and `z1`, from height
+/// `y0` to `y1`.
+fn side_windows(mesh: &mut OpenModelMesh, count: u8, (z0, z1): (f32, f32), (y0, y1): (f32, f32)) {
+    let pitch = (z1 - z0) / f32::from(count);
+    for k in 0..count {
+        let z = z0 + pitch * f32::from(k);
+        cuboid(
+            mesh,
+            [0.025, y0, z + pitch * 0.15],
+            [0.975, y1, z + pitch * 0.85],
+            GLASS,
+        );
+    }
+}
+
+/// The diesel or electric locomotive: a long body with a rounded cab nose, a windscreen, cab
+/// windows, side grilles and a roof hatch.
 fn locomotive(mesh: &mut OpenModelMesh, p: Paint) {
     bogies(mesh);
-    cuboid(mesh, [0.03, 0.12, 0.0], [0.97, 0.9, 1.0], p);
-    cuboid(mesh, [0.02, 0.6, 0.84], [0.98, 0.78, 0.97], GLASS);
-    cuboid(mesh, [0.1, 0.9, 0.05], [0.9, 1.0, 0.95], GREY);
+    let mut body = rail_body(0.9, 0.0, 0.5);
+    body.truncate(3);
+    body.extend([
+        (0.84, 0.47, 0.14, 0.9),
+        (0.93, 0.45, 0.14, 0.86),
+        (0.98, 0.41, 0.16, 0.74),
+        (0.995, 0.36, 0.2, 0.6),
+    ]);
+    rounded_loft(mesh, &body, 0.35, p);
+    cuboid(mesh, [0.2, 0.46, 0.975], [0.8, 0.66, 0.998], GLASS);
+    side_windows(mesh, 1, (0.8, 0.91), (0.56, 0.76));
+    for k in 0..3u8 {
+        let z = 0.2 + 0.17 * f32::from(k);
+        cuboid(mesh, [0.025, 0.4, z], [0.975, 0.62, z + 0.12], DARK);
+    }
+    rounded_loft(
+        mesh,
+        &[(0.15, 0.32, 0.85, 0.94), (0.7, 0.32, 0.85, 0.94)],
+        0.6,
+        GREY,
+    );
+    cuboid(mesh, [0.44, 0.2, 0.994], [0.56, 0.28, 1.0], WHITE);
 }
 
-/// The steam locomotive: a boiler, a chimney and a cab at the back.
+/// The steam locomotive: a frame, a round boiler with a smokebox front, a chimney and a dome,
+/// big driving wheels and a cab at the back.
 fn steam_locomotive(mesh: &mut OpenModelMesh, p: Paint) {
-    bogies(mesh);
-    cuboid(mesh, [0.1, 0.1, 0.0], [0.9, 0.3, 1.0], DARK);
-    tube_z(mesh, (0.5, 0.55), (0.38, 0.3), (0.3, 0.98), p);
-    cuboid(mesh, [0.05, 0.25, 0.0], [0.95, 1.0, 0.3], p);
-    cuboid(mesh, [0.04, 0.6, 0.08], [0.96, 0.8, 0.24], GLASS);
-    prism(mesh, (0.5, 0.86), 0.07, 0.8, 1.0, 8, DARK);
+    cuboid(mesh, [0.12, 0.14, 0.0], [0.88, 0.3, 1.0], DARK);
+    for z in [0.38, 0.56, 0.74] {
+        wheel_pair(mesh, (0.14, z), 0.14, TYRE);
+    }
+    wheel_pair(mesh, (RAIL_WHEEL, 0.92), RAIL_WHEEL, TYRE);
+    wheel_pair(mesh, (RAIL_WHEEL, 0.08), RAIL_WHEEL, TYRE);
+    lathe_z(
+        mesh,
+        (0.5, 0.56),
+        &[
+            (0.28, 0.33, 0.27),
+            (0.9, 0.33, 0.27),
+            (0.95, 0.31, 0.25),
+            (0.985, 0.22, 0.18),
+        ],
+        p,
+    );
+    lathe_y(
+        mesh,
+        (0.5, 0.86),
+        &[(0.75, 0.07, 0.07), (0.92, 0.07, 0.07), (1.0, 0.1, 0.1)],
+        DARK,
+    );
+    lathe_y(
+        mesh,
+        (0.5, 0.58),
+        &[(0.78, 0.09, 0.09), (0.86, 0.07, 0.07), (0.9, 0.03, 0.03)],
+        p,
+    );
+    rounded_loft(
+        mesh,
+        &[(0.02, 0.46, 0.25, 0.9), (0.3, 0.46, 0.25, 0.9)],
+        0.15,
+        p,
+    );
+    rounded_loft(
+        mesh,
+        &[(0.0, 0.5, 0.88, 1.0), (0.32, 0.5, 0.88, 1.0)],
+        0.5,
+        DARK,
+    );
+    for z in [0.08, 0.19] {
+        cuboid(mesh, [0.03, 0.6, z], [0.97, 0.78, z + 0.08], GLASS);
+    }
 }
 
-/// The goods wagon: bogies and a closed box of height `top`.
+/// The goods wagon: bogies and a closed body of height `top` with rounded roof edges.
 fn rail_car(mesh: &mut OpenModelMesh, p: Paint, top: f32) {
     bogies(mesh);
-    cuboid(mesh, [0.03, 0.12, 0.0], [0.97, top, 1.0], p);
+    rounded_loft(mesh, &rail_body(top, 0.2, 0.2), 0.25, p);
 }
 
-/// The passenger coach: a box with a window band.
-fn passenger_car(mesh: &mut OpenModelMesh, p: Paint) {
+/// The box wagon: a closed body with a darker sliding door each side.
+fn box_car(mesh: &mut OpenModelMesh, p: Paint) {
     rail_car(mesh, p, 1.0);
-    cuboid(mesh, [0.02, 0.55, 0.05], [0.98, 0.8, 0.95], GLASS);
+    cuboid(mesh, [0.025, 0.2, 0.4], [0.975, 0.85, 0.6], DARK);
 }
 
-/// The tank wagon: a frame and a long horizontal tank.
+/// The passenger coach: a rounded body with a row of windows and a grey roof.
+fn passenger_car(mesh: &mut OpenModelMesh, p: Paint) {
+    bogies(mesh);
+    rounded_loft(mesh, &rail_body(0.86, 0.3, 0.3), 0.2, p);
+    rounded_loft(
+        mesh,
+        &[(0.03, 0.45, 0.8, 1.0), (0.97, 0.45, 0.8, 1.0)],
+        0.9,
+        GREY,
+    );
+    side_windows(mesh, 7, (0.08, 0.92), (0.5, 0.74));
+}
+
+/// The tank wagon: a frame and a long horizontal tank with domed ends and a dome on top.
 fn tank_car(mesh: &mut OpenModelMesh, p: Paint) {
     bogies(mesh);
-    cuboid(mesh, [0.06, 0.12, 0.0], [0.94, 0.24, 1.0], DARK);
-    tube_z(mesh, (0.5, 0.6), (0.46, 0.4), (0.02, 0.98), p);
+    cuboid(mesh, [0.08, 0.12, 0.0], [0.92, 0.24, 1.0], DARK);
+    lathe_z(
+        mesh,
+        (0.5, 0.58),
+        &[
+            (0.01, 0.22, 0.2),
+            (0.04, 0.42, 0.37),
+            (0.08, 0.46, 0.4),
+            (0.92, 0.46, 0.4),
+            (0.96, 0.42, 0.37),
+            (0.99, 0.22, 0.2),
+        ],
+        p,
+    );
+    lathe_y(mesh, (0.5, 0.5), &[(0.9, 0.08, 0.06), (1.0, 0.06, 0.05)], p);
 }
 
 /// The flat wagon: bogies and a deck.
@@ -719,17 +953,33 @@ fn log_car(mesh: &mut OpenModelMesh, p: Paint) {
     }
 }
 
-/// The caboose: a box wagon with a raised lookout.
+/// The caboose: a rounded wagon with a raised, windowed cupola.
 fn caboose(mesh: &mut OpenModelMesh, p: Paint) {
-    rail_car(mesh, p, 0.78);
-    cuboid(mesh, [0.2, 0.78, 0.35], [0.8, 1.0, 0.65], p);
-    cuboid(mesh, [0.19, 0.84, 0.38], [0.81, 0.94, 0.62], GLASS);
+    bogies(mesh);
+    rounded_loft(mesh, &rail_body(0.78, 0.3, 0.3), 0.2, p);
+    rounded_loft(
+        mesh,
+        &[(0.35, 0.3, 0.72, 1.0), (0.65, 0.3, 0.72, 1.0)],
+        0.3,
+        p,
+    );
+    cuboid(mesh, [0.19, 0.84, 0.39], [0.81, 0.94, 0.61], GLASS);
+    side_windows(mesh, 2, (0.1, 0.3), (0.45, 0.62));
 }
 
-/// The open hopper: a box wagon heaped with dark ore.
+/// The open hopper: a rounded wagon heaped with dark ore.
 fn hopper_car(mesh: &mut OpenModelMesh, p: Paint) {
     rail_car(mesh, p, 0.85);
-    cuboid(mesh, [0.1, 0.85, 0.05], [0.9, 1.0, 0.95], DARK);
+    rounded_loft(
+        mesh,
+        &[
+            (0.06, 0.38, 0.8, 0.9),
+            (0.5, 0.38, 0.8, 1.0),
+            (0.94, 0.38, 0.8, 0.9),
+        ],
+        0.8,
+        DARK,
+    );
 }
 
 /// The airship: a lathed envelope, a gondola and cruciform tail fins.
@@ -823,6 +1073,14 @@ fn lathe_z(mesh: &mut OpenModelMesh, (x, y): (f32, f32), profile: &[(f32, f32, f
     lathe(mesh, (y, x), &swapped, p, |[a, b, c]| [c, a, b]);
 }
 
+/// Appends a closed body lathed along `x` about `(y, z)` through `profile`'s `(x, ry, rz)`
+/// rings, as a wheel on its axle.
+fn lathe_x(mesh: &mut OpenModelMesh, (y, z): (f32, f32), profile: &[(f32, f32, f32)], p: Paint) {
+    // Lathe along `y`, then send (x, y, z) to (y, z, x), a cyclic turn that keeps the winding.
+    let swapped: Vec<(f32, f32, f32)> = profile.iter().map(|&(t, ry, rz)| (t, rz, ry)).collect();
+    lathe(mesh, (z, y), &swapped, p, |[a, b, c]| [b, c, a]);
+}
+
 /// Appends a closed body lathed along `y` about `(x, z)` through `profile`'s `(y, rx, rz)` rings.
 fn lathe_y(mesh: &mut OpenModelMesh, centre: (f32, f32), profile: &[(f32, f32, f32)], p: Paint) {
     lathe(mesh, centre, profile, p, |q| q);
@@ -830,6 +1088,10 @@ fn lathe_y(mesh: &mut OpenModelMesh, centre: (f32, f32), profile: &[(f32, f32, f
 
 /// Appends a closed lathe along `y` about `(x, z)` through `(y, rx, rz)` rings, each corner sent
 /// through `map` (which must keep the winding), outward counter-clockwise as `prism`'s are.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "profile indices stay below the profile's length"
+)]
 fn lathe(
     mesh: &mut OpenModelMesh,
     (x, z): (f32, f32),
@@ -846,8 +1108,32 @@ fn lathe(
         let (sin, cos) = angle.sin_cos();
         map([x + rx * cos, y, z + rz * sin])
     };
+    // The smooth normal at ring `k`'s corner `segment`: the ellipse's outward normal, tilted by
+    // the profile's slope through its neighbouring rings.
+    let normal = |segment: usize, k: usize| -> [f32; 3] {
+        let (Some(&(_, rx, rz)), Some(&(y0, rx0, rz0)), Some(&(y1, rx1, rz1))) = (
+            profile.get(k),
+            profile.get(k.saturating_sub(1)),
+            profile.get((k + 1).min(profile.len().saturating_sub(1))),
+        ) else {
+            return [0.0, 1.0, 0.0];
+        };
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a segment index below SIDES is exact in f32"
+        )]
+        let angle = core::f32::consts::TAU * segment as f32 / SIDES as f32;
+        let (sin, cos) = angle.sin_cos();
+        let rise = (y1 - y0).max(1e-6);
+        let slope = ((rx1 - rx0) * cos.abs() + (rz1 - rz0) * sin.abs()) / rise;
+        map(unit([
+            cos / rx.max(1e-6),
+            -slope / rx.max(rz).max(1e-6),
+            sin / rz.max(1e-6),
+        ]))
+    };
     let around = || (0..SIDES).zip((1..SIDES).chain(core::iter::once(0)));
-    for (&low, &high) in profile.iter().zip(profile.iter().skip(1)) {
+    for (k, (&low, &high)) in profile.iter().zip(profile.iter().skip(1)).enumerate() {
         for (segment, next) in around() {
             let corners = [
                 ring(segment, low),
@@ -855,7 +1141,13 @@ fn lathe(
                 ring(next, high),
                 ring(next, low),
             ];
-            quad(mesh, corners, p);
+            let normals = [
+                normal(segment, k),
+                normal(segment, k + 1),
+                normal(next, k + 1),
+                normal(next, k),
+            ];
+            smooth_quad(mesh, corners, normals, p);
         }
     }
     if let (Some(&first), Some(&last)) = (profile.first(), profile.last()) {
@@ -865,6 +1157,46 @@ fn lathe(
             tri(mesh, low_centre, ring(segment, first), ring(next, first), p);
             tri(mesh, high_centre, ring(next, last), ring(segment, last), p);
         }
+    }
+}
+
+/// Appends the nonzero-area triangles of `corners` on `paint` as [`quad`] does, each also shaded
+/// smoothly from the matching `normals`.
+fn smooth_quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], normals: [[f32; 3]; 4], p: Paint) {
+    let [a, b, c, d] = corners;
+    let [na, nb, nc, nd] = normals;
+    for (triangle, normals) in [([a, b, c], [na, nb, nc]), ([a, c, d], [na, nc, nd])] {
+        if area_squared(triangle) > 0.0 {
+            let [x, y, z] = triangle;
+            tri(mesh, x, y, z, p);
+            mesh.smooth.push(SmoothTriangle {
+                triangle: mesh.triangles.len().saturating_sub(1),
+                normals,
+                ramp: [
+                    p.base.saturating_add(p.dim),
+                    p.base.saturating_add(p.bright),
+                ],
+            });
+        }
+    }
+}
+
+/// `a × b`.
+fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// `v` scaled to unit length, or `+y` for a zero vector.
+fn unit(v: [f32; 3]) -> [f32; 3] {
+    let length = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if length > 1e-12 {
+        v.map(|c| c / length)
+    } else {
+        [0.0, 1.0, 0.0]
     }
 }
 
@@ -955,6 +1287,53 @@ mod tests {
                     count.is_multiple_of(2),
                     "{name}: edge {edge:?} borders {count}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn no_kind_runs_away_in_triangles() {
+        for name in names() {
+            let mesh = vehicle_mesh(&name).expect("a mesh");
+            assert!(
+                mesh.triangles.len() <= 2_000,
+                "{name}: {} triangles",
+                mesh.triangles.len()
+            );
+        }
+    }
+
+    #[test]
+    fn smooth_corners_are_unit_and_lean_with_their_face() {
+        for kind in [
+            "locomotive",
+            "steam_locomotive",
+            "passenger_car",
+            "tank_car",
+            "caboose",
+        ] {
+            let name = format!("vehicle:{kind}:red");
+            let mesh = vehicle_mesh(&name).expect("a mesh");
+            assert!(!mesh.smooth.is_empty(), "{name} shades smoothly");
+            let mut last = None;
+            for s in &mesh.smooth {
+                assert!(last < Some(s.triangle), "{name}: smooth triangles ascend");
+                last = Some(s.triangle);
+                let (corners, _) = mesh.triangles[s.triangle];
+                let [a, b, c] = corners;
+                let face = cross(
+                    [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+                    [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+                );
+                for n in s.normals {
+                    let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                    assert!((length - 1.0).abs() < 1e-4, "{name}: unit normal");
+                    let along = n[0] * face[0] + n[1] * face[1] + n[2] * face[2];
+                    assert!(
+                        along > -1e-9,
+                        "{name}: normal {n:?} faces away from {corners:?}"
+                    );
+                }
             }
         }
     }
