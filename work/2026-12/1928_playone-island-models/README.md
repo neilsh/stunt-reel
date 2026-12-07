@@ -37,7 +37,7 @@ Seen in them: barns and buildings as crimson and grey boxes, flat pieces mostly 
 `shape-views --open-models` now draws every shape as the kit path does (a `props.toml` row, else its `shapes.csv` box lifted as scenery), for the family contact sheets.
 Open from step 5: separating contact misses into loader bugs and box-extent errors by running CTRY and INTRO with the kit's own `.ALL` (plan, measuring item 2) is not done.
 
-Step 7, buildings, town blocks, towers and masts (2026-12-07): 169 of the 171 `building`, `town block` and `tower and mast` ids with a box now draw a model; 0x04D9 (a domed stand) waits for the stadium family.
+Step 7, buildings, town blocks, towers and masts (2026-12-07): 169 of the 171 `building`, `town block` and `tower and mast` ids now draw a model; 0x04D9 (a domed stand) waits for the stadium family, and 0x0729 has no vertices, so it has no box and draws nothing.
 Each id was tagged by style from a `shape-views` picture (scratch, not committed): Kenney City Commercial, Industrial and Suburban models where one is within the plan's 1.5 times proportion guard (29 ids, worst pair of axes 1.49; worst axis against the mean stretch: long 1.20, height 1.25, short 1.22), otherwise a new `generator` in `open_model_gen.rs`: `building:{flat,gable,tower}:<colour>`, `hangar:curved:<colour>`, `tower:{control,castle,water,bridge}`, `church`, `lot:house`, `town_block:0`–`7` (a seeded 3 by 3 block of separate buildings, one full height), `pylon`, `wires`, `billboard`.
 A `prop_assets.rs` test fails an id row whose model stretches past the guard; four earlier tree rows are exempt until the trees family refits them.
 The low-detail Kenney buildings are left out: their texture snaps to flat white.
