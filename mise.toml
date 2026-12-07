@@ -349,6 +349,12 @@ description = "[re] Run stuntreel shape-views once per DBG_* value and draw only
 run = "uv run python python/scripts/shape_diff.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.scene-compare]
+depends = ["ensure"]
+description = "[re] Render one film tick once per named variant plus the game frame, and draw the labelled panels side by side (mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]] [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>])"
+run = "uv run python python/scripts/scene_compare.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.prop-sheet]
 depends = ["ensure"]
 description = "[re] Draw one labelled contact sheet of every mapped stand-in prop beside its original shape (mise run prop-sheet -- [--out PNG] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
