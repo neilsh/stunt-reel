@@ -26,6 +26,7 @@ from stunt_reel.cloud_assets import (
     CurlRunner,
     _credentials,
     _curl,
+    _redacted,
     curl_config,
 )
 from stunt_reel.dataroot import REPO_ROOT
@@ -188,9 +189,7 @@ def download(pin: Pin, work: Path, env: Mapping[str, str], *, run: CurlRunner = 
     try:
         result = run(CURL_ARGV, curl_config(url, part, key_pair))
         if result.returncode != 0:
-            detail = result.stderr.strip() or "no message"
-            for secret in key_pair or ():
-                detail = detail.replace(secret, "***")
+            detail = _redacted(result.stderr.strip(), key_pair or ()) or "no message"
             raise CloudAssetsError(
                 f"playone-dist: curl could not download {url} (exit {result.returncode}): {detail}"
             )

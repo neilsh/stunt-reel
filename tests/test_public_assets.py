@@ -130,3 +130,20 @@ def test_download_reads_the_rest_api_with_only_an_account(tmp_path: Path) -> Non
     public_assets.download(pin, tmp_path, {"R2_ACCOUNT_ID": "acct"}, run=_runner(data, calls))
     assert "api.cloudflare.com/client/v4/accounts/acct/r2/buckets/b/objects/" in calls[0]
     assert "\nuser = " not in calls[0]
+
+
+def test_download_keeps_the_key_pair_out_of_a_curl_error(tmp_path: Path) -> None:
+    pin = public_assets.Pin("b", "https://pub.example", "v1/k.zip", "ab", 3)
+    env = {
+        "R2_ACCOUNT_ID": "acct",
+        "R2_ACCESS_KEY_ID": "keyid42",
+        "R2_SECRET_ACCESS_KEY": "sekret9",
+    }
+
+    def run(argv: Sequence[str], _stdin: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 22, "", "bad user keyid42:sekret9")
+
+    with pytest.raises(CloudAssetsError) as err:
+        public_assets.download(pin, tmp_path, env, run=run)
+    assert "keyid42" not in str(err.value)
+    assert "sekret9" not in str(err.value)
