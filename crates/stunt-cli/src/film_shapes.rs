@@ -1,7 +1,7 @@
 //! `stuntreel film-shapes`: the shape ids a film's `create` ops bind, with counts, as CSV.
 //!
 //! Reads every op of every slice, never a sample: one row per distinct `Op::Create` `shape_id`,
-//! sorted ascending, with `film` the path's file name and `shape` the id as `0x%04X`.
+//! sorted ascending, with `film` the path as given and `shape` the id as `0x%04X`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -48,7 +48,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
             }
         };
         loaded += 1;
-        let film = path.file_name().unwrap_or_default().to_string_lossy();
+        let film = path.display().to_string();
         for row in csv_rows(&film, &shape_counts(&doc)) {
             println!("{row}");
         }
