@@ -1,0 +1,296 @@
+"""Offline tests for `python/scripts/prop_sheet.py` (tiny TOML fixtures, no renderers)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import prop_sheet  # noqa: E402
+
+from stunt_reel import parity_pipeline  # noqa: E402
+
+ASSETS_TOML = """\
+[[asset]]
+id = 0x1100
+models = ["kenney/car/police.glb"]
+
+[[asset]]
+id = 0x1101
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+class = "car"
+models = ["kenney/car/sedan.glb", "kenney/car/van.glb"]
+
+[[asset]]
+class = "building"
+models = ["kenney/city/building-a.glb"]
+
+[[asset]]
+class = "train"
+models = ["kenney/train/train-a.glb"]
+
+[[district]]
+grid = 0
+lots = 4
+width = 9
+height = [6, 18]
+models = ["kenney/city/district.glb"]
+"""
+
+PROPS_TOML = """\
+[[prop]]
+id = 0x1100
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x1101
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x1102
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x1103
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x1110
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "building"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x1111
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "building"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x1120
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:locomotive:olive"
+"""
+
+EXPECTED_LABELS = [
+    "0x1100 | kenney/car/police.glb | car | id",
+    "0x1101 | kenney/nature/tree_oak.glb | other | id",
+    "0x1102 | kenney/car/sedan.glb | car | class:car",
+    "0x1103 | kenney/car/van.glb | car | class:car",
+    "0x1110 | kenney/city/building-a.glb | building | class:building",
+    "0x1111 | kenney/city/building-a.glb | building | class:building",
+]
+
+
+def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """The mapping, the props and a stand-in archive file."""
+    assets = tmp_path / "prop_assets.toml"
+    assets.write_text(ASSETS_TOML, encoding="utf-8")
+    props = tmp_path / "props.toml"
+    props.write_text(PROPS_TOML, encoding="utf-8")
+    archive = tmp_path / "SUPERSET.ALL"
+    archive.write_bytes(b"")
+    return assets, props, archive
+
+
+def test_mapped_cells_label_every_prop_and_expand_a_class_row(tmp_path: Path) -> None:
+    assets, props, _ = _fixture(tmp_path)
+    cells = prop_sheet.mapped_cells(prop_sheet.read_assets(assets), prop_sheet.read_props(props))
+
+    assert [cell.label() for cell in cells] == EXPECTED_LABELS
+    assert [cell.prop_id for cell in cells] == sorted(cell.prop_id for cell in cells)
+    # The car row reaches every car prop without an id row, picking by id.
+    assert {cell.prop_id for cell in cells if cell.source == "class:car"} == {0x1102, 0x1103}
+    # An id row wins over the class row, and a class row never replaces a generator.
+    assert next(cell for cell in cells if cell.prop_id == 0x1100).source == "id"
+    assert 0x1120 not in {cell.prop_id for cell in cells}
+    assert all("district" not in cell.model for cell in cells)
+
+
+def test_views_argv_asks_for_open_models_only_for_the_stand_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(prop_sheet, "binary_path", lambda: Path("/opt/stuntreel"))
+    archive = Path("SUPERSET.ALL")
+    standin = prop_sheet.views_argv(
+        archive, [0x1100, 0x1101], Path("out/stand-in"), open_models=True
+    )
+    original = prop_sheet.views_argv(
+        archive, [0x1100, 0x1101], Path("out/original"), open_models=False
+    )
+
+    assert standin == [
+        "/opt/stuntreel",
+        "shape-views",
+        "--archive",
+        "SUPERSET.ALL",
+        "--shapes",
+        "1100,1101",
+        "--out",
+        "out/stand-in",
+        "--views",
+        "top,side,front",
+        "--open-models",
+        "--tile",
+        "256",
+    ]
+    assert "--open-models" not in original
+
+
+def test_main_writes_the_sheet_without_invoking_a_renderer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assets, props, archive = _fixture(tmp_path)
+    out = tmp_path / "sheet.png"
+    calls: list[str] = []
+
+    def fake_render(
+        cells: list[prop_sheet.Cell],
+        archive: Path,
+        work: Path,
+        *,
+        views: str,
+        tile: int | None,
+    ) -> list[prop_sheet.RenderedCell]:
+        del archive, work, views, tile
+        rendered = []
+        for cell in cells:
+            calls.append(cell.hex_id)
+            standin = tmp_path / "renders" / f"{cell.hex_id}-stand-in.png"
+            original = tmp_path / "renders" / f"{cell.hex_id}-original.png"
+            for png, colour in ((standin, (200, 0, 0)), (original, (0, 0, 200))):
+                png.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (12, 8), colour).save(png)
+            rendered.append(prop_sheet.RenderedCell(cell, standin, original))
+        return rendered
+
+    monkeypatch.setattr(prop_sheet, "render_cells", fake_render)
+    monkeypatch.setattr(
+        parity_pipeline,
+        "run_command",
+        lambda *_args, **_kwargs: pytest.fail("the test must not run a renderer"),
+    )
+    monkeypatch.setattr(
+        parity_pipeline,
+        "build_release",
+        lambda: pytest.fail("--no-build must not build"),
+    )
+
+    code = prop_sheet.main(
+        [
+            "--out",
+            str(out),
+            "--no-build",
+            "--assets",
+            str(assets),
+            "--props",
+            str(props),
+            "--archive",
+            str(archive),
+        ]
+    )
+
+    assert code == 0
+    assert calls == [
+        f"0x{prop_id:04X}" for prop_id in (0x1100, 0x1101, 0x1102, 0x1103, 0x1110, 0x1111)
+    ]
+    assert out.is_file()
+    with Image.open(out) as sheet:
+        assert sheet.width > 0
+        assert sheet.height > 0
+
+
+def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:
+    cell = prop_sheet.Cell(0x1100, "car", "id", "kenney/car/police.glb")
+    out = tmp_path / "sheet.png"
+    prop_sheet.draw_sheet([prop_sheet.RenderedCell(cell, None, None)], out)
+
+    assert out.is_file()
+    with Image.open(out) as sheet:
+        assert sheet.width > 0
+        assert sheet.height > 0
+
+
+def test_an_asset_row_needs_exactly_one_of_id_and_class(tmp_path: Path) -> None:
+    path = tmp_path / "prop_assets.toml"
+    path.write_text('[[asset]]\nid = 0x1100\nclass = "car"\nmodels = ["a.glb"]\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="exactly one"):
+        prop_sheet.read_assets(path)
+
+
+def test_render_cells_runs_shape_views_once_per_side(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cells = [
+        prop_sheet.Cell(0x1100, "car", "id", "kenney/car/police.glb"),
+        prop_sheet.Cell(0x1101, "other", "id", "kenney/nature/tree_oak.glb"),
+    ]
+    calls: list[list[str]] = []
+
+    def fake_run(
+        argv: list[str], env: dict[str, str] | None = None, timeout: float | None = None
+    ) -> tuple[int, str]:
+        del env, timeout
+        calls.append(argv)
+        out = Path(argv[argv.index("--out") + 1])
+        out.mkdir(parents=True)
+        for shape_id in argv[argv.index("--shapes") + 1].split(","):
+            Image.new("RGB", (6, 4), (30, 60, 90)).save(out / f"{shape_id}.png")
+        return 0, ""
+
+    monkeypatch.setattr(parity_pipeline, "run_command", fake_run)
+    monkeypatch.setattr(prop_sheet, "binary_path", lambda: Path("/opt/stuntreel"))
+
+    rendered = prop_sheet.render_cells(cells, tmp_path / "SUPERSET.ALL", tmp_path / "work")
+
+    assert len(calls) == 2
+    assert "--open-models" in calls[0]
+    assert "--open-models" not in calls[1]
+    assert [argv[argv.index("--shapes") + 1] for argv in calls] == ["1100,1101", "1100,1101"]
+    assert all(row.standin is not None and row.original is not None for row in rendered)
