@@ -1,7 +1,7 @@
 # stunt-reel
 
 > [!NOTE]
-> **Independent fan project.** Not affiliated with or endorsed by the publisher or rights holders of *Stunt Island*, and not sold.
+> **Independent fan project.** Not affiliated with or endorsed by the publisher or rights holders of *Stunt Island*, and not sold by us.
 > The licence below covers only our own code and assets, not the game or its name: see [`TRADEMARKS.md`](TRADEMARKS.md).
 
 [![CI](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml)

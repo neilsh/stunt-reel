@@ -16,13 +16,12 @@ This page says how we ask you to use names.
 
 ## Game files
 
-We distribute no game assets, and the licences here do not cover them.
-The `PLAYONE.EXE` kit is shared under the terms of the 1992 manual, Chapter 8 ([`NOTICE.md`](NOTICE.md)).
-Anyone who ships it, or any other game file, is responsible for their own right to do so.
+The licences here do not cover the game's files or the game-derived data listed in [`NOTICE.md`](NOTICE.md).
+The `PLAYONE.EXE` kit is offered only on the strength of the 1992 manual's Chapter 8 statement ([`NOTICE.md`](NOTICE.md)); our licences add no rights to it.
 
 ## Our own branding
 
-This repository and its site use no game logos or box art.
+This repository and its site commit no game logos or box art.
 The game is named only in descriptive text.
 
 This is a statement of how we ask to be treated, not legal advice, and it adds no restriction to the licences above.

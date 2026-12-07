@@ -1,7 +1,6 @@
 # NOTICE
 
-**Independent fan project.**
-Stunt Reel is not affiliated with or endorsed by the publisher or rights holders of *Stunt Island*, and it is not sold.
+**Independent fan project, not sold by us.**
 
 This repository is an unofficial, non-commercial research and preservation project for *Stunt Island* (1992, Walt Disney Computer Software / The Assembly Line).
 It is not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line.
@@ -11,7 +10,7 @@ It is not affiliated with, authorised by, or endorsed by The Walt Disney Company
 
 The MIT/Apache-2.0 and CC BY 4.0 licences apply only to this project's own code, documentation and assets.
 They do not cover the game's data, its name or logos, or the `PLAYONE.EXE` kit, which are not ours to license.
-The kit stays under the 1992 manual's terms (below); anyone who redistributes it answers to those terms, not to this project.
+The kit is offered only on the strength of the 1992 manual's statement (below), and our licences add no rights to it.
 Names and marks are covered by [`TRADEMARKS.md`](TRADEMARKS.md).
 
 ## No game assets
