@@ -9,6 +9,7 @@
 //! `contacts.json` and four CSVs go to `--out`, and `recall.csv` with `--open-models`. The files hold ids, positions, sizes and
 //! counts, never a shape name, vertex or polygon, so they stay in the data root (`NOTICE.md`).
 
+mod agreement;
 mod geometry;
 mod recall;
 mod report;
@@ -28,9 +29,11 @@ use stunt_core::vfs::res_regions;
 use stunt_core::world::{SceneryTree, TerrainSurface, WorldInputs, build_world};
 use stunt_score::sha256;
 
+use crate::island_features::{OpenModels, Role, read_open_models};
 use crate::scene::{
     SceneSources, build_scene, read_anchor_table, read_res_files, read_scenery_file,
 };
+use agreement::{OpenTwins, Score};
 use geometry::{
     Aabb, GROUND_M, GroundSample, Target, TickHit, candidates, cell_coordinate, contact, focal_px,
     forward, framed_px_with_focal, ground_runs,
@@ -67,6 +70,10 @@ struct Args {
     /// against, adding recall.csv; repeat to compare islands in one pass
     #[arg(long = "open-models", alias = "stand-in-island", value_name = "DIR")]
     open_models: Vec<PathBuf>,
+    /// Open-model directory (`data/open`) whose models every placement and actor is scored as,
+    /// adding open-model-score.csv: contact recall, kind agreement and framing
+    #[arg(long, value_name = "DIR")]
+    score_open_models: Option<PathBuf>,
     /// Skip the per-tick framing test, the slowest pass, leaving every framed figure at zero
     #[arg(long)]
     skip_framed: bool,
@@ -105,6 +112,12 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
         write(
             &args.out.join("recall.csv"),
             &report::recall_csv(&document, &islands),
+        )?;
+    }
+    if args.score_open_models.is_some() {
+        write(
+            &args.out.join("open-model-score.csv"),
+            &report::score_csv(&document),
         )?;
     }
     println!(
@@ -146,9 +159,16 @@ fn build(args: &Args) -> Result<Document, String> {
                 .map(|features| OpenModelTargets::new(&features))
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let scored = args
+        .score_open_models
+        .as_deref()
+        .map(|dir| {
+            read_open_models(dir).map(|models| (OpenTwins::new(&island.targets, &models), models))
+        })
+        .transpose()?;
     let results = films
         .iter()
-        .map(|film| film_pass(args, film, &island, &open_models))
+        .map(|film| film_pass(args, film, &island, &open_models, scored.as_ref()))
         .collect::<Vec<_>>();
     Ok(report::assemble(
         &island.targets,
@@ -345,6 +365,8 @@ struct Subject {
     origin: [f32; 3],
     /// Its axis-aligned box.
     bounds: Aabb,
+    /// Its box drawn as its open model under `--score-open-models`, else `bounds`.
+    ours: Aabb,
 }
 
 /// Surveys one film, recording a failure instead of stopping the run.
@@ -353,6 +375,7 @@ fn film_pass(
     film: &Path,
     island: &Island,
     open_models: &[OpenModelTargets],
+    scored: Option<&(OpenTwins, OpenModels)>,
 ) -> FilmResult {
     let name = film.file_name().map_or_else(
         || film.display().to_string(),
@@ -395,6 +418,7 @@ fn film_pass(
     let mut ground_samples: BTreeMap<Option<u32>, Vec<GroundSample>> = BTreeMap::new();
     let mut point_ticks = 0u64;
     let mut recall = vec![Recall::default(); open_models.len()];
+    let mut score = scored.map(|_| Score::default());
 
     for tick in 0..ticks {
         #[expect(
@@ -412,6 +436,7 @@ fn film_pass(
             slot: None,
             origin: view.eye,
             bounds: Aabb::point(view.eye),
+            ours: Aabb::point(view.eye),
         });
         for actor in &record.actors {
             if actor.shape_id == 0 {
@@ -432,10 +457,23 @@ fn film_pass(
                 point_ticks = point_ticks.saturating_add(1);
                 Aabb::point(actor.position_meters)
             };
+            let ours = scored
+                .zip(drawn)
+                .and_then(|((_, models), draw)| {
+                    models.lookup(draw.shape_id, Role::Actor).map(|m| {
+                        Aabb {
+                            min: m.min,
+                            max: m.max,
+                        }
+                        .transformed(&draw.world_matrix)
+                    })
+                })
+                .unwrap_or(bounds);
             subjects.push(Subject {
                 slot: Some(actor.actor_id),
                 origin: actor.position_meters,
                 bounds,
+                ours,
             });
         }
 
@@ -443,6 +481,7 @@ fn film_pass(
         for subject in &subjects {
             // `None` until the subject touches a placement, then whether any it touches is solid.
             let mut retail: Option<bool> = None;
+            let mut game_kinds: BTreeMap<u32, geometry::Kind> = BTreeMap::new();
             for index in candidates(&island.grid, subject.bounds) {
                 let Some(target) = usize::try_from(index)
                     .ok()
@@ -456,8 +495,25 @@ fn film_pass(
                         let solid = height >= geometry::FLAT_M;
                         retail = Some(retail.unwrap_or(false) || solid);
                     }
+                    game_kinds.insert(index, hit.kind);
                     tick_hits.entry(index).or_default().add(subject.slot, hit);
                 }
+            }
+            if let (Some(score), Some((twins, _))) = (score.as_mut(), scored) {
+                let mut ours: BTreeMap<u32, geometry::Kind> = BTreeMap::new();
+                for position in candidates(&twins.grid, subject.ours) {
+                    let Some(twin) = usize::try_from(position)
+                        .ok()
+                        .and_then(|position| twins.targets.get(position))
+                    else {
+                        continue;
+                    };
+                    if let Some(hit) = contact(subject.ours, twin) {
+                        let kind = ours.entry(twin.index).or_insert(hit.kind);
+                        *kind = (*kind).max(hit.kind);
+                    }
+                }
+                score.add_subject(&game_kinds, &ours);
             }
             for (recall, open_model) in recall.iter_mut().zip(open_models) {
                 recall.add(retail, open_model, subject.bounds);
@@ -496,15 +552,21 @@ fn film_pass(
         }
         if let Some(direction) = forward(view.eye, view.target) {
             let focal = focal_px(view.fov_degrees);
+            let mut game_framed = std::collections::BTreeSet::new();
             for (index, target) in island.targets.iter().enumerate() {
                 let Some(px) =
                     framed_px_with_focal(view.eye, direction, focal, target.centre, target.radius)
                 else {
                     continue;
                 };
+                game_framed.insert(target.index);
                 if let Some(state) = frames.get_mut(index) {
                     state.observe(tick, px);
                 }
+            }
+            if let (Some(score), Some((twins, _))) = (score.as_mut(), scored) {
+                let ours = agreement::framed(view.eye, direction, focal, &twins.targets);
+                score.add_framing(&game_framed, &ours);
             }
         }
     }
@@ -531,5 +593,9 @@ fn film_pass(
         rows,
         ground: ground_runs(&ground_samples),
         recall,
+        score: score.map(|mut score| {
+            score.finish();
+            score
+        }),
     }
 }
