@@ -711,9 +711,13 @@ pub struct MeshPart {
     pub operand: u16,
 }
 
-/// The shape drawing `p` in its colour, else its class colour: its sprite, plane model, flat quad or box.
+/// The shape drawing `p` in its colour, else its class colour: its sprite, plane model, flat quad or
+/// box; a sprite-only stock shape (an explosion or smoke column) draws its sprite table instead.
 #[must_use]
 pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
+    if let Some(ir) = super::open_model_sprites::open_model_sprite_shape(p.id) {
+        return ir;
+    }
     let colour = p.colour.unwrap_or_else(|| class_colour(p.class));
     let mut ir = SodModelIr::new(format!("OPEN_MODEL_{:04X}", p.id));
     let mut turns = Vec::new();

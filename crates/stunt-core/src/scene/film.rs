@@ -356,8 +356,8 @@ pub struct SpriteDraw {
     /// The world's placements the scenery walk draws after this sprite's slot, as ascending
     /// indices into [`World::placements`]' records, only those the world draws
     /// ([`crate::world::PlacementRecords::slot_order`]; `research/playone-exe/scene-walk-actors.md`).
-    /// `None` when the walk gives the slot no place: no world, no decoded header for the
-    /// slot's extent, or a node on its path that drops it.
+    /// `None` when the walk gives the slot no place: no world, or a node on its path that
+    /// drops it.
     pub after: Option<Vec<u32>>,
     /// The neighbouring frame the modern look fades this one with, by how far the bank word
     /// has gone through it; `None` for no fade. The other looks draw [`Self::image_id`] alone.
@@ -1322,10 +1322,14 @@ impl FilmScene {
         shape: &SodModelIr,
     ) -> Option<Vec<u32>> {
         let records = &self.world.as_ref()?.placements;
-        let header = shape.decode()?.header;
+        // An authored shape has no header; its slot enters the walk as a point, so an open
+        // model's explosion or smoke is ordered among the scenery as the game's is.
+        let extent = shape.decode().map_or(1, |record| {
+            SlotEntry::extent_of(record.header.bounding_size, record.header.scale_index)
+        });
         let entry = SlotEntry {
             position: dos_axes(actor.position_meters),
-            extent: SlotEntry::extent_of(header.bounding_size, header.scale_index),
+            extent,
         };
         let after = records.slot_order(dos_axes(camera.eye), dos_axes(camera.target), entry)?;
         Some(
