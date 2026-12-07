@@ -500,6 +500,8 @@ fn the_world_lines_count_the_mesh_as_baked_and_the_props_kept_out() {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("WORLD");
     ir.vertices = vec![vertex; 4];

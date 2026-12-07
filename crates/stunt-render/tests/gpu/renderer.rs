@@ -38,6 +38,8 @@ fn vertex(x: f32, y: f32, palette_index: u8, flags: u8) -> SodVertex {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 
@@ -551,6 +553,8 @@ fn ground_vertex(x: f32, y: f32, z: f32, palette_index: u8) -> SodVertex {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 

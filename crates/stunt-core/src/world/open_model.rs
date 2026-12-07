@@ -697,6 +697,12 @@ pub struct OpenModelMesh {
     pub parts: Vec<MeshPart>,
     /// Triangles that also shade smoothly across their corners, as a lofted body does.
     pub smooth: Vec<SmoothTriangle>,
+    /// Each triangle's corners in their own sRGB colour, in [`Self::triangles`]' order and corner
+    /// order, for the modern look ([`SodVertex::true_colour`]); empty for none.
+    pub corner_colours: Vec<[[u8; 3]; 3]>,
+    /// Each triangle's corner normals in the mesh's space, in [`Self::triangles`]' order and
+    /// corner order, that the modern look lights a corner colour by; empty to light by the facet.
+    pub corner_normals: Vec<[[f32; 3]; 3]>,
 }
 
 /// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
@@ -937,7 +943,18 @@ fn push_vertex(
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     });
+}
+
+/// `v` in `-1..=1` as a signed 8-bit unit, over 127.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the value is clamped to -127..=127 first"
+)]
+fn snorm8(v: f32) -> i8 {
+    (v.clamp(-1.0, 1.0) * 127.0).round() as i8
 }
 
 /// Turns `[x, y, z]` a quarter about `+y`, `+x` toward `-z`.
@@ -997,6 +1014,13 @@ fn push_fitted_mesh(
             (z - lo[2]).mul_add(sz, p.min[2]),
         ]
     };
+    // A normal turns with the mesh and stretches by the inverse of its scale.
+    let fit_normal = |n: [f32; 3]| {
+        let [x, y, z] = turn(n);
+        let n = [x / sx, y / sy, z / sz];
+        let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
+        n.map(|v| v / length)
+    };
     let mut smooth = mesh.smooth.iter().peekable();
     for (index, (tri, colour)) in mesh.triangles.iter().enumerate() {
         let [a, c, b] = tri.map(place);
@@ -1005,17 +1029,26 @@ fn push_fitted_mesh(
         for position in [a, b, c] {
             push_vertex(ir, position, normal, *colour, 0, scenery_class);
         }
+        // The corners went in reversed, as `[0, 2, 1]`.
+        let pushed = ir.vertices.len().saturating_sub(3)..;
+        if let (Some(rgb), Some(pushed)) =
+            (mesh.corner_colours.get(index), ir.vertices.get_mut(pushed))
+        {
+            let normals = mesh.corner_normals.get(index);
+            let [r0, r1, r2] = *rgb;
+            let corners = normals.map(|&[n0, n1, n2]| [n0, n2, n1]);
+            for (k, (v, [r, g, b])) in pushed.iter_mut().zip([r0, r2, r1]).enumerate() {
+                v.true_colour = [r, g, b, 255];
+                if let Some(n) = corners.and_then(|c| c.get(k).copied()) {
+                    let [x, y, z] = fit_normal(n).map(snorm8);
+                    v.smooth_normal = [x, y, z, 0];
+                }
+            }
+        }
         let fan = arena_index(ir.indices.len());
         ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
         let Some(s) = smooth.next_if(|s| s.triangle == index) else {
             continue;
-        };
-        // A normal turns with the mesh and stretches by the inverse of its scale.
-        let fit_normal = |n: [f32; 3]| {
-            let [x, y, z] = turn(n);
-            let n = [x / sx, y / sy, z / sz];
-            let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
-            n.map(|v| v / length)
         };
         let [na, nc, nb] = s.normals.map(fit_normal);
         let normals = vec![na, nb, nc];
@@ -1410,6 +1443,43 @@ mod tests {
             main.pivot[2] > tail.pivot[2],
             "the tail rotor is at the back"
         );
+    }
+
+    /// A mesh's corner colours and normals reach its vertices in the reversed corner order the
+    /// triangle goes in, the normals still unit length (#1950).
+    #[test]
+    fn corner_colours_and_normals_follow_their_corners() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7)],
+            corner_colours: vec![[[255, 0, 0], [0, 255, 0], [0, 0, 255]]],
+            corner_normals: vec![[[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]],
+            ..OpenModelMesh::default()
+        };
+        let p = PropOpenModel {
+            mesh: Some(mesh),
+            colour: None,
+            id: 1,
+            min: [0.0, 0.0, 0.0],
+            max: [2.0, 2.0, 1.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+        };
+        let ir = open_model_shape(&p);
+        let colours: Vec<[u8; 4]> = ir.vertices.iter().map(|v| v.true_colour).collect();
+        assert_eq!(
+            colours,
+            [[255, 0, 0, 255], [0, 0, 255, 255], [0, 255, 0, 255]]
+        );
+        for v in &ir.vertices {
+            assert_eq!(v.palette_index, 7, "the classic index stays");
+            let n = v.smooth_normal.map(|c| f32::from(c) / 127.0);
+            let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            assert!((length - 1.0).abs() < 0.02, "{n:?}");
+        }
     }
 
     #[test]

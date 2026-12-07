@@ -40,15 +40,22 @@ impl IslandPalette {
     pub fn apply(&self, palette: &[(u8, u8, u8); 256]) -> [(u8, u8, u8); 256] {
         let mut out = *palette;
         for entry in out.iter_mut().take(ISLAND_PALETTE_ENTRIES) {
-            let [l, a, b] = oklab(rgb(*entry));
-            let [a, b] = if a.hypot(b) > GREY_CHROMA {
-                self.nearest([l, a, b])
-            } else {
-                GREY_CAST
-            };
-            *entry = srgb(from_oklab([l, a, b]));
+            *entry = self.recolour(*entry);
         }
         out
+    }
+
+    /// `colour` given the hue and chroma of its nearest anchor (or a cool blue-grey when it is a
+    /// grey) at its own `OKLab` lightness, as [`Self::apply`] recolours a scene entry.
+    #[must_use]
+    pub fn recolour(&self, colour: (u8, u8, u8)) -> (u8, u8, u8) {
+        let [l, a, b] = oklab(rgb(colour));
+        let [a, b] = if a.hypot(b) > GREY_CHROMA {
+            self.nearest([l, a, b])
+        } else {
+            GREY_CAST
+        };
+        srgb(from_oklab([l, a, b]))
     }
 
     /// `[a, b]` of the anchor nearest `lab`.

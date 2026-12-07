@@ -368,6 +368,8 @@ pub(super) fn push_terrain(
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
         }
         for k in 1..(arena_index(area.verts.len()) - 1) {
