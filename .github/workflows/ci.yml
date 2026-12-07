@@ -211,10 +211,10 @@ jobs:
             ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-
             ${{ runner.os }}-cargo-v3-
       - name: Restore the Mesa shader cache
-        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
+        if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: mesa-cache
         # #1909: lavapipe compiles every shader and pipeline anew in each GPU test, and the
-        # disk cache turns that into a load (a 20-test sample took 48 s with it, 139 s without).
+        # disk cache turns that into a load (a 20-test sample: 48 s warm, 56 s with an empty cache).
         # Mesa keys entries by shader hash, so a stale entry is only dead weight, never wrong.
         # The key names the lavapipe pin (.claude/cloud-setup.sh), the shader sources and the
         # lockfile (naga's output); a miss restores the newest entry for this lane. Only a push
@@ -226,7 +226,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-mesa-v1-${{ matrix.lane }}-
       - name: Point Mesa at the shader cache
-        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
+        if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         run: echo "MESA_SHADER_CACHE_DIR=$HOME/.cache/stunt-mesa-shaders" >> "$GITHUB_ENV"
       - name: Install Python environment
         run: uv sync --locked --all-groups
@@ -242,7 +242,7 @@ jobs:
           STUNT_GPU_PART: ${{ matrix.gpu_part }}
         run: mise run ${{ matrix.task }}
       - name: Save the Mesa shader cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'rust' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/stunt-mesa-shaders
@@ -399,7 +399,7 @@ jobs:
       - name: Restore the Mesa shader cache
         id: mesa-cache
         # #1909: lavapipe compiles every shader and pipeline anew in each GPU test, and the
-        # disk cache turns that into a load (a 20-test sample took 48 s with it, 139 s without).
+        # disk cache turns that into a load (a 20-test sample: 48 s warm, 56 s with an empty cache).
         # Mesa keys entries by shader hash, so a stale entry is only dead weight, never wrong.
         # The key names the lavapipe pin (.claude/cloud-setup.sh), the shader sources and the
         # lockfile (naga's output); a miss restores the newest entry for this lane. Only a push
