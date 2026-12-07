@@ -191,7 +191,7 @@ struct Options {
     /// Open models from DIR (`--open-models=DIR`) (default the repository's data/open): a film
     /// with no archive or game tree draws every shape as one on the kit island when the kit is
     /// found, else plays on DIR's features.toml island; with an archive or game tree, the
-    /// features.toml island, its props.toml boxes standing in for the actor shapes it lacks
+    /// features.toml island, its props/ boxes standing in for the actor shapes it lacks
     #[arg(
         long = "open-models",
         alias = "stand-in-island",

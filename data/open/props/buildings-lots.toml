@@ -1,0 +1,374 @@
+# House lots and town blocks.
+# How rows are placed and what each key means: README.md beside this file.
+group = "buildings-lots"
+
+[[prop]]
+id = 0x0212
+min = [-21.2, 0.0, -57.9]
+max = [22.1, 16.9, 30.9]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x02C9
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 12.0, 21.0]
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02CB
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02CD
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02CF
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 20.0, 21.0]
+solid = true
+generator = "town_block:7"
+
+[[prop]]
+id = 0x02D1
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 24.0, 21.0]
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02D3
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 28.0, 21.0]
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02D5
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 32.0, 21.0]
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02D6
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:6"
+
+[[prop]]
+id = 0x02D8
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02DA
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02DC
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02DE
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:6"
+
+[[prop]]
+id = 0x02E0
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02E2
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02E4
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+solid = true
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02E6
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 12.0, 21.0]
+solid = true
+generator = "town_block:6"
+
+[[prop]]
+id = 0x0387
+min = [-12.0, 0.0, -10.0]
+max = [8.0, 1.5, 8.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0469
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 2.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x046B
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 2.0, 8.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x04D7
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.0, 16.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x04D8
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.0, 16.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0665
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 4.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0675
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.0, 16.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0676
+min = [-10.0, 0.0, -6.0]
+max = [10.0, 6.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0678
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0679
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x067B
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x067F
+min = [-4.0, 0.0, -2.0]
+max = [4.0, 1.5, 2.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0681
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0685
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 1.5, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0687
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0689
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068B
+min = [-2.0, 0.0, -4.0]
+max = [2.0, 2.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068E
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068F
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0693
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0695
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0697
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0699
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x069F
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A1
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A5
+min = [-4.0, 0.0, -2.0]
+max = [4.0, 3.0, 2.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A8
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 4.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06AA
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06AC
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06AE
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B0
+min = [-2.0, 0.0, -4.0]
+max = [2.0, 2.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B2
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B4
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 4.0, 6.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06DE
+min = [-12.0, 0.0, -8.0]
+max = [12.0, 4.0, 8.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06ED
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0725
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.5, 4.0]
+solid = true
+generator = "lot:house"

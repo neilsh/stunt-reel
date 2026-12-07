@@ -7,4 +7,4 @@ outcome: "Built: `--stand-in-island` plays CTRY, LAND and TRAINTNL on data/islan
 
 # Play stock films on a minimal clean-room island file
 
-Plan: [`plan.md`](plan.md); values: [`data/open/features.toml`](../../../data/open/features.toml) and [`props.toml`](../../../data/open/props.toml).
+Plan: [`plan.md`](plan.md); values: [`data/open/features.toml`](../../../data/open/features.toml) and the [`props/`](../../../data/open/props/) group files.

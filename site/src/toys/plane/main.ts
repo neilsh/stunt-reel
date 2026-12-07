@@ -219,8 +219,8 @@ function buildGui() {
   gui.add(controls, "autoRotate").name("orbit camera");
   gui.add({ copy }, "copy").name("Copy as TOML");
   gui.add({ glb }, "glb").name("Download .glb");
-  // The box edits as a centre and a size per axis; props.toml keeps min and max.
-  const box = gui.addFolder("box (metres, from props.toml)");
+  // The box edits as a centre and a size per axis; props/planes.toml keeps min and max.
+  const box = gui.addFolder("box (metres, from props/planes.toml)");
   for (const [k, label] of [[0, "x"], [1, "y"], [2, "z"]] as const) {
     const axis = {
       centre: (state.min[k] + state.max[k]) / 2,

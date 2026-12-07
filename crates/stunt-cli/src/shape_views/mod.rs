@@ -62,7 +62,7 @@ struct Options {
     /// Directory searched first for ANCHORPT.DAT
     #[arg(long, value_name = "DIR")]
     sidata: Option<PathBuf>,
-    /// Draw each shape as its open model in the committed `data/open` (a props.toml row, else
+    /// Draw each shape as its open model in the committed `data/open` (a `props/` row, else
     /// its shapes.csv catch-all box, lifted as scenery); a shape with neither keeps its geometry
     #[arg(long = "open-models", alias = "stand-in")]
     open_models: bool,
@@ -357,7 +357,7 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
 }
 
 /// Replaces each shape with the open model `dir` draws it as on the kit island
-/// ([`crate::island_features::OpenModels::lookup`] as scenery: a `props.toml` row, else the
+/// ([`crate::island_features::OpenModels::lookup`] as scenery: a `props/` row, else the
 /// `shapes.csv` catch-all box); a shape with neither, or a blank row, keeps its game geometry.
 fn swap_in_open_models(
     dir: &Path,

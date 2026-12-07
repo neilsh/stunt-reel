@@ -399,10 +399,8 @@ mod tests {
         let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
-        let props = crate::island_features::parse_props(
-            &std::fs::read_to_string(root.join("data/open/props.toml")).expect("props read"),
-        )
-        .expect("props parse");
+        let props =
+            crate::island_features::read_props(&root.join("data/open")).expect("props read");
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
         let mut checked = 0;
         for row in &file.asset {
