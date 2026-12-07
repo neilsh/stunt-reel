@@ -1068,7 +1068,9 @@ mod tests {
     fn the_committed_wires_and_pylons_let_a_plane_through() {
         let props = read_props(&default_dir()).expect("committed props");
         // Overhead wires and pylons, issue #1952: films fly under and between them.
-        for id in [0x0413, 0x058D, 0x05A7, 0x05B3, 0x05B6, 0x05B9] {
+        for id in [
+            0x0411, 0x0413, 0x058C, 0x058D, 0x05A7, 0x05B3, 0x05B6, 0x05B9,
+        ] {
             let p = props.iter().find(|p| p.id == id).expect("shipped row");
             assert!(!p.solid, "{id:#06x} is solid");
         }
