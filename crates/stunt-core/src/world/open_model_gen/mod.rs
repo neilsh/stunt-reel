@@ -1,5 +1,7 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
+mod nature;
+
 use super::open_model::{MeshPart, OpenModelMesh};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
@@ -50,6 +52,51 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "tower:bridge",
     "billboard",
+    "flat:road",
+    "flat:highway",
+    "flat:road:diag",
+    "flat:road:diag2",
+    "flat:road:bend",
+    "flat:road:bend2",
+    "flat:runways",
+    "flat:coast",
+    "flat:lake",
+    "flat:fields",
+    "flat:patch:olive",
+    "flat:patch:grass",
+    "flat:triangle:grey",
+    "flat:triangle:olive",
+    "flat:triangle:grass",
+    "tree:round",
+    "tree:row",
+    "tree:row:diag",
+    "tree:row:diag2",
+    "bush:clump",
+    "fence:rail",
+    "wall:brick",
+    "wall:stone",
+    "hedge",
+    "arch",
+    "tunnel:mountain",
+    "tunnel:mountain2",
+    "tunnel:portal",
+    "bridge:deck",
+    "bridge:arch",
+    "bridge:cable",
+    "bridge:hangers",
+    "bridge:truss",
+    "bridge:piers",
+    "bridge:pier",
+    "ramp",
+    "flat:fill:grey",
+    "flat:fill:sand",
+    "flat:fill:lawn",
+    "flat:fill:field",
+    "flat:fill:water",
+    "flat:fill:olive",
+    "flat:fill:dark",
+    "fence:edge",
+    "bridge:arch:half",
 ];
 
 /// Gores around the balloon's envelope.
@@ -324,7 +371,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
-        _ => super::open_model_vehicle::vehicle_mesh(name),
+        _ => nature::mesh(name).or_else(|| super::open_model_vehicle::vehicle_mesh(name)),
     }
 }
 
@@ -1080,9 +1127,10 @@ mod tests {
     fn every_generator_gives_a_mesh_in_the_unit_box() {
         for &name in GENERATORS {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
+            let least = if nature::FLAT.contains(&name) { 1 } else { 12 };
             assert!(
-                mesh.triangles.len() >= 20,
-                "{name} has at least 20 triangles; the smallest generator, a gable building, has 20"
+                mesh.triangles.len() >= least,
+                "{name} has at least {least} triangles: a ground piece one, a solid one a box's 12"
             );
             assert_eq!(mesh.yaw_quarters, 0, "{name} has no yaw quarters");
             for (corners, _) in &mesh.triangles {
@@ -1222,7 +1270,11 @@ mod tests {
     fn every_generator_is_closed() {
         use std::collections::BTreeMap;
 
-        for &name in GENERATORS {
+        // Ground pieces are one-sided quads on the ground, not closed.
+        for &name in GENERATORS
+            .iter()
+            .filter(|name| !nature::FLAT.contains(name))
+        {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
             for (corners, _) in &mesh.triangles {
