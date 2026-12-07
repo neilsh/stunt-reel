@@ -106,9 +106,9 @@ pub(crate) fn apply_prop_assets(
 /// lightness (issue #1865).
 const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 
-/// The palette entries a model snaps to: the scene ramps below 200. Entries from 200 are effect
-/// colours, the sky and water ramps the time of day repaints, and the interface's, so a texel
-/// snapped there drew orange, blue or sky-coloured (issue #1928).
+/// The palette entries a model snaps to: the scene ramps below 200. Entries from 200 hold effect
+/// colours (orange, magenta, yellow), the sky gradient (224-238, which a film's night fade
+/// rewrites) and the interface's, so a texel snapped there drew orange or sky blue (issue #1928).
 const SNAP_ENTRIES: usize = 200;
 
 /// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less

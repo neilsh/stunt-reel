@@ -114,9 +114,9 @@ const STEEL: Paint = Paint {
     bright: 18,
 };
 const GIRDER: Paint = Paint {
-    base: 224,
-    dim: 0,
-    bright: 6,
+    base: 136,
+    dim: 2,
+    bright: 7,
 };
 const CABLE: Paint = Paint {
     base: 16,
@@ -285,9 +285,14 @@ fn square_rim() -> [[f32; 2]; 8] {
     ]
 }
 
-/// The octagon's corners on the same rays as [`square_rim`], `share` of the way out.
+/// The regular octagon's corners on the same rays as [`square_rim`], `share` of the way from the
+/// centre to the square's edge midpoints.
 fn octagon(share: f32) -> [[f32; 2]; 8] {
-    square_rim().map(|[x, z]| [0.5 + (x - 0.5) * share, 0.5 + (z - 0.5) * share])
+    square_rim().map(|[x, z]| {
+        let (dx, dz) = (x - 0.5, z - 0.5);
+        let scale = 0.5 * share / dx.hypot(dz);
+        [0.5 + dx * scale, 0.5 + dz * scale]
+    })
 }
 
 /// An octagonal patch in the unit square, as a fan about its centre.
@@ -728,16 +733,30 @@ mod tests {
 
     #[test]
     fn the_mountain_bore_is_open_through_its_length() {
-        let mesh = mesh("tunnel:mountain").expect("mountain");
-        let (left, right, top) = BORE;
-        let inside = |p: &[f32; 3]| {
-            p[0] > left + 1e-4 && p[0] < right - 1e-4 && p[1] > 1e-4 && p[1] < top - 1e-4
-        };
-        for (corners, _) in &mesh.triangles {
-            assert!(
-                !corners.iter().any(inside),
-                "nothing in the bore: {corners:?}"
-            );
+        for name in ["tunnel:mountain", "tunnel:mountain2"] {
+            let mesh = mesh(name).expect(name);
+            let (left, right, top) = BORE;
+            let (left, right) = if name.ends_with('2') {
+                (1.0 - right, 1.0 - left)
+            } else {
+                (left, right)
+            };
+            // A face that crosses the bore's cross-section, seen along z, would block it.
+            for (x, y) in [(0.25, 0.2), (0.5, 0.1), (0.75, 0.35), (0.5, 0.3)] {
+                let p = [left + (right - left) * x, top * y];
+                for ([a, b, c], _) in &mesh.triangles {
+                    let cross = |u: &[f32; 3], v: &[f32; 3]| {
+                        (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])
+                    };
+                    let (d0, d1, d2) = (cross(a, b), cross(b, c), cross(c, a));
+                    let inside = (d0 > 1e-6 && d1 > 1e-6 && d2 > 1e-6)
+                        || (d0 < -1e-6 && d1 < -1e-6 && d2 < -1e-6);
+                    assert!(
+                        !inside,
+                        "{name}: {a:?} {b:?} {c:?} blocks the bore at {p:?}"
+                    );
+                }
+            }
         }
     }
 }

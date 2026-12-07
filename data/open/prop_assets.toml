@@ -206,7 +206,8 @@ id = 0x06E3
 models = ["kenney/city-suburban/building-type-m.glb"]
 
 # Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
-# guard; trees outside it, bushes and tree rows draw a generator (props.toml).
+# guard (one bushy tree, 0x0364, takes a Kenney bush); trees outside the guard, bush clumps and tree
+# rows draw a generator (props.toml).
 
 [[asset]]
 id = 0x021E

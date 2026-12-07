@@ -88,6 +88,15 @@ pub const GENERATORS: &[&str] = &[
     "bridge:piers",
     "bridge:pier",
     "ramp",
+    "flat:fill:grey",
+    "flat:fill:sand",
+    "flat:fill:lawn",
+    "flat:fill:field",
+    "flat:fill:water",
+    "flat:fill:olive",
+    "flat:fill:dark",
+    "fence:edge",
+    "bridge:arch:half",
 ];
 
 /// Gores around the balloon's envelope.
