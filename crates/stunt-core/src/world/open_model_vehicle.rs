@@ -281,10 +281,21 @@ enum Load {
 /// Sides of a lathed body.
 const SIDES: usize = 14;
 
-/// Appends a wheel pair, one block each side, centred at `z` with `half` length and `height`.
-fn axle(mesh: &mut OpenModelMesh, z: f32, half: f32, height: f32) {
-    cuboid(mesh, [0.0, 0.0, z - half], [0.12, height, z + half], TYRE);
-    cuboid(mesh, [0.88, 0.0, z - half], [1.0, height, z + half], TYRE);
+/// Appends a round wheel with a hub each side, `height` across, centred at length `z`.
+fn axle(mesh: &mut OpenModelMesh, z: f32, height: f32) {
+    let r = height / 2.0;
+    for (x0, x1) in [(0.0, 0.12), (0.88, 1.0)] {
+        lathe_x(mesh, (r, z), &[(x0, r, r), (x1, r, r)], TYRE);
+        lathe_x(
+            mesh,
+            (r, z),
+            &[
+                (x0 - 0.004, r * 0.45, r * 0.45),
+                (x1 + 0.004, r * 0.45, r * 0.45),
+            ],
+            GREY,
+        );
+    }
 }
 
 /// Appends a track each side, the full length from `z0` to `z1`.
@@ -293,59 +304,166 @@ fn tracks(mesh: &mut OpenModelMesh, z0: f32, z1: f32, height: f32) {
     cuboid(mesh, [0.78, 0.0, z0], [1.0, height, z1], TYRE);
 }
 
-/// The car: wheels, a body of height `body_top` and a glazed cabin from `cab.0` to `cab.1`.
+/// Appends a rounded box from `min` to `max`, centred on `x = 0.5`, its edges rounded by `round`
+/// of its smaller half size.
+fn rbox(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], round: f32, p: Paint) {
+    let hw = (max[0] - min[0]) / 2.0;
+    rounded_loft(
+        mesh,
+        &[(min[2], hw, min[1], max[1]), (max[2], hw, min[1], max[1])],
+        round,
+        p,
+    );
+}
+
+/// Appends a body from `z0` to `z1`, `bottom` to `top`, half width `hw`, its ends drawn in by
+/// `ease` and its edges rounded, as a car's or a cab's shell.
+fn shell(
+    mesh: &mut OpenModelMesh,
+    (z0, z1): (f32, f32),
+    (bottom, top): (f32, f32),
+    hw: f32,
+    ease: f32,
+    p: Paint,
+) {
+    let e = ease * (z1 - z0);
+    rounded_loft(
+        mesh,
+        &[
+            (z0, hw - 0.03, bottom + 0.02, top - 0.07),
+            (z0 + e, hw, bottom, top),
+            (z1 - e, hw, bottom, top),
+            (z1, hw - 0.03, bottom + 0.03, top - 0.09),
+        ],
+        0.45,
+        p,
+    );
+}
+
+/// The car: round wheels, a rounded body of height `body_top`, a glasshouse from `cab.0` to
+/// `cab.1` with sloped screens, and a roof.
 fn car(mesh: &mut OpenModelMesh, p: Paint, body_top: f32, (z0, z1): (f32, f32)) {
-    axle(mesh, 0.18, 0.1, 0.3);
-    axle(mesh, 0.82, 0.1, 0.3);
-    cuboid(mesh, [0.06, 0.14, 0.0], [0.94, body_top, 1.0], p);
-    cuboid(mesh, [0.1, body_top, z0], [0.9, 0.9, z1], GLASS);
-    cuboid(mesh, [0.12, 0.9, z0 + 0.02], [0.88, 1.0, z1 - 0.02], p);
+    axle(mesh, 0.18, 0.3);
+    axle(mesh, 0.82, 0.3);
+    shell(mesh, (0.0, 1.0), (0.14, body_top), 0.44, 0.04, p);
+    rounded_loft(
+        mesh,
+        &[
+            (z0, 0.39, body_top - 0.03, body_top),
+            (z0 + 0.06, 0.38, body_top - 0.03, 0.9),
+            (z1 - 0.07, 0.38, body_top - 0.03, 0.9),
+            (z1, 0.39, body_top - 0.03, body_top),
+        ],
+        0.3,
+        GLASS,
+    );
+    rbox(
+        mesh,
+        [0.13, 0.88, z0 + 0.06],
+        [0.87, 1.0, z1 - 0.07],
+        0.6,
+        p,
+    );
+    for x in [0.06, 0.92] {
+        cuboid(
+            mesh,
+            [x, body_top - 0.12, 0.985],
+            [x + 0.02, body_top - 0.05, 1.0],
+            WHITE,
+        );
+    }
 }
 
-/// The van: a tall body with a short bonnet and a window band.
+/// The van: a tall rounded body with a short bonnet, side windows and a windscreen.
 fn van(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.18, 0.1, 0.3);
-    axle(mesh, 0.8, 0.1, 0.3);
-    cuboid(mesh, [0.06, 0.14, 0.0], [0.94, 1.0, 0.84], p);
-    cuboid(mesh, [0.06, 0.14, 0.84], [0.94, 0.55, 1.0], p);
-    cuboid(mesh, [0.05, 0.6, 0.1], [0.95, 0.85, 0.8], GLASS);
-    cuboid(mesh, [0.1, 0.55, 0.8], [0.9, 0.9, 0.86], GLASS);
+    axle(mesh, 0.18, 0.3);
+    axle(mesh, 0.8, 0.3);
+    rounded_loft(
+        mesh,
+        &[
+            (0.0, 0.42, 0.16, 0.94),
+            (0.03, 0.44, 0.14, 1.0),
+            (0.8, 0.44, 0.14, 1.0),
+            (0.88, 0.44, 0.14, 0.62),
+            (0.98, 0.44, 0.14, 0.55),
+            (1.0, 0.41, 0.17, 0.5),
+        ],
+        0.35,
+        p,
+    );
+    side_windows(mesh, 3, (0.1, 0.78), (0.6, 0.85));
+    cuboid(mesh, [0.12, 0.6, 0.8], [0.88, 0.88, 0.86], GLASS);
 }
 
-/// The bus: a long box with a window band and a windscreen.
+/// The bus: a long rounded body with a row of windows and a windscreen.
 fn bus(mesh: &mut OpenModelMesh, p: Paint) {
     for z in [0.15, 0.85] {
-        axle(mesh, z, 0.06, 0.22);
+        axle(mesh, z, 0.22);
     }
-    cuboid(mesh, [0.06, 0.1, 0.0], [0.94, 1.0, 0.99], p);
-    cuboid(mesh, [0.05, 0.55, 0.04], [0.95, 0.85, 0.96], GLASS);
-    cuboid(mesh, [0.1, 0.45, 0.98], [0.9, 0.88, 1.0], GLASS);
+    shell(mesh, (0.0, 0.99), (0.1, 1.0), 0.44, 0.02, p);
+    side_windows(mesh, 8, (0.04, 0.96), (0.55, 0.85));
+    cuboid(mesh, [0.12, 0.45, 0.975], [0.88, 0.85, 1.0], GLASS);
 }
 
-/// The pickup: a low body, a cab mid-way and an open bed behind it.
+/// The pickup: a low body, a rounded cab mid-way and an open bed behind it.
 fn pickup(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.18, 0.1, 0.3);
-    axle(mesh, 0.82, 0.1, 0.3);
-    cuboid(mesh, [0.06, 0.14, 0.0], [0.94, 0.5, 1.0], p);
-    cuboid(mesh, [0.08, 0.5, 0.45], [0.92, 1.0, 0.72], p);
-    cuboid(mesh, [0.1, 0.55, 0.71], [0.9, 0.92, 0.75], GLASS);
+    axle(mesh, 0.18, 0.3);
+    axle(mesh, 0.82, 0.3);
+    shell(mesh, (0.0, 1.0), (0.14, 0.5), 0.44, 0.03, p);
+    rounded_loft(
+        mesh,
+        &[
+            (0.45, 0.42, 0.48, 1.0),
+            (0.66, 0.42, 0.48, 1.0),
+            (0.74, 0.42, 0.48, 0.6),
+        ],
+        0.35,
+        p,
+    );
+    cuboid(mesh, [0.12, 0.62, 0.67], [0.88, 0.9, 0.725], GLASS);
+    side_windows(mesh, 1, (0.5, 0.66), (0.62, 0.88));
     cuboid(mesh, [0.12, 0.45, 0.04], [0.88, 0.52, 0.42], TYRE);
+}
+
+/// Appends a rounded truck cab from `z0` to the front, with a windscreen and side windows.
+fn cab(mesh: &mut OpenModelMesh, z0: f32, top: f32, p: Paint) {
+    rounded_loft(
+        mesh,
+        &[
+            (z0, 0.44, 0.12, top),
+            (0.97, 0.44, 0.12, top),
+            (1.0, 0.42, 0.14, top - 0.06),
+        ],
+        0.3,
+        p,
+    );
+    cuboid(mesh, [0.1, top - 0.3, 0.97], [0.9, top - 0.08, 1.0], GLASS);
+    side_windows(mesh, 1, (z0 + 0.02, 0.96), (top - 0.3, top - 0.08));
 }
 
 /// The truck: a chassis, a cab at the front and `load` behind.
 fn truck(mesh: &mut OpenModelMesh, p: Paint, load: Load) {
     for z in [0.12, 0.3, 0.86] {
-        axle(mesh, z, 0.07, 0.26);
+        axle(mesh, z, 0.26);
     }
     cuboid(mesh, [0.1, 0.12, 0.0], [0.9, 0.3, 0.8], TYRE);
-    cuboid(mesh, [0.06, 0.12, 0.78], [0.94, 0.78, 1.0], p);
-    cuboid(mesh, [0.08, 0.5, 0.97], [0.92, 0.72, 1.0], GLASS);
+    cab(mesh, 0.78, 0.78, p);
     match load {
-        Load::Box => cuboid(mesh, [0.04, 0.28, 0.0], [0.96, 1.0, 0.75], p),
-        Load::Tank => tube_z(mesh, (0.5, 0.62), (0.46, 0.38), (0.02, 0.74), WHITE),
+        Load::Box => rbox(mesh, [0.04, 0.28, 0.0], [0.96, 1.0, 0.75], 0.15, p),
+        Load::Tank => lathe_z(
+            mesh,
+            (0.5, 0.62),
+            &[
+                (0.02, 0.3, 0.25),
+                (0.05, 0.46, 0.38),
+                (0.71, 0.46, 0.38),
+                (0.74, 0.3, 0.25),
+            ],
+            WHITE,
+        ),
         Load::Bin => {
-            cuboid(mesh, [0.04, 0.3, 0.0], [0.96, 0.9, 0.74], GREY);
-            cuboid(mesh, [0.1, 0.9, 0.04], [0.9, 1.0, 0.7], BROWN);
+            rbox(mesh, [0.04, 0.3, 0.0], [0.96, 0.9, 0.74], 0.1, GREY);
+            rbox(mesh, [0.1, 0.88, 0.04], [0.9, 1.0, 0.7], 0.8, BROWN);
         }
     }
 }
@@ -353,41 +471,67 @@ fn truck(mesh: &mut OpenModelMesh, p: Paint, load: Load) {
 /// The tractor-trailer: a cab up front and a long box trailer.
 fn rig(mesh: &mut OpenModelMesh, p: Paint) {
     for z in [0.05, 0.12, 0.78, 0.92] {
-        axle(mesh, z, 0.035, 0.22);
+        axle(mesh, z, 0.22);
     }
-    cuboid(mesh, [0.06, 0.1, 0.84], [0.94, 0.8, 1.0], p);
-    cuboid(mesh, [0.08, 0.5, 0.98], [0.92, 0.72, 1.0], GLASS);
+    cab(mesh, 0.84, 0.8, p);
     cuboid(mesh, [0.1, 0.12, 0.7], [0.9, 0.3, 0.86], TYRE);
-    cuboid(mesh, [0.04, 0.26, 0.0], [0.96, 1.0, 0.82], WHITE);
+    rbox(mesh, [0.04, 0.26, 0.0], [0.96, 1.0, 0.82], 0.12, WHITE);
 }
 
-/// The monster truck: a pickup body high on four big wheels.
+/// The monster truck: a rounded pickup body high on four big wheels.
 fn monster_truck(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.2, 0.18, 0.55);
-    axle(mesh, 0.8, 0.18, 0.55);
-    cuboid(mesh, [0.14, 0.35, 0.02], [0.86, 0.72, 0.98], p);
-    cuboid(mesh, [0.16, 0.72, 0.4], [0.84, 0.95, 0.68], GLASS);
-    cuboid(mesh, [0.18, 0.95, 0.42], [0.82, 1.0, 0.66], p);
+    axle(mesh, 0.2, 0.55);
+    axle(mesh, 0.8, 0.55);
+    shell(mesh, (0.02, 0.98), (0.35, 0.72), 0.36, 0.04, p);
+    rbox(mesh, [0.16, 0.7, 0.4], [0.84, 0.95, 0.68], 0.3, GLASS);
+    rbox(mesh, [0.18, 0.93, 0.42], [0.82, 1.0, 0.66], 0.6, p);
 }
 
-/// The motorcycle and rider: two thin wheels, a frame, a rider and wide handlebars.
+/// The motorcycle and rider: two thin round wheels, a tank, a rider and wide handlebars.
 fn motorcycle(mesh: &mut OpenModelMesh, p: Paint) {
-    for z in [0.0, 0.7] {
-        cuboid(mesh, [0.44, 0.0, z], [0.56, 0.45, z + 0.3], TYRE);
+    for z in [0.15, 0.85] {
+        lathe_x(
+            mesh,
+            (0.225, z),
+            &[(0.44, 0.15, 0.15), (0.56, 0.15, 0.15)],
+            TYRE,
+        );
+        lathe_x(
+            mesh,
+            (0.225, z),
+            &[(0.43, 0.22, 0.22), (0.57, 0.22, 0.22)],
+            TYRE,
+        );
     }
-    cuboid(mesh, [0.42, 0.3, 0.2], [0.58, 0.55, 0.8], p);
-    cuboid(mesh, [0.32, 0.5, 0.3], [0.68, 0.88, 0.52], DARK);
-    cuboid(mesh, [0.42, 0.88, 0.36], [0.58, 1.0, 0.48], DARK);
+    lathe_z(
+        mesh,
+        (0.5, 0.42),
+        &[(0.2, 0.06, 0.08), (0.5, 0.08, 0.12), (0.8, 0.06, 0.08)],
+        p,
+    );
+    rbox(mesh, [0.32, 0.5, 0.3], [0.68, 0.88, 0.52], 0.5, DARK);
+    lathe_y(
+        mesh,
+        (0.5, 0.42),
+        &[(0.86, 0.06, 0.06), (0.93, 0.08, 0.08), (1.0, 0.04, 0.04)],
+        DARK,
+    );
     cuboid(mesh, [0.0, 0.62, 0.68], [1.0, 0.67, 0.72], TYRE);
 }
 
 /// The farm tractor: big rear wheels, small front ones, a bonnet and a glazed cab.
 fn tractor(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.22, 0.2, 0.75);
-    axle(mesh, 0.85, 0.1, 0.4);
-    cuboid(mesh, [0.25, 0.22, 0.3], [0.75, 0.6, 1.0], p);
-    cuboid(mesh, [0.2, 0.3, 0.05], [0.8, 0.95, 0.42], GLASS);
-    cuboid(mesh, [0.18, 0.95, 0.03], [0.82, 1.0, 0.44], p);
+    axle(mesh, 0.22, 0.75);
+    axle(mesh, 0.85, 0.4);
+    shell(mesh, (0.3, 1.0), (0.22, 0.6), 0.25, 0.05, p);
+    rbox(mesh, [0.2, 0.3, 0.05], [0.8, 0.95, 0.42], 0.2, GLASS);
+    rbox(mesh, [0.18, 0.93, 0.03], [0.82, 1.0, 0.44], 0.6, p);
+    lathe_y(
+        mesh,
+        (0.5, 0.8),
+        &[(0.6, 0.03, 0.03), (0.9, 0.03, 0.03)],
+        DARK,
+    );
 }
 
 /// The bulldozer: tracks, a body, a cab and a blade at the front.
@@ -402,8 +546,8 @@ fn dozer(mesh: &mut OpenModelMesh, p: Paint) {
 
 /// The combine harvester: a tall body, a cab and a wide header at the front.
 fn combine(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.2, 0.12, 0.4);
-    axle(mesh, 0.62, 0.14, 0.5);
+    axle(mesh, 0.2, 0.4);
+    axle(mesh, 0.62, 0.5);
     cuboid(mesh, [0.15, 0.2, 0.05], [0.85, 0.85, 0.75], p);
     cuboid(mesh, [0.3, 0.6, 0.62], [0.7, 1.0, 0.82], GLASS);
     cuboid(mesh, [0.0, 0.05, 0.84], [1.0, 0.35, 1.0], p);
@@ -411,8 +555,8 @@ fn combine(mesh: &mut OpenModelMesh, p: Paint) {
 
 /// The wagon: wheels, a wooden bed and an arched cover.
 fn wagon(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.18, 0.12, 0.35);
-    axle(mesh, 0.78, 0.12, 0.35);
+    axle(mesh, 0.18, 0.35);
+    axle(mesh, 0.78, 0.35);
     cuboid(mesh, [0.08, 0.25, 0.0], [0.92, 0.45, 0.9], BROWN);
     cuboid(mesh, [0.45, 0.25, 0.9], [0.55, 0.32, 1.0], BROWN);
     tube_z(mesh, (0.5, 0.55), (0.42, 0.45), (0.05, 0.85), p);
@@ -467,7 +611,7 @@ fn field_gun(mesh: &mut OpenModelMesh, p: Paint) {
 /// The missile launcher truck: a chassis, a cab and a rack of canisters behind it.
 fn launcher(mesh: &mut OpenModelMesh, p: Paint) {
     for z in [0.12, 0.32, 0.85] {
-        axle(mesh, z, 0.07, 0.28);
+        axle(mesh, z, 0.28);
     }
     cuboid(mesh, [0.1, 0.12, 0.0], [0.9, 0.35, 0.8], p);
     cuboid(mesh, [0.06, 0.12, 0.78], [0.94, 0.7, 1.0], p);
@@ -1038,7 +1182,7 @@ fn crane(mesh: &mut OpenModelMesh, p: Paint) {
 /// The radar truck: a chassis, a cab and a raised dish.
 fn radar(mesh: &mut OpenModelMesh, p: Paint) {
     for z in [0.15, 0.8] {
-        axle(mesh, z, 0.08, 0.3);
+        axle(mesh, z, 0.3);
     }
     cuboid(mesh, [0.08, 0.12, 0.0], [0.92, 0.55, 1.0], p);
     prism(mesh, (0.5, 0.4), 0.04, 0.55, 0.7, 6, DARK);
