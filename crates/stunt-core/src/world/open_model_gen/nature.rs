@@ -474,7 +474,7 @@ fn arch() -> OpenModelMesh {
 }
 
 /// The bore's sides, floor and top as a fraction of the mountain's width and height. The floor
-/// is where community films (PART3, issue #1948) run their trains through 0x05E2, about 10 m
+/// is where the community film PART3 (issue #1948) runs its train through 0x05E2, about 10 m
 /// up a 15 m mountain, centred on the shape's origin.
 const BORE: (f32, f32, f32, f32) = (0.53, 0.74, 0.67, 0.87);
 
@@ -520,7 +520,8 @@ fn tunnel_mountain(mirror: bool) -> OpenModelMesh {
 }
 
 /// The through bore of [`tunnel_hill`] across `z` and up `y`, as a fraction of the hill's depth and
-/// height: [`tunnel_portal`]'s arch, so the hill continues the portals either side of it.
+/// height: in metres on 0x05E6 it matches [`tunnel_portal`]'s arch on 0x05F1/0x05F2, so the hill
+/// continues the portals either side of it.
 const HILL_BORE: (f32, f32, f32) = (0.3, 0.7, 1.0 / 3.0);
 
 /// A rock hill whose ridge runs along `x` over a bore through it along `x` ([`HILL_BORE`]), for the
