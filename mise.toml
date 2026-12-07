@@ -765,7 +765,9 @@ run = "python python/scripts/gate.py all --full"
 # test carries it too, so a pull request proves tach runs on Windows (ADR 0050).
 [tasks.check-windows-smoke]
 description = "[gate] Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
-run = "uv run pytest -m windows"
+# Across every core as the gate runs pytest (ADR 0040): serial, the ~1,550 tests took 7.7 min,
+# the pull request's slowest job.
+run = "uv run pytest -m windows -n auto --dist loadgroup"
 
 [tasks.verify-corpus]
 description = "[session] Compile research/formats/**/*.ksy and check them against local corpus/ files (opt-in; corpus is gitignored)"
