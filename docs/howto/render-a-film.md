@@ -22,8 +22,20 @@ cargo run -p stunt-cli -- "<data root>/playone-dist/VAULT/CTRY.FLM" --all "<data
 
 The playone-dist kit ([ADR 0067](../adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)) holds no `SIDATA` files, so the world is built from the scenery tree and anchor table in its `PLAYONE.EXE`, found where the scenery files are searched for, and its credits font is the kit's `PFONT.BIN`.
 The ground is the tree's own Ground polygons rather than `MAP.BIN`'s records.
-`--player <PLAYONE.EXE>` names one explicitly, the unpatched or the Patch #3 build, and wins over the scenery files; `--open-models` cannot be combined with it, and wins over a `PLAYONE.EXE` found by search.
+`--player <PLAYONE.EXE>` names one explicitly, the unpatched or the Patch #3 build, and wins over the scenery files.
 It differs from the `SIDATA` island parity renders are built on: it draws patch 131, whose anchors 51, 68 and 71 are sentinels in FreeFlight's `ANCHORPT.DAT` ([`anchorpt.md`](../../research/formats/auxiliary/anchorpt.md) section 3.2).
+
+## Watch a film with no `.ALL` on the kit island
+
+```bash
+mise run public-assets -- fetch
+cargo run -p stunt-cli -- "<data root>/corpus/siarchive/Films/FLMOnly/AIRWAR.FLM"
+```
+
+A film named with no `.ALL` beside it, no `--all`, `--game` or `--sod`, plays on the kit's island (its `PLAYONE.EXE` in `<data root>/playone-dist/`, `<data root>` being `STUNT_DATA_ROOT` or `stunt-reel.data` beside the checkout, or `--player`'s) with every shape drawn as an open model (issue #1928): a `data/open/props.toml` row's model or box, else its `data/open/shapes.csv` box in its colour family; a blank row (the `OP_TAP` hills, `SMOKE.BIN`) draws nothing, so smoke and explosion cels do not show.
+No `.ALL` is read.
+`--force-open-models` plays a film that has its `.ALL` this way too, for comparison.
+Without the kit, such a film plays as before, and `--open-models` plays it on the `features.toml` island.
 
 ## Watch it lit and fogged
 

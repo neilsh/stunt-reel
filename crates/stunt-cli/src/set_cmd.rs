@@ -281,6 +281,7 @@ fn export_glb_cmd(
             scenery_detail: 1,
             paint_actors: false,
             open_models: None,
+            kit_layout: false,
         })?;
         scene.world().map(|world| world.baked().0)
     } else {

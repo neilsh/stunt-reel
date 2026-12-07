@@ -11,7 +11,7 @@ Plan: [`plan.md`](plan.md).
 
 ## Handoff
 
-The plan waits on #1920 for step 5 (D1 and D6 decided 2026-12-07); step 1 (inventory) and step 3 (census) can start before #1920 lands.
+All six decisions are made (plan, 2026-12-07); steps 1 to 5 are done, step 6 (hills) and steps 7 to 10 are next.
 
 Step 1 (2026-12-07, code read, not run): beside shape geometry, a render takes sprite cels, the smoke cels `0x1F11`-`0x1F14`, explosion cels and `SMOKE.BIN` (shape `0x3A80`) from the `.ALL` or `RES` tree.
 Palette, sky and fonts do not come from it.
@@ -26,3 +26,13 @@ Boxes are blank for the 14 `OP_TAP` hills (their decoded corners are anchors, no
 Categories: a name-prefix pass over the SODParse names, then a picture check of the 180 unsure ids (81 changed); counts are flat piece 156, building 137, hill 69, tree 67, bridge 66, sign and small prop 56, water and dock 30, tower and mast 18, fence and wall 17, town block 16, stadium and stand 12, vehicle 11 (the carrier decks among them), tunnel 5.
 Contacts, for the owner's ask about films that need an exact box: `films_scenery_solid` and `films_scenery_box_only` count community films whose actors touch the shape's solids or only enter its box (a hole, as TRAINTNL's tunnel), from the 2026-12-06 `map-contacts` survey (321 and 512 shapes); `films_actor_inside` counts films where another actor's box corner or centre lies inside this actor shape's box, sampled every 2 ticks, which riders and attached parts dominate, so it is an upper bound.
 A test holds each `props.toml` box to its row's extent plus lift within 0.21 m.
+
+Step 5 (2026-12-07): a film named with no `.ALL` (no `--all`, `--game` or `--sod`) plays on the kit island when `<data root>/playone-dist/PLAYONE.EXE` or `--player` is found; `--force-open-models` does so for a film with its `.ALL`, which is then never looked up.
+Every shape, actor or scenery, goes through `OpenModels::lookup` (`crates/stunt-cli/src/island_features.rs`): the `props.toml` row (its Kenney, plane or generator model, else its box), then the `shapes.csv` box in a shade of its colour family (a zero-height box as one quad), lifted for scenery only; an id both placed and an actor's takes the scenery model.
+Blank rows draw nothing: the 14 `OP_TAP` hills are skipped until step 6 (the tree's ground still draws), and `SMOKE.BIN` and the other no-vertex shapes give an empty actor model, so smoke and explosion cels are not drawn (no crash; BOMB plays through); the Kenney smoke-particles pack is a follow-up.
+Without the kit, `--open-models` keeps the `features.toml` island (D4).
+LOD, CTRY on lavapipe, release build, 336 frames (`--frame-step 4`, `--report-timing`, three runs each): with `PLAYONE`'s `SP_1NODE` cut, 344 props, world build 3-4 ms, loop 1,935-2,435 ms (5.8-7.2 ms a frame); near shapes at every distance (`scenery_detail` 255), 46,565 props, world build 500-659 ms, loop 12,491-12,756 ms (37-38 ms a frame), about 6 times slower (5.1 to 6.6 times run for run), so the cut stays and each far substitute draws its own catch-all box.
+Review stills (not committed): `/mnt/project-files/1928-open-models/step5/` (CTRY forced, BOMB, ARMYATTK, AIRWAR, three ticks each at a quarter, half and three quarters).
+Seen in them: barns and buildings as crimson and grey boxes, flat pieces mostly hidden in the ground, one ARMYATTK frame inside a box; models replace boxes family by family in steps 7 and 8.
+`shape-views --open-models` now draws every shape as the kit path does (a `props.toml` row, else its `shapes.csv` box lifted as scenery), for the family contact sheets.
+Open from step 5: separating contact misses into loader bugs and box-extent errors by running CTRY and INTRO with the kit's own `.ALL` (plan, measuring item 2) is not done.

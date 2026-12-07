@@ -103,6 +103,7 @@ fn exported_scene_frame_imports_and_validates() {
         paint_actors: false,
         open_models: None,
         open_model_props: &[],
+        open_model_scenery: &[],
     })
     .expect("load");
 
@@ -145,6 +146,7 @@ fn exported_film_animation_imports_and_validates() {
         paint_actors: false,
         open_models: None,
         open_model_props: &[],
+        open_model_scenery: &[],
     })
     .expect("load")
     .0;

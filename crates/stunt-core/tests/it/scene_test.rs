@@ -97,6 +97,7 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         paint_actors: false,
         open_models: None,
         open_model_props: &[],
+        open_model_scenery: &[],
     }
 }
 
@@ -525,6 +526,51 @@ fn caller_supplied_timeline_keeps_archive_shapes() {
 fn two_leaf_scenery(a: u16, b: u16) -> Vec<u8> {
     let words: [i32; 8] = [0, 4, 8, 12, 10, i32::from(a), 10, i32::from(b)];
     words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// An open model at `[-1, 0, -1]..[1, h, 1]` for shape `id` in palette index `colour`.
+fn open_box(id: u16, h: f32, colour: u8) -> stunt_core::world::PropOpenModel {
+    stunt_core::world::PropOpenModel {
+        id,
+        min: [-1.0, 0.0, -1.0],
+        max: [1.0, h, 1.0],
+        class: stunt_core::world::PropClass::Other,
+        solid: true,
+        pass_through: false,
+        flat: false,
+        sprite: false,
+        plane: None,
+        mesh: None,
+        colour: Some(colour),
+    }
+}
+
+/// With no shape source the scenery places the open models it is given, by id: a placed id
+/// with none is not placed, for an id both placed and an actor's the scenery's model wins,
+/// and an actor-only id keeps its own (unlifted) model though the scenery list holds one.
+#[test]
+fn with_no_shape_source_the_scenery_places_its_open_models() {
+    let film = film(
+        [0.0, 0.0, 10.0],
+        &[(0x0102, [3.0, 0.0, 0.0]), (0x0104, [0.0, 0.0, 3.0])],
+    );
+    let scenery = two_leaf_scenery(0x0102, 0x0103);
+    let scenery_models = [open_box(0x0102, 4.0, 44), open_box(0x0104, 9.0, 44)];
+    let actor_models = [open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
+    let (scene, report) = FilmScene::load(&SceneInputs {
+        scenery: Some((&scenery).into()),
+        open_model_props: &actor_models,
+        open_model_scenery: &scenery_models,
+        ..scene_inputs(&film)
+    })
+    .expect("load");
+    assert_eq!(report.world.map(|w| w.props_placed), Some(1));
+    let shape = scene.shape(0x0102).expect("the open model");
+    assert_eq!(shape.name, "OPEN_MODEL_0102");
+    assert_eq!(shape.extent().map(|e| e.max[1]), Some(4.0));
+    assert!(scene.shape(0x0103).is_none());
+    let actor = scene.shape(0x0104).expect("the actor's open model");
+    assert_eq!(actor.extent().map(|e| e.max[1]), Some(1.0));
 }
 
 /// Shapes from the game's `RES` files and from a `.ALL` copying the same items are the same

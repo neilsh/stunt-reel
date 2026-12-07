@@ -22,6 +22,7 @@ use crate::world::{
     Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropOpenModel, Rail,
     SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
     build_open_model_world, build_world_placed, open_model_shape, place_props_among,
+    scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -75,6 +76,11 @@ pub struct SceneInputs<'a> {
     /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
     /// shape missing from both draws a 1 m box. Empty leaves such actors undrawn.
     pub open_model_props: &'a [PropOpenModel],
+    /// Open models for the shapes the scenery tree places, by shape id, used only when
+    /// `shapes` is `None`; only ids the tree places take theirs, and a placed id with no row is
+    /// not placed. Its row wins over
+    /// `open_model_props` for an id that is both a placed shape and an actor's.
+    pub open_model_scenery: &'a [PropOpenModel],
 }
 
 /// Why a film scene could not be built.
@@ -149,6 +155,7 @@ fn fill_open_model_shapes(
                 sprite: false,
                 plane: None,
                 mesh: None,
+                colour: None,
             };
             let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
             let wheeled = matches!(
@@ -747,6 +754,21 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
+        if inputs.shapes.is_none()
+            && let Some(scenery) = inputs.scenery
+        {
+            let placed = scenery_shape_ids(scenery).shapes;
+            for prop in inputs
+                .open_model_scenery
+                .iter()
+                .filter(|p| placed.contains(&p.id))
+            {
+                decoded
+                    .shapes
+                    .entry(prop.id)
+                    .or_insert_with(|| open_model_shape(prop));
+            }
+        }
         if !inputs.open_model_props.is_empty() {
             let mut lowest: HashMap<u16, f32> = HashMap::new();
             for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {

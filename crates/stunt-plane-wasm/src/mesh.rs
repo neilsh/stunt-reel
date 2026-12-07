@@ -109,6 +109,7 @@ pub fn plane_mesh(
         sprite: false,
         plane: Some(spec.clone()),
         mesh: None,
+        colour: None,
     };
     let ir = open_model_shape(&prop);
     let positions: Vec<f32> = ir.vertices.iter().flat_map(|v| v.position).collect();

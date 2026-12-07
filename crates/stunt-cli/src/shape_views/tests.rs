@@ -383,10 +383,18 @@ fn the_manifest_lists_every_archive_shape_with_its_hash() {
 }
 
 #[test]
-fn open_model_replaces_only_shapes_with_a_open_model_prop() {
-    let mut shapes = BTreeMap::from([(0x0001, fixture_shape()), (0x7F02, fixture_shape())]);
+fn open_model_replaces_only_shapes_with_an_open_model() {
+    let mut shapes = BTreeMap::from([
+        (0x0001, fixture_shape()),
+        (0x0102, fixture_shape()),
+        (0x7F02, fixture_shape()),
+    ]);
     let island = crate::test_support::workspace_root().join("data/open");
     swap_in_open_models(&island, &mut shapes).expect("committed open models load");
     assert_eq!(shapes[&0x7F02].name, "OPEN_MODEL_7F02");
+    assert_eq!(
+        shapes[&0x0102].name, "OPEN_MODEL_0102",
+        "the shapes.csv catch-all box"
+    );
     assert_eq!(shapes[&0x0001], fixture_shape());
 }

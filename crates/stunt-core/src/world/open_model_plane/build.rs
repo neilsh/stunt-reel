@@ -586,6 +586,7 @@ mod tests {
             sprite: false,
             plane: None,
             mesh: None,
+            colour: None,
         }
     }
 

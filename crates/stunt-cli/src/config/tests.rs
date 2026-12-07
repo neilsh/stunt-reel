@@ -676,3 +676,22 @@ fn test_clouds_are_off_by_default_and_reach_the_render_options() {
         "{err}"
     );
 }
+
+#[test]
+fn test_force_open_models_never_looks_up_the_films_archive() {
+    let fixture_flm =
+        crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.flm");
+    let flm = fixture_flm.to_str().expect("utf-8 path");
+    let cfg = parse(&[flm, "--force-open-models", "--headless"]).expect("parse succeeds");
+    assert!(cfg.force_open_models);
+    assert_eq!(cfg.all_path, None, "the companion .ALL is not looked up");
+    assert!(!cfg.clear_index_named);
+    for refused in [
+        vec![flm, "--force-open-models", "--all", "film.all"],
+        vec![flm, "film.all", "--force-open-models"],
+        vec![flm, "--force-open-models", "--game", "game"],
+        vec!["--force-open-models"],
+    ] {
+        parse(&refused).unwrap_err();
+    }
+}

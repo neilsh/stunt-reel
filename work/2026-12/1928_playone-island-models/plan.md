@@ -111,17 +111,13 @@ Layers 2 to 4 of the #1894 "in layers" plan stop; their recall work moves to con
 
 ## Decisions for the owner
 
-D1 and D6 are decided; D2 to D5 wait for the steps that need them.
+All six are decided (owner, 2026-12-07).
 
 - **D1, the name for our models: decided 2026-12-07, "open models"** (flag `--open-models`, data under `data/open/`), meaning ours or openly licensed.
   "Stand-in" also names the game's own far level-of-detail substitute (`SP_1NODE`, `scenery.md`), which is why it goes.
-- **D2, the kit's two `.ALL` files.** They are in the kit the handbook lets anyone distribute ([`NOTICE.md`](../../../NOTICE.md)) and hold 151 of the 661 near scenery ids (CTRY and INTRO regions).
-  Options: use them as a shape library for those ids; or use our models everywhere.
-  Recommended: our models everywhere, for one consistent look across the island; the kit's `.ALL` still plays its own two films.
-- **D3, films that have their `.ALL`.** Options: keep today's path (their `.ALL`, real geometry) and use our models only with no `.ALL`; or our models always.
-  Recommended: keep today's path, with the forcing flag for comparison.
-- **D4, `features.toml`.** Options: freeze as the no-kit fallback; or delete once the kit path is the default and its recall is at least the features path's.
-  Recommended: freeze now, delete later.
-- **D5, the review gate.** Recommended: a family's issue closes when its contact sheet and the review-set stills pass the owner's look, and the coverage share falls.
+- **D2, the kit's two `.ALL` files: decided 2026-12-07, our models everywhere**, for one consistent look across the island; the kit's `CTRY.ALL` and `INTRO.ALL` are never a shape library on the open-models path, and still play their own two films.
+- **D3, films that have their `.ALL`: decided 2026-12-07, keep today's path**; open models only for a film with no `.ALL`, plus a forcing flag, `--force-open-models`, for comparison.
+- **D4, `features.toml`: decided 2026-12-07, freeze it as the no-kit fallback**, and delete it later.
+- **D5, the review gate: decided 2026-12-07, Claude judges the model families**; the owner reviews the contact sheets later.
 - **D6, which ids get committed numbers: decided 2026-12-07.**
-  Bounding boxes only (min and max corners about the shape origin, with the ground lift as the box's vertical offset), for ids the tree places or films use, under `NOTICE.md`'s game-derived functional data terms.
+  Bounding boxes only, for ids the tree places or films use, under `NOTICE.md`'s game-derived functional data terms, in `data/open/shapes.csv`: min and max in the shape's own axes without the lift, `lift` the metres the decoder adds to `y` (scenery adds it, actors never do), the colour family and the category.

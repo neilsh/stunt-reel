@@ -1,5 +1,6 @@
 //! Reads the clean-room open-model island (`data/open/features.toml`) and actor boxes
-//! (`data/open/props.toml`), issue #1846.
+//! (`data/open/props.toml`), issue #1846, and the catch-all boxes of `data/open/shapes.csv`
+//! that every other stock shape draws as (issue #1928).
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,176 @@ const TUNNEL_COLOUR: u8 = 13;
 pub(crate) struct OpenModels {
     pub(crate) features: IslandFeatures,
     pub(crate) props: Vec<PropOpenModel>,
+    /// `shapes.csv`'s rows; empty when the directory has none.
+    pub(crate) shapes: Vec<ShapeRow>,
+}
+
+/// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ShapeRow {
+    pub(crate) id: u16,
+    /// `min` and `max` corners; `None` for a blank row (an `OP_TAP` hill, or no vertices).
+    pub(crate) bounds: Option<([f32; 3], [f32; 3])>,
+    /// Metres the decoder adds to `y`, which a scenery placement adds and an actor never does.
+    pub(crate) lift: f32,
+    /// The shape catalog's colour family, empty when it has none.
+    pub(crate) family: String,
+}
+
+/// Height in `[I1]` metres below which a catch-all box draws as a flat quad.
+const FLAT_HEIGHT: f32 = 0.05;
+
+/// What an open model is drawn for: a placement of the scenery tree or a film's actor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    Scenery,
+    Actor,
+}
+
+/// Palette index a catch-all box of colour family `family` draws in (`[I3]`): a typical shade
+/// of the shape catalog's family range (`earth` is mostly greens, `twilight` browns); [`class_colour`]'s `other` for an unknown family.
+pub(crate) fn family_colour(family: &str) -> u8 {
+    match family {
+        "shadow" => 10,
+        "crimson" => 22,
+        "gray" => 44,
+        "sand" => 76,
+        "olive" => 110,
+        "twilight" => 133,
+        "steel" => 146,
+        "grass" => 174,
+        "earth" => 196,
+        "sky-water" => 226,
+        _ => class_colour(PropClass::Other),
+    }
+}
+
+impl OpenModels {
+    /// The open model shape `id` draws as in `role`, in lookup order: its `props.toml` row (a
+    /// model the row names, `prop_assets.toml`'s, `planes.toml`'s or a `generator`, else the
+    /// row's box, which already holds the lift), then its `shapes.csv` catch-all box in its
+    /// family's colour, lifted for [`Role::Scenery`]. `None` for an id in neither, and for a
+    /// blank row: such a shape is not drawn.
+    pub(crate) fn lookup(&self, id: u16, role: Role) -> Option<PropOpenModel> {
+        if let Some(prop) = self.props.iter().find(|p| p.id == id) {
+            return Some(prop.clone());
+        }
+        let row = self.shapes.iter().find(|r| r.id == id)?;
+        let (mut min, mut max) = row.bounds?;
+        if role == Role::Scenery {
+            min[1] += row.lift;
+            max[1] += row.lift;
+        }
+        Some(PropOpenModel {
+            id,
+            min,
+            max,
+            class: PropClass::Other,
+            solid: true,
+            pass_through: false,
+            // A box with no height (a road, a field) draws as its one quad.
+            flat: max[1] - min[1] < FLAT_HEIGHT,
+            sprite: false,
+            plane: None,
+            mesh: None,
+            colour: Some(family_colour(&row.family)),
+        })
+    }
+
+    /// [`Self::lookup`] of every id `props.toml` or `shapes.csv` holds, in `role`.
+    pub(crate) fn all(&self, role: Role) -> Vec<PropOpenModel> {
+        let mut ids: Vec<u16> = self
+            .props
+            .iter()
+            .map(|p| p.id)
+            .chain(self.shapes.iter().map(|r| r.id))
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.into_iter()
+            .filter_map(|id| self.lookup(id, role))
+            .collect()
+    }
+
+    /// The actor models: [`Self::all`] for actors, with an empty box for each blank
+    /// `shapes.csv` row, so such an actor (`SMOKE.BIN`, a sprite-only shape) draws nothing
+    /// rather than the scene's 1 m fallback box.
+    pub(crate) fn actors(&self) -> Vec<PropOpenModel> {
+        let mut props = self.all(Role::Actor);
+        for row in self.shapes.iter().filter(|r| r.bounds.is_none()) {
+            if !self.props.iter().any(|p| p.id == row.id) {
+                props.push(PropOpenModel {
+                    id: row.id,
+                    min: [0.0; 3],
+                    max: [0.0; 3],
+                    class: PropClass::Other,
+                    solid: false,
+                    pass_through: false,
+                    flat: true,
+                    sprite: false,
+                    plane: None,
+                    mesh: None,
+                    colour: None,
+                });
+            }
+        }
+        props
+    }
+}
+
+/// Parses `shapes.csv` (header `id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,...`).
+pub(crate) fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
+    let column = |name: &str| {
+        header
+            .iter()
+            .position(|h| *h == name)
+            .ok_or_else(|| format!("no {name} column"))
+    };
+    let id_at = column("id")?;
+    let min_at = [column("min_x")?, column("min_y")?, column("min_z")?];
+    let max_at = [column("max_x")?, column("max_y")?, column("max_z")?];
+    let lift_at = column("lift")?;
+    let family_at = column("family")?;
+    lines
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(n, line)| {
+            let fields: Vec<&str> = line.split(',').collect();
+            let field = |at: usize| fields.get(at).copied().unwrap_or_default().trim();
+            let at = || format!("row {}", n + 2);
+            let id = u16::from_str_radix(field(id_at).trim_start_matches("0x"), 16)
+                .map_err(|e| format!("{}: id: {e}", at()))?;
+            let number = |at_: usize| {
+                field(at_)
+                    .parse::<f32>()
+                    .map_err(|e| format!("{}: {e}", at()))
+            };
+            let [min_x, ..] = min_at;
+            let bounds = if field(min_x).is_empty() {
+                None
+            } else {
+                let [a, b, c] = min_at.map(number);
+                let min = [a?, b?, c?];
+                let [a, b, c] = max_at.map(number);
+                let max = [a?, b?, c?];
+                ordered(min, max, &format!("shape {id:#06x}"))?;
+                Some((min, max))
+            };
+            let lift = if field(lift_at).is_empty() {
+                0.0
+            } else {
+                number(lift_at)?
+            };
+            Ok(ShapeRow {
+                id,
+                bounds,
+                lift,
+                family: field(family_at).to_string(),
+            })
+        })
+        .collect()
 }
 
 /// The committed open model directory: the first `data/open` holding `features.toml` above
@@ -31,6 +202,32 @@ pub(crate) fn default_dir() -> PathBuf {
         .map(|dir| dir.join(relative))
         .find(|dir| dir.join("features.toml").is_file())
         .unwrap_or_else(|| relative.to_path_buf())
+}
+
+/// The playone-dist kit's `PLAYONE.EXE` in the data root (ADR 0067): under
+/// `STUNT_DATA_ROOT`, else under the first `<dir>.data` beside a directory above the working
+/// directory or the executable (`stunt-reel.data` beside the primary checkout).
+pub(crate) fn find_kit_player() -> Option<PathBuf> {
+    let in_root = |root: &Path| {
+        let kit = root.join("playone-dist");
+        ["PLAYONE.EXE", "playone.exe"]
+            .into_iter()
+            .map(|name| kit.join(name))
+            .find(|path| path.is_file())
+    };
+    if let Some(root) = std::env::var_os("STUNT_DATA_ROOT") {
+        return in_root(Path::new(&root));
+    }
+    let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
+    starts
+        .iter()
+        .flatten()
+        .flat_map(|start| start.ancestors())
+        .find_map(|dir| {
+            let mut name = dir.file_name()?.to_os_string();
+            name.push(".data");
+            in_root(&dir.with_file_name(name))
+        })
 }
 
 /// Reads `features.toml` and `props.toml` from `dir`, applying `planes.toml`'s plane specs when
@@ -50,7 +247,18 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
         &dir.join("prop_assets.toml"),
         &dir.join("../../assets/packs"),
     )?;
-    Ok(OpenModels { features, props })
+    let shapes_csv = dir.join("shapes.csv");
+    let shapes = if shapes_csv.is_file() {
+        parse_shapes(&read_text(&shapes_csv)?)
+            .map_err(|e| format!("{}: {e}", shapes_csv.display()))?
+    } else {
+        Vec::new()
+    };
+    Ok(OpenModels {
+        features,
+        props,
+        shapes,
+    })
 }
 
 /// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
@@ -361,6 +569,7 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropOpenModel>, String> {
                         generator_mesh(name).ok_or_else(|| format!("unknown generator {name:?}"))
                     })
                     .transpose()?,
+                colour: None,
             })
         })
         .collect()
@@ -518,5 +727,61 @@ mod tests {
         );
         let err = parse_props(&row("nope")).unwrap_err();
         assert!(err.contains("unknown generator"), "{err}");
+    }
+
+    /// One lookup, in order: a `props.toml` row (its model, else its box, as written), then the
+    /// `shapes.csv` box in its family's colour, lifted only for scenery; a blank row draws
+    /// nothing, as scenery not at all and as an actor an empty box.
+    #[test]
+    fn the_lookup_takes_the_props_row_then_the_catch_all_box() {
+        let props = parse_props(
+            "[[prop]]\nid = 0x0101\nmin = [-1.0, 0.0, -2.0]\nmax = [1.0, 1.0, 2.0]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\n",
+        )
+        .expect("props");
+        let shapes = parse_shapes(concat!(
+            "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,category\n",
+            "0x0101,VEHICLES,-9,-9,-9,9,9,9,0.00,gray,\n",
+            "0x0102,SCENERY1,-2.00,-1.00,-3.00,2.00,1.00,3.00,5.00,grass,building\n",
+            "0x0103,SCENERY1,-4,0,-4,4,0,4,0,sand,flat piece\n",
+            "0x0202,SCENERY1,,,,,,,,,hill\n",
+        ))
+        .expect("shapes");
+        let open = OpenModels {
+            features: parse_island_features("[coast]\ncentre = [0, 0]\nradius = 10\n")
+                .expect("features"),
+            props,
+            shapes,
+        };
+        let car = open.lookup(0x0101, Role::Scenery).expect("props row");
+        assert_eq!(
+            (car.class, car.max, car.colour),
+            (PropClass::Car, [1.0, 1.0, 2.0], None)
+        );
+        let scenery = open.lookup(0x0102, Role::Scenery).expect("catch-all");
+        assert_eq!(
+            (scenery.min, scenery.max),
+            ([-2.0, 4.0, -3.0], [2.0, 6.0, 3.0])
+        );
+        assert_eq!(scenery.colour, Some(family_colour("grass")));
+        let actor = open.lookup(0x0102, Role::Actor).expect("catch-all");
+        assert_eq!(
+            (actor.min, actor.max),
+            ([-2.0, -1.0, -3.0], [2.0, 1.0, 3.0])
+        );
+        assert!(open.lookup(0x0103, Role::Scenery).expect("flat").flat);
+        assert_eq!(open.lookup(0x0202, Role::Scenery), None);
+        assert_eq!(open.lookup(0x7777, Role::Actor), None);
+        let ids = |props: &[PropOpenModel]| props.iter().map(|p| p.id).collect::<Vec<_>>();
+        assert_eq!(ids(&open.all(Role::Scenery)), [0x0101, 0x0102, 0x0103]);
+        let actors = open.actors();
+        assert_eq!(ids(&actors), [0x0101, 0x0102, 0x0103, 0x0202]);
+        assert_eq!(actors[3].max, [0.0; 3]);
+    }
+
+    #[test]
+    fn the_committed_shapes_table_parses() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        assert!(open.shapes.len() > 2000);
+        assert!(open.shapes.iter().any(|r| r.bounds.is_none()));
     }
 }
