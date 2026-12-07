@@ -76,9 +76,9 @@ _Source: [Community films table](../../../work/2026-12/1840_map-contacts-verdict
 
 _Source: [2026-12-06: which films depend on exact island features](../../../work/2026-12/1840_map-contacts-verdicts/journal.md#2026-12-06-which-films-depend-on-exact-island-features)._
 
-## Stand-in recall
+## Open model recall
 
-`stuntreel map-contacts --stand-in-island DIR` (issue #1894) replays each film's contacts against the clean-room stand-in island: a subject-tick (the camera or one actor at one tick) touching a flat placement counts as reproduced when its footprint comes within 1 m of a stand-in road, rail, runway, lot or water strip in `x` and `z`, height ignored; one touching a placement that is not flat counts as reproduced only within 1 m of a stand-in `[[box]]`.
+`stuntreel map-contacts --open-models DIR` (issue #1894) replays each film's contacts against the clean-room open-model island: a subject-tick (the camera or one actor at one tick) touching a flat placement counts as reproduced when its footprint comes within 1 m of an open model road, rail, runway, lot or water strip in `x` and `z`, height ignored; one touching a placement that is not flat counts as reproduced only within 1 m of an open model `[[box]]`.
 A flat placement is one under 0.05 m tall; a subject-tick touching any taller placement counts as solid only, and one that only passes near counts in neither.
 The figure counts footprint overlap with height ignored and leaves out the roads a film's own cars lay down, so it is neither an upper nor a lower bound on what a render shows.
 

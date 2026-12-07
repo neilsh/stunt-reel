@@ -94,7 +94,7 @@ struct Options {
     /// Play on the island in this PLAYONE.EXE (the playone-dist kit's, or a Patch #3 build)
     /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; without the flag, a PLAYONE.EXE found
     /// where those files are searched for is used when SCENERY.scn is not found
-    #[arg(long, value_name = "PLAYONE.EXE", conflicts_with = "stand_in_island")]
+    #[arg(long, value_name = "PLAYONE.EXE", conflicts_with = "open_models")]
     player: Option<PathBuf>,
     /// Render the film to a video container (.mp4, .webm, .mkv, .avi) via ffmpeg
     #[arg(long, value_name = "FILE")]
@@ -186,11 +186,18 @@ struct Options {
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
-    /// Play on the clean-room stand-in island in DIR (`--stand-in-island=DIR`) (default the repository's data/island)
+    /// Play on the clean-room open-model island in DIR (`--open-models=DIR`) (default the repository's data/open)
     /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; its props.toml boxes stand in for
     /// actor shapes the archive or game tree lacks, or for all of them with neither
-    #[arg(long, value_name = "DIR", num_args = 0..=1, require_equals = true, default_missing_value = "data/island")]
-    stand_in_island: Option<PathBuf>,
+    #[arg(
+        long = "open-models",
+        alias = "stand-in-island",
+        value_name = "DIR",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "data/open"
+    )]
+    open_models: Option<PathBuf>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -349,8 +356,8 @@ pub(crate) struct CliConfig {
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
     /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
     pub scenery_detail: u8,
-    /// `--stand-in-island`'s directory; `data/island`, the default, is searched for upward.
-    pub stand_in_island: Option<PathBuf>,
+    /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
+    pub open_models: Option<PathBuf>,
     /// Whether actor shapes are painted in display-list order: the parity look only
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
@@ -437,7 +444,7 @@ impl CliConfig {
             sparks_over_sprites,
             spark_width,
             scenery_detail,
-            stand_in_island,
+            open_models,
             no_labels,
             headless,
             report_memory,
@@ -667,7 +674,7 @@ impl CliConfig {
                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
-            stand_in_island,
+            open_models,
             paint_actors: look == LookArg::Mode13h,
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,

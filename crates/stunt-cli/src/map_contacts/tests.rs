@@ -445,9 +445,9 @@ fn a_near_only_unframed_row_is_written() {
     assert!(row.is_written());
 }
 
-fn stand_in(text: &str) -> super::recall::StandInTargets {
+fn open_model(text: &str) -> super::recall::OpenModelTargets {
     let features = crate::island_features::parse_island_features(text).expect("features parse");
-    super::recall::StandInTargets::new(&features)
+    super::recall::OpenModelTargets::new(&features)
 }
 
 const RUNWAY_AND_SHED: &str = "[coast]\ncentre = [0, 0]\nradius = 1000\n\
@@ -462,8 +462,8 @@ fn subject(x: f32, y: f32, z: f32) -> Aabb {
 }
 
 #[test]
-fn a_flat_contact_on_a_stand_in_strip_is_matched_whatever_its_height() {
-    let targets = stand_in(RUNWAY_AND_SHED);
+fn a_flat_contact_on_a_open_model_strip_is_matched_whatever_its_height() {
+    let targets = open_model(RUNWAY_AND_SHED);
     let mut recall = super::recall::Recall::default();
     recall.add(Some(false), &targets, subject(50.0, 30.0, 5.0));
     recall.add(Some(false), &targets, subject(50.0, 0.0, 40.0));
@@ -471,8 +471,8 @@ fn a_flat_contact_on_a_stand_in_strip_is_matched_whatever_its_height() {
 }
 
 #[test]
-fn a_solid_contact_is_matched_only_by_a_stand_in_box() {
-    let targets = stand_in(RUNWAY_AND_SHED);
+fn a_solid_contact_is_matched_only_by_a_open_model_box() {
+    let targets = open_model(RUNWAY_AND_SHED);
     let mut recall = super::recall::Recall::default();
     recall.add(Some(true), &targets, subject(50.0, 0.0, 5.0));
     recall.add(Some(true), &targets, subject(205.0, 4.0, 5.0));
@@ -480,8 +480,8 @@ fn a_solid_contact_is_matched_only_by_a_stand_in_box() {
 }
 
 #[test]
-fn touching_only_the_stand_in_counts_as_extra() {
-    let targets = stand_in(RUNWAY_AND_SHED);
+fn touching_only_the_open_model_counts_as_extra() {
+    let targets = open_model(RUNWAY_AND_SHED);
     let mut recall = super::recall::Recall::default();
     recall.add(None, &targets, subject(50.0, 0.0, 5.0));
     recall.add(None, &targets, subject(50.0, 30.0, 5.0));

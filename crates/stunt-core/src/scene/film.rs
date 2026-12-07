@@ -19,9 +19,9 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropStandIn, Rail,
+    Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropOpenModel, Rail,
     SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
-    build_stand_in_world, build_world_placed, place_props_among, stand_in_shape,
+    build_open_model_world, build_world_placed, open_model_shape, place_props_among,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -69,12 +69,12 @@ pub struct SceneInputs<'a> {
     /// look draws them
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
-    /// The clean-room stand-in island: when set, the world is built from it alone and
-    /// `anchors`, `map` and `scenery` are ignored (`world::build_stand_in_world`).
-    pub stand_in: Option<&'a IslandFeatures>,
+    /// The clean-room open-model island: when set, the world is built from it alone and
+    /// `anchors`, `map` and `scenery` are ignored (`world::build_open_model_world`).
+    pub open_models: Option<&'a IslandFeatures>,
     /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
     /// shape missing from both draws a 1 m box. Empty leaves such actors undrawn.
-    pub stand_in_props: &'a [PropStandIn],
+    pub open_model_props: &'a [PropOpenModel],
 }
 
 /// Why a film scene could not be built.
@@ -121,24 +121,24 @@ pub struct SceneReport {
     pub tap_failures: Vec<TapFailure>,
 }
 
-/// Highest a car, train or plane stand-in's box floor may ride above the flat stand-in ground and still be
+/// Highest a car, train or plane open-model box's floor may ride above the flat open-model ground and still be
 /// lowered onto it: the film drives it on the island's own, slightly raised, ground.
 const MAX_GROUND_GAP: f32 = 0.6;
 
-/// Adds a stand-in box for each of `actors` that `shapes` lacks: its row of `props`, else a
+/// Adds an open-model box for each of `actors` that `shapes` lacks: its row of `props`, else a
 /// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car, train or plane
 /// model whose lowest film height (`lowest`, by shape) leaves its box floor up to
 /// [`MAX_GROUND_GAP`] above `y = 0` is stretched down to it, so its wheels touch the flat
-/// stand-in ground.
-fn fill_stand_in_shapes(
+/// open-model ground.
+fn fill_open_model_shapes(
     shapes: &mut HashMap<u16, SodModelIr>,
     actors: &HashSet<u16>,
-    props: &[PropStandIn],
+    props: &[PropOpenModel],
     lowest: &HashMap<u16, f32>,
 ) {
     for &id in actors.iter().filter(|&&id| id != 0) {
         if let Entry::Vacant(slot) = shapes.entry(id) {
-            let fallback = PropStandIn {
+            let fallback = PropOpenModel {
                 id,
                 min: [-0.5, 0.0, -0.5],
                 max: [0.5, 1.0, 0.5],
@@ -163,15 +163,15 @@ fn fill_stand_in_shapes(
             {
                 let mut grounded = prop.clone();
                 grounded.min[1] -= gap;
-                slot.insert(stand_in_shape(&grounded));
+                slot.insert(open_model_shape(&grounded));
             } else {
-                slot.insert(stand_in_shape(prop));
+                slot.insert(open_model_shape(prop));
             }
         }
     }
 }
 
-/// Width of the road a stand-in car's ground track lays down, in `[I1]` metres.
+/// Width of the road an open-model car's ground track lays down, in `[I1]` metres.
 const CAR_ROAD_WIDTH: f32 = 3.0;
 /// Track points closer than this to the last kept one are dropped.
 const CAR_ROAD_STEP: f32 = 4.0;
@@ -183,7 +183,7 @@ const CAR_ROAD_RUN_ON: f32 = 30.0;
 /// A road strip along each car actor's ground track (as `Rail`s of [`CAR_ROAD_WIDTH`]), from
 /// its positions at most [`CAR_ROAD_MAX_Y`] high, thinned to [`CAR_ROAD_STEP`]; a track breaks
 /// where the car leaves the ground.
-fn car_roads(timeline: &FilmTimeline, props: &[PropStandIn]) -> Vec<Rail> {
+fn car_roads(timeline: &FilmTimeline, props: &[PropOpenModel]) -> Vec<Rail> {
     let is_car = |id: u16| {
         props
             .iter()
@@ -747,7 +747,7 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
-        if !inputs.stand_in_props.is_empty() {
+        if !inputs.open_model_props.is_empty() {
             let mut lowest: HashMap<u16, f32> = HashMap::new();
             for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {
                 let y = actor.position_meters[1];
@@ -756,17 +756,17 @@ impl FilmScene {
                     .and_modify(|low| *low = low.min(y))
                     .or_insert(y);
             }
-            fill_stand_in_shapes(
+            fill_open_model_shapes(
                 &mut decoded.shapes,
                 &actor_shapes,
-                inputs.stand_in_props,
+                inputs.open_model_props,
                 &lowest,
             );
         }
         let world_started = Instant::now();
-        let world = if let Some(features) = inputs.stand_in {
+        let world = if let Some(features) = inputs.open_models {
             // Lots stay clear of every point the film's cameras and actors pass through, so no
-            // stand-in building swallows a shot or an actor.
+            // open model building swallows a shot or an actor.
             let clear: Vec<[f32; 3]> = timeline
                 .slices()
                 .iter()
@@ -779,8 +779,8 @@ impl FilmScene {
             let mut features = features.clone();
             features
                 .roads
-                .extend(car_roads(&timeline, inputs.stand_in_props));
-            Some(build_stand_in_world(&features, &clear))
+                .extend(car_roads(&timeline, inputs.open_model_props));
+            Some(build_open_model_world(&features, &clear))
         } else {
             build_world_placed(
                 &WorldInputs {

@@ -16,7 +16,7 @@
 //! 4. its grandparent directory;
 //! 5. `sidata/` or `SIDATA/` inside the parent directory (a sibling of the archive's directory).
 
-use crate::island_features::StandIn;
+use crate::island_features::OpenModels;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -225,9 +225,9 @@ pub(crate) struct SceneSources<'a> {
     /// display-list order, as the parity look draws them
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub(crate) paint_actors: bool,
-    /// The clean-room stand-in island (`--stand-in-island`): the world is built from it, never
+    /// The clean-room open-model island (`--open-models`): the world is built from it, never
     /// from the scenery files, and its boxes fill in for missing actor shapes.
-    pub(crate) stand_in: Option<&'a StandIn>,
+    pub(crate) open_models: Option<&'a OpenModels>,
 }
 
 /// Builds the film scene once and prints its diagnostics.
@@ -366,7 +366,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             src.flm
                 .map_or_else(|| game_search_base(tree), Path::to_path_buf),
         ),
-        (None, None) if src.stand_in.is_some() => (ShapeFiles::None, PathBuf::new()),
+        (None, None) if src.open_models.is_some() => (ShapeFiles::None, PathBuf::new()),
         (None, None) => {
             let model = load_or_create_model(src.sod, src.sidata, src.paint_actors)?;
             println!("[stuntreel] scene: single model {}", model.name);
@@ -380,15 +380,15 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         }
     };
 
-    let island = if let Some(stand_in) = src.stand_in {
-        let f = &stand_in.features;
+    let island = if let Some(open_model) = src.open_models {
+        let f = &open_model.features;
         println!(
-            "[stuntreel] scene: stand-in island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
+            "[stuntreel] scene: open-model island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
             f.grids.len(),
             f.runways.len(),
             f.rails.len(),
             f.boxes.len(),
-            stand_in.props.len()
+            open_model.props.len()
         );
         Island::default()
     } else {
@@ -413,8 +413,8 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         scenery,
         scenery_detail: src.scenery_detail,
         paint_actors: src.paint_actors,
-        stand_in: src.stand_in.map(|s| &s.features),
-        stand_in_props: src.stand_in.map_or(&[], |s| s.props.as_slice()),
+        open_models: src.open_models.map(|s| &s.features),
+        open_model_props: src.open_models.map_or(&[], |s| s.props.as_slice()),
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
@@ -451,7 +451,7 @@ enum ShapeFiles {
         dir: PathBuf,
         files: Vec<(PathBuf, Vec<u8>)>,
     },
-    /// No shape files: every actor draws its stand-in box (`--stand-in-island`).
+    /// No shape files: every actor draws its open-model box (`--open-models`).
     None,
 }
 

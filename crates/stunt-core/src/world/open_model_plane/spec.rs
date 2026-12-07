@@ -1,5 +1,5 @@
-//! A plane stand-in's parameters (issues #1884, #1905): our own description of a plane's parts,
-//! read from `data/island/planes.toml`, in shares of the prop's measured box (a plane that
+//! A plane's open-model parameters (issues #1884, #1905): our own description of a plane's parts,
+//! read from `data/open/planes.toml`, in shares of the prop's measured box (a plane that
 //! overshoots it is shrunk back in). No game geometry.
 //!
 //! Unit-box axes: `x` across (span, `0.5` on the centreline), `y` up, `z` tail (`0`) to nose (`1`).
@@ -321,7 +321,7 @@ pub enum Gear {
     None,
 }
 
-/// A whole plane stand-in: parts placed in the unit box, fitted to the prop's box when drawn.
+/// A whole plane open model: parts placed in the unit box, fitted to the prop's box when drawn.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(
     feature = "serde",

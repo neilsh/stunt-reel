@@ -165,7 +165,7 @@ fn sources<'a>(
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,
-        stand_in: None,
+        open_models: None,
     }
 }
 

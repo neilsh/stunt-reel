@@ -17,7 +17,7 @@ on:
       - "site/**"
       - "crates/stunt-core/**"
       - "crates/stunt-plane-wasm/**"
-      - "data/island/**"
+      - "data/open/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"

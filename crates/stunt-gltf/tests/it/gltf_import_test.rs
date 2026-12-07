@@ -101,8 +101,8 @@ fn exported_scene_frame_imports_and_validates() {
         scenery: None,
         scenery_detail: 1,
         paint_actors: false,
-        stand_in: None,
-        stand_in_props: &[],
+        open_models: None,
+        open_model_props: &[],
     })
     .expect("load");
 
@@ -143,8 +143,8 @@ fn exported_film_animation_imports_and_validates() {
         scenery: None,
         scenery_detail: 1,
         paint_actors: false,
-        stand_in: None,
-        stand_in_props: &[],
+        open_models: None,
+        open_model_props: &[],
     })
     .expect("load")
     .0;

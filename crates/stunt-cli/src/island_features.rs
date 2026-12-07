@@ -1,28 +1,28 @@
-//! Reads the clean-room stand-in island (`data/island/features.toml`) and actor boxes
-//! (`data/island/props.toml`), issue #1846.
+//! Reads the clean-room open-model island (`data/open/features.toml`) and actor boxes
+//! (`data/open/props.toml`), issue #1846.
 
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use stunt_core::world::{
-    Axis, CityGrid, Coast, IslandFeatures, PlaneKind, PlaneSpec, PropClass, PropStandIn, Rail,
-    Runway, StandInBox, class_colour, generator_mesh,
+    Axis, CityGrid, Coast, IslandFeatures, OpenModelBox, PlaneKind, PlaneSpec, PropClass,
+    PropOpenModel, Rail, Runway, class_colour, generator_mesh,
 };
 
-/// Palette index of a stand-in tunnel's walls (`[I3]`).
+/// Palette index of an open-model tunnel's walls (`[I3]`).
 const TUNNEL_COLOUR: u8 = 13;
 
-/// The stand-in island and the actor boxes that fill in for missing shapes.
+/// The open-model island and the actor boxes that fill in for missing shapes.
 #[derive(Clone, Debug)]
-pub(crate) struct StandIn {
+pub(crate) struct OpenModels {
     pub(crate) features: IslandFeatures,
-    pub(crate) props: Vec<PropStandIn>,
+    pub(crate) props: Vec<PropOpenModel>,
 }
 
-/// The committed stand-in directory: the first `data/island` holding `features.toml` above
-/// the working directory or the executable, else `data/island` as given.
+/// The committed open model directory: the first `data/open` holding `features.toml` above
+/// the working directory or the executable, else `data/open` as given.
 pub(crate) fn default_dir() -> PathBuf {
-    let relative = Path::new("data/island");
+    let relative = Path::new("data/open");
     let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
     starts
         .iter()
@@ -36,7 +36,7 @@ pub(crate) fn default_dir() -> PathBuf {
 /// Reads `features.toml` and `props.toml` from `dir`, applying `planes.toml`'s plane specs when
 /// present, and giving props and city grids the pack
 /// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
-pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
+pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     let mut props = read_props(&dir.join("props.toml"))?;
     let planes = dir.join("planes.toml");
     if planes.is_file() {
@@ -50,12 +50,12 @@ pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
         &dir.join("prop_assets.toml"),
         &dir.join("../../assets/packs"),
     )?;
-    Ok(StandIn { features, props })
+    Ok(OpenModels { features, props })
 }
 
 /// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
 /// preset; rejects a row whose id has no prop or appears twice, or an unknown field.
-pub(crate) fn apply_planes(props: &mut [PropStandIn], text: &str) -> Result<(), String> {
+pub(crate) fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), String> {
     #[derive(Deserialize)]
     struct PlanesFile {
         #[serde(default)]
@@ -196,7 +196,7 @@ fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, String> {
         .collect()
 }
 
-/// Parses the stand-in island's features, rejecting a non-positive width (of a runway, lot, rail,
+/// Parses the open-model island's features, rejecting a non-positive width (of a runway, lot, rail,
 /// road or water), radius or block, a rail, road or water line of fewer than 2 points and a box
 /// whose `min` exceeds its `max`.
 pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
@@ -254,7 +254,7 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
                 "tunnel" => TUNNEL_COLOUR,
                 other => class_colour(prop_class(other)?),
             };
-            Ok(StandInBox {
+            Ok(OpenModelBox {
                 min: b.min,
                 max: b.max,
                 open: axis(b.open.as_deref(), "box")?,
@@ -333,13 +333,13 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
 }
 
 /// Parses the actor boxes, rejecting an unknown class, plane kind or generator and a `min` exceeding its `max`.
-pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
+pub(crate) fn parse_props(text: &str) -> Result<Vec<PropOpenModel>, String> {
     let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
     file.prop
         .into_iter()
         .map(|p| {
             ordered(p.min, p.max, &format!("prop {:#06x}", p.id))?;
-            Ok(PropStandIn {
+            Ok(PropOpenModel {
                 id: p.id,
                 min: p.min,
                 max: p.max,
@@ -367,7 +367,7 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
 }
 
 /// Reads [`parse_props`] from `path`.
-pub(crate) fn read_props(path: &Path) -> Result<Vec<PropStandIn>, String> {
+pub(crate) fn read_props(path: &Path) -> Result<Vec<PropOpenModel>, String> {
     parse_props(&read_text(path)?).map_err(|e| format!("{}: {e}", path.display()))
 }
 
@@ -377,8 +377,8 @@ mod tests {
 
     #[test]
     fn the_committed_files_parse() {
-        let stand_in = read_stand_in(&default_dir()).expect("committed stand-in");
-        let f = &stand_in.features;
+        let open_model = read_open_models(&default_dir()).expect("committed open model");
+        let f = &open_model.features;
         assert_eq!(
             (f.grids.len(), f.runways.len(), f.rails.len(), f.boxes.len()),
             (2, 4, 2, 2)
@@ -388,7 +388,7 @@ mod tests {
             "layer 1 (#1894) is present"
         );
         assert!((f.coast.radius - 9200.0).abs() < f32::EPSILON);
-        assert!(stand_in.props.len() > 50);
+        assert!(open_model.props.len() > 50);
     }
 
     #[test]
@@ -483,15 +483,15 @@ mod tests {
 
     #[test]
     fn every_committed_plane_fits_its_box() {
-        let stand_in = read_stand_in(&default_dir()).expect("committed stand-ins load");
-        let planes: Vec<_> = stand_in
+        let open_model = read_open_models(&default_dir()).expect("committed open models load");
+        let planes: Vec<_> = open_model
             .props
             .iter()
             .filter(|p| p.plane.is_some())
             .collect();
         assert!(planes.len() >= 45, "{}", planes.len());
         for p in planes {
-            let shape = stunt_core::world::stand_in_shape(p);
+            let shape = stunt_core::world::open_model_shape(p);
             for v in &shape.vertices {
                 let inside = (0..3)
                     .all(|i| p.min[i] - 1e-3 <= v.position[i] && v.position[i] <= p.max[i] + 1e-3);
