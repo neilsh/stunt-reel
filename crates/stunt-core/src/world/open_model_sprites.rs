@@ -1,4 +1,5 @@
-//! The sprite tables of the stock shapes that draw only sprites: the explosion sizes and the smoke
+//! The sprite tables of the stock shapes that draw only sprites (the nine in the game's `RES`
+//! files that carry any sprite): the explosion sizes and the smoke
 //! columns, so a film without a `.ALL` still draws its blasts and smoke (issue #1928).
 //!
 //! The tables are the decoded `OP_ANIMATE` records of the game's own shapes (`stuntreel
@@ -72,6 +73,21 @@ pub fn open_model_sprites(id: u16) -> Vec<ShapeSprite> {
         .collect()
 }
 
+/// The slot extent `PLAYONE`'s walk gives sprite-only stock shape `id`, else `None`.
+///
+/// It is `(bounding_size >> scale_index) + 1` from the game's header (explosions 16,384 over a scale index
+/// from 12 down to 5, smoke columns 6,700 over 9).
+#[must_use]
+pub fn open_model_sprite_extent(id: u16) -> Option<i32> {
+    if EXPLOSION_SHAPES.contains(&id) {
+        let doublings = u32::from(id.wrapping_sub(*EXPLOSION_SHAPES.start()));
+        return 4i32
+            .checked_shl(doublings)
+            .map(|reach| reach.saturating_add(1));
+    }
+    SMOKE_SHAPES.contains(&id).then_some(14)
+}
+
 /// Stock shape `id` as its sprites alone, or `None` when it is not a sprite-only shape.
 #[must_use]
 pub fn open_model_sprite_shape(id: u16) -> Option<SodModelIr> {
@@ -105,6 +121,15 @@ mod tests {
             assert!(sprites.iter().all(is_smoke));
             assert_eq!(sprites[1].frames, [0x1F12, 0x1F13, 0x1F14, 0x1F11]);
         }
+    }
+
+    #[test]
+    fn extents_follow_the_game_headers() {
+        assert_eq!(open_model_sprite_extent(0x0105), Some(5));
+        assert_eq!(open_model_sprite_extent(0x0107), Some(17));
+        assert_eq!(open_model_sprite_extent(0x010C), Some(513));
+        assert_eq!(open_model_sprite_extent(0x3A80), Some(14));
+        assert_eq!(open_model_sprite_extent(0x0104), None);
     }
 
     #[test]

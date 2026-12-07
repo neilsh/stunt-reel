@@ -7,3 +7,4 @@ upstream = "https://kenney.nl"
 # smoke-particles/ is not from the mirror: 14 PNGs of the Smoke Particles pack from kenney.nl (CC0-1.0).
 [smoke-particles]
 source = "https://kenney.nl/assets/smoke-particles"
+# The download names no version; HASHES.tsv pins the files.

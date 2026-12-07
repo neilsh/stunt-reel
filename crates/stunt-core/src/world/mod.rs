@@ -54,7 +54,8 @@ pub use open_model_plane::{
     Profile, Ramp, Tail, TailKind, Wing,
 };
 pub use open_model_sprites::{
-    EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_shape, open_model_sprites,
+    EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,
+    open_model_sprite_shape, open_model_sprites,
 };
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
 pub use probe::ProbeActor;
