@@ -2,9 +2,11 @@
 //! (`data/open/props.toml`), issue #1846, and the catch-all boxes of `data/open/shapes.csv`
 //! that every other stock shape draws as (issue #1928).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
     Axis, CityGrid, Coast, IslandFeatures, OpenModelBox, PlaneKind, PlaneSpec, PropClass,
     PropOpenModel, Rail, Runway, class_colour, generator_mesh,
@@ -20,6 +22,9 @@ pub(crate) struct OpenModels {
     pub(crate) props: Vec<PropOpenModel>,
     /// `shapes.csv`'s rows; empty when the directory has none.
     pub(crate) shapes: Vec<ShapeRow>,
+    /// The explosion and smoke cels by image id (`crate::open_model_cels`); empty when the
+    /// pack is not beside the directory.
+    pub(crate) cels: HashMap<u16, SpriteImage>,
 }
 
 /// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
@@ -254,10 +259,17 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     } else {
         Vec::new()
     };
+    let pack = dir.join("../../assets/packs/kenney/smoke-particles");
+    let cels = if pack.is_dir() {
+        crate::open_model_cels::read_cels(&pack)?
+    } else {
+        HashMap::new()
+    };
     Ok(OpenModels {
         features,
         props,
         shapes,
+        cels,
     })
 }
 
@@ -772,6 +784,7 @@ mod tests {
                 .expect("features"),
             props,
             shapes,
+            cels: HashMap::new(),
         };
         let car = open.lookup(0x0101, Role::Scenery).expect("props row");
         assert_eq!(

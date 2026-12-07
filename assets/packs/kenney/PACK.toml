@@ -3,3 +3,8 @@ licence = "CC0-1.0"
 source = "https://github.com/shorepine/kenney"
 commit = "3694c6879e487c108f55677be7dd2ca75b07cc3b"
 upstream = "https://kenney.nl"
+
+# smoke-particles/ is not from the mirror: 14 PNGs of the Smoke Particles pack from kenney.nl (CC0-1.0).
+[smoke-particles]
+source = "https://kenney.nl/assets/smoke-particles"
+# The download names no version; HASHES.tsv pins the files.
