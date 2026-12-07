@@ -199,7 +199,7 @@ fn push_fuselage(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage) {
     push_loft(ir, &place, &fuselage_rings(f), ramp(f.paint), DARK);
 }
 
-/// Appends the glazing: a bubble over the fuselage, or a window strip on each side.
+/// Appends a bubble canopy over the fuselage; cabin windows are painted with the markings.
 fn push_canopy(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, c: &PlacedCanopy) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     match c.kind {

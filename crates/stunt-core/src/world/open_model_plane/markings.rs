@@ -675,6 +675,34 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_canopy_alone_paints_windows_on_the_fuselage() {
+        let mut p = prop(Markings::default());
+        if let Some(canopy) = p.plane.as_mut().and_then(|plane| plane.canopy.as_mut()) {
+            canopy.kind = CanopyKind::Windows;
+        }
+        let ir = open_model_shape(&p);
+        let nodes = meshes(&ir);
+        let [(_, _, base_count, false), (_, decal_at, decal_count, true)] = nodes[..] else {
+            panic!("expected a base node then a decal node: {nodes:?}");
+        };
+        assert!(decal_count > 0, "no windows");
+        let base: Vec<[[f32; 3]; 3]> = ir.indices[..base_count as usize]
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|t| triangle(&ir, t))
+            .collect();
+        for t in ir.indices[decal_at as usize..].as_chunks::<3>().0 {
+            let window = triangle(&ir, t);
+            let on_face = base.iter().any(|b| {
+                let n = unit(cross(sub(b[1], b[0]), sub(b[2], b[0])));
+                length(n) > 0.5 && window.iter().all(|&v| dot(sub(v, b[0]), n).abs() < 1e-4)
+            });
+            assert!(on_face, "{window:?} lies on no fuselage face");
+        }
+    }
+
+    #[test]
     fn a_plane_without_markings_has_no_decal_node() {
         let ir = open_model_shape(&prop(Markings::default()));
         assert!(meshes(&ir).iter().all(|m| !m.3));
