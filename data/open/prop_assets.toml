@@ -220,3 +220,29 @@ models = ["kenney/city-industrial/building-s.glb"]
 [[asset]]
 id = 0x06E3
 models = ["kenney/city-suburban/building-type-m.glb"]
+
+# Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
+# of the vehicle and military shapes draw props.toml `vehicle:` generators.
+[[asset]]
+id = 0x4120
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4121
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4126
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4127
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4128
+models = ["kenney/car/garbage-truck.glb"]
+
+[[asset]]
+id = 0x4149
+models = ["kenney/car/ambulance.glb"]

@@ -332,6 +332,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:passenger_car:grey"
 
 [[prop]]
 id = 0x4103
@@ -342,6 +343,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:locomotive:olive"
 
 [[prop]]
 id = 0x4111
@@ -352,6 +354,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:box_truck:tan"
 
 [[prop]]
 id = 0x4119
@@ -362,6 +365,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:box_truck:red"
 
 [[prop]]
 id = 0x4129
@@ -372,6 +376,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:tank_car:red"
 
 [[prop]]
 id = 0x412A
@@ -382,6 +387,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:tanker_truck:red"
 
 [[prop]]
 id = 0x412D
@@ -403,6 +409,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:log_car:brown"
 
 [[prop]]
 id = 0x4137
@@ -413,6 +420,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:van:white"
 
 [[prop]]
 id = 0x413A
@@ -423,6 +431,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:box_car:olive"
 
 [[prop]]
 id = 0x4142
@@ -443,6 +452,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:box_truck:grey"
 
 [[prop]]
 id = 0x4155
@@ -453,6 +463,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:sports:tan"
 
 [[prop]]
 id = 0x4158
@@ -463,6 +474,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:sports:grey"
 
 [[prop]]
 id = 0x415F
@@ -473,7 +485,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "boat"
+generator = "vehicle:tugboat:brown"
 
 [[prop]]
 id = 0x4165
@@ -484,6 +496,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "vehicle:caboose:black"
 
 [[prop]]
 id = 0x7F02
@@ -2845,3 +2858,1870 @@ pass_through = false
 flat = false
 sprite = false
 generator = "building:gable:grey"
+
+# Vehicle and military actors (issue #1928 step 8): boxes from shapes.csv plus the lift, as above,
+# to 0.01 m; each draws a `vehicle:<kind>:<colour>` generator or a Kenney model
+# (prop_assets.toml), the kind picked from the shape catalog name and the colour from a picture of the shape.
+[[prop]]
+id = 0x3E02
+min = [-0.12, 0.00, -0.73]
+max = [0.12, 0.24, 0.73]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E03
+min = [-26.01, -0.03, -95.14]
+max = [19.45, 34.57, 95.14]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:carrier:grey"
+
+[[prop]]
+id = 0x3E04
+min = [-11.50, -0.01, -59.48]
+max = [11.50, 25.64, 37.17]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:carrier:grey"
+
+[[prop]]
+id = 0x3E05
+min = [-0.31, -0.06, -0.88]
+max = [0.31, 0.79, 1.69]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E06
+min = [-5.64, 0.00, -24.16]
+max = [5.64, 13.28, 25.77]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E07
+min = [-0.24, 0.00, -0.85]
+max = [0.24, 0.48, 0.85]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:bomb:olive"
+
+[[prop]]
+id = 0x3E08
+min = [-0.07, 0.00, -0.25]
+max = [0.07, 0.14, 0.25]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:bomb:grey"
+
+[[prop]]
+id = 0x3E09
+min = [-0.06, 0.00, -0.20]
+max = [0.06, 0.12, 0.20]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:bomb:grey"
+
+[[prop]]
+id = 0x3E0A
+min = [-0.98, -0.01, -2.93]
+max = [0.98, 1.95, 2.93]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:bomb:olive"
+
+[[prop]]
+id = 0x3E0B
+min = [-0.20, 0.00, -0.61]
+max = [0.20, 0.56, 0.61]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E0E
+min = [-1.95, -0.01, -14.65]
+max = [1.95, 8.78, 15.62]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E0F
+min = [-0.12, -0.12, -0.92]
+max = [0.12, 0.12, 0.73]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E11
+min = [-0.33, -0.58, -0.96]
+max = [0.33, 0.29, 0.96]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E12
+min = [-1.47, -0.04, -2.00]
+max = [1.47, 1.88, 2.00]
+class = "plane"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "helicopter"
+
+[[prop]]
+id = 0x3E13
+min = [-0.43, -0.05, -1.10]
+max = [0.43, 0.98, 1.10]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:pickup:tan"
+
+[[prop]]
+id = 0x3E14
+min = [-0.40, 0.00, -0.88]
+max = [0.40, 0.80, 0.80]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:pickup:olive"
+
+[[prop]]
+id = 0x3E15
+min = [-0.63, 0.00, -1.05]
+max = [0.63, 0.94, 1.05]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E16
+min = [-4.67, 0.00, -4.50]
+max = [4.67, 2.66, 4.50]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tent:olive"
+
+[[prop]]
+id = 0x3E18
+min = [-0.62, 0.00, -1.03]
+max = [0.62, 1.24, 1.03]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:tan"
+
+[[prop]]
+id = 0x3E19
+min = [-0.96, 0.00, -8.64]
+max = [0.96, 2.88, 8.93]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:submarine:olive"
+
+[[prop]]
+id = 0x3E1A
+min = [-0.21, 0.00, -0.27]
+max = [0.21, 0.28, 0.27]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E1B
+min = [-0.56, 0.00, -2.96]
+max = [0.40, 1.82, 2.96]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E1C
+min = [-0.56, 0.00, -3.40]
+max = [0.40, 3.64, 2.96]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E1E
+min = [-0.61, 0.07, -1.46]
+max = [0.61, 0.62, 1.46]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank_hull:olive"
+
+[[prop]]
+id = 0x3E1F
+min = [-0.30, 1.06, -0.37]
+max = [0.30, 1.25, 0.73]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:turret:olive"
+
+[[prop]]
+id = 0x3E20
+min = [-0.46, -0.12, -2.29]
+max = [0.46, 0.95, 2.29]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E21
+min = [-0.18, 0.00, -0.18]
+max = [0.18, 1.34, 0.18]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E22
+min = [-0.09, 0.52, -0.61]
+max = [0.09, 0.70, 0.61]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E23
+min = [-0.07, 0.00, -0.07]
+max = [0.07, 0.78, 0.07]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E24
+min = [-0.12, 0.00, -0.73]
+max = [0.12, 0.24, 0.73]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E25
+min = [-1.01, 0.00, -5.05]
+max = [1.01, 4.04, 5.05]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:submarine:olive"
+
+[[prop]]
+id = 0x3E26
+min = [-1.39, 0.00, -8.37]
+max = [1.39, 4.46, 8.11]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:submarine:olive"
+
+[[prop]]
+id = 0x3E27
+min = [-0.89, -0.53, -2.13]
+max = [0.89, 0.53, 2.13]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E28
+min = [-0.61, 0.00, -0.73]
+max = [0.61, 0.74, 1.46]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E29
+min = [-0.83, 0.00, -1.00]
+max = [0.83, 0.75, 1.50]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E2A
+min = [-0.61, 0.07, -0.73]
+max = [0.61, 0.62, 1.10]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank_hull:olive"
+
+[[prop]]
+id = 0x3E2B
+min = [-0.31, 0.62, -0.37]
+max = [0.31, 0.81, 1.46]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:turret:olive"
+
+[[prop]]
+id = 0x3E2C
+min = [-0.76, 0.00, -1.32]
+max = [0.76, 0.45, 1.25]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:winged_missile:grey"
+
+[[prop]]
+id = 0x3E2D
+min = [-0.76, 0.00, -1.32]
+max = [0.76, 0.45, 1.25]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:winged_missile:grey"
+
+[[prop]]
+id = 0x3E2E
+min = [-0.15, 0.22, -0.15]
+max = [0.15, 3.64, 0.15]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E2F
+min = [-0.15, 0.00, -0.15]
+max = [0.15, 3.66, 0.15]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E30
+min = [-0.15, 0.00, -0.15]
+max = [0.15, 3.66, 0.15]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E31
+min = [-0.07, 0.00, -0.07]
+max = [0.07, 0.75, 0.07]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E32
+min = [-0.45, -0.14, -2.22]
+max = [0.45, 1.37, 2.22]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E33
+min = [-0.50, -0.02, -1.14]
+max = [0.50, 0.78, 1.23]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E34
+min = [-0.50, 0.00, -1.16]
+max = [0.50, 0.76, 1.16]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E35
+min = [-0.50, 0.00, -1.01]
+max = [0.50, 1.65, 1.52]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:artillery:olive"
+
+[[prop]]
+id = 0x3E36
+min = [-0.39, -0.10, -2.02]
+max = [0.39, 0.83, 1.03]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:olive"
+
+[[prop]]
+id = 0x3E37
+min = [-0.45, 0.00, -0.91]
+max = [0.45, 1.15, 1.01]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:radar:olive"
+
+[[prop]]
+id = 0x3E38
+min = [-0.39, -0.05, -2.02]
+max = [0.39, 1.02, 1.03]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E39
+min = [-0.50, -0.12, -2.34]
+max = [0.50, 0.88, 1.88]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E3A
+min = [-0.39, -0.05, -2.02]
+max = [0.39, 1.03, 1.03]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:olive"
+
+[[prop]]
+id = 0x3E3B
+min = [-0.69, 0.00, -1.40]
+max = [0.69, 0.75, 2.12]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E3C
+min = [-2.38, 0.00, -4.76]
+max = [2.38, 2.38, 4.76]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:hovercraft:black"
+
+[[prop]]
+id = 0x3E3D
+min = [-1.22, 0.00, -1.22]
+max = [1.22, 4.27, 1.22]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:satellite:olive"
+
+[[prop]]
+id = 0x3E3E
+min = [-4.34, -0.94, -5.03]
+max = [4.34, 1.34, 6.87]
+class = "plane"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "helicopter"
+
+[[prop]]
+id = 0x3E3F
+min = [-0.42, -0.02, -0.90]
+max = [0.42, 0.51, 0.90]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E40
+min = [-0.59, -0.03, -1.30]
+max = [0.59, 0.80, 1.24]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E41
+min = [-1.07, 0.67, -1.35]
+max = [1.07, 2.27, 1.36]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:radar:olive"
+
+[[prop]]
+id = 0x3E42
+min = [-3.26, 0.00, -23.91]
+max = [3.26, 13.74, 23.91]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E43
+min = [-3.26, 0.00, -23.91]
+max = [3.26, 13.74, 23.91]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E44
+min = [-3.57, 0.00, -25.00]
+max = [3.57, 13.99, 25.00]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E45
+min = [-1.00, 0.00, -5.00]
+max = [1.00, 1.50, 3.75]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:landing_craft:grey"
+
+[[prop]]
+id = 0x3E46
+min = [-3.42, 0.00, -4.28]
+max = [3.42, 9.50, 2.85]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:radar:olive"
+
+[[prop]]
+id = 0x3E47
+min = [-0.35, -0.07, -1.07]
+max = [0.35, 0.59, 0.50]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:olive"
+
+[[prop]]
+id = 0x3E48
+min = [-6.97, -0.01, -10.86]
+max = [2.71, 7.12, 10.86]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E4A
+min = [-1.25, 0.00, -7.66]
+max = [1.25, 2.50, 7.50]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E4B
+min = [-0.55, -0.02, -1.17]
+max = [0.55, 0.74, 2.12]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E4C
+min = [-2.34, -0.01, -22.06]
+max = [2.76, 7.05, 22.06]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E4D
+min = [-0.60, -0.03, -1.35]
+max = [0.60, 1.25, 1.87]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:artillery:olive"
+
+[[prop]]
+id = 0x3E4E
+min = [-0.50, -0.38, -0.96]
+max = [0.49, 1.03, 1.52]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:artillery:olive"
+
+[[prop]]
+id = 0x3E4F
+min = [-0.50, -0.12, -5.28]
+max = [0.50, 0.90, 1.34]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:rig:black"
+
+[[prop]]
+id = 0x3E50
+min = [-9.02, -0.01, -46.58]
+max = [9.02, 19.91, 46.58]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E51
+min = [-0.35, 0.00, -0.94]
+max = [0.35, 0.64, 0.81]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E52
+min = [-0.60, -0.03, -1.35]
+max = [0.60, 1.01, 2.43]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E53
+min = [-3.85, -0.01, -28.24]
+max = [3.85, 12.50, 28.24]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E54
+min = [-3.85, -0.01, -28.24]
+max = [3.85, 12.50, 28.24]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E55
+min = [-0.45, 0.00, -0.79]
+max = [0.45, 0.27, 0.77]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:winged_missile:grey"
+
+[[prop]]
+id = 0x3E56
+min = [-0.60, 0.00, -1.35]
+max = [0.60, 0.99, 1.49]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x4104
+min = [-0.38, 0.02, -0.73]
+max = [0.38, 1.12, 0.73]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:tan"
+
+[[prop]]
+id = 0x4105
+min = [-0.35, -0.16, -2.12]
+max = [0.35, 1.27, 1.18]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:dozer:brown"
+
+[[prop]]
+id = 0x4106
+min = [-3.51, -5.52, -3.51]
+max = [3.51, 4.58, 3.51]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "balloon"
+
+[[prop]]
+id = 0x4107
+min = [-0.35, -0.26, -2.10]
+max = [0.35, 1.09, 2.10]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:grey"
+
+[[prop]]
+id = 0x4108
+min = [-0.35, -0.26, -2.10]
+max = [0.35, 1.09, 2.10]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:brown"
+
+[[prop]]
+id = 0x4109
+min = [-0.35, -0.26, -2.10]
+max = [0.35, 1.09, 2.10]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:grey"
+
+[[prop]]
+id = 0x410A
+min = [-0.35, -0.26, -2.10]
+max = [0.35, 1.09, 2.10]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:brown"
+
+[[prop]]
+id = 0x410B
+min = [-0.37, -0.02, -1.83]
+max = [0.37, 1.00, 1.83]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:olive"
+
+[[prop]]
+id = 0x410C
+min = [-0.37, -0.02, -1.83]
+max = [0.37, 1.06, 1.83]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:brown"
+
+[[prop]]
+id = 0x410D
+min = [-0.35, -0.26, -2.10]
+max = [0.35, 1.09, 2.10]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:grey"
+
+[[prop]]
+id = 0x410E
+min = [-0.50, 0.00, -0.78]
+max = [0.50, 0.78, 1.14]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:dozer:olive"
+
+[[prop]]
+id = 0x410F
+min = [-0.35, -0.26, -2.10]
+max = [0.35, 1.41, 2.10]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:caboose:brown"
+
+[[prop]]
+id = 0x4110
+min = [-0.35, -0.26, -2.10]
+max = [0.35, 1.32, 2.10]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:caboose:brown"
+
+[[prop]]
+id = 0x4112
+min = [-0.42, 0.00, -1.11]
+max = [0.42, 1.09, 0.97]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:white"
+
+[[prop]]
+id = 0x4113
+min = [-0.53, 0.00, -2.29]
+max = [0.53, 1.14, 0.74]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tanker_truck:grey"
+
+[[prop]]
+id = 0x4114
+min = [-7.81, 0.00, -15.62]
+max = [7.81, 24.42, 19.53]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x4116
+min = [-7.81, 0.00, -15.62]
+max = [7.81, 24.42, 19.53]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x4118
+min = [-0.76, -0.04, -1.90]
+max = [0.76, 1.21, 0.95]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tractor:black"
+
+[[prop]]
+id = 0x411A
+min = [-0.46, 0.00, -0.70]
+max = [0.37, 0.81, 1.71]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:wagon:white"
+
+[[prop]]
+id = 0x411B
+min = [-0.40, -0.07, -0.78]
+max = [0.40, 0.96, 0.78]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:olive"
+
+[[prop]]
+id = 0x411C
+min = [-0.52, 0.08, -1.25]
+max = [0.52, 1.80, 1.25]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:brown"
+
+[[prop]]
+id = 0x411D
+min = [-0.35, 0.00, -1.31]
+max = [0.36, 0.70, 1.31]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:locomotive:black"
+
+[[prop]]
+id = 0x4120
+min = [-0.40, 0.00, -1.06]
+max = [0.40, 0.54, 1.00]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x4121
+min = [-0.40, 0.00, -1.06]
+max = [0.40, 0.54, 1.00]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x4122
+min = [-1.01, 0.00, -1.83]
+max = [1.01, 1.22, 1.83]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:dump_truck:olive"
+
+[[prop]]
+id = 0x4123
+min = [-0.61, -0.18, -1.86]
+max = [0.61, 1.68, 1.83]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:dump_truck:grey"
+
+[[prop]]
+id = 0x4124
+min = [-2.10, -0.26, -0.35]
+max = [2.10, 0.07, 0.35]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:flat_car:black"
+
+[[prop]]
+id = 0x4125
+min = [-0.38, -0.04, -0.87]
+max = [0.38, 0.19, 1.45]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:flat_car:brown"
+
+[[prop]]
+id = 0x4126
+min = [-0.32, -0.03, -0.53]
+max = [0.32, 0.41, 0.53]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x4127
+min = [-0.32, -0.03, -0.53]
+max = [0.32, 0.41, 0.53]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x4128
+min = [-0.68, 0.00, -1.00]
+max = [0.68, 1.72, 1.60]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x412B
+min = [-0.52, 0.00, -1.25]
+max = [0.52, 1.10, 1.25]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:tan"
+
+[[prop]]
+id = 0x412C
+min = [-0.33, 0.00, -0.55]
+max = [0.33, 0.33, 1.51]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:wagon:olive"
+
+[[prop]]
+id = 0x412E
+min = [-3.48, -5.47, -3.48]
+max = [3.48, 4.53, 3.48]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "balloon"
+
+[[prop]]
+id = 0x412F
+min = [-3.51, -5.52, -3.51]
+max = [3.51, 4.58, 3.51]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "balloon"
+
+[[prop]]
+id = 0x4130
+min = [-3.51, -5.52, -3.51]
+max = [3.51, 4.58, 3.51]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "balloon"
+
+[[prop]]
+id = 0x4131
+min = [-0.25, 0.00, -0.52]
+max = [0.25, 0.26, 0.42]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:sports:red"
+
+[[prop]]
+id = 0x4133
+min = [-0.31, 0.00, -1.25]
+max = [0.31, 0.50, 1.25]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:limo:white"
+
+[[prop]]
+id = 0x4134
+min = [-0.31, 0.00, -1.25]
+max = [0.31, 0.50, 1.25]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:limo:black"
+
+[[prop]]
+id = 0x4136
+min = [-0.37, 0.00, -1.10]
+max = [0.37, 0.78, 1.10]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:white"
+
+[[prop]]
+id = 0x4138
+min = [-0.49, 0.00, -0.87]
+max = [0.49, 0.98, 0.69]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:monster_truck:tan"
+
+[[prop]]
+id = 0x4139
+min = [-0.49, 0.00, -0.87]
+max = [0.49, 1.07, 0.69]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:monster_truck:grey"
+
+[[prop]]
+id = 0x413B
+min = [-8.88, -0.01, -28.67]
+max = [8.88, 17.75, 45.87]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:liner:white"
+
+[[prop]]
+id = 0x413C
+min = [-36.87, 0.00, -7.15]
+max = [39.32, 12.50, 7.15]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tanker_ship:black"
+
+[[prop]]
+id = 0x413D
+min = [-2.10, -0.26, -0.35]
+max = [2.10, 0.69, 0.35]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:hopper_car:black"
+
+[[prop]]
+id = 0x413E
+min = [-1.07, -0.10, -1.60]
+max = [1.07, 2.40, 4.80]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:riverboat:white"
+
+[[prop]]
+id = 0x413F
+min = [-0.40, -0.01, -0.96]
+max = [0.40, 0.91, 0.96]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:blue"
+
+[[prop]]
+id = 0x4140
+min = [-0.50, 0.00, -1.25]
+max = [0.50, 0.82, 1.25]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:pickup:tan"
+
+[[prop]]
+id = 0x4141
+min = [-9.77, 0.00, -15.62]
+max = [9.77, 29.30, 23.44]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x4143
+min = [-0.31, -0.05, -0.73]
+max = [0.31, 0.48, 0.73]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:olive"
+
+[[prop]]
+id = 0x4144
+min = [-0.30, 0.00, -0.67]
+max = [0.30, 0.41, 0.90]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:sports:red"
+
+[[prop]]
+id = 0x4145
+min = [-0.48, 0.00, -0.80]
+max = [0.48, 0.56, 0.80]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:sports:blue"
+
+[[prop]]
+id = 0x4146
+min = [-0.40, 0.00, -1.11]
+max = [0.40, 0.60, 1.00]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:green"
+
+[[prop]]
+id = 0x4147
+min = [-0.40, -0.10, -1.87]
+max = [0.40, 0.85, 0.95]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:brown"
+
+[[prop]]
+id = 0x4148
+min = [-0.40, -0.10, -1.87]
+max = [0.40, 0.85, 0.95]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:brown"
+
+[[prop]]
+id = 0x4149
+min = [-0.40, 0.00, -1.25]
+max = [0.40, 0.82, 0.46]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x414A
+min = [-0.37, 0.00, -2.60]
+max = [0.37, 0.77, 0.68]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:rig:brown"
+
+[[prop]]
+id = 0x414B
+min = [-0.40, 0.00, -3.17]
+max = [0.40, 0.88, 0.98]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:rig:grey"
+
+[[prop]]
+id = 0x414C
+min = [-0.71, -0.04, -0.78]
+max = [0.71, 0.30, 0.78]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:rowboat:brown"
+
+[[prop]]
+id = 0x414D
+min = [-0.50, 0.00, -1.22]
+max = [0.50, 1.83, 1.83]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:sailboat:white"
+
+[[prop]]
+id = 0x414E
+min = [-0.26, 0.00, -1.04]
+max = [0.26, 2.21, 1.04]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:sailboat:white"
+
+[[prop]]
+id = 0x414F
+min = [-0.31, -0.03, -1.46]
+max = [0.31, 0.74, 0.68]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:bus:yellow"
+
+[[prop]]
+id = 0x4151
+min = [-0.31, -0.04, -0.76]
+max = [0.31, 0.58, 0.67]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:blue"
+
+[[prop]]
+id = 0x4152
+min = [-0.31, -0.04, -0.76]
+max = [0.31, 0.58, 0.67]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:brown"
+
+[[prop]]
+id = 0x4153
+min = [-0.44, 0.00, -2.21]
+max = [0.44, 3.75, 1.99]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:sailboat:white"
+
+[[prop]]
+id = 0x4154
+min = [-0.52, 0.00, -2.10]
+max = [0.52, 0.59, 2.10]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "boat"
+
+[[prop]]
+id = 0x4156
+min = [-0.40, -0.05, -1.09]
+max = [0.40, 0.72, 1.09]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:white"
+
+[[prop]]
+id = 0x4157
+min = [-0.31, -0.04, -0.76]
+max = [0.31, 0.58, 0.67]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:van:brown"
+
+[[prop]]
+id = 0x4159
+min = [-0.52, -0.05, -0.75]
+max = [0.49, 0.70, 1.12]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_truck:tan"
+
+[[prop]]
+id = 0x415A
+min = [-0.35, -0.08, -1.04]
+max = [0.35, 0.74, 2.07]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:passenger_car:grey"
+
+[[prop]]
+id = 0x415B
+min = [-0.44, -0.02, -0.72]
+max = [0.44, 0.66, 1.36]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tank_car:blue"
+
+[[prop]]
+id = 0x415C
+min = [-0.25, 0.00, -0.50]
+max = [0.25, 0.34, 0.50]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:sedan:yellow"
+
+[[prop]]
+id = 0x415D
+min = [-0.49, -0.06, -1.26]
+max = [0.49, 1.11, 1.22]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tractor:olive"
+
+[[prop]]
+id = 0x415E
+min = [-0.49, 0.00, -1.46]
+max = [0.49, 1.34, 1.46]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:passenger_car:red"
+
+[[prop]]
+id = 0x4160
+min = [-10.85, 0.00, -10.85]
+max = [10.85, 5.42, 10.85]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:ufo:grey"
+
+[[prop]]
+id = 0x4161
+min = [-0.40, -0.10, -1.87]
+max = [0.40, 0.85, 0.95]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:tanker_truck:tan"
+
+[[prop]]
+id = 0x4162
+min = [-0.50, 0.00, -3.05]
+max = [0.50, 1.00, 2.99]
+class = "boat"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "boat"
+
+[[prop]]
+id = 0x4163
+min = [-5.84, 3.14, -17.51]
+max = [5.84, 13.65, 17.51]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:zeppelin:white"
+
+[[prop]]
+id = 0x4164
+min = [-5.86, 9.76, -17.58]
+max = [5.86, 20.31, 17.58]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:zeppelin:grey"
+
+[[prop]]
+id = 0x4166
+min = [-0.47, -0.11, -2.30]
+max = [0.47, 1.11, 1.84]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:steam_locomotive:black"
+
+[[prop]]
+id = 0x4167
+min = [-0.35, -0.08, -2.06]
+max = [0.35, 0.86, 1.39]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:locomotive:olive"
+
+[[prop]]
+id = 0x4168
+min = [-0.37, -0.05, -1.11]
+max = [0.37, 0.96, 2.22]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:olive"
+
+[[prop]]
+id = 0x4169
+min = [-1.82, -0.13, -0.47]
+max = [0.97, 1.11, 0.47]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:grey"
+
+[[prop]]
+id = 0x416C
+min = [-0.37, -0.04, -1.83]
+max = [0.37, 1.22, 1.83]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:box_car:black"
+
+[[prop]]
+id = 0x416E
+min = [-0.39, -0.10, -2.02]
+max = [0.39, 0.97, 1.03]
+class = "train"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:flat_car:black"
+
+[[prop]]
+id = 0x416F
+min = [-1.00, 0.00, -2.51]
+max = [1.00, 5.44, 4.43]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:crane:tan"
+
+[[prop]]
+id = 0x4170
+min = [-0.18, -0.08, -0.30]
+max = [0.15, 0.39, 0.45]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:motorcycle:black"
+
+[[prop]]
+id = 0x4171
+min = [-0.15, 0.00, -0.33]
+max = [0.15, 0.32, 0.43]
+class = "car"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:motorcycle:black"
+
+[[prop]]
+id = 0x4172
+min = [-1.00, 0.71, -0.70]
+max = [1.00, 1.22, 1.29]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:ufo:black"
+
+[[prop]]
+id = 0x4173
+min = [-2.00, 1.43, -1.41]
+max = [2.00, 2.46, 2.59]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:ufo:black"
+
+[[prop]]
+id = 0x4174
+min = [-4.00, 2.86, -2.82]
+max = [4.00, 4.92, 5.18]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "vehicle:ufo:black"

@@ -324,7 +324,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
-        _ => None,
+        _ => super::open_model_vehicle::vehicle_mesh(name),
     }
 }
 
@@ -609,7 +609,7 @@ fn gable_building(wall: Paint, roof: Paint) -> OpenModelMesh {
 }
 
 /// Appends a closed gable roof over `min..max`, its ridge at `max`'s height and mid-depth.
-fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
+pub(super) fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
     let [x0, base, z0] = min;
     let [x1, ridge, z1] = max;
     let ridge_z = z0.midpoint(z1);
@@ -900,7 +900,7 @@ fn billboard() -> OpenModelMesh {
 }
 
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
-fn prism(
+pub(super) fn prism(
     mesh: &mut OpenModelMesh,
     (x, z): (f32, f32),
     radius: f32,
@@ -955,7 +955,13 @@ fn cone(
 
 /// Appends a closed loft through `rings`, each four corners counter-clockwise about `+z`: sides
 /// on `side`, top on `top`, and both ends on `end`.
-fn loft(mesh: &mut OpenModelMesh, rings: &[[[f32; 3]; 4]], side: Paint, top: Paint, end: Paint) {
+pub(super) fn loft(
+    mesh: &mut OpenModelMesh,
+    rings: &[[[f32; 3]; 4]],
+    side: Paint,
+    top: Paint,
+    end: Paint,
+) {
     for (back, front) in rings.iter().zip(rings.iter().skip(1)) {
         for (i, (((&b, &b_next), &f), &f_next)) in back
             .iter()
@@ -1028,7 +1034,7 @@ fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
 }
 
 /// Appends `a`-`b`-`c` wound outward, coloured on `paint` by its unit normal.
-fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
+pub(super) fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
     let [ax, ay, az] = a;
     let [bx, by, bz] = b;
     let [cx, cy, cz] = c;
@@ -1041,7 +1047,7 @@ fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: P
 }
 
 /// Appends the nonzero-area triangles of `corners` on `paint`.
-fn quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], paint: Paint) {
+pub(super) fn quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], paint: Paint) {
     let [a, b, c, d] = corners;
     for [x, y, z] in [[a, b, c], [a, c, d]] {
         if area_squared([x, y, z]) > 0.0 {
@@ -1051,7 +1057,7 @@ fn quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], paint: Paint) {
 }
 
 /// Appends the 12 outward triangles of the box `min..max` on `paint`.
-fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
+pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
     let [x0, y0, z0] = min;
     let [x1, y1, z1] = max;
     for corners in [

@@ -42,7 +42,8 @@ struct AssetRow {
 
 /// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
 /// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
-/// `class` row, and a class row with several models picks by the prop's id. A missing mapping
+/// `class` row, a class row skips a prop that already has a generator's mesh, and a class row
+/// with several models picks by the prop's id. A missing mapping
 /// file leaves everything as it was.
 pub(crate) fn apply_prop_assets(
     props: &mut [PropOpenModel],
@@ -59,11 +60,18 @@ pub(crate) fn apply_prop_assets(
         std::collections::HashMap::new();
     for p in props.iter_mut() {
         let class = format!("{:?}", p.class).to_lowercase();
-        let row = file.asset.iter().find(|r| r.id == Some(p.id)).or_else(|| {
+        // A class row never replaces the mesh a prop's own `generator` gave it.
+        let by_class = || {
             file.asset
                 .iter()
                 .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
-        });
+                .filter(|_| p.mesh.is_none())
+        };
+        let row = file
+            .asset
+            .iter()
+            .find(|r| r.id == Some(p.id))
+            .or_else(by_class);
         let Some(row) = row else { continue };
         let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1)) else {
             continue;
