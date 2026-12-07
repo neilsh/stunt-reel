@@ -1349,8 +1349,10 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
     let corner = in.smooth_normal.xyz;
-    if (dot(out.normal, out.normal) > 0.0 && dot(corner, corner) > 1e-6 && model.layer.y == 0u) {
-        // An open model's corner normal, on its facet's side, as `modern_light_normal` lights one.
+    if (modern.raster.z != 0.0 && dot(out.normal, out.normal) > 0.0 && dot(corner, corner) > 1e-6
+        && model.layer.y == 0u) {
+        // In the modern look alone, an open model's corner normal, on its facet's side, as
+        // `modern_light_normal` lights one.
         let n = normalize((model.model_matrix * vec4<f32>(corner, 0.0)).xyz);
         out.normal = select(-n, n, dot(n, out.normal) >= 0.0);
     }
