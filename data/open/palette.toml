@@ -1,7 +1,7 @@
 # The open-model island's palette (issue #1949): when open models draw, each scene palette entry
 # (0-199) keeps its OKLab lightness and takes the hue and chroma of the nearest colour below.
 # Neil picked these 18 Kenney-style colours on 2026-12-07 (#1928 follow-ups, mock-up v2).
-# Films with their own .ALL keep the game's palette.
+# A film drawn without open models keeps the game's palette.
 anchors = [
   [96, 178, 80], [72, 150, 70], [58, 120, 62], [140, 196, 90], # grass and leaf greens
   [230, 212, 160], [210, 180, 130], [170, 130, 95], [130, 95, 70], # sand, dirt, wood

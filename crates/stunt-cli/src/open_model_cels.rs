@@ -135,4 +135,17 @@ mod tests {
         .unwrap_err();
         assert!(err.contains("flash00.png"), "{err}");
     }
+
+    #[test]
+    fn cels_snap_to_the_palette_given() {
+        let game = stunt_core::contracts::MODE_13H_PALETTE;
+        let mut dark = game;
+        dark.iter_mut()
+            .take(200)
+            .skip(1)
+            .for_each(|e| *e = (255, 0, 255));
+        let a = read_cels(&pack(), &game).unwrap();
+        let b = read_cels(&pack(), &dark).unwrap();
+        assert!(SMOKE_CELS.iter().any(|id| a[id].pixels != b[id].pixels));
+    }
 }

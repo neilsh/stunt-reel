@@ -1,8 +1,8 @@
 //! The open-model island's palette: the scene entries recoloured toward a short list of
 //! hand-picked anchor colours, each keeping its own lightness (issue #1949).
 //!
-//! Applies only when open models draw; a film with its own `.ALL` keeps the game's palette, and
-//! pixel parity is judged on that path alone. Indices stay indices `[I3]`: only the colours the
+//! Applies whenever open models draw; a film drawn from its own shapes alone keeps the game's
+//! palette, and pixel parity is judged on that path alone. Indices stay indices `[I3]`: only the colours the
 //! 256 entries hold change.
 
 /// Scene entries the remap rewrites: below 200, as entries from 200 hold the effect colours,

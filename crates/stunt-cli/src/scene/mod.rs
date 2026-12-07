@@ -452,7 +452,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
         .map_err(|e| files.describe(&e, &regions, &base))?;
     // Without shape files no image chunk is read, so the open models' explosion and smoke
-    // shapes draw the pack's cels, and the island draws in its own palette (issue #1949).
+    // shapes draw the pack's cels.
     let scene = match (&files, src.open_models) {
         (ShapeFiles::None, Some(open_model)) => scene.with_images(open_model.cels.clone()),
         _ => scene,
