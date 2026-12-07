@@ -541,7 +541,13 @@ fn barn_open() -> OpenModelMesh {
         hexahedron(
             &mut mesh,
             |x, y, z| {
-                let [pz, py] = profile[usize::from(y) * 2 + usize::from(z)];
+                let [lo_near, lo_far, hi_near, hi_far] = profile;
+                let [pz, py] = match (y, z) {
+                    (false, false) => lo_near,
+                    (false, true) => lo_far,
+                    (true, false) => hi_near,
+                    (true, true) => hi_far,
+                };
                 [if x { 1.0 } else { 0.0 }, py, pz]
             },
             BARN_RED,
