@@ -1,0 +1,47 @@
+"""``data/open/shapes.csv`` agrees with the hand-made ``props.toml`` boxes it measures."""
+
+import csv
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OPEN = ROOT / "data" / "open"
+AXES = ("x", "y", "z")
+# props.toml boxes were rounded outward by hand, up to 0.2 m.
+SLACK = 0.21
+
+
+def _shapes() -> dict[int, dict[str, str]]:
+    with (OPEN / "shapes.csv").open(newline="") as f:
+        return {int(row["id"], 16): row for row in csv.DictReader(f)}
+
+
+def test_ids_are_unique_and_boxes_ordered() -> None:
+    with (OPEN / "shapes.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len({r["id"] for r in rows}) == len(rows)
+    for r in rows:
+        if r["min_x"]:
+            for a in AXES:
+                assert float(r[f"min_{a}"]) <= float(r[f"max_{a}"]), r["id"]
+
+
+def test_each_props_row_holds_its_measured_extent_plus_lift() -> None:
+    shapes = _shapes()
+    props = tomllib.loads((OPEN / "props.toml").read_text())["prop"]
+    checked = 0
+    for prop in props:
+        row = shapes.get(prop["id"])
+        if row is None or not row["min_x"]:
+            continue
+        checked += 1
+        lift = float(row["lift"])
+        for i, a in enumerate(AXES):
+            lo = float(row[f"min_{a}"]) + (lift if a == "y" else 0.0)
+            hi = float(row[f"max_{a}"]) + (lift if a == "y" else 0.0)
+            ident = (hex(prop["id"]), a)
+            assert prop["min"][i] <= lo + SLACK, ident
+            assert lo - SLACK <= prop["min"][i], ident
+            assert prop["max"][i] >= hi - SLACK, ident
+            assert hi + SLACK >= prop["max"][i], ident
+    assert checked >= 90
