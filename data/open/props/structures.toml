@@ -439,14 +439,12 @@ generator = "hedge"
 id = 0x0411
 min = [-4.0, 5.2, -4.0]
 max = [4.0, 8.2, 4.0]
-solid = true
 generator = "wires"
 
 [[prop]]
 id = 0x0413
 min = [-4.0, 5.2, -4.0]
 max = [4.0, 8.2, 4.0]
-solid = true
 generator = "wires"
 
 [[prop]]
@@ -600,42 +598,36 @@ generator = "bridge:deck"
 id = 0x058C
 min = [-42.0, 3.8, -4.0]
 max = [42.0, 8.2, 4.0]
-solid = true
 generator = "wires"
 
 [[prop]]
 id = 0x058D
 min = [-4.0, 3.8, -42.0]
 max = [4.0, 8.2, 42.0]
-solid = true
 generator = "wires"
 
 [[prop]]
 id = 0x05A7
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
-solid = true
 generator = "pylon"
 
 [[prop]]
 id = 0x05B3
 min = [-4.0, 0.0, -6.0]
 max = [4.0, 12.0, 6.0]
-solid = true
 generator = "pylon"
 
 [[prop]]
 id = 0x05B6
 min = [-6.0, 0.0, -4.0]
 max = [6.0, 12.0, 4.0]
-solid = true
 generator = "pylon"
 
 [[prop]]
 id = 0x05B9
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 9.0, 4.0]
-solid = true
 generator = "pylon"
 
 [[prop]]
