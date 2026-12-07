@@ -2,7 +2,7 @@
 title: "Host the handbook's free PLAYONE kit in a public R2 bucket"
 started: 2026-12-06
 issue: 1918
-outcome: "Kit zip built, pinned and served from the project site (PRs 1922, 1923, 1925); ADR 0067 accepted and the policy text amended. The island loader is #1920."
+outcome: "Kit zip built, pinned and served from the project site (PRs 1922, 1923, 1925); ADR 0067 accepted and the policy text amended. The island loader landed in #1920 (PR 1931)."
 ---
 
 # Host the handbook's free PLAYONE kit in a public R2 bucket
@@ -10,7 +10,7 @@ outcome: "Kit zip built, pinned and served from the project site (PRs 1922, 1923
 ## Handoff
 
 The owner chose on 2026-12-07 to keep the kit in the private bucket and have the Pages deploy copy it into the site, instead of a public bucket: no second bucket and no CORS, since a web player reads it from its own origin.
-ADR 0067's revision for that is a separate PR for the owner to merge.
+ADR 0067's revision for that landed in #1924.
 
 `mise run public-assets -- build` makes `v1/playone-dist-<sha256[:16]>.zip` from `<data root>/corpus/stisldem` and [`data/playone-dist/README.md`](../../../data/playone-dist/README.md) into `target/public-assets/`, rewrites [`manifests/public-assets.toml`](../../../manifests/public-assets.toml) and prints the upload command; two builds give the same bytes.
 The Pages workflow's deploy runs `public-assets -- stage site/dist/kit` with the `R2_*` repository secrets, so the site serves the zip at `https://neilsh.github.io/stunt-reel/kit/<key>`; without the secrets it deploys without the kit and warns.

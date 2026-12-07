@@ -49,7 +49,7 @@ Once a loader reads the island from the image, the kit's files (the player's ima
 * **A separate public R2 bucket** (`stunt-reel-public-assets` on its `r2.dev` URL, the first form of this decision).
   Long cache headers and no deploy step, but a second bucket to run, a CORS rule for a web player on another origin, and `r2.dev`'s rate limits until a custom domain.
 * **`.tar.zst`.**
-  About 14% smaller (about 199 KB against 232 KB), but a browser needs a zstd decoder, which a `.zip` does not.
+  About 15% smaller (about 199 KB against 233,565 bytes), but a browser needs a zstd decoder, which a `.zip` does not.
 * **Including the Miles drivers.**
   The handbook lists them, but they carry a Miles Design copyright string, so the grant may not have been Disney's alone to give, and nothing of ours uses them.
 

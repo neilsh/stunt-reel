@@ -7,7 +7,7 @@ accepted 2026-11-06 ([spec](../../work/2026-11/cloud-assets/spec.md) decisions 3
 [ADR 0022](0022-captures-are-add-only-beside-a-read-only-corpus.md) for provisioning only.
 Amended 2026-11-27: `on_demand` archives (below).
 Amended 2026-11-08 by [ADR 0042](0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md): fetch replaces a folder it wrote when the pin changes.
-Amended 2026-12-07 by [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md): the handbook's free PLAYONE kit, kept in this bucket, is copied into the public project site.
+Amended 2026-12-07 by [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md): the handbook's free PLAYONE kit, kept in this bucket, is copied into the public project site, and its object alone may be deleted to take the kit down.
 
 ## Context
 

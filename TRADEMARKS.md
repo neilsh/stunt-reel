@@ -6,7 +6,7 @@ We have not registered it as a trademark, so this page is a request, not a legal
 We do not own that name, and this project is not affiliated with or endorsed by the game's publisher or rights holders.
 
 Our code is free to use under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), and our documentation under [CC BY 4.0](LICENSE-CC-BY-4.0).
-None of these licences grants a right to use a name or mark: Apache-2.0 section 6 and CC BY 4.0 section 2(b)(2) say so, and MIT does not mention names.
+Apache-2.0 section 6 grants no right to use a name or mark beyond describing where a work came from, CC BY 4.0 section 2(b)(2) licenses no trademark rights, and MIT does not mention names.
 
 ## Forks and derived builds
 
@@ -19,10 +19,6 @@ We ask that you:
 Saying what your build is made from is fine, in plain descriptive text: "built on code from stunt-reel, a fan project for Stunt Island".
 The licences already require you to keep their notices; please keep [`NOTICE.md`](NOTICE.md) with the code too.
 The game's name and logos are not ours to permit or forbid: their owners decide that, whatever this page says.
-
-## Game files
-
-Our licences do not cover the game's files, the game-derived data committed here or the `PLAYONE.EXE` kit: see [`NOTICE.md`](NOTICE.md#what-the-licence-covers).
 
 ## Our own branding
 
