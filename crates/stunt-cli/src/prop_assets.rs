@@ -109,6 +109,12 @@ const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 /// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less
 /// saturated than the texel counting its chroma loss again by [`CHROMA_LOSS_WEIGHT`].
 fn nearest_index(rgb: [f32; 3]) -> u8 {
+    nearest_index_from(rgb, 0)
+}
+
+/// [`nearest_index`] among the palette entries from `first` on, so a sprite cel's pixel never
+/// lands on the transparent index 0.
+pub(crate) fn nearest_index_from(rgb: [f32; 3], first: usize) -> u8 {
     let [l, a, b] = oklab(rgb);
     let chroma = a.hypot(b);
     let dist = |&(_, (r, g, bl)): &(usize, (u8, u8, u8))| {
@@ -121,6 +127,7 @@ fn nearest_index(rgb: [f32; 3]) -> u8 {
         .iter()
         .copied()
         .enumerate()
+        .skip(first)
         .min_by(|x, y| dist(x).total_cmp(&dist(y)))
         .and_then(|(i, _)| u8::try_from(i).ok())
         .unwrap_or(0)
