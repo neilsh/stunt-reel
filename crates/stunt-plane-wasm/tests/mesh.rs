@@ -330,3 +330,36 @@ fn a_smooth_gouraud_corner_takes_its_shade_colour() {
         "corner {corner} colour"
     );
 }
+
+#[test]
+fn every_wing_pod_overlaps_its_wing_chord() {
+    for row in plane_rows(&read("planes.toml")) {
+        let id = id_of(&row);
+        let wings = row.get("wings").and_then(toml::Value::as_array);
+        let engines = row.get("engines").and_then(toml::Value::as_array);
+        for engine in engines.into_iter().flatten() {
+            let engine = engine.as_table().unwrap();
+            let Some(on) = engine.get("on").and_then(toml::Value::as_integer) else {
+                continue;
+            };
+            let wing = wings.unwrap()[usize::try_from(on).unwrap()]
+                .as_table()
+                .unwrap();
+            let [root, tip] = {
+                let c = wing["chord"].as_array().unwrap();
+                [f32_of(&c[0]), f32_of(&c[1])]
+            };
+            let [x, _, z] = array3(&engine["at"]);
+            let length = f32_of(&engine["length"]);
+            let chord = root + (tip - root) * x.abs();
+            assert!(
+                z - length < 0.0,
+                "{id:#06X}: pod at {x} ends ahead of the leading edge"
+            );
+            assert!(
+                z > -chord,
+                "{id:#06X}: pod at {x} starts behind the trailing edge"
+            );
+        }
+    }
+}

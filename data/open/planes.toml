@@ -1698,20 +1698,15 @@ paint = "grey"
 [[plane.engines]]
 kind = "jet"
 on = 0
-at = [-0.6, -0.098, 0.19]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-on = 0
-at = [-0.34, -0.0772, 0.099]
+at = [-0.34, -0.11, 0.08]
 mirror = true
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
 on = 0
-at = [0.6, -0.098, 0.19]
+at = [-0.6, -0.11, 0.1]
+mirror = true
 length = 0.12
 radius = 0.12
 [plane.markings]
@@ -1752,20 +1747,15 @@ paint = "white"
 [[plane.engines]]
 kind = "jet"
 on = 0
-at = [-0.6, -0.148, 0.21]
-length = 0.12
-radius = 0.12
-[[plane.engines]]
-kind = "jet"
-on = 0
-at = [-0.34, -0.1272, 0.119]
+at = [-0.34, -0.13, 0.08]
 mirror = true
 length = 0.12
 radius = 0.12
 [[plane.engines]]
 kind = "jet"
 on = 0
-at = [0.6, -0.148, 0.21]
+at = [-0.6, -0.13, 0.1]
+mirror = true
 length = 0.12
 radius = 0.12
 [plane.markings]
