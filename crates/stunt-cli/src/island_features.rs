@@ -1,5 +1,5 @@
 //! Reads the clean-room open-model island (`data/open/features.toml`) and actor boxes
-//! (`data/open/props.toml`), issue #1846, and the catch-all boxes of `data/open/shapes.csv`
+//! (`data/open/props/`), issue #1846, and the catch-all boxes of `data/open/shapes.csv`
 //! that every other stock shape draws as (issue #1928).
 
 use std::collections::HashMap;
@@ -74,7 +74,7 @@ pub(crate) fn family_colour(family: &str) -> u8 {
 }
 
 impl OpenModels {
-    /// The open model shape `id` draws as in `role`, in lookup order: its `props.toml` row (a
+    /// The open model shape `id` draws as in `role`, in lookup order: its `props/` row (a
     /// model the row names, `prop_assets.toml`'s, `planes.toml`'s or a `generator`, else the
     /// row's box, which already holds the lift), then its `shapes.csv` catch-all box in its
     /// family's colour, lifted for [`Role::Scenery`]. `None` for an id in neither, and for a
@@ -105,7 +105,7 @@ impl OpenModels {
         })
     }
 
-    /// [`Self::lookup`] of every id `props.toml` or `shapes.csv` holds, in `role`.
+    /// [`Self::lookup`] of every id `props/` or `shapes.csv` holds, in `role`.
     pub(crate) fn all(&self, role: Role) -> Vec<PropOpenModel> {
         let mut ids: Vec<u16> = self
             .props
@@ -241,7 +241,7 @@ pub(crate) fn find_kit_player() -> Option<PathBuf> {
         })
 }
 
-/// Reads `features.toml` and `props.toml` from `dir`, applying `planes.toml`'s plane specs when
+/// Reads `features.toml` and the props ([`read_props`]) from `dir`, applying `planes.toml`'s plane specs when
 /// present, and giving props and city grids the pack
 /// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`, their
 /// colours and the smoke cels' snapped to the palette `palette.toml` recolours, when present.
@@ -257,7 +257,7 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     let snap = palette
         .as_ref()
         .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
-    let mut props = read_props(&dir.join("props.toml"))?;
+    let mut props = read_props(dir)?;
     let planes = dir.join("planes.toml");
     if planes.is_file() {
         apply_planes(&mut props, &read_text(&planes)?)
@@ -376,7 +376,7 @@ pub(crate) fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<()
         let prop = props
             .iter_mut()
             .find(|p| p.id == id)
-            .ok_or_else(|| format!("plane {id:#06x} has no prop in props.toml"))?;
+            .ok_or_else(|| format!("plane {id:#06x} has no prop in props/"))?;
         prop.plane = Some(spec);
     }
     Ok(())
@@ -580,6 +580,9 @@ pub(crate) fn read_island_features(path: &Path) -> Result<IslandFeatures, String
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PropsFile {
+    /// The group a `props/` file holds, which must be its file stem.
+    #[serde(default)]
+    group: Option<String>,
     #[serde(default)]
     prop: Vec<PropRow>,
 }
@@ -594,10 +597,15 @@ struct PropRow {
     id: u16,
     min: [f32; 3],
     max: [f32; 3],
+    #[serde(default = "other_class")]
     class: String,
+    #[serde(default)]
     solid: bool,
+    #[serde(default)]
     pass_through: bool,
+    #[serde(default)]
     flat: bool,
+    #[serde(default)]
     sprite: bool,
     #[serde(default)]
     plane: Option<String>,
@@ -606,6 +614,10 @@ struct PropRow {
     /// Quarter turns about `+y` for the `generator`'s mesh, on top of its long-axis fit.
     #[serde(default)]
     yaw: Option<u8>,
+}
+
+fn other_class() -> String {
+    "other".to_owned()
 }
 
 fn prop_class(word: &str) -> Result<PropClass, String> {
@@ -634,6 +646,10 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
 /// Parses the actor boxes, rejecting an unknown class, plane kind or generator and a `min` exceeding its `max`.
 pub(crate) fn parse_props(text: &str) -> Result<Vec<PropOpenModel>, String> {
     let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    props_of(file)
+}
+
+fn props_of(file: PropsFile) -> Result<Vec<PropOpenModel>, String> {
     file.prop
         .into_iter()
         .map(|p| {
@@ -672,9 +688,60 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropOpenModel>, String> {
         .collect()
 }
 
-/// Reads [`parse_props`] from `path`.
-pub(crate) fn read_props(path: &Path) -> Result<Vec<PropOpenModel>, String> {
-    parse_props(&read_text(path)?).map_err(|e| format!("{}: {e}", path.display()))
+/// Reads the props of the open model folder `dir`: every `props/*.toml` group file in name
+/// order, else the one `props.toml`. Refuses both at once, an id in two files, a group file
+/// whose `group` is not its stem, and a group file's ids out of ascending order.
+pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, String> {
+    let folder = dir.join("props");
+    let single = dir.join("props.toml");
+    if !folder.is_dir() {
+        return parse_props(&read_text(&single)?).map_err(|e| format!("{}: {e}", single.display()));
+    }
+    if single.exists() {
+        return Err(format!(
+            "{}: both props/ and props.toml; keep one",
+            dir.display()
+        ));
+    }
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&folder)
+        .map_err(|e| format!("{}: {e}", folder.display()))?
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .collect();
+    paths.sort();
+    let mut props = Vec::new();
+    let mut home: HashMap<u16, String> = HashMap::new();
+    for path in &paths {
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let stem = path
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let at = |e: String| format!("{}: {e}", path.display());
+        let file: PropsFile = toml::from_str(&read_text(path)?).map_err(|e| at(e.to_string()))?;
+        if file.group.as_deref() != Some(stem.as_str()) {
+            return Err(at(format!(
+                "group must be {stem:?}, found {:?}",
+                file.group
+            )));
+        }
+        let ids: Vec<u16> = file.prop.iter().map(|p| p.id).collect();
+        let backwards = ids.windows(2).find_map(|pair| match *pair {
+            [a, b] if a >= b => Some((a, b)),
+            _ => None,
+        });
+        if let Some((a, b)) = backwards {
+            return Err(at(format!("ids out of order: {a:#06x} before {b:#06x}")));
+        }
+        for &id in &ids {
+            if let Some(other) = home.insert(id, name.clone()) {
+                return Err(format!("prop {id:#06x} is in both {other} and {name}"));
+            }
+        }
+        props.extend(props_of(file).map_err(at)?);
+    }
+    Ok(props)
 }
 
 #[cfg(test)]
@@ -695,6 +762,64 @@ mod tests {
         );
         assert!((f.coast.radius - 9200.0).abs() < f32::EPSILON);
         assert!(open_model.props.len() > 50);
+    }
+
+    /// `read_props` of a scratch folder holding `files` under `props/` (and `props.toml` when
+    /// `single`), named for `case`.
+    fn read_scratch_props(
+        case: &str,
+        files: &[(&str, &str)],
+        single: bool,
+    ) -> Result<usize, String> {
+        let dir =
+            std::env::temp_dir().join(format!("stunt-reel-props-{case}-{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&dir));
+        std::fs::create_dir_all(dir.join("props")).map_err(|e| e.to_string())?;
+        for (name, text) in files {
+            std::fs::write(dir.join("props").join(name), text).map_err(|e| e.to_string())?;
+        }
+        if single {
+            std::fs::write(dir.join("props.toml"), "").map_err(|e| e.to_string())?;
+        }
+        let read = read_props(&dir).map(|props| props.len());
+        drop(std::fs::remove_dir_all(&dir));
+        read
+    }
+
+    #[test]
+    fn group_files_read_together_and_refuse_a_misplaced_row() {
+        let row = |id: &str| format!("[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n");
+        let a = format!("group = \"a\"\n{}{}", row("0x0101"), row("0x0102"));
+        let b = format!("group = \"b\"\n{}", row("0x0103"));
+        assert_eq!(
+            read_scratch_props("ok", &[("a.toml", &a), ("b.toml", &b)], false),
+            Ok(3)
+        );
+
+        let twice = format!("group = \"b\"\n{}", row("0x0102"));
+        let err = read_scratch_props("twice", &[("a.toml", &a), ("b.toml", &twice)], false);
+        assert!(
+            err.unwrap_err()
+                .contains("0x0102 is in both a.toml and b.toml")
+        );
+
+        let named = read_scratch_props("named", &[("c.toml", &a)], false).unwrap_err();
+        assert!(named.contains("group must be \"c\""), "{named}");
+
+        let order = format!("group = \"a\"\n{}{}", row("0x0102"), row("0x0101"));
+        let order = read_scratch_props("order", &[("a.toml", &order)], false).unwrap_err();
+        assert!(order.contains("ids out of order"), "{order}");
+
+        let both = read_scratch_props("both", &[("a.toml", &a)], true).unwrap_err();
+        assert!(both.contains("both props/ and props.toml"), "{both}");
+    }
+
+    #[test]
+    fn a_row_takes_class_and_flags_by_default() {
+        let props = parse_props("[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n")
+            .expect("bare row parses");
+        assert_eq!(props[0].class, PropClass::Other);
+        assert!(!props[0].solid && !props[0].pass_through && !props[0].flat && !props[0].sprite);
     }
 
     #[test]
@@ -838,7 +963,7 @@ mod tests {
         assert!(err.contains("yaw needs a generator"), "{err}");
     }
 
-    /// One lookup, in order: a `props.toml` row (its model, else its box, as written), then the
+    /// One lookup, in order: a `props/` row (its model, else its box, as written), then the
     /// `shapes.csv` box in its family's colour, lifted only for scenery; a blank row draws
     /// nothing, as scenery not at all and as an actor an empty box.
     #[test]
@@ -901,7 +1026,7 @@ mod tests {
         let open = read_open_models(&default_dir()).expect("committed open models");
         for id in BOX_ONLY_HILLS {
             let row = open.props.iter().find(|p| p.id == id);
-            let row = row.unwrap_or_else(|| panic!("{id:#06x} has no props.toml row"));
+            let row = row.unwrap_or_else(|| panic!("{id:#06x} has no props/ row"));
             assert!(row.mesh.is_some(), "{id:#06x} draws a generator");
             assert!(!row.solid, "{id:#06x} is not solid");
         }

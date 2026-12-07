@@ -1,13 +1,14 @@
-"""``data/open/shapes.csv`` agrees with the hand-made ``props.toml`` boxes it measures."""
+"""``data/open/shapes.csv`` agrees with the hand-made ``props/`` boxes it measures."""
 
 import csv
-import tomllib
 from pathlib import Path
+
+from stunt_reel import open_props
 
 ROOT = Path(__file__).resolve().parents[1]
 OPEN = ROOT / "data" / "open"
 AXES = ("x", "y", "z")
-# props.toml boxes were rounded outward by hand, up to 0.2 m.
+# props/ boxes were rounded outward by hand, up to 0.2 m.
 SLACK = 0.21
 
 
@@ -28,7 +29,7 @@ def test_ids_are_unique_and_boxes_ordered() -> None:
 
 def test_each_props_row_holds_its_measured_extent_plus_lift() -> None:
     shapes = _shapes()
-    props = tomllib.loads((OPEN / "props.toml").read_text())["prop"]
+    props = [row for _, row in open_props.read_rows(OPEN)]
     checked = 0
     for prop in props:
         row = shapes.get(prop["id"])

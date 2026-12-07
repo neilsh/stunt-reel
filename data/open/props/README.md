@@ -1,0 +1,42 @@
+# Open model props
+
+Each `[[prop]]` row gives one shape id the open model draws in place of a game shape the game files do not supply: its box, its class and flags, and what draws in the box.
+stunt-cli's `island_features` module reads every `*.toml` file here, in name order.
+
+## Provenance
+
+Game-derived functional data ([NOTICE.md](../../../NOTICE.md)): each row is a film's shape reference and the extent of its decoded shape in [I1] metres about the shape origin; class, flags, generators and groups are ours, except `plane`, which is game-derived.
+Beyond each shape's bounding box, no names, shape geometry or bytes of a game file.
+
+- Vault actors (issue #1846): boxes rounded to 0.1 m.
+- Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv` with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (`prop_assets.toml`), picked from pictures of the shape.
+- Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m; each draws a `vehicle:<kind>:<colour>` generator or a Kenney model, the kind from the shape catalog name and the colour from a picture of the shape.
+- Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
+
+## Keys
+
+| Key | Default | Meaning |
+|---|---|---|
+| `id` | required | The shape id, as `0x` and four hex digits. |
+| `min`, `max` | required | The box, in [I1] metres. |
+| `class` | `"other"` | `plane`, `car`, `train`, `boat`, `building`, `ramp`, `person`, `tile` or `other`: the fallback box colour and the `prop_assets.toml` class rows. |
+| `solid`, `pass_through`, `flat`, `sprite` | `false` | The collision and drawing flags. |
+| `plane` | none | `"prop"` or `"jet"`: a clean-room plane model (issue #1850), dressed by `planes.toml`. "prop" is a shape whose walk turns a part by ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`). |
+| `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |
+| `yaw` | 0 | Quarter turns about `+y` for the generator's mesh; needs a `generator`. |
+
+A row leaves out a key that holds its default.
+
+## Where a row goes
+
+Each file opens with `group = "<file stem>"` and holds its rows in ascending id order.
+`group_of` in [`python/stunt_reel/open_props.py`](../../../python/stunt_reel/open_props.py) decides a row's file from the row and its `shapes.csv` row, and `tests/test_open_props.py` fails for a row in any other file, naming the right one.
+In order:
+
+1. A row with `plane` goes in `planes.toml` here, the boxes `data/open/planes.toml` dresses.
+2. A shape with a `shapes.csv` category goes by it: `flat piece` to `ground-water` (coast, lake and water generators), `ground-roads` (road, highway, runway and grey generators) or `ground-fill`; `hill` to `hills` (a tunnel generator to `structures`); `tree` to `nature`; `town block` and `building` lots to `buildings-lots`; other `building` to `buildings`; bridges, fences, walls, tunnels, towers and masts, water and docks, signs and small props, and stadiums to `structures`.
+3. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, airships, UFOs, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` and other `vehicle:` generators to `vehicles-road`; class `building` to `buildings`; the rest to `actors`.
+
+Find an id with `rg 'id = 0x3E57' data/open/props/`.
+The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
+A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split.

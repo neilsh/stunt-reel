@@ -5,7 +5,7 @@ Usage::
     uv run python python/scripts/prop_sheet.py --out build/scratch/prop-sheet/sheet.png
 
 ``data/open/prop_assets.toml`` maps a prop id, or every prop of a class, to a model under
-``assets/packs/``; ``data/open/props.toml`` lists the props. For each mapped prop the sheet
+``assets/packs/``; ``data/open/props/`` lists the props. For each mapped prop the sheet
 runs ``stuntreel shape-views`` twice with that shape id: once with ``--open-models`` for the
 stand-in the kit draws, and once without it for the original game shape. The two renders sit
 side by side in one cell, under a label naming the prop id, model path, family and the mapping
@@ -28,7 +28,7 @@ from typing import Any, cast
 
 from PIL import Image, ImageDraw
 
-from stunt_reel import parity_pipeline
+from stunt_reel import open_props, parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
 
@@ -36,7 +36,8 @@ from stunt_reel.link import binary_locked, binary_path
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
 #: The committed mapping and prop files this sheet reads.
 ASSETS = Path("data") / "open" / "prop_assets.toml"
-PROPS = Path("data") / "open" / "props.toml"
+#: The open model folder whose ``props/`` group files (or one ``props.toml``) list the props.
+OPEN = Path("data") / "open"
 #: The checkout's gitignored scratch folder, where the default sheet goes.
 SHEET_DIR = Path("build") / "scratch" / "prop-sheet"
 #: The views drawn for each render, and the edge of one square view tile.
@@ -162,7 +163,7 @@ def _prop_row(value: object, path: Path, number: int) -> Prop:
         raise ValueError(f"{what}: generator must be a string")
     return Prop(
         _prop_id(row.get("id"), what),
-        _class_name(row.get("class"), what),
+        _class_name(row.get("class", "other"), what),
         generator or None,
     )
 
@@ -176,21 +177,12 @@ def read_assets(path: Path) -> list[AssetRow]:
     return [_asset_row(row, path, number) for number, row in enumerate(rows, 1)]
 
 
-def read_props(path: Path) -> list[Prop]:
-    """``path``'s ``[[prop]]`` rows in file order, rejecting an id given twice."""
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
-    rows = data.get("prop", [])
-    if not isinstance(rows, list):
-        raise TypeError(f"{path}: prop must be an array of tables")
-    props: list[Prop] = []
-    seen: set[int] = set()
-    for number, row in enumerate(rows, 1):
-        prop = _prop_row(row, path, number)
-        if prop.id in seen:
-            raise ValueError(f"{path}: prop {prop.hex_id} appears twice")
-        seen.add(prop.id)
-        props.append(prop)
-    return props
+def read_props(open_dir: Path) -> list[Prop]:
+    """``open_dir``'s ``[[prop]]`` rows in file order, rejecting an id given twice."""
+    return [
+        _prop_row(row, path, number)
+        for number, (path, row) in enumerate(open_props.read_rows(open_dir), 1)
+    ]
 
 
 def _cell(prop: Prop, model: str, source: str) -> Cell:
@@ -389,7 +381,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--assets", type=Path, default=REPO_ROOT / ASSETS, help="prop_assets.toml to read"
     )
-    parser.add_argument("--props", type=Path, default=REPO_ROOT / PROPS, help="props.toml to read")
+    parser.add_argument(
+        "--props",
+        type=Path,
+        default=REPO_ROOT / OPEN,
+        help="open model folder whose props/ (or props.toml) to read",
+    )
     parser.add_argument("--views", default=DEFAULT_VIEWS, help="views to draw, left to right")
     parser.add_argument(
         "--tile", type=int, default=DEFAULT_TILE, help="edge of one square view tile, in pixels"

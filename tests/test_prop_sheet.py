@@ -129,11 +129,11 @@ EXPECTED_LABELS = [
 
 
 def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
-    """The mapping, the props and a stand-in archive file."""
+    """The mapping, the open model folder holding the props and a stand-in archive file."""
     assets = tmp_path / "prop_assets.toml"
     assets.write_text(ASSETS_TOML, encoding="utf-8")
-    props = tmp_path / "props.toml"
-    props.write_text(PROPS_TOML, encoding="utf-8")
+    (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
+    props = tmp_path
     archive = tmp_path / "SUPERSET.ALL"
     archive.write_bytes(b"")
     return assets, props, archive
