@@ -19,8 +19,8 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropOpenModel, Rail,
-    SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
+    Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
+    Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
     build_open_model_world, build_world_placed, open_model_shape, place_props_among,
     scenery_shape_ids,
 };
@@ -81,6 +81,9 @@ pub struct SceneInputs<'a> {
     /// not placed. Its row wins over
     /// `open_model_props` for an id that is both a placed shape and an actor's.
     pub open_model_scenery: &'a [PropOpenModel],
+    /// Open models of the `OP_TAP` hills, drawn from `anchors` where the tree places a hill
+    /// whose shape `shapes` does not supply (issue #1928).
+    pub open_hills: &'a [OpenHill],
 }
 
 /// Why a film scene could not be built.
@@ -768,6 +771,16 @@ impl FilmScene {
                     .entry(prop.id)
                     .or_insert_with(|| open_model_shape(prop));
             }
+            // A hill is placed only if it has a shared model; the world draws each placement
+            // from the anchors instead (`world::OpenHill`).
+            for hill in inputs.open_hills.iter().filter(|h| placed.contains(&h.id)) {
+                if let Some(prop) = hill.placed(&anchors, [0.0; 3]) {
+                    decoded
+                        .shapes
+                        .entry(hill.id)
+                        .or_insert_with(|| open_model_shape(&prop));
+                }
+            }
         }
         if !inputs.open_model_props.is_empty() {
             let mut lowest: HashMap<u16, f32> = HashMap::new();
@@ -815,6 +828,7 @@ impl FilmScene {
                     min_corner_depth,
                     scenery_detail: inputs.scenery_detail,
                     anchored_shapes: &decoded.anchored,
+                    open_hills: inputs.open_hills,
                     light,
                 },
                 &decoded.shapes,

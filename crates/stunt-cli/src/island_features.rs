@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use stunt_core::world::{
-    Axis, CityGrid, Coast, IslandFeatures, OpenModelBox, PlaneKind, PlaneSpec, PropClass,
+    Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, PlaneKind, PlaneSpec, PropClass,
     PropOpenModel, Rail, Runway, class_colour, generator_mesh,
 };
 
@@ -20,6 +20,8 @@ pub(crate) struct OpenModels {
     pub(crate) props: Vec<PropOpenModel>,
     /// `shapes.csv`'s rows; empty when the directory has none.
     pub(crate) shapes: Vec<ShapeRow>,
+    /// `hills.toml`'s `OP_TAP` hills; empty when the directory has none.
+    pub(crate) hills: Vec<OpenHill>,
 }
 
 /// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
@@ -254,11 +256,55 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     } else {
         Vec::new()
     };
+    let hills_toml = dir.join("hills.toml");
+    let hills = if hills_toml.is_file() {
+        parse_hills(&read_text(&hills_toml)?)
+            .map_err(|e| format!("{}: {e}", hills_toml.display()))?
+    } else {
+        Vec::new()
+    };
     Ok(OpenModels {
         features,
         props,
         shapes,
+        hills,
     })
+}
+
+/// Parses `hills.toml`, rejecting an unknown field, an id given twice or a hill with fewer than
+/// two anchors.
+pub(crate) fn parse_hills(text: &str) -> Result<Vec<OpenHill>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Row {
+        id: u16,
+        anchors: Vec<u16>,
+        colour: u8,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct HillsFile {
+        #[serde(default)]
+        hill: Vec<Row>,
+    }
+    let file: HillsFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    let mut seen = std::collections::BTreeSet::new();
+    file.hill
+        .into_iter()
+        .map(|r| {
+            if !seen.insert(r.id) {
+                return Err(format!("hill {:#06x} appears twice", r.id));
+            }
+            if r.anchors.len() < 2 {
+                return Err(format!("hill {:#06x} needs two or more anchors", r.id));
+            }
+            Ok(OpenHill {
+                id: r.id,
+                anchors: r.anchors,
+                colour: r.colour,
+            })
+        })
+        .collect()
 }
 
 /// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
@@ -751,6 +797,7 @@ mod tests {
                 .expect("features"),
             props,
             shapes,
+            hills: Vec::new(),
         };
         let car = open.lookup(0x0101, Role::Scenery).expect("props row");
         assert_eq!(
@@ -776,6 +823,31 @@ mod tests {
         let actors = open.actors();
         assert_eq!(ids(&actors), [0x0101, 0x0102, 0x0103, 0x0202]);
         assert_eq!(actors[3].max, [0.0; 3]);
+    }
+
+    #[test]
+    fn the_committed_hills_cover_every_blank_hill_row_and_bad_rows_are_refused() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        let blank_hills: Vec<u16> = open
+            .shapes
+            .iter()
+            .filter(|r| r.bounds.is_none() && matches!(r.id, 0x0202..=0x0208 | 0x0402..=0x0408))
+            .map(|r| r.id)
+            .collect();
+        let hills: Vec<u16> = open.hills.iter().map(|h| h.id).collect();
+        assert_eq!(hills, blank_hills);
+        let row = "[[hill]]\nid = 1\nanchors = [1, 2]\ncolour = 3\n";
+        assert!(
+            parse_hills(&format!("{row}{row}"))
+                .unwrap_err()
+                .contains("twice")
+        );
+        assert!(
+            parse_hills("[[hill]]\nid = 1\nanchors = [1]\ncolour = 3\n")
+                .unwrap_err()
+                .contains("two or more")
+        );
+        parse_hills(&format!("{row}size = 2\n")).unwrap_err();
     }
 
     #[test]

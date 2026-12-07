@@ -2421,6 +2421,7 @@ mod tests {
             min_corner_depth: 0.804,
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         let shared = build_world(&inputs, &shapes).expect("world");
@@ -2586,6 +2587,7 @@ mod tests {
             min_corner_depth: 0.804,
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         let world = build_world(&inputs, &shapes).expect("world");

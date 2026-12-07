@@ -209,6 +209,7 @@ fn load_island(args: &Args) -> Result<Island, String> {
             min_corner_depth: 1.0,
             scenery_detail: 1,
             anchored_shapes: &decoded.anchored,
+            open_hills: &[],
             light: ShadeLight::default(),
         },
         &decoded.shapes,
