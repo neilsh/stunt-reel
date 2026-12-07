@@ -1012,3 +1012,1836 @@ pass_through = false
 flat = false
 sprite = false
 plane = "jet"
+
+# Scenery buildings, town blocks and airfield halls (issue #1928 step 7): boxes as above, lift included;
+# each draws a `generator` or a Kenney model (prop_assets.toml), picked by its style from pictures of the shape.
+
+[[prop]]
+id = 0x0209
+min = [-8.0, 0.0, -12.0]
+max = [8.0, 10.1, 12.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x020A
+min = [-15.6, 0.0, -12.0]
+max = [15.6, 9.8, 12.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0212
+min = [-21.2, 0.0, -57.9]
+max = [22.1, 16.9, 30.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0260
+min = [-1.1, 0.0, -2.1]
+max = [6.5, 4.7, 2.1]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0262
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 4.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x02C9
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 12.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02CB
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02CD
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02CF
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 20.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:7"
+
+[[prop]]
+id = 0x02D1
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 24.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02D3
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 28.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02D5
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 32.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02D6
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:6"
+
+[[prop]]
+id = 0x02D8
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02DA
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02DC
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02DE
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:6"
+
+[[prop]]
+id = 0x02E0
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02E2
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02E4
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 4.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02E6
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 12.0, 21.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "town_block:6"
+
+[[prop]]
+id = 0x0318
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 30.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:control"
+
+[[prop]]
+id = 0x031B
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 12.4, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:castle"
+
+[[prop]]
+id = 0x035A
+min = [-1.0, 0.0, -1.9]
+max = [1.0, 2.2, 2.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0372
+min = [-6.0, 0.0, -8.0]
+max = [6.0, 3.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x0387
+min = [-12.0, 0.0, -10.0]
+max = [8.0, 1.5, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x03CA
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03CD
+min = [-1.8, 0.0, -1.2]
+max = [1.8, 1.5, 1.2]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03CE
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 19.1, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:castle"
+
+[[prop]]
+id = 0x03DB
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x03DC
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x03DD
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 5.6, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x03E3
+min = [-7.6, 0.0, -2.7]
+max = [5.4, 8.2, 3.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:control"
+
+[[prop]]
+id = 0x03F0
+min = [-3.5, -0.1, -2.2]
+max = [3.5, 3.7, 1.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03F7
+min = [-6.0, -0.5, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03F9
+min = [-4.5, -0.5, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x03FB
+min = [-6.0, -0.5, -6.0]
+max = [6.0, 2.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x03FD
+min = [-4.0, -0.5, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x040E
+min = [-3.9, 0.0, -1.9]
+max = [3.9, 6.6, 1.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x040F
+min = [-0.8, 0.0, -0.8]
+max = [0.8, 1.4, 0.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0411
+min = [-4.0, 5.2, -4.0]
+max = [4.0, 8.2, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wires"
+
+[[prop]]
+id = 0x0413
+min = [-4.0, 5.2, -4.0]
+max = [4.0, 8.2, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wires"
+
+[[prop]]
+id = 0x0462
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 2.5, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x0465
+min = [-8.0, 0.0, -6.0]
+max = [8.0, 2.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0467
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 2.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0469
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 2.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x046B
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 2.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x046D
+min = [-16.0, 0.0, -8.0]
+max = [16.0, 3.8, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x046F
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x0471
+min = [-2.0, 0.0, -4.0]
+max = [2.0, 1.5, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x04BD
+min = [-32.0, 0.0, -8.0]
+max = [32.0, 4.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x04C1
+min = [-16.0, 0.0, -24.0]
+max = [24.0, 12.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:control"
+
+[[prop]]
+id = 0x04C5
+min = [-32.0, 0.0, -8.0]
+max = [32.0, 4.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x04D7
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x04D8
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x04F8
+min = [-6.0, 0.0, -6.0]
+max = [8.0, 9.2, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:control"
+
+[[prop]]
+id = 0x050A
+min = [-4.3, 0.0, -3.1]
+max = [2.7, 3.9, 1.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0515
+min = [-1.5, 0.0, -2.0]
+max = [1.5, 2.5, 2.1]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "church"
+
+[[prop]]
+id = 0x057A
+min = [-3.4, 0.0, -4.0]
+max = [3.4, 1.5, 3.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x058C
+min = [-42.0, 3.8, -4.0]
+max = [42.0, 8.2, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wires"
+
+[[prop]]
+id = 0x058D
+min = [-4.0, 3.8, -42.0]
+max = [4.0, 8.2, 42.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wires"
+
+[[prop]]
+id = 0x059F
+min = [-1.2, 0.0, -2.7]
+max = [1.2, 1.6, 2.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x05A2
+min = [-1.2, 0.0, -2.0]
+max = [1.2, 1.8, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x05A7
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x05B3
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 12.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "pylon"
+
+[[prop]]
+id = 0x05B6
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 12.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "pylon"
+
+[[prop]]
+id = 0x05B9
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 9.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "pylon"
+
+[[prop]]
+id = 0x05BF
+min = [-2.6, 0.0, -1.0]
+max = [1.6, 1.6, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:tan"
+
+[[prop]]
+id = 0x05C5
+min = [-5.0, 0.0, -5.0]
+max = [5.0, 3.8, 5.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x05C6
+min = [-1.5, 0.0, -2.1]
+max = [1.5, 1.6, 2.1]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x0601
+min = [-1.2, 0.0, -1.5]
+max = [1.2, 2.1, 1.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0602
+min = [-3.0, 0.0, -2.0]
+max = [3.0, 2.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x0604
+min = [-10.0, 0.0, -2.0]
+max = [10.0, 2.2, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x0606
+min = [-1.0, 0.0, -2.0]
+max = [1.0, 1.5, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x060A
+min = [-4.0, 0.0, -2.0]
+max = [4.0, 2.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x060C
+min = [-2.9, 0.0, -1.7]
+max = [2.9, 3.8, 1.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x060E
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 36.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x060F
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 34.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0612
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 55.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0615
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 60.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0618
+min = [-9.0, 0.0, -9.0]
+max = [0.0, 60.0, 4.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x061B
+min = [0.0, 0.0, -4.5]
+max = [9.0, 70.0, 9.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x061E
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 80.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0623
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 40.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0626
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 42.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0629
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 44.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x062C
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 46.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x062F
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 48.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0632
+min = [-13.5, 0.0, -18.0]
+max = [18.0, 50.0, 13.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0635
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 52.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0638
+min = [-18.0, 0.0, -18.0]
+max = [18.0, 38.0, 18.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x063C
+min = [-2.5, 0.0, -4.3]
+max = [2.5, 5.6, 4.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x063D
+min = [-6.8, 0.0, -4.9]
+max = [6.8, 8.5, 4.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x063E
+min = [-2.9, 0.0, -1.7]
+max = [2.9, 3.8, 1.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x064E
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "billboard"
+
+[[prop]]
+id = 0x0650
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "billboard"
+
+[[prop]]
+id = 0x0652
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "billboard"
+
+[[prop]]
+id = 0x0654
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "billboard"
+
+[[prop]]
+id = 0x0664
+min = [-1.7, 0.0, -1.7]
+max = [1.7, 7.8, 1.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:water"
+
+[[prop]]
+id = 0x0665
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 4.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0670
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 8.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "church"
+
+[[prop]]
+id = 0x0672
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 5.8, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x0674
+min = [-0.6, 0.0, -0.7]
+max = [0.6, 1.0, 0.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0675
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0676
+min = [-10.0, 0.0, -6.0]
+max = [10.0, 6.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0678
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0679
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x067B
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x067D
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x067F
+min = [-4.0, 0.0, -2.0]
+max = [4.0, 1.5, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0681
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0683
+min = [-4.0, 0.0, -2.0]
+max = [4.0, 2.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x0685
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 1.5, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0687
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0689
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x068B
+min = [-2.0, 0.0, -4.0]
+max = [2.0, 2.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x068E
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x068F
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0691
+min = [-4.0, 0.0, -2.0]
+max = [4.0, 2.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x0693
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0695
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0697
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x0699
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x069B
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 4.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x069D
+min = [-2.0, 0.0, -4.0]
+max = [2.0, 2.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x069F
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A1
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A4
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.2, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06A5
+min = [-4.0, 0.0, -2.0]
+max = [4.0, 3.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A8
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 4.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06AA
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06AC
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06AE
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B0
+min = [-2.0, 0.0, -4.0]
+max = [2.0, 2.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B2
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B4
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 4.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B9
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 4.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x06BB
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 4.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x06BD
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06BF
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x06C1
+min = [-6.0, 0.0, -12.0]
+max = [6.0, 3.0, 12.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x06C3
+min = [-6.0, 0.0, -8.0]
+max = [6.0, 3.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06C5
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 4.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x06D2
+min = [-21.0, -0.2, -11.7]
+max = [26.2, 19.5, 11.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x06DE
+min = [-12.0, 0.0, -8.0]
+max = [12.0, 4.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06E0
+min = [-6.0, 0.0, -8.0]
+max = [6.0, 3.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x06E1
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x06E3
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 4.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x06E5
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x06E7
+min = [-12.0, 0.0, -6.0]
+max = [12.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x06E9
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 3.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x06EB
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x06ED
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x06F0
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06F2
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06F4
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06F6
+min = [-8.0, 0.0, -6.0]
+max = [8.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x06F8
+min = [-4.0, 0.0, -8.0]
+max = [4.0, 3.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06FA
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06FC
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x06FE
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x0703
+min = [-16.0, 0.0, -8.0]
+max = [16.0, 7.5, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x0725
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 2.5, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "lot:house"
+
+[[prop]]
+id = 0x072B
+min = [-16.0, 0.0, -4.0]
+max = [16.0, 48.4, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x0736
+min = [-12.0, 0.0, -10.0]
+max = [12.0, 4.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x0737
+min = [-6.0, 0.0, -12.0]
+max = [6.0, 2.0, 12.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x0744
+min = [-6.0, 0.0, -2.0]
+max = [6.0, 12.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:control"
+
+[[prop]]
+id = 0x0745
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 4.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x0750
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 3.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "building:gable:grey"

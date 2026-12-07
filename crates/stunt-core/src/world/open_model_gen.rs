@@ -23,6 +23,33 @@ pub const GENERATORS: &[&str] = &[
     "fried_egg",
     "post",
     "helicopter",
+    "building:flat:grey",
+    "building:flat:tan",
+    "building:flat:brick",
+    "building:gable:grey",
+    "building:gable:tan",
+    "building:gable:brick",
+    "hangar:curved:olive",
+    "hangar:curved:grey",
+    "tower:control",
+    "church",
+    "lot:house",
+    "building:tower:grey",
+    "building:tower:tan",
+    "town_block:0",
+    "town_block:1",
+    "town_block:2",
+    "town_block:3",
+    "town_block:4",
+    "town_block:5",
+    "town_block:6",
+    "town_block:7",
+    "pylon",
+    "wires",
+    "tower:castle",
+    "tower:water",
+    "tower:bridge",
+    "billboard",
 ];
 
 /// Gores around the balloon's envelope.
@@ -117,6 +144,83 @@ const YOLK: Paint = Paint {
     bright: 30,
 };
 
+/// A plain building's walls: the grey ramp.
+const WALL_GREY: Paint = Paint {
+    base: 32,
+    dim: 6,
+    bright: 24,
+};
+
+/// A church's walls: the light end of the grey ramp.
+const WALL_WHITE: Paint = Paint {
+    base: 48,
+    dim: 4,
+    bright: 15,
+};
+
+/// A house's walls: the tan ramp.
+const WALL_TAN: Paint = Paint {
+    base: 64,
+    dim: 12,
+    bright: 26,
+};
+
+/// A brick building's walls: the brick ramp.
+const WALL_BRICK: Paint = Paint {
+    base: 144,
+    dim: 0,
+    bright: 6,
+};
+
+/// A red roof: the red ramp's dark levels.
+const ROOF_RED: Paint = Paint {
+    base: 16,
+    dim: 2,
+    bright: 9,
+};
+
+/// A dark roof: the shadow ramp.
+const ROOF_DARK: Paint = Paint {
+    base: 0,
+    dim: 5,
+    bright: 11,
+};
+
+/// Bridge and sign steel: the red ramp's middle levels.
+const STEEL_RED: Paint = Paint {
+    base: 16,
+    dim: 4,
+    bright: 12,
+};
+
+/// A hangar's curved roof: the olive ramp.
+const HANGAR_OLIVE: Paint = Paint {
+    base: 96,
+    dim: 6,
+    bright: 16,
+};
+
+/// A house lot's lawn: the green ramp.
+const GRASS: Paint = Paint {
+    base: 192,
+    dim: 1,
+    bright: 7,
+};
+
+/// Segments across the hangar's curved roof.
+const HANGAR_STEPS: usize = 10;
+
+/// A pylon leg's square cross-section side.
+const PYLON_LEG: f32 = 0.04;
+
+/// The pylon's four legs, each from its foot at a box corner to its head.
+const PYLON_LEGS: [([f32; 3], [f32; 3]); 4] = [
+    ([0.0, 0.0, 0.0], [0.44, 0.9, 0.44]),
+    ([1.0, 0.0, 0.0], [0.56, 0.9, 0.44]),
+    ([0.0, 0.0, 1.0], [0.44, 0.9, 0.56]),
+    ([1.0, 0.0, 1.0], [0.56, 0.9, 0.56]),
+];
+
 /// A camera tripod leg's width and depth in plan.
 const LEG_WIDTH: f32 = 0.04;
 
@@ -193,6 +297,33 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "helicopter" => Some(helicopter()),
+        "building:flat:grey" => Some(flat_building(WALL_GREY)),
+        "building:flat:tan" => Some(flat_building(WALL_TAN)),
+        "building:flat:brick" => Some(flat_building(WALL_BRICK)),
+        "building:gable:grey" => Some(gable_building(WALL_GREY, ROOF_DARK)),
+        "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
+        "building:gable:brick" => Some(gable_building(WALL_BRICK, ROOF_DARK)),
+        "hangar:curved:olive" => Some(hangar(HANGAR_OLIVE)),
+        "hangar:curved:grey" => Some(hangar(WALL_GREY)),
+        "tower:control" => Some(tower_control()),
+        "church" => Some(church()),
+        "lot:house" => Some(lot_house()),
+        "building:tower:grey" => Some(tower_building(WALL_GREY)),
+        "building:tower:tan" => Some(tower_building(WALL_TAN)),
+        "town_block:0" => Some(town_block(0)),
+        "town_block:1" => Some(town_block(1)),
+        "town_block:2" => Some(town_block(2)),
+        "town_block:3" => Some(town_block(3)),
+        "town_block:4" => Some(town_block(4)),
+        "town_block:5" => Some(town_block(5)),
+        "town_block:6" => Some(town_block(6)),
+        "town_block:7" => Some(town_block(7)),
+        "pylon" => Some(pylon()),
+        "wires" => Some(wires()),
+        "tower:castle" => Some(tower_castle()),
+        "tower:water" => Some(tower_water()),
+        "tower:bridge" => Some(tower_bridge()),
+        "billboard" => Some(billboard()),
         _ => None,
     }
 }
@@ -452,6 +583,322 @@ fn post() -> OpenModelMesh {
     mesh
 }
 
+/// The flat-roofed building with `wall` paint, in a unit box.
+fn flat_building(wall: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.95, 1.0], wall);
+    cuboid(&mut mesh, [0.04, 0.95, 0.04], [0.96, 1.0, 0.96], ROOF_DARK);
+    mesh
+}
+
+/// The tall slab on a low podium that fills its footprint, with `wall` paint, in a unit box.
+fn tower_building(wall: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.15, 1.0], wall);
+    cuboid(&mut mesh, [0.3, 0.15, 0.3], [0.7, 0.97, 0.7], wall);
+    cuboid(&mut mesh, [0.33, 0.97, 0.33], [0.67, 1.0, 0.67], ROOF_DARK);
+    mesh
+}
+
+/// The gable-roofed building with `wall` and `roof` paint, in a unit box.
+fn gable_building(wall: Paint, roof: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.6, 1.0], wall);
+    gable_roof(&mut mesh, [0.0, 0.6, 0.0], [1.0, 1.0, 1.0], roof);
+    mesh
+}
+
+/// Appends a closed gable roof over `min..max`, its ridge at `max`'s height and mid-depth.
+fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
+    let [x0, base, z0] = min;
+    let [x1, ridge, z1] = max;
+    let ridge_z = z0.midpoint(z1);
+    let a0 = [x0, base, z0];
+    let a1 = [x1, base, z0];
+    let b0 = [x0, base, z1];
+    let b1 = [x1, base, z1];
+    let c0 = [x0, ridge, ridge_z];
+    let c1 = [x1, ridge, ridge_z];
+    quad(mesh, [a0, c0, c1, a1], paint);
+    quad(mesh, [c0, b0, b1, c1], paint);
+    quad(mesh, [a0, a1, b1, b0], paint);
+    tri(mesh, a0, b0, c0, paint);
+    tri(mesh, a1, c1, b1, paint);
+}
+
+/// The curved-roof hangar and its door, painted `roof`, in a unit box.
+fn hangar(roof: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let point = |x: f32, step: usize| -> [f32; 3] {
+        let angle = core::f32::consts::PI * step as f32 / HANGAR_STEPS as f32;
+        let (sin, cos) = angle.sin_cos();
+        [x, sin, 0.5 - 0.5 * cos]
+    };
+    for (step, next) in (0..HANGAR_STEPS).zip(1..=HANGAR_STEPS) {
+        let b0 = point(0.0, step);
+        let b1 = point(0.0, next);
+        let f0 = point(1.0, step);
+        let f1 = point(1.0, next);
+        quad(&mut mesh, [b0, b1, f1, f0], roof);
+    }
+    for (z0, z1) in [(0.0, 0.5), (0.5, 1.0)] {
+        quad(
+            &mut mesh,
+            [
+                [0.0, 0.0, z0],
+                [1.0, 0.0, z0],
+                [1.0, 0.0, z1],
+                [0.0, 0.0, z1],
+            ],
+            roof,
+        );
+    }
+    for (x, flip) in [(0.0, true), (1.0, false)] {
+        let centre = [x, 0.0, 0.5];
+        for (step, next) in (0..HANGAR_STEPS).zip(1..=HANGAR_STEPS) {
+            let a = point(x, step);
+            let b = point(x, next);
+            if flip {
+                tri(&mut mesh, centre, b, a, roof);
+            } else {
+                tri(&mut mesh, centre, a, b, roof);
+            }
+        }
+    }
+    cuboid(&mut mesh, [0.0, 0.0, 0.25], [0.02, 0.55, 0.75], ROOF_DARK);
+    mesh
+}
+
+/// The control tower as a drum, a glazed cab and a roof, in a unit box.
+fn tower_control() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.2, 0.0, 0.72, 8, WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.72, 0.0], [1.0, 0.92, 1.0], GLASS);
+    cuboid(&mut mesh, [0.1, 0.92, 0.1], [0.9, 1.0, 0.9], ROOF_DARK);
+    mesh
+}
+
+/// The church as a nave, a tower and a spire, in a unit box.
+fn church() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.72, 0.4, 1.0], WALL_WHITE);
+    gable_roof(&mut mesh, [0.0, 0.4, 0.0], [0.72, 0.6, 1.0], ROOF_RED);
+    cuboid(&mut mesh, [0.72, 0.0, 0.3], [1.0, 0.62, 0.7], WALL_WHITE);
+    let [a, b, c, d] = [
+        [0.72, 0.62, 0.3],
+        [1.0, 0.62, 0.3],
+        [1.0, 0.62, 0.7],
+        [0.72, 0.62, 0.7],
+    ];
+    let apex = [0.86, 1.0, 0.5];
+    quad(&mut mesh, [a, b, c, d], ROOF_DARK);
+    tri(&mut mesh, a, apex, b, ROOF_DARK);
+    tri(&mut mesh, b, apex, c, ROOF_DARK);
+    tri(&mut mesh, c, apex, d, ROOF_DARK);
+    tri(&mut mesh, d, apex, a, ROOF_DARK);
+    mesh
+}
+
+/// The lot as a lawn under a gabled house, in a unit box.
+fn lot_house() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
+    cuboid(&mut mesh, [0.3, 0.04, 0.3], [0.7, 0.6, 0.7], WALL_TAN);
+    gable_roof(&mut mesh, [0.3, 0.6, 0.3], [0.7, 1.0, 0.7], ROOF_RED);
+    mesh
+}
+
+/// The block of nine town buildings seeded by `seed`, in a unit box.
+fn town_block(seed: u32) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let mut state: u32 = seed.wrapping_mul(2_654_435_761).wrapping_add(1);
+    let mut next = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 8) as f32 / 16_777_216.0
+    };
+    let tall = seed.wrapping_rem(9);
+    for i in 0..3u32 {
+        for j in 0..3u32 {
+            let index = i.wrapping_mul(3).wrapping_add(j);
+            let mut x0 = i as f32 / 3.0;
+            let mut x1 = (i as f32 + 1.0) / 3.0;
+            let mut z0 = j as f32 / 3.0;
+            let mut z1 = (j as f32 + 1.0) / 3.0;
+            if i > 0 {
+                x0 += 0.03;
+            }
+            if i < 2 {
+                x1 -= 0.03;
+            }
+            if j > 0 {
+                z0 += 0.03;
+            }
+            if j < 2 {
+                z1 -= 0.03;
+            }
+            if index == tall {
+                let wall = wall_paint(next());
+                cuboid(&mut mesh, [x0, 0.0, z0], [x1, 1.0, z1], wall);
+                continue;
+            }
+            let roll = next();
+            if i == 1 && j == 1 && roll < 0.25 {
+                continue;
+            }
+            let height = 0.12 + 0.33 * next();
+            if next() < 0.4 {
+                let mid = x0.midpoint(x1);
+                let left_height = 0.12 + 0.33 * next();
+                let left_wall = wall_paint(next());
+                cuboid(
+                    &mut mesh,
+                    [x0, 0.0, z0],
+                    [mid - 0.01, left_height, z1],
+                    left_wall,
+                );
+                let right_height = 0.12 + 0.33 * next();
+                let right_wall = wall_paint(next());
+                cuboid(
+                    &mut mesh,
+                    [mid + 0.01, 0.0, z0],
+                    [x1, right_height, z1],
+                    right_wall,
+                );
+            } else {
+                let wall = wall_paint(next());
+                cuboid(&mut mesh, [x0, 0.0, z0], [x1, height, z1], wall);
+            }
+        }
+    }
+    mesh
+}
+
+/// The wall paint for a paint roll `roll` in `0..1`.
+fn wall_paint(roll: f32) -> Paint {
+    if roll < 0.5 {
+        WALL_GREY
+    } else if roll < 0.8 {
+        WALL_TAN
+    } else {
+        WALL_BRICK
+    }
+}
+
+/// The pylon as four leaning legs, a mast and two cross-arms, in a unit box.
+fn pylon() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (foot, head) in PYLON_LEGS {
+        let rings = [pylon_ring(foot, true), pylon_ring(head, false)];
+        loft(&mut mesh, &rings, ROOF_DARK, ROOF_DARK, ROOF_DARK);
+    }
+    cuboid(&mut mesh, [0.44, 0.9, 0.44], [0.56, 1.0, 0.56], ROOF_DARK);
+    cuboid(&mut mesh, [0.0, 0.72, 0.46], [1.0, 0.76, 0.54], ROOF_DARK);
+    cuboid(&mut mesh, [0.1, 0.86, 0.46], [0.9, 0.9, 0.54], ROOF_DARK);
+    mesh
+}
+
+/// The square cross-section of a pylon leg at `point`, inset by half a leg at a foot so the
+/// leg's outer edge spans the box's x and z faces.
+fn pylon_ring([x, y, z]: [f32; 3], foot: bool) -> [[f32; 3]; 4] {
+    let half = PYLON_LEG / 2.0;
+    let (x, z) = if foot {
+        (
+            if x < 0.5 { x + half } else { x - half },
+            if z < 0.5 { z + half } else { z - half },
+        )
+    } else {
+        (x, z)
+    };
+    [
+        [x - half, y, z + half],
+        [x + half, y, z + half],
+        [x + half, y, z - half],
+        [x - half, y, z - half],
+    ]
+}
+
+/// The overhead cables as two dark bars along x, in a unit box.
+fn wires() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.97, 0.0], [1.0, 1.0, 0.03], ROOF_DARK);
+    cuboid(&mut mesh, [0.0, 0.0, 0.97], [1.0, 0.03, 1.0], ROOF_DARK);
+    mesh
+}
+
+/// The castle tower as an eight-sided drum under eight merlons, in a unit box.
+fn tower_castle() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.88, 8, WALL_GREY);
+    for k in 0..8 {
+        let angle = core::f32::consts::TAU * k as f32 / 8.0;
+        let (sin, cos) = angle.sin_cos();
+        let x = 0.5 + 0.42 * cos;
+        let z = 0.5 + 0.42 * sin;
+        cuboid(
+            &mut mesh,
+            [x - 0.06, 0.88, z - 0.06],
+            [x + 0.06, 1.0, z + 0.06],
+            WALL_GREY,
+        );
+    }
+    mesh
+}
+
+/// The water tower as a tank on four legs under an eight-sided roof, in a unit box.
+fn tower_water() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.5, 0.6, 0.9, 8, WALL_GREY);
+    cone(
+        &mut mesh,
+        (0.5, 0.5),
+        0.5,
+        0.9,
+        [0.5, 1.0, 0.5],
+        8,
+        HANGAR_OLIVE,
+    );
+    for x in [0.2, 0.8] {
+        for z in [0.2, 0.8] {
+            cuboid(
+                &mut mesh,
+                [x - 0.025, 0.0, z - 0.025],
+                [x + 0.025, 0.6, z + 0.025],
+                ROOF_DARK,
+            );
+        }
+    }
+    mesh
+}
+
+/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
+fn tower_bridge() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.4], [0.15, 1.0, 0.6], STEEL_RED);
+    cuboid(&mut mesh, [0.85, 0.0, 0.4], [1.0, 1.0, 0.6], STEEL_RED);
+    for (low, high) in [(0.30, 0.34), (0.62, 0.66), (0.94, 1.0)] {
+        cuboid(&mut mesh, [0.15, low, 0.42], [0.85, high, 0.58], STEEL_RED);
+    }
+    cuboid(&mut mesh, [0.0, 0.12, 0.0], [1.0, 0.14, 1.0], ROOF_DARK);
+    mesh
+}
+
+/// The billboard as a framed board on three legs over a foot plate, in a unit box.
+fn billboard() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.7, 0.45], [1.0, 1.0, 0.55], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.68, 0.44], [1.0, 0.7, 0.56], STEEL_RED);
+    for x in [0.2, 0.5, 0.8] {
+        cuboid(
+            &mut mesh,
+            [x - 0.02, 0.0, 0.48],
+            [x + 0.02, 0.68, 0.52],
+            STEEL_RED,
+        );
+    }
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.01, 1.0], ROOF_DARK);
+    mesh
+}
+
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
 fn prism(
     mesh: &mut OpenModelMesh,
@@ -478,6 +925,31 @@ fn prism(
         quad(mesh, [b0, t0, t1, b1], paint);
         tri(mesh, low_centre, b0, b1, paint);
         tri(mesh, high_centre, t1, t0, paint);
+    }
+}
+
+/// Appends a closed `sides`-sided cone from a ring of `radius` at `low` about `(x, z)` to
+/// `apex`, its base capped, on `paint`.
+fn cone(
+    mesh: &mut OpenModelMesh,
+    (x, z): (f32, f32),
+    radius: f32,
+    low: f32,
+    apex: [f32; 3],
+    sides: usize,
+    paint: Paint,
+) {
+    let ring = |segment: usize| -> [f32; 3] {
+        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
+        let (sin, cos) = angle.sin_cos();
+        [x + radius * cos, low, z + radius * sin]
+    };
+    let centre = [x, low, z];
+    for (segment, next) in (0..sides).zip((1..sides).chain(core::iter::once(0))) {
+        let b0 = ring(segment);
+        let b1 = ring(next);
+        tri(mesh, b0, apex, b1, paint);
+        tri(mesh, centre, b0, b1, paint);
     }
 }
 
@@ -603,8 +1075,8 @@ mod tests {
         for &name in GENERATORS {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             assert!(
-                mesh.triangles.len() >= 24,
-                "{name} has at least 24 triangles; the post is two boxes"
+                mesh.triangles.len() >= 20,
+                "{name} has at least 20 triangles; the smallest generator, a gable building, has 20"
             );
             assert_eq!(mesh.yaw_quarters, 0, "{name} has no yaw quarters");
             for (corners, _) in &mesh.triangles {
@@ -628,6 +1100,67 @@ mod tests {
     #[test]
     fn an_unknown_letter_has_no_mesh() {
         assert!(generator_mesh("letter:Q").is_none());
+    }
+
+    #[test]
+    fn building_generators_fill_the_unit_box() {
+        let names = [
+            "building:flat:grey",
+            "building:flat:tan",
+            "building:flat:brick",
+            "building:gable:grey",
+            "building:gable:tan",
+            "building:gable:brick",
+            "hangar:curved:olive",
+            "hangar:curved:grey",
+            "tower:control",
+            "church",
+            "lot:house",
+            "building:tower:grey",
+            "building:tower:tan",
+            "town_block:0",
+            "town_block:1",
+            "town_block:2",
+            "town_block:3",
+            "town_block:4",
+            "town_block:5",
+            "town_block:6",
+            "town_block:7",
+            "pylon",
+            "wires",
+            "tower:castle",
+            "tower:water",
+            "tower:bridge",
+            "billboard",
+        ];
+        for name in names {
+            let mesh = generator_mesh(name).expect("a known building has a mesh");
+            let mut min = [f32::INFINITY; 3];
+            let mut max = [f32::NEG_INFINITY; 3];
+            for (corners, _) in &mesh.triangles {
+                for corner in corners {
+                    for (axis, &value) in corner.iter().enumerate() {
+                        min[axis] = min[axis].min(value);
+                        max[axis] = max[axis].max(value);
+                    }
+                }
+            }
+            for (&lo, &hi) in min.iter().zip(&max) {
+                assert!(lo.abs() <= 1e-5, "{name}: min {lo} is zero");
+                assert!((hi - 1.0).abs() <= 1e-5, "{name}: max {hi} is one");
+            }
+        }
+    }
+
+    #[test]
+    fn town_blocks_differ_by_seed() {
+        let zero = generator_mesh("town_block:0").expect("block 0 has a mesh");
+        let one = generator_mesh("town_block:1").expect("block 1 has a mesh");
+        assert_ne!(zero.triangles, one.triangles, "the blocks differ");
+        assert!(
+            generator_mesh("town_block:8").is_none(),
+            "seed 8 has no block"
+        );
     }
 
     #[test]
