@@ -70,14 +70,16 @@ _Source: [an integer register replay decides `REJ`'s gates per draw](../../../wo
 
 * **The canopy's end walls as `REJ` rounding a grazing dot product** (2026-12-03): `REJ`'s integer arithmetic on the model points floored through the view hides flag 150 at 749 on each of 2,592 floor combinations of its modelled registers (smallest dot `+3812`, `[Supported Inference]`), so the integer gate #1703's plan proposed would draw nothing more ([`REJ`'s own rounding](../../../work/2026-12/1703_canopy-rej-integer/journal.md#2026-12-03-rejs-own-rounding-cannot-pass-the-end-walls-face)).
 
+* **The canopy's end wall's second column as paint order** (2026-12-07, `5d08f66`, lavapipe): with `0x7F08` painted in list order (ADR 0066) our wall draws 55 of the capture's 110 wall pixels (indices 33 to 41, rows 60 to 123, columns 218 to 231) at 749, against 44 before; flipping every `SORT` flag of the draw leaves those 55 pixels as they were (column 226: 3 of the capture's 48) while the frame's index agreement falls from 0.9772 to 0.9721, so no branch order paints the second column: our wall polygon does not reach it (`[Bounded Observation]`, one tick; throwaway switch flipping `PaintOrder::flags`, [#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
+
 * **The ring junction offset as the fill rule or the in-shape paint order** (2026-12-03): every ring facet's edge is already outlined and edge-walked, and painting the shapes in list order or its reverse left the junctions where they were while adding mismatched pixels (3,305 to 3,436 and 3,599 at tick 606) ([the junctions move as vertices](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-the-ring-facets-junctions-move-as-vertices-not-by-fill-order)).
 
 ## Open questions
 
 None open on the mask IoU's two causes: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
 
-* **The canopy's right end wall's paint order** ([#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
-  Its `REJ` flag now follows the replayed floors; open: whether drawing `0x7F08` in `PLAYONE`'s list order, which would extend [ADR 0056](../../../docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md) beyond sphere shapes, paints the wall's second column over the top faces' edge column as the capture does.
+* **The canopy's right end wall's second column** ([#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
+  Its `REJ` flag follows the replayed floors and `0x7F08` is painted in list order ([ADR 0066](../../../docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md)); open: why our wall, about 0.9 degrees off edge-on, covers only column 225 of rows 60 to 99 at 749 where the capture's covers 225 and 226, which `PLAYONE`'s spans that include both ends ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)) would fit (`[Hypothesis]`).
 * **Which face owns an edge two faces share** (#1690).
   `PLAYONE` gives the shared row to the face it paints later; ours gives it by depth, to the earlier face on 749's rows 97 and 110.
 * **Frames the lens-zoomed floors lower** (#1682).
