@@ -35,8 +35,9 @@ REQUIRED_KEYS = {"id", "name", "entry", "language", "pass_filenames"}
 #: `exclude`, `args`) could silence a hook or change what it runs.
 TRIGGER_KEYS = {"types", "always_run"}
 
-#: Paths the whitespace built-ins leave alone: fixtures are byte-exact test inputs, and a work
-#: folder is a dated record that changes only for link fixes (AGENTS.md, directive 1.4).
+#: Paths the whitespace built-ins leave alone: fixtures are byte-exact test inputs, a work
+#: folder is a dated record that changes only for link fixes (AGENTS.md, directive 1.4), and a
+#: third-party pack is kept as found (NOTICE.md).
 EXEMPT = "^(tests/fixtures|work|assets/packs)/"
 
 #: The prek built-ins ADR 0026 adopts, in config order, with every key they set. The whitespace
