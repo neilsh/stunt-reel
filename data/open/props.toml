@@ -7169,6 +7169,18 @@ sprite = false
 generator = "tunnel:mountain2"
 
 [[prop]]
+id = 0x05E6
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 18.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tunnel:hill"
+yaw = 1
+
+[[prop]]
 id = 0x05F1
 min = [-2.0, 0.0, -6.0]
 max = [2.0, 12.0, 6.0]
