@@ -37,7 +37,7 @@ TRIGGER_KEYS = {"types", "always_run"}
 
 #: Paths the whitespace built-ins leave alone: fixtures are byte-exact test inputs, and a work
 #: folder is a dated record that changes only for link fixes (AGENTS.md, directive 1.4).
-EXEMPT = "^(tests/fixtures|work)/"
+EXEMPT = "^(tests/fixtures|work|assets/packs)/"
 
 #: The prek built-ins ADR 0026 adopts, in config order, with every key they set. The whitespace
 #: fixers run with `--check`, so none of them rewrites a file. `check-added-large-files` appears
