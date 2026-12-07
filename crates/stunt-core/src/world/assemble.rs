@@ -11,6 +11,7 @@ use super::ground_order::GroundOrder;
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
 use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
+use super::open_hill::OpenHill;
 use super::placed::PlacementRecords;
 use super::scenery::{
     LodGate, Placement, Placements, SceneryTree, ScnStop, place_props, reaches_a_pixel,
@@ -54,6 +55,9 @@ pub struct WorldInputs<'a> {
     /// `PLAYONE` loads each tapped anchor less the shape's own origin, so the world decodes
     /// these again at their placement rather than using `shapes`' copy.
     pub anchored_shapes: &'a HashMap<u16, Vec<u8>>,
+    /// Open models of `OP_TAP` hills, drawn from `anchors` at each placement of a hill whose
+    /// stream `anchored_shapes` lacks (issue #1928).
+    pub open_hills: &'a [OpenHill],
     /// The light those shapes are decoded under, as for the rest of `shapes`.
     pub light: ShadeLight,
 }
@@ -462,6 +466,7 @@ mod tests {
             min_corner_depth: 0.804,
             scenery_detail: 1,
             anchored_shapes: &streams,
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         build_world(&inputs, &shapes).expect("a world").props_placed
@@ -530,6 +535,7 @@ mod tests {
                 min_corner_depth: 0.804,
                 scenery_detail: 1,
                 anchored_shapes: &HashMap::new(),
+                open_hills: &[],
                 light: ShadeLight::default(),
             };
             let world = build_world(&inputs, &shapes).expect("a world");

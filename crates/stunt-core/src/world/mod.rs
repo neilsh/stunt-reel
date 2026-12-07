@@ -25,6 +25,7 @@ mod ground_order;
 mod ground_split;
 mod map_bin;
 mod mesh;
+mod open_hill;
 mod open_model;
 mod open_model_gen;
 mod open_model_plane;
@@ -42,6 +43,7 @@ pub(crate) use assemble::build_world_placed;
 pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world, build_world_as};
 pub use ground_order::GroundOrder;
 pub use mesh::{Bake, GROUND_NODE, PropRun};
+pub use open_hill::OpenHill;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAND_COLOUR, LOT_COLOUR, MeshPart,
     OpenModelBox, OpenModelMesh, PropClass, PropOpenModel, RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR,

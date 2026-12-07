@@ -104,6 +104,7 @@ fn exported_scene_frame_imports_and_validates() {
         open_models: None,
         open_model_props: &[],
         open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load");
 
@@ -147,6 +148,7 @@ fn exported_film_animation_imports_and_validates() {
         open_models: None,
         open_model_props: &[],
         open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load")
     .0;

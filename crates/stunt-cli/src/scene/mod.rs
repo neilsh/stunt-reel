@@ -446,6 +446,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             .map(|s| &s.features),
         open_model_props: &actor_models,
         open_model_scenery: &scenery_models,
+        open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)

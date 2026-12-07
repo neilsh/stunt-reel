@@ -7,6 +7,7 @@ use crate::contracts::SodModelIr;
 use crate::sod::{DecodeMode, OP_TAP, SodError, SodStop, decode_sod_lit, trace_sod};
 
 use super::assemble::WorldInputs;
+use super::open_model::open_model_shape;
 use super::scenery::Placement;
 
 /// Why a placed `OP_TAP` shape was drawn partly or not at all.
@@ -45,6 +46,9 @@ pub struct TapFailure {
 /// an anchor the stream taps overflows, or whose stream fails, is dropped and reported; one whose
 /// decode stops early is drawn and reported. An anchor the stream never taps may overflow:
 /// `PLAYONE` subtracts the origin from tapped anchors only.
+///
+/// A placement whose shape has no stream but an [`OpenHill`](super::open_hill::OpenHill) in
+/// `inputs.open_hills` gets that hill's sheets instead, or no model, unreported, when it has none.
 pub(super) fn anchored_models(
     inputs: &WorldInputs<'_>,
     instances: &[Placement],
@@ -61,6 +65,12 @@ pub(super) fn anchored_models(
     ) in instances.iter().enumerate()
     {
         let Some(data) = inputs.anchored_shapes.get(&shape_id) else {
+            if let Some(hill) = inputs.open_hills.iter().find(|h| h.id == shape_id) {
+                let model = hill
+                    .placed(inputs.anchors, position)
+                    .map(|prop| open_model_shape(&prop));
+                own.insert(index, model);
+            }
             continue;
         };
         let (table, overflows) = shifted_anchors(inputs.anchors, position);
@@ -159,6 +169,7 @@ mod tests {
             min_corner_depth: 0.804,
             scenery_detail: 1,
             anchored_shapes: &streams,
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         let placements: Vec<Placement> = instances

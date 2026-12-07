@@ -33,8 +33,8 @@ On the strength of it, the project site serves the demo's own player and its CTR
 
 ## Game-derived data
 
-Two small tables are committed because the renderer needs them for format fidelity, and five small data files so the stock films can play without the game's island and shapes.
-The tables and the first four data files are game-derived and are not relicensed by this project:
+Two small tables are committed because the renderer needs them for format fidelity, and six small data files so the stock films can play without the game's island and shapes.
+The tables and the first five data files are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
   It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
@@ -49,6 +49,7 @@ The tables and the first four data files are game-derived and are not relicensed
   Beyond those game-derived positions, sizes, each actor shape's bounding box and plane kind, they hold no names, shape geometry or bytes of a game file, and no tool that extracts the positions, sizes or boxes is committed.
 - `data/open/shapes.csv` (#1928), one row per stock shape id the PLAYONE scenery tree places or a corpus film creates: the shape's bounding box and lift in metres, measured once by analysis outside this repository, the colour family the shape catalog reports, our own category for each near scenery shape, and counts of corpus films whose actors touch the shape.
   The owner confirmed bounding-box sizes only, as game-derived functional data like `props.toml`'s boxes; it holds no names, vertices, faces or bytes of a game file, and no tool that measures it is committed.
+- `data/open/hills.toml` (#1928), one row per `OP_TAP` hill shape (14): the indices into PLAYONE's anchor table that the shape's `OP_TAP` loads and the palette index of its first face, both read with `stuntreel sod-trace`; the owner confirmed these (2026-12-07). It holds no coordinates, faces or bytes of a game file; the sheets drawn from those anchors are ours (`world::OpenHill`), and the anchors themselves come from the user's own kit `PLAYONE.EXE` at run time.
 - `data/open/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props.toml` box or of its open model fuselage and wings (#1905), chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
   A row replaces the shape's `prop` or `jet` preset, so a shape the census calls `jet` may still draw with a propeller.
 
