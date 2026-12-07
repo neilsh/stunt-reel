@@ -24,7 +24,7 @@ Per film it reports, in `open-model-score.csv`:
 |---|---|
 | `recall` | Of the subject-ticks that touch (`box` or `solid`) some placement in the game, the share whose subject also touches the twin of one of those placements. |
 | `actor_in_rock` | Placements whose strongest game kind over the film, over all subjects, is `box` and ours `solid`: a subject comes within 1 m of the game's extent box without touching a solid, but touches our model's. |
-| `missed_solid` | Placements solid-touched in the game whose twin is only `near` or not touched. |
+| `missed_solid` | Placements solid-touched in the game whose twin is only `near`, not touched, or missing (no open model). |
 | `framing_jaccard` | Mean over ticks of the Jaccard index of the placements whose bounding sphere the camera frames (`framed_px_with_focal`, any size, the camera inside it included) in the game and in ours; ticks framing none on both sides are left out; empty under `--skip-framed`. |
 | `g<game>_o<ours>` | The 4x4 placement confusion over `none`, `near`, `box`, `solid`. |
 
@@ -38,6 +38,7 @@ No per-film pass threshold is set yet: thresholds follow a full corpus sweep.
 - A twin's whole box counts as solid, so a game shape with open space inside its extent (an arch, a tunnel not marked `pass_through`) shows as `actor_in_rock` even if our drawn mesh would leave the gap.
 - Where `shapes.csv` holds the shape's own decoded box, the twin's extent equals the game's, so framing differs only through `props.toml` rows and shapes with no open model (no twin).
 - Placements ours touches and the game does not (`gnone_osolid`, `gnone_obox`) are in the confusion counts but in no headline field.
+- `gnone_onone` is always 0: only placements some subject came near on either side are counted.
 
 ## First run
 

@@ -172,12 +172,13 @@ impl Score {
         (self.contact_ticks > 0).then(|| self.matched_ticks as f64 / self.contact_ticks as f64)
     }
 
-    /// Placements an actor only passes inside in the game but hits a solid of in ours.
+    /// Placements whose strongest game kind (over every subject, the camera included) is box,
+    /// within 1 m of the extent box but clear of its solids, and ours solid.
     pub(crate) fn actor_in_rock(&self) -> u32 {
         self.cell(Some(Kind::Box), Some(Kind::Solid))
     }
 
-    /// Placements solid-touched in the game that ours neither touches nor encloses.
+    /// Placements solid-touched in the game whose twin is only near, untouched or missing.
     pub(crate) fn missed_solid(&self) -> u32 {
         self.cell(Some(Kind::Solid), None)
             .saturating_add(self.cell(Some(Kind::Solid), Some(Kind::Near)))
