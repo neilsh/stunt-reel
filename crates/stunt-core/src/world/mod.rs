@@ -43,7 +43,8 @@ pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
 pub use probe::ProbeActor;
 pub use scenery::{
-    PartitionStep, SceneryShapes, ScnNode, ScnStop, ScnStopReason, Split, scenery_shape_ids,
+    PartitionStep, SceneryShapes, SceneryTree, ScnNode, ScnStop, ScnStopReason, Split,
+    scenery_shape_ids,
 };
 pub(crate) use scenery::{Placements, place_props_among};
 pub use slot_order::SlotEntry;

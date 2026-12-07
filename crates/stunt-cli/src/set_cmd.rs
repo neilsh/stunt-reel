@@ -276,6 +276,7 @@ fn export_glb_cmd(
             sod: None,
             sidata: Some(dir),
             font: None,
+            player: None,
             max_ticks: None,
             scenery_detail: 1,
             paint_actors: false,

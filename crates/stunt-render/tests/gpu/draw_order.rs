@@ -510,7 +510,7 @@ fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
     let inputs = WorldInputs {
         anchors: &anchors,
         map: Some(&map),
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,

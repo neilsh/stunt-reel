@@ -161,6 +161,7 @@ fn main() {
         sod: config.sod_path.as_deref(),
         sidata: config.sidata_dir.as_deref(),
         font: config.font_path.as_deref(),
+        player: config.player_path.as_deref(),
         max_ticks: config.max_ticks,
         scenery_detail: config.scenery_detail,
         paint_actors: config.paint_actors,
