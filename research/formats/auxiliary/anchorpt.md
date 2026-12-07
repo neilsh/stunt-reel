@@ -63,7 +63,8 @@ FreeFlight's `simap.cpp` makes the same inversion of $X$ and $Y$ when it submits
 
 ### 3.2 Sentinel anchors
 
-Built from the unpatched image's tree and table (`stuntreel --player`), CTRY and INTRO have the same 158 terrain areas and prop counts as with FreeFlight's `SIDATA`; of 16 evenly sampled frames each, 26 of 32 are identical and 6 differ by 3 to 274 of 76,800 pixels, along patch 131, which the image's anchors let the world draw (`[Bounded Observation]`, 2026-12-07, #1920). That patch is the one `[BK-MAP-08]` found lowered INTRO's score, so this island is expected to score below the references until measured.
+Built from the unpatched image's tree and table (`stuntreel --player`), CTRY and INTRO have the same 158 terrain areas and prop counts as with FreeFlight's `SIDATA`; of 16 evenly sampled frames each, 26 of 32 are identical and 6 differ by 3 to 274 of 76,800 pixels, along patch 131, which the image's anchors let the world draw (`[Bounded Observation]`, 2026-12-07, #1920).
+Patch 131 was one of the five patches `[BK-MAP-08]` drew together, so how this island scores against the references is unmeasured.
 
 The image's own table holds 29 anchors with `y = -32768`, so the sentinel is authored data.
 FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`). 19 and 22 are corners of `MAP.BIN` patches the game never draws, and 51, 68 and 71 are corners of patch 131, which it draws ([`map.md`](map.md) section 3.2).
