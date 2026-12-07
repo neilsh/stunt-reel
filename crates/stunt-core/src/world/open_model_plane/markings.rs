@@ -6,8 +6,8 @@
 use super::build::{Panel, fin_quads, fuselage_rings, ramp, wing_panels, wing_rise};
 use super::resolve::Placed;
 use super::{
-    InsigniaKind, InsigniaOn, Markings, PropOpenModel, RING_SIDES, Ramp, Ring, SodModelIr,
-    SodVertex, arena_index, shade, unit_to_box,
+    CanopyKind, InsigniaKind, InsigniaOn, Markings, PropOpenModel, RING_SIDES, Ramp, Ring,
+    SodModelIr, SodVertex, arena_index, shade, unit_to_box,
 };
 use crate::world::open_model::FLAGS_TWO_SIDED;
 
@@ -31,13 +31,23 @@ const WINGTIP_FROM: f32 = 0.85;
 /// A workaround: lying in the wing's plane, one wing's insignia lost to the wing (#1973).
 const WING_LIFT: f32 = 0.5;
 
+/// The share across a fuselage side face, from its widest edge, that cabin windows span.
+const WINDOW_BAND: [f32; 2] = [0.38, 0.58];
+
+/// The distance from one cabin window to the next, as a share of the box's length.
+const WINDOW_PITCH: f32 = 0.018;
+
 /// The share across a fuselage side face, from its widest edge, that the cheatline spans.
 const CHEATLINE: [f32; 2] = [0.08, 0.32];
 
 /// Appends `spec`'s markings, fitted to `p`'s box, as flat polygons on the faces they paint.
 pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) {
     let m: &Markings = &spec.markings;
-    if m.is_empty() {
+    let windows = spec
+        .canopy
+        .filter(|c| c.kind == CanopyKind::Windows)
+        .map(|c| c.z);
+    if m.is_empty() && windows.is_none() {
         return;
     }
     let place = |u: [f32; 3]| unit_to_box(p, u);
@@ -108,6 +118,18 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                         push_flat(ir, &corners, outward(quad, f.y, &place), colour);
                     }
                 }
+            }
+            if let Some(z) = windows {
+                push_windows(
+                    ir,
+                    &quads,
+                    z.map(|u| place([0.0, 0.0, u])[2]),
+                    gap,
+                    widest_first,
+                    f.y,
+                    &place,
+                    p,
+                );
             }
         }
         if let Some(tail) = &spec.tail {
@@ -193,6 +215,62 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     );
                 }
             }
+        }
+    }
+}
+
+/// Appends a row of cabin windows from box `z[0]` to `z[1]` (metres) along each fuselage side
+/// face in `quads`, skipping `gap` (a segment and its span of `s`) round the insignia.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the side faces, their frame and the insignia's gap come from push_markings"
+)]
+fn push_windows(
+    ir: &mut SodModelIr,
+    quads: &[Option<Panel>],
+    z: [f32; 2],
+    gap: Option<(usize, [f32; 2])>,
+    widest_first: bool,
+    y: f32,
+    place: &impl Fn([f32; 3]) -> [f32; 3],
+    p: &PropOpenModel,
+) {
+    let pitch = WINDOW_PITCH * (p.max[2] - p.min[2]);
+    let [near, far] = if widest_first {
+        WINDOW_BAND
+    } else {
+        WINDOW_BAND.map(|t| 1.0 - t)
+    };
+    if pitch <= 1e-6 {
+        return;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a cabin has a few dozen windows"
+    )]
+    let count = ((z[1] - z[0]) / pitch).max(0.0) as u32;
+    for n in 0..count {
+        #[expect(clippy::cast_precision_loss, reason = "n is a few dozen")]
+        let at = z[0] + pitch * n as f32;
+        let window = [at, at + 0.5 * pitch];
+        for (k, quad) in quads.iter().enumerate() {
+            let Some(quad) = quad else { continue };
+            let (back, front) = (quad_z(quad, 0.0), quad_z(quad, 1.0));
+            if front - back <= 1e-6 || window[0] < back || window[1] > front {
+                continue;
+            }
+            let [s0, s1] = window.map(|w| (w - back) / (front - back));
+            if let Some((g, [from, to])) = gap
+                && g == k
+                && s1 > from
+                && s0 < to
+            {
+                continue;
+            }
+            let corners =
+                [(s0, near), (s0, far), (s1, far), (s1, near)].map(|(s, t)| bilinear(quad, s, t));
+            push_flat(ir, &corners, outward(quad, y, place), Ramp::Glass);
         }
     }
 }
