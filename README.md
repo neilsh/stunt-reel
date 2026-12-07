@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **Independent fan project.** Not affiliated with or endorsed by the publisher or rights holders of *Stunt Island*, and not sold by us.
-> Game assets are not part of this repository, and our licences cover only what is in it: see [`NOTICE.md`](NOTICE.md#what-the-licence-covers) and [`TRADEMARKS.md`](TRADEMARKS.md).
+> The game's files are not part of this repository, apart from a few small, credited exceptions, and our licences cover only our own work in it: see [`NOTICE.md`](NOTICE.md).
 
 [![CI](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml)
 
@@ -14,7 +14,6 @@ Format analysis, documentation, and modern reconstruction for *Stunt Island* (19
 > Formats, APIs, command lines and documentation change without notice, and parts of the rendering are known to differ from the original.
 > It is developed in collaboration with AI coding agents; [`AGENTS.md`](AGENTS.md) is the contributor guide.
 
-No game assets or executables are part of this repository.
 You need your own lawfully obtained copy of the files you want to analyse or play — see [Legal & assets](#legal--assets).
 
 https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
@@ -88,7 +87,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 *Stunt Island* and related marks are trademarks of The Walt Disney Company.
 This is an unofficial, non-commercial research and preservation project: it is not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line.
 
-No game assets, executables, or original data files are part of this repository.
+The game's executables and data files are not part of this repository.
 `corpus/` is gitignored and every test runs offline against synthetic fixtures; you must supply your own lawfully obtained copy of any retail files.
 Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — as are three small data files for a clean-room stand-in island (`data/island/`); all are credited and described in [`NOTICE.md`](NOTICE.md).
 Quoted manual text and cited community research remain under their original terms.
@@ -112,4 +111,4 @@ Original code and schemas are dual-licensed under [MIT](LICENSE-MIT) OR [Apache-
 Original documentation and research notes are licensed [CC BY 4.0](LICENSE-CC-BY-4.0).
 
 These licences cover only what is in this repository.
-Game-derived material (the raw palette and scale tables), the game's name, quoted manual text, and cited community work are not relicensed by this project and remain under their own terms — see [`NOTICE.md`](NOTICE.md#what-the-licence-covers) and [`TRADEMARKS.md`](TRADEMARKS.md).
+Game-derived material (the raw palette and scale tables), the game's name, quoted manual text, and cited community work are not relicensed by this project and remain under their own terms — see [`NOTICE.md`](NOTICE.md#what-the-licence-covers).
