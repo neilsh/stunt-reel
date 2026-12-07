@@ -97,8 +97,12 @@ def _readme(started: str, *, issue: int | None = ISSUE) -> str:
     )
 
 
-def _run(repo: Repo, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run the task's script in repo."""
+def _run(
+    repo: Repo, *args: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run the task's script in repo, with *env* added and any inherited event path dropped."""
+    child = {key: value for key, value in os.environ.items() if key != "GITHUB_EVENT_PATH"}
+    child.update(env or {})
     return subprocess.run(  # noqa: S603 - this interpreter, fixed arguments
         [sys.executable, str(SCRIPT), *args],
         cwd=repo.root,
@@ -106,6 +110,7 @@ def _run(repo: Repo, *args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         encoding="utf-8",
         check=False,
+        env=child,
     )
 
 
@@ -142,6 +147,36 @@ def test_a_body_without_a_link_names_the_body_check() -> None:
 @pytest.mark.parametrize("line", ["Fixes #910", "Closes #910", "Part of #910"])
 def test_a_body_with_any_link_passes(line: str) -> None:
     assert pr_lint.body_failures(f"Adds the task.\n\n{line}\n\n{pr_body.ATTRIBUTION}\n") == []
+
+
+# --- title closure ---
+
+#: The note a title naming an uncovered number gives.
+TITLE_NOTE = "title names #910 but the body neither closes nor says what is left of #910"
+
+
+@pytest.mark.parametrize(
+    ("title", "body", "expected"),
+    [
+        pytest.param("feat: adds the task", "Closes #911\n", [], id="no-title-number"),
+        pytest.param("feat: adds the task (#910)", "Closes #910\n", [], id="closes"),
+        pytest.param("feat: adds the task (#910)", "Fixes #910\n", [], id="fixes"),
+        pytest.param("feat: adds the task (#910)", "Part of #910\n", [], id="part-of"),
+        pytest.param("feat: adds the task (#910)", "Closes #911\n", [TITLE_NOTE], id="another"),
+        pytest.param("feat: adds the task (#910)", "Adds the task.\n", [TITLE_NOTE], id="no-link"),
+    ],
+)
+def test_a_title_number_the_body_does_not_cover_is_noted(
+    title: str, body: str, expected: list[str]
+) -> None:
+    assert pr_body.title_closure_notes(title, body) == expected
+
+
+def test_the_title_check_reads_the_first_number_in_the_title() -> None:
+    assert pr_body.title_closure_notes("fix(#911): a thing (#910)", "Closes #911\n") == []
+    assert pr_body.title_closure_notes("fix(#911): a thing (#910)", "Closes #910\n") == [
+        "title names #911 but the body neither closes nor says what is left of #911"
+    ]
 
 
 # --- local paths ---
@@ -635,6 +670,95 @@ def test_the_cli_exits_0_for_a_clean_pr(repo: Repo, tmp_path: Path) -> None:
     body = tmp_path / "body.md"
     body.write_text(_body("Adds the task."), encoding="utf-8")
     done = _run(repo, str(body))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout == ""
+
+
+def test_the_cli_notes_a_title_number_the_body_does_not_cover(repo: Repo, tmp_path: Path) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(_body("Adds the task."), encoding="utf-8")
+    done = _run(repo, "--title", "feat: adds the task (#4242)", str(body))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (
+        "note title: title names #4242 but the body neither closes nor says what is left of #4242"
+        in done.stdout
+    )
+
+
+def test_a_title_only_closing_another_number_is_noted_and_still_exits_0(
+    repo: Repo, tmp_path: Path
+) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(
+        _body("Adds the task.").replace(f"Part of #{ISSUE}", "Closes #911"), encoding="utf-8"
+    )
+    done = _run(repo, "--title", "feat: adds the task (#4242)", str(body))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "note title: title names #4242" in done.stdout
+    assert "0 failure(s)" in done.stderr
+
+
+def test_the_cli_prints_no_title_note_when_the_body_covers_the_title(
+    repo: Repo, tmp_path: Path
+) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(_body("Adds the task."), encoding="utf-8")
+    done = _run(repo, "--title", "feat: adds the task (#910)", str(body))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "note title:" not in done.stdout
+
+
+def _event(tmp_path: Path, payload: str) -> Path:
+    """The path of a GitHub event JSON file holding *payload*."""
+    event = tmp_path / "event.json"
+    event.write_text(payload, encoding="utf-8")
+    return event
+
+
+def test_the_cli_reads_the_title_from_the_github_event(repo: Repo, tmp_path: Path) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(_body("Adds the task."), encoding="utf-8")
+    event = _event(tmp_path, '{"pull_request": {"title": "feat: adds the task (#4242)"}}')
+    done = _run(repo, str(body), env={"GITHUB_EVENT_PATH": str(event)})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "note title: title names #4242" in done.stdout
+
+
+def test_the_title_argument_wins_over_the_github_event(repo: Repo, tmp_path: Path) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(_body("Adds the task."), encoding="utf-8")
+    event = _event(tmp_path, '{"pull_request": {"title": "feat: adds the task (#4242)"}}')
+    done = _run(
+        repo,
+        "--title",
+        "feat: adds the task (#5151)",
+        str(body),
+        env={"GITHUB_EVENT_PATH": str(event)},
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "note title: title names #5151" in done.stdout
+    assert "#4242" not in done.stdout
+
+
+@pytest.mark.parametrize(
+    "payload",
+    ["{not json", "[]", '{"pull_request": {}}', '{"pull_request": {"title": 5}}'],
+)
+def test_no_title_note_when_the_event_gives_no_title(
+    repo: Repo, tmp_path: Path, payload: str
+) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(_body("Adds the task."), encoding="utf-8")
+    event = _event(tmp_path, payload)
+    done = _run(repo, str(body), env={"GITHUB_EVENT_PATH": str(event)})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout == ""
+
+
+def test_a_missing_event_file_gives_no_title_note(repo: Repo, tmp_path: Path) -> None:
+    body = tmp_path / "body.md"
+    body.write_text(_body("Adds the task."), encoding="utf-8")
+    done = _run(repo, str(body), env={"GITHUB_EVENT_PATH": str(tmp_path / "absent.json")})
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout == ""
 

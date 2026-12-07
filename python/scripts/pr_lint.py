@@ -44,6 +44,12 @@ is :data:`stunt_reel.pr_body.ATTRIBUTION` or :data:`stunt_reel.pr_body.CLOUD_ATT
 it, and the footer only records who wrote the PR (#1049). :func:`stunt_reel.pr_body.attribution_failures` words the
 note; the CLI prints it as ``note attribution: ...`` and :func:`failures` leaves it out.
 
+The **title** note is never a failure: a title naming ``(#N)`` whose body has no ``Fixes``,
+``Closes`` or ``Part of #N`` link for that number prints ``note title: ...``, so a reader can see
+what is left of the issue. The title is ``--title``'s value, else the ``pull_request.title`` of
+the JSON file ``GITHUB_EVENT_PATH`` names when it parses, else absent and unremarked; the CLI
+never calls GitHub. :func:`stunt_reel.pr_body.title_closure_notes` words the note.
+
 The CLI reads the working tree of the checkout holding the working directory, so it runs in the
 implementer's checkout before a push; the pin and date checks say nothing about a branch that
 checkout does not hold. ``pytest -m docs`` runs :func:`pin_failures` and :func:`date_failures`
@@ -52,16 +58,18 @@ on every pull request in CI, on GitHub's merge commit: pins against the pull req
 the runner's UTC day. ``merge_bar`` reads :func:`stunt_reel.pr_body.attribution_failures` from the body it
 fetched, as a note, and checks the body's link itself through :mod:`stunt_reel.pr_body`.
 
-Usage: ``mise run pr-lint -- [--hand] <pr-body-file> [<base>]``; the base defaults to
-``origin/main`` when it resolves, else ``main``, and ``--hand`` notes rather than fails a route
-line, for a pull request Neil wrote himself. Exit status: 1 naming each failure (an attribution
-note never counts), 0 clean, 2 for bad arguments, an unreadable body file or a working directory
-outside a git checkout.
+Usage: ``mise run pr-lint -- [--hand] [--title TITLE] <pr-body-file> [<base>]``; the base
+defaults to ``origin/main`` when it resolves, else ``main``, and ``--hand`` notes rather than
+fails a route line, for a pull request Neil wrote himself. Exit status: 1 naming each failure
+(an attribution or title note never counts), 0 clean, 2 for bad arguments, an unreadable body
+file or a working directory outside a git checkout.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
@@ -74,7 +82,7 @@ from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_b
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.doc_budgets import is_evergreen, size_budget
 from stunt_reel.expected_scores import clean_crates_tree, dirty_crates_paths
-from stunt_reel.pr_body import attribution_failures, issue_links
+from stunt_reel.pr_body import attribution_failures, issue_links, title_closure_notes
 from stunt_reel.research_notes import SUMMARY_LIMIT, note_summary
 from stunt_reel.work_items import WorkFolderError, parse_folder
 
@@ -430,6 +438,26 @@ def failures(
         return [f"the branch could not be read: {error}"]
 
 
+def _title(explicit: str | None) -> str | None:
+    """The pull request title: *explicit*, else ``GITHUB_EVENT_PATH``'s ``pull_request.title``.
+
+    A missing event variable, an unreadable file, JSON that does not parse or no title string
+    gives none, so the title note stays quiet rather than failing the run.
+    """
+    if explicit is not None:
+        return explicit
+    event = os.environ.get("GITHUB_EVENT_PATH")
+    if not event:
+        return None
+    try:
+        payload = json.loads(Path(event).read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, json.JSONDecodeError:
+        return None
+    request = payload.get("pull_request") if isinstance(payload, dict) else None
+    title = request.get("title") if isinstance(request, dict) else None
+    return title if isinstance(title, str) else None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Print each failure of the branch and the body file on the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -443,6 +471,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--hand",
         action="store_true",
         help="note a route failure instead of failing, for a pull request Neil wrote himself",
+    )
+    parser.add_argument(
+        "--title",
+        metavar="TITLE",
+        help="the pull request title (default: GITHUB_EVENT_PATH's pull_request.title)",
     )
     args = parser.parse_args(argv)
     try:
@@ -466,6 +499,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(line)
     for line in attribution_failures(body):
         print(f"note attribution: {line}")
+    title = _title(args.title)
+    if title is not None:
+        for line in title_closure_notes(title, body):
+            print(f"note title: {line}")
     for line in budget_notes(Path(top.stdout.strip()), args.base):
         print(f"note budget: {line}")
     if args.hand:
