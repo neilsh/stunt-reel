@@ -14,7 +14,7 @@ What the map-contacts survey of 2026-12-06 (`map-contacts-full`, 407 films, kept
 
 - The train runs along `x` at z 7273 through 0x05E6 (between portals 0x05F1 and 0x05F2), at track level.
   0x05E6 had no `props.toml` row, so it drew as a solid catch-all box; it now draws as `tunnel:hill`, a ridge with the portals' bore along `x` (`yaw = 1`).
-- The train's cars are at most 1.2 m wide (0x4135) and 1.4 m tall (0x413A); the bore is 4.8 m wide and 6 m tall, and TRAINTNL's plane (0x7F04, about 2 m span) flies through it at about 2 m.
+- The train's cars are at most 1.2 m wide and 1.8 m tall (0x4165); the bore is 4.8 m wide and 6 m tall, and TRAINTNL's plane (0x7F04, about 2 m span) flies through it at about 2 m.
 
 ## The 0x05E2 / 0x05E4 bore
 
