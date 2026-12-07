@@ -11,4 +11,4 @@ Plan: [`plan.md`](plan.md).
 
 ## Handoff
 
-The plan waits on the owner's decisions D1 to D5 and on #1920; step 1 (inventory) and step 3 (census) can start before #1920 lands.
+The plan waits on #1920 for step 5 (D1 and D6 decided 2026-12-07); step 1 (inventory) and step 3 (census) can start before #1920 lands.
