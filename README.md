@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **Independent fan project.** Not affiliated with or endorsed by the publisher or rights holders of *Stunt Island*, and not sold by us.
-> The licence below covers only our own code and assets, not the game or its name: see [`TRADEMARKS.md`](TRADEMARKS.md).
+> Our licences cover only our own code, documentation and assets, not the game, its name or the `PLAYONE.EXE` kit: see [`NOTICE.md`](NOTICE.md#what-the-licence-covers) and [`TRADEMARKS.md`](TRADEMARKS.md).
 
 [![CI](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml)
 
@@ -111,6 +111,6 @@ Original code and schemas are dual-licensed under [MIT](LICENSE-MIT) OR [Apache-
 
 Original documentation and research notes are licensed [CC BY 4.0](LICENSE-CC-BY-4.0).
 
-The licence does not cover the game's data, its name, or the `PLAYONE.EXE` kit; none of those are ours to license ([`TRADEMARKS.md`](TRADEMARKS.md)).
+These licences do not cover the game's data, its name, or the `PLAYONE.EXE` kit; none of those are ours to license ([`NOTICE.md`](NOTICE.md#what-the-licence-covers), [`TRADEMARKS.md`](TRADEMARKS.md)).
 
 Game-derived material (the raw palette and scale tables), quoted manual text, and cited community work are not relicensed by this project and remain under their own terms — see [`NOTICE.md`](NOTICE.md).

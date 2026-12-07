@@ -9,9 +9,10 @@ It is not affiliated with, authorised by, or endorsed by The Walt Disney Company
 ## What the licence covers
 
 The MIT/Apache-2.0 and CC BY 4.0 licences apply only to this project's own code, documentation and assets.
-They do not cover the game's data, its name or logos, or the `PLAYONE.EXE` kit, which are not ours to license.
-The kit is offered only on the strength of the 1992 manual's statement (below), and our licences add no rights to it.
-Names and marks are covered by [`TRADEMARKS.md`](TRADEMARKS.md).
+They do not cover the game's files, the [game-derived data](#game-derived-data) committed here, the game's name or logos, or the `PLAYONE.EXE` kit; none of those are ours to license.
+The kit is the player and two demo films that the project hosts outside this repository ([ADR 0067](docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)).
+It is offered only on the strength of the 1992 manual's Chapter 8 statement ([Distribution terms of the player](#distribution-terms-of-the-player)), and our licences add no rights to it.
+A licence to the code is not a licence to a name: see [`TRADEMARKS.md`](TRADEMARKS.md).
 
 ## No game assets
 
