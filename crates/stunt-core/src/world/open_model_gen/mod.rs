@@ -80,6 +80,7 @@ pub const GENERATORS: &[&str] = &[
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:portal",
+    "tunnel:hill",
     "barn:open",
     "bridge:deck",
     "bridge:arch",

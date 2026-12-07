@@ -48,6 +48,7 @@ pub(super) const SOLID: &[&str] = &[
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:portal",
+    "tunnel:hill",
     "barn:open",
     "bridge:deck",
     "bridge:arch",
@@ -179,6 +180,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:portal" => tunnel_portal(),
+        "tunnel:hill" => tunnel_hill(),
         "barn:open" => barn_open(),
         "bridge:deck" => bridge_deck(),
         "bridge:arch" => bridge_arch(false),
@@ -471,16 +473,17 @@ fn arch() -> OpenModelMesh {
     mesh
 }
 
-/// The bore's sides and top as a fraction of the mountain's width and height; its floor is the
-/// ground, where the game's portals sit.
-const BORE: (f32, f32, f32) = (0.53, 0.74, 0.4);
+/// The bore's sides, floor and top as a fraction of the mountain's width and height. The floor
+/// is where the community film PART3 (issue #1948) runs its train through 0x05E2, about 10 m
+/// up a 15 m mountain, centred on the shape's origin.
+const BORE: (f32, f32, f32, f32) = (0.53, 0.74, 0.67, 0.87);
 
 /// A rock mountain whose slopes rise along `x` to a peak over the bore, at `x = 0.64` (mirrored
-/// when `mirror`), with a bore through it along `z` between [`BORE`]'s sides from the ground to
+/// when `mirror`), with a bore through it along `z` between [`BORE`]'s sides from its floor to
 /// its top.
 fn tunnel_mountain(mirror: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    let (left, right, top) = BORE;
+    let (left, right, floor, top) = BORE;
     let peak = left.midpoint(right);
     let height = |x: f32| {
         if x <= peak {
@@ -490,23 +493,61 @@ fn tunnel_mountain(mirror: bool) -> OpenModelMesh {
         }
     };
     let fx = |x: f32| if mirror { 1.0 - x } else { x };
-    let mut slab = |x0: f32, x1: f32, low: f32| {
+    let mut slab = |x0: f32, x1: f32, low: f32, cap: Option<f32>| {
         hexahedron(
             &mut mesh,
             |i, j, k| {
                 // Mirroring swaps which end is low in x, keeping the winding of a cuboid.
                 let x = if i ^ mirror { x1 } else { x0 };
-                let y = if j { height(x) } else { low.min(height(x)) };
+                let y = if j {
+                    cap.unwrap_or_else(|| height(x))
+                } else {
+                    low.min(height(x))
+                };
                 [fx(x), y, if k { 1.0 } else { 0.0 }]
             },
             ROCK,
         );
     };
     for (x0, x1) in [(0.0, 0.25), (0.25, left), (right, 0.87), (0.87, 1.0)] {
-        slab(x0, x1, 0.0);
+        slab(x0, x1, 0.0, None);
     }
-    slab(left, peak, top);
-    slab(peak, right, top);
+    for (x0, x1) in [(left, peak), (peak, right)] {
+        slab(x0, x1, 0.0, Some(floor));
+        slab(x0, x1, top, None);
+    }
+    mesh
+}
+
+/// The through bore of [`tunnel_hill`] across `z` and up `y`, as a fraction of the hill's depth and
+/// height: in metres on 0x05E6 it matches [`tunnel_portal`]'s arch on 0x05F1/0x05F2, so the hill
+/// continues the portals either side of it.
+const HILL_BORE: (f32, f32, f32) = (0.3, 0.7, 1.0 / 3.0);
+
+/// A rock hill whose ridge runs along `x` over a bore through it along `x` ([`HILL_BORE`]), for the
+/// mountain between two tunnel portals (TRAINTNL's 0x05E6, issue #1948).
+fn tunnel_hill() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let (near, far, top) = HILL_BORE;
+    let height = |z: f32| 1.0 - 0.5 * (2.0 * z - 1.0).abs();
+    let mut slab = |z0: f32, z1: f32, low: f32| {
+        hexahedron(
+            &mut mesh,
+            |i, j, k| {
+                let z = if k { z1 } else { z0 };
+                [
+                    if i { 1.0 } else { 0.0 },
+                    if j { height(z) } else { low },
+                    z,
+                ]
+            },
+            ROCK,
+        );
+    };
+    slab(0.0, near, 0.0);
+    slab(far, 1.0, 0.0);
+    slab(near, 0.5, top);
+    slab(0.5, far, top);
     mesh
 }
 
@@ -790,7 +831,7 @@ mod tests {
     fn the_mountain_bore_is_open_through_its_length() {
         for name in ["tunnel:mountain", "tunnel:mountain2"] {
             let mesh = mesh(name).expect(name);
-            let (left, right, top) = BORE;
+            let (left, right, floor, top) = BORE;
             let (left, right) = if name.ends_with('2') {
                 (1.0 - right, 1.0 - left)
             } else {
@@ -798,7 +839,7 @@ mod tests {
             };
             // A face that crosses the bore's cross-section, seen along z, would block it.
             for (x, y) in [(0.25, 0.2), (0.5, 0.1), (0.75, 0.35), (0.5, 0.3)] {
-                let p = [left + (right - left) * x, top * y];
+                let p = [left + (right - left) * x, floor + (top - floor) * y];
                 for ([a, b, c], _) in &mesh.triangles {
                     let cross = |u: &[f32; 3], v: &[f32; 3]| {
                         (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0])
@@ -811,6 +852,25 @@ mod tests {
                         "{name}: {a:?} {b:?} {c:?} blocks the bore at {p:?}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_hill_bore_is_open_along_its_length() {
+        let mesh = mesh("tunnel:hill").expect("tunnel:hill");
+        let (near, far, top) = HILL_BORE;
+        // A face that covers a point of the bore, seen along x, would block it.
+        for (z, y) in [(0.25, 0.1), (0.5, 0.5), (0.75, 0.9), (0.5, 0.95)] {
+            let p = [near + (far - near) * z, top * y];
+            for ([a, b, c], _) in &mesh.triangles {
+                let cross = |u: &[f32; 3], v: &[f32; 3]| {
+                    (v[2] - u[2]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[2])
+                };
+                let (d0, d1, d2) = (cross(a, b), cross(b, c), cross(c, a));
+                let inside = (d0 > 1e-6 && d1 > 1e-6 && d2 > 1e-6)
+                    || (d0 < -1e-6 && d1 < -1e-6 && d2 < -1e-6);
+                assert!(!inside, "{a:?} {b:?} {c:?} blocks the bore at {p:?}");
             }
         }
     }
