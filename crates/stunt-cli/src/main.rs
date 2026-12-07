@@ -171,6 +171,12 @@ fn main() {
         std::process::exit(1);
     }
     let mut config = config;
+    if kit_player.is_none() && config.open_models.is_some() && config.player_path.is_some() {
+        eprintln!(
+            "[stuntreel warning] --player is not used: --open-models with an archive or game tree \
+             plays on the features.toml island"
+        );
+    }
     if kit_player.is_some() && !config.clear_index_named {
         config.clear_index = 233;
     }

@@ -37,7 +37,7 @@ No `.ALL` is read.
 `--force-open-models` plays a film that has its `.ALL` this way too, for comparison.
 Without the kit, such a film plays as before, and `--open-models` plays it on the `features.toml` island.
 
-
+## Watch it lit and fogged
 
 ```bash
 stuntreel --look modern <film and flags as above>

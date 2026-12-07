@@ -116,7 +116,7 @@ All six are decided (owner, 2026-12-07).
 - **D1, the name for our models: decided 2026-12-07, "open models"** (flag `--open-models`, data under `data/open/`), meaning ours or openly licensed.
   "Stand-in" also names the game's own far level-of-detail substitute (`SP_1NODE`, `scenery.md`), which is why it goes.
 - **D2, the kit's two `.ALL` files: decided 2026-12-07, our models everywhere**, for one consistent look across the island; the kit's `CTRY.ALL` and `INTRO.ALL` are never a shape library on the open-models path, and still play their own two films.
-- **D3, films that have their `.ALL`: decided 2026-12-07, keep today's path**; open models only for a film with no `.ALL`, plus a forcing flag for comparison.
+- **D3, films that have their `.ALL`: decided 2026-12-07, keep today's path**; open models only for a film with no `.ALL`, plus a forcing flag, `--force-open-models`, for comparison.
 - **D4, `features.toml`: decided 2026-12-07, freeze it as the no-kit fallback**, and delete it later.
 - **D5, the review gate: decided 2026-12-07, Claude judges the model families**; the owner reviews the contact sheets later.
 - **D6, which ids get committed numbers: decided 2026-12-07.**

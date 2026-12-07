@@ -436,7 +436,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         map,
         scenery,
         // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as their
-        // catch-all boxes: near shapes at every distance took 6.5 times the frame time on CTRY
+        // catch-all boxes: near shapes at every distance took about 6 times the frame time on CTRY
         // (work/2026-12/1928_playone-island-models/README.md).
         scenery_detail: src.scenery_detail,
         paint_actors: src.paint_actors,
