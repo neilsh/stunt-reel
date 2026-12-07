@@ -46,6 +46,9 @@ pub struct TapFailure {
 /// an anchor the stream taps overflows, or whose stream fails, is dropped and reported; one whose
 /// decode stops early is drawn and reported. An anchor the stream never taps may overflow:
 /// `PLAYONE` subtracts the origin from tapped anchors only.
+///
+/// A placement whose shape has no stream but an [`OpenHill`](super::open_hill::OpenHill) in
+/// `inputs.open_hills` gets that hill's sheets instead, or no model, unreported, when it has none.
 pub(super) fn anchored_models(
     inputs: &WorldInputs<'_>,
     instances: &[Placement],
