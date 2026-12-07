@@ -8181,7 +8181,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "hill:notch:sand"
+generator = "hill:shelf:sand"
 
 [[prop]]
 id = 0x05E8
@@ -8192,7 +8192,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "hill:notch:sand"
+generator = "hill:pass:sand"
 
 [[prop]]
 id = 0x05EE

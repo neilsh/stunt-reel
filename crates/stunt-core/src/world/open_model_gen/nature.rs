@@ -65,6 +65,8 @@ pub(super) const SOLID: &[&str] = &[
     "hill:corner:sand",
     "hill:corner:olive",
     "hill:notch:sand",
+    "hill:pass:sand",
+    "hill:shelf:sand",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -219,6 +221,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hill:corner:sand" => hill_corner(HILL_SAND),
         "hill:corner:olive" => hill_corner(OLIVE_HILL),
         "hill:notch:sand" => hill_notch(HILL_SAND),
+        "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
+        "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
         _ => return None,
     })
 }
@@ -938,6 +942,120 @@ fn hill_notch(paint: Paint) -> OpenModelMesh {
     slab(left, right, Some(floor));
     slab(right, 0.8, None);
     slab(0.8, 1.0, None);
+    mesh
+}
+
+/// Appends a slab along `x` from `x0` to `x1` whose height and depth (centred on `z = 0.5`) run
+/// linearly from `(h0, w0)` to `(h1, w1)`, so its sides and top are sloped facets.
+fn tapered_slab(
+    mesh: &mut OpenModelMesh,
+    [x0, x1]: [f32; 2],
+    [h0, h1]: [f32; 2],
+    [w0, w1]: [f32; 2],
+    paint: Paint,
+) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            let (h, w) = if i { (h1, w1) } else { (h0, w0) };
+            let z = if k { 0.5 + w / 2.0 } else { 0.5 - w / 2.0 };
+            [if i { x1 } else { x0 }, if j { h } else { 0.0 }, z]
+        },
+        paint,
+    );
+}
+
+/// `mesh` reflected across `x = 0.5`, its triangles rewound so their fronts still face out: the
+/// hill builders below read their shares off `shape-views`, whose top and front views show `+x`
+/// on the left.
+fn mirror_x(mut mesh: OpenModelMesh) -> OpenModelMesh {
+    for (tri, _) in &mut mesh.triangles {
+        let [a, b, c] = tri.map(|[x, y, z]| [1.0 - x, y, z]);
+        *tri = [a, c, b];
+    }
+    mesh
+}
+
+/// Appends a thin road slab across the box's depth over `x0..x1`, its top just above `y`.
+fn road_slab(mesh: &mut OpenModelMesh, [x0, x1]: [f32; 2], y: f32) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            [
+                if i { x1 } else { x0 },
+                if j { y + 0.01 } else { y - 0.02 },
+                if k { 1.0 } else { 0.0 },
+            ]
+        },
+        ASPHALT,
+    );
+}
+
+/// A ridge along `x` with a notch a road runs through along `z` (issue #1981, as the game's
+/// 0x05E8 in front of LOCATION's viaduct): the ends taper to points in plan and height, each
+/// side climbs straight to a horn at the notch's edge, and the notch's floor ([`HILL_PASS`])
+/// is road.
+fn hill_pass(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let (left, right, floor) = HILL_PASS;
+    let side = |x: f32, top: f32, foot: f32| top * (x - foot) / (top - foot);
+    tapered_slab(
+        &mut mesh,
+        [0.0, 0.27],
+        [0.0, side(0.27, left, 0.0)],
+        [0.0, 1.0],
+        paint,
+    );
+    tapered_slab(
+        &mut mesh,
+        [0.27, left],
+        [side(0.27, left, 0.0), 1.0],
+        [1.0, 1.0],
+        paint,
+    );
+    tapered_slab(&mut mesh, [left, right], [floor, floor], [1.0, 1.0], paint);
+    let fall = |x: f32| (1.0 - x) / (1.0 - right);
+    tapered_slab(&mut mesh, [right, 0.8], [1.0, fall(0.8)], [1.0, 1.0], paint);
+    tapered_slab(&mut mesh, [0.8, 1.0], [fall(0.8), 0.0], [1.0, 0.0], paint);
+    road_slab(&mut mesh, [left, right], floor);
+    mesh
+}
+
+/// The notch of [`hill_pass`] across `x` and its floor up `y`, as shares of the box, read from
+/// the game shape's front and top views (`stuntreel shape-views`).
+const HILL_PASS: (f32, f32, f32) = (0.4, 0.66, 0.75);
+
+/// A peak with a road ledge on its low-`x` flank (issue #1981, as the game's 0x05DE beside
+/// LOCATION's viaduct): a sloped frustum from a footprint over the high-`x` part of the box to a
+/// summit against `z = 1`, a road shelf at half height across the box's depth, and a ramp from
+/// the box's low-`x` end down to the ground.
+fn hill_shelf(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    hexahedron(
+        &mut mesh,
+        |i, j, k| match (j, i, k) {
+            (false, false, false) => [0.39, 0.0, 0.0],
+            (false, false, true) => [0.39, 0.0, 1.0],
+            (false, true, false) => [1.0, 0.0, 0.0],
+            (false, true, true) => [1.0, 0.0, 1.0],
+            (true, false, false) => [0.54, 1.0, 0.5],
+            (true, false, true) => [0.54, 1.0, 1.0],
+            (true, true, false) => [0.73, 1.0, 0.5],
+            (true, true, true) => [0.73, 1.0, 1.0],
+        },
+        paint,
+    );
+    road_slab(&mut mesh, [0.31, 0.47], 0.49);
+    hexahedron(
+        &mut mesh,
+        |i, j, k| {
+            let x: f32 = if i { 0.31 } else { 0.0 };
+            let top = 0.5 * x / 0.31;
+            let y = if j { top + 0.02 } else { (top - 0.04).max(0.0) };
+            [x, y, if k { 0.7 } else { 0.3 }]
+        },
+        paint,
+    );
     mesh
 }
 
