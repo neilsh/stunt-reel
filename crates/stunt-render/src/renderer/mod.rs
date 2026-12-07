@@ -19,7 +19,7 @@
 //! the raw-window-handle windowing traits, the recorded exception.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use stunt_core::font::PFont;
@@ -572,7 +572,7 @@ pub struct Renderer {
     adapter: AdapterIdentity,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    pipelines: RenderPipelines,
+    pipelines: Arc<RenderPipelines>,
     palette_lut: PaletteLut,
     camera_resources: CameraGpuResources,
     scene_pass: SceneRenderer,
@@ -600,6 +600,83 @@ impl fmt::Debug for Renderer {
     }
 }
 
+/// An offscreen device and the scene pipelines made on it, which several [`Renderer`]s can share.
+///
+/// Making the scene pipelines is most of opening an offscreen renderer (about 0.3 s in the
+/// parity look and 0.8 s in the modern look on lavapipe, #1910); renderers opened with
+/// [`Renderer::offscreen_on`] on one context make each `(look, effects)` set once.
+pub struct GpuContext {
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pipelines: Mutex<Vec<(PipelineKey, Arc<RenderPipelines>)>>,
+}
+
+/// What a set of offscreen scene pipelines depends on beyond the device.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PipelineKey {
+    look: Look,
+    effects: ModernEffects,
+}
+
+impl fmt::Debug for GpuContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GpuContext")
+            .field("adapter", &self.adapter.get_info().name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl GpuContext {
+    /// Opens a device on the adapter [`Renderer::offscreen`] would choose for *options*.
+    ///
+    /// # Errors
+    /// - [`RenderError::NoGpuAdapter`] if no adapter can be acquired.
+    /// - [`RenderError::DeviceRequest`] if the adapter refuses to create a device.
+    pub fn offscreen(options: RenderOptions) -> Result<Self, RenderError> {
+        let adapter = offscreen_adapter(options)?;
+        let (device, queue) = open_device(&adapter)?;
+        Ok(Self {
+            adapter,
+            device,
+            queue,
+            pipelines: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// The offscreen scene pipelines for *look* and *effects*, made on first use.
+    ///
+    /// The layouts only shape a new set: wgpu deduplicates equal bind group layouts on a
+    /// device, so a cached set binds the groups of a later renderer's equal layouts.
+    fn scene_pipelines(
+        &self,
+        camera_layout: &wgpu::BindGroupLayout,
+        palette_layout: &wgpu::BindGroupLayout,
+        look: Look,
+        effects: ModernEffects,
+    ) -> Arc<RenderPipelines> {
+        let key = PipelineKey { look, effects };
+        let mut cache = self
+            .pipelines
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, pipelines)) = cache.iter().find(|(cached, _)| *cached == key) {
+            return Arc::clone(pipelines);
+        }
+        let pipelines = Arc::new(RenderPipelines::new_with_plane(
+            &self.device,
+            COLOR_FORMAT,
+            DEPTH_FORMAT,
+            camera_layout,
+            palette_layout,
+            look,
+            effects,
+        ));
+        cache.push((key, Arc::clone(&pipelines)));
+        pipelines
+    }
+}
+
 impl Renderer {
     /// Opens an offscreen renderer that reads every page back into the sink.
     ///
@@ -616,20 +693,36 @@ impl Renderer {
         sink: Box<dyn PageSink>,
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
+        Ok(Self::offscreen_on(
+            &GpuContext::offscreen(options)?,
+            scene,
+            target,
+            sink,
+            options,
+        ))
+    }
+
+    /// [`Self::offscreen`] on *context*'s device, reusing its scene pipelines.
+    ///
+    /// *options*' adapter choice (`software_only`) is the context's, not this call's.
+    pub fn offscreen_on(
+        context: &GpuContext,
+        scene: &FilmScene,
+        target: Offscreen,
+        sink: Box<dyn PageSink>,
+        options: RenderOptions,
+    ) -> Self {
         // The viewer looks fill a page wider than 4:3 (Hor+); the parity look keeps `[I6]`'s frame.
         let target = Offscreen {
             widescreen: options.look != Look::Mode13h,
             ..target
         };
-        let adapter = offscreen_adapter(options)?;
-        let (device, queue) = open_device(&adapter)?;
+        let device = context.device.clone();
+        let queue = context.queue.clone();
         let camera_resources =
             CameraGpuResources::new(&device, options.look, options.effects, target.size.height);
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
-        let pipelines = RenderPipelines::new_with_plane(
-            &device,
-            COLOR_FORMAT,
-            DEPTH_FORMAT,
+        let pipelines = context.scene_pipelines(
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
             options.look,
@@ -667,8 +760,8 @@ impl Renderer {
         let post = PostChain::open(&device, COLOR_FORMAT, options);
         let destination =
             Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
-        Ok(Self {
-            adapter: AdapterIdentity::of(&adapter),
+        Self {
+            adapter: AdapterIdentity::of(&context.adapter),
             device,
             queue,
             pipelines,
@@ -681,7 +774,7 @@ impl Renderer {
             labels,
             shadow_mask: None,
             sun_depth,
-        })
+        }
     }
 
     /// Opens a renderer that presents every drawn frame to the window.
@@ -722,7 +815,7 @@ impl Renderer {
             post,
             options.look != Look::Mode13h,
         )?;
-        let pipelines = RenderPipelines::new(
+        let pipelines = Arc::new(RenderPipelines::new(
             &device,
             surface_target.config.format,
             DEPTH_FORMAT,
@@ -730,7 +823,7 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             options.look,
             options.effects,
-        );
+        ));
         let mut scene_pass = SceneRenderer::new(
             &device,
             &queue,

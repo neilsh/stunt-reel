@@ -829,3 +829,42 @@ fn a_four_by_three_page_is_the_whole_view() {
         }
     });
 }
+
+#[test]
+fn a_renderer_on_the_shared_context_draws_as_a_renderer_with_its_own_device() {
+    common::gpu_test(|| {
+        let scene = scene_with_model(model(
+            vec![
+                vertex(-1.0, -1.0, 40, 0),
+                vertex(1.0, -1.0, 40, 0),
+                vertex(0.0, 1.0, 40, 0),
+            ],
+            vec![0, 2, 1],
+            false,
+        ));
+        // Another look first, so the shared context holds more than one pipeline set.
+        let modern = RenderOptions {
+            look: stunt_render::Look::Modern,
+            ..RenderOptions::default()
+        };
+        let Some(mut other) = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), modern)
+        else {
+            return;
+        };
+        drop(other.draw(&scene.frame(0.0)));
+        let Some(mut shared) = common::gpu_or_skip(&scene) else {
+            return;
+        };
+        let sink = common::RecordingSink::default();
+        let mut own = stunt_render::Renderer::offscreen(
+            &scene,
+            Offscreen::default(),
+            Box::new(sink.clone()),
+            RenderOptions::default(),
+        )
+        .expect("an adapter that opened the shared context opens its own device");
+        own.draw(&scene.frame(0.0), None)
+            .expect("offscreen draw succeeds");
+        assert_eq!(shared.draw(&scene.frame(0.0)), sink.take());
+    });
+}
