@@ -2,7 +2,7 @@
 title: "Host the handbook's free PLAYONE kit in a public R2 bucket"
 started: 2026-12-06
 issue: 1918
-outcome: ""
+outcome: "Kit zip built, pinned and served from the project site (PRs 1922, 1923, 1925); ADR 0067 accepted and the policy text amended. The island loader is #1920."
 ---
 
 # Host the handbook's free PLAYONE kit in a public R2 bucket
@@ -22,4 +22,4 @@ The owner's steps on Legion, from the primary checkout, with `wrangler login` do
 2. `mise run public-assets -- build`, then the `upload:` line it prints.
 3. A Pages run (`workflow_dispatch` or the next push to `main` on its paths); then a cloud thread runs `mise run public-assets -- fetch` once.
 
-After that fetch, ADR 0067 can be accepted and the policy text amended (plan step 4), with the owner's yes.
+Done 2026-12-07: Legion's zip (233,565 bytes; its Windows zlib-ng deflates 436 bytes larger than stock zlib, same members) was uploaded, Pages run 47748314899 on `main` staged it and the site answered 200 with 233,565 bytes, `mise run public-assets -- fetch` in a cloud session checked it against the pin, and ADR 0067 was accepted with the policy text amended.

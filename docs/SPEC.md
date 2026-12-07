@@ -19,7 +19,7 @@ It scopes to the film playback runtime (`PLAYONE.EXE`) and its batch linker (`MA
 A *Stunt Island* film is a deterministic, pre-recorded choreography whose static stage setups, camera cuts, actor world trajectories, articulated subobject states and sound triggers are baked into a `.FLM` choreography stream and its paired `.ALL` scene archive.
 
 Three principles govern the method, which is asset-isolated format analysis, evidence-tiered documentation and offline test-driven verification:
-1. **Asset isolation:** Retail executables and assets are only an external specification oracle, never committed or distributed with engine code; the few documented, credited exceptions are in `[I7]`.
+1. **Asset isolation:** Retail executables and assets are only an external specification oracle, never committed or distributed with engine code; the few documented, credited exceptions are in `[I7]`, and the handbook's free player kit is distributed from the project site, never committed ([ADR 0067](adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)).
 2. **Evidentiary Confidence Tiering:** every recovered struct, offset and opcode carries a machine-checked tier tag (§ 2.4).
 3. **Hierarchical Routing & Tokenized Contract Anchors:** 1-hop routing tables (`docs/ARCHITECTURE.md`) and test-verified contract anchors (§ 2.4) keep agents free of context bloat and citation drift.
 
@@ -121,6 +121,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
     The clean-room stand-in island's data files (`data/island/`: feature positions and sizes, actor boxes and plane kinds by shape, and the pack model each shape draws as) are a further documented exception.
     Illustrative comparison images, and composite videos holding at most 10 s of captured footage per clip, that a note cites are the third exception.
     All are credited and not relicensed ([`NOTICE.md`][notice]).
+  * The handbook's free PLAYONE kit (the demo's unmodified `PLAYONE.EXE`, `PFONT.BIN`, `VDATA.BIN` and two stock films) is distributed as one pinned zip that each Pages deploy from `main` copies from the private bucket into the site (it deploys without it, warning, when the read secrets are unset); the repository commits only its pin in `manifests/public-assets.toml`, never its bytes, and no test reads it ([ADR 0067](adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)).
   * `crates/stunt-core` may depend on small, pure-Rust crates that do no I/O and touch no windowing, GPU, audio or emulator code, so unit and contract tests compile and run 100% offline in $< 2\text{ seconds}$.
     Each added crate is justified in the PR that adds it ([ADR 0002](adr/0002-stunt-core-may-take-small-dependencies.md)).
 
