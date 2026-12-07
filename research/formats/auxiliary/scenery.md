@@ -111,9 +111,10 @@ A placed shape's height is its ancestors' `SP_POS` `y` terms plus the shape head
 In the image's tree, 140,174 of 140,922 distinct placements have no `SP_POS` `y` on their path, and nearly all of them stand at `y = 0` over sea-level Ground.
 For the shapes in `CTRY.ALL` and `INTRO.ALL`, with the lift applied, each such non-`OP_TAP` prop over a Ground polygon has its lowest vertex between 1.5 m below and 6.2 m above the polygon under it that is nearest in height.
 The exceptions are the `OP_TAP` hills (`0x0202`–`0x0208`, `0x0402`–`0x0408`), whose corners are anchor points and which sit lower at their origin, and shape `0x0401`: its 41.0 m lift stands a vertical face 300 m wide from sea level to 82 m at `(1685, 0, 2301)`, over polygons at both sea level and 41.0 m, and why is not explained.
-Each of the 14 hills is a thin vertical sheet, drawn from both faces in palette indices 192 to 198: its `OP_TAP` loads two anchors (three for `0x0204`), one at sea level and one raised 58 to 293 m, and the stream adds a foot at sea level (`[Bounded Observation]`, kit `CTRY.ALL` for `0x0402`–`0x0408` and the retail `RES` tree for `0x0202`–`0x0208`, each decoded at its one placement in the unpatched image).
-For `0x0402`–`0x0408` the foot stands under the raised anchor; for `0x0202`–`0x0208` it lies part-way along the sheet, and `0x0204` adds a 148 m peak that is no anchor.
-The no-`.ALL` open model (`world::OpenHill`, `data/open/hills.toml`) keeps the anchors and puts every foot under the raised anchor.
+Each of the 14 hills is a vertical sheet of one to four triangles, whose faces are palette indices 192 to 198; twelve draw it from both faces, `0x0404` and `0x0408` from one (`[Bounded Observation]`, kit `CTRY.ALL` for `0x0402`–`0x0408` and the retail `RES` tree for `0x0202`–`0x0208`, each decoded at its one placement in the unpatched image).
+Its `OP_TAP` loads two anchors, one at sea level and one raised 58 to 293 m, and the stream adds a foot at sea level; `0x0204` loads three, two at sea level and one raised, and adds a 148 m peak that is no anchor.
+For `0x0402`–`0x0408` the foot stands under the raised anchor; for `0x0202`–`0x0208` it lies part-way along the sheet.
+The no-`.ALL` open model (`world::OpenHill`, `data/open/hills.toml`) keeps the anchors and puts every foot under the raised anchor, unlike the game for `0x0202`–`0x0208`, and draws both faces.
 Outside those exceptions, none of the props measured here (non-`OP_TAP`, no `SP_POS` `y`, over a Ground polygon) is buried by this rule; props outside that set were not measured.
 
 In our code the two halves live apart.
