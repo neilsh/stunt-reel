@@ -2,7 +2,8 @@
 # Each row maps a prop `id`, or every prop of a `class` in props.toml, to models under
 # assets/packs/; a class row with several models picks one by the prop's id. `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box. A model is stretched
-# on each axis to fill its prop's box. Props without a row keep their box or plane model.
+# on each axis to fill its prop's box. An id row wins over the prop's `generator`; a class row never replaces a
+# generator. Props without a row keep their generator, plane model or box.
 
 [[asset]]
 id = 0x4142
@@ -204,6 +205,32 @@ models = ["kenney/city-industrial/building-s.glb"]
 [[asset]]
 id = 0x06E3
 models = ["kenney/city-suburban/building-type-m.glb"]
+
+# Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
+# of the vehicle and military shapes draw props.toml `vehicle:` generators.
+[[asset]]
+id = 0x4120
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4121
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4126
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4127
+models = ["kenney/car/race.glb"]
+
+[[asset]]
+id = 0x4128
+models = ["kenney/car/garbage-truck.glb"]
+
+[[asset]]
+id = 0x4149
+models = ["kenney/car/ambulance.glb"]
 
 # Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
 # guard (one bushy tree, 0x0364, takes a Kenney bush); trees outside the guard, bush clumps and tree
