@@ -42,3 +42,10 @@ Each id was tagged by style from a `shape-views` picture (scratch, not committed
 A `prop_assets.rs` test fails an id row whose model stretches past the guard; four earlier tree rows are exempt until the trees family refits them.
 The low-detail Kenney buildings are left out: their texture snaps to flat white.
 Generators stretch to any box, so the guard covers Kenney rows only; a generator cannot be turned per row, so an end-weighted one (the church's spire, a hangar's door) can face the wrong way (follow-up).
+
+Step 7, flat pieces, trees, fences and walls, tunnels and bridges (2026-12-07): 298 of the 311 ids in those five categories now draw a model; the 13 left on their catch-all box are listed in the overnight follow-ups.
+Each id was picked by look from a `shape-views` picture (scratch, not committed): Kenney Nature Kit trees within the proportion guard (25 ids, worst pair of axes 1.45), otherwise a generator in the new `open_model_gen/nature.rs`: ground pieces (`flat:road`, `flat:highway`, diagonal and bend strips, `flat:runways`, `flat:coast`, `flat:lake`, `flat:fields`, patches, triangles and plain fills, one-sided and tiled without overlap), `tree:round`, `tree:row` and diagonal rows, `bush:clump`, `fence:rail`, `fence:edge`, walls, `hedge`, `arch`, `tunnel:mountain` (a bore at ground level), `tunnel:portal`, and bridge decks, arches, cables, hangers, trusses, piers and ramps.
+A plain ground piece's fill colour is the main colour of its game picture.
+`props.toml` rows with a `generator` now take `yaw`, which sets direction-dependent pieces (coasts, runways, hangers, half arches, portals) and can turn the church and hangar.
+The four tree rows the guard exempted now draw `tree:round`, and the exemption is gone.
+Kenney models now snap to palette entries 0 to 199 only: entries from 200 are effect colours and the sky and water ramps the time of day repaints, so trees drew blue and orange (and buildings' walls blue-white).

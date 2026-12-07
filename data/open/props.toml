@@ -92,6 +92,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "tree:round"
 
 [[prop]]
 id = 0x3B2C
@@ -112,6 +113,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "tree:round"
 
 [[prop]]
 id = 0x3B30
@@ -122,6 +124,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "tree:round"
 
 [[prop]]
 id = 0x3B39
@@ -142,6 +145,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
+generator = "tree:round"
 
 [[prop]]
 id = 0x3B3E
@@ -2845,3 +2849,3306 @@ pass_through = false
 flat = false
 sprite = false
 generator = "building:gable:grey"
+
+# Scenery ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes as above, lift
+# included, a zero-thickness axis widened to 0.1 m; each draws a `generator` (turned by `yaw` quarter turns)
+# or a Kenney model (prop_assets.toml), picked by its look from pictures of the shape.
+
+[[prop]]
+id = 0x020D
+min = [-160.0, -0.05, -12.0]
+max = [160.0, 0.05, 12.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x021E
+min = [-1.3, 0.0, -1.3]
+max = [1.3, 3.4, 1.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0221
+min = [-1.3, 0.0, -1.3]
+max = [1.3, 4.1, 1.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0224
+min = [-1.6, 0.0, -1.6]
+max = [1.6, 3.4, 1.6]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:round"
+
+[[prop]]
+id = 0x022A
+min = [1.9, 7.9, -16.0]
+max = [2.0, 16.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x022D
+min = [1.9, 7.9, -16.0]
+max = [2.0, 16.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0230
+min = [-2.0, 7.9, -16.0]
+max = [-1.9, 16.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0233
+min = [-2.0, 7.9, -16.0]
+max = [-1.9, 16.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0235
+min = [-4.0, 0.0, -15.0]
+max = [4.0, 2.0, 15.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0236
+min = [-4.0, 0.0, -15.0]
+max = [4.0, 4.0, 15.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0237
+min = [-4.0, 0.0, -15.0]
+max = [4.0, 6.0, 15.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0238
+min = [-4.5, 0.0, -15.0]
+max = [4.5, 8.0, 15.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x023D
+min = [-4.0, 7.5, -4.0]
+max = [4.0, 8.5, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:truss"
+
+[[prop]]
+id = 0x0244
+min = [-6.0, 0.0, -1.0]
+max = [6.0, 16.0, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024A
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 19.1, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024E
+min = [-4.0, 3.5, -4.0]
+max = [4.0, 4.5, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0253
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0255
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
+id = 0x0257
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0259
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
+id = 0x025C
+min = [-16.0, 0.0, -12.0]
+max = [16.0, 4.5, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x025F
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.5, 12.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0264
+min = [-10.0, 0.0, -0.1]
+max = [10.0, 0.4, 0.1]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:rail"
+
+[[prop]]
+id = 0x0283
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0284
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0285
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0286
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0287
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0288
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0289
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x028A
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x028B
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0297
+min = [-0.5, 0.0, -0.5]
+max = [0.6, 1.5, 0.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x029A
+min = [-0.9, 0.0, -0.9]
+max = [0.9, 2.5, 0.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x029D
+min = [-1.2, 0.0, -1.2]
+max = [1.3, 3.5, 1.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x02AB
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x02AD
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02AF
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x02B1
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02B2
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02B3
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x02B4
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02B5
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02B6
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02B7
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BB
+min = [-2.0, 19.8, -32.0]
+max = [1.0, 78.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BC
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 78.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02BD
+min = [-1.0, 19.8, -32.0]
+max = [2.0, 78.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BE
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 78.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02BF
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 50.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C0
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 50.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C1
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 50.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C2
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 50.6, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C3
+min = [-2.0, 20.0, -32.0]
+max = [1.1, 32.5, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C4
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 32.5, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C5
+min = [-1.1, 20.0, -32.0]
+max = [2.0, 32.5, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C6
+min = [-2.0, 20.0, -32.0]
+max = [1.1, 32.5, 32.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x031C
+min = [-6.0, -0.05, -6.0]
+max = [6.0, 0.05, 6.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0324
+min = [-22.0, -0.05, -10.5]
+max = [11.0, 0.05, 21.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0325
+min = [-22.0, -0.05, -21.0]
+max = [22.0, 0.05, 21.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0328
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 12.8, 0.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "arch"
+
+[[prop]]
+id = 0x0329
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 9.0, 0.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032A
+min = [0.0, 0.0, -16.0]
+max = [4.0, 9.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032B
+min = [-4.0, 0.0, -16.0]
+max = [0.0, 9.0, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032C
+min = [-15.0, 0.0, 0.0]
+max = [15.0, 9.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032D
+min = [-28.0, 0.0, -4.0]
+max = [28.0, 4.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "arch"
+yaw = 1
+
+[[prop]]
+id = 0x035E
+min = [-2.9, 0.0, -2.9]
+max = [3.0, 5.2, 3.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:round"
+
+[[prop]]
+id = 0x0361
+min = [-2.9, 0.0, -2.9]
+max = [3.0, 6.0, 3.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:round"
+
+[[prop]]
+id = 0x0364
+min = [-2.9, 0.0, -2.9]
+max = [3.0, 4.3, 3.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x036D
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0370
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fields"
+
+[[prop]]
+id = 0x0388
+min = [-5.0, 0.0, 0.95]
+max = [5.0, 0.5, 1.05]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:rail"
+
+[[prop]]
+id = 0x0389
+min = [-1.05, 0.0, -5.0]
+max = [-0.95, 0.5, 5.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038A
+min = [-5.0, 0.0, -1.05]
+max = [5.0, 0.5, -0.95]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038B
+min = [0.95, 0.0, -5.0]
+max = [1.05, 0.5, 5.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038C
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:edge"
+yaw = 2
+
+[[prop]]
+id = 0x038D
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:edge"
+yaw = 2
+
+[[prop]]
+id = 0x038E
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:edge"
+
+[[prop]]
+id = 0x038F
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "fence:edge"
+
+[[prop]]
+id = 0x0391
+min = [-16.0, -0.05, -32.0]
+max = [16.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x0392
+min = [-16.0, -0.05, -32.0]
+max = [16.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:lawn"
+
+[[prop]]
+id = 0x0393
+min = [-32.0, -0.05, -64.0]
+max = [32.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x0394
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fields"
+
+[[prop]]
+id = 0x0395
+min = [-128.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0396
+min = [-128.0, -0.05, -64.0]
+max = [128.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x0397
+min = [-64.0, -0.05, -128.0]
+max = [64.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0398
+min = [-128.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x0399
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fields"
+
+[[prop]]
+id = 0x039A
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fields"
+
+[[prop]]
+id = 0x039B
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fields"
+
+[[prop]]
+id = 0x039C
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fields"
+
+[[prop]]
+id = 0x039D
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fields"
+
+[[prop]]
+id = 0x039E
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:lawn"
+
+[[prop]]
+id = 0x039F
+min = [-128.0, -0.05, -64.0]
+max = [128.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x03A0
+min = [-64.0, -0.05, -128.0]
+max = [64.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x03A1
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 10.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03A5
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 8.7, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03A9
+min = [-1.5, 0.0, -1.5]
+max = [1.5, 7.5, 1.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03AD
+min = [-1.5, 0.0, -1.5]
+max = [1.5, 6.2, 1.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03B1
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 5.0, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x03BE
+min = [-128.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x03BF
+min = [-128.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x03C0
+min = [-96.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x03C1
+min = [-128.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x03C2
+min = [-128.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x03C3
+min = [-128.0, -0.05, -128.0]
+max = [128.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x03CF
+min = [-4.0, 18.6, -192.4]
+max = [4.0, 21.1, 192.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03D3
+min = [-8.0, 0.0, -24.0]
+max = [8.0, 22.5, 24.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x03D8
+min = [-4.0, 18.5, -92.0]
+max = [4.0, 21.0, 92.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03D9
+min = [-4.0, 18.5, -92.0]
+max = [4.0, 21.0, 92.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03F5
+min = [-4.9, 0.0, -0.4]
+max = [4.9, 2.0, 0.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "hedge"
+
+[[prop]]
+id = 0x0417
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 3.4, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x041A
+min = [-8.0, 0.0, -6.0]
+max = [10.0, 1.5, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x041C
+min = [-2.0, 0.0, -6.0]
+max = [16.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x041E
+min = [-10.0, -0.05, -2.0]
+max = [8.0, 0.05, 6.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x0420
+min = [-12.0, -0.05, -2.0]
+max = [8.0, 0.05, 10.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x0422
+min = [-8.0, -0.05, -8.0]
+max = [8.0, 0.05, 16.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0423
+min = [-2.0, -0.05, -4.0]
+max = [4.0, 0.05, 4.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x0424
+min = [-4.0, -0.05, -4.0]
+max = [4.0, 0.05, 0.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x0427
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 1.5, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0429
+min = [-8.0, 0.0, -6.0]
+max = [8.0, 3.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x042D
+min = [-4.0, -0.05, -8.0]
+max = [8.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x042E
+min = [-16.0, -0.05, -16.0]
+max = [15.0, 0.05, 16.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x042F
+min = [-16.0, -0.05, -16.0]
+max = [16.0, 0.05, 16.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0430
+min = [-16.0, -0.05, -8.0]
+max = [17.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x0433
+min = [-6.0, 0.0, -8.0]
+max = [8.0, 3.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0436
+min = [-6.0, 0.0, -10.0]
+max = [6.0, 1.5, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0438
+min = [-6.0, 0.0, -16.0]
+max = [6.0, 3.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0439
+min = [-6.0, -0.05, -8.0]
+max = [2.0, 0.05, 10.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x043A
+min = [-10.0, -0.05, -8.0]
+max = [2.0, 0.05, 12.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x043B
+min = [-16.0, -0.05, -8.0]
+max = [8.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x043C
+min = [-4.0, -0.05, -4.0]
+max = [4.0, 0.05, 2.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x043D
+min = [0.0, -0.05, -4.0]
+max = [4.0, 0.05, 4.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x0440
+min = [-6.0, 0.0, -8.0]
+max = [4.0, 1.5, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0442
+min = [-6.0, 0.0, -8.0]
+max = [6.0, 3.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0444
+min = [-4.0, 0.0, -16.0]
+max = [4.0, 8.5, 16.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0457
+min = [-16.0, -0.05, -16.0]
+max = [16.0, 0.05, 16.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x045F
+min = [-4.0, 0.0, -24.0]
+max = [4.0, 8.0, 24.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0460
+min = [-4.0, 0.0, -8.0]
+max = [4.0, 8.5, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x0461
+min = [-4.0, 7.95, -16.0]
+max = [4.0, 8.05, 16.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x04A9
+min = [-64.0, -0.05, -128.0]
+max = [64.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x04AA
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x04AB
+min = [-64.0, -0.05, -62.0]
+max = [64.0, 0.05, 62.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x04AC
+min = [-64.0, -0.05, -66.0]
+max = [64.0, 0.05, 66.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x04AE
+min = [-0.9, 0.0, -0.9]
+max = [1.0, 3.9, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x04B1
+min = [-1.2, 0.0, -1.2]
+max = [1.2, 4.8, 1.2]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x04B4
+min = [-1.4, 0.0, -1.4]
+max = [1.4, 5.8, 1.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x04BA
+min = [-2.0, -0.05, -1.0]
+max = [2.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x04BE
+min = [-6.0, -0.05, -8.0]
+max = [6.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x04C2
+min = [-32.0, -0.05, -22.0]
+max = [32.0, 0.05, 22.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x04C3
+min = [-24.0, -0.05, -40.0]
+max = [24.0, 0.05, 40.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x04D4
+min = [-16.0, 0.0, -28.0]
+max = [16.0, 4.0, 28.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x04D5
+min = [-8.0, 2.0, -8.0]
+max = [8.0, 4.0, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x04D6
+min = [-16.0, 0.0, -28.0]
+max = [16.0, 4.0, 28.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "ramp"
+
+[[prop]]
+id = 0x04DA
+min = [-32.0, -0.05, -42.0]
+max = [32.0, 0.05, 42.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DB
+min = [-32.0, -0.05, -34.0]
+max = [32.0, 0.05, 34.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DC
+min = [-32.0, -0.05, -42.0]
+max = [32.0, 0.05, 42.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DD
+min = [-32.0, -0.05, -42.0]
+max = [32.0, 0.05, 42.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DE
+min = [-32.0, -0.05, -42.0]
+max = [32.0, 0.05, 42.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DF
+min = [-32.0, -0.05, -42.0]
+max = [32.0, 0.05, 42.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E0
+min = [-32.0, -0.05, -34.0]
+max = [32.0, 0.05, 34.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E1
+min = [-32.0, -0.05, -34.0]
+max = [32.0, 0.05, 34.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E2
+min = [-32.0, -0.05, -50.0]
+max = [32.0, 0.05, 34.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E3
+min = [-32.0, -0.05, -50.0]
+max = [32.0, 0.05, 34.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E7
+min = [-8.0, -0.05, -8.0]
+max = [8.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:bend"
+
+[[prop]]
+id = 0x04EB
+min = [-8.0, -0.05, -8.0]
+max = [8.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:bend2"
+
+[[prop]]
+id = 0x04EF
+min = [-8.0, -0.05, -8.0]
+max = [8.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:bend"
+
+[[prop]]
+id = 0x04F3
+min = [-8.0, -0.05, -8.0]
+max = [8.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:bend2"
+
+[[prop]]
+id = 0x04F4
+min = [-8.0, -0.05, -64.0]
+max = [16.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x04F5
+min = [-8.0, -0.05, -64.0]
+max = [16.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x0501
+min = [-1.9, 0.0, -2.1]
+max = [1.9, 6.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0504
+min = [-2.2, 0.0, -2.3]
+max = [2.2, 5.1, 2.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:round"
+
+[[prop]]
+id = 0x0507
+min = [-1.9, 0.0, -2.1]
+max = [1.9, 6.9, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0508
+min = [-1.7, 0.0, -1.7]
+max = [1.7, 6.9, 1.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x050E
+min = [-1.6, 0.0, -1.6]
+max = [1.6, 4.7, 1.6]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0511
+min = [-1.6, 0.0, -1.6]
+max = [1.6, 5.6, 1.6]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x051B
+min = [-8.0, -0.05, -11.0]
+max = [8.0, 0.05, 11.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x051D
+min = [-8.0, -0.05, -9.0]
+max = [8.0, 0.05, 9.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x0520
+min = [-8.0, -0.05, -7.0]
+max = [8.0, 0.05, 7.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+
+[[prop]]
+id = 0x0522
+min = [-8.0, -0.05, -5.5]
+max = [8.0, 0.05, 5.5]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+
+[[prop]]
+id = 0x0528
+min = [-8.0, -0.05, -11.0]
+max = [8.0, 0.05, 11.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x052A
+min = [-8.0, -0.05, -9.0]
+max = [8.0, 0.05, 9.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x052D
+min = [-8.0, -0.05, -7.0]
+max = [8.0, 0.05, 7.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+
+[[prop]]
+id = 0x052F
+min = [-8.0, -0.05, -6.5]
+max = [8.0, 0.05, 7.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+
+[[prop]]
+id = 0x0544
+min = [-8.0, -0.05, -10.0]
+max = [8.0, 0.05, 10.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0545
+min = [-8.0, -0.05, -10.0]
+max = [8.0, 0.05, 10.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0546
+min = [-16.0, -0.05, -8.0]
+max = [20.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x054B
+min = [-12.0, -0.05, -8.0]
+max = [8.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0550
+min = [-8.0, -0.05, -8.0]
+max = [12.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0555
+min = [-8.0, -0.05, -8.0]
+max = [8.0, 0.05, 12.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x055A
+min = [-8.0, -0.05, -12.0]
+max = [8.0, 0.05, 0.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road:bend"
+
+[[prop]]
+id = 0x0566
+min = [-2.0, -0.05, -2.0]
+max = [2.0, 0.05, 2.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+yaw = 1
+
+[[prop]]
+id = 0x056C
+min = [-6.0, -0.05, -2.0]
+max = [4.0, 0.05, 2.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0572
+min = [-2.0, -0.05, -2.0]
+max = [2.0, 0.05, 2.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x0573
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0574
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0575
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0576
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 22.5, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0577
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 31.9, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x057B
+min = [-84.0, -0.05, -48.0]
+max = [84.0, 0.05, 48.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x057E
+min = [-40.0, -0.05, -32.0]
+max = [40.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:lake"
+
+[[prop]]
+id = 0x0580
+min = [-40.0, -0.05, -32.0]
+max = [40.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:lake"
+
+[[prop]]
+id = 0x0582
+min = [-40.0, -0.05, -32.0]
+max = [40.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:lawn"
+
+[[prop]]
+id = 0x0584
+min = [-40.0, -0.05, -32.0]
+max = [40.0, 0.05, 32.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:triangle:grass"
+yaw = 3
+
+[[prop]]
+id = 0x0588
+min = [-84.0, -0.05, -78.8]
+max = [84.0, 0.05, 84.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0589
+min = [-46.0, -0.05, -68.0]
+max = [46.0, 0.05, 68.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x058A
+min = [0.0, 0.0, -5.0]
+max = [1.0, 2.0, 5.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0595
+min = [-0.8, 0.0, -0.8]
+max = [0.8, 3.0, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0596
+min = [-0.5, 0.0, -0.5]
+max = [0.5, 2.0, 0.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0599
+min = [-0.7, 0.0, -0.7]
+max = [0.7, 3.0, 0.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x059C
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 4.0, 1.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x05BE
+min = [-15.0, -0.05, -1.0]
+max = [15.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x05C0
+min = [-1.0, -0.05, -1.0]
+max = [1.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x05C1
+min = [-1.0, -0.05, -1.0]
+max = [1.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x05C2
+min = [-48.0, -0.05, -0.5]
+max = [48.0, 0.05, 0.5]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x05C3
+min = [-4.0, -0.05, -2.0]
+max = [4.0, 0.05, 2.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x05D8
+min = [-1.5, 0.0, -6.0]
+max = [1.5, 10.3, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x05E0
+min = [-1.5, 7.5, -2.0]
+max = [1.5, 10.3, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x05E2
+min = [-12.0, 0.0, -4.0]
+max = [6.8, 15.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tunnel:mountain"
+
+[[prop]]
+id = 0x05E4
+min = [-6.8, 0.0, -4.0]
+max = [12.0, 15.0, 4.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tunnel:mountain2"
+
+[[prop]]
+id = 0x05F1
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x05F2
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x0609
+min = [-10.0, -0.05, -1.0]
+max = [10.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x064B
+min = [-11.0, -0.05, -1.0]
+max = [11.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x064C
+min = [-1.0, -0.05, -10.0]
+max = [1.0, 0.05, 10.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x064F
+min = [-32.0, -0.05, -24.0]
+max = [32.0, 0.05, 24.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x065F
+min = [-2.0, 0.0, -16.0]
+max = [-1.0, 8.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0661
+min = [1.0, 0.0, -16.0]
+max = [2.0, 8.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x06B6
+min = [-4.0, -0.05, -4.0]
+max = [4.0, 0.05, 4.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x06C9
+min = [-14.0, -0.05, -14.0]
+max = [14.0, 0.05, 14.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:lawn"
+
+[[prop]]
+id = 0x06D1
+min = [-2.0, -0.05, -0.5]
+max = [2.0, 0.05, 0.5]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x06D3
+min = [-8.0, -0.05, -1.0]
+max = [8.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x06D5
+min = [-32.0, -0.05, -1.0]
+max = [32.0, 0.05, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x06D7
+min = [-1.0, -0.05, -8.0]
+max = [1.0, 0.05, 8.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x06DC
+min = [-1.0, -0.05, -2.0]
+max = [1.0, 0.05, 2.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:road"
+
+[[prop]]
+id = 0x0724
+min = [-14.0, -0.05, -2.0]
+max = [14.0, 0.05, 2.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0743
+min = [-32.0, -0.05, -17.0]
+max = [32.0, 0.05, 17.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0748
+min = [-32.0, -0.05, -68.0]
+max = [48.0, 0.05, 36.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0749
+min = [-32.0, -0.05, -36.0]
+max = [32.0, 0.05, 36.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074A
+min = [-32.0, -0.05, -36.0]
+max = [32.0, 0.05, 36.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074B
+min = [-32.0, -0.05, -36.0]
+max = [32.0, 0.05, 36.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074C
+min = [-32.0, -0.05, -36.0]
+max = [32.0, 0.05, 36.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074D
+min = [-32.0, -0.05, -36.0]
+max = [32.0, 0.05, 36.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074E
+min = [-56.0, -0.05, -52.0]
+max = [32.0, 0.05, 52.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x074F
+min = [-32.0, -0.05, -36.0]
+max = [32.0, 0.05, 36.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x0752
+min = [-1.4, 0.0, -1.3]
+max = [1.3, 2.3, 1.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:round"
+
+[[prop]]
+id = 0x0755
+min = [-1.4, 0.0, -1.3]
+max = [1.3, 3.2, 1.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x0758
+min = [-1.4, 0.0, -1.3]
+max = [1.3, 4.2, 1.3]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+
+[[prop]]
+id = 0x075C
+min = [-4.0, 1.0, -4.0]
+max = [4.5, 6.5, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x075D
+min = [-1.8, -0.5, -5.5]
+max = [5.5, 9.2, 1.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x075E
+min = [-6.0, 1.8, -5.2]
+max = [5.0, 8.2, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x075F
+min = [-6.5, -1.5, -6.5]
+max = [3.5, 6.5, 5.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0760
+min = [-5.8, -0.5, -5.8]
+max = [5.5, 9.2, 4.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0761
+min = [-2.8, -0.8, -2.8]
+max = [5.5, 6.2, 6.2]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0762
+min = [-6.8, 0.0, -4.0]
+max = [4.0, 8.0, 6.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0763
+min = [-4.8, 0.2, -5.2]
+max = [5.2, 8.0, 2.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0764
+min = [-6.5, 0.5, -5.8]
+max = [5.5, 7.5, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0765
+min = [-3.8, 0.2, -3.8]
+max = [6.0, 7.8, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0766
+min = [-6.0, 0.8, -7.2]
+max = [4.2, 8.0, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0767
+min = [-5.2, 0.8, -5.2]
+max = [4.2, 6.5, 5.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0768
+min = [-5.0, -0.8, -2.8]
+max = [2.8, 10.8, 5.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0769
+min = [-6.5, 1.0, -5.5]
+max = [5.8, 7.8, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x076A
+min = [-3.8, 1.2, -4.8]
+max = [4.0, 6.8, 2.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x076B
+min = [-5.2, 1.0, -4.5]
+max = [6.5, 8.0, 4.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x076C
+min = [-5.0, 1.0, -5.0]
+max = [4.0, 8.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x076D
+min = [-5.0, 1.2, -5.8]
+max = [5.8, 6.8, 5.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x076E
+min = [-4.5, 0.5, -4.5]
+max = [5.8, 6.2, 4.2]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x076F
+min = [-3.2, 0.8, -5.2]
+max = [5.2, 7.2, 3.2]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0771
+min = [-4.7, 0.0, -5.4]
+max = [4.6, 4.9, 0.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x0772
+min = [-4.5, 0.0, -5.4]
+max = [4.7, 4.7, 0.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x0775
+min = [0.0, 0.0, -4.7]
+max = [5.4, 4.9, 4.6]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x0776
+min = [0.0, 0.0, -4.5]
+max = [5.4, 4.7, 4.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x0779
+min = [-4.6, 0.0, 0.0]
+max = [4.7, 4.9, 5.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x077A
+min = [-4.7, 0.0, 0.0]
+max = [4.5, 4.7, 5.4]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x077D
+min = [-5.4, 0.0, -4.6]
+max = [0.0, 4.9, 4.7]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x077E
+min = [-5.4, 0.0, -4.7]
+max = [0.0, 4.7, 4.5]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row"
+
+[[prop]]
+id = 0x0781
+min = [-5.0, 0.0, -4.8]
+max = [6.0, 5.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x0782
+min = [-4.9, 0.0, -4.8]
+max = [6.0, 4.7, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x0785
+min = [-6.0, 0.0, -6.0]
+max = [5.0, 5.0, 4.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x0786
+min = [-6.0, 0.0, -6.0]
+max = [4.9, 4.7, 4.8]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x0789
+min = [-4.8, 0.0, -6.0]
+max = [6.0, 5.0, 5.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x078A
+min = [-4.8, 0.0, -6.0]
+max = [6.0, 4.7, 4.9]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x078D
+min = [-6.0, 0.0, -5.0]
+max = [4.8, 5.0, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x078E
+min = [-6.0, 0.0, -4.9]
+max = [4.8, 4.7, 6.0]
+class = "other"
+solid = true
+pass_through = false
+flat = false
+sprite = false
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x0790
+min = [-256.0, -0.05, -256.0]
+max = [256.0, 0.05, 256.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0791
+min = [-256.0, -0.05, -256.0]
+max = [256.0, 0.05, 256.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0792
+min = [-256.0, -0.05, -256.0]
+max = [256.0, 0.05, 256.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0793
+min = [-256.1, -0.05, -256.1]
+max = [128.0, 0.05, 256.1]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0794
+min = [-256.0, -0.05, -256.0]
+max = [256.0, 0.05, 256.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0795
+min = [-256.0, -0.05, -256.0]
+max = [256.0, 0.05, 256.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0796
+min = [-256.0, -0.05, -256.0]
+max = [256.0, 0.05, 256.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x07B0
+min = [-320.0, -0.05, -192.0]
+max = [320.0, 0.05, 192.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x07B1
+min = [-256.0, -0.05, -128.0]
+max = [256.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x07B2
+min = [-176.0, -0.05, -128.0]
+max = [176.0, 0.05, 128.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x07B3
+min = [-256.0, -0.05, -64.0]
+max = [256.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:olive"
+
+[[prop]]
+id = 0x07B4
+min = [-64.0, -0.05, -64.0]
+max = [64.0, 0.05, 64.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x07C1
+min = [-10.0, -0.05, -9.0]
+max = [10.0, 0.05, 9.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:highway"
+
+[[prop]]
+id = 0x07C6
+min = [-18.0, -0.05, -18.0]
+max = [18.0, 0.05, 18.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+generator = "flat:fill:grey"

@@ -41,28 +41,12 @@ models = [
 
 # Trees (issue #1851): our own pick of Kenney nature trees per tree prop.
 [[asset]]
-id = 0x3B2A
-models = ["kenney/nature/tree_default.glb"]
-
-[[asset]]
 id = 0x3B2C
 models = ["kenney/nature/tree_oak.glb"]
 
 [[asset]]
-id = 0x3B2E
-models = ["kenney/nature/tree_fat.glb"]
-
-[[asset]]
-id = 0x3B30
-models = ["kenney/nature/tree_default_dark.glb"]
-
-[[asset]]
 id = 0x3B39
 models = ["kenney/nature/tree_detailed.glb"]
-
-[[asset]]
-id = 0x3B3A
-models = ["kenney/nature/tree_oak_dark.glb"]
 
 [[asset]]
 id = 0x3B3E
@@ -220,3 +204,106 @@ models = ["kenney/city-industrial/building-s.glb"]
 [[asset]]
 id = 0x06E3
 models = ["kenney/city-suburban/building-type-m.glb"]
+
+# Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
+# guard; trees outside it, bushes and tree rows draw a generator (props.toml).
+
+[[asset]]
+id = 0x021E
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0221
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x0297
+models = ["kenney/nature/tree_plateau.glb"]
+
+[[asset]]
+id = 0x029A
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x029D
+models = ["kenney/nature/tree_oak_dark.glb"]
+
+[[asset]]
+id = 0x04AE
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x04B1
+models = ["kenney/nature/tree_plateau.glb"]
+
+[[asset]]
+id = 0x04B4
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x0508
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x050E
+models = ["kenney/nature/tree_oak_dark.glb"]
+
+[[asset]]
+id = 0x0511
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0596
+models = ["kenney/nature/tree_fat.glb"]
+
+[[asset]]
+id = 0x0599
+models = ["kenney/nature/tree_default_dark.glb"]
+
+[[asset]]
+id = 0x059C
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0755
+models = ["kenney/nature/tree_fat.glb"]
+
+[[asset]]
+id = 0x0758
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x0364
+models = ["kenney/nature/plant_bushDetailed.glb"]
+
+[[asset]]
+id = 0x0501
+models = ["kenney/nature/tree_detailed.glb"]
+
+[[asset]]
+id = 0x0507
+models = ["kenney/nature/tree_oak.glb"]
+
+[[asset]]
+id = 0x03A1
+models = ["kenney/nature/tree_cone_dark.glb"]
+
+[[asset]]
+id = 0x03A5
+models = ["kenney/nature/tree_cone.glb"]
+
+[[asset]]
+id = 0x03A9
+models = ["kenney/nature/tree_pineDefaultA.glb"]
+
+[[asset]]
+id = 0x03AD
+models = ["kenney/nature/tree_pineRoundA.glb"]
+
+[[asset]]
+id = 0x03B1
+models = ["kenney/nature/tree_pineRoundC.glb"]
+
+[[asset]]
+id = 0x0595
+models = ["kenney/nature/tree_palm.glb"]

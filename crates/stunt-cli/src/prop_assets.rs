@@ -106,6 +106,11 @@ pub(crate) fn apply_prop_assets(
 /// lightness (issue #1865).
 const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 
+/// The palette entries a model snaps to: the scene ramps below 200. Entries from 200 are effect
+/// colours, the sky and water ramps the time of day repaints, and the interface's, so a texel
+/// snapped there drew orange, blue or sky-coloured (issue #1928).
+const SNAP_ENTRIES: usize = 200;
+
 /// The palette index nearest `rgb` (0-255 sRGB per channel) in `OKLab`, a palette entry less
 /// saturated than the texel counting its chroma loss again by [`CHROMA_LOSS_WEIGHT`].
 fn nearest_index(rgb: [f32; 3]) -> u8 {
@@ -121,6 +126,7 @@ fn nearest_index(rgb: [f32; 3]) -> u8 {
         .iter()
         .copied()
         .enumerate()
+        .take(SNAP_ENTRIES)
         .min_by(|x, y| dist(x).total_cmp(&dist(y)))
         .and_then(|(i, _)| u8::try_from(i).ok())
         .unwrap_or(0)
@@ -289,9 +295,6 @@ mod tests {
         }
     }
 
-    /// Tree rows from before the proportion guard (issue #1928), stretched past it; the trees family refits them.
-    const STRETCH_GUARD_EXEMPT: [u16; 4] = [0x3B2A, 0x3B2E, 0x3B30, 0x3B3A];
-
     /// The plan's proportion guard: stretching a model to its prop's box may change its aspect by at
     /// most this factor between any two axes, the horizontal axes compared long to long.
     const MAX_STRETCH: f32 = 1.5;
@@ -313,9 +316,6 @@ mod tests {
             let Some(prop) = props.iter().find(|p| p.id == id) else {
                 continue;
             };
-            if STRETCH_GUARD_EXEMPT.contains(&id) {
-                continue;
-            }
             let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
             for model in &row.models {
                 let mesh = load_glb(&root.join("assets/packs").join(model)).expect(model);
