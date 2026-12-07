@@ -767,7 +767,7 @@ run = "python python/scripts/gate.py all --full"
 description = "[gate] Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
 # Across every core as the gate runs pytest (ADR 0040): serial, the ~1,550 tests took 7.7 min,
 # the pull request's slowest job.
-run = "uv run pytest -m windows -n auto --dist loadgroup"
+run = "uv run pytest -m windows -n auto --dist loadgroup --durations=20"
 
 [tasks.verify-corpus]
 description = "[session] Compile research/formats/**/*.ksy and check them against local corpus/ files (opt-in; corpus is gitignored)"
