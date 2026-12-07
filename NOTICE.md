@@ -1,12 +1,26 @@
 # NOTICE
 
+**Independent fan project, not sold by us.**
+
 This repository is an unofficial, non-commercial research and preservation project for *Stunt Island* (1992, Walt Disney Computer Software / The Assembly Line).
 It is not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line.
 "Stunt Island" and related marks are trademarks of The Walt Disney Company.
 
+## What the licence covers
+
+The MIT/Apache-2.0 and CC BY 4.0 licences cover only this project's own work in this repository.
+They do not cover the game, its files, its name or logos, or the [game-derived data](#game-derived-data) below; none of those are ours to license.
+
+## Names
+
+"Stunt Reel" is this project's name; *Stunt Island* is the game's, and not ours.
+None of our licences grants a right to use either name as a brand (Apache-2.0 section 6, CC BY 4.0 section 2(b)(2)).
+We ask that a fork or a commercial build use a name of its own, not use the game's name or logos as its branding, and not suggest it is official or endorsed by us or the game's rights holders.
+Saying it is built on code from stunt-reel is fine.
+
 ## No game assets
 
-No game executables, films, archives, artwork, audio, or manual scans are distributed here.
+No game executables, films, archives, artwork, audio, or manual scans are part of this repository, apart from the credited exceptions below.
 `corpus/` is gitignored, and you must supply your own lawfully obtained copy of any retail files.
 Tests run offline against synthetic fixtures.
 
@@ -15,7 +29,7 @@ Tests run offline against synthetic fixtures.
 The Stunt Island handbook, Chapter 8, "PLAYONE Program" (OCR in `corpus/siarchive/Docs/Manual/SIManual.txt`), lists the files a film is distributed with: `PLAYONE.EXE`, the film's `.FLM` and `.ALL`, `VDATA.BIN`, `SETUP.BAT`, `INSTALL.EXE`, `INSTALL.CFG`, `PFONT.BIN` and `DRIVER1.BIN` to `DRIVER3.BIN`.
 It then says: "The files listed may be copied and distributed freely, as can the films you've created. However, all other files that make up the Stunt Island program are copyrighted and it is illegal to distribute them to others."
 That is a 1992 statement by the publisher, not a licence text, and it covers only those files.
-This repository still distributes none of them.
+On the strength of it, the project site serves the demo's own player and its CTRY and INTRO films, unmodified, as one zip (that the grant covers the demo's own films is our inference) ([ADR 0067](docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)); our licences add no rights to it, and the project will take it down if asked.
 
 ## Game-derived data
 
