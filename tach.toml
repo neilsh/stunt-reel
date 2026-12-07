@@ -171,3 +171,10 @@ depends_on = ["stunt_reel.build_pairing", "stunt_reel.game_builds", "stunt_reel.
 path = "stunt_reel.cloud_assets"
 layer = "tooling"
 depends_on = ["stunt_reel.references"]
+
+# Tooling: public_assets, the PLAYONE kit zip (ADR 0067). Allowed cloud_assets for its curl
+# download.
+[[modules]]
+path = "stunt_reel.public_assets"
+layer = "tooling"
+depends_on = ["stunt_reel.cloud_assets"]
