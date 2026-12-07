@@ -178,3 +178,10 @@ depends_on = ["stunt_reel.references"]
 path = "stunt_reel.public_assets"
 layer = "tooling"
 depends_on = ["stunt_reel.cloud_assets"]
+
+# Tooling: open_props, the `data/open/props/` group files: which file a prop row lives in, and
+# reading them all.
+[[modules]]
+path = "stunt_reel.open_props"
+layer = "tooling"
+depends_on = []

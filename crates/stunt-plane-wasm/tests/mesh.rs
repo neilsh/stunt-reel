@@ -30,7 +30,7 @@ fn plane_rows(text: &str) -> Vec<toml::Table> {
     rows(text, "plane")
 }
 
-/// The `[[prop]]` rows of a `props.toml` file.
+/// The `[[prop]]` rows of a `props/` group file.
 fn prop_rows(text: &str) -> Vec<toml::Table> {
     rows(text, "prop")
 }
@@ -61,7 +61,7 @@ fn array3(value: &toml::Value) -> [f32; 3] {
 /// A TOML number as `f32`.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "the committed props.toml boxes are small values written as TOML floats"
+    reason = "the committed prop boxes are small values written as TOML floats"
 )]
 fn f32_of(value: &toml::Value) -> f32 {
     let number = value
@@ -92,7 +92,7 @@ fn bare(row: &toml::Table) -> String {
 #[test]
 fn every_plane_row_builds_inside_its_prop_box() {
     let planes = plane_rows(&read("planes.toml"));
-    let props = prop_rows(&read("props.toml"));
+    let props = prop_rows(&read("props/planes.toml"));
     assert!(
         planes.len() >= 45,
         "planes.toml holds at least 45 rows, has {}",

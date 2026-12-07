@@ -33,6 +33,7 @@ pub const GENERATORS: &[&str] = &[
     "building:gable:brick",
     "hangar:curved:olive",
     "hangar:curved:grey",
+    "hangar:open:grey",
     "tower:control",
     "church",
     "lot:house",
@@ -360,6 +361,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:gable:brick" => Some(gable_building(WALL_BRICK, ROOF_DARK)),
         "hangar:curved:olive" => Some(hangar(HANGAR_OLIVE)),
         "hangar:curved:grey" => Some(hangar(WALL_GREY)),
+        "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
         "tower:control" => Some(tower_control()),
         "church" => Some(church()),
         "lot:house" => Some(lot_house()),
@@ -679,6 +681,38 @@ pub(super) fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3],
     quad(mesh, [a0, a1, b1, b0], paint);
     tri(mesh, a0, b0, c0, paint);
     tri(mesh, a1, c1, b1, paint);
+}
+
+/// A gabled hangar in a unit box with no wall at `z = 0`, so actors parked inside show from
+/// that side (issue #1954); its walls face both ways, so its inside shows too.
+fn open_hangar(wall: Paint, roof: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let walls = [
+        [
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 0.6, 1.0],
+            [0.0, 0.6, 1.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.6, 1.0],
+            [0.0, 0.6, 0.0],
+        ],
+        [
+            [1.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 0.6, 0.0],
+            [1.0, 0.6, 1.0],
+        ],
+    ];
+    for [a, b, c, d] in walls {
+        quad(&mut mesh, [a, b, c, d], wall);
+        quad(&mut mesh, [d, c, b, a], wall);
+    }
+    gable_roof(&mut mesh, [0.0, 0.6, 0.0], [1.0, 1.0, 1.0], roof);
+    mesh
 }
 
 /// The curved-roof hangar and its door, painted `roof`, in a unit box.
@@ -1175,6 +1209,7 @@ mod tests {
             "building:gable:brick",
             "hangar:curved:olive",
             "hangar:curved:grey",
+            "hangar:open:grey",
             "tower:control",
             "church",
             "lot:house",

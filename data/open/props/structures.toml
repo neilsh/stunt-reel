@@ -1,0 +1,747 @@
+# Bridges, ramps, fences, walls, tunnels, towers, masts, docks, signs and stands.
+# How rows are placed and what each key means: README.md beside this file.
+group = "structures"
+
+[[prop]]
+id = 0x022A
+min = [1.9, 7.9, -16.0]
+max = [2.0, 16.0, 16.0]
+solid = true
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x022D
+min = [1.9, 7.9, -16.0]
+max = [2.0, 16.0, 16.0]
+solid = true
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0230
+min = [-2.0, 7.9, -16.0]
+max = [-1.9, 16.0, 16.0]
+solid = true
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0233
+min = [-2.0, 7.9, -16.0]
+max = [-1.9, 16.0, 16.0]
+solid = true
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0235
+min = [-4.0, 0.0, -15.0]
+max = [4.0, 2.0, 15.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0236
+min = [-4.0, 0.0, -15.0]
+max = [4.0, 4.0, 15.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0237
+min = [-4.0, 0.0, -15.0]
+max = [4.0, 6.0, 15.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0238
+min = [-4.5, 0.0, -15.0]
+max = [4.5, 8.0, 15.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x023D
+min = [-4.0, 7.5, -4.0]
+max = [4.0, 8.5, 4.0]
+solid = true
+generator = "bridge:truss"
+
+[[prop]]
+id = 0x0244
+min = [-6.0, 0.0, -1.0]
+max = [6.0, 16.0, 1.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024A
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 19.1, 4.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024E
+min = [-4.0, 3.5, -4.0]
+max = [4.0, 4.5, 4.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0253
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+solid = true
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0255
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+solid = true
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
+id = 0x0257
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+solid = true
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0259
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+solid = true
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
+id = 0x025C
+min = [-16.0, 0.0, -12.0]
+max = [16.0, 4.5, 16.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x025F
+min = [-16.0, 0.0, -16.0]
+max = [16.0, 4.5, 12.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0264
+min = [-10.0, 0.0, -0.1]
+max = [10.0, 0.4, 0.1]
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x02B4
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02B5
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02B6
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02B7
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BB
+min = [-2.0, 19.8, -32.0]
+max = [1.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BC
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02BD
+min = [-1.0, 19.8, -32.0]
+max = [2.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BE
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02BF
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C0
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C1
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C2
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C3
+min = [-2.0, 20.0, -32.0]
+max = [1.1, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C4
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C5
+min = [-1.1, 20.0, -32.0]
+max = [2.0, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C6
+min = [-2.0, 20.0, -32.0]
+max = [1.1, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0318
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 30.0, 2.0]
+solid = true
+generator = "tower:control"
+
+[[prop]]
+id = 0x031B
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 12.4, 6.0]
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x0328
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 12.8, 0.0]
+solid = true
+generator = "arch"
+
+[[prop]]
+id = 0x0329
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 9.0, 0.0]
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032A
+min = [0.0, 0.0, -16.0]
+max = [4.0, 9.0, 16.0]
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032B
+min = [-4.0, 0.0, -16.0]
+max = [0.0, 9.0, 16.0]
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032C
+min = [-15.0, 0.0, 0.0]
+max = [15.0, 9.0, 4.0]
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032D
+min = [-28.0, 0.0, -4.0]
+max = [28.0, 4.0, 4.0]
+solid = true
+generator = "arch"
+yaw = 1
+
+[[prop]]
+id = 0x036D
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0388
+min = [-5.0, 0.0, 0.95]
+max = [5.0, 0.5, 1.05]
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x0389
+min = [-1.05, 0.0, -5.0]
+max = [-0.95, 0.5, 5.0]
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038A
+min = [-5.0, 0.0, -1.05]
+max = [5.0, 0.5, -0.95]
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038B
+min = [0.95, 0.0, -5.0]
+max = [1.05, 0.5, 5.0]
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038C
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+solid = true
+generator = "fence:edge"
+yaw = 2
+
+[[prop]]
+id = 0x038D
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+solid = true
+generator = "fence:edge"
+yaw = 2
+
+[[prop]]
+id = 0x038E
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x038F
+min = [-1.0, 0.0, -1.0]
+max = [1.0, 0.5, 1.0]
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x03CE
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 19.1, 6.0]
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x03CF
+min = [-4.0, 18.6, -192.4]
+max = [4.0, 21.1, 192.4]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03D3
+min = [-8.0, 0.0, -24.0]
+max = [8.0, 22.5, 24.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x03D8
+min = [-4.0, 18.5, -92.0]
+max = [4.0, 21.0, 92.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03D9
+min = [-4.0, 18.5, -92.0]
+max = [4.0, 21.0, 92.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03DB
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x03DC
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x03F5
+min = [-4.9, 0.0, -0.4]
+max = [4.9, 2.0, 0.4]
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x0411
+min = [-4.0, 5.2, -4.0]
+max = [4.0, 8.2, 4.0]
+solid = true
+generator = "wires"
+
+[[prop]]
+id = 0x0413
+min = [-4.0, 5.2, -4.0]
+max = [4.0, 8.2, 4.0]
+solid = true
+generator = "wires"
+
+[[prop]]
+id = 0x0417
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 3.4, 6.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x041A
+min = [-8.0, 0.0, -6.0]
+max = [10.0, 1.5, 6.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x041C
+min = [-2.0, 0.0, -6.0]
+max = [16.0, 3.0, 6.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0427
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 1.5, 6.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0429
+min = [-8.0, 0.0, -6.0]
+max = [8.0, 3.0, 6.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0433
+min = [-6.0, 0.0, -8.0]
+max = [8.0, 3.0, 8.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0436
+min = [-6.0, 0.0, -10.0]
+max = [6.0, 1.5, 8.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0438
+min = [-6.0, 0.0, -16.0]
+max = [6.0, 3.0, 2.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0440
+min = [-6.0, 0.0, -8.0]
+max = [4.0, 1.5, 8.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0442
+min = [-6.0, 0.0, -8.0]
+max = [6.0, 3.0, 8.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0444
+min = [-4.0, 0.0, -16.0]
+max = [4.0, 8.5, 16.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x045F
+min = [-4.0, 0.0, -24.0]
+max = [4.0, 8.0, 24.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0460
+min = [-4.0, 0.0, -8.0]
+max = [4.0, 8.5, 8.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x04D4
+min = [-16.0, 0.0, -28.0]
+max = [16.0, 4.0, 28.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x04D6
+min = [-16.0, 0.0, -28.0]
+max = [16.0, 4.0, 28.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0573
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0574
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0575
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0576
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 22.5, 4.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0577
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 31.9, 4.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x058A
+min = [0.0, 0.0, -5.0]
+max = [1.0, 2.0, 5.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x058C
+min = [-42.0, 3.8, -4.0]
+max = [42.0, 8.2, 4.0]
+solid = true
+generator = "wires"
+
+[[prop]]
+id = 0x058D
+min = [-4.0, 3.8, -42.0]
+max = [4.0, 8.2, 42.0]
+solid = true
+generator = "wires"
+
+[[prop]]
+id = 0x05A7
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x05B3
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 12.0, 6.0]
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x05B6
+min = [-6.0, 0.0, -4.0]
+max = [6.0, 12.0, 4.0]
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x05B9
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 9.0, 4.0]
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x05D8
+min = [-1.5, 0.0, -6.0]
+max = [1.5, 10.3, 6.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x05E0
+min = [-1.5, 7.5, -2.0]
+max = [1.5, 10.3, 2.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x05E2
+min = [-12.0, 0.0, -4.0]
+max = [6.8, 15.0, 4.0]
+solid = true
+generator = "tunnel:mountain"
+
+[[prop]]
+id = 0x05E4
+min = [-6.8, 0.0, -4.0]
+max = [12.0, 15.0, 4.0]
+solid = true
+generator = "tunnel:mountain2"
+
+[[prop]]
+id = 0x05E6
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 18.0, 6.0]
+solid = true
+generator = "tunnel:hill"
+yaw = 1
+
+[[prop]]
+id = 0x05F1
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x05F2
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x064E
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x0650
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x0652
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x0654
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x065F
+min = [-2.0, 0.0, -16.0]
+max = [-1.0, 8.0, 2.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0661
+min = [1.0, 0.0, -16.0]
+max = [2.0, 8.0, 2.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0664
+min = [-1.7, 0.0, -1.7]
+max = [1.7, 7.8, 1.7]
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x0744
+min = [-6.0, 0.0, -2.0]
+max = [6.0, 12.0, 2.0]
+solid = true
+generator = "tower:control"

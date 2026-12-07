@@ -70,7 +70,7 @@ pub fn build_plane(
     Ok(PlaneGeometry { mesh })
 }
 
-/// Every committed `planes.toml` row with its `props.toml` box, as JSON
+/// Every committed `planes.toml` row with its `props/planes.toml` box, as JSON
 /// (`[{id, aircraft, min, max, spec}]`).
 ///
 /// # Errors

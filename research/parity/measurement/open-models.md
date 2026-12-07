@@ -14,7 +14,7 @@ An open-model film is judged instead by whether its actors touch, pass inside an
 `stuntreel map-contacts --score-open-models data/open` (task `mise run open-model-score`) samples each film's timeline with no renderer, as `map-contacts` does, and tests every subject-tick (the camera eye and each drawn actor) twice:
 
 - **Game**: the actor's decoded box against each placement's extent box and collision solids, as [`map-contacts`](../surveys/island-feature-dependence.md) classifies them: `near` (within 10 m), `box` (within 1 m of the extent box, clear of every solid), `solid` (within 1 m of a solid).
-- **Ours**: the actor's open-model box (`OpenModels::lookup` for actors, through the same world matrix; the game box when it has none) against each placement's twin, the open-model box of its shape at its position (`lookup` for scenery: the `props.toml` row, else the `shapes.csv` box with its lift).
+- **Ours**: the actor's open-model box (`OpenModels::lookup` for actors, through the same world matrix; the game box when it has none) against each placement's twin, the open-model box of its shape at its position (`lookup` for scenery: the `props/` row, else the `shapes.csv` box with its lift).
   The twin is solid throughout unless its row is not `solid` or is `pass_through` (a tunnel), when it is box-only.
   A shape with no open model has no twin.
 
@@ -36,7 +36,7 @@ No per-film pass threshold is set yet: thresholds follow a full corpus sweep.
 - The island is retail `SCENERY.scn` with FreeFlight `SIDATA`, the same one `map-contacts` uses; the kit island from `PLAYONE.EXE` is not yet loaded here.
 - Placements are axis-aligned boxes about their positions, unrotated, on both sides.
 - A twin's whole box counts as solid, so a game shape with open space inside its extent (an arch, a tunnel not marked `pass_through`) shows as `actor_in_rock` even if our drawn mesh would leave the gap.
-- Where `shapes.csv` holds the shape's own decoded box, the twin's extent equals the game's, so framing differs only through `props.toml` rows and shapes with no open model (no twin).
+- Where `shapes.csv` holds the shape's own decoded box, the twin's extent equals the game's, so framing differs only through `props/` rows and shapes with no open model (no twin).
 - Placements ours touches and the game does not (`gnone_osolid`, `gnone_obox`) are in the confusion counts but in no headline field.
 - `gnone_onone` is always 0: only placements some subject came near on either side are counted.
 

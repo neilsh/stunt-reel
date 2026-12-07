@@ -4,8 +4,8 @@ use stunt_core::world::PlaneSpec;
 
 /// `data/open/planes.toml`, compiled in so the page needs no second fetch.
 const PLANES_TOML: &str = include_str!("../../../data/open/planes.toml");
-/// `data/open/props.toml`, for each plane row's box.
-const PROPS_TOML: &str = include_str!("../../../data/open/props.toml");
+/// `data/open/props/planes.toml`, the group file holding each plane row's box.
+const PROPS_TOML: &str = include_str!("../../../data/open/props/planes.toml");
 
 /// Every committed plane row as a JSON array of `{id, aircraft, min, max, spec}`, in file order;
 /// `spec` is the row without `id` and `aircraft`.
@@ -18,7 +18,7 @@ pub fn committed_planes_json() -> Result<String, String> {
     let props = props
         .get("prop")
         .and_then(toml::Value::as_array)
-        .ok_or("props.toml has no [[prop]]")?;
+        .ok_or("props/planes.toml has no [[prop]]")?;
     let rows = planes
         .get("plane")
         .and_then(toml::Value::as_array)

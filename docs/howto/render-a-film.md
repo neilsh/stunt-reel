@@ -32,7 +32,7 @@ mise run public-assets -- fetch
 cargo run -p stunt-cli -- "<data root>/corpus/siarchive/Films/FLMOnly/AIRWAR.FLM"
 ```
 
-A film named with no `.ALL` beside it, no `--all`, `--game` or `--sod`, plays on the kit's island (its `PLAYONE.EXE` in `<data root>/playone-dist/`, `<data root>` being `STUNT_DATA_ROOT` or `stunt-reel.data` beside the checkout, or `--player`'s) with every shape drawn as an open model (issue #1928): a `data/open/props.toml` row's model or box, else its `data/open/shapes.csv` box in its colour family; a blank row (the `OP_TAP` hills) draws nothing.
+A film named with no `.ALL` beside it, no `--all`, `--game` or `--sod`, plays on the kit's island (its `PLAYONE.EXE` in `<data root>/playone-dist/`, `<data root>` being `STUNT_DATA_ROOT` or `stunt-reel.data` beside the checkout, or `--player`'s) with every shape drawn as an open model (issue #1928): a `data/open/props/` row's model or box, else its `data/open/shapes.csv` box in its colour family; a blank row (the `OP_TAP` hills) draws nothing.
 The explosion shapes and `SMOKE.BIN` draw their sprites with cels made from Kenney's Smoke Particles pack (`assets/packs/kenney/smoke-particles/`) in place of the game's.
 No `.ALL` is read.
 `--force-open-models` plays a film that has its `.ALL` this way too, for comparison.

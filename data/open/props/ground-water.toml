@@ -1,0 +1,120 @@
+# Flat coasts, lakes and water.
+# How rows are placed and what each key means: README.md beside this file.
+group = "ground-water"
+
+[[prop]]
+id = 0x0283
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0284
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0285
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0286
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0287
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0288
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0289
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x028A
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x028B
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x02AB
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+
+[[prop]]
+id = 0x02AD
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02AF
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+
+[[prop]]
+id = 0x02B1
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02B2
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02B3
+min = [-32.0, -0.05, -32.0]
+max = [32.0, 0.05, 32.0]
+generator = "flat:coast"
+
+[[prop]]
+id = 0x0324
+min = [-22.0, -0.05, -10.5]
+max = [11.0, 0.05, 21.0]
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x057E
+min = [-40.0, -0.05, -32.0]
+max = [40.0, 0.05, 32.0]
+generator = "flat:lake"
+
+[[prop]]
+id = 0x0580
+min = [-40.0, -0.05, -32.0]
+max = [40.0, 0.05, 32.0]
+generator = "flat:lake"

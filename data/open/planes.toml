@@ -1,6 +1,6 @@
 # Parametric plane open models by shape id (issues #1884, #1905). Ours: each row's numbers were
 # chosen by hand, by eye, from renders of the shape and the real aircraft it depicts
-# (`aircraft`). Lengths are shares of the shape's box in props.toml (x across, 0.5 on the
+# (`aircraft`). Lengths are shares of the shape's box in props/planes.toml (x across, 0.5 on the
 # centreline; y up; z tail 0 to nose 1), and parts hang off one another: the canopy, wings and
 # tail sit on the fuselage (`along` its length, `mount` in its half-heights), each engine on the
 # nose, the fuselage or a wing. A plane whose parts overshoot the box is shrunk back into it.
