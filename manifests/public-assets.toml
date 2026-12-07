@@ -4,6 +4,6 @@
 [playone-dist]
 bucket = "stunt-reel-internal-assets"
 base_url = "https://neilsh.github.io/stunt-reel/kit"
-key = "v1/playone-dist-81188cd26c9dfdb0.zip"
-sha256 = "81188cd26c9dfdb0cbf5f96eed57da25d33427e7e1374ee31a112bbba96bf818"
-bytes = 233129
+key = "v1/playone-dist-09f5de7722dafbb1.zip"
+sha256 = "09f5de7722dafbb13a0f0d0c6665d0b7288bcf80126690e8095f1c04db416982"
+bytes = 233565
