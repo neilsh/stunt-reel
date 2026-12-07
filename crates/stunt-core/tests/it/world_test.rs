@@ -248,7 +248,7 @@ fn scenery_drops_props_that_stay_subpixel_along_the_camera_path() {
         let inputs = WorldInputs {
             anchors: &[],
             map: None,
-            scenery: Some(&scenery),
+            scenery: Some((&scenery).into()),
             view_eyes: eyes,
             max_zoom: 1.0,
             max_lod_shift: 1,
@@ -305,7 +305,7 @@ fn scenery_places_deduplicated_props_offset_into_i1() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
@@ -357,7 +357,7 @@ fn scenery_only_world_is_still_built() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
@@ -387,7 +387,7 @@ fn decal_meshes_of_props_go_to_a_child_batch() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
@@ -478,7 +478,7 @@ fn cyclic_scenery_list_stops_promptly_and_reports_it() {
     let inputs = WorldInputs {
         anchors: &anchors,
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
@@ -502,7 +502,7 @@ fn well_formed_scenery_reports_no_stop() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
@@ -535,7 +535,7 @@ fn each_placement_keeps_a_record_of_its_node_path_and_collision_lists() {
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[[-10.0, -20.0, 40.0]],
         max_zoom: 1.0,
         max_lod_shift: 1,
@@ -623,7 +623,7 @@ fn after_entry(eye: [f32; 3], target: [f32; 3], position: [f32; 3], extent: i32)
     let inputs = WorldInputs {
         anchors: &[],
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
@@ -694,7 +694,7 @@ fn a_shared_build_expands_to_the_baked_build() {
     let inputs = WorldInputs {
         anchors: &anchors,
         map: None,
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &eyes,
         max_zoom: 1.0,
         max_lod_shift: 1,

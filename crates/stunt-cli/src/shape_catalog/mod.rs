@@ -172,6 +172,7 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
         sod: None,
         sidata: args.sidata.as_deref(),
         font: None,
+        player: None,
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,

@@ -91,6 +91,11 @@ struct Options {
     /// grandparent, and a sidata directory there (the engine root holds it, beside VAULT)
     #[arg(long, value_name = "PFONT.BIN")]
     font: Option<PathBuf>,
+    /// Play on the island in this PLAYONE.EXE (the playone-dist kit's, or a Patch #3 build)
+    /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; without the flag, a PLAYONE.EXE found
+    /// where those files are searched for is used when SCENERY.scn is not found
+    #[arg(long, value_name = "PLAYONE.EXE", conflicts_with = "stand_in_island")]
+    player: Option<PathBuf>,
     /// Render the film to a video container (.mp4, .webm, .mkv, .avi) via ffmpeg
     #[arg(long, value_name = "FILE")]
     video: Option<PathBuf>,
@@ -324,6 +329,8 @@ pub(crate) struct CliConfig {
     /// `PFONT.BIN` named with `--font`; `None` searches as for the scenery files, from the
     /// archive and then from the film.
     pub font_path: Option<PathBuf>,
+    /// `PLAYONE.EXE` whose island the world is built from (`--player`).
+    pub player_path: Option<PathBuf>,
     pub width: u32,
     pub height: u32,
     /// Draw the scene into the top this-many rows of the frame only (`--viewport-rows`).
@@ -406,6 +413,7 @@ impl CliConfig {
             rotor_arm_ticks,
             sidata: sidata_dir,
             font: font_path,
+            player: player_path,
             video: video_path,
             frame_step,
             sample_count,
@@ -626,6 +634,7 @@ impl CliConfig {
             rotor_arm_ticks: rotor_arm_ticks.unwrap_or_default(),
             sidata_dir,
             font_path,
+            player_path,
             width,
             height,
             viewport_rows,

@@ -161,6 +161,7 @@ fn sources<'a>(
         sod,
         sidata: None,
         font: None,
+        player: None,
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,
@@ -248,6 +249,7 @@ fn the_credits_font_is_found_beside_the_film_or_named() {
     fs::write(&named, &font).expect("write font");
     let src = SceneSources {
         font: Some(&named),
+        player: None,
         ..sources(Some(&film), None, None)
     };
     assert!(build_scene(&src).expect("scene").font().is_some());
@@ -300,6 +302,7 @@ fn a_named_font_that_does_not_load_is_an_error() {
     for font in [&missing, &short] {
         let src = SceneSources {
             font: Some(font),
+            player: None,
             ..sources(None, None, None)
         };
         let err = scene_err(&src);

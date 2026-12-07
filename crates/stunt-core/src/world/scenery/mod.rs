@@ -13,6 +13,53 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::contracts::SodModelIr;
 
+/// A scenery tree in either of its forms; both walk alike.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneryTree<'a> {
+    /// `SCENERY.scn`: the tree widened to 32-bit words, a `0` word in front, every non-zero
+    /// link 2 higher (`research/formats/auxiliary/scenery.md` section 1).
+    Scn(&'a [u8]),
+    /// The tree as `PLAYONE`'s image holds it: 16-bit words from its stack segment
+    /// ([`crate::island::PlayerIsland::tree`]).
+    Image(&'a [u8]),
+}
+
+impl SceneryTree<'_> {
+    /// The tree as 32-bit words with a leading `0`, so word `n` is the node a link of `2 n`
+    /// names, and the bias to add to a non-zero link first: 0 for [`Self::Scn`], whose links
+    /// carry it, and 2 for [`Self::Image`]. Every 16-bit word is zero-extended, as
+    /// `SCENERY.scn`'s are.
+    fn words(self) -> (Vec<i32>, u32) {
+        match self {
+            Self::Scn(bytes) => {
+                let (chunks, _) = bytes.as_chunks::<4>();
+                (chunks.iter().map(|c| i32::from_le_bytes(*c)).collect(), 0)
+            }
+            Self::Image(bytes) => {
+                let (chunks, _) = bytes.as_chunks::<2>();
+                let words = std::iter::once(0)
+                    .chain(chunks.iter().map(|c| i32::from(u16::from_le_bytes(*c))))
+                    .collect();
+                (words, 2)
+            }
+        }
+    }
+}
+
+impl<'a> From<&'a [u8]> for SceneryTree<'a> {
+    /// Bytes alone are `SCENERY.scn`.
+    fn from(bytes: &'a [u8]) -> Self {
+        Self::Scn(bytes)
+    }
+}
+
+impl<'a> From<&'a Vec<u8>> for SceneryTree<'a> {
+    /// Bytes alone are `SCENERY.scn`.
+    fn from(bytes: &'a Vec<u8>) -> Self {
+        Self::Scn(bytes)
+    }
+}
+
 /// One prop the world draws: a shape standing at a position.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Placement {
@@ -180,6 +227,8 @@ pub(crate) struct Placements {
 /// tree holds inline after the node's words (`research/playone-exe/world-scene.md` section 2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct GroundLeaf {
+    /// The word index of the leaf: an `SP_GLEAF` node, or six words into its `SP_GROUND`.
+    pub(crate) leaf: usize,
     /// Index into [`Placements::steps`] of the last partition node on the way to the
     /// polygon; `None` when no partition node lies above it.
     pub(crate) path: Option<u32>,
@@ -194,7 +243,7 @@ pub(crate) struct GroundLeaf {
 
 /// One `SP_GROUND` node: a coarse ground patch and the finer ones that replace it within its
 /// split distance (`research/playone-exe/world-scene.md` section 2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct GroundNode {
     /// The node's word index.
     pub(crate) node: usize,
@@ -206,6 +255,10 @@ pub(crate) struct GroundNode {
     pub(crate) patches: usize,
     /// Whether every one of them is an `SP_GLEAF`.
     pub(crate) all_leaves: bool,
+    /// The word index of its coarse leaf ([`GroundLeaf::leaf`]).
+    pub(crate) coarse_leaf: usize,
+    /// The word indices of the `SP_GLEAF`s on its `ptr` chain, in order.
+    pub(crate) fine_leaves: Vec<usize>,
 }
 
 /// Why a `SCENERY.scn` walk was cut short.
@@ -278,8 +331,8 @@ pub struct SceneryShapes {
 /// ([`scaled_split`]). A film's archive can lack a node's finer models, so a
 /// gate keeps its own split distance when more of the shapes directly behind it (behind no
 /// inner gate) are missing from `shapes` than are placed.
-pub(crate) fn place_props(
-    scenery: &[u8],
+pub(crate) fn place_props<'a>(
+    scenery: impl Into<SceneryTree<'a>>,
     shapes: &HashMap<u16, SodModelIr>,
     view_eyes: &[[f32; 3]],
     max_lod_shift: u8,
@@ -288,7 +341,7 @@ pub(crate) fn place_props(
 ) -> Placements {
     let models: HashSet<u16> = shapes.keys().copied().collect();
     place_props_among(
-        scenery,
+        scenery.into(),
         &models,
         view_eyes,
         max_lod_shift,
@@ -300,15 +353,14 @@ pub(crate) fn place_props(
 /// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
 /// shapes exist before it decodes them.
 pub(crate) fn place_props_among(
-    scenery: &[u8],
+    scenery: SceneryTree<'_>,
     models: &HashSet<u16>,
     view_eyes: &[[f32; 3]],
     max_lod_shift: u8,
     min_corner_depth: f32,
     detail: u8,
 ) -> Placements {
-    let (chunks, _) = scenery.as_chunks::<4>();
-    let words: Vec<i32> = chunks.iter().map(|c| i32::from_le_bytes(*c)).collect();
+    let (words, link_bias) = scenery.words();
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
         if view_eyes.is_empty() {
             return LodChoice::Near;
@@ -324,6 +376,7 @@ pub(crate) fn place_props_among(
     };
     let mut walk = ScnWalk {
         words: &words,
+        link_bias,
         models,
         record_shapes: None,
         near: &near,
@@ -383,14 +436,14 @@ pub(crate) fn place_props_among(
 /// Every distinct non-zero shape ID referenced by `scenery` (`SCENERY.scn` bytes), taking both
 /// branches of every `SP_1NODE` so far stand-ins and near subtrees are both visited.
 #[must_use]
-pub fn scenery_shape_ids(scenery: &[u8]) -> SceneryShapes {
-    let (chunks, _) = scenery.as_chunks::<4>();
-    let words: Vec<i32> = chunks.iter().map(|c| i32::from_le_bytes(*c)).collect();
+pub fn scenery_shape_ids<'a>(scenery: impl Into<SceneryTree<'a>>) -> SceneryShapes {
+    let (words, link_bias) = scenery.into().words();
     let models = HashSet::new();
     let mut shapes = BTreeSet::new();
     let near = |_: [f32; 3], _: i32, _: i32| LodChoice::Both;
     let mut walk = ScnWalk {
         words: &words,
+        link_bias,
         models: &models,
         record_shapes: Some(&mut shapes),
         near: &near,
@@ -566,8 +619,10 @@ pub(crate) fn scale_reach_may_drop(scale_index: u8, position: [f32; 3], eyes: &[
 
 /// One scenery walk: its inputs, what it has placed, and the state shared by every frame.
 struct ScnWalk<'a> {
-    /// `SCENERY.scn` as little-endian words.
+    /// The tree's words, a leading 0 then the tree's own ([`SceneryTree::words`]).
     words: &'a [i32],
+    /// What to add to a link before halving it ([`SceneryTree::words`]).
+    link_bias: u32,
     /// Shapes that can be placed.
     models: &'a HashSet<u16>,
     /// When `Some`, collects every distinct non-zero shape ID without building placements.
@@ -609,6 +664,15 @@ struct ScnWalk<'a> {
 }
 
 impl ScnWalk<'_> {
+    /// A link operand as a word index: a byte offset into the 16-bit tree plus
+    /// [`Self::link_bias`], halved. A null link stays 0.
+    fn link(&self, word: i32) -> usize {
+        if word == 0 {
+            return 0;
+        }
+        (word.cast_unsigned().saturating_add(self.link_bias) as usize) / 2
+    }
+
     /// The stop charged to the node at `ni`.
     fn stop_at(&self, ni: usize, reason: ScnStopReason) -> ScnStop {
         ScnStop {
@@ -793,7 +857,7 @@ impl ScnWalk<'_> {
                         break;
                     };
                     (cx, cy, cz) = (nx, ny, nz);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 22 => {
                     // SP_POSXZ: x, z, next. Like PLAYONE (image 0x1EA8) it keeps the height the
@@ -809,7 +873,7 @@ impl ScnWalk<'_> {
                         break;
                     };
                     (cx, cz) = (nx, nz);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 2 => {
                     // SP_1NODE: obj, ext, splitdist, next. PLAYONE descends `next` when the node
@@ -830,7 +894,7 @@ impl ScnWalk<'_> {
                     };
                     let obj = scn_u16(obj);
                     match (self.near)([-(cx as f32), -(cy as f32), cz as f32], ext, splitdist) {
-                        LodChoice::Near => ni = scn_pointer(next),
+                        LodChoice::Near => ni = self.link(next),
                         LodChoice::Far => {
                             if obj != 0 {
                                 self.place(ni, obj, (cx, cy, cz));
@@ -844,7 +908,7 @@ impl ScnWalk<'_> {
                                 self.chain.pop();
                             }
                             self.chain.push(gate(true));
-                            ni = scn_pointer(next);
+                            ni = self.link(next);
                         }
                     }
                 }
@@ -881,12 +945,12 @@ impl ScnWalk<'_> {
                         self.note(ni, ScnStopReason::Malformed);
                         break;
                     };
-                    self.note_dangling(ni, scn_pointer(ptr));
+                    self.note_dangling(ni, self.link(ptr));
                     self.push_step(ni, split, 0);
-                    self.walk_scn(scn_pointer(ptr), (cx, cy, cz), deeper);
+                    self.walk_scn(self.link(ptr), (cx, cy, cz), deeper);
                     self.path.pop();
                     self.push_step(ni, split, 1);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 10 => {
                     // SP_LEAF: obj
@@ -907,17 +971,17 @@ impl ScnWalk<'_> {
                         ni,
                         scn_i16(splitdist),
                         [scn_i16(x), scn_i16(y), scn_i16(z)],
-                        scn_pointer(ptr),
+                        self.link(ptr),
                     );
-                    self.note_dangling(ni, scn_pointer(ptr));
+                    self.note_dangling(ni, self.link(ptr));
                     // `PLAYONE` draws this coarse polygon or the finer patches below, never both
                     // (`0x239C`); both are recorded, and their areas ranked alike.
                     self.note_ground_leaf(ni.saturating_add(GROUND_COARSE_LEAF));
                     self.push_step(ni, Split::Ground, 0);
-                    self.walk_scn(scn_pointer(ptr), (cx, cy, cz), deeper);
+                    self.walk_scn(self.link(ptr), (cx, cy, cz), deeper);
                     self.path.pop();
                     self.push_step(ni, Split::Ground, 1);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 14 => {
                     // SP_GLEAF: draws its polygon, then continues (image `0x23F6`, `0x23FC`).
@@ -926,7 +990,7 @@ impl ScnWalk<'_> {
                         break;
                     };
                     self.note_ground_leaf(ni);
-                    ni = scn_pointer(next);
+                    ni = self.link(next);
                 }
                 20 => {
                     // SP_LIST: child nodes up to a 0 word. It has no `next`, so the branch ends
@@ -940,9 +1004,9 @@ impl ScnWalk<'_> {
                     while let Some(&child) = words.get(curr)
                         && child != 0
                     {
-                        self.note_dangling(ni, scn_pointer(child));
+                        self.note_dangling(ni, self.link(child));
                         self.push_step(ni, Split::List, index);
-                        self.walk_scn(scn_pointer(child), (cx, cy, cz), deeper);
+                        self.walk_scn(self.link(child), (cx, cy, cz), deeper);
                         self.path.pop();
                         index = index.saturating_add(1);
                         if self.halted {
@@ -1005,6 +1069,7 @@ impl ScnWalk<'_> {
         let path = self.intern_path();
         let [colour, _] = colour.to_le_bytes();
         self.ground_leaves.push(GroundLeaf {
+            leaf,
             path,
             colour,
             anchors,
@@ -1016,6 +1081,7 @@ impl ScnWalk<'_> {
     fn note_ground(&mut self, ni: usize, splitdist: i32, centre: [i32; 3], first: usize) {
         let words = self.words;
         let (mut patches, mut all_leaves) = (0usize, true);
+        let mut fine_leaves = Vec::new();
         let mut at = first;
         // A chain longer than the file holds a cycle.
         while at != 0 && patches <= words.len() {
@@ -1024,7 +1090,9 @@ impl ScnWalk<'_> {
                 all_leaves = false;
                 break;
             };
-            if op != 14 {
+            if op == 14 {
+                fine_leaves.push(at);
+            } else {
                 all_leaves = false;
             }
             let link = match op {
@@ -1033,14 +1101,16 @@ impl ScnWalk<'_> {
                 _ => break,
             };
             let Some(&link) = link else { break };
-            at = scn_pointer(link);
+            at = self.link(link);
         }
-        self.grounds.entry(ni).or_insert(GroundNode {
+        self.grounds.entry(ni).or_insert_with(|| GroundNode {
             node: ni,
             splitdist,
             centre,
             patches,
             all_leaves,
+            coarse_leaf: ni.saturating_add(GROUND_COARSE_LEAF),
+            fine_leaves,
         });
     }
 
@@ -1057,11 +1127,6 @@ impl ScnWalk<'_> {
 /// The `N` operand words after the `SCENERY.scn` opcode at `ni`, or `None` past the end.
 fn scn_operands<const N: usize>(words: &[i32], ni: usize) -> Option<[i32; N]> {
     words.get(ni.checked_add(1)?..)?.first_chunk().copied()
-}
-
-/// A `SCENERY.scn` byte pointer operand as a word index.
-fn scn_pointer(word: i32) -> usize {
-    (word.cast_unsigned() as usize) / 2
 }
 
 /// The low half of a `SCENERY.scn` word, where the format keeps a 16-bit operand.
