@@ -270,6 +270,7 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
         &dir.join("prop_assets.toml"),
         &dir.join("../../assets/packs"),
         &snap,
+        palette.as_ref(),
     )?;
     let shapes_csv = dir.join("shapes.csv");
     let shapes = if shapes_csv.is_file() {

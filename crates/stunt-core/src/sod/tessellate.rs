@@ -6,7 +6,7 @@
 //! - `[I3]` VGA Mode 13h palette index preservation
 //! - `[I5]` Coplanar decal identification (decals keep their position)
 //!
-//! Reference verification: Gate G03 (`std::mem::size_of::<SodVertex>() == 36`).
+//! Reference verification: Gate G03 (`std::mem::size_of::<SodVertex>() == 44`).
 
 use crate::anchor::AnchorPoint;
 use std::collections::HashMap;
@@ -25,8 +25,8 @@ use crate::sod::{AngleBank, ShadeLight};
 
 // Compile-time assertion of Gate G03 requirements
 const _: () = assert!(
-    size_of::<SodVertex>() == 36,
-    "SodVertex is a 36-byte vertex"
+    size_of::<SodVertex>() == 44,
+    "SodVertex is a 44-byte vertex"
 );
 const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
 
@@ -379,6 +379,8 @@ fn push_polygon(
                 decal_tie: u8::from(tie),
                 list_rank: rank,
                 floor_bias: poly.floor_bias.get(corner).copied().unwrap_or(0.0),
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
             weld_map.insert(weld_key, new_idx);
             poly_indices.push(new_idx);
@@ -450,6 +452,8 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
             index
         });

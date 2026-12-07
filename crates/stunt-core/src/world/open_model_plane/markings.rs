@@ -499,6 +499,8 @@ fn push_vertices(ir: &mut SodModelIr, corners: &[[f32; 3]], normal: [f32; 3], co
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         });
     }
     start

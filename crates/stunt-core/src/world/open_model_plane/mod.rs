@@ -361,6 +361,8 @@ pub(super) fn push_wheel(ir: &mut SodModelIr, centre: [f32; 3], radius: f32) {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
         }
         for i in 1..arena_index(WHEEL_SEGMENTS).saturating_sub(1) {
