@@ -2,7 +2,8 @@
 # Each row maps a prop `id`, or every prop of a `class` in props.toml, to models under
 # assets/packs/; a class row with several models picks one by the prop's id. `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box. A model is stretched
-# on each axis to fill its prop's box. Props without a row keep their box or plane model.
+# on each axis to fill its prop's box. An id row wins over the prop's `generator`; a class row never replaces a
+# generator. Props without a row keep their generator, plane model or box.
 
 [[asset]]
 id = 0x4142

@@ -4,7 +4,7 @@ use super::open_model::{MeshPart, OpenModelMesh};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 
-/// Generator names [`generator_mesh`] knows.
+/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",

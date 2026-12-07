@@ -146,9 +146,9 @@ fn paint(colour: &str) -> Option<Paint> {
             bright: 7,
         },
         "green" => Paint {
-            base: 160,
-            dim: 6,
-            bright: 15,
+            base: 168,
+            dim: 1,
+            bright: 7,
         },
         "sky" => Paint {
             base: 224,
@@ -902,6 +902,19 @@ mod tests {
                 assert!(hi[axis] - lo[axis] > 0.5, "{name}: spans axis {axis}");
             }
         }
+    }
+
+    #[test]
+    fn green_shades_within_the_dark_green_ramp() {
+        let p = paint("green").expect("green has a paint");
+        assert!(
+            (168..=175).contains(&(p.base + p.dim)),
+            "dim end in 168..=175"
+        );
+        assert!(
+            (168..=175).contains(&(p.base + p.bright)),
+            "bright end in 168..=175"
+        );
     }
 
     #[test]

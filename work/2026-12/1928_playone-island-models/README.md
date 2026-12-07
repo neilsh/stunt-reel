@@ -45,8 +45,8 @@ A `prop_assets.rs` test fails an id row whose model stretches past the guard; fo
 The low-detail Kenney buildings are left out: their texture snaps to flat white.
 Generators stretch to any box, so the guard covers Kenney rows only; a generator cannot be turned per row, so an end-weighted one (the church's spire, a hangar's door) can face the wrong way (follow-up).
 
-Step 8, vehicles and military (2026-12-07): 187 of the 193 film-used `VEHICLES` and `MILITARY` ids now draw a model (170 new `props.toml` rows with `shapes.csv` boxes plus the lift, as the earlier rows; 17 earlier rows gained a model).
-Kenney car models only within the 1.5 times guard and where their own colours match (police, taxi, rescue, garbage truck, racing cars: 7 ids); Kenney's sports cars, vans and train carriages were too far off in colour or proportion (carriages stretch about 2.7 times).
+Step 8, vehicles and military (2026-12-07): 187 of the 193 film-used `VEHICLES` and `MILITARY` ids now draw a model (170 new `props.toml` rows with `shapes.csv` boxes plus the lift, as the earlier rows; 17 earlier rows, which already drew a model, now draw a vehicle one where it fits better).
+Kenney car models only within the 1.5 times guard and where their own colours match (police, rescue, garbage and catering trucks, racing cars: 8 ids with an id row); Kenney's sports cars, vans and train carriages were too far off in colour or proportion (carriages stretch about 2.7 times).
 Everything else draws a new `vehicle:<kind>:<colour>` generator (`world/open_model_vehicle.rs`, 54 kinds: cars, vans, buses, trucks, tankers, rigs, tractors, tanks and their hulls and turrets, carriers, launchers, missiles, bombs, warships, liners, tankers, carriers, submarines, sail and tall ships, tugs, locomotives and wagons, zeppelins, UFOs, tents, cranes), picked from the shape catalog name, the colour sampled from a picture of the shape (scratch, not committed).
 A class row in `prop_assets.toml` no longer replaces a prop's own generator mesh.
 Left on the catch-all box: 0x3E10 (zero height), 0x3E0C, 0x3E0D, 0x3E17, 0x3E1D, 0x3E49 (small rare props).

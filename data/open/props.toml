@@ -354,7 +354,6 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "vehicle:box_truck:tan"
 
 [[prop]]
 id = 0x4119
