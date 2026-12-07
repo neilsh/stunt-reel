@@ -311,21 +311,23 @@ sprite = false
 id = 0x4090
 min = [-0.2, 0.0, -0.7]
 max = [0.2, 7.3, 1.1]
-class = "building"
+class = "other"
 solid = true
 pass_through = false
 flat = false
 sprite = false
+generator = "post"
 
 [[prop]]
 id = 0x4091
 min = [-1.7, 0.0, -0.5]
 max = [1.7, 3.0, 0.7]
-class = "building"
+class = "other"
 solid = true
 pass_through = false
 flat = false
 sprite = false
+generator = "post"
 
 [[prop]]
 id = 0x4102
@@ -1503,7 +1505,7 @@ solid = true
 pass_through = false
 flat = false
 sprite = false
-generator = "lot:house"
+generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0467
@@ -1514,7 +1516,7 @@ solid = true
 pass_through = false
 flat = false
 sprite = false
-generator = "lot:house"
+generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0469
@@ -1720,7 +1722,7 @@ solid = true
 pass_through = false
 flat = false
 sprite = false
-generator = "building:flat:grey"
+generator = "pylon"
 
 [[prop]]
 id = 0x05B3
@@ -3468,7 +3470,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "vehicle:satellite:olive"
+generator = "vehicle:missile_up:grey"
 
 [[prop]]
 id = 0x3E3E
@@ -3694,23 +3696,23 @@ generator = "vehicle:tank:olive"
 id = 0x3E53
 min = [-3.85, -0.01, -28.24]
 max = [3.85, 12.50, 28.24]
-class = "other"
+class = "boat"
 solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "vehicle:missile:grey"
+generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E54
 min = [-3.85, -0.01, -28.24]
 max = [3.85, 12.50, 28.24]
-class = "other"
+class = "boat"
 solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "vehicle:missile:grey"
+generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E55
@@ -4656,12 +4658,12 @@ generator = "vehicle:box_car:black"
 id = 0x416E
 min = [-0.39, -0.10, -2.02]
 max = [0.39, 0.97, 1.03]
-class = "train"
+class = "car"
 solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "vehicle:flat_car:black"
+generator = "vehicle:launcher:olive"
 
 [[prop]]
 id = 0x416F
@@ -5133,7 +5135,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "flat:fill:field"
+generator = "flat:coast"
 
 [[prop]]
 id = 0x02AD
@@ -5155,7 +5157,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "flat:fill:field"
+generator = "flat:coast"
 
 [[prop]]
 id = 0x02B1
@@ -5188,7 +5190,7 @@ solid = false
 pass_through = false
 flat = false
 sprite = false
-generator = "flat:fill:field"
+generator = "flat:coast"
 
 [[prop]]
 id = 0x02B4
