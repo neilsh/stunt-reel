@@ -44,7 +44,7 @@ The `OP_TAP` hills (`0x0202`–`0x0208`, `0x0402`–`0x0408`) are shapes whose c
 1. **Mode.** No `.ALL` beside the film and the kit present: kit layout plus our models.
    A forcing flag renders a film that has an `.ALL` this way too, for comparison.
    With no kit, `--stand-in-island` (renamed per D1) stays the fallback.
-2. **One lookup for every shape id**, actor or scenery, in this order: a row naming a model (`prop_assets.toml` Kenney model, `planes.toml` plane, `props.toml` `generator`), then the row's box, then a **catch-all box** from a per-id table every stock id has, coloured by its geometry family.
+2. **One lookup for every shape id**, actor or scenery, in this order: a row naming a model (`prop_assets.toml` Kenney model, `planes.toml` plane, `props.toml` `generator`), then the row's box, then a **catch-all box** from the per-id table (D6), coloured by its geometry family.
    The catch-all gives 100 % coverage from the first step, so every later step improves looks, never whether a film plays.
 3. **Boxes and lift.** A scenery placement's height includes the shape header's `ground_y_offset` ([`scenery.md`](../../../research/formats/auxiliary/scenery.md) § 3.3), which the `.ALL` would supply.
    The per-id table therefore carries extent and lift as separate columns: the stock decoder adds `ground_y_offset` to every vertex (`sod/vm.rs` `metric_point`), so a decoded extent already includes the lift; the table stores the extent without it and the lift (`−ground_y_offset >> scale_index`) apart, scenery adds the lift, and actors never do.
@@ -73,9 +73,9 @@ Model column: **dsh** = DeepSeek via `delegate-to-deepseek` (clear spec, mechani
 | # | Step | Model | Depends on |
 |---|---|---|---|
 | 1 | Confirm in the code that palette, sky, cels and `SMOKE.BIN` come from `VDATA.BIN`, the image or procedural code, not the `.ALL` (the #1918 plan says the renderer takes only shapes from it); any exception blocks step 5 | Haiku | — |
-| 2 | Rename "stand-in" (D1): flag (old one kept as an alias), `data/island/` names, modules, docs | Haiku, Sonnet reviews | D1 |
+| 2 | Rename "stand-in" (D1): flag (old one kept as an alias), `data/island/` to `data/open/`, modules, docs | Haiku, Sonnet reviews | D1 |
 | 3 | `film-shapes` census: per film, the shape ids its slots create (every `create` opcode, as `FlmPlayer::decode_slice` reads it, not sampled), in-scope flag, actor ids that are also tree ids (they share one model), ranked uncovered list as a committed CSV of ids and counts only | dsh | — |
-| 4 | Per-id table for every stock id: extent, lift, colour family (scratch measurement, committed numbers) and a **category** (section [Scenery categories](#scenery-categories)) | Haiku for measurement and the keyword pass; Sonnet categorises the rest from pictures | scenery: — ; actors: 3 |
+| 4 | Per-id table for every id the tree places or films use (D6): extent, lift, colour family (scratch measurement, committed numbers) and a **category** (section [Scenery categories](#scenery-categories)) | Haiku for measurement and the keyword pass; Sonnet categorises the rest from pictures | scenery: — ; actors: 3 |
 | 5 | Kit-layout path: #1920's placements and ground (its tree ground and record rule, reused) draw through the one lookup, the catch-all being one default box per `RES` file until step 4 lands; no `.ALL` read; forcing flag; LOD cost measurement; synthetic fixture test; the default does not change before #1920's anchor scoring lands | Opus | #1920 |
 | 6 | `OP_TAP` hills: Sonnet measures the 14 hills' face colours and origin lift (and `0x0401`'s 41 m lift) from the kit's `CTRY.ALL`, then a generator from anchors | Sonnet, then Opus | 5 |
 | 7 | Scenery families, one issue each, largest film-use first: flat pieces (roads, runways, rail, lots: flat quads in the tree's colour), buildings and town blocks (Kenney city and suburban plus windows), trees (Kenney nature, exists), bridges, tunnel, hangars and towers (generators) | dsh per generator, Haiku for mapping rows | 5 |
@@ -111,9 +111,10 @@ Layers 2 to 4 of the #1894 "in layers" plan stop; their recall work moves to con
 
 ## Decisions for the owner
 
-- **D1, the name for our models.** "Stand-in" also names the game's own far level-of-detail substitute (`SP_1NODE`, `scenery.md`), which confuses both.
-  Options: **doubles** (as in stunt double; `--doubles`, `data/doubles/`), **proxies**, **clean-room models**, **house models**.
-  Recommended: doubles, which fits the subject and is short in flags and file names.
+D1 and D6 are decided; D2 to D5 wait for the steps that need them.
+
+- **D1, the name for our models: decided 2026-12-07, "open models"** (flag `--open-models`, data under `data/open/`), meaning ours or openly licensed.
+  "Stand-in" also names the game's own far level-of-detail substitute (`SP_1NODE`, `scenery.md`), which is why it goes.
 - **D2, the kit's two `.ALL` files.** They are in the kit the handbook lets anyone distribute ([`NOTICE.md`](../../../NOTICE.md)) and hold 151 of the 661 near scenery ids (CTRY and INTRO regions).
   Options: use them as a shape library for those ids; or use our models everywhere.
   Recommended: our models everywhere, for one consistent look across the island; the kit's `.ALL` still plays its own two films.
@@ -122,5 +123,5 @@ Layers 2 to 4 of the #1894 "in layers" plan stop; their recall work moves to con
 - **D4, `features.toml`.** Options: freeze as the no-kit fallback; or delete once the kit path is the default and its recall is at least the features path's.
   Recommended: freeze now, delete later.
 - **D5, the review gate.** Recommended: a family's issue closes when its contact sheet and the review-set stills pass the owner's look, and the coverage share falls.
-- **D6, which ids get committed numbers.** The table could cover all 2,516 stock ids, beyond the 91 `props.toml` holds today.
-  Recommended: only ids the tree places or films use, under the same `NOTICE.md` game-derived functional data terms, which the owner confirms.
+- **D6, which ids get committed numbers: decided 2026-12-07.**
+  Bounding boxes only (min and max corners about the shape origin, with the ground lift as the box's vertical offset), for ids the tree places or films use, under `NOTICE.md`'s game-derived functional data terms.
