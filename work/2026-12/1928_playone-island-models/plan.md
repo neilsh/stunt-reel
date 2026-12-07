@@ -47,9 +47,24 @@ The `OP_TAP` hills (`0x0202`–`0x0208`, `0x0402`–`0x0408`) are shapes whose c
 2. **One lookup for every shape id**, actor or scenery, in this order: a row naming a model (`prop_assets.toml` Kenney model, `planes.toml` plane, `props.toml` `generator`), then the row's box, then a **catch-all box** from a per-id table every stock id has, coloured by its geometry family.
    The catch-all gives 100 % coverage from the first step, so every later step improves looks, never whether a film plays.
 3. **Boxes and lift.** A scenery placement's height includes the shape header's `ground_y_offset` ([`scenery.md`](../../../research/formats/auxiliary/scenery.md) § 3.3), which the `.ALL` would supply.
-   The per-id table therefore carries extent and lift, measured from the stock `RES` files in scratch and committed as numbers only, as `props.toml` already is (game-derived functional data, [`NOTICE.md`](../../../NOTICE.md)); no committed extractor (owner, 2026-12-05).
-4. **Near shapes at every distance.** The game's far substitutes are themselves `.ALL` shapes; we draw our near model instead (a cheap model needs no substitute), so only the 661 near ids need models.
-5. **Effects and palette.** Step 1 lists what else a render takes from an `.ALL` today (palette, sky, sprite cels, smoke and explosion cels, `SMOKE.BIN`) and what the kit's `VDATA.BIN` or our procedural effects replace.
+   The per-id table therefore carries extent and lift as separate columns: the stock decoder adds `ground_y_offset` to every vertex (`sod/vm.rs` `metric_point`), so a decoded extent already includes the lift; the table stores the extent without it and the lift (`−ground_y_offset >> scale_index`) apart, scenery adds the lift, and actors never do.
+   A test checks that each `props.toml` row equals that id's extent plus its lift.
+   The values are measured from the stock `RES` files in scratch and committed as numbers only, for ids placed by the tree or used by films (D6), as `props.toml` already is (game-derived functional data, [`NOTICE.md`](../../../NOTICE.md)); no committed extractor (owner, 2026-12-05).
+4. **Near shapes at every distance, if affordable.** The game's far substitutes are themselves `.ALL` shapes; we draw our near model instead, so only the 661 near ids need models.
+   That stops the walk cutting at `SP_1NODE`, so every placement draws every frame; step 5 measures CTRY frame time both ways, and above 1.5 times slower keeps the cut and draws a box for the far substitute.
+   A far id can stand for a whole cluster, so step 4 also records which far ids cover subtrees.
+6. **Comparable dimensions** (owner, 2026-12-07): a model must match the original's size and proportions, not only fill its box.
+   See [Dimensions](#dimensions).
+5. **Effects and palette.** Step 1 confirms what else a render takes from an `.ALL` today (palette, sky, sprite cels, smoke and explosion cels, `SMOKE.BIN`) and what the kit's `VDATA.BIN` or our procedural effects replace.
+
+## Scenery categories
+
+No meaningful categories exist yet (2026-12-07).
+Three partial sortings do: the size kinds of [`community-film-kinds.md`](../1840_map-contacts-verdicts/community-film-kinds.md) (tiles, strips, patches, low, solid, big), the shape catalog's colour families, and the developers' eight-character names in the SODParse `scenery*.h` headers (`corpus-sodparse`).
+A keyword match on those names sorted about one in five of the 661 near ids (scratch, 2026-12-07); names such as `cblok7b` or `b3supnea` need a look at the shape.
+Step 4 therefore assigns each near id one category from a fixed list (hill, flat piece, building, town block, tree, bridge, tunnel, water and dock, fence and wall, tower and mast, stadium and stand, vehicle, sign and small prop, other): a Haiku pass reads the name, size kind and a `shape-views` picture of each shape, and a Sonnet pass checks a sample and every `other`.
+The committed column holds the category only, not the name, as `props.toml` holds `class`.
+Step 7's issues then follow the categories, largest film-use first.
 
 ## Steps
 
@@ -57,12 +72,12 @@ Model column: **dsh** = DeepSeek via `delegate-to-deepseek` (clear spec, mechani
 
 | # | Step | Model | Depends on |
 |---|---|---|---|
-| 1 | Inventory what a render reads from an `.ALL` (shapes, palette, sky, cels, smoke, sounds) and what replaces each with no `.ALL`; record it in this folder | Sonnet | — |
-| 2 | Rename "stand-in" (D1): flag, `data/island/` names, modules, docs | Haiku | D1 |
-| 3 | `film-shapes` census: per film, the shape ids its slots create (every create, not sampled), in-scope flag, ranked uncovered list as a committed CSV of ids and counts only | dsh | — |
-| 4 | Per-id table for every stock id: extent, lift, geometry family (scratch measurement, committed numbers) | Haiku runs, Sonnet reviews | 3 |
-| 5 | Kit-layout path: #1920's placements and ground draw through the one lookup with the catch-all; no `.ALL` read; forcing flag; synthetic fixture test | Opus | #1920, 4 |
-| 6 | `OP_TAP` hill generator from anchors | Opus | 5 |
+| 1 | Confirm in the code that palette, sky, cels and `SMOKE.BIN` come from `VDATA.BIN`, the image or procedural code, not the `.ALL` (the #1918 plan says the renderer takes only shapes from it); any exception blocks step 5 | Haiku | — |
+| 2 | Rename "stand-in" (D1): flag (old one kept as an alias), `data/island/` names, modules, docs | Haiku, Sonnet reviews | D1 |
+| 3 | `film-shapes` census: per film, the shape ids its slots create (every `create` opcode, as `FlmPlayer::decode_slice` reads it, not sampled), in-scope flag, actor ids that are also tree ids (they share one model), ranked uncovered list as a committed CSV of ids and counts only | dsh | — |
+| 4 | Per-id table for every stock id: extent, lift, colour family (scratch measurement, committed numbers) and a **category** (section [Scenery categories](#scenery-categories)) | Haiku for measurement and the keyword pass; Sonnet categorises the rest from pictures | scenery: — ; actors: 3 |
+| 5 | Kit-layout path: #1920's placements and ground (its tree ground and record rule, reused) draw through the one lookup, the catch-all being one default box per `RES` file until step 4 lands; no `.ALL` read; forcing flag; LOD cost measurement; synthetic fixture test; the default does not change before #1920's anchor scoring lands | Opus | #1920 |
+| 6 | `OP_TAP` hills: Sonnet measures the 14 hills' face colours and origin lift (and `0x0401`'s 41 m lift) from the kit's `CTRY.ALL`, then a generator from anchors | Sonnet, then Opus | 5 |
 | 7 | Scenery families, one issue each, largest film-use first: flat pieces (roads, runways, rail, lots: flat quads in the tree's colour), buildings and town blocks (Kenney city and suburban plus windows), trees (Kenney nature, exists), bridges, tunnel, hangars and towers (generators) | dsh per generator, Haiku for mapping rows | 5 |
 | 8 | Actor families by film-use: `LETTERS` (extend the eight `letter:` generators to the full set), `VEHICLES` and `MILITARY` (Kenney car and train kits, new generators), `ACTORS` (people generator), `STRUCTUR`, `MISCELLA`, `MARKERS`, `PRODTOOL` | Haiku rows, dsh generators | 4 |
 | 9 | Animated parts (#1864) for helicopters, rotors and gear on the new models | Opus | 8 |
@@ -70,11 +85,20 @@ Model column: **dsh** = DeepSeek via `delegate-to-deepseek` (clear spec, mechani
 
 Steps 7 and 8 run in parallel threads by family once step 5 lands; within a family the ids go in film-use order from step 3, so the 60 ids used by 10 or more films come first.
 
+## Dimensions
+
+A model that fills its box can still look wrong: a Kenney house stretched to a long shed, a car squashed to a bus, a hangar whose door is at the wrong end.
+1. **Orientation and origin** come from the table: the box is in the shape's own axes about its origin, with the lift apart, so a model's front, base and pivot land where the original's are.
+2. **Proportion guard:** a mapping row may stretch its model to the box only within a set limit per axis (start at 1.5 times the model's own aspect); beyond it the step picks another model or a generator, and a test fails the row.
+3. **Size check per family:** a scratch script overlays each model's bounds on the original's decoded extent for every mapped id; the family's PR quotes the worst ratio per axis, and the contact sheet shows game over ours at the same scale.
+4. **In the scene:** the review stills place ours and the original at the same camera, so a wrong size shows against the actors that touch it (a car on a road, a plane on a runway).
+5. **Units:** every number is `[I1]` metres; the generators and Kenney models are scaled to metres once, in their loader, never per row.
+
 ## Measuring "looks reasonable"
 
 1. **Coverage**, per film and overall, from step 3's census and a render-side count: the share of drawn shape pixels that come from the catch-all box rather than a model.
    Target: no catch-all box on screen in the top 50 in-scope films by length; overall share falling with each family.
-2. **Contact recall** with `map-contacts` on the kit layout, which should reach every placement the film touches since the layout is the game's own; any miss is a loader bug.
+2. **Contact recall** with `map-contacts` on the kit layout against the same film with real shapes: a miss is a loader bug or a box-extent error; step 5 separates them by running CTRY and INTRO with the kit's own `.ALL`.
 3. **A fixed review set** of about 12 films (vault films plus the most-used community films and one per scenery kind from [`community-film-kinds.md`](../1840_map-contacts-verdicts/community-film-kinds.md)): stills at fixed ticks, the original (`.ALL`, local only) beside ours, posted in the project thread as PNGs the owner can annotate; family contact sheets likewise: `shape-views --stand-in` draws only `props.toml` actor rows from an `.ALL` today, so step 5 extends it to scenery ids and the catch-all.
    Never committed, since the originals are game renders.
 4. **A coarse parity check** on the vault references: silhouette agreement of ours against the capture, as a regression floor, not a fidelity target.
@@ -98,3 +122,5 @@ Layers 2 to 4 of the #1894 "in layers" plan stop; their recall work moves to con
 - **D4, `features.toml`.** Options: freeze as the no-kit fallback; or delete once the kit path is the default and its recall is at least the features path's.
   Recommended: freeze now, delete later.
 - **D5, the review gate.** Recommended: a family's issue closes when its contact sheet and the review-set stills pass the owner's look, and the coverage share falls.
+- **D6, which ids get committed numbers.** The table could cover all 2,516 stock ids, beyond the 91 `props.toml` holds today.
+  Recommended: only ids the tree places or films use, under the same `NOTICE.md` game-derived functional data terms, which the owner confirms.
