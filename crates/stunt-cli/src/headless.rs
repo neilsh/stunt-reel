@@ -283,7 +283,10 @@ pub(crate) fn run_headless(
     let journal = config
         .out_dir
         .as_ref()
-        .map(|dir| RenderJournal::begin(dir, film, geometry))
+        .map(|dir| {
+            RenderJournal::begin(dir, film, geometry)
+                .map(|j| j.with_island_palette(scene.island_palette().cloned()))
+        })
         .transpose()
         .map_err(|error| error.to_string())?;
     let mut sink = SampleSink {

@@ -48,7 +48,10 @@ const SMOKE_FRAMES: [&str; 4] = [
 ///
 /// # Errors
 /// Names the file when a pack image is missing or does not decode.
-pub(crate) fn read_cels(dir: &Path) -> Result<HashMap<u16, SpriteImage>, String> {
+pub(crate) fn read_cels(
+    dir: &Path,
+    snap: &[(u8, u8, u8); 256],
+) -> Result<HashMap<u16, SpriteImage>, String> {
     let explosion = EXPLOSION_CELS.iter().zip(EXPLOSION_FRAMES);
     let smoke = SMOKE_CELS.iter().zip(SMOKE_FRAMES.map(|f| (f, 1.0)));
     explosion
@@ -58,13 +61,13 @@ pub(crate) fn read_cels(dir: &Path) -> Result<HashMap<u16, SpriteImage>, String>
             let rgba = image::open(&path)
                 .map_err(|e| format!("{}: {e}", path.display()))?
                 .to_rgba8();
-            Ok((id, cel(&rgba, fill)))
+            Ok((id, cel(&rgba, fill, snap)))
         })
         .collect()
 }
 
 /// `rgba` shrunk, keeping its aspect, to `fill` of the cel's side, centred, as palette indices.
-fn cel(rgba: &image::RgbaImage, fill: f32) -> SpriteImage {
+fn cel(rgba: &image::RgbaImage, fill: f32, snap: &[(u8, u8, u8); 256]) -> SpriteImage {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -83,7 +86,7 @@ fn cel(rgba: &image::RgbaImage, fill: f32) -> SpriteImage {
         }
         let index = *cache
             .entry([r, g, b])
-            .or_insert_with(|| nearest_index_from([r, g, b].map(f32::from), 1));
+            .or_insert_with(|| nearest_index_from([r, g, b].map(f32::from), snap, 1));
         if let Some(pixel) = pixels.get_mut(((y + offset) * CEL_SIDE + x + offset) as usize) {
             *pixel = index;
         }
@@ -106,7 +109,7 @@ mod tests {
 
     #[test]
     fn every_explosion_and_smoke_cel_is_read() {
-        let cels = read_cels(&pack()).unwrap();
+        let cels = read_cels(&pack(), &stunt_core::contracts::MODE_13H_PALETTE).unwrap();
         assert_eq!(cels.len(), 16);
         for id in EXPLOSION_CELS.iter().chain(&SMOKE_CELS) {
             let cel = &cels[id];
@@ -117,7 +120,7 @@ mod tests {
 
     #[test]
     fn the_fireball_grows_then_shrinks() {
-        let cels = read_cels(&pack()).unwrap();
+        let cels = read_cels(&pack(), &stunt_core::contracts::MODE_13H_PALETTE).unwrap();
         let opaque = |id: u16| cels[&id].pixels.iter().filter(|&&p| p != 0).count();
         assert!(opaque(0x1F01) < opaque(0x1F08));
         assert!(opaque(0x1F0C) < opaque(0x1F08));
@@ -125,7 +128,24 @@ mod tests {
 
     #[test]
     fn a_missing_pack_names_the_file() {
-        let err = read_cels(Path::new("/nonexistent")).unwrap_err();
+        let err = read_cels(
+            Path::new("/nonexistent"),
+            &stunt_core::contracts::MODE_13H_PALETTE,
+        )
+        .unwrap_err();
         assert!(err.contains("flash00.png"), "{err}");
+    }
+
+    #[test]
+    fn cels_snap_to_the_palette_given() {
+        let game = stunt_core::contracts::MODE_13H_PALETTE;
+        let mut dark = game;
+        dark.iter_mut()
+            .take(200)
+            .skip(1)
+            .for_each(|e| *e = (255, 0, 255));
+        let a = read_cels(&pack(), &game).unwrap();
+        let b = read_cels(&pack(), &dark).unwrap();
+        assert!(SMOKE_CELS.iter().any(|id| a[id].pixels != b[id].pixels));
     }
 }
