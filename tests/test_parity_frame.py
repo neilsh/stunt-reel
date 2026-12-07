@@ -30,8 +30,6 @@ from stunt_reel.parity_artifacts import (  # noqa: E402
     read_capture,
 )
 
-pytestmark = pytest.mark.windows
-
 #: A strip's rows at scale 1 over a 2-row box: pictures, composites and index maps with a 2-row
 #: rule between each, then the key: two caption lines and one per key entry but unknown-layer.
 STRIP_HEIGHT = 3 * 2 + 2 * 2 + (2 + len(panels.LAYER_KEY) - 1) * probes.STRIP_KEY_LINE + 4

@@ -53,6 +53,14 @@ _COVERED_ELSEWHERE = {
         "test_worktree_seed run them on Windows, while the other suites read only REPO_ROOT, "
         "data_root() and corpus_root()"
     ),
+    "stunt_reel.parity_pipeline": (
+        "physical_memory branches on sys.platform; test_parity_pipeline runs it on Windows, while "
+        "the parity suites that import the module score and plan renders with platform-free code"
+    ),
+    "stunt_reel.tac.automation": (
+        "headless_env reads sys.platform only as a default; test_tac_automation passes each "
+        "platform explicitly, and runs on Windows, so the TAC suites need no marker for it"
+    ),
 }
 
 #: Test modules that reach a platform branch without importing its module, so no import check

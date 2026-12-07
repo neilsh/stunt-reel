@@ -29,8 +29,6 @@ if TYPE_CHECKING:
 
     from stunt_reel.parity_artifacts import VideoCapture
 
-pytestmark = pytest.mark.windows
-
 KEYS = ["KBD_c", "KBD_enter"]
 
 
