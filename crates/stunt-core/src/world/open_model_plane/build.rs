@@ -199,11 +199,10 @@ fn push_fuselage(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage) {
     push_loft(ir, &place, &fuselage_rings(f), ramp(f.paint), DARK);
 }
 
-/// Appends the glazing: a bubble over the fuselage, or a window strip on each side.
+/// Appends a bubble canopy over the fuselage; cabin windows are painted with the markings.
 fn push_canopy(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, c: &PlacedCanopy) {
     let place = |u: [f32; 3]| unit_to_box(p, u);
     match c.kind {
-        CanopyKind::None => {}
         CanopyKind::Bubble => {
             let centre = f.y + f.half_height * 0.85;
             let rings: Vec<Ring> = FOUR_STATIONS
@@ -218,21 +217,8 @@ fn push_canopy(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, c: &PlacedC
                 .collect();
             push_loft(ir, &place, &rings, GLASS, GLASS);
         }
-        CanopyKind::Windows => {
-            let centre = f.y + 0.3 * f.half_height;
-            let half = 0.075 * f.half_height;
-            let right = (
-                [0.5 + f.half_width, centre - half, c.z[0]],
-                [0.5 + f.half_width + 0.01, centre + half, c.z[1]],
-            );
-            let left = (
-                [0.5 - f.half_width - 0.01, centre - half, c.z[0]],
-                [0.5 - f.half_width, centre + half, c.z[1]],
-            );
-            for window in [right, left] {
-                push_box(ir, &place, window, GLASS);
-            }
-        }
+        // Cabin windows are painted on the fuselage sides with its markings.
+        CanopyKind::None | CanopyKind::Windows => {}
     }
 }
 
