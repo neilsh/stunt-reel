@@ -53,8 +53,8 @@ pub use open_model::{
 pub use open_model_gen::{GENERATORS, generator_mesh};
 pub use open_model_plane::{
     Canopy, CanopyKind, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
-    GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Nose, PROPELLER_OPERAND, PlaneKind, PlaneSpec,
-    Profile, Ramp, Tail, TailKind, Wing,
+    GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose,
+    PROPELLER_OPERAND, PlaneKind, PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
 };
 pub use open_model_sprites::{
     EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,

@@ -353,4 +353,116 @@ pub struct PlaneSpec {
     /// The landing gear.
     #[cfg_attr(feature = "serde", serde(default))]
     pub gear: Gear,
+    /// Painted markings, drawn in the decal pass (`[I5]`) over the parts.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Markings::is_empty")
+    )]
+    pub markings: Markings,
+}
+
+/// A national insignia's design.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum InsigniaKind {
+    /// Concentric discs, outermost colour first; one colour is a plain disc.
+    #[default]
+    Roundel,
+    /// A five-pointed star of the last colour, on a disc of the first when there are two or
+    /// more; colours between them are unused.
+    Star,
+    /// A straight-armed cross: an outline of the first colour around a cross of the last.
+    Cross,
+}
+
+/// Where the insignia is painted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum InsigniaOn {
+    /// Both sides of the fuselage and over both wing tips.
+    #[default]
+    Both,
+    /// Both sides of the fuselage only.
+    Fuselage,
+    /// Over the wing tips only.
+    Wings,
+}
+
+/// A national insignia.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Insignia {
+    /// Its design.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub kind: InsigniaKind,
+    /// Its colours, outermost first.
+    pub colours: Vec<Ramp>,
+    /// Where it is painted.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub on: InsigniaOn,
+    /// Its station along the fuselage (share of its length from the tail end).
+    #[cfg_attr(feature = "serde", serde(default = "default_insignia_along"))]
+    pub along: f32,
+}
+
+impl Default for Insignia {
+    fn default() -> Self {
+        Self {
+            kind: InsigniaKind::default(),
+            colours: Vec::new(),
+            on: InsigniaOn::default(),
+            along: default_insignia_along(),
+        }
+    }
+}
+
+/// The fuselage station an insignia sits at unless a row says otherwise.
+const fn default_insignia_along() -> f32 {
+    0.3
+}
+
+/// A plane's painted markings (#1962): national insignia and livery, from photographs of the
+/// real aircraft; no game art.
+#[derive(Clone, Debug, PartialEq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Markings {
+    /// The national insignia, if any.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub insignia: Option<Insignia>,
+    /// Vertical bands across the fin, front to back.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub fin_flash: Vec<Ramp>,
+    /// A band across the fin's upper part.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub fin_band: Option<Ramp>,
+    /// A stripe along each side of the fuselage.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub cheatline: Option<Ramp>,
+    /// The outer ends of each wing, over it.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub wingtips: Option<Ramp>,
+}
+
+impl Markings {
+    /// Whether it paints nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }

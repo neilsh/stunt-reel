@@ -77,17 +77,22 @@ pub(super) fn ramp(r: Ramp) -> Paint {
     }
 }
 
-/// Appends `spec`'s parts, fitted to `p`'s box, to `ir`; returns one [`JointTurn`] per moving
-/// part: each propeller and each gear leg.
+/// What [`push_spec`] appended: one [`JointTurn`] per moving part (each propeller and each gear
+/// leg), and where its markings, which follow every part, start.
+pub(crate) struct Built {
+    pub(crate) turns: Vec<JointTurn>,
+    /// The first vertex and the first index of the markings: the ends of `ir`'s lists when it
+    /// has none.
+    pub(crate) decals: (u32, u32),
+}
+
+/// Appends `spec`'s parts, fitted to `p`'s box, to `ir`, then its markings as decals
+/// (`[I5]`) over them.
 ///
 /// Parts that reach past the box (a nose spinner, a tall fin) are pulled back in by building
 /// once, measuring the overshoot, and building again into a box shrunk by it, so normals and
 /// wheel discs stay consistent.
-pub(crate) fn push_spec(
-    ir: &mut SodModelIr,
-    p: &PropOpenModel,
-    spec: &PlaneSpec,
-) -> Vec<JointTurn> {
+pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropOpenModel, spec: &PlaneSpec) -> Built {
     let spec = &place(spec);
     let mut trial = SodModelIr::new(String::new());
     build_parts(&mut trial, p, spec);
@@ -115,7 +120,13 @@ pub(crate) fn push_spec(
             *out_max = min + (max - l) * scale;
         }
     }
-    build_parts(ir, &inner, spec)
+    let turns = build_parts(ir, &inner, spec);
+    let decals = (
+        arena_index(ir.vertices.len()),
+        arena_index(ir.indices.len()),
+    );
+    super::markings::push_markings(ir, &inner, spec);
+    Built { turns, decals }
 }
 
 /// Appends each of `spec`'s parts; parts may reach a little past the box. Returns the turns of
@@ -151,9 +162,8 @@ fn build_parts(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<Joi
     turns
 }
 
-/// Appends the fuselage loft: its sections along `z`, with its nose overridden by [`Nose`].
-fn push_fuselage(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage) {
-    let place = |u: [f32; 3]| unit_to_box(p, u);
+/// The fuselage loft's rings, tail to nose, with its nose overridden by [`Nose`].
+pub(super) fn fuselage_rings(f: &Fuselage) -> Vec<Ring> {
     let profile = match f.profile {
         Profile::Fighter => FIGHTER_PROFILE,
         Profile::Tube => TUBE_PROFILE,
@@ -180,7 +190,13 @@ fn push_fuselage(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage) {
         last[2] = f.half_width * nose;
         last[3] = f.half_height * nose;
     }
-    push_loft(ir, &place, &rings, ramp(f.paint), DARK);
+    rings
+}
+
+/// Appends the fuselage loft.
+fn push_fuselage(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage) {
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    push_loft(ir, &place, &fuselage_rings(f), ramp(f.paint), DARK);
 }
 
 /// Appends the glazing: a bubble over the fuselage, or a window strip on each side.
@@ -253,11 +269,14 @@ fn push_dome(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, d: &PlacedDom
     }
 }
 
-/// Appends `wing`'s two halves, split at a gull bend if it has one.
-fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
-    let place = |u: [f32; 3]| unit_to_box(p, u);
-    let rise = 0.02 * (p.max[1] - p.min[1]);
-    let paint = ramp(wing.paint);
+/// A wing panel's lower face in the unit box: root leading, tip leading, tip trailing and root
+/// trailing corners.
+pub(super) type Panel = [[f32; 3]; 4];
+
+/// `wing`'s panels, each with the side it is on (`-1` or `1`) and whether it is the outer panel:
+/// one per half, or two split at a gull bend.
+pub(super) fn wing_panels(wing: &PlacedWing) -> Vec<(f32, bool, Panel)> {
+    let mut panels = Vec::new();
     for side in [-1.0f32, 1.0] {
         let tip_x = 0.5 + side * wing.span * 0.5;
         let root_leading = [0.5, wing.y, wing.z];
@@ -268,9 +287,6 @@ fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
             wing.y + wing.dihedral,
             wing.z - wing.sweep - wing.chord[1],
         ];
-        let mut slab = |corners: [[f32; 3]; 4]| {
-            push_slab(ir, corners.map(place), [0.0, rise, 0.0], paint);
-        };
         if let Some([fraction, drop]) = wing.gull {
             let bend_x = 0.5 + side * fraction * wing.span * 0.5;
             let bend_y = wing.y - drop;
@@ -278,11 +294,39 @@ fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
             let bend_chord = wing.chord[0] + (wing.chord[1] - wing.chord[0]) * fraction;
             let bend_leading = [bend_x, bend_y, bend_leading_z];
             let bend_trailing = [bend_x, bend_y, bend_leading_z - bend_chord];
-            slab([root_leading, bend_leading, bend_trailing, root_trailing]);
-            slab([bend_leading, tip_leading, tip_trailing, bend_trailing]);
+            panels.push((
+                side,
+                false,
+                [root_leading, bend_leading, bend_trailing, root_trailing],
+            ));
+            panels.push((
+                side,
+                true,
+                [bend_leading, tip_leading, tip_trailing, bend_trailing],
+            ));
         } else {
-            slab([root_leading, tip_leading, tip_trailing, root_trailing]);
+            panels.push((
+                side,
+                true,
+                [root_leading, tip_leading, tip_trailing, root_trailing],
+            ));
         }
+    }
+    panels
+}
+
+/// How far a wing slab rises above its lower face, in metres: a share of `p`'s height.
+pub(super) fn wing_rise(p: &PropOpenModel) -> f32 {
+    0.02 * (p.max[1] - p.min[1])
+}
+
+/// Appends `wing`'s two halves, split at a gull bend if it has one.
+fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    let rise = wing_rise(p);
+    let paint = ramp(wing.paint);
+    for (_, _, corners) in wing_panels(wing) {
+        push_slab(ir, corners.map(place), [0.0, rise, 0.0], paint);
     }
 }
 
@@ -315,26 +359,39 @@ fn push_struts(ir: &mut SodModelIr, p: &PropOpenModel, wings: &[PlacedWing]) {
     }
 }
 
+/// The fins' inner faces in the unit box (root trailing, root leading, tip leading, tip trailing
+/// corners) and the slab thickness along `x` in metres.
+pub(super) fn fin_quads(p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) -> (Vec<Panel>, f32) {
+    let x_offset = 0.02 * (p.max[0] - p.min[0]);
+    let z0 = f.z[0];
+    let half_span = tail.tailplane_span * 0.5;
+    let xs: &[f32] = match tail.kind {
+        TailKind::None => &[],
+        TailKind::Twin => &[0.5 - half_span, 0.5 + half_span],
+        _ => &[0.5],
+    };
+    let fins = xs
+        .iter()
+        .map(|&x| {
+            [
+                [x, f.y, z0],
+                [x, f.y, z0 + tail.fin_chord],
+                [x, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
+                [x, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
+            ]
+        })
+        .collect();
+    (fins, x_offset)
+}
+
 /// Appends the fin or fins and the tailplane, if the tail is not [`TailKind::None`].
 fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &PlacedTail) {
     if tail.kind == TailKind::None {
         return;
     }
     let place = |u: [f32; 3]| unit_to_box(p, u);
-    let x_offset = 0.02 * (p.max[0] - p.min[0]);
-    let z0 = f.z[0];
-    let half_span = tail.tailplane_span * 0.5;
-    let (fins, fin_count) = match tail.kind {
-        TailKind::Twin => ([0.5 - half_span, 0.5 + half_span], 2),
-        _ => ([0.5, 0.5], 1),
-    };
-    for x in fins.into_iter().take(fin_count) {
-        let corners = [
-            [x, f.y, z0],
-            [x, f.y, z0 + tail.fin_chord],
-            [x, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
-            [x, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
-        ];
+    let (fins, x_offset) = fin_quads(p, f, tail);
+    for corners in fins {
         push_slab(
             ir,
             corners.map(place),
@@ -349,7 +406,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &Placed
         };
         let wing = PlacedWing {
             y,
-            z: z0 + tail.tailplane_chord,
+            z: f.z[0] + tail.tailplane_chord,
             span: tail.tailplane_span,
             chord: [tail.tailplane_chord, 0.6 * tail.tailplane_chord],
             sweep: 0.3 * tail.tailplane_chord,
@@ -569,7 +626,7 @@ mod tests {
     use crate::world::{PropClass, PropOpenModel, open_model_shape};
 
     use super::super::resolve::place;
-    use super::super::{Dome, Engine, EngineOn, EnginePart, Wing};
+    use super::super::{Dome, Engine, EngineOn, EnginePart, Markings, Wing};
     use super::super::{jet_preset, prop_preset};
     use super::push_spec as spec_builder;
 
@@ -601,6 +658,7 @@ mod tests {
             tail: None,
             engines: Vec::new(),
             gear: Gear::None,
+            markings: Markings::default(),
         }
     }
 
@@ -635,7 +693,7 @@ mod tests {
         let p = test_box();
         for (name, spec) in [("prop", prop_preset()), ("jet", jet_preset())] {
             let mut ir = SodModelIr::new(format!("TEST_{name}"));
-            let _turns = spec_builder(&mut ir, &p, &spec);
+            let _turns = spec_builder(&mut ir, &p, &spec).turns;
             assert!(!ir.vertices.is_empty(), "{name} has no vertices");
             for vertex in &ir.vertices {
                 assert!(
@@ -652,6 +710,7 @@ mod tests {
         let p = test_box();
         let mut prop_ir = SodModelIr::new("PROP");
         let turns: Vec<_> = spec_builder(&mut prop_ir, &p, &prop_preset())
+            .turns
             .into_iter()
             .filter(|turn| turn.operand == PROPELLER_OPERAND)
             .collect();
@@ -663,6 +722,7 @@ mod tests {
 
         let mut jet_ir = SodModelIr::new("JET");
         let jet_turns = spec_builder(&mut jet_ir, &p, &jet_preset())
+            .turns
             .into_iter()
             .filter(|turn| turn.operand == PROPELLER_OPERAND)
             .count();
@@ -798,7 +858,7 @@ mod tests {
         };
         spec.engines = vec![engine(-0.3), engine(-0.1)];
         let mut ir = SodModelIr::new("FOUR");
-        let turns = spec_builder(&mut ir, &p, &spec);
+        let turns = spec_builder(&mut ir, &p, &spec).turns;
         assert_eq!(turns.len(), 4, "one turn per propeller");
         let mut previous_end = 0u32;
         for turn in &turns {
@@ -835,7 +895,7 @@ mod tests {
         biplane.struts = true;
         let triangles = |spec: &PlaneSpec| {
             let mut ir = SodModelIr::new("TRIANGLES");
-            let _turns = spec_builder(&mut ir, &p, spec);
+            let _turns = spec_builder(&mut ir, &p, spec).turns;
             ir.indices.len() / 3
         };
         assert!(
@@ -900,7 +960,7 @@ mod tests {
         });
         let build = |spec: &PlaneSpec| {
             let mut ir = SodModelIr::new("DOME");
-            let _turns = spec_builder(&mut ir, &p, spec);
+            let _turns = spec_builder(&mut ir, &p, spec).turns;
             ir
         };
         let max_y = |ir: &SodModelIr| {
@@ -950,7 +1010,7 @@ mod tests {
     fn an_empty_spec_builds_nothing() {
         let p = test_box();
         let mut ir = SodModelIr::new("EMPTY");
-        let turns = spec_builder(&mut ir, &p, &empty_spec());
+        let turns = spec_builder(&mut ir, &p, &empty_spec()).turns;
         assert!(ir.vertices.is_empty(), "an empty spec has no vertices");
         assert!(ir.indices.is_empty(), "an empty spec has no triangles");
         assert!(turns.is_empty(), "an empty spec has no propellers");

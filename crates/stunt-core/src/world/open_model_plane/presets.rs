@@ -9,8 +9,8 @@
 )]
 
 use super::{
-    Canopy, CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Nose, PlaneSpec,
-    Profile, Ramp, Tail, TailKind, Wing,
+    Canopy, CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Markings, Nose,
+    PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
 };
 
 /// A propeller fighter: a deep fighter fuselage, a straight wing, and a nose propeller.
@@ -60,6 +60,7 @@ pub fn prop_preset() -> PlaneSpec {
             radius: 0.33,
         }],
         gear: Gear::Taildragger,
+        markings: Markings::default(),
     }
 }
 
@@ -103,5 +104,6 @@ pub fn jet_preset() -> PlaneSpec {
         }),
         engines: Vec::new(),
         gear: Gear::None,
+        markings: Markings::default(),
     }
 }
