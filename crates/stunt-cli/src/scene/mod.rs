@@ -454,14 +454,14 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
     // Without shape files no image chunk is read, so the open models' explosion and smoke
     // shapes draw the pack's cels, and the island draws in its own palette (issue #1949).
     let scene = match (&files, src.open_models) {
-        (ShapeFiles::None, Some(open_model)) => {
-            let scene = scene.with_images(open_model.cels.clone());
-            match &open_model.palette {
-                Some(palette) => scene.with_island_palette(palette.clone()),
-                None => scene,
-            }
-        }
+        (ShapeFiles::None, Some(open_model)) => scene.with_images(open_model.cels.clone()),
         _ => scene,
+    };
+    // Whenever open models draw, the island draws in their palette, which their colours were
+    // snapped to (issue #1949); a film drawn from its shapes alone keeps the game's.
+    let scene = match src.open_models.and_then(|o| o.palette.clone()) {
+        Some(palette) => scene.with_island_palette(palette),
+        None => scene,
     };
     let world_build = scene.world_build();
     let anchor_source = if island.from_player {

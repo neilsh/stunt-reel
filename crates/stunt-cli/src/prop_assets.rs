@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use serde::Deserialize;
+#[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::oklab;
 use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel};
@@ -45,7 +46,7 @@ struct AssetRow {
 /// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
 /// `class` row, a class row skips a prop that already has a generator's mesh, and a class row
 /// with several models picks by the prop's id. A missing mapping
-/// file leaves everything as it was.
+/// file leaves everything as it was. Model colours snap to `snap`, the palette the island draws in.
 pub(crate) fn apply_prop_assets(
     props: &mut [PropOpenModel],
     features: &mut IslandFeatures,
@@ -131,8 +132,8 @@ fn nearest_index(rgb: [f32; 3]) -> u8 {
 /// The palette index nearest `rgb`, as `nearest_index` picks, among every entry from `first`
 /// on, so a sprite cel's pixel never lands on the transparent index 0; a cel may take the
 /// effect colours a model may not.
-pub(crate) fn nearest_index_from(rgb: [f32; 3], first: usize) -> u8 {
-    nearest_index_in(rgb, &MODE_13H_PALETTE, first, MODE_13H_PALETTE.len())
+pub(crate) fn nearest_index_from(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize) -> u8 {
+    nearest_index_in(rgb, palette, first, palette.len())
 }
 
 /// The index of `palette` nearest `rgb` among the entries `first..end`.

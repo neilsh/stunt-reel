@@ -243,7 +243,8 @@ pub(crate) fn find_kit_player() -> Option<PathBuf> {
 
 /// Reads `features.toml` and `props.toml` from `dir`, applying `planes.toml`'s plane specs when
 /// present, and giving props and city grids the pack
-/// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
+/// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`, their
+/// colours and the smoke cels' snapped to the palette `palette.toml` recolours, when present.
 pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     let palette_toml = dir.join("palette.toml");
     let palette = if palette_toml.is_file() {
@@ -286,7 +287,7 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     };
     let pack = dir.join("../../assets/packs/kenney/smoke-particles");
     let cels = if pack.is_dir() {
-        crate::open_model_cels::read_cels(&pack)?
+        crate::open_model_cels::read_cels(&pack, &snap)?
     } else {
         HashMap::new()
     };
