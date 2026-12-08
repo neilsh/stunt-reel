@@ -10,9 +10,9 @@ use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub use letters::LETTER_NAMES;
-use nature::hexahedron;
+pub(super) use nature::hexahedron;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` and `animal:<kind>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
@@ -307,6 +307,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
     if name.starts_with("vehicle:")
         || name.starts_with("animal:")
+        || name.starts_with("person:")
         || matches!(
             name,
             "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
@@ -370,7 +371,8 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         _ => nature::mesh(name)
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| animal::mesh(name))
-            .or_else(|| super::open_model_vehicle::vehicle_mesh(name)),
+            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
+            .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
 
