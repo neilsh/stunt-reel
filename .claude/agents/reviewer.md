@@ -41,7 +41,7 @@ Write the comment to `build/scratch/review-<n>.md` and post it with `gh pr comme
 
 Its first line is exactly `Opus review at <7-char head SHA>: clean` or `Opus review at <7-char head SHA>: needs changes`.
 The verdict is `needs changes` when any finding is `blocking`, or a `nit` that must be fixed before merge; otherwise `clean`.
-An in-scope `nit` whose fix changes under about 30 lines is fixed in the same PR, so it is `must fix before merge`; only a larger or out-of-scope nit becomes a follow-up issue (Neil, 2026-12-08).
+An in-scope nit whose fix changes under about 30 lines must be fixed before merge; only a larger or out-of-scope nit is filed as a follow-up issue (Neil, 2026-12-08).
 Then give each finding as `file:line — problem — fix`, marked `blocking` or `nit`, and name its defect class with every instance of that class in the diff, the PR body, the journal and the work README's `outcome`, an unchanged line the diff makes false included, so one fix round clears the class.
 A clean verdict says `No findings`, what was checked (files, gates, commands), and what could not be verified.
 A finding is a defect against a documented rule: `AGENTS.md`, `docs/SPEC.md` or the issue's acceptance criteria.
