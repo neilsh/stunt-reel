@@ -1,5 +1,6 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
+mod animal;
 mod infrastructure;
 mod letters;
 mod nature;
@@ -7,10 +8,11 @@ mod nature;
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub use letters::LETTER_NAMES;
 use nature::hexahedron;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` and `animal:<kind>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
@@ -304,6 +306,7 @@ const YOLK_SIDES: usize = 12;
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
     if name.starts_with("vehicle:")
+        || name.starts_with("animal:")
         || matches!(
             name,
             "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
@@ -366,6 +369,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "billboard" => Some(billboard()),
         _ => nature::mesh(name)
             .or_else(|| infrastructure::mesh(name))
+            .or_else(|| animal::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name)),
     }
 }

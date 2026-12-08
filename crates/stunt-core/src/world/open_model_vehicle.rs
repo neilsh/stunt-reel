@@ -115,7 +115,7 @@ const GLASS: Paint = Paint {
 };
 
 /// The palette ramp `colour` names, or `None` for a name not in [`VEHICLE_COLOURS`].
-fn paint(colour: &str) -> Option<Paint> {
+pub(super) fn paint(colour: &str) -> Option<Paint> {
     Some(match colour {
         "white" => WHITE,
         "grey" => GREY,
