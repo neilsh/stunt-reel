@@ -1563,6 +1563,75 @@ mod tests {
         );
     }
 
+    /// A turned grid lays the same pieces as an unturned one, turned with it: pins the sign of
+    /// the heading the crossing pieces take.
+    #[test]
+    fn a_turned_grid_turns_every_piece_with_it() {
+        let grid = CityGrid {
+            corner: [0.0, 0.0],
+            size: [128.0, 64.0],
+            offset: [0.0, 0.0],
+            heading_deg: 0.0,
+            block: 64.0,
+            road_width: 8.0,
+        };
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "positions within a few hundred metres, in centimetres"
+        )]
+        let corners = |heading_deg: f32| {
+            let mut ir = SodModelIr::new("roads");
+            push_grid_roads(
+                &mut ir,
+                &CityGrid {
+                    heading_deg,
+                    ..grid
+                },
+                &colour_kit(),
+            );
+            let mut out: Vec<[i32; 3]> = ir
+                .vertices
+                .iter()
+                .map(|v| v.position.map(|c| (c * 100.0).round() as i32))
+                .collect();
+            out.sort_unstable();
+            out
+        };
+        // Heading 90 turns `+x` toward `-z`: `(x, z)` goes to `(z, -x)` about the corner.
+        let mut expected: Vec<[i32; 3]> = corners(0.0)
+            .into_iter()
+            .map(|[x, y, z]| [z, y, -x])
+            .collect();
+        expected.sort_unstable();
+        let turned = corners(90.0);
+        assert_eq!(turned.len(), expected.len());
+        for (a, b) in turned.iter().zip(&expected) {
+            assert!(
+                a.iter().zip(b).all(|(p, q)| (p - q).abs() <= 1),
+                "{a:?} vs {b:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_free_road_piece_runs_along_its_segment() {
+        let mut ir = SodModelIr::new("road");
+        push_road_straight(&mut ir, &colour_kit(), ([0.0, 0.0], [0.0, 20.0]), 4.0);
+        assert!(
+            ir.vertices
+                .iter()
+                .all(|v| v.position[0].abs() <= 2.01 && (-0.01..=20.01).contains(&v.position[2])),
+            "a segment along +z lays its piece along it"
+        );
+        // The piece's `+x`, `-z` corner turns a quarter toward `+z`: to `(2, 20)`, not `(-2, 0)`.
+        assert!(
+            ir.vertices
+                .iter()
+                .any(|v| (v.position[0] - 2.0).abs() < 0.01 && (v.position[2] - 20.0).abs() < 0.01),
+            "the piece turns +x toward +z"
+        );
+    }
+
     #[test]
     fn a_road_piece_turns_its_open_edges_onto_the_arms() {
         let kit = colour_kit();
