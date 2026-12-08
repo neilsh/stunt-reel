@@ -116,6 +116,7 @@ Key credits:
   `assets/packs/kenney/smoke-particles/` holds 14 PNGs of Kenney's Smoke Particles pack (CC0 1.0, its `license.txt` kept with only its line endings normalised), downloaded from <https://kenney.nl/assets/smoke-particles> and flattened out of their per-colour folders, unmodified; the open-model island draws its explosion and smoke cels from them.
   Credit is not required by CC0 and is given here with thanks.
 - **Quaternius** (<https://opengameart.org/users/quaternius>), `assets/packs/quaternius/`: Ultimate Nature Pack, Posed Background Characters, Street Pack, Ships, Farm Animals and Animated Human, each from Quaternius's OpenGameArt upload, whose zip carries a `License.txt` dedicating it under CC0 1.0 (kept with only its line endings, trailing spaces and byte-order mark normalised).
+  Car Pack, Public Transport, Buildings (less its 630 KB `Bank`, over the repository's file-size cap) and Animals Pack come from OpenGameArt uploads whose zips carry no licence file; each page states CC0 1.0, and `PACK.toml` records that.
   Each model is converted from the pack's FBX to GLB with Blender, its geometry and materials otherwise unchanged; the Farm Animals and Animated Human GLBs keep their armature and one animation each.
   `PACK.toml` names each pack's page and zip, and `HASHES.tsv` pins every file.
   Only these CC0 copies are used: quaternius.com now offers its packs under its own licence (QAL), which bars redistributing them, so nothing here comes from it.
