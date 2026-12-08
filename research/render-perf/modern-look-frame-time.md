@@ -40,6 +40,25 @@ Ten of these cells moved more than both their own and `defaults`' run spreads: `
 `mise run modern-bench -- --out DIR --baseline research/render-perf/modern-look-frame-time.json` exits 1 when a cell's ms/frame rose more than `--margin` (default `20%`, about twice the `9.6%` quiet-machine spread in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md) § 1) over this run's; `--compare FILE --baseline FILE` checks two figures files without rendering.
 Compare only runs on the same machine class: the figures are of one cloud VM, and 6 of `land`'s 8 cells spread more than the margin here, so a `land` flag needs a rerun before it counts.
 
+## 4. Open-model road pieces (`#2015`)
+
+`[Bounded Observation]`, 2026-12-08, `22259a5`, the same cloud machine class (4 CPUs, cloud lavapipe), by hand rather than through `mise run modern-bench`, which renders the films with their own shapes.
+
+LOCATION's `3988..=4287` span as `--at-ticks` stills at 320×200, `--look modern --software-only --headless --report-timing`, on the stand-in island (`--open-models=DIR --game builds/patch3`).
+One variant used the committed `data/open`, and the other used a copy of it with the `[roads]` table removed from `prop_assets.toml`, which drops the Kenney road pieces (65,460 of the world's 1,801,029 vertices, `3.6%`).
+After one untimed warm-up round, three timed rounds ran with the two variants alternating.
+Each figure is that run's `--report-timing` loop time divided by its 300 frames, including writing each still.
+
+| Variant | Runs (ms/frame) | Median | Spread |
+|---|---|---:|---:|
+| with road pieces | 385.7, 404.8, 364.0 | 385.7 | `11.2%` |
+| without | 398.0, 367.2, 369.5 | 369.5 | `8.4%` |
+
+The pieces added `4.4%` to the median, less than either variant's own run spread, so this run cannot tell their cost from noise.
+They do not justify merging each run of straights into one stretched piece, the option #2015 held for a cost that mattered.
+
+On the kit island (`--force-open-models --player PLAYONE.EXE`), the `[roads]` table changes nothing: the world and a still at tick 4100 came out identical with and without it (24,310,147 vertices both times), so that path draws none of the pieces; why it draws none was not traced.
+
 ## Open questions
 
 1. Why `land`'s three runs of one cell spread up to `34.4%` when the other films' spread at most `23%` on the same machine and load (`#1881`).
