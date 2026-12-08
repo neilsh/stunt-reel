@@ -1,7 +1,32 @@
-//! Faceted broadleaf trees after the low-poly tree generator by Rand Monster contributors
-//! (MIT, <https://github.com/pajama-studio/lowpoly-tree-generator>): a bent swept trunk,
-//! primary and secondary branch tubes and a crown of jittered icosahedron clusters, each
-//! part closed and appended without boolean welding, then scaled into the unit box.
+//! Faceted trees after the low-poly tree generator by Rand Monster contributors
+//! (<https://github.com/pajama-studio/lowpoly-tree-generator>). The broadleaf, oak, birch
+//! and willow recipes port its swept trunk, branch tubes and jittered icosahedron canopy,
+//! without its boolean welding; the `round` crown of stacked rings is our own. Each part is
+//! closed, and the tree is scaled into the unit box.
+//!
+//! The ported code is used under its licence:
+//!
+//! MIT License
+//!
+//! Copyright (c) 2026 Rand Monster contributors
+//!
+//! Permission is hereby granted, free of charge, to any person obtaining a copy
+//! of this software and associated documentation files (the "Software"), to deal
+//! in the Software without restriction, including without limitation the rights
+//! to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//! copies of the Software, and to permit persons to whom the Software is
+//! furnished to do so, subject to the following conditions:
+//!
+//! The above copyright notice and this permission notice shall be included in all
+//! copies or substantial portions of the Software.
+//!
+//! THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//! IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//! FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//! AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//! LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//! OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//! SOFTWARE.
 
 #![expect(
     clippy::arithmetic_side_effects,
@@ -670,4 +695,25 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         }
     }
     Some(mesh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mesh;
+
+    #[test]
+    fn every_round_variant_has_a_mesh_and_a_bad_one_none() {
+        for bark in ["grey", "olive"] {
+            for leaf in ["light", "mid", "middark", "dark"] {
+                let name = format!("tree:lowpoly:round:{bark}:{leaf}");
+                let tree = mesh(&name).expect("a known variant has a mesh");
+                assert!(
+                    tree.triangles.len() > 1_000,
+                    "{name} has its rounded clumps"
+                );
+            }
+        }
+        assert!(mesh("tree:lowpoly:round:pink:mid").is_none());
+        assert!(mesh("tree:lowpoly:round:grey").is_none());
+    }
 }
