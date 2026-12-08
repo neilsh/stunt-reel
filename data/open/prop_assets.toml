@@ -6,7 +6,8 @@
 # generator. Props without a row keep their generator, plane model or box. A `dress = true` row
 # (with `look = "modern"`, by id only, on a prop with a model or generator) instead adds its model
 # on that model's open face under the modern look, fitted to the face rather than the box; its
-# `yaw` is 0 or 2, the opposite face.
+# `yaw` is 0 or 2, the opposite face. `tint = [r, g, b]` multiplies a row's model
+# colours (white becomes the tint); no row sets one, as open models keep the Kenney palette (#2028).
 
 [[asset]]
 id = 0x4142
