@@ -75,6 +75,23 @@ pub struct IslandFeatures {
     /// Buildings filling the blocks of `grids`, by grid index; a grid without an entry, or with
     /// no models, stays empty.
     pub districts: Vec<Option<District>>,
+    /// Road pieces that grid streets and `roads` draw as (#1880); flat strips without it.
+    pub road_kit: Option<RoadKit>,
+}
+
+/// Road pieces, each a unit tile whose road meets the middle of its open edges: `straight`
+/// open on `+x` and `-x`, `bend` on `-x` and `+z`, `junction` on `+x`, `-x` and `+z`, and
+/// `crossroad` on all four.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RoadKit {
+    /// A straight run.
+    pub straight: OpenModelMesh,
+    /// A right-angle corner.
+    pub bend: OpenModelMesh,
+    /// A T-junction.
+    pub junction: OpenModelMesh,
+    /// A four-way crossing.
+    pub crossroad: OpenModelMesh,
 }
 
 /// The buildings that fill one city grid's blocks.
@@ -351,6 +368,182 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
     }
 }
 
+/// Height of a road piece's box: the Kenney asphalt lies at its middle, the kerbs at its top.
+const ROAD_DECK: f32 = 0.08;
+
+/// How far a road piece's asphalt sits above the flat road strip kept under it.
+const ROAD_LIFT: f32 = 0.02;
+
+/// A crossing's arms, in the order `+x`, `+z`, `-x`, `-z`.
+type Arms = [bool; 4];
+
+/// The piece of `kit` whose open edges, turned by the returned quarter turns (`+x` toward
+/// `+z`), are exactly `arms`; none for a dead end or a lone point.
+fn road_piece(kit: &RoadKit, arms: Arms) -> Option<(&OpenModelMesh, u8)> {
+    let pieces: [(&OpenModelMesh, Arms); 4] = [
+        (&kit.straight, [true, false, true, false]),
+        (&kit.bend, [false, true, true, false]),
+        (&kit.junction, [true, true, true, false]),
+        (&kit.crossroad, [true; 4]),
+    ];
+    pieces.into_iter().find_map(|(mesh, open)| {
+        (0..4u8).find_map(|q| {
+            let turned: Arms = core::array::from_fn(|i| {
+                open.get(i.wrapping_add(4).wrapping_sub(usize::from(q)) % 4)
+                    .copied()
+                    .unwrap_or(false)
+            });
+            (turned == arms).then_some((mesh, q))
+        })
+    })
+}
+
+/// Appends `mesh` fitted to a `length` by `width` road box along `x`, turned `angle` radians
+/// (`+x` toward `+z`) and centred on `centre`, its asphalt [`ROAD_LIFT`] above the ground.
+fn push_road_tile(
+    ir: &mut SodModelIr,
+    mesh: &OpenModelMesh,
+    centre: [f32; 2],
+    angle: f32,
+    [length, width]: [f32; 2],
+) {
+    let p = PropOpenModel {
+        id: 0,
+        min: [-0.5 * length, ROAD_LIFT - 0.5 * ROAD_DECK, -0.5 * width],
+        max: [0.5 * length, ROAD_LIFT + 0.5 * ROAD_DECK, 0.5 * width],
+        class: PropClass::Other,
+        solid: false,
+        pass_through: false,
+        flat: false,
+        sprite: false,
+        plane: None,
+        mesh: None,
+        colour: None,
+    };
+    let mesh = OpenModelMesh {
+        yaw_quarters: 0,
+        ..mesh.clone()
+    };
+    let (vertices, gouraud) = (ir.vertices.len(), ir.gouraud.len());
+    push_fitted_mesh(ir, &p, &mesh, SCENERY_PROP);
+    let (sin, cos) = angle.sin_cos();
+    let turn = |[x, y, z]: [f32; 3]| [x * cos - z * sin, y, x * sin + z * cos];
+    for v in ir.vertices.get_mut(vertices..).into_iter().flatten() {
+        let [x, y, z] = turn(v.position);
+        v.position = [x + centre[0], y, z + centre[1]];
+        v.normal = turn(v.normal);
+        let [nx, ny, nz, w] = v.smooth_normal;
+        let [nx, ny, nz] = turn([nx, ny, nz].map(|n| f32::from(n) / 127.0)).map(snorm8);
+        v.smooth_normal = [nx, ny, nz, w];
+    }
+    for g in ir.gouraud.get_mut(gouraud..).into_iter().flatten() {
+        for n in &mut g.normals {
+            *n = turn(*n);
+        }
+    }
+}
+
+/// Appends a straight road piece along `(a, b)`, `width` across; none on a run shorter than
+/// its width.
+fn push_road_straight(
+    ir: &mut SodModelIr,
+    kit: &RoadKit,
+    (a, b): ([f32; 2], [f32; 2]),
+    width: f32,
+) {
+    let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+    let length = dx.hypot(dz);
+    if length < width {
+        return;
+    }
+    let centre = [f32::midpoint(a[0], b[0]), f32::midpoint(a[1], b[1])];
+    push_road_tile(ir, &kit.straight, centre, dz.atan2(dx), [length, width]);
+}
+
+/// Appends `grid`'s streets as `kit`'s pieces: a crossing piece at each street crossing and
+/// straights between, turned with the grid.
+#[expect(
+    clippy::float_arithmetic,
+    reason = "street positions step by the block in metres"
+)]
+fn push_grid_roads(ir: &mut SodModelIr, grid: &CityGrid, kit: &RoadKit) {
+    const EPS: f32 = 1e-3;
+    if grid.block <= 0.0 || grid.road_width <= 0.0 {
+        return;
+    }
+    let (sin, cos) = grid.heading_deg.to_radians().sin_cos();
+    let world = |[x, z]: [f32; 2]| {
+        let (dx, dz) = (x - grid.corner[0], z - grid.corner[1]);
+        [
+            grid.corner[0] + dx * cos + dz * sin,
+            grid.corner[1] - dx * sin + dz * cos,
+        ]
+    };
+    // The grid's `+x` points along `(cos, -sin)`: `-heading` in `push_road_tile`'s turn.
+    let heading = -grid.heading_deg.to_radians();
+    let lo = grid.corner;
+    let hi = [grid.corner[0] + grid.size[0], grid.corner[1] + grid.size[1]];
+    let lines = |axis: usize| -> Vec<f32> {
+        let (Some(&start), Some(&min), Some(&max)) =
+            (grid.offset.get(axis), lo.get(axis), hi.get(axis))
+        else {
+            return Vec::new();
+        };
+        let mut at = min + start;
+        let mut out = Vec::new();
+        while at <= max + EPS && out.len() < 1024 {
+            if at >= min - EPS {
+                out.push(at);
+            }
+            at += grid.block;
+        }
+        out
+    };
+    let (xs, zs) = (lines(0), lines(1));
+    let w = grid.road_width;
+    for &x in &xs {
+        for &z in &zs {
+            let arms = [
+                hi[0] - x > EPS,
+                hi[1] - z > EPS,
+                x - lo[0] > EPS,
+                z - lo[1] > EPS,
+            ];
+            if let Some((mesh, q)) = road_piece(kit, arms) {
+                let angle = heading + f32::from(q) * core::f32::consts::FRAC_PI_2;
+                push_road_tile(ir, mesh, world([x, z]), angle, [w, w]);
+            }
+        }
+    }
+    // Straights between crossings along each street, trimmed clear of the crossing pieces.
+    let runs = |cross: &[f32], min: f32, max: f32| -> Vec<(f32, f32)> {
+        let mut stops = vec![(min, false)];
+        stops.extend(cross.iter().map(|&c| (c, true)));
+        stops.push((max, false));
+        stops
+            .windows(2)
+            .filter_map(|pair| match *pair {
+                [(a, a_cross), (b, b_cross)] => {
+                    let a = if a_cross { a + 0.5 * w } else { a };
+                    let b = if b_cross { b - 0.5 * w } else { b };
+                    (b - a > EPS).then_some((a, b))
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    for &z in &zs {
+        for (a, b) in runs(&xs, lo[0], hi[0]) {
+            push_road_straight(ir, kit, (world([a, z]), world([b, z])), w);
+        }
+    }
+    for &x in &xs {
+        for (a, b) in runs(&zs, lo[1], hi[1]) {
+            push_road_straight(ir, kit, (world([x, a]), world([x, b])), w);
+        }
+    }
+}
+
 /// The box's faces, each wound outward, less the two faces perpendicular to `open`.
 ///
 /// An open box with a `wall` is a tube of that thickness around `min..max`, floor included,
@@ -487,6 +680,18 @@ pub fn build_open_model_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
     for (grid, district) in f.grids.iter().zip(&f.districts) {
         if let Some(district) = district {
             push_district(&mut ir, grid, district, clear);
+        }
+    }
+    if let Some(kit) = &f.road_kit {
+        for grid in &f.grids {
+            push_grid_roads(&mut ir, grid, kit);
+        }
+        for road in &f.roads {
+            for pair in road.points.windows(2) {
+                if let &[a, b] = pair {
+                    push_road_straight(&mut ir, kit, (a, b), road.width);
+                }
+            }
         }
     }
     let base_vertices = arena_index(ir.vertices.len());
@@ -1312,6 +1517,88 @@ mod tests {
         );
     }
 
+    /// A kit whose pieces are one flat triangle each, told apart by colour.
+    fn colour_kit() -> RoadKit {
+        let piece = |colour: u8| OpenModelMesh {
+            triangles: vec![(
+                [[-0.5, 0.0, -0.5], [0.5, 0.02, -0.5], [0.5, 0.0, 0.5]],
+                colour,
+            )],
+            ..OpenModelMesh::default()
+        };
+        RoadKit {
+            straight: piece(1),
+            bend: piece(2),
+            junction: piece(3),
+            crossroad: piece(4),
+        }
+    }
+
+    #[test]
+    fn a_two_by_two_grid_lays_bends_junctions_a_crossroad_and_straights() {
+        let grid = CityGrid {
+            corner: [0.0, 0.0],
+            size: [128.0, 128.0],
+            offset: [0.0, 0.0],
+            heading_deg: 0.0,
+            block: 64.0,
+            road_width: 8.0,
+        };
+        let mut ir = SodModelIr::new("roads");
+        push_grid_roads(&mut ir, &grid, &colour_kit());
+        let count = |colour: u8| {
+            ir.vertices
+                .iter()
+                .filter(|v| v.palette_index == colour)
+                .count()
+                / 3
+        };
+        assert_eq!([1, 2, 3, 4].map(count), [12, 4, 4, 1]);
+        assert!(
+            ir.vertices
+                .iter()
+                .all(|v| (-4.01..=132.01).contains(&v.position[0])
+                    && (-4.01..=132.01).contains(&v.position[2])),
+            "every piece lies on the grid's streets"
+        );
+    }
+
+    #[test]
+    fn a_road_piece_turns_its_open_edges_onto_the_arms() {
+        let kit = colour_kit();
+        let (mesh, q) = road_piece(&kit, [true, false, false, true]).expect("a bend");
+        assert_eq!(
+            (mesh.triangles[0].1, q),
+            (2, 2),
+            "-x,+z turned a half turn is +x,-z"
+        );
+        let (mesh, q) = road_piece(&kit, [false, true, false, true]).expect("a straight");
+        assert_eq!((mesh.triangles[0].1, q), (1, 1));
+        assert!(road_piece(&kit, [true, false, false, false]).is_none());
+    }
+
+    #[test]
+    fn a_free_road_lays_a_straight_along_each_long_enough_segment() {
+        let mut ir = SodModelIr::new("road");
+        let kit = colour_kit();
+        for (a, b) in [([0.0, 0.0], [30.0, 40.0]), ([30.0, 40.0], [32.0, 40.0])] {
+            push_road_straight(&mut ir, &kit, (a, b), 6.0);
+        }
+        assert_eq!(
+            ir.vertices.len(),
+            3,
+            "the 2 m segment is shorter than the road is wide"
+        );
+        let centre = ir.vertices.iter().fold([0.0f32; 2], |c, v| {
+            [c[0] + v.position[0] / 3.0, c[1] + v.position[2] / 3.0]
+        });
+        // The triangle's own centroid sits off the tile's centre; it still lies near (15, 20).
+        assert!(
+            (centre[0] - 15.0).hypot(centre[1] - 20.0) < 12.0,
+            "{centre:?}"
+        );
+    }
+
     #[test]
     fn strip_quad_is_centred_and_winds_up() {
         let quad = strip_quad([0.0, 0.0], [10.0, 0.0], 2.0);
@@ -1395,6 +1682,7 @@ mod tests {
             lots: Vec::new(),
             water: Vec::new(),
             districts: Vec::new(),
+            road_kit: None,
             roads: Vec::new(),
             rails: vec![Rail {
                 points: vec![[0.0, 0.0], [20.0, 20.0], [40.0, 0.0]],
@@ -1450,6 +1738,7 @@ mod tests {
             roads: Vec::new(),
             boxes: Vec::new(),
             districts: Vec::new(),
+            road_kit: None,
         };
         let world = build_open_model_world(&features, &[]);
         assert!(

@@ -87,6 +87,15 @@ models = [
   "kenney/city-suburban/building-type-n.glb",
 ]
 
+# Road pieces grid streets and free roads draw as (issue #1880), over the flat road strips: each a
+# unit tile whose road meets the middle of its open edges, straight on +x and -x, bend on -x and
+# +z, junction on +x, -x and +z (stunt_core RoadKit).
+[roads]
+straight = "kenney/city-roads/road-straight.glb"
+bend = "kenney/city-roads/road-bend.glb"
+junction = "kenney/city-roads/road-intersection.glb"
+crossroad = "kenney/city-roads/road-crossroad.glb"
+
 # Scenery buildings (issue #1928 step 7): the Kenney city model whose proportions are nearest the
 # shape's box, within 1.5 times per axis (the prop_assets stretch-guard test).
 
