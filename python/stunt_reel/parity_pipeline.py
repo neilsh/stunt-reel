@@ -473,6 +473,8 @@ def render_film(
     workers: int = 1,
     run: Run = run_command,
     timeout: float | None = None,
+    look: str = "mode13h",
+    extra: Sequence[str] = (),
 ) -> None:
     """Renders the job's film into ``out`` with ``env`` in the environment.
 
@@ -484,6 +486,8 @@ def render_film(
     render ticks of the capture's pages that pair at bank span 1 are drawn at it
     (``--bank-span-ticks``), and those of its labelled pages with their arm
     (``--rotor-arm-ticks``, :func:`arm_ticks`), whichever ticks the run renders.
+    A viewer-only ``look`` with ``ticks`` writes ``out/tick_NNNNN.png`` stills instead of a store,
+    with neither of those flags, and adds ``extra`` (its own flags, such as ``--clouds``).
     """
     link_build = all_archive.link_build_in(REPO_ROOT, build=False)
     archive = all_archive.resolve_all(
@@ -512,6 +516,14 @@ def render_film(
         str(out),
         *RENDER_FLAGS,
     ]
+    if look != "mode13h":
+        if ticks is None or workers > 1:
+            raise ValueError(f"a --look {look} render takes --at-ticks and one worker")
+        argv += ["--look", look, *extra]
+        if software_only:
+            argv.append("--software-only")
+        _execute(run, argv, env, timeout)
+        return
     spanned = sorted(bank_span_ticks(job.capture))
     if spanned:
         argv += ["--bank-span-ticks", ",".join(str(tick) for tick in spanned)]
