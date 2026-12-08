@@ -4,6 +4,7 @@ mod animal;
 mod infrastructure;
 mod landmark;
 mod letters;
+mod lowpoly_tree;
 mod nature;
 mod signs;
 
@@ -113,6 +114,11 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:olive",
     "flat:triangle:grass",
     "tree:round",
+    "tree:lowpoly:broadleaf",
+    "tree:lowpoly:round",
+    "tree:lowpoly:oak",
+    "tree:lowpoly:birch",
+    "tree:lowpoly:willow",
     "tree:row",
     "tree:row:diag",
     "tree:row:diag2",
@@ -378,6 +384,7 @@ const YOLK_SIDES: usize = 12;
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
     if name.starts_with("vehicle:")
+        || name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
         || matches!(
@@ -443,6 +450,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
         _ => nature::mesh(name)
+            .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| landmark::mesh(name))
             .or_else(|| animal::mesh(name))
