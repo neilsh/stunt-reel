@@ -45,6 +45,7 @@ pub(super) const SOLID: &[&str] = &[
     "wall:stone",
     "hedge",
     "arch",
+    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:portal",
@@ -54,11 +55,13 @@ pub(super) const SOLID: &[&str] = &[
     "bridge:arch",
     "bridge:arch:half",
     "bridge:cable",
+    "bridge:cable:fall",
     "bridge:hangers",
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
     "ramp",
+    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
@@ -201,7 +204,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "wall:brick" => wall(BRICK),
         "wall:stone" => wall(STONE),
         "hedge" => hedge(),
-        "arch" => arch(),
+        "arch" => arch(STONE),
+        "arch:tan" => arch(super::WALL_TAN),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:portal" => tunnel_portal(),
@@ -210,12 +214,14 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:deck" => bridge_deck(),
         "bridge:arch" => bridge_arch(false),
         "bridge:arch:half" => bridge_arch(true),
-        "bridge:cable" => bridge_cable(),
+        "bridge:cable" => bridge_cable(false),
+        "bridge:cable:fall" => bridge_cable(true),
         "bridge:hangers" => bridge_hangers(),
         "bridge:truss" => bridge_truss(),
         "bridge:piers" => bridge_piers(),
         "bridge:pier" => bridge_pier(),
-        "ramp" => ramp(),
+        "ramp" => ramp(false),
+        "ramp:road" => ramp(true),
         "hill:peak:sand" => hill_peak(HILL_SAND),
         "hill:peak:grass" => hill_peak(GRASS_HILL),
         "hill:peak:olive" => hill_peak(OLIVE_HILL),
@@ -498,12 +504,12 @@ fn hedge() -> OpenModelMesh {
     mesh
 }
 
-/// A gateway arch along `x`: two piers and a lintel, open under the lintel.
-fn arch() -> OpenModelMesh {
+/// A gateway arch along `x` in `paint`: two piers and a lintel, open under the lintel.
+fn arch(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.2, 1.0, 1.0], STONE);
-    cuboid(&mut mesh, [0.8, 0.0, 0.0], [1.0, 1.0, 1.0], STONE);
-    cuboid(&mut mesh, [0.2, 0.6, 0.0], [0.8, 1.0, 1.0], STONE);
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.2, 1.0, 1.0], paint);
+    cuboid(&mut mesh, [0.8, 0.0, 0.0], [1.0, 1.0, 1.0], paint);
+    cuboid(&mut mesh, [0.2, 0.6, 0.0], [0.8, 1.0, 1.0], paint);
     mesh
 }
 
@@ -778,10 +784,22 @@ fn bridge_arch(half: bool) -> OpenModelMesh {
     mesh
 }
 
-/// A main cable sagging along `x` between two tower tops.
-fn bridge_cable() -> OpenModelMesh {
+/// Half a main cable's sag along `x`, from a tower top at `x = 0` down to mid-span at `x = 1`;
+/// when `fall`, mirrored so the tower top is at `x = 1`.
+fn bridge_cable(fall: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    push_curve(&mut mesh, &arch_points(0.04, true), 0.04, (0.0, 1.0), CABLE);
+    let points: Vec<[f32; 2]> = arch_points(0.04, true)
+        .iter()
+        .take(5)
+        .map(|&[x, y]| {
+            if fall {
+                [1.0 - x * 2.0, y]
+            } else {
+                [x * 2.0, y]
+            }
+        })
+        .collect();
+    push_curve(&mut mesh, &points, 0.04, (0.0, 1.0), STEEL);
     mesh
 }
 
@@ -843,9 +861,10 @@ fn bridge_pier() -> OpenModelMesh {
 }
 
 /// An earth ramp along `x` from the ground at `x = 0` to full height at `x = 1`, its top the
-/// middle of its width.
-fn ramp() -> OpenModelMesh {
+/// middle of its width; with `road`, a roadbed strip paved along its top.
+fn ramp(road: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
+    let top = if road { 0.97 } else { 1.0 };
     hexahedron(
         &mut mesh,
         |i, j, k| {
@@ -853,12 +872,28 @@ fn ramp() -> OpenModelMesh {
             match (j, k) {
                 (false, false) => [x, 0.0, 0.0],
                 (false, true) => [x, 0.0, 1.0],
-                (true, false) => [x, if i { 1.0 } else { 0.02 }, 0.3],
-                (true, true) => [x, if i { 1.0 } else { 0.02 }, 0.7],
+                (true, false) => [x, if i { top } else { 0.02 }, 0.3],
+                (true, true) => [x, if i { top } else { 0.02 }, 0.7],
             }
         },
         LEAF,
     );
+    if road {
+        hexahedron(
+            &mut mesh,
+            |i, j, k| {
+                let x = if i { 1.0 } else { 0.0 };
+                let y = match (i, j) {
+                    (false, false) => 0.0,
+                    (false, true) => 0.03,
+                    (true, false) => 0.96,
+                    (true, true) => 1.0,
+                };
+                [x, y, if k { 0.68 } else { 0.32 }]
+            },
+            ROADBED,
+        );
+    }
     mesh
 }
 

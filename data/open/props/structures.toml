@@ -7,7 +7,7 @@ id = 0x022A
 min = [1.9, 7.9, -16.0]
 max = [2.0, 16.0, 16.0]
 solid = true
-generator = "bridge:cable"
+generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x022D
@@ -21,7 +21,7 @@ id = 0x0230
 min = [-2.0, 7.9, -16.0]
 max = [-1.9, 16.0, 16.0]
 solid = true
-generator = "bridge:cable"
+generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x0233
@@ -109,12 +109,12 @@ yaw = 2
 [[prop]]
 id = 0x025C
 solid = true
-generator = "ramp"
+generator = "ramp:road"
 
 [[prop]]
 id = 0x025F
 solid = true
-generator = "ramp"
+generator = "ramp:road"
 
 [[prop]]
 id = 0x0264
@@ -287,7 +287,7 @@ generator = "wall:stone"
 [[prop]]
 id = 0x032D
 solid = true
-generator = "arch"
+generator = "arch:tan"
 yaw = 1
 
 [[prop]]
