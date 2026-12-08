@@ -25,7 +25,7 @@ from concurrent import futures
 from pathlib import Path
 from typing import Any
 
-from stunt_reel import dataroot, parity_pipeline
+from stunt_reel import dataroot, parity_pipeline, public_assets
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
 
@@ -46,6 +46,8 @@ COMMUNITY_STILLS: tuple[tuple[str, int], ...] = (
 STILLS_DIR = Path("build") / "scratch" / "open-model-stills"
 #: What a missing community film needs fetched.
 FETCH = "mise run cloud-assets -- fetch corpus-community-films-all"
+#: What a missing playone-dist kit needs fetched.
+KIT_FETCH = "mise run public-assets -- fetch"
 
 
 @functools.cache
@@ -147,6 +149,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"open_model_stills: --only names no film {', '.join(unknown)}", file=sys.stderr)
             return 2
     root = dataroot.data_root()
+    kit = root / public_assets.INTO
+    if not kit.is_dir():
+        print(f"open_model_stills: no kit at {kit}; {KIT_FETCH}", file=sys.stderr)
+        return 1
     if not args.no_build:
         if binary_locked(binary_path()):
             print(

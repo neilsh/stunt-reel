@@ -16,7 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import open_model_stills  # noqa: E402
 
-from stunt_reel import dataroot, parity_pipeline  # noqa: E402
+from stunt_reel import dataroot, parity_pipeline, public_assets  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -62,7 +62,8 @@ def _recording_run(
 
 
 def _use_root(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
-    """Makes *root* the data root the script reads."""
+    """Makes *root*, holding a kit folder, the data root the script reads."""
+    (root / public_assets.INTO).mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv(dataroot.DATA_ENV, str(root))
     dataroot.data_root.cache_clear()
 
@@ -190,6 +191,25 @@ def test_a_missing_community_film_names_the_fetch_and_renders_the_rest(
     assert capsys.readouterr().err == (
         f"open_model_stills: no {film}; mise run cloud-assets -- fetch corpus-community-films-all\n"
     )
+
+
+def test_a_missing_kit_names_its_fetch_and_renders_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "data"
+    _use_root(monkeypatch, root)
+    (root / public_assets.INTO).rmdir()
+    calls: list[Call] = []
+    monkeypatch.setattr(parity_pipeline, "run_command", _recording_run(calls))
+
+    code = open_model_stills.main(["--out-dir", str(tmp_path / "stills"), "--no-build"])
+
+    assert code == 1
+    assert calls == []
+    err = capsys.readouterr().err.splitlines()
+    assert err == [
+        f"open_model_stills: no kit at {root / public_assets.INTO}; mise run public-assets -- fetch"
+    ]
 
 
 def test_only_ctry_renders_one_film(
