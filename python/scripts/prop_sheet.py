@@ -1,15 +1,17 @@
-"""One labelled contact sheet of every mapped stand-in prop beside its original shape.
+"""One labelled contact sheet of every prop beside its original shape.
 
 Usage::
 
     uv run python python/scripts/prop_sheet.py --out build/scratch/prop-sheet/sheet.png
 
 ``data/open/prop_assets.toml`` maps a prop id, or every prop of a class, to a model under
-``assets/packs/``; ``data/open/props/`` lists the props. For each mapped prop the sheet
-runs ``stuntreel shape-views`` twice with that shape id: once with ``--open-models`` for the
-stand-in the kit draws, and once without it for the original game shape. The two renders sit
-side by side in one cell, under a label naming the prop id, model path, family and the mapping
-row that supplied the model (an id row, or a class row for the prop's class).
+``assets/packs/``; ``data/open/props/`` lists the props. Every prop gets a cell: an id or class
+row supplies a stand-in, and a prop they leave over falls back to its own ``generator`` or
+``plane`` shape, or to ``box``. For each prop the sheet runs ``stuntreel shape-views`` twice with
+that shape id: once with ``--open-models`` for the stand-in the kit draws, and once without it
+for the original game shape. The two renders sit side by side in one cell, under a label naming
+the prop id, model path, family and where the model came from. ``--group`` and ``--ids`` keep
+only the props of those group files and ids.
 
 A class row never replaces a prop's own generator, and an id row wins over a class row, as
 ``crates/stunt-cli/src/prop_assets.rs`` applies the file. The prop's ``class`` is the family
@@ -67,11 +69,13 @@ class AssetRow:
 
 @dataclass(frozen=True)
 class Prop:
-    """One ``[[prop]]`` row: its id, family (``class``) and generator, when it has one."""
+    """One ``[[prop]]`` row: its id, family (``class``), generator and plane, and its group file."""
 
     id: int
     family: str
     generator: str | None
+    plane: str | None
+    group: str
 
     @property
     def hex_id(self) -> str:
@@ -81,7 +85,7 @@ class Prop:
 
 @dataclass(frozen=True)
 class Cell:
-    """One prop's sheet cell: its identity and the stand-in model a mapping row gave it."""
+    """One prop's sheet cell: its identity, the model drawn and where that model came from."""
 
     prop_id: int
     family: str
@@ -94,7 +98,7 @@ class Cell:
         return f"0x{self.prop_id:04X}"
 
     def label(self) -> str:
-        """The cell's text: id, model path, family and the mapping row's source."""
+        """The cell's text: id, model path, family and the model's source."""
         return f"{self.hex_id} | {self.model} | {self.family} | {self.source}"
 
 
@@ -154,17 +158,22 @@ def _asset_row(value: object, path: Path, number: int) -> AssetRow:
     )
 
 
-def _prop_row(value: object, path: Path, number: int) -> Prop:
+def _prop_row(value: object, path: Path, number: int, group: str) -> Prop:
     """One ``[[prop]]`` row with the fields the sheet labels and the mapping reads."""
     what = f"{path}: prop row {number}"
     row = _table(value, what)
     generator = row.get("generator")
     if generator is not None and not isinstance(generator, str):
         raise ValueError(f"{what}: generator must be a string")
+    plane = row.get("plane")
+    if plane is not None and not isinstance(plane, str):
+        raise ValueError(f"{what}: plane must be a string")
     return Prop(
         _prop_id(row.get("id"), what),
         _class_name(row.get("class", "other"), what),
         generator or None,
+        plane or None,
+        group,
     )
 
 
@@ -180,21 +189,22 @@ def read_assets(path: Path) -> list[AssetRow]:
 def read_props(open_dir: Path) -> list[Prop]:
     """``open_dir``'s ``[[prop]]`` rows in file order, rejecting an id given twice."""
     return [
-        _prop_row(row, path, number)
+        _prop_row(row, path, number, path.stem)
         for number, (path, row) in enumerate(open_props.read_rows(open_dir), 1)
     ]
 
 
 def _cell(prop: Prop, model: str, source: str) -> Cell:
-    """A cell for ``prop``, drawing ``model`` because the mapping row ``source`` supplied it."""
+    """A cell for ``prop``, drawing ``model`` from ``source``."""
     return Cell(prop.id, prop.family, source, model)
 
 
 def mapped_cells(assets: list[AssetRow], props: list[Prop]) -> list[Cell]:
-    """Every prop the two files map, ascending by id.
+    """Every prop's cell, ascending by id.
 
     An id row wins over a class row, and a class row skips a prop whose own ``generator``
-    supplies its mesh. A class row with several models picks ``prop.id % len(models)``, as
+    supplies its mesh. A prop still without a cell draws its ``generator``, then its ``plane``,
+    then ``box``. A class row with several models picks ``prop.id % len(models)``, as
     ``prop_assets.rs`` does.
     """
     by_id: dict[int, Prop] = {}
@@ -226,8 +236,31 @@ def mapped_cells(assets: list[AssetRow], props: list[Prop]) -> list[Cell]:
             continue
         model = class_row.models[prop.id % len(class_row.models)]
         cells.append(_cell(prop, model, f"class:{prop.family}"))
+        mapped.add(prop.id)
+    for prop in props:
+        if prop.id in mapped:
+            continue
+        if prop.generator is not None:
+            cells.append(_cell(prop, prop.generator, f"generator:{prop.generator}"))
+        elif prop.plane is not None:
+            cells.append(_cell(prop, prop.plane, f"plane:{prop.plane}"))
+        else:
+            cells.append(_cell(prop, "box", "box"))
     cells.sort(key=lambda cell: cell.prop_id)
     return cells
+
+
+def select_cells(
+    cells: list[Cell], props: list[Prop], *, groups: set[str] | None, ids: set[int] | None
+) -> list[Cell]:
+    """The cells whose prop is in one of ``groups`` and one of ``ids``; ``None`` keeps every one."""
+    by_id = {prop.id: prop for prop in props}
+    return [
+        cell
+        for cell in cells
+        if (groups is None or by_id[cell.prop_id].group in groups)
+        and (ids is None or cell.prop_id in ids)
+    ]
 
 
 def views_argv(
@@ -368,6 +401,20 @@ def default_out() -> Path:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+
+    def groups(text: str) -> set[str]:
+        return {item.strip() for item in text.split(",") if item.strip()}
+
+    def ids(text: str) -> set[int]:
+        parsed: set[int] = set()
+        for item in text.split(","):
+            token = item.strip()
+            try:
+                parsed.add(int(token, 16))
+            except ValueError:
+                parser.error(f"invalid id {token!r}; expected hex like 0x7F08")
+        return parsed
+
     parser.add_argument(
         "--out",
         type=Path,
@@ -387,6 +434,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=REPO_ROOT / OPEN,
         help="open model folder whose props/ (or props.toml) to read",
     )
+    parser.add_argument(
+        "--group",
+        type=groups,
+        default=None,
+        help="comma-separated group stems to keep, e.g. vehicles-air,planes",
+    )
+    parser.add_argument(
+        "--ids",
+        type=ids,
+        default=None,
+        help="comma-separated hex prop ids to keep, e.g. 0x7F08,0x3E12",
+    )
     parser.add_argument("--views", default=DEFAULT_VIEWS, help="views to draw, left to right")
     parser.add_argument(
         "--tile", type=int, default=DEFAULT_TILE, help="edge of one square view tile, in pixels"
@@ -398,12 +457,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     out = args.out or default_out()
     try:
-        cells = mapped_cells(read_assets(args.assets), read_props(args.props))
+        props = read_props(args.props)
+        cells = mapped_cells(read_assets(args.assets), props)
     except (OSError, TypeError, ValueError) as err:
         print(f"prop_sheet: {err}", file=sys.stderr)
         return 2
+    cells = select_cells(cells, props, groups=args.group, ids=args.ids)
     if not cells:
-        print("prop_sheet: no mapped props", file=sys.stderr)
+        print("prop_sheet: no props", file=sys.stderr)
         return 1
     if not args.archive.is_file():
         print(
@@ -430,7 +491,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"prop_sheet: {err}", file=sys.stderr)
         return 1
     draw_sheet(rendered, out)
-    print(f"{len(rendered)} mapped props -> {out}")
+    print(f"{len(rendered)} props -> {out}")
     return 0
 
 
