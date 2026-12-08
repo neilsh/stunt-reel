@@ -127,7 +127,7 @@ pub(crate) fn apply_prop_assets(
         .roads
         .as_ref()
         .map(|r| {
-            let load = |m: &String| load_glb(&packs.join(m), snap, island);
+            let load = |m: &String| load_glb(&packs.join(m), snap, island).map(pave_kerbs);
             Ok::<_, String>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,
@@ -137,6 +137,45 @@ pub(crate) fn apply_prop_assets(
         })
         .transpose()?;
     Ok(())
+}
+
+/// A triangle's palette index and, when the mesh has them, its corners' own colours.
+type Paint = (u8, Option<[[u8; 3]; 3]>);
+
+/// A Kenney road tile's asphalt height; its kerbs and sidewalks rise above it.
+const ASPHALT_Y: f32 = 0.01;
+
+/// `mesh` with its kerbs and sidewalks lowered to the asphalt and painted as it, so the road
+/// runs the tile's full width with no kerb (Neil, #1880): the asphalt's colour is the commonest
+/// among the triangles lying flat at [`ASPHALT_Y`].
+fn pave_kerbs(mut mesh: OpenModelMesh) -> OpenModelMesh {
+    let flat = |t: &[[f32; 3]; 3]| t.iter().all(|c| (c[1] - ASPHALT_Y).abs() < 1e-4);
+    let mut counts: std::collections::HashMap<Paint, usize> = std::collections::HashMap::new();
+    for (index, (t, colour)) in mesh.triangles.iter().enumerate() {
+        if flat(t) {
+            let corner = mesh.corner_colours.get(index).copied();
+            *counts.entry((*colour, corner)).or_default() += 1;
+        }
+    }
+    let Some(((asphalt, asphalt_rgb), _)) = counts.into_iter().max_by_key(|&(key, n)| (n, key))
+    else {
+        return mesh;
+    };
+    for (index, (t, colour)) in mesh.triangles.iter_mut().enumerate() {
+        if t.iter().any(|c| c[1] > ASPHALT_Y + 1e-4) {
+            for c in t.iter_mut() {
+                c[1] = c[1].min(ASPHALT_Y);
+            }
+            *colour = asphalt;
+            if let (Some(slot), Some(rgb)) = (mesh.corner_colours.get_mut(index), asphalt_rgb) {
+                *slot = rgb;
+            }
+            if let Some(normals) = mesh.corner_normals.get_mut(index) {
+                *normals = [[0.0, 1.0, 0.0]; 3];
+            }
+        }
+    }
+    mesh
 }
 
 /// How much a palette entry's loss of chroma against the texel counts beyond plain `OKLab`
@@ -396,6 +435,52 @@ mod tests {
         ] {
             assert_eq!(opens(model), arms, "{model}");
         }
+    }
+
+    #[test]
+    fn paved_road_pieces_have_no_kerb_above_the_asphalt() {
+        let root = crate::test_support::workspace_root();
+        let mesh = load_glb(
+            &root.join("assets/packs/kenney/city-roads/road-straight.glb"),
+            &MODE_13H_PALETTE,
+            None,
+        )
+        .expect("road loads");
+        assert!(
+            mesh.triangles
+                .iter()
+                .any(|(t, _)| t.iter().any(|c| c[1] > ASPHALT_Y + 1e-4))
+        );
+        let paved = pave_kerbs(mesh);
+        assert!(
+            paved
+                .triangles
+                .iter()
+                .all(|(t, _)| t.iter().all(|c| c[1] <= ASPHALT_Y + 1e-4))
+        );
+        // The sidewalk band at the tile's edge (`z` past 0.4) now wears the asphalt's colour.
+        let edge: Vec<u8> = paved
+            .triangles
+            .iter()
+            .filter(|(t, _)| {
+                (t[0][2] + t[1][2] + t[2][2]) / 3.0 > 0.41
+                    && t.iter().all(|c| (c[1] - ASPHALT_Y).abs() < 1e-4)
+            })
+            .map(|&(_, colour)| colour)
+            .collect();
+        let middle: Vec<u8> = paved
+            .triangles
+            .iter()
+            .filter(|(t, _)| {
+                ((t[0][2] + t[1][2] + t[2][2]) / 3.0).abs() < 0.39
+                    && t.iter().all(|c| (c[1] - ASPHALT_Y).abs() < 1e-4)
+            })
+            .map(|&(_, colour)| colour)
+            .collect();
+        assert!(
+            !edge.is_empty() && edge.iter().all(|c| middle.contains(c)),
+            "{edge:?} {middle:?}"
+        );
     }
 
     #[test]

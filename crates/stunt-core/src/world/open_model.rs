@@ -368,8 +368,8 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
     }
 }
 
-/// Height of a road piece's box: the Kenney asphalt lies at its middle, the kerbs at its top.
-const ROAD_DECK: f32 = 0.08;
+/// Height of a road piece's box, whose top is the asphalt: the kit's kerbs are paved over.
+const ROAD_DECK: f32 = 0.04;
 
 /// How far a road piece's asphalt sits above the flat road strip kept under it.
 const ROAD_LIFT: f32 = 0.02;
@@ -409,8 +409,8 @@ fn push_road_tile(
 ) {
     let p = PropOpenModel {
         id: 0,
-        min: [-0.5 * length, ROAD_LIFT - 0.5 * ROAD_DECK, -0.5 * width],
-        max: [0.5 * length, ROAD_LIFT + 0.5 * ROAD_DECK, 0.5 * width],
+        min: [-0.5 * length, ROAD_LIFT - ROAD_DECK, -0.5 * width],
+        max: [0.5 * length, ROAD_LIFT, 0.5 * width],
         class: PropClass::Other,
         solid: false,
         pass_through: false,
