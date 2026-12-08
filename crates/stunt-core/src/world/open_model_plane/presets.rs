@@ -61,6 +61,7 @@ pub fn prop_preset() -> PlaneSpec {
         }],
         gear: Gear::Taildragger,
         markings: Markings::default(),
+        rider: None,
     }
 }
 
@@ -105,5 +106,6 @@ pub fn jet_preset() -> PlaneSpec {
         engines: Vec::new(),
         gear: Gear::None,
         markings: Markings::default(),
+        rider: None,
     }
 }

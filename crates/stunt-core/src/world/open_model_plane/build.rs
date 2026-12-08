@@ -5,12 +5,12 @@
 //! part: each propeller and each gear leg.
 
 use super::resolve::{
-    Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedTail, PlacedWing, place,
+    Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedRider, PlacedTail, PlacedWing, place,
 };
 use super::{
-    CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear, Nose,
-    PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropOpenModel, Ramp,
-    Ring, TailKind, WHEEL_RADIUS, face_normal, push_box, push_loft, push_slab, push_wheel,
+    BODY, CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear,
+    Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropOpenModel,
+    Ramp, Ring, TailKind, WHEEL_RADIUS, face_normal, push_box, push_loft, push_slab, push_wheel,
     unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
@@ -160,7 +160,38 @@ fn build_parts(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<Joi
         }
     }
     turns.extend(push_gear(ir, p, spec));
+    if let Some(rider) = &spec.rider {
+        push_rider(ir, p, rider);
+    }
     turns
+}
+
+/// Appends a rider built into its box over the host, and its struts down to the host's top.
+/// The rider's moving parts do not turn.
+fn push_rider(ir: &mut SodModelIr, p: &PropOpenModel, rider: &PlacedRider) {
+    let mut inner = p.clone();
+    inner.min = unit_to_box(p, rider.lo);
+    inner.max = unit_to_box(p, rider.hi);
+    build_parts(ir, &inner, &rider.plane);
+    let place = |u: [f32; 3]| unit_to_box(p, u);
+    let count = rider.struts;
+    for i in 0..count {
+        let t = if count > 1 {
+            0.3 + 0.4 * f32::from(i) / f32::from(count.saturating_sub(1))
+        } else {
+            0.5
+        };
+        let z = rider.lo[2] + t * (rider.hi[2] - rider.lo[2]);
+        push_box(
+            ir,
+            &place,
+            (
+                [0.495, rider.host_top - 0.01, z - 0.008],
+                [0.505, rider.lo[1] + 0.01, z + 0.008],
+            ),
+            BODY,
+        );
+    }
 }
 
 /// The fuselage loft's rings, tail to nose, with its nose overridden by [`Nose`].
@@ -621,7 +652,7 @@ mod tests {
     use crate::world::{PropClass, PropOpenModel, open_model_shape};
 
     use super::super::resolve::place;
-    use super::super::{Dome, Engine, EngineOn, EnginePart, Markings, Wing};
+    use super::super::{Dome, Engine, EngineOn, EnginePart, Markings, Rider, Wing};
     use super::super::{jet_preset, prop_preset};
     use super::push_spec as spec_builder;
 
@@ -654,6 +685,7 @@ mod tests {
             engines: Vec::new(),
             gear: Gear::None,
             markings: Markings::default(),
+            rider: None,
         }
     }
 
@@ -1018,6 +1050,54 @@ mod tests {
         spec.wings[0].gap = 0.1;
         let y = place(&spec).wings[0].y;
         assert!((y - (f.y + f.half_height + 0.1)).abs() < 1e-6, "{y}");
+    }
+
+    #[test]
+    fn a_rider_adds_parts_above_the_host_inside_its_box() {
+        let p = test_box();
+        let host = jet_preset();
+        let mut ridden = host.clone();
+        ridden.rider = Some(Box::new(Rider {
+            along: [0.2, 0.7],
+            span: 0.4,
+            height: 0.3,
+            gap: 0.3,
+            struts: 2,
+            plane: PlaneSpec {
+                rider: Some(Box::new(Rider {
+                    along: [0.0, 1.0],
+                    span: 1.0,
+                    height: 1.0,
+                    gap: 0.0,
+                    struts: 1,
+                    plane: jet_preset(),
+                })),
+                ..jet_preset()
+            },
+        }));
+        let (mut plain, mut with_rider) = (SodModelIr::new("plain"), SodModelIr::new("rider"));
+        push_spec(&mut plain, &p, &host);
+        push_spec(&mut with_rider, &p, &ridden);
+        assert!(with_rider.indices.len() > plain.indices.len());
+        assert!(with_rider.vertices.iter().all(|v| inside(&p, v.position)));
+        let placed = place(&ridden);
+        let rider = placed.rider.expect("placed rider");
+        assert!(rider.plane.rider.is_none(), "a rider's rider is dropped");
+        assert!(rider.lo[1] > rider.host_top);
+    }
+
+    #[test]
+    fn a_rider_without_a_host_fuselage_is_dropped() {
+        let mut spec = empty_spec();
+        spec.rider = Some(Box::new(Rider {
+            along: [0.0, 1.0],
+            span: 1.0,
+            height: 1.0,
+            gap: 0.0,
+            struts: 1,
+            plane: jet_preset(),
+        }));
+        assert!(place(&spec).rider.is_none());
     }
 
     #[test]
