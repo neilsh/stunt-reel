@@ -4,6 +4,7 @@ mod animal;
 mod infrastructure;
 mod letters;
 mod nature;
+mod signs;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
@@ -124,6 +125,7 @@ pub const GENERATORS: &[&str] = &[
     "windmill",
     "bridge:draw",
     "blank",
+    "sign",
 ];
 
 /// Gores around the balloon's envelope.
@@ -380,6 +382,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         _ => nature::mesh(name)
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| animal::mesh(name))
+            .or_else(|| signs::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
