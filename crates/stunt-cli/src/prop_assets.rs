@@ -54,6 +54,18 @@ struct AssetRow {
     yaw: u8,
 }
 
+/// The mapping row `p` takes: its `id` row, else its class's row unless a `generator` already
+/// gave it a mesh.
+fn pick_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow> {
+    let class = format!("{:?}", p.class).to_lowercase();
+    file.asset.iter().find(|r| r.id == Some(p.id)).or_else(|| {
+        file.asset
+            .iter()
+            .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
+            .filter(|_| p.mesh.is_none())
+    })
+}
+
 /// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
 /// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
 /// `class` row, a class row skips a prop that already has a generator's mesh, and a class row
@@ -76,20 +88,9 @@ pub(crate) fn apply_prop_assets(
     let mut cache: std::collections::HashMap<(String, u8), OpenModelMesh> =
         std::collections::HashMap::new();
     for p in props.iter_mut() {
-        let class = format!("{:?}", p.class).to_lowercase();
-        // A class row never replaces the mesh a prop's own `generator` gave it.
-        let by_class = || {
-            file.asset
-                .iter()
-                .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
-                .filter(|_| p.mesh.is_none())
+        let Some(row) = pick_row(&file, p) else {
+            continue;
         };
-        let row = file
-            .asset
-            .iter()
-            .find(|r| r.id == Some(p.id))
-            .or_else(by_class);
-        let Some(row) = row else { continue };
         let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1)) else {
             continue;
         };
@@ -550,6 +551,65 @@ mod tests {
     /// The plan's proportion guard: stretching a model to its prop's box may change its aspect by at
     /// most this factor between any two axes, the horizontal axes compared long to long.
     const MAX_STRETCH: f32 = 1.5;
+
+    /// A car prop with `mesh`, id `id`, for [`pick_row`].
+    fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
+        PropOpenModel {
+            id,
+            min: [0.0; 3],
+            max: [1.0; 3],
+            class: stunt_core::world::PropClass::Car,
+            solid: false,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh,
+            colour: None,
+        }
+    }
+
+    #[test]
+    fn a_class_row_skips_a_generator_mesh_and_an_id_row_does_not() {
+        let file: AssetsFile = toml::from_str(concat!(
+            "[[asset]]\nid = 0x0102\nmodels = [\"id.glb\"]\n",
+            "[[asset]]\nclass = \"car\"\nmodels = [\"class.glb\"]\n",
+        ))
+        .expect("mapping parses");
+        let generated = Some(OpenModelMesh::default());
+        let models = |p: &PropOpenModel| pick_row(&file, p).map(|r| r.models[0].as_str());
+        assert_eq!(models(&car(0x0101, None)), Some("class.glb"));
+        assert_eq!(
+            models(&car(0x0101, generated.clone())),
+            None,
+            "the generator's mesh stays"
+        );
+        assert_eq!(
+            models(&car(0x0102, generated)),
+            Some("id.glb"),
+            "an id row still wins"
+        );
+    }
+
+    /// A class row nothing takes is dead weight that misleads a reader (#1956).
+    #[test]
+    fn every_class_row_matches_a_committed_prop() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let props =
+            crate::island_features::read_props(&root.join("data/open")).expect("props read");
+        for row in file.asset.iter().filter(|r| r.id.is_none()) {
+            assert!(
+                props
+                    .iter()
+                    .any(|p| pick_row(&file, p).is_some_and(|hit| std::ptr::eq(hit, row))),
+                "class row {:?} matches no prop",
+                row.class
+            );
+        }
+    }
 
     #[test]
     fn every_id_mapping_stretches_its_model_within_the_guard() {
