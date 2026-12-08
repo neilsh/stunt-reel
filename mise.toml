@@ -357,7 +357,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.prop-sheet]
 depends = ["ensure"]
-description = "[re] Draw one labelled contact sheet of every mapped stand-in prop beside its original shape (mise run prop-sheet -- [--out PNG] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
+description = "[re] Draw one labelled contact sheet of every open-model prop beside its original shape (mise run prop-sheet -- [--group G,..] [--ids 0x..,..] [--out PNG] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
 run = "uv run python python/scripts/prop_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
