@@ -8,7 +8,7 @@ A refresh that changes a tier's model lists marks, in its PR, each `harness.md` 
 | --- | --- | --- | --- | --- |
 | Claude Code (`effort`) | `Haiku` (`medium`) | `Opus` (`medium`) | `Opus` (`high`) | `Opus` (1M) |
 | Antigravity (`thought_level`) | `Gemini 4 Hydrogen` (`medium`) | `Orchestrator (Neon)` (fixed) | `Gemini 4 Neon` (`high`) | `Neon` (512K), `Hydrogen`, `Orchestrator (Neon)`; Claude `Sonnet`, `Opus` |
-| [dsh](deepseek.md) (`reasoning_effort`) | `deepseek-flash` (`high`) | — | — | `deepseek-flash` (1M) |
+| [dsh](deepseek.md) (`reasoning_effort`) | `deepseek-flash` (`high`) | `deepseek-flash` (`high`), with a [detailed plan](../../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh) | — | `deepseek-flash` (1M) |
 | Codex (`reasoningEffort`) | `Luna` (`high`) | `Sol` (`medium`) | `Astra` (`high`) | `Sol` (500K; 1M via `model_context_window`) |
 
 API windows are upper bounds; harnesses may cap or auto-compact earlier.
@@ -24,7 +24,7 @@ T3's defaults differ (`Sonnet` `high`, `Opus` `medium`, `Luna` `medium`, `Sol` a
   Antigravity documents a fixed reasoning budget for it in its CLI; T3 still lists `thought_level` for it, untested.
   `heavy` takes standalone `Neon`, so its work is not executed by `Hydrogen` and its effort can be set; `Carbon` (paid plans) and `Orchestrator (Carbon)` are unrouted.
   Gemini 4 API context is 1M; Antigravity documents 512K for `Neon` and publishes no caps for `Hydrogen` or its Claude `Sonnet`/`Opus` subset (no `Haiku`/`Fable`).
-* **dsh:** Multi-provider harness configured here for `deepseek-official` / `deepseek-flash` (API also offers `deepseek-v4-pro`); `harness.md` restricts dsh to `light`.
+* **dsh:** Multi-provider harness configured here for `deepseek-official` / `deepseek-flash` (API also offers `deepseek-v4-pro`); `harness.md` gives dsh `light`, and `medium` with a detailed plan.
 * **Codex:** `Terra` sits between `Luna` and `Sol` for writing, vision, and computer use; `Astra` (272K default) stays off `wide`, and `model_context_window` lives in `config.toml`.
   OpenAI recommends starting `Luna` at `high`.
 

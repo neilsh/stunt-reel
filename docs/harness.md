@@ -15,8 +15,8 @@ Nothing here is a fact about Stunt Island.
   Each harness's model and starting effort for a tier, and which models are `wide`, are in [`harness/models.md`](harness/models.md).
   An issue goes to its tier's model on an available harness, and a `wide` one to a `wide` model for the tier (or the tier's model with its harness's long-context option), except:
   * `light`, `wide` or not, goes to dsh first where it is available; without dsh, `light` + `wide` goes to `Haiku` if the material fits in about 100K tokens, else `Opus` at `medium`.
-  * `medium` goes to `Opus` at `medium`, with no Haiku first attempt (the trial below ended).
-  * dsh takes no other tier: a tier outranks dsh-first.
+  * `medium` goes to dsh first when its issue has a dsh-ready plan ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh)), otherwise to `Opus` at `medium`, with no Haiku first attempt (the trial below ended).
+  * dsh never takes `heavy`: a tier outranks dsh-first.
 
   An issue with no tier, or two, routes as the tier its work fits ([the label meanings](agents/triage-labels.md#model-roles)), so dsh takes it only where the spec is clear and the task needs no judgment over evidence (prefix-cache hit rate is not the test).
   Otherwise subagents use the session model (`inherit`) and the same provider's `light` model only for simple bounded work: surveys, mapping tables, mechanical edits, grading against a calibrated rubric, and browser UI; never escalate above the session model or switch provider families outside this routing.
@@ -70,6 +70,7 @@ Nothing here is a fact about Stunt Island.
 * **Approvals the user need not give.**
   * A fresh subagent reviews each spec or plan and the author revises it before presenting it, so the user sees the revised version.
   * A [startable](agents/issue-tracker.md#conventions) issue labelled `status:ready-for-agent` goes straight to a plan, or to implementation when it needs none; brainstorming is for the rest.
+* **A Claude Project** (a coordinator and one thread per issue) follows [`harness/claude-projects.md`](harness/claude-projects.md).
 * No harness enforces any of this for you: `mise.toml` and `gate.py` enforce the gate, and the rest is reviewed.
 
 ## DeepSeek Harness
