@@ -68,6 +68,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
    A re-review covers only what changed since the last reviewed commit, runs once after every finding is fixed, and prefers Antigravity when Gemini quota allows, otherwise the `Opus` [`reviewer`](../../../.claude/agents/reviewer.md) agent; a wording-only fix gets no re-review, so reply to the finding with the new text, except on a rule 5 PR, where it is re-reviewed like any other fix, and except the coordinator's own small fix ([`coordinator.md`](coordinator.md#roles)), which is re-reviewed at its SHA and, on a rule 5 PR, stays unpushed until then.
    A fix to any other PR is pushed first and its re-review posts a comment at the new head; the merge bar reads only comments at the current head.
    When a fix round is already running, add the reviewer's nits to it; file a follow-up issue only when no round is open (on 2026-11-28 three nits became follow-up issues instead).
+   An in-scope nit whose fix changes under about 30 lines is fixed in the same PR, not filed (Neil, 2026-12-08); only a larger or out-of-scope one becomes a follow-up issue.
 3. **Triage threads:** CodeRabbit no longer reviews automatically, so do not wait for it.
    The coordinator runs `mise run pr-threads -- <n>` ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#review-threads-on-a-pull-request)) for the count of open threads and review-body findings ("Outside diff" and "Additional comments"); when any exist, a worker reads them and triages every finding (`receiving-code-review`):
    - **Real and in scope:** fix it.
