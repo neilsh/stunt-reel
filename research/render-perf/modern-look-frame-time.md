@@ -1,5 +1,5 @@
 ---
-summary: "Modern-look ms/frame per reference film on cloud lavapipe with defaults and each effect switched (#1881): sun shadows cost 16% to 44% outside noisy LAND; clouds and switching a default effect off moved few films past run spread."
+summary: "Modern-look ms/frame per reference film on cloud lavapipe, defaults and each effect switched (#1881): sun shadows cost 16% to 44% outside noisy LAND; most other switches sit in run spread."
 sidebar_label: "Modern-look frame time"
 ---
 # Render Perf: Modern-Look Frame Time per Effect on Lavapipe
@@ -31,7 +31,8 @@ In this run the runner's log (not the figures file) showed other processes using
 
 The three runs of one cell spread (slowest over fastest) from `0.6%` to `34.4%`; `land`'s cells spread `15.5%` to `34.4%`, every other film's at most `23%`.
 Outside `land`, `--sun-shadows` added `16%` (`intro`, `traintnl`) to `44%` (`location`): `26%` on `ctry`, `25%` on `balloon` and `22%` on `bomb`, each more than its two cells' run spread.
-`--clouds` added `-1%` (`bomb`) to `15%` (`ctry`, within its cells' `14%` spread), and switching a default effect off moved a film `-16%` (`intro`'s `--no-detail` and `--no-bloom`) to `+3%`; at these spreads the table ranks neither clouds' nor any default effect's cost.
+`--clouds` added `-1%` (`bomb`) to `15%` (`ctry`), and switching a default effect off moved a film `-16%` to `+6%` (`bomb`'s `--no-antialias`).
+Five of these cells moved more than both their own and `defaults`' run spreads: `ctry`'s `--clouds` (`+15%`) and `--no-detail` (`-11%`), `intro`'s `--no-detail` and `--no-bloom` (each `-16%`), and `traintnl`'s `--no-bloom` (`-8%`); the rest moved less than one of those spreads.
 `land`'s deltas (`--sun-shadows` `+9%`, `--clouds` `+19%`, default effects off `-11%` to `+11%`) all lie within its `15.5%` to `34.4%` run spreads.
 
 ## 3. Using it as a baseline
