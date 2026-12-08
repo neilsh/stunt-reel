@@ -38,6 +38,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
    > When [`harness.md`](../../../docs/harness.md#policy-any-agent) puts your review a tier above the builder the PR's `Route:` line names, end each alternative `apply` or `owner` by its rule (A higher-tier first review also improves the code); you never edit the branch yourself.
    > Alternatives never change the verdict, never appear on the first line, and are never sent to the PR's worker as fix requests.
    > The verdict is `needs changes` when any finding is `blocking` or a `nit` that must be fixed before merge, else `clean`.
+   > An in-scope `nit` whose fix changes under about 30 lines must be fixed before merge; only a larger or out-of-scope one is filed as a follow-up issue.
    > Reply with the comment's URL, or with the file's absolute path when you could not post, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.
 
    **Review-comment template.**
@@ -67,7 +68,8 @@ Part of the [`running-unattended`](SKILL.md) skill.
    Push the commit as reviewed (step 1), with no amend and no rebase (if one is needed, review again), open the PR if it is the first push, then post the file unchanged with `gh pr comment <n> --body-file <path>` (cloud: `gh api -X POST repos/{owner}/{repo}/issues/<n>/comments -F body=@<path>`): the pushed head is the reviewed SHA, so the comment's first line stays true.
    A re-review covers only what changed since the last reviewed commit, runs once after every finding is fixed, and prefers Antigravity when Gemini quota allows, otherwise the `Opus` [`reviewer`](../../../.claude/agents/reviewer.md) agent; a wording-only fix gets no re-review, so reply to the finding with the new text, except on a rule 5 PR, where it is re-reviewed like any other fix, and except the coordinator's own small fix ([`coordinator.md`](coordinator.md#roles)), which is re-reviewed at its SHA and, on a rule 5 PR, stays unpushed until then.
    A fix to any other PR is pushed first and its re-review posts a comment at the new head; the merge bar reads only comments at the current head.
-   When a fix round is already running, add the reviewer's nits to it; file a follow-up issue only when no round is open (on 2026-11-28 three nits became follow-up issues instead).
+   Fix an in-scope nit whose fix changes under about 30 lines in the same PR: add it to the running fix round, or open one (Neil, 2026-12-08).
+   File a follow-up issue only for a larger or out-of-scope nit (on 2026-11-28 three nits became follow-up issues instead).
 3. **Triage threads:** CodeRabbit no longer reviews automatically, so do not wait for it.
    The coordinator runs `mise run pr-threads -- <n>` ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#review-threads-on-a-pull-request)) for the count of open threads and review-body findings ("Outside diff" and "Additional comments"); when any exist, a worker reads them and triages every finding (`receiving-code-review`):
    - **Real and in scope:** fix it.
