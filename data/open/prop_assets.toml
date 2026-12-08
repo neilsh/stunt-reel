@@ -347,3 +347,44 @@ dress = true
 look = "modern"
 yaw = 2
 models = ["kenney/nature/cliff_cave_rock.glb"]
+
+# Plants (issue #2055): one Kenney nature model per plant shape, picked from pictures of each shape.
+[[asset]]
+id = 0x3B08
+models = ["kenney/nature/tree_pineDefaultA.glb"]
+
+[[asset]]
+id = 0x3B0A
+models = ["kenney/nature/tree_palmBend.glb"]
+
+[[asset]]
+id = 0x3B0B
+models = ["kenney/nature/tree_palm.glb"]
+
+[[asset]]
+id = 0x3B13
+models = ["kenney/nature/tree_pineSmallB.glb"]
+
+[[asset]]
+id = 0x3B17
+models = ["kenney/nature/tree_cone.glb"]
+
+[[asset]]
+id = 0x3B31
+models = ["kenney/nature/tree_pineSmallB.glb"]
+
+[[asset]]
+id = 0x3B32
+models = ["kenney/nature/tree_pineRoundF.glb"]
+
+[[asset]]
+id = 0x3B33
+models = ["kenney/nature/tree_pineRoundE.glb"]
+
+[[asset]]
+id = 0x3B34
+models = ["kenney/nature/tree_pineSmallA.glb"]
+
+[[asset]]
+id = 0x3B35
+models = ["kenney/nature/tree_pineRoundF.glb"]
