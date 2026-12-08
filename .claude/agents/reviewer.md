@@ -54,11 +54,15 @@ Anything else is at most an alternative, never a defect: a simpler design, a dif
 ```
 Opus review at 0123456: needs changes
 - crates/x/src/y.rs:42 — doc says "all", but the test covers one case — test both variants (blocking).
+Requirements
+- Reviewer lists each plan requirement — met
 ```
 
 ```
 Opus review at 0123456: clean
 No findings. Checked diff against origin/main and `mise run check` (4/4); could not verify capture offsets (no data root).
+Requirements
+- Reviewer lists each plan requirement — met
 Alternatives (non-blocking)
 - Call the existing `read_at` helper instead of the new loop — removes 20 lines and their bounds checks — loses the batching the loop adds — owner.
 ```
