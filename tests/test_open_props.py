@@ -99,7 +99,7 @@ def _expected_box(shape: dict[str, str]) -> tuple[list[float], list[float]] | No
     lo[1] += lift
     hi[1] += lift
     for axis in range(3):
-        if hi[axis] - lo[axis] < 1e-9:
+        if hi[axis] - lo[axis] < 1e-6:
             lo[axis] -= 0.05
             hi[axis] += 0.05
     return lo, hi
@@ -110,6 +110,8 @@ def test_each_box_matches_its_shapes_row() -> None:
     wrong, needless = [], []
     for path, row in open_props.read_rows(OPEN):
         ident = row["id"]
+        if "min" not in row:
+            continue  # takes its shapes.csv box when read
         expected = _expected_box(shapes[ident]) if ident in shapes else None
         matches = expected is not None and all(
             abs(row["min"][a] - expected[0][a]) <= 0.06

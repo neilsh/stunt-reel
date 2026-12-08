@@ -18,85 +18,61 @@ generator = "vehicle:locomotive:olive"
 
 [[prop]]
 id = 0x4107
-min = [-0.35, -0.26, -2.10]
-max = [0.35, 1.09, 2.10]
 class = "train"
 generator = "vehicle:box_car:grey"
 
 [[prop]]
 id = 0x4108
-min = [-0.35, -0.26, -2.10]
-max = [0.35, 1.09, 2.10]
 class = "train"
 generator = "vehicle:box_car:brown"
 
 [[prop]]
 id = 0x4109
-min = [-0.35, -0.26, -2.10]
-max = [0.35, 1.09, 2.10]
 class = "train"
 generator = "vehicle:box_car:grey"
 
 [[prop]]
 id = 0x410A
-min = [-0.35, -0.26, -2.10]
-max = [0.35, 1.09, 2.10]
 class = "train"
 generator = "vehicle:box_car:brown"
 
 [[prop]]
 id = 0x410B
-min = [-0.37, -0.02, -1.83]
-max = [0.37, 1.00, 1.83]
 class = "train"
 generator = "vehicle:box_car:olive"
 
 [[prop]]
 id = 0x410C
-min = [-0.37, -0.02, -1.83]
-max = [0.37, 1.06, 1.83]
 class = "train"
 generator = "vehicle:box_car:brown"
 
 [[prop]]
 id = 0x410D
-min = [-0.35, -0.26, -2.10]
-max = [0.35, 1.09, 2.10]
 class = "train"
 generator = "vehicle:box_car:grey"
 
 [[prop]]
 id = 0x410F
-min = [-0.35, -0.26, -2.10]
-max = [0.35, 1.41, 2.10]
 class = "train"
 generator = "vehicle:caboose:brown"
 
 [[prop]]
 id = 0x4110
-min = [-0.35, -0.26, -2.10]
-max = [0.35, 1.32, 2.10]
 class = "train"
 generator = "vehicle:caboose:brown"
 
 [[prop]]
 id = 0x411D
-min = [-0.35, 0.00, -1.31]
-max = [0.36, 0.70, 1.31]
 class = "train"
 generator = "vehicle:locomotive:black"
 
 [[prop]]
 id = 0x4124
-min = [-2.10, -0.26, -0.35]
-max = [2.10, 0.07, 0.35]
 class = "train"
 generator = "vehicle:flat_car:black"
 
 [[prop]]
 id = 0x4125
-min = [-0.38, -0.04, -0.87]
-max = [0.38, 0.19, 1.45]
 class = "train"
 generator = "vehicle:flat_car:brown"
 
@@ -123,29 +99,21 @@ generator = "vehicle:box_car:olive"
 
 [[prop]]
 id = 0x413D
-min = [-2.10, -0.26, -0.35]
-max = [2.10, 0.69, 0.35]
 class = "train"
 generator = "vehicle:hopper_car:black"
 
 [[prop]]
 id = 0x415A
-min = [-0.35, -0.08, -1.04]
-max = [0.35, 0.74, 2.07]
 class = "train"
 generator = "vehicle:passenger_car:grey"
 
 [[prop]]
 id = 0x415B
-min = [-0.44, -0.02, -0.72]
-max = [0.44, 0.66, 1.36]
 class = "train"
 generator = "vehicle:tank_car:blue"
 
 [[prop]]
 id = 0x415E
-min = [-0.49, 0.00, -1.46]
-max = [0.49, 1.34, 1.46]
 class = "train"
 generator = "vehicle:passenger_car:red"
 
@@ -158,35 +126,25 @@ generator = "vehicle:caboose:black"
 
 [[prop]]
 id = 0x4166
-min = [-0.47, -0.11, -2.30]
-max = [0.47, 1.11, 1.84]
 class = "train"
 generator = "vehicle:steam_locomotive:black"
 
 [[prop]]
 id = 0x4167
-min = [-0.35, -0.08, -2.06]
-max = [0.35, 0.86, 1.39]
 class = "train"
 generator = "vehicle:locomotive:olive"
 
 [[prop]]
 id = 0x4168
-min = [-0.37, -0.05, -1.11]
-max = [0.37, 0.96, 2.22]
 class = "train"
 generator = "vehicle:box_car:olive"
 
 [[prop]]
 id = 0x4169
-min = [-1.82, -0.13, -0.47]
-max = [0.97, 1.11, 0.47]
 class = "train"
 generator = "vehicle:box_car:grey"
 
 [[prop]]
 id = 0x416C
-min = [-0.37, -0.04, -1.83]
-max = [0.37, 1.22, 1.83]
 class = "train"
 generator = "vehicle:box_car:black"

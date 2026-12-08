@@ -61,8 +61,6 @@ solid = true
 
 [[prop]]
 id = 0x03A1
-min = [-2.0, 0.0, -2.0]
-max = [2.0, 10.0, 2.0]
 solid = true
 
 [[prop]]
@@ -73,8 +71,6 @@ solid = true
 
 [[prop]]
 id = 0x03A9
-min = [-1.5, 0.0, -1.5]
-max = [1.5, 7.5, 1.5]
 solid = true
 
 [[prop]]
@@ -85,8 +81,6 @@ solid = true
 
 [[prop]]
 id = 0x03B1
-min = [-1.0, 0.0, -1.0]
-max = [1.0, 5.0, 1.0]
 solid = true
 
 [[prop]]
@@ -189,8 +183,6 @@ solid = true
 
 [[prop]]
 id = 0x075C
-min = [-4.0, 1.0, -4.0]
-max = [4.5, 6.5, 6.0]
 solid = true
 generator = "bush:clump"
 
@@ -301,8 +293,6 @@ generator = "bush:clump"
 
 [[prop]]
 id = 0x076C
-min = [-5.0, 1.0, -5.0]
-max = [4.0, 8.0, 6.0]
 solid = true
 generator = "bush:clump"
 

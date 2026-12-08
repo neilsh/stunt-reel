@@ -33,7 +33,7 @@ def test_each_props_row_holds_its_measured_extent_plus_lift() -> None:
     checked = 0
     for prop in props:
         row = shapes.get(prop["id"])
-        if row is None or not row["min_x"]:
+        if row is None or not row["min_x"] or "min" not in prop:
             continue
         checked += 1
         lift = float(row["lift"])

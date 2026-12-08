@@ -4,98 +4,66 @@ group = "ground-roads"
 
 [[prop]]
 id = 0x020D
-min = [-160.0, -0.05, -12.0]
-max = [160.0, 0.05, 12.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x031C
-min = [-6.0, -0.05, -6.0]
-max = [6.0, 0.05, 6.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x041E
-min = [-10.0, -0.05, -2.0]
-max = [8.0, 0.05, 6.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x0420
-min = [-12.0, -0.05, -2.0]
-max = [8.0, 0.05, 10.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x0422
-min = [-8.0, -0.05, -8.0]
-max = [8.0, 0.05, 16.0]
 generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x0423
-min = [-2.0, -0.05, -4.0]
-max = [4.0, 0.05, 4.0]
 generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x0424
-min = [-4.0, -0.05, -4.0]
-max = [4.0, 0.05, 0.0]
 generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x042D
-min = [-4.0, -0.05, -8.0]
-max = [8.0, 0.05, 8.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x042E
-min = [-16.0, -0.05, -16.0]
-max = [15.0, 0.05, 16.0]
 generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x042F
-min = [-16.0, -0.05, -16.0]
-max = [16.0, 0.05, 16.0]
 generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x0439
-min = [-6.0, -0.05, -8.0]
-max = [2.0, 0.05, 10.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x043A
-min = [-10.0, -0.05, -8.0]
-max = [2.0, 0.05, 12.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x043B
-min = [-16.0, -0.05, -8.0]
-max = [8.0, 0.05, 8.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x043C
-min = [-4.0, -0.05, -4.0]
-max = [4.0, 0.05, 2.0]
 generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x043D
-min = [0.0, -0.05, -4.0]
-max = [4.0, 0.05, 4.0]
 generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x0457
-min = [-16.0, -0.05, -16.0]
-max = [16.0, 0.05, 16.0]
 generator = "flat:fill:grey"
 
 [[prop]]
@@ -106,375 +74,257 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x04C2
-min = [-32.0, -0.05, -22.0]
-max = [32.0, 0.05, 22.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x04C3
-min = [-24.0, -0.05, -40.0]
-max = [24.0, 0.05, 40.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x04D5
-min = [-8.0, 2.0, -8.0]
-max = [8.0, 4.0, 8.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x04DA
-min = [-32.0, -0.05, -42.0]
-max = [32.0, 0.05, 42.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04DB
-min = [-32.0, -0.05, -34.0]
-max = [32.0, 0.05, 34.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04DC
-min = [-32.0, -0.05, -42.0]
-max = [32.0, 0.05, 42.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04DD
-min = [-32.0, -0.05, -42.0]
-max = [32.0, 0.05, 42.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04DE
-min = [-32.0, -0.05, -42.0]
-max = [32.0, 0.05, 42.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04DF
-min = [-32.0, -0.05, -42.0]
-max = [32.0, 0.05, 42.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04E0
-min = [-32.0, -0.05, -34.0]
-max = [32.0, 0.05, 34.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04E1
-min = [-32.0, -0.05, -34.0]
-max = [32.0, 0.05, 34.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04E2
-min = [-32.0, -0.05, -50.0]
-max = [32.0, 0.05, 34.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04E3
-min = [-32.0, -0.05, -50.0]
-max = [32.0, 0.05, 34.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x04E7
-min = [-8.0, -0.05, -8.0]
-max = [8.0, 0.05, 8.0]
 generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04EB
-min = [-8.0, -0.05, -8.0]
-max = [8.0, 0.05, 8.0]
 generator = "flat:road:bend2"
 
 [[prop]]
 id = 0x04EF
-min = [-8.0, -0.05, -8.0]
-max = [8.0, 0.05, 8.0]
 generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04F3
-min = [-8.0, -0.05, -8.0]
-max = [8.0, 0.05, 8.0]
 generator = "flat:road:bend2"
 
 [[prop]]
 id = 0x04F4
-min = [-8.0, -0.05, -64.0]
-max = [16.0, 0.05, 64.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x04F5
-min = [-8.0, -0.05, -64.0]
-max = [16.0, 0.05, 64.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x051B
-min = [-8.0, -0.05, -11.0]
-max = [8.0, 0.05, 11.0]
 generator = "flat:highway"
 yaw = 1
 
 [[prop]]
 id = 0x051D
-min = [-8.0, -0.05, -9.0]
-max = [8.0, 0.05, 9.0]
 generator = "flat:highway"
 yaw = 1
 
 [[prop]]
 id = 0x0520
-min = [-8.0, -0.05, -7.0]
-max = [8.0, 0.05, 7.0]
 generator = "flat:highway"
 
 [[prop]]
 id = 0x0522
-min = [-8.0, -0.05, -5.5]
-max = [8.0, 0.05, 5.5]
 generator = "flat:highway"
 
 [[prop]]
 id = 0x0528
-min = [-8.0, -0.05, -11.0]
-max = [8.0, 0.05, 11.0]
 generator = "flat:highway"
 yaw = 1
 
 [[prop]]
 id = 0x052A
-min = [-8.0, -0.05, -9.0]
-max = [8.0, 0.05, 9.0]
 generator = "flat:highway"
 yaw = 1
 
 [[prop]]
 id = 0x052D
-min = [-8.0, -0.05, -7.0]
-max = [8.0, 0.05, 7.0]
 generator = "flat:highway"
 
 [[prop]]
 id = 0x052F
-min = [-8.0, -0.05, -6.5]
-max = [8.0, 0.05, 7.0]
 generator = "flat:highway"
 
 [[prop]]
 id = 0x0544
-min = [-8.0, -0.05, -10.0]
-max = [8.0, 0.05, 10.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0545
-min = [-8.0, -0.05, -10.0]
-max = [8.0, 0.05, 10.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0546
-min = [-16.0, -0.05, -8.0]
-max = [20.0, 0.05, 8.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x054B
-min = [-12.0, -0.05, -8.0]
-max = [8.0, 0.05, 8.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0550
-min = [-8.0, -0.05, -8.0]
-max = [12.0, 0.05, 8.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0555
-min = [-8.0, -0.05, -8.0]
-max = [8.0, 0.05, 12.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x055A
-min = [-8.0, -0.05, -12.0]
-max = [8.0, 0.05, 0.0]
 generator = "flat:road:bend"
 
 [[prop]]
 id = 0x0566
-min = [-2.0, -0.05, -2.0]
-max = [2.0, 0.05, 2.0]
 generator = "flat:road"
 yaw = 1
 
 [[prop]]
 id = 0x056C
-min = [-6.0, -0.05, -2.0]
-max = [4.0, 0.05, 2.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0572
-min = [-2.0, -0.05, -2.0]
-max = [2.0, 0.05, 2.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x0589
-min = [-46.0, -0.05, -68.0]
-max = [46.0, 0.05, 68.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x05C3
-min = [-4.0, -0.05, -2.0]
-max = [4.0, 0.05, 2.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x064B
-min = [-11.0, -0.05, -1.0]
-max = [11.0, 0.05, 1.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x064C
-min = [-1.0, -0.05, -10.0]
-max = [1.0, 0.05, 10.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x064F
-min = [-32.0, -0.05, -24.0]
-max = [32.0, 0.05, 24.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06B6
-min = [-4.0, -0.05, -4.0]
-max = [4.0, 0.05, 4.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06D1
-min = [-2.0, -0.05, -0.5]
-max = [2.0, 0.05, 0.5]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06D3
-min = [-8.0, -0.05, -1.0]
-max = [8.0, 0.05, 1.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x06D5
-min = [-32.0, -0.05, -1.0]
-max = [32.0, 0.05, 1.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x06D7
-min = [-1.0, -0.05, -8.0]
-max = [1.0, 0.05, 8.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x06DC
-min = [-1.0, -0.05, -2.0]
-max = [1.0, 0.05, 2.0]
 generator = "flat:road"
 
 [[prop]]
 id = 0x0743
-min = [-32.0, -0.05, -17.0]
-max = [32.0, 0.05, 17.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0748
-min = [-32.0, -0.05, -68.0]
-max = [48.0, 0.05, 36.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0749
-min = [-32.0, -0.05, -36.0]
-max = [32.0, 0.05, 36.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x074A
-min = [-32.0, -0.05, -36.0]
-max = [32.0, 0.05, 36.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x074B
-min = [-32.0, -0.05, -36.0]
-max = [32.0, 0.05, 36.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x074C
-min = [-32.0, -0.05, -36.0]
-max = [32.0, 0.05, 36.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x074D
-min = [-32.0, -0.05, -36.0]
-max = [32.0, 0.05, 36.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x074E
-min = [-56.0, -0.05, -52.0]
-max = [32.0, 0.05, 52.0]
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x074F
-min = [-32.0, -0.05, -36.0]
-max = [32.0, 0.05, 36.0]
 generator = "flat:runways"
 yaw = 1
 
 [[prop]]
 id = 0x07C1
-min = [-10.0, -0.05, -9.0]
-max = [10.0, 0.05, 9.0]
 generator = "flat:highway"
 
 [[prop]]
 id = 0x07C6
-min = [-18.0, -0.05, -18.0]
-max = [18.0, 0.05, 18.0]
 generator = "flat:fill:grey"
