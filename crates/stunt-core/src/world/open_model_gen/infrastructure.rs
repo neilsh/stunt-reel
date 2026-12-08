@@ -27,7 +27,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 }
 
 /// Appends a square beam of half-width `half` from `a` to `b`, its sides square to `across`.
-fn beam(
+pub(super) fn beam(
     mesh: &mut OpenModelMesh,
     a: [f32; 3],
     b: [f32; 3],

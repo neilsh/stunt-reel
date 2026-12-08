@@ -27,6 +27,11 @@ models = [
   "kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb",
 ]
 
+# Landmarks (issue #2050): a standing stone where a Nature Kit stone fits the guard.
+[[asset]]
+id = 0x407C
+models = ["kenney/Nature Kit/Models/GLTF format/stone_tallI.glb"]
+
 # Trees (issue #1851): our own pick of Kenney nature trees per tree prop.
 [[asset]]
 id = 0x3B2C

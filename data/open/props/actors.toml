@@ -1410,14 +1410,74 @@ solid = true
 generator = "fence:rail"
 
 [[prop]]
+id = 0x4003
+solid = true
+generator = "landmark:alcatraz"
+
+[[prop]]
+id = 0x4004
+solid = true
+generator = "landmark:arch"
+
+[[prop]]
 id = 0x4005
 solid = true
 generator = "flat:fill:lawn"
 
 [[prop]]
+id = 0x4009
+solid = true
+generator = "landmark:drum"
+
+[[prop]]
+id = 0x400B
+solid = true
+generator = "landmark:tower:clock"
+
+[[prop]]
+id = 0x400E
+solid = true
+generator = "landmark:pagoda"
+
+[[prop]]
+id = 0x4015
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x4016
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x4017
+solid = true
+generator = "church"
+
+[[prop]]
+id = 0x4019
+solid = true
+generator = "landmark:skyscraper"
+
+[[prop]]
 id = 0x401D
 solid = true
 generator = "building:gable:brick"
+
+[[prop]]
+id = 0x4020
+solid = true
+generator = "landmark:tower:round"
+
+[[prop]]
+id = 0x4021
+solid = true
+generator = "landmark:tower:mound"
+
+[[prop]]
+id = 0x4022
+solid = true
+generator = "landmark:stadium"
 
 [[prop]]
 id = 0x4023
@@ -1430,6 +1490,26 @@ solid = true
 generator = "barn:open"
 
 [[prop]]
+id = 0x4025
+solid = true
+generator = "landmark:butte"
+
+[[prop]]
+id = 0x4026
+solid = true
+generator = "landmark:cafe"
+
+[[prop]]
+id = 0x4027
+solid = true
+generator = "landmark:figure:dog"
+
+[[prop]]
+id = 0x4028
+solid = true
+generator = "landmark:fountain"
+
+[[prop]]
 id = 0x4029
 solid = true
 generator = "bridge:draw"
@@ -1438,6 +1518,21 @@ generator = "bridge:draw"
 id = 0x402A
 solid = true
 generator = "billboard"
+
+[[prop]]
+id = 0x402C
+solid = true
+generator = "landmark:head"
+
+[[prop]]
+id = 0x402D
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x402E
+solid = true
+generator = "landmark:skyscraper"
 
 [[prop]]
 id = 0x4030
@@ -1494,9 +1589,39 @@ solid = true
 generator = "flat:fill:sand"
 
 [[prop]]
+id = 0x4043
+solid = true
+generator = "landmark:statue"
+
+[[prop]]
+id = 0x4049
+solid = true
+generator = "landmark:pyramid:stepped"
+
+[[prop]]
+id = 0x404D
+solid = true
+generator = "landmark:observatory"
+
+[[prop]]
+id = 0x404E
+solid = true
+generator = "landmark:tower:dome"
+
+[[prop]]
 id = 0x404F
 solid = true
 generator = "pylon"
+
+[[prop]]
+id = 0x4050
+solid = true
+generator = "landmark:platform:oil"
+
+[[prop]]
+id = 0x4055
+solid = true
+generator = "landmark:hall:tower"
 
 [[prop]]
 id = 0x4056
@@ -1524,6 +1649,16 @@ solid = true
 generator = "building:flat:tan"
 
 [[prop]]
+id = 0x405B
+solid = true
+generator = "landmark:hall:columns"
+
+[[prop]]
+id = 0x405C
+solid = true
+generator = "landmark:ring:5"
+
+[[prop]]
 id = 0x405E
 solid = true
 generator = "flat:fill:water"
@@ -1539,6 +1674,21 @@ solid = true
 generator = "flat:fill:water"
 
 [[prop]]
+id = 0x4063
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4064
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4065
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
 id = 0x4067
 solid = true
 generator = "hangar:curved:grey"
@@ -1549,9 +1699,54 @@ solid = true
 generator = "bridge:deck"
 
 [[prop]]
+id = 0x406B
+solid = true
+generator = "landmark:ruin:0"
+
+[[prop]]
+id = 0x406C
+solid = true
+generator = "landmark:ruin:1"
+
+[[prop]]
+id = 0x406D
+solid = true
+generator = "landmark:ruin:2"
+
+[[prop]]
+id = 0x406E
+solid = true
+generator = "landmark:ruin:3"
+
+[[prop]]
+id = 0x406F
+solid = true
+generator = "landmark:ruin:4"
+
+[[prop]]
+id = 0x4070
+solid = true
+generator = "landmark:ruin:5"
+
+[[prop]]
+id = 0x4071
+solid = true
+generator = "landmark:ruin:6"
+
+[[prop]]
 id = 0x4074
 solid = true
 generator = "building:tower:tan"
+
+[[prop]]
+id = 0x4077
+solid = true
+generator = "landmark:figure:sphinx"
+
+[[prop]]
+id = 0x4078
+solid = true
+generator = "landmark:arch:curve"
 
 [[prop]]
 id = 0x4079
@@ -1559,9 +1754,33 @@ solid = true
 generator = "building:flat:grey"
 
 [[prop]]
+id = 0x407B
+solid = true
+generator = "landmark:stones"
+
+[[prop]]
+id = 0x407C
+solid = true
+
+[[prop]]
+id = 0x407D
+solid = true
+generator = "landmark:stones"
+
+[[prop]]
 id = 0x407E
 solid = true
 generator = "tower:control"
+
+[[prop]]
+id = 0x4080
+solid = true
+generator = "landmark:shells"
+
+[[prop]]
+id = 0x4081
+solid = true
+generator = "landmark:hall:dome"
 
 [[prop]]
 id = 0x4085
@@ -1569,14 +1788,39 @@ solid = true
 generator = "building:flat:grey"
 
 [[prop]]
+id = 0x4086
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
 id = 0x4088
 solid = true
 generator = "tunnel:portal"
 
 [[prop]]
+id = 0x4089
+solid = true
+generator = "landmark:skyscraper:spire"
+
+[[prop]]
+id = 0x408A
+solid = true
+generator = "landmark:skyscraper:twin"
+
+[[prop]]
+id = 0x408B
+solid = true
+generator = "landmark:temple"
+
+[[prop]]
 id = 0x408D
 solid = true
 generator = "tower:water"
+
+[[prop]]
+id = 0x408E
+solid = true
+generator = "landmark:hall:pool"
 
 [[prop]]
 id = 0x408F
