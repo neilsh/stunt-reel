@@ -67,6 +67,7 @@ layer = "capture"
 [[modules]]
 paths = [
     "stunt_reel.ab_timing",
+    "stunt_reel.modern_bench",
     "stunt_reel.icount",
     "stunt_reel.batch_films",
     "stunt_reel.batch_ledger",
