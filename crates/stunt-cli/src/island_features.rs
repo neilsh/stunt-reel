@@ -324,6 +324,8 @@ pub(crate) fn parse_hills(text: &str) -> Result<Vec<OpenHill>, String> {
         id: u16,
         anchors: Vec<u16>,
         colour: u8,
+        #[serde(default)]
+        foot: Option<[f32; 2]>,
     }
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -346,6 +348,7 @@ pub(crate) fn parse_hills(text: &str) -> Result<Vec<OpenHill>, String> {
                 id: r.id,
                 anchors: r.anchors,
                 colour: r.colour,
+                foot: r.foot,
             })
         })
         .collect()
@@ -1163,6 +1166,17 @@ mod tests {
                 .contains("two or more")
         );
         parse_hills(&format!("{row}size = 2\n")).unwrap_err();
+    }
+
+    #[test]
+    fn test_parse_hills_reads_foot() {
+        let hills = parse_hills(
+            "[[hill]]\nid = 1\nanchors = [1, 2]\ncolour = 3\nfoot = [0.25, 0.75]\n\
+             [[hill]]\nid = 2\nanchors = [3, 4]\ncolour = 5\n",
+        )
+        .expect("hills");
+        assert_eq!(hills[0].foot, Some([0.25, 0.75]));
+        assert_eq!(hills[1].foot, None);
     }
 
     #[test]
