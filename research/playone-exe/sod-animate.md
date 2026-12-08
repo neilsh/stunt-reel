@@ -81,6 +81,10 @@ _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_int
 
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
 
+**The game explosion cels' colours.**
+`BOMB.ALL` holds explosion cels `0x1F01`-`0x1F09`, and each opaque pixel is one of a few palette entries: the core is `219` (252,244,236) and `218` (252,228,0), the body `217` (252,184,0) and `216` (240,136,0), and a thin grey rim (`150`/`151`, `53`) on the early cels; the late cels drop the white (`0x1F09` is mostly `217`, `216`, `218`).
+The open-model path tints its stand-in cels along `216`-`219`, dark to bright (`FIRE_RAMP` in `open_model_cels.rs`), so they read yellow-white (`[Bounded Observation]`: the palette entries counted over one film's archive, a visual match, not a pixel parity).
+
 **Where an explosion slot stands.**
 `[Bounded Observation]`, two films, from the `.FLM` slots alone.
 In `INTRO`, slot 10 draws shape `0x7F04` moving +x at about 0.06 m a tick until tick 2691, and from 2692 to 2723 draws the explosion `0x0106`, standing still a step further on; slot 16 (`0x0107`, 2710 to 2743) stands at the same point, so what blows up is the slot's own earlier shape, which no slot draws once the explosion starts.
