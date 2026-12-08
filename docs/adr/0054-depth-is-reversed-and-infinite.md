@@ -43,7 +43,7 @@ Moving the near plane from 0.5 m to 0.1 m (#904) put those ends five times farth
   The near plane stays at 0.1 m, so what #904 fixed (the police car's door on BOMB, the tunnel wall on TRAINTNL) is kept.
 * **The device requires `wgpu::Features::CLIP_DISTANCES`** (#922).
   The adapter search chooses among the adapters that offer it, so a machine with none fails with `NoGpuAdapter` rather than rendering without the band.
-  wgpu's DX12 backend, WARP included, does not offer it (wgpu-hal 30.0.1 sets the feature in its Vulkan, Metal and GL adapters, never in DX12's); the RTX 4070 and lavapipe, the two renderer classes with pinned scores, do.
+  wgpu's DX12 backend, WARP included, does not offer it (wgpu-hal 31.0.1 sets the feature in its Vulkan, Metal and GL adapters, never in DX12's); the RTX 4070 and lavapipe, the two renderer classes with pinned scores, do.
 
 ## Considered Options
 
