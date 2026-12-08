@@ -76,6 +76,11 @@ class = "car"
 generator = "vehicle:launcher:olive"
 
 [[prop]]
+id = 0x3E1D
+solid = true
+generator = "post"
+
+[[prop]]
 id = 0x3E1E
 class = "car"
 generator = "vehicle:tank_hull:olive"
