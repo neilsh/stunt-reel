@@ -235,14 +235,14 @@ def test_views_argv_asks_for_open_models_only_for_the_stand_in(
     )
 
     assert standin == [
-        "/opt/stuntreel",
+        str(Path("/opt/stuntreel")),
         "shape-views",
         "--archive",
         "SUPERSET.ALL",
         "--shapes",
         "1100,1101",
         "--out",
-        "out/stand-in",
+        str(Path("out/stand-in")),
         "--views",
         "top,side,front",
         "--open-models",
