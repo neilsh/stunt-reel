@@ -11,7 +11,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Vault actors (issue #1846): boxes rounded to 0.1 m.
 - Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (`prop_assets.toml`), picked from pictures of the shape.
 - Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `vehicle:<kind>:<colour>` generator or a Kenney model, the kind from the shape catalog name and the colour from a picture of the shape.
-- Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the four figures Kenney covers are mapped to Kenney models instead).
+- Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the six figures Kenney Mini Characters cover are mapped to Kenney models instead).
 - A box that departs from `shapes.csv` is listed, with its reason, in `BOX_EXCEPTIONS` in `tests/test_open_props.py`.
 - Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
 

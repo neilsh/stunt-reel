@@ -70,6 +70,11 @@ generator = "person:hanging:grey"
 yaw = 2
 
 [[prop]]
+id = 0x3B18
+class = "person"
+generator = "person:standing:green"
+
+[[prop]]
 id = 0x3B19
 class = "person"
 generator = "person:holding:grey"
@@ -120,6 +125,11 @@ yaw = 2
 id = 0x3B26
 class = "person"
 generator = "person:arms_out:white"
+
+[[prop]]
+id = 0x3B27
+class = "person"
+generator = "person:standing:brown"
 
 [[prop]]
 id = 0x3B2A
