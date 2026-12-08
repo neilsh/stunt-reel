@@ -99,7 +99,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
      Updating `research/parity/expected/<class>.toml` for an adopted parity change is **allowed** to merge (`crates` must be `git rev-parse HEAD:crates` with `crates/` clean).
      **Never** arm or merge draft PRs, PRs that repin a film's capture hash (`sha256` or `all_sha256` in `references.toml`), PRs that add a dependency to `stunt-core` (`[I7]`), or PRs that add or modify an ADR (unless an accepted ADR is already approved by the user, or its ADR changes only retarget links to follow a move, which the reviewer confirms; link text that spells the old path counts as prose, and prose naming an old path goes to a human) — hand those to a human (`status:ready-for-human`).
 6. **After arming:** Fast-forward the `main` ref without switching any checkout (`git fetch origin main:main`; skip it when git refuses because a checkout has `main` checked out), on local-windows run the disk check and tidy ([`loop-and-bounds.md`](loop-and-bounds.md#clock-and-disk-space)), and refresh the queue.
-   When a queue thread's last PR has merged, it sends the coordinator one message naming the next ready-for-agent issue in priority order; the coordinator starts that issue in a new thread within the parallel cap (Neil, 2026-12-08, #2026).
+   When a worker's last PR for an item has merged, the thread that ran it sends the coordinator one message naming the next ready-for-agent issue in priority order; the coordinator starts that issue in a new thread within the parallel cap of [`claude-projects.md`](../../../docs/harness/claude-projects.md#concurrency) (Neil, 2026-12-08, #2026).
 
 ## Filing issues and PowerShell safety
 
