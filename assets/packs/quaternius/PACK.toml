@@ -1,0 +1,15 @@
+name = "quaternius"
+licence = "CC0-1.0"
+source = "Quaternius's CC0 uploads on OpenGameArt (each zip carries a CC0 License.txt), models converted from the pack's FBX to GLB with Blender 4.0"
+# Only the OpenGameArt copies are used: quaternius.com now serves its packs under the QAL, which bars redistribution.
+upstream = "https://opengameart.org/users/quaternius"
+
+# Each pack keeps its License.txt and GLB/ (one .glb per FBX, at the FBX's path without its FBX/ folder).
+[packs]
+"Ultimate Nature Pack" = { url = "https://opengameart.org/content/low-poly-nature-pack-1", zip = "ultimate_nature_pack_by_quaternius_1.zip" }
+"Posed Background Characters" = { url = "https://opengameart.org/content/lowpoly-posed-humans", zip = "Posed Background Characters by @Quaternius.zip" }
+"Street Pack" = { url = "https://opengameart.org/content/lowpoly-modular-street-pack", zip = "Street Pack by @Quaternius.zip" }
+"Ships" = { url = "https://opengameart.org/content/lowpoly-ship-pack", zip = "Ships by @Quaternius.zip" }
+"Farm Animals" = { url = "https://opengameart.org/content/lowpoly-animated-farm-animal-pack", zip = "Farm Animals by @Quaternius.zip", rigged = true }
+# Farm Animals and Animated Human GLBs keep their armature and animations; Animated Human is the rig for posing (#2079).
+"Animated Human" = { url = "https://opengameart.org/content/animated-human-low-poly", zip = "Animated Human by @Quaternius_0.zip", rigged = true }
