@@ -6,14 +6,23 @@ upstream = "https://kenney.nl"
 
 [kits]
 "Blocky Characters" = { url = "https://kenney.nl/assets/blocky-characters", version = "2.0" }
+"Building Kit" = { url = "https://kenney.nl/assets/building-kit", version = "1.0" }
 "Car Kit" = { url = "https://kenney.nl/assets/car-kit", version = "3.1" }
 "City Kit - Commercial" = { url = "https://kenney.nl/assets/city-kit-commercial", version = "2.1" }
 "City Kit - Industrial" = { url = "https://kenney.nl/assets/city-kit-industrial", version = "2.0" }
 "City Kit - Roads" = { url = "https://kenney.nl/assets/city-kit-roads", version = "2.2" }
 "City Kit - Suburban" = { url = "https://kenney.nl/assets/city-kit-suburban", version = "2.0" }
+"Factory Kit" = { url = "https://kenney.nl/assets/factory-kit", version = "3.0" }
+"Mini Forest" = { url = "https://kenney.nl/assets/mini-forest", version = "1.0" }
+"Modular Buildings" = { url = "https://kenney.nl/assets/modular-buildings", version = "2.1" }
 "Nature Kit" = { url = "https://kenney.nl/assets/nature-kit", version = "2.1" }
+"Racing Kit" = { url = "https://kenney.nl/assets/racing-kit", version = "2.0" }
+"Retro Urban Kit" = { url = "https://kenney.nl/assets/retro-urban-kit", version = "2.0" }
+"Road Pack" = { url = "https://kenney.nl/assets/road-pack", version = "1.0" }
 "Space Kit" = { url = "https://kenney.nl/assets/space-kit", version = "2.0" }
+"Survival Kit" = { url = "https://kenney.nl/assets/survival-kit", version = "2.0" }
 "Train Kit" = { url = "https://kenney.nl/assets/train-kit", version = "1.1" }
+"Watercraft Pack" = { url = "https://kenney.nl/assets/watercraft-kit", version = "2.1" }
 
 # smoke-particles/ keeps its own flattened layout: 14 PNGs of the Smoke Particles pack (CC0-1.0).
 [smoke-particles]
