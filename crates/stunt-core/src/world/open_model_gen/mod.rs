@@ -1286,11 +1286,22 @@ mod tests {
     }
 
     #[test]
-    fn the_egg_is_the_cream_sphere() {
+    fn the_egg_mesh_is_unchanged() {
+        // Pinned from egg() before lat_long_sphere was factored out.
         let egg = egg();
-        let sphere = lat_long_sphere(CREAM);
-        assert_eq!(egg.triangles.len(), sphere.triangles.len());
-        assert_eq!(egg.triangles.first(), sphere.triangles.first());
+        assert_eq!(egg.triangles.len(), 80);
+        let (corners, paint) = &egg.triangles[0];
+        assert_eq!(*paint, 62, "the cream palette index");
+        let expected = [
+            [0.5, 1.0, 0.5],
+            [0.676_776_65, 0.933_012_7, 0.676_776_65],
+            [0.75, 0.933_012_7, 0.5],
+        ];
+        for (corner, want) in corners.iter().zip(expected) {
+            for (value, want) in corner.iter().zip(want) {
+                assert!((value - want).abs() < 1e-6);
+            }
+        }
     }
 
     #[test]
