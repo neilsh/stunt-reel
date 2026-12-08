@@ -44,9 +44,47 @@ max = [0.1, 0.4, 0.3]
 generator = "camera_rig"
 
 [[prop]]
+id = 0x3B04
+
+[[prop]]
+id = 0x3B05
+
+[[prop]]
+id = 0x3B08
+
+[[prop]]
+id = 0x3B0A
+
+[[prop]]
+id = 0x3B0B
+
+[[prop]]
+id = 0x3B13
+solid = true
+
+[[prop]]
+id = 0x3B17
+solid = true
+
+[[prop]]
+id = 0x3B28
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B29
+solid = true
+generator = "tree:round"
+
+[[prop]]
 id = 0x3B2A
 min = [-1.6, 0.0, -1.6]
 max = [1.6, 3.4, 1.6]
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B2B
+solid = true
 generator = "tree:round"
 
 [[prop]]
@@ -55,15 +93,60 @@ min = [-0.9, 0.0, -0.9]
 max = [0.9, 2.5, 0.9]
 
 [[prop]]
+id = 0x3B2D
+solid = true
+generator = "tree:round"
+
+[[prop]]
 id = 0x3B2E
 min = [-2.9, 0.0, -2.9]
 max = [3.0, 5.2, 3.0]
 generator = "tree:round"
 
 [[prop]]
+id = 0x3B2F
+solid = true
+generator = "tree:round"
+
+[[prop]]
 id = 0x3B30
 min = [-2.9, 0.0, -2.9]
 max = [3.0, 4.3, 3.0]
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B31
+solid = true
+
+[[prop]]
+id = 0x3B32
+solid = true
+
+[[prop]]
+id = 0x3B33
+solid = true
+
+[[prop]]
+id = 0x3B34
+solid = true
+
+[[prop]]
+id = 0x3B35
+solid = true
+
+[[prop]]
+id = 0x3B36
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B37
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B38
+solid = true
 generator = "tree:round"
 
 [[prop]]
@@ -78,9 +161,54 @@ max = [2.2, 5.1, 2.3]
 generator = "tree:round"
 
 [[prop]]
+id = 0x3B3B
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B3C
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B3D
+solid = true
+generator = "tree:round"
+
+[[prop]]
 id = 0x3B3E
 min = [-1.6, 0.0, -1.6]
 max = [1.6, 5.6, 1.6]
+
+[[prop]]
+id = 0x3B3F
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B40
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B41
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B42
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B43
+solid = true
+generator = "tree:round"
+
+[[prop]]
+id = 0x3B44
+solid = true
+generator = "tree:round"
 
 [[prop]]
 id = 0x3C7E
