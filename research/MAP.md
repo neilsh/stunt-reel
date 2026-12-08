@@ -81,6 +81,7 @@
 - [`parity/measurement/evidence-limits.md`](parity/measurement/evidence-limits.md): What the parity scores do not yet establish: film coverage, metric caveats, the non-deterministic reference, GPU and lavapipe differences, and what dosbox-automation captures can show.
 - [`parity/measurement/method.md`](parity/measurement/method.md): Defines the parity loop that judges a render change against PLAYONE.EXE: capture, render, SSIM and IoU scoring with the fade floor, compare verdicts, dead ends and how to read the legacy parity log.
 - [`parity/measurement/metric-bench.md`](parity/measurement/metric-bench.md): Records how the parity metrics behave: the planted-fault metric bench and recapture noise of the reference films (with and without sound).
+- [`parity/measurement/open-models.md`](parity/measurement/open-models.md): How a film drawn with open models is judged: contact recall, contact-kind agreement (actor-in-rock) and framing Jaccard against the game's placements; SSIM/IoU stay for .ALL films only.
 - [`parity/measurement/probes.md`](parity/measurement/probes.md): Procedures for diagnosing one parity discrepancy: `parity_probe.py` modes, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls.
 - [`parity/measurement/report-fields.md`](parity/measurement/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
 
@@ -140,6 +141,7 @@
 - [`render-perf/lavapipe-render-workers.md`](render-perf/lavapipe-render-workers.md): How a headless render uses cores and RAM: LP_NUM_THREADS scaling, child processes against in-process VkDevices, `--workers`, and per-worker memory before and after #1093 and #1094.
 - [`render-perf/lavapipe-timing-noise.md`](render-perf/lavapipe-timing-noise.md): Run-to-run spread of one binary as both variants of mise run ab or run back to back on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine.
 - [`render-perf/lavapipe-world-draws.md`](render-perf/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
+- [`render-perf/modern-look-frame-time.md`](render-perf/modern-look-frame-time.md): Modern-look ms/frame per reference film on cloud lavapipe, defaults and each effect switched (#1881): sun shadows cost 16% to 44% outside noisy LAND; most other switches sit in run spread.
 
 ## research
 

@@ -22,8 +22,8 @@ use crate::vfs::VfsError;
 use crate::world::{
     Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
     Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
-    build_open_model_world, build_world_placed, open_model_shape, place_props_among,
-    scenery_shape_ids,
+    build_open_model_world, build_world_placed, drop_town_roads, open_model_shape,
+    place_props_among, scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -830,6 +830,7 @@ impl FilmScene {
                 .collect();
             // Cars drive on roads: each car actor's ground track becomes a road strip.
             let mut features = features.clone();
+            drop_town_roads(&mut features);
             features
                 .roads
                 .extend(car_roads(&timeline, inputs.open_model_props));
@@ -1554,6 +1555,43 @@ mod tests {
         FilmScene::new(timeline, HashMap::from([(9, tree)]), Some(world))
     }
 
+    /// An authored open-model sprite shape has no header to decode, so its slot takes the game
+    /// shape's extent; a headerless shape with no such extent has no slot (#1956).
+    #[test]
+    fn drawn_after_takes_an_authored_sprite_shape_from_its_game_extent() {
+        let scene = code_8_box_scene(&[(0, -5.0)]);
+        let sprite_id = (0..=u16::MAX)
+            .find(|&id| crate::world::open_model_sprite_extent(id).is_some())
+            .expect("a sprite-only stock shape");
+        let shape = crate::world::open_model_sprite_shape(sprite_id).expect("its sprite shape");
+        assert!(shape.decode().is_none(), "an authored shape has no header");
+        let camera = CameraTransform {
+            eye: [0.0, 10.0, 40.0],
+            target: [0.0, 0.0, 0.0],
+            ..CameraTransform::default()
+        };
+        let actor = |shape_id| ActorTransform {
+            actor_id: 0,
+            model_name: String::new(),
+            shape_id,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [-5.0, 6.5, 5.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        assert!(
+            scene
+                .drawn_after(&camera, &actor(sprite_id), &shape)
+                .is_some()
+        );
+        let none = (0..=u16::MAX)
+            .find(|&id| crate::world::open_model_sprite_extent(id).is_none())
+            .expect("a shape with no sprite extent");
+        assert!(scene.drawn_after(&camera, &actor(none), &shape).is_none());
+    }
+
     /// The `y` of the one actor's shadow in `scene` at `tick`.
     fn shadow_y(scene: &FilmScene, tick: f32) -> f32 {
         let frame = scene.frame(tick);
@@ -1786,6 +1824,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         mesh.vertices = vec![corner; 3];
         mesh.indices = vec![0, 1, 2];

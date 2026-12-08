@@ -13,8 +13,8 @@ use stunt_core::contracts::{CameraTransform, TrajectoryRecord};
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{FilmScene, SceneFrame};
 use stunt_render::{
-    CameraController, Offscreen, PageSink, PageSize, RenderError, RenderOptions, RenderedPage,
-    Renderer, SinkError,
+    CameraController, GpuContext, Offscreen, PageSink, PageSize, RenderError, RenderOptions,
+    RenderedPage, Renderer, SinkError,
 };
 
 /// Environment variable that turns a missing GPU from a skip into a test failure.
@@ -73,6 +73,36 @@ pub(crate) fn gpu_test(body: impl FnOnce() + Send) {
     if let Err(panic) = outcome {
         std::panic::resume_unwind(panic);
     }
+}
+
+/// The process's offscreen [`GpuContext`] for `software_only`, opened at first use.
+///
+/// Every test in the process shares one device and its scene pipelines, which saves the
+/// pipeline compiles that dominated each test's time on lavapipe (#1910). An open that fails
+/// is retried by the next test, so it fails or skips each test as before.
+///
+/// Linux only for now: elsewhere each test opens its own device, until a run on Windows'
+/// NVIDIA driver shows a device outliving its test's thread does not revive the loader-lock
+/// deadlock [`GPU_TEST_LOCK`] guards against.
+pub(crate) fn shared_context(software_only: bool) -> Result<Arc<GpuContext>, RenderError> {
+    let options = RenderOptions {
+        software_only,
+        ..RenderOptions::default()
+    };
+    if !cfg!(target_os = "linux") {
+        return GpuContext::offscreen(options).map(Arc::new);
+    }
+    static CONTEXTS: Mutex<[Option<Arc<GpuContext>>; 2]> = Mutex::new([None, None]);
+    let mut contexts = CONTEXTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let slot = &mut contexts[usize::from(software_only)];
+    if let Some(context) = slot {
+        return Ok(Arc::clone(context));
+    }
+    let context = Arc::new(GpuContext::offscreen(options)?);
+    *slot = Some(Arc::clone(&context));
+    Ok(context)
 }
 
 /// Panics unless called from a [`gpu_test`] body.
@@ -162,7 +192,8 @@ pub(crate) fn open_or_skip(
     sink: Box<dyn PageSink>,
 ) -> Option<Renderer> {
     assert_in_gpu_test();
-    let opened = Renderer::offscreen(scene, target, sink, options);
+    let opened = shared_context(options.software_only)
+        .map(|context| Renderer::offscreen_on(&context, scene, target, sink, options));
     match open_result_or_skip(opened, options.software_only, require_gpu()) {
         Opened::Ready(renderer) => Some(*renderer),
         Opened::Skip(reason) => {

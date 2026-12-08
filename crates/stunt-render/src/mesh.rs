@@ -1154,6 +1154,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("QUAD");
         ir.vertices = vec![
@@ -1208,6 +1210,8 @@ mod tests {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             })
             .collect();
         ir.indices = indices.to_vec();
@@ -1587,6 +1591,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("TWO");
         ir.vertices = vec![

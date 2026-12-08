@@ -30,7 +30,7 @@ fn plane_rows(text: &str) -> Vec<toml::Table> {
     rows(text, "plane")
 }
 
-/// The `[[prop]]` rows of a `props.toml` file.
+/// The `[[prop]]` rows of a `props/` group file.
 fn prop_rows(text: &str) -> Vec<toml::Table> {
     rows(text, "prop")
 }
@@ -61,7 +61,7 @@ fn array3(value: &toml::Value) -> [f32; 3] {
 /// A TOML number as `f32`.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "the committed props.toml boxes are small values written as TOML floats"
+    reason = "the committed prop boxes are small values written as TOML floats"
 )]
 fn f32_of(value: &toml::Value) -> f32 {
     let number = value
@@ -92,10 +92,10 @@ fn bare(row: &toml::Table) -> String {
 #[test]
 fn every_plane_row_builds_inside_its_prop_box() {
     let planes = plane_rows(&read("planes.toml"));
-    let props = prop_rows(&read("props.toml"));
+    let props = prop_rows(&read("props/planes.toml"));
     assert!(
-        planes.len() >= 45,
-        "planes.toml holds at least 45 rows, has {}",
+        planes.len() >= 46,
+        "planes.toml holds at least 46 rows, has {}",
         planes.len()
     );
     for row in &planes {
@@ -329,4 +329,37 @@ fn a_smooth_gouraud_corner_takes_its_shade_colour() {
         ],
         "corner {corner} colour"
     );
+}
+
+#[test]
+fn every_wing_pod_overlaps_its_wing_chord() {
+    for row in plane_rows(&read("planes.toml")) {
+        let id = id_of(&row);
+        let wings = row.get("wings").and_then(toml::Value::as_array);
+        let engines = row.get("engines").and_then(toml::Value::as_array);
+        for engine in engines.into_iter().flatten() {
+            let engine = engine.as_table().unwrap();
+            let Some(on) = engine.get("on").and_then(toml::Value::as_integer) else {
+                continue;
+            };
+            let wing = wings.unwrap()[usize::try_from(on).unwrap()]
+                .as_table()
+                .unwrap();
+            let [root, tip] = {
+                let c = wing["chord"].as_array().unwrap();
+                [f32_of(&c[0]), f32_of(&c[1])]
+            };
+            let [x, _, z] = array3(&engine["at"]);
+            let length = f32_of(&engine["length"]);
+            let chord = root + (tip - root) * x.abs();
+            assert!(
+                z - length < 0.0,
+                "{id:#06X}: pod at {x} ends ahead of the leading edge"
+            );
+            assert!(
+                z > -chord,
+                "{id:#06X}: pod at {x} starts behind the trailing edge"
+            );
+        }
+    }
 }

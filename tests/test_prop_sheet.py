@@ -116,6 +116,27 @@ pass_through = false
 flat = false
 sprite = false
 generator = "vehicle:locomotive:olive"
+
+[[prop]]
+id = 0x1130
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
+plane = "jet"
+
+[[prop]]
+id = 0x1140
+min = [0.0, 0.0, 0.0]
+max = [1.0, 1.0, 1.0]
+class = "other"
+solid = false
+pass_through = false
+flat = false
+sprite = false
 """
 
 EXPECTED_LABELS = [
@@ -125,15 +146,18 @@ EXPECTED_LABELS = [
     "0x1103 | kenney/car/van.glb | car | class:car",
     "0x1110 | kenney/city/building-a.glb | building | class:building",
     "0x1111 | kenney/city/building-a.glb | building | class:building",
+    "0x1120 | vehicle:locomotive:olive | train | generator:vehicle:locomotive:olive",
+    "0x1130 | jet | other | plane:jet",
+    "0x1140 | box | other | box",
 ]
 
 
 def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
-    """The mapping, the props and a stand-in archive file."""
+    """The mapping, the open model folder holding the props and a stand-in archive file."""
     assets = tmp_path / "prop_assets.toml"
     assets.write_text(ASSETS_TOML, encoding="utf-8")
-    props = tmp_path / "props.toml"
-    props.write_text(PROPS_TOML, encoding="utf-8")
+    (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
+    props = tmp_path
     archive = tmp_path / "SUPERSET.ALL"
     archive.write_bytes(b"")
     return assets, props, archive
@@ -149,8 +173,53 @@ def test_mapped_cells_label_every_prop_and_expand_a_class_row(tmp_path: Path) ->
     assert {cell.prop_id for cell in cells if cell.source == "class:car"} == {0x1102, 0x1103}
     # An id row wins over the class row, and a class row never replaces a generator.
     assert next(cell for cell in cells if cell.prop_id == 0x1100).source == "id"
-    assert 0x1120 not in {cell.prop_id for cell in cells}
+    assert (
+        next(cell for cell in cells if cell.prop_id == 0x1120).source
+        == "generator:vehicle:locomotive:olive"
+    )
+    # A prop with no mapping still gets its own plane shape, or the box fallback.
+    assert next(cell for cell in cells if cell.prop_id == 0x1130).source == "plane:jet"
+    assert next(cell for cell in cells if cell.prop_id == 0x1140).source == "box"
     assert all("district" not in cell.model for cell in cells)
+
+
+def test_select_cells_filters_by_group_and_by_id(tmp_path: Path) -> None:
+    open_dir = tmp_path / "open"
+    (open_dir / "props").mkdir(parents=True)
+    (open_dir / "props" / "a.toml").write_text(
+        '[[prop]]\nid = 0x1100\nclass = "car"\n\n[[prop]]\nid = 0x1101\nclass = "car"\n',
+        encoding="utf-8",
+    )
+    (open_dir / "props" / "b.toml").write_text(
+        '[[prop]]\nid = 0x1200\nclass = "other"\n', encoding="utf-8"
+    )
+    props = prop_sheet.read_props(open_dir)
+    cells = prop_sheet.mapped_cells([], props)
+
+    assert {prop.id: prop.group for prop in props} == {0x1100: "a", 0x1101: "a", 0x1200: "b"}
+    assert [
+        cell.prop_id for cell in prop_sheet.select_cells(cells, props, groups={"a"}, ids=None)
+    ] == [0x1100, 0x1101]
+    assert [
+        cell.prop_id for cell in prop_sheet.select_cells(cells, props, groups=None, ids={0x1200})
+    ] == [0x1200]
+    assert [
+        cell.prop_id
+        for cell in prop_sheet.select_cells(cells, props, groups={"a"}, ids={0x1101, 0x1200})
+    ] == [0x1101]
+    assert prop_sheet.select_cells(cells, props, groups={"missing"}, ids=None) == []
+    assert prop_sheet.select_cells(cells, props, groups=None, ids=None) == cells
+
+
+def test_parse_args_reads_group_and_id_filters() -> None:
+    args = prop_sheet.parse_args(["--ids", "0x7f08,0x1100", "--group", "a,b"])
+
+    assert args.ids == {0x7F08, 0x1100}
+    assert args.group == {"a", "b"}
+    assert prop_sheet.parse_args([]).ids is None
+    assert prop_sheet.parse_args([]).group is None
+    with pytest.raises(SystemExit):
+        prop_sheet.parse_args(["--ids", "0x7f08,nope"])
 
 
 def test_views_argv_asks_for_open_models_only_for_the_stand_in(
@@ -238,12 +307,38 @@ def test_main_writes_the_sheet_without_invoking_a_renderer(
 
     assert code == 0
     assert calls == [
-        f"0x{prop_id:04X}" for prop_id in (0x1100, 0x1101, 0x1102, 0x1103, 0x1110, 0x1111)
+        f"0x{prop_id:04X}"
+        for prop_id in (0x1100, 0x1101, 0x1102, 0x1103, 0x1110, 0x1111, 0x1120, 0x1130, 0x1140)
     ]
     assert out.is_file()
     with Image.open(out) as sheet:
         assert sheet.width > 0
         assert sheet.height > 0
+
+
+def test_main_a_group_with_no_props_exits_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assets, props, archive = _fixture(tmp_path)
+
+    code = prop_sheet.main(
+        [
+            "--out",
+            str(tmp_path / "sheet.png"),
+            "--no-build",
+            "--assets",
+            str(assets),
+            "--props",
+            str(props),
+            "--archive",
+            str(archive),
+            "--group",
+            "missing",
+        ]
+    )
+
+    assert code == 1
+    assert "prop_sheet: no props" in capsys.readouterr().err
 
 
 def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:

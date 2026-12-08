@@ -2,9 +2,10 @@
 
 mod nature;
 
-use super::open_model::{MeshPart, OpenModelMesh};
+use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+use nature::hexahedron;
 
 /// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
 pub const GENERATORS: &[&str] = &[
@@ -25,6 +26,7 @@ pub const GENERATORS: &[&str] = &[
     "fried_egg",
     "post",
     "helicopter",
+    "helicopter:tandem",
     "building:flat:grey",
     "building:flat:tan",
     "building:flat:brick",
@@ -33,9 +35,12 @@ pub const GENERATORS: &[&str] = &[
     "building:gable:brick",
     "hangar:curved:olive",
     "hangar:curved:grey",
+    "hangar:open:grey",
     "tower:control",
     "church",
     "lot:house",
+    "lot:house:2",
+    "landmark:alcatraz",
     "building:tower:grey",
     "building:tower:tan",
     "town_block:0",
@@ -77,6 +82,7 @@ pub const GENERATORS: &[&str] = &[
     "wall:stone",
     "hedge",
     "arch",
+    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:portal",
@@ -85,11 +91,13 @@ pub const GENERATORS: &[&str] = &[
     "bridge:deck",
     "bridge:arch",
     "bridge:cable",
+    "bridge:cable:fall",
     "bridge:hangers",
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
     "ramp",
+    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
@@ -255,6 +263,13 @@ const HANGAR_OLIVE: Paint = Paint {
     bright: 16,
 };
 
+/// An island's bare rock: the olive ramp's darker levels.
+const ISLAND_ROCK: Paint = Paint {
+    base: 96,
+    dim: 2,
+    bright: 10,
+};
+
 /// A house lot's lawn: the green ramp.
 const GRASS: Paint = Paint {
     base: 192,
@@ -334,6 +349,22 @@ const LETTER_U: [&str; 7] = [
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
+    let mut mesh = generated_mesh(name)?;
+    if name.starts_with("vehicle:")
+        || matches!(
+            name,
+            "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
+        )
+    {
+        mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
+    }
+    Some(mesh)
+}
+
+/// The crease angle a generated vehicle's corners round within, in degrees (#1994).
+const VEHICLE_CREASE_DEG: f32 = 40.0;
+
+fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "balloon" => Some(balloon()),
         "paraglider" => Some(paraglider()),
@@ -352,6 +383,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "helicopter" => Some(helicopter()),
+        "helicopter:tandem" => Some(tandem_helicopter()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
         "building:flat:tan" => Some(flat_building(WALL_TAN)),
         "building:flat:brick" => Some(flat_building(WALL_BRICK)),
@@ -360,9 +392,12 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:gable:brick" => Some(gable_building(WALL_BRICK, ROOF_DARK)),
         "hangar:curved:olive" => Some(hangar(HANGAR_OLIVE)),
         "hangar:curved:grey" => Some(hangar(WALL_GREY)),
+        "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
         "tower:control" => Some(tower_control()),
         "church" => Some(church()),
         "lot:house" => Some(lot_house()),
+        "lot:house:2" => Some(lot_house_2()),
+        "landmark:alcatraz" => Some(landmark_alcatraz()),
         "building:tower:grey" => Some(tower_building(WALL_GREY)),
         "building:tower:tan" => Some(tower_building(WALL_TAN)),
         "town_block:0" => Some(town_block(0)),
@@ -524,6 +559,66 @@ fn helicopter() -> OpenModelMesh {
     mesh
 }
 
+/// The tandem helicopter's fuselage rings along `z`, tail end to nose.
+const TANDEM_RINGS: [(f32, f32, f32, f32); 5] = [
+    (0.02, 0.50, 0.08, 0.14),
+    (0.12, 0.42, 0.14, 0.24),
+    (0.80, 0.40, 0.14, 0.24),
+    (0.93, 0.36, 0.11, 0.18),
+    (0.99, 0.32, 0.05, 0.08),
+];
+
+/// The tandem helicopter's rotor hubs: aft on its raised pylon, then forward.
+const TANDEM_HUBS: [[f32; 3]; 2] = [[0.5, 0.96, 0.22], [0.5, 0.86, 0.80]];
+
+/// A twin-rotor (tandem) helicopter (#2004): a long fuselage on wheels under a rotor at each
+/// end, the aft one on a raised pylon, and no tail rotor; each rotor a part that turns with the
+/// propeller operand.
+fn tandem_helicopter() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    loft(&mut mesh, &TANDEM_RINGS.map(bird_ring), BODY, BODY, BODY);
+    cuboid(&mut mesh, [0.38, 0.40, 0.86], [0.62, 0.56, 0.95], GLASS);
+    // The aft pylon, rising from the fuselage's top to the aft hub.
+    cuboid(&mut mesh, [0.45, 0.60, 0.05], [0.55, 0.94, 0.30], BODY);
+    // The forward hub's mast.
+    cuboid(&mut mesh, [0.48, 0.62, 0.78], [0.52, 0.84, 0.82], DARK);
+    for x in [0.34, 0.64] {
+        for z in [0.25, 0.75] {
+            cuboid(&mut mesh, [x, 0.0, z], [x + 0.02, 0.18, z + 0.06], DARK);
+        }
+    }
+    for [x, y, z] in TANDEM_HUBS {
+        let start = mesh.triangles.len();
+        cuboid(
+            &mut mesh,
+            [x - 0.04, y - 0.02, z - 0.04],
+            [x + 0.04, y + 0.02, z + 0.04],
+            DARK,
+        );
+        for (min, max) in [
+            ([x + 0.04, y - 0.01, z - 0.015], [0.98, y + 0.01, z + 0.015]),
+            ([0.02, y - 0.01, z - 0.015], [x - 0.04, y + 0.01, z + 0.015]),
+            (
+                [x - 0.015, y - 0.01, z + 0.04],
+                [x + 0.015, y + 0.01, (z + 0.24).min(1.0)],
+            ),
+            (
+                [x - 0.015, y - 0.01, (z - 0.24).max(0.0)],
+                [x + 0.015, y + 0.01, z - 0.04],
+            ),
+        ] {
+            cuboid(&mut mesh, min, max, DARK);
+        }
+        mesh.parts.push(MeshPart {
+            triangles: start..mesh.triangles.len(),
+            pivot: [x, y, z],
+            axis: [0.0, -1.0, 0.0],
+            operand: PROPELLER_OPERAND,
+        });
+    }
+    mesh
+}
+
 /// The four corners of a bird cross-section, counter-clockwise about `+z`.
 fn bird_ring((z, y, half_width, half_height): (f32, f32, f32, f32)) -> [[f32; 3]; 4] {
     [
@@ -681,6 +776,38 @@ pub(super) fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3],
     tri(mesh, a1, c1, b1, paint);
 }
 
+/// A gabled hangar in a unit box with no wall at `z = 0`, so actors parked inside show from
+/// that side (issue #1954); its walls face both ways, so its inside shows too.
+fn open_hangar(wall: Paint, roof: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let walls = [
+        [
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 0.6, 1.0],
+            [0.0, 0.6, 1.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.6, 1.0],
+            [0.0, 0.6, 0.0],
+        ],
+        [
+            [1.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 0.6, 0.0],
+            [1.0, 0.6, 1.0],
+        ],
+    ];
+    for [a, b, c, d] in walls {
+        quad(&mut mesh, [a, b, c, d], wall);
+        quad(&mut mesh, [d, c, b, a], wall);
+    }
+    gable_roof(&mut mesh, [0.0, 0.6, 0.0], [1.0, 1.0, 1.0], roof);
+    mesh
+}
+
 /// The curved-roof hangar and its door, painted `roof`, in a unit box.
 fn hangar(roof: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -760,6 +887,70 @@ fn lot_house() -> OpenModelMesh {
     cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
     cuboid(&mut mesh, [0.3, 0.04, 0.3], [0.7, 0.6, 0.7], WALL_TAN);
     gable_roof(&mut mesh, [0.3, 0.6, 0.3], [0.7, 1.0, 0.7], ROOF_RED);
+    mesh
+}
+
+/// A lot with two small houses and a shed on its grass, in a unit box.
+fn lot_house_2() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
+    cuboid(&mut mesh, [0.08, 0.04, 0.1], [0.42, 0.5, 0.45], WALL_TAN);
+    gable_roof(&mut mesh, [0.08, 0.5, 0.1], [0.42, 0.85, 0.45], ROOF_RED);
+    cuboid(&mut mesh, [0.55, 0.04, 0.5], [0.92, 0.55, 0.9], WALL_WHITE);
+    gable_roof(&mut mesh, [0.55, 0.55, 0.5], [0.92, 1.0, 0.9], ROOF_DARK);
+    cuboid(&mut mesh, [0.12, 0.04, 0.65], [0.3, 0.3, 0.85], WALL_GREY);
+    mesh
+}
+
+/// The prison island: a rock plateau over a low quay, a cell block, outbuildings and a
+/// lighthouse whose lamp is the highest point, in a unit box.
+///
+/// The parts are laid out as the game's top view shows them, `s` across the page and `t` up
+/// it; the box is long in `t`, so the mesh stores `t` along `-x` and `s` along `-z` for the
+/// fitter's quarter turn to stand it the right way.
+fn landmark_alcatraz() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    // The low quay along the -z end, then the plateau tapering from its foot to its top.
+    cuboid(&mut mesh, [0.08, 0.0, 0.0], [0.72, 0.06, 0.32], ISLAND_ROCK);
+    hexahedron(
+        &mut mesh,
+        |x, y, z| {
+            if y {
+                [if x { 0.8 } else { 0.15 }, 0.44, if z { 0.9 } else { 0.42 }]
+            } else {
+                [f32::from(u8::from(x)), 0.0, if z { 1.0 } else { 0.28 }]
+            }
+        },
+        ISLAND_ROCK,
+    );
+    // The cell block on the plateau, a darker roof band on top.
+    cuboid(&mut mesh, [0.46, 0.44, 0.5], [0.74, 0.53, 0.73], WALL_GREY);
+    cuboid(&mut mesh, [0.48, 0.53, 0.52], [0.72, 0.56, 0.71], ROOF_DARK);
+    cuboid(&mut mesh, [0.24, 0.44, 0.46], [0.38, 0.5, 0.56], WALL_WHITE);
+    // Warehouses and barracks on the quay.
+    cuboid(&mut mesh, [0.2, 0.06, 0.06], [0.5, 0.13, 0.18], WALL_GREY);
+    cuboid(&mut mesh, [0.36, 0.06, 0.2], [0.6, 0.12, 0.27], ROOF_DARK);
+    // The lighthouse: a tapered white shaft, a dark gallery and a red lamp cap.
+    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
+        move |x: bool, y: bool, z: bool| {
+            let half = if y { half_high } else { half_low };
+            [
+                0.53 + if x { half } else { -half },
+                if y { high } else { low },
+                0.8 + if z { half } else { -half },
+            ]
+        }
+    };
+    hexahedron(&mut mesh, tower(0.44, 0.9, 0.04, 0.025), WALL_WHITE);
+    hexahedron(&mut mesh, tower(0.9, 0.93, 0.035, 0.035), ROOF_DARK);
+    hexahedron(&mut mesh, tower(0.93, 1.0, 0.03, 0.008), ROOF_RED);
+    // Map `(s, t)` to `(1 - t, 1 - s)`, a mirror, so each triangle's winding is swapped back.
+    for (corners, _) in &mut mesh.triangles {
+        for corner in corners.iter_mut() {
+            *corner = [1.0 - corner[2], corner[1], 1.0 - corner[0]];
+        }
+        corners.swap(1, 2);
+    }
     mesh
 }
 
@@ -1078,7 +1269,7 @@ fn push_envelope(mesh: &mut OpenModelMesh) {
 }
 
 /// The squared area of `a`-`b`-`c`: zero when the corners are collinear.
-fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
+pub(super) fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
     let [ax, ay, az] = a;
     let [bx, by, bz] = b;
     let [cx, cy, cz] = c;
@@ -1155,6 +1346,22 @@ mod tests {
     }
 
     #[test]
+    fn the_tandem_helicopter_turns_two_upright_rotors_fore_and_aft() {
+        let mesh = generator_mesh("helicopter:tandem").expect("tandem helicopter");
+        let hubs: Vec<[f32; 3]> = mesh.parts.iter().map(|p| p.pivot).collect();
+        assert_eq!(hubs.len(), 2, "two rotors and no tail rotor");
+        assert!(
+            mesh.parts
+                .iter()
+                .all(|p| (p.axis[1] + 1.0).abs() < 1e-6 && p.operand == PROPELLER_OPERAND)
+        );
+        assert!(
+            hubs[0][2] < 0.5 && hubs[1][2] > 0.5,
+            "one aft, one forward: {hubs:?}"
+        );
+    }
+
+    #[test]
     fn an_unknown_generator_has_no_mesh() {
         assert!(generator_mesh("nope").is_none());
     }
@@ -1175,9 +1382,12 @@ mod tests {
             "building:gable:brick",
             "hangar:curved:olive",
             "hangar:curved:grey",
+            "hangar:open:grey",
             "tower:control",
             "church",
             "lot:house",
+            "lot:house:2",
+            "landmark:alcatraz",
             "building:tower:grey",
             "building:tower:tan",
             "town_block:0",
@@ -1258,6 +1468,22 @@ mod tests {
             mesh.parts[0].axis.map(|value| -value),
             mesh.parts[1].axis,
             "the wings' axes are opposite"
+        );
+    }
+
+    #[test]
+    fn the_alcatraz_lighthouse_is_the_highest_point() {
+        let mesh = generator_mesh("landmark:alcatraz").expect("alcatraz has a mesh");
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .expect("the mesh has corners");
+        assert!((top[1] - 1.0).abs() < 1e-5, "the lamp reaches the box top");
+        assert!(
+            (top[0] - 0.2).abs() < 0.05 && (top[2] - 0.47).abs() < 0.05,
+            "the highest corner {top:?} is the lighthouse's"
         );
     }
 

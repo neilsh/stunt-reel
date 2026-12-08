@@ -6,8 +6,8 @@ use std::path::Path;
 use serde::Deserialize;
 #[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
-use stunt_core::island_palette::oklab;
-use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel};
+use stunt_core::island_palette::{IslandPalette, oklab};
+use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,6 +16,18 @@ struct AssetsFile {
     asset: Vec<AssetRow>,
     #[serde(default)]
     district: Vec<DistrictRow>,
+    #[serde(default)]
+    roads: Option<RoadsRow>,
+}
+
+/// The road pieces grid streets and free roads draw as (#1880), each a model path.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoadsRow {
+    straight: String,
+    bend: String,
+    junction: String,
+    crossroad: String,
 }
 
 /// Buildings for one city grid of `features.toml`, by its 0-based order there.
@@ -42,17 +54,31 @@ struct AssetRow {
     yaw: u8,
 }
 
+/// The mapping row `p` takes: its `id` row, else its class's row unless a `generator` already
+/// gave it a mesh.
+fn pick_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow> {
+    let class = format!("{:?}", p.class).to_lowercase();
+    file.asset.iter().find(|r| r.id == Some(p.id)).or_else(|| {
+        file.asset
+            .iter()
+            .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
+            .filter(|_| p.mesh.is_none())
+    })
+}
+
 /// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
 /// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
 /// `class` row, a class row skips a prop that already has a generator's mesh, and a class row
 /// with several models picks by the prop's id. A missing mapping
-/// file leaves everything as it was. Model colours snap to `snap`, the palette the island draws in.
+/// file leaves everything as it was. Model colours snap to `snap`, the palette the island draws in;
+/// their modern-look corner colours take `island`'s hues ([`IslandPalette::recolour`]).
 pub(crate) fn apply_prop_assets(
     props: &mut [PropOpenModel],
     features: &mut IslandFeatures,
     mapping: &Path,
     packs: &Path,
     snap: &[(u8, u8, u8); 256],
+    island: Option<&IslandPalette>,
 ) -> Result<(), String> {
     let Ok(text) = std::fs::read_to_string(mapping) else {
         return Ok(());
@@ -62,20 +88,9 @@ pub(crate) fn apply_prop_assets(
     let mut cache: std::collections::HashMap<(String, u8), OpenModelMesh> =
         std::collections::HashMap::new();
     for p in props.iter_mut() {
-        let class = format!("{:?}", p.class).to_lowercase();
-        // A class row never replaces the mesh a prop's own `generator` gave it.
-        let by_class = || {
-            file.asset
-                .iter()
-                .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
-                .filter(|_| p.mesh.is_none())
+        let Some(row) = pick_row(&file, p) else {
+            continue;
         };
-        let row = file
-            .asset
-            .iter()
-            .find(|r| r.id == Some(p.id))
-            .or_else(by_class);
-        let Some(row) = row else { continue };
         let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1)) else {
             continue;
         };
@@ -83,7 +98,7 @@ pub(crate) fn apply_prop_assets(
         let mesh = if let Some(m) = cache.get(&key) {
             m.clone()
         } else {
-            let mut m = load_glb(&packs.join(model), snap)?;
+            let mut m = load_glb(&packs.join(model), snap, island)?;
             m.yaw_quarters = row.yaw % 4;
             cache.insert(key, m.clone());
             m
@@ -100,7 +115,7 @@ pub(crate) fn apply_prop_assets(
         let models = row
             .models
             .iter()
-            .map(|m| load_glb(&packs.join(m), snap))
+            .map(|m| load_glb(&packs.join(m), snap, island))
             .collect::<Result<_, _>>()?;
         *slot = Some(District {
             models,
@@ -109,7 +124,59 @@ pub(crate) fn apply_prop_assets(
             width: row.width,
         });
     }
+    features.road_kit = file
+        .roads
+        .as_ref()
+        .map(|r| {
+            let load = |m: &String| load_glb(&packs.join(m), snap, island).map(pave_kerbs);
+            Ok::<_, String>(RoadKit {
+                straight: load(&r.straight)?,
+                bend: load(&r.bend)?,
+                junction: load(&r.junction)?,
+                crossroad: load(&r.crossroad)?,
+            })
+        })
+        .transpose()?;
     Ok(())
+}
+
+/// A triangle's palette index and, when the mesh has them, its corners' own colours.
+type Paint = (u8, Option<[[u8; 3]; 3]>);
+
+/// A Kenney road tile's asphalt height; its kerbs and sidewalks rise above it.
+const ASPHALT_Y: f32 = 0.01;
+
+/// `mesh` with its kerbs and sidewalks lowered to the asphalt and painted as it, so the road
+/// runs the tile's full width with no kerb (Neil, #1880): the asphalt's colour is the commonest
+/// among the triangles lying flat at [`ASPHALT_Y`].
+fn pave_kerbs(mut mesh: OpenModelMesh) -> OpenModelMesh {
+    let flat = |t: &[[f32; 3]; 3]| t.iter().all(|c| (c[1] - ASPHALT_Y).abs() < 1e-4);
+    let mut counts: std::collections::HashMap<Paint, usize> = std::collections::HashMap::new();
+    for (index, (t, colour)) in mesh.triangles.iter().enumerate() {
+        if flat(t) {
+            let corner = mesh.corner_colours.get(index).copied();
+            *counts.entry((*colour, corner)).or_default() += 1;
+        }
+    }
+    let Some(((asphalt, asphalt_rgb), _)) = counts.into_iter().max_by_key(|&(key, n)| (n, key))
+    else {
+        return mesh;
+    };
+    for (index, (t, colour)) in mesh.triangles.iter_mut().enumerate() {
+        if t.iter().any(|c| c[1] > ASPHALT_Y + 1e-4) {
+            for c in t.iter_mut() {
+                c[1] = c[1].min(ASPHALT_Y);
+            }
+            *colour = asphalt;
+            if let (Some(slot), Some(rgb)) = (mesh.corner_colours.get_mut(index), asphalt_rgb) {
+                *slot = rgb;
+            }
+            if let Some(normals) = mesh.corner_normals.get_mut(index) {
+                *normals = [[0.0, 1.0, 0.0]; 3];
+            }
+        }
+    }
+    mesh
 }
 
 /// How much a palette entry's loss of chroma against the texel counts beyond plain `OKLab`
@@ -185,8 +252,14 @@ fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
 }
 
 /// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
-/// coloured by its material's base colour times its texture at the triangle's centre.
-fn load_glb(path: &Path, snap: &[(u8, u8, u8); 256]) -> Result<OpenModelMesh, String> {
+/// coloured by its material's base colour times its texture at the triangle's centre, snapped to
+/// `snap`; each corner also keeps that colour at its own texture point, unsnapped but given
+/// `island`'s hues when given, and its authored normal, for the modern look.
+fn load_glb(
+    path: &Path,
+    snap: &[(u8, u8, u8); 256],
+    island: Option<&IslandPalette>,
+) -> Result<OpenModelMesh, String> {
     let (doc, buffers, images) =
         gltf::import(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut mesh = OpenModelMesh::default();
@@ -198,6 +271,7 @@ fn load_glb(path: &Path, snap: &[(u8, u8, u8); 256]) -> Result<OpenModelMesh, St
         scene.nodes().map(|n| (n, glam::Mat4::IDENTITY)).collect();
     while let Some((node, parent)) = stack.pop() {
         let world = parent * glam::Mat4::from_cols_array_2d(&node.transform().matrix());
+        let normal_matrix = world.inverse().transpose();
         stack.extend(node.children().map(|c| (c, world)));
         let Some(m) = node.mesh() else { continue };
         for prim in m.primitives() {
@@ -210,6 +284,15 @@ fn load_glb(path: &Path, snap: &[(u8, u8, u8); 256]) -> Result<OpenModelMesh, St
                 .collect();
             let uvs: Option<Vec<[f32; 2]>> =
                 reader.read_tex_coords(0).map(|t| t.into_f32().collect());
+            let normals: Option<Vec<[f32; 3]>> = reader.read_normals().map(|n| {
+                n.map(|q| {
+                    normal_matrix
+                        .transform_vector3(glam::Vec3::from(q))
+                        .normalize_or_zero()
+                        .to_array()
+                })
+                .collect()
+            });
             let pbr = prim.material().pbr_metallic_roughness();
             let factor = pbr.base_color_factor();
             let texture = pbr
@@ -224,7 +307,26 @@ fn load_glb(path: &Path, snap: &[(u8, u8, u8); 256]) -> Result<OpenModelMesh, St
                 let [Some(a), Some(b), Some(c)] = idx.map(|i| positions.get(i).copied()) else {
                     continue;
                 };
-                let mut rgb = [factor[0] * 255.0, factor[1] * 255.0, factor[2] * 255.0];
+                // The base colour factor taken as sRGB, as the classic snap takes it: Kenney's
+                // kits author it so, and decoding it as linear washes their greens out.
+                let base = [factor[0] * 255.0, factor[1] * 255.0, factor[2] * 255.0];
+                let tinted = |uv: Option<&[f32; 2]>| {
+                    let t = texture.zip(uv).and_then(|(image, &uv)| sample(image, uv));
+                    t.map_or(base, |[tr, tg, tb]| {
+                        let [r, g, b] = base;
+                        [r * tr / 255.0, g * tg / 255.0, b * tb / 255.0]
+                    })
+                };
+                mesh.corner_colours.push(idx.map(|i| {
+                    let [r, g, b] = tinted(uvs.as_ref().and_then(|u| u.get(i))).map(to_u8);
+                    let (r, g, b) = island.map_or((r, g, b), |p| p.recolour((r, g, b)));
+                    [r, g, b]
+                }));
+                if let Some(normals) = &normals {
+                    mesh.corner_normals
+                        .push(idx.map(|i| normals.get(i).copied().unwrap_or([0.0, 0.0, 0.0])));
+                }
+                let mut rgb = base;
                 if let (Some(image), Some(uvs)) = (texture, &uvs) {
                     let uv = idx
                         .iter()
@@ -243,7 +345,21 @@ fn load_glb(path: &Path, snap: &[(u8, u8, u8); 256]) -> Result<OpenModelMesh, St
             }
         }
     }
+    if mesh.corner_normals.len() != mesh.triangles.len() {
+        // A primitive without normals: light every triangle by its facet.
+        mesh.corner_normals.clear();
+    }
     Ok(mesh)
+}
+
+/// `v` in `0..=255` rounded to a byte.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the value is clamped to 0..=255 first"
+)]
+fn to_u8(v: f32) -> u8 {
+    v.clamp(0.0, 255.0).round() as u8
 }
 
 #[cfg(test)]
@@ -284,6 +400,90 @@ mod tests {
         assert!(r > 150 && g < 100 && b < 100, "{i}: {r},{g},{b}");
     }
 
+    /// `RoadKit` documents each piece's open edges in the mesh's own axes; the loader must keep
+    /// them, so a piece meets its road where `stunt_core` turns it to.
+    #[test]
+    fn each_road_piece_opens_on_the_edges_road_kit_names() {
+        let root = crate::test_support::workspace_root();
+        let packs = root.join("assets/packs");
+        // Edges `+x`, `+z`, `-x`, `-z`: a corner touches the middle of an edge only where the
+        // asphalt reaches it.
+        let opens = |model: &str| -> [bool; 4] {
+            let mesh =
+                load_glb(&packs.join(model), &MODE_13H_PALETTE, None).expect("road piece loads");
+            let corners: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(t, _)| *t).collect();
+            [(0, 0.5), (2, 0.5), (0, -0.5), (2, -0.5)].map(|(axis, side): (usize, f32)| {
+                let across = 2 - axis;
+                corners
+                    .iter()
+                    .any(|c| (c[axis] - side).abs() < 1e-3 && c[across].abs() < 0.2)
+            })
+        };
+        for (model, arms) in [
+            (
+                "kenney/city-roads/road-straight.glb",
+                [true, false, true, false],
+            ),
+            (
+                "kenney/city-roads/road-bend.glb",
+                [false, true, true, false],
+            ),
+            (
+                "kenney/city-roads/road-intersection.glb",
+                [true, true, true, false],
+            ),
+            ("kenney/city-roads/road-crossroad.glb", [true; 4]),
+        ] {
+            assert_eq!(opens(model), arms, "{model}");
+        }
+    }
+
+    #[test]
+    fn paved_road_pieces_have_no_kerb_above_the_asphalt() {
+        let root = crate::test_support::workspace_root();
+        let mesh = load_glb(
+            &root.join("assets/packs/kenney/city-roads/road-straight.glb"),
+            &MODE_13H_PALETTE,
+            None,
+        )
+        .expect("road loads");
+        assert!(
+            mesh.triangles
+                .iter()
+                .any(|(t, _)| t.iter().any(|c| c[1] > ASPHALT_Y + 1e-4))
+        );
+        let paved = pave_kerbs(mesh);
+        assert!(
+            paved
+                .triangles
+                .iter()
+                .all(|(t, _)| t.iter().all(|c| c[1] <= ASPHALT_Y + 1e-4))
+        );
+        // The sidewalk band at the tile's edge (`z` past 0.4) now wears the asphalt's colour.
+        let edge: Vec<u8> = paved
+            .triangles
+            .iter()
+            .filter(|(t, _)| {
+                (t[0][2] + t[1][2] + t[2][2]) / 3.0 > 0.41
+                    && t.iter().all(|c| (c[1] - ASPHALT_Y).abs() < 1e-4)
+            })
+            .map(|&(_, colour)| colour)
+            .collect();
+        let middle: Vec<u8> = paved
+            .triangles
+            .iter()
+            .filter(|(t, _)| {
+                ((t[0][2] + t[1][2] + t[2][2]) / 3.0).abs() < 0.39
+                    && t.iter().all(|c| (c[1] - ASPHALT_Y).abs() < 1e-4)
+            })
+            .map(|&(_, colour)| colour)
+            .collect();
+        assert!(
+            !edge.is_empty() && edge.iter().all(|c| middle.contains(c)),
+            "{edge:?} {middle:?}"
+        );
+    }
+
     #[test]
     fn every_committed_mapping_model_loads_with_triangles() {
         let root = crate::test_support::workspace_root();
@@ -291,10 +491,60 @@ mod tests {
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
         let districts = file.district.iter().flat_map(|r| &r.models);
-        for model in file.asset.iter().flat_map(|r| &r.models).chain(districts) {
-            let mesh =
-                load_glb(&root.join("assets/packs").join(model), &MODE_13H_PALETTE).expect(model);
+        let roads = file
+            .roads
+            .iter()
+            .flat_map(|r| [&r.straight, &r.bend, &r.junction, &r.crossroad]);
+        for model in file
+            .asset
+            .iter()
+            .flat_map(|r| &r.models)
+            .chain(districts)
+            .chain(roads)
+        {
+            let mesh = load_glb(
+                &root.join("assets/packs").join(model),
+                &MODE_13H_PALETTE,
+                None,
+            )
+            .expect(model);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
+            assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{model}");
+            assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{model}");
+        }
+    }
+
+    /// The modern look's corner colours keep the texture's own colours, unsnapped (#1950): a
+    /// Kenney building holds more distinct corner colours than palette entries it snaps to, and
+    /// colours no palette entry has; its corner normals are unit length.
+    #[test]
+    fn corner_colours_keep_the_texture_unsnapped_and_normals_are_unit() {
+        let root = crate::test_support::workspace_root();
+        let mesh = load_glb(
+            &root.join("assets/packs/kenney/city-commercial/building-a.glb"),
+            &MODE_13H_PALETTE,
+            None,
+        )
+        .expect("model loads");
+        let corners: std::collections::BTreeSet<[u8; 3]> =
+            mesh.corner_colours.iter().flatten().copied().collect();
+        let snapped: std::collections::BTreeSet<u8> =
+            mesh.triangles.iter().map(|(_, i)| *i).collect();
+        assert!(
+            corners.len() > snapped.len(),
+            "{} <= {}",
+            corners.len(),
+            snapped.len()
+        );
+        assert!(
+            corners
+                .iter()
+                .any(|&[r, g, b]| !MODE_13H_PALETTE.contains(&(r, g, b))),
+            "every corner colour is a palette entry"
+        );
+        for n in mesh.corner_normals.iter().flatten() {
+            let length = n.iter().map(|v| v * v).sum::<f32>().sqrt();
+            assert!((length - 1.0).abs() < 1e-3, "{n:?}");
         }
     }
 
@@ -302,16 +552,73 @@ mod tests {
     /// most this factor between any two axes, the horizontal axes compared long to long.
     const MAX_STRETCH: f32 = 1.5;
 
+    /// A car prop with `mesh`, id `id`, for [`pick_row`].
+    fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
+        PropOpenModel {
+            id,
+            min: [0.0; 3],
+            max: [1.0; 3],
+            class: stunt_core::world::PropClass::Car,
+            solid: false,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh,
+            colour: None,
+        }
+    }
+
+    #[test]
+    fn a_class_row_skips_a_generator_mesh_and_an_id_row_does_not() {
+        let file: AssetsFile = toml::from_str(concat!(
+            "[[asset]]\nid = 0x0102\nmodels = [\"id.glb\"]\n",
+            "[[asset]]\nclass = \"car\"\nmodels = [\"class.glb\"]\n",
+        ))
+        .expect("mapping parses");
+        let generated = Some(OpenModelMesh::default());
+        let models = |p: &PropOpenModel| pick_row(&file, p).map(|r| r.models[0].as_str());
+        assert_eq!(models(&car(0x0101, None)), Some("class.glb"));
+        assert_eq!(
+            models(&car(0x0101, generated.clone())),
+            None,
+            "the generator's mesh stays"
+        );
+        assert_eq!(
+            models(&car(0x0102, generated)),
+            Some("id.glb"),
+            "an id row still wins"
+        );
+    }
+
+    /// A class row nothing takes is dead weight that misleads a reader (#1956).
+    #[test]
+    fn every_class_row_matches_a_committed_prop() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let props =
+            crate::island_features::read_props(&root.join("data/open")).expect("props read");
+        for row in file.asset.iter().filter(|r| r.id.is_none()) {
+            assert!(
+                props
+                    .iter()
+                    .any(|p| pick_row(&file, p).is_some_and(|hit| std::ptr::eq(hit, row))),
+                "class row {:?} matches no prop",
+                row.class
+            );
+        }
+    }
+
     #[test]
     fn every_id_mapping_stretches_its_model_within_the_guard() {
         let root = crate::test_support::workspace_root();
         let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
-        let props = crate::island_features::parse_props(
-            &std::fs::read_to_string(root.join("data/open/props.toml")).expect("props read"),
-        )
-        .expect("props parse");
+        let props =
+            crate::island_features::read_props(&root.join("data/open")).expect("props read");
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
         let mut checked = 0;
         for row in &file.asset {
@@ -321,8 +628,12 @@ mod tests {
             };
             let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
             for model in &row.models {
-                let mesh = load_glb(&root.join("assets/packs").join(model), &MODE_13H_PALETTE)
-                    .expect(model);
+                let mesh = load_glb(
+                    &root.join("assets/packs").join(model),
+                    &MODE_13H_PALETTE,
+                    None,
+                )
+                .expect(model);
                 let mut lo = [f32::INFINITY; 3];
                 let mut hi = [f32::NEG_INFINITY; 3];
                 for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {

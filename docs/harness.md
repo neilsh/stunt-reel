@@ -15,8 +15,8 @@ Nothing here is a fact about Stunt Island.
   Each harness's model and starting effort for a tier, and which models are `wide`, are in [`harness/models.md`](harness/models.md).
   An issue goes to its tier's model on an available harness, and a `wide` one to a `wide` model for the tier (or the tier's model with its harness's long-context option), except:
   * `light`, `wide` or not, goes to dsh first where it is available; without dsh, `light` + `wide` goes to `Haiku` if the material fits in about 100K tokens, else `Opus` at `medium`.
-  * `medium` goes to `Opus` at `medium`, with no Haiku first attempt (the trial below ended).
-  * dsh takes no other tier: a tier outranks dsh-first.
+  * `medium` goes to dsh first when its issue has a dsh-ready plan ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh)), otherwise to `Opus` at `medium`, with no Haiku first attempt (the trial below ended).
+  * dsh never takes `heavy`: a tier outranks dsh-first.
 
   An issue with no tier, or two, routes as the tier its work fits ([the label meanings](agents/triage-labels.md#model-roles)), so dsh takes it only where the spec is clear and the task needs no judgment over evidence (prefix-cache hit rate is not the test).
   Otherwise subagents use the session model (`inherit`) and the same provider's `light` model only for simple bounded work: surveys, mapping tables, mechanical edits, grading against a calibrated rubric, and browser UI; never escalate above the session model or switch provider families outside this routing.
@@ -35,11 +35,14 @@ Nothing here is a fact about Stunt Island.
   * One first review per PR, by the `Opus` [reviewer agent](../.claude/agents/reviewer.md) at `medium` effort, whoever built it; it also takes re-reviews by default.
     This one-reviewer rule is provisional, a hypothesis from one run (2026-11-28) whose `reviewer` agent ran `Sonnet` at `high`: Hydrogen alone caught defects on 5 PRs, Sonnet alone on 5 (two PRs in both counts), and each was falsely clean on 2.
     Older evidence the other way: on #160 a Sonnet review missed four real bugs that an Opus review then found, among them a preflight that built despite `--no-build`.
+    * A missing issue or plan requirement blocks unless the PR body has a `Waived:` line (Neil, 2026-12-08).
   * An ADR or research PR (its diff touches `docs/adr/` or `research/`) also gets a first review from Antigravity `Gemini 4 Hydrogen` when its quota allows, by the same instruction and verdict line with `Antigravity` as `<Reviewer>`.
     Hydrogen's quota is shared with re-reviews, so a retro Hydrogen re-review of an already-reviewed PR runs last, after every first review in the queue (the quota ran out after seven retro re-reviews on 2026-11-28).
   * A *`heavy` reviewer* is the `heavy` model of an available harness in [`harness/models.md`](harness/models.md): on Claude Code, the `reviewer` agent dispatched at `high` effort, since its own `medium` makes it the `medium` tier (untested: no run has shown a per-dispatch `effort` overriding the agent's own; where it does not, use a general-purpose subagent with `model: opus` at `high`); elsewhere, an Antigravity or Codex worker.
     Only the refactor commit's review below and a reverted Haiku-built `light` PR above call for one.
   * A `light` PR's review brief carries the plan comment, since the review checks the diff against an exact plan.
+  * When a worker's last PR for an item merges, its thread sends the coordinator the next ready-for-agent issue in priority order, which starts within the [`claude-projects.md`](harness/claude-projects.md#concurrency) cap (Neil, 2026-12-08).
+  * An in-scope nit whose fix changes under about 30 lines is fixed in the same PR, and only a larger or out-of-scope nit becomes a follow-up issue (Neil, 2026-12-08; [`pr-and-filing.md`](../.agents/skills/running-unattended/pr-and-filing.md) step 2).
   * Re-reviews prefer Antigravity when Gemini quota allows, otherwise the `reviewer` agent; they cover only what changed since the last reviewed commit, run once after every finding is fixed, and are skipped for a wording-only fix (reply with the new text).
   * On a PR whose diff touches a path rule 5 names, any fix, rebase or merge, wording-only included, is committed locally and re-reviewed at its SHA before the push, and a rebase or merge needs a fresh `clean` comment at the new head; for a conflict only in `research/MAP.md`, that re-review only confirms `mise run knowledge-map -- --check` and a diff showing only `main`'s files ([`pr-and-filing.md`](../.agents/skills/running-unattended/pr-and-filing.md) step 1).
 * **A higher-tier first review also improves the code** (adopted 2026-11-27, so the cheaper builder's work gets the stronger model's refactors as well as its fixes).
@@ -70,6 +73,7 @@ Nothing here is a fact about Stunt Island.
 * **Approvals the user need not give.**
   * A fresh subagent reviews each spec or plan and the author revises it before presenting it, so the user sees the revised version.
   * A [startable](agents/issue-tracker.md#conventions) issue labelled `status:ready-for-agent` goes straight to a plan, or to implementation when it needs none; brainstorming is for the rest.
+* **A Claude Project** (a coordinator and one thread per issue) follows [`harness/claude-projects.md`](harness/claude-projects.md).
 * No harness enforces any of this for you: `mise.toml` and `gate.py` enforce the gate, and the rest is reviewed.
 
 ## DeepSeek Harness

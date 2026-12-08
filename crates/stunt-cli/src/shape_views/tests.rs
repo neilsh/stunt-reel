@@ -163,6 +163,8 @@ fn add_box(model: &mut SodModelIr, min: Vec3, max: Vec3, palette_index: u8) {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             }));
             model.indices.extend(order.map(|i| base + i));
         }

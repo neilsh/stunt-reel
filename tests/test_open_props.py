@@ -1,0 +1,127 @@
+"""Each ``data/open/props/`` row is in the group file ``group_of`` names, and each file stays small."""
+
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from stunt_reel import open_props
+
+ROOT = Path(__file__).resolve().parents[1]
+OPEN = ROOT / "data" / "open"
+FILES = sorted((OPEN / "props").glob("*.toml"))
+
+
+def test_every_group_has_its_file() -> None:
+    assert {path.stem for path in FILES} == set(open_props.GROUPS)
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
+def test_a_group_file_is_small_named_and_in_id_order(path: Path) -> None:
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert data.get("group") == path.stem
+    ids = [row["id"] for row in data["prop"]]
+    assert ids == sorted(set(ids)), f"{path.name}: ids out of order or repeated"
+    size = path.stat().st_size
+    assert size <= open_props.MAX_FILE_BYTES, (
+        f"{path.name} is {size} bytes: split it by kind into {path.stem}-<kind>.toml"
+    )
+
+
+def test_every_row_is_in_its_group_file() -> None:
+    shapes = open_props.read_shapes(OPEN)
+    misplaced = [
+        f"{row['id']:#06x} is in {path.name}, belongs in {group}.toml"
+        for path, row in open_props.read_rows(OPEN)
+        if (group := open_props.group_of(row, shapes.get(row["id"]))) != path.stem
+    ]
+    assert not misplaced, "\n".join(misplaced)
+
+
+def test_a_row_leaves_out_its_defaults() -> None:
+    written = [
+        f"{row['id']:#06x} {key}"
+        for _, row in open_props.read_rows(OPEN)
+        for key, default in (
+            ("class", "other"),
+            ("solid", False),
+            ("pass_through", False),
+            ("flat", False),
+            ("sprite", False),
+        )
+        if row.get(key) is not None and row.get(key) == default
+    ]
+    assert not written, "rows restating a default:\n" + "\n".join(written)
+
+
+def test_every_plane_row_has_its_box_in_the_planes_file() -> None:
+    planes = tomllib.loads((OPEN / "planes.toml").read_text(encoding="utf-8"))["plane"]
+    boxes = tomllib.loads((OPEN / "props" / "planes.toml").read_text(encoding="utf-8"))["prop"]
+    assert {p["id"] for p in planes} <= {b["id"] for b in boxes}
+
+
+def test_both_layouts_at_once_are_refused(tmp_path: Path) -> None:
+    (tmp_path / "props").mkdir()
+    (tmp_path / "props.toml").write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape("both props/ and props.toml")):
+        open_props.read_rows(tmp_path)
+
+
+def test_an_id_in_two_files_is_refused(tmp_path: Path) -> None:
+    folder = tmp_path / "props"
+    folder.mkdir()
+    row = "[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n"
+    for name in ("a", "b"):
+        (folder / f"{name}.toml").write_text(f'group = "{name}"\n{row}', encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape("0x0101 is in both a.toml and b.toml")):
+        open_props.read_rows(tmp_path)
+
+
+# Rows whose box departs from shapes.csv, id to reason.
+BOX_EXCEPTIONS = {
+    0x0101: "tiny actor sized by hand",
+    0x0105: "sprite, no shapes.csv box",
+    0x0106: "sprite, no shapes.csv box",
+    0x0107: "sprite, no shapes.csv box",
+    0x010E: "tiny actor sized by hand",
+    0x010F: "tiny actor sized by hand",
+    0x3D2D: "tiny actor sized by hand",
+}
+
+
+def _expected_box(shape: dict[str, str]) -> tuple[list[float], list[float]] | None:
+    if not shape["min_x"]:
+        return None
+    lo = [float(shape[k]) for k in ("min_x", "min_y", "min_z")]
+    hi = [float(shape[k]) for k in ("max_x", "max_y", "max_z")]
+    lift = float(shape["lift"] or 0)
+    lo[1] += lift
+    hi[1] += lift
+    for axis in range(3):
+        if hi[axis] - lo[axis] < 1e-6:
+            lo[axis] -= 0.05
+            hi[axis] += 0.05
+    return lo, hi
+
+
+def test_each_box_matches_its_shapes_row() -> None:
+    shapes = open_props.read_shapes(OPEN)
+    wrong, needless = [], []
+    for path, row in open_props.read_rows(OPEN):
+        ident = row["id"]
+        if "min" not in row:
+            continue  # takes its shapes.csv box when read
+        expected = _expected_box(shapes[ident]) if ident in shapes else None
+        matches = expected is not None and all(
+            abs(row["min"][a] - expected[0][a]) <= 0.06
+            and abs(row["max"][a] - expected[1][a]) <= 0.06
+            for a in range(3)
+        )
+        if ident in BOX_EXCEPTIONS:
+            if matches:
+                needless.append(f"{ident:#06x}")
+        elif not matches:
+            wrong.append(f"{ident:#06x} in {path.name}: expected {expected}")
+    assert not wrong, "box departs from shapes.csv:\n" + "\n".join(wrong)
+    assert not needless, f"listed in BOX_EXCEPTIONS but matches shapes.csv: {needless}"

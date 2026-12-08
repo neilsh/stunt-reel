@@ -1,0 +1,88 @@
+# Hills and rock mounds.
+# How rows are placed and what each key means: README.md beside this file.
+group = "hills"
+
+[[prop]]
+id = 0x0213
+min = [-174.0, -0.1, -186.0]
+max = [192.0, 299.9, 180.0]
+generator = "hill:peak:sand"
+
+[[prop]]
+id = 0x02A5
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x02A6
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x03DA
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x0401
+min = [-150.0, 0.0, 0.0]
+max = [150.0, 82.0, 0.0]
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x042A
+generator = "hill:corner:olive"
+yaw = 2
+
+[[prop]]
+id = 0x0443
+generator = "hill:corner:olive"
+yaw = 3
+
+[[prop]]
+id = 0x0445
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0446
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0447
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0448
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0465
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0467
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x05DE
+min = [-12.0, 0.0, -4.0]
+max = [7.5, 20.0, 4.0]
+generator = "hill:shelf:sand"
+
+[[prop]]
+id = 0x05E8
+min = [-2.2, 0.0, -2.0]
+max = [9.0, 10.0, 2.0]
+generator = "hill:pass:sand"
+
+[[prop]]
+id = 0x05EE
+min = [-12.0, 0.0, -6.0]
+max = [12.0, 15.0, 6.0]
+generator = "hill:corner:sand"
+yaw = 1
+
+[[prop]]
+id = 0x05EF
+min = [-12.0, 0.0, -6.0]
+max = [12.0, 15.0, 6.0]
+generator = "hill:spur:sand"

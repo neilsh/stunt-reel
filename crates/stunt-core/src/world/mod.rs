@@ -47,14 +47,14 @@ pub use open_hill::OpenHill;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAND_COLOUR, LOT_COLOUR, MeshPart,
     OpenModelBox, OpenModelMesh, PropClass, PropOpenModel, RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR,
-    Rail, Runway, SEA_COLOUR, box_faces, build_open_model_world, class_colour, grid_streets,
-    open_model_shape, strip_quad,
+    Rail, RoadKit, Runway, SEA_COLOUR, SmoothTriangle, box_faces, build_open_model_world,
+    class_colour, drop_town_roads, grid_streets, open_model_shape, strip_quad,
 };
 pub use open_model_gen::{GENERATORS, generator_mesh};
 pub use open_model_plane::{
-    Canopy, CanopyKind, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
+    Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
     GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose,
-    PROPELLER_OPERAND, PlaneKind, PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
+    PROPELLER_OPERAND, PlaneKind, PlaneSpec, Profile, Ramp, Rider, Tail, TailKind, Wing,
 };
 pub use open_model_sprites::{
     EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,

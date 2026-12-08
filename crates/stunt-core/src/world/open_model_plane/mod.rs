@@ -3,6 +3,7 @@
 //! prop and jet presets stand in for planes `planes.toml` has no row for. No game geometry.
 
 mod build;
+mod glyphs;
 mod markings;
 mod presets;
 mod resolve;
@@ -15,8 +16,9 @@ pub(super) use build::push_spec as push_plane;
 )]
 pub use presets::{jet_preset, prop_preset};
 pub use spec::{
-    Canopy, CanopyKind, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Insignia,
-    InsigniaKind, InsigniaOn, Markings, Nose, PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
+    Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear,
+    Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PlaneSpec, Profile, Ramp, Rider, Tail,
+    TailKind, Wing,
 };
 
 use super::open_model::{
@@ -361,6 +363,8 @@ pub(super) fn push_wheel(ir: &mut SodModelIr, centre: [f32; 3], radius: f32) {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
         }
         for i in 1..arena_index(WHEEL_SEGMENTS).saturating_sub(1) {

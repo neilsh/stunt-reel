@@ -45,6 +45,7 @@ pub(super) const SOLID: &[&str] = &[
     "wall:stone",
     "hedge",
     "arch",
+    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:portal",
@@ -54,17 +55,22 @@ pub(super) const SOLID: &[&str] = &[
     "bridge:arch",
     "bridge:arch:half",
     "bridge:cable",
+    "bridge:cable:fall",
     "bridge:hangers",
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
     "ramp",
+    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
     "hill:corner:sand",
     "hill:corner:olive",
     "hill:notch:sand",
+    "hill:pass:sand",
+    "hill:shelf:sand",
+    "hill:spur:sand",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -198,7 +204,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "wall:brick" => wall(BRICK),
         "wall:stone" => wall(STONE),
         "hedge" => hedge(),
-        "arch" => arch(),
+        "arch" => arch(STONE),
+        "arch:tan" => arch(super::WALL_TAN),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:portal" => tunnel_portal(),
@@ -207,18 +214,23 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:deck" => bridge_deck(),
         "bridge:arch" => bridge_arch(false),
         "bridge:arch:half" => bridge_arch(true),
-        "bridge:cable" => bridge_cable(),
+        "bridge:cable" => bridge_cable(false),
+        "bridge:cable:fall" => bridge_cable(true),
         "bridge:hangers" => bridge_hangers(),
         "bridge:truss" => bridge_truss(),
         "bridge:piers" => bridge_piers(),
         "bridge:pier" => bridge_pier(),
-        "ramp" => ramp(),
+        "ramp" => ramp(false),
+        "ramp:road" => ramp(true),
         "hill:peak:sand" => hill_peak(HILL_SAND),
         "hill:peak:grass" => hill_peak(GRASS_HILL),
         "hill:peak:olive" => hill_peak(OLIVE_HILL),
         "hill:corner:sand" => hill_corner(HILL_SAND),
         "hill:corner:olive" => hill_corner(OLIVE_HILL),
         "hill:notch:sand" => hill_notch(HILL_SAND),
+        "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
+        "hill:spur:sand" => hill_spur(HILL_SAND),
+        "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
         _ => return None,
     })
 }
@@ -492,12 +504,12 @@ fn hedge() -> OpenModelMesh {
     mesh
 }
 
-/// A gateway arch along `x`: two piers and a lintel, open under the lintel.
-fn arch() -> OpenModelMesh {
+/// A gateway arch along `x` in `paint`: two piers and a lintel, open under the lintel.
+fn arch(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.2, 1.0, 1.0], STONE);
-    cuboid(&mut mesh, [0.8, 0.0, 0.0], [1.0, 1.0, 1.0], STONE);
-    cuboid(&mut mesh, [0.2, 0.6, 0.0], [0.8, 1.0, 1.0], STONE);
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.2, 1.0, 1.0], paint);
+    cuboid(&mut mesh, [0.8, 0.0, 0.0], [1.0, 1.0, 1.0], paint);
+    cuboid(&mut mesh, [0.2, 0.6, 0.0], [0.8, 1.0, 1.0], paint);
     mesh
 }
 
@@ -506,43 +518,75 @@ fn arch() -> OpenModelMesh {
 /// up a 15 m mountain, centred on the shape's origin.
 const BORE: (f32, f32, f32, f32) = (0.53, 0.74, 0.67, 0.87);
 
-/// A rock mountain whose slopes rise along `x` to a peak over the bore, at `x = 0.64` (mirrored
-/// when `mirror`), with a bore through it along `z` between [`BORE`]'s sides from its floor to
+/// The sand peak's ridge over `x` as `(x, height)` knots, shares of the box, read from 0x05E2's
+/// front view (`stuntreel shape-views`, issue #1992): a straight flank up to a short summit, a
+/// shoulder over the bore's far side, and a long fall to the box's end. The shoulder stands at
+/// 0.9 rather than the game's 0.84 so it roofs [`BORE`].
+const MOUNTAIN_RIDGE: [(f32, f32); 5] =
+    [(0.0, 0.0), (0.4, 1.0), (0.48, 1.0), (0.74, 0.9), (1.0, 0.0)];
+
+/// The height of the piecewise-linear ridge through `knots` at `x`.
+fn ridge_height(knots: &[(f32, f32)], x: f32) -> f32 {
+    knots
+        .iter()
+        .zip(knots.iter().skip(1))
+        .find(|(_, next)| x <= next.0)
+        .map_or(0.0, |(&(x0, h0), &(x1, h1))| {
+            h0 + (h1 - h0) * (x - x0) / (x1 - x0)
+        })
+}
+
+/// A sand mountain along [`MOUNTAIN_RIDGE`] (mirrored across `x = 0.5` when `mirror`, as 0x05E4
+/// mirrors 0x05E2), with a bore through it along `z` between [`BORE`]'s sides from its floor to
 /// its top.
 fn tunnel_mountain(mirror: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let (left, right, floor, top) = BORE;
-    let peak = left.midpoint(right);
-    let height = |x: f32| {
-        if x <= peak {
-            0.1 + 0.9 * x / peak
-        } else {
-            1.0 - 0.6 * (x - peak) / (1.0 - peak)
-        }
-    };
-    let fx = |x: f32| if mirror { 1.0 - x } else { x };
+    let height = |x: f32| ridge_height(&MOUNTAIN_RIDGE, x);
     let mut slab = |x0: f32, x1: f32, low: f32, cap: Option<f32>| {
         hexahedron(
             &mut mesh,
             |i, j, k| {
-                // Mirroring swaps which end is low in x, keeping the winding of a cuboid.
-                let x = if i ^ mirror { x1 } else { x0 };
+                let x = if i { x1 } else { x0 };
                 let y = if j {
                     cap.unwrap_or_else(|| height(x))
                 } else {
                     low.min(height(x))
                 };
-                [fx(x), y, if k { 1.0 } else { 0.0 }]
+                [x, y, if k { 1.0 } else { 0.0 }]
             },
-            ROCK,
+            HILL_SAND,
         );
     };
-    for (x0, x1) in [(0.0, 0.25), (0.25, left), (right, 0.87), (0.87, 1.0)] {
+    for (x0, x1) in [(0.0, 0.4), (0.4, 0.48), (0.48, left), (right, 1.0)] {
         slab(x0, x1, 0.0, None);
     }
-    for (x0, x1) in [(left, peak), (peak, right)] {
-        slab(x0, x1, 0.0, Some(floor));
-        slab(x0, x1, top, None);
+    slab(left, right, 0.0, Some(floor));
+    slab(left, right, top, None);
+    if mirror { mirror_x(mesh) } else { mesh }
+}
+
+/// The spur's ridge over `x` as `(x, height)` knots, and its fall across `z` as `(z, share of the
+/// ridge height)` knots, read from 0x05EF's front and side views (issue #1992).
+const SPUR_RIDGE: [(f32, f32); 4] = [(0.0, 0.0), (0.44, 0.83), (0.69, 1.0), (1.0, 0.0)];
+const SPUR_FALL: [(f32, f32); 3] = [(0.0, 1.0), (0.53, 0.39), (1.0, 0.0)];
+
+/// A sand spur: a ridge along `x` ([`SPUR_RIDGE`]) against `z = 0`, falling across `z` to the
+/// ground at `z = 1` ([`SPUR_FALL`]), as the game's 0x05EF beside TRAINTNL's tunnel.
+fn hill_spur(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (&(x0, ridge0), &(x1, ridge1)) in SPUR_RIDGE.iter().zip(SPUR_RIDGE.iter().skip(1)) {
+        for (&(z0, fall0), &(z1, fall1)) in SPUR_FALL.iter().zip(SPUR_FALL.iter().skip(1)) {
+            hexahedron(
+                &mut mesh,
+                |i, j, k| {
+                    let (x, ridge) = if i { (x1, ridge1) } else { (x0, ridge0) };
+                    let (z, fall) = if k { (z1, fall1) } else { (z0, fall0) };
+                    [x, if j { ridge * fall } else { 0.0 }, z]
+                },
+                paint,
+            );
+        }
     }
     mesh
 }
@@ -674,7 +718,7 @@ fn push_curve(
 
 /// Appends the closed hexahedron whose corner `corner(x_high, y_high, z_high)` sits where a
 /// cuboid's would, its faces wound as [`cuboid`]'s.
-fn hexahedron(
+pub(super) fn hexahedron(
     mesh: &mut OpenModelMesh,
     corner: impl Fn(bool, bool, bool) -> [f32; 3],
     paint: Paint,
@@ -740,10 +784,22 @@ fn bridge_arch(half: bool) -> OpenModelMesh {
     mesh
 }
 
-/// A main cable sagging along `x` between two tower tops.
-fn bridge_cable() -> OpenModelMesh {
+/// Half a main cable's sag along `x`, from a tower top at `x = 0` down to mid-span at `x = 1`;
+/// when `fall`, mirrored so the tower top is at `x = 1`.
+fn bridge_cable(fall: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    push_curve(&mut mesh, &arch_points(0.04, true), 0.04, (0.0, 1.0), CABLE);
+    let points: Vec<[f32; 2]> = arch_points(0.04, true)
+        .iter()
+        .take(5)
+        .map(|&[x, y]| {
+            if fall {
+                [1.0 - x * 2.0, y]
+            } else {
+                [x * 2.0, y]
+            }
+        })
+        .collect();
+    push_curve(&mut mesh, &points, 0.04, (0.0, 1.0), STEEL);
     mesh
 }
 
@@ -805,9 +861,10 @@ fn bridge_pier() -> OpenModelMesh {
 }
 
 /// An earth ramp along `x` from the ground at `x = 0` to full height at `x = 1`, its top the
-/// middle of its width.
-fn ramp() -> OpenModelMesh {
+/// middle of its width; with `road`, a roadbed strip paved along its top.
+fn ramp(road: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
+    let top = if road { 0.97 } else { 1.0 };
     hexahedron(
         &mut mesh,
         |i, j, k| {
@@ -815,12 +872,28 @@ fn ramp() -> OpenModelMesh {
             match (j, k) {
                 (false, false) => [x, 0.0, 0.0],
                 (false, true) => [x, 0.0, 1.0],
-                (true, false) => [x, if i { 1.0 } else { 0.02 }, 0.3],
-                (true, true) => [x, if i { 1.0 } else { 0.02 }, 0.7],
+                (true, false) => [x, if i { top } else { 0.02 }, 0.3],
+                (true, true) => [x, if i { top } else { 0.02 }, 0.7],
             }
         },
         LEAF,
     );
+    if road {
+        hexahedron(
+            &mut mesh,
+            |i, j, k| {
+                let x = if i { 1.0 } else { 0.0 };
+                let y = match (i, j) {
+                    (false, false) => 0.0,
+                    (false, true) => 0.03,
+                    (true, false) => 0.96,
+                    (true, true) => 1.0,
+                };
+                [x, y, if k { 0.68 } else { 0.32 }]
+            },
+            ROADBED,
+        );
+    }
     mesh
 }
 
@@ -941,6 +1014,120 @@ fn hill_notch(paint: Paint) -> OpenModelMesh {
     mesh
 }
 
+/// Appends a slab along `x` from `x0` to `x1` whose height and depth (centred on `z = 0.5`) run
+/// linearly from `(h0, w0)` to `(h1, w1)`, so its sides and top are sloped facets.
+fn tapered_slab(
+    mesh: &mut OpenModelMesh,
+    [x0, x1]: [f32; 2],
+    [h0, h1]: [f32; 2],
+    [w0, w1]: [f32; 2],
+    paint: Paint,
+) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            let (h, w) = if i { (h1, w1) } else { (h0, w0) };
+            let z = if k { 0.5 + w / 2.0 } else { 0.5 - w / 2.0 };
+            [if i { x1 } else { x0 }, if j { h } else { 0.0 }, z]
+        },
+        paint,
+    );
+}
+
+/// `mesh` reflected across `x = 0.5`, its triangles rewound so their fronts still face out: the
+/// hill builders below read their shares off `shape-views`, whose top and front views show `+x`
+/// on the left.
+fn mirror_x(mut mesh: OpenModelMesh) -> OpenModelMesh {
+    for (tri, _) in &mut mesh.triangles {
+        let [a, b, c] = tri.map(|[x, y, z]| [1.0 - x, y, z]);
+        *tri = [a, c, b];
+    }
+    mesh
+}
+
+/// Appends a thin road slab across the box's depth over `x0..x1`, its top just above `y`.
+fn road_slab(mesh: &mut OpenModelMesh, [x0, x1]: [f32; 2], y: f32) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            [
+                if i { x1 } else { x0 },
+                if j { y + 0.01 } else { y - 0.02 },
+                if k { 1.0 } else { 0.0 },
+            ]
+        },
+        ASPHALT,
+    );
+}
+
+/// A ridge along `x` with a notch a road runs through along `z` (issue #1981, as the game's
+/// 0x05E8 in front of LOCATION's viaduct): the ends taper to points in plan and height, each
+/// side climbs straight to a horn at the notch's edge, and the notch's floor ([`HILL_PASS`])
+/// is road.
+fn hill_pass(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let (left, right, floor) = HILL_PASS;
+    let side = |x: f32, top: f32, foot: f32| top * (x - foot) / (top - foot);
+    tapered_slab(
+        &mut mesh,
+        [0.0, 0.27],
+        [0.0, side(0.27, left, 0.0)],
+        [0.0, 1.0],
+        paint,
+    );
+    tapered_slab(
+        &mut mesh,
+        [0.27, left],
+        [side(0.27, left, 0.0), 1.0],
+        [1.0, 1.0],
+        paint,
+    );
+    tapered_slab(&mut mesh, [left, right], [floor, floor], [1.0, 1.0], paint);
+    let fall = |x: f32| (1.0 - x) / (1.0 - right);
+    tapered_slab(&mut mesh, [right, 0.8], [1.0, fall(0.8)], [1.0, 1.0], paint);
+    tapered_slab(&mut mesh, [0.8, 1.0], [fall(0.8), 0.0], [1.0, 0.0], paint);
+    road_slab(&mut mesh, [left, right], floor);
+    mesh
+}
+
+/// The notch of [`hill_pass`] across `x` and its floor up `y`, as shares of the box, read from
+/// the game shape's front and top views (`stuntreel shape-views`).
+const HILL_PASS: (f32, f32, f32) = (0.4, 0.66, 0.75);
+
+/// A peak with a road ledge on its low-`x` flank (issue #1981, as the game's 0x05DE beside
+/// LOCATION's viaduct): a sloped frustum from a footprint over the high-`x` part of the box to a
+/// summit against `z = 1`, a road shelf at half height across the box's depth, and a ramp from
+/// the box's low-`x` end down to the ground.
+fn hill_shelf(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    hexahedron(
+        &mut mesh,
+        |i, j, k| match (j, i, k) {
+            (false, false, false) => [0.39, 0.0, 0.0],
+            (false, false, true) => [0.39, 0.0, 1.0],
+            (false, true, false) => [1.0, 0.0, 0.0],
+            (false, true, true) => [1.0, 0.0, 1.0],
+            (true, false, false) => [0.54, 1.0, 0.5],
+            (true, false, true) => [0.54, 1.0, 1.0],
+            (true, true, false) => [0.73, 1.0, 0.5],
+            (true, true, true) => [0.73, 1.0, 1.0],
+        },
+        paint,
+    );
+    road_slab(&mut mesh, [0.31, 0.47], 0.49);
+    hexahedron(
+        &mut mesh,
+        |i, j, k| {
+            let x: f32 = if i { 0.31 } else { 0.0 };
+            let top = 0.5 * x / 0.31;
+            let y = if j { top + 0.02 } else { (top - 0.04).max(0.0) };
+            [x, y, if k { 0.7 } else { 0.3 }]
+        },
+        paint,
+    );
+    mesh
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -984,6 +1171,30 @@ mod tests {
                     "{name}: {a:?} {b:?} {c:?} faces up"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_sand_peaks_summit_where_the_game_shapes_do() {
+        let summit = |mesh: OpenModelMesh| {
+            let tops: Vec<f32> = mesh
+                .triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter())
+                .filter(|c| c[1] >= 1.0 - 1e-6)
+                .map(|c| c[0])
+                .collect();
+            assert!(!tops.is_empty());
+            tops
+        };
+        for x in summit(mesh("tunnel:mountain").unwrap()) {
+            assert!((0.4..=0.48).contains(&x), "summit at x = {x}");
+        }
+        for x in summit(mesh("tunnel:mountain2").unwrap()) {
+            assert!((0.52..=0.6).contains(&x), "mirrored summit at x = {x}");
+        }
+        for x in summit(mesh("hill:spur:sand").unwrap()) {
+            assert!((x - 0.69).abs() < 1e-6, "spur summit at x = {x}");
         }
     }
 

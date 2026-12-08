@@ -74,6 +74,7 @@ use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
+use stunt_core::island_palette::IslandPalette;
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
 #[derive(Clone, Copy, Debug)]
@@ -675,6 +676,9 @@ pub(crate) struct SceneRenderer {
     candidates: Vec<Candidate>,
     /// The frame's painted actor indices and their buffer.
     paint: PaintIndices,
+    /// The open-model island's recolouring, which the modern look's sprite and smoke light
+    /// reads the film palette through, as the palette LUT does.
+    island: Option<IslandPalette>,
 }
 
 impl SceneRenderer {
@@ -711,10 +715,16 @@ impl SceneRenderer {
             .sprites
             .as_ref()
             .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
-        let particles = pipelines
-            .particles
-            .as_ref()
-            .and_then(|_| ParticleGpu::new(device, queue, smoke, explosions, sparks));
+        let particles = pipelines.particles.as_ref().and_then(|_| {
+            ParticleGpu::new(
+                device,
+                queue,
+                smoke,
+                explosions,
+                sparks,
+                scene.island_palette(),
+            )
+        });
         let cels = if atlas.is_some() {
             scene
                 .images()
@@ -773,6 +783,7 @@ impl SceneRenderer {
             labels: None,
             candidates: Vec::new(),
             paint: PaintIndices::default(),
+            island: scene.island_palette().cloned(),
             upload_times: UploadTimes {
                 shapes: shapes_time,
                 world: world_time,
@@ -842,10 +853,12 @@ impl SceneRenderer {
         camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
         camera_resources.upload(queue, &camera_uniform);
         let eye = controller.eye_position();
+        let palette = frame.palette.film_palette();
+        let palette = self.island.as_ref().map_or(palette, |i| i.apply(&palette));
         let particle_lights = self
             .particles
             .as_mut()
-            .map(|particles| particles.prepare(device, queue, frame, eye));
+            .map(|particles| particles.prepare(device, queue, frame, &palette, eye));
         // With the particles' lights, a cel they replace gives none of its own.
         let lit: Vec<SpriteDraw> = frame
             .sprites
@@ -861,7 +874,7 @@ impl SceneRenderer {
         let cel_lights = if self.cels.is_empty() || lit.is_empty() {
             SpriteLights::default()
         } else {
-            sprite_lights(&lit, &self.cels, &frame.palette.film_palette(), eye)
+            sprite_lights(&lit, &self.cels, &palette, eye)
         };
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
@@ -1995,6 +2008,8 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
         }
         ir.indices
@@ -2074,6 +2089,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("QUAD");
         ir.vertices = vec![
@@ -2367,6 +2384,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut shape = SodModelIr::new("PROP");
         shape.vertices = vec![
@@ -2466,6 +2485,8 @@ mod tests {
                         decal_tie,
                         list_rank,
                         floor_bias,
+                        true_colour,
+                        smooth_normal,
                     } = *v;
                     (
                         position.map(f32::to_bits),
@@ -2476,6 +2497,8 @@ mod tests {
                         decal_tie,
                         list_rank,
                         floor_bias.to_bits(),
+                        true_colour,
+                        smooth_normal,
                     )
                 })
                 .collect::<Vec<_>>()
@@ -2529,6 +2552,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut shape = SodModelIr::new("PROP");
         shape.vertices = vec![

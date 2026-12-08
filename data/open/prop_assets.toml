@@ -1,5 +1,5 @@
 # Third-party models drawn for open-model props instead of their boxes (issue #1851).
-# Each row maps a prop `id`, or every prop of a `class` in props.toml, to models under
+# Each row maps a prop `id`, or every prop of a `class` in props/, to models under
 # assets/packs/; a class row with several models picks one by the prop's id. `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box. A model is stretched
 # on each axis to fill its prop's box. An id row wins over the prop's `generator`; a class row never replaces a
@@ -12,25 +12,6 @@ models = ["kenney/car/police.glb"]
 [[asset]]
 id = 0x4111
 models = ["kenney/car/delivery.glb"]
-
-[[asset]]
-class = "car"
-models = [
-  "kenney/car/sedan.glb",
-  "kenney/car/van.glb",
-  "kenney/car/suv.glb",
-  "kenney/car/taxi.glb",
-  "kenney/car/truck.glb",
-  "kenney/car/hatchback-sports.glb",
-]
-
-[[asset]]
-class = "train"
-models = [
-  "kenney/train/train-electric-city-a.glb",
-  "kenney/train/train-locomotive-passenger-a.glb",
-  "kenney/train/train-carriage-box.glb",
-]
 
 [[asset]]
 class = "building"
@@ -86,6 +67,16 @@ models = [
   "kenney/city-suburban/building-type-k.glb",
   "kenney/city-suburban/building-type-n.glb",
 ]
+
+# Road pieces grid streets and free roads draw as (issue #1880), over the flat road strips, their
+# kerbs and sidewalks paved over so the asphalt runs the full width: each a
+# unit tile whose road meets the middle of its open edges, straight on +x and -x, bend on -x and
+# +z, junction on +x, -x and +z (stunt_core RoadKit).
+[roads]
+straight = "kenney/city-roads/road-straight.glb"
+bend = "kenney/city-roads/road-bend.glb"
+junction = "kenney/city-roads/road-intersection.glb"
+crossroad = "kenney/city-roads/road-crossroad.glb"
 
 # Scenery buildings (issue #1928 step 7): the Kenney city model whose proportions are nearest the
 # shape's box, within 1.5 times per axis (the prop_assets stretch-guard test).
@@ -207,7 +198,7 @@ id = 0x06E3
 models = ["kenney/city-suburban/building-type-m.glb"]
 
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
-# of the vehicle and military shapes draw props.toml `vehicle:` generators.
+# of the vehicle and military shapes draw props/ `vehicle:` generators.
 [[asset]]
 id = 0x4120
 models = ["kenney/car/race.glb"]
@@ -234,7 +225,7 @@ models = ["kenney/car/ambulance.glb"]
 
 # Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
 # guard (one bushy tree, 0x0364, takes a Kenney bush); trees outside the guard, bush clumps and tree
-# rows draw a generator (props.toml).
+# rows draw a generator (props/).
 
 [[asset]]
 id = 0x021E

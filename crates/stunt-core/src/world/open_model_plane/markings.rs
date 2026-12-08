@@ -1,13 +1,13 @@
-//! A plane's painted markings (#1962): national insignia, fin flash and band, cheatline and
-//! wingtips, appended after its parts in the ordered decal pass (`[I5]`): fuselage and fin
-//! markings in the planes of the faces they paint, wing markings [`WING_LIFT`] above the wing.
+//! A plane's painted markings (#1962, #1961): national insignia, fin flash and band, cheatline,
+//! wingtips, codes, panel lines and anti-glare panels, appended after its parts in the ordered decal pass (`[I5]`): fuselage and fin
+//! markings in the planes of the faces they paint, wing markings on the wing's upper face.
 //! Our own designs, after photographs of the real aircraft; no game art.
 
 use super::build::{Panel, fin_quads, fuselage_rings, ramp, wing_panels, wing_rise};
 use super::resolve::Placed;
 use super::{
-    InsigniaKind, InsigniaOn, Markings, PropOpenModel, RING_SIDES, Ramp, Ring, SodModelIr,
-    SodVertex, arena_index, shade, unit_to_box,
+    CanopyKind, InsigniaKind, InsigniaOn, Markings, PropOpenModel, RING_SIDES, Ramp, Ring,
+    SodModelIr, SodVertex, arena_index, shade, unit_to_box,
 };
 use crate::world::open_model::FLAGS_TWO_SIDED;
 
@@ -27,23 +27,107 @@ const WING_INSIGNIA_AT: f32 = 0.7;
 /// The span share of the outer panel where painted wingtips start.
 const WINGTIP_FROM: f32 = 0.85;
 
-/// How far wing markings stand above the wing's upper face, as a share of the wing's thickness.
-/// A workaround: lying in the wing's plane, one wing's insignia lost to the wing (#1973).
-const WING_LIFT: f32 = 0.5;
+/// The share across a fuselage side face, from its widest edge, that cabin windows span.
+const WINDOW_BAND: [f32; 2] = [0.38, 0.58];
+
+/// The distance from one cabin window to the next, as a share of the box's length.
+const WINDOW_PITCH: f32 = 0.018;
 
 /// The share across a fuselage side face, from its widest edge, that the cheatline spans.
 const CHEATLINE: [f32; 2] = [0.08, 0.32];
 
+/// Fuselage stations (shares of its length from the tail end) of the panel lines: the tail join,
+/// the wing root's trailing edge and the cowl join.
+const PANEL_LINES: [f32; 3] = [0.14, 0.44, 0.86];
+
+/// A panel line's width, as a share of the fuselage's length.
+const PANEL_WIDTH: f32 = 0.006;
+
+/// Palette steps a panel line sits below the shade of the face it is on.
+const PANEL_DARKER: u8 = 3;
+
+/// The station (share of the fuselage's length) an anti-glare panel starts at when the plane
+/// has no canopy.
+const ANTI_GLARE_FROM: f32 = 0.75;
+
+/// The share across a fuselage side face, from its widest edge, a code spans.
+const CODE_BAND: [f32; 2] = [0.4, 0.85];
+
+/// [`CODE_BAND`] on a plane with cabin windows: above them.
+const CODE_BAND_OVER_WINDOWS: [f32; 2] = [0.62, 0.9];
+
+/// The share of its free stretch of face a code may fill along the fuselage.
+const CODE_FILL: f32 = 0.85;
+
+/// A code's stroke width, as a share of its height.
+const CODE_STROKE: f32 = 0.16;
+
 /// Appends `spec`'s markings, fitted to `p`'s box, as flat polygons on the faces they paint.
 pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) {
     let m: &Markings = &spec.markings;
-    if m.is_empty() {
+    let windows = spec
+        .canopy
+        .filter(|c| c.kind == CanopyKind::Windows)
+        .map(|c| c.z);
+    if m.is_empty() && windows.is_none() {
         return;
     }
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let insignia = m.insignia.as_ref().filter(|i| !i.colours.is_empty());
     if let Some(f) = &spec.fuselage {
         let rings = fuselage_rings(f);
+        // The panel lines' spans of box `z`, in metres.
+        let panels: Vec<[f32; 2]> = if m.panel_lines {
+            let half = 0.5 * PANEL_WIDTH * (f.z[1] - f.z[0]);
+            PANEL_LINES
+                .iter()
+                .map(|along| {
+                    let z = f.z[0] + (f.z[1] - f.z[0]) * along;
+                    [z - half, z + half].map(|u| place([0.0, 0.0, u])[2])
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        for face in 0..RING_SIDES {
+            for quad in side_faces(&rings, face, &place).into_iter().flatten() {
+                let normal = outward(&quad, f.y, &place);
+                let palette_index = shade(normal, ramp(f.paint))
+                    .saturating_sub(PANEL_DARKER)
+                    .max(ramp(f.paint).base);
+                for [s0, s1] in spans_in(&quad, &panels) {
+                    let corners = [(s0, 0.0), (s0, 1.0), (s1, 1.0), (s1, 0.0)]
+                        .map(|(s, t)| bilinear(&quad, s, t));
+                    push_flat_index(ir, &corners, normal, palette_index);
+                }
+            }
+        }
+        if let Some(colour) = m.anti_glare {
+            let from = spec
+                .canopy
+                .map_or(f.z[0] + ANTI_GLARE_FROM * (f.z[1] - f.z[0]), |c| c.z[1]);
+            let span = [from, f.z[1]].map(|u| place([0.0, 0.0, u])[2]);
+            // Faces 1 and 2 span 45° to 135°: the top of the fuselage.
+            for face in [1, 2] {
+                for quad in side_faces(&rings, face, &place).into_iter().flatten() {
+                    let taken: Vec<_> = spans_in(&quad, &panels)
+                        .into_iter()
+                        .map(|s| (0, s))
+                        .collect();
+                    for [s0, s1] in spans_in(&quad, &[span]) {
+                        for [a, b] in free(0, &taken) {
+                            let (a, b) = (a.max(s0), b.min(s1));
+                            if b - a <= 1e-3 {
+                                continue;
+                            }
+                            let corners = [(a, 0.0), (a, 1.0), (b, 1.0), (b, 0.0)]
+                                .map(|(s, t)| bilinear(&quad, s, t));
+                            push_flat(ir, &corners, outward(&quad, f.y, &place), colour);
+                        }
+                    }
+                }
+            }
+        }
         // Face 0 spans 0° to 45° round the right side, face 3 135° to 180° round the left: the
         // upper half of each side, widest edge at 0° and 180°.
         for (face, widest_first) in [(0, true), (3, false)] {
@@ -85,6 +169,36 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     gap = Some((k, [s - half, s + half]));
                 }
             }
+            // Stretches of each segment other markings keep clear of: the insignia and the
+            // panel lines.
+            let mut taken: Vec<(usize, [f32; 2])> = gap.into_iter().collect();
+            for (k, quad) in quads.iter().enumerate() {
+                if let Some(quad) = quad {
+                    taken.extend(spans_in(quad, &panels).into_iter().map(|span| (k, span)));
+                }
+            }
+            if let Some(code) = &m.code {
+                let band = if windows.is_some() {
+                    CODE_BAND_OVER_WINDOWS
+                } else {
+                    CODE_BAND
+                };
+                let band = if widest_first {
+                    band
+                } else {
+                    band.map(|t| 1.0 - t)
+                };
+                push_code(
+                    ir,
+                    &quads,
+                    &taken,
+                    band,
+                    code.as_str(),
+                    m.code_paint,
+                    f.y,
+                    &place,
+                );
+            }
             if let Some(colour) = m.cheatline {
                 let [near, far] = if widest_first {
                     CHEATLINE
@@ -93,21 +207,25 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                 };
                 for (k, quad) in quads.iter().enumerate() {
                     let Some(quad) = quad else { continue };
-                    // Broken around the insignia, so the two never overlap.
-                    let pieces = match gap {
-                        Some((at, [from, to])) if at == k => vec![[0.0, from], [to, 1.0]],
-                        _ => vec![[0.0, 1.0]],
-                    };
-                    for [s0, s1] in pieces {
-                        let (s0, s1) = (s0.clamp(0.0, 1.0), s1.clamp(0.0, 1.0));
-                        if s1 - s0 <= 1e-3 {
-                            continue;
-                        }
+                    // Broken around the insignia and panel lines, so they never overlap.
+                    for [s0, s1] in free(k, &taken) {
                         let corners = [(s0, near), (s0, far), (s1, far), (s1, near)]
                             .map(|(s, t)| bilinear(quad, s, t));
                         push_flat(ir, &corners, outward(quad, f.y, &place), colour);
                     }
                 }
+            }
+            if let Some(z) = windows {
+                push_windows(
+                    ir,
+                    &quads,
+                    z.map(|u| place([0.0, 0.0, u])[2]),
+                    &taken,
+                    widest_first,
+                    f.y,
+                    &place,
+                    p,
+                );
             }
         }
         if let Some(tail) = &spec.tail {
@@ -155,7 +273,7 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
             // Only the upper face: a wing slab is thinner than the decal pass's depth bias, so
             // markings under it would show through the ones over it.
             let lower: Panel = panel.map(place);
-            let upper: Panel = lower.map(|c| [c[0], c[1] + rise * (1.0 + WING_LIFT), c[2]]);
+            let upper: Panel = lower.map(|c| [c[0], c[1] + rise, c[2]]);
             {
                 let quad = upper;
                 let normal = facing(face_normal_of(&quad), [0.0, 1.0, 0.0]);
@@ -195,6 +313,169 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
             }
         }
     }
+}
+
+/// Appends a row of cabin windows from box `z[0]` to `z[1]` (metres) along each fuselage side
+/// face in `quads`, skipping each stretch in `taken` (a segment and its span of `s`).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the side faces, their frame and the stretches taken come from push_markings"
+)]
+fn push_windows(
+    ir: &mut SodModelIr,
+    quads: &[Option<Panel>],
+    z: [f32; 2],
+    taken: &[(usize, [f32; 2])],
+    widest_first: bool,
+    y: f32,
+    place: &impl Fn([f32; 3]) -> [f32; 3],
+    p: &PropOpenModel,
+) {
+    let pitch = WINDOW_PITCH * (p.max[2] - p.min[2]);
+    let [near, far] = if widest_first {
+        WINDOW_BAND
+    } else {
+        WINDOW_BAND.map(|t| 1.0 - t)
+    };
+    if pitch <= 1e-6 {
+        return;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a cabin has a few dozen windows"
+    )]
+    let count = ((z[1] - z[0]) / pitch).max(0.0) as u32;
+    for n in 0..count {
+        #[expect(clippy::cast_precision_loss, reason = "n is a few dozen")]
+        let at = z[0] + pitch * n as f32;
+        let window = [at, at + 0.5 * pitch];
+        for (k, quad) in quads.iter().enumerate() {
+            let Some(quad) = quad else { continue };
+            let (back, front) = (quad_z(quad, 0.0), quad_z(quad, 1.0));
+            if front - back <= 1e-6 || window[0] < back || window[1] > front {
+                continue;
+            }
+            let [s0, s1] = window.map(|w| (w - back) / (front - back));
+            if taken
+                .iter()
+                .any(|&(g, [from, to])| g == k && s1 > from && s0 < to)
+            {
+                continue;
+            }
+            let corners =
+                [(s0, near), (s0, far), (s1, far), (s1, near)].map(|(s, t)| bilinear(quad, s, t));
+            push_flat(ir, &corners, outward(quad, y, place), Ramp::Glass);
+        }
+    }
+}
+
+/// Appends `code` in `colour` on the longest free stretch of the side faces `quads`, across
+/// `band` (shares from corner 0 to corner 1), reading left to right seen from outside.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the side faces, their frame and the stretches taken come from push_markings"
+)]
+fn push_code(
+    ir: &mut SodModelIr,
+    quads: &[Option<Panel>],
+    taken: &[(usize, [f32; 2])],
+    band: [f32; 2],
+    code: &str,
+    colour: Ramp,
+    y: f32,
+    place: &impl Fn([f32; 3]) -> [f32; 3],
+) {
+    // The stretch where the code is set tallest: its segment, span of `s` and height in metres.
+    let mut best: Option<(usize, [f32; 2], f32)> = None;
+    for (k, quad) in quads.iter().enumerate() {
+        let Some(quad) = quad else { continue };
+        let along = length(sub(bilinear(quad, 1.0, 0.5), bilinear(quad, 0.0, 0.5)));
+        for [s0, s1] in free(k, taken) {
+            let across = length(sub(bilinear(quad, s0, 1.0), bilinear(quad, s0, 0.0))).min(length(
+                sub(bilinear(quad, s1, 1.0), bilinear(quad, s1, 0.0)),
+            ));
+            let tall = (band[1] - band[0]).abs() * across;
+            let room = CODE_FILL * (s1 - s0) * along;
+            let wide = super::glyphs::text_width(code, tall);
+            let height = if wide > room {
+                tall * room / wide
+            } else {
+                tall
+            };
+            if best.is_none_or(|(_, _, h)| height > h) {
+                best = Some((k, [s0, s1], height));
+            }
+        }
+    }
+    let Some((k, [s0, s1], height)) = best else {
+        return;
+    };
+    let Some(Some(quad)) = quads.get(k) else {
+        return;
+    };
+    if height <= 1e-4 {
+        return;
+    }
+    let normal = outward(quad, y, place);
+    let along = length(sub(bilinear(quad, 1.0, 0.5), bilinear(quad, 0.0, 0.5)));
+    let mid = s0.midpoint(s1);
+    let across = length(sub(bilinear(quad, mid, 1.0), bilinear(quad, mid, 0.0)));
+    let forward = unit(sub(bilinear(quad, 1.0, 0.5), bilinear(quad, 0.0, 0.5)));
+    // `t` grows up the face or down it; text's up is up.
+    let rise = sub(bilinear(quad, mid, 1.0), bilinear(quad, mid, 0.0));
+    let up = if rise[1] >= 0.0 { 1.0 } else { -1.0 };
+    let up_dir = unit(rise.map(|v| v * up));
+    // Seen from outside, right is up crossed with the outward normal.
+    let ahead = if dot(cross(up_dir, normal), forward) >= 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
+    let width = super::glyphs::text_width(code, height);
+    let centre = band[0].midpoint(band[1]);
+    for stroke in super::glyphs::stroke_quads(code, height, CODE_STROKE * height) {
+        let corners = stroke.map(|[x, h]| {
+            let s = mid + ahead * (x - 0.5 * width) / along.max(1e-6);
+            let t = centre + up * (h - 0.5 * height) / across.max(1e-6);
+            bilinear(quad, s.clamp(0.0, 1.0), t.clamp(0.0, 1.0))
+        });
+        push_flat(ir, &corners, normal, colour);
+    }
+}
+
+/// The spans of `s` that the box-`z` spans `zs` (metres) cover in a fuselage `quad`.
+fn spans_in(quad: &Panel, zs: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let (back, front) = (quad_z(quad, 0.0), quad_z(quad, 1.0));
+    if front - back <= 1e-6 {
+        return Vec::new();
+    }
+    zs.iter()
+        .map(|z| z.map(|u| ((u - back) / (front - back)).clamp(0.0, 1.0)))
+        .filter(|[a, b]| b - a > 1e-4)
+        .collect()
+}
+
+/// The spans of `s` in segment `k` that no stretch in `taken` covers.
+fn free(k: usize, taken: &[(usize, [f32; 2])]) -> Vec<[f32; 2]> {
+    let mut cuts: Vec<[f32; 2]> = taken
+        .iter()
+        .filter(|(at, _)| *at == k)
+        .map(|(_, span)| span.map(|s| s.clamp(0.0, 1.0)))
+        .collect();
+    cuts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let mut pieces = Vec::new();
+    let mut from = 0.0f32;
+    for [a, b] in cuts {
+        if a - from > 1e-3 {
+            pieces.push([from, a]);
+        }
+        from = from.max(b);
+    }
+    if 1.0 - from > 1e-3 {
+        pieces.push([from, 1.0]);
+    }
+    pieces
 }
 
 /// The fuselage's side face `face` (corners `face` and `face + 1` round each ring) in every
@@ -434,7 +715,12 @@ fn push_insignia(
 
 /// Appends the convex polygon `corners` flat on `colour`'s ramp, fanned from its first corner.
 fn push_flat(ir: &mut SodModelIr, corners: &[[f32; 3]], normal: [f32; 3], colour: Ramp) {
-    let start = push_vertices(ir, corners, normal, colour);
+    push_flat_index(ir, corners, normal, shade(normal, ramp(colour)));
+}
+
+/// Appends the convex polygon `corners` flat in `palette_index`, fanned from its first corner.
+fn push_flat_index(ir: &mut SodModelIr, corners: &[[f32; 3]], normal: [f32; 3], palette_index: u8) {
+    let start = push_vertices_index(ir, corners, normal, palette_index);
     for i in 1..arena_index(corners.len()).saturating_sub(1) {
         push_front_facing(
             ir,
@@ -487,7 +773,16 @@ fn push_front_facing(ir: &mut SodModelIr, [a, b, c]: [u32; 3]) {
 
 /// Appends `corners` as two-sided vertices flat on `colour`'s ramp; returns the first's index.
 fn push_vertices(ir: &mut SodModelIr, corners: &[[f32; 3]], normal: [f32; 3], colour: Ramp) -> u32 {
-    let palette_index = shade(normal, ramp(colour));
+    push_vertices_index(ir, corners, normal, shade(normal, ramp(colour)))
+}
+
+/// Appends `corners` as two-sided vertices of `palette_index`; returns the first's index.
+fn push_vertices_index(
+    ir: &mut SodModelIr,
+    corners: &[[f32; 3]],
+    normal: [f32; 3],
+    palette_index: u8,
+) -> u32 {
     let start = arena_index(ir.vertices.len());
     for &position in corners {
         ir.vertices.push(SodVertex {
@@ -499,6 +794,8 @@ fn push_vertices(ir: &mut SodModelIr, corners: &[[f32; 3]], normal: [f32; 3], co
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         });
     }
     start
@@ -539,7 +836,7 @@ fn unit(a: [f32; 3]) -> [f32; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Insignia, prop_preset};
+    use super::super::{Code, Insignia, prop_preset};
     use super::*;
     use crate::contracts::shape::NodeKind;
     use crate::world::{PropClass, open_model_shape};
@@ -572,7 +869,161 @@ mod tests {
             fin_band: Some(Ramp::Yellow),
             cheatline: Some(Ramp::Blue),
             wingtips: Some(Ramp::Red),
+            code: Some(Code::try_from("AB-12".to_owned()).unwrap()),
+            code_paint: Ramp::Yellow,
+            panel_lines: true,
+            anti_glare: Some(Ramp::Black),
         }
+    }
+
+    /// The positions of the decal vertices whose palette index lies on `colour`'s ramp.
+    fn painted(ir: &SodModelIr, colour: Ramp) -> Vec<[f32; 3]> {
+        let paint = ramp(colour);
+        let from = paint.base.saturating_add(paint.dim);
+        let to = paint.base.saturating_add(paint.bright);
+        let decal_from = meshes(ir)
+            .iter()
+            .find(|m| m.3)
+            .map_or(usize::MAX, |m| m.0 as usize);
+        ir.vertices
+            .iter()
+            .skip(decal_from)
+            .filter(|v| (from..=to).contains(&v.palette_index))
+            .map(|v| v.position)
+            .collect()
+    }
+
+    #[test]
+    fn a_code_is_painted_on_both_fuselage_sides() {
+        let ir = open_model_shape(&prop(every_marking()));
+        let code = painted(&ir, Ramp::Yellow);
+        assert!(code.iter().any(|v| v[0] > 0.0), "no code on the right");
+        assert!(code.iter().any(|v| v[0] < 0.0), "no code on the left");
+    }
+
+    #[test]
+    fn a_code_never_overlaps_the_insignia() {
+        let markings = Markings {
+            insignia: Some(Insignia {
+                colours: vec![Ramp::Red],
+                on: InsigniaOn::Fuselage,
+                ..Insignia::default()
+            }),
+            code: Some(Code::try_from("WXYZ88".to_owned()).unwrap()),
+            code_paint: Ramp::Yellow,
+            ..Markings::default()
+        };
+        let ir = open_model_shape(&prop(markings));
+        let code = painted(&ir, Ramp::Yellow);
+        assert!(!code.is_empty(), "no code");
+        for side in [1.0f32, -1.0] {
+            let disc: Vec<_> = painted(&ir, Ramp::Red)
+                .into_iter()
+                .filter(|v| v[0] * side > 0.0)
+                .collect();
+            assert!(!disc.is_empty(), "no insignia on side {side}");
+            #[expect(clippy::cast_precision_loss, reason = "a disc has a few dozen corners")]
+            let n = disc.len() as f32;
+            let centre = disc.iter().fold([0.0; 3], |a, v| {
+                [a[0] + v[0] / n, a[1] + v[1] / n, a[2] + v[2] / n]
+            });
+            let radius = disc
+                .iter()
+                .map(|&v| length(sub(v, centre)))
+                .fold(0.0, f32::max);
+            for &v in code.iter().filter(|v| v[0] * side > 0.0) {
+                assert!(
+                    length(sub(v, centre)) > radius,
+                    "code corner {v:?} inside the insignia at {centre:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_code_reads_nose_right_on_the_left_side() {
+        // Seen from -x, the side view, the nose is on the right: the code's first character
+        // lies aft of its last.
+        let markings = Markings {
+            code: Some(Code::try_from("I-----".to_owned()).unwrap()),
+            code_paint: Ramp::Yellow,
+            ..Markings::default()
+        };
+        let ir = open_model_shape(&prop(markings));
+        let left: Vec<_> = painted(&ir, Ramp::Yellow)
+            .into_iter()
+            .filter(|v| v[0] < 0.0)
+            .collect();
+        // The 'I' is the only stroke reaching the code's top.
+        let top = left.iter().map(|v| v[1]).fold(f32::NEG_INFINITY, f32::max);
+        let tall: Vec<_> = left.iter().filter(|v| v[1] > top - 1e-3).collect();
+        let mean_z = left.iter().map(|v| v[2]).sum::<f32>() / left.len() as f32;
+        assert!(
+            tall.iter().all(|v| v[2] < mean_z),
+            "the code reads backwards"
+        );
+    }
+
+    #[test]
+    fn a_code_stands_upright() {
+        // A 'T': its top bar spans further along the fuselage than its foot.
+        let markings = Markings {
+            code: Some(Code::try_from("T".to_owned()).unwrap()),
+            code_paint: Ramp::Yellow,
+            ..Markings::default()
+        };
+        let ir = open_model_shape(&prop(markings));
+        for side in [1.0f32, -1.0] {
+            let v: Vec<_> = painted(&ir, Ramp::Yellow)
+                .into_iter()
+                .filter(|v| v[0] * side > 0.0)
+                .collect();
+            let top = v.iter().map(|v| v[1]).fold(f32::NEG_INFINITY, f32::max);
+            let foot = v.iter().map(|v| v[1]).fold(f32::INFINITY, f32::min);
+            let spread = |y: f32| {
+                let z: Vec<f32> = v
+                    .iter()
+                    .filter(|v| (v[1] - y).abs() < 1e-3)
+                    .map(|v| v[2])
+                    .collect();
+                z.iter().copied().fold(f32::NEG_INFINITY, f32::max)
+                    - z.iter().copied().fold(f32::INFINITY, f32::min)
+            };
+            assert!(
+                spread(top) > 2.0 * spread(foot),
+                "the code stands upside down on side {side}"
+            );
+        }
+    }
+
+    #[test]
+    fn panel_lines_paint_only_when_set() {
+        let decals = |panel_lines| {
+            let ir = open_model_shape(&prop(Markings {
+                panel_lines,
+                ..Markings::default()
+            }));
+            meshes(&ir).iter().filter(|m| m.3).map(|m| m.2).sum::<u32>()
+        };
+        assert!(decals(true) > 0, "no panel lines");
+        assert_eq!(decals(false), 0, "unasked panel lines");
+    }
+
+    #[test]
+    fn an_anti_glare_panel_paints_only_when_set() {
+        let ir = open_model_shape(&prop(Markings {
+            anti_glare: Some(Ramp::Black),
+            ..Markings::default()
+        }));
+        assert!(!painted(&ir, Ramp::Black).is_empty(), "no anti-glare panel");
+        let ir = open_model_shape(&prop(Markings {
+            cheatline: Some(Ramp::Blue),
+            ..Markings::default()
+        }));
+        assert!(
+            painted(&ir, Ramp::Black).is_empty(),
+            "an unasked anti-glare panel"
+        );
     }
 
     /// The `(vertex_offset, index_offset, index_count, is_decal)` of each mesh node.
@@ -597,6 +1048,34 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_canopy_alone_paints_windows_on_the_fuselage() {
+        let mut p = prop(Markings::default());
+        if let Some(canopy) = p.plane.as_mut().and_then(|plane| plane.canopy.as_mut()) {
+            canopy.kind = CanopyKind::Windows;
+        }
+        let ir = open_model_shape(&p);
+        let nodes = meshes(&ir);
+        let [(_, _, base_count, false), (_, decal_at, decal_count, true)] = nodes[..] else {
+            panic!("expected a base node then a decal node: {nodes:?}");
+        };
+        assert!(decal_count > 0, "no windows");
+        let base: Vec<[[f32; 3]; 3]> = ir.indices[..base_count as usize]
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|t| triangle(&ir, t))
+            .collect();
+        for t in ir.indices[decal_at as usize..].as_chunks::<3>().0 {
+            let window = triangle(&ir, t);
+            let on_face = base.iter().any(|b| {
+                let n = unit(cross(sub(b[1], b[0]), sub(b[2], b[0])));
+                length(n) > 0.5 && window.iter().all(|&v| dot(sub(v, b[0]), n).abs() < 1e-4)
+            });
+            assert!(on_face, "{window:?} lies on no fuselage face");
+        }
+    }
+
+    #[test]
     fn a_plane_without_markings_has_no_decal_node() {
         let ir = open_model_shape(&prop(Markings::default()));
         assert!(meshes(&ir).iter().all(|m| !m.3));
@@ -617,10 +1096,6 @@ mod tests {
             .iter()
             .map(|t| triangle(&ir, t))
             .collect();
-        // Wing markings stand `WING_LIFT` of the wing's thickness above it; the rest lie in
-        // their face's plane.
-        let lift = WING_LIFT * wing_rise(&prop(Markings::default())) + 1e-4;
-        let mut lifted = 0;
         for t in ir.indices[decal_at as usize..].as_chunks::<3>().0 {
             let decal = triangle(&ir, t);
             let offset = |b: &[[f32; 3]; 3]| {
@@ -631,11 +1106,7 @@ mod tests {
                 parallel.then(|| d[0].abs())
             };
             let nearest = base.iter().filter_map(offset).fold(f32::INFINITY, f32::min);
-            assert!(nearest < lift, "{decal:?} lies on no part face");
-            if nearest > 1e-4 {
-                lifted += 1;
-            }
+            assert!(nearest < 1e-4, "{decal:?} lies on no part face");
         }
-        assert!(lifted > 0, "the wing markings stand off the wing");
     }
 }

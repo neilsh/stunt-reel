@@ -1,7 +1,7 @@
 # Render the modern look
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, hazes distance blue-grey and fogs it toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
-It is for showing a film, not for scoring one: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
+It is for showing a film, not for scoring one: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, except with `--at-ticks`, which writes stills instead ([Render quick stills of a film](render-quick-stills.md)); and `stuntreel shape-views` stays on the Mode 13h look.
 The film and its flags are those of [Render a film in the native engine](render-a-film.md#watch-it).
 
 ```bash
@@ -74,6 +74,11 @@ An `OP_PERFDISK` disc not in a pre-shaded colour is lit about its own plane ([#1
 A disc at least 8 m in radius (LOCATION's ground circle, `0x07C6`, or a cloud's puffs), or a disc drawn as scenery within 15 degrees of level and at least 2.5 m in radius, is lit as a flat facet.
 Any other disc is an actor's, such as a wheel's tyre and hub: over its outer 12% of radius (wider where that is under a pixel and a half) its normal tilts outward and its light falls to 0.7 at the edge, so it reads as rounded, and it takes a Blinn–Phong sun highlight, weak and broad on a dark disc (luma under 0.2, a tyre) and stronger and tighter on any other (a hub); FXAA smooths its edge (`modern_perfdisk_light` and its `DISC_*` constants in `mode13h.wgsl`).
 Under a high sun a wheel, which stands upright, takes little direct light, so it shows darker than its palette colour.
+
+An open model from a pack (Kenney's) draws in its own colours, not the palette index it snaps to in the Mode 13h look ([#1950](https://github.com/neilsh/stunt-reel/issues/1950)): each corner keeps its material colour times its texture at the corner's own texture point, given the hue and chroma of its nearest island anchor at its own lightness, a near-grey a cool blue-grey (`IslandPalette::recolour`), and its authored normal, unless a primitive of the model has none, when the whole model lights by its facets (`load_glb` in `prop_assets.rs` fills `OpenModelMesh::corner_colours` and `corner_normals`; `push_fitted_mesh` copies them into `SodVertex::true_colour` and `smooth_normal`).
+An actor's triangle interpolates its corner colours; a world prop, drawn in the terrain pass, takes its first corner's colour, as that pass has no interpolator left; both light by the interpolated corner normals, so a curved body shades smoothly.
+Its outline keeps the palette colour, and its shadow its shadow colour.
+The colour maps of the Kenney kits `data/open/prop_assets.toml` maps (`Textures/colormap.png` in each) are swatches of flat colour or a vertical gradient, so per-corner colour keeps them without a texture lookup; the diagnostic look keeps the facet normals.
 
 Before the fog, distance takes an aerial haze ([#1759](https://github.com/neilsh/stunt-reel/issues/1759)): a mix toward a blue-grey (the horizon colour halfway to sky entry 228, warmer toward the sun) by `0.4 * (1 - exp(-max(d - 300 m, 0) / 2500 m))`, falling toward 60% of that with height above y = 0 by `exp(-height / 1200 m)`, and fading out as the fog takes over (`modern_atmosphere` and its `HAZE_*` constants in `mode13h.wgsl`).
 Polygons, sprites and particles take it; sparks and shadow masks, which add light or scale it, take the fog's fade only.

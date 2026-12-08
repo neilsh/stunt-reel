@@ -64,13 +64,13 @@ fn make_sod_header(
 // SodVertex layout (Gate G03)
 // =============================================================================
 
-/// Gate G03: `SodVertex` is 36 bytes, 4-byte aligned, with fixed field offsets.
+/// Gate G03: `SodVertex` is 44 bytes, 4-byte aligned, with fixed field offsets.
 #[test]
 fn sod_vertex_size_alignment_and_field_offsets() {
     assert_eq!(
         size_of::<SodVertex>(),
-        36,
-        "Gate G03: size_of::<SodVertex> must be exactly 36 bytes"
+        44,
+        "Gate G03: size_of::<SodVertex> must be exactly 44 bytes"
     );
     assert_eq!(
         align_of::<SodVertex>(),
@@ -88,6 +88,8 @@ fn sod_vertex_size_alignment_and_field_offsets() {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
 
     let base_ptr = &raw const dummy as usize;
@@ -99,6 +101,8 @@ fn sod_vertex_size_alignment_and_field_offsets() {
     let pad_ptr = &raw const dummy.decal_tie as usize;
     let rank_ptr = &raw const dummy.list_rank as usize;
     let floor_ptr = &raw const dummy.floor_bias as usize;
+    let colour_ptr = &raw const dummy.true_colour as usize;
+    let smooth_ptr = &raw const dummy.smooth_normal as usize;
 
     assert_eq!(pos_ptr - base_ptr, 0, "position offset must be 0");
     assert_eq!(norm_ptr - base_ptr, 12, "normal offset must be 12");
@@ -108,9 +112,11 @@ fn sod_vertex_size_alignment_and_field_offsets() {
     assert_eq!(pad_ptr - base_ptr, 27, "padding offset must be 27");
     assert_eq!(rank_ptr - base_ptr, 28, "list_rank offset must be 28");
     assert_eq!(floor_ptr - base_ptr, 32, "floor_bias offset must be 32");
+    assert_eq!(colour_ptr - base_ptr, 36, "true_colour offset must be 36");
+    assert_eq!(smooth_ptr - base_ptr, 40, "smooth_normal offset must be 40");
 }
 
-/// Gate G03: `SodVertex` roundtrips through its raw 36 bytes.
+/// Gate G03: `SodVertex` roundtrips through its raw 44 bytes.
 #[expect(
     unsafe_code,
     reason = "the test reads the vertex's layout through `transmute`"
@@ -126,12 +132,14 @@ fn sod_vertex_pod_roundtrip() {
         decal_tie: 1,
         list_rank: 0x0102_0304,
         floor_bias: 1.75,
+        true_colour: [12, 34, 56, 255],
+        smooth_normal: [-127, 0, 127, 0],
     };
 
-    // Treat as raw 36 bytes
-    // SAFETY: `SodVertex` is `#[repr(C)]` plain data of exactly 36 bytes with no implicit padding.
-    let raw_bytes: [u8; 36] = unsafe { std::mem::transmute(original) };
-    assert_eq!(raw_bytes.len(), 36);
+    // Treat as raw 44 bytes
+    // SAFETY: `SodVertex` is `#[repr(C)]` plain data of exactly 44 bytes with no implicit padding.
+    let raw_bytes: [u8; 44] = unsafe { std::mem::transmute(original) };
+    assert_eq!(raw_bytes.len(), 44);
 
     // Reconstruct
     // SAFETY: the bytes came from a valid `SodVertex`, and every bit pattern of its fields is valid.
@@ -147,6 +155,8 @@ fn sod_vertex_pod_roundtrip() {
         recovered.floor_bias.to_bits(),
         original.floor_bias.to_bits()
     );
+    assert_eq!(recovered.true_colour, original.true_colour);
+    assert_eq!(recovered.smooth_normal, original.smooth_normal);
 }
 
 // =============================================================================

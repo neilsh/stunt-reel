@@ -1,0 +1,269 @@
+# Tanks, missiles, guns and the rest of the MILITARY catalog.
+# How rows are placed and what each key means: README.md beside this file.
+group = "vehicles-military"
+
+[[prop]]
+id = 0x3E02
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E05
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E07
+generator = "vehicle:bomb:olive"
+
+[[prop]]
+id = 0x3E08
+generator = "vehicle:bomb:grey"
+
+[[prop]]
+id = 0x3E09
+generator = "vehicle:bomb:grey"
+
+[[prop]]
+id = 0x3E0A
+generator = "vehicle:bomb:olive"
+
+[[prop]]
+id = 0x3E0B
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E0F
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E11
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E13
+class = "car"
+generator = "vehicle:pickup:tan"
+
+[[prop]]
+id = 0x3E14
+class = "car"
+generator = "vehicle:pickup:olive"
+
+[[prop]]
+id = 0x3E15
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E16
+generator = "vehicle:tent:olive"
+
+[[prop]]
+id = 0x3E18
+class = "car"
+generator = "vehicle:launcher:tan"
+
+[[prop]]
+id = 0x3E1A
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E1B
+class = "car"
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E1C
+class = "car"
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E1E
+class = "car"
+generator = "vehicle:tank_hull:olive"
+
+[[prop]]
+id = 0x3E1F
+generator = "vehicle:turret:olive"
+
+[[prop]]
+id = 0x3E20
+class = "car"
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E21
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E22
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E23
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E24
+generator = "vehicle:missile:grey"
+
+[[prop]]
+id = 0x3E27
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E28
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E29
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E2A
+class = "car"
+generator = "vehicle:tank_hull:olive"
+
+[[prop]]
+id = 0x3E2B
+generator = "vehicle:turret:olive"
+
+[[prop]]
+id = 0x3E2C
+generator = "vehicle:winged_missile:grey"
+
+[[prop]]
+id = 0x3E2D
+generator = "vehicle:winged_missile:grey"
+
+[[prop]]
+id = 0x3E2E
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E2F
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E30
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E31
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E32
+class = "car"
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E33
+generator = "vehicle:field_gun:olive"
+
+[[prop]]
+id = 0x3E34
+class = "car"
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E35
+class = "car"
+generator = "vehicle:artillery:olive"
+
+[[prop]]
+id = 0x3E36
+class = "car"
+generator = "vehicle:box_truck:olive"
+
+[[prop]]
+id = 0x3E37
+class = "car"
+generator = "vehicle:radar:olive"
+
+[[prop]]
+id = 0x3E38
+class = "car"
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E39
+class = "car"
+generator = "vehicle:launcher:olive"
+
+[[prop]]
+id = 0x3E3A
+class = "car"
+generator = "vehicle:box_truck:olive"
+
+[[prop]]
+id = 0x3E3B
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E3D
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x3E3F
+class = "car"
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E40
+class = "car"
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E41
+generator = "vehicle:radar:olive"
+
+[[prop]]
+id = 0x3E46
+generator = "vehicle:radar:olive"
+
+[[prop]]
+id = 0x3E47
+class = "car"
+generator = "vehicle:van:olive"
+
+[[prop]]
+id = 0x3E4B
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E4D
+class = "car"
+generator = "vehicle:artillery:olive"
+
+[[prop]]
+id = 0x3E4E
+class = "car"
+generator = "vehicle:artillery:olive"
+
+[[prop]]
+id = 0x3E4F
+class = "car"
+generator = "vehicle:rig:black"
+
+[[prop]]
+id = 0x3E51
+class = "car"
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x3E52
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x3E55
+generator = "vehicle:winged_missile:grey"
+
+[[prop]]
+id = 0x3E56
+class = "car"
+generator = "vehicle:launcher:olive"

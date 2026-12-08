@@ -68,6 +68,42 @@ pub(super) struct Placed {
     pub(super) engines: Vec<PlacedEngine>,
     pub(super) gear: Gear,
     pub(super) markings: Markings,
+    pub(super) rider: Option<PlacedRider>,
+}
+
+/// A rider placed over its host: its box in the host's unit box, the host fuselage's top `y`,
+/// and the rider's own parts in its box.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct PlacedRider {
+    pub(super) lo: [f32; 3],
+    pub(super) hi: [f32; 3],
+    pub(super) host_top: f32,
+    pub(super) struts: u8,
+    pub(super) plane: Box<Placed>,
+}
+
+/// Places `spec`'s rider over its fuselage; none without a fuselage. The rider's own rider is
+/// dropped.
+fn place_rider(spec: &PlaneSpec) -> Option<PlacedRider> {
+    let (rider, f) = (spec.rider.as_deref()?, spec.fuselage.as_ref()?);
+    let frame = Frame::of(Some(f));
+    let host_top = frame.y(1.0);
+    let bottom = frame.y(1.0 + rider.gap);
+    let plane = PlaneSpec {
+        rider: None,
+        ..rider.plane.clone()
+    };
+    Some(PlacedRider {
+        lo: [0.5 - 0.5 * rider.span, bottom, frame.z(rider.along[0])],
+        hi: [
+            0.5 + 0.5 * rider.span,
+            bottom + rider.height,
+            frame.z(rider.along[1]),
+        ],
+        host_top,
+        struts: rider.struts,
+        plane: Box::new(place(&plane)),
+    })
 }
 
 /// The fuselage frame: tail end and length along `z`, centreline `y`, half-height.
@@ -181,5 +217,6 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
         engines,
         gear: spec.gear,
         markings: spec.markings.clone(),
+        rider: place_rider(spec),
     }
 }
