@@ -1,4 +1,4 @@
-"""Markdown tables of the test coverage ``cov-rust`` and ``cov-py`` measured (the CI ``coverage`` job).
+"""Markdown tables of the test coverage ``cov-rust`` and ``cov-py`` measured (the CI ``coverage-report`` job).
 
 ``cov-rust`` (or ``cov-merge`` in CI) writes ``target/coverage/lcov.info`` and ``cov-py`` writes
 ``target/coverage/coverage.json``: this reads both, groups each file under its crate

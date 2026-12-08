@@ -69,3 +69,15 @@ def test_the_coverage_job_runs_pytest_with_the_gates_options() -> None:
     match = re.search(r'PYTEST_ADDOPTS: "([^"]+)"', step)
     assert match is not None, "the coverage job must set PYTEST_ADDOPTS"
     assert match.group(1) == gate.STEP_ENV["test-py"]["PYTEST_ADDOPTS"]
+
+
+def test_cov_merge_names_every_part_of_the_coverage_matrix() -> None:
+    """Issue #1967: a missing part fails the merge, so cov-merge names each part, not a glob."""
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    job = workflow.split("\n  coverage:\n", 1)[1].split("\n  coverage-report:\n", 1)[0]
+    match = re.search(r"part: \[([^\]]+)\]", job)
+    assert match is not None, "the coverage job must have a part matrix"
+    parts = [p.strip().strip('"').split("/")[0] for p in match.group(1).split(",")]
+    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    argv = shlex.split(tasks["cov-merge"]["run"])
+    assert argv[3:] == [f"target/coverage/lcov-part-{k}.info" for k in parts]
