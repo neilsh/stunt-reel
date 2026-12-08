@@ -83,6 +83,7 @@ impl OpenHill {
                 ..OpenModelMesh::default()
             }),
             colour: Some(self.colour),
+            dressing: None,
         })
     }
 }

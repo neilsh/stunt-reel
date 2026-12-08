@@ -145,6 +145,7 @@ pub fn plane_mesh(
         plane: Some(spec.clone()),
         mesh: None,
         colour: None,
+        dressing: None,
     };
     let mut ir = open_model_shape(&prop);
     lift_decals(&mut ir, min, max);

@@ -160,6 +160,7 @@ fn fill_open_model_shapes(
                 plane: None,
                 mesh: None,
                 colour: None,
+                dressing: None,
             };
             let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
             let wheeled = matches!(

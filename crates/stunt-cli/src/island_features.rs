@@ -102,6 +102,7 @@ impl OpenModels {
             plane: None,
             mesh: None,
             colour: Some(family_colour(&row.family)),
+            dressing: None,
         })
     }
 
@@ -139,6 +140,7 @@ impl OpenModels {
                     plane: None,
                     mesh: None,
                     colour: None,
+                    dressing: None,
                 });
             }
         }
@@ -726,6 +728,7 @@ fn props_of(file: PropsFile, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, 
                     })
                     .transpose()?,
                 colour: None,
+                dressing: None,
             })
         })
         .collect()

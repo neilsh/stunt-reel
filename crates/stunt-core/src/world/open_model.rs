@@ -360,6 +360,7 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                         plane: None,
                         mesh: None,
                         colour: None,
+                        dressing: None,
                     };
                     push_fitted_mesh(ir, &p, &mesh, SCENERY_PROP);
                 }
@@ -419,6 +420,7 @@ fn push_road_tile(
         plane: None,
         mesh: None,
         colour: None,
+        dressing: None,
     };
     let mesh = OpenModelMesh {
         yaw_quarters: 0,
@@ -935,6 +937,9 @@ pub struct PropOpenModel {
     pub plane: Option<PlaneSpec>,
     /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
     pub mesh: Option<OpenModelMesh>,
+    /// A model drawn beside its shape under the modern look only, fitted to the open face of its
+    /// `mesh`, which it leaves unchanged; ignored on a prop without a `mesh`.
+    pub dressing: Option<OpenModelMesh>,
     /// Palette index its box, flat quad or sprite draws in instead of its class colour (`[I3]`).
     pub colour: Option<u8>,
 }
@@ -1068,6 +1073,9 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
             },
         );
     }
+    if let (Some(dress), Some(frame)) = (&p.dressing, &p.mesh) {
+        push_dressing(&mut ir, p, dress, frame);
+    }
     for turn in turns {
         ir.allocate_node(
             "OPEN_MODEL_PART",
@@ -1082,6 +1090,104 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
         );
     }
     ir
+}
+
+/// The share of the open face's width, along the frame's `z`, a dressing spans, centred.
+const DRESS_WIDTH: f32 = 0.8;
+/// How far a dressing stands out of the open face, along the frame's `-x`, as a share of the
+/// frame's `x` extent.
+const DRESS_DEPTH: f32 = 0.25;
+
+/// Appends `dress` as a [`VisibilityCondition::ModernLook`] node on the open face of `frame`,
+/// `p`'s mesh: the face at the frame's least `x`, as `tunnel_portal`'s lintel marks it, or with
+/// a `yaw` of two quarters the face opposite it.
+///
+/// The dressing's front (its greatest `z`, a glTF model's facing) turns to face `-x`, its width
+/// (`x`) spans [`DRESS_WIDTH`] of the face's `z` and its height the face's whole `y`, and it
+/// stands [`DRESS_DEPTH`] out of the face, so a hole through it frames the bore and does not
+/// stretch through the box.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn push_dressing(
+    ir: &mut SodModelIr,
+    p: &PropOpenModel,
+    dress: &OpenModelMesh,
+    frame: &OpenModelMesh,
+) {
+    let (flo, fhi) = bounds(frame.triangles.iter().flat_map(|(t, _)| t.iter().copied()));
+    let (dlo, dhi) = bounds(dress.triangles.iter().flat_map(|(t, _)| t.iter().copied()));
+    let unit = |q: [f32; 3], i: usize| {
+        let (lo, hi) = (
+            dlo.get(i).copied().unwrap_or(0.0),
+            dhi.get(i).copied().unwrap_or(1.0),
+        );
+        (q.get(i).copied().unwrap_or(0.0) - lo) / (hi - lo).max(1e-6)
+    };
+    let span = [fhi[0] - flo[0], fhi[1] - flo[1], fhi[2] - flo[2]];
+    // Two quarter turns put it on the opposite face, the greatest `x`, turned about the
+    // frame's centre.
+    let flip = dress.yaw_quarters % 4 == 2;
+    let face = |q: [f32; 3]| {
+        let [u, v, w] = [unit(q, 0), unit(q, 1), unit(q, 2)];
+        let [x, y, z] = [
+            (-w * DRESS_DEPTH).mul_add(span[0], flo[0]),
+            v.mul_add(span[1], flo[1]),
+            u.mul_add(DRESS_WIDTH, (1.0 - DRESS_WIDTH) * 0.5)
+                .mul_add(span[2], flo[2]),
+        ];
+        if flip {
+            [flo[0] + fhi[0] - x, y, flo[2] + fhi[2] - z]
+        } else {
+            [x, y, z]
+        }
+    };
+    // The map scales `x` into the frame's `z`, `y` into its `y` and `z` into its `-x`, so a
+    // normal takes the inverse of each scale before the swap; `push_framed_mesh` then applies
+    // the frame's stretch and normalises.
+    let extent = |i: usize| {
+        (dhi.get(i).copied().unwrap_or(1.0) - dlo.get(i).copied().unwrap_or(0.0)).max(1e-6)
+    };
+    let scale = [
+        DRESS_WIDTH * span[2] / extent(0),
+        span[1] / extent(1),
+        DRESS_DEPTH * span[0] / extent(2),
+    ];
+    let face_normal = |[x, y, z]: [f32; 3]| {
+        let [x, y, z] = [x / scale[0], y / scale[1], z / scale[2]];
+        if flip { [z, y, -x] } else { [-z, y, x] }
+    };
+    let placed = OpenModelMesh {
+        triangles: dress
+            .triangles
+            .iter()
+            .map(|(t, colour)| (t.map(face), *colour))
+            .collect(),
+        corner_colours: dress.corner_colours.clone(),
+        corner_normals: dress
+            .corner_normals
+            .iter()
+            .map(|n| n.map(face_normal))
+            .collect(),
+        ..OpenModelMesh::default()
+    };
+    let vertex_offset = arena_index(ir.vertices.len());
+    let index_offset = arena_index(ir.indices.len());
+    push_framed_mesh(ir, p, &placed, frame, 0);
+    ir.allocate_node(
+        "OPEN_MODEL_DRESSING",
+        None,
+        IDENTITY_MATRIX,
+        VisibilityCondition::ModernLook,
+        NodeKind::Mesh {
+            vertex_offset,
+            vertex_count: arena_index(ir.vertices.len()) - vertex_offset,
+            index_offset,
+            index_count: arena_index(ir.indices.len()) - index_offset,
+            is_decal: false,
+        },
+    );
 }
 
 /// The world-spanning corners of the open-model ocean quad.
@@ -1234,29 +1340,41 @@ fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
 /// `yaw_quarters` more) and stretched on each axis to fill `p`'s box, so it keeps the measured
 /// footprint. A glTF triangle's counter-clockwise front is reversed into the open-model shapes'
 /// clockwise one, and its normal points out of that front.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
-)]
 fn push_fitted_mesh(
     ir: &mut SodModelIr,
     p: &PropOpenModel,
     mesh: &OpenModelMesh,
     scenery_class: u8,
 ) -> Vec<JointTurn> {
+    push_framed_mesh(ir, p, mesh, mesh, scenery_class)
+}
+
+/// [`push_fitted_mesh`] for `mesh` placed as `frame` is: `frame`'s bounds and yaw fit it into
+/// `p`'s box, so `mesh` may reach past them.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX"
+)]
+fn push_framed_mesh(
+    ir: &mut SodModelIr,
+    p: &PropOpenModel,
+    mesh: &OpenModelMesh,
+    frame: &OpenModelMesh,
+    scenery_class: u8,
+) -> Vec<JointTurn> {
     let base = arena_index(ir.vertices.len());
-    let corners = || mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied());
-    let (lo, hi) = bounds(corners());
+    let frame_corners = || frame.triangles.iter().flat_map(|(t, _)| t.iter().copied());
+    let (lo, hi) = bounds(frame_corners());
     let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
     let box_long_x = p.max[0] - p.min[0] >= p.max[2] - p.min[2];
-    let turns = (mesh.yaw_quarters + u8::from(mesh_long_x != box_long_x)) % 4;
+    let turns = (frame.yaw_quarters + u8::from(mesh_long_x != box_long_x)) % 4;
     let turn = |mut q: [f32; 3]| {
         for _ in 0..turns {
             q = quarter_turn(q);
         }
         q
     };
-    let (lo, hi) = bounds(corners().map(turn));
+    let (lo, hi) = bounds(frame_corners().map(turn));
     let [sx, sy, sz] = [0, 1, 2].map(|i| {
         let along = |v: [f32; 3]| v.get(i).copied().unwrap_or(0.0);
         (along(p.max) - along(p.min)) / (along(hi) - along(lo)).max(1e-6)
@@ -1936,6 +2054,7 @@ mod tests {
             plane,
             mesh,
             colour: None,
+            dressing: None,
         };
         let inside =
             |p: &PropOpenModel, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
@@ -2012,6 +2131,7 @@ mod tests {
             flat: false,
             sprite: false,
             plane: None,
+            dressing: None,
         };
         let ir = open_model_shape(&p);
         let colours: Vec<[u8; 4]> = ir.vertices.iter().map(|v| v.true_colour).collect();
@@ -2024,6 +2144,147 @@ mod tests {
             let n = v.smooth_normal.map(|c| f32::from(c) / 127.0);
             let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
             assert!((length - 1.0).abs() < 0.02, "{n:?}");
+        }
+    }
+
+    /// A dressing draws in its own modern-look node, in front of the frame's least-`x` face
+    /// and inside the middle of its width, and leaves the frame's node as it was (#1965).
+    #[test]
+    fn a_dressing_stands_on_the_open_face_in_a_modern_look_node() {
+        let cube = |colour| OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], colour),
+                ([[1.0, 1.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 1.0]], colour),
+            ],
+            ..OpenModelMesh::default()
+        };
+        let p = |dressing| PropOpenModel {
+            mesh: Some(cube(7)),
+            colour: None,
+            id: 0x05F1,
+            min: [0.0, 0.0, 0.0],
+            max: [4.0, 2.0, 1.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            dressing,
+        };
+        let bare = open_model_shape(&p(None));
+        let dressed = open_model_shape(&p(Some(cube(9))));
+        let node = dressed
+            .nodes
+            .iter()
+            .find(|n| n.name == "OPEN_MODEL_DRESSING")
+            .expect("a dressing node");
+        assert_eq!(node.visibility, VisibilityCondition::ModernLook);
+        assert_eq!(dressed.nodes.first(), bare.nodes.first());
+        let NodeKind::Mesh {
+            vertex_offset,
+            vertex_count,
+            ..
+        } = node.kind
+        else {
+            panic!("a mesh node");
+        };
+        let start = usize::try_from(vertex_offset).expect("fits");
+        let end = start + usize::try_from(vertex_count).expect("fits");
+        let placed = dressed.vertices.get(start..end).expect("its vertices");
+        assert_eq!(placed.len(), 6);
+        for v in placed {
+            let [x, y, z] = v.position;
+            assert!((-1.0..=0.0).contains(&x), "out of the face: {x}");
+            assert!((0.0..=2.0).contains(&y), "{y}");
+            assert!(
+                (0.1 - 1e-6..=0.9 + 1e-6).contains(&z),
+                "inside the width: {z}"
+            );
+            assert_eq!(v.palette_index, 9);
+        }
+    }
+
+    /// A dressing's corner normals stay square to its faces after the face fit's uneven
+    /// stretch, on either face (#1965).
+    #[test]
+    fn a_dressing_keeps_its_normals_square_to_its_faces() {
+        // A slanted triangle in a thin, wide model, its corner normals its own facet normal.
+        let tri = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.17], [0.0, 1.0, 0.0]];
+        let e1 = [1.0, 0.0, 0.17];
+        let e2 = [0.0, 1.0, 0.0];
+        let n = [
+            e1[1] * e2[2] - e1[2] * e2[1],
+            e1[2] * e2[0] - e1[0] * e2[2],
+            e1[0] * e2[1] - e1[1] * e2[0],
+        ];
+        for yaw_quarters in [0, 2] {
+            let dress = OpenModelMesh {
+                triangles: vec![(tri, 9)],
+                corner_normals: vec![[n; 3]],
+                yaw_quarters,
+                ..OpenModelMesh::default()
+            };
+            let frame = OpenModelMesh {
+                triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7)],
+                ..OpenModelMesh::default()
+            };
+            let ir = open_model_shape(&PropOpenModel {
+                mesh: Some(frame),
+                colour: None,
+                id: 0x05F1,
+                min: [0.0, 0.0, 0.0],
+                max: [4.0, 12.0, 12.0],
+                class: PropClass::Building,
+                solid: true,
+                pass_through: false,
+                flat: false,
+                sprite: false,
+                plane: None,
+                dressing: Some(dress),
+            });
+            for v in ir.vertices.iter().filter(|v| v.palette_index == 9) {
+                let smooth = v.smooth_normal.map(|c| f32::from(c) / 127.0);
+                let facet = v.normal;
+                let dot: f32 = (0..3).map(|i| smooth[i] * facet[i]).sum();
+                assert!(dot > 0.99, "yaw {yaw_quarters}: {smooth:?} vs {facet:?}");
+            }
+        }
+    }
+
+    /// A dressing with two quarter turns stands on the frame's greatest-`x` face instead (#1965).
+    #[test]
+    fn a_half_turned_dressing_stands_on_the_opposite_face() {
+        let cube = |colour, yaw_quarters| OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], colour),
+                ([[1.0, 1.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 1.0]], colour),
+            ],
+            yaw_quarters,
+            ..OpenModelMesh::default()
+        };
+        let dressed = open_model_shape(&PropOpenModel {
+            mesh: Some(cube(7, 0)),
+            colour: None,
+            id: 0x05F2,
+            min: [0.0, 0.0, 0.0],
+            max: [4.0, 2.0, 1.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            dressing: Some(cube(9, 2)),
+        });
+        let placed: Vec<_> = dressed
+            .vertices
+            .iter()
+            .filter(|v| v.palette_index == 9)
+            .collect();
+        assert_eq!(placed.len(), 6);
+        for v in placed {
+            assert!((4.0..=5.0).contains(&v.position[0]), "{:?}", v.position);
         }
     }
 
@@ -2047,6 +2308,7 @@ mod tests {
             flat: false,
             sprite: false,
             plane: None,
+            dressing: None,
         };
         for v in &open_model_shape(&p).vertices {
             assert_eq!(v.true_colour, [0; 4]);
@@ -2139,6 +2401,7 @@ mod tests {
             flat: false,
             sprite: false,
             plane: None,
+            dressing: None,
         };
         assert_eq!(open_model_shape(&boxed).indices.len(), 36, "six box faces");
         let mut open = boxed;

@@ -543,6 +543,7 @@ fn open_box(id: u16, h: f32, colour: u8) -> stunt_core::world::PropOpenModel {
         plane: None,
         mesh: None,
         colour: Some(colour),
+        dressing: None,
     }
 }
 

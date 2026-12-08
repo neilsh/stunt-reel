@@ -11,7 +11,10 @@ use crate::draw_order::{film_looking_at, push_mesh, vertex};
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{ActorTransform, GouraudPolygon, SodModelIr, VERTEX_FLAG_PRESHADED};
+use stunt_core::contracts::{
+    ActorTransform, GouraudPolygon, NodeKind, SodModelIr, VERTEX_FLAG_PRESHADED,
+    VisibilityCondition,
+};
 use stunt_core::scene::FilmScene;
 use stunt_render::{Look, Offscreen, RenderOptions, RenderedPage};
 
@@ -138,5 +141,48 @@ fn authored_normals_leave_the_mode13h_page_unchanged() {
         assert_eq!(toward.rgba(), bare.rgba());
         assert_eq!(toward.indices(), bare.indices());
         assert_eq!(toward.layers(), bare.layers());
+    });
+}
+
+/// `gouraud_square` with a smaller red square in front of it in a
+/// [`VisibilityCondition::ModernLook`] node, as a dressed open model draws its dressing (#1965).
+fn dressed_square() -> SodModelIr {
+    let mut ir = gouraud_square(GREY, None);
+    let at = |x: f32, y: f32| vertex([x, y, 0.5], [0.0, 0.0, 1.0], RED, 0);
+    ir.vertices
+        .extend([at(-1.0, -1.0), at(-1.0, 1.0), at(1.0, 1.0), at(1.0, -1.0)]);
+    ir.indices.extend_from_slice(&[4, 5, 6, 4, 6, 7]);
+    ir.allocate_node(
+        "DRESSING",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::ModernLook,
+        NodeKind::Mesh {
+            vertex_offset: 4,
+            vertex_count: 4,
+            index_offset: 6,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    ir
+}
+
+/// A modern-look node is left out of the Mode 13h page, which stays the bare shape's, and drawn
+/// in the modern look (#1965).
+#[test]
+fn a_modern_look_node_draws_only_in_the_modern_look() {
+    common::gpu_test(|| {
+        let Some(dressed) = shoot_actor(dressed_square(), Look::Mode13h) else {
+            return;
+        };
+        let bare = shoot_actor(gouraud_square(GREY, None), Look::Mode13h)
+            .expect("a GPU drew the first page");
+        assert_eq!(dressed.rgba(), bare.rgba());
+        assert_eq!(dressed.indices(), bare.indices());
+        let modern = shoot_actor(dressed_square(), Look::Modern).expect("a GPU drew a page");
+        let modern_bare =
+            shoot_actor(gouraud_square(GREY, None), Look::Modern).expect("a GPU drew a page");
+        assert_ne!(modern.rgba(), modern_bare.rgba(), "the dressing draws");
     });
 }

@@ -3,7 +3,10 @@
 # assets/packs/; a class row with several models picks one by the prop's id. `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box. A model is stretched
 # on each axis to fill its prop's box. An id row wins over the prop's `generator`; a class row never replaces a
-# generator. Props without a row keep their generator, plane model or box.
+# generator. Props without a row keep their generator, plane model or box. A `dress = true` row
+# (with `look = "modern"`, by id only, on a prop with a model or generator) instead adds its model
+# on that model's open face under the modern look, fitted to the face rather than the box; its
+# `yaw` is 0 or 2, the opposite face.
 
 [[asset]]
 id = 0x4142
@@ -326,3 +329,20 @@ models = ["kenney/nature/tree_pineRoundC.glb"]
 [[asset]]
 id = 0x0595
 models = ["kenney/nature/tree_palm.glb"]
+
+# Tunnel portals (issue #1965): under --look modern only, a Kenney cave mouth stands on each
+# portal's open face around the bore; `dress` rows add a model beside the prop's shape instead of
+# replacing it, fitted to that face rather than stretched through the box. The far portal 0x05F2
+# opens the other way, so its `yaw = 2` puts the cave on its opposite face.
+[[asset]]
+id = 0x05F1
+dress = true
+look = "modern"
+models = ["kenney/nature/cliff_cave_rock.glb"]
+
+[[asset]]
+id = 0x05F2
+dress = true
+look = "modern"
+yaw = 2
+models = ["kenney/nature/cliff_cave_rock.glb"]

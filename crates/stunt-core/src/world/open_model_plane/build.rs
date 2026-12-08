@@ -670,6 +670,7 @@ mod tests {
             plane: None,
             mesh: None,
             colour: None,
+            dressing: None,
         }
     }
 
