@@ -666,6 +666,54 @@ fn tube_faces(b: &OpenModelBox, axis: Axis) -> Vec<[[f32; 3]; 4]> {
     faces
 }
 
+/// Whether `p` lies on `grid`'s area, before its rotation is applied to `p`.
+fn on_grid(grid: &CityGrid, p: [f32; 2]) -> bool {
+    let (sin, cos) = grid.heading_deg.to_radians().sin_cos();
+    let dx = p[0] - grid.corner[0];
+    let dz = p[1] - grid.corner[1];
+    // Undo the grid's turn (see `grid_streets`).
+    let (x, z) = (dx * cos - dz * sin, dx * sin + dz * cos);
+    (0.0..=grid.size[0]).contains(&x) && (0.0..=grid.size[1]).contains(&z)
+}
+
+/// Drops every free road segment with both ends on a city grid, splitting a road there.
+///
+/// The grid's own streets pave a town; the game's short street pieces laid over them crossed
+/// its lots in every direction (issue #2022).
+pub fn drop_town_roads(f: &mut IslandFeatures) {
+    let grids = &f.grids;
+    let on_any = |a: [f32; 2], b: [f32; 2]| grids.iter().any(|g| on_grid(g, a) && on_grid(g, b));
+    let mut kept = Vec::new();
+    for road in &f.roads {
+        let mut run: Vec<[f32; 2]> = Vec::new();
+        for pair in road.points.windows(2) {
+            if let &[a, b] = pair {
+                if on_any(a, b) {
+                    if run.len() >= 2 {
+                        kept.push(Rail {
+                            points: std::mem::take(&mut run),
+                            width: road.width,
+                        });
+                    }
+                    run.clear();
+                } else {
+                    if run.is_empty() {
+                        run.push(a);
+                    }
+                    run.push(b);
+                }
+            }
+        }
+        if run.len() >= 2 {
+            kept.push(Rail {
+                points: run,
+                width: road.width,
+            });
+        }
+    }
+    f.roads = kept;
+}
+
 /// The open-model island as one `WORLD` model: box faces and district buildings on
 /// `WORLD_BASE`, ground nodes below.
 ///
@@ -1787,6 +1835,52 @@ mod tests {
             "the ocean reaches past the coast"
         );
         assert!(!world.ir.vertices.is_empty(), "the world has geometry");
+    }
+
+    #[test]
+    fn a_road_drops_its_segments_on_a_town_grid_and_keeps_the_rest() {
+        let mut features = IslandFeatures {
+            coast: Coast {
+                centre: [0.0, 0.0],
+                radius: 1000.0,
+            },
+            grids: vec![CityGrid {
+                corner: [0.0, 0.0],
+                size: [100.0, 100.0],
+                offset: [0.0, 0.0],
+                heading_deg: 0.0,
+                block: 50.0,
+                road_width: 8.0,
+            }],
+            runways: Vec::new(),
+            lots: Vec::new(),
+            water: Vec::new(),
+            rails: Vec::new(),
+            roads: vec![
+                Rail {
+                    points: vec![[-50.0, 10.0], [10.0, 10.0], [20.0, 30.0], [150.0, 30.0]],
+                    width: 8.0,
+                },
+                Rail {
+                    points: vec![[10.0, 10.0], [40.0, 60.0]],
+                    width: 8.0,
+                },
+            ],
+            boxes: Vec::new(),
+            districts: Vec::new(),
+            road_kit: None,
+        };
+        drop_town_roads(&mut features);
+        let kept: Vec<_> = features.roads.iter().map(|r| r.points.clone()).collect();
+        assert_eq!(
+            kept,
+            [
+                vec![[-50.0, 10.0], [10.0, 10.0]],
+                vec![[20.0, 30.0], [150.0, 30.0]],
+            ],
+            "the segment inside the grid goes, the road splits around it, and the road wholly \
+             inside the grid goes"
+        );
     }
 
     #[test]
