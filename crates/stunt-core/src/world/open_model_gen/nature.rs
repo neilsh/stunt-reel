@@ -67,6 +67,7 @@ pub(super) const SOLID: &[&str] = &[
     "hill:notch:sand",
     "hill:pass:sand",
     "hill:shelf:sand",
+    "hill:spur:sand",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -222,6 +223,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hill:corner:olive" => hill_corner(OLIVE_HILL),
         "hill:notch:sand" => hill_notch(HILL_SAND),
         "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
+        "hill:spur:sand" => hill_spur(HILL_SAND),
         "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
         _ => return None,
     })
@@ -510,43 +512,75 @@ fn arch() -> OpenModelMesh {
 /// up a 15 m mountain, centred on the shape's origin.
 const BORE: (f32, f32, f32, f32) = (0.53, 0.74, 0.67, 0.87);
 
-/// A rock mountain whose slopes rise along `x` to a peak over the bore, at `x = 0.64` (mirrored
-/// when `mirror`), with a bore through it along `z` between [`BORE`]'s sides from its floor to
+/// The sand peak's ridge over `x` as `(x, height)` knots, shares of the box, read from 0x05E2's
+/// front view (`stuntreel shape-views`, issue #1992): a straight flank up to a short summit, a
+/// shoulder over the bore's far side, and a long fall to the box's end. The shoulder stands at
+/// 0.9 rather than the game's 0.84 so it roofs [`BORE`].
+const MOUNTAIN_RIDGE: [(f32, f32); 5] =
+    [(0.0, 0.0), (0.4, 1.0), (0.48, 1.0), (0.74, 0.9), (1.0, 0.0)];
+
+/// The height of the piecewise-linear ridge through `knots` at `x`.
+fn ridge_height(knots: &[(f32, f32)], x: f32) -> f32 {
+    knots
+        .iter()
+        .zip(knots.iter().skip(1))
+        .find(|(_, next)| x <= next.0)
+        .map_or(0.0, |(&(x0, h0), &(x1, h1))| {
+            h0 + (h1 - h0) * (x - x0) / (x1 - x0)
+        })
+}
+
+/// A sand mountain along [`MOUNTAIN_RIDGE`] (mirrored across `x = 0.5` when `mirror`, as 0x05E4
+/// mirrors 0x05E2), with a bore through it along `z` between [`BORE`]'s sides from its floor to
 /// its top.
 fn tunnel_mountain(mirror: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let (left, right, floor, top) = BORE;
-    let peak = left.midpoint(right);
-    let height = |x: f32| {
-        if x <= peak {
-            0.1 + 0.9 * x / peak
-        } else {
-            1.0 - 0.6 * (x - peak) / (1.0 - peak)
-        }
-    };
-    let fx = |x: f32| if mirror { 1.0 - x } else { x };
+    let height = |x: f32| ridge_height(&MOUNTAIN_RIDGE, x);
     let mut slab = |x0: f32, x1: f32, low: f32, cap: Option<f32>| {
         hexahedron(
             &mut mesh,
             |i, j, k| {
-                // Mirroring swaps which end is low in x, keeping the winding of a cuboid.
-                let x = if i ^ mirror { x1 } else { x0 };
+                let x = if i { x1 } else { x0 };
                 let y = if j {
                     cap.unwrap_or_else(|| height(x))
                 } else {
                     low.min(height(x))
                 };
-                [fx(x), y, if k { 1.0 } else { 0.0 }]
+                [x, y, if k { 1.0 } else { 0.0 }]
             },
-            ROCK,
+            HILL_SAND,
         );
     };
-    for (x0, x1) in [(0.0, 0.25), (0.25, left), (right, 0.87), (0.87, 1.0)] {
+    for (x0, x1) in [(0.0, 0.4), (0.4, 0.48), (0.48, left), (right, 1.0)] {
         slab(x0, x1, 0.0, None);
     }
-    for (x0, x1) in [(left, peak), (peak, right)] {
-        slab(x0, x1, 0.0, Some(floor));
-        slab(x0, x1, top, None);
+    slab(left, right, 0.0, Some(floor));
+    slab(left, right, top, None);
+    if mirror { mirror_x(mesh) } else { mesh }
+}
+
+/// The spur's ridge over `x` as `(x, height)` knots, and its fall across `z` as `(z, share of the
+/// ridge height)` knots, read from 0x05EF's front and side views (issue #1992).
+const SPUR_RIDGE: [(f32, f32); 4] = [(0.0, 0.0), (0.44, 0.83), (0.69, 1.0), (1.0, 0.0)];
+const SPUR_FALL: [(f32, f32); 3] = [(0.0, 1.0), (0.53, 0.39), (1.0, 0.0)];
+
+/// A sand spur: a ridge along `x` ([`SPUR_RIDGE`]) against `z = 0`, falling across `z` to the
+/// ground at `z = 1` ([`SPUR_FALL`]), as the game's 0x05EF beside TRAINTNL's tunnel.
+fn hill_spur(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (&(x0, ridge0), &(x1, ridge1)) in SPUR_RIDGE.iter().zip(SPUR_RIDGE.iter().skip(1)) {
+        for (&(z0, fall0), &(z1, fall1)) in SPUR_FALL.iter().zip(SPUR_FALL.iter().skip(1)) {
+            hexahedron(
+                &mut mesh,
+                |i, j, k| {
+                    let (x, ridge) = if i { (x1, ridge1) } else { (x0, ridge0) };
+                    let (z, fall) = if k { (z1, fall1) } else { (z0, fall0) };
+                    [x, if j { ridge * fall } else { 0.0 }, z]
+                },
+                paint,
+            );
+        }
     }
     mesh
 }
@@ -1102,6 +1136,30 @@ mod tests {
                     "{name}: {a:?} {b:?} {c:?} faces up"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_sand_peaks_summit_where_the_game_shapes_do() {
+        let summit = |mesh: OpenModelMesh| {
+            let tops: Vec<f32> = mesh
+                .triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter())
+                .filter(|c| c[1] >= 1.0 - 1e-6)
+                .map(|c| c[0])
+                .collect();
+            assert!(!tops.is_empty());
+            tops
+        };
+        for x in summit(mesh("tunnel:mountain").unwrap()) {
+            assert!((0.4..=0.48).contains(&x), "summit at x = {x}");
+        }
+        for x in summit(mesh("tunnel:mountain2").unwrap()) {
+            assert!((0.52..=0.6).contains(&x), "mirrored summit at x = {x}");
+        }
+        for x in summit(mesh("hill:spur:sand").unwrap()) {
+            assert!((x - 0.69).abs() < 1e-6, "spur summit at x = {x}");
         }
     }
 
