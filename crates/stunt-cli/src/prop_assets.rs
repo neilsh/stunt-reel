@@ -41,7 +41,14 @@ struct DistrictRow {
     width: f32,
     #[serde(default)]
     tint: Option<[u8; 3]>,
+    /// Textures under `assets/packs/` each model is also drawn with, beside its own, so the lots
+    /// mix a kit's colour variations.
+    #[serde(default)]
+    textures: Vec<String>,
 }
+
+/// A loaded model by its path, yaw, tint and texture.
+type MeshKey = (String, u8, Option<[u8; 3]>, Option<String>);
 
 /// One mapping row: a prop id, or every prop of a class, to models under `assets/packs/`.
 #[derive(Deserialize)]
@@ -60,6 +67,10 @@ struct AssetRow {
     look: Option<String>,
     #[serde(default)]
     tint: Option<[u8; 3]>,
+    /// A texture under `assets/packs/` drawn in place of the model's own base-colour texture,
+    /// such as a kit's `Models/Textures/variation-a.png`.
+    #[serde(default)]
+    texture: Option<String>,
 }
 
 /// Rejects a row whose `dress` and `look` fields do not describe a dress model.
@@ -122,7 +133,7 @@ pub(crate) fn apply_prop_assets(
     let file: AssetsFile =
         toml::from_str(&text).map_err(|e| format!("{}: {e}", mapping.display()))?;
     check_rows(&file).map_err(|e| format!("{}: {e}", mapping.display()))?;
-    let mut cache: std::collections::HashMap<(String, u8, Option<[u8; 3]>), OpenModelMesh> =
+    let mut cache: std::collections::HashMap<MeshKey, OpenModelMesh> =
         std::collections::HashMap::new();
     for p in props.iter_mut() {
         let id = p.id;
@@ -130,11 +141,18 @@ pub(crate) fn apply_prop_assets(
             let Some(model) = row.models.get(usize::from(id) % row.models.len().max(1)) else {
                 return Ok(None);
             };
-            let key = (model.clone(), row.yaw, row.tint);
+            let key = (model.clone(), row.yaw, row.tint, row.texture.clone());
             if let Some(m) = cache.get(&key) {
                 return Ok(Some(m.clone()));
             }
-            let mut m = load_glb(&packs.join(model), snap, island, row.tint)?;
+            let texture = row.texture.as_ref().map(|t| packs.join(t));
+            let mut m = load_glb(
+                &packs.join(model),
+                snap,
+                island,
+                row.tint,
+                texture.as_deref(),
+            )?;
             m.yaw_quarters = row.yaw % 4;
             cache.insert(key, m.clone());
             Ok(Some(m))
@@ -162,10 +180,13 @@ pub(crate) fn apply_prop_assets(
             .districts
             .get_mut(row.grid)
             .ok_or_else(|| format!("{}: no grid {}", mapping.display(), row.grid))?;
-        let models = row
-            .models
+        let textures: Vec<Option<std::path::PathBuf>> = std::iter::once(None)
+            .chain(row.textures.iter().map(|t| Some(packs.join(t))))
+            .collect();
+        let models = textures
             .iter()
-            .map(|m| load_glb(&packs.join(m), snap, island, row.tint))
+            .flat_map(|t| row.models.iter().map(move |m| (m, t)))
+            .map(|(m, t)| load_glb(&packs.join(m), snap, island, row.tint, t.as_deref()))
             .collect::<Result<_, _>>()?;
         *slot = Some(District {
             models,
@@ -178,7 +199,8 @@ pub(crate) fn apply_prop_assets(
         .roads
         .as_ref()
         .map(|r| {
-            let load = |m: &String| load_glb(&packs.join(m), snap, island, None).map(pave_kerbs);
+            let load =
+                |m: &String| load_glb(&packs.join(m), snap, island, None, None).map(pave_kerbs);
             Ok::<_, String>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,
@@ -306,14 +328,29 @@ fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
 /// `snap`; each corner also keeps that colour at its own texture point, unsnapped but given
 /// `island`'s hues when given, and its authored normal, for the modern look.
 /// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
+/// `texture`, when given, replaces every textured material's base-colour image.
 fn load_glb(
     path: &Path,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
     tint: Option<[u8; 3]>,
+    texture: Option<&Path>,
 ) -> Result<OpenModelMesh, String> {
     let (doc, buffers, images) =
         gltf::import(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let swap = texture
+        .map(|t| {
+            let rgba = image::open(t)
+                .map_err(|e| format!("{}: {e}", t.display()))?
+                .into_rgba8();
+            Ok::<_, String>(gltf::image::Data {
+                width: rgba.width(),
+                height: rgba.height(),
+                format: gltf::image::Format::R8G8B8A8,
+                pixels: rgba.into_raw(),
+            })
+        })
+        .transpose()?;
     let mut mesh = OpenModelMesh::default();
     let scene = doc
         .default_scene()
@@ -347,9 +384,10 @@ fn load_glb(
             });
             let pbr = prim.material().pbr_metallic_roughness();
             let factor = pbr.base_color_factor();
-            let texture = pbr
-                .base_color_texture()
-                .and_then(|t| images.get(t.texture().source().index()));
+            let texture = pbr.base_color_texture().and_then(|t| {
+                swap.as_ref()
+                    .or_else(|| images.get(t.texture().source().index()))
+            });
             let indices: Vec<u32> = match reader.read_indices() {
                 Some(i) => i.into_u32().collect(),
                 None => (0..u32::try_from(positions.len()).unwrap_or(0)).collect(),
@@ -466,7 +504,7 @@ mod tests {
         // Edges `+x`, `+z`, `-x`, `-z`: a corner touches the middle of an edge only where the
         // asphalt reaches it.
         let opens = |model: &str| -> [bool; 4] {
-            let mesh = load_glb(&packs.join(model), &MODE_13H_PALETTE, None, None)
+            let mesh = load_glb(&packs.join(model), &MODE_13H_PALETTE, None, None, None)
                 .expect("road piece loads");
             let corners: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(t, _)| *t).collect();
             [(0, 0.5), (2, 0.5), (0, -0.5), (2, -0.5)].map(|(axis, side): (usize, f32)| {
@@ -504,6 +542,7 @@ mod tests {
         let mesh = load_glb(
             &root.join("assets/packs/kenney/City Kit - Roads/Models/GLB format/road-straight.glb"),
             &MODE_13H_PALETTE,
+            None,
             None,
             None,
         )
@@ -568,6 +607,7 @@ mod tests {
                 &MODE_13H_PALETTE,
                 None,
                 None,
+                None,
             )
             .expect(model);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
@@ -586,6 +626,7 @@ mod tests {
             &root
                 .join("assets/packs/kenney/City Kit - Commercial/Models/GLB format/building-a.glb"),
             &MODE_13H_PALETTE,
+            None,
             None,
             None,
         )
@@ -740,12 +781,17 @@ mod tests {
                 continue;
             };
             let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
+            let texture = row
+                .texture
+                .as_ref()
+                .map(|t| root.join("assets/packs").join(t));
             for model in &row.models {
                 let mesh = load_glb(
                     &root.join("assets/packs").join(model),
                     &MODE_13H_PALETTE,
                     None,
                     None,
+                    texture.as_deref(),
                 )
                 .expect(model);
                 let mut lo = [f32::INFINITY; 3];
@@ -770,14 +816,33 @@ mod tests {
         assert!(checked >= 29, "only {checked} id mappings checked");
     }
 
+    /// A row's `texture` replaces the kit's colormap: Suburban's variation-c recolours a house.
+    #[test]
+    fn a_variation_texture_recolours_the_model() {
+        let root = crate::test_support::workspace_root();
+        let kit = root.join("assets/packs/kenney/City Kit - Suburban/Models");
+        let path = kit.join("GLB format/building-type-a.glb");
+        let plain = load_glb(&path, &MODE_13H_PALETTE, None, None, None).expect("model loads");
+        let swapped = load_glb(
+            &path,
+            &MODE_13H_PALETTE,
+            None,
+            None,
+            Some(&kit.join("Textures/variation-c.png")),
+        )
+        .expect("model loads");
+        assert_eq!(plain.corner_colours.len(), swapped.corner_colours.len());
+        assert_ne!(plain.corner_colours, swapped.corner_colours);
+    }
+
     #[test]
     fn tint_multiplies_a_white_corner_to_the_tint() {
         let root = crate::test_support::workspace_root();
         let path =
             root.join("assets/packs/kenney/City Kit - Commercial/Models/GLB format/building-a.glb");
-        let plain = load_glb(&path, &MODE_13H_PALETTE, None, None).expect("model loads");
-        let grey =
-            load_glb(&path, &MODE_13H_PALETTE, None, Some([128, 128, 128])).expect("model loads");
+        let plain = load_glb(&path, &MODE_13H_PALETTE, None, None, None).expect("model loads");
+        let grey = load_glb(&path, &MODE_13H_PALETTE, None, Some([128, 128, 128]), None)
+            .expect("model loads");
         let pairs: Vec<_> = plain
             .corner_colours
             .iter()

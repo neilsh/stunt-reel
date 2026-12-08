@@ -28,6 +28,7 @@ mod mesh;
 mod open_hill;
 mod open_model;
 mod open_model_gen;
+mod open_model_person;
 mod open_model_plane;
 mod open_model_sprites;
 mod open_model_vehicle;
@@ -50,7 +51,8 @@ pub use open_model::{
     Rail, RoadKit, Runway, SEA_COLOUR, SmoothTriangle, box_faces, build_open_model_world,
     class_colour, drop_town_roads, grid_streets, open_model_shape, strip_quad,
 };
-pub use open_model_gen::{GENERATORS, LETTER_NAMES, generator_mesh};
+pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES, generator_mesh};
+pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
 pub use open_model_plane::{
     Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
     GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose,

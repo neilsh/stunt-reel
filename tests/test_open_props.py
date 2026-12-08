@@ -12,6 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 OPEN = ROOT / "data" / "open"
 FILES = sorted((OPEN / "props").glob("*.toml"))
 
+PERSON_GENERATOR = re.compile(
+    r"person:(standing|holding|camera|arms_out|hanging|running|kneeling):"
+    r"(white|grey|black|red|yellow|tan|olive|blue|green|sky|brown)"
+)
+
 
 def test_every_group_has_its_file() -> None:
     assert {path.stem for path in FILES} == set(open_props.GROUPS)
@@ -53,6 +58,16 @@ def test_a_row_leaves_out_its_defaults() -> None:
         if row.get(key) is not None and row.get(key) == default
     ]
     assert not written, "rows restating a default:\n" + "\n".join(written)
+
+
+def test_every_person_row_names_a_known_person_generator() -> None:
+    wrong = [
+        f"{row['id']:#06x} in {path.name}: {row.get('generator')!r}"
+        for path, row in open_props.read_rows(OPEN)
+        if row.get("class") == "person"
+        and not PERSON_GENERATOR.fullmatch(row.get("generator") or "")
+    ]
+    assert not wrong, "person row naming an unknown person generator:\n" + "\n".join(wrong)
 
 
 def test_every_plane_row_has_its_box_in_the_planes_file() -> None:
@@ -183,3 +198,11 @@ def test_every_letters_shape_draws_a_letter() -> None:
     ]
     assert not missing, f"LETTERS shapes without a letter: {missing}"
     assert not unknown, f"unknown letter generators: {unknown}"
+
+
+def test_animal_rows_name_an_animal_generator() -> None:
+    """Each animal actor row draws an ``animal:`` generator."""
+    generators = {row["id"]: row.get("generator", "") for _, row in open_props.read_rows(OPEN)}
+    wanted = {0x3B09, 0x3B0C, 0x3B10, 0x3B11, 0x3B12, 0x3B15, 0x3B16, 0x3B22}
+    assert wanted <= generators.keys()
+    assert all(generators[ident].startswith("animal:") for ident in wanted)
