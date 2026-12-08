@@ -323,10 +323,38 @@ fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
     Some([f32::from(r), f32::from(g), f32::from(b)])
 }
 
+/// Mean texel of `image` over the UV rectangle bounding the triangle `uv`, on an 8 x 8 grid, when
+/// that rectangle spans at least a texel on both axes, as a painted face does (Blocky
+/// Characters); `None` for a swatch point or a one-texel-wide gradient strip (colormap kits).
+fn sample_painted_face(image: &gltf::image::Data, uv: [[f32; 2]; 3]) -> Option<[f32; 3]> {
+    const STEPS: u8 = 8;
+    let (mut lo, mut hi) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+    for [u, v] in uv {
+        lo = [lo[0].min(u), lo[1].min(v)];
+        hi = [hi[0].max(u), hi[1].max(v)];
+    }
+    let [(u0, u1), (v0, v1)] = [(lo[0], hi[0]), (lo[1], hi[1])];
+    #[expect(clippy::cast_precision_loss, reason = "image sides are small")]
+    let (w, h) = (image.width as f32, image.height as f32);
+    if (u1 - u0) * w < 1.0 || (v1 - v0) * h < 1.0 {
+        return None;
+    }
+    let at = |a: f32, b: f32, s: u8| a + (b - a) * (f32::from(s) + 0.5) / f32::from(STEPS);
+    let mut sum = [0.0; 3];
+    for i in 0..STEPS {
+        for j in 0..STEPS {
+            let [r, g, b] = sample(image, [at(u0, u1, i), at(v0, v1, j)])?;
+            sum = [sum[0] + r, sum[1] + g, sum[2] + b];
+        }
+    }
+    Some(sum.map(|s| s / f32::from(STEPS * STEPS)))
+}
+
 /// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
 /// coloured by its material's base colour times its texture at the triangle's centre, snapped to
 /// `snap`; each corner also keeps that colour at its own texture point, unsnapped but given
-/// `island`'s hues when given, and its authored normal, for the modern look.
+/// `island`'s hues when given, and its authored normal, for the modern look. A painted face
+/// ([`sample_painted_face`]) instead takes its texture's mean, flat on every corner.
 /// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
 /// `texture`, when given, replaces every textured material's base-colour image.
 fn load_glb(
@@ -405,6 +433,32 @@ fn load_glb(
                     factor[1] * 255.0 * t[1],
                     factor[2] * 255.0 * t[2],
                 ];
+                let tri_uv = uvs.as_ref().and_then(|u| {
+                    let [p, q, r] = idx.map(|i| u.get(i).copied());
+                    Some([p?, q?, r?])
+                });
+                let painted = texture
+                    .zip(tri_uv)
+                    .and_then(|(image, uv)| sample_painted_face(image, uv))
+                    .map(|t| {
+                        [
+                            base[0] * t[0] / 255.0,
+                            base[1] * t[1] / 255.0,
+                            base[2] * t[2] / 255.0,
+                        ]
+                    });
+                if let Some(rgb) = painted {
+                    let [cr, cg, cb] = rgb.map(to_u8);
+                    let (cr, cg, cb) = island.map_or((cr, cg, cb), |p| p.recolour((cr, cg, cb)));
+                    mesh.corner_colours.push([[cr, cg, cb]; 3]);
+                    if let Some(normals) = &normals {
+                        mesh.corner_normals
+                            .push(idx.map(|i| normals.get(i).copied().unwrap_or([0.0, 0.0, 0.0])));
+                    }
+                    mesh.triangles
+                        .push(([a, b, c], nearest_index_in(rgb, snap, 0, SNAP_ENTRIES)));
+                    continue;
+                }
                 let tinted = |uv: Option<&[f32; 2]>| {
                     let t = texture.zip(uv).and_then(|(image, &uv)| sample(image, uv));
                     t.map_or(base, |[tr, tg, tb]| {
@@ -460,6 +514,30 @@ fn to_u8(v: f32) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_painted_face_takes_its_mean_and_a_strip_keeps_per_texel_sampling() {
+        // 4 x 4: left half black, right half white.
+        let pixels = (0..16)
+            .flat_map(|i| {
+                if i % 4 < 2 {
+                    [0, 0, 0]
+                } else {
+                    [255, 255, 255]
+                }
+            })
+            .collect();
+        let image = gltf::image::Data {
+            width: 4,
+            height: 4,
+            format: gltf::image::Format::R8G8B8,
+            pixels,
+        };
+        let face = sample_painted_face(&image, [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]);
+        assert_eq!(face, Some([127.5; 3]));
+        let strip = sample_painted_face(&image, [[0.1, 0.0], [0.2, 0.0], [0.2, 1.0]]);
+        assert_eq!(strip, None);
+    }
 
     #[test]
     fn black_and_white_map_to_their_palette_entries() {
