@@ -898,6 +898,20 @@ mod tests {
         }
     }
 
+    /// A rider row reads its defaults and refuses an unknown key (#2012); a rider's own rider
+    /// parses and the builder drops it (`a_rider_adds_parts_above_the_host_inside_its_box`).
+    #[test]
+    fn a_rider_parses_with_defaults_and_refuses_unknown_keys() {
+        let row = "[rider]\nalong = [0.1, 0.6]\nspan = 0.4\nheight = 0.3\n[rider.plane]\n";
+        let spec: PlaneSpec = toml::from_str(row).expect("rider parses");
+        let rider = spec.rider.expect("a rider");
+        assert_eq!((rider.gap, rider.struts), (0.0, 0));
+        assert!(rider.plane.rider.is_none());
+        let wrong = row.replace("span = 0.4", "span = 0.4\nwidth = 1");
+        let err = toml::from_str::<PlaneSpec>(&wrong).unwrap_err();
+        assert!(err.to_string().contains("width"), "{err}");
+    }
+
     #[test]
     fn a_row_takes_class_and_flags_by_default() {
         let props = parse_props(
