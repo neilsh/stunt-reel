@@ -7,7 +7,7 @@ use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 use nature::hexahedron;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family (`VEHICLE_KINDS`, `VEHICLE_COLOURS`) and the `person:<pose>:<colour>` family (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
@@ -353,6 +353,7 @@ const LETTER_U: [&str; 7] = [
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
     if name.starts_with("vehicle:")
+        || name.starts_with("person:")
         || matches!(
             name,
             "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
@@ -418,7 +419,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
-        _ => nature::mesh(name).or_else(|| super::open_model_vehicle::vehicle_mesh(name)),
+        _ => nature::mesh(name)
+            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
+            .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
 

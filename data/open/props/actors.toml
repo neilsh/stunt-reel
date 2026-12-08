@@ -44,6 +44,84 @@ max = [0.1, 0.4, 0.3]
 generator = "camera_rig"
 
 [[prop]]
+id = 0x3B03
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B06
+class = "person"
+generator = "person:camera:olive"
+
+[[prop]]
+id = 0x3B0D
+class = "person"
+generator = "person:hanging:olive"
+
+[[prop]]
+id = 0x3B0E
+class = "person"
+generator = "person:hanging:grey"
+
+[[prop]]
+id = 0x3B0F
+class = "person"
+generator = "person:hanging:grey"
+yaw = 2
+
+[[prop]]
+id = 0x3B19
+class = "person"
+generator = "person:holding:grey"
+
+[[prop]]
+id = 0x3B1A
+class = "person"
+generator = "person:holding:grey"
+
+[[prop]]
+id = 0x3B1B
+class = "person"
+generator = "person:running:tan"
+yaw = 1
+
+[[prop]]
+id = 0x3B1C
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B1D
+class = "person"
+generator = "person:arms_out:red"
+
+[[prop]]
+id = 0x3B20
+class = "person"
+generator = "person:camera:red"
+
+[[prop]]
+id = 0x3B21
+class = "person"
+generator = "person:camera:black"
+
+[[prop]]
+id = 0x3B23
+class = "person"
+generator = "person:hanging:black"
+
+[[prop]]
+id = 0x3B24
+class = "person"
+generator = "person:hanging:black"
+yaw = 2
+
+[[prop]]
+id = 0x3B26
+class = "person"
+generator = "person:arms_out:white"
+
+[[prop]]
 id = 0x3B2A
 min = [-1.6, 0.0, -1.6]
 max = [1.6, 3.4, 1.6]
