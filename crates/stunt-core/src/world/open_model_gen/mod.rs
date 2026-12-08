@@ -39,6 +39,7 @@ pub const GENERATORS: &[&str] = &[
     "tower:control",
     "church",
     "lot:house",
+    "lot:house:2",
     "landmark:alcatraz",
     "building:tower:grey",
     "building:tower:tan",
@@ -81,6 +82,7 @@ pub const GENERATORS: &[&str] = &[
     "wall:stone",
     "hedge",
     "arch",
+    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:portal",
@@ -89,11 +91,13 @@ pub const GENERATORS: &[&str] = &[
     "bridge:deck",
     "bridge:arch",
     "bridge:cable",
+    "bridge:cable:fall",
     "bridge:hangers",
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
     "ramp",
+    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
@@ -392,6 +396,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:control" => Some(tower_control()),
         "church" => Some(church()),
         "lot:house" => Some(lot_house()),
+        "lot:house:2" => Some(lot_house_2()),
         "landmark:alcatraz" => Some(landmark_alcatraz()),
         "building:tower:grey" => Some(tower_building(WALL_GREY)),
         "building:tower:tan" => Some(tower_building(WALL_TAN)),
@@ -885,6 +890,18 @@ fn lot_house() -> OpenModelMesh {
     mesh
 }
 
+/// A lot with two small houses and a shed on its grass, in a unit box.
+fn lot_house_2() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
+    cuboid(&mut mesh, [0.08, 0.04, 0.1], [0.42, 0.5, 0.45], WALL_TAN);
+    gable_roof(&mut mesh, [0.08, 0.5, 0.1], [0.42, 0.85, 0.45], ROOF_RED);
+    cuboid(&mut mesh, [0.55, 0.04, 0.5], [0.92, 0.55, 0.9], WALL_WHITE);
+    gable_roof(&mut mesh, [0.55, 0.55, 0.5], [0.92, 1.0, 0.9], ROOF_DARK);
+    cuboid(&mut mesh, [0.12, 0.04, 0.65], [0.3, 0.3, 0.85], WALL_GREY);
+    mesh
+}
+
 /// The prison island: a rock plateau over a low quay, a cell block, outbuildings and a
 /// lighthouse whose lamp is the highest point, in a unit box.
 ///
@@ -1369,6 +1386,7 @@ mod tests {
             "tower:control",
             "church",
             "lot:house",
+            "lot:house:2",
             "landmark:alcatraz",
             "building:tower:grey",
             "building:tower:tan",
