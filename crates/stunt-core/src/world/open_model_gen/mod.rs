@@ -2,6 +2,7 @@
 
 mod animal;
 mod infrastructure;
+mod landmark;
 mod letters;
 mod nature;
 mod signs;
@@ -57,6 +58,44 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "tower:bridge",
     "billboard",
+    "landmark:pyramid",
+    "landmark:pyramid:stepped",
+    "landmark:arch",
+    "landmark:arch:curve",
+    "landmark:skyscraper",
+    "landmark:skyscraper:spire",
+    "landmark:skyscraper:twin",
+    "landmark:tower:clock",
+    "landmark:tower:round",
+    "landmark:tower:mound",
+    "landmark:tower:dome",
+    "landmark:observatory",
+    "landmark:hall:dome",
+    "landmark:hall:columns",
+    "landmark:hall:tower",
+    "landmark:hall:pool",
+    "landmark:temple",
+    "landmark:pagoda",
+    "landmark:stadium",
+    "landmark:ring:5",
+    "landmark:drum",
+    "landmark:fountain",
+    "landmark:butte",
+    "landmark:stones",
+    "landmark:head",
+    "landmark:statue",
+    "landmark:figure:dog",
+    "landmark:figure:sphinx",
+    "landmark:cafe",
+    "landmark:platform:oil",
+    "landmark:shells",
+    "landmark:ruin:0",
+    "landmark:ruin:1",
+    "landmark:ruin:2",
+    "landmark:ruin:3",
+    "landmark:ruin:4",
+    "landmark:ruin:5",
+    "landmark:ruin:6",
     "flat:road",
     "flat:highway",
     "flat:road:diag",
@@ -405,6 +444,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "billboard" => Some(billboard()),
         _ => nature::mesh(name)
             .or_else(|| infrastructure::mesh(name))
+            .or_else(|| landmark::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
