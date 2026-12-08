@@ -781,13 +781,17 @@ mod tests {
                 continue;
             };
             let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
+            let texture = row
+                .texture
+                .as_ref()
+                .map(|t| root.join("assets/packs").join(t));
             for model in &row.models {
                 let mesh = load_glb(
                     &root.join("assets/packs").join(model),
                     &MODE_13H_PALETTE,
                     None,
                     None,
-                    None,
+                    texture.as_deref(),
                 )
                 .expect(model);
                 let mut lo = [f32::INFINITY; 3];
