@@ -475,8 +475,17 @@ jobs:
         with:
           # `/` is not allowed in an artifact name: part 0/2 uploads coverage-part-0.
           name: coverage-part-${{ strategy.job-index }}
+          path: target/coverage/lcov-part-*.info
+          if-no-files-found: warn
+          retention-days: 1
+      - name: Keep the Python coverage files
+        # Their own artifact, from the one part that runs cov-py: with them in every part's
+        # artifact, `merge-multiple` wrote several copies over one another into a corrupt JSON.
+        if: ${{ !cancelled() && matrix.part == '0/2' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-python
           path: |
-            target/coverage/lcov-part-*.info
             target/coverage/coverage.xml
             target/coverage/coverage.json
           if-no-files-found: warn
@@ -504,6 +513,10 @@ jobs:
           pattern: coverage-part-*
           path: target/coverage
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-python
+          path: target/coverage
       - name: Merge the Rust parts
         run: mise run cov-merge
       - name: Coverage summary
