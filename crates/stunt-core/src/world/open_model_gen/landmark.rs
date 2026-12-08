@@ -364,7 +364,7 @@ fn observatory(mesh: &mut OpenModelMesh) {
     dome(mesh, (0.5, 0.5), 0.4, 0.45, 0.55, WALL_WHITE);
 }
 
-/// The domed hall: a long hall under a central dome, a slender tower at each corner.
+/// The domed hall: a square hall under a central dome, a slender tower at each corner.
 fn dome_hall(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.12, 0.0, 0.12], [0.88, 0.45, 0.88], WALL_WHITE);
     frustum(
@@ -405,7 +405,7 @@ fn column_hall(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.82, 0.0], [1.0, 1.0, 1.0], WALL_WHITE);
 }
 
-/// The hall with a tower: a long gabled hall and a lattice tower at one end.
+/// The hall with a tower: a long gabled hall and a tapered tower at one end.
 fn tower_hall(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.0, 0.0], [0.7, 0.55, 1.0], WALL_GREY);
     super::gable_roof(mesh, [0.0, 0.55, 0.0], [0.7, 0.75, 1.0], ROOF_DARK);
@@ -413,7 +413,7 @@ fn tower_hall(mesh: &mut OpenModelMesh) {
     pyramid(mesh, [0.84, 0.9, 0.47], [0.9, 1.0, 0.53], HANGAR_OLIVE);
 }
 
-/// The hall with a pool: a wide hall with blue-grey glass bays beside a pool basin and a mast.
+/// The hall with a pool: a tall hall beside a low pool basin, a roof block and a mast.
 fn pool_hall(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.0, 0.0], [0.62, 0.6, 1.0], WALL_GREY);
     cuboid(mesh, [0.62, 0.0, 0.0], [1.0, 0.08, 1.0], WALL_WHITE);
@@ -793,6 +793,29 @@ mod tests {
         {
             let (lo, hi) = bounds(&mesh(name).expect("landmark"));
             assert!(hi[0] - lo[0] >= hi[2] - lo[2], "{name} is longer in z");
+        }
+    }
+
+    #[test]
+    fn the_figures_lie_along_x() {
+        // Their heads sit off-centre along their length, so a head far from 0.5 in x shows the
+        // figure was laid along x, which the fitting turns into a box long in z.
+        for name in ["landmark:figure:dog", "landmark:figure:sphinx"] {
+            let head: Vec<[f32; 3]> = mesh(name)
+                .expect("figure")
+                .triangles
+                .iter()
+                .flat_map(|(t, _)| t.iter().copied())
+                .filter(|c| c[1] > 0.9)
+                .collect();
+            #[expect(clippy::cast_precision_loss, reason = "a few dozen corners")]
+            let n = head.len() as f32;
+            let x = head.iter().map(|c| c[0]).sum::<f32>() / n;
+            let z = head.iter().map(|c| c[2]).sum::<f32>() / n;
+            assert!(
+                (x - 0.5).abs() > (z - 0.5).abs(),
+                "{name}: head at x {x}, z {z}"
+            );
         }
     }
 
