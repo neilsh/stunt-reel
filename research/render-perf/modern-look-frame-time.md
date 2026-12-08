@@ -1,11 +1,11 @@
 ---
-summary: "Modern-look ms/frame per reference film on cloud lavapipe, defaults and each effect switched (#1881): sun shadows cost 16% to 44% outside noisy LAND; most other switches sit in run spread."
+summary: "Modern-look ms/frame per reference film on cloud lavapipe with each effect switched (#1881): sun shadows cost 16% to 44% outside LAND; road pieces sit within run spread (#2015)."
 sidebar_label: "Modern-look frame time"
 ---
 # Render Perf: Modern-Look Frame Time per Effect on Lavapipe
 
-* **Scope**: what each modern-look effect costs a headless render's frame loop, per reference film, and the baseline `mise run modern-bench -- --baseline` compares a later run against.
-* **Sources**: `#1881`, one run of `mise run modern-bench` on 2026-12-08 at `416cadf8`, in a Claude cloud session (4 CPUs reported as Intel Xeon @ 2.30 GHz by `lscpu` in the session, not stored in the figures; the canonical lavapipe, `llvmpipe (LLVM 20.1.2, 256 bits)`); figures in [`modern-look-frame-time.json`](modern-look-frame-time.json).
+* **Scope**: what each modern-look effect costs a headless render's frame loop, per reference film, the baseline `mise run modern-bench -- --baseline` compares a later run against, and what the open-model road pieces cost (§ 4).
+* **Sources**: `#1881`, one run of `mise run modern-bench` on 2026-12-08 at `416cadf8`, in a Claude cloud session (4 CPUs reported as Intel Xeon @ 2.30 GHz by `lscpu` in the session, not stored in the figures; the canonical lavapipe, `llvmpipe (LLVM 20.1.2, 256 bits)`); figures in [`modern-look-frame-time.json`](modern-look-frame-time.json); `#2015`, one hand run on 2026-12-08 at `22259a5` on the stand-in island (§ 4).
   * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree, machine and run, and says nothing about the GPU or another machine.
 
 ## 1. How it is measured
@@ -40,6 +40,31 @@ Ten of these cells moved more than both their own and `defaults`' run spreads: `
 `mise run modern-bench -- --out DIR --baseline research/render-perf/modern-look-frame-time.json` exits 1 when a cell's ms/frame rose more than `--margin` (default `20%`, about twice the `9.6%` quiet-machine spread in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md) § 1) over this run's; `--compare FILE --baseline FILE` checks two figures files without rendering.
 Compare only runs on the same machine class: the figures are of one cloud VM, and 6 of `land`'s 8 cells spread more than the margin here, so a `land` flag needs a rerun before it counts.
 
+## 4. Open-model road pieces (`#2015`)
+
+`[Bounded Observation]`, 2026-12-08, `22259a5`, the same cloud machine class (4 CPUs, cloud lavapipe), with llvmpipe (LLVM 20.1.2, 256 bits), by hand rather than through `mise run modern-bench`, which renders the films with their own shapes.
+
+LOCATION's `3988..=4287` span as `--at-ticks` stills at 320×200, `--look modern --software-only --headless --report-timing`, on the stand-in island (`--open-models=DIR --game builds/patch3`).
+One variant used the committed `data/open`, and the other used a copy of it with the `[roads]` table removed from `prop_assets.toml`, which drops the Kenney road pieces (65,460 of the world's 1,801,029 vertices, `3.6%`).
+After one untimed warm-up round, three timed rounds ran with the two variants alternating.
+Each figure is that run's `--report-timing` loop time divided by its 300 frames, including writing each still.
+
+| Variant | Runs (ms/frame) | Median | Spread |
+|---|---|---:|---:|
+| with road pieces | 385.7, 404.8, 364.0 | 385.7 | `11.2%` |
+| without | 398.0, 367.2, 369.5 | 369.5 | `8.4%` |
+
+The two medians differ by `4.4%`, less than either variant's own run spread, so this run cannot tell the pieces' cost from noise.
+Whether that warrants merging each run of straights into one stretched piece (the option `#2015` held) is the owner's call.
+Unlike § 1, these runs did not wait for the machine to be at most 10% busy; the load average when they were written up was 0.93, 1.45 and 2.89.
+
+On the kit island (`--force-open-models --player PLAYONE.EXE`), the `[roads]` table changes nothing: the world and a still at tick 4100 came out identical with and without it (24,310,147 vertices both times), so that path draws none of the pieces.
+
+## Ruled out
+
+1. The kit island as a place to time the road pieces: it draws none of them (§ 4).
+
 ## Open questions
 
 1. Why `land`'s three runs of one cell spread up to `34.4%` when the other films' spread at most `23%` on the same machine and load (`#1881`).
+2. Why the kit island (`--force-open-models`) draws none of the `[roads]` pieces (`#2015`).
