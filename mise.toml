@@ -362,6 +362,12 @@ description = "[re] Render one film tick once per named variant plus the game fr
 run = "uv run python python/scripts/scene_compare.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.open-model-stills]
+depends = ["ensure"]
+description = "[parity] Render the fixed open-model reference stills, each film's game render beside its open-model render (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), for an open-model PR's project thread (mise run open-model-stills -- [--out-dir DIR] [--only FILM,..] [--no-build] [-- <extra stuntreel args>])"
+run = "uv run python python/scripts/open_model_stills.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.prop-sheet]
 depends = ["ensure"]
 description = "[re] Draw one labelled contact sheet of every open-model prop beside its original shape (mise run prop-sheet -- [--group G,..] [--ids 0x..,..] [--out PNG] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
