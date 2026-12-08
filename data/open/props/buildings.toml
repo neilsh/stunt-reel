@@ -776,7 +776,7 @@ generator = "tower:control"
 [[prop]]
 id = 0x4061
 class = "building"
-generator = "fence:rail"
+generator = "post"
 
 [[prop]]
 id = 0x4066
