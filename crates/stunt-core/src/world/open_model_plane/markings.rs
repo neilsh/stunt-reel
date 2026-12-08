@@ -856,6 +856,7 @@ mod tests {
             plane: Some(plane),
             mesh: None,
             colour: None,
+            dressing: None,
         }
     }
 

@@ -52,18 +52,52 @@ struct AssetRow {
     models: Vec<String>,
     #[serde(default)]
     yaw: u8,
+    #[serde(default)]
+    dress: bool,
+    #[serde(default)]
+    look: Option<String>,
+}
+
+/// Rejects a row whose `dress` and `look` fields do not describe a dress model.
+fn check_rows(file: &AssetsFile) -> Result<(), String> {
+    for row in &file.asset {
+        if row.dress {
+            if row.class.is_some() {
+                return Err("a dress row needs an id".to_owned());
+            }
+            if row.look.as_deref() != Some("modern") {
+                return Err("a dress row needs look = \"modern\"".to_owned());
+            }
+        } else if row.look.is_some() {
+            return Err("look needs dress = true".to_owned());
+        }
+        if let Some(look) = row.look.as_deref()
+            && look != "modern"
+        {
+            return Err(format!("unknown look {look:?}"));
+        }
+    }
+    Ok(())
 }
 
 /// The mapping row `p` takes: its `id` row, else its class's row unless a `generator` already
 /// gave it a mesh.
 fn pick_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow> {
     let class = format!("{:?}", p.class).to_lowercase();
-    file.asset.iter().find(|r| r.id == Some(p.id)).or_else(|| {
-        file.asset
-            .iter()
-            .find(|r| r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
-            .filter(|_| p.mesh.is_none())
-    })
+    file.asset
+        .iter()
+        .find(|r| !r.dress && r.id == Some(p.id))
+        .or_else(|| {
+            file.asset
+                .iter()
+                .find(|r| !r.dress && r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
+                .filter(|_| p.mesh.is_none())
+        })
+}
+
+/// The dress row beside `p`'s shape: the row with `dress` set and `p`'s id.
+fn pick_dress_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow> {
+    file.asset.iter().find(|r| r.dress && r.id == Some(p.id))
 }
 
 /// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
@@ -85,26 +119,39 @@ pub(crate) fn apply_prop_assets(
     };
     let file: AssetsFile =
         toml::from_str(&text).map_err(|e| format!("{}: {e}", mapping.display()))?;
+    check_rows(&file).map_err(|e| format!("{}: {e}", mapping.display()))?;
     let mut cache: std::collections::HashMap<(String, u8), OpenModelMesh> =
         std::collections::HashMap::new();
     for p in props.iter_mut() {
-        let Some(row) = pick_row(&file, p) else {
-            continue;
-        };
-        let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1)) else {
-            continue;
-        };
-        let key = (model.clone(), row.yaw);
-        let mesh = if let Some(m) = cache.get(&key) {
-            m.clone()
-        } else {
-            let mut m = load_glb(&packs.join(model), snap, island)?;
-            m.yaw_quarters = row.yaw % 4;
-            cache.insert(key, m.clone());
-            m
-        };
-        p.mesh = Some(mesh);
-        p.plane = None;
+        if let Some(row) = pick_row(&file, p)
+            && let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1))
+        {
+            let key = (model.clone(), row.yaw);
+            let mesh = if let Some(m) = cache.get(&key) {
+                m.clone()
+            } else {
+                let mut m = load_glb(&packs.join(model), snap, island)?;
+                m.yaw_quarters = row.yaw % 4;
+                cache.insert(key, m.clone());
+                m
+            };
+            p.mesh = Some(mesh);
+            p.plane = None;
+        }
+        if let Some(row) = pick_dress_row(&file, p)
+            && let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1))
+        {
+            let key = (model.clone(), row.yaw);
+            let mesh = if let Some(m) = cache.get(&key) {
+                m.clone()
+            } else {
+                let mut m = load_glb(&packs.join(model), snap, island)?;
+                m.yaw_quarters = row.yaw % 4;
+                cache.insert(key, m.clone());
+                m
+            };
+            p.dressing = Some(mesh);
+        }
     }
     features.districts = vec![None; features.grids.len()];
     for row in &file.district {
@@ -566,6 +613,7 @@ mod tests {
             plane: None,
             mesh,
             colour: None,
+            dressing: None,
         }
     }
 
@@ -589,6 +637,50 @@ mod tests {
             Some("id.glb"),
             "an id row still wins"
         );
+    }
+
+    #[test]
+    fn a_dress_row_is_not_a_mesh_row() {
+        let file: AssetsFile = toml::from_str(concat!(
+            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\nmodels = [\"m.glb\"]\n",
+        ))
+        .expect("mapping parses");
+        let p = car(0x05F1, None);
+        assert_eq!(
+            pick_row(&file, &p).map(|r| r.models[0].as_str()),
+            Some("m.glb")
+        );
+        assert_eq!(
+            pick_dress_row(&file, &p).map(|r| r.models[0].as_str()),
+            Some("d.glb")
+        );
+        let only_dress: AssetsFile = toml::from_str(
+            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+        )
+        .expect("mapping parses");
+        assert!(
+            pick_row(&only_dress, &p).is_none(),
+            "a dress row is no mesh row"
+        );
+    }
+
+    #[test]
+    fn check_rows_rejects_bad_dress_rows() {
+        let check = |text: &str| {
+            let file: AssetsFile = toml::from_str(text).expect("mapping parses");
+            check_rows(&file)
+        };
+        for bad in [
+            "[[asset]]\nclass = \"car\"\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\ndress = true\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\nlook = \"modern\"\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"classic\"\nmodels = [\"d.glb\"]\n",
+        ] {
+            assert!(check(bad).is_err(), "{bad}");
+        }
+        check("[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n")
+            .expect("a valid dress row");
     }
 
     /// A class row nothing takes is dead weight that misleads a reader (#1956).
@@ -622,6 +714,9 @@ mod tests {
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
         let mut checked = 0;
         for row in &file.asset {
+            if row.dress {
+                continue;
+            }
             let Some(id) = row.id else { continue };
             let Some(prop) = props.iter().find(|p| p.id == id) else {
                 continue;

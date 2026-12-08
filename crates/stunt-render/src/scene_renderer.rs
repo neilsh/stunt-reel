@@ -906,6 +906,7 @@ impl SceneRenderer {
                     Some(&lod_view),
                     view_proj,
                     camera_uniform.disc_depth_scale,
+                    camera_resources.look() == Look::Modern,
                 )
             };
             let TaggedSlices { base, decals } = tagged;
@@ -947,6 +948,7 @@ impl SceneRenderer {
                 local_eye,
                 Some(&view),
                 &[],
+                camera_resources.look() == Look::Modern,
             );
             if meshes.0.is_empty() && meshes.1.is_empty() {
                 continue;
@@ -1018,6 +1020,7 @@ impl SceneRenderer {
                 local_eye,
                 Some(&view),
                 &verdicts,
+                camera_resources.look() == Look::Modern,
             );
             // The parity look paints an actor's shape in list order under a perspective
             // camera (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
@@ -1043,6 +1046,7 @@ impl SceneRenderer {
                     actor.distance,
                     Mat4::from_cols_array(&relative),
                     Some(&view),
+                    camera_resources.look() == Look::Modern,
                 );
                 (relative, base.into_iter().chain(decals).collect::<Vec<_>>())
             });
@@ -1134,7 +1138,14 @@ impl SceneRenderer {
                 },
                 None => Square::of(sprite),
             };
-            let (base, decals) = model.collect_visible_meshes(0, 0.0, eye, None, &[]);
+            let (base, decals) = model.collect_visible_meshes(
+                0,
+                0.0,
+                eye,
+                None,
+                &[],
+                camera_resources.look() == Look::Modern,
+            );
             let layer = LAYER_FIRST_ACTOR + u32::try_from(sprite.actor).unwrap_or(u32::MAX);
             // Blitted, not filled: its run quads keep their projection, so the square covers
             // the pixels whose centres it holds (`research/playone-exe/sod-animate.md` § 4),

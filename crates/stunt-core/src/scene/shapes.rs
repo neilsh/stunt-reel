@@ -313,6 +313,7 @@ mod posable_tests {
             plane: Some(PlaneKind::spec(plane)),
             mesh: None,
             colour: None,
+            dressing: None,
         };
         let spinning = open_model_shape(&prop(PlaneKind::Prop));
         let jet = open_model_shape(&prop(PlaneKind::Jet));

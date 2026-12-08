@@ -252,6 +252,9 @@ pub enum VisibilityCondition {
         /// Visibility threshold on the dot product between `normal` and the view direction.
         max_dot: f32,
     },
+    /// Visible only under the renderer's modern look: an open-model dressing such as a cave
+    /// mouth on a tunnel portal (issue #1965), which the parity look never draws.
+    ModernLook,
 }
 
 /// Functional classification of an intermediate scene graph node.
