@@ -997,7 +997,20 @@ mod tests {
     }
 
     #[test]
-    fn markings_without_panel_lines_or_anti_glare_leave_the_top_bare() {
+    fn panel_lines_paint_only_when_set() {
+        let decals = |panel_lines| {
+            let ir = open_model_shape(&prop(Markings {
+                panel_lines,
+                ..Markings::default()
+            }));
+            meshes(&ir).iter().filter(|m| m.3).map(|m| m.2).sum::<u32>()
+        };
+        assert!(decals(true) > 0, "no panel lines");
+        assert_eq!(decals(false), 0, "unasked panel lines");
+    }
+
+    #[test]
+    fn an_anti_glare_panel_paints_only_when_set() {
         let ir = open_model_shape(&prop(Markings {
             anti_glare: Some(Ramp::Black),
             ..Markings::default()
