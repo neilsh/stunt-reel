@@ -42,7 +42,7 @@ No per-film pass threshold is set yet: thresholds follow a full corpus sweep.
 
 ## Ruled out
 
-- A loader fault behind `kenney/nature/tree_default.glb` drawing as a box for 0x0508 (#2028): `load_glb` reads it as 114 triangles with tree bounds (0.76 x 1.71 x 0.65 m), so the box came from the row's fit, not the loader.
+- A `load_glb` fault in `kenney/nature/tree_default.glb`, reported as drawing as a box when an earlier row gave it to 0x0508 (#2028; the row now names `tree_oak.glb` and no row names it): `load_glb` reads it as 114 triangles spanning 0.76 x 1.71 x 0.65 m, a tree's shape, so the loader is not the cause.
 
 ## First run
 
