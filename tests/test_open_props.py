@@ -145,3 +145,11 @@ def test_every_letters_shape_draws_a_letter() -> None:
     ]
     assert not missing, f"LETTERS shapes without a letter: {missing}"
     assert not unknown, f"unknown letter generators: {unknown}"
+
+
+def test_animal_rows_name_an_animal_generator() -> None:
+    """Each animal actor row draws an ``animal:`` generator."""
+    generators = {row["id"]: row.get("generator", "") for _, row in open_props.read_rows(OPEN)}
+    wanted = {0x3B09, 0x3B0C, 0x3B10, 0x3B11, 0x3B12, 0x3B15, 0x3B16, 0x3B22}
+    assert wanted <= generators.keys()
+    assert all(generators[ident].startswith("animal:") for ident in wanted)

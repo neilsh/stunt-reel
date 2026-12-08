@@ -53,18 +53,50 @@ id = 0x3B05
 id = 0x3B08
 
 [[prop]]
+id = 0x3B09
+generator = "animal:small:brown"
+
+[[prop]]
 id = 0x3B0A
 
 [[prop]]
 id = 0x3B0B
 
 [[prop]]
+id = 0x3B0C
+generator = "animal:bird:white"
+
+[[prop]]
+id = 0x3B10
+generator = "animal:large:brown"
+
+[[prop]]
+id = 0x3B11
+generator = "animal:large:tan"
+
+[[prop]]
+id = 0x3B12
+generator = "animal:large:black"
+
+[[prop]]
 id = 0x3B13
 solid = true
 
 [[prop]]
+id = 0x3B15
+generator = "animal:low:tan"
+
+[[prop]]
+id = 0x3B16
+generator = "animal:low:tan"
+
+[[prop]]
 id = 0x3B17
 solid = true
+
+[[prop]]
+id = 0x3B22
+generator = "animal:small:grey"
 
 [[prop]]
 id = 0x3B28
