@@ -323,10 +323,32 @@ fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
     Some([f32::from(r), f32::from(g), f32::from(b)])
 }
 
+/// Mean texel of `image` over the UV rectangle bounding the triangle `uv`, on an 8 x 8 grid: one
+/// flat colour per face, the same for both triangles of a rectangular face, whether its UVs sit in
+/// a one-colour swatch or span a painted texture.
+fn sample_triangle(image: &gltf::image::Data, uv: [[f32; 2]; 3]) -> Option<[f32; 3]> {
+    const STEPS: u8 = 8;
+    let (mut lo, mut hi) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+    for [u, v] in uv {
+        lo = [lo[0].min(u), lo[1].min(v)];
+        hi = [hi[0].max(u), hi[1].max(v)];
+    }
+    let [(u0, u1), (v0, v1)] = [(lo[0], hi[0]), (lo[1], hi[1])];
+    let at = |a: f32, b: f32, s: u8| a + (b - a) * (f32::from(s) + 0.5) / f32::from(STEPS);
+    let mut sum = [0.0; 3];
+    for i in 0..STEPS {
+        for j in 0..STEPS {
+            let [r, g, b] = sample(image, [at(u0, u1, i), at(v0, v1, j)])?;
+            sum = [sum[0] + r, sum[1] + g, sum[2] + b];
+        }
+    }
+    Some(sum.map(|s| s / f32::from(STEPS * STEPS)))
+}
+
 /// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
-/// coloured by its material's base colour times its texture at the triangle's centre, snapped to
-/// `snap`; each corner also keeps that colour at its own texture point, unsnapped but given
-/// `island`'s hues when given, and its authored normal, for the modern look.
+/// coloured by its material's base colour times its texture's mean over the triangle, snapped to
+/// `snap`; each corner also keeps that colour, unsnapped but given `island`'s hues when given,
+/// and its authored normal, for the modern look.
 /// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
 /// `texture`, when given, replaces every textured material's base-colour image.
 fn load_glb(
@@ -405,35 +427,30 @@ fn load_glb(
                     factor[1] * 255.0 * t[1],
                     factor[2] * 255.0 * t[2],
                 ];
-                let tinted = |uv: Option<&[f32; 2]>| {
-                    let t = texture.zip(uv).and_then(|(image, &uv)| sample(image, uv));
-                    t.map_or(base, |[tr, tg, tb]| {
-                        let [r, g, b] = base;
-                        [r * tr / 255.0, g * tg / 255.0, b * tb / 255.0]
-                    })
-                };
-                mesh.corner_colours.push(idx.map(|i| {
-                    let [r, g, b] = tinted(uvs.as_ref().and_then(|u| u.get(i))).map(to_u8);
+                let tri_uv = uvs.as_ref().and_then(|u| {
+                    let [p, q, r] = idx.map(|i| u.get(i).copied());
+                    Some([p?, q?, r?])
+                });
+                let mut rgb = base;
+                if let Some(t) = texture
+                    .zip(tri_uv)
+                    .and_then(|(image, uv)| sample_triangle(image, uv))
+                {
+                    rgb = [
+                        rgb[0] * t[0] / 255.0,
+                        rgb[1] * t[1] / 255.0,
+                        rgb[2] * t[2] / 255.0,
+                    ];
+                }
+                let corner = {
+                    let [r, g, b] = rgb.map(to_u8);
                     let (r, g, b) = island.map_or((r, g, b), |p| p.recolour((r, g, b)));
                     [r, g, b]
-                }));
+                };
+                mesh.corner_colours.push([corner; 3]);
                 if let Some(normals) = &normals {
                     mesh.corner_normals
                         .push(idx.map(|i| normals.get(i).copied().unwrap_or([0.0, 0.0, 0.0])));
-                }
-                let mut rgb = base;
-                if let (Some(image), Some(uvs)) = (texture, &uvs) {
-                    let uv = idx
-                        .iter()
-                        .filter_map(|&i| uvs.get(i))
-                        .fold([0.0, 0.0], |a, u| [a[0] + u[0] / 3.0, a[1] + u[1] / 3.0]);
-                    if let Some(t) = sample(image, uv) {
-                        rgb = [
-                            rgb[0] * t[0] / 255.0,
-                            rgb[1] * t[1] / 255.0,
-                            rgb[2] * t[2] / 255.0,
-                        ];
-                    }
                 }
                 mesh.triangles
                     .push(([a, b, c], nearest_index_in(rgb, snap, 0, SNAP_ENTRIES)));
