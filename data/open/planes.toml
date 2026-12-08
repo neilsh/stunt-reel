@@ -5,8 +5,10 @@
 # tail sit on the fuselage (`along` its length, `mount` in its half-heights), each engine on the
 # nose, the fuselage or a wing. A plane whose parts overshoot the box is shrunk back into it.
 # No game geometry. Types and units: stunt-core world/open_model_plane/spec.rs. A row replaces its
-# prop's `plane` preset. Markings (#1962) follow public photographs of the real aircraft: national
-# insignia, fin flash and airline cheatlines; no game art.
+# prop's `plane` preset. Markings (#1962, #1961) follow public photographs of the real aircraft:
+# national insignia, fin flash, airline cheatlines, anti-glare panels and panel lines; no game art.
+# Codes are invented in each aircraft's real style (squadron letters, buzz numbers, registrations),
+# never a real airframe's serial.
 
 [[plane]]
 id = 0x7F02
@@ -39,6 +41,10 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "red"
 [plane.markings]
+code = "FU-417"
+code_paint = "black"
+panel_lines = true
+anti_glare = "olive"
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -157,6 +163,8 @@ at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
 [plane.markings]
+code = "N38KS"
+code_paint = "black"
 cheatline = "red"
 
 [[plane]]
@@ -196,6 +204,10 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
+code = "VX-M"
+code_paint = "black"
+panel_lines = true
+anti_glare = "olive"
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -276,6 +288,7 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
 [plane.markings]
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -311,6 +324,9 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "grey"
 [plane.markings]
+code = "305"
+code_paint = "black"
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -382,6 +398,9 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
 [plane.markings]
+code = "31"
+code_paint = "red"
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["red"]
@@ -425,6 +444,7 @@ mirror = true
 length = 0.2
 radius = 0.18
 [plane.markings]
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["black"]
@@ -509,6 +529,8 @@ at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
 [plane.markings]
+code = "N4417Q"
+code_paint = "blue"
 cheatline = "blue"
 
 [[plane]]
@@ -549,6 +571,8 @@ mirror = true
 length = 0.15
 radius = 0.13
 [plane.markings]
+code = "N603RX"
+code_paint = "red"
 cheatline = "red"
 
 [[plane]]
@@ -588,6 +612,8 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
+panel_lines = true
+anti_glare = "black"
 [plane.markings.insignia]
 kind = "roundel"
 colours = ["white", "red"]
@@ -629,6 +655,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
+code = "7"
+code_paint = "black"
+panel_lines = true
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]
@@ -749,6 +778,7 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "grey"
 [plane.markings]
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -889,6 +919,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
+code = "27"
+code_paint = "white"
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -930,6 +963,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
+code = "JX-R"
+code_paint = "grey"
+panel_lines = true
 fin_flash = ["red", "white", "blue"]
 [plane.markings.insignia]
 kind = "roundel"
@@ -1007,6 +1043,9 @@ tailplane_span = 0.5
 tailplane_chord = 0.17
 paint = "yellow"
 [plane.markings]
+code = "17"
+code_paint = "blue"
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["red"]
@@ -1260,6 +1299,8 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
+code = "N8312W"
+code_paint = "white"
 cheatline = "white"
 
 [[plane]]
@@ -1300,6 +1341,9 @@ mirror = true
 length = 0.3
 radius = 0.3
 [plane.markings]
+code = "M9-CK"
+code_paint = "black"
+panel_lines = true
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]
@@ -1342,6 +1386,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
+code = "S7-AK"
+code_paint = "black"
+panel_lines = true
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]
@@ -1384,6 +1431,8 @@ at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
 [plane.markings]
+code = "N35VB"
+code_paint = "blue"
 cheatline = "blue"
 
 [[plane]]
@@ -1479,6 +1528,7 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
 [plane.markings]
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -1613,6 +1663,9 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "red"
 [plane.markings]
+code = "42"
+code_paint = "red"
+panel_lines = true
 [plane.markings.insignia]
 kind = "star"
 colours = ["red"]
@@ -1655,6 +1708,9 @@ mirror = true
 length = 0.3
 radius = 0.3
 [plane.markings]
+code = "4D-AL"
+code_paint = "black"
+panel_lines = true
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]

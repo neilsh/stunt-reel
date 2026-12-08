@@ -457,6 +457,84 @@ pub struct Markings {
     /// The outer ends of each wing, over it.
     #[cfg_attr(feature = "serde", serde(default))]
     pub wingtips: Option<Ramp>,
+    /// A code or number on each fuselage side, invented in the real aircraft's style (#1961).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub code: Option<Code>,
+    /// The code's paint.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "is_default_ramp")
+    )]
+    pub code_paint: Ramp,
+    /// Thin dark rings round the fuselage at its cowl, wing-root and tail joins.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_false"))]
+    pub panel_lines: bool,
+    /// A panel on top of the nose from the canopy forward.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub anti_glare: Option<Ramp>,
+}
+
+#[cfg(feature = "serde")]
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if signature"
+)]
+fn is_default_ramp(r: &Ramp) -> bool {
+    *r == Ramp::default()
+}
+
+#[cfg(feature = "serde")]
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if signature"
+)]
+const fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// A painted code: one to [`Code::MAX_LEN`] of `A`-`Z`, `0`-`9` and `-`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(try_from = "String", into = "String")
+)]
+pub struct Code(String);
+
+impl Code {
+    /// The most characters a code holds.
+    pub const MAX_LEN: usize = 6;
+
+    /// Its characters.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Code {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let fits = (1..=Self::MAX_LEN).contains(&text.chars().count())
+            && text
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-');
+        if fits {
+            Ok(Self(text))
+        } else {
+            Err(format!(
+                "code {text:?} is not 1 to {} of A-Z, 0-9 and -",
+                Self::MAX_LEN
+            ))
+        }
+    }
+}
+
+impl From<Code> for String {
+    fn from(code: Code) -> Self {
+        code.0
+    }
 }
 
 impl Markings {
