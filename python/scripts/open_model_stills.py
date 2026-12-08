@@ -5,9 +5,9 @@ Usage::
     mise run open-model-stills [--out-dir DIR] [--no-build] [--only NAME[,NAME]]
         [-- <extra stuntreel args>]
 
-Each still is two headless ``stuntreel`` renders of one film tick: ``game`` plays the film
-with its own archive on the kit's island, and ``open models`` adds ``--force-open-models``. They run in parallel,
-then a labelled sheet goes to ``build/scratch/open-model-stills/<film>_<tick>.png``, one line
+Each still is two headless ``stuntreel`` renders of one film tick on the kit's island:
+``game`` plays the film with its own archive, and ``open models`` adds
+``--force-open-models``. They run in parallel, then a labelled sheet goes to ``build/scratch/open-model-stills/<film>_<tick>.png``, one line
 each. The four reference films come from ``references.toml``; ``INTRUD2`` comes from the
 ``corpus-community-films-all`` archive. ``--out-dir`` writes elsewhere; only each still's own
 sheet and panel folder are replaced.

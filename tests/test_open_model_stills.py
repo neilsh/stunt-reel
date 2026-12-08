@@ -164,6 +164,9 @@ def test_main_writes_one_sheet_per_film_named_after_the_film_and_tick(
 
     assert code == 0
     assert len(calls) == 10, "two panels per film"
+    player = str(root / public_assets.INTO / "PLAYONE.EXE")
+    for argv, _ in calls:
+        assert argv[argv.index("--player") + 1] == player, "every panel plays on the kit island"
     assert sorted(path.name for path in out_dir.glob("*.png")) == sorted(_sheet_names())
     lines = capsys.readouterr().out.splitlines()
     assert lines[:-1] == [str(out_dir / name) for name in _sheet_names()]
