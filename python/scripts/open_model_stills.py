@@ -6,7 +6,7 @@ Usage::
         [-- <extra stuntreel args>]
 
 Each still is two headless ``stuntreel`` renders of one film tick: ``game`` plays the film
-with its own archive, and ``open models`` adds ``--force-open-models``. They run in parallel,
+with its own archive on the kit's island, and ``open models`` adds ``--force-open-models``. They run in parallel,
 then a labelled sheet goes to ``build/scratch/open-model-stills/<film>_<tick>.png``, one line
 each. The four reference films come from ``references.toml``; ``INTRUD2`` comes from the
 ``corpus-community-films-all`` archive. ``--out-dir`` writes elsewhere; only each still's own
@@ -153,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     if not kit.is_dir():
         print(f"open_model_stills: no kit at {kit}; {KIT_FETCH}", file=sys.stderr)
         return 1
+    # Without --player the game panel finds no island beside a corpus film and draws only sea.
+    extra = ["--player", str(kit / "PLAYONE.EXE"), *args.extra]
     if not args.no_build:
         if binary_locked(binary_path()):
             print(
@@ -170,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         expected += 1
         with parity_pipeline.reference_job(root, name) as job:
-            result = render_still(binary, job.flm, tick, out_dir, args.extra)
+            result = render_still(binary, job.flm, tick, out_dir, extra)
         if isinstance(result, str):
             print(result, file=sys.stderr)
         else:
@@ -185,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         if not flm.is_file():
             print(f"open_model_stills: no {flm}; {FETCH}", file=sys.stderr)
             continue
-        result = render_still(binary, flm, tick, out_dir, args.extra)
+        result = render_still(binary, flm, tick, out_dir, extra)
         if isinstance(result, str):
             print(result, file=sys.stderr)
         else:
