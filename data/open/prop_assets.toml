@@ -336,7 +336,7 @@ models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x0507
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x03A1
