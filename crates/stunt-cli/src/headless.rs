@@ -11,7 +11,9 @@ use stunt_core::contracts::PaletteControls;
 use stunt_core::flm::CAMERA_FORWARD;
 use stunt_core::scene::{FilmScene, RotorArm, SceneFrame, ViewCamera};
 use stunt_parity::{AdapterClass, FilmId, Geometry, RenderAdapter};
-use stunt_render::{FfmpegVideoWriter, Offscreen, PageSink, RenderedPage, Renderer, SinkError};
+use stunt_render::{
+    FfmpegVideoWriter, Look, Offscreen, PageSink, RenderedPage, Renderer, SinkError,
+};
 
 use crate::config::CliConfig;
 use crate::memory_report::MemoryReport;
@@ -25,6 +27,12 @@ use stunt_score::parity_artifacts::{PageView, RenderJournal, TickBank};
 /// render store instead.
 fn sample_png_name(index: usize) -> String {
     format!("sample_{index:04}.png")
+}
+
+/// File name written under --out-dir for a whole tick of a viewer-only look, which has no
+/// render store.
+fn tick_png_name(tick: usize) -> String {
+    format!("tick_{tick:05}.png")
 }
 
 /// Saves tightly packed RGBA8 bytes as a PNG.
@@ -98,6 +106,11 @@ impl SampleSink {
     ) -> Result<(), String> {
         if let Some(out_dir) = &self.out_dir {
             match key {
+                SampleKey::Tick(tick) if self.journal.is_none() => {
+                    let frame_path = out_dir.join(tick_png_name(tick));
+                    save_rgba_png(&frame_path, page.width(), page.height(), page.rgba())
+                        .map_err(|e| format!("{key}: {e}"))?;
+                }
                 SampleKey::Tick(tick) => {
                     let tick = u32::try_from(tick)
                         .map_err(|_| format!("{key}: tick does not fit a u32"))?;
@@ -280,9 +293,11 @@ pub(crate) fn run_headless(
         height: config.height,
         viewport_rows: config.viewport_rows,
     };
+    // Only the Mode 13h look fills the render store; a viewer-only look writes tick PNGs.
     let journal = config
         .out_dir
         .as_ref()
+        .filter(|_| config.look == Look::Mode13h)
         .map(|dir| {
             RenderJournal::begin(dir, film, geometry)
                 .map(|j| j.with_island_palette(scene.island_palette().cloned()))
@@ -401,6 +416,7 @@ mod tests {
     fn evenly_spaced_samples_are_named_by_their_index() {
         assert_eq!(sample_png_name(1), "sample_0001.png");
         assert_eq!(sample_png_name(140), "sample_0140.png");
+        assert_eq!(tick_png_name(300), "tick_00300.png");
     }
 
     /// Scratch directory removed on drop.

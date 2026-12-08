@@ -134,8 +134,8 @@ struct Options {
     software_only: bool,
     /// How the film is shaded: mode13h (flat palette indices, what is scored against PLAYONE),
     /// modern (viewer-only lighting and fog) or diagnostic (viewer-only: each object its own
-    /// colour, outlines, ground grid); neither viewer-only look with --out-dir, whose store
-    /// holds Mode 13h
+    /// colour, outlines, ground grid); a viewer-only look takes --out-dir only with --at-ticks,
+    /// writing `DIR/tick_NNNNN.png` stills instead of the store, which holds Mode 13h
     #[arg(long, value_enum, value_name = "LOOK", default_value_t = LookArg::Mode13h)]
     look: LookArg,
     /// With --look modern: leave the colour ungraded (no added saturation, contrast or warm shift)
@@ -588,10 +588,24 @@ impl CliConfig {
         if let Some(name) = viewer_look
             && out_dir.is_some()
         {
-            return Err(format!(
-                "--look {name} is viewer-only and the render store holds Mode 13h renders; \
-                 drop --out-dir (use -o for a still or --video for a film)"
-            ));
+            if tick_list.is_none() {
+                return Err(format!(
+                    "--look {name} is viewer-only and the render store holds Mode 13h renders; \
+                     drop --out-dir (use -o for a still, --at-ticks for stills or --video for a film)"
+                ));
+            }
+            for (set, flag) in [
+                (bank_span_ticks.is_some(), "--bank-span-ticks"),
+                (rotor_arm_ticks.is_some(), "--rotor-arm-ticks"),
+                (workers > 1, "--workers"),
+            ] {
+                if set {
+                    return Err(format!(
+                        "{flag} applies to the Mode 13h render store; --look {name} with \
+                         --at-ticks writes stills only"
+                    ));
+                }
+            }
         }
 
         for (flag, on) in [

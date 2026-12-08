@@ -339,7 +339,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.frame]
 depends = ["ensure"]
-description = "[parity] Render film ticks in one process and write each beside its reference capture frame (mise run frame -- --film intro --ticks 48,92,1009 [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1]; --var draws one panel per value after the capture)"
+description = "[parity] Render film ticks in one process per look and write each beside its reference capture frame (mise run frame -- (--film intro | --flm PATH [--open-models]) --ticks 48,92,1009 [--look mode13h|modern|both] [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1] [-- <modern-look flags>]; --var draws one panel per value after the capture)"
 run = "uv run python python/scripts/parity_frame.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 

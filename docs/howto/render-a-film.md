@@ -141,6 +141,7 @@ A `LOCATION` worker peaked at about 953 MiB (0.93 GiB) on Linux lavapipe before 
 
 `mise run frame -- --film intro --ticks 48,92,1009 [--crop x0,y0,x1,y1] [--scale N] [--no-build]` renders the listed ticks in one process and writes each beside its reference capture frame; a tick the capture holds no frame for is rendered, and its nearest captured ticks are printed instead of a picture; PNGs and the render store go to `build/scratch/frame/<film>/`.
 `stuntreel --at-ticks T,T,... --out-dir DIR` is the underlying flag.
+For the modern look, or a film with no capture, see [Render quick stills of a film](render-quick-stills.md).
 
 ## Compare its looks in one video
 

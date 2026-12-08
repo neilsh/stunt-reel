@@ -34,6 +34,33 @@ fn test_ticks_parse_sorted_and_need_out_dir() {
 }
 
 #[test]
+fn test_viewer_look_takes_out_dir_only_with_at_ticks() {
+    let config = parse(&[
+        "--look",
+        "modern",
+        "--at-ticks",
+        "3,7",
+        "--out-dir",
+        "o",
+        "--clouds",
+    ])
+    .expect("modern stills parse");
+    assert_eq!(config.tick_list, Some(vec![3, 7]));
+    parse(&["--look", "diagnostic", "--at-ticks", "3", "--out-dir", "o"]).unwrap();
+    parse(&["--look", "modern", "--out-dir", "o"]).unwrap_err();
+    parse(&["--look", "modern", "--out-dir", "o", "--sample-count", "4"]).unwrap_err();
+    for store_only in [
+        &["--bank-span-ticks", "3"][..],
+        &["--rotor-arm-ticks", "3:solid"],
+        &["--workers", "2"],
+    ] {
+        let mut args = vec!["--look", "modern", "--at-ticks", "3", "--out-dir", "o"];
+        args.extend_from_slice(store_only);
+        parse(&args).unwrap_err();
+    }
+}
+
+#[test]
 fn test_bank_span_ticks_parse_sorted_and_need_out_dir() {
     let config = parse(&["--bank-span-ticks", "40, 21,40", "--out-dir", "o"]).expect("parses");
     assert_eq!(config.bank_span_ticks, vec![21, 40]);
@@ -320,7 +347,6 @@ fn test_the_render_store_refuses_the_modern_look() {
     for extra in [
         &["--out-dir", "d"][..],
         &["--out-dir", "d", "--sample-count", "3"],
-        &["--out-dir", "d", "--at-ticks", "1,2"],
         &["--out-dir", "d", "--workers", "2"],
     ] {
         let mut args = vec!["--look", "modern", "x.FLM"];
