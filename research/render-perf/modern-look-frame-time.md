@@ -1,0 +1,45 @@
+---
+summary: "Modern-look ms/frame per reference film on cloud lavapipe, defaults and each effect switched (#1881): sun shadows cost 16% to 44% outside noisy LAND; most other switches sit in run spread."
+sidebar_label: "Modern-look frame time"
+---
+# Render Perf: Modern-Look Frame Time per Effect on Lavapipe
+
+* **Scope**: what each modern-look effect costs a headless render's frame loop, per reference film, and the baseline `mise run modern-bench -- --baseline` compares a later run against.
+* **Sources**: `#1881`, one run of `mise run modern-bench` on 2026-12-08 at `416cadf8`, in a Claude cloud session (4 CPUs reported as Intel Xeon @ 2.30 GHz by `lscpu` in the session, not stored in the figures; the canonical lavapipe, `llvmpipe (LLVM 20.1.2, 256 bits)`); figures in [`modern-look-frame-time.json`](modern-look-frame-time.json).
+  * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree, machine and run, and says nothing about the GPU or another machine.
+
+## 1. How it is measured
+
+`mise run modern-bench` renders a 300-tick span centred in each reference film's capture with `--headless --look modern --software-only`, as stills (`--at-ticks`, 320×200), once per variant: `defaults`, each opt-in effect on (`--clouds`, `--sun-shadows`) and each default effect off (`--no-detail`, `--no-grade`, `--no-vignette`, `--no-bloom`, `--no-antialias`).
+It runs one untimed warm-up round, then three timed rounds in rotating order, waiting before each timed run for the machine to be at most 10% busy as `mise run ab` does ([`lavapipe-timing-noise.md`](lavapipe-timing-noise.md)).
+A cell is the median `--report-timing` loop time over its span's 300 frames; the loop includes writing each still.
+In this run the runner's log (not the figures file) showed other processes using 0% to 2% of the CPUs and no render was retried; in the run before it one render (`BALLOON`, `--no-bloom`) exited on `SIGSEGV` after 85 runs and passed on three reruns, so the bench now reruns a failed render once and lists it under `retries`.
+
+## 2. Ms/frame per film and variant (`#1881`)
+
+`[Bounded Observation]`, 2026-12-08, `416cadf8`, cloud lavapipe, 3 timed runs per cell.
+
+| Film | Span | `defaults` | `clouds` | `sun-shadows` | `no-detail` | `no-grade` | `no-vignette` | `no-bloom` | `no-antialias` |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ctry | `524..=823` | 12.6 | 14.5 | 15.9 | 11.3 | 12.3 | 13.0 | 12.0 | 12.3 |
+| intro | `1766..=2065` | 11.6 | 12.7 | 13.5 | 9.7 | 11.5 | 10.7 | 9.7 | 11.1 |
+| land | `423..=722` | 19.9 | 23.6 | 21.7 | 21.2 | 20.7 | 22.1 | 17.6 | 22.0 |
+| balloon | `452..=751` | 35.1 | 37.8 | 43.8 | 34.4 | 34.1 | 34.7 | 35.3 | 34.9 |
+| traintnl | `472..=771` | 48.6 | 50.2 | 56.2 | 46.2 | 49.4 | 48.9 | 44.8 | 49.9 |
+| bomb | `1721..=2020` | 30.5 | 30.3 | 37.3 | 29.5 | 30.2 | 30.0 | 29.3 | 32.2 |
+| location | `3988..=4287` | 85.0 | 90.3 | 122.4 | 85.2 | 85.1 | 87.2 | 83.2 | 87.2 |
+
+The three runs of one cell spread (slowest over fastest) from `0.6%` to `34.4%`; `land`'s cells spread `15.5%` to `34.4%`, every other film's at most `23%`.
+Outside `land`, `--sun-shadows` added `16%` (`intro`, `traintnl`) to `44%` (`location`): `26%` on `ctry`, `25%` on `balloon` and `22%` on `bomb`, each more than its two cells' run spread.
+`--clouds` added `-1%` (`bomb`) to `15%` (`ctry`), and switching a default effect off moved a film `-16%` to `+6%` (`bomb`'s `--no-antialias`).
+Ten of these cells moved more than both their own and `defaults`' run spreads: `--clouds` on `ctry` (`+15%`), `intro` (`+9%`), `location` (`+6%`) and `traintnl` (`+3.3%`, past its `defaults` spread of `3.3%` by `0.02` points); `--no-detail` on `intro` (`-16%`), `ctry` (`-11%`) and `traintnl` (`-5%`); `--no-bloom` on `intro` (`-16%`) and `traintnl` (`-8%`); and `intro`'s `--no-vignette` (`-8%`); the other 26 moved less than one of those spreads.
+`land`'s deltas (`--sun-shadows` `+9%`, `--clouds` `+19%`, default effects off `-11%` to `+11%`) all lie within its `15.5%` to `34.4%` run spreads.
+
+## 3. Using it as a baseline
+
+`mise run modern-bench -- --out DIR --baseline research/render-perf/modern-look-frame-time.json` exits 1 when a cell's ms/frame rose more than `--margin` (default `20%`, about twice the `9.6%` quiet-machine spread in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md) § 1) over this run's; `--compare FILE --baseline FILE` checks two figures files without rendering.
+Compare only runs on the same machine class: the figures are of one cloud VM, and 6 of `land`'s 8 cells spread more than the margin here, so a `land` flag needs a rerun before it counts.
+
+## Open questions
+
+1. Why `land`'s three runs of one cell spread up to `34.4%` when the other films' spread at most `23%` on the same machine and load (`#1881`).

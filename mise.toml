@@ -290,6 +290,13 @@ description = "[perf] Time variants of a headless render in interleaved rounds (
 run = "uv run python python/scripts/ab.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.modern-bench]
+# Imports parity_pipeline, so it names the shared cargo home like ab (tests/test_worktree_layout.py).
+depends = ["ensure"]
+description = "[perf] Time the modern look per reference film with defaults and each effect switched, on lavapipe or the GPU; writes figures.json and table.md and flags a ms/frame regression past --margin over --baseline (mise run modern-bench -- --out DIR [--films A,B] [--variants A,B] [--rounds N] [--adapter lavapipe|gpu] [--baseline FILE] [--margin 0.20] | --compare FILE --baseline FILE)"
+run = "uv run python python/scripts/modern_bench.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.icount]
 # Builds nothing, but imports parity_pipeline through ab_timing, so it names the shared cargo home like ab.
 depends = ["ensure"]
