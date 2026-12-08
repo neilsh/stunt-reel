@@ -252,8 +252,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "tile:towel:red" => flat_stripes(TOWEL_RED, MARKING),
         "tile:towel:sand" => flat_stripes(SAND, TOWEL_RED),
         "tile:green" => flat_ring(LAWN, SCRUB),
-        "tile:fairway" => flat_bands_x(&[(0.85, LAWN), (1.0, SAND)]),
-        "tile:path:diag" => flat_path_diag(),
+        "tile:fairway" => flat_bands(&[(0.15, SAND), (1.0, LAWN)]),
+        "tile:path:diag" => mirror_x(flat_path_diag()),
         "mound:fairway" => mound(GRASS_HILL),
         "hedge:maze" => hedge_maze(),
         "blocks:stone" => blocks(STONE),
@@ -1060,24 +1060,13 @@ fn hill_notch(paint: Paint) -> OpenModelMesh {
     mesh
 }
 
-/// Five stripes along `z`, alternating `a` and `b`: a beach towel or mat (issue #2056).
+/// Five stripes along `x`, alternating `a` and `b`: a beach towel or mat (issue #2056).
 fn flat_stripes(a: Paint, b: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     for i in 0..5u8 {
-        let x = f32::from(i) / 5.0;
+        let z = f32::from(i) / 5.0;
         let paint = if i % 2 == 0 { a } else { b };
-        ground(&mut mesh, [x, 0.0], [x + 0.2, 1.0], paint);
-    }
-    mesh
-}
-
-/// Bands across `x`, each running to its listed `x` from the last.
-fn flat_bands_x(bands: &[(f32, Paint)]) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let mut from = 0.0;
-    for &(to, paint) in bands {
-        ground(&mut mesh, [from, 0.0], [to, 1.0], paint);
-        from = to;
+        ground(&mut mesh, [0.0, z], [1.0, z + 0.2], paint);
     }
     mesh
 }
@@ -1105,9 +1094,15 @@ fn flat_path_diag() -> OpenModelMesh {
     let w = PATH_HALF;
     ground_tri(&mut mesh, [w, 0.0], [1.0, 0.0], [1.0, 1.0 - w], LAWN);
     ground_tri(&mut mesh, [0.0, w], [1.0 - w, 1.0], [0.0, 1.0], LAWN);
-    let path = [[w, 0.0], [1.0, 1.0 - w], [1.0, 1.0], [1.0 - w, 1.0], [0.0, w]];
-    for pair in path.windows(2) {
-        ground_tri(&mut mesh, [0.0, 0.0], pair[0], pair[1], SAND);
+    let path = [
+        [w, 0.0],
+        [1.0, 1.0 - w],
+        [1.0, 1.0],
+        [1.0 - w, 1.0],
+        [0.0, w],
+    ];
+    for (&a, &b) in path.iter().zip(path.iter().skip(1)) {
+        ground_tri(&mut mesh, [0.0, 0.0], a, b, SAND);
     }
     mesh
 }
@@ -1120,7 +1115,11 @@ fn mound(paint: Paint) -> OpenModelMesh {
         |i, j, k| {
             let lo = if j { 0.33 } else { 0.0 };
             let hi = if j { 0.67 } else { 1.0 };
-            [if i { hi } else { lo }, if j { 1.0 } else { 0.0 }, if k { hi } else { lo }]
+            [
+                if i { hi } else { lo },
+                if j { 1.0 } else { 0.0 },
+                if k { hi } else { lo },
+            ]
         },
         paint,
     );
@@ -1456,7 +1455,12 @@ mod tests {
             });
             hi - lo
         };
-        assert!(span(0) >= 0.9 && span(2) >= 0.9, "x {} z {}", span(0), span(2));
+        assert!(
+            span(0) >= 0.9 && span(2) >= 0.9,
+            "x {} z {}",
+            span(0),
+            span(2)
+        );
     }
 
     #[test]
@@ -1465,7 +1469,7 @@ mod tests {
         for (corners, _) in &mesh.triangles {
             for c in corners {
                 assert!(c.iter().all(|v| (0.0..=1.0).contains(v)), "{c:?}");
-                if c[1] == 1.0 {
+                if c[1] > 1.0 - 1e-6 {
                     assert!((0.3..=0.7).contains(&c[0]) && (0.3..=0.7).contains(&c[2]));
                 }
             }
