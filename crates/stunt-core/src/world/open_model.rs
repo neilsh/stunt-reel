@@ -937,7 +937,8 @@ pub struct PropOpenModel {
     pub plane: Option<PlaneSpec>,
     /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
     pub mesh: Option<OpenModelMesh>,
-    /// A model drawn beside its shape under the modern look only, fitted to its box's open face; `mesh` is unchanged.
+    /// A model drawn beside its shape under the modern look only, fitted to the open face of its
+    /// `mesh`, which it leaves unchanged; ignored on a prop without a `mesh`.
     pub dressing: Option<OpenModelMesh>,
     /// Palette index its box, flat quad or sprite draws in instead of its class colour (`[I3]`).
     pub colour: Option<u8>,
@@ -1142,9 +1143,21 @@ fn push_dressing(
             [x, y, z]
         }
     };
-    // A normal under this map keeps its direction up to the per-axis stretch, which
-    // `push_framed_mesh` then applies with the frame's.
-    let face_normal = |[x, y, z]: [f32; 3]| if flip { [z, y, -x] } else { [-z, y, x] };
+    // The map scales `x` into the frame's `z`, `y` into its `y` and `z` into its `-x`, so a
+    // normal takes the inverse of each scale before the swap; `push_framed_mesh` then applies
+    // the frame's stretch and normalises.
+    let extent = |i: usize| {
+        (dhi.get(i).copied().unwrap_or(1.0) - dlo.get(i).copied().unwrap_or(0.0)).max(1e-6)
+    };
+    let scale = [
+        DRESS_WIDTH * span[2] / extent(0),
+        span[1] / extent(1),
+        DRESS_DEPTH * span[0] / extent(2),
+    ];
+    let face_normal = |[x, y, z]: [f32; 3]| {
+        let [x, y, z] = [x / scale[0], y / scale[1], z / scale[2]];
+        if flip { [z, y, -x] } else { [-z, y, x] }
+    };
     let placed = OpenModelMesh {
         triangles: dress
             .triangles
@@ -2189,6 +2202,53 @@ mod tests {
                 "inside the width: {z}"
             );
             assert_eq!(v.palette_index, 9);
+        }
+    }
+
+    /// A dressing's corner normals stay square to its faces after the face fit's uneven
+    /// stretch, on either face (#1965).
+    #[test]
+    fn a_dressing_keeps_its_normals_square_to_its_faces() {
+        // A slanted triangle in a thin, wide model, its corner normals its own facet normal.
+        let tri = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.17], [0.0, 1.0, 0.0]];
+        let e1 = [1.0, 0.0, 0.17];
+        let e2 = [0.0, 1.0, 0.0];
+        let n = [
+            e1[1] * e2[2] - e1[2] * e2[1],
+            e1[2] * e2[0] - e1[0] * e2[2],
+            e1[0] * e2[1] - e1[1] * e2[0],
+        ];
+        for yaw_quarters in [0, 2] {
+            let dress = OpenModelMesh {
+                triangles: vec![(tri, 9)],
+                corner_normals: vec![[n; 3]],
+                yaw_quarters,
+                ..OpenModelMesh::default()
+            };
+            let frame = OpenModelMesh {
+                triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7)],
+                ..OpenModelMesh::default()
+            };
+            let ir = open_model_shape(&PropOpenModel {
+                mesh: Some(frame),
+                colour: None,
+                id: 0x05F1,
+                min: [0.0, 0.0, 0.0],
+                max: [4.0, 12.0, 12.0],
+                class: PropClass::Building,
+                solid: true,
+                pass_through: false,
+                flat: false,
+                sprite: false,
+                plane: None,
+                dressing: Some(dress),
+            });
+            for v in ir.vertices.iter().filter(|v| v.palette_index == 9) {
+                let smooth = v.smooth_normal.map(|c| f32::from(c) / 127.0);
+                let facet = v.normal;
+                let dot: f32 = (0..3).map(|i| smooth[i] * facet[i]).sum();
+                assert!(dot > 0.99, "yaw {yaw_quarters}: {smooth:?} vs {facet:?}");
+            }
         }
     }
 

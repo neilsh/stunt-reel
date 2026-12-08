@@ -68,13 +68,11 @@ fn check_rows(file: &AssetsFile) -> Result<(), String> {
             if row.look.as_deref() != Some("modern") {
                 return Err("a dress row needs look = \"modern\"".to_owned());
             }
+            if row.yaw % 2 == 1 {
+                return Err("a dress row's yaw is 0 or 2 (its face or the opposite one)".to_owned());
+            }
         } else if row.look.is_some() {
             return Err("look needs dress = true".to_owned());
-        }
-        if let Some(look) = row.look.as_deref()
-            && look != "modern"
-        {
-            return Err(format!("unknown look {look:?}"));
         }
     }
     Ok(())
@@ -123,34 +121,35 @@ pub(crate) fn apply_prop_assets(
     let mut cache: std::collections::HashMap<(String, u8), OpenModelMesh> =
         std::collections::HashMap::new();
     for p in props.iter_mut() {
-        if let Some(row) = pick_row(&file, p)
-            && let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1))
-        {
-            let key = (model.clone(), row.yaw);
-            let mesh = if let Some(m) = cache.get(&key) {
-                m.clone()
-            } else {
-                let mut m = load_glb(&packs.join(model), snap, island)?;
-                m.yaw_quarters = row.yaw % 4;
-                cache.insert(key, m.clone());
-                m
+        let id = p.id;
+        let mut load = |row: &AssetRow| -> Result<Option<OpenModelMesh>, String> {
+            let Some(model) = row.models.get(usize::from(id) % row.models.len().max(1)) else {
+                return Ok(None);
             };
+            let key = (model.clone(), row.yaw);
+            if let Some(m) = cache.get(&key) {
+                return Ok(Some(m.clone()));
+            }
+            let mut m = load_glb(&packs.join(model), snap, island)?;
+            m.yaw_quarters = row.yaw % 4;
+            cache.insert(key, m.clone());
+            Ok(Some(m))
+        };
+        if let Some(row) = pick_row(&file, p)
+            && let Some(mesh) = load(row)?
+        {
             p.mesh = Some(mesh);
             p.plane = None;
         }
-        if let Some(row) = pick_dress_row(&file, p)
-            && let Some(model) = row.models.get(usize::from(p.id) % row.models.len().max(1))
-        {
-            let key = (model.clone(), row.yaw);
-            let mesh = if let Some(m) = cache.get(&key) {
-                m.clone()
-            } else {
-                let mut m = load_glb(&packs.join(model), snap, island)?;
-                m.yaw_quarters = row.yaw % 4;
-                cache.insert(key, m.clone());
-                m
-            };
-            p.dressing = Some(mesh);
+        if let Some(row) = pick_dress_row(&file, p) {
+            if p.mesh.is_none() {
+                return Err(format!(
+                    "{}: prop {:#06X} has a dress row but no mesh for it to stand on",
+                    mapping.display(),
+                    p.id
+                ));
+            }
+            p.dressing = load(row)?;
         }
     }
     features.districts = vec![None; features.grids.len()];
@@ -676,6 +675,7 @@ mod tests {
             "[[asset]]\nid = 0x05F1\ndress = true\nmodels = [\"d.glb\"]\n",
             "[[asset]]\nid = 0x05F1\nlook = \"modern\"\nmodels = [\"m.glb\"]\n",
             "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"classic\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nyaw = 1\nmodels = [\"d.glb\"]\n",
         ] {
             assert!(check(bad).is_err(), "{bad}");
         }
