@@ -32,7 +32,7 @@ In this run the runner's log (not the figures file) showed other processes using
 The three runs of one cell spread (slowest over fastest) from `0.6%` to `34.4%`; `land`'s cells spread `15.5%` to `34.4%`, every other film's at most `23%`.
 Outside `land`, `--sun-shadows` added `16%` (`intro`, `traintnl`) to `44%` (`location`): `26%` on `ctry`, `25%` on `balloon` and `22%` on `bomb`, each more than its two cells' run spread.
 `--clouds` added `-1%` (`bomb`) to `15%` (`ctry`), and switching a default effect off moved a film `-16%` to `+6%` (`bomb`'s `--no-antialias`).
-Five of these cells moved more than both their own and `defaults`' run spreads: `ctry`'s `--clouds` (`+15%`) and `--no-detail` (`-11%`), `intro`'s `--no-detail` and `--no-bloom` (each `-16%`), and `traintnl`'s `--no-bloom` (`-8%`); the rest moved less than one of those spreads.
+Ten of these cells moved more than both their own and `defaults`' run spreads: `--clouds` on `ctry` (`+15%`), `intro` (`+9%`), `location` (`+6%`) and `traintnl` (`+3.3%`, past its `defaults` spread of `3.3%` by `0.02` points); `--no-detail` on `intro` (`-16%`), `ctry` (`-11%`) and `traintnl` (`-5%`); `--no-bloom` on `intro` (`-16%`) and `traintnl` (`-8%`); and `intro`'s `--no-vignette` (`-8%`); the other 26 moved less than one of those spreads.
 `land`'s deltas (`--sun-shadows` `+9%`, `--clouds` `+19%`, default effects off `-11%` to `+11%`) all lie within its `15.5%` to `34.4%` run spreads.
 
 ## 3. Using it as a baseline
