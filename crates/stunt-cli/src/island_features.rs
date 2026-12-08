@@ -595,8 +595,11 @@ struct PropsFile {
 )]
 struct PropRow {
     id: u16,
-    min: [f32; 3],
-    max: [f32; 3],
+    /// Both or neither; neither takes the `shapes.csv` box ([`default_box`]).
+    #[serde(default)]
+    min: Option<[f32; 3]>,
+    #[serde(default)]
+    max: Option<[f32; 3]>,
     #[serde(default = "other_class")]
     class: String,
     #[serde(default)]
@@ -643,24 +646,63 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
     })
 }
 
-/// Parses the actor boxes, rejecting an unknown class, plane kind or generator and a `min` exceeding its `max`.
-pub(crate) fn parse_props(text: &str) -> Result<Vec<PropOpenModel>, String> {
+/// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box ([`default_box`]),
+/// rejecting an unknown class, plane kind or generator, a `min` exceeding its `max`, only one of
+/// `min` and `max`, and a boxless row that is a plane or has no `shapes` box.
+pub(crate) fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {
     let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
-    props_of(file)
+    props_of(file, shapes)
 }
 
-fn props_of(file: PropsFile) -> Result<Vec<PropOpenModel>, String> {
+/// A boxless prop row's box: its `shapes.csv` box raised by its `lift`, a zero-thickness axis
+/// widened by 0.05 m each side.
+fn default_box(id: u16, shapes: &[ShapeRow]) -> Result<([f32; 3], [f32; 3]), String> {
+    let row = shapes.iter().find(|r| r.id == id);
+    let Some((mut min, mut max)) = row.and_then(|r| r.bounds) else {
+        return Err(format!(
+            "prop {id:#06x}: no min/max and no shapes.csv box to default to"
+        ));
+    };
+    let lift = row.map_or(0.0, |r| r.lift);
+    min[1] += lift;
+    max[1] += lift;
+    for (lo, hi) in min.iter_mut().zip(max.iter_mut()) {
+        if *hi - *lo < 1e-6 {
+            *lo -= 0.05;
+            *hi += 0.05;
+        }
+    }
+    Ok((min, max))
+}
+
+fn props_of(file: PropsFile, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {
     file.prop
         .into_iter()
         .map(|p| {
-            ordered(p.min, p.max, &format!("prop {:#06x}", p.id))?;
+            let (min, max) = match (p.min, p.max) {
+                (Some(min), Some(max)) => (min, max),
+                (None, None) if p.plane.is_some() => {
+                    return Err(format!(
+                        "prop {:#06x}: a plane row needs its own min and max",
+                        p.id
+                    ));
+                }
+                (None, None) => default_box(p.id, shapes)?,
+                _ => {
+                    return Err(format!(
+                        "prop {:#06x}: give both min and max, or neither",
+                        p.id
+                    ));
+                }
+            };
+            ordered(min, max, &format!("prop {:#06x}", p.id))?;
             if p.yaw.is_some() && p.generator.is_none() {
                 return Err(format!("prop {:#06x}: yaw needs a generator", p.id));
             }
             Ok(PropOpenModel {
                 id: p.id,
-                min: p.min,
-                max: p.max,
+                min,
+                max,
                 class: prop_class(&p.class)?,
                 solid: p.solid,
                 pass_through: p.pass_through,
@@ -692,10 +734,18 @@ fn props_of(file: PropsFile) -> Result<Vec<PropOpenModel>, String> {
 /// order, else the one `props.toml`. Refuses both at once, an id in two files, a group file
 /// whose `group` is not its stem, and a group file's ids out of ascending order.
 pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, String> {
+    let shapes_csv = dir.join("shapes.csv");
+    let shapes = if shapes_csv.is_file() {
+        parse_shapes(&read_text(&shapes_csv)?)
+            .map_err(|e| format!("{}: {e}", shapes_csv.display()))?
+    } else {
+        Vec::new()
+    };
     let folder = dir.join("props");
     let single = dir.join("props.toml");
     if !folder.is_dir() {
-        return parse_props(&read_text(&single)?).map_err(|e| format!("{}: {e}", single.display()));
+        return parse_props(&read_text(&single)?, &shapes)
+            .map_err(|e| format!("{}: {e}", single.display()));
     }
     if single.exists() {
         return Err(format!(
@@ -739,7 +789,7 @@ pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, String> {
                 return Err(format!("prop {id:#06x} is in both {other} and {name}"));
             }
         }
-        props.extend(props_of(file).map_err(at)?);
+        props.extend(props_of(file, &shapes).map_err(at)?);
     }
     Ok(props)
 }
@@ -815,9 +865,45 @@ mod tests {
     }
 
     #[test]
+    fn a_boxless_row_takes_its_lifted_shapes_box() {
+        let shapes = parse_shapes(concat!(
+            "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,category\n",
+            "0x0101,VEHICLES,-1,-0.5,-2,1,0.5,2,0.50,gray,\n",
+            "0x0102,VEHICLES,-1,0,-2,1,0,2,0.00,gray,\n",
+            "0x0103,VEHICLES,,,,,,,,gray,\n",
+        ))
+        .expect("shapes");
+        let props = parse_props("[[prop]]\nid = 0x0101\n[[prop]]\nid = 0x0102\n", &shapes)
+            .expect("boxless rows parse");
+        assert_eq!(
+            (props[0].min, props[0].max),
+            ([-1.0, 0.0, -2.0], [1.0, 1.0, 2.0])
+        );
+        assert_eq!(
+            (props[1].min, props[1].max),
+            ([-1.0, -0.05, -2.0], [1.0, 0.05, 2.0])
+        );
+        for (row, words) in [
+            ("[[prop]]\nid = 0x0103\n", "no shapes.csv box"),
+            ("[[prop]]\nid = 0x0104\n", "no shapes.csv box"),
+            ("[[prop]]\nid = 0x0101\nplane = \"jet\"\n", "plane row"),
+            (
+                "[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\n",
+                "both min and max",
+            ),
+        ] {
+            let err = parse_props(row, &shapes).unwrap_err();
+            assert!(err.contains(words), "{err}");
+        }
+    }
+
+    #[test]
     fn a_row_takes_class_and_flags_by_default() {
-        let props = parse_props("[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n")
-            .expect("bare row parses");
+        let props = parse_props(
+            "[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n",
+            &[],
+        )
+        .expect("bare row parses");
         assert_eq!(props[0].class, PropClass::Other);
         assert!(!props[0].solid && !props[0].pass_through && !props[0].flat && !props[0].sprite);
     }
@@ -871,7 +957,7 @@ mod tests {
     #[test]
     fn a_prop_with_min_over_max_is_refused() {
         let text = "[[prop]]\nid = 1\nmin = [1, 0, 0]\nmax = [0, 1, 1]\nclass = \"car\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\n";
-        let err = parse_props(text).unwrap_err();
+        let err = parse_props(text, &[]).unwrap_err();
         assert!(err.contains("exceeds"), "{err}");
     }
 
@@ -882,19 +968,19 @@ mod tests {
                 "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"{plane}\"\n"
             )
         };
-        let props = parse_props(&row("prop")).expect("prop parses");
+        let props = parse_props(&row("prop"), &[]).expect("prop parses");
         assert_eq!(
             props.first().and_then(|p| p.plane.clone()),
             Some(PlaneKind::Prop.spec())
         );
-        let err = parse_props(&row("glider")).unwrap_err();
+        let err = parse_props(&row("glider"), &[]).unwrap_err();
         assert!(err.contains("unknown plane"), "{err}");
     }
 
     #[test]
     fn a_plane_row_replaces_its_props_preset() {
         let row = "[[prop]]\nid = 0x7F04\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"prop\"\n";
-        let mut props = parse_props(row).expect("prop parses");
+        let mut props = parse_props(row, &[]).expect("prop parses");
         let planes = "[[plane]]\nid = 0x7F04\naircraft = \"triplane\"\ngear = \"none\"\n[[plane.wings]]\nmount = 0.5\nalong = 0.7\nspan = 1.0\nchord = [0.2, 0.2]\n";
         apply_planes(&mut props, planes).expect("plane row parses");
         let spec = props[0].plane.as_ref().expect("a spec");
@@ -942,14 +1028,14 @@ mod tests {
                 "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"other\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\ngenerator = \"{generator}\"\n"
             )
         };
-        let props = parse_props(&row("balloon")).expect("balloon parses");
+        let props = parse_props(&row("balloon"), &[]).expect("balloon parses");
         assert!(
             props.first().is_some_and(|p| p.mesh.is_some()),
             "balloon has a mesh"
         );
-        let err = parse_props(&row("nope")).unwrap_err();
+        let err = parse_props(&row("nope"), &[]).unwrap_err();
         assert!(err.contains("unknown generator"), "{err}");
-        let turned = parse_props(&format!("{}yaw = 3\n", row("hedge"))).expect("yaw parses");
+        let turned = parse_props(&format!("{}yaw = 3\n", row("hedge")), &[]).expect("yaw parses");
         assert_eq!(
             turned
                 .first()
@@ -958,8 +1044,11 @@ mod tests {
             Some(3),
             "yaw turns the generator's mesh"
         );
-        let err =
-            parse_props(&row("hedge").replace("generator = \"hedge\"", "yaw = 1")).unwrap_err();
+        let err = parse_props(
+            &row("hedge").replace("generator = \"hedge\"", "yaw = 1"),
+            &[],
+        )
+        .unwrap_err();
         assert!(err.contains("yaw needs a generator"), "{err}");
     }
 
@@ -970,6 +1059,7 @@ mod tests {
     fn the_lookup_takes_the_props_row_then_the_catch_all_box() {
         let props = parse_props(
             "[[prop]]\nid = 0x0101\nmin = [-1.0, 0.0, -2.0]\nmax = [1.0, 1.0, 2.0]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\n",
+            &[],
         )
         .expect("props");
         let shapes = parse_shapes(concat!(

@@ -10,20 +10,14 @@ generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x02A5
-min = [-8.0, 0.0, -8.0]
-max = [8.0, 4.0, 8.0]
 generator = "hill:peak:grass"
 
 [[prop]]
 id = 0x02A6
-min = [-8.0, 0.0, -8.0]
-max = [8.0, 6.0, 8.0]
 generator = "hill:peak:grass"
 
 [[prop]]
 id = 0x03DA
-min = [-32.0, 0.0, 0.0]
-max = [62.0, 40.0, 64.0]
 generator = "hill:peak:grass"
 
 [[prop]]
@@ -34,53 +28,37 @@ generator = "hill:corner:olive"
 
 [[prop]]
 id = 0x042A
-min = [0.0, 0.0, -4.0]
-max = [4.0, 3.0, 2.0]
 generator = "hill:corner:olive"
 yaw = 2
 
 [[prop]]
 id = 0x0443
-min = [-2.0, 0.0, -4.0]
-max = [4.0, 3.0, 0.0]
 generator = "hill:corner:olive"
 yaw = 3
 
 [[prop]]
 id = 0x0445
-min = [-30.0, 0.0, -30.0]
-max = [30.0, 8.0, 30.0]
 generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0446
-min = [-30.0, 0.0, -30.0]
-max = [30.0, 8.0, 30.0]
 generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0447
-min = [-30.0, 0.0, -30.0]
-max = [30.0, 16.0, 30.0]
 generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0448
-min = [-30.0, 0.0, -30.0]
-max = [30.0, 8.0, 30.0]
 generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0465
-min = [-8.0, 0.0, -6.0]
-max = [8.0, 2.0, 8.0]
 solid = true
 generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0467
-min = [-8.0, 0.0, -8.0]
-max = [8.0, 2.0, 8.0]
 solid = true
 generator = "hill:peak:olive"
 
