@@ -29,7 +29,7 @@ The [routing policy](../harness.md#policy-any-agent) applies, with these project
 
 * The thread that opens a PR reviews it, fixes the findings, and merges it once CI is green and the review is clean, without waiting for the owner.
 * Auto-merge is armed only after the reviewer's clean verdict; a docs-only PR merges as soon as CI is green.
-* After its last merge a thread resolves itself, and sends the coordinator one message naming the next ready issue.
+* After its last merge a thread resolves itself, and sends the coordinator one message naming the next ready-for-agent issue in priority order (step 6 of [`pr-and-filing.md`](../../.agents/skills/running-unattended/pr-and-filing.md)).
 
 ## Talking with the owner
 
