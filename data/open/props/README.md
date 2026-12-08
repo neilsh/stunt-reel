@@ -13,7 +13,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `vehicle:<kind>:<colour>` generator or a Kenney model, the kind from the shape catalog name and the colour from a picture of the shape.
 - Infrastructure actors (issue #2053): boxes from `shapes.csv`, the hangar doors' zero-thickness axis widened to 0.1 m; new `ferris_wheel`, `windmill` and `bridge:draw` generators, the rest older generators (no Kenney model fits these boxes within the 1.5x stretch guard); the hangar id is left to the Kenney survey (PR 2064).
 - Animal actors (issue #2057): boxes from `shapes.csv` by default; each draws an `animal:<kind>:<colour>` generator, the kind from the box and the colour from a picture of the shape.
-- Ground and sky actors (issue #2056): boxes from `shapes.csv`; new `tile:*` mats and greens, `mound:fairway`, `hedge:maze`, `blocks:stone` and `cloud:bank` (non-solid, pass-through) generators, the rest older `flat:*` generators, picked from pictures of the shape; no Kenney model fits.
+- Ground and sky actors (issue #2056): boxes from `shapes.csv`; new `tile:*` mats and greens, `mound:fairway`, `hedge:maze` and `blocks:stone` generators and a non-solid, pass-through `cloud:bank`, the rest older `flat:*` generators, picked from pictures of the shape; no Kenney model fits.
 - A box that departs from `shapes.csv` is listed, with its reason, in `BOX_EXCEPTIONS` in `tests/test_open_props.py`.
 - Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
 
