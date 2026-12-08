@@ -349,7 +349,6 @@ jobs:
       STUNT_REQUIRE_GPU: "1"
       STUNT_REQUIRE_KSC: "1"
       STUNT_REQUIRE_PREK: "1"
-      STUNT_GPU_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Cache the lavapipe package
@@ -440,6 +439,9 @@ jobs:
       - name: Install Python environment
         run: uv sync --locked --all-groups
       - name: Rust test coverage
+        env:
+          # On this step only: the Python tests of test_rust.py expect it unset.
+          STUNT_GPU_PART: ${{ matrix.part }}
         run: mise run cov-rust-part
       - name: Save the Cargo cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && matrix.part == '0/2' && steps.cargo-cache.outputs.cache-hit != 'true' }}
