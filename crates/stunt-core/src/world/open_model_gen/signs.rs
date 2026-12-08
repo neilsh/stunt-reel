@@ -106,88 +106,80 @@ fn flag(pattern: &str, colours: &[Paint]) -> Option<OpenModelMesh> {
     );
     let (x0, x1) = (POLE_X.1, 1.0);
     let (y0, y1) = CLOTH_Y;
-    let at = |i: usize| colours[i % colours.len()];
+    let (a, b, c) = match *colours {
+        [a] => (a, a, a),
+        [a, b] => (a, b, a),
+        [a, b, c] => (a, b, c),
+        _ => return None,
+    };
+    let last = *colours.last()?;
     let rect = |mesh: &mut OpenModelMesh, a: [f32; 2], b: [f32; 2], z: (f32, f32), paint| {
         cuboid(mesh, [a[0], a[1], z.0], [b[0], b[1], z.1], paint);
     };
     match pattern {
-        "plain" => rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, at(0)),
+        "plain" => rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, a),
         "bands-h" => {
-            for i in 0..3 {
-                let lo = y1 - (y1 - y0) * (i + 1) as f32 / 3.0;
-                let hi = y1 - (y1 - y0) * i as f32 / 3.0;
-                rect(
-                    &mut mesh,
-                    [x0, lo],
-                    [x1, hi],
-                    CLOTH_Z,
-                    at(if colours.len() == 2 { i % 2 } else { i }),
-                );
+            for (k, paint) in [(0.0, a), (1.0, b), (2.0, c)] {
+                let lo = y1 - (y1 - y0) * (k + 1.0) / 3.0;
+                let hi = y1 - (y1 - y0) * k / 3.0;
+                rect(&mut mesh, [x0, lo], [x1, hi], CLOTH_Z, paint);
             }
         }
         "bands-v" => {
-            for i in 0..3 {
-                let lo = x0 + (x1 - x0) * i as f32 / 3.0;
-                let hi = x0 + (x1 - x0) * (i + 1) as f32 / 3.0;
-                rect(
-                    &mut mesh,
-                    [lo, y0],
-                    [hi, y1],
-                    CLOTH_Z,
-                    at(if colours.len() == 2 { i % 2 } else { i }),
-                );
+            for (k, paint) in [(0.0, a), (1.0, b), (2.0, c)] {
+                let lo = x0 + (x1 - x0) * k / 3.0;
+                let hi = x0 + (x1 - x0) * (k + 1.0) / 3.0;
+                rect(&mut mesh, [lo, y0], [hi, y1], CLOTH_Z, paint);
             }
         }
         "hoist" => {
             let split = x0 + (x1 - x0) / 3.0;
-            let mid = (y0 + y1) / 2.0;
-            rect(&mut mesh, [x0, y0], [split, y1], CLOTH_Z, at(0));
-            rect(&mut mesh, [split, mid], [x1, y1], CLOTH_Z, at(1));
-            rect(
-                &mut mesh,
-                [split, y0],
-                [x1, mid],
-                CLOTH_Z,
-                at(colours.len() - 1),
-            );
+            let mid = f32::midpoint(y0, y1);
+            rect(&mut mesh, [x0, y0], [split, y1], CLOTH_Z, a);
+            rect(&mut mesh, [split, mid], [x1, y1], CLOTH_Z, b);
+            rect(&mut mesh, [split, y0], [x1, mid], CLOTH_Z, last);
         }
         "cross" => {
-            rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, at(0));
-            let (cx, cy) = (x0 + (x1 - x0) * 0.36, (y0 + y1) / 2.0);
-            rect(&mut mesh, [cx - 0.05, y0], [cx + 0.05, y1], MARK_Z, at(1));
+            rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, a);
+            let (cx, cy) = (x0 + (x1 - x0) * 0.36, f32::midpoint(y0, y1));
+            rect(&mut mesh, [cx - 0.05, y0], [cx + 0.05, y1], MARK_Z, b);
             rect(
                 &mut mesh,
                 [x0, cy - 0.05],
                 [cx - 0.05, cy + 0.05],
                 MARK_Z,
-                at(1),
+                b,
             );
             rect(
                 &mut mesh,
                 [cx + 0.05, cy - 0.05],
                 [x1, cy + 0.05],
                 MARK_Z,
-                at(1),
+                b,
             );
         }
         "canton" => {
-            for i in 0..5 {
-                let lo = y1 - (y1 - y0) * (i + 1) as f32 / 5.0;
-                let hi = y1 - (y1 - y0) * i as f32 / 5.0;
-                rect(&mut mesh, [x0, lo], [x1, hi], CLOTH_Z, at(1 + i % 2));
+            for (k, paint) in [(0.0, b), (1.0, c), (2.0, b), (3.0, c), (4.0, b)] {
+                let lo = y1 - (y1 - y0) * (k + 1.0) / 5.0;
+                let hi = y1 - (y1 - y0) * k / 5.0;
+                rect(&mut mesh, [x0, lo], [x1, hi], CLOTH_Z, paint);
             }
             let corner = [x0 + (x1 - x0) * 0.4, y1 - (y1 - y0) * 0.6];
-            rect(&mut mesh, [x0, corner[1]], [corner[0], y1], MARK_Z, at(0));
+            rect(&mut mesh, [x0, corner[1]], [corner[0], y1], MARK_Z, a);
         }
         "disc" => {
-            rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, at(0));
-            let (cx, cy, half) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, (y1 - y0) * 0.3);
+            rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, a);
+            let (cx, cy, half) = (
+                f32::midpoint(x0, x1),
+                f32::midpoint(y0, y1),
+                (y1 - y0) * 0.3,
+            );
             rect(
                 &mut mesh,
                 [cx - half, cy - half],
                 [cx + half, cy + half],
                 MARK_Z,
-                at(1),
+                b,
             );
         }
         _ => return None,
@@ -210,7 +202,7 @@ mod tests {
 
     /// Each corner of `mesh` shaded from `paint`'s ramp.
     fn corners_of(mesh: &OpenModelMesh, paint: Paint) -> Vec<[f32; 3]> {
-        let shades = paint.base + paint.dim..=paint.base + paint.bright;
+        let shades = paint.base.saturating_add(paint.dim)..=paint.base.saturating_add(paint.bright);
         mesh.triangles
             .iter()
             .filter(|(_, index)| shades.contains(index))
@@ -222,9 +214,12 @@ mod tests {
     fn a_flag_pole_stands_on_the_ground_at_min_x() {
         let mesh = mesh("flag:bands-h:red-white-blue").expect("a known flag");
         let pole = corners_of(&mesh, ROOF_DARK);
-        assert!(pole.iter().any(|c| c[1] == 0.0), "the pole touches y = 0");
         assert!(
-            pole.iter().any(|c| c[1] == 1.0),
+            pole.iter().any(|c| c[1].abs() < 1e-6),
+            "the pole touches y = 0"
+        );
+        assert!(
+            pole.iter().any(|c| (c[1] - 1.0).abs() < 1e-6),
             "the pole spans the full height"
         );
         assert!(
@@ -233,7 +228,10 @@ mod tests {
         );
         let cloth = corners_of(&mesh, RED);
         assert!(cloth.iter().all(|c| c[1] >= CLOTH_Y.0 && c[0] >= POLE_X.1));
-        assert!(cloth.iter().any(|c| c[0] == 1.0), "the cloth reaches +x");
+        assert!(
+            cloth.iter().any(|c| (c[0] - 1.0).abs() < 1e-6),
+            "the cloth reaches +x"
+        );
     }
 
     #[test]
@@ -268,16 +266,16 @@ mod tests {
     fn a_sign_plate_sits_centred_on_its_pole() {
         let mesh = sign();
         let pole = corners_of(&mesh, ROOF_DARK);
-        assert!(pole.iter().any(|c| c[1] == 0.0));
+        assert!(pole.iter().any(|c| c[1].abs() < 1e-6));
         let top = pole.iter().map(|c| c[1]).fold(0.0, f32::max);
         let plate = corners_of(&mesh, RED);
         let bottom = plate.iter().map(|c| c[1]).fold(1.0, f32::min);
-        assert_eq!(top, bottom, "the plate rests on the pole");
+        assert!((top - bottom).abs() < 1e-6, "the plate rests on the pole");
         let centre = |cs: &[[f32; 3]]| {
             let (lo, hi) = cs
                 .iter()
                 .fold((1.0f32, 0.0f32), |(lo, hi), c| (lo.min(c[0]), hi.max(c[0])));
-            (lo + hi) / 2.0
+            f32::midpoint(lo, hi)
         };
         assert!((centre(&pole) - 0.5).abs() < 1e-6 && (centre(&plate) - 0.5).abs() < 1e-6);
     }
