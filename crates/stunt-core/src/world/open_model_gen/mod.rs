@@ -574,7 +574,7 @@ fn tandem_helicopter() -> OpenModelMesh {
     loft(&mut mesh, &TANDEM_RINGS.map(bird_ring), BODY, BODY, BODY);
     cuboid(&mut mesh, [0.38, 0.40, 0.86], [0.62, 0.56, 0.95], GLASS);
     // The aft pylon, rising from the fuselage's top to the aft hub.
-    cuboid(&mut mesh, [0.45, 0.60, 0.05], [0.55, 0.92, 0.30], BODY);
+    cuboid(&mut mesh, [0.45, 0.60, 0.05], [0.55, 0.94, 0.30], BODY);
     // The forward hub's mast.
     cuboid(&mut mesh, [0.48, 0.62, 0.78], [0.52, 0.84, 0.82], DARK);
     for x in [0.34, 0.64] {
