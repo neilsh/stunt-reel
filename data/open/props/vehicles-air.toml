@@ -5,7 +5,7 @@ group = "vehicles-air"
 [[prop]]
 id = 0x3E12
 class = "plane"
-generator = "helicopter"
+generator = "helicopter:tandem"
 
 [[prop]]
 id = 0x3E3E
