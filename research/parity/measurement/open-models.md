@@ -40,6 +40,10 @@ No per-film pass threshold is set yet: thresholds follow a full corpus sweep.
 - Placements ours touches and the game does not (`gnone_osolid`, `gnone_obox`) are in the confusion counts but in no headline field.
 - `gnone_onone` is always 0: only placements some subject came near on either side are counted.
 
+## Ruled out
+
+- A loader fault behind `kenney/nature/tree_default.glb` drawing as a box for 0x0508 (#2028): `load_glb` reads it as 114 triangles with tree bounds (0.76 x 1.71 x 0.65 m), so the box came from the row's fit, not the loader.
+
 ## First run
 
 Vault, the first five films by upper-case name, at the commit that added the task (`mise run open-model-score -- --vault-only --limit 5`):

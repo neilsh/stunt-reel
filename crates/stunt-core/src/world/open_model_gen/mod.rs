@@ -1495,6 +1495,12 @@ mod tests {
     }
 
     #[test]
+    fn blank_draws_no_triangles() {
+        let mesh = generator_mesh("blank").expect("blank is a generator");
+        assert!(mesh.triangles.is_empty());
+    }
+
+    #[test]
     fn every_generator_triangle_has_area() {
         for &name in GENERATORS {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
