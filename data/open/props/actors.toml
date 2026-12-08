@@ -137,6 +137,279 @@ max = [0.2, 1.2, 0.1]
 generator = "post"
 
 [[prop]]
+id = 0x3F07
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F08
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F09
+solid = true
+
+[[prop]]
+id = 0x3F0A
+solid = true
+
+[[prop]]
+id = 0x3F0B
+solid = true
+
+[[prop]]
+id = 0x3F0C
+solid = true
+
+[[prop]]
+id = 0x3F0D
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F0E
+solid = true
+
+[[prop]]
+id = 0x3F14
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F15
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F19
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x3F21
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F22
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F25
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x3F26
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x3F27
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x3F28
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F29
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F2A
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x3F2B
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x3F2C
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x3F2E
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x3F2F
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F31
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x3F32
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F33
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x3F34
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x3F35
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x3F36
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F37
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F38
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F39
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x3F3A
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3B
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3C
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3D
+pass_through = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F3E
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3F
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F40
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F41
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F42
+pass_through = true
+generator = "pylon"
+
+[[prop]]
+id = 0x3F43
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F44
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F45
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x3F46
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x3F47
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x3F48
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x3F49
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x3F4A
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x3F4B
+solid = true
+
+[[prop]]
+id = 0x3F4C
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x3F4D
+solid = true
+
+[[prop]]
+id = 0x3F4F
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x3F50
+solid = true
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x3F52
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F53
+solid = true
+generator = "fence:rail"
+
+[[prop]]
 id = 0x4090
 min = [-0.2, 0.0, -0.7]
 max = [0.2, 7.3, 1.1]
@@ -149,6 +422,10 @@ min = [-1.7, 0.0, -0.5]
 max = [1.7, 3.0, 0.7]
 solid = true
 generator = "post"
+
+[[prop]]
+id = 0x4132
+generator = "boat"
 
 [[prop]]
 id = 0x7F0E
