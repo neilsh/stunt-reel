@@ -1,6 +1,6 @@
-"""Markdown tables of the test coverage ``cov-rust`` and ``cov-py`` measured (the CI ``coverage`` job).
+"""Markdown tables of the test coverage ``cov-rust`` and ``cov-py`` measured (the CI ``coverage-report`` job).
 
-``cov-rust`` writes ``target/coverage/lcov.info`` and ``cov-py`` writes
+``cov-rust`` (or ``cov-merge`` in CI) writes ``target/coverage/lcov.info`` and ``cov-py`` writes
 ``target/coverage/coverage.json``: this reads both, groups each file under its crate
 (``crates/<name>/``) or its Python package directory (``python/stunt_reel``, ``python/scripts``),
 and prints one table per language with absolute figures, for ``$GITHUB_STEP_SUMMARY``.

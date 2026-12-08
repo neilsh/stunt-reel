@@ -55,7 +55,7 @@ def test_a_coverage_task_starts_without_a_coverage_directory(task: str, tmp_path
 def test_the_coverage_jobs_cargo_cache_leaves_out_the_measured_files() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     job = workflow.split("\n  coverage:\n", 1)[1].split("\n  windows-smoke:\n", 1)[0]
-    paths = job.split("name: Cache Cargo", 1)[1].split("path: |", 1)[1].split("#", 1)[0]
+    paths = job.split("name: Restore the Cargo cache", 1)[1].split("path: |", 1)[1].split("#", 1)[0]
     lines = [line.strip() for line in paths.splitlines() if line.strip()]
     assert "target" in lines
     assert "!target/coverage" in lines
@@ -69,3 +69,15 @@ def test_the_coverage_job_runs_pytest_with_the_gates_options() -> None:
     match = re.search(r'PYTEST_ADDOPTS: "([^"]+)"', step)
     assert match is not None, "the coverage job must set PYTEST_ADDOPTS"
     assert match.group(1) == gate.STEP_ENV["test-py"]["PYTEST_ADDOPTS"]
+
+
+def test_cov_merge_names_every_part_of_the_coverage_matrix() -> None:
+    """Issue #1967: a missing part fails the merge, so cov-merge names each part, not a glob."""
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    job = workflow.split("\n  coverage:\n", 1)[1].split("\n  coverage-report:\n", 1)[0]
+    match = re.search(r"part: \[([^\]]+)\]", job)
+    assert match is not None, "the coverage job must have a part matrix"
+    parts = [p.strip().strip('"').split("/")[0] for p in match.group(1).split(",")]
+    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    argv = shlex.split(tasks["cov-merge"]["run"])
+    assert argv[3:] == [f"target/coverage/lcov-part-{k}.info" for k in parts]
