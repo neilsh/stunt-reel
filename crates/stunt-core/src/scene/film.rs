@@ -22,8 +22,8 @@ use crate::vfs::VfsError;
 use crate::world::{
     Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
     Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
-    build_open_model_world, build_world_placed, open_model_shape, place_props_among,
-    scenery_shape_ids,
+    build_open_model_world, build_world_placed, drop_town_roads, open_model_shape,
+    place_props_among, scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -830,6 +830,7 @@ impl FilmScene {
                 .collect();
             // Cars drive on roads: each car actor's ground track becomes a road strip.
             let mut features = features.clone();
+            drop_town_roads(&mut features);
             features
                 .roads
                 .extend(car_roads(&timeline, inputs.open_model_props));
