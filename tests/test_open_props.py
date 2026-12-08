@@ -125,3 +125,23 @@ def test_each_box_matches_its_shapes_row() -> None:
             wrong.append(f"{ident:#06x} in {path.name}: expected {expected}")
     assert not wrong, "box departs from shapes.csv:\n" + "\n".join(wrong)
     assert not needless, f"listed in BOX_EXCEPTIONS but matches shapes.csv: {needless}"
+
+
+@pytest.mark.docs
+def test_every_letters_shape_draws_a_letter() -> None:
+    font = (ROOT / "crates/stunt-core/src/world/open_model_gen/letters.rs").read_text(
+        encoding="utf-8"
+    )
+    known = set(re.findall(r'"(letter:[^"]+)",', font))
+    generators = {row["id"]: row.get("generator", "") for _, row in open_props.read_rows(OPEN)}
+    shapes = open_props.read_shapes(OPEN)
+    missing = [
+        f"{ident:#06x}"
+        for ident, shape in shapes.items()
+        if shape["res"] == "LETTERS" and not generators.get(ident, "").startswith("letter:")
+    ]
+    unknown = [
+        name for name in generators.values() if name.startswith("letter:") and name not in known
+    ]
+    assert not missing, f"LETTERS shapes without a letter: {missing}"
+    assert not unknown, f"unknown letter generators: {unknown}"
