@@ -329,6 +329,25 @@ fn icosahedron() -> ([V; 12], [[usize; 3]; 20]) {
     (raw.map(norm), faces)
 }
 
+/// The icosahedron split once: 42 corners on the unit sphere and 80 outward faces.
+fn rounded_icosahedron() -> (Vec<V>, Vec<[usize; 3]>) {
+    let (corners, faces) = icosahedron();
+    let mut points: Vec<V> = corners.to_vec();
+    let mut middle = std::collections::BTreeMap::new();
+    let mut split = |a: usize, b: usize, points: &mut Vec<V>| -> usize {
+        *middle.entry((a.min(b), a.max(b))).or_insert_with(|| {
+            points.push(norm(mul(add(points[a], points[b]), 0.5)));
+            points.len() - 1
+        })
+    };
+    let mut out = Vec::with_capacity(80);
+    for [a, b, c] in faces {
+        let (ab, bc, ca) = (split(a, b, &mut points), split(b, c, &mut points), split(c, a, &mut points));
+        out.extend([[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]);
+    }
+    (points, out)
+}
+
 /// The trunk's centre line at `u` in `0..=1`: a peaked bend and a slight wave.
 fn trunk_at(r: &Recipe, u: f32) -> V {
     let arc = (PI * u).sin();
@@ -489,7 +508,9 @@ fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
 /// A crown like the game's round trees: clumps on stacked rings of an upright ellipsoid
 /// centred on the trunk, so the tree stays symmetric and the crown hangs low.
 fn dome_crown(tris: &mut Tris, r: &Recipe) {
-    let (corners, faces) = icosahedron();
+    let (corners, faces) = rounded_icosahedron();
+    // The game's crowns mix light and dark clumps: three levels of the leaf ramp.
+    let shades = [r.leaf, Paint { bright: r.leaf.bright.saturating_sub(3), ..r.leaf }, Paint { dim: r.leaf.dim + 2, ..r.leaf }];
     let centre_y = r.height * 0.85;
     let half_h = r.height * 0.68;
     let half_w = r.height * 0.5;
@@ -511,14 +532,16 @@ fn dome_crown(tris: &mut Tris, r: &Recipe) {
             ];
             let size = blob * (0.6 + 0.4 * across) * (0.85 + hash01(r.seed, index, 3.0) * 0.3);
             let cluster_seed = r.seed + index * 101.0;
-            let placed = corners.map(|v| {
+            let placed: Vec<V> = corners.iter().map(|v| {
                 #[expect(clippy::cast_precision_loss, reason = "a coordinate hash")]
                 let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
                 let d = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
                 add(centre, [v[0] * size * d, v[1] * size * r.canopy_height_scale * d, v[2] * size * d])
-            });
-            for [a, b, c] in faces {
-                tris.push(([placed[a], placed[b], placed[c]], r.leaf));
+            }).collect();
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "0..3")]
+            let shade = shades[(hash01(r.seed, index, 13.0) * 3.0) as usize % 3];
+            for &[a, b, c] in &faces {
+                tris.push(([placed[a], placed[b], placed[c]], shade));
             }
         }
     }
