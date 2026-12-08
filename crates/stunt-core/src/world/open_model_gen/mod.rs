@@ -115,6 +115,7 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:grass",
     "tree:round",
     "tree:lowpoly:broadleaf",
+    "tree:lowpoly:round",
     "tree:lowpoly:oak",
     "tree:lowpoly:birch",
     "tree:lowpoly:willow",

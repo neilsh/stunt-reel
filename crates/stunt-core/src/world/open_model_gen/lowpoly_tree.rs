@@ -57,6 +57,8 @@ struct Recipe {
     canopy_lift: f32,
     canopy_shoulder: f32,
     irregularity: f32,
+    /// Satellite clusters' height spread, a share of the canopy radius.
+    canopy_layers: f32,
     seed: f32,
     leaf: Paint,
     bark: Paint,
@@ -89,6 +91,7 @@ const BROADLEAF: Recipe = Recipe {
     canopy_lift: 0.1,
     canopy_shoulder: 0.18,
     irregularity: 0.14,
+    canopy_layers: 0.35,
     seed: 17.0,
     leaf: LEAF,
     bark: BARK,
@@ -98,6 +101,32 @@ const BROADLEAF: Recipe = Recipe {
 fn recipe(name: &str) -> Option<Recipe> {
     Some(match name {
         "tree:lowpoly:broadleaf" => BROADLEAF,
+        "tree:lowpoly:round" => Recipe {
+            height: 1.6,
+            base_radius: 0.06,
+            tip_radius: 0.05,
+            taper_power: 1.0,
+            bend: [0.0, 0.0],
+            sides: 6,
+            branch_count: 0,
+            branch_start: 0.5,
+            branch_spacing: 0.08,
+            branch_length: 0.7,
+            branch_lift: 1.0,
+            branch_arc: 0.1,
+            secondary_count: 0,
+            canopy_count: 16,
+            canopy_radius: 0.42,
+            canopy_height_scale: 0.9,
+            canopy_spread: 1.0,
+            canopy_vertical_spread: 1.0,
+            canopy_lift: 0.0,
+            canopy_shoulder: 0.0,
+            irregularity: 0.08,
+            canopy_layers: 3.2,
+            seed: 23.0,
+            ..BROADLEAF
+        },
         "tree:lowpoly:oak" => Recipe {
             height: 2.4,
             base_radius: 0.45,
@@ -303,7 +332,7 @@ fn icosahedron() -> ([V; 12], [[usize; 3]; 20]) {
 /// The trunk's centre line at `u` in `0..=1`: a peaked bend and a slight wave.
 fn trunk_at(r: &Recipe, u: f32) -> V {
     let arc = (PI * u).sin();
-    let wave = (TAU * 1.25 * u).sin() * arc;
+    let wave = if r.bend == [0.0, 0.0] { 0.0 } else { (TAU * 1.25 * u).sin() * arc };
     [
         r.bend[0] * arc + 0.04 * wave,
         r.height * u,
@@ -391,7 +420,11 @@ fn build(r: &Recipe) -> Tris {
             tips.push(secondary.points[secondary.points.len() - 1]);
         }
     }
-    crown(&mut tris, r, &tips);
+    if r.canopy_layers > 1.0 {
+        dome_crown(&mut tris, r);
+    } else {
+        crown(&mut tris, r, &tips);
+    }
     tris
 }
 
@@ -413,7 +446,7 @@ fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
                 centroid,
                 [
                     angle.cos() * reach,
-                    (hash01(r.seed, fi, 2.0) - 0.3) * r.canopy_radius * 0.35,
+                    (hash01(r.seed, fi, 2.0) - 0.3) * r.canopy_radius * r.canopy_layers,
                     angle.sin() * reach,
                 ],
             )
@@ -449,6 +482,44 @@ fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
         });
         for [a, b, c] in faces {
             tris.push(([placed[a], placed[b], placed[c]], r.leaf));
+        }
+    }
+}
+
+/// A crown like the game's round trees: clumps on stacked rings of an upright ellipsoid
+/// centred on the trunk, so the tree stays symmetric and the crown hangs low.
+fn dome_crown(tris: &mut Tris, r: &Recipe) {
+    let (corners, faces) = icosahedron();
+    let centre_y = r.height * 0.85;
+    let half_h = r.height * 0.68;
+    let half_w = r.height * 0.5;
+    let blob = half_w * r.canopy_radius;
+    let rings: [(f32, usize); 5] = [(-0.7, 3), (-0.3, 6), (0.15, 7), (0.55, 4), (0.88, 1)];
+    let mut index = 0.0_f32;
+    for (k, &(y, count)) in rings.iter().enumerate() {
+        let across = (1.0 - y * y).sqrt();
+        for j in 0..count {
+            index += 1.0;
+            #[expect(clippy::cast_precision_loss, reason = "a few clumps")]
+            let angle = (j as f32 + 0.5 * k as f32 + hash01(r.seed, index, 7.0) * 0.4) * TAU
+                / count as f32;
+            let reach = if count == 1 { 0.0 } else { (half_w - blob * (0.6 + 0.4 * across)) * across };
+            let centre = [
+                angle.cos() * reach,
+                centre_y + y * (half_h - blob * r.canopy_height_scale),
+                angle.sin() * reach,
+            ];
+            let size = blob * (0.6 + 0.4 * across) * (0.85 + hash01(r.seed, index, 3.0) * 0.3);
+            let cluster_seed = r.seed + index * 101.0;
+            let placed = corners.map(|v| {
+                #[expect(clippy::cast_precision_loss, reason = "a coordinate hash")]
+                let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
+                let d = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
+                add(centre, [v[0] * size * d, v[1] * size * r.canopy_height_scale * d, v[2] * size * d])
+            });
+            for [a, b, c] in faces {
+                tris.push(([placed[a], placed[b], placed[c]], r.leaf));
+            }
         }
     }
 }
