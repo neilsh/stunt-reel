@@ -36,10 +36,6 @@ const WINDOW_PITCH: f32 = 0.018;
 /// The share across a fuselage side face, from its widest edge, that the cheatline spans.
 const CHEATLINE: [f32; 2] = [0.08, 0.32];
 
-/// Fuselage stations (shares of its length from the tail end) of the panel lines: the tail join,
-/// the wing root's trailing edge and the cowl join.
-const PANEL_LINES: [f32; 3] = [0.14, 0.44, 0.86];
-
 /// A panel line's width, as a share of the fuselage's length.
 const PANEL_WIDTH: f32 = 0.006;
 
@@ -77,9 +73,10 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
     if let Some(f) = &spec.fuselage {
         let rings = fuselage_rings(f);
         // The panel lines' spans of box `z`, in metres.
-        let panels: Vec<[f32; 2]> = if m.panel_lines {
+        let panels: Vec<[f32; 2]> = if let Some(lines) = m.panel_lines {
             let half = 0.5 * PANEL_WIDTH * (f.z[1] - f.z[0]);
-            PANEL_LINES
+            lines
+                .along()
                 .iter()
                 .map(|along| {
                     let z = f.z[0] + (f.z[1] - f.z[0]) * along;
@@ -836,7 +833,7 @@ fn unit(a: [f32; 3]) -> [f32; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Code, Insignia, prop_preset};
+    use super::super::{Code, Insignia, PanelLines, prop_preset};
     use super::*;
     use crate::contracts::shape::NodeKind;
     use crate::world::{PropClass, open_model_shape};
@@ -872,7 +869,7 @@ mod tests {
             wingtips: Some(Ramp::Red),
             code: Some(Code::try_from("AB-12".to_owned()).unwrap()),
             code_paint: Ramp::Yellow,
-            panel_lines: true,
+            panel_lines: Some(PanelLines::Jet),
             anti_glare: Some(Ramp::Black),
         }
     }
@@ -999,15 +996,37 @@ mod tests {
 
     #[test]
     fn panel_lines_paint_only_when_set() {
-        let decals = |panel_lines| {
-            let ir = open_model_shape(&prop(Markings {
+        let ir = |panel_lines| {
+            open_model_shape(&prop(Markings {
                 panel_lines,
                 ..Markings::default()
-            }));
-            meshes(&ir).iter().filter(|m| m.3).map(|m| m.2).sum::<u32>()
+            }))
         };
-        assert!(decals(true) > 0, "no panel lines");
-        assert_eq!(decals(false), 0, "unasked panel lines");
+        let decals = |panel_lines| {
+            meshes(&ir(panel_lines))
+                .iter()
+                .filter(|m| m.3)
+                .map(|m| m.2)
+                .sum::<u32>()
+        };
+        // The rings' places along the box, in thousandths: each family spaces them its own way.
+        let places = |lines| {
+            let mut z: Vec<u32> = ir(Some(lines))
+                .vertices
+                .iter()
+                .map(|v| (v.position[2] * 1000.0).round().to_bits())
+                .collect();
+            z.sort_unstable();
+            z.dedup();
+            z
+        };
+        assert!(decals(Some(PanelLines::Jet)) > 0, "no panel lines");
+        assert_ne!(
+            places(PanelLines::Jet),
+            places(PanelLines::Prop),
+            "families share one pattern"
+        );
+        assert_eq!(decals(None), 0, "unasked panel lines");
     }
 
     #[test]

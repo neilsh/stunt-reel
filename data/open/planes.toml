@@ -8,7 +8,9 @@
 # prop's `plane` preset. Markings (#1962, #1961) follow public photographs of the real aircraft:
 # national insignia, fin flash, airline cheatlines, anti-glare panels and panel lines; no game art.
 # Codes are invented in each aircraft's real style (squadron letters, buzz numbers, registrations),
-# never a real airframe's serial.
+# never a real airframe's serial, and all start with the made-up nationality mark `Q-` (#2027):
+# it replaces a civil registration's real mark and prefixes a military marking. Panel lines are
+# spaced by family: `jet` or `prop`.
 
 [[plane]]
 id = 0x7F02
@@ -41,9 +43,9 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "red"
 [plane.markings]
-code = "FU-417"
+code = "Q-FU-417"
 code_paint = "black"
-panel_lines = true
+panel_lines = "jet"
 anti_glare = "olive"
 [plane.markings.insignia]
 kind = "star"
@@ -163,7 +165,7 @@ at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.38
 [plane.markings]
-code = "N38KS"
+code = "Q-38KS"
 code_paint = "black"
 cheatline = "red"
 
@@ -204,9 +206,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
-code = "VX-M"
+code = "Q-VX-M"
 code_paint = "black"
-panel_lines = true
+panel_lines = "prop"
 anti_glare = "olive"
 [plane.markings.insignia]
 kind = "star"
@@ -288,7 +290,7 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
 [plane.markings]
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -324,9 +326,9 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "grey"
 [plane.markings]
-code = "305"
+code = "Q-305"
 code_paint = "black"
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -398,9 +400,9 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
 [plane.markings]
-code = "31"
+code = "Q-31"
 code_paint = "red"
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["red"]
@@ -444,7 +446,7 @@ mirror = true
 length = 0.2
 radius = 0.18
 [plane.markings]
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["black"]
@@ -529,7 +531,7 @@ at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
 [plane.markings]
-code = "N4417Q"
+code = "Q-4417Q"
 code_paint = "blue"
 cheatline = "blue"
 
@@ -571,7 +573,7 @@ mirror = true
 length = 0.15
 radius = 0.13
 [plane.markings]
-code = "N603RX"
+code = "Q-603RX"
 code_paint = "red"
 cheatline = "red"
 
@@ -612,7 +614,7 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
-panel_lines = true
+panel_lines = "prop"
 anti_glare = "black"
 [plane.markings.insignia]
 kind = "roundel"
@@ -655,9 +657,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
-code = "7"
+code = "Q-7"
 code_paint = "black"
-panel_lines = true
+panel_lines = "prop"
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]
@@ -778,7 +780,7 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "grey"
 [plane.markings]
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -919,9 +921,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
-code = "27"
+code = "Q-27"
 code_paint = "white"
-panel_lines = true
+panel_lines = "prop"
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -963,9 +965,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
-code = "JX-R"
+code = "Q-JX-R"
 code_paint = "grey"
-panel_lines = true
+panel_lines = "prop"
 fin_flash = ["red", "white", "blue"]
 [plane.markings.insignia]
 kind = "roundel"
@@ -1043,9 +1045,9 @@ tailplane_span = 0.5
 tailplane_chord = 0.17
 paint = "yellow"
 [plane.markings]
-code = "17"
+code = "Q-17"
 code_paint = "blue"
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["red"]
@@ -1299,7 +1301,7 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
-code = "N8312W"
+code = "Q-8312W"
 code_paint = "white"
 cheatline = "white"
 
@@ -1341,9 +1343,9 @@ mirror = true
 length = 0.3
 radius = 0.3
 [plane.markings]
-code = "M9-CK"
+code = "Q-CK"
 code_paint = "black"
-panel_lines = true
+panel_lines = "prop"
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]
@@ -1386,9 +1388,9 @@ at = [0.0, 0.1111, -0.01]
 length = 0.0
 radius = 0.4
 [plane.markings]
-code = "S7-AK"
+code = "Q-AK"
 code_paint = "black"
-panel_lines = true
+panel_lines = "prop"
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]
@@ -1431,7 +1433,7 @@ at = [0.0, 0.0, -0.01]
 length = 0.0
 radius = 0.33
 [plane.markings]
-code = "N35VB"
+code = "Q-35VB"
 code_paint = "blue"
 cheatline = "blue"
 
@@ -1528,7 +1530,7 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
 [plane.markings]
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["blue", "white"]
@@ -1663,9 +1665,9 @@ tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "red"
 [plane.markings]
-code = "42"
+code = "Q-42"
 code_paint = "red"
-panel_lines = true
+panel_lines = "jet"
 [plane.markings.insignia]
 kind = "star"
 colours = ["red"]
@@ -1708,9 +1710,9 @@ mirror = true
 length = 0.3
 radius = 0.3
 [plane.markings]
-code = "4D-AL"
+code = "Q-AL"
 code_paint = "black"
-panel_lines = true
+panel_lines = "prop"
 [plane.markings.insignia]
 kind = "cross"
 colours = ["white", "black"]
