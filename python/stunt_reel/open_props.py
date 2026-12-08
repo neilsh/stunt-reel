@@ -13,7 +13,7 @@ lazy from pathlib import Path
 
 #: Every group file, with what it holds.
 GROUPS: dict[str, str] = {
-    "actors": "vault and actor shapes that are no vehicle: letters, eggs, birds, the camera rig",
+    "actors": "vault and actor shapes that are no vehicle: letters, eggs, birds, the camera rig, plates, spheres",
     "buildings": "buildings, hangars, churches and small building props",
     "buildings-lots": "house lots and town blocks",
     "ground-fill": "flat fields, patches, triangles and fills that are not road or water",
