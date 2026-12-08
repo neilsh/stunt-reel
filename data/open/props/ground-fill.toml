@@ -3,6 +3,14 @@
 group = "ground-fill"
 
 [[prop]]
+id = 0x0227
+generator = "blank"
+
+[[prop]]
+id = 0x02AA
+generator = "blank"
+
+[[prop]]
 id = 0x0325
 generator = "flat:fill:field"
 
@@ -170,6 +178,10 @@ id = 0x05C2
 generator = "flat:fill:dark"
 
 [[prop]]
+id = 0x05F6
+generator = "blank"
+
+[[prop]]
 id = 0x0609
 generator = "flat:fill:dark"
 
@@ -180,6 +192,18 @@ generator = "flat:fill:lawn"
 [[prop]]
 id = 0x0724
 generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0742
+generator = "blank"
+
+[[prop]]
+id = 0x0746
+generator = "blank"
+
+[[prop]]
+id = 0x0747
+generator = "blank"
 
 [[prop]]
 id = 0x0790
@@ -229,4 +253,8 @@ generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x07B4
+generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x07B6
 generator = "flat:triangle:olive"

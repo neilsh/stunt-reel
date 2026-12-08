@@ -113,6 +113,7 @@ pub const GENERATORS: &[&str] = &[
     "flat:fill:dark",
     "fence:edge",
     "bridge:arch:half",
+    "blank",
 ];
 
 /// Gores around the balloon's envelope.
@@ -366,6 +367,8 @@ const VEHICLE_CREASE_DEG: f32 = 40.0;
 
 fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
+        // A shape the terrain or the ground already draws (#2028): nothing, not its box.
+        "blank" => Some(OpenModelMesh::default()),
         "balloon" => Some(balloon()),
         "paraglider" => Some(paraglider()),
         "boat" => Some(boat()),
@@ -1326,7 +1329,11 @@ mod tests {
     fn every_generator_gives_a_mesh_in_the_unit_box() {
         for &name in GENERATORS {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
-            let least = if nature::FLAT.contains(&name) { 1 } else { 12 };
+            let least = match name {
+                "blank" => 0,
+                _ if nature::FLAT.contains(&name) => 1,
+                _ => 12,
+            };
             assert!(
                 mesh.triangles.len() >= least,
                 "{name} has at least {least} triangles: a ground piece one, a solid one a box's 12"

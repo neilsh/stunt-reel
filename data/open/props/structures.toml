@@ -463,6 +463,11 @@ solid = true
 generator = "bridge:piers"
 
 [[prop]]
+id = 0x044D
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
 id = 0x045F
 min = [-4.0, 0.0, -24.0]
 max = [4.0, 8.0, 24.0]
@@ -605,6 +610,12 @@ generator = "tunnel:portal"
 yaw = 1
 
 [[prop]]
+id = 0x0641
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
 id = 0x064E
 min = [-3.9, 0.0, -0.9]
 max = [3.9, 19.5, 0.9]
@@ -653,3 +664,8 @@ generator = "tower:water"
 id = 0x0744
 solid = true
 generator = "tower:control"
+
+[[prop]]
+id = 0x07B7
+solid = true
+generator = "wall:stone"
