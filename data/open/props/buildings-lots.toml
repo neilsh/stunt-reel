@@ -3,13 +3,6 @@
 group = "buildings-lots"
 
 [[prop]]
-id = 0x0212
-min = [-21.2, 0.0, -57.9]
-max = [22.1, 16.9, 30.9]
-solid = true
-generator = "lot:house"
-
-[[prop]]
 id = 0x02C9
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 12.0, 21.0]

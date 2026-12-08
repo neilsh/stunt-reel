@@ -5,6 +5,7 @@ mod nature;
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+use nature::hexahedron;
 
 /// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
 pub const GENERATORS: &[&str] = &[
@@ -37,6 +38,7 @@ pub const GENERATORS: &[&str] = &[
     "tower:control",
     "church",
     "lot:house",
+    "landmark:alcatraz",
     "building:tower:grey",
     "building:tower:tan",
     "town_block:0",
@@ -256,6 +258,13 @@ const HANGAR_OLIVE: Paint = Paint {
     bright: 16,
 };
 
+/// An island's bare rock: the olive ramp's darker levels.
+const ISLAND_ROCK: Paint = Paint {
+    base: 96,
+    dim: 2,
+    bright: 10,
+};
+
 /// A house lot's lawn: the green ramp.
 const GRASS: Paint = Paint {
     base: 192,
@@ -381,6 +390,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:control" => Some(tower_control()),
         "church" => Some(church()),
         "lot:house" => Some(lot_house()),
+        "landmark:alcatraz" => Some(landmark_alcatraz()),
         "building:tower:grey" => Some(tower_building(WALL_GREY)),
         "building:tower:tan" => Some(tower_building(WALL_TAN)),
         "town_block:0" => Some(town_block(0)),
@@ -813,6 +823,58 @@ fn lot_house() -> OpenModelMesh {
     mesh
 }
 
+/// The prison island: a rock plateau over a low quay, a cell block, outbuildings and a
+/// lighthouse whose lamp is the highest point, in a unit box.
+///
+/// The parts are laid out as the game's top view shows them, `s` across the page and `t` up
+/// it; the box is long in `t`, so the mesh stores `t` along `-x` and `s` along `-z` for the
+/// fitter's quarter turn to stand it the right way.
+fn landmark_alcatraz() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    // The low quay along the -z end, then the plateau tapering from its foot to its top.
+    cuboid(&mut mesh, [0.08, 0.0, 0.0], [0.72, 0.06, 0.32], ISLAND_ROCK);
+    hexahedron(
+        &mut mesh,
+        |x, y, z| {
+            if y {
+                [if x { 0.8 } else { 0.15 }, 0.44, if z { 0.9 } else { 0.42 }]
+            } else {
+                [f32::from(u8::from(x)), 0.0, if z { 1.0 } else { 0.28 }]
+            }
+        },
+        ISLAND_ROCK,
+    );
+    // The cell block on the plateau, a darker roof band on top.
+    cuboid(&mut mesh, [0.46, 0.44, 0.5], [0.74, 0.53, 0.73], WALL_GREY);
+    cuboid(&mut mesh, [0.48, 0.53, 0.52], [0.72, 0.56, 0.71], ROOF_DARK);
+    cuboid(&mut mesh, [0.24, 0.44, 0.46], [0.38, 0.5, 0.56], WALL_WHITE);
+    // Warehouses and barracks on the quay.
+    cuboid(&mut mesh, [0.2, 0.06, 0.06], [0.5, 0.13, 0.18], WALL_GREY);
+    cuboid(&mut mesh, [0.36, 0.06, 0.2], [0.6, 0.12, 0.27], ROOF_DARK);
+    // The lighthouse: a tapered white shaft, a dark gallery and a red lamp cap.
+    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
+        move |x: bool, y: bool, z: bool| {
+            let half = if y { half_high } else { half_low };
+            [
+                0.53 + if x { half } else { -half },
+                if y { high } else { low },
+                0.8 + if z { half } else { -half },
+            ]
+        }
+    };
+    hexahedron(&mut mesh, tower(0.44, 0.9, 0.04, 0.025), WALL_WHITE);
+    hexahedron(&mut mesh, tower(0.9, 0.93, 0.035, 0.035), ROOF_DARK);
+    hexahedron(&mut mesh, tower(0.93, 1.0, 0.03, 0.008), ROOF_RED);
+    // Map `(s, t)` to `(1 - t, 1 - s)`, a mirror, so each triangle's winding is swapped back.
+    for (corners, _) in &mut mesh.triangles {
+        for corner in corners.iter_mut() {
+            *corner = [1.0 - corner[2], corner[1], 1.0 - corner[0]];
+        }
+        corners.swap(1, 2);
+    }
+    mesh
+}
+
 /// The block of nine town buildings seeded by `seed`, in a unit box.
 fn town_block(seed: u32) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1229,6 +1291,7 @@ mod tests {
             "tower:control",
             "church",
             "lot:house",
+            "landmark:alcatraz",
             "building:tower:grey",
             "building:tower:tan",
             "town_block:0",
@@ -1309,6 +1372,22 @@ mod tests {
             mesh.parts[0].axis.map(|value| -value),
             mesh.parts[1].axis,
             "the wings' axes are opposite"
+        );
+    }
+
+    #[test]
+    fn the_alcatraz_lighthouse_is_the_highest_point() {
+        let mesh = generator_mesh("landmark:alcatraz").expect("alcatraz has a mesh");
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .expect("the mesh has corners");
+        assert!((top[1] - 1.0).abs() < 1e-5, "the lamp reaches the box top");
+        assert!(
+            (top[0] - 0.2).abs() < 0.05 && (top[2] - 0.47).abs() < 0.05,
+            "the highest corner {top:?} is the lighthouse's"
         );
     }
 
