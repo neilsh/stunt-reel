@@ -23,7 +23,9 @@ For setup and project layout see the [development guide](development.md).
 | `check-wasm` | `stunt-plane-wasm` builds for `wasm32-unknown-unknown` |
 | `test` | `cargo test --workspace --all-features`, with stunt-render's `gpu` binary run as parallel processes ([`test_rust.py`](../python/scripts/test_rust.py)), and `uv run pytest` |
 | `fmt-rust`, `fmt-py`, `fmt-check-rust`, `fmt-check-py`, `lint-rust`, `lint-py`, `test-rust`, `test-py` | single-language halves of the tasks above. Arguments after `--` reach the tool, so `mise run test-py -- tests/test_target_seed.py` runs one file; `test-rust` with arguments runs one `cargo test --all-features` with them, skipping `gpu` unless they name `--test gpu` |
-| `cov-rust` | `cargo llvm-cov` test coverage (line and region) of the whole Rust workspace, GPU tests included; prints a summary and writes `target/coverage/lcov.info`; not part of `check`, run by the CI `coverage` job on main |
+| `cov-rust` | `cargo llvm-cov` test coverage (line and region) of the whole Rust workspace, GPU tests included; prints a summary and writes `target/coverage/lcov.info`; not part of `check`; the local whole run |
+| `cov-rust-part` | one part of the sharded run the CI `coverage` job does on main: `STUNT_GPU_PART=0/n` the workspace tests, `k/n` the `k`-th deal of the `gpu` tests; writes `target/coverage/lcov-part-<k>.info` |
+| `cov-merge` | sums the `lcov-part-*.info` files into `target/coverage/lcov.info` (the CI `coverage-report` job) |
 | `cov-py` | `pytest` with coverage.py over `python/stunt_reel` and `python/scripts` (lines and branches, subprocesses included, [`[tool.coverage]`](../pyproject.toml)); prints a term-missing report and writes `target/coverage/coverage.xml` and `coverage.json`; no fail-under; run by the CI `coverage` job on main |
 | `cov-summary` | the Rust table (a row per crate) and the Python table (a row per package) from the files `cov-rust` and `cov-py` wrote, as Markdown (the CI job's summary) |
 | `deny` | `cargo deny check` — advisories, license allow-list, wildcard bans, and registry sources |

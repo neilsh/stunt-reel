@@ -648,7 +648,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.cov-rust]
 depends = ["ensure"]
-description = "[coverage] Test coverage of the whole Rust workspace (GPU tests included; they skip without an adapter, and STUNT_REQUIRE_GPU=1 fails instead); prints the summary and writes target/coverage/lcov.info (the CI `coverage` job)"
+description = "[coverage] Test coverage of the whole Rust workspace (GPU tests included; they skip without an adapter, and STUNT_REQUIRE_GPU=1 fails instead); prints the summary and writes target/coverage/lcov.info (the CI `coverage` job runs cov-rust-part instead)"
 # Stable toolchain: line and region coverage, no --branch or doctests (nightly). The regex drops
 # the integration test files (crates/*/tests/) and the registry sources (CARGO_HOME sits inside
 # the checkout, where llvm-cov does not take them for dependencies) from the denominator;
@@ -665,6 +665,16 @@ run = [
   "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.cov-rust-part]
+depends = ["ensure"]
+description = "[coverage] One part of a sharded Rust coverage run: STUNT_GPU_PART=0/n the workspace tests, k/n the k-th deal of the gpu tests; writes target/coverage/lcov-part-<k>.info (the CI `coverage` matrix, python/scripts/cov_rust_part.py)"
+run = "python python/scripts/cov_rust_part.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.cov-merge]
+description = "[coverage] Sum the target/coverage/lcov-part-*.info files cov-rust-part wrote into target/coverage/lcov.info (python/scripts/lcov_merge.py)"
+run = "python -c \"import glob, subprocess, sys; sys.exit(subprocess.call([sys.executable, 'python/scripts/lcov_merge.py', 'target/coverage/lcov.info', *sorted(glob.glob('target/coverage/lcov-part-*.info'))]))\""
 
 [tasks.test-py]
 description = "[gate] Run Python pytest suite; `mise run test-py -- <path> [-k <expr>]` runs part of it"
