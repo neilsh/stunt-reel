@@ -14,6 +14,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the six figures Kenney Mini Characters cover are mapped to Kenney models instead).
 - Infrastructure actors (issue #2053): boxes from `shapes.csv`, the hangar doors' zero-thickness axis widened to 0.1 m; new `ferris_wheel`, `windmill` and `bridge:draw` generators, the rest older generators (no Kenney model fits these boxes within the 1.5x stretch guard); the hangar id is left to the Kenney survey (PR 2064).
 - Animal actors (issue #2057): boxes from `shapes.csv` by default; each draws an `animal:<kind>:<colour>` generator, the kind from the box and the colour from a picture of the shape.
+- Sign and flag actors (issue #2054): boxes from `shapes.csv`; new `sign` and `flag:<pattern>:<colours>` generators (flag bands in the island palette, picked from pictures of the shape), older `post` and `billboard` generators, and box rows where nothing fits; the Kenney cone fails the 1.5x stretch guard.
 - Ground and sky actors (issue #2056): boxes from `shapes.csv`; new `tile:*` mats and greens, `mound:fairway`, `hedge:maze` and `blocks:stone` generators and a non-solid, pass-through `cloud:bank`, the rest older `flat:*` generators, picked from pictures of the shape; no Kenney model fits.
 - A box that departs from `shapes.csv` is listed, with its reason, in `BOX_EXCEPTIONS` in `tests/test_open_props.py`.
 - Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
@@ -40,7 +41,7 @@ In order:
 
 1. A row with `plane` goes in `planes.toml` here, the boxes `data/open/planes.toml` dresses.
 2. A shape with a `shapes.csv` category goes by it: `flat piece` to `ground-water` (coast, lake and water generators), `ground-roads` (road, highway, runway and grey generators) or `ground-fill`; `hill` to `hills` (a tunnel generator to `structures`); `tree` to `nature`; `town block` and `building` lots to `buildings-lots`; other `building` to `buildings`; bridges, fences, walls, tunnels, towers and masts, water and docks, signs and small props, and stadiums to `structures`.
-3. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, airships, UFOs, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` and other `vehicle:` generators to `vehicles-road`; class `building` to `buildings`; the rest to `actors`.
+3. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, airships, UFOs, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` and other `vehicle:` generators to `vehicles-road`; class `building` to `buildings`; `letter:` generators to `actors-letters`; the rest to `actors`.
 
 Find an id with `rg 'id = 0x3E57' data/open/props/`.
 The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.

@@ -13,7 +13,8 @@ lazy from pathlib import Path
 
 #: Every group file, with what it holds.
 GROUPS: dict[str, str] = {
-    "actors": "vault and actor shapes that are no vehicle: letters, eggs, birds, the camera rig, plates, spheres",
+    "actors": "vault and actor shapes that are no vehicle or letter: eggs, birds, the camera rig, plates, spheres",
+    "actors-letters": "the block letters and symbols, drawn by letter generators",
     "buildings": "buildings, hangars, churches and small building props",
     "buildings-lots": "house lots and town blocks",
     "ground-fill": "flat fields, patches, triangles and fills that are not road or water",
@@ -90,7 +91,7 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "vehicles-road"
     if cls == "building":
         return "buildings"
-    return "actors"
+    return "actors-letters" if kind == "letter" else "actors"
 
 
 def read_shapes(open_dir: Path) -> dict[int, dict[str, str]]:
