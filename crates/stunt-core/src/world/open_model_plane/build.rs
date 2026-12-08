@@ -313,9 +313,10 @@ fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
     let rise = wing_rise(p);
     let paint = ramp(wing.paint);
     for (_, _, corners) in wing_panels(wing) {
-        // One half's corners run the other way round; wound alike, each half's upper face
-        // faces up and survives back-face culling from above, so a decal on it ties with it
-        // rather than with the face under it (#1973).
+        // One half's corners run the other way round; wind both halves alike, as every other
+        // open-model face is, so from above the pipeline culls each upper face and draws the
+        // lower one, a wing's thickness under the markings. Wound the other way, one half's
+        // upper face drew and its coplanar markings lost the [I5] depth tie with it (#1973).
         let mut corners = corners.map(place);
         if face_normal(corners)[1] > 0.0 {
             corners.reverse();
@@ -682,8 +683,8 @@ mod tests {
         sum.map(|total| total / count)
     }
 
-    /// Each wing half's upper face winds the same way, facing up, so culling from above keeps
-    /// it and a decal on it ties with it (#1973).
+    /// Both wing halves' upper faces wind alike, as the rest of an open model does, so the
+    /// markings over them never meet the depth tie one half lost (#1973).
     #[test]
     fn both_wing_halves_wind_their_upper_faces_up() {
         let p = test_box();
