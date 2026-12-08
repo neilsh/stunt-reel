@@ -1,6 +1,6 @@
 //! A plane's painted markings (#1962): national insignia, fin flash and band, cheatline and
 //! wingtips, appended after its parts in the ordered decal pass (`[I5]`): fuselage and fin
-//! markings in the planes of the faces they paint, wing markings [`WING_LIFT`] above the wing.
+//! markings in the planes of the faces they paint, wing markings on the wing's upper face.
 //! Our own designs, after photographs of the real aircraft; no game art.
 
 use super::build::{Panel, fin_quads, fuselage_rings, ramp, wing_panels, wing_rise};
@@ -26,10 +26,6 @@ const WING_INSIGNIA_AT: f32 = 0.7;
 
 /// The span share of the outer panel where painted wingtips start.
 const WINGTIP_FROM: f32 = 0.85;
-
-/// How far wing markings stand above the wing's upper face, as a share of the wing's thickness.
-/// A workaround: lying in the wing's plane, one wing's insignia lost to the wing (#1973).
-const WING_LIFT: f32 = 0.5;
 
 /// The share across a fuselage side face, from its widest edge, that cabin windows span.
 const WINDOW_BAND: [f32; 2] = [0.38, 0.58];
@@ -177,7 +173,7 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
             // Only the upper face: a wing slab is thinner than the decal pass's depth bias, so
             // markings under it would show through the ones over it.
             let lower: Panel = panel.map(place);
-            let upper: Panel = lower.map(|c| [c[0], c[1] + rise * (1.0 + WING_LIFT), c[2]]);
+            let upper: Panel = lower.map(|c| [c[0], c[1] + rise, c[2]]);
             {
                 let quad = upper;
                 let normal = facing(face_normal_of(&quad), [0.0, 1.0, 0.0]);
@@ -725,10 +721,6 @@ mod tests {
             .iter()
             .map(|t| triangle(&ir, t))
             .collect();
-        // Wing markings stand `WING_LIFT` of the wing's thickness above it; the rest lie in
-        // their face's plane.
-        let lift = WING_LIFT * wing_rise(&prop(Markings::default())) + 1e-4;
-        let mut lifted = 0;
         for t in ir.indices[decal_at as usize..].as_chunks::<3>().0 {
             let decal = triangle(&ir, t);
             let offset = |b: &[[f32; 3]; 3]| {
@@ -739,11 +731,7 @@ mod tests {
                 parallel.then(|| d[0].abs())
             };
             let nearest = base.iter().filter_map(offset).fold(f32::INFINITY, f32::min);
-            assert!(nearest < lift, "{decal:?} lies on no part face");
-            if nearest > 1e-4 {
-                lifted += 1;
-            }
+            assert!(nearest < 1e-4, "{decal:?} lies on no part face");
         }
-        assert!(lifted > 0, "the wing markings stand off the wing");
     }
 }

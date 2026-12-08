@@ -10,7 +10,8 @@ use super::resolve::{
 use super::{
     CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear, Nose,
     PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropOpenModel, Ramp,
-    Ring, TailKind, WHEEL_RADIUS, push_box, push_loft, push_slab, push_wheel, unit_to_box,
+    Ring, TailKind, WHEEL_RADIUS, face_normal, push_box, push_loft, push_slab, push_wheel,
+    unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
 use crate::contracts::{JointTurn, arena_index};
@@ -312,7 +313,14 @@ fn push_wing(ir: &mut SodModelIr, p: &PropOpenModel, wing: &PlacedWing) {
     let rise = wing_rise(p);
     let paint = ramp(wing.paint);
     for (_, _, corners) in wing_panels(wing) {
-        push_slab(ir, corners.map(place), [0.0, rise, 0.0], paint);
+        // One half's corners run the other way round; wound alike, each half's upper face
+        // faces up and survives back-face culling from above, so a decal on it ties with it
+        // rather than with the face under it (#1973).
+        let mut corners = corners.map(place);
+        if face_normal(corners)[1] > 0.0 {
+            corners.reverse();
+        }
+        push_slab(ir, corners, [0.0, rise, 0.0], paint);
     }
 }
 
@@ -672,6 +680,39 @@ mod tests {
         }
         let count = f32::from(count.max(1));
         sum.map(|total| total / count)
+    }
+
+    /// Each wing half's upper face winds the same way, facing up, so culling from above keeps
+    /// it and a decal on it ties with it (#1973).
+    #[test]
+    fn both_wing_halves_wind_their_upper_faces_up() {
+        let p = test_box();
+        for gull in [None, Some([0.4, 0.05])] {
+            let wing = PlacedWing {
+                y: 0.4,
+                z: 0.6,
+                span: 0.9,
+                chord: [0.3, 0.2],
+                sweep: 0.1,
+                dihedral: 0.05,
+                gull,
+                paint: Ramp::White,
+            };
+            let mut ir = SodModelIr::new("wing");
+            push_wing(&mut ir, &p, &wing);
+            // `push_slab` pushes six quads of four corners per panel; the second is the top.
+            let tops: Vec<[[f32; 3]; 4]> = ir
+                .vertices
+                .as_chunks::<24>()
+                .0
+                .iter()
+                .map(|slab| core::array::from_fn(|i| slab[4 + i].position))
+                .collect();
+            assert_eq!(tops.len(), if gull.is_some() { 4 } else { 2 });
+            for top in tops {
+                assert!(face_normal(top)[1] > 0.0, "{top:?} winds the other way");
+            }
+        }
     }
 
     #[test]
