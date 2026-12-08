@@ -7,7 +7,7 @@ use serde::Deserialize;
 #[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::{IslandPalette, oklab};
-use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel};
+use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,6 +16,18 @@ struct AssetsFile {
     asset: Vec<AssetRow>,
     #[serde(default)]
     district: Vec<DistrictRow>,
+    #[serde(default)]
+    roads: Option<RoadsRow>,
+}
+
+/// The road pieces grid streets and free roads draw as (#1880), each a model path.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoadsRow {
+    straight: String,
+    bend: String,
+    junction: String,
+    crossroad: String,
 }
 
 /// Buildings for one city grid of `features.toml`, by its 0-based order there.
@@ -111,6 +123,19 @@ pub(crate) fn apply_prop_assets(
             width: row.width,
         });
     }
+    features.road_kit = file
+        .roads
+        .as_ref()
+        .map(|r| {
+            let load = |m: &String| load_glb(&packs.join(m), snap, island);
+            Ok::<_, String>(RoadKit {
+                straight: load(&r.straight)?,
+                bend: load(&r.bend)?,
+                junction: load(&r.junction)?,
+                crossroad: load(&r.crossroad)?,
+            })
+        })
+        .transpose()?;
     Ok(())
 }
 
@@ -335,6 +360,44 @@ mod tests {
         assert!(r > 150 && g < 100 && b < 100, "{i}: {r},{g},{b}");
     }
 
+    /// `RoadKit` documents each piece's open edges in the mesh's own axes; the loader must keep
+    /// them, so a piece meets its road where `stunt_core` turns it to.
+    #[test]
+    fn each_road_piece_opens_on_the_edges_road_kit_names() {
+        let root = crate::test_support::workspace_root();
+        let packs = root.join("assets/packs");
+        // Edges `+x`, `+z`, `-x`, `-z`: a corner touches the middle of an edge only where the
+        // asphalt reaches it.
+        let opens = |model: &str| -> [bool; 4] {
+            let mesh =
+                load_glb(&packs.join(model), &MODE_13H_PALETTE, None).expect("road piece loads");
+            let corners: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(t, _)| *t).collect();
+            [(0, 0.5), (2, 0.5), (0, -0.5), (2, -0.5)].map(|(axis, side): (usize, f32)| {
+                let across = 2 - axis;
+                corners
+                    .iter()
+                    .any(|c| (c[axis] - side).abs() < 1e-3 && c[across].abs() < 0.2)
+            })
+        };
+        for (model, arms) in [
+            (
+                "kenney/city-roads/road-straight.glb",
+                [true, false, true, false],
+            ),
+            (
+                "kenney/city-roads/road-bend.glb",
+                [false, true, true, false],
+            ),
+            (
+                "kenney/city-roads/road-intersection.glb",
+                [true, true, true, false],
+            ),
+            ("kenney/city-roads/road-crossroad.glb", [true; 4]),
+        ] {
+            assert_eq!(opens(model), arms, "{model}");
+        }
+    }
+
     #[test]
     fn every_committed_mapping_model_loads_with_triangles() {
         let root = crate::test_support::workspace_root();
@@ -342,7 +405,17 @@ mod tests {
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
         let districts = file.district.iter().flat_map(|r| &r.models);
-        for model in file.asset.iter().flat_map(|r| &r.models).chain(districts) {
+        let roads = file
+            .roads
+            .iter()
+            .flat_map(|r| [&r.straight, &r.bend, &r.junction, &r.crossroad]);
+        for model in file
+            .asset
+            .iter()
+            .flat_map(|r| &r.models)
+            .chain(districts)
+            .chain(roads)
+        {
             let mesh = load_glb(
                 &root.join("assets/packs").join(model),
                 &MODE_13H_PALETTE,

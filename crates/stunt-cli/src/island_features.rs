@@ -569,6 +569,7 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
         boxes,
         districts: Vec::new(),
         roads,
+        road_kit: None,
     })
 }
 
