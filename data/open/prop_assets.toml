@@ -87,7 +87,8 @@ models = [
   "kenney/city-suburban/building-type-n.glb",
 ]
 
-# Road pieces grid streets and free roads draw as (issue #1880), over the flat road strips: each a
+# Road pieces grid streets and free roads draw as (issue #1880), over the flat road strips, their
+# kerbs and sidewalks paved over so the asphalt runs the full width: each a
 # unit tile whose road meets the middle of its open edges, straight on +x and -x, bend on -x and
 # +z, junction on +x, -x and +z (stunt_core RoadKit).
 [roads]
