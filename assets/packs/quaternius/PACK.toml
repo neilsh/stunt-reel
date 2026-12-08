@@ -1,10 +1,10 @@
 name = "quaternius"
 licence = "CC0-1.0"
-source = "Quaternius's CC0 uploads on OpenGameArt (each zip carries a CC0 License.txt), models converted from the pack's FBX to GLB with Blender 4.0"
+source = "Quaternius's CC0 uploads on OpenGameArt (CC0 1.0, from each zip's License.txt or, where it has none, its page), models converted from the pack's FBX to GLB with Blender 4.0"
 # Only the OpenGameArt copies are used: quaternius.com now serves its packs under the QAL, which bars redistribution.
 upstream = "https://opengameart.org/users/quaternius"
 
-# Each pack keeps its License.txt and GLB/ (one .glb per FBX, at the FBX's path without its FBX/ folder).
+# Each pack keeps its License.txt (where its zip has one) and GLB/ (one .glb per FBX, at the FBX's path without its FBX/ folder).
 [packs]
 "Ultimate Nature Pack" = { url = "https://opengameart.org/content/low-poly-nature-pack-1", zip = "ultimate_nature_pack_by_quaternius_1.zip" }
 "Posed Background Characters" = { url = "https://opengameart.org/content/lowpoly-posed-humans", zip = "Posed Background Characters by @Quaternius.zip" }
