@@ -1459,6 +1459,15 @@ mod tests {
             let name = format!("vehicle:{kind}:red");
             let mesh = vehicle_mesh(&name).expect("a mesh");
             assert!(!mesh.smooth.is_empty(), "{name} shades smoothly");
+            let generated = super::super::generator_mesh(&name).expect("a generator");
+            assert_eq!(generated.corner_normals.len(), generated.triangles.len());
+            for n in generated.corner_normals.iter().flatten() {
+                let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                assert!(
+                    (length - 1.0).abs() < 1e-4,
+                    "{name}: unit corner normal {n:?}"
+                );
+            }
             let mut last = None;
             for s in &mesh.smooth {
                 assert!(last < Some(s.triangle), "{name}: smooth triangles ascend");

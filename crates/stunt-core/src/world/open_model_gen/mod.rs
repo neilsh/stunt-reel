@@ -2,7 +2,7 @@
 
 mod nature;
 
-use super::open_model::{MeshPart, OpenModelMesh};
+use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 
@@ -335,6 +335,22 @@ const LETTER_U: [&str; 7] = [
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
+    let mut mesh = generated_mesh(name)?;
+    if name.starts_with("vehicle:")
+        || matches!(
+            name,
+            "boat" | "balloon" | "paraglider" | "helicopter" | "bird"
+        )
+    {
+        mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
+    }
+    Some(mesh)
+}
+
+/// The crease angle a generated vehicle's corners round within, in degrees (#1994).
+const VEHICLE_CREASE_DEG: f32 = 40.0;
+
+fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "balloon" => Some(balloon()),
         "paraglider" => Some(paraglider()),

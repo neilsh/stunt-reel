@@ -1,5 +1,7 @@
 //! Open-model island geometry: a synthetic world and the shapes that stand in for its props.
 
+use std::collections::BTreeMap;
+
 use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
     JointTurn, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr,
@@ -1031,15 +1033,14 @@ fn push_fitted_mesh(
         }
         // The corners went in reversed, as `[0, 2, 1]`.
         let pushed = ir.vertices.len().saturating_sub(3)..;
-        if let (Some(rgb), Some(pushed)) =
-            (mesh.corner_colours.get(index), ir.vertices.get_mut(pushed))
-        {
-            let normals = mesh.corner_normals.get(index);
-            let [r0, r1, r2] = *rgb;
-            let corners = normals.map(|&[n0, n1, n2]| [n0, n2, n1]);
-            for (k, (v, [r, g, b])) in pushed.iter_mut().zip([r0, r2, r1]).enumerate() {
-                v.true_colour = [r, g, b, 255];
-                if let Some(n) = corners.and_then(|c| c.get(k).copied()) {
+        if let Some(pushed) = ir.vertices.get_mut(pushed) {
+            if let Some(&[r0, r1, r2]) = mesh.corner_colours.get(index) {
+                for (v, [r, g, b]) in pushed.iter_mut().zip([r0, r2, r1]) {
+                    v.true_colour = [r, g, b, 255];
+                }
+            }
+            if let Some(&[n0, n1, n2]) = mesh.corner_normals.get(index) {
+                for (v, n) in pushed.iter_mut().zip([n0, n2, n1]) {
                     let [x, y, z] = fit_normal(n).map(snorm8);
                     v.smooth_normal = [x, y, z, 0];
                 }
@@ -1175,6 +1176,98 @@ fn triangle_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
     } else {
         UP
     }
+}
+
+/// Each triangle's corner normals in `mesh`'s space, for [`OpenModelMesh::corner_normals`]: the
+/// angle-weighted mean of the faces meeting at that corner's position that lie within `crease_deg`
+/// of this triangle's face, so an edge sharper than the crease stays hard. A triangle in
+/// [`OpenModelMesh::smooth`] keeps its authored normals; one in a turning [`MeshPart`] gets zero
+/// normals, which light by the facet, as its corner normals would not turn with it.
+#[must_use]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::as_conversions,
+    reason = "positions are a unit-box mesh's, far inside i64 once scaled by 1e4"
+)]
+pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32; 3]; 3]> {
+    let key = |q: [f32; 3]| q.map(|v| (v * 1e4).round() as i64);
+    let faces: Vec<[f32; 3]> = mesh
+        .triangles
+        .iter()
+        .map(|([a, b, c], _)| {
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ]
+        })
+        .collect();
+    let unit = |n: [f32; 3]| {
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        (len > 0.0).then(|| n.map(|v| v / len))
+    };
+    let mut at: BTreeMap<[i64; 3], Vec<usize>> = BTreeMap::new();
+    for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+        for &q in corners {
+            at.entry(key(q)).or_default().push(index);
+        }
+    }
+    let cos_crease = crease_deg.to_radians().cos();
+    let turning = |index: usize| mesh.parts.iter().any(|p| p.triangles.contains(&index));
+    mesh.triangles
+        .iter()
+        .enumerate()
+        .map(|(index, (corners, _))| {
+            if let Some(s) = mesh.smooth.iter().find(|s| s.triangle == index) {
+                return s.normals;
+            }
+            let own = faces.get(index).copied().and_then(unit);
+            let Some(own) = own.filter(|_| !turning(index)) else {
+                return [[0.0; 3]; 3];
+            };
+            corners.map(|q| {
+                let mut sum = [0.0f32; 3];
+                let mut seen = Vec::new();
+                for &other in at.get(&key(q)).into_iter().flatten() {
+                    if seen.contains(&other) || turning(other) {
+                        continue;
+                    }
+                    seen.push(other);
+                    let Some(n) = faces.get(other).copied().and_then(unit) else {
+                        continue;
+                    };
+                    let Some((t, _)) = mesh.triangles.get(other) else {
+                        continue;
+                    };
+                    if n[0] * own[0] + n[1] * own[1] + n[2] * own[2] < cos_crease {
+                        continue;
+                    }
+                    // Weighted by the triangle's angle at this corner, so a face split into
+                    // triangles counts the same at each of its corners.
+                    let Some(k) = t.iter().position(|&c| key(c) == key(q)) else {
+                        continue;
+                    };
+                    let [p, a, b] = match k {
+                        0 => [t[0], t[1], t[2]],
+                        1 => [t[1], t[2], t[0]],
+                        _ => [t[2], t[0], t[1]],
+                    };
+                    let u = unit([a[0] - p[0], a[1] - p[1], a[2] - p[2]]);
+                    let v = unit([b[0] - p[0], b[1] - p[1], b[2] - p[2]]);
+                    let (Some(u), Some(v)) = (u, v) else { continue };
+                    let angle = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2])
+                        .clamp(-1.0, 1.0)
+                        .acos();
+                    for (s, v) in sum.iter_mut().zip(n) {
+                        *s = v.mul_add(angle, *s);
+                    }
+                }
+                unit(sum).unwrap_or(own)
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -1479,6 +1572,104 @@ mod tests {
             let n = v.smooth_normal.map(|c| f32::from(c) / 127.0);
             let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
             assert!((length - 1.0).abs() < 0.02, "{n:?}");
+        }
+    }
+
+    /// Corner normals reach the vertices without corner colours, which stay unset (#1994).
+    #[test]
+    fn corner_normals_need_no_corner_colours() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7)],
+            corner_normals: vec![[[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]],
+            ..OpenModelMesh::default()
+        };
+        let p = PropOpenModel {
+            mesh: Some(mesh),
+            colour: None,
+            id: 1,
+            min: [0.0, 0.0, 0.0],
+            max: [2.0, 2.0, 1.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+        };
+        for v in &open_model_shape(&p).vertices {
+            assert_eq!(v.true_colour, [0; 4]);
+            assert_ne!(v.smooth_normal, [0; 4]);
+        }
+    }
+
+    fn quad(mesh: &mut OpenModelMesh, q: [[f32; 3]; 4]) {
+        mesh.triangles.push(([q[0], q[1], q[2]], 1));
+        mesh.triangles.push(([q[0], q[2], q[3]], 1));
+    }
+
+    /// A cube's corners keep their own face's normal: its edges are sharper than the crease.
+    #[test]
+    fn crease_normals_keep_a_cube_hard() {
+        let mut mesh = OpenModelMesh::default();
+        let c = |x: f32, y: f32, z: f32| [x, y, z];
+        quad(
+            &mut mesh,
+            [c(0., 1., 0.), c(0., 1., 1.), c(1., 1., 1.), c(1., 1., 0.)],
+        );
+        quad(
+            &mut mesh,
+            [c(0., 0., 0.), c(1., 0., 0.), c(1., 0., 1.), c(0., 0., 1.)],
+        );
+        quad(
+            &mut mesh,
+            [c(0., 0., 0.), c(0., 1., 0.), c(1., 1., 0.), c(1., 0., 0.)],
+        );
+        quad(
+            &mut mesh,
+            [c(0., 0., 1.), c(1., 0., 1.), c(1., 1., 1.), c(0., 1., 1.)],
+        );
+        quad(
+            &mut mesh,
+            [c(0., 0., 0.), c(0., 0., 1.), c(0., 1., 1.), c(0., 1., 0.)],
+        );
+        quad(
+            &mut mesh,
+            [c(1., 0., 0.), c(1., 1., 0.), c(1., 1., 1.), c(1., 0., 1.)],
+        );
+        let normals = crease_normals(&mesh, 40.0);
+        assert_eq!(normals.len(), mesh.triangles.len());
+        for ((t, _), corners) in mesh.triangles.iter().zip(&normals) {
+            let face = triangle_normal(t[0], t[1], t[2]);
+            for n in corners {
+                for k in 0..3 {
+                    assert!((n[k] - face[k]).abs() < 1e-5, "{n:?} vs {face:?}");
+                }
+            }
+        }
+    }
+
+    /// A 12-sided cylinder's side corners lean radially, averaged with their neighbours.
+    #[test]
+    fn crease_normals_round_a_cylinder() {
+        let mut mesh = OpenModelMesh::default();
+        let at = |i: usize, y: f32| {
+            let a = core::f32::consts::TAU * (i % 12) as f32 / 12.0;
+            [a.cos(), y, a.sin()]
+        };
+        for i in 0..12 {
+            quad(
+                &mut mesh,
+                [at(i, 0.0), at(i, 1.0), at(i + 1, 1.0), at(i + 1, 0.0)],
+            );
+        }
+        for ((t, _), corners) in mesh.triangles.iter().zip(crease_normals(&mesh, 40.0)) {
+            for (q, n) in t.iter().zip(corners) {
+                let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                assert!((length - 1.0).abs() < 1e-4);
+                assert!(n[1].abs() < 1e-4, "{n:?}");
+                let radial = (n[0] * q[0] + n[2] * q[2]).abs();
+                assert!(radial > 0.999, "{n:?} at {q:?}");
+            }
         }
     }
 
