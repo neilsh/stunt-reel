@@ -82,8 +82,10 @@ _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_int
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
 
 **The game explosion cels' colours.**
-`BOMB.ALL` holds explosion cels `0x1F01`-`0x1F09`, and each opaque pixel is one of a few palette entries: the core is `219` (252,244,236) and `218` (252,228,0), the body `217` (252,184,0) and `216` (240,136,0), and a thin grey rim (`150`/`151`, `53`) on the early cels; the late cels drop the white (`0x1F09` is mostly `217`, `216`, `218`).
-The open-model path tints its stand-in cels along `216`-`219`, dark to bright (`FIRE_RAMP` in `open_model_cels.rs`), so they read yellow-white (`[Bounded Observation]`: the palette entries counted over one film's archive, a visual match, not a pixel parity).
+In `BOMB.ALL`'s cels `0x1F01`-`0x1F09` (raw, 64×50), palette entries `216` (240,136,0), `217` (252,184,0), `218` (252,228,0) and `219` (252,244,236) are 60-69% of each cel's opaque pixels; the white `219` is 22-28% of the early cels and 4% of `0x1F09`.
+The rest are greys (14-29%, more on the early cels), a tan range (entries 74-91, up to 25% in the last two) and, in `0x1F01`, a pale blue (6%).
+The open-model path tints its stand-in cels along `216`-`219`, dark to bright (`FIRE_RAMP` in `open_model_cels.rs`), so the fireball reads yellow-white; it adds no grey rim or tan (`[Bounded Observation]`: one film's archive, a visual match, not pixel parity).
+_Source: opaque-pixel counts per palette entry over those nine cels under `MODE_13H_PALETTE`, taken for #2029 (PR 2059); no journal._
 
 **Where an explosion slot stands.**
 `[Bounded Observation]`, two films, from the `.FLM` slots alone.
