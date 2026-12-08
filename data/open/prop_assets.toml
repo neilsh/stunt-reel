@@ -14,25 +14,6 @@ id = 0x4111
 models = ["kenney/car/delivery.glb"]
 
 [[asset]]
-class = "car"
-models = [
-  "kenney/car/sedan.glb",
-  "kenney/car/van.glb",
-  "kenney/car/suv.glb",
-  "kenney/car/taxi.glb",
-  "kenney/car/truck.glb",
-  "kenney/car/hatchback-sports.glb",
-]
-
-[[asset]]
-class = "train"
-models = [
-  "kenney/train/train-electric-city-a.glb",
-  "kenney/train/train-locomotive-passenger-a.glb",
-  "kenney/train/train-carriage-box.glb",
-]
-
-[[asset]]
 class = "building"
 models = [
   "kenney/city-suburban/building-type-a.glb",
