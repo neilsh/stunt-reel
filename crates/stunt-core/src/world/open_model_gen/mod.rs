@@ -384,6 +384,7 @@ const YOLK_SIDES: usize = 12;
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
     if name.starts_with("vehicle:")
+        || name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
         || matches!(

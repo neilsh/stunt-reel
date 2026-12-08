@@ -3,10 +3,15 @@
 //! primary and secondary branch tubes and a crown of jittered icosahedron clusters, each
 //! part closed and appended without boolean welding, then scaled into the unit box.
 
+#![expect(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    reason = "ring, face and tip indices come from fixed tables and loops over their own lengths"
+)]
+
 use std::f32::consts::{PI, TAU};
 
 use super::{OpenModelMesh, Paint, tri};
-
 
 const LEAF: Paint = Paint {
     base: 168,
@@ -97,8 +102,52 @@ const BROADLEAF: Recipe = Recipe {
     bark: BARK,
 };
 
+/// The game's tree trunks: grey-green or olive-brown ramps.
+const GREY_BARK: Paint = Paint {
+    base: 160,
+    dim: 0,
+    bright: 3,
+};
+const OLIVE_BARK: Paint = Paint {
+    base: 112,
+    dim: 0,
+    bright: 4,
+};
+
+/// `tree:lowpoly:round:<bark>:<leaf>`: the round tree with the game's trunk ramp (`grey`,
+/// `olive`) and leaf band (`light`, `mid`, `middark`, `dark`) of that shape.
+fn round_variant(name: &str) -> Option<Recipe> {
+    let rest = name.strip_prefix("tree:lowpoly:round:")?;
+    let (bark, leaf) = rest.split_once(':')?;
+    let bark = match bark {
+        "grey" => GREY_BARK,
+        "olive" => OLIVE_BARK,
+        _ => return None,
+    };
+    let (dim, bright) = match leaf {
+        "light" => (9, 16),
+        "mid" => (6, 13),
+        "middark" => (4, 10),
+        "dark" => (1, 7),
+        _ => return None,
+    };
+    let base = recipe("tree:lowpoly:round")?;
+    Some(Recipe {
+        bark,
+        leaf: Paint {
+            base: 168,
+            dim,
+            bright,
+        },
+        ..base
+    })
+}
+
 /// The per-name recipe.
 fn recipe(name: &str) -> Option<Recipe> {
+    if name.starts_with("tree:lowpoly:round:") {
+        return round_variant(name);
+    }
     Some(match name {
         "tree:lowpoly:broadleaf" => BROADLEAF,
         "tree:lowpoly:round" => Recipe {
@@ -196,10 +245,10 @@ fn recipe(name: &str) -> Option<Recipe> {
 
 /// The source's `deterministic01`: a hash of `seed`, `index` and `salt` in `0..1`.
 fn hash01(seed: f32, index: f32, salt: f32) -> f32 {
-    let value = (f64::from(seed) * 12.9898 + (f64::from(index) + 1.0) * 78.233
-        + f64::from(salt) * 37.719)
-        .sin()
-        * 43_758.545_3;
+    let value =
+        (f64::from(seed) * 12.9898 + (f64::from(index) + 1.0) * 78.233 + f64::from(salt) * 37.719)
+            .sin()
+            * 43_758.545_3;
     #[expect(clippy::cast_possible_truncation, reason = "a fraction in 0..1")]
     let fraction = (value - value.floor()) as f32;
     fraction
@@ -265,7 +314,10 @@ fn sweep_tube(tris: &mut Tris, points: &[V], radii: &[f32], sides: usize, paint:
                 let angle = j as f32 / sides as f32 * TAU;
                 add(
                     point,
-                    add(mul(n, angle.cos() * radii[i]), mul(binormal, angle.sin() * radii[i])),
+                    add(
+                        mul(n, angle.cos() * radii[i]),
+                        mul(binormal, angle.sin() * radii[i]),
+                    ),
                 )
             })
             .collect();
@@ -274,7 +326,8 @@ fn sweep_tube(tris: &mut Tris, points: &[V], radii: &[f32], sides: usize, paint:
     for pair in rings.windows(2) {
         for j in 0..sides {
             let k = (j + 1) % sides;
-            let (a, b, c, d) = (pair[0][j], pair[0][k], pair[1][j], pair[1][k]);
+            let [low, high] = pair else { continue };
+            let (a, b, c, d) = (low[j], low[k], high[j], high[k]);
             tris.push(([a, b, c], paint));
             tris.push(([b, d, c], paint));
         }
@@ -289,7 +342,7 @@ fn sweep_tube(tris: &mut Tris, points: &[V], radii: &[f32], sides: usize, paint:
 
 /// The 12 corners and 20 faces of a unit icosahedron, faces wound outward.
 fn icosahedron() -> ([V; 12], [[usize; 3]; 20]) {
-    let t = f32::midpoint(1.0, 5.0_f32.sqrt());
+    let t = f32::midpoint(1.0, 5.0f32.sqrt());
     let raw = [
         [-1.0, t, 0.0],
         [1.0, t, 0.0],
@@ -342,7 +395,11 @@ fn rounded_icosahedron() -> (Vec<V>, Vec<[usize; 3]>) {
     };
     let mut out = Vec::with_capacity(80);
     for [a, b, c] in faces {
-        let (ab, bc, ca) = (split(a, b, &mut points), split(b, c, &mut points), split(c, a, &mut points));
+        let (ab, bc, ca) = (
+            split(a, b, &mut points),
+            split(b, c, &mut points),
+            split(c, a, &mut points),
+        );
         out.extend([[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]);
     }
     (points, out)
@@ -351,7 +408,11 @@ fn rounded_icosahedron() -> (Vec<V>, Vec<[usize; 3]>) {
 /// The trunk's centre line at `u` in `0..=1`: a peaked bend and a slight wave.
 fn trunk_at(r: &Recipe, u: f32) -> V {
     let arc = (PI * u).sin();
-    let wave = if r.bend == [0.0, 0.0] { 0.0 } else { (TAU * 1.25 * u).sin() * arc };
+    let wave = if r.bend == [0.0, 0.0] {
+        0.0
+    } else {
+        (TAU * 1.25 * u).sin() * arc
+    };
     [
         r.bend[0] * arc + 0.04 * wave,
         r.height * u,
@@ -451,7 +512,10 @@ fn build(r: &Recipe) -> Tris {
 /// branch tip, then satellites round the tips' centroid.
 fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
     #[expect(clippy::cast_precision_loss, reason = "a few tips")]
-    let centroid = mul(tips.iter().fold([0.0; 3], |s, &p| add(s, p)), 1.0 / tips.len() as f32);
+    let centroid = mul(
+        tips.iter().fold([0.0; 3], |s, &p| add(s, p)),
+        1.0 / tips.len() as f32,
+    );
     let (corners, faces) = icosahedron();
     let count = r.canopy_count.max(tips.len());
     for i in 0..count {
@@ -487,7 +551,6 @@ fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
         let yaw = hash01(r.seed, fi, 8.0) * TAU;
         let cluster_seed = r.seed + fi * 101.0;
         let placed = corners.map(|v| {
-            #[expect(clippy::cast_precision_loss, reason = "a coordinate hash")]
             let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
             let distortion = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
             let shoulder = 1.0 + r.canopy_shoulder * v[1];
@@ -497,7 +560,14 @@ fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
                 v[2] * shoulder * scale[2] * distortion,
             ];
             let (s, c) = yaw.sin_cos();
-            add(center, [local[0] * c - local[2] * s, local[1], local[0] * s + local[2] * c])
+            add(
+                center,
+                [
+                    local[0] * c - local[2] * s,
+                    local[1],
+                    local[0] * s + local[2] * c,
+                ],
+            )
         });
         for [a, b, c] in faces {
             tris.push(([placed[a], placed[b], placed[c]], r.leaf));
@@ -510,21 +580,35 @@ fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
 fn dome_crown(tris: &mut Tris, r: &Recipe) {
     let (corners, faces) = rounded_icosahedron();
     // The game's crowns mix light and dark clumps: three levels of the leaf ramp.
-    let shades = [r.leaf, Paint { bright: r.leaf.bright.saturating_sub(3), ..r.leaf }, Paint { dim: r.leaf.dim + 2, ..r.leaf }];
+    let shades = [
+        r.leaf,
+        Paint {
+            bright: r.leaf.bright.saturating_sub(3),
+            ..r.leaf
+        },
+        Paint {
+            dim: r.leaf.dim + 2,
+            ..r.leaf
+        },
+    ];
     let centre_y = r.height * 0.85;
     let half_h = r.height * 0.68;
     let half_w = r.height * 0.5;
     let blob = half_w * r.canopy_radius;
     let rings: [(f32, usize); 5] = [(-0.7, 3), (-0.3, 6), (0.15, 7), (0.55, 4), (0.88, 1)];
-    let mut index = 0.0_f32;
+    let mut index = 0.0f32;
     for (k, &(y, count)) in rings.iter().enumerate() {
         let across = (1.0 - y * y).sqrt();
         for j in 0..count {
             index += 1.0;
             #[expect(clippy::cast_precision_loss, reason = "a few clumps")]
-            let angle = (j as f32 + 0.5 * k as f32 + hash01(r.seed, index, 7.0) * 0.4) * TAU
-                / count as f32;
-            let reach = if count == 1 { 0.0 } else { (half_w - blob * (0.6 + 0.4 * across)) * across };
+            let angle =
+                (j as f32 + 0.5 * k as f32 + hash01(r.seed, index, 7.0) * 0.4) * TAU / count as f32;
+            let reach = if count == 1 {
+                0.0
+            } else {
+                (half_w - blob * (0.6 + 0.4 * across)) * across
+            };
             let centre = [
                 angle.cos() * reach,
                 centre_y + y * (half_h - blob * r.canopy_height_scale),
@@ -532,13 +616,26 @@ fn dome_crown(tris: &mut Tris, r: &Recipe) {
             ];
             let size = blob * (0.6 + 0.4 * across) * (0.85 + hash01(r.seed, index, 3.0) * 0.3);
             let cluster_seed = r.seed + index * 101.0;
-            let placed: Vec<V> = corners.iter().map(|v| {
-                #[expect(clippy::cast_precision_loss, reason = "a coordinate hash")]
-                let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
-                let d = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
-                add(centre, [v[0] * size * d, v[1] * size * r.canopy_height_scale * d, v[2] * size * d])
-            }).collect();
-            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "0..3")]
+            let placed: Vec<V> = corners
+                .iter()
+                .map(|v| {
+                    let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
+                    let d = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
+                    add(
+                        centre,
+                        [
+                            v[0] * size * d,
+                            v[1] * size * r.canopy_height_scale * d,
+                            v[2] * size * d,
+                        ],
+                    )
+                })
+                .collect();
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "0..3"
+            )]
             let shade = shades[(hash01(r.seed, index, 13.0) * 3.0) as usize % 3];
             for &[a, b, c] in &faces {
                 tris.push(([placed[a], placed[b], placed[c]], shade));
@@ -562,12 +659,11 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         }
     }
     // Ground the trunk: drop anything below y = 0 by starting the box there.
-    lo[1] = 0.0_f32.min(lo[1]).max(0.0);
+    lo[1] = 0.0;
     let mut mesh = OpenModelMesh::default();
     for (corners, paint) in tris {
-        let fitted = corners.map(|p| {
-            [0, 1, 2].map(|k| ((p[k] - lo[k]) / (hi[k] - lo[k])).clamp(0.0, 1.0))
-        });
+        let fitted =
+            corners.map(|p| [0, 1, 2].map(|k| ((p[k] - lo[k]) / (hi[k] - lo[k])).clamp(0.0, 1.0)));
         let [a, b, c] = fitted;
         if super::area_squared(fitted) > 0.0 {
             tri(&mut mesh, a, b, c, paint);
