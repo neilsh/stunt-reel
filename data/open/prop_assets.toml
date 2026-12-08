@@ -531,7 +531,7 @@ models = ["quaternius/Ultimate Nature Pack/GLB/PineTree_1.glb"]
 
 [[asset]]
 id = 0x3B3D
-models = ["quaternius/Ultimate Nature Pack/GLB/PineTree_1.glb"]
+models = ["quaternius/Ultimate Nature Pack/GLB/BirchTree_1.glb"]
 
 [[asset]]
 id = 0x3B3F
