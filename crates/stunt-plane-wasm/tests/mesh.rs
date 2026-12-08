@@ -94,8 +94,8 @@ fn every_plane_row_builds_inside_its_prop_box() {
     let planes = plane_rows(&read("planes.toml"));
     let props = prop_rows(&read("props/planes.toml"));
     assert!(
-        planes.len() >= 45,
-        "planes.toml holds at least 45 rows, has {}",
+        planes.len() >= 46,
+        "planes.toml holds at least 46 rows, has {}",
         planes.len()
     );
     for row in &planes {

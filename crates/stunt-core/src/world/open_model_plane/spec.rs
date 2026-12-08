@@ -359,6 +359,37 @@ pub struct PlaneSpec {
         serde(default, skip_serializing_if = "Markings::is_empty")
     )]
     pub markings: Markings,
+    /// A second plane carried above the fuselage on struts (Shuttle on 747, #1926).
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub rider: Option<Box<Rider>>,
+}
+
+/// A second plane riding on its host's fuselage on struts, built from its own spec into a box
+/// over the host's fuselage. Needs a host fuselage; a rider's own rider is not drawn.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Rider {
+    /// The rider's tail end and nose, as shares of the host fuselage's length from its tail end.
+    pub along: [f32; 2],
+    /// The rider box's width (share of the host's `x`), centred.
+    pub span: f32,
+    /// The rider box's height (share of the host's `y`).
+    pub height: f32,
+    /// The gap from the host fuselage's top to the rider box's bottom, in host half-heights.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub gap: f32,
+    /// Struts from the host's top to the rider's belly, spread along the rider's middle.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub struts: u8,
+    /// The rider itself, in its own unit box.
+    pub plane: PlaneSpec,
 }
 
 /// A national insignia's design.
