@@ -137,14 +137,16 @@ const MAX_GROUND_GAP: f32 = 0.6;
 
 /// Adds an open-model box for each of `actors` that `shapes` lacks: its row of `props`, else a
 /// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car, train or plane
-/// model whose lowest film height (`lowest`, by shape) leaves its box floor up to
-/// [`MAX_GROUND_GAP`] above `y = 0` is stretched down to it, so its wheels touch the flat
-/// open-model ground.
+/// model whose lowest point, turned and placed by each of its film poses (`poses`, by shape),
+/// stays up to [`MAX_GROUND_GAP`] above `y = 0` is brought down to it, so its wheels touch the
+/// flat open-model ground at the attitude the film rests it in (a taildragger's raised nose): a
+/// car or train box's floor is stretched down, a plane's whole box is lowered, since stretching
+/// a pitched plane would grow it well past the game's.
 fn fill_open_model_shapes(
     shapes: &mut HashMap<u16, SodModelIr>,
     actors: &HashSet<u16>,
     props: &[PropOpenModel],
-    lowest: &HashMap<u16, f32>,
+    poses: &HashMap<u16, Vec<[f32; 16]>>,
 ) {
     for &id in actors.iter().filter(|&&id| id != 0) {
         if let Entry::Vacant(slot) = shapes.entry(id) {
@@ -167,20 +169,50 @@ fn fill_open_model_shapes(
                 prop.class,
                 PropClass::Car | PropClass::Train | PropClass::Plane
             );
-            let gap = lowest.get(&id).map_or(0.0, |y| y + prop.min[1]);
-            if wheeled
-                && (prop.mesh.is_some() || prop.plane.is_some())
-                && gap > 0.0
-                && gap <= MAX_GROUND_GAP
-            {
-                let mut grounded = prop.clone();
-                grounded.min[1] -= gap;
-                slot.insert(open_model_shape(&grounded));
-            } else {
-                slot.insert(open_model_shape(prop));
+            let mut shape = open_model_shape(prop);
+            let poses = poses.get(&id).map_or(&[][..], Vec::as_slice);
+            if wheeled && (prop.mesh.is_some() || prop.plane.is_some()) {
+                let gap = lowest_point(&shape, poses);
+                if gap > 0.0 && gap <= MAX_GROUND_GAP {
+                    // Moving the box moves the turned floor by less than the gap, so a few rounds
+                    // close what one leaves.
+                    let mut grounded = prop.clone();
+                    let mut gap = gap;
+                    for _ in 0..GROUNDING_ROUNDS {
+                        grounded.min[1] -= gap;
+                        if prop.class == PropClass::Plane {
+                            grounded.max[1] -= gap;
+                        }
+                        shape = open_model_shape(&grounded);
+                        gap = lowest_point(&shape, poses);
+                        if gap.abs() < GROUNDING_TOLERANCE {
+                            break;
+                        }
+                    }
+                }
             }
+            slot.insert(shape);
         }
     }
+}
+
+/// Most stretches [`fill_open_model_shapes`] makes to ground one model.
+const GROUNDING_ROUNDS: usize = 4;
+/// A grounded model's floor is this close to `y = 0`, in `[I1]` metres.
+const GROUNDING_TOLERANCE: f32 = 0.005;
+
+/// The lowest world `y` of `shape`'s vertices over `poses` (actor world matrices, column-major);
+/// infinite with no pose or vertex.
+fn lowest_point(shape: &SodModelIr, poses: &[[f32; 16]]) -> f32 {
+    poses
+        .iter()
+        .flat_map(|m| {
+            shape.vertices.iter().map(move |v| {
+                let [x, y, z] = v.position;
+                m[1] * x + m[5] * y + m[9] * z + m[13]
+            })
+        })
+        .fold(f32::INFINITY, f32::min)
 }
 
 /// Width of the road an open-model car's ground track lays down, in `[I1]` metres.
@@ -802,19 +834,18 @@ impl FilmScene {
             }
         }
         if !inputs.open_model_props.is_empty() {
-            let mut lowest: HashMap<u16, f32> = HashMap::new();
+            let mut poses: HashMap<u16, Vec<[f32; 16]>> = HashMap::new();
             for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {
-                let y = actor.position_meters[1];
-                lowest
+                poses
                     .entry(actor.shape_id)
-                    .and_modify(|low| *low = low.min(y))
-                    .or_insert(y);
+                    .or_default()
+                    .push(actor.compute_world_matrix());
             }
             fill_open_model_shapes(
                 &mut decoded.shapes,
                 &actor_shapes,
                 inputs.open_model_props,
-                &lowest,
+                &poses,
             );
         }
         let world_started = Instant::now();
@@ -1450,6 +1481,42 @@ mod tests {
     use crate::contracts::VisibilityCondition;
     use crate::sod::DecodeMode;
     use crate::world::PlacementRecords;
+
+    /// A pose's turn counts: a model pitched nose-up about its origin reaches lower than its
+    /// unturned floor, at its tail.
+    #[test]
+    fn the_lowest_point_turns_each_vertex_by_its_pose() {
+        let vertex = |position: [f32; 3]| crate::contracts::SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        let mut shape = SodModelIr::new("PLANE");
+        shape.vertices = vec![vertex([0.0, 0.0, 1.0]), vertex([0.0, 0.0, -1.0])];
+        let mut level = [0.0; 16];
+        for i in [0, 5, 10, 15] {
+            level[i] = 1.0;
+        }
+        level[13] = 0.5;
+        assert!((lowest_point(&shape, &[level]) - 0.5).abs() < 1e-6);
+        // Nose up 30 degrees about x: y' = y cos - z sin, so the tail (-z) falls by 0.5.
+        let (sin, cos) = 30.0f32.to_radians().sin_cos();
+        let mut pitched = level;
+        pitched[6] = sin;
+        pitched[9] = -sin;
+        pitched[5] = cos;
+        pitched[10] = cos;
+        let low = lowest_point(&shape, &[pitched]);
+        assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
+        assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
+    }
 
     /// A scene whose one shadowed actor, extent 2 m, stands at `y = 6.5` and `z = 5` and at
     /// `x` from each `(tick, x)` key, over one placed object at the origin with one code-8 box
