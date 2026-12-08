@@ -1,26 +1,20 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
+mod letters;
 mod nature;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+pub use letters::LETTER_NAMES;
 use nature::hexahedron;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
     "boat",
     "bird",
-    "letter:A",
-    "letter:D",
-    "letter:I",
-    "letter:L",
-    "letter:N",
-    "letter:S",
-    "letter:T",
-    "letter:U",
     "camera_rig",
     "egg",
     "fried_egg",
@@ -195,13 +189,6 @@ const HULL: Paint = Paint {
     bright: 12,
 };
 
-/// The block letters: the shadow ramp's upper levels.
-const LETTER: Paint = Paint {
-    base: 0,
-    dim: 8,
-    bright: 13,
-};
-
 /// The fried egg's yolk: the light end of the 32-level sand ramp.
 const YOLK: Paint = Paint {
     base: 64,
@@ -308,46 +295,6 @@ const WHITE_SIDES: usize = 16;
 /// Sides of the fried egg's yolk.
 const YOLK_SIDES: usize = 12;
 
-/// The glyph of `letter:A`, one row per string top to bottom, `#` filled.
-const LETTER_A: [&str; 7] = [
-    ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#",
-];
-
-/// The glyph of `letter:D`.
-const LETTER_D: [&str; 7] = [
-    "####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####.",
-];
-
-/// The glyph of `letter:I`.
-const LETTER_I: [&str; 7] = [
-    "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####",
-];
-
-/// The glyph of `letter:L`.
-const LETTER_L: [&str; 7] = [
-    "#....", "#....", "#....", "#....", "#....", "#....", "#####",
-];
-
-/// The glyph of `letter:N`.
-const LETTER_N: [&str; 7] = [
-    "#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#",
-];
-
-/// The glyph of `letter:S`.
-const LETTER_S: [&str; 7] = [
-    ".####", "#....", "#....", ".###.", "....#", "....#", "####.",
-];
-
-/// The glyph of `letter:T`.
-const LETTER_T: [&str; 7] = [
-    "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#..",
-];
-
-/// The glyph of `letter:U`.
-const LETTER_U: [&str; 7] = [
-    "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###.",
-];
-
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
@@ -367,6 +314,9 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
 const VEHICLE_CREASE_DEG: f32 = 40.0;
 
 fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
+    if name.starts_with("letter:") {
+        return letters::mesh(name);
+    }
     match name {
         // A shape the terrain or the ground already draws (#2028): nothing, not its box.
         "blank" => Some(OpenModelMesh::default()),
@@ -374,14 +324,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "paraglider" => Some(paraglider()),
         "boat" => Some(boat()),
         "bird" => Some(bird()),
-        "letter:A" => Some(letter(LETTER_A)),
-        "letter:D" => Some(letter(LETTER_D)),
-        "letter:I" => Some(letter(LETTER_I)),
-        "letter:L" => Some(letter(LETTER_L)),
-        "letter:N" => Some(letter(LETTER_N)),
-        "letter:S" => Some(letter(LETTER_S)),
-        "letter:T" => Some(letter(LETTER_T)),
-        "letter:U" => Some(letter(LETTER_U)),
         "camera_rig" => Some(camera_rig()),
         "egg" => Some(egg()),
         "fried_egg" => Some(fried_egg()),
@@ -631,35 +573,6 @@ fn bird_ring((z, y, half_width, half_height): (f32, f32, f32, f32)) -> [[f32; 3]
         [0.5 + half_width, y + half_height, z],
         [0.5 - half_width, y + half_height, z],
     ]
-}
-
-/// The block letter `rows` as one merged box per run of filled cells, in a unit box.
-fn letter(rows: [&str; 7]) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (row, glyph) in rows.iter().enumerate() {
-        let mut run: Option<(usize, usize)> = None;
-        for (column, cell) in glyph.bytes().enumerate() {
-            if cell == b'#' {
-                let start = run.map_or(column, |(start, _)| start);
-                run = Some((start, column));
-            } else if let Some((start, end)) = run.take() {
-                push_letter_run(&mut mesh, start, end, row);
-            }
-        }
-        if let Some((start, end)) = run {
-            push_letter_run(&mut mesh, start, end, row);
-        }
-    }
-    mesh
-}
-
-/// Appends the run `start..=end` of glyph `row`'s filled cells as one box.
-fn push_letter_run(mesh: &mut OpenModelMesh, start: usize, end: usize, row: usize) {
-    let x0 = start as f32 / 5.0;
-    let x1 = (end as f32 + 1.0) / 5.0;
-    let top = 1.0 - row as f32 / 7.0;
-    let bottom = 1.0 - (row as f32 + 1.0) / 7.0;
-    cuboid(mesh, [x0, bottom, 0.0], [x1, top, 1.0], LETTER);
 }
 
 /// The camera rig as a tripod, head, body, lens and film reel, in a unit box.
@@ -1328,7 +1241,7 @@ mod tests {
 
     #[test]
     fn every_generator_gives_a_mesh_in_the_unit_box() {
-        for &name in GENERATORS {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let least = match name {
                 "blank" => 0,
@@ -1372,11 +1285,6 @@ mod tests {
     #[test]
     fn an_unknown_generator_has_no_mesh() {
         assert!(generator_mesh("nope").is_none());
-    }
-
-    #[test]
-    fn an_unknown_letter_has_no_mesh() {
-        assert!(generator_mesh("letter:Q").is_none());
     }
 
     #[test]
@@ -1503,7 +1411,7 @@ mod tests {
 
     #[test]
     fn every_generator_triangle_has_area() {
-        for &name in GENERATORS {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             for (corners, _) in &mesh.triangles {
                 assert!(
@@ -1521,6 +1429,7 @@ mod tests {
         // Ground pieces are one-sided quads on the ground, not closed.
         for &name in GENERATORS
             .iter()
+            .chain(LETTER_NAMES)
             .filter(|name| !nature::FLAT.contains(name))
         {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
