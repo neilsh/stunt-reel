@@ -1,4 +1,4 @@
-# Vault and actor shapes that are no vehicle: letters, eggs, birds, the camera rig.
+# Vault and actor shapes that are no vehicle: letters, eggs, birds, the camera rig, plates, spheres.
 # How rows are placed and what each key means: README.md beside this file.
 group = "actors"
 
@@ -38,10 +38,405 @@ max = [0.6, 0.2, 0.5]
 generator = "fried_egg"
 
 [[prop]]
+id = 0x3A02
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A03
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A04
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A05
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A06
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A07
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A08
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A09
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0A
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0B
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0D
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0E
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0F
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A11
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A15
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A16
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A18
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A19
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A1A
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A1C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A1D
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A20
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A21
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A25
+solid = true
+generator = "plate"
+
+[[prop]]
 id = 0x3A26
 min = [-0.1, 0.0, -0.3]
 max = [0.1, 0.4, 0.3]
 generator = "camera_rig"
+
+[[prop]]
+id = 0x3A27
+solid = true
+generator = "camera_rig"
+
+[[prop]]
+id = 0x3A28
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A30
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A33
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A37
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A38
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A3C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A43
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A4C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4D
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A50
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A51
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A52
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A53
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A54
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A55
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A56
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A57
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A58
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A59
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5B
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A60
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A61
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A62
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A64
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A66
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A67
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A70
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A71
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A72
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A73
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A74
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A75
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A76
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A77
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A78
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A79
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A7A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A81
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A83
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A8C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A9C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A9E
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3AA1
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3AA4
+solid = true
+generator = "plate"
 
 [[prop]]
 id = 0x3B03
