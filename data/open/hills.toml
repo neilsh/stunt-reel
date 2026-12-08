@@ -5,7 +5,7 @@
 # (`stuntreel sod-trace`); no shape geometry. The sheets are ours (stunt-core world::OpenHill):
 # a vertical triangle from each tapped anchor up to each higher one, its foot under the higher one, or,
 # where `foot = [a, b]` is given, at weight a on the first anchor and b on the point under the second,
-# the rest on the placement origin, as the shape's walk builds it (0x0202-0x0208).
+# the rest on the placement origin, at the walk's plan position (0x0202-0x0208).
 # Read by stunt-cli's island_features module.
 
 [[hill]]
