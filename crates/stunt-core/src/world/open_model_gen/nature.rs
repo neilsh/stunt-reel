@@ -30,6 +30,11 @@ pub(super) const FLAT: &[&str] = &[
     "flat:fill:water",
     "flat:fill:olive",
     "flat:fill:dark",
+    "tile:towel:red",
+    "tile:towel:sand",
+    "tile:green",
+    "tile:fairway",
+    "tile:path:diag",
 ];
 
 #[cfg(test)]
@@ -72,6 +77,8 @@ pub(super) const SOLID: &[&str] = &[
     "hill:pass:sand",
     "hill:shelf:sand",
     "hill:spur:sand",
+    "mound:fairway",
+    "hedge:maze",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -167,6 +174,15 @@ const ROADBED: Paint = Paint {
     bright: 10,
 };
 
+/// Towel stripes (issue #2056): the red ramp, unshaded.
+const TOWEL_RED: Paint = flat_paint(20);
+/// Cloud puffs (issue #2056): the grey ramp's top, white under the island palette.
+const CLOUD: Paint = Paint {
+    base: 0,
+    dim: 12,
+    bright: 15,
+};
+
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
@@ -233,6 +249,15 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
         "hill:spur:sand" => hill_spur(HILL_SAND),
         "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
+        "tile:towel:red" => flat_stripes(TOWEL_RED, MARKING),
+        "tile:towel:sand" => flat_stripes(SAND, TOWEL_RED),
+        "tile:green" => flat_ring(LAWN, SCRUB),
+        "tile:fairway" => flat_bands(&[(0.15, SAND), (1.0, LAWN)]),
+        "tile:path:diag" => mirror_x(flat_path_diag()),
+        "mound:fairway" => mound(GRASS_HILL),
+        "hedge:maze" => hedge_maze(),
+        "blocks:stone" => blocks(STONE),
+        "cloud:bank" => cloud_bank(),
         _ => return None,
     })
 }
@@ -1035,6 +1060,137 @@ fn hill_notch(paint: Paint) -> OpenModelMesh {
     mesh
 }
 
+/// Five stripes along `x`, alternating `a` and `b`: a beach towel or mat (issue #2056).
+fn flat_stripes(a: Paint, b: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for i in 0..5u8 {
+        let z = f32::from(i) / 5.0;
+        let paint = if i % 2 == 0 { a } else { b };
+        ground(&mut mesh, [0.0, z], [1.0, z + 0.2], paint);
+    }
+    mesh
+}
+
+/// An octagon of `inner` framed by `outer` out to the square's edge: a putting green.
+fn flat_ring(inner: Paint, outer: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let ring = octagon(0.75);
+    let rim = square_rim();
+    let next = |v: [[f32; 2]; 8]| v.into_iter().cycle().skip(1);
+    for (((r, r_next), m), m_next) in ring.into_iter().zip(next(ring)).zip(rim).zip(next(rim)) {
+        ground_tri(&mut mesh, [0.5, 0.5], r, r_next, inner);
+        ground_tri(&mut mesh, r, m, m_next, outer);
+        ground_tri(&mut mesh, r, m_next, r_next, outer);
+    }
+    mesh
+}
+
+/// Half-width, along `x`, of the sand path [`flat_path_diag`] runs corner to corner.
+const PATH_HALF: f32 = 0.12;
+
+/// Lawn crossed by a sand path from `(0, 0)` to `(1, 1)`.
+fn flat_path_diag() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let w = PATH_HALF;
+    ground_tri(&mut mesh, [w, 0.0], [1.0, 0.0], [1.0, 1.0 - w], LAWN);
+    ground_tri(&mut mesh, [0.0, w], [1.0 - w, 1.0], [0.0, 1.0], LAWN);
+    let path = [
+        [w, 0.0],
+        [1.0, 1.0 - w],
+        [1.0, 1.0],
+        [1.0 - w, 1.0],
+        [0.0, w],
+    ];
+    for (&a, &b) in path.iter().zip(path.iter().skip(1)) {
+        ground_tri(&mut mesh, [0.0, 0.0], a, b, SAND);
+    }
+    mesh
+}
+
+/// A low grassy hump over the whole box, its top a third of the footprint: a raised fairway.
+fn mound(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    hexahedron(
+        &mut mesh,
+        |i, j, k| {
+            let lo = if j { 0.33 } else { 0.0 };
+            let hi = if j { 0.67 } else { 1.0 };
+            [
+                if i { hi } else { lo },
+                if j { 1.0 } else { 0.0 },
+                if k { hi } else { lo },
+            ]
+        },
+        paint,
+    );
+    mesh
+}
+
+/// Hedge walls of a garden maze: an outer ring open at `-z`, an inner ring open at `+z`, a
+/// centre block.
+fn hedge_maze() -> OpenModelMesh {
+    const T: f32 = 0.1;
+    let mut mesh = OpenModelMesh::default();
+    let mut wall = |x0: f32, z0: f32, x1: f32, z1: f32| {
+        cuboid(&mut mesh, [x0, 0.0, z0], [x1, 1.0, z1], LEAF);
+    };
+    wall(0.0, 0.0, T, 1.0);
+    wall(1.0 - T, 0.0, 1.0, 1.0);
+    wall(T, 1.0 - T, 1.0 - T, 1.0);
+    wall(T, 0.0, 0.4, T);
+    wall(0.6, 0.0, 1.0 - T, T);
+    wall(0.25, 0.25, 0.25 + T, 0.75);
+    wall(0.75 - T, 0.25, 0.75, 0.75);
+    wall(0.25 + T, 0.25, 0.75 - T, 0.25 + T);
+    wall(0.45, 0.45, 0.55, 0.55);
+    mesh
+}
+
+/// A three by four grid of small blocks across the box floor.
+fn blocks(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for i in 0..3u8 {
+        for k in 0..4u8 {
+            let x = f32::from(i) * 0.4;
+            let z = f32::from(k) * 0.3;
+            cuboid(&mut mesh, [x, 0.0, z], [x + 0.2, 1.0, z + 0.1], paint);
+        }
+    }
+    mesh
+}
+
+/// Puffs of a cloud bank (issue #2056) as `(x0, x1, y0, y1)` in the unit box, each full depth.
+const CLOUD_PUFFS: [(f32, f32, f32, f32); 5] = [
+    (0.0, 0.26, 0.35, 0.6),
+    (0.18, 0.46, 0.25, 0.8),
+    (0.38, 0.66, 0.2, 1.0),
+    (0.58, 0.84, 0.3, 0.75),
+    (0.76, 1.0, 0.4, 0.62),
+];
+
+/// A cloud bank across `x`: overlapping white puffs, tallest in the middle.
+fn cloud_bank() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (x0, x1, y0, y1) in CLOUD_PUFFS {
+        // Each puff narrows toward its top, so its sides catch the light.
+        let inset = (x1 - x0) * 0.15;
+        hexahedron(
+            &mut mesh,
+            |i, j, k| {
+                let x = match (i, j) {
+                    (false, false) => x0,
+                    (true, false) => x1,
+                    (false, true) => x0 + inset,
+                    (true, true) => x1 - inset,
+                };
+                [x, if j { y1 } else { y0 }, if k { 1.0 } else { 0.0 }]
+            },
+            CLOUD,
+        );
+    }
+    mesh
+}
+
 /// Appends a slab along `x` from `x0` to `x1` whose height and depth (centred on `z = 0.5`) run
 /// linearly from `(h0, w0)` to `(h1, w1)`, so its sides and top are sloped facets.
 fn tapered_slab(
@@ -1284,6 +1440,38 @@ mod tests {
                 let inside = (d0 > 1e-6 && d1 > 1e-6 && d2 > 1e-6)
                     || (d0 < -1e-6 && d1 < -1e-6 && d2 < -1e-6);
                 assert!(!inside, "{a:?} {b:?} {c:?} blocks the passage at {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_cloud_bank_fills_its_box() {
+        let mesh = mesh("cloud:bank").expect("cloud:bank");
+        let corners: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(c, _)| *c).collect();
+        assert!(corners.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
+        let span = |axis: usize| {
+            let (lo, hi) = corners.iter().fold((1.0f32, 0.0f32), |(lo, hi), c| {
+                (lo.min(c[axis]), hi.max(c[axis]))
+            });
+            hi - lo
+        };
+        assert!(
+            span(0) >= 0.9 && span(2) >= 0.9,
+            "x {} z {}",
+            span(0),
+            span(2)
+        );
+    }
+
+    #[test]
+    fn the_mound_peaks_inside_its_box() {
+        let mesh = mesh("mound:fairway").expect("mound:fairway");
+        for (corners, _) in &mesh.triangles {
+            for c in corners {
+                assert!(c.iter().all(|v| (0.0..=1.0).contains(v)), "{c:?}");
+                if c[1] > 1.0 - 1e-6 {
+                    assert!((0.3..=0.7).contains(&c[0]) && (0.3..=0.7).contains(&c[2]));
+                }
             }
         }
     }

@@ -893,6 +893,26 @@ max = [0.2, 1.2, 0.1]
 generator = "post"
 
 [[prop]]
+id = 0x3F02
+generator = "tile:towel:red"
+
+[[prop]]
+id = 0x3F03
+generator = "tile:towel:red"
+
+[[prop]]
+id = 0x3F04
+generator = "tile:towel:sand"
+
+[[prop]]
+id = 0x3F05
+generator = "tile:towel:red"
+
+[[prop]]
+id = 0x3F06
+generator = "tile:towel:sand"
+
+[[prop]]
 id = 0x3F07
 solid = true
 generator = "billboard"
@@ -928,6 +948,31 @@ id = 0x3F0E
 solid = true
 
 [[prop]]
+id = 0x3F0F
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F10
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F11
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F12
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F13
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
 id = 0x3F14
 solid = true
 generator = "fence:rail"
@@ -938,9 +983,45 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x3F16
+generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x3F17
+generator = "flat:fill:olive"
+
+[[prop]]
 id = 0x3F19
 solid = true
 generator = "bush:clump"
+
+[[prop]]
+id = 0x3F1A
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1B
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1C
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1D
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1F
+generator = "tile:fairway"
+
+[[prop]]
+id = 0x3F20
+generator = "tile:fairway"
 
 [[prop]]
 id = 0x3F21
@@ -951,6 +1032,14 @@ generator = "post"
 id = 0x3F22
 solid = true
 generator = "post"
+
+[[prop]]
+id = 0x3F23
+generator = "blocks:stone"
+
+[[prop]]
+id = 0x3F24
+generator = "tile:green"
 
 [[prop]]
 id = 0x3F25
@@ -993,6 +1082,10 @@ solid = true
 generator = "building:flat:grey"
 
 [[prop]]
+id = 0x3F2D
+generator = "tile:path:diag"
+
+[[prop]]
 id = 0x3F2E
 solid = true
 generator = "ramp"
@@ -1001,6 +1094,11 @@ generator = "ramp"
 id = 0x3F2F
 solid = true
 generator = "post"
+
+[[prop]]
+id = 0x3F30
+solid = true
+generator = "hedge:maze"
 
 [[prop]]
 id = 0x3F31
@@ -1146,6 +1244,10 @@ id = 0x3F4D
 solid = true
 
 [[prop]]
+id = 0x3F4E
+generator = "flat:fill:sand"
+
+[[prop]]
 id = 0x3F4F
 solid = true
 generator = "tower:water"
@@ -1154,6 +1256,10 @@ generator = "tower:water"
 id = 0x3F50
 solid = true
 generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x3F51
+generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x3F52
