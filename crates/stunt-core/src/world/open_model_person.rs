@@ -6,7 +6,7 @@
 //! measured box.
 
 use super::open_model::OpenModelMesh;
-use super::open_model_gen::tri;
+use super::open_model_gen::{cuboid, hexahedron};
 use super::open_model_plane::Paint;
 use super::open_model_vehicle::paint;
 
@@ -66,14 +66,14 @@ pub(super) fn person_mesh(name: &str) -> Option<OpenModelMesh> {
             upper(mesh, cloth, 0.0);
             arm(mesh, cloth, -1.0, 0.0, [-0.3, 0.75, 0.0]);
             arm(mesh, cloth, 1.0, 0.0, [0.85, 1.35, 0.0]);
-            box_at(mesh, [0.85, 1.25, -0.12], [1.15, 1.55, 0.12], PROP);
+            cuboid(mesh, [0.85, 1.25, -0.12], [1.15, 1.55, 0.12], PROP);
         }
         "camera" => {
             legs_straight(mesh, cloth);
             upper(mesh, cloth, 0.0);
             arm(mesh, cloth, -1.0, 0.0, [-0.12, 1.35, 0.3]);
             arm(mesh, cloth, 1.0, 0.0, [0.2, 1.5, 0.2]);
-            box_at(mesh, [0.08, 1.48, 0.0], [0.34, 1.74, 0.45], PROP);
+            cuboid(mesh, [0.08, 1.48, 0.0], [0.34, 1.74, 0.45], PROP);
         }
         "arms_out" => {
             legs_straight(mesh, cloth);
@@ -123,7 +123,7 @@ fn legs_straight(mesh: &mut OpenModelMesh, cloth: Paint) {
 fn leg(mesh: &mut OpenModelMesh, cloth: Paint, hip: [f32; 3], ankle: [f32; 3]) {
     limb(mesh, hip, ankle, 0.08, cloth);
     let [x, y, z] = ankle;
-    box_at(
+    cuboid(
         mesh,
         [x - 0.07, y - 0.08, z - 0.08],
         [x + 0.07, y + 0.02, z + 0.14],
@@ -133,19 +133,19 @@ fn leg(mesh: &mut OpenModelMesh, cloth: Paint, hip: [f32; 3], ankle: [f32; 3]) {
 
 /// Appends the torso, neck-less head and hair, raised by `lift` from standing.
 fn upper(mesh: &mut OpenModelMesh, cloth: Paint, lift: f32) {
-    box_at(
+    cuboid(
         mesh,
         [-0.22, 0.82 + lift, -0.11],
         [0.22, 1.45 + lift, 0.11],
         cloth,
     );
-    box_at(
+    cuboid(
         mesh,
         [-0.1, 1.47 + lift, -0.1],
         [0.1, 1.7 + lift, 0.1],
         SKIN,
     );
-    box_at(
+    cuboid(
         mesh,
         [-0.11, 1.66 + lift, -0.11],
         [0.11, 1.76 + lift, 0.11],
@@ -162,23 +162,6 @@ fn arm(mesh: &mut OpenModelMesh, cloth: Paint, side: f32, lift: f32, wrist: [f32
     limb(mesh, wrist, hand, 0.05, SKIN);
 }
 
-/// Appends an axis-aligned box from `min` to `max`.
-fn box_at(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], p: Paint) {
-    let [x0, y0, z0] = min;
-    let [x1, y1, z1] = max;
-    hexa(
-        mesh,
-        |x, y, z| {
-            [
-                if x { x1 } else { x0 },
-                if y { y1 } else { y0 },
-                if z { z1 } else { z0 },
-            ]
-        },
-        p,
-    );
-}
-
 /// Appends a square-section box `2 * half` across from `a` to `b`.
 fn limb(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], half: f32, p: Paint) {
     let d = norm(sub(b, a));
@@ -190,7 +173,7 @@ fn limb(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], half: f32, p: Paint)
     };
     let v = norm(cross(across, d));
     let u = norm(cross(d, v));
-    hexa(
+    hexahedron(
         mesh,
         |x, y, z| {
             let base = if y { b } else { a };
@@ -200,23 +183,6 @@ fn limb(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], half: f32, p: Paint)
         },
         p,
     );
-}
-
-/// Appends the closed hexahedron whose corner `corner(x_high, y_high, z_high)` sits where a
-/// cuboid's would, wound outward.
-fn hexa(mesh: &mut OpenModelMesh, corner: impl Fn(bool, bool, bool) -> [f32; 3], p: Paint) {
-    let c = |x: u8, y: u8, z: u8| corner(x == 1, y == 1, z == 1);
-    for [a, b, cc, dd] in [
-        [c(0, 0, 0), c(0, 0, 1), c(0, 1, 1), c(0, 1, 0)],
-        [c(1, 0, 0), c(1, 1, 0), c(1, 1, 1), c(1, 0, 1)],
-        [c(0, 0, 0), c(1, 0, 0), c(1, 0, 1), c(0, 0, 1)],
-        [c(0, 1, 0), c(0, 1, 1), c(1, 1, 1), c(1, 1, 0)],
-        [c(0, 0, 0), c(0, 1, 0), c(1, 1, 0), c(1, 0, 0)],
-        [c(0, 0, 1), c(1, 0, 1), c(1, 1, 1), c(0, 1, 1)],
-    ] {
-        tri(mesh, a, b, cc, p);
-        tri(mesh, a, cc, dd, p);
-    }
 }
 
 /// Stretches the mesh's bounds to the unit box on every axis.
@@ -323,10 +289,17 @@ mod tests {
         let red = person_mesh("person:standing:red").expect("red");
         let blue = person_mesh("person:standing:blue").expect("blue");
         assert_eq!(red.triangles.len(), blue.triangles.len());
+        let fixed = |p: u8| p <= 8 || (32..64).contains(&p) || (64..96).contains(&p);
         let mut differ = 0;
         for ((a, pa), (b, pb)) in red.triangles.iter().zip(&blue.triangles) {
             assert_eq!(a, b, "same geometry");
-            if pa != pb {
+            if pa == pb {
+                assert!(fixed(*pa), "only skin, hair and prop keep their paint");
+            } else {
+                assert!(
+                    !fixed(*pa) && !fixed(*pb),
+                    "skin, hair and prop never change"
+                );
                 differ += 1;
             }
         }

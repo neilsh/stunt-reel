@@ -739,7 +739,7 @@ fn push_curve(
 
 /// Appends the closed hexahedron whose corner `corner(x_high, y_high, z_high)` sits where a
 /// cuboid's would, its faces wound as [`cuboid`]'s.
-pub(super) fn hexahedron(
+pub(in crate::world) fn hexahedron(
     mesh: &mut OpenModelMesh,
     corner: impl Fn(bool, bool, bool) -> [f32; 3],
     paint: Paint,
