@@ -1,17 +1,17 @@
 name = "kenney"
 licence = "CC0-1.0"
-source = "Kenney's official downloads from https://kenney.nl, laid out exactly as each kit's download (<Kit>/License.txt, <Kit>/Models/...)"
-# A kit's download names no version; each <Kit>/License.txt gives its creation date, and HASHES.tsv pins the files.
+source = "Kenney's official downloads from https://kenney.nl; each file kept at its path in the kit's download"
+# Each kit's License.txt names its version, recorded below; HASHES.tsv pins the files.
 upstream = "https://kenney.nl"
 
 [kits]
-"Car Kit" = "https://kenney.nl/assets/car-kit"
-"City Kit - Commercial" = "https://kenney.nl/assets/city-kit-commercial"
-"City Kit - Industrial" = "https://kenney.nl/assets/city-kit-industrial"
-"City Kit - Roads" = "https://kenney.nl/assets/city-kit-roads"
-"City Kit - Suburban" = "https://kenney.nl/assets/city-kit-suburban"
-"Nature Kit" = "https://kenney.nl/assets/nature-kit"
-"Train Kit" = "https://kenney.nl/assets/train-kit"
+"Car Kit" = { url = "https://kenney.nl/assets/car-kit", version = "3.1" }
+"City Kit - Commercial" = { url = "https://kenney.nl/assets/city-kit-commercial", version = "2.1" }
+"City Kit - Industrial" = { url = "https://kenney.nl/assets/city-kit-industrial", version = "2.0" }
+"City Kit - Roads" = { url = "https://kenney.nl/assets/city-kit-roads", version = "2.2" }
+"City Kit - Suburban" = { url = "https://kenney.nl/assets/city-kit-suburban", version = "2.0" }
+"Nature Kit" = { url = "https://kenney.nl/assets/nature-kit", version = "2.1" }
+"Train Kit" = { url = "https://kenney.nl/assets/train-kit", version = "1.1" }
 
 # smoke-particles/ keeps its own flattened layout: 14 PNGs of the Smoke Particles pack (CC0-1.0).
 [smoke-particles]
