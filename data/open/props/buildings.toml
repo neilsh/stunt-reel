@@ -526,11 +526,203 @@ solid = true
 generator = "building:gable:grey"
 
 [[prop]]
+id = 0x4002
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4007
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x4008
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x400A
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x400C
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x400D
+class = "building"
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x400F
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
 id = 0x4010
 min = [-1.8, 0.0, -5.7]
 max = [1.8, 4.1, 1.0]
 class = "building"
 solid = true
+
+[[prop]]
+id = 0x4011
+class = "building"
+solid = true
+generator = "building:tower:tan"
+
+[[prop]]
+id = 0x4012
+class = "building"
+solid = true
+generator = "building:tower:grey"
+
+[[prop]]
+id = 0x4013
+class = "building"
+solid = true
+generator = "building:tower:tan"
+
+[[prop]]
+id = 0x4014
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4018
+class = "building"
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x401A
+class = "building"
+solid = true
+generator = "church"
+
+[[prop]]
+id = 0x401B
+class = "building"
+solid = true
+generator = "wall:brick"
+
+[[prop]]
+id = 0x401C
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x401E
+class = "building"
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x401F
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x402B
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x402F
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x4032
+class = "building"
+solid = true
+generator = "church"
+
+[[prop]]
+id = 0x4037
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x4038
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x403E
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x403F
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4040
+class = "building"
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x4041
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4042
+class = "building"
+solid = true
+generator = "building:gable:tan"
+
+[[prop]]
+id = 0x4044
+class = "building"
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x4046
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x4047
+class = "building"
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x4048
+class = "building"
+solid = true
+generator = "church"
+
+[[prop]]
+id = 0x404A
+class = "building"
+solid = true
+generator = "lot:house"
 
 [[prop]]
 id = 0x404B
@@ -540,6 +732,53 @@ class = "building"
 solid = true
 
 [[prop]]
+id = 0x404C
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x4051
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x4052
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4053
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x4054
+class = "building"
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x405D
+class = "building"
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x4060
+class = "building"
+solid = true
+generator = "tower:control"
+
+[[prop]]
+id = 0x4061
+class = "building"
+generator = "post"
+
+[[prop]]
 id = 0x4066
 min = [-2.5, 0.0, -3.4]
 max = [2.5, 2.5, 3.4]
@@ -547,8 +786,104 @@ class = "building"
 solid = true
 
 [[prop]]
+id = 0x4068
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x4069
+class = "building"
+solid = true
+generator = "hangar:curved:grey"
+
+[[prop]]
+id = 0x4072
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x4073
+class = "building"
+solid = true
+generator = "building:gable:tan"
+
+[[prop]]
+id = 0x4075
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x4076
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x407F
+class = "building"
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x4082
+class = "building"
+solid = true
+generator = "building:flat:grey"
+
+[[prop]]
+id = 0x4083
+class = "building"
+solid = true
+generator = "building:gable:tan"
+
+[[prop]]
+id = 0x4084
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
 id = 0x4087
 min = [-2.8, 0.0, -0.6]
 max = [2.8, 3.4, 2.8]
 class = "building"
 solid = true
+
+[[prop]]
+id = 0x408C
+class = "building"
+solid = true
+generator = "building:flat:tan"
+
+[[prop]]
+id = 0x4093
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4094
+class = "building"
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x4095
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4096
+class = "building"
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x4097
+class = "building"
+solid = true
+generator = "building:flat:grey"
