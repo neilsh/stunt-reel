@@ -1,5 +1,5 @@
 ---
-summary: "Modern-look ms/frame per reference film on cloud lavapipe, defaults and each effect switched (#1881): sun shadows cost 16% to 44% outside noisy LAND; road pieces on the stand-in island sit within run spread (#2015)."
+summary: "Modern-look ms/frame per reference film on cloud lavapipe with each effect switched (#1881): sun shadows cost 16% to 44% outside LAND; road pieces sit within run spread (#2015)."
 sidebar_label: "Modern-look frame time"
 ---
 # Render Perf: Modern-Look Frame Time per Effect on Lavapipe
