@@ -13,3 +13,8 @@ upstream = "https://opengameart.org/users/quaternius"
 "Farm Animals" = { url = "https://opengameart.org/content/lowpoly-animated-farm-animal-pack", zip = "Farm Animals by @Quaternius.zip", rigged = true }
 # Farm Animals and Animated Human GLBs keep their armature and one animation each; Animated Human is the rig for posing (#2079).
 "Animated Human" = { url = "https://opengameart.org/content/animated-human-low-poly", zip = "Animated Human by @Quaternius_0.zip", rigged = true }
+# These four zips carry no License.txt; each OpenGameArt page states CC0 1.0, which is the licence recorded here.
+"Car Pack" = { url = "https://opengameart.org/content/lowpoly-cars", zip = "Car Pack.zip", licence_from = "page" }
+"Public Transport" = { url = "https://opengameart.org/content/lowpoly-public-transport", zip = "Public Transport_0.zip", licence_from = "page" }
+"Buildings" = { url = "https://opengameart.org/content/lowpoly-buildings", zip = "Buildings pack by @Quaternius_0.zip", licence_from = "page" }
+"Animals Pack" = { url = "https://opengameart.org/content/5-low-poly-animals", zip = "Animals Pack by Quaternius.zip", licence_from = "page" }
