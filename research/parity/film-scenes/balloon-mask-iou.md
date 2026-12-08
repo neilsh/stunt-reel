@@ -78,9 +78,11 @@ _Source: [an integer register replay decides `REJ`'s gates per draw](../../../wo
 
 None open on the mask IoU's two causes: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
 
-* **The canopy's right end wall's second column** ([#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
-  Its `REJ` flag follows the replayed floors and `0x7F08` is painted in list order ([ADR 0066](../../../docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md)); at 749 our wall, about 0.9 degrees off edge-on, draws 36 of the capture's 38 wall pixels in column 225 of rows 60 to 99 and none of its 38 in column 226.
-  Open: whether an order no `SORT` decides or our coverage keeps it out of column 226; coverage is what `PLAYONE`'s spans that include both ends ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)) would fit (`[Hypothesis]`).
+* **The canopy's right end wall's second column** ([#2005](https://github.com/neilsh/stunt-reel/issues/2005)).
+  At 749 `PLAYONE`'s integer registers put the canopy's top-surface corners on the wall's side at columns 226.03 to 226.21 and its under-surface corners at 225.61 to 225.94, so its inclusive spans fill columns 225 and 226 in rows 62 to 97, as the capture does in rows 60 to 99; ours puts the top corners, from float positions and the mean floor bias, left of 226.0, and the wall painted alone fills column 225 only (`[Supported Inference]`, one frame; our vertex positions inferred from that render, not read out).
+  So coverage keeps it out, from the vertices and not the span rule, which our outline already follows.
+  Open: whether placing painted actors' vertices on the replayed registers raises the films.
+  _Source: [the wall's corners in the registers](../../../work/2026-12/1713_canopy-wall-column/journal.md#2026-12-08-the-walls-top-corners-sit-003-to-021-px-right-of-column-226s-edge-in-playones-registers)._
 * **Which face owns an edge two faces share** (#1690).
   `PLAYONE` gives the shared row to the face it paints later; ours gives it by depth, to the earlier face on 749's rows 97 and 110.
 * **Frames the lens-zoomed floors lower** (#1682).
