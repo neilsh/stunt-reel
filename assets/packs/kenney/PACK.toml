@@ -10,7 +10,9 @@ upstream = "https://kenney.nl"
 "City Kit - Industrial" = { url = "https://kenney.nl/assets/city-kit-industrial", version = "2.0" }
 "City Kit - Roads" = { url = "https://kenney.nl/assets/city-kit-roads", version = "2.2" }
 "City Kit - Suburban" = { url = "https://kenney.nl/assets/city-kit-suburban", version = "2.0" }
+"Mini Characters" = { url = "https://kenney.nl/assets/mini-characters", version = "1.0" }
 "Nature Kit" = { url = "https://kenney.nl/assets/nature-kit", version = "2.1" }
+"Space Kit" = { url = "https://kenney.nl/assets/space-kit", version = "2.0" }
 "Train Kit" = { url = "https://kenney.nl/assets/train-kit", version = "1.1" }
 
 # smoke-particles/ keeps its own flattened layout: 14 PNGs of the Smoke Particles pack (CC0-1.0).

@@ -44,6 +44,11 @@ max = [0.1, 0.4, 0.3]
 generator = "camera_rig"
 
 [[prop]]
+id = 0x3B02
+class = "person"
+generator = "person:standing:brown"
+
+[[prop]]
 id = 0x3B03
 class = "person"
 generator = "person:holding:blue"
@@ -58,6 +63,11 @@ id = 0x3B05
 id = 0x3B06
 class = "person"
 generator = "person:camera:olive"
+
+[[prop]]
+id = 0x3B07
+class = "person"
+generator = "person:holding:red"
 
 [[prop]]
 id = 0x3B08
@@ -109,6 +119,11 @@ id = 0x3B13
 solid = true
 
 [[prop]]
+id = 0x3B14
+class = "person"
+generator = "person:arms_out:red"
+
+[[prop]]
 id = 0x3B15
 generator = "animal:low:tan"
 
@@ -152,6 +167,16 @@ class = "person"
 generator = "person:arms_out:red"
 
 [[prop]]
+id = 0x3B1E
+class = "person"
+generator = "person:holding:green"
+
+[[prop]]
+id = 0x3B1F
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
 id = 0x3B20
 class = "person"
 generator = "person:camera:red"
@@ -175,6 +200,11 @@ id = 0x3B24
 class = "person"
 generator = "person:hanging:black"
 yaw = 2
+
+[[prop]]
+id = 0x3B25
+class = "person"
+generator = "person:arms_out:blue"
 
 [[prop]]
 id = 0x3B26
