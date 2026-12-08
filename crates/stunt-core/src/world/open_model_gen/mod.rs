@@ -26,6 +26,7 @@ pub const GENERATORS: &[&str] = &[
     "fried_egg",
     "post",
     "helicopter",
+    "helicopter:tandem",
     "building:flat:grey",
     "building:flat:tan",
     "building:flat:brick",
@@ -348,7 +349,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     if name.starts_with("vehicle:")
         || matches!(
             name,
-            "boat" | "balloon" | "paraglider" | "helicopter" | "bird"
+            "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
         )
     {
         mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
@@ -378,6 +379,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "helicopter" => Some(helicopter()),
+        "helicopter:tandem" => Some(tandem_helicopter()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
         "building:flat:tan" => Some(flat_building(WALL_TAN)),
         "building:flat:brick" => Some(flat_building(WALL_BRICK)),
@@ -549,6 +551,66 @@ fn helicopter() -> OpenModelMesh {
         axis: [1.0, 0.0, 0.0],
         operand: PROPELLER_OPERAND,
     });
+    mesh
+}
+
+/// The tandem helicopter's fuselage rings along `z`, tail end to nose.
+const TANDEM_RINGS: [(f32, f32, f32, f32); 5] = [
+    (0.02, 0.50, 0.08, 0.14),
+    (0.12, 0.42, 0.14, 0.24),
+    (0.80, 0.40, 0.14, 0.24),
+    (0.93, 0.36, 0.11, 0.18),
+    (0.99, 0.32, 0.05, 0.08),
+];
+
+/// The tandem helicopter's rotor hubs: aft on its raised pylon, then forward.
+const TANDEM_HUBS: [[f32; 3]; 2] = [[0.5, 0.96, 0.22], [0.5, 0.86, 0.80]];
+
+/// A twin-rotor (tandem) helicopter (#2004): a long fuselage on wheels under a rotor at each
+/// end, the aft one on a raised pylon, and no tail rotor; each rotor a part that turns with the
+/// propeller operand.
+fn tandem_helicopter() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    loft(&mut mesh, &TANDEM_RINGS.map(bird_ring), BODY, BODY, BODY);
+    cuboid(&mut mesh, [0.38, 0.40, 0.86], [0.62, 0.56, 0.95], GLASS);
+    // The aft pylon, rising from the fuselage's top to the aft hub.
+    cuboid(&mut mesh, [0.45, 0.60, 0.05], [0.55, 0.92, 0.30], BODY);
+    // The forward hub's mast.
+    cuboid(&mut mesh, [0.48, 0.62, 0.78], [0.52, 0.84, 0.82], DARK);
+    for x in [0.34, 0.64] {
+        for z in [0.25, 0.75] {
+            cuboid(&mut mesh, [x, 0.0, z], [x + 0.02, 0.18, z + 0.06], DARK);
+        }
+    }
+    for [x, y, z] in TANDEM_HUBS {
+        let start = mesh.triangles.len();
+        cuboid(
+            &mut mesh,
+            [x - 0.04, y - 0.02, z - 0.04],
+            [x + 0.04, y + 0.02, z + 0.04],
+            DARK,
+        );
+        for (min, max) in [
+            ([x + 0.04, y - 0.01, z - 0.015], [0.98, y + 0.01, z + 0.015]),
+            ([0.02, y - 0.01, z - 0.015], [x - 0.04, y + 0.01, z + 0.015]),
+            (
+                [x - 0.015, y - 0.01, z + 0.04],
+                [x + 0.015, y + 0.01, (z + 0.24).min(1.0)],
+            ),
+            (
+                [x - 0.015, y - 0.01, (z - 0.24).max(0.0)],
+                [x + 0.015, y + 0.01, z - 0.04],
+            ),
+        ] {
+            cuboid(&mut mesh, min, max, DARK);
+        }
+        mesh.parts.push(MeshPart {
+            triangles: start..mesh.triangles.len(),
+            pivot: [x, y, z],
+            axis: [0.0, -1.0, 0.0],
+            operand: PROPELLER_OPERAND,
+        });
+    }
     mesh
 }
 
@@ -1264,6 +1326,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_tandem_helicopter_turns_two_upright_rotors_fore_and_aft() {
+        let mesh = generator_mesh("helicopter:tandem").expect("tandem helicopter");
+        let hubs: Vec<[f32; 3]> = mesh.parts.iter().map(|p| p.pivot).collect();
+        assert_eq!(hubs.len(), 2, "two rotors and no tail rotor");
+        assert!(
+            mesh.parts
+                .iter()
+                .all(|p| (p.axis[1] + 1.0).abs() < 1e-6 && p.operand == PROPELLER_OPERAND)
+        );
+        assert!(
+            hubs[0][2] < 0.5 && hubs[1][2] > 0.5,
+            "one aft, one forward: {hubs:?}"
+        );
     }
 
     #[test]
