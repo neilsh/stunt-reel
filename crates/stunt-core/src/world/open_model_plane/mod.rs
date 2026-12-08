@@ -3,6 +3,7 @@
 //! prop and jet presets stand in for planes `planes.toml` has no row for. No game geometry.
 
 mod build;
+mod glyphs;
 mod markings;
 mod presets;
 mod resolve;
@@ -15,8 +16,9 @@ pub(super) use build::push_spec as push_plane;
 )]
 pub use presets::{jet_preset, prop_preset};
 pub use spec::{
-    Canopy, CanopyKind, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Insignia,
-    InsigniaKind, InsigniaOn, Markings, Nose, PlaneSpec, Profile, Ramp, Tail, TailKind, Wing,
+    Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear,
+    Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PlaneSpec, Profile, Ramp, Tail, TailKind,
+    Wing,
 };
 
 use super::open_model::{

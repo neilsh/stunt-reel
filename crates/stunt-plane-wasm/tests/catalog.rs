@@ -17,3 +17,27 @@ fn every_committed_row_has_a_box_and_round_trips_through_the_writer() {
         assert_eq!(parse_row(&text).unwrap(), spec, "{text}");
     }
 }
+
+#[test]
+fn a_code_panel_lines_and_anti_glare_round_trip_through_the_writer() {
+    let row = "gear = \"none\"\n[markings]\ncode = \"QX-07\"\ncode_paint = \"black\"\npanel_lines = true\nanti_glare = \"olive\"\n";
+    let spec = parse_row(row).unwrap();
+    assert_eq!(
+        spec.markings
+            .code
+            .as_ref()
+            .map(stunt_core::world::Code::as_str),
+        Some("QX-07")
+    );
+    assert!(spec.markings.panel_lines);
+    let text = plane_row_toml(0x7F00, "test", &spec).unwrap();
+    assert_eq!(parse_row(&text).unwrap(), spec, "{text}");
+}
+
+#[test]
+fn a_lowercase_or_long_code_is_refused() {
+    for code in ["ab12", "ABCDEFG", "A B", ""] {
+        let row = format!("gear = \"none\"\n[markings]\ncode = \"{code}\"\n");
+        assert!(parse_row(&row).is_err(), "{code:?} was accepted");
+    }
+}
