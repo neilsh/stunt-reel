@@ -19,6 +19,8 @@ pub const GENERATORS: &[&str] = &[
     "camera_rig",
     "egg",
     "fried_egg",
+    "plate",
+    "sphere",
     "post",
     "helicopter",
     "helicopter:tandem",
@@ -330,6 +332,8 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "bird" => Some(bird()),
         "camera_rig" => Some(camera_rig()),
         "egg" => Some(egg()),
+        "plate" => Some(plate()),
+        "sphere" => Some(lat_long_sphere(WALL_GREY)),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "helicopter" => Some(helicopter()),
@@ -601,6 +605,18 @@ fn camera_rig() -> OpenModelMesh {
 
 /// The egg as a closed latitude-longitude sphere in a unit box, which the fit stretches into an ellipsoid.
 fn egg() -> OpenModelMesh {
+    lat_long_sphere(CREAM)
+}
+
+/// A production plate or panel: a closed slab filling the unit box, which its thin axis sets.
+fn plate() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0; 3], [1.0; 3], WALL_GREY);
+    mesh
+}
+
+/// A closed latitude-longitude sphere filling the unit box in one paint.
+fn lat_long_sphere(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let ring = |band: usize, segment: usize| -> [f32; 3] {
         let latitude =
@@ -628,12 +644,12 @@ fn egg() -> OpenModelMesh {
             let f0 = ring(below, segment);
             let f1 = ring(below, next);
             if band == 0 {
-                tri(&mut mesh, b0, f1, f0, CREAM);
+                tri(&mut mesh, b0, f1, f0, paint);
             } else if below == EGG_BANDS {
-                tri(&mut mesh, b0, b1, f0, CREAM);
+                tri(&mut mesh, b0, b1, f0, paint);
             } else {
-                tri(&mut mesh, b0, b1, f1, CREAM);
-                tri(&mut mesh, b0, f1, f0, CREAM);
+                tri(&mut mesh, b0, b1, f1, paint);
+                tri(&mut mesh, b0, f1, f0, paint);
             }
         }
     }
@@ -1244,6 +1260,38 @@ pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], pai
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sphere_and_plate_fill_the_unit_box() {
+        for name in ["sphere", "plate"] {
+            let mesh = generator_mesh(name).expect("a known generator");
+            let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
+            for axis in 0..3 {
+                let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
+                let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
+                assert!(
+                    low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5,
+                    "{name} axis {axis}"
+                );
+            }
+        }
+        let sphere = generator_mesh("sphere").expect("sphere");
+        let (corners, _) = &sphere.triangles[1];
+        let distance = corners[0]
+            .iter()
+            .map(|v| (v - 0.5) * (v - 0.5))
+            .sum::<f32>()
+            .sqrt();
+        assert!((distance - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_egg_is_the_cream_sphere() {
+        let egg = egg();
+        let sphere = lat_long_sphere(CREAM);
+        assert_eq!(egg.triangles.len(), sphere.triangles.len());
+        assert_eq!(egg.triangles.first(), sphere.triangles.first());
+    }
 
     #[test]
     fn every_generator_gives_a_mesh_in_the_unit_box() {

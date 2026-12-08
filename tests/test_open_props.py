@@ -127,6 +127,44 @@ def test_each_box_matches_its_shapes_row() -> None:
     assert not needless, f"listed in BOX_EXCEPTIONS but matches shapes.csv: {needless}"
 
 
+def _generated_boxes(generator: str) -> dict[int, tuple[list[float], list[float]]]:
+    shapes = open_props.read_shapes(OPEN)
+    boxes = {}
+    for _, row in open_props.read_rows(OPEN):
+        if row.get("generator") == generator:
+            box = _expected_box(shapes[row["id"]])
+            assert box is not None, f"{row['id']:#06x} has no shapes.csv box"
+            boxes[row["id"]] = box
+    return boxes
+
+
+def test_a_plate_row_is_thin_on_one_axis() -> None:
+    plates = _generated_boxes("plate")
+    assert plates
+    for ident, (lo, hi) in plates.items():
+        sizes = sorted(hi[a] - lo[a] for a in range(3))
+        assert sizes[0] <= 0.1 + 1e-6 < sizes[1], f"{ident:#06x} sizes {sizes}"
+
+
+def test_a_sphere_row_is_a_centred_cube() -> None:
+    spheres = _generated_boxes("sphere")
+    assert spheres
+    for ident, (lo, hi) in spheres.items():
+        for a in range(3):
+            assert abs(lo[a] + hi[a]) <= 0.01, f"{ident:#06x} is off centre on axis {a}"
+            assert abs((hi[a] - lo[a]) - (hi[0] - lo[0])) <= 0.01, f"{ident:#06x} is no cube"
+
+
+@pytest.mark.docs
+def test_the_smoke_emitter_has_no_row() -> None:
+    """0x3A80 draws as the smoke-column sprite (``SMOKE_SHAPES``), not a mesh."""
+    assert all(row["id"] != 0x3A80 for _, row in open_props.read_rows(OPEN))
+    sprites = (ROOT / "crates/stunt-core/src/world/open_model_sprites.rs").read_text(
+        encoding="utf-8"
+    )
+    assert re.search(r"SMOKE_SHAPES: \[u16; \d+\] = \[[^\]]*0x3A80", sprites)
+
+
 @pytest.mark.docs
 def test_every_letters_shape_draws_a_letter() -> None:
     font = (ROOT / "crates/stunt-core/src/world/open_model_gen/letters.rs").read_text(
