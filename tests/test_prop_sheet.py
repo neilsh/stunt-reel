@@ -19,15 +19,15 @@ from stunt_reel import parity_pipeline  # noqa: E402
 ASSETS_TOML = """\
 [[asset]]
 id = 0x1100
-models = ["kenney/car/police.glb"]
+models = ["kenney/Car Kit/Models/GLB format/police.glb"]
 
 [[asset]]
 id = 0x1101
-models = ["kenney/nature/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
 class = "car"
-models = ["kenney/car/sedan.glb", "kenney/car/van.glb"]
+models = ["kenney/Car Kit/Models/GLB format/sedan.glb", "kenney/Car Kit/Models/GLB format/van.glb"]
 
 [[asset]]
 class = "building"
@@ -35,7 +35,7 @@ models = ["kenney/city/building-a.glb"]
 
 [[asset]]
 class = "train"
-models = ["kenney/train/train-a.glb"]
+models = ["kenney/Train Kit/Models/GLB format/train-a.glb"]
 
 [[district]]
 grid = 0
@@ -140,10 +140,10 @@ sprite = false
 """
 
 EXPECTED_LABELS = [
-    "0x1100 | kenney/car/police.glb | car | id",
-    "0x1101 | kenney/nature/tree_oak.glb | other | id",
-    "0x1102 | kenney/car/sedan.glb | car | class:car",
-    "0x1103 | kenney/car/van.glb | car | class:car",
+    "0x1100 | kenney/Car Kit/Models/GLB format/police.glb | car | id",
+    "0x1101 | kenney/Nature Kit/Models/GLTF format/tree_oak.glb | other | id",
+    "0x1102 | kenney/Car Kit/Models/GLB format/sedan.glb | car | class:car",
+    "0x1103 | kenney/Car Kit/Models/GLB format/van.glb | car | class:car",
     "0x1110 | kenney/city/building-a.glb | building | class:building",
     "0x1111 | kenney/city/building-a.glb | building | class:building",
     "0x1120 | vehicle:locomotive:olive | train | generator:vehicle:locomotive:olive",
@@ -342,7 +342,7 @@ def test_main_a_group_with_no_props_exits_one(
 
 
 def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:
-    cell = prop_sheet.Cell(0x1100, "car", "id", "kenney/car/police.glb")
+    cell = prop_sheet.Cell(0x1100, "car", "id", "kenney/Car Kit/Models/GLB format/police.glb")
     out = tmp_path / "sheet.png"
     prop_sheet.draw_sheet([prop_sheet.RenderedCell(cell, None, None)], out)
 
@@ -363,8 +363,8 @@ def test_render_cells_runs_shape_views_once_per_side(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cells = [
-        prop_sheet.Cell(0x1100, "car", "id", "kenney/car/police.glb"),
-        prop_sheet.Cell(0x1101, "other", "id", "kenney/nature/tree_oak.glb"),
+        prop_sheet.Cell(0x1100, "car", "id", "kenney/Car Kit/Models/GLB format/police.glb"),
+        prop_sheet.Cell(0x1101, "other", "id", "kenney/Nature Kit/Models/GLTF format/tree_oak.glb"),
     ]
     calls: list[list[str]] = []
 

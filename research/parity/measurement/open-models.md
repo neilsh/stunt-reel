@@ -43,7 +43,7 @@ No per-film pass threshold is set yet: thresholds follow a full corpus sweep.
 ## Ruled out
 
 - A mis-picked `flat:fill:sand` row as the sand patch at CTRY tick 1000 (#2022, `[Bounded Observation]`): `0x039F` and `0x03A0` are sand in the game's shapes too, and swapping each `ground-fill.toml` row to water in turn changes that patch only for `0x0370`, whose five faces (`sod-trace`: 195, 74, 72, 14, 196) hold no light sand (88–91, which the `flat:fields` sand quarter and `0x039F`/`0x03A0` draw), 72 and 74 being darker browns of the census's sand family; the shared `flat:fields` sand quarter was the cause, and `0x0370` now draws as `flat:farm`.
-- A `load_glb` fault in `kenney/nature/tree_default.glb`, reported as drawing as a box when an earlier row gave it to 0x0508 (#2028; the row now names `tree_oak.glb` and no row names it): `load_glb` reads it as 114 triangles spanning 0.76 x 1.71 x 0.65 m, a tree's shape, so the loader is not the cause.
+- A `load_glb` fault in `kenney/Nature Kit/Models/GLTF format/tree_default.glb`, reported as drawing as a box when an earlier row gave it to 0x0508 (#2028; the row now names `tree_oak.glb` and no row names it): `load_glb` reads it as 114 triangles spanning 0.76 x 1.71 x 0.65 m, a tree's shape, so the loader is not the cause.
 
 ## First run
 

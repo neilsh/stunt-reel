@@ -112,10 +112,10 @@ Key credits:
 
 `assets/packs/` holds third-party 3D models and images, made independently of the game, that the clean-room open-model island can draw in place of missing game shapes and sprite cels; `data/open/prop_assets.toml` names the models it draws and `stunt-cli`'s `open_model_cels.rs` the images.
 
-- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Commercial, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt`, kept as found, is Kenney's standard CC0 text and is headed with another kit's name (Castle Kit), which this pack does not hold.
+- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Commercial, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied unmodified from Kenney's official downloads at the versions `PACK.toml` names, each file kept at its path in the kit's download (each kit's `License.txt`, its GLB models, or glTF-folder models for Nature, and `Models/Textures/`, which holds colour-variation textures for the four City kits), with a SHA-256 per file in `HASHES.tsv`; each kit keeps its own `License.txt`, Kenney's standard CC0 text, with only its line endings and trailing spaces normalised.
   `assets/packs/kenney/smoke-particles/` holds 14 PNGs of Kenney's Smoke Particles pack (CC0 1.0, its `license.txt` kept with only its line endings normalised), downloaded from <https://kenney.nl/assets/smoke-particles> and flattened out of their per-colour folders, unmodified; the open-model island draws its explosion and smoke cels from them.
   Credit is not required by CC0 and is given here with thanks.
 
-Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence, source and the source's commit or version, except `smoke-particles/`, whose kenney.nl download carries neither (its files' hashes stand in).
+Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
 
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.

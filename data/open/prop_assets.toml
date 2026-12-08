@@ -11,32 +11,32 @@
 
 [[asset]]
 id = 0x4142
-models = ["kenney/car/police.glb"]
+models = ["kenney/Car Kit/Models/GLB format/police.glb"]
 
 [[asset]]
 id = 0x4111
-models = ["kenney/car/delivery.glb"]
+models = ["kenney/Car Kit/Models/GLB format/delivery.glb"]
 
 [[asset]]
 class = "building"
 models = [
-  "kenney/city-suburban/building-type-a.glb",
-  "kenney/city-industrial/building-a.glb",
-  "kenney/city-suburban/building-type-f.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-a.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-a.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb",
 ]
 
 # Trees (issue #1851): our own pick of Kenney nature trees per tree prop.
 [[asset]]
 id = 0x3B2C
-models = ["kenney/nature/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
 id = 0x3B39
-models = ["kenney/nature/tree_detailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x3B3E
-models = ["kenney/nature/tree_thin.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_thin.glb"]
 
 # City grids of features.toml, by their 0-based order there, filled with buildings: each block
 # holds `lots` x `lots` buildings at most `width` across, each a model and a height between
@@ -49,13 +49,13 @@ lots = 4
 width = 9
 height = [6, 18]
 models = [
-  "kenney/city-commercial/low-detail-building-a.glb",
-  "kenney/city-commercial/low-detail-building-c.glb",
-  "kenney/city-commercial/low-detail-building-e.glb",
-  "kenney/city-commercial/low-detail-building-g.glb",
-  "kenney/city-commercial/low-detail-building-i.glb",
-  "kenney/city-commercial/low-detail-building-l.glb",
-  "kenney/city-commercial/low-detail-building-n.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-c.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-e.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-g.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-i.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-l.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-n.glb",
 ]
 
 [[district]]
@@ -64,12 +64,12 @@ lots = 4
 width = 6
 height = [3, 4.5]
 models = [
-  "kenney/city-suburban/building-type-a.glb",
-  "kenney/city-suburban/building-type-c.glb",
-  "kenney/city-suburban/building-type-f.glb",
-  "kenney/city-suburban/building-type-h.glb",
-  "kenney/city-suburban/building-type-k.glb",
-  "kenney/city-suburban/building-type-n.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-a.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-c.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-h.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-k.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb",
 ]
 
 # Road pieces grid streets and free roads draw as (issue #1880), over the flat road strips, their
@@ -77,155 +77,155 @@ models = [
 # unit tile whose road meets the middle of its open edges, straight on +x and -x, bend on -x and
 # +z, junction on +x, -x and +z (stunt_core RoadKit).
 [roads]
-straight = "kenney/city-roads/road-straight.glb"
-bend = "kenney/city-roads/road-bend.glb"
-junction = "kenney/city-roads/road-intersection.glb"
-crossroad = "kenney/city-roads/road-crossroad.glb"
+straight = "kenney/City Kit - Roads/Models/GLB format/road-straight.glb"
+bend = "kenney/City Kit - Roads/Models/GLB format/road-bend.glb"
+junction = "kenney/City Kit - Roads/Models/GLB format/road-intersection.glb"
+crossroad = "kenney/City Kit - Roads/Models/GLB format/road-crossroad.glb"
 
 # Scenery buildings (issue #1928 step 7): the Kenney city model whose proportions are nearest the
 # shape's box, within 1.5 times per axis (the prop_assets stretch-guard test).
 
 [[asset]]
 id = 0x0209
-models = ["kenney/city-industrial/building-p.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-p.glb"]
 
 [[asset]]
 id = 0x020A
-models = ["kenney/city-industrial/building-q.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-q.glb"]
 
 [[asset]]
 id = 0x0260
-models = ["kenney/city-commercial/building-e.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
 
 [[asset]]
 id = 0x035A
-models = ["kenney/city-commercial/building-e.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
 
 [[asset]]
 id = 0x03CA
-models = ["kenney/city-suburban/building-type-m.glb"]
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb"]
 
 [[asset]]
 id = 0x03CD
-models = ["kenney/city-commercial/building-e.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
 
 [[asset]]
 id = 0x03F0
-models = ["kenney/city-commercial/building-e.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
 
 [[asset]]
 id = 0x03F7
-models = ["kenney/city-industrial/building-q.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-q.glb"]
 
 [[asset]]
 id = 0x03FD
-models = ["kenney/city-suburban/building-type-m.glb"]
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb"]
 
 [[asset]]
 id = 0x040E
-models = ["kenney/city-commercial/building-k.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-k.glb"]
 
 [[asset]]
 id = 0x040F
-models = ["kenney/city-suburban/building-type-f.glb"]
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb"]
 
 [[asset]]
 id = 0x050A
-models = ["kenney/city-commercial/building-e.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
 
 [[asset]]
 id = 0x059F
-models = ["kenney/city-industrial/building-s.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-s.glb"]
 
 [[asset]]
 id = 0x05A2
-models = ["kenney/city-industrial/building-p.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-p.glb"]
 
 [[asset]]
 id = 0x0601
-models = ["kenney/city-suburban/building-type-p.glb"]
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-p.glb"]
 
 [[asset]]
 id = 0x0606
-models = ["kenney/city-industrial/building-p.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-p.glb"]
 
 [[asset]]
 id = 0x060E
-models = ["kenney/city-commercial/building-i.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-i.glb"]
 
 [[asset]]
 id = 0x060F
-models = ["kenney/city-commercial/building-i.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-i.glb"]
 
 [[asset]]
 id = 0x0623
-models = ["kenney/city-commercial/building-i.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-i.glb"]
 
 [[asset]]
 id = 0x0626
-models = ["kenney/city-commercial/building-i.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-i.glb"]
 
 [[asset]]
 id = 0x0629
-models = ["kenney/city-commercial/building-i.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-i.glb"]
 
 [[asset]]
 id = 0x0638
-models = ["kenney/city-commercial/building-i.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-i.glb"]
 
 [[asset]]
 id = 0x063D
-models = ["kenney/city-commercial/building-e.glb"]
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
 
 [[asset]]
 id = 0x0674
-models = ["kenney/city-industrial/building-j.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-j.glb"]
 
 [[asset]]
 id = 0x06B9
-models = ["kenney/city-industrial/building-q.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-q.glb"]
 
 [[asset]]
 id = 0x06BB
-models = ["kenney/city-industrial/building-q.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-q.glb"]
 
 [[asset]]
 id = 0x06C5
-models = ["kenney/city-industrial/building-q.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-q.glb"]
 
 [[asset]]
 id = 0x06D2
-models = ["kenney/city-industrial/building-s.glb"]
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-s.glb"]
 
 [[asset]]
 id = 0x06E3
-models = ["kenney/city-suburban/building-type-m.glb"]
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb"]
 
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
 # of the vehicle and military shapes draw props/ `vehicle:` generators.
 [[asset]]
 id = 0x4120
-models = ["kenney/car/race.glb"]
+models = ["kenney/Car Kit/Models/GLB format/race.glb"]
 
 [[asset]]
 id = 0x4121
-models = ["kenney/car/race.glb"]
+models = ["kenney/Car Kit/Models/GLB format/race.glb"]
 
 [[asset]]
 id = 0x4126
-models = ["kenney/car/race.glb"]
+models = ["kenney/Car Kit/Models/GLB format/race.glb"]
 
 [[asset]]
 id = 0x4127
-models = ["kenney/car/race.glb"]
+models = ["kenney/Car Kit/Models/GLB format/race.glb"]
 
 [[asset]]
 id = 0x4128
-models = ["kenney/car/garbage-truck.glb"]
+models = ["kenney/Car Kit/Models/GLB format/garbage-truck.glb"]
 
 [[asset]]
 id = 0x4149
-models = ["kenney/car/ambulance.glb"]
+models = ["kenney/Car Kit/Models/GLB format/ambulance.glb"]
 
 # Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
 # guard (one bushy tree, 0x0364, takes a Kenney bush); trees outside the guard, bush clumps and tree
@@ -233,103 +233,103 @@ models = ["kenney/car/ambulance.glb"]
 
 [[asset]]
 id = 0x021E
-models = ["kenney/nature/tree_detailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x0221
-models = ["kenney/nature/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
 id = 0x0297
-models = ["kenney/nature/tree_plateau.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_plateau.glb"]
 
 [[asset]]
 id = 0x029A
-models = ["kenney/nature/tree_detailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x029D
-models = ["kenney/nature/tree_oak_dark.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak_dark.glb"]
 
 [[asset]]
 id = 0x04AE
-models = ["kenney/nature/tree_detailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x04B1
-models = ["kenney/nature/tree_plateau.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_plateau.glb"]
 
 [[asset]]
 id = 0x04B4
-models = ["kenney/nature/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
 id = 0x0508
-models = ["kenney/nature/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
 id = 0x050E
-models = ["kenney/nature/tree_oak_dark.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak_dark.glb"]
 
 [[asset]]
 id = 0x0511
-models = ["kenney/nature/tree_detailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x0596
-models = ["kenney/nature/tree_fat.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_fat.glb"]
 
 [[asset]]
 id = 0x0599
-models = ["kenney/nature/tree_default_dark.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_default_dark.glb"]
 
 [[asset]]
 id = 0x059C
-models = ["kenney/nature/tree_detailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x0755
-models = ["kenney/nature/tree_fat.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_fat.glb"]
 
 [[asset]]
 id = 0x0758
-models = ["kenney/nature/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
 id = 0x0364
-models = ["kenney/nature/plant_bushDetailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/plant_bushDetailed.glb"]
 
 [[asset]]
 id = 0x0501
-models = ["kenney/nature/tree_detailed.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
 
 [[asset]]
 id = 0x0507
-models = ["kenney/nature/tree_oak.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
 id = 0x03A1
-models = ["kenney/nature/tree_cone_dark.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_cone_dark.glb"]
 
 [[asset]]
 id = 0x03A5
-models = ["kenney/nature/tree_cone.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_cone.glb"]
 
 [[asset]]
 id = 0x03A9
-models = ["kenney/nature/tree_pineDefaultA.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineDefaultA.glb"]
 
 [[asset]]
 id = 0x03AD
-models = ["kenney/nature/tree_pineRoundA.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundA.glb"]
 
 [[asset]]
 id = 0x03B1
-models = ["kenney/nature/tree_pineRoundC.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundC.glb"]
 
 [[asset]]
 id = 0x0595
-models = ["kenney/nature/tree_palm.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_palm.glb"]
 
 # Tunnel portals (issue #1965): under --look modern only, a Kenney cave mouth stands on each
 # portal's open face around the bore; `dress` rows add a model beside the prop's shape instead of
@@ -339,52 +339,52 @@ models = ["kenney/nature/tree_palm.glb"]
 id = 0x05F1
 dress = true
 look = "modern"
-models = ["kenney/nature/cliff_cave_rock.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/cliff_cave_rock.glb"]
 
 [[asset]]
 id = 0x05F2
 dress = true
 look = "modern"
 yaw = 2
-models = ["kenney/nature/cliff_cave_rock.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/cliff_cave_rock.glb"]
 
 # Plants (issue #2055): one Kenney nature model per plant shape, picked from pictures of each shape.
 [[asset]]
 id = 0x3B08
-models = ["kenney/nature/tree_pineDefaultA.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineDefaultA.glb"]
 
 [[asset]]
 id = 0x3B0A
-models = ["kenney/nature/tree_palmBend.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_palmBend.glb"]
 
 [[asset]]
 id = 0x3B0B
-models = ["kenney/nature/tree_palm.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_palm.glb"]
 
 [[asset]]
 id = 0x3B13
-models = ["kenney/nature/tree_pineSmallB.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallB.glb"]
 
 [[asset]]
 id = 0x3B17
-models = ["kenney/nature/tree_cone.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_cone.glb"]
 
 [[asset]]
 id = 0x3B31
-models = ["kenney/nature/tree_pineSmallB.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallB.glb"]
 
 [[asset]]
 id = 0x3B32
-models = ["kenney/nature/tree_pineRoundF.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundF.glb"]
 
 [[asset]]
 id = 0x3B33
-models = ["kenney/nature/tree_pineRoundE.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundE.glb"]
 
 [[asset]]
 id = 0x3B34
-models = ["kenney/nature/tree_pineSmallA.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallA.glb"]
 
 [[asset]]
 id = 0x3B35
-models = ["kenney/nature/tree_pineRoundF.glb"]
+models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundF.glb"]

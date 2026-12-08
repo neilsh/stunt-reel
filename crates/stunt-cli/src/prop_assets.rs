@@ -478,18 +478,21 @@ mod tests {
         };
         for (model, arms) in [
             (
-                "kenney/city-roads/road-straight.glb",
+                "kenney/City Kit - Roads/Models/GLB format/road-straight.glb",
                 [true, false, true, false],
             ),
             (
-                "kenney/city-roads/road-bend.glb",
+                "kenney/City Kit - Roads/Models/GLB format/road-bend.glb",
                 [false, true, true, false],
             ),
             (
-                "kenney/city-roads/road-intersection.glb",
+                "kenney/City Kit - Roads/Models/GLB format/road-intersection.glb",
                 [true, true, true, false],
             ),
-            ("kenney/city-roads/road-crossroad.glb", [true; 4]),
+            (
+                "kenney/City Kit - Roads/Models/GLB format/road-crossroad.glb",
+                [true; 4],
+            ),
         ] {
             assert_eq!(opens(model), arms, "{model}");
         }
@@ -499,7 +502,7 @@ mod tests {
     fn paved_road_pieces_have_no_kerb_above_the_asphalt() {
         let root = crate::test_support::workspace_root();
         let mesh = load_glb(
-            &root.join("assets/packs/kenney/city-roads/road-straight.glb"),
+            &root.join("assets/packs/kenney/City Kit - Roads/Models/GLB format/road-straight.glb"),
             &MODE_13H_PALETTE,
             None,
             None,
@@ -580,7 +583,8 @@ mod tests {
     fn corner_colours_keep_the_texture_unsnapped_and_normals_are_unit() {
         let root = crate::test_support::workspace_root();
         let mesh = load_glb(
-            &root.join("assets/packs/kenney/city-commercial/building-a.glb"),
+            &root
+                .join("assets/packs/kenney/City Kit - Commercial/Models/GLB format/building-a.glb"),
             &MODE_13H_PALETTE,
             None,
             None,
@@ -769,7 +773,8 @@ mod tests {
     #[test]
     fn tint_multiplies_a_white_corner_to_the_tint() {
         let root = crate::test_support::workspace_root();
-        let path = root.join("assets/packs/kenney/city-commercial/building-a.glb");
+        let path =
+            root.join("assets/packs/kenney/City Kit - Commercial/Models/GLB format/building-a.glb");
         let plain = load_glb(&path, &MODE_13H_PALETTE, None, None).expect("model loads");
         let grey =
             load_glb(&path, &MODE_13H_PALETTE, None, Some([128, 128, 128])).expect("model loads");
