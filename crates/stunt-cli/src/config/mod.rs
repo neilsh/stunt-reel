@@ -601,8 +601,8 @@ impl CliConfig {
             ] {
                 if set {
                     return Err(format!(
-                        "{flag} applies to the Mode 13h render store; --look {name} with \
-                         --at-ticks writes stills only"
+                        "{flag} serves the Mode 13h render store scored against a capture; \
+                         --look {name} with --at-ticks writes stills only"
                     ));
                 }
             }

@@ -56,7 +56,7 @@ stuntreel --look diagnostic --headless <film and flags as above> -o still.png
 ```
 
 `--look diagnostic` colours each object by what it is, outlines it and lays a world grid over the ground, to read which object a pixel belongs to and which draws over which.
-It has no lighting, fog, grade or vignette, so `--no-grade` and `--no-vignette` stay modern-only; like `--look modern` it is a viewer, and `--out-dir` refuses it.
+It has no lighting, fog, grade or vignette, so `--no-grade` and `--no-vignette` stay modern-only; like `--look modern` it is a viewer, and `--out-dir` refuses it except with `--at-ticks`, which writes stills ([Render quick stills of a film](render-quick-stills.md)).
 Each filled object's colour (not the overlay, a shadow or an outline) is its base colour times a facing factor, `0.55 + 0.45 * abs(normal . view)`, which keeps it reading as solid; a fragment with no facet normal (pre-shaded, disc, a line with no facet) takes `0.45 + 0.75 * luma` of its palette colour at full brightness, at most 1.2.
 `hue(k)` is HSV with hue `fract(k * 0.618034)`, saturation 0.6 and value 1.
 

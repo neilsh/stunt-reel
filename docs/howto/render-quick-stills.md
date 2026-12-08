@@ -1,6 +1,6 @@
 # Render quick stills of a film
 
-A full render of a film takes up to a couple of minutes on lavapipe in a cloud session, so iterate on a visual change with stills at a few ticks and keep the full render for the pull request's final pictures.
+A full render of a film takes minutes on lavapipe in a cloud session (about 10 for a stand-in film in the 2026-12-06 retro, 112 s for one CTRY run below), so iterate on a visual change with stills at a few ticks and keep the full render for the pull request's final pictures.
 `mise run frame` renders the listed ticks in one `stuntreel --at-ticks` process per look ([`parity_frame.py`](../../python/scripts/parity_frame.py)).
 
 ```bash
@@ -21,7 +21,7 @@ Everything goes to `build/scratch/frame/<film>/`: the Mode 13h render store in `
 A reference film's sheets are drawn for the ticks its capture holds, and the nearest captured ticks are printed for the others.
 
 The modern stills come from `stuntreel --look modern --at-ticks T,T --out-dir DIR`, which writes `DIR/tick_NNNNN.png` and no render store, since the store holds the Mode 13h look that is scored; `--look diagnostic` writes the same way.
-Such a run refuses `--bank-span-ticks`, `--rotor-arm-ticks` and `--workers`, which only the store uses ([`config/mod.rs`](../../crates/stunt-cli/src/config/mod.rs)).
+Such a run refuses `--workers`, which splits the store, and `--bank-span-ticks` and `--rotor-arm-ticks`, which draw a tick as a capture's page is labelled so the store pairs with it for scoring ([`config/mod.rs`](../../crates/stunt-cli/src/config/mod.rs)).
 
 A still shows what the same tick of a full render shows: the modern look reads nothing from an earlier frame, so clouds drift, smoke streams and explosions age as pure functions of the film tick ([I4]) (`scene/smoke.rs` and `scene/blast/mod.rs` in `stunt-core`, the cloud noise in `mode13h.wgsl`).
 

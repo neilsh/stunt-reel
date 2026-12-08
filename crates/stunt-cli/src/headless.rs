@@ -35,6 +35,11 @@ fn tick_png_name(tick: usize) -> String {
     format!("tick_{tick:05}.png")
 }
 
+/// Whether a run in `look` fills the render store; a viewer-only look writes tick PNGs instead.
+const fn fills_store(look: Look) -> bool {
+    matches!(look, Look::Mode13h)
+}
+
 /// Saves tightly packed RGBA8 bytes as a PNG.
 fn save_rgba_png(
     path: &std::path::Path,
@@ -293,11 +298,10 @@ pub(crate) fn run_headless(
         height: config.height,
         viewport_rows: config.viewport_rows,
     };
-    // Only the Mode 13h look fills the render store; a viewer-only look writes tick PNGs.
     let journal = config
         .out_dir
         .as_ref()
-        .filter(|_| config.look == Look::Mode13h)
+        .filter(|_| fills_store(config.look))
         .map(|dir| {
             RenderJournal::begin(dir, film, geometry)
                 .map(|j| j.with_island_palette(scene.island_palette().cloned()))
@@ -519,6 +523,27 @@ mod tests {
         assert!(dir.0.join("sample_0003.png").is_file());
         assert_eq!(sink.written_frames, 1);
         assert_eq!(sink.written_video_frames, 0);
+    }
+
+    #[test]
+    fn only_the_mode13h_look_fills_the_store() {
+        assert!(fills_store(Look::Mode13h));
+        assert!(!fills_store(Look::Modern));
+        assert!(!fills_store(Look::Diagnostic));
+    }
+
+    #[test]
+    fn a_tick_with_no_store_lands_in_a_png_named_by_its_tick() {
+        let dir = TempDir::new("tick-png");
+        let mut sink = SampleSink {
+            journal: None,
+            ..store_sink(&dir.0)
+        };
+        sink.write(SampleKey::Tick(300), facts(), &page())
+            .expect("write");
+        assert!(dir.0.join("tick_00300.png").is_file());
+        assert!(!dir.0.join("render.json").exists());
+        assert_eq!(sink.written_frames, 1);
     }
 
     #[test]
