@@ -55,7 +55,7 @@ def test_a_coverage_task_starts_without_a_coverage_directory(task: str, tmp_path
 def test_the_coverage_jobs_cargo_cache_leaves_out_the_measured_files() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     job = workflow.split("\n  coverage:\n", 1)[1].split("\n  windows-smoke:\n", 1)[0]
-    paths = job.split("name: Cache Cargo", 1)[1].split("path: |", 1)[1].split("#", 1)[0]
+    paths = job.split("name: Restore the Cargo cache", 1)[1].split("path: |", 1)[1].split("#", 1)[0]
     lines = [line.strip() for line in paths.splitlines() if line.strip()]
     assert "target" in lines
     assert "!target/coverage" in lines

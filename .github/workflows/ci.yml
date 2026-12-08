@@ -320,13 +320,13 @@ jobs:
   coverage:
     name: Test coverage (ubuntu)
     # Issue #860. Reported, not enforced: no floor, no patch rule, and not a required check,
-    # since `quality` decides whether the tests pass. The job prints a Rust table with a row
-    # per crate and a Python table with a row per package into the job summary and keeps the
-    # lcov, XML and JSON files as an artifact. No Codecov or Coveralls (an outside service,
+    # since `quality` decides whether the tests pass. `coverage-report` prints a Rust table
+    # with a row per crate and a Python table with a row per package into the job summary and
+    # keeps the lcov, XML and JSON files as an artifact. No Codecov or Coveralls (an outside service,
     # and an action the allowlist does not admit) and no pull-request comment bot (it needs
     # `pull-requests: write`). A test that fails under instrumentation fails this job,
     # visibly. The mise tasks do the work, so a local `mise run cov-rust` / `cov-py`
-    # measures what this does. Issue #1776: it runs on pushes to main and manual runs, never
+    # measures what the parts do together. Issue #1776: it runs on pushes to main and manual runs, never
     # on a pull request, so a PR's wall time is the quality job's (about 14 minutes saved).
     # Issue #1967: the Rust run is a matrix of parts as in `quality`'s GPU lanes (STUNT_GPU_PART:
     # 0/2 the workspace tests and Python coverage, 1/2 and 2/2 half the gpu tests each); each
@@ -398,8 +398,9 @@ jobs:
       - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
         with:
           tool: cargo-llvm-cov@0.9.1
-      - name: Cache Cargo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -409,8 +410,10 @@ jobs:
             target
             !target/coverage
           # `!target/coverage`: the files a run measured must not come back from a cache, or a
-          # run whose cov-rust fails before its report would summarize and upload the lcov.info
-          # of the run that saved the cache.
+          # part whose cov-rust-part fails before its report would upload the tracefile of the
+          # run that saved the cache.
+          # Issue #1967: the three parts share this key, and only part 0/2 saves it (the step
+          # after the tests), since it builds the whole workspace and a gpu part does not.
           # Its own key: the entry holds the instrumented build (target/llvm-cov-target), not
           # the gate's check and matrix lanes. An entry is saved once per key, so with
           # `quality`'s key whichever job saved first would own it, and the other would
@@ -438,6 +441,18 @@ jobs:
         run: uv sync --locked --all-groups
       - name: Rust test coverage
         run: mise run cov-rust-part
+      - name: Save the Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && matrix.part == '0/2' && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .cache/cargo/registry
+            .cache/cargo/git
+            target
+            !target/coverage
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the Mesa shader cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -468,7 +483,7 @@ jobs:
   coverage-report:
     name: Test coverage report
     # Issue #1967: sums the `coverage` parts' lcov tracefiles and prints the tables. Runs after
-    # a failed part too, so a partial table still shows; cov-merge fails when a part is missing.
+    # a failed part too, so a partial table still shows; cov-merge fails when any of the three parts is missing.
     needs: coverage
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
