@@ -1,0 +1,559 @@
+# Block letters and symbols: the letter:<token> generators (#2048).
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-letters"
+
+[[prop]]
+id = 0x3C02
+generator = "letter:excl"
+
+[[prop]]
+id = 0x3C03
+generator = "letter:hash"
+
+[[prop]]
+id = 0x3C06
+generator = "letter:amp"
+
+[[prop]]
+id = 0x3C09
+generator = "letter:star"
+
+[[prop]]
+id = 0x3C0B
+generator = "letter:comma"
+
+[[prop]]
+id = 0x3C0C
+generator = "letter:minus"
+
+[[prop]]
+id = 0x3C0D
+generator = "letter:period"
+
+[[prop]]
+id = 0x3C0E
+generator = "letter:arrow_down"
+
+[[prop]]
+id = 0x3C10
+generator = "letter:arrow_right"
+
+[[prop]]
+id = 0x3C12
+generator = "letter:slash"
+
+[[prop]]
+id = 0x3C13
+generator = "letter:0"
+
+[[prop]]
+id = 0x3C14
+generator = "letter:1"
+
+[[prop]]
+id = 0x3C15
+generator = "letter:2"
+
+[[prop]]
+id = 0x3C16
+generator = "letter:0"
+
+[[prop]]
+id = 0x3C17
+generator = "letter:1"
+
+[[prop]]
+id = 0x3C18
+generator = "letter:2"
+
+[[prop]]
+id = 0x3C19
+generator = "letter:3"
+
+[[prop]]
+id = 0x3C1A
+generator = "letter:4"
+
+[[prop]]
+id = 0x3C1B
+generator = "letter:5"
+
+[[prop]]
+id = 0x3C1C
+generator = "letter:6"
+
+[[prop]]
+id = 0x3C1D
+generator = "letter:7"
+
+[[prop]]
+id = 0x3C1E
+generator = "letter:8"
+
+[[prop]]
+id = 0x3C1F
+generator = "letter:9"
+
+[[prop]]
+id = 0x3C20
+generator = "letter:a"
+
+[[prop]]
+id = 0x3C21
+generator = "letter:A"
+
+[[prop]]
+id = 0x3C22
+generator = "letter:b"
+
+[[prop]]
+id = 0x3C23
+generator = "letter:B"
+
+[[prop]]
+id = 0x3C24
+generator = "letter:c"
+
+[[prop]]
+id = 0x3C25
+generator = "letter:C"
+
+[[prop]]
+id = 0x3C26
+generator = "letter:d"
+
+[[prop]]
+id = 0x3C27
+generator = "letter:D"
+
+[[prop]]
+id = 0x3C28
+generator = "letter:e"
+
+[[prop]]
+id = 0x3C29
+generator = "letter:E"
+
+[[prop]]
+id = 0x3C2A
+generator = "letter:f"
+
+[[prop]]
+id = 0x3C2B
+generator = "letter:F"
+
+[[prop]]
+id = 0x3C2C
+generator = "letter:g"
+
+[[prop]]
+id = 0x3C2D
+generator = "letter:G"
+
+[[prop]]
+id = 0x3C2E
+generator = "letter:h"
+
+[[prop]]
+id = 0x3C2F
+generator = "letter:H"
+
+[[prop]]
+id = 0x3C30
+generator = "letter:i"
+
+[[prop]]
+id = 0x3C31
+generator = "letter:I"
+
+[[prop]]
+id = 0x3C33
+generator = "letter:J"
+
+[[prop]]
+id = 0x3C34
+generator = "letter:k"
+
+[[prop]]
+id = 0x3C36
+generator = "letter:l"
+
+[[prop]]
+id = 0x3C37
+generator = "letter:L"
+
+[[prop]]
+id = 0x3C38
+generator = "letter:m"
+
+[[prop]]
+id = 0x3C39
+generator = "letter:M"
+
+[[prop]]
+id = 0x3C3A
+generator = "letter:n"
+
+[[prop]]
+id = 0x3C3B
+generator = "letter:N"
+
+[[prop]]
+id = 0x3C3C
+generator = "letter:o"
+
+[[prop]]
+id = 0x3C3D
+generator = "letter:O"
+
+[[prop]]
+id = 0x3C3E
+generator = "letter:p"
+
+[[prop]]
+id = 0x3C3F
+generator = "letter:P"
+
+[[prop]]
+id = 0x3C40
+generator = "letter:q"
+
+[[prop]]
+id = 0x3C42
+generator = "letter:r"
+
+[[prop]]
+id = 0x3C43
+generator = "letter:R"
+
+[[prop]]
+id = 0x3C44
+generator = "letter:s"
+
+[[prop]]
+id = 0x3C45
+generator = "letter:S"
+
+[[prop]]
+id = 0x3C46
+generator = "letter:t"
+
+[[prop]]
+id = 0x3C47
+generator = "letter:T"
+
+[[prop]]
+id = 0x3C48
+generator = "letter:u"
+
+[[prop]]
+id = 0x3C49
+generator = "letter:U"
+
+[[prop]]
+id = 0x3C4A
+generator = "letter:v"
+
+[[prop]]
+id = 0x3C4B
+generator = "letter:V"
+
+[[prop]]
+id = 0x3C4C
+generator = "letter:w"
+
+[[prop]]
+id = 0x3C4D
+generator = "letter:W"
+
+[[prop]]
+id = 0x3C4F
+generator = "letter:X"
+
+[[prop]]
+id = 0x3C50
+generator = "letter:y"
+
+[[prop]]
+id = 0x3C51
+generator = "letter:Y"
+
+[[prop]]
+id = 0x3C58
+generator = "letter:amp"
+
+[[prop]]
+id = 0x3C5B
+generator = "letter:star"
+
+[[prop]]
+id = 0x3C5C
+generator = "letter:plus"
+
+[[prop]]
+id = 0x3C5D
+generator = "letter:comma"
+
+[[prop]]
+id = 0x3C5E
+generator = "letter:minus"
+
+[[prop]]
+id = 0x3C5F
+generator = "letter:period"
+
+[[prop]]
+id = 0x3C60
+generator = "letter:slash"
+
+[[prop]]
+id = 0x3C66
+generator = "letter:question"
+
+[[prop]]
+id = 0x3C67
+generator = "letter:at"
+
+[[prop]]
+id = 0x3C69
+generator = "letter:arrow_left"
+
+[[prop]]
+id = 0x3C6A
+generator = "letter:arrow_right"
+
+[[prop]]
+id = 0x3C70
+generator = "letter:3"
+
+[[prop]]
+id = 0x3C71
+generator = "letter:4"
+
+[[prop]]
+id = 0x3C72
+generator = "letter:5"
+
+[[prop]]
+id = 0x3C73
+generator = "letter:6"
+
+[[prop]]
+id = 0x3C74
+generator = "letter:7"
+
+[[prop]]
+id = 0x3C75
+generator = "letter:8"
+
+[[prop]]
+id = 0x3C76
+generator = "letter:9"
+
+[[prop]]
+id = 0x3C77
+generator = "letter:colon"
+
+[[prop]]
+id = 0x3C7D
+generator = "letter:a"
+
+[[prop]]
+id = 0x3C7E
+min = [-4.9, 0.0, -2.0]
+max = [4.9, 15.6, 2.0]
+generator = "letter:A"
+
+[[prop]]
+id = 0x3C80
+generator = "letter:B"
+
+[[prop]]
+id = 0x3C81
+generator = "letter:c"
+
+[[prop]]
+id = 0x3C82
+generator = "letter:C"
+
+[[prop]]
+id = 0x3C84
+min = [-3.9, 0.0, -2.0]
+max = [3.9, 15.6, 2.0]
+generator = "letter:D"
+
+[[prop]]
+id = 0x3C85
+generator = "letter:e"
+
+[[prop]]
+id = 0x3C86
+generator = "letter:E"
+
+[[prop]]
+id = 0x3C87
+generator = "letter:f"
+
+[[prop]]
+id = 0x3C88
+generator = "letter:F"
+
+[[prop]]
+id = 0x3C89
+generator = "letter:g"
+
+[[prop]]
+id = 0x3C8A
+generator = "letter:G"
+
+[[prop]]
+id = 0x3C8B
+generator = "letter:h"
+
+[[prop]]
+id = 0x3C8C
+generator = "letter:H"
+
+[[prop]]
+id = 0x3C8D
+generator = "letter:i"
+
+[[prop]]
+id = 0x3C8E
+min = [-3.9, 0.0, -2.0]
+max = [-1.0, 15.6, 2.0]
+generator = "letter:I"
+
+[[prop]]
+id = 0x3C90
+generator = "letter:J"
+
+[[prop]]
+id = 0x3C91
+generator = "letter:k"
+
+[[prop]]
+id = 0x3C92
+generator = "letter:K"
+
+[[prop]]
+id = 0x3C93
+generator = "letter:l"
+
+[[prop]]
+id = 0x3C94
+min = [-3.9, 0.0, -2.0]
+max = [3.9, 15.6, 2.0]
+generator = "letter:L"
+
+[[prop]]
+id = 0x3C95
+generator = "letter:m"
+
+[[prop]]
+id = 0x3C96
+generator = "letter:M"
+
+[[prop]]
+id = 0x3C97
+generator = "letter:n"
+
+[[prop]]
+id = 0x3C98
+min = [-4.9, 0.0, -2.0]
+max = [4.9, 15.6, 2.0]
+generator = "letter:N"
+
+[[prop]]
+id = 0x3C99
+generator = "letter:o"
+
+[[prop]]
+id = 0x3C9A
+generator = "letter:O"
+
+[[prop]]
+id = 0x3C9B
+generator = "letter:p"
+
+[[prop]]
+id = 0x3C9C
+generator = "letter:P"
+
+[[prop]]
+id = 0x3C9E
+generator = "letter:Q"
+
+[[prop]]
+id = 0x3C9F
+generator = "letter:r"
+
+[[prop]]
+id = 0x3CA0
+generator = "letter:R"
+
+[[prop]]
+id = 0x3CA1
+generator = "letter:s"
+
+[[prop]]
+id = 0x3CA2
+min = [-3.9, 0.0, -2.0]
+max = [3.9, 15.6, 2.0]
+generator = "letter:S"
+
+[[prop]]
+id = 0x3CA3
+generator = "letter:t"
+
+[[prop]]
+id = 0x3CA4
+min = [-3.7, 0.0, -2.0]
+max = [3.7, 15.6, 2.0]
+generator = "letter:T"
+
+[[prop]]
+id = 0x3CA5
+generator = "letter:u"
+
+[[prop]]
+id = 0x3CA6
+min = [-3.9, 0.0, -2.0]
+max = [3.9, 15.6, 2.0]
+generator = "letter:U"
+
+[[prop]]
+id = 0x3CA8
+generator = "letter:V"
+
+[[prop]]
+id = 0x3CAA
+generator = "letter:W"
+
+[[prop]]
+id = 0x3CAB
+generator = "letter:x"
+
+[[prop]]
+id = 0x3CAC
+generator = "letter:X"
+
+[[prop]]
+id = 0x3CAD
+generator = "letter:y"
+
+[[prop]]
+id = 0x3CAE
+generator = "letter:Y"
+
+[[prop]]
+id = 0x3CB0
+generator = "letter:Z"
+
+[[prop]]
+id = 0x3CB1
+generator = "letter:backslash"
+
+[[prop]]
+id = 0x3CB2
+generator = "letter:underscore"
