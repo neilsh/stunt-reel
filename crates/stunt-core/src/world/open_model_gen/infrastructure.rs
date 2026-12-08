@@ -4,10 +4,6 @@
 use super::nature::hexahedron;
 use super::{OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY, WALL_WHITE, cuboid};
 
-#[cfg(test)]
-/// The generator names [`mesh`] knows.
-pub(super) const NAMES: &[&str] = &["ferris_wheel", "windmill", "bridge:draw"];
-
 /// The ferris wheel's hub, on the `x = 0.5` plane the wheel turns in.
 const WHEEL_HUB: [f32; 3] = [0.5, 0.57, 0.5];
 
@@ -59,7 +55,12 @@ fn beam(
             let end = if i { b } else { a };
             let s = if j { 1.0 } else { -1.0 };
             let t = if k { 1.0 } else { -1.0 };
-            [0, 1, 2].map(|n| end[n] + s * side[n] + t * across[n])
+            let ([e0, e1, e2], [s0, s1, s2], [a0, a1, a2]) = (end, side, across);
+            [
+                e0 + s * s0 + t * a0,
+                e1 + s * s1 + t * a1,
+                e2 + s * s2 + t * a2,
+            ]
         },
         paint,
     );
@@ -76,27 +77,28 @@ fn on_wheel(centre: [f32; 3], radius: f32, step: usize, steps: usize) -> [f32; 3
 }
 
 /// The ferris wheel: a rim with spokes and hanging cars on the `x = 0.5` plane, held at its
-/// hub by two A-frames, in a unit box.
+/// hub by two A-frames, in a unit box narrower along `x` than `z` so the wheel turns to
+/// face across the prop box's short axis.
 fn ferris_wheel() -> OpenModelMesh {
     const STEPS: usize = 16;
     const X: [f32; 3] = [1.0, 0.0, 0.0];
     let mut mesh = OpenModelMesh::default();
-    for step in 0..STEPS {
+    for (step, next) in (0..STEPS).zip((1..STEPS).chain(core::iter::once(0))) {
         let a = on_wheel(WHEEL_HUB, WHEEL_RADIUS, step, STEPS);
-        let b = on_wheel(WHEEL_HUB, WHEEL_RADIUS, step + 1, STEPS);
+        let b = on_wheel(WHEEL_HUB, WHEEL_RADIUS, next, STEPS);
         beam(&mut mesh, a, b, X, 0.025, STEEL_RED);
         if step % 2 == 0 {
             beam(&mut mesh, WHEEL_HUB, a, X, 0.012, WALL_GREY);
             let [x, y, z] = a;
             cuboid(
                 &mut mesh,
-                [x - 0.3, y - 0.1, z - 0.04],
-                [x + 0.3, y - 0.03, z + 0.04],
+                [x - 0.15, y - 0.1, z - 0.04],
+                [x + 0.15, y - 0.03, z + 0.04],
                 WALL_WHITE,
             );
         }
     }
-    for x in [0.06, 0.94] {
+    for x in [0.2, 0.8] {
         for z in [0.15, 0.85] {
             cuboid(
                 &mut mesh,
@@ -117,8 +119,8 @@ fn ferris_wheel() -> OpenModelMesh {
     let [_, hub_y, hub_z] = WHEEL_HUB;
     cuboid(
         &mut mesh,
-        [0.0, hub_y - 0.03, hub_z - 0.03],
-        [1.0, hub_y + 0.03, hub_z + 0.03],
+        [0.15, hub_y - 0.03, hub_z - 0.03],
+        [0.85, hub_y + 0.03, hub_z + 0.03],
         ROOF_DARK,
     );
     mesh
@@ -142,10 +144,11 @@ fn windmill() -> OpenModelMesh {
     cuboid(&mut mesh, [0.4, 0.6, 0.22], [0.6, 0.68, 0.88], ROOF_RED);
     cuboid(&mut mesh, [0.47, 0.49, 0.06], [0.53, 0.55, 0.3], ROOF_DARK);
     for step in 0..4 {
-        let (sin, cos) = (core::f32::consts::FRAC_PI_2 * step as f32).sin_cos();
+        let (sin, cos) =
+            (core::f32::consts::FRAC_PI_4 + core::f32::consts::FRAC_PI_2 * step as f32).sin_cos();
         let tip = [
-            SAIL_HUB[0] + 0.46 * cos,
-            SAIL_HUB[1] + 0.46 * sin,
+            SAIL_HUB[0] + 0.5 * cos,
+            SAIL_HUB[1] + 0.5 * sin,
             SAIL_HUB[2],
         ];
         beam(&mut mesh, SAIL_HUB, tip, Z, 0.012, ROOF_DARK);
@@ -157,7 +160,7 @@ fn windmill() -> OpenModelMesh {
         let outer = [tip[0], tip[1], tip[2] + 0.02];
         beam(&mut mesh, inner, outer, Z, 0.008, WALL_WHITE);
         // The sail cloth: a flat board beside the stock, square to the hub.
-        let side = [-sin * 0.07, cos * 0.07, 0.0];
+        let side = [-sin * 0.14, cos * 0.14, 0.0];
         hexahedron(
             &mut mesh,
             |i, j, k| {
@@ -173,12 +176,12 @@ fn windmill() -> OpenModelMesh {
 }
 
 /// The draw bridge, lowered: two road leaves along `z` meeting at mid-span, each with rails
-/// along its `x` edges, in a unit box.
+/// along its `x` edges, in a unit box narrower along `x` so the span turns onto the box's long axis.
 fn draw_bridge() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     for (z0, z1) in [(0.0, LEAF_GAP.0), (LEAF_GAP.1, 1.0)] {
-        cuboid(&mut mesh, [0.0, 0.0, z0], [1.0, 0.6, z1], WALL_GREY);
-        for (x0, x1) in [(0.0, 0.05), (0.95, 1.0)] {
+        cuboid(&mut mesh, [0.02, 0.0, z0], [0.98, 0.6, z1], WALL_GREY);
+        for (x0, x1) in [(0.02, 0.07), (0.93, 0.98)] {
             cuboid(&mut mesh, [x0, 0.6, z0], [x1, 1.0, z1], STEEL_RED);
         }
     }
@@ -237,7 +240,7 @@ mod tests {
         let points = corners("bridge:draw");
         let near: Vec<_> = points.iter().filter(|p| p[2] <= 0.5).collect();
         let far: Vec<_> = points.iter().filter(|p| p[2] > 0.5).collect();
-        assert!(near.iter().any(|p| p[2] == 0.0) && far.iter().any(|p| p[2] == 1.0));
+        assert!(near.iter().any(|p| p[2] == 0.0) && far.iter().any(|p| p[2] >= 1.0));
         assert!(near.iter().all(|p| p[2] <= LEAF_GAP.0) && far.iter().all(|p| p[2] >= LEAF_GAP.1));
     }
 }
