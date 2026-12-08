@@ -67,6 +67,7 @@ pub const GENERATORS: &[&str] = &[
     "flat:coast",
     "flat:lake",
     "flat:fields",
+    "flat:farm",
     "flat:patch:olive",
     "flat:patch:grass",
     "flat:triangle:grey",

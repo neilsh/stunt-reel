@@ -17,6 +17,7 @@ pub(super) const FLAT: &[&str] = &[
     "flat:coast",
     "flat:lake",
     "flat:fields",
+    "flat:farm",
     "flat:patch:olive",
     "flat:patch:grass",
     "flat:triangle:grey",
@@ -179,6 +180,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "flat:coast" => flat_bands(&[(0.4, WATER), (0.55, SAND), (1.0, LAWN)]),
         "flat:lake" => flat_lake(),
         "flat:fields" => flat_fields(),
+        "flat:farm" => flat_farm(),
         "flat:patch:olive" => flat_octagon(SCRUB),
         "flat:patch:grass" => flat_octagon(LAWN),
         "flat:triangle:grey" => flat_triangle(ASPHALT),
@@ -319,6 +321,25 @@ fn flat_fields() -> OpenModelMesh {
     ground(&mut mesh, [0.5, 0.0], [1.0, 0.5], CROP);
     ground(&mut mesh, [0.0, 0.5], [0.5, 1.0], SAND);
     ground(&mut mesh, [0.5, 0.5], [1.0, 1.0], LAWN);
+    mesh
+}
+
+/// Shape 0x0370's five faces (#2022): a ploughed field and a grey track at +x +z, a crop
+/// strip whose foot slants in, a lawn strip at -x, and grass over the rest.
+fn flat_farm() -> OpenModelMesh {
+    const PLOUGHED: Paint = flat_paint(72);
+    const STRIP: Paint = flat_paint(74);
+    const TRACK: Paint = flat_paint(14);
+    const MEADOW: Paint = flat_paint(195);
+    let mut mesh = OpenModelMesh::default();
+    ground(&mut mesh, [0.5, 0.5], [1.0, 1.0], PLOUGHED);
+    ground(&mut mesh, [0.47, 0.5], [0.5, 1.0], TRACK);
+    ground(&mut mesh, [0.25, 0.5], [0.47, 1.0], STRIP);
+    ground_tri(&mut mesh, [0.25, 0.25], [0.5, 0.5], [0.25, 0.5], STRIP);
+    ground(&mut mesh, [0.0, 0.25], [0.25, 1.0], LAWN);
+    ground(&mut mesh, [0.0, 0.0], [1.0, 0.25], MEADOW);
+    ground_tri(&mut mesh, [0.25, 0.25], [1.0, 0.25], [1.0, 0.5], MEADOW);
+    ground_tri(&mut mesh, [0.25, 0.25], [1.0, 0.5], [0.5, 0.5], MEADOW);
     mesh
 }
 

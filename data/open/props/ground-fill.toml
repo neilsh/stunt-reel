@@ -8,7 +8,7 @@ generator = "flat:fill:field"
 
 [[prop]]
 id = 0x0370
-generator = "flat:fields"
+generator = "flat:farm"
 
 [[prop]]
 id = 0x0391
