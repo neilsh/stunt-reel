@@ -1,5 +1,6 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
+mod infrastructure;
 mod nature;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
@@ -114,6 +115,9 @@ pub const GENERATORS: &[&str] = &[
     "flat:fill:dark",
     "fence:edge",
     "bridge:arch:half",
+    "ferris_wheel",
+    "windmill",
+    "bridge:draw",
     "blank",
 ];
 
@@ -418,7 +422,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
-        _ => nature::mesh(name).or_else(|| super::open_model_vehicle::vehicle_mesh(name)),
+        _ => nature::mesh(name)
+            .or_else(|| infrastructure::mesh(name))
+            .or_else(|| super::open_model_vehicle::vehicle_mesh(name)),
     }
 }
 
