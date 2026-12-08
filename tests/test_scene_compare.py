@@ -94,13 +94,13 @@ def test_render_argv_puts_the_flags_in_their_fixed_order() -> None:
     film = Path("DIR/INTRO.FLM")
     png = Path("build/out.png")
     expected = [
-        "/bin/stuntreel",
-        "DIR/INTRO.FLM",
+        str(binary),
+        str(film),
         "--headless",
         "--tick-range",
         "42..=42",
         "-o",
-        "build/out.png",
+        str(png),
         "--look",
         "modern",
     ]
