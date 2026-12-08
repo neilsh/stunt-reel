@@ -11,5 +11,5 @@ upstream = "https://opengameart.org/users/quaternius"
 "Street Pack" = { url = "https://opengameart.org/content/lowpoly-modular-street-pack", zip = "Street Pack by @Quaternius.zip" }
 "Ships" = { url = "https://opengameart.org/content/lowpoly-ship-pack", zip = "Ships by @Quaternius.zip" }
 "Farm Animals" = { url = "https://opengameart.org/content/lowpoly-animated-farm-animal-pack", zip = "Farm Animals by @Quaternius.zip", rigged = true }
-# Farm Animals and Animated Human GLBs keep their armature and animations; Animated Human is the rig for posing (#2079).
+# Farm Animals and Animated Human GLBs keep their armature and one animation each; Animated Human is the rig for posing (#2079).
 "Animated Human" = { url = "https://opengameart.org/content/animated-human-low-poly", zip = "Animated Human by @Quaternius_0.zip", rigged = true }
