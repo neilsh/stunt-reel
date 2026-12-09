@@ -11,6 +11,7 @@ mod nature;
 mod scenery;
 mod scenery_ground;
 mod signs;
+mod stadium;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
@@ -101,6 +102,15 @@ pub const GENERATORS: &[&str] = &[
     "landmark:ruin:4",
     "landmark:ruin:5",
     "landmark:ruin:6",
+    "stadium:hall",
+    "stadium:hall:plain",
+    "stadium:bowl:blue:brown",
+    "stadium:bowl:blue:green",
+    "stadium:bowl:blue:green:rim",
+    "stadium:bowl:brown:pitch",
+    "stadium:seats",
+    "stadium:stand",
+    "stadium:field",
     "scenery:tower:suspension",
     "scenery:canopy:octagon",
     "scenery:canopy:square",
@@ -562,6 +572,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
+            .or_else(|| stadium::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
