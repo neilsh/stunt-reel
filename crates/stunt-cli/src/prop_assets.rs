@@ -8,7 +8,9 @@ use serde::Deserialize;
 #[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::{IslandPalette, oklab};
-use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter};
+use stunt_core::world::{
+    District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter, building_masses,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -111,11 +113,22 @@ type MeshKey = (String, u8, Option<[u8; 3]>, Option<String>);
 struct AssetRow {
     #[serde(default)]
     id: Option<u16>,
+    /// Several prop ids the row maps alike, in place of one `id`.
+    #[serde(default)]
+    ids: Vec<u16>,
     #[serde(default)]
     class: Option<String>,
     models: Vec<String>,
     #[serde(default)]
     yaw: u8,
+    /// Whether each building mass of the prop's generator mesh takes the one of `models` that
+    /// fits it best, the rest of that mesh (ground, plazas) staying, instead of one model filling
+    /// the box (#2164).
+    #[serde(default)]
+    split: bool,
+    /// A split row's most lots a mass is cut into along `x` and along `z` (default 4).
+    #[serde(default)]
+    lots: Option<u8>,
     #[serde(default)]
     dress: bool,
     #[serde(default)]
@@ -138,11 +151,26 @@ struct AssetRow {
     texture: Option<String>,
 }
 
+impl AssetRow {
+    /// Whether the row maps `id`, by its `id` or its `ids`.
+    fn maps(&self, id: u16) -> bool {
+        self.id == Some(id) || self.ids.contains(&id)
+    }
+
+    /// Whether the row maps props by id, not by class.
+    const fn names_ids(&self) -> bool {
+        self.id.is_some() || !self.ids.is_empty()
+    }
+}
+
 /// Rejects a row whose `dress` and `look` fields do not describe a dress model.
 fn check_rows(file: &AssetsFile) -> Result<(), String> {
     for row in &file.asset {
+        if !row.ids.is_empty() && (row.id.is_some() || row.class.is_some()) {
+            return Err("a row names ids, or one id, or a class".to_owned());
+        }
         if row.dress {
-            if row.class.is_some() {
+            if row.class.is_some() || !row.ids.is_empty() {
                 return Err("a dress row needs an id".to_owned());
             }
             if row.look.as_deref() != Some("modern") {
@@ -160,6 +188,10 @@ fn check_rows(file: &AssetsFile) -> Result<(), String> {
             {
                 return Err("a scatter row's size is [smallest, largest] shares above 0".to_owned());
             }
+        } else if row.split && (!row.names_ids() || row.models.is_empty()) {
+            return Err("a split row needs ids and models".to_owned());
+        } else if !row.split && row.lots.is_some() {
+            return Err("lots needs split = true".to_owned());
         } else if row.scatter.is_some() || row.size.is_some() || !row.avoid.is_empty() {
             return Err("scatter, size and avoid need dress = true".to_owned());
         } else if row.look.is_some() {
@@ -175,11 +207,11 @@ fn pick_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow>
     let class = format!("{:?}", p.class).to_lowercase();
     file.asset
         .iter()
-        .find(|r| !r.dress && r.id == Some(p.id))
+        .find(|r| !r.dress && r.maps(p.id))
         .or_else(|| {
             file.asset
                 .iter()
-                .find(|r| !r.dress && r.id.is_none() && r.class.as_deref() == Some(class.as_str()))
+                .find(|r| !r.dress && !r.names_ids() && r.class.as_deref() == Some(class.as_str()))
                 .filter(|_| p.mesh.is_none())
         })
 }
@@ -244,13 +276,10 @@ pub(crate) fn apply_prop_assets(
             }
         }
         let id = p.id;
-        let mut load = |row: &AssetRow| -> Result<Option<OpenModelMesh>, String> {
-            let Some(model) = row.models.get(usize::from(id) % row.models.len().max(1)) else {
-                return Ok(None);
-            };
+        let mut load_model = |model: &String, row: &AssetRow| -> Result<OpenModelMesh, String> {
             let key = (model.clone(), row.yaw, row.tint, row.texture.clone());
             if let Some(m) = cache.get(&key) {
-                return Ok(Some(m.clone()));
+                return Ok(m.clone());
             }
             let texture = row.texture.as_ref().map(|t| assets.pack_key(t));
             let mut m = load_glb(
@@ -263,10 +292,35 @@ pub(crate) fn apply_prop_assets(
             )?;
             m.yaw_quarters = row.yaw % 4;
             cache.insert(key, m.clone());
-            Ok(Some(m))
+            Ok(m)
         };
-        if let Some(row) = pick_row(&file, p)
-            && let Some(mesh) = load(row)?
+        if let Some(row) = pick_row(&file, p).filter(|r| r.split) {
+            let Some(generator) = &p.mesh else {
+                return Err(format!(
+                    "{}: prop {:#06X} has a split row but no generator mesh to split",
+                    mapping, p.id
+                ));
+            };
+            let generator = generator.clone();
+            let models = row
+                .models
+                .iter()
+                .map(|model| load_model(model, row))
+                .collect::<Result<Vec<_>, _>>()?;
+            p.mesh = Some(compose_masses(
+                p,
+                &generator,
+                &models,
+                row.lots.unwrap_or(MAX_LOTS),
+                snap,
+            ));
+            p.plane = None;
+        } else if let Some(row) = pick_row(&file, p)
+            && let Some(mesh) = row
+                .models
+                .get(usize::from(id) % row.models.len().max(1))
+                .map(|model| load_model(model, row))
+                .transpose()?
         {
             p.mesh = Some(mesh);
             p.plane = None;
@@ -278,7 +332,11 @@ pub(crate) fn apply_prop_assets(
                     mapping, p.id
                 ));
             }
-            p.dressing = load(row)?;
+            p.dressing = row
+                .models
+                .get(usize::from(id) % row.models.len().max(1))
+                .map(|model| load_model(model, row))
+                .transpose()?;
         }
         if let Some(row) = pick_scatter_row(&file, p) {
             if p.mesh.is_none() {
@@ -360,6 +418,177 @@ pub(crate) fn apply_prop_assets(
         })
         .transpose()?;
     Ok(())
+}
+
+/// The shortest piece of a generator mesh that counts as a building mass, in metres.
+const MIN_MASS_HEIGHT: f32 = 1.0;
+
+/// How much worse than the best fit a model may fit a mass and still be picked, as a ratio.
+const NEAR_BEST: f32 = 1.15;
+
+/// The box from `lo` to `hi`'s size on each axis.
+fn extent([lx, ly, lz]: [f32; 3], [hx, hy, hz]: [f32; 3]) -> [f32; 3] {
+    [hx - lx, hy - ly, hz - lz]
+}
+
+/// How far `model`'s proportions are from a box of `size`: its largest over its smallest stretch,
+/// horizontal sides compared longest to longest.
+fn stretch_ratio(model: &OpenModelMesh, size: [f32; 3]) -> f32 {
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    for corner in model.triangles.iter().flat_map(|(t, _)| t.iter()) {
+        for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(corner) {
+            *l = l.min(*v);
+            *h = h.max(*v);
+        }
+    }
+    let own = extent(lo, hi).map(|d| d.max(1e-6));
+    let sorted = |[x, y, z]: [f32; 3]| [x.max(z), y, x.min(z)];
+    let ([ox, oy, oz], [sx, sy, sz]) = (sorted(own), sorted(size));
+    let stretch = [sx / ox, sy / oy, sz / oz];
+    stretch.iter().copied().fold(0.0f32, f32::max)
+        / stretch.iter().copied().fold(f32::INFINITY, f32::min)
+}
+
+/// `p`'s `generator` mesh with each building mass ([`building_masses`]) cut into lots
+/// ([`lot_grid`]), each drawn as one of `models`: the best fit, or one within [`NEAR_BEST`] of it
+/// picked by the prop id and the lot's place. The ground and other pieces stay. The result is in
+/// `p`'s box, so it draws unstretched.
+fn compose_masses(
+    p: &PropOpenModel,
+    generator: &OpenModelMesh,
+    models: &[OpenModelMesh],
+    max_lots: u8,
+    snap: &[(u8, u8, u8); 256],
+) -> OpenModelMesh {
+    let ground = generator.fitted(p.min, p.max);
+    let split = building_masses(&ground, MIN_MASS_HEIGHT);
+    let mut parts: Vec<(OpenModelMesh, Vec<usize>)> = vec![(ground, split.keep)];
+    let best_fit = |size: [f32; 3]| {
+        models
+            .iter()
+            .map(|m| stretch_ratio(m, size))
+            .fold(f32::INFINITY, f32::min)
+    };
+    let mut cell_index = 0usize;
+    for (lo, hi) in &split.masses {
+        let [nx, nz] = lot_grid(*lo, *hi, max_lots, best_fit);
+        let step = [
+            (hi[0] - lo[0]) / f32::from(nx),
+            (hi[2] - lo[2]) / f32::from(nz),
+        ];
+        for i in 0..nx {
+            for j in 0..nz {
+                let cell_lo = [
+                    step[0].mul_add(f32::from(i), lo[0]),
+                    lo[1],
+                    step[1].mul_add(f32::from(j), lo[2]),
+                ];
+                let cell_hi = [cell_lo[0] + step[0], hi[1], cell_lo[2] + step[1]];
+                let size = [step[0], hi[1] - lo[1], step[1]];
+                let ratios: Vec<f32> = models.iter().map(|m| stretch_ratio(m, size)).collect();
+                let best = ratios.iter().copied().fold(f32::INFINITY, f32::min);
+                let near: Vec<usize> = (0..models.len())
+                    .filter(|&m| ratios.get(m).is_some_and(|&r| r <= best * NEAR_BEST))
+                    .collect();
+                let pick = usize::from(p.id)
+                    .wrapping_mul(31)
+                    .wrapping_add(cell_index)
+                    .checked_rem(near.len())
+                    .unwrap_or(0);
+                cell_index = cell_index.wrapping_add(1);
+                let Some(model) = near.get(pick).and_then(|&m| models.get(m)) else {
+                    continue;
+                };
+                let placed = model.fitted(cell_lo, cell_hi);
+                let all = (0..placed.triangles.len()).collect();
+                parts.push((placed, all));
+            }
+        }
+    }
+    merge(&parts, snap)
+}
+
+/// Most lots a mass is cut into along `x` and along `z`, unless its row sets `lots`.
+const MAX_LOTS: u8 = 4;
+
+/// How much worse a fit may be per extra lot and still be chosen over fewer, larger lots.
+const LOT_COST: f32 = 0.04;
+
+/// How many lots, at most `max_lots`, along `x` and `z` the mass from `lo` to `hi` is cut into, so
+/// that each takes a model whose proportions fit (`best_fit`, a lot's best stretch ratio), more
+/// lots costing a little.
+fn lot_grid(
+    lo: [f32; 3],
+    hi: [f32; 3],
+    max_lots: u8,
+    best_fit: impl Fn([f32; 3]) -> f32,
+) -> [u8; 2] {
+    let [width, height, depth] = extent(lo, hi);
+    let mut choice = ([1, 1], f32::INFINITY);
+    for nx in 1..=max_lots.max(1) {
+        for nz in 1..=max_lots.max(1) {
+            let lots = f32::from(nx) * f32::from(nz);
+            let fit = best_fit([width / f32::from(nx), height, depth / f32::from(nz)]);
+            let score = fit * LOT_COST.mul_add(lots - 1.0, 1.0);
+            if score < choice.1 {
+                choice = ([nx, nz], score);
+            }
+        }
+    }
+    choice.0
+}
+
+/// The listed triangles of each mesh in `parts` as one mesh; corner colours and normals are kept
+/// when any part has them, a part without them taking its palette colour and its facet normal.
+fn merge(parts: &[(OpenModelMesh, Vec<usize>)], snap: &[(u8, u8, u8); 256]) -> OpenModelMesh {
+    let colours = parts.iter().any(|(m, _)| !m.corner_colours.is_empty());
+    let normals = parts.iter().any(|(m, _)| !m.corner_normals.is_empty());
+    let mut out = OpenModelMesh::default();
+    for (mesh, keep) in parts {
+        let mut smooth = mesh.smooth.iter().peekable();
+        for &index in keep {
+            let Some(&(tri, paint)) = mesh.triangles.get(index) else {
+                continue;
+            };
+            while smooth.next_if(|s| s.triangle < index).is_some() {}
+            if let Some(s) = smooth.next_if(|s| s.triangle == index) {
+                out.smooth.push(stunt_core::world::SmoothTriangle {
+                    triangle: out.triangles.len(),
+                    ..*s
+                });
+            }
+            if colours {
+                let (r, g, b) = snap.get(usize::from(paint)).copied().unwrap_or_default();
+                out.corner_colours.push(
+                    mesh.corner_colours
+                        .get(index)
+                        .copied()
+                        .unwrap_or([[r, g, b]; 3]),
+                );
+            }
+            if normals {
+                let face = facet_normal(tri);
+                out.corner_normals
+                    .push(mesh.corner_normals.get(index).copied().unwrap_or([face; 3]));
+            }
+            out.triangles.push((tri, paint));
+        }
+    }
+    out
+}
+
+/// The unit normal of `tri`, wound as its corners run.
+fn facet_normal([a, b, c]: [[f32; 3]; 3]) -> [f32; 3] {
+    let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n = [
+        u[1].mul_add(v[2], -(u[2] * v[1])),
+        u[2].mul_add(v[0], -(u[0] * v[2])),
+        u[0].mul_add(v[1], -(u[1] * v[0])),
+    ];
+    let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
+    n.map(|x| x / length)
 }
 
 /// A triangle's palette index and, when the mesh has them, its corners' own colours.
@@ -1207,7 +1436,7 @@ mod tests {
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
         let props =
             crate::island_features::read_props(&root.join("data/open")).expect("props read");
-        for row in file.asset.iter().filter(|r| r.id.is_none()) {
+        for row in file.asset.iter().filter(|r| !r.names_ids()) {
             assert!(
                 props
                     .iter()
@@ -1216,6 +1445,72 @@ mod tests {
                 row.class
             );
         }
+    }
+
+    /// Each split row's props draw a generator, take that row, and compose to fill their box.
+    #[test]
+    fn every_split_row_composes_its_generator_into_its_box() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let props =
+            crate::island_features::read_props(&root.join("data/open")).expect("props read");
+        let mut checked = 0;
+        for row in file.asset.iter().filter(|r| r.split) {
+            let models: Vec<OpenModelMesh> = row
+                .models
+                .iter()
+                .map(|m| {
+                    load_glb_path(
+                        &root.join("assets/packs").join(m),
+                        &MODE_13H_PALETTE,
+                        None,
+                        None,
+                        None,
+                    )
+                    .expect(m)
+                })
+                .collect();
+            for &id in row.ids.iter().chain(&row.id) {
+                let prop = props
+                    .iter()
+                    .find(|p| p.id == id)
+                    .expect("split id is a prop");
+                assert!(
+                    pick_row(&file, prop).is_some_and(|hit| std::ptr::eq(hit, row)),
+                    "{id:#06x} takes another row"
+                );
+                let generator = prop.mesh.as_ref().expect("split prop has a generator");
+                let mesh = compose_masses(
+                    prop,
+                    generator,
+                    &models,
+                    row.lots.unwrap_or(MAX_LOTS),
+                    &MODE_13H_PALETTE,
+                );
+                let mut lo = [f32::INFINITY; 3];
+                let mut hi = [f32::NEG_INFINITY; 3];
+                for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+                    for i in 0..3 {
+                        lo[i] = lo[i].min(corner[i]);
+                        hi[i] = hi[i].max(corner[i]);
+                    }
+                }
+                for i in 0..3 {
+                    assert!(
+                        (lo[i] - prop.min[i]).abs() < 1e-2 && (hi[i] - prop.max[i]).abs() < 1e-2,
+                        "{id:#06x} axis {i}: {lo:?}..{hi:?} vs {:?}..{:?}",
+                        prop.min,
+                        prop.max
+                    );
+                }
+                assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{id:#06x}");
+                assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{id:#06x}");
+                checked += 1;
+            }
+        }
+        assert!(checked >= 150, "only {checked} split props checked");
     }
 
     #[test]
@@ -1229,7 +1524,7 @@ mod tests {
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
         let mut checked = 0;
         for row in &file.asset {
-            if row.dress {
+            if row.dress || row.split {
                 continue;
             }
             let Some(id) = row.id else { continue };

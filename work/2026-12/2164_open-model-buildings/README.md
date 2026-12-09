@@ -22,12 +22,13 @@ A picture check of every original (shape-views, front and top) shows most of tho
 
 ## PRs
 
-1. **A**: the 33 standalone buildings (mostly the 0x40xx actor buildings) take the Kenney model of their kind that fits their box: Suburban for houses, Commercial for shops and offices, Industrial for sheds and works.
-2. **B** (D1): composites for the multi-building props above, Kenney buildings laid out inside each box, and Building Kit pieces where no whole model fits.
-3. **C** (D2): form-specific models from the CC0 packs Neil listed, fetched on his laptop to branch `claude/2164-asset-staging`: hangars, control towers, the silos 0x03DD and 0x03DE, civic tower 0x401E, stilt house 0x4044, mural wall 0x401B, 0x0515, 0x05C5.
+1. **A** (#2202, merged): the 33 standalone buildings (mostly the 0x40xx actor buildings) take the Kenney model of their kind that fits their box: Suburban for houses, Commercial for shops and offices, Industrial for sheds and works.
+2. **C** (#2204): form-specific models from Neil's list, fetched on his laptop to branch `claude/2164-asset-staging`: the stilt house 0x4044 (Elbolilloduro Stilt Shed, stilts shortened), silos 0x03DD and 0x03DE and water tower 0x407E (Kenney Industrial), barn 0x4084 (Poly Pizza, CC-BY).
+   The rest of the list failed the 1.5x guard or read as the wrong kind; the PR body lists why.
+3. **B** (D1): a `split = true` mapping row keeps a prop's generator mesh but draws each building mass in it (`stunt_core::world::building_masses`) as the best-fitting of its `models`, a wide mass cut into up to `lots` x `lots` lots; 182 lot tiles, towers, town blocks and city tiles.
+   Town blocks take Kenney's low-detail models, one per mass (`lots = 1`): they tile the city, and detailed models there raised PONCA's world from 16.8 M to 232 M vertices (19.6 M as committed).
 
-Churches and landmarks keep their generators; the non-building rows stay as they are.
-
+Churches, landmarks, hangars, control towers, the civic tower 0x401E, the mural wall 0x401B, 0x0515 and 0x03E3 keep their generators; so do the non-building rows, sparse town blocks (whose generator draws trees) and pads and fields.
 ## Handoff
 
 Film frames: `stuntreel FILM --game <patched> --player <kit PLAYONE.EXE>` draws the game shapes on the kit island, and the film alone (no `.ALL`) draws open models, so the two renders pair game against ours.
