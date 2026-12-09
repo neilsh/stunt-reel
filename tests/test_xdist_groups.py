@@ -44,6 +44,6 @@ def test_a_group_runs_on_one_worker(tmp_path: Path) -> None:
          "-c", str(tmp_path / "pytest.ini"), "--rootdir", str(tmp_path), str(tmp_path)],
         capture_output=True, text=True, check=False, cwd=tmp_path, timeout=120, env={**os.environ, "PIDS": str(tmp_path / "pids")},
     )  # fmt: skip
-    pids = set((tmp_path / "pids").read_text(encoding="utf-8").split())
     assert run.returncode == 0, run.stdout + run.stderr
+    pids = set((tmp_path / "pids").read_text(encoding="utf-8").split())
     assert len(pids) == 1, f"the group spread over {len(pids)} workers: {run.stdout}"
