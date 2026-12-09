@@ -291,6 +291,10 @@ generator = "arch:tan"
 yaw = 1
 
 [[prop]]
+id = 0x0354
+generator = "dock:basin:flat"
+
+[[prop]]
 id = 0x036D
 min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
