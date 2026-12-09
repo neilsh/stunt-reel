@@ -21,7 +21,6 @@ GROUPS: dict[str, str] = {
     "actors-plate": "the actors' plate rows, split out when actors outgrew 24 KiB",
     "actors-post": "the actors' post rows, split out when actors outgrew 24 KiB",
     "actors-pylon": "the actors' pylon rows, split out when actors outgrew 24 KiB",
-    "actors-sign": "the actors' sign rows, split out when actors outgrew 24 KiB",
     "actors-tower": "the actors' tower rows, split out when actors outgrew 24 KiB",
     "actors-wall": "the actors' wall rows, split out when actors outgrew 24 KiB",
     "actors-wires": "the actors' wires rows, split out when actors outgrew 24 KiB",
