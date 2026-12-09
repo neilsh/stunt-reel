@@ -93,6 +93,10 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "vehicles-military"
     if res == "MARKERS":
         return "markers"
+    if kind == "hill":
+        return "hills"
+    if kind == "tunnel":
+        return "structures"
     if cls == "train":
         return "vehicles-rail"
     if cls == "car" or generator.startswith("vehicle:"):
