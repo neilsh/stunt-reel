@@ -80,6 +80,7 @@ pub(super) const SOLID: &[&str] = &[
     "crater",
     "crater:edge",
     "crater:pool",
+    "crater:dam",
     "mound:fairway",
     "hedge:maze",
     "rock:grey",
@@ -257,6 +258,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "crater" => crater(Crater::Ring),
         "crater:edge" => crater(Crater::Edge),
         "crater:pool" => crater(Crater::Pool),
+        "crater:dam" => crater(Crater::Dam),
         "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
         "tile:towel:red" => flat_stripes(TOWEL_RED, MARKING),
         "tile:towel:sand" => flat_stripes(SAND, TOWEL_RED),
@@ -1089,9 +1091,11 @@ enum Crater {
     Edge,
     /// The middle of a crater: a broad pool, low sand rocks at the two low-`z` corners.
     Pool,
+    /// [`Crater::Pool`] held by a concrete dam across the gap between its rocks.
+    Dam,
 }
 
-/// A rocky crater with a blue pool, as a height field over the unit square, wound upward
+/// A rocky crater with a blue pool, the game's reservoir, as a height field over the unit square, wound upward
 /// (issue #2117); the game splits big craters into [`Crater::Edge`] and [`Crater::Pool`] tiles.
 fn crater(kind: Crater) -> OpenModelMesh {
     const N: usize = 16;
@@ -1111,7 +1115,7 @@ fn crater(kind: Crater) -> OpenModelMesh {
             profile((dx.abs().max(dz.abs()) * wobble).min(1.0))
         }
         Crater::Edge => profile((0.3 + 0.7 * x + 0.04 * (9.0 * z).sin()).clamp(0.0, 1.0)),
-        Crater::Pool => {
+        Crater::Pool | Crater::Dam => {
             let corner = x.min(1.0 - x).hypot(z) / 0.32;
             if corner < 1.0 {
                 CRATER_FLOOR + 0.3 * (1.0 - corner)
@@ -1124,6 +1128,7 @@ fn crater(kind: Crater) -> OpenModelMesh {
         Crater::Ring => (x - 0.5).hypot((z - 0.5) * 1.3) < 0.24,
         Crater::Edge => x < 0.4 && (z - 0.45).abs() < 0.08 + 0.15 * (0.4 - x),
         Crater::Pool => (x - 0.5).hypot((z - 0.6) * 0.8) < 0.45,
+        Crater::Dam => z > 0.24 && (x - 0.5).hypot((z - 0.6) * 0.8) < 0.45,
     };
     // The field stands on a skirt 0.05 tall, so its walls and floor close the mesh.
     let lift = |y: f32| 0.05 + 0.95 * y;
@@ -1157,6 +1162,14 @@ fn crater(kind: Crater) -> OpenModelMesh {
                 tri_out(&mut mesh, floor, [cx, 1.0, cz], CRATER_EARTH);
             }
         }
+    }
+    if matches!(kind, Crater::Dam) {
+        cuboid(
+            &mut mesh,
+            [0.26, 0.0, 0.16],
+            [0.74, lift(CRATER_FLOOR) + 0.1, 0.24],
+            STONE,
+        );
     }
     // The skirt: each border step of the field down to the floor.
     for (t0, t1) in grid.iter().zip(grid.iter().skip(1)) {

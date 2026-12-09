@@ -192,6 +192,7 @@ pub const GENERATORS: &[&str] = &[
     "crater",
     "crater:edge",
     "crater:pool",
+    "crater:dam",
     "flat:fill:grey",
     "flat:fill:sand",
     "flat:fill:lawn",

@@ -199,7 +199,7 @@ generator = "rock:grey"
 
 [[prop]]
 id = 0x047E
-generator = "crater:pool"
+generator = "crater:dam"
 
 [[prop]]
 id = 0x047F
