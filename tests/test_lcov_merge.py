@@ -10,6 +10,9 @@ import lcov_merge
 if TYPE_CHECKING:
     from pathlib import Path
 
+    import pytest
+
+
 PART_A = """SF:/w/crates/stunt-core/src/lib.rs
 FN:1,f
 FN:5,g
@@ -90,3 +93,14 @@ def test_main_writes_the_merge(tmp_path: Path) -> None:
 def test_main_fails_on_a_missing_part(tmp_path: Path) -> None:
     assert lcov_merge.main([str(tmp_path / "lcov.info"), str(tmp_path / "absent.info")]) == 1
     assert lcov_merge.main([str(tmp_path / "lcov.info")]) == 2
+
+
+def test_malformed_record_names_file_and_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bad = tmp_path / "part.info"
+    bad.write_text("SF:/w/a.rs\nDA:1,2\nDA:7,DA:0\nend_of_record\n", encoding="utf-8")
+    assert lcov_merge.main([str(tmp_path / "out.info"), str(bad)]) == 1
+    err = capsys.readouterr().err
+    assert f"{bad}:3: malformed DA record 'DA:7,DA:0'" in err
+    assert not (tmp_path / "out.info").exists()

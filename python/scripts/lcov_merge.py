@@ -33,30 +33,43 @@ def _add(old: int | None, new: int | None) -> int | None:
     return old if new is None else old + new
 
 
-def parse(text: str, files: dict[str, _File]) -> None:
-    """Add the records of one tracefile *text* into *files*."""
+class LcovError(ValueError):
+    """A tracefile record that does not parse, naming the file, line and text."""
+
+
+def parse(text: str, files: dict[str, _File], source: str = "<text>") -> None:
+    """Add the records of one tracefile *text* into *files*; *source* names it in errors."""
     current: _File | None = None
-    for raw in text.splitlines():
+    for number, raw in enumerate(text.splitlines(), 1):
         key, _, value = raw.strip().partition(":")
-        if key == "SF":
-            current = files.setdefault(value, _File())
-        elif current is None or key == "end_of_record":
-            if key == "end_of_record":
+        try:
+            if key == "SF":
+                current = files.setdefault(value, _File())
+            elif key == "end_of_record":
                 current = None
-        elif key == "DA":
-            line, count = value.split(",")[:2]
-            current.lines[int(line)] = current.lines.get(int(line), 0) + int(count)
-        elif key == "FN":
-            line, name = value.split(",", 1)
-            current.fn_line.setdefault(name, int(line))
-        elif key == "FNDA":
-            count, name = value.split(",", 1)
-            current.fn_hits[name] = current.fn_hits.get(name, 0) + int(count)
-        elif key == "BRDA":
-            line, block, branch, taken = value.split(",")
-            slot = (line, block, branch)
-            hits = None if taken == "-" else int(taken)
-            current.branches[slot] = _add(current.branches.get(slot), hits)
+            elif current is not None:
+                _record(current, key, value)
+        except ValueError as err:
+            msg = f"{source}:{number}: malformed {key} record {raw.strip()[:120]!r} ({err})"
+            raise LcovError(msg) from err
+
+
+def _record(current: _File, key: str, value: str) -> None:
+    """Add one ``DA``/``FN``/``FNDA``/``BRDA`` record to *current*; other keys are ignored."""
+    if key == "DA":
+        line, count = value.split(",")[:2]
+        current.lines[int(line)] = current.lines.get(int(line), 0) + int(count)
+    elif key == "FN":
+        line, name = value.split(",", 1)
+        current.fn_line.setdefault(name, int(line))
+    elif key == "FNDA":
+        count, name = value.split(",", 1)
+        current.fn_hits[name] = current.fn_hits.get(name, 0) + int(count)
+    elif key == "BRDA":
+        line, block, branch, taken = value.split(",")
+        slot = (line, block, branch)
+        hits = None if taken == "-" else int(taken)
+        current.branches[slot] = _add(current.branches.get(slot), hits)
 
 
 def render(files: dict[str, _File]) -> str:
@@ -84,11 +97,11 @@ def render(files: dict[str, _File]) -> str:
     return "\n".join(out) + "\n"
 
 
-def merge(texts: Sequence[str]) -> str:
-    """The sum of the tracefile *texts*."""
+def merge(texts: Sequence[str], sources: Sequence[str] = ()) -> str:
+    """The sum of the tracefile *texts*; *sources* name them in a parse error."""
     files: dict[str, _File] = {}
-    for text in texts:
-        parse(text, files)
+    for i, text in enumerate(texts):
+        parse(text, files, sources[i] if i < len(sources) else f"<text {i}>")
     return render(files)
 
 
@@ -103,7 +116,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"lcov_merge: missing {', '.join(missing)}", file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(merge([p.read_text(encoding="utf-8") for p in parts]), encoding="utf-8")
+    try:
+        merged = merge([p.read_text(encoding="utf-8") for p in parts], [str(p) for p in parts])
+    except LcovError as err:
+        print(f"lcov_merge: {err}", file=sys.stderr)
+        return 1
+    out.write_text(merged, encoding="utf-8")
     return 0
 
 
