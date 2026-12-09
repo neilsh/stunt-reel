@@ -126,10 +126,15 @@ Key credits:
   `posed/` holds one static GLB per person shape derived from those two rigs: posed, some given a modelled prop (camera, clapperboard, microphone, cap or a pickup bar under a hook), and recoloured to the island palette by `tools/bake-people/pose_people.py` from `data/open/person_poses.toml`, the armature applied and the animations dropped (#2124).
   A quaternius.com download is used only when its zip carries a CC0 `License.txt`: quaternius.com now offers its packs under its own licence (QAL), which bars redistributing them, so no pack is taken from it under that licence.
   Credit is not required by CC0 and is given here with thanks.
+- **Elbolilloduro** (<https://psx.poly.pizza>), `assets/packs/elbolilloduro/`: the Stilt Shed model, dedicated to the public domain (CC0 1.0) on its psx.poly.pizza page, as read on 2026-12-09; its GLB's embedded JPEG textures are re-encoded as PNG at most 128 px a side (the engine reads PNG only, and the file-size cap), and its stilts are shortened by 1.8 m (the house nodes lowered and the columns scaled down) so it fits its prop's box within the 1.5x stretch guard; nothing else is edited by hand, and `PACK.toml` pins the download's SHA-256 (#2164).
+  Credit is not required by CC0 and is given here with thanks.
+- **Poly Pizza** (<https://poly.pizza>), `assets/packs/polypizza/`: one model, licensed under Creative Commons Attribution 3.0 (<https://creativecommons.org/licenses/by/3.0/>) as its page states, copied unmodified from its page's GLB download on 2026-12-09 (`PACK.toml` pins its SHA-256, the same as `HASHES.tsv`'s) (#2164):
+  "Barn" by jeremy (<https://poly.pizza/m/7X8q7glGKGA>).
+  The open-model island stretches it to its prop's box and draws it in the island palette; its folder's `licence.txt` records its page, author and licence.
 - **Quantico** (<https://github.com/google/fonts/tree/main/ofl/quantico>), `assets/packs/quantico-letters/`: one extruded glyph mesh per `letter:` generator, made by `python/scripts/letter_glbs.py` from the Quantico Bold font (the four `arrow_*` meshes are drawn by the script, as Quantico has no arrows), which is licensed under the SIL Open Font License 1.1 with the Reserved Font Name "Quantico".
   The meshes are distributed under that same licence, and `OFL.txt` beside them is its text, with trailing spaces trimmed.
   The font file itself is not committed: the script downloads it and checks it against the SHA-256 that `PACK.toml` pins.
 
-Packs are added only under CC0, or the SIL Open Font License 1.1 for meshes made from a font (a policy, not yet checked by CI); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
+As a policy, not yet checked by CI, packs are added only under CC0, CC-BY (each author credited above), or the SIL Open Font License 1.1 for meshes made from a font, never under a NonCommercial or NoDerivs licence; each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
 
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.

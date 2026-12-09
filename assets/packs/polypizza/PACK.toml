@@ -1,0 +1,8 @@
+name = "polypizza"
+licence = "CC-BY-3.0"
+source = "Single models from poly.pizza, each GLB the page's own download, unmodified; each item folder's licence.txt records its page, author, licence badge and source file as read on 2026-12-09"
+upstream = "https://poly.pizza"
+# CC-BY 3.0 needs credit: NOTICE.md names each author. Items marked NonCommercial or NoDerivs are never taken.
+
+[items]
+"barn" = { url = "https://poly.pizza/m/7X8q7glGKGA", author = "jeremy", licence = "CC-BY-3.0", upstream_sha256 = "f35af8719c657d2d91675ef632a6dbcc04b6eb6d88bd9f2babb27dee00a175d1" }
