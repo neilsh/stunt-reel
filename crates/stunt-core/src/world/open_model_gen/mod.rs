@@ -6,6 +6,7 @@ mod infrastructure;
 mod landmark;
 mod letters;
 mod lowpoly_tree;
+mod marker;
 mod nature;
 mod scenery;
 mod scenery_ground;
@@ -251,6 +252,17 @@ pub const GENERATORS: &[&str] = &[
     "bridge:draw",
     "blank",
     "sign",
+    "marker:bullseye",
+    "marker:target",
+    "marker:hand:point",
+    "marker:hand:point-left",
+    "marker:hand:thumb",
+    "marker:totem",
+    "marker:panel",
+    "marker:race-flag:white-black",
+    "marker:race-flag:red-black",
+    "marker:race-flag:hex",
+    "marker:billboard:logo",
     "flag:bands-h:black-red-yellow",
     "flag:bands-h:green-yellow-red",
     "flag:bands-h:red-white-black",
@@ -547,6 +559,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
+            .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),

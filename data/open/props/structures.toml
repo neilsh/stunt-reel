@@ -159,6 +159,16 @@ generator = "bridge:hangers"
 yaw = 2
 
 [[prop]]
+id = 0x02B9
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x02BA
+solid = true
+generator = "billboard"
+
+[[prop]]
 id = 0x02BB
 min = [-2.0, 19.8, -32.0]
 max = [1.0, 78.6, 32.0]
@@ -471,6 +481,10 @@ min = [-4.9, 0.0, -0.4]
 max = [4.9, 2.0, 0.4]
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x040B
+generator = "vehicle:missile_up:grey"
 
 [[prop]]
 id = 0x0411
@@ -840,6 +854,11 @@ solid = true
 generator = "billboard"
 
 [[prop]]
+id = 0x065B
+solid = true
+generator = "sign"
+
+[[prop]]
 id = 0x065F
 solid = true
 generator = "bridge:pier"
@@ -860,6 +879,51 @@ generator = "tower:water"
 id = 0x06B7
 solid = true
 generator = "scenery:statue:gold"
+
+[[prop]]
+id = 0x0705
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0709
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x070D
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0718
+solid = true
+generator = "flag:bands-v:red-white"
+
+[[prop]]
+id = 0x0721
+solid = true
+generator = "flag:bands-h:red-white-black"
+
+[[prop]]
+id = 0x0726
+solid = true
+generator = "flag:bands-v:green-white-red"
+
+[[prop]]
+id = 0x072D
+solid = true
+generator = "flag:cross:blue-red"
+
+[[prop]]
+id = 0x0730
+solid = true
+generator = "flag:canton:blue-red-white"
+
+[[prop]]
+id = 0x0733
+solid = true
+generator = "flag:bands-h:red-white-black"
 
 [[prop]]
 id = 0x0744

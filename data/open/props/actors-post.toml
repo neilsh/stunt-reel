@@ -1,0 +1,92 @@
+# actors-post rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-post"
+
+[[prop]]
+id = 0x0298
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F0D
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F21
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F22
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F2F
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F38
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3A
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3B
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3C
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3E
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F3F
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F40
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F41
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F43
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3F44
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x4090
+min = [-0.2, 0.0, -0.7]
+max = [0.2, 7.3, 1.1]
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x4091
+min = [-1.7, 0.0, -0.5]
+max = [1.7, 3.0, 0.7]
+solid = true
+generator = "post"
