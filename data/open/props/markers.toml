@@ -1,0 +1,319 @@
+# Flags, signs, pylons, totems, fingers, targets and the other MARKERS catalog shapes.
+# How rows are placed and what each key means: README.md beside this file.
+group = "markers"
+
+[[prop]]
+id = 0x3D02
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x3D04
+solid = true
+generator = "flag:hoist:black-blue-yellow"
+
+[[prop]]
+id = 0x3D05
+solid = true
+generator = "flag:hoist:white-red"
+
+[[prop]]
+id = 0x3D06
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D09
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D0A
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D0B
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3D0D
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D0E
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D0F
+solid = true
+generator = "flag:bands-v:red-white"
+
+[[prop]]
+id = 0x3D12
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D13
+solid = true
+generator = "flag:bands-h:yellow-blue-red"
+
+[[prop]]
+id = 0x3D14
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D15
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D16
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D17
+solid = true
+generator = "flag:hoist:blue-white-red"
+
+[[prop]]
+id = 0x3D19
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D1A
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D1D
+solid = true
+generator = "flag:plain:red"
+
+[[prop]]
+id = 0x3D21
+solid = true
+generator = "flag:bands-v:blue-white-red"
+
+[[prop]]
+id = 0x3D22
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D23
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D24
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D25
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D26
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D27
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D28
+solid = true
+generator = "flag:bands-h:green-yellow-red"
+
+[[prop]]
+id = 0x3D29
+solid = true
+generator = "flag:bands-h:black-red-yellow"
+
+[[prop]]
+id = 0x3D2A
+solid = true
+generator = "flag:canton:blue-blue-white"
+
+[[prop]]
+id = 0x3D2C
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D2D
+min = [-0.2, 0.0, -0.1]
+max = [0.2, 1.2, 0.1]
+generator = "post"
+
+[[prop]]
+id = 0x3D2E
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D30
+solid = true
+generator = "flag:disc:white-blue"
+
+[[prop]]
+id = 0x3D32
+solid = true
+generator = "flag:bands-v:yellow-white-green"
+
+[[prop]]
+id = 0x3D33
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D34
+solid = true
+generator = "flag:disc:white-red"
+
+[[prop]]
+id = 0x3D3A
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D3B
+solid = true
+generator = "flag:bands-v:green-white-red"
+
+[[prop]]
+id = 0x3D3D
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D3E
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D3F
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D40
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D44
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D47
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x3D48
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x3D49
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x3D4B
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D4C
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D4D
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D4E
+solid = true
+generator = "flag:disc:white-red"
+
+[[prop]]
+id = 0x3D50
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D51
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3D53
+solid = true
+generator = "flag:cross:blue-yellow"
+
+[[prop]]
+id = 0x3D54
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D55
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D56
+solid = true
+generator = "post"
+
+[[prop]]
+id = 0x3D5A
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3D5B
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D5C
+solid = true
+generator = "flag:canton:blue-red-white"
+
+[[prop]]
+id = 0x3D5D
+solid = true
+generator = "flag:hoist:red-green-black"
+
+[[prop]]
+id = 0x3D5E
+solid = true
+generator = "flag:cross:blue-red"
+
+[[prop]]
+id = 0x3D5F
+solid = true
+generator = "flag:bands-h:red-white-black"
+
+[[prop]]
+id = 0x3D61
+solid = true
+generator = "sign"
