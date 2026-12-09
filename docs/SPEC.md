@@ -124,7 +124,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
   * The handbook's free PLAYONE kit (the demo's unmodified `PLAYONE.EXE`, `PFONT.BIN`, `VDATA.BIN` and two stock films) is distributed as one pinned zip that each Pages deploy from `main` copies from the private bucket into the site (it deploys without it, warning, when the read secrets are unset); the repository commits only its README and its pin in `manifests/public-assets.toml`, never its game files, and no test reads it ([ADR 0067](adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)).
   * `crates/stunt-core` may depend on small, pure-Rust crates that do no I/O and touch no windowing, GPU, audio or emulator code, so unit and contract tests compile and run 100% offline in $< 2\text{ seconds}$.
     Each added crate is justified in the PR that adds it ([ADR 0002](adr/0002-stunt-core-may-take-small-dependencies.md)).
-  * `crates/stunt-scene`, the film loading the CLI and the web player share, sits above `stunt-core` and may take larger pure-Rust crates (a zip reader now; glTF and PNG decoders as loading moves in), but reads no file, environment or wall clock: assets arrive through its `AssetSource`, and its `clippy.toml` forbids the rest.
+  * `crates/stunt-scene`, the film loading the CLI and the web player share, sits above `stunt-core` and may take larger pure-Rust crates (a zip reader now; glTF and PNG decoders as loading moves in), but reads no file, environment or wall clock: assets arrive through its `AssetSource`, and its `clippy.toml` forbids the common file, environment and clock calls.
 
 #### [I8] DOS 8.3 Uppercase Path Normalization
 
