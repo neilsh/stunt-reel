@@ -2,8 +2,8 @@
 //!
 //! Everything here reads its inputs through an [`AssetSource`], never the file system, the
 //! environment or a wall clock, so the crate builds and runs on `wasm32-unknown-unknown`.
-//! The CLI backs the source with a directory; the web backs it with fetched bytes
-//! ([`MemSource`], or a zip through [`MemSource::from_zip`]).
+//! Fetched bytes go in a [`MemSource`], or a zip through [`MemSource::from_zip`]; the CLI's
+//! scene loading moves here in later #2135 PRs.
 //!
 //! Not to be confused with `stunt_core::scene`, the film scene this crate's callers build.
 

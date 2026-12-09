@@ -27,7 +27,8 @@ pub enum AssetError {
 /// A read-only store of whole assets, keyed by '/'-separated paths such as
 /// `props/house.glb`.
 ///
-/// Lookup ignores ASCII case, as DOS and the CLI's directory reader do. The trait is
+/// Lookup ignores ASCII case, as DOS does; unlike a `VfsArchive` (`[I8]`), a source keeps each
+/// key's own spelling rather than uppercasing it. The trait is
 /// synchronous: a browser fetches (and unzips) everything before it calls in.
 pub trait AssetSource {
     /// The whole bytes of `key`, or `Ok(None)` when there is no such asset.

@@ -11,7 +11,7 @@ impl MemSource {
     ///
     /// # Errors
     /// [`AssetError::Zip`] when the archive or an entry cannot be read, including an entry
-    /// with another compression method or an unsafe path (`..` or absolute).
+    /// with another compression method or an unsafe path (absolute, a drive, or an empty, `.` or `..` part).
     pub fn from_zip(bytes: &[u8]) -> Result<Self, AssetError> {
         let zip_error = |error: zip::result::ZipError| AssetError::Zip(error.to_string());
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(zip_error)?;
@@ -21,17 +21,10 @@ impl MemSource {
             if entry.is_dir() {
                 continue;
             }
-            let Some(path) = entry.enclosed_name() else {
-                return Err(AssetError::Zip(format!(
-                    "unsafe entry path {}",
-                    String::from_utf8_lossy(entry.name_raw())
-                )));
+            let raw = String::from_utf8_lossy(entry.name_raw()).into_owned();
+            let Some(key) = entry_key(&raw) else {
+                return Err(AssetError::Zip(format!("unsafe entry path {raw}")));
             };
-            let key = path
-                .components()
-                .map(|part| part.as_os_str().to_string_lossy())
-                .collect::<Vec<_>>()
-                .join("/");
             let mut data = Vec::new();
             entry
                 .read_to_end(&mut data)
@@ -40,6 +33,17 @@ impl MemSource {
         }
         Ok(source)
     }
+}
+
+/// `name` as a '/'-separated relative key, its '\\' separators turned to '/', or `None` when it
+/// is absolute, names a drive (':'), or has an empty, `.` or `..` component.
+fn entry_key(name: &str) -> Option<String> {
+    let key = name.replace('\\', "/");
+    let safe = !key.contains(':')
+        && key
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != "..");
+    safe.then_some(key)
 }
 
 #[cfg(test)]
@@ -88,12 +92,20 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_entry_escaping_the_root() {
-        let bytes = zip_of(&[("../evil", CompressionMethod::Stored, b"x")], &[]);
-        assert!(matches!(
-            MemSource::from_zip(&bytes),
-            Err(AssetError::Zip(_))
-        ));
+    fn rejects_unsafe_entry_paths() {
+        for name in ["../evil", "/etc/passwd", "C:\\x", "a/../b", "a//b", "./a"] {
+            let bytes = zip_of(&[(name, CompressionMethod::Stored, b"x")], &[]);
+            assert!(
+                matches!(MemSource::from_zip(&bytes), Err(AssetError::Zip(_))),
+                "{name} was accepted"
+            );
+        }
+    }
+
+    #[test]
+    fn entry_key_turns_backslashes_into_slashes() {
+        assert_eq!(entry_key("props\\a.glb").as_deref(), Some("props/a.glb"));
+        assert_eq!(entry_key("a.toml").as_deref(), Some("a.toml"));
     }
 
     #[test]

@@ -105,7 +105,7 @@ Items below are `[Bounded Observation]` unless tagged otherwise.
   Guest time follows the host wall clock (49.3 ticks per host second paused, and 5 extra ticks at the next RUN whatever the pause), so `cycles`, the core and `turbo` cannot change the cost per frame.
   A 64,000-byte dump costs one slice (5.75 ticks, sd 0.47).
   Tags are therefore late: a baseline page matched a deterministic stepped page 7 to 10 ticks earlier than its tag (5 of 5 sampled frames in each of two runs); the midpoint of the clock reads around a dump bounds the tag within 3 ticks.
-  Whether these late tags, 7 to 10 ticks rather than one, cause the one-tick page lag the renderer bakes in (`capture_tick` in `crates/stunt-cli/src/playback.rs`) is open ([`page-timing.md` § 1](page-timing.md#1-the-one-tick-page-lag)).
+  Whether these late tags, 7 to 10 ticks rather than one, cause the one-tick page lag the renderer bakes in (`capture_tick` in `crates/stunt-scene/src/clock.rs`) is open ([`page-timing.md` § 1](page-timing.md#1-the-one-tick-page-lag)).
   _Source: [tick lag](../../work/2026-12/1504_dosbox-x-notes/capture-speed.md#2-tick-lag-cause-and-a-deterministic-stepper)._
 * **Stuck clock:** `sbtype = none` with `nosound = true` froze the film clock at 14650 with global tick 0 and a 3-frame capture.
   A validity check on tick advance and frame count rejects it.

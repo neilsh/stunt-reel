@@ -2,8 +2,7 @@
 //! offset, and a wall-clock-driven [`FilmClock`] for live playback.
 //!
 //! The wrap is `% (total_ticks + 1)` over the inclusive range (T14), and the CLI's headless,
-//! window and export modes and the web player all ask this module, so the offset and the wrap
-//! exist once. Choosing which samples a CLI command renders stays in the CLI's `playback.rs`.
+//! window and export modes ask this module, so the offset and the wrap exist once. Choosing which samples a CLI command renders stays in the CLI's `playback.rs`.
 
 use stunt_core::flm::{TIMELINE_HZ, TIMELINE_TICK_SECONDS};
 
