@@ -1122,7 +1122,9 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     ir
 }
 
-/// Triangles whose normal's `y` is at or above this are too flat to carry a scatter.
+/// Triangles whose outward normal's `y` is under this are too upright (a wall) to carry a scatter.
+const SCATTER_MIN_NORMAL_Y: f32 = 0.2;
+/// Triangles whose outward normal's `y` is at or above this are too flat to carry one.
 const SCATTER_MAX_NORMAL_Y: f32 = 0.7;
 /// The top share of the frame's height kept clear of a scatter, where a crest or summit road runs.
 const SCATTER_CLEAR_TOP: f32 = 0.1;
@@ -1148,8 +1150,8 @@ impl ScatterRng {
 
 /// Appends `scatter`'s models as a [`VisibilityCondition::ModernLook`] node over the flank
 /// triangles among `frame`, the vertices already pushed for the prop's mesh: those whose normal's
-/// `y` is under [`SCATTER_MAX_NORMAL_Y`] in size (a slope or wall, facing up or down) and that are
-/// not among [`Scatter::avoid`]'s colours. A try is skipped when its point lies in the top
+/// `y` lies in [`SCATTER_MIN_NORMAL_Y`]..[`SCATTER_MAX_NORMAL_Y`] (a slope facing up, not a wall
+/// or a flat top) and that are not among [`Scatter::avoid`]'s colours. A try is skipped when its point lies in the top
 /// [`SCATTER_CLEAR_TOP`] of the mesh or within one instance's size of an avoided triangle. Each
 /// model stands upright, turned at random, sunk [`SCATTER_SINK`] into the face and never below
 /// its foot; the tries, picks and places follow `id`.
@@ -1161,7 +1163,7 @@ impl ScatterRng {
     reason = "arena indices are u32 offsets far below u32::MAX; a pick index is a share of a short list"
 )]
 fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::ops::Range<usize>) {
-    let triangles: Vec<([[f32; 3]; 3], u8)> = ir
+    let triangles: Vec<([[f32; 3]; 3], u8, f32)> = ir
         .vertices
         .get(frame)
         .unwrap_or_default()
@@ -1172,27 +1174,28 @@ fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::op
             (
                 t.each_ref().map(|v| v.position),
                 t.first().map_or(0, |v| v.palette_index),
+                t.first().map_or(0.0, |v| v.normal[1]),
             )
         })
         .collect();
-    let corners: Vec<[[f32; 3]; 3]> = triangles.iter().map(|(t, _)| *t).collect();
+    let corners: Vec<[[f32; 3]; 3]> = triangles.iter().map(|(t, ..)| *t).collect();
     let (lo, hi) = bounds(corners.iter().flatten().copied());
     let kept_clear: Vec<([f32; 3], [f32; 3])> = triangles
         .iter()
-        .filter(|(_, c)| scatter.avoid.contains(c))
-        .map(|(t, _)| bounds(t.iter().copied()))
+        .filter(|(_, c, _)| scatter.avoid.contains(c))
+        .map(|(t, ..)| bounds(t.iter().copied()))
         .collect();
     let [_, foot, _] = lo;
     let [_, roof, _] = hi;
     let height = roof - foot;
     let flank: Vec<([[f32; 3]; 3], f32)> = triangles
         .iter()
-        .filter(|(_, c)| !scatter.avoid.contains(c))
-        .filter_map(|&(t, _)| {
+        .filter(|(_, c, _)| !scatter.avoid.contains(c))
+        .filter_map(|&(t, _, ny)| {
             let [a, b, c] = t;
-            let [_, ny, _] = triangle_normal(a, b, c);
             let area = triangle_area(a, b, c);
-            (ny.abs() < SCATTER_MAX_NORMAL_Y && area > 1e-3).then_some((t, area))
+            ((SCATTER_MIN_NORMAL_Y..SCATTER_MAX_NORMAL_Y).contains(&ny) && area > 1e-3)
+                .then_some((t, area))
         })
         .collect();
     let total: f32 = flank.iter().map(|(_, a)| a).sum();
@@ -2486,8 +2489,8 @@ mod tests {
         ];
         for i in 0..4 {
             let j = (i + 1) % 4;
-            triangles.push(([foot[i], foot[j], top[j]], 7));
-            triangles.push(([foot[i], top[j], top[i]], 7));
+            triangles.push(([foot[i], top[j], foot[j]], 7));
+            triangles.push(([foot[i], top[i], top[j]], 7));
         }
         // A road up the flank facing +z, as the mesa generators lay theirs below the crest.
         let seam = |y: f32| 10.0 - (10.0 - 7.0) * y / 8.0;
