@@ -1,7 +1,7 @@
 # Journal: distilling `lavapipe-render-time.md` (December)
 
 The superseded figures and per-change detail of [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) as of commit `6e829b9`, moved here verbatim when the note was distilled a second time; the first distillation's journal is [`2026-11/distill-lavapipe-render-time`](../../2026-11/distill-lavapipe-render-time/journal.md).
-Only relative link paths changed, and `main` became "the branch" before two commits that are not on `main` (the journal rule); a section number in the moved text names the note as it stood at `6e829b9`.
+Only relative link paths changed; a section number in the moved text names the note as it stood at `6e829b9`.
 
 ## 2026-11-15: `LP_NUM_THREADS` and `GALLIVM_PERF=nopt` before #596 and #644
 
@@ -131,7 +131,7 @@ The note's sources for these figures: [#1227's change](../../2026-11/1227_stream
 
 From Ruled out:
 
-* **The modern soft shadow's composite as one pass of 25 taps, or its shadow box widened by an atomic write from every mask fragment (#1473):** on a 60-frame modern `CTRY 400..=459` at 1280x960 in a cloud session the first cost `+45.8%` of the loop and the second `+44.9%` (medians of three and of three interleaved runs), against a median `+5.5%` (pairs `+4.6%` to `+13.3%`, against the branch at `ad98288`) for a two-pass filter over a box each fragment widens only when it extends a bound, read first, and `+7.5%` (pairs `+1.6%` to `+13.7%`) once its mask also marked the casters' pixels and the shadow's footprint, as landed (against the branch at `84dd7d0`, with its FXAA pass); with its atomics never taken, the mask pass of the second cost `4217.1` ms against `5263.4` ms; [journal](../../2026-12/1473_modern-soft-shadows/journal.md#2026-12-01-the-passes-the-pictures-and-what-they-cost).
+* **The modern soft shadow's composite as one pass of 25 taps, or its shadow box widened by an atomic write from every mask fragment (#1473):** on a 60-frame modern `CTRY 400..=459` at 1280x960 in a cloud session the first cost `+45.8%` of the loop and the second `+44.9%` (medians of three and of three interleaved runs), against a median `+5.5%` (pairs `+4.6%` to `+13.3%`, against `main` at `ad98288`) for a two-pass filter over a box each fragment widens only when it extends a bound, read first, and `+7.5%` (pairs `+1.6%` to `+13.7%`) once its mask also marked the casters' pixels and the shadow's footprint, as landed (against `main` at `84dd7d0`, with its FXAA pass); with its atomics never taken, the mask pass of the second cost `4217.1` ms against `5263.4` ms; [journal](../../2026-12/1473_modern-soft-shadows/journal.md#2026-12-01-the-passes-the-pictures-and-what-they-cost).
 
 **Lives in** [`lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md) Ruled out.
 

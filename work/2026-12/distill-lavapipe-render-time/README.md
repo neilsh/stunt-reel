@@ -1,7 +1,7 @@
 ---
 title: "Distill research/render-perf/lavapipe-render-time.md"
 started: 2026-12-07
-outcome: ""
+outcome: "Per-change gate figures, pre-#942 phase breakdowns, the RTX 4070 stream probe and the Ruled out detail moved to journal.md; the note states what they established."
 ---
 # Distill `lavapipe-render-time.md`
 
