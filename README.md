@@ -24,6 +24,10 @@ https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 
 *[Try the plane toy](https://neilsh.github.io/stunt-reel/toys/plane/): edit an open-model plane in your browser (the generator compiled to WebAssembly) and copy the row back into `planes.toml`.*
 
+[![The film player: INTRO.FLM's red triplane on the airfield in the modern look, with film, look, play, speed and seek controls](work/2026-12/2129_web-player/images/film-player-intro-modern.png)](https://neilsh.github.io/stunt-reel/player/)
+
+*[Play a film in your browser](https://neilsh.github.io/stunt-reel/player/): the demo's `CTRY.FLM` and `INTRO.FLM`, or your own `.FLM` and `.ALL`, in the Classic, Modern or Diagnostic look (the renderer compiled to WebAssembly, drawing with WebGPU). It needs desktop Chrome or Edge 131 or later; Firefox and Safari are untested.*
+
 ---
 
 ## Status
