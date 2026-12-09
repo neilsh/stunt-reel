@@ -902,6 +902,11 @@ solid = true
 generator = "sphere"
 
 [[prop]]
+id = 0x3A5D
+solid = true
+generator = "sphere"
+
+[[prop]]
 id = 0x3A5E
 solid = true
 generator = "sphere"
@@ -927,7 +932,17 @@ solid = true
 generator = "sphere"
 
 [[prop]]
+id = 0x3A63
+solid = true
+generator = "sphere"
+
+[[prop]]
 id = 0x3A64
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A65
 solid = true
 generator = "sphere"
 
@@ -942,12 +957,32 @@ solid = true
 generator = "sphere"
 
 [[prop]]
+id = 0x3A68
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A69
+solid = true
+generator = "sphere"
+
+[[prop]]
 id = 0x3A6A
 solid = true
 generator = "sphere"
 
 [[prop]]
+id = 0x3A6B
+solid = true
+generator = "sphere"
+
+[[prop]]
 id = 0x3A6C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6D
 solid = true
 generator = "sphere"
 
