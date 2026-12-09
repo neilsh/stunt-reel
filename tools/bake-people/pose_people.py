@@ -23,9 +23,12 @@ import sys
 import tomllib
 from pathlib import Path
 
-import bmesh
+# isort: off
 import bpy  # first: the bpy wheel provides bmesh and mathutils
+import bmesh
 from mathutils import Matrix, Vector
+
+# isort: on
 
 REPO = Path(__file__).resolve().parents[2]
 RIGS = {
@@ -223,8 +226,7 @@ def build_prop(kind: str, size: float, colours: dict) -> list[bpy.types.Object]:
         _cyl(bm, 0.016, 0.16, (0, 0, 0.0))
         parts.append(_obj("mic_handle", bm, dark))
         bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.03)
-        bmesh.ops.translate(bm, vec=(0, 0, 0.09), verts=bm.verts)
+        _cyl(bm, 0.03, 0.06, (0, 0, 0.09))
         parts.append(_obj("mic_head", bm, metal))
     elif kind == "boom":  # pole along +Z from the hand, `size` metres long, mic at the end
         bm = bmesh.new()
@@ -235,9 +237,10 @@ def build_prop(kind: str, size: float, colours: dict) -> list[bpy.types.Object]:
         parts.append(_obj("boom_mic", bm, dark))
     elif kind == "cap":
         bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.11)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.005], context="VERTS")
-        bmesh.ops.scale(bm, vec=(1, 1.05, 0.75), verts=bm.verts)
+        g = bmesh.ops.create_cone(  # crown: a short tapered drum
+            bm, cap_ends=True, segments=12, radius1=0.11, radius2=0.08, depth=0.08
+        )
+        bmesh.ops.translate(bm, vec=(0, 0, 0.04), verts=g["verts"])
         _cyl(bm, 0.075, 0.012, (0, -0.1, 0.0), segs=10)  # peak
         parts.append(_obj("cap", bm, colours["cap"]))
     elif kind == "hook":  # crane hook on a cable, hanging above the hands
@@ -396,6 +399,12 @@ def bake(arm: bpy.types.Object, out: Path) -> None:
     )
 
 
+def distance(a: float | list[float], b: float | list[float]) -> float:
+    """How far a candidate value is from the row's own: the largest per-element difference."""
+    pa, pb = (a, b) if isinstance(a, list) else ([a], [b])
+    return max(abs(x - y) for x, y in zip(pa, pb, strict=True))
+
+
 def fit(row: dict, colours: dict, box: list[float]) -> tuple[float, dict]:
     """The `fit` grid's best row by guard ratio, nearest the row's own values on near-ties."""
     keys = list(row["fit"])
@@ -405,16 +414,8 @@ def fit(row: dict, colours: dict, box: list[float]) -> tuple[float, dict]:
         build(cand, colours)
         d = dims()
         r = max(guard_ratio(box, d), guard_ratio(box, d, sort=False))
-        score = (
-            max(r, 1.0)
-            + 0.0005
-            * sum(
-                abs(sum(v) if isinstance(v, list) else v)
-                - abs(sum(row[k]) if isinstance(row[k], list) else row[k])
-                for k, v in zip(keys, vals, strict=True)
-                if k in row
-            )
-            ** 2
+        score = max(r, 1.0) + 0.0005 * sum(
+            distance(row[k], v) ** 2 for k, v in zip(keys, vals, strict=True) if k in row
         )
         if best is None or score < best[0]:
             best = (score, r, {k: cand[k] for k in keys})
