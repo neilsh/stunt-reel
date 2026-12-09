@@ -1015,17 +1015,37 @@ generator = "scenery:statue:gold"
 [[prop]]
 id = 0x0705
 solid = true
-generator = "flag:canton:red-blue-blue"
+generator = "flag:ensign:navy-red-white"
+
+[[prop]]
+id = 0x0708
+solid = true
+generator = "flag:bands-h:red-white"
 
 [[prop]]
 id = 0x0709
 solid = true
-generator = "flag:canton:red-blue-blue"
+generator = "flag:chevron:black-blue-yellow"
+
+[[prop]]
+id = 0x070A
+solid = true
+generator = "flag:hoist:white-red"
 
 [[prop]]
 id = 0x070D
 solid = true
-generator = "flag:canton:red-blue-blue"
+generator = "flag:bands-v:blue-yellow"
+
+[[prop]]
+id = 0x0710
+solid = true
+generator = "flag:bands-v:black-yellow-red"
+
+[[prop]]
+id = 0x0715
+solid = true
+generator = "flag:diamond:green-yellow-navy"
 
 [[prop]]
 id = 0x0718
@@ -1033,9 +1053,14 @@ solid = true
 generator = "flag:bands-v:red-white"
 
 [[prop]]
+id = 0x071D
+solid = true
+generator = "flag:cross:red-white"
+
+[[prop]]
 id = 0x0721
 solid = true
-generator = "flag:bands-h:red-white-black"
+generator = "flag:bands-h:green-yellow-red"
 
 [[prop]]
 id = 0x0726
