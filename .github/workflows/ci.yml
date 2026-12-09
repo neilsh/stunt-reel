@@ -90,7 +90,7 @@ jobs:
           - { lane: rust-gpu1, half: rust, task: test-rust, gpu_part: "1/3", cache: rust-gpu }
           - { lane: rust-gpu2, half: rust, task: test-rust, gpu_part: "2/3", cache: rust-gpu }
           - { lane: rust-gpu3, half: rust, task: test-rust, gpu_part: "3/3", cache: rust-gpu }
-          - { lane: py, half: py, task: check-py, cache: py }
+          - { lane: py, half: py, task: check-py }
     # The full gate on main, on manual runs and on every pull request that is not docs-only;
     # a docs-only pull request runs the docs half instead (ADR 0047). The ubuntu job is the
     # one that runs the GPU tests, so it installs a software Vulkan driver; see ADR 0006.
@@ -135,7 +135,8 @@ jobs:
           fi
           [ "$status" -eq 1 ] || exit "$status"
       - name: Cache the lavapipe package
-        if: env.DOCS_ONLY != 'true'
+        # #2211: the py lane runs no GPU test, so only the rust lanes install lavapipe.
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
         # The lavapipe .deb, kept so a run installs it without apt-get update or a download.
         # On 2026-12-01 one Ubuntu mirror served the 17.5 MB package at 56 kB/s, and the step
         # took 6 minutes against its usual 10-40 s. The key follows cloud-setup.sh, whose pins
@@ -146,7 +147,7 @@ jobs:
           path: ~/lavapipe-debs
           key: ${{ runner.os }}-lavapipe-v1-${{ hashFiles('.claude/cloud-setup.sh') }}
       - name: Install lavapipe (software Vulkan)
-        if: env.DOCS_ONLY != 'true'
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
         # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
         # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
         # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
@@ -186,7 +187,7 @@ jobs:
           # passes without it (ADR 0047).
           install_args: ${{ env.DOCS_ONLY == 'true' && 'python uv java github:kaitai-io/kaitai_struct_compiler prek' || 'rust python uv java github:kaitai-io/kaitai_struct_compiler prek' }}
       - name: Restore the Cargo cache
-        if: env.DOCS_ONLY != 'true'
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
         id: cargo-cache
         # #1901: only a push to main saves it (the step after the tests). An entry is ~1.9 GB,
         # and a save per pull request would evict others under the 10 GB repository limit.
@@ -206,13 +207,30 @@ jobs:
           # The root Cargo.toml joins the hash because its [profile] tables decide how every
           # dependency builds: on a key that still hit, a profile change rebuilt those
           # dependencies on every run and never saved them.
-          # One entry per half: the py job builds little Rust, and a shared key would let its
-          # near-empty save win the race and leave the Rust build uncached.
+          # The py lane keeps its own, smaller entry (the next step).
           # The rust-gpu lanes build only the test target, so they keep their own entry too.
           key: ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-
             ${{ runner.os }}-cargo-v3-
+      - name: Restore the py lane's Cargo cache
+        if: env.DOCS_ONLY != 'true' && matrix.half == 'py'
+        id: cargo-cache-py
+        # #2211: the py lane's only Rust is the release `stuntreel` that test_flight_sets builds
+        # (link.ensure_binary: 215 s cold, 1 s warm). The whole-workspace entry it restored was
+        # 2.4 GB and took 36-77 s; the release build and the downloaded crates compress to about
+        # 0.3 GB. The unpacked sources (registry/src) are left out: cargo unpacks them again from
+        # registry/cache in under a second. The key's prefix is not `cargo-v3-`, so neither this
+        # lane nor the rust lanes restore the other's entry. Only a push to main saves it (#1901).
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/release
+          key: ${{ runner.os }}-cargo-py-release-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-py-release-v1-
       - name: Name this runner's CPU for the Mesa shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: cpu
@@ -255,7 +273,7 @@ jobs:
           STUNT_GPU_PART: ${{ matrix.gpu_part }}
         run: mise run ${{ matrix.task }}
       - name: Save the Cargo cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'rust' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -265,6 +283,15 @@ jobs:
             .cache/cargo/git
             target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      - name: Save the py lane's Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/release
+          key: ${{ steps.cargo-cache-py.outputs.cache-primary-key }}
       - name: Save the Mesa shader cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
