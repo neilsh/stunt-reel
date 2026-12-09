@@ -805,7 +805,7 @@ generator = "rock:grey"
 [[prop]]
 id = 0x3F0C
 solid = true
-generator = "blocks:stone"
+generator = "bench:wood"
 
 [[prop]]
 id = 0x3F0D
@@ -1103,7 +1103,7 @@ generator = "building:flat:brick"
 [[prop]]
 id = 0x3F4B
 solid = true
-generator = "blocks:stone"
+generator = "bin:trash"
 
 [[prop]]
 id = 0x3F4C
@@ -1113,7 +1113,7 @@ generator = "building:flat:tan"
 [[prop]]
 id = 0x3F4D
 solid = true
-generator = "blocks:stone"
+generator = "trough"
 
 [[prop]]
 id = 0x3F4E
