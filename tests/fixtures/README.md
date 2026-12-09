@@ -95,11 +95,23 @@ A synthetic scene exercising the three-record layout of `[FMT-SET-HEADER]`:
 - **Prop**: one 64-byte record (`prop_slot_id = 0`, `behavior_flags = 0x09`, `placement_flags = 0x01`, `object_model_id = 0x0102`, `display_flags = 0x40`).
 - Used by `tests/test_set_schema.py` to prove the schema consumes the header, the `num_events`-driven events and the trailing prop stride offline, and rejects a byte-truncated file.
 
+### 11a. `synthetic_epilogue_filler.flm` (140 bytes)
+Written by stunt-core's `.FLM` encoder (`crates/stunt-core/src/flm/document.rs`) from `filler_film` in `crates/stunt-core/tests/it/flm_codec_test.rs` (`STUNT_BLESS=1` rewrites it):
+- **Slice 0** (duration 0): `create` slot 0 as a moving, rotating camera; `create` slot 1 drawn (shape `0x0105`) and moving with a static rotation; `view_obj 0`, `max_obj 2`, `credits_set "EPILOGUE"/"FILLER"`.
+- **Slice 1** (duration 10): `interp` of both slots, `sound 0x7F 0xC001`, `var_set 14`, `before 14`.
+- **Slice 2** (duration 10): slot 1 re-created static (its `SIF_MOVES` cleared), `credits_clear`, `interp` slot 0.
+- **Epilogue**: `0xFF` marker after a back-pointer of 46, then five `0x1A` filler bytes, the shape of the padded `FLMOnly` films (`research/formats/flm.md` § 2.3).
+- Used by the Rust round-trip and edit tests and by `tests/test_flm_walk.py`, which walks it.
+
 ### 12a. `synthetic_prop_gap.set` (343 bytes)
 Written by stunt-core's `.SET` encoder (`crates/stunt-core/src/set.rs`) from `synthetic_minimal.set`, by the edits in `test_encoder_writes_gap_fixture` (`crates/stunt-core/tests/it/set_codec_test.rs`; `STUNT_BLESS=1` rewrites it):
 - **Header**: `stunt_name` `"PROP GAP"`, `num_events = 1` (the first event of `synthetic_minimal.set`).
 - **Props**: slots 0, 1 and 3, a gap at slot 2; slot 0's trailing word `+0x3E` copies slot 1's flags `0x07 0x01`, and slot 1's stays zero because slot 2 is absent; slot 3 has `display_flags = 0x40`.
 - Used by the Rust round-trip tests and by `tests/test_set_schema.py`, which parses it under `set.ksy`.
+
+### 12b. `set_vocab.json`
+The output of `stuntreel set vocab --json`, the `.SET` rule vocabulary in `crates/stunt-core/src/set_vocab.rs`; no game data.
+`vocab_json_matches_the_pinned_fixture` in `crates/stunt-cli/src/set_cmd.rs` fails when the table and this file differ (regenerate it with that command), so `tests/test_blender_set.py` tests the Blender add-on's rule logic against the Rust table without building it.
 
 ### 13. `parity/v1/` (parity conformance corpus)
 

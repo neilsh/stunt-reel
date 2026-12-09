@@ -77,11 +77,18 @@ pub(crate) struct GlbBuilder {
     pub(crate) animations: Vec<Value>,
     /// Extensions beyond `KHR_materials_unlit` the document uses, none of them required.
     pub(crate) extensions_used: Vec<&'static str>,
+    /// The default scene's `extras`, omitted when `None`.
+    scene_extras: Option<Value>,
 }
 
 impl GlbBuilder {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    /// Sets the default scene's `extras`.
+    pub(crate) fn set_scene_extras(&mut self, extras: Value) {
+        self.scene_extras = Some(extras);
     }
 
     /// Appends `data` at the next 4-byte boundary and returns its bufferView index; `target` is
@@ -130,7 +137,11 @@ impl GlbBuilder {
         root.insert("scene".into(), json!(0));
         root.insert(
             "scenes".into(),
-            json!([{ "name": "StuntReel", "nodes": scene_roots }]),
+            json!([object([
+                ("name", Some(json!("StuntReel"))),
+                ("nodes", Some(json!(scene_roots))),
+                ("extras", self.scene_extras.take()),
+            ])]),
         );
         root.insert("nodes".into(), Value::Array(self.nodes));
         root.insert(

@@ -172,9 +172,12 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
         sod: None,
         sidata: args.sidata.as_deref(),
         font: None,
+        player: None,
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,
+        open_models: None,
+        kit_layout: false,
     })?;
     let placed = placed(&scene);
     let ticks = scene.timeline().total_ticks();

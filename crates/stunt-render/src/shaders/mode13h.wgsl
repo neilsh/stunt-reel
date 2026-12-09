@@ -205,6 +205,12 @@ struct VertexInput {
     // its `MAP.BIN` area + 1 in the low half and, in the high half, + 1 of the area across its
     // patch's edge from this corner to the next (0 for none); 0 for every other vertex.
     @location(7) terrain_edge: u32,
+    // `SodVertex::true_colour`: an open model's sRGB corner colour that the modern look draws in
+    // place of the palette index; alpha 0 for none.
+    @location(8) true_colour: vec4<f32>,
+    // `SodVertex::smooth_normal`: the corner normal the modern look lights `true_colour` by; zero
+    // to light by the facet.
+    @location(9) smooth_normal: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -1248,12 +1254,15 @@ struct TerrainVertexOutput {
     // `diagnostic_terrain_input`): the vertex's eye-relative position, its lighting normal and its
     // decal tie, class and shadow flag. The parity fragments ignore them.
     @location(10) @interpolate(perspective) eye_pos: vec3<f32>,
-    @location(11) @interpolate(flat) normal: vec3<f32>,
+    // Interpolated, so an open model's corner normals (`VertexInput::smooth_normal`) shade
+    // smoothly; any other vertex's is its facet's, the same at every corner.
+    @location(11) @interpolate(perspective) normal: vec3<f32>,
     // `x` the decal tie; `y` the vertex's scenery class (the base slice holds world props as
     // well as terrain, and the diagnostic look tints a flat prop by it); `z` nonzero for a
-    // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` and `facet` fit the
-    // device's 15.
-    @location(12) @interpolate(flat) tie_class_shadow: vec3<u32>,
+    // shadow draw (`ModelUniform` `layer.y`); `w` an open model's true colour
+    // (`VertexInput::true_colour`, `pack4x8unorm`, flat: the provoking corner's), 0 for none.
+    // One location, so `disc` and `facet` fit the device's 15.
+    @location(12) @interpolate(flat) tie_class_shadow: vec4<u32>,
     @location(13) disc: vec4<f32>,
     // `modern_facet_normal`, for a pre-shaded world polygon's cast sun shadow.
     @location(14) @interpolate(flat) facet: vec3<f32>,
@@ -1339,8 +1348,20 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.clip_xyw = out.clip_position.xyw;
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
+    let corner = in.smooth_normal.xyz;
+    if (modern.raster.z != 0.0 && dot(out.normal, out.normal) > 0.0 && dot(corner, corner) > 1e-6
+        && model.layer.y == 0u) {
+        // In the modern look alone, an open model's corner normal, on its facet's side, as
+        // `modern_light_normal` lights one.
+        let n = normalize((model.model_matrix * vec4<f32>(corner, 0.0)).xyz);
+        out.normal = select(-n, n, dot(n, out.normal) >= 0.0);
+    }
     out.facet = modern_facet_normal(in);
-    out.tie_class_shadow = vec3<u32>(in.attr.w, in.attr.z, model.layer.y);
+    var colour = 0u;
+    if (in.true_colour.a > 0.5 && model.layer.y == 0u) {
+        colour = pack4x8unorm(in.true_colour);
+    }
+    out.tie_class_shadow = vec4<u32>(in.attr.w, in.attr.z, model.layer.y, colour);
     return out;
 }
 
@@ -1618,6 +1639,10 @@ struct ModernVertexOutput {
     // `modern_facet_normal`: the facet normal, a pre-shaded polygon's too; zero for a shadow, a
     // disc and a line with no facet.
     @location(11) @interpolate(flat) facet: vec3<f32>,
+    // `VertexInput::true_colour`, interpolated across the triangle; alpha 0 for none.
+    @location(12) @interpolate(perspective) true_colour: vec4<f32>,
+    // `VertexInput::smooth_normal` turned eye-relative, interpolated; zero for none.
+    @location(13) @interpolate(perspective) smooth_normal: vec3<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -1634,6 +1659,8 @@ struct ModernEdgeVertexOutput {
     @location(9) disc: vec4<f32>,
     @location(10) @interpolate(perspective) gloss: vec3<f32>,
     @location(11) @interpolate(flat) facet: vec3<f32>,
+    @location(12) @interpolate(perspective) true_colour: vec4<f32>,
+    @location(13) @interpolate(perspective) smooth_normal: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -1706,6 +1733,10 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     out.disc = modern_perfdisk_disc(in, v.disc);
     out.gloss = modern_gloss_normal(in);
     out.facet = modern_facet_normal(in);
+    if (model.layer.y == 0u) {
+        out.true_colour = in.true_colour;
+        out.smooth_normal = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
+    }
     return out;
 }
 
@@ -1870,6 +1901,9 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     out.disc = v.disc;
     out.gloss = v.gloss;
     out.facet = v.facet;
+    // An outline keeps its palette colour: its line lights by its edge's facet, not the corners'.
+    out.true_colour = vec4<f32>(0.0);
+    out.smooth_normal = vec3<f32>(0.0);
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
@@ -2018,8 +2052,11 @@ const RIPPLE_SLOPE: f32 = 0.12;
 // amplitude scale 1.
 const RIPPLE_SHADE: f32 = 0.3;
 // The glint's strength at its centre and its Blinn-Phong exponent.
-const GLINT: f32 = 1.0;
-const GLINT_POWER: f32 = 400.0;
+const GLINT: f32 = 0.5;
+const GLINT_POWER: f32 = 600.0;
+// The share of the ripples' slope the glint's normal takes: calmer than the shading's, so the sun
+// path breaks into fewer, steadier flecks.
+const GLINT_SLOPE: f32 = 0.5;
 
 // The ocean's surface slope (rise over run along world x and z) at world `xz`, film time `t`
 // seconds, where a pixel spans `footprint` metres: each octave fades by `detail_fade`.
@@ -2160,7 +2197,7 @@ fn ground_material(
 // (one minus its mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only
 // level ground and hills take a material by colour family (`ground_material`). The ocean (seen from
 // above) takes moving ripples, which shade it by their slope toward the eye, and the sun's glint
-// off them (`glint_sun`), Blinn-Phong on the rippled normal mixed toward the sun colour; the glint
+// off them (`glint_sun`), Blinn-Phong on a calmer rippled normal (`GLINT_SLOPE`) mixed toward the sun colour; the glint
 // fades only by the fog mix the caller applies after. Level water facets (`water_colour`) take
 // the same, and all water mixes toward the reflected sky by Fresnel (`WATER_REFLECT`).
 fn modern_detail(
@@ -2188,7 +2225,8 @@ fn modern_detail(
         let sun = glint_sun();
         if (sun.y > 0.0) {
             let h = normalize(sun + v);
-            let glint = GLINT * pow(max(dot(n, h), 0.0), GLINT_POWER);
+            let ng = normalize(vec3<f32>(-slope.x * GLINT_SLOPE, 1.0, -slope.y * GLINT_SLOPE));
+            let glint = GLINT * pow(max(dot(ng, h), 0.0), GLINT_POWER);
             colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
         }
         // Schlick Fresnel toward the sky along the rippled reflection, so water lightens toward
@@ -2590,6 +2628,11 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
         return normalize(n);
     }
     var n = in.normal;
+    if (dot(n, n) > 0.0 && dot(in.smooth_normal, in.smooth_normal) > 1e-6) {
+        // An open model's corner normals, interpolated, lit on the facet's side.
+        let corner = normalize(in.smooth_normal);
+        n = select(-corner, corner, dot(corner, n) >= 0.0);
+    }
     if (dot(n, in.eye_pos) > 0.0) {
         n = -n;
     }
@@ -2747,6 +2790,10 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
+    // An open model's own colour stands in for the palette's (#1950); a shadow keeps its index.
+    if (in.true_colour.a > 0.5) {
+        base = in.true_colour.rgb;
+    }
     let unlit = base;
     // The normal the explosions light: the lit normal, or a pre-shaded facet's turned toward the
     // eye; zero for a shadow and a line with no facet.
@@ -3278,6 +3325,99 @@ fn fs_modern_particle_plane(in: ParticleVertexOutput) -> PlaneOutput {
     return out;
 }
 
+// A smoke column's soft disc (`Smoke::Billboards` in `particles.rs`): a quad facing the eye,
+// `vertex_index` 0 to 3 as a strip, `SMOKE_CARD_SCALE` times the sphere's radius either way, read
+// from the spheres' instance layout. Its fragments are a sphere's front half seen from the eye,
+// lit as a smoke sphere is, its opacity falling to 0 at the rim and broken up by the sphere's
+// noise; blended premultiplied over the scene, depth-tested, writing no depth.
+struct SmokeCardOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
+    // -1 to 1 along the disc's right and up.
+    @location(1) @interpolate(perspective) corner: vec2<f32>,
+    @location(2) @interpolate(flat) look: vec4<f32>,
+    @location(3) @interpolate(flat) info: vec4<u32>,
+    // The disc's right, up and toward-the-eye axes.
+    @location(4) @interpolate(flat) right: vec3<f32>,
+    @location(5) @interpolate(flat) up: vec3<f32>,
+    @location(6) @interpolate(flat) toward: vec3<f32>,
+};
+
+const SMOKE_CARD_SCALE: f32 = 1.5;
+
+@vertex
+fn vs_modern_smoke_card(
+    @builtin(vertex_index) vertex_index: u32,
+    @location(2) centre_radius: vec4<f32>,
+    @location(3) look: vec4<f32>,
+    @location(4) info: vec4<u32>,
+) -> SmokeCardOutput {
+    let centre = centre_radius.xyz;
+    let toward = normalize(-centre);
+    var right = cross(vec3<f32>(0.0, 1.0, 0.0), toward);
+    if (dot(right, right) < 1e-8) {
+        right = vec3<f32>(1.0, 0.0, 0.0);
+    }
+    right = normalize(right);
+    let up = cross(toward, right);
+    let corner = vec2<f32>(
+        select(-1.0, 1.0, (vertex_index & 1u) != 0u),
+        select(-1.0, 1.0, (vertex_index & 2u) != 0u),
+    );
+    let half = centre_radius.w * SMOKE_CARD_SCALE;
+    var out: SmokeCardOutput;
+    out.eye_pos = centre + (right * corner.x + up * corner.y) * half;
+    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
+    out.corner = corner;
+    out.look = look;
+    out.info = info;
+    out.right = right;
+    out.up = up;
+    out.toward = toward;
+    return out;
+}
+
+// A smoke disc fragment's finished colour, premultiplied by its opacity, and the opacity.
+fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
+    let r2 = dot(in.corner, in.corner);
+    if (r2 >= 1.0) {
+        discard;
+    }
+    let depth = sqrt(1.0 - r2);
+    let n = normalize(in.right * in.corner.x + in.up * in.corner.y + in.toward * depth);
+    let seed = in.info.x;
+    let offset = vec3<f32>(f32(seed & 255u), f32((seed >> 8u) & 255u), f32((seed >> 16u) & 255u)) * 0.37;
+    let tex = particle_texture(vec3<f32>(in.corner * 2.2, depth) + offset, seed);
+    let lambert = max(dot(n, modern.sun.xyz), 0.0);
+    let up = 0.5 + 0.5 * n.y;
+    let tint = mix(
+        vec3<f32>(1.0),
+        mix(modern_tint(modern_palette(FOG_INDEX)), modern_tint(modern_palette(224)), up),
+        modern.fill.z,
+    );
+    let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
+    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+    let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.8 + 0.4 * tex);
+    var colour = modern_atmosphere(grey * light, in.eye_pos);
+    colour = modern_finish(colour, in.clip_position.xy);
+    let rim = smoothstep(0.0, 0.6, 1.0 - r2);
+    let alpha = clamp(in.look.y * rim * smoothstep(0.2, 0.6, tex) * 1.4, 0.0, 1.0);
+    return vec4<f32>(colour * alpha, alpha);
+}
+
+@fragment
+fn fs_modern_smoke_card(in: SmokeCardOutput) -> @location(0) vec4<f32> {
+    return smoke_card_colour(in);
+}
+
+@fragment
+fn fs_modern_smoke_card_plane(in: SmokeCardOutput) -> PlaneOutput {
+    var out: PlaneOutput;
+    out.color = smoke_card_colour(in);
+    out.plane = vec2<u32>(0u);
+    return out;
+}
+
 struct SparkVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
@@ -3294,9 +3434,30 @@ fn vs_modern_spark(
     @location(0) from_width: vec4<f32>,
     @location(1) to_alpha: vec4<f32>,
 ) -> SparkVertexOutput {
+    return spark_quad(vertex_index, from_width, to_alpha, 1.0);
+}
+
+// The spark's dark halo (`--sparks halo`): its quad `SPARK_HALO_WIDTH` times as wide.
+@vertex
+fn vs_modern_spark_halo(
+    @builtin(vertex_index) vertex_index: u32,
+    @location(0) from_width: vec4<f32>,
+    @location(1) to_alpha: vec4<f32>,
+) -> SparkVertexOutput {
+    return spark_quad(vertex_index, from_width, to_alpha, SPARK_HALO_WIDTH);
+}
+
+const SPARK_HALO_WIDTH: f32 = 3.0;
+
+fn spark_quad(
+    vertex_index: u32,
+    from_width: vec4<f32>,
+    to_alpha: vec4<f32>,
+    widen: f32,
+) -> SparkVertexOutput {
     let tail = from_width.xyz;
     let head_at = to_alpha.xyz;
-    let width = from_width.w;
+    let width = from_width.w * widen;
     var along = head_at - tail;
     if (dot(along, along) < 1e-12) {
         along = vec3<f32>(0.0, 1e-3, 0.0);
@@ -3326,6 +3487,38 @@ fn spark_colour(in: SparkVertexOutput) -> vec4<f32> {
     return vec4<f32>(vec3<f32>(1.0, 0.85, 0.5) * in.alpha * k * clear, 0.0);
 }
 
+// A spark's coverage: 1 on the streak's axis, 0 at its edges, faded with the fog.
+fn spark_cover(in: SparkVertexOutput) -> f32 {
+    let k = max(1.0 - in.across * in.across, 0.0);
+    return in.alpha * k * (1.0 - modern_fog_amount(in.eye_pos));
+}
+
+// `--sparks over`: premultiplied over, a white-hot core and a deep orange rim, at twice the
+// added spark's coverage, so the spark hides what is behind it rather than lighting it.
+fn spark_over_colour(in: SparkVertexOutput) -> vec4<f32> {
+    let a = min(2.0 * spark_cover(in), 1.0);
+    let core = max(1.0 - abs(in.across) * 3.0, 0.0);
+    let rgb = mix(vec3<f32>(0.85, 0.24, 0.03), vec3<f32>(1.0, 0.97, 0.85), core);
+    return vec4<f32>(rgb * a, a);
+}
+
+// `--sparks halo`: the dark halo, drawn over what is there before the added core.
+fn spark_halo_colour(in: SparkVertexOutput) -> vec4<f32> {
+    return vec4<f32>(0.0, 0.0, 0.0, 0.6 * spark_cover(in));
+}
+
+// `--sparks hot`: added, white-hot and twice as bright, so bloom's bright pass takes it.
+fn spark_hot_colour(in: SparkVertexOutput) -> vec4<f32> {
+    return vec4<f32>(vec3<f32>(2.0, 1.95, 1.8) * spark_cover(in), 0.0);
+}
+
+fn spark_plane(color: vec4<f32>) -> PlaneOutput {
+    var out: PlaneOutput;
+    out.color = color;
+    out.plane = vec2<u32>(0u);
+    return out;
+}
+
 @fragment
 fn fs_modern_spark(in: SparkVertexOutput) -> @location(0) vec4<f32> {
     return spark_colour(in);
@@ -3333,10 +3526,37 @@ fn fs_modern_spark(in: SparkVertexOutput) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_modern_spark_plane(in: SparkVertexOutput) -> PlaneOutput {
-    var out: PlaneOutput;
-    out.color = spark_colour(in);
-    out.plane = vec2<u32>(0u);
-    return out;
+    return spark_plane(spark_colour(in));
+}
+
+@fragment
+fn fs_modern_spark_over(in: SparkVertexOutput) -> @location(0) vec4<f32> {
+    return spark_over_colour(in);
+}
+
+@fragment
+fn fs_modern_spark_over_plane(in: SparkVertexOutput) -> PlaneOutput {
+    return spark_plane(spark_over_colour(in));
+}
+
+@fragment
+fn fs_modern_spark_halo(in: SparkVertexOutput) -> @location(0) vec4<f32> {
+    return spark_halo_colour(in);
+}
+
+@fragment
+fn fs_modern_spark_halo_plane(in: SparkVertexOutput) -> PlaneOutput {
+    return spark_plane(spark_halo_colour(in));
+}
+
+@fragment
+fn fs_modern_spark_hot(in: SparkVertexOutput) -> @location(0) vec4<f32> {
+    return spark_hot_colour(in);
+}
+
+@fragment
+fn fs_modern_spark_hot_plane(in: SparkVertexOutput) -> PlaneOutput {
+    return spark_plane(spark_hot_colour(in));
 }
 
 // The tangent of the elevation of the last sky band edge, 256 / 14336 (sky.rs `LAST_EDGE`: edge
@@ -3741,8 +3961,14 @@ fn modern_terrain_input(in: TerrainVertexOutput) -> ModernVertexOutput {
     m.shape = in.shape;
     m.eye_pos = in.eye_pos;
     m.normal = in.normal;
+    if (dot(in.normal, in.normal) > 0.0) {
+        m.normal = normalize(in.normal);
+    }
     m.disc = in.disc;
     m.facet = in.facet;
+    if (in.tie_class_shadow.w != 0u) {
+        m.true_colour = unpack4x8unorm(in.tie_class_shadow.w);
+    }
     return m;
 }
 

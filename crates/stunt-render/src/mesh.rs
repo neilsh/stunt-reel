@@ -606,6 +606,7 @@ impl GpuModel {
         eye: Vec3,
         view: Option<&CameraTransform>,
         verdicts: &[bool],
+        modern: bool,
     ) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
         VisibleWalk {
             nodes: &self.nodes,
@@ -618,6 +619,7 @@ impl GpuModel {
             disc_depth_scale: 1.0,
             flattened_by: None,
             verdicts,
+            modern,
         }
         .collect()
     }
@@ -632,6 +634,7 @@ impl GpuModel {
         distance_to_cam: f32,
         shadow: Mat4,
         view: Option<&CameraTransform>,
+        modern: bool,
     ) -> (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>) {
         VisibleWalk {
             nodes: &self.nodes,
@@ -644,6 +647,7 @@ impl GpuModel {
             disc_depth_scale: 1.0,
             flattened_by: Some(shadow),
             verdicts: &[],
+            modern,
         }
         .collect()
     }
@@ -667,6 +671,7 @@ impl GpuModel {
         view: Option<&CameraTransform>,
         view_proj: Mat4,
         disc_depth_scale: f32,
+        modern: bool,
     ) -> WorldSlices {
         VisibleWalk {
             nodes: &self.nodes,
@@ -679,6 +684,7 @@ impl GpuModel {
             disc_depth_scale,
             flattened_by: None,
             verdicts: &[],
+            modern,
         }
         .collect_world()
     }
@@ -967,6 +973,8 @@ struct VisibleWalk<'a> {
     /// verdicts, which decide each facing gate that names one; a gate past its end, or with
     /// none, tests its plane.
     verdicts: &'a [bool],
+    /// Whether the draw is in the modern look, which alone keeps [`VisibilityCondition::ModernLook`] nodes.
+    modern: bool,
 }
 
 /// Whether a face points at the eye once `shadow`, an eye-relative shadow matrix, flattens it.
@@ -1095,6 +1103,7 @@ impl VisibleWalk<'_> {
                 gates.is_none_or(|g| g.view_depth_exceeds(point, depth))
             }
             VisibilityCondition::ScaleReach { .. } => gates.is_none_or(|g| g.holds(visibility)),
+            VisibilityCondition::ModernLook => self.modern,
         }
     }
 }
@@ -1154,6 +1163,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("QUAD");
         ir.vertices = vec![
@@ -1208,6 +1219,8 @@ mod tests {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             })
             .collect();
         ir.indices = indices.to_vec();
@@ -1320,6 +1333,7 @@ mod tests {
             disc_depth_scale: 1.0,
             flattened_by: None,
             verdicts: &[],
+            modern: false,
         };
         let (base, decal) = walk.collect();
         let order = |slices: &[GpuMeshSlice]| -> Vec<u32> {
@@ -1359,6 +1373,7 @@ mod tests {
                 disc_depth_scale: 1.0,
                 flattened_by: None,
                 verdicts: &[],
+                modern: false,
             };
             walk.collect().0.iter().map(|m| m.index_offset).collect()
         };
@@ -1391,6 +1406,7 @@ mod tests {
                 disc_depth_scale: 1.0,
                 flattened_by: shadow,
                 verdicts,
+                modern: false,
             };
             walk.collect().0.iter().map(|m| m.index_offset).collect()
         };
@@ -1441,6 +1457,7 @@ mod tests {
                 disc_depth_scale: 1.0,
                 flattened_by: None,
                 verdicts: &[],
+                modern: false,
             };
             walk.collect().0.iter().map(|m| m.index_offset).collect()
         };
@@ -1540,6 +1557,7 @@ mod tests {
             disc_depth_scale: 1.0,
             flattened_by: None,
             verdicts: &[],
+            modern: false,
         };
         let (base, decals) = walk.collect();
         assert!(
@@ -1563,6 +1581,7 @@ mod tests {
             disc_depth_scale: 1.0,
             flattened_by: None,
             verdicts: &[],
+            modern: false,
         };
         let order: Vec<u32> = walk
             .collect()
@@ -1587,6 +1606,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         let mut ir = SodModelIr::new("TWO");
         ir.vertices = vec![
@@ -1826,6 +1847,7 @@ mod tests {
                 disc_depth_scale: scale,
                 flattened_by: None,
                 verdicts: &[],
+                modern: false,
             }
             .collect()
             .0
@@ -1861,6 +1883,7 @@ mod tests {
             disc_depth_scale: 2.0,
             flattened_by: None,
             verdicts: &[],
+            modern: false,
         }
         .collect()
         .0

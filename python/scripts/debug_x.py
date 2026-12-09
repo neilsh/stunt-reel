@@ -1,13 +1,13 @@
 """Run one breakpoint plan on DOSBox-X's debugger link and record its hits as JSON lines.
 
-`mise run debug-x -- --plan tools/dosbox-x/plans/smoke.toml [--film F] [--build patch3]`
-boots the film, arms the plan's probes, writes
-`<data root>/debug/<film stem>/<plan>-<build>-<UTC stamp>[-<n>].jsonl` (`-<n>` only when a run
-in the same second took the name), prints a summary of at most 40 lines and exits: 0 when the
-run ended normally (spent, stop_tick or timeout), 1 when a build's `PLAYONE.EXE`, the emulator
-or the link failed, 2 when the plan, the patched mapping or a probe site was refused. Plan offsets are unpatched
-image and DS offsets; `--build patch3` maps them through #78's pairing
-(`work/2026-11/debugger-breakpoints/spec.md`).
+`mise run debug-x -- --plan tools/dosbox-x/plans/smoke.toml [--film F | --stunt-set S] [--build patch3]`
+boots the film, or starts a flight in STUNT.EXE, arms the plan's probes, writes
+`<data root>/debug/<film or set stem>/<plan>-<build>-<UTC stamp>[-<n>].jsonl` (`-<n>` only when
+a run in the same second took the name), prints a summary of at most 40 lines and exits: 0 when
+the run ended normally (spent, stop_tick or timeout), 1 when a build's `PLAYONE.EXE` or
+`STUNT.EXE`, the emulator or the link failed, 2 when the plan, the patched mapping or a probe
+site was refused. Plan offsets are unpatched image and DS offsets; `--build patch3` maps them
+through #78's pairing (`work/2026-11/debugger-breakpoints/spec.md`).
 """
 
 from __future__ import annotations
@@ -27,11 +27,16 @@ from stunt_reel.dbx.boot import DOSBOX_X_VERSION, booted
 from stunt_reel.dbx.link import LinkError
 from stunt_reel.dbx.plan import PlanError, for_patch3, load_plan
 from stunt_reel.dbx.run import run_plan
+from stunt_reel.dbx.stunt import CLOCK as STUNT_CLOCK
+from stunt_reel.dbx.stunt import DGROUP_PARAGRAPH as STUNT_DGROUP
+from stunt_reel.dbx.stunt import booted_stunt
 from stunt_reel.tac.emulator import EmulatorUnavailable, GuestTimeout
 from stunt_reel.tac.playone import PATCH3, UNPATCHED
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+
+    from stunt_reel.dbx.plan import Plan
 
 SUMMARY_LINES: int = 40
 DISTINCT: int = 8
@@ -44,8 +49,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--plan", type=Path, required=True, help="plan TOML (tools/dosbox-x/plans/)"
     )
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
         "--film", type=dataroot.data_path_arg, default="corpus/stisldem/VAULT/CTRY.FLM"
+    )
+    source.add_argument(
+        "--stunt-set",
+        type=dataroot.data_path_arg,
+        help="STUNT.EXE .SET to fly instead of a PLAYONE film",
     )
     parser.add_argument("--build", choices=game_builds.BUILD_NAMES, default="unpatched")
     parser.add_argument("--out", type=Path, default=root / "debug", help="output root")
@@ -98,6 +109,51 @@ def reserve_output(directory: Path, stem: str) -> Path:
         return path
 
 
+def _run_stunt(args: argparse.Namespace, plan: Plan, builds: Path, set_file: Path) -> int:
+    """Run *plan* on *set_file* in STUNT.EXE; see the module docstring for the exit codes."""
+    if args.build != "unpatched":
+        print("debug-x: --stunt-set flies the unpatched build only", file=sys.stderr)
+        return 2
+    engine = game_builds.build_tree(builds, args.build)
+    try:
+        image = load_image(engine / "STUNT.EXE")
+    except (OSError, ValueError) as exc:  # no build there, or not LZEXE
+        print(f"debug-x: {exc}", file=sys.stderr)
+        return 1
+    unloaded = Runtime(image, 0, STUNT_DGROUP, 0)
+    for probe in plan.probes:
+        if probe.kind == "break" and probe.at is not None:
+            try:
+                unloaded.code_site(probe.at, probe.cs)
+            except ValueError as exc:
+                print(f'debug-x: probe "{probe.name}": {exc}', file=sys.stderr)
+                return 2
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    path = reserve_output(args.out / set_file.stem, f"{plan.name}-{args.build}-{stamp}")
+    header = {
+        "build": args.build,
+        "set": set_file.name,
+        "emulator": f"dosbox-x {DOSBOX_X_VERSION}",
+        "vm": 0,
+        "dgroup_paragraph": STUNT_DGROUP,
+        "patched_mapping": {},
+    }
+    try:
+        with (
+            booted_stunt(set_file, engine, cycles="max") as boot,
+            path.open("w", encoding="utf-8", newline="\n") as out,
+        ):
+            rt = Runtime(image, boot.load, STUNT_DGROUP, 0)
+            result = run_plan(boot.link, rt, plan, STUNT_CLOCK, out, header=header, start=None)
+    except (EmulatorUnavailable, GuestTimeout, LinkError, OSError) as exc:
+        print(f"debug-x: {exc}", file=sys.stderr)
+        return 1
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    print(path)
+    print("\n".join(summary(records)))
+    return {"refused": 2, "link_lost": 1, "error": 1}.get(result.reason, 0)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the plan; see the module docstring for the exit codes."""
     args = parse_args(sys.argv[1:] if argv is None else argv)
@@ -109,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"debug-x: {exc}", file=sys.stderr)
         return 2
     builds = dataroot.data_root() / game_builds.BUILDS_DIR
+    if args.stunt_set is not None:
+        return _run_stunt(args, plan, builds, args.stunt_set)
     try:
         image = load_image(game_builds.build_tree(builds, args.build) / "PLAYONE.EXE")
         unpatched = (

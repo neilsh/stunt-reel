@@ -25,6 +25,13 @@ mod ground_order;
 mod ground_split;
 mod map_bin;
 mod mesh;
+mod open_hill;
+mod open_model;
+mod open_model_gen;
+mod open_model_person;
+mod open_model_plane;
+mod open_model_sprites;
+mod open_model_vehicle;
 mod placed;
 mod probe;
 mod scenery;
@@ -37,10 +44,31 @@ pub(crate) use assemble::build_world_placed;
 pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world, build_world_as};
 pub use ground_order::GroundOrder;
 pub use mesh::{Bake, GROUND_NODE, PropRun};
+pub use open_hill::OpenHill;
+pub use open_model::{
+    Axis, CityGrid, Coast, District, IslandFeatures, LAND_COLOUR, LOT_COLOUR, MeshPart,
+    OpenModelBox, OpenModelMesh, PropClass, PropOpenModel, RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR,
+    Rail, RoadKit, Runway, SEA_COLOUR, SmoothTriangle, box_faces, build_open_model_world,
+    class_colour, drop_town_roads, grid_streets, open_model_shape, strip_quad,
+};
+pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES, generator_mesh};
+pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
+pub use open_model_plane::{
+    Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
+    GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose,
+    PROPELLER_OPERAND, PanelLines, PlaneKind, PlaneSpec, Profile, Ramp, Rider, Tail, TailKind,
+    Wing,
+};
+pub use open_model_sprites::{
+    EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,
+    open_model_sprite_shape, open_model_sprites,
+};
+pub use open_model_vehicle::{VEHICLE_COLOURS, VEHICLE_KINDS};
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
 pub use probe::ProbeActor;
 pub use scenery::{
-    PartitionStep, SceneryShapes, ScnNode, ScnStop, ScnStopReason, Split, scenery_shape_ids,
+    PartitionStep, SceneryShapes, SceneryTree, ScnNode, ScnStop, ScnStopReason, Split,
+    scenery_shape_ids,
 };
 pub(crate) use scenery::{Placements, place_props_among};
 pub use slot_order::SlotEntry;

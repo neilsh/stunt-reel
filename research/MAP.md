@@ -44,7 +44,7 @@
 
 ## parity/aircraft
 
-- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain ramp phase.
+- [`parity/aircraft/aircraft-shading.md`](parity/aircraft/aircraft-shading.md): How aircraft shading differs from PLAYONE: no dither; the edge walk, red-ramp fix, 12-bit camera, floored corners and span clip cut it; off corners explain much of the ramp phase.
 - [`parity/aircraft/hero-aircraft-orientation.md`](parity/aircraft/hero-aircraft-orientation.md): Records the actor orientation fixes for the CTRY.FLM hero aircraft: DOS rotation order, shapes that decode upside down, and the 48 axis-permutation sweep that ruled out other composition orders.
 - [`parity/aircraft/hero-aircraft-placement.md`](parity/aircraft/hero-aircraft-placement.md): Records where the CTRY.FLM hero aircraft (shape 0x7F37) sits and how its body draws: position re-measures, SORTON subtrees, SHADE colour, ground offset, mesh vertices; the residual is open.
 - [`parity/aircraft/hero-shadow.md`](parity/aircraft/hero-shadow.md): Our actor ground shadow against the capture's: the flattened index-0 redraw adopted in #206, its plane, box height, view-slot and facing-gate rules, what each scored, and what is left open.
@@ -81,6 +81,7 @@
 - [`parity/measurement/evidence-limits.md`](parity/measurement/evidence-limits.md): What the parity scores do not yet establish: film coverage, metric caveats, the non-deterministic reference, GPU and lavapipe differences, and what dosbox-automation captures can show.
 - [`parity/measurement/method.md`](parity/measurement/method.md): Defines the parity loop that judges a render change against PLAYONE.EXE: capture, render, SSIM and IoU scoring with the fade floor, compare verdicts, dead ends and how to read the legacy parity log.
 - [`parity/measurement/metric-bench.md`](parity/measurement/metric-bench.md): Records how the parity metrics behave: the planted-fault metric bench and recapture noise of the reference films (with and without sound).
+- [`parity/measurement/open-models.md`](parity/measurement/open-models.md): How a film drawn with open models is judged: contact recall, contact-kind agreement (actor-in-rock) and framing Jaccard against the game's placements; SSIM/IoU stay for .ALL films only.
 - [`parity/measurement/probes.md`](parity/measurement/probes.md): Procedures for diagnosing one parity discrepancy: `parity_probe.py` modes, `DBG_` switch sweeps via `mise run sweep`, capture-side experiments, and environment pitfalls.
 - [`parity/measurement/report-fields.md`](parity/measurement/report-fields.md): The keys and JSON types of the parity reports `report.json` and `compare.json`, checked against `stuntreel parity` output on synthetic fixtures by the `report_doc.rs` test.
 
@@ -89,12 +90,13 @@
 - [`parity/surveys/attribution.md`](parity/surveys/attribution.md): Splits the SSIM loss of the seven VAULT reference films by render layer: props lead on four and terrain on two, and a pre-decal CTRY window study puts most loss at edges, not flat colour.
 - [`parity/surveys/batch-vault-films.md`](parity/surveys/batch-vault-films.md): Reads the ten retail vault films through the batch survey: the vision-model error readout, their render-store scores and capture rates, and the suspects rescored on the stride plan.
 - [`parity/surveys/batch.md`](parity/surveys/batch.md): Survey of corpus films through `mise run batch-parity`'s archive, capture, render and score stages: the score spread of the 79 of 529 scored when it stopped, stage costs, capture failures, rescores.
+- [`parity/surveys/island-feature-dependence.md`](parity/surveys/island-feature-dependence.md): Per film, which island features it touches, passes near, frames or walks on, by stuntreel map-contacts: 350 of 407 community and 7 of 10 vault films touch a placement; counts only, no shape names.
 - [`parity/surveys/reference-readouts.md`](parity/surveys/reference-readouts.md): Error readouts of the seven Patch #3 references, from the first on 2026-11-16 through the 2026-12-01 `aircraft-shading` baseline, and the 2026-11-26 split of one readout change into render and grader.
 
 ## playone-exe
 
 - [`playone-exe/actor-shadow.md`](playone-exe/actor-shadow.md): How PLAYONE draws an actor's ground shadow: the probe 0x240A's plane and box height, the flattened index-0 redraw under work:0x806C, the view slot's shadow, and the view cull as its altitude cutoff.
-- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x14`, `0x18` and `0x1A`, per frame from the clock and film variables 10 and 12 (`0x16` is per actor), their readers, the rotor's and propellers' arm by `0x12`, the `ROT*` census.
+- [`playone-exe/angle-bank.md`](playone-exe/angle-bank.md): Bank words `0x10`..`0x1A` per frame from the clock and film variables 10 and 12, their readers, the rotor arm by `0x12`, the `ROT*` census; `0x18`/`0x1A` turn landing gear.
 - [`playone-exe/capture-dosbox-automation.md`](playone-exe/capture-dosbox-automation.md): dosbox-automation 0.85.1 as capture emulator: frame-locked capture of `film_tick`, bit-identical `CTRY.FLM` runs, sound samples that make replays differ, torn pages, DAC lag, the Lua budget.
 - [`playone-exe/debugger-plans.md`](playone-exe/debugger-plans.md): How `mise run debug-x` breakpoint plans run on DOSBox-X: boot and key entry, image offset to live `CS:IP` mapping on both builds, the `BPM` watch filter that names a writer, and the hit loop.
 - [`playone-exe/dosbox-x-legacy.md`](playone-exe/dosbox-x-legacy.md): What the retired DOSBox-X capture harness established, for reading old captures: link framing, debugger verbs and crashes, the session protocol, late wall-paced tags, speed tests and capture ends.
@@ -135,10 +137,11 @@
 
 - [`render-perf/lavapipe-ab-pair-count.md`](render-perf/lavapipe-ab-pair-count.md): Pairs mise run ab needs on Span B lavapipe under #1018's A/A rule: ±2% about 20, ±1% 42 to 192 at 90%; at 4 pairs a perfect runner passes ±1% 21% to 43% of the time.
 - [`render-perf/lavapipe-instruction-counts.md`](render-perf/lavapipe-instruction-counts.md): Valgrind counts of a lavapipe render moved up to 0.07% between repeats, almost all in glibc's malloc and memmove; outside them 0.01%, and #951's 0.13% to 0.23% cuts were 10x to 40x that range.
-- [`render-perf/lavapipe-render-time.md`](render-perf/lavapipe-render-time.md): Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1789 with what each one measured, where the loop's time goes, and what was deferred or ruled out.
+- [`render-perf/lavapipe-render-time.md`](render-perf/lavapipe-render-time.md): Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1791 with what each one measured, where the loop's time goes, and what was deferred or ruled out.
 - [`render-perf/lavapipe-render-workers.md`](render-perf/lavapipe-render-workers.md): How a headless render uses cores and RAM: LP_NUM_THREADS scaling, child processes against in-process VkDevices, `--workers`, and per-worker memory before and after #1093 and #1094.
 - [`render-perf/lavapipe-timing-noise.md`](render-perf/lavapipe-timing-noise.md): Run-to-run spread of one binary as both variants of mise run ab or run back to back on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine.
 - [`render-perf/lavapipe-world-draws.md`](render-perf/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
+- [`render-perf/modern-look-frame-time.md`](render-perf/modern-look-frame-time.md): Modern-look ms/frame per reference film on cloud lavapipe with each effect switched (#1881): sun shadows cost 16% to 44% outside LAND; road pieces sit within run spread (#2015).
 
 ## research
 

@@ -11,6 +11,9 @@ This file holds everything a review needs; open another file only where a line b
 ## What to check
 
 Review the diff against its merge base with `origin/main` (or, for a stacked PR, its parent branch) for `AGENTS.md` standards and `docs/SPEC.md` compliance, plus `AGENTS.md` § 3 rule 5 when the diff touches a path it names.
+Read the issue the PR body's `Fixes`, `Closes` or `Part of #<N>` line names, and the plan it links (a work `plan.md` or a `## Tentative plan` / `## Implementer brief` comment), and list each requirement they state.
+Mark each `met`, `waived` or `missing`; `waived` needs a PR-body line `Waived: <requirement> — <why>`.
+A `missing` requirement is a `blocking` finding.
 Read only the `docs/SPEC.md` sections the diff bears on (find them with `grep -n '^#' docs/SPEC.md`, then read that range): § 2 (invariants `[I1]`–`[I8]`) for a change under `crates/` or `python/`, § 2.4 (evidentiary tiers) for a change under `research/`, and the defining section of each anchor the diff names (`python/stunt_reel/doc_anchors.py` says where `[FMT-*]` and `[MEM-*]` anchors live).
 A diff that touches only Markdown outside `research/` and names no anchor needs no `SPEC.md` read.
 When rule 5 applies, run `mise run claim-words -- <base>` in your review worktree and treat each hit as a line to check: narrow it or justify it against its evidence.
@@ -41,19 +44,25 @@ Write the comment to `build/scratch/review-<n>.md` and post it with `gh pr comme
 
 Its first line is exactly `Opus review at <7-char head SHA>: clean` or `Opus review at <7-char head SHA>: needs changes`.
 The verdict is `needs changes` when any finding is `blocking`, or a `nit` that must be fixed before merge; otherwise `clean`.
+An in-scope nit whose fix changes under about 30 lines must be fixed before merge; only a larger or out-of-scope nit is filed as a follow-up issue (Neil, 2026-12-08).
 Then give each finding as `file:line — problem — fix`, marked `blocking` or `nit`, and name its defect class with every instance of that class in the diff, the PR body, the journal and the work README's `outcome`, an unchanged line the diff makes false included, so one fix round clears the class.
 A clean verdict says `No findings`, what was checked (files, gates, commands), and what could not be verified.
-A finding is a defect against a documented rule: `AGENTS.md`, `docs/SPEC.md` or the issue's acceptance criteria.
+Both verdicts then give a `Requirements` list, one line per requirement: `- <requirement> — met | waived (<why>) | missing`.
+A finding is a defect against a documented rule: `AGENTS.md`, `docs/SPEC.md` or the issue's or plan's requirements.
 Anything else is at most an alternative, never a defect: a simpler design, a different seam, or an existing helper that would replace new code.
 
 ```
 Opus review at 0123456: needs changes
 - crates/x/src/y.rs:42 — doc says "all", but the test covers one case — test both variants (blocking).
+Requirements
+- Reviewer lists each plan requirement — met
 ```
 
 ```
 Opus review at 0123456: clean
 No findings. Checked diff against origin/main and `mise run check` (4/4); could not verify capture offsets (no data root).
+Requirements
+- Reviewer lists each plan requirement — met
 Alternatives (non-blocking)
 - Call the existing `read_at` helper instead of the new loop — removes 20 lines and their bounds checks — loses the batching the loop adds — owner.
 ```

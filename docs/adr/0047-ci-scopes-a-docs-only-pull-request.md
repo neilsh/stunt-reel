@@ -60,6 +60,8 @@ filter never starts leaves its check pending, which blocks the merge.
 - **Split `quality` into Rust, Python and docs jobs behind one aggregate check.** Rejected for
   now: it needs the ruleset's required checks re-pointed, an admin change, and it shortens
   full-gate pull requests rather than the docs-only wait.
+  Later adopted for speed, splitting Rust and Python only, with `quality-result` keeping the
+  required check's name, so no ruleset change was needed (`docs/quality-gate.md`).
 
 ## Consequences
 

@@ -1,0 +1,401 @@
+# Hills and rock mounds.
+# How rows are placed and what each key means: README.md beside this file.
+group = "hills"
+
+[[prop]]
+id = 0x020F
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0210
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0213
+min = [-174.0, -0.1, -186.0]
+max = [192.0, 299.9, 180.0]
+generator = "hill:peak:sand"
+
+[[prop]]
+id = 0x0214
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x02A0
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x02A1
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x02A5
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x02A6
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x030C
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x030E
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0310
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0312
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0314
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0315
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0350
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0368
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0369
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x036B
+solid = true
+generator = "arch:tan"
+yaw = 1
+
+[[prop]]
+id = 0x03D4
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x03D5
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x03D6
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x03D7
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x03DA
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x0401
+min = [-150.0, 0.0, 0.0]
+max = [150.0, 82.0, 0.0]
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x042A
+generator = "hill:corner:olive"
+yaw = 2
+
+[[prop]]
+id = 0x0443
+generator = "hill:corner:olive"
+yaw = 3
+
+[[prop]]
+id = 0x0445
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0446
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0447
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0448
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x044B
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0450
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x0452
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0465
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0466
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0467
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0468
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0473
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0474
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0475
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0476
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0477
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0479
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x047A
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x047C
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x047E
+generator = "crater:dam"
+
+[[prop]]
+id = 0x047F
+generator = "crater:pool"
+
+[[prop]]
+id = 0x0480
+generator = "crater:edge"
+yaw = 1
+
+[[prop]]
+id = 0x0481
+generator = "crater:edge"
+yaw = 1
+
+[[prop]]
+id = 0x0482
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x0483
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x0484
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x0485
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x0486
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0488
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x048A
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x048C
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x048F
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0491
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0493
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0495
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0497
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0499
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x049B
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x049D
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x049F
+generator = "crater"
+
+[[prop]]
+id = 0x04A0
+generator = "crater"
+
+[[prop]]
+id = 0x04A1
+generator = "crater"
+
+[[prop]]
+id = 0x05DB
+generator = "hill:mesa:ramp"
+
+[[prop]]
+id = 0x05DC
+generator = "hill:mesa:ramp2"
+
+[[prop]]
+id = 0x05DD
+generator = "hill:mesa:step"
+
+[[prop]]
+id = 0x05DE
+min = [-12.0, 0.0, -4.0]
+max = [7.5, 20.0, 4.0]
+generator = "hill:shelf:sand"
+
+[[prop]]
+id = 0x05DF
+generator = "hill:mesa:steep"
+
+[[prop]]
+id = 0x05E7
+generator = "hill:peak:sand"
+
+[[prop]]
+id = 0x05E8
+min = [-2.2, 0.0, -2.0]
+max = [9.0, 10.0, 2.0]
+generator = "hill:pass:sand"
+
+[[prop]]
+id = 0x05E9
+generator = "hill:mesa:sand"
+
+[[prop]]
+id = 0x05EA
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x05EC
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x05EE
+min = [-12.0, 0.0, -6.0]
+max = [12.0, 15.0, 6.0]
+generator = "hill:corner:sand"
+yaw = 1
+
+[[prop]]
+id = 0x05EF
+min = [-12.0, 0.0, -6.0]
+max = [12.0, 15.0, 6.0]
+generator = "hill:spur:sand"
+
+[[prop]]
+id = 0x05F0
+min = [-12.0, 0.0, -6.0]
+max = [12.0, 15.0, 6.0]
+generator = "hill:corner:sand"
+yaw = 1
+
+[[prop]]
+id = 0x05F5
+generator = "hill:peak:sand"
+
+[[prop]]
+id = 0x063B
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x0644
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x0645
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x0646
+generator = "hill:peak:grass"
+
+[[prop]]
+id = 0x0647
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x3F50
+solid = true
+generator = "hill:peak:grass"

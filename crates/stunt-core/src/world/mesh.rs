@@ -44,7 +44,7 @@ impl PropModels<'_> {
 }
 
 /// Half-width of the ocean and fallback ground quads, in metres.
-const WORLD_EXTENT: f32 = 32000.0;
+pub(super) const WORLD_EXTENT: f32 = 32000.0;
 /// `SodVertex::flags` bit for unshaded faces.
 pub(super) const FLAGS_UNSHADED: u8 = 0x04;
 /// Palette index of the ocean quad.
@@ -389,7 +389,7 @@ fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX; the counts are growth since the offsets"
 )]
-fn push_mesh_node(
+pub(super) fn push_mesh_node(
     ir: &mut SodModelIr,
     name: &str,
     parent: NodeId,
@@ -436,6 +436,8 @@ fn push_flat_quad(ir: &mut SodModelIr, y: f32, color: u8, scenery_class: u8) {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         });
     }
     ir.indices
@@ -811,6 +813,8 @@ fn push_prop_mesh(
                     decal_tie: v.decal_tie,
                     list_rank: v.list_rank,
                     floor_bias: v.floor_bias,
+                    true_colour: [0; 4],
+                    smooth_normal: [0; 4],
                 });
                 arena_index(ir.vertices.len() - 1)
             });
@@ -913,6 +917,8 @@ mod tests {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             },
         );
         prop_ir.indices = vec![0, 1, 2, 0, 1, 2];
@@ -1295,6 +1301,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         prop.vertices.extend([
             line(-2.0, 0),

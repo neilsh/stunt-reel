@@ -1,5 +1,6 @@
 //! The film scene: the timeline bound to its shapes and world, and the frame it draws.
 
+use crate::island_palette::IslandPalette;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
@@ -19,8 +20,10 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, GroundPlane, Placements, ProbeActor, ScnStop, SlotEntry, TapFailure, UnbakedProps, World,
-    WorldInputs, build_world_placed, place_props_among,
+    Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
+    Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
+    build_open_model_world, build_world_placed, drop_town_roads, open_model_shape,
+    place_props_among, scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -36,6 +39,7 @@ use super::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
     decode_res_shapes_among,
 };
+use super::smoke::{SmokeDraw, SmokePuff, is_smoke, smoke_column};
 use super::sprite::{cel_blend, sprite_gate_open};
 
 /// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
@@ -58,8 +62,8 @@ pub struct SceneInputs<'a> {
     pub anchors: Option<&'a [u8]>,
     /// `MAP.BIN` bytes (terrain patches).
     pub map: Option<&'a [u8]>,
-    /// `SCENERY.scn` bytes (prop placements).
-    pub scenery: Option<&'a [u8]>,
+    /// The scenery tree: prop placements, and for an `Image` tree the ground, `map` ignored.
+    pub scenery: Option<SceneryTree<'a>>,
     /// How many times `PLAYONE`'s level of detail the scenery draws at: 1 is `PLAYONE`'s
     /// (`WorldInputs::scenery_detail`).
     pub scenery_detail: u8,
@@ -67,6 +71,20 @@ pub struct SceneInputs<'a> {
     /// look draws them
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
+    /// The clean-room open-model island: when set, the world is built from it alone and
+    /// `anchors`, `map` and `scenery` are ignored (`world::build_open_model_world`).
+    pub open_models: Option<&'a IslandFeatures>,
+    /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
+    /// shape missing from both draws a 1 m box. Empty leaves such actors undrawn.
+    pub open_model_props: &'a [PropOpenModel],
+    /// Open models for the shapes the scenery tree places, by shape id, used only when
+    /// `shapes` is `None`; only ids the tree places take theirs, and a placed id with no row is
+    /// not placed. Its row wins over
+    /// `open_model_props` for an id that is both a placed shape and an actor's.
+    pub open_model_scenery: &'a [PropOpenModel],
+    /// Open models of the `OP_TAP` hills, drawn from `anchors` where the tree places a hill
+    /// whose shape `shapes` does not supply (issue #1928).
+    pub open_hills: &'a [OpenHill],
 }
 
 /// Why a film scene could not be built.
@@ -113,6 +131,165 @@ pub struct SceneReport {
     pub tap_failures: Vec<TapFailure>,
 }
 
+/// Highest a car, train or plane open-model box's floor may ride above the flat open-model ground and still be
+/// lowered onto it: the film drives it on the island's own, slightly raised, ground.
+const MAX_GROUND_GAP: f32 = 0.6;
+
+/// Adds an open-model box for each of `actors` that `shapes` lacks: its row of `props`, else a
+/// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car, train or plane
+/// model whose lowest point, turned and placed by each of its film poses (`poses`, by shape),
+/// stays up to [`MAX_GROUND_GAP`] above `y = 0` is brought down to it, so its wheels touch the
+/// flat open-model ground at the attitude the film rests it in (a taildragger's raised nose): a
+/// car or train box's floor is stretched down, a plane's whole box is lowered, since stretching
+/// a pitched plane would grow it well past the game's.
+fn fill_open_model_shapes(
+    shapes: &mut HashMap<u16, SodModelIr>,
+    actors: &HashSet<u16>,
+    props: &[PropOpenModel],
+    poses: &HashMap<u16, Vec<[f32; 16]>>,
+) {
+    for &id in actors.iter().filter(|&&id| id != 0) {
+        if let Entry::Vacant(slot) = shapes.entry(id) {
+            let fallback = PropOpenModel {
+                id,
+                min: [-0.5, 0.0, -0.5],
+                max: [0.5, 1.0, 0.5],
+                class: PropClass::Other,
+                solid: false,
+                pass_through: false,
+                flat: false,
+                sprite: false,
+                plane: None,
+                mesh: None,
+                colour: None,
+                dressing: None,
+            };
+            let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
+            let wheeled = matches!(
+                prop.class,
+                PropClass::Car | PropClass::Train | PropClass::Plane
+            );
+            let mut shape = open_model_shape(prop);
+            let poses = poses.get(&id).map_or(&[][..], Vec::as_slice);
+            if wheeled && (prop.mesh.is_some() || prop.plane.is_some()) {
+                let gap = lowest_point(&shape, poses);
+                if gap > 0.0 && gap <= MAX_GROUND_GAP {
+                    // Moving the box moves the turned floor by less than the gap, so a few rounds
+                    // close what one leaves.
+                    let mut grounded = prop.clone();
+                    let mut gap = gap;
+                    for _ in 0..GROUNDING_ROUNDS {
+                        grounded.min[1] -= gap;
+                        if prop.class == PropClass::Plane {
+                            grounded.max[1] -= gap;
+                        }
+                        shape = open_model_shape(&grounded);
+                        gap = lowest_point(&shape, poses);
+                        if gap.abs() < GROUNDING_TOLERANCE {
+                            break;
+                        }
+                    }
+                }
+            }
+            slot.insert(shape);
+        }
+    }
+}
+
+/// Most stretches [`fill_open_model_shapes`] makes to ground one model.
+const GROUNDING_ROUNDS: usize = 4;
+/// A grounded model's floor is this close to `y = 0`, in `[I1]` metres.
+const GROUNDING_TOLERANCE: f32 = 0.005;
+
+/// The lowest world `y` of `shape`'s vertices over `poses` (actor world matrices, column-major);
+/// infinite with no pose or vertex.
+fn lowest_point(shape: &SodModelIr, poses: &[[f32; 16]]) -> f32 {
+    poses
+        .iter()
+        .flat_map(|m| {
+            shape.vertices.iter().map(move |v| {
+                let [x, y, z] = v.position;
+                m[1] * x + m[5] * y + m[9] * z + m[13]
+            })
+        })
+        .fold(f32::INFINITY, f32::min)
+}
+
+/// Width of the road an open-model car's ground track lays down, in `[I1]` metres.
+const CAR_ROAD_WIDTH: f32 = 3.0;
+/// Track points closer than this to the last kept one are dropped.
+const CAR_ROAD_STEP: f32 = 4.0;
+/// Highest a car may be and still count as on the ground.
+const CAR_ROAD_MAX_Y: f32 = 1.5;
+/// How far a car road runs on past each end of its track, so it doesn't stop under the car.
+const CAR_ROAD_RUN_ON: f32 = 30.0;
+
+/// A road strip along each car actor's ground track (as `Rail`s of [`CAR_ROAD_WIDTH`]), from
+/// its positions at most [`CAR_ROAD_MAX_Y`] high, thinned to [`CAR_ROAD_STEP`]; a track breaks
+/// where the car leaves the ground.
+fn car_roads(timeline: &FilmTimeline, props: &[PropOpenModel]) -> Vec<Rail> {
+    let is_car = |id: u16| {
+        props
+            .iter()
+            .any(|p| p.id == id && p.class == PropClass::Car)
+    };
+    let mut open: HashMap<u32, Vec<[f32; 2]>> = HashMap::new();
+    let mut roads = Vec::new();
+    for slice in timeline.slices() {
+        for actor in &slice.record.actors {
+            if !is_car(actor.shape_id) {
+                continue;
+            }
+            let [x, y, z] = actor.position_meters;
+            if y > CAR_ROAD_MAX_Y {
+                if let Some(points) = open.remove(&actor.actor_id) {
+                    roads.push(points);
+                }
+                continue;
+            }
+            let points = open.entry(actor.actor_id).or_default();
+            // The last point always follows the car; it is kept once the car is a step past it.
+            match points.as_mut_slice() {
+                [.., [px, pz], last] if (x - *px).hypot(z - *pz) < CAR_ROAD_STEP => {
+                    *last = [x, z];
+                }
+                _ => points.push([x, z]),
+            }
+        }
+    }
+    roads.extend(open.into_values());
+    roads
+        .into_iter()
+        .filter_map(|mut points| {
+            run_on(&mut points);
+            (points.len() >= 2).then_some(points)
+        })
+        .map(|points| Rail {
+            points,
+            width: CAR_ROAD_WIDTH,
+        })
+        .collect()
+}
+
+/// Extends both ends of a road by [`CAR_ROAD_RUN_ON`] along its end segments.
+fn run_on(points: &mut [[f32; 2]]) {
+    let extend = |end: [f32; 2], inner: [f32; 2]| {
+        let (dx, dz) = (end[0] - inner[0], end[1] - inner[1]);
+        let len = dx.hypot(dz);
+        if len < 0.01 {
+            return end;
+        }
+        let k = CAR_ROAD_RUN_ON / len;
+        [end[0] + dx * k, end[1] + dz * k]
+    };
+    if let [first, second, ..] = points {
+        *first = extend(*first, *second);
+    }
+    if let [.., inner, last] = points {
+        *last = extend(*last, *inner);
+    }
+}
+
 /// The shapes a `--game` scene decodes, among the `present` ids of its `RES` items, and the
 /// placements of the walk that chose them: its actors' shapes and those the scenery walk
 /// `place` places when every present shape counts as placeable, or `None` (all of them) when
@@ -128,8 +305,8 @@ pub struct SceneReport {
 fn wanted_shapes(
     present: &HashSet<u16>,
     actor_shapes: &HashSet<u16>,
-    scenery: Option<&[u8]>,
-    place: impl FnOnce(&[u8], &HashSet<u16>) -> Placements,
+    scenery: Option<SceneryTree<'_>>,
+    place: impl FnOnce(SceneryTree<'_>, &HashSet<u16>) -> Placements,
 ) -> (Option<HashSet<u16>>, Option<Placements>) {
     let mut wanted = actor_shapes.clone();
     let Some(bytes) = scenery else {
@@ -216,8 +393,8 @@ pub struct SpriteDraw {
     /// The world's placements the scenery walk draws after this sprite's slot, as ascending
     /// indices into [`World::placements`]' records, only those the world draws
     /// ([`crate::world::PlacementRecords::slot_order`]; `research/playone-exe/scene-walk-actors.md`).
-    /// `None` when the walk gives the slot no place: no world, no decoded header for the
-    /// slot's extent, or a node on its path that drops it.
+    /// `None` when the walk gives the slot no place: no world, no header or open-model sprite
+    /// extent for the slot's extent, or a node on its path that drops it.
     pub after: Option<Vec<u32>>,
     /// The neighbouring frame the modern look fades this one with, by how far the bank word
     /// has gone through it; `None` for no fade. The other looks draw [`Self::image_id`] alone.
@@ -258,6 +435,9 @@ pub struct SceneFrame {
     /// The explosions among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
     /// ([`BlastDraw`], #1719 spike), in actor order.
     pub blasts: Vec<BlastDraw>,
+    /// The smoke columns among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
+    /// ([`SmokeDraw`]), in actor order.
+    pub smoke: Vec<SmokeDraw>,
     /// One draw per [`World::view_facing`] prop whose shape is in the table, turned with
     /// this tick's camera heading; drawn as props, never with a shadow.
     pub view_facing: Vec<ActorDraw>,
@@ -282,6 +462,10 @@ struct FoundBlast {
     image_id: Option<u16>,
 }
 
+/// A smoke puff [`FilmScene::sprite_draws`] found, before [`FilmScene::smoke`] gathers it into
+/// its column: the slot's actor id, its draw's index and the puff.
+type FoundPuff = (u32, usize, SmokePuff);
+
 /// A film with the shapes and static world it plays against.
 #[derive(Debug, Clone)]
 pub struct FilmScene {
@@ -301,6 +485,9 @@ pub struct FilmScene {
     placed_extents: HashMap<u16, ShapeExtent>,
     /// Frames of the shapes' sprites, by resource id.
     images: HashMap<u16, SpriteImage>,
+    /// The open-model island's palette, applied over every frame's film palette; `None` keeps
+    /// the game's.
+    island_palette: Option<IslandPalette>,
     /// The actors' shape streams, to decode again under each actor's light.
     relit: RelitShapes,
     /// Wall-clock time [`Self::load_with_timeline`] spent building the world, the scenery walk
@@ -310,6 +497,9 @@ pub struct FilmScene {
     /// Whether frames carry their explosions ([`SceneFrame::blasts`]); set by
     /// [`Self::with_blasts`].
     blasts: bool,
+    /// Whether frames carry their smoke columns ([`SceneFrame::smoke`]); set by
+    /// [`Self::with_smoke`].
+    smoke: bool,
     /// What the explosions read every frame, built on the first frame that has any.
     blast_cache: OnceLock<BlastCache>,
 }
@@ -361,9 +551,11 @@ impl FilmScene {
             shape_names: ShapeNames::default(),
             placed_extents: HashMap::new(),
             images: HashMap::new(),
+            island_palette: None,
             relit: RelitShapes::default(),
             world_build: Duration::ZERO,
             blasts: false,
+            smoke: false,
             blast_cache: OnceLock::new(),
         };
         scene.index_facing();
@@ -398,6 +590,14 @@ impl FilmScene {
         self
     }
 
+    /// Makes each frame carry its smoke columns ([`SceneFrame::smoke`]), which only the modern
+    /// look's particles read; without it the list stays empty and costs nothing.
+    #[must_use]
+    pub fn with_smoke(mut self) -> Self {
+        self.smoke = true;
+        self
+    }
+
     /// The actors' shape streams and the world light the scene's shapes were decoded under.
     #[must_use]
     pub fn relit_shapes(&self) -> &RelitShapes {
@@ -410,6 +610,19 @@ impl FilmScene {
     pub fn with_images(mut self, images: HashMap<u16, SpriteImage>) -> Self {
         self.images = images;
         self
+    }
+
+    /// Draws the scene in `palette` over the film's own (issue #1949).
+    #[must_use]
+    pub fn with_island_palette(mut self, palette: IslandPalette) -> Self {
+        self.island_palette = Some(palette);
+        self
+    }
+
+    /// The open-model island's palette, when the scene draws in one.
+    #[must_use]
+    pub fn island_palette(&self) -> Option<&IslandPalette> {
+        self.island_palette.as_ref()
     }
 
     /// Records how long the world took to build.
@@ -557,7 +770,7 @@ impl FilmScene {
         // The world build ignores a shape's paint, so a painted actor shape placed as a
         // prop draws by depth.
         let painted = |id: u16| inputs.paint_actors && actor_shapes.contains(&id);
-        let decoded = match inputs.shapes {
+        let mut decoded = match inputs.shapes {
             Some(ShapeSource::Archive(bytes)) => {
                 decode_archive_shapes_painted(bytes, &anchors, light, painted)
                     .map_err(SceneError::Archive)?
@@ -595,24 +808,85 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
+        if inputs.shapes.is_none()
+            && let Some(scenery) = inputs.scenery
+        {
+            let placed = scenery_shape_ids(scenery).shapes;
+            for prop in inputs
+                .open_model_scenery
+                .iter()
+                .filter(|p| placed.contains(&p.id))
+            {
+                decoded
+                    .shapes
+                    .entry(prop.id)
+                    .or_insert_with(|| open_model_shape(prop));
+            }
+            // A hill is placed only if it has a shared model; the world draws each placement
+            // from the anchors instead (`world::OpenHill`).
+            for hill in inputs.open_hills.iter().filter(|h| placed.contains(&h.id)) {
+                if let Some(prop) = hill.placed(&anchors, [0.0; 3]) {
+                    decoded
+                        .shapes
+                        .entry(hill.id)
+                        .or_insert_with(|| open_model_shape(&prop));
+                }
+            }
+        }
+        if !inputs.open_model_props.is_empty() {
+            let mut poses: HashMap<u16, Vec<[f32; 16]>> = HashMap::new();
+            for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {
+                poses
+                    .entry(actor.shape_id)
+                    .or_default()
+                    .push(actor.compute_world_matrix());
+            }
+            fill_open_model_shapes(
+                &mut decoded.shapes,
+                &actor_shapes,
+                inputs.open_model_props,
+                &poses,
+            );
+        }
         let world_started = Instant::now();
-        let world = build_world_placed(
-            &WorldInputs {
-                anchors: &anchors,
-                map: inputs.map,
-                scenery: inputs.scenery,
-                view_eyes: &eyes,
-                max_zoom,
-                max_lod_shift,
-                min_corner_depth,
-                scenery_detail: inputs.scenery_detail,
-                anchored_shapes: &decoded.anchored,
-                light,
-            },
-            &decoded.shapes,
-            Bake::Shared,
-            placements,
-        );
+        let world = if let Some(features) = inputs.open_models {
+            // Lots stay clear of every point the film's cameras and actors pass through, so no
+            // open model building swallows a shot or an actor.
+            let clear: Vec<[f32; 3]> = timeline
+                .slices()
+                .iter()
+                .flat_map(|slice| {
+                    let actors = slice.record.actors.iter().map(|a| a.position_meters);
+                    std::iter::once(slice.record.camera.eye).chain(actors)
+                })
+                .collect();
+            // Cars drive on roads: each car actor's ground track becomes a road strip.
+            let mut features = features.clone();
+            drop_town_roads(&mut features);
+            features
+                .roads
+                .extend(car_roads(&timeline, inputs.open_model_props));
+            Some(build_open_model_world(&features, &clear))
+        } else {
+            build_world_placed(
+                &WorldInputs {
+                    anchors: &anchors,
+                    map: inputs.map,
+                    scenery: inputs.scenery,
+                    view_eyes: &eyes,
+                    max_zoom,
+                    max_lod_shift,
+                    min_corner_depth,
+                    scenery_detail: inputs.scenery_detail,
+                    anchored_shapes: &decoded.anchored,
+                    open_hills: inputs.open_hills,
+                    light,
+                },
+                &decoded.shapes,
+                Bake::Shared,
+                placements,
+            )
+        };
         let world_build = walk_time.saturating_add(world_started.elapsed());
         let report = SceneReport {
             skipped: decoded.skipped,
@@ -628,10 +902,13 @@ impl FilmScene {
         };
         let mut streams = decoded.streams;
         streams.retain(|id, _| actor_shapes.contains(id));
+        let relit = RelitShapes::new(streams, light)
+            .with_paint(inputs.paint_actors)
+            .with_posable(decoded.shapes.iter().map(|(&id, shape)| (id, shape)));
         Ok((
             Self::new(timeline, decoded.shapes, world)
                 .with_images(decoded.images)
-                .with_relit_shapes(RelitShapes::new(streams, light).with_paint(inputs.paint_actors))
+                .with_relit_shapes(relit)
                 .with_world_build(world_build),
             report,
         ))
@@ -745,6 +1022,7 @@ impl FilmScene {
                 actors: Vec::new(),
                 sprites: Vec::new(),
                 blasts: Vec::new(),
+                smoke: Vec::new(),
                 view_facing: Vec::new(),
                 palette: PaletteControls::default(),
                 credits: None,
@@ -801,9 +1079,13 @@ impl FilmScene {
                     }),
                     shadow_only: a.view,
                     light,
-                    bank: shape.decode().map_or(AngleBank::REST, |decode| {
-                        banks.at(tick, a.animate()).only(&decode.bank_operands)
-                    }),
+                    bank: match shape.decode() {
+                        Some(decode) => banks.at(tick, a.animate()).only(&decode.bank_operands),
+                        None if shape.joint_turns().next().is_some() => {
+                            banks.at(tick, a.animate()).only(&shape.bank_operands())
+                        }
+                        None => AngleBank::REST,
+                    },
                 }
             })
             .collect();
@@ -852,15 +1134,15 @@ impl FilmScene {
                 bank: AngleBank::REST,
             });
         }
-        let (sprites, found) =
+        let (sprites, found, puffs) =
             self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
-        let blasts = self.blasts(
-            tick,
-            &found,
-            &actors,
-            &view_facing,
-            previous_actors.as_deref(),
-        );
+        let moving = if found.is_empty() && puffs.is_empty() {
+            Vec::new()
+        } else {
+            moving_draws(&actors, previous_actors.as_deref())
+        };
+        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving);
+        let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
         SceneFrame {
             tick,
             view: ViewCamera::from_authored(&record.camera),
@@ -869,6 +1151,7 @@ impl FilmScene {
             actors,
             sprites,
             blasts,
+            smoke,
             view_facing,
             palette: record.palette,
             credits: self.timeline.credits_at(tick).cloned(),
@@ -880,8 +1163,9 @@ impl FilmScene {
     }
 
     /// The sprite draws of `draws`, the actor draws [`Self::frame`] made from `actors` in
-    /// order, at `tick`, seen by `camera`, and, with [`Self::with_blasts`], the explosions among
-    /// them ([`is_blast`]), drawn cel or not.
+    /// order, at `tick`, seen by `camera`, and, with [`Self::with_blasts`] and
+    /// [`Self::with_smoke`], the explosions ([`is_blast`]) and smoke puffs ([`is_smoke`]) among
+    /// them, drawn cel or not.
     ///
     /// Each sprite's frame comes from its bank word ([`FrameBanks::at`]). Only an `Always` or a
     /// matching `ActorState` gate is evaluated; a sprite under another gate is drawn, since none has
@@ -894,12 +1178,13 @@ impl FilmScene {
         actors: &[ActorTransform],
         draws: &[ActorDraw],
         banks: FrameBanks,
-    ) -> (Vec<SpriteDraw>, Vec<FoundBlast>) {
+    ) -> (Vec<SpriteDraw>, Vec<FoundBlast>, Vec<FoundPuff>) {
         let drawn = actors
             .iter()
             .filter(|a| self.shapes.contains_key(&a.shape_id));
         let mut out = Vec::new();
         let mut blasts = Vec::new();
+        let mut puffs = Vec::new();
         for (index, (actor, draw)) in drawn.zip(draws).enumerate() {
             let Some(shape) = self.shapes.get(&draw.shape_id) else {
                 continue;
@@ -925,6 +1210,17 @@ impl FilmScene {
                         image_id,
                     });
                 }
+                if self.smoke && is_smoke(sprite) {
+                    puffs.push((
+                        actor.actor_id,
+                        index,
+                        SmokePuff {
+                            ordinal,
+                            centre,
+                            size: sprite.size,
+                        },
+                    ));
+                }
                 let Some(image_id) = image_id else {
                     continue;
                 };
@@ -944,36 +1240,24 @@ impl FilmScene {
                 });
             }
         }
-        (out, blasts)
+        (out, blasts, puffs)
     }
 
     /// The [`BlastDraw`]s of the explosions `found` at `tick` among the frame's actor draws
-    /// `draws` and view-facing props `facing`, `previous` the slots a tick before.
+    /// `draws` and view-facing props `facing`, `moving` whether each draw moved over the tick
+    /// before ([`moving_draws`]).
     fn blasts(
         &self,
         tick: f32,
         found: &[FoundBlast],
         draws: &[ActorDraw],
         facing: &[ActorDraw],
-        previous: Option<&[ActorTransform]>,
+        moving: &[bool],
     ) -> Vec<BlastDraw> {
         if found.is_empty() {
             return Vec::new();
         }
         let cache = self.blast_cache.get_or_init(|| self.blast_cache());
-        let moving: Vec<bool> = draws
-            .iter()
-            .map(|draw| {
-                let DrawSource::Actor(id) = draw.source else {
-                    return false;
-                };
-                previous
-                    .into_iter()
-                    .flatten()
-                    .find(|p| p.actor_id == id)
-                    .is_some_and(|p| distance(p.position_meters, draw.position) > BLAST_REST_METRES)
-            })
-            .collect();
         found
             .iter()
             .map(|blast| {
@@ -982,9 +1266,8 @@ impl FilmScene {
                     size: blast.size,
                     own: blast.actor,
                     actors: draws,
-                    moving: &moving,
+                    moving,
                 };
-                let [_, y, _] = blast.centre;
                 BlastDraw {
                     source: DrawSource::Actor(blast.slot.0),
                     ordinal: blast.ordinal,
@@ -994,14 +1277,7 @@ impl FilmScene {
                     word: blast.word,
                     age: cache.words.age(blast.slot, tick).unwrap_or(0.0),
                     image_id: blast.image_id,
-                    ground: self.world.as_ref().map_or_else(
-                        || BlastGround::level(GroundPlane::LEVEL_ZERO),
-                        |w| {
-                            BlastGround::sampled(blast.centre, blast.size, |x, z| {
-                                w.ground_plane(x, z, y)
-                            })
-                        },
-                    ),
+                    ground: self.ground_round(blast.centre, blast.size),
                     solids: blast_solids(
                         &site,
                         |id| cache.extents.get(&id).copied(),
@@ -1011,6 +1287,68 @@ impl FilmScene {
                 }
             })
             .collect()
+    }
+
+    /// The [`SmokeDraw`]s of the smoke `puffs` found among the frame's actor draws `draws` and
+    /// view-facing props `facing`, one a slot in actor order; `moving` as for [`Self::blasts`].
+    /// A column's solids are an explosion's at its foot, its side the column's
+    /// ([`smoke_column`]).
+    fn smoke(
+        &self,
+        puffs: &[FoundPuff],
+        draws: &[ActorDraw],
+        facing: &[ActorDraw],
+        moving: &[bool],
+    ) -> Vec<SmokeDraw> {
+        if puffs.is_empty() {
+            return Vec::new();
+        }
+        let cache = self.blast_cache.get_or_init(|| self.blast_cache());
+        let mut columns: BTreeMap<usize, (u32, Vec<SmokePuff>)> = BTreeMap::new();
+        for &(id, actor, puff) in puffs {
+            columns
+                .entry(actor)
+                .or_insert((id, Vec::new()))
+                .1
+                .push(puff);
+        }
+        columns
+            .into_iter()
+            .filter_map(|(actor, (id, puffs))| {
+                let (puffs, foot, size) = smoke_column(puffs)?;
+                let site = BlastSite {
+                    centre: foot,
+                    size,
+                    own: actor,
+                    actors: draws,
+                    moving,
+                };
+                Some(SmokeDraw {
+                    source: DrawSource::Actor(id),
+                    actor,
+                    puffs,
+                    foot,
+                    size,
+                    ground: self.ground_round(foot, size),
+                    solids: blast_solids(
+                        &site,
+                        |id| cache.extents.get(&id).copied(),
+                        self.world.as_ref().map(|w| &w.placements),
+                        facing,
+                    ),
+                })
+            })
+            .collect()
+    }
+
+    /// The ground round `centre` for a blast or column `size` across ([`BlastGround::sampled`]),
+    /// level at 0 without a world.
+    fn ground_round(&self, centre: [f32; 3], size: f32) -> BlastGround {
+        let [_, y, _] = centre;
+        self.world.as_ref().map_or_else(
+            || BlastGround::level(GroundPlane::LEVEL_ZERO),
+            |w| BlastGround::sampled(centre, size, |x, z| w.ground_plane(x, z, y)),
+        )
     }
 
     /// The scene's [`BlastCache`]: the ages of every slot whose shape has an explosion, and the
@@ -1049,10 +1387,16 @@ impl FilmScene {
         shape: &SodModelIr,
     ) -> Option<Vec<u32>> {
         let records = &self.world.as_ref()?.placements;
-        let header = shape.decode()?.header;
+        // An authored open-model sprite shape has no header; it takes the game shape's extent.
+        let extent = match shape.decode() {
+            Some(record) => {
+                SlotEntry::extent_of(record.header.bounding_size, record.header.scale_index)
+            }
+            None => crate::world::open_model_sprite_extent(actor.shape_id)?,
+        };
         let entry = SlotEntry {
             position: dos_axes(actor.position_meters),
-            extent: SlotEntry::extent_of(header.bounding_size, header.scale_index),
+            extent,
         };
         let after = records.slot_order(dos_axes(camera.eye), dos_axes(camera.target), entry)?;
         Some(
@@ -1113,12 +1457,66 @@ impl FilmScene {
     }
 }
 
+/// Whether each of `draws` moved more than [`BLAST_REST_METRES`] since `previous`, the slots a
+/// tick before; a draw that is not a slot's never moved.
+fn moving_draws(draws: &[ActorDraw], previous: Option<&[ActorTransform]>) -> Vec<bool> {
+    draws
+        .iter()
+        .map(|draw| {
+            let DrawSource::Actor(id) = draw.source else {
+                return false;
+            };
+            previous
+                .into_iter()
+                .flatten()
+                .find(|p| p.actor_id == id)
+                .is_some_and(|p| distance(p.position_meters, draw.position) > BLAST_REST_METRES)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::contracts::VisibilityCondition;
     use crate::sod::DecodeMode;
     use crate::world::PlacementRecords;
+
+    /// A pose's turn counts: a model pitched nose-up about its origin reaches lower than its
+    /// unturned floor, at its tail.
+    #[test]
+    fn the_lowest_point_turns_each_vertex_by_its_pose() {
+        let vertex = |position: [f32; 3]| crate::contracts::SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        let mut shape = SodModelIr::new("PLANE");
+        shape.vertices = vec![vertex([0.0, 0.0, 1.0]), vertex([0.0, 0.0, -1.0])];
+        let mut level = [0.0; 16];
+        for i in [0, 5, 10, 15] {
+            level[i] = 1.0;
+        }
+        level[13] = 0.5;
+        assert!((lowest_point(&shape, &[level]) - 0.5).abs() < 1e-6);
+        // Nose up 30 degrees about x: y' = y cos - z sin, so the tail (-z) falls by 0.5.
+        let (sin, cos) = 30.0f32.to_radians().sin_cos();
+        let mut pitched = level;
+        pitched[6] = sin;
+        pitched[9] = -sin;
+        pitched[5] = cos;
+        pitched[10] = cos;
+        let low = lowest_point(&shape, &[pitched]);
+        assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
+        assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
+    }
 
     /// A scene whose one shadowed actor, extent 2 m, stands at `y = 6.5` and `z = 5` and at
     /// `x` from each `(tick, x)` key, over one placed object at the origin with one code-8 box
@@ -1223,6 +1621,43 @@ mod tests {
             prop_runs: Vec::new(),
         };
         FilmScene::new(timeline, HashMap::from([(9, tree)]), Some(world))
+    }
+
+    /// An authored open-model sprite shape has no header to decode, so its slot takes the game
+    /// shape's extent; a headerless shape with no such extent has no slot (#1956).
+    #[test]
+    fn drawn_after_takes_an_authored_sprite_shape_from_its_game_extent() {
+        let scene = code_8_box_scene(&[(0, -5.0)]);
+        let sprite_id = (0..=u16::MAX)
+            .find(|&id| crate::world::open_model_sprite_extent(id).is_some())
+            .expect("a sprite-only stock shape");
+        let shape = crate::world::open_model_sprite_shape(sprite_id).expect("its sprite shape");
+        assert!(shape.decode().is_none(), "an authored shape has no header");
+        let camera = CameraTransform {
+            eye: [0.0, 10.0, 40.0],
+            target: [0.0, 0.0, 0.0],
+            ..CameraTransform::default()
+        };
+        let actor = |shape_id| ActorTransform {
+            actor_id: 0,
+            model_name: String::new(),
+            shape_id,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [-5.0, 6.5, 5.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        assert!(
+            scene
+                .drawn_after(&camera, &actor(sprite_id), &shape)
+                .is_some()
+        );
+        let none = (0..=u16::MAX)
+            .find(|&id| crate::world::open_model_sprite_extent(id).is_none())
+            .expect("a shape with no sprite extent");
+        assert!(scene.drawn_after(&camera, &actor(none), &shape).is_none());
     }
 
     /// The `y` of the one actor's shadow in `scene` at `tick`.
@@ -1457,6 +1892,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         mesh.vertices = vec![corner; 3];
         mesh.indices = vec![0, 1, 2];

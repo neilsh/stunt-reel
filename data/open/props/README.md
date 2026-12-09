@@ -1,0 +1,61 @@
+# Open model props
+
+Each `[[prop]]` row gives one shape id the open model draws in place of a game shape the game files do not supply: its class and flags, what draws in its box, and the box itself only where it differs from the shape's `shapes.csv` box (#1907).
+stunt-cli's `island_features` module reads every `*.toml` file here, in name order.
+
+## Provenance
+
+Game-derived functional data ([NOTICE.md](../../../NOTICE.md)): each row is a film's shape reference and, where it sets `min`/`max`, the extent of its decoded shape in [I1] metres about the shape origin, otherwise taken from `shapes.csv`; class, flags, generators and groups are ours, except `plane`, which is game-derived.
+Beyond each shape's bounding box, no names, shape geometry or bytes of a game file.
+
+- Vault actors (issue #1846): boxes rounded to 0.1 m.
+- Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (`prop_assets.toml`), picked from pictures of the shape.
+- Leftover military and vehicle actors (issue #2095): seven ids with no `shapes.csv` box carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a generator (clippers a `tall_ship`).
+- Stock letters and symbols (issue #2092): 44 ids absent from `shapes.csv`, boxes sized by hand (the block-letter box, lifted to 15.62 m tall, 2-D variants 0.1 m thick), listed in `BOX_EXCEPTIONS`.
+- Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `vehicle:<kind>:<colour>` generator or a Kenney model, the kind from the shape catalog name and the colour from a picture of the shape.
+- Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the six figures Kenney Blocky Characters cover are mapped to Kenney models instead).
+- Infrastructure actors (issue #2053): boxes from `shapes.csv`, the hangar doors' zero-thickness axis widened to 0.1 m; new `ferris_wheel`, `windmill` and `bridge:draw` generators, the rest older generators (no Kenney model fits these boxes within the 1.5x stretch guard); the hangar id is left to the Kenney survey (PR 2064).
+- Animal actors (issue #2057): boxes from `shapes.csv` by default; each draws an `animal:<kind>:<colour>` generator, the kind from the box and the colour from a picture of the shape.
+- Sign and flag actors (issue #2054): boxes from `shapes.csv`; new `sign` and `flag:<pattern>:<colours>` generators (flag bands in the island palette, picked from pictures of the shape), older `post` and `billboard` generators, and box rows where nothing fits; the Kenney cone fails the 1.5x stretch guard.
+- Ground and sky actors (issue #2056): boxes from `shapes.csv`; new `tile:*` mats and greens, `mound:fairway`, `hedge:maze` and `blocks:stone` generators and a non-solid, pass-through `cloud:bank`, the rest older `flat:*` generators, picked from pictures of the shape; no Kenney model fits.
+- Standing crew and the hangar (issues #2047, #2053): boxes from `shapes.csv`; each draws a Kenney model (`prop_assets.toml`), the figure picked per id among those within the 1.5x stretch guard, by its stretch ratio.
+- A box that departs from `shapes.csv` is listed, with its reason, in `BOX_EXCEPTIONS` in `tests/test_open_props.py`.
+- Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
+- Unplaced scenery far-LOD copies (issue #2104): each the generator of the covered id it reuses, with the same box.
+- Rocky craters with pools (issue #2117): boxes from `shapes.csv`; a reservoir and its dam split into tiles: new `crater`, `crater:edge`, `crater:pool` and `crater:dam` generators, the piece and yaw picked from pictures of the shape; non-solid like the box-only hills, as these are unplaced scenery with no film contacts to check.
+- Rotated scenery variants (issue #2105): each the generator of the covered id it reuses, with its own shapes.csv box, turned a quarter where its extents are swapped.
+- Unplaced ground, road, hill and rock scenery (issue #2111): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
+- Unplaced stadium scenery (issue #2116): boxes from `shapes.csv`; new `stadium:*` generators (octagonal halls and bowls, stand sections, a seating slab and a marked field), picked from pictures of the shape; flat ids are not solid.
+- Standing stones (issue #2119): boxes from `shapes.csv`; new `stonehenge:trilithon` and `stonehenge:row` generators, picked from pictures of the shape.
+- Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
+- One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original (`scenery.rs`, `scenery_ground.rs`), boxes from shapes.csv.
+- Unplaced buildings (issue #2113): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
+- Unplaced trees, tree rows and hedges (issue #2114): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
+
+## Keys
+
+| Key | Default | Meaning |
+|---|---|---|
+| `id` | required | The shape id, as `0x` and four hex digits. |
+| `min`, `max` | the shape's `shapes.csv` box, raised by its `lift`, a zero-thickness axis widened by 0.05 m each side | The box, in [I1] metres; both or neither, set only to override `shapes.csv`. A row with the `plane` key and a shape with no `shapes.csv` box must set them. |
+| `class` | `"other"` | `plane`, `car`, `train`, `boat`, `building`, `ramp`, `person`, `tile` or `other`: the fallback box colour and the `prop_assets.toml` class rows. |
+| `solid`, `pass_through`, `flat`, `sprite` | `false` | The collision and drawing flags. |
+| `plane` | none | `"prop"` or `"jet"`: a clean-room plane model (issue #1850), dressed by `planes.toml`. "prop" is a shape whose walk turns a part by ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`). |
+| `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |
+| `yaw` | 0 | Quarter turns about `+y` for the generator's mesh; needs a `generator`. |
+
+A row leaves out a key that holds its default.
+
+## Where a row goes
+
+Each file opens with `group = "<file stem>"` and holds its rows in ascending id order.
+`group_of` in [`python/stunt_reel/open_props.py`](../../../python/stunt_reel/open_props.py) decides a row's file from the row and its `shapes.csv` row, and `tests/test_open_props.py` fails for a row in any other file, naming the right one.
+In order:
+
+1. A row with `plane` goes in `planes.toml` here, the boxes `data/open/planes.toml` dresses.
+2. A shape with a `shapes.csv` category goes by it, and a `crater` generator to `hills`: `flat piece` to `ground-water` (coast, lake and water generators), `ground-roads` (road, highway, runway and grey generators) or `ground-fill`; `hill` to `hills` (a tunnel generator to `structures`); `tree` to `nature`; `town block` and `building` lots to `buildings-lots`; other `building` to `buildings`; bridges, fences, walls, tunnels, towers and masts, water and docks, signs and small props, and stadiums to `structures`.
+3. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, airships, UFOs, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` and other `vehicle:` generators to `vehicles-road`; `hill:` generators to `hills` and `tunnel:`, `stadium:` and `stonehenge:` generators to `structures`; class `building` to `buildings`; `letter:` generators to `actors-letters`; `building:`, `dock:`, `flat:` and `scenery:` generators to `actors-building`, `actors-dock`, `actors-flat` and `actors-scenery`; the rest to `actors`.
+
+Find an id with `rg 'id = 0x3E57' data/open/props/`.
+The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
+A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `dock:`, `flat:`, `ramp:`, `rock:` and `scenery:` rows in `actors-building.toml`, `actors-dock.toml`, `actors-flat.toml`, `actors-ramp.toml`, `actors-rock.toml` and `actors-scenery.toml`.

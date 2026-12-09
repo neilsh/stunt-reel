@@ -17,6 +17,8 @@ Draw orthographic top, side and front views of an archive's shapes, one `<ID>.pn
 cargo run --release -p stunt-cli -- shape-views --archive target/linked/superset/SUPERSET.ALL --shapes 7F02..=7F38 --out build/scratch/views
 ```
 
+`--open-models` draws each shape that has an open-model prop in `data/open` as that open model instead, so a second run into another directory gives the game-vs-open-model pair for a contact sheet.
+
 ## Find the shapes a switch changes
 
 `mise run shape-diff -- --var DBG_X=0,1 [--shapes IDS|FILE] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]` runs `stuntreel shape-views` once per value of a `DBG_*` switch and lists the shapes whose geometry hash or decode failure changes; `build/scratch/shape-diff/sheet.png` draws only those shapes, one column per value.

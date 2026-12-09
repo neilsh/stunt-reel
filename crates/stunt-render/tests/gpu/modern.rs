@@ -57,6 +57,8 @@ fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("FACET");
     // Clockwise from the camera, like the SOD models.
@@ -725,7 +727,9 @@ const GRADE: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
@@ -735,7 +739,9 @@ const VIGNETTE: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -865,7 +871,9 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 bloom: true,
                 sun_shadows: false,
                 clouds: false,
+                smoke: stunt_render::Smoke::Cels,
                 explosions: stunt_render::Explosions::Cels,
+                sparks: stunt_render::Sparks::ADDED,
             }),
         ) else {
             return;
@@ -1267,7 +1275,9 @@ const DETAIL: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// Ground and an actor under a level camera, over the sky.
@@ -1316,7 +1326,9 @@ fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
         bloom: false,
         sun_shadows: false,
         clouds: false,
+        smoke: stunt_render::Smoke::Cels,
         explosions: stunt_render::Explosions::Cels,
+        sparks: stunt_render::Sparks::ADDED,
     };
     let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
         shoot_scene(scene, Look::Modern, ModernEffects::default()),
@@ -1615,7 +1627,9 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     bloom: false,
     sun_shadows: false,
     clouds: false,
+    smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
+    sparks: stunt_render::Sparks::ADDED,
 };
 
 /// A pre-shaded square of half-width `s` in palette `index`, facing the camera at `+z` and turned
@@ -1631,6 +1645,8 @@ pub(crate) fn turned_facet(s: f32, index: u8, degrees: f32) -> SodModelIr {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("FACET");
     ir.vertices = vec![at(-s, -s), at(-s, s), at(s, s), at(s, -s)];
@@ -2367,5 +2383,37 @@ fn detail_puts_windows_on_grey_walls_above_the_ground_floor_only() {
         );
         assert_eq!(slate, 0, "{slate} slate grey wall pixels took windows");
         assert_eq!(low, 0, "{low} ground-floor wall pixels took windows");
+    });
+}
+
+/// `facet` with every corner in `rgb`, an open model's own colour (#1950).
+fn true_colour_facet(rgb: [u8; 3]) -> SodModelIr {
+    let mut ir = facet(2.0, FACET_INDEX, UNSHADED);
+    for v in &mut ir.vertices {
+        v.true_colour = [rgb[0], rgb[1], rgb[2], 255];
+    }
+    ir
+}
+
+#[test]
+fn the_modern_look_draws_a_true_colour_and_the_parity_look_its_index() {
+    common::gpu_test(|| {
+        let (Some(parity), Some(plain), Some(green), Some(modern)) = (
+            shoot(true_colour_facet([0, 200, 0]), 10.0, Look::Mode13h),
+            shoot(facet(2.0, FACET_INDEX, UNSHADED), 10.0, Look::Mode13h),
+            shoot(true_colour_facet([0, 200, 0]), 10.0, Look::Modern),
+            shoot(facet(2.0, FACET_INDEX, UNSHADED), 10.0, Look::Modern),
+        ) else {
+            return;
+        };
+        assert_eq!(
+            parity.rgba(),
+            plain.rgba(),
+            "the parity look ignores the true colour"
+        );
+        let [r, g, b] = centre(&green);
+        assert!(g > 2 * r.max(b), "{:?} is not green", [r, g, b]);
+        assert_ne!(centre(&modern), centre(&green));
+        common::assert_planes_match_off_edges(&parity, &green);
     });
 }

@@ -26,6 +26,7 @@ Then copy in this checklist:
    Also scan the diff for tier tags, and recompute every quoted figure from its source.
    A work spec or plan (`spec.md`, `plan.md`, `spec-<topic>.md` or `plan-<topic>.md`) gets its fresh review of the uncommitted diff before you commit, in your own worktree, by a subagent you dispatch there, and the commit carries the `Fresh-review:` trailer ([`development.md`](../../../docs/development.md#commit-messages)).
 6. The PR body says `Fixes #N` only when the diff meets every acceptance item of the issue or [`loop-and-bounds.md`](loop-and-bounds.md) item 4 applies (the rest filed as follow-up issues); otherwise it says `Part of #N` and lists what remains.
+   For each plan or issue requirement you did not meet, add a `Waived: <requirement> — <why>` line.
    It also carries the `Route:` line [`harness.md`](../../../docs/harness.md#policy-any-agent) defines: the model that built it, the issue's tier, whether this is a redo after a Haiku attempt and, if so, `escalated: from Haiku (<reason>: <clause>)` with the reason the stopped attempt reported (for `review`, the review comment URL), and `refactor: none`, which the higher-tier refactor step updates if it runs.
    A brief that names the model makes the builder write `built by <model> (named)`, so the coordinator says so in the brief when Neil named the model.
    The PR title ends with the issue it serves, as in `fix(site): ... (#589)`, also when the PR only partly fixes it; the CI title check does not enforce the suffix.

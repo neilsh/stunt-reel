@@ -124,3 +124,39 @@ on_demand = true
 key = "v2/captures-video-location-c7ad6c77739d2165.tar.zst"
 sha256 = "c7ad6c77739d2165128fc4de61c52e5622bdae02b1527665fd192b7a9e464691"
 bytes = 61776522
+
+[corpus-patched-retail]
+into = "builds/patched"
+include = ["**"]
+exclude = []
+on_demand = true
+key = "v2/corpus-patched-retail-25b07455c1671213.tar.zst"
+sha256 = "25b07455c16712132add00833fd642abd1bdee5bbc29b10d1fa4509051cb5218"
+bytes = 7277000
+
+[corpus-community-sets]
+into = "corpus/siarchive/Misc/Sets"
+include = ["**"]
+exclude = []
+on_demand = true
+key = "v2/corpus-community-sets-ad4d18d24080cb97.tar.zst"
+sha256 = "ad4d18d24080cb97b68ca2facaadf1d3c7ffb3477a14f59f482df0fbc4642d63"
+bytes = 192155
+
+[corpus-community-films]
+into = "corpus/siarchive/Films"
+include = ["**/*.FLM"]
+exclude = []
+on_demand = true
+key = "v2/corpus-community-films-a1b934420d7d274f.tar.zst"
+sha256 = "a1b934420d7d274f091c9e5b76679d64b71e66c1b13d40785b5f34890d4e087c"
+bytes = 18597505
+
+[corpus-community-films-all]
+into = "corpus/siarchive/Films"
+include = ["**/*.FLM", "**/*.ALL"]
+exclude = []
+on_demand = true
+key = "v2/corpus-community-films-all-bd292ba2ef579665.tar.zst"
+sha256 = "bd292ba2ef579665b6e3c9f68e7b1f197921e7b9244d2d1a648826548da02242"
+bytes = 159563578

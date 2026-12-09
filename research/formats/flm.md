@@ -56,6 +56,8 @@ A Kaitai schema covers one slice, not the stream: [`flm_slice.ksy`](flm_slice.ks
 Slice-to-slice state cannot cross a Kaitai `repeat`, so [`python/stunt_reel/flm_walk.py`](../../python/stunt_reel/flm_walk.py) walks the slice chain and supplies those masks.
 Corpus measurements, taken before the walker stopped at the epilogue (§ 2.3 has the films that added): 627,696 slices across 561 of 568 films, 2,278,626 `interp` opcodes that depend on a `create` earlier in the same slice, and 109,185 `create` opcodes that flip a slot's `SIF_MOVES`/`SIF_ROTATES`/`SIF_ANIMATES` bit.
 
+The lossless codec, `FlmDocument` ([`flm/document.rs`](../../crates/stunt-core/src/flm/document.rs)), keeps opcodes, payloads, stored back-pointers and the epilogue's marker and filler, so an unedited film writes back byte for byte; it recomputes a back-pointer when the slice before it no longer has the length read, and refuses to write a payload that no longer matches the slot masks.
+
 ### 2.1 The Solved 3-Byte Slice Header (Format Breakthrough)
 
 Historically, community source code (`sifilm.cpp`, `flm_extract.py`) parsed slice headers as `inctime: u8` followed by `declared_len: u16`, observing with confusion that `declared_len` was mysteriously an exact multiple of 256 in ~99% of all slices.

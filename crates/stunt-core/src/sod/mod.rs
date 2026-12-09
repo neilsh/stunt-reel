@@ -21,7 +21,7 @@ mod tessellate_tests;
 mod vm_tests;
 
 pub use crate::contracts::shape::{DecodeMode, DecodeRecord, SodHeader, SodStop, SodStopReason};
-pub use bank::AngleBank;
+pub use bank::{AngleBank, pose_joints};
 pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
 pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
 pub use light::ShadeLight;

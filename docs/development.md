@@ -69,7 +69,7 @@ The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an
 | `crates/stunt-core/` | Seam contracts, `.RES`/`.ALL`/`.SOD`/`.FLM` parsers, and the `.SOD` bytecode VM |
 | `crates/stunt-render/` | `wgpu` pipelines, Mode 13h palette LUT, headless renderer |
 | `crates/stunt-parity/` | Parity artifact port: typed, versioned, validated render, capture, video and report documents, and their committed JSON Schemas in `schema/`, which the Python adapter is tested against ([ADR 0048](adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md)); the [crate docs](../crates/stunt-parity/src/lib.rs) say how to regenerate them |
-| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `shape-views`, `sod-trace`, `film-slots` and `set` subcommands |
+| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `map-contacts`, `shape-views`, `sod-trace`, `film-slots`, `film-shapes` and `set` subcommands |
 | `crates/stunt-score/` | The parity engine as a library, with no GPU dependency: SSIM/IoU scoring, the render store, the render and capture documents' reader and writer; `stuntreel parity` calls it |
 | `python/stunt_reel/tac/` | dosbox-automation harness: Lua generator, REST client, capture plans, staging, MAKEONE driver — [`research/playone-exe/dosbox-x-legacy.md`](../research/playone-exe/dosbox-x-legacy.md) |
 | `crates/stunt-gltf/` | glTF 2.0 (`.glb`) exporter for shapes, single scene frames and animated films, driven by `stunt-cli export-gltf` |
@@ -94,8 +94,11 @@ One task per file in [`docs/howto/`](howto/):
 - [Score a render change against `PLAYONE`](howto/score-a-render-change.md): capture a reference, render, score and compare
 - [Judge a candidate against a baseline](howto/judge-a-candidate-against-a-baseline.md): the sweep's verdict, pictures and figures, and `mise run judge`
 - [Render a film in the native engine](howto/render-a-film.md): interactive, at an interval, or at chosen ticks
-- [Render the modern look](howto/render-the-modern-look.md): lighting, fog, sky, shadows, antialiasing, grade, vignette, bloom and surface detail
+- [Render quick stills of a film](howto/render-quick-stills.md): a few ticks in either look, in seconds, for iterating on a visual change
+- [Render the modern look](howto/render-the-modern-look.md): its commands and flags; how each part draws is in [The modern look](modern-look.md)
 - [Export a film to video or glTF](howto/export-a-film.md)
+- [Export a set to glTF](howto/export-a-set.md)
+- [Edit a set in Blender](howto/edit-a-set-in-blender.md)
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films
 - [Validate the format catalog against the corpus](howto/validate-formats-against-the-corpus.md)

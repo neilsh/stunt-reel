@@ -163,6 +163,8 @@ fn add_box(model: &mut SodModelIr, min: Vec3, max: Vec3, palette_index: u8) {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             }));
             model.indices.extend(order.map(|i| base + i));
         }
@@ -380,4 +382,21 @@ fn the_manifest_lists_every_archive_shape_with_its_hash() {
         serde_json::json!(["top", "side", "front"])
     );
     assert_eq!(written["tile_px"], 32);
+}
+
+#[test]
+fn open_model_replaces_only_shapes_with_an_open_model() {
+    let mut shapes = BTreeMap::from([
+        (0x0001, fixture_shape()),
+        (0x0102, fixture_shape()),
+        (0x7F02, fixture_shape()),
+    ]);
+    let island = crate::test_support::workspace_root().join("data/open");
+    swap_in_open_models(&island, &mut shapes).expect("committed open models load");
+    assert_eq!(shapes[&0x7F02].name, "OPEN_MODEL_7F02");
+    assert_eq!(
+        shapes[&0x0102].name, "OPEN_MODEL_0102",
+        "the shapes.csv catch-all box"
+    );
+    assert_eq!(shapes[&0x0001], fixture_shape());
 }

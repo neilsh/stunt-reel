@@ -7,6 +7,8 @@
 //! (`research/playone-exe/sod-vm-generators.md#model-frame-cube-corners-and-op_vectors`). The
 //! bank's words are filled per frame and per actor (`research/playone-exe/angle-bank.md`).
 
+use crate::contracts::{JointTurn, SodModelIr};
+
 /// First operand the bank defines, `work:0x811E`.
 const FIRST: u16 = 0x10;
 /// Number of words the bank defines: operands `0x10` to `0x1A`.
@@ -109,6 +111,69 @@ pub(crate) fn rotation(axis: RotAxis, angle: u16) -> Mat3 {
     }
 }
 
+/// The rotation by bank `angle` about unit `axis`, counter-clockwise looking down the axis, as
+/// [`rotation`] builds it for an axis of the raw frame (`Rx(a)` for `+x`, `Rz(a)` for `+z`,
+/// [`RotAxis::Y`]'s `Ry(-a)` for `-y`).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "sine and cosine lie in -1..=1, which f32 holds"
+)]
+fn rotation_about(axis: [f32; 3], angle: u16) -> Mat3 {
+    let (s, c) = sin_cos(angle);
+    let (s, c) = (s as f32, c as f32);
+    let [x, y, z] = axis;
+    let t = 1.0 - c;
+    [
+        [
+            t.mul_add(x * x, c),
+            t.mul_add(x * y, -s * z),
+            t.mul_add(x * z, s * y),
+        ],
+        [
+            t.mul_add(x * y, s * z),
+            t.mul_add(y * y, c),
+            t.mul_add(y * z, -s * x),
+        ],
+        [
+            t.mul_add(x * z, -s * y),
+            t.mul_add(y * z, s * x),
+            t.mul_add(z * z, c),
+        ],
+    ]
+}
+
+/// `shape` with each [`JointTurn`] part turned about its pivot by its word of `bank`.
+///
+/// Normals turn with it. `None` when the shape has no joint turns. A part whose word is 0
+/// stays at rest, as a `ROT*` on a zero word is skipped.
+#[must_use]
+pub fn pose_joints(shape: &SodModelIr, bank: AngleBank) -> Option<SodModelIr> {
+    let turns: Vec<JointTurn> = shape.joint_turns().copied().collect();
+    if turns.is_empty() {
+        return None;
+    }
+    let mut posed = shape.clone();
+    for turn in turns {
+        let angle = bank.word(turn.operand);
+        if angle == 0 {
+            continue;
+        }
+        let m = rotation_about(turn.axis, angle);
+        let start = turn.vertex_offset as usize;
+        let end = start.saturating_add(turn.vertex_count as usize);
+        for v in posed.vertices.get_mut(start..end).into_iter().flatten() {
+            let [px, py, pz] = turn.pivot;
+            let [x, y, z] = apply3(
+                &m,
+                [v.position[0] - px, v.position[1] - py, v.position[2] - pz],
+            );
+            v.position = [x + px, y + py, z + pz];
+            v.normal = apply3(&m, v.normal);
+        }
+    }
+    Some(posed)
+}
+
 /// `a · b`.
 pub(crate) fn mul3(a: &Mat3, b: &Mat3) -> Mat3 {
     let [b0, b1, b2] = *b;
@@ -143,4 +208,98 @@ pub(crate) fn rotz_light(light: [i64; 3], angle: u16) -> [i64; 3] {
     )]
     let turned = [(x * c + y * s) >> 15, (y * c - x * s) >> 15, z];
     turned
+}
+
+#[cfg(test)]
+mod pose_tests {
+    use super::*;
+    use crate::contracts::{NodeKind, SodVertex, VisibilityCondition};
+
+    /// One shape of two vertices, the second a part turning on `0x14` about `axis` through
+    /// `pivot`.
+    fn shape(axis: [f32; 3], pivot: [f32; 3]) -> SodModelIr {
+        let mut ir = SodModelIr::new("POSE");
+        let vertex = |position| SodVertex {
+            position,
+            normal: [1.0, 0.0, 0.0],
+            palette_index: 1,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        ir.vertices = vec![vertex([3.0, 0.0, 0.0]), vertex([3.0, 0.0, 0.0])];
+        ir.allocate_node(
+            "PART",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::ArticulatedJoint {
+                joint_tag: String::new(),
+                rest_matrix: [0.0; 16],
+                turn: Some(JointTurn {
+                    operand: 0x14,
+                    pivot,
+                    axis,
+                    vertex_offset: 1,
+                    vertex_count: 1,
+                }),
+            },
+        );
+        ir
+    }
+
+    fn close(a: [f32; 3], b: [f32; 3]) -> bool {
+        a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-4)
+    }
+
+    /// A quarter turn on the part's word turns only the part's vertex and normal, about the
+    /// pivot, counter-clockwise down `+z`.
+    #[test]
+    fn a_quarter_turn_moves_only_the_part_about_its_pivot() {
+        let ir = shape([0.0, 0.0, 1.0], [2.0, 0.0, 0.0]);
+        let posed = pose_joints(&ir, AngleBank::REST.with(0x14, 0x4000)).expect("posable");
+        let [rest, part] = posed.vertices.as_slice() else {
+            panic!("two vertices");
+        };
+        assert_eq!(rest.position, [3.0, 0.0, 0.0]);
+        assert!(close(part.position, [2.0, 1.0, 0.0]), "{:?}", part.position);
+        assert!(close(part.normal, [0.0, 1.0, 0.0]), "{:?}", part.normal);
+    }
+
+    /// A joint turns as the matching `ROT*` does: about `+x` as `ROTX`, `+z` as `ROTZ`, and
+    /// `-y` as `ROTY`, whose builder takes the angle negated.
+    #[test]
+    fn joint_axes_turn_as_the_rot_ops_do() {
+        let angle = 0x2A00;
+        for (axis, rot) in [
+            ([1.0, 0.0, 0.0], RotAxis::X),
+            ([0.0, -1.0, 0.0], RotAxis::Y),
+            ([0.0, 0.0, 1.0], RotAxis::Z),
+        ] {
+            let ir = shape(axis, [0.0; 3]);
+            let mut ir = ir;
+            for v in &mut ir.vertices {
+                v.position = [0.3, 0.7, -0.4];
+            }
+            let posed = pose_joints(&ir, AngleBank::REST.with(0x14, angle)).expect("posable");
+            let want = apply3(&rotation(rot, angle), [0.3, 0.7, -0.4]);
+            let got = posed.vertices.get(1).map_or([0.0; 3], |v| v.position);
+            assert!(close(got, want), "{rot:?}: {got:?} vs {want:?}");
+        }
+    }
+
+    /// A zero word leaves the part at rest, and a shape without joint turns has no pose.
+    #[test]
+    fn a_zero_word_rests_and_a_plain_shape_has_no_pose() {
+        let ir = shape([0.0, 0.0, 1.0], [2.0, 0.0, 0.0]);
+        assert_eq!(pose_joints(&ir, AngleBank::REST), Some(ir));
+        assert_eq!(
+            pose_joints(&SodModelIr::new("PLAIN"), AngleBank::REST),
+            None
+        );
+    }
 }

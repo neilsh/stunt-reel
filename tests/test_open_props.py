@@ -1,0 +1,293 @@
+"""Each ``data/open/props/`` row is in the group file ``group_of`` names, and each file stays small."""
+
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from stunt_reel import open_props
+
+ROOT = Path(__file__).resolve().parents[1]
+OPEN = ROOT / "data" / "open"
+FILES = sorted((OPEN / "props").glob("*.toml"))
+
+PERSON_GENERATOR = re.compile(
+    r"person:(standing|holding|camera|arms_out|hanging|running|kneeling):"
+    r"(white|grey|black|red|yellow|tan|olive|blue|green|sky|brown)"
+)
+
+
+def test_every_group_has_its_file() -> None:
+    assert {path.stem for path in FILES} == set(open_props.GROUPS)
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
+def test_a_group_file_is_small_named_and_in_id_order(path: Path) -> None:
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert data.get("group") == path.stem
+    ids = [row["id"] for row in data["prop"]]
+    assert ids == sorted(set(ids)), f"{path.name}: ids out of order or repeated"
+    size = path.stat().st_size
+    assert size <= open_props.MAX_FILE_BYTES, (
+        f"{path.name} is {size} bytes: split it by kind into {path.stem}-<kind>.toml"
+    )
+
+
+def test_every_row_is_in_its_group_file() -> None:
+    shapes = open_props.read_shapes(OPEN)
+    misplaced = [
+        f"{row['id']:#06x} is in {path.name}, belongs in {group}.toml"
+        for path, row in open_props.read_rows(OPEN)
+        if (group := open_props.group_of(row, shapes.get(row["id"]))) != path.stem
+    ]
+    assert not misplaced, "\n".join(misplaced)
+
+
+def test_a_row_leaves_out_its_defaults() -> None:
+    written = [
+        f"{row['id']:#06x} {key}"
+        for _, row in open_props.read_rows(OPEN)
+        for key, default in (
+            ("class", "other"),
+            ("solid", False),
+            ("pass_through", False),
+            ("flat", False),
+            ("sprite", False),
+        )
+        if row.get(key) is not None and row.get(key) == default
+    ]
+    assert not written, "rows restating a default:\n" + "\n".join(written)
+
+
+def test_every_person_row_names_a_known_person_generator() -> None:
+    wrong = [
+        f"{row['id']:#06x} in {path.name}: {row.get('generator')!r}"
+        for path, row in open_props.read_rows(OPEN)
+        if row.get("class") == "person"
+        and not PERSON_GENERATOR.fullmatch(row.get("generator") or "")
+    ]
+    assert not wrong, "person row naming an unknown person generator:\n" + "\n".join(wrong)
+
+
+def test_every_plane_row_has_its_box_in_the_planes_file() -> None:
+    planes = tomllib.loads((OPEN / "planes.toml").read_text(encoding="utf-8"))["plane"]
+    boxes = tomllib.loads((OPEN / "props" / "planes.toml").read_text(encoding="utf-8"))["prop"]
+    assert {p["id"] for p in planes} <= {b["id"] for b in boxes}
+
+
+def test_both_layouts_at_once_are_refused(tmp_path: Path) -> None:
+    (tmp_path / "props").mkdir()
+    (tmp_path / "props.toml").write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape("both props/ and props.toml")):
+        open_props.read_rows(tmp_path)
+
+
+def test_an_id_in_two_files_is_refused(tmp_path: Path) -> None:
+    folder = tmp_path / "props"
+    folder.mkdir()
+    row = "[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n"
+    for name in ("a", "b"):
+        (folder / f"{name}.toml").write_text(f'group = "{name}"\n{row}', encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape("0x0101 is in both a.toml and b.toml")):
+        open_props.read_rows(tmp_path)
+
+
+# Rows whose box departs from shapes.csv, id to reason.
+BOX_EXCEPTIONS = {
+    0x0101: "tiny actor sized by hand",
+    0x0105: "sprite, no shapes.csv box",
+    0x0106: "sprite, no shapes.csv box",
+    0x0107: "sprite, no shapes.csv box",
+    0x010E: "tiny actor sized by hand",
+    0x010F: "tiny actor sized by hand",
+    0x3D2D: "tiny actor sized by hand",
+    0x4115: "no shapes.csv box; sized like tall ship 0x4114",
+    0x4117: "no shapes.csv box; sized like tall ship 0x4114",
+    0x411E: "no shapes.csv box; sized by hand like a road car",
+    0x411F: "no shapes.csv box; sized by hand like a road car",
+    0x416A: "no shapes.csv box; sized like train car 0x416C",
+    0x416B: "no shapes.csv box; sized like train car 0x416C",
+    0x416D: "no shapes.csv box; sized like train car 0x416C",
+    0x3C04: "letter absent from shapes.csv; box set by hand",
+    0x3C05: "letter absent from shapes.csv; box set by hand",
+    0x3C07: "letter absent from shapes.csv; box set by hand",
+    0x3C08: "letter absent from shapes.csv; box set by hand",
+    0x3C0A: "letter absent from shapes.csv; box set by hand",
+    0x3C0F: "letter absent from shapes.csv; box set by hand",
+    0x3C11: "letter absent from shapes.csv; box set by hand",
+    0x3C32: "letter absent from shapes.csv; box set by hand",
+    0x3C35: "letter absent from shapes.csv; box set by hand",
+    0x3C41: "letter absent from shapes.csv; box set by hand",
+    0x3C4E: "letter absent from shapes.csv; box set by hand",
+    0x3C52: "letter absent from shapes.csv; box set by hand",
+    0x3C53: "letter absent from shapes.csv; box set by hand",
+    0x3C54: "letter absent from shapes.csv; box set by hand",
+    0x3C55: "letter absent from shapes.csv; box set by hand",
+    0x3C56: "letter absent from shapes.csv; box set by hand",
+    0x3C57: "letter absent from shapes.csv; box set by hand",
+    0x3C59: "letter absent from shapes.csv; box set by hand",
+    0x3C5A: "letter absent from shapes.csv; box set by hand",
+    0x3C61: "letter absent from shapes.csv; box set by hand",
+    0x3C62: "letter absent from shapes.csv; box set by hand",
+    0x3C63: "letter absent from shapes.csv; box set by hand",
+    0x3C64: "letter absent from shapes.csv; box set by hand",
+    0x3C65: "letter absent from shapes.csv; box set by hand",
+    0x3C68: "letter absent from shapes.csv; box set by hand",
+    0x3C6B: "letter absent from shapes.csv; box set by hand",
+    0x3C6C: "letter absent from shapes.csv; box set by hand",
+    0x3C6D: "letter absent from shapes.csv; box set by hand",
+    0x3C6E: "letter absent from shapes.csv; box set by hand",
+    0x3C6F: "letter absent from shapes.csv; box set by hand",
+    0x3C78: "letter absent from shapes.csv; box set by hand",
+    0x3C79: "letter absent from shapes.csv; box set by hand",
+    0x3C7A: "letter absent from shapes.csv; box set by hand",
+    0x3C7B: "letter absent from shapes.csv; box set by hand",
+    0x3C7C: "letter absent from shapes.csv; box set by hand",
+    0x3C7F: "letter absent from shapes.csv; box set by hand",
+    0x3C83: "letter absent from shapes.csv; box set by hand",
+    0x3C8F: "letter absent from shapes.csv; box set by hand",
+    0x3C9D: "letter absent from shapes.csv; box set by hand",
+    0x3CA7: "letter absent from shapes.csv; box set by hand",
+    0x3CA9: "letter absent from shapes.csv; box set by hand",
+    0x3CAF: "letter absent from shapes.csv; box set by hand",
+    0x3CB3: "letter absent from shapes.csv; box set by hand",
+    0x3CB4: "letter absent from shapes.csv; box set by hand",
+}
+
+
+def _expected_box(shape: dict[str, str]) -> tuple[list[float], list[float]] | None:
+    if not shape["min_x"]:
+        return None
+    lo = [float(shape[k]) for k in ("min_x", "min_y", "min_z")]
+    hi = [float(shape[k]) for k in ("max_x", "max_y", "max_z")]
+    lift = float(shape["lift"] or 0)
+    lo[1] += lift
+    hi[1] += lift
+    for axis in range(3):
+        if hi[axis] - lo[axis] < 1e-6:
+            lo[axis] -= 0.05
+            hi[axis] += 0.05
+    return lo, hi
+
+
+def test_each_box_matches_its_shapes_row() -> None:
+    shapes = open_props.read_shapes(OPEN)
+    wrong, needless = [], []
+    for path, row in open_props.read_rows(OPEN):
+        ident = row["id"]
+        if "min" not in row:
+            continue  # takes its shapes.csv box when read
+        expected = _expected_box(shapes[ident]) if ident in shapes else None
+        matches = expected is not None and all(
+            abs(row["min"][a] - expected[0][a]) <= 0.06
+            and abs(row["max"][a] - expected[1][a]) <= 0.06
+            for a in range(3)
+        )
+        if ident in BOX_EXCEPTIONS:
+            if matches:
+                needless.append(f"{ident:#06x}")
+        elif not matches:
+            wrong.append(f"{ident:#06x} in {path.name}: expected {expected}")
+    assert not wrong, "box departs from shapes.csv:\n" + "\n".join(wrong)
+    assert not needless, f"listed in BOX_EXCEPTIONS but matches shapes.csv: {needless}"
+
+
+def _generated_boxes(generator: str) -> dict[int, tuple[list[float], list[float]]]:
+    shapes = open_props.read_shapes(OPEN)
+    boxes = {}
+    for _, row in open_props.read_rows(OPEN):
+        if row.get("generator") == generator:
+            box = _expected_box(shapes[row["id"]])
+            assert box is not None, f"{row['id']:#06x} has no shapes.csv box"
+            boxes[row["id"]] = box
+    return boxes
+
+
+def test_a_plate_row_is_thin_on_one_axis() -> None:
+    plates = _generated_boxes("plate")
+    assert plates
+    for ident, (lo, hi) in plates.items():
+        sizes = sorted(hi[a] - lo[a] for a in range(3))
+        assert sizes[0] <= 0.1 + 1e-6 < sizes[1], f"{ident:#06x} sizes {sizes}"
+
+
+# Scenery spheres lifted off the shape origin: the sphere fills its box, so it is centred on
+# the box centre, not the origin. 0x0754's box is 1.96 x 1.96 x 1.98 m, so the cube check
+# allows that 0.02 m rounding; it still checks the cube.
+SPHERE_OFF_ORIGIN = frozenset({0x0261, 0x0754})
+SPHERE_CUBE_TOLERANCE = 0.02
+
+
+def test_a_sphere_row_is_a_centred_cube() -> None:
+    spheres = _generated_boxes("sphere")
+    assert spheres
+    for ident, (lo, hi) in spheres.items():
+        for a in range(3):
+            if ident not in SPHERE_OFF_ORIGIN:
+                assert abs(lo[a] + hi[a]) <= 0.01, f"{ident:#06x} is off centre on axis {a}"
+            tol = SPHERE_CUBE_TOLERANCE if ident in SPHERE_OFF_ORIGIN else 0.01
+            assert abs((hi[a] - lo[a]) - (hi[0] - lo[0])) <= tol + 1e-6, f"{ident:#06x} is no cube"
+
+
+@pytest.mark.docs
+def test_the_smoke_emitter_has_no_row() -> None:
+    """0x3A80 draws as the smoke-column sprite (``SMOKE_SHAPES``), not a mesh."""
+    assert all(row["id"] != 0x3A80 for _, row in open_props.read_rows(OPEN))
+    sprites = (ROOT / "crates/stunt-core/src/world/open_model_sprites.rs").read_text(
+        encoding="utf-8"
+    )
+    assert re.search(r"SMOKE_SHAPES: \[u16; \d+\] = \[[^\]]*0x3A80", sprites)
+
+
+@pytest.mark.docs
+def test_every_letters_shape_draws_a_letter() -> None:
+    font = (ROOT / "crates/stunt-core/src/world/open_model_gen/letters.rs").read_text(
+        encoding="utf-8"
+    )
+    known = set(re.findall(r'"(letter:[^"]+)",', font))
+    generators = {row["id"]: row.get("generator", "") for _, row in open_props.read_rows(OPEN)}
+    shapes = open_props.read_shapes(OPEN)
+    missing = [
+        f"{ident:#06x}"
+        for ident, shape in shapes.items()
+        if shape["res"] == "LETTERS" and not generators.get(ident, "").startswith("letter:")
+    ]
+    unknown = [
+        name for name in generators.values() if name.startswith("letter:") and name not in known
+    ]
+    assert not missing, f"LETTERS shapes without a letter: {missing}"
+    assert not unknown, f"unknown letter generators: {unknown}"
+
+
+def test_animal_rows_name_an_animal_generator() -> None:
+    """Each animal actor row draws an ``animal:`` generator."""
+    generators = {row["id"]: row.get("generator", "") for _, row in open_props.read_rows(OPEN)}
+    wanted = {0x3B09, 0x3B0C, 0x3B10, 0x3B11, 0x3B12, 0x3B15, 0x3B16, 0x3B22}
+    assert wanted <= generators.keys()
+    assert all(generators[ident].startswith("animal:") for ident in wanted)
+
+
+def _skipped_ids() -> list[int]:
+    ids: list[int] = tomllib.loads((OPEN / "skip.toml").read_text(encoding="utf-8"))["ids"]
+    return ids
+
+
+def test_skipped_ids_have_no_prop_row() -> None:
+    ids = _skipped_ids()
+    assert len(ids) == 77, f"expected 77 skipped ids, got {len(ids)}"
+    assert len(ids) == len(set(ids)), "skipped ids repeat"
+    prop_ids = {
+        row["id"]
+        for path in FILES
+        for row in tomllib.loads(path.read_text(encoding="utf-8"))["prop"]
+    }
+    offenders = sorted(set(ids) & prop_ids)
+    assert not offenders, "skipped ids that also have a prop row:\n" + "\n".join(
+        f"{ident:#06x}" for ident in offenders
+    )
+
+
+def test_skipped_ids_are_sorted() -> None:
+    ids = _skipped_ids()
+    assert ids == sorted(ids)

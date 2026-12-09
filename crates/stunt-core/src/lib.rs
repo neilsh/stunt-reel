@@ -15,12 +15,15 @@ pub mod credits;
 pub mod flm;
 pub mod font;
 pub mod frame;
+pub mod island;
+pub mod island_palette;
 pub mod link;
 #[cfg(test)]
 mod props;
 pub mod reader;
 pub mod scene;
 pub mod set;
+pub mod set_vocab;
 pub mod sod;
 pub mod sprite;
 #[cfg(test)]

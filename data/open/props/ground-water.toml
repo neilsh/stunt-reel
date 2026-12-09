@@ -1,0 +1,84 @@
+# Flat coasts, lakes and water.
+# How rows are placed and what each key means: README.md beside this file.
+group = "ground-water"
+
+[[prop]]
+id = 0x0283
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0284
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0285
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0286
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0287
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0288
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0289
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x028A
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x028B
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x02AB
+generator = "flat:coast"
+
+[[prop]]
+id = 0x02AD
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02AF
+generator = "flat:coast"
+
+[[prop]]
+id = 0x02B1
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02B2
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x02B3
+generator = "flat:coast"
+
+[[prop]]
+id = 0x0324
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x057E
+generator = "flat:lake"
+
+[[prop]]
+id = 0x0580
+generator = "flat:lake"

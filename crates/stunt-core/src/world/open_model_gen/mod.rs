@@ -1,0 +1,1814 @@
+//! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
+
+mod animal;
+mod dock;
+mod infrastructure;
+mod landmark;
+mod letters;
+mod lowpoly_tree;
+mod marker;
+mod nature;
+mod scenery;
+mod scenery_ground;
+mod scenery_ship;
+mod signs;
+mod stadium;
+mod stonehenge;
+
+use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
+use super::open_model_plane::PROPELLER_OPERAND;
+use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
+pub use letters::LETTER_NAMES;
+pub(super) use nature::hexahedron;
+
+/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
+pub const GENERATORS: &[&str] = &[
+    "balloon",
+    "paraglider",
+    "boat",
+    "bird",
+    "camera_rig",
+    "egg",
+    "fried_egg",
+    "plate",
+    "sphere",
+    "post",
+    "helicopter",
+    "helicopter:tandem",
+    "building:flat:grey",
+    "building:flat:tan",
+    "building:flat:brick",
+    "building:gable:grey",
+    "building:gable:tan",
+    "building:gable:brick",
+    "hangar:curved:olive",
+    "hangar:curved:grey",
+    "hangar:open:grey",
+    "tower:control",
+    "church",
+    "lot:house",
+    "lot:house:2",
+    "landmark:alcatraz",
+    "building:tower:grey",
+    "building:tower:tan",
+    "town_block:0",
+    "town_block:1",
+    "town_block:2",
+    "town_block:3",
+    "town_block:4",
+    "town_block:5",
+    "town_block:6",
+    "town_block:7",
+    "pylon",
+    "wires",
+    "tower:castle",
+    "tower:water",
+    "tower:bridge",
+    "billboard",
+    "landmark:pyramid",
+    "landmark:pyramid:stepped",
+    "landmark:arch",
+    "landmark:arch:curve",
+    "landmark:skyscraper",
+    "landmark:skyscraper:spire",
+    "landmark:skyscraper:twin",
+    "landmark:tower:clock",
+    "landmark:tower:round",
+    "landmark:tower:mound",
+    "landmark:tower:dome",
+    "landmark:observatory",
+    "landmark:hall:dome",
+    "landmark:hall:columns",
+    "landmark:hall:tower",
+    "landmark:hall:pool",
+    "landmark:temple",
+    "landmark:pagoda",
+    "landmark:stadium",
+    "landmark:ring:5",
+    "landmark:drum",
+    "landmark:fountain",
+    "landmark:butte",
+    "landmark:stones",
+    "landmark:head",
+    "landmark:statue",
+    "landmark:figure:dog",
+    "landmark:figure:sphinx",
+    "landmark:cafe",
+    "landmark:platform:oil",
+    "landmark:shells",
+    "landmark:ruin:0",
+    "landmark:ruin:1",
+    "landmark:ruin:2",
+    "landmark:ruin:3",
+    "landmark:ruin:4",
+    "landmark:ruin:5",
+    "landmark:ruin:6",
+    "stadium:hall",
+    "stadium:hall:plain",
+    "stadium:bowl:blue:brown",
+    "stadium:bowl:blue:green",
+    "stadium:bowl:blue:green:rim",
+    "stadium:bowl:brown:pitch",
+    "stadium:seats",
+    "stadium:stand",
+    "stadium:field",
+    "stonehenge:trilithon",
+    "stonehenge:row",
+    "scenery:tower:suspension",
+    "scenery:canopy:octagon",
+    "scenery:canopy:square",
+    "scenery:plaza:figures",
+    "scenery:plant:flat:0",
+    "scenery:plant:flat:1",
+    "scenery:plant:basin",
+    "scenery:statue:plinth",
+    "scenery:statue:gold",
+    "scenery:blocks:scattered",
+    "scenery:fountain:tiers",
+    "scenery:complex:0",
+    "scenery:complex:1",
+    "scenery:complex:2",
+    "scenery:complex:3",
+    "scenery:yard:lines",
+    "scenery:pad:cables",
+    "scenery:rail:yard",
+    "scenery:rail:outline",
+    "scenery:lawn:triangle",
+    "scenery:wall:stepped",
+    "scenery:strip:maroon",
+    "ship:bow:0",
+    "ship:stern:0",
+    "ship:deck:narrow",
+    "ship:deck:taper",
+    "ship:bow:thin",
+    "ship:stern:thin",
+    "ship:bow:1",
+    "ship:deck:flare",
+    "ship:deck:wide",
+    "ship:deck:end",
+    "ship:island:0",
+    "ship:island:wedge",
+    "ship:island:tall",
+    "ship:island:block",
+    "ship:hull:boat",
+    "ship:bow:thin:z",
+    "ship:deck:end:t",
+    "ship:deck:taper:z",
+    "ship:island:block:t",
+    "ship:island:tall:t",
+    "ship:island:wedge:t",
+    "ship:stern:thin:z",
+    "ship:deck:narrow:z",
+    "ship:hull:boat:z",
+    "ship:island:0:z",
+    "ship:stern:0:z",
+    "scenery:wedge:slate",
+    "scenery:camo:sand",
+    "scenery:camo:khaki",
+    "scenery:hedge:tree:0",
+    "scenery:hedge:tree:1",
+    "scenery:hedge:line",
+    "scenery:plate:striped",
+    "scenery:spikes:0",
+    "scenery:spikes:1",
+    "scenery:spikes:2",
+    "scenery:park:pond",
+    "scenery:lot:lights",
+    "scenery:slab:slant",
+    "scenery:slab:rhomb",
+    "scenery:slab:railed",
+    "scenery:hills:crossroads",
+    "scenery:hills:crossroads:2",
+    "scenery:roads:sparse",
+    "scenery:roads:sparse:2",
+    "scenery:slab:ell",
+    "scenery:patches:scrub",
+    "scenery:roundabout",
+    "scenery:roundabout:wide",
+    "scenery:roads:diamond",
+    "scenery:roads:pair",
+    "scenery:roads:bend",
+    "scenery:roads:bend:thin",
+    "scenery:road:kink",
+    "scenery:road:diagonal",
+    "scenery:lawn:road",
+    "scenery:lawn:lake",
+    "scenery:block:brick",
+    "scenery:block:olive",
+    "scenery:strip:water:0",
+    "scenery:strip:water:1",
+    "scenery:strip:water:2",
+    "scenery:strip:water:3",
+    "scenery:strip:water:4",
+    "scenery:strip:water:5",
+    "scenery:line:water:0",
+    "scenery:line:water:1",
+    "scenery:line:water:2",
+    "scenery:lines:grid",
+    "scenery:lines:grid:2",
+    "scenery:rail:bands",
+    "scenery:rocks:0",
+    "scenery:rocks:1",
+    "scenery:rocks:2",
+    "scenery:rocks:3",
+    "scenery:rocks:4",
+    "flat:road",
+    "flat:highway",
+    "flat:road:diag",
+    "flat:road:diag2",
+    "flat:road:bend",
+    "flat:road:bend2",
+    "flat:runways",
+    "flat:coast",
+    "flat:lake",
+    "flat:fields",
+    "flat:farm",
+    "flat:patch:olive",
+    "flat:patch:grass",
+    "flat:triangle:grey",
+    "flat:triangle:olive",
+    "flat:triangle:grass",
+    "tree:round",
+    "tree:lowpoly:broadleaf",
+    "tree:lowpoly:round",
+    "tree:lowpoly:oak",
+    "tree:lowpoly:birch",
+    "tree:lowpoly:willow",
+    "tree:lowpoly:pine",
+    "tree:lowpoly:poplar:mid",
+    "strip:palms",
+    "tree:row",
+    "tree:row:diag",
+    "tree:row:diag2",
+    "bush:clump",
+    "rock:grey",
+    "cactus:green",
+    "tent:camo",
+    "fence:rail",
+    "wall:brick",
+    "wall:stone",
+    "hedge",
+    "arch",
+    "arch:tan",
+    "tunnel:mountain",
+    "tunnel:mountain2",
+    "tunnel:portal",
+    "tunnel:hill",
+    "barn:open",
+    "bridge:deck",
+    "bridge:arch",
+    "bridge:cable",
+    "bridge:cable:fall",
+    "bridge:hangers",
+    "bridge:hangers:up",
+    "bridge:truss",
+    "bridge:piers",
+    "bridge:pier",
+    "ramp",
+    "ramp:road",
+    "hill:peak:sand",
+    "hill:peak:grass",
+    "hill:peak:olive",
+    "hill:corner:sand",
+    "hill:corner:olive",
+    "hill:notch:sand",
+    "crater",
+    "crater:edge",
+    "crater:pool",
+    "crater:dam",
+    "flat:fill:grey",
+    "flat:fill:sand",
+    "flat:fill:lawn",
+    "flat:fill:field",
+    "flat:fill:water",
+    "flat:fill:olive",
+    "flat:fill:dark",
+    "tile:towel:red",
+    "tile:towel:sand",
+    "tile:green",
+    "tile:fairway",
+    "tile:path:diag",
+    "mound:fairway",
+    "hedge:maze",
+    "blocks:stone",
+    "cloud:bank",
+    "fence:edge",
+    "bridge:arch:half",
+    "ferris_wheel",
+    "windmill",
+    "bridge:draw",
+    "blank",
+    "sign",
+    "marker:bullseye",
+    "marker:target",
+    "marker:hand:point",
+    "marker:hand:point-left",
+    "marker:hand:thumb",
+    "marker:totem",
+    "marker:panel",
+    "marker:race-flag:white-black",
+    "marker:race-flag:red-black",
+    "marker:race-flag:hex",
+    "marker:billboard:logo",
+    "flag:bands-h:black-red-yellow",
+    "flag:bands-h:green-yellow-red",
+    "flag:bands-h:red-white",
+    "flag:bands-h:red-white-black",
+    "flag:bands-h:yellow-blue-red",
+    "flag:bands-v:black-yellow-red",
+    "flag:bands-v:blue-white-red",
+    "flag:bands-v:blue-yellow",
+    "flag:bands-v:green-white-red",
+    "flag:bands-v:red-white",
+    "flag:bands-v:yellow-white-green",
+    "flag:canton:blue-blue-white",
+    "flag:canton:blue-red-white",
+    "flag:canton:red-blue-blue",
+    "flag:chevron:black-blue-yellow",
+    "flag:cross:blue-red",
+    "flag:cross:blue-yellow",
+    "flag:cross:red-white",
+    "flag:diamond:green-yellow-navy",
+    "flag:disc:white-blue",
+    "flag:disc:white-red",
+    "flag:ensign:navy-red-white",
+    "flag:hoist:black-blue-yellow",
+    "flag:hoist:blue-white-red",
+    "flag:hoist:red-green-black",
+    "flag:hoist:white-red",
+    "flag:plain:blue",
+    "flag:plain:green",
+    "flag:plain:navy",
+    "flag:plain:red",
+    "flag:plain:white",
+    "flag:plain:yellow",
+    "dock:basin",
+    "dock:pier",
+    "dock:harbour",
+    "dock:harbour:blocks",
+    "dock:basin:flat",
+    "dock:pier:flat",
+];
+
+/// Gores around the balloon's envelope.
+const GORES: usize = 12;
+
+/// The envelope's profile rings from top to bottom, as `(y, radius)` about the vertical axis.
+const RINGS: [(f32, f32); 8] = [
+    (1.00, 0.00),
+    (0.97, 0.22),
+    (0.90, 0.38),
+    (0.78, 0.48),
+    (0.62, 0.50),
+    (0.46, 0.44),
+    (0.34, 0.30),
+    (0.27, 0.12),
+];
+
+/// Canopy cells across the paraglider's span.
+const CELLS: usize = 8;
+
+/// The boat hull's cross-sections along `z`, as `(z, bottom half-width, top half-width)`.
+const HULL_SECTIONS: [(f32, f32, f32); 4] = [
+    (0.00, 0.30, 0.45),
+    (0.60, 0.30, 0.48),
+    (0.85, 0.15, 0.35),
+    (1.00, 0.00, 0.02),
+];
+
+/// The bird's rings along `z`, as `(z, centre y, half-width, half-height)`.
+const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
+    (0.00, 0.50, 0.01, 0.01),
+    (0.25, 0.50, 0.05, 0.06),
+    (0.55, 0.50, 0.07, 0.09),
+    (0.85, 0.52, 0.05, 0.06),
+    (1.00, 0.53, 0.01, 0.01),
+];
+
+/// The bank operand whose word is a bird's wing phase, which the game bird shape's `ROTX` reads
+/// (`stuntreel sod-census --rot`).
+const WING_OPERAND: u16 = 0x1A;
+
+/// The helicopter cabin's rings along `z`, tail end to nose, as `(z, centre y, half-width,
+/// half-height)`.
+const CABIN_RINGS: [(f32, f32, f32, f32); 4] = [
+    (0.45, 0.42, 0.12, 0.20),
+    (0.70, 0.40, 0.13, 0.24),
+    (0.88, 0.37, 0.10, 0.18),
+    (0.97, 0.34, 0.04, 0.08),
+];
+
+/// The helicopter's tail boom rings, tail end to cabin.
+const BOOM_RINGS: [(f32, f32, f32, f32); 2] = [(0.0, 0.58, 0.02, 0.03), (0.46, 0.50, 0.05, 0.08)];
+
+/// The main rotor's hub in the unit box.
+const MAIN_HUB: [f32; 3] = [0.5, 0.94, 0.6];
+
+/// The tail rotor's hub, on the boom's right side.
+const TAIL_HUB: [f32; 3] = [0.56, 0.58, 0.05];
+
+/// The light stripe: the grey ramp's bright end.
+const CREAM: Paint = Paint {
+    base: 32,
+    dim: 20,
+    bright: 31,
+};
+
+/// The basket: a small dark wicker box under the envelope.
+const BASKET: Paint = Paint {
+    base: 0,
+    dim: 9,
+    bright: 13,
+};
+
+/// The boat's hull: the upper shadow ramp.
+const HULL: Paint = Paint {
+    base: 0,
+    dim: 7,
+    bright: 12,
+};
+
+/// The fried egg's yolk: the light end of the 32-level sand ramp.
+const YOLK: Paint = Paint {
+    base: 64,
+    dim: 20,
+    bright: 30,
+};
+
+/// A plain building's walls: the grey ramp.
+const WALL_GREY: Paint = Paint {
+    base: 32,
+    dim: 6,
+    bright: 24,
+};
+
+/// A church's walls: the light end of the grey ramp.
+const WALL_WHITE: Paint = Paint {
+    base: 48,
+    dim: 4,
+    bright: 15,
+};
+
+/// A house's walls: the tan ramp.
+const WALL_TAN: Paint = Paint {
+    base: 64,
+    dim: 12,
+    bright: 26,
+};
+
+/// A brick building's walls: the brick ramp.
+const WALL_BRICK: Paint = Paint {
+    base: 144,
+    dim: 0,
+    bright: 6,
+};
+
+/// A red roof: the red ramp's dark levels.
+const ROOF_RED: Paint = Paint {
+    base: 16,
+    dim: 2,
+    bright: 9,
+};
+
+/// A dark roof: the shadow ramp.
+const ROOF_DARK: Paint = Paint {
+    base: 0,
+    dim: 5,
+    bright: 11,
+};
+
+/// Bridge and sign steel: the red ramp's middle levels.
+const STEEL_RED: Paint = Paint {
+    base: 16,
+    dim: 4,
+    bright: 12,
+};
+
+/// A hangar's curved roof: the olive ramp.
+const HANGAR_OLIVE: Paint = Paint {
+    base: 96,
+    dim: 6,
+    bright: 16,
+};
+
+/// An island's bare rock: the olive ramp's darker levels.
+const ISLAND_ROCK: Paint = Paint {
+    base: 96,
+    dim: 2,
+    bright: 10,
+};
+
+/// A house lot's lawn: the green ramp.
+const GRASS: Paint = Paint {
+    base: 192,
+    dim: 1,
+    bright: 7,
+};
+
+/// Segments across the hangar's curved roof.
+const HANGAR_STEPS: usize = 10;
+
+/// A pylon leg's square cross-section side.
+const PYLON_LEG: f32 = 0.04;
+
+/// The pylon's four legs, each from its foot at a box corner to its head.
+const PYLON_LEGS: [([f32; 3], [f32; 3]); 4] = [
+    ([0.0, 0.0, 0.0], [0.44, 0.9, 0.44]),
+    ([1.0, 0.0, 0.0], [0.56, 0.9, 0.44]),
+    ([0.0, 0.0, 1.0], [0.44, 0.9, 0.56]),
+    ([1.0, 0.0, 1.0], [0.56, 0.9, 0.56]),
+];
+
+/// A camera tripod leg's width and depth in plan.
+const LEG_WIDTH: f32 = 0.04;
+
+/// Bands of latitude from the egg's top pole to its bottom pole.
+const EGG_BANDS: usize = 6;
+
+/// Segments around the egg's vertical axis.
+const EGG_SEGMENTS: usize = 8;
+
+/// Sides of the fried egg's white.
+const WHITE_SIDES: usize = 16;
+
+/// Sides of the fried egg's yolk.
+const YOLK_SIDES: usize = 12;
+
+/// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
+#[must_use]
+pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
+    let mut mesh = generated_mesh(name)?;
+    if name.starts_with("vehicle:")
+        || name.starts_with("tree:lowpoly:")
+        || name.starts_with("animal:")
+        || name.starts_with("person:")
+        || matches!(
+            name,
+            "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
+        )
+    {
+        mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
+    }
+    Some(mesh)
+}
+
+/// The crease angle a generated vehicle's corners round within, in degrees (#1994).
+const VEHICLE_CREASE_DEG: f32 = 40.0;
+
+fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
+    if name.starts_with("letter:") {
+        return letters::mesh(name);
+    }
+    match name {
+        // A shape the terrain or the ground already draws (#2028): nothing, not its box.
+        "blank" => Some(OpenModelMesh::default()),
+        "balloon" => Some(balloon()),
+        "paraglider" => Some(paraglider()),
+        "boat" => Some(boat()),
+        "bird" => Some(bird()),
+        "camera_rig" => Some(camera_rig()),
+        "egg" => Some(egg()),
+        "plate" => Some(plate()),
+        "sphere" => Some(lat_long_sphere(WALL_GREY)),
+        "fried_egg" => Some(fried_egg()),
+        "post" => Some(post()),
+        "bench:wood" => Some(bench_wood()),
+        "bin:trash" => Some(bin_trash()),
+        "trough" => Some(trough()),
+        "helicopter" => Some(helicopter()),
+        "helicopter:tandem" => Some(tandem_helicopter()),
+        "building:flat:grey" => Some(flat_building(WALL_GREY)),
+        "building:flat:tan" => Some(flat_building(WALL_TAN)),
+        "building:flat:brick" => Some(flat_building(WALL_BRICK)),
+        "building:gable:grey" => Some(gable_building(WALL_GREY, ROOF_DARK)),
+        "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
+        "building:gable:brick" => Some(gable_building(WALL_BRICK, ROOF_DARK)),
+        "hangar:curved:olive" => Some(hangar(HANGAR_OLIVE)),
+        "hangar:curved:grey" => Some(hangar(WALL_GREY)),
+        "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
+        "tower:control" => Some(tower_control()),
+        "church" => Some(church()),
+        "lot:house" => Some(lot_house()),
+        "lot:house:2" => Some(lot_house_2()),
+        "landmark:alcatraz" => Some(landmark_alcatraz()),
+        "building:tower:grey" => Some(tower_building(WALL_GREY)),
+        "building:tower:tan" => Some(tower_building(WALL_TAN)),
+        "town_block:0" => Some(town_block(0)),
+        "town_block:1" => Some(town_block(1)),
+        "town_block:2" => Some(town_block(2)),
+        "town_block:3" => Some(town_block(3)),
+        "town_block:4" => Some(town_block(4)),
+        "town_block:5" => Some(town_block(5)),
+        "town_block:6" => Some(town_block(6)),
+        "town_block:7" => Some(town_block(7)),
+        "pylon" => Some(pylon()),
+        "wires" => Some(wires()),
+        "tower:castle" => Some(tower_castle()),
+        "tower:water" => Some(tower_water()),
+        "tower:bridge" => Some(tower_bridge()),
+        "billboard" => Some(billboard()),
+        "rock:grey" => Some(nature::rock()),
+        "cactus:green" => Some(nature::cactus()),
+        "tent:camo" => Some(nature::tent()),
+        _ => nature::mesh(name)
+            .or_else(|| lowpoly_tree::mesh(name))
+            .or_else(|| infrastructure::mesh(name))
+            .or_else(|| landmark::mesh(name))
+            .or_else(|| scenery::mesh(name))
+            .or_else(|| scenery_ground::mesh(name))
+            .or_else(|| scenery_ship::mesh(name))
+            .or_else(|| animal::mesh(name))
+            .or_else(|| signs::mesh(name))
+            .or_else(|| marker::mesh(name))
+            .or_else(|| dock::mesh(name))
+            .or_else(|| stadium::mesh(name))
+            .or_else(|| stonehenge::mesh(name))
+            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
+            .or_else(|| super::open_model_person::person_mesh(name)),
+    }
+}
+
+/// The balloon as an envelope, basket and four ropes, in a unit box.
+fn balloon() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    push_envelope(&mut mesh);
+    cuboid(&mut mesh, [0.44, 0.00, 0.44], [0.56, 0.08, 0.56], BASKET);
+    for x in [0.445, 0.545] {
+        for z in [0.445, 0.545] {
+            cuboid(&mut mesh, [x, 0.08, z], [x + 0.01, 0.27, z + 0.01], DARK);
+        }
+    }
+    mesh
+}
+
+/// The paraglider as a two-tone canopy over a pilot, in a unit box.
+fn paraglider() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (i, next) in (0..CELLS).zip(1..=CELLS) {
+        let x0 = i as f32 / CELLS as f32;
+        let x1 = next as f32 / CELLS as f32;
+        let paint = if i.is_multiple_of(2) { TAIL } else { CREAM };
+        let centre = canopy_height(i);
+        cuboid(
+            &mut mesh,
+            [x0, centre - 0.025, 0.30],
+            [x1, centre + 0.025, 0.70],
+            paint,
+        );
+    }
+    for (x, cell) in [(0.20, 1), (0.40, 3), (0.60, 4), (0.80, 6)] {
+        let bottom = canopy_height(cell) - 0.025;
+        cuboid(
+            &mut mesh,
+            [x - 0.005, 0.12, 0.495],
+            [x + 0.005, bottom, 0.505],
+            DARK,
+        );
+    }
+    cuboid(&mut mesh, [0.47, 0.0, 0.47], [0.53, 0.12, 0.53], BODY);
+    mesh
+}
+
+/// The paraglider canopy's centre height over cell `i`.
+fn canopy_height(i: usize) -> f32 {
+    0.80 + 0.15 * (core::f32::consts::PI * (i as f32 + 0.5) / CELLS as f32).sin()
+}
+
+/// The boat as a cream-decked hull, a cabin and a roof, in a unit box.
+fn boat() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let rings = HULL_SECTIONS.map(hull_ring);
+    loft(&mut mesh, &rings, HULL, CREAM, HULL);
+    cuboid(&mut mesh, [0.25, 0.35, 0.15], [0.75, 0.75, 0.50], CREAM);
+    cuboid(&mut mesh, [0.24, 0.58, 0.20], [0.76, 0.66, 0.45], GLASS);
+    cuboid(&mut mesh, [0.22, 0.75, 0.12], [0.78, 0.80, 0.53], TAIL);
+    mesh
+}
+
+/// The four corners of a hull cross-section, counter-clockwise about `+z`.
+fn hull_ring((z, bottom, top): (f32, f32, f32)) -> [[f32; 3]; 4] {
+    [
+        [0.5 - bottom, 0.0, z],
+        [0.5 + bottom, 0.0, z],
+        [0.5 + top, 0.35, z],
+        [0.5 - top, 0.35, z],
+    ]
+}
+
+/// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
+/// on [`WING_OPERAND`], the left about `+z` and the right about `-z`, as the game's bird shape's
+/// `ROTX` turns its own (`stuntreel sod-census --rot`).
+fn bird() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let rings = BIRD_RINGS.map(bird_ring);
+    loft(&mut mesh, &rings, BODY, BODY, BODY);
+    let start = mesh.triangles.len();
+    cuboid(&mut mesh, [0.0, 0.50, 0.40], [0.45, 0.53, 0.65], BODY);
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: [0.45, 0.515, 0.525],
+        axis: [0.0, 0.0, 1.0],
+        operand: WING_OPERAND,
+    });
+    let start = mesh.triangles.len();
+    cuboid(&mut mesh, [0.55, 0.50, 0.40], [1.0, 0.53, 0.65], BODY);
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: [0.55, 0.515, 0.525],
+        axis: [0.0, 0.0, -1.0],
+        operand: WING_OPERAND,
+    });
+    cuboid(&mut mesh, [0.40, 0.49, 0.0], [0.60, 0.51, 0.15], BODY);
+    cuboid(&mut mesh, [0.49, 0.51, 0.95], [0.51, 0.53, 1.0], BASKET);
+    mesh
+}
+
+/// The helicopter as a cabin, tail boom, fin and skids under a four-blade main rotor and a
+/// two-blade tail rotor, nose toward `+z`, in a unit box; the rotor spans less than its length,
+/// so the fit keeps the nose along a box's longer axis. Both rotors turn on the propeller
+/// word, the main rotor about `y` and the tail rotor about `x`, as the game's rotor shape's
+/// `ROTY` and `ROTX` on word `0x14` turn its own (`stuntreel sod-census --rot`).
+fn helicopter() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    loft(&mut mesh, &CABIN_RINGS.map(bird_ring), BODY, BODY, BODY);
+    loft(&mut mesh, &BOOM_RINGS.map(bird_ring), BODY, BODY, BODY);
+    cuboid(&mut mesh, [0.40, 0.42, 0.80], [0.60, 0.60, 0.90], GLASS);
+    cuboid(&mut mesh, [0.49, 0.56, 0.0], [0.51, 0.82, 0.08], TAIL);
+    for x in [0.36, 0.62] {
+        cuboid(&mut mesh, [x, 0.0, 0.35], [x + 0.02, 0.03, 0.95], DARK);
+        for z in [0.50, 0.78] {
+            cuboid(&mut mesh, [x, 0.03, z], [x + 0.02, 0.22, z + 0.02], DARK);
+        }
+    }
+    cuboid(&mut mesh, [0.48, 0.62, 0.58], [0.52, 0.92, 0.62], DARK);
+    let start = mesh.triangles.len();
+    cuboid(&mut mesh, [0.46, 0.92, 0.56], [0.54, 0.96, 0.64], DARK);
+    for (min, max) in [
+        ([0.54, 0.93, 0.585], [0.95, 0.95, 0.615]),
+        ([0.05, 0.93, 0.585], [0.46, 0.95, 0.615]),
+        ([0.485, 0.93, 0.64], [0.515, 0.95, 0.95]),
+        ([0.485, 0.93, 0.25], [0.515, 0.95, 0.56]),
+    ] {
+        cuboid(&mut mesh, min, max, DARK);
+    }
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: MAIN_HUB,
+        axis: [0.0, -1.0, 0.0],
+        operand: PROPELLER_OPERAND,
+    });
+    let start = mesh.triangles.len();
+    cuboid(&mut mesh, [0.55, 0.43, 0.04], [0.57, 0.73, 0.06], DARK);
+    cuboid(&mut mesh, [0.55, 0.57, 0.0], [0.57, 0.59, 0.10], DARK);
+    mesh.parts.push(MeshPart {
+        triangles: start..mesh.triangles.len(),
+        pivot: TAIL_HUB,
+        axis: [1.0, 0.0, 0.0],
+        operand: PROPELLER_OPERAND,
+    });
+    mesh
+}
+
+/// The tandem helicopter's fuselage rings along `z`, tail end to nose.
+const TANDEM_RINGS: [(f32, f32, f32, f32); 5] = [
+    (0.02, 0.50, 0.08, 0.14),
+    (0.12, 0.42, 0.14, 0.24),
+    (0.80, 0.40, 0.14, 0.24),
+    (0.93, 0.36, 0.11, 0.18),
+    (0.99, 0.32, 0.05, 0.08),
+];
+
+/// The tandem helicopter's rotor hubs: aft on its raised pylon, then forward.
+const TANDEM_HUBS: [[f32; 3]; 2] = [[0.5, 0.96, 0.22], [0.5, 0.86, 0.80]];
+
+/// A twin-rotor (tandem) helicopter (#2004): a long fuselage on wheels under a rotor at each
+/// end, the aft one on a raised pylon, and no tail rotor; each rotor a part that turns with the
+/// propeller operand.
+fn tandem_helicopter() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    loft(&mut mesh, &TANDEM_RINGS.map(bird_ring), BODY, BODY, BODY);
+    cuboid(&mut mesh, [0.38, 0.40, 0.86], [0.62, 0.56, 0.95], GLASS);
+    // The aft pylon, rising from the fuselage's top to the aft hub.
+    cuboid(&mut mesh, [0.45, 0.60, 0.05], [0.55, 0.94, 0.30], BODY);
+    // The forward hub's mast.
+    cuboid(&mut mesh, [0.48, 0.62, 0.78], [0.52, 0.84, 0.82], DARK);
+    for x in [0.34, 0.64] {
+        for z in [0.25, 0.75] {
+            cuboid(&mut mesh, [x, 0.0, z], [x + 0.02, 0.18, z + 0.06], DARK);
+        }
+    }
+    for [x, y, z] in TANDEM_HUBS {
+        let start = mesh.triangles.len();
+        cuboid(
+            &mut mesh,
+            [x - 0.04, y - 0.02, z - 0.04],
+            [x + 0.04, y + 0.02, z + 0.04],
+            DARK,
+        );
+        for (min, max) in [
+            ([x + 0.04, y - 0.01, z - 0.015], [0.98, y + 0.01, z + 0.015]),
+            ([0.02, y - 0.01, z - 0.015], [x - 0.04, y + 0.01, z + 0.015]),
+            (
+                [x - 0.015, y - 0.01, z + 0.04],
+                [x + 0.015, y + 0.01, (z + 0.24).min(1.0)],
+            ),
+            (
+                [x - 0.015, y - 0.01, (z - 0.24).max(0.0)],
+                [x + 0.015, y + 0.01, z - 0.04],
+            ),
+        ] {
+            cuboid(&mut mesh, min, max, DARK);
+        }
+        mesh.parts.push(MeshPart {
+            triangles: start..mesh.triangles.len(),
+            pivot: [x, y, z],
+            axis: [0.0, -1.0, 0.0],
+            operand: PROPELLER_OPERAND,
+        });
+    }
+    mesh
+}
+
+/// The four corners of a bird cross-section, counter-clockwise about `+z`.
+fn bird_ring((z, y, half_width, half_height): (f32, f32, f32, f32)) -> [[f32; 3]; 4] {
+    [
+        [0.5 - half_width, y - half_height, z],
+        [0.5 + half_width, y - half_height, z],
+        [0.5 + half_width, y + half_height, z],
+        [0.5 - half_width, y + half_height, z],
+    ]
+}
+
+/// The camera rig as a tripod, head, body, lens and film reel, in a unit box.
+fn camera_rig() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (x, z) in [(0.18, 0.18), (0.78, 0.18), (0.48, 0.78)] {
+        cuboid(
+            &mut mesh,
+            [x, 0.0, z],
+            [x + LEG_WIDTH, 0.55, z + LEG_WIDTH],
+            DARK,
+        );
+    }
+    cuboid(&mut mesh, [0.18, 0.55, 0.18], [0.82, 0.60, 0.82], DARK);
+    cuboid(&mut mesh, [0.30, 0.60, 0.30], [0.70, 0.90, 0.75], BODY);
+    cuboid(&mut mesh, [0.42, 0.68, 0.75], [0.58, 0.84, 1.0], GLASS);
+    cuboid(&mut mesh, [0.35, 0.90, 0.35], [0.65, 1.0, 0.65], DARK);
+    mesh
+}
+
+/// The egg as a closed latitude-longitude sphere in a unit box, which the fit stretches into an ellipsoid.
+fn egg() -> OpenModelMesh {
+    lat_long_sphere(CREAM)
+}
+
+/// A production plate or panel: a closed slab filling the unit box, which its thin axis sets.
+fn plate() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0; 3], [1.0; 3], WALL_GREY);
+    mesh
+}
+
+/// A closed latitude-longitude sphere filling the unit box in one paint.
+fn lat_long_sphere(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let ring = |band: usize, segment: usize| -> [f32; 3] {
+        let latitude =
+            core::f32::consts::FRAC_PI_2 - core::f32::consts::PI * band as f32 / EGG_BANDS as f32;
+        let (sin_latitude, cos_latitude) = latitude.sin_cos();
+        let angle = core::f32::consts::TAU * segment as f32 / EGG_SEGMENTS as f32;
+        let (sin, cos) = angle.sin_cos();
+        let radius = if band == 0 || band == EGG_BANDS {
+            0.0
+        } else {
+            0.5 * cos_latitude
+        };
+        [
+            0.5 + radius * cos,
+            0.5 + 0.5 * sin_latitude,
+            0.5 + radius * sin,
+        ]
+    };
+    let around = || (0..EGG_SEGMENTS).zip((1..EGG_SEGMENTS).chain(core::iter::once(0)));
+    for band in 0..EGG_BANDS {
+        let below = band.saturating_add(1);
+        for (segment, next) in around() {
+            let b0 = ring(band, segment);
+            let b1 = ring(band, next);
+            let f0 = ring(below, segment);
+            let f1 = ring(below, next);
+            if band == 0 {
+                tri(&mut mesh, b0, f1, f0, paint);
+            } else if below == EGG_BANDS {
+                tri(&mut mesh, b0, b1, f0, paint);
+            } else {
+                tri(&mut mesh, b0, b1, f1, paint);
+                tri(&mut mesh, b0, f1, f0, paint);
+            }
+        }
+    }
+    mesh
+}
+
+/// The fried egg as a cream white under a yolk, in a unit box.
+fn fried_egg() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.3, WHITE_SIDES, CREAM);
+    prism(&mut mesh, (0.62, 0.42), 0.18, 0.3, 1.0, YOLK_SIDES, YOLK);
+    mesh
+}
+
+/// The post as a pole flying a flag, in a unit box.
+fn post() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.45, 0.0, 0.45], [0.55, 0.85, 0.55], HULL);
+    cuboid(&mut mesh, [0.55, 0.65, 0.48], [1.0, 1.0, 0.52], TAIL);
+    mesh
+}
+
+/// The flat-roofed building with `wall` paint, in a unit box.
+fn flat_building(wall: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.95, 1.0], wall);
+    cuboid(&mut mesh, [0.04, 0.95, 0.04], [0.96, 1.0, 0.96], ROOF_DARK);
+    mesh
+}
+
+/// The tall slab on a low podium that fills its footprint, with `wall` paint, in a unit box.
+fn tower_building(wall: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.15, 1.0], wall);
+    cuboid(&mut mesh, [0.3, 0.15, 0.3], [0.7, 0.97, 0.7], wall);
+    cuboid(&mut mesh, [0.33, 0.97, 0.33], [0.67, 1.0, 0.67], ROOF_DARK);
+    mesh
+}
+
+/// The gable-roofed building with `wall` and `roof` paint, in a unit box.
+fn gable_building(wall: Paint, roof: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.6, 1.0], wall);
+    gable_roof(&mut mesh, [0.0, 0.6, 0.0], [1.0, 1.0, 1.0], roof);
+    mesh
+}
+
+/// Appends a closed gable roof over `min..max`, its ridge at `max`'s height and mid-depth.
+pub(super) fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
+    let [x0, base, z0] = min;
+    let [x1, ridge, z1] = max;
+    let ridge_z = z0.midpoint(z1);
+    let a0 = [x0, base, z0];
+    let a1 = [x1, base, z0];
+    let b0 = [x0, base, z1];
+    let b1 = [x1, base, z1];
+    let c0 = [x0, ridge, ridge_z];
+    let c1 = [x1, ridge, ridge_z];
+    quad(mesh, [a0, c0, c1, a1], paint);
+    quad(mesh, [c0, b0, b1, c1], paint);
+    quad(mesh, [a0, a1, b1, b0], paint);
+    tri(mesh, a0, b0, c0, paint);
+    tri(mesh, a1, c1, b1, paint);
+}
+
+/// A gabled hangar in a unit box with no wall at `z = 0`, so actors parked inside show from
+/// that side (issue #1954); its walls face both ways, so its inside shows too.
+fn open_hangar(wall: Paint, roof: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let walls = [
+        [
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 0.6, 1.0],
+            [0.0, 0.6, 1.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.6, 1.0],
+            [0.0, 0.6, 0.0],
+        ],
+        [
+            [1.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 0.6, 0.0],
+            [1.0, 0.6, 1.0],
+        ],
+    ];
+    for [a, b, c, d] in walls {
+        quad(&mut mesh, [a, b, c, d], wall);
+        quad(&mut mesh, [d, c, b, a], wall);
+    }
+    gable_roof(&mut mesh, [0.0, 0.6, 0.0], [1.0, 1.0, 1.0], roof);
+    mesh
+}
+
+/// The curved-roof hangar and its door, painted `roof`, in a unit box.
+fn hangar(roof: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let point = |x: f32, step: usize| -> [f32; 3] {
+        let angle = core::f32::consts::PI * step as f32 / HANGAR_STEPS as f32;
+        let (sin, cos) = angle.sin_cos();
+        [x, sin, 0.5 - 0.5 * cos]
+    };
+    for (step, next) in (0..HANGAR_STEPS).zip(1..=HANGAR_STEPS) {
+        let b0 = point(0.0, step);
+        let b1 = point(0.0, next);
+        let f0 = point(1.0, step);
+        let f1 = point(1.0, next);
+        quad(&mut mesh, [b0, b1, f1, f0], roof);
+    }
+    for (z0, z1) in [(0.0, 0.5), (0.5, 1.0)] {
+        quad(
+            &mut mesh,
+            [
+                [0.0, 0.0, z0],
+                [1.0, 0.0, z0],
+                [1.0, 0.0, z1],
+                [0.0, 0.0, z1],
+            ],
+            roof,
+        );
+    }
+    for (x, flip) in [(0.0, true), (1.0, false)] {
+        let centre = [x, 0.0, 0.5];
+        for (step, next) in (0..HANGAR_STEPS).zip(1..=HANGAR_STEPS) {
+            let a = point(x, step);
+            let b = point(x, next);
+            if flip {
+                tri(&mut mesh, centre, b, a, roof);
+            } else {
+                tri(&mut mesh, centre, a, b, roof);
+            }
+        }
+    }
+    cuboid(&mut mesh, [0.0, 0.0, 0.25], [0.02, 0.55, 0.75], ROOF_DARK);
+    mesh
+}
+
+/// The control tower as a drum, a glazed cab and a roof, in a unit box.
+fn tower_control() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.2, 0.0, 0.72, 8, WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.72, 0.0], [1.0, 0.92, 1.0], GLASS);
+    cuboid(&mut mesh, [0.1, 0.92, 0.1], [0.9, 1.0, 0.9], ROOF_DARK);
+    mesh
+}
+
+/// The church as a nave, a tower and a spire, in a unit box.
+fn church() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.72, 0.4, 1.0], WALL_WHITE);
+    gable_roof(&mut mesh, [0.0, 0.4, 0.0], [0.72, 0.6, 1.0], ROOF_RED);
+    cuboid(&mut mesh, [0.72, 0.0, 0.3], [1.0, 0.62, 0.7], WALL_WHITE);
+    let [a, b, c, d] = [
+        [0.72, 0.62, 0.3],
+        [1.0, 0.62, 0.3],
+        [1.0, 0.62, 0.7],
+        [0.72, 0.62, 0.7],
+    ];
+    let apex = [0.86, 1.0, 0.5];
+    quad(&mut mesh, [a, b, c, d], ROOF_DARK);
+    tri(&mut mesh, a, apex, b, ROOF_DARK);
+    tri(&mut mesh, b, apex, c, ROOF_DARK);
+    tri(&mut mesh, c, apex, d, ROOF_DARK);
+    tri(&mut mesh, d, apex, a, ROOF_DARK);
+    mesh
+}
+
+/// The lot as a lawn under a gabled house, in a unit box.
+fn lot_house() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
+    cuboid(&mut mesh, [0.3, 0.04, 0.3], [0.7, 0.6, 0.7], WALL_TAN);
+    gable_roof(&mut mesh, [0.3, 0.6, 0.3], [0.7, 1.0, 0.7], ROOF_RED);
+    mesh
+}
+
+/// A lot with two small houses and a shed on its grass, in a unit box.
+fn lot_house_2() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
+    cuboid(&mut mesh, [0.08, 0.04, 0.1], [0.42, 0.5, 0.45], WALL_TAN);
+    gable_roof(&mut mesh, [0.08, 0.5, 0.1], [0.42, 0.85, 0.45], ROOF_RED);
+    cuboid(&mut mesh, [0.55, 0.04, 0.5], [0.92, 0.55, 0.9], WALL_WHITE);
+    gable_roof(&mut mesh, [0.55, 0.55, 0.5], [0.92, 1.0, 0.9], ROOF_DARK);
+    cuboid(&mut mesh, [0.12, 0.04, 0.65], [0.3, 0.3, 0.85], WALL_GREY);
+    mesh
+}
+
+/// The prison island: a rock plateau over a low quay, a cell block, outbuildings and a
+/// lighthouse whose lamp is the highest point, in a unit box.
+///
+/// The parts are laid out as the game's top view shows them, `s` across the page and `t` up
+/// it; the box is long in `t`, so the mesh stores `t` along `-x` and `s` along `-z` for the
+/// fitter's quarter turn to stand it the right way.
+fn landmark_alcatraz() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    // The low quay along the -z end, then the plateau tapering from its foot to its top.
+    cuboid(&mut mesh, [0.08, 0.0, 0.0], [0.72, 0.06, 0.32], ISLAND_ROCK);
+    hexahedron(
+        &mut mesh,
+        |x, y, z| {
+            if y {
+                [if x { 0.8 } else { 0.15 }, 0.44, if z { 0.9 } else { 0.42 }]
+            } else {
+                [f32::from(u8::from(x)), 0.0, if z { 1.0 } else { 0.28 }]
+            }
+        },
+        ISLAND_ROCK,
+    );
+    // The cell block on the plateau, a darker roof band on top.
+    cuboid(&mut mesh, [0.46, 0.44, 0.5], [0.74, 0.53, 0.73], WALL_GREY);
+    cuboid(&mut mesh, [0.48, 0.53, 0.52], [0.72, 0.56, 0.71], ROOF_DARK);
+    cuboid(&mut mesh, [0.24, 0.44, 0.46], [0.38, 0.5, 0.56], WALL_WHITE);
+    // Warehouses and barracks on the quay.
+    cuboid(&mut mesh, [0.2, 0.06, 0.06], [0.5, 0.13, 0.18], WALL_GREY);
+    cuboid(&mut mesh, [0.36, 0.06, 0.2], [0.6, 0.12, 0.27], ROOF_DARK);
+    // The lighthouse: a tapered white shaft, a dark gallery and a red lamp cap.
+    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
+        move |x: bool, y: bool, z: bool| {
+            let half = if y { half_high } else { half_low };
+            [
+                0.53 + if x { half } else { -half },
+                if y { high } else { low },
+                0.8 + if z { half } else { -half },
+            ]
+        }
+    };
+    hexahedron(&mut mesh, tower(0.44, 0.9, 0.04, 0.025), WALL_WHITE);
+    hexahedron(&mut mesh, tower(0.9, 0.93, 0.035, 0.035), ROOF_DARK);
+    hexahedron(&mut mesh, tower(0.93, 1.0, 0.03, 0.008), ROOF_RED);
+    // Map `(s, t)` to `(1 - t, 1 - s)`, a mirror, so each triangle's winding is swapped back.
+    for (corners, _) in &mut mesh.triangles {
+        for corner in corners.iter_mut() {
+            *corner = [1.0 - corner[2], corner[1], 1.0 - corner[0]];
+        }
+        corners.swap(1, 2);
+    }
+    mesh
+}
+
+/// The block of nine town buildings seeded by `seed`, in a unit box.
+fn town_block(seed: u32) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let mut state: u32 = seed.wrapping_mul(2_654_435_761).wrapping_add(1);
+    let mut next = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 8) as f32 / 16_777_216.0
+    };
+    let tall = seed.wrapping_rem(9);
+    for i in 0..3u32 {
+        for j in 0..3u32 {
+            let index = i.wrapping_mul(3).wrapping_add(j);
+            let mut x0 = i as f32 / 3.0;
+            let mut x1 = (i as f32 + 1.0) / 3.0;
+            let mut z0 = j as f32 / 3.0;
+            let mut z1 = (j as f32 + 1.0) / 3.0;
+            if i > 0 {
+                x0 += 0.03;
+            }
+            if i < 2 {
+                x1 -= 0.03;
+            }
+            if j > 0 {
+                z0 += 0.03;
+            }
+            if j < 2 {
+                z1 -= 0.03;
+            }
+            if index == tall {
+                let wall = wall_paint(next());
+                cuboid(&mut mesh, [x0, 0.0, z0], [x1, 1.0, z1], wall);
+                continue;
+            }
+            let roll = next();
+            if i == 1 && j == 1 && roll < 0.25 {
+                continue;
+            }
+            let height = 0.12 + 0.33 * next();
+            if next() < 0.4 {
+                let mid = x0.midpoint(x1);
+                let left_height = 0.12 + 0.33 * next();
+                let left_wall = wall_paint(next());
+                cuboid(
+                    &mut mesh,
+                    [x0, 0.0, z0],
+                    [mid - 0.01, left_height, z1],
+                    left_wall,
+                );
+                let right_height = 0.12 + 0.33 * next();
+                let right_wall = wall_paint(next());
+                cuboid(
+                    &mut mesh,
+                    [mid + 0.01, 0.0, z0],
+                    [x1, right_height, z1],
+                    right_wall,
+                );
+            } else {
+                let wall = wall_paint(next());
+                cuboid(&mut mesh, [x0, 0.0, z0], [x1, height, z1], wall);
+            }
+        }
+    }
+    mesh
+}
+
+/// The wall paint for a paint roll `roll` in `0..1`.
+fn wall_paint(roll: f32) -> Paint {
+    if roll < 0.5 {
+        WALL_GREY
+    } else if roll < 0.8 {
+        WALL_TAN
+    } else {
+        WALL_BRICK
+    }
+}
+
+/// The pylon as four leaning legs, a mast and two cross-arms, in a unit box.
+fn pylon() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (foot, head) in PYLON_LEGS {
+        let rings = [pylon_ring(foot, true), pylon_ring(head, false)];
+        loft(&mut mesh, &rings, ROOF_DARK, ROOF_DARK, ROOF_DARK);
+    }
+    cuboid(&mut mesh, [0.44, 0.9, 0.44], [0.56, 1.0, 0.56], ROOF_DARK);
+    cuboid(&mut mesh, [0.0, 0.72, 0.46], [1.0, 0.76, 0.54], ROOF_DARK);
+    cuboid(&mut mesh, [0.1, 0.86, 0.46], [0.9, 0.9, 0.54], ROOF_DARK);
+    mesh
+}
+
+/// The square cross-section of a pylon leg at `point`, inset by half a leg at a foot so the
+/// leg's outer edge spans the box's x and z faces.
+fn pylon_ring([x, y, z]: [f32; 3], foot: bool) -> [[f32; 3]; 4] {
+    let half = PYLON_LEG / 2.0;
+    let (x, z) = if foot {
+        (
+            if x < 0.5 { x + half } else { x - half },
+            if z < 0.5 { z + half } else { z - half },
+        )
+    } else {
+        (x, z)
+    };
+    [
+        [x - half, y, z + half],
+        [x + half, y, z + half],
+        [x + half, y, z - half],
+        [x - half, y, z - half],
+    ]
+}
+
+/// The overhead cables as two dark bars along x, in a unit box.
+fn wires() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.97, 0.0], [1.0, 1.0, 0.03], ROOF_DARK);
+    cuboid(&mut mesh, [0.0, 0.0, 0.97], [1.0, 0.03, 1.0], ROOF_DARK);
+    mesh
+}
+
+/// The castle tower as an eight-sided drum under eight merlons, in a unit box.
+fn tower_castle() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.88, 8, WALL_GREY);
+    for k in 0..8 {
+        let angle = core::f32::consts::TAU * k as f32 / 8.0;
+        let (sin, cos) = angle.sin_cos();
+        let x = 0.5 + 0.42 * cos;
+        let z = 0.5 + 0.42 * sin;
+        cuboid(
+            &mut mesh,
+            [x - 0.06, 0.88, z - 0.06],
+            [x + 0.06, 1.0, z + 0.06],
+            WALL_GREY,
+        );
+    }
+    mesh
+}
+
+/// The water tower as a tank on four legs under an eight-sided roof, in a unit box.
+fn tower_water() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.5, 0.6, 0.9, 8, WALL_GREY);
+    cone(
+        &mut mesh,
+        (0.5, 0.5),
+        0.5,
+        0.9,
+        [0.5, 1.0, 0.5],
+        8,
+        HANGAR_OLIVE,
+    );
+    for x in [0.2, 0.8] {
+        for z in [0.2, 0.8] {
+            cuboid(
+                &mut mesh,
+                [x - 0.025, 0.0, z - 0.025],
+                [x + 0.025, 0.6, z + 0.025],
+                ROOF_DARK,
+            );
+        }
+    }
+    mesh
+}
+
+/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
+fn tower_bridge() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.4], [0.15, 1.0, 0.6], STEEL_RED);
+    cuboid(&mut mesh, [0.85, 0.0, 0.4], [1.0, 1.0, 0.6], STEEL_RED);
+    for (low, high) in [(0.30, 0.34), (0.62, 0.66), (0.94, 1.0)] {
+        cuboid(&mut mesh, [0.15, low, 0.42], [0.85, high, 0.58], STEEL_RED);
+    }
+    cuboid(&mut mesh, [0.0, 0.12, 0.0], [1.0, 0.14, 1.0], ROOF_DARK);
+    mesh
+}
+
+/// The billboard as a framed board on three legs over a foot plate, in a unit box.
+fn billboard() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.7, 0.45], [1.0, 1.0, 0.55], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.68, 0.44], [1.0, 0.7, 0.56], STEEL_RED);
+    for x in [0.2, 0.5, 0.8] {
+        cuboid(
+            &mut mesh,
+            [x - 0.02, 0.0, 0.48],
+            [x + 0.02, 0.68, 0.52],
+            STEEL_RED,
+        );
+    }
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.01, 1.0], ROOF_DARK);
+    mesh
+}
+
+/// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
+pub(super) fn prism(
+    mesh: &mut OpenModelMesh,
+    (x, z): (f32, f32),
+    radius: f32,
+    low: f32,
+    high: f32,
+    sides: usize,
+    paint: Paint,
+) {
+    let ring = |segment: usize, y: f32| -> [f32; 3] {
+        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
+        let (sin, cos) = angle.sin_cos();
+        [x + radius * cos, y, z + radius * sin]
+    };
+    let around = || (0..sides).zip((1..sides).chain(core::iter::once(0)));
+    let low_centre = [x, low, z];
+    let high_centre = [x, high, z];
+    for (segment, next) in around() {
+        let b0 = ring(segment, low);
+        let b1 = ring(next, low);
+        let t0 = ring(segment, high);
+        let t1 = ring(next, high);
+        quad(mesh, [b0, t0, t1, b1], paint);
+        tri(mesh, low_centre, b0, b1, paint);
+        tri(mesh, high_centre, t1, t0, paint);
+    }
+}
+
+/// Appends a closed `sides`-sided cone from a ring of `radius` at `low` about `(x, z)` to
+/// `apex`, its base capped, on `paint`.
+fn cone(
+    mesh: &mut OpenModelMesh,
+    (x, z): (f32, f32),
+    radius: f32,
+    low: f32,
+    apex: [f32; 3],
+    sides: usize,
+    paint: Paint,
+) {
+    let ring = |segment: usize| -> [f32; 3] {
+        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
+        let (sin, cos) = angle.sin_cos();
+        [x + radius * cos, low, z + radius * sin]
+    };
+    let centre = [x, low, z];
+    for (segment, next) in (0..sides).zip((1..sides).chain(core::iter::once(0))) {
+        let b0 = ring(segment);
+        let b1 = ring(next);
+        tri(mesh, b0, apex, b1, paint);
+        tri(mesh, centre, b0, b1, paint);
+    }
+}
+
+/// Appends a closed loft through `rings`, each four corners counter-clockwise about `+z`: sides
+/// on `side`, top on `top`, and both ends on `end`.
+pub(super) fn loft(
+    mesh: &mut OpenModelMesh,
+    rings: &[[[f32; 3]; 4]],
+    side: Paint,
+    top: Paint,
+    end: Paint,
+) {
+    for (back, front) in rings.iter().zip(rings.iter().skip(1)) {
+        for (i, (((&b, &b_next), &f), &f_next)) in back
+            .iter()
+            .zip(back.iter().cycle().skip(1))
+            .zip(front)
+            .zip(front.iter().cycle().skip(1))
+            .enumerate()
+        {
+            let paint = if i == 2 { top } else { side };
+            quad(mesh, [b, b_next, f_next, f], paint);
+        }
+    }
+    if let (Some(&[fbl, fbr, ftr, ftl]), Some(&[lbl, lbr, ltr, ltl])) =
+        (rings.first(), rings.last())
+    {
+        quad(mesh, [fbl, ftl, ftr, fbr], end);
+        quad(mesh, [lbl, lbr, ltr, ltl], end);
+    }
+}
+
+/// Appends the envelope's 12 gores and its bottom cap, gore `k` red when even and cream when odd.
+fn push_envelope(mesh: &mut OpenModelMesh) {
+    let ring = |k: usize, y: f32, radius: f32| -> [f32; 3] {
+        let angle = core::f32::consts::TAU * k as f32 / GORES as f32;
+        let (sin, cos) = angle.sin_cos();
+        [0.5 + radius * cos, y, 0.5 + radius * sin]
+    };
+    let gores = || (0..GORES).zip((1..GORES).chain(core::iter::once(0)));
+    for (&(back_y, back_radius), &(front_y, front_radius)) in RINGS.iter().zip(RINGS.iter().skip(1))
+    {
+        for (k, next) in gores() {
+            let paint = if k.is_multiple_of(2) { TAIL } else { CREAM };
+            let b0 = ring(k, back_y, back_radius);
+            let b1 = ring(next, back_y, back_radius);
+            let f0 = ring(k, front_y, front_radius);
+            let f1 = ring(next, front_y, front_radius);
+            if back_radius < f32::EPSILON {
+                // The top ring is a point, so only the quad's lower triangle has area.
+                tri(mesh, b0, f1, f0, paint);
+            } else {
+                tri(mesh, b0, b1, f1, paint);
+                tri(mesh, b0, f1, f0, paint);
+            }
+        }
+    }
+    if let Some(&(cap_y, cap_radius)) = RINGS.last() {
+        let centre = [0.5, cap_y, 0.5];
+        for (k, next) in gores() {
+            let paint = if k.is_multiple_of(2) { TAIL } else { CREAM };
+            tri(
+                mesh,
+                centre,
+                ring(k, cap_y, cap_radius),
+                ring(next, cap_y, cap_radius),
+                paint,
+            );
+        }
+    }
+}
+
+/// The squared area of `a`-`b`-`c`: zero when the corners are collinear.
+pub(super) fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
+    let [ax, ay, az] = a;
+    let [bx, by, bz] = b;
+    let [cx, cy, cz] = c;
+    let [ux, uy, uz] = [bx - ax, by - ay, bz - az];
+    let [vx, vy, vz] = [cx - ax, cy - ay, cz - az];
+    let [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    nx * nx + ny * ny + nz * nz
+}
+
+/// Appends `a`-`b`-`c` wound outward, coloured on `paint` by its unit normal.
+pub(super) fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
+    let [ax, ay, az] = a;
+    let [bx, by, bz] = b;
+    let [cx, cy, cz] = c;
+    let [ux, uy, uz] = [bx - ax, by - ay, bz - az];
+    let [vx, vy, vz] = [cx - ax, cy - ay, cz - az];
+    let [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    let len = (nx * nx + ny * ny + nz * nz).sqrt();
+    let normal = [nx / len, ny / len, nz / len];
+    mesh.triangles.push(([a, b, c], shade(normal, paint)));
+}
+
+/// Appends the nonzero-area triangles of `corners` on `paint`.
+pub(super) fn quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], paint: Paint) {
+    let [a, b, c, d] = corners;
+    for [x, y, z] in [[a, b, c], [a, c, d]] {
+        if area_squared([x, y, z]) > 0.0 {
+            tri(mesh, x, y, z, paint);
+        }
+    }
+}
+
+/// Appends the 12 outward triangles of the box `min..max` on `paint`.
+pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
+    let [x0, y0, z0] = min;
+    let [x1, y1, z1] = max;
+    for corners in [
+        [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
+        [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]],
+        [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+        [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]],
+        [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]],
+        [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+    ] {
+        quad(mesh, corners, paint);
+    }
+}
+
+/// A park bench: a seat, a backrest and two end frames, all in one wood tone (#2090).
+fn bench_wood() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.42, 0.0], [1.0, 0.52, 0.45], WALL_TAN);
+    cuboid(&mut mesh, [0.0, 0.52, 0.0], [1.0, 0.95, 0.1], WALL_TAN);
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.08, 0.42, 0.45], ROOF_DARK);
+    cuboid(&mut mesh, [0.92, 0.0, 0.0], [1.0, 0.42, 0.45], ROOF_DARK);
+    mesh
+}
+
+/// A dark wheelie bin: a tall body with a slightly wider lid (#2090).
+fn bin_trash() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.1, 0.0, 0.1], [0.9, 0.9, 0.9], ROOF_DARK);
+    cuboid(&mut mesh, [0.05, 0.9, 0.05], [0.95, 1.0, 0.95], WALL_GREY);
+    mesh
+}
+
+/// An open trough: a floor and four low walls around it (#2090).
+fn trough() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.2, 1.0], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.0], [1.0, 0.5, 0.1], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.9], [1.0, 0.5, 1.0], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.1], [0.1, 0.5, 0.9], WALL_GREY);
+    cuboid(&mut mesh, [0.9, 0.2, 0.1], [1.0, 0.5, 0.9], WALL_GREY);
+    mesh
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sphere_and_plate_fill_the_unit_box() {
+        for name in ["sphere", "plate"] {
+            let mesh = generator_mesh(name).expect("a known generator");
+            let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
+            for axis in 0..3 {
+                let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
+                let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
+                assert!(
+                    low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5,
+                    "{name} axis {axis}"
+                );
+            }
+        }
+        let sphere = generator_mesh("sphere").expect("sphere");
+        let (corners, _) = &sphere.triangles[1];
+        let distance = corners[0]
+            .iter()
+            .map(|v| (v - 0.5) * (v - 0.5))
+            .sum::<f32>()
+            .sqrt();
+        assert!((distance - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_egg_mesh_is_unchanged() {
+        // Pinned from egg() before lat_long_sphere was factored out.
+        let egg = egg();
+        assert_eq!(egg.triangles.len(), 80);
+        let (corners, paint) = &egg.triangles[0];
+        assert_eq!(*paint, 62, "the cream palette index");
+        let expected = [
+            [0.5, 1.0, 0.5],
+            [0.676_776_65, 0.933_012_7, 0.676_776_65],
+            [0.75, 0.933_012_7, 0.5],
+        ];
+        for (corner, want) in corners.iter().zip(expected) {
+            for (value, want) in corner.iter().zip(want) {
+                assert!((value - want).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn every_generator_gives_a_mesh_in_the_unit_box() {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES) {
+            let mesh = generator_mesh(name).expect("a known generator has a mesh");
+            let least = match name {
+                "blank" => 0,
+                _ if nature::FLAT.contains(&name) || dock::FLAT.contains(&name) => 1,
+                _ => 12,
+            };
+            assert!(
+                mesh.triangles.len() >= least,
+                "{name} has at least {least} triangles: a ground piece one, a solid one a box's 12"
+            );
+            assert_eq!(mesh.yaw_quarters, 0, "{name} has no yaw quarters");
+            for (corners, _) in &mesh.triangles {
+                for corner in corners {
+                    for value in corner {
+                        assert!(
+                            (-1e-5..=1.0 + 1e-5).contains(value),
+                            "{name}: {corner:?} lies in the unit box"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_tandem_helicopter_turns_two_upright_rotors_fore_and_aft() {
+        let mesh = generator_mesh("helicopter:tandem").expect("tandem helicopter");
+        let hubs: Vec<[f32; 3]> = mesh.parts.iter().map(|p| p.pivot).collect();
+        assert_eq!(hubs.len(), 2, "two rotors and no tail rotor");
+        assert!(
+            mesh.parts
+                .iter()
+                .all(|p| (p.axis[1] + 1.0).abs() < 1e-6 && p.operand == PROPELLER_OPERAND)
+        );
+        assert!(
+            hubs[0][2] < 0.5 && hubs[1][2] > 0.5,
+            "one aft, one forward: {hubs:?}"
+        );
+    }
+
+    #[test]
+    fn an_unknown_generator_has_no_mesh() {
+        assert!(generator_mesh("nope").is_none());
+    }
+
+    #[test]
+    fn building_generators_fill_the_unit_box() {
+        let names = [
+            "building:flat:grey",
+            "building:flat:tan",
+            "building:flat:brick",
+            "building:gable:grey",
+            "building:gable:tan",
+            "building:gable:brick",
+            "hangar:curved:olive",
+            "hangar:curved:grey",
+            "hangar:open:grey",
+            "tower:control",
+            "church",
+            "lot:house",
+            "lot:house:2",
+            "landmark:alcatraz",
+            "building:tower:grey",
+            "building:tower:tan",
+            "town_block:0",
+            "town_block:1",
+            "town_block:2",
+            "town_block:3",
+            "town_block:4",
+            "town_block:5",
+            "town_block:6",
+            "town_block:7",
+            "pylon",
+            "wires",
+            "tower:castle",
+            "tower:water",
+            "tower:bridge",
+            "billboard",
+        ];
+        for name in names {
+            let mesh = generator_mesh(name).expect("a known building has a mesh");
+            let mut min = [f32::INFINITY; 3];
+            let mut max = [f32::NEG_INFINITY; 3];
+            for (corners, _) in &mesh.triangles {
+                for corner in corners {
+                    for (axis, &value) in corner.iter().enumerate() {
+                        min[axis] = min[axis].min(value);
+                        max[axis] = max[axis].max(value);
+                    }
+                }
+            }
+            for (&lo, &hi) in min.iter().zip(&max) {
+                assert!(lo.abs() <= 1e-5, "{name}: min {lo} is zero");
+                assert!((hi - 1.0).abs() <= 1e-5, "{name}: max {hi} is one");
+            }
+        }
+    }
+
+    #[test]
+    fn town_blocks_differ_by_seed() {
+        let zero = generator_mesh("town_block:0").expect("block 0 has a mesh");
+        let one = generator_mesh("town_block:1").expect("block 1 has a mesh");
+        assert_ne!(zero.triangles, one.triangles, "the blocks differ");
+        assert!(
+            generator_mesh("town_block:8").is_none(),
+            "seed 8 has no block"
+        );
+    }
+
+    #[test]
+    fn a_letter_fills_only_its_glyph() {
+        let mesh = generator_mesh("letter:I").expect("I has a mesh");
+        assert_eq!(
+            mesh.triangles.len(),
+            84,
+            "I is 7 merged boxes of 12 triangles"
+        );
+    }
+
+    #[test]
+    fn bird_wings_flap_on_word_0x1a() {
+        let mesh = generator_mesh("bird").expect("bird has a mesh");
+        assert_eq!(mesh.parts.len(), 2, "bird has one part per wing");
+        for part in &mesh.parts {
+            assert_eq!(part.operand, 0x1A, "a wing turns on word 0x1A");
+            assert!(
+                part.triangles.start < part.triangles.end,
+                "a wing has triangles"
+            );
+            assert!(
+                part.triangles.end <= mesh.triangles.len(),
+                "a wing's triangles lie in the mesh"
+            );
+        }
+        assert_ne!(
+            mesh.parts[0].axis, mesh.parts[1].axis,
+            "the wings turn opposite ways"
+        );
+        assert_eq!(
+            mesh.parts[0].axis.map(|value| -value),
+            mesh.parts[1].axis,
+            "the wings' axes are opposite"
+        );
+    }
+
+    #[test]
+    fn the_alcatraz_lighthouse_is_the_highest_point() {
+        let mesh = generator_mesh("landmark:alcatraz").expect("alcatraz has a mesh");
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .expect("the mesh has corners");
+        assert!((top[1] - 1.0).abs() < 1e-5, "the lamp reaches the box top");
+        assert!(
+            (top[0] - 0.2).abs() < 0.05 && (top[2] - 0.47).abs() < 0.05,
+            "the highest corner {top:?} is the lighthouse's"
+        );
+    }
+
+    #[test]
+    fn blank_draws_no_triangles() {
+        let mesh = generator_mesh("blank").expect("blank is a generator");
+        assert!(mesh.triangles.is_empty());
+    }
+
+    #[test]
+    fn every_generator_triangle_has_area() {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES) {
+            let mesh = generator_mesh(name).expect("a known generator has a mesh");
+            for (corners, _) in &mesh.triangles {
+                assert!(
+                    area_squared(*corners) > 0.0,
+                    "{name}: {corners:?} has nonzero area"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_generator_is_closed() {
+        use std::collections::BTreeMap;
+
+        // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
+        for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
+            !nature::FLAT.contains(name) && !dock::FLAT.contains(name) && **name != "strip:palms"
+        }) {
+            let mesh = generator_mesh(name).expect("a known generator has a mesh");
+            let mut edges = BTreeMap::new();
+            for (corners, _) in &mesh.triangles {
+                let [a, b, c] = *corners;
+                let [a, b, c] = [round_corner(a), round_corner(b), round_corner(c)];
+                for (start, end) in [(a, b), (b, c), (c, a)] {
+                    let edge = if start < end {
+                        (start, end)
+                    } else {
+                        (end, start)
+                    };
+                    let count = edges.entry(edge).or_insert(0u32);
+                    *count = count.saturating_add(1);
+                }
+            }
+            for (edge, count) in edges {
+                assert!(
+                    count.is_multiple_of(2),
+                    "{name}: edge {edge:?} borders {count} triangles"
+                );
+            }
+        }
+    }
+
+    /// `corner` on the 1e-4 grid, as an integer triple.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a unit-box coordinate times 1e4 rounds into an i32"
+    )]
+    fn round_corner(corner: [f32; 3]) -> [i32; 3] {
+        corner.map(|value| (value * 10_000.0).round() as i32)
+    }
+}

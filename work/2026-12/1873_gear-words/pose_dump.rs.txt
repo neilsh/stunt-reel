@@ -1,0 +1,16 @@
+//! scratch
+use stunt_core::sod::*;
+fn main() {
+    let path = std::env::args().nth(1).unwrap();
+    let data = std::fs::read(&path).unwrap();
+    let dec = |b| decode_sod_posed(&data, "X", None, DecodeMode::Lenient, ShadeLight::WORLD_0X2D, b).unwrap();
+    let tris = |m: &stunt_core::contracts::shape::SodModelIr| -> Vec<[[f32;3];3]> { m.indices.chunks(3).map(|c| [0,1,2].map(|k| m.vertices[c[k] as usize].position)).collect() };
+    let mut out = String::from("{");
+    out += &format!("\"rest\":{:?}", tris(&dec(AngleBank::REST)));
+    for (idx, op) in [(4usize, "18"), (5, "1A")] { for (ang, s) in [(0x2000u16, "p"), (0xE000, "m")] {
+        let mut w = [0u16; 6]; w[idx] = ang;
+        out += &format!(",\"{op}{s}\":{:?}", tris(&dec(AngleBank::new(w))));
+    }}
+    out += "}";
+    println!("{out}");
+}

@@ -34,6 +34,33 @@ fn test_ticks_parse_sorted_and_need_out_dir() {
 }
 
 #[test]
+fn test_viewer_look_takes_out_dir_only_with_at_ticks() {
+    let config = parse(&[
+        "--look",
+        "modern",
+        "--at-ticks",
+        "3,7",
+        "--out-dir",
+        "o",
+        "--clouds",
+    ])
+    .expect("modern stills parse");
+    assert_eq!(config.tick_list, Some(vec![3, 7]));
+    parse(&["--look", "diagnostic", "--at-ticks", "3", "--out-dir", "o"]).unwrap();
+    parse(&["--look", "modern", "--out-dir", "o"]).unwrap_err();
+    parse(&["--look", "modern", "--out-dir", "o", "--sample-count", "4"]).unwrap_err();
+    for store_only in [
+        &["--bank-span-ticks", "3"][..],
+        &["--rotor-arm-ticks", "3:solid"],
+        &["--workers", "2"],
+    ] {
+        let mut args = vec!["--look", "modern", "--at-ticks", "3", "--out-dir", "o"];
+        args.extend_from_slice(store_only);
+        parse(&args).unwrap_err();
+    }
+}
+
+#[test]
 fn test_bank_span_ticks_parse_sorted_and_need_out_dir() {
     let config = parse(&["--bank-span-ticks", "40, 21,40", "--out-dir", "o"]).expect("parses");
     assert_eq!(config.bank_span_ticks, vec![21, 40]);
@@ -320,7 +347,6 @@ fn test_the_render_store_refuses_the_modern_look() {
     for extra in [
         &["--out-dir", "d"][..],
         &["--out-dir", "d", "--sample-count", "3"],
-        &["--out-dir", "d", "--at-ticks", "1,2"],
         &["--out-dir", "d", "--workers", "2"],
     ] {
         let mut args = vec!["--look", "modern", "x.FLM"];
@@ -378,7 +404,7 @@ fn test_no_labels_is_refused_without_the_diagnostic_look() {
 
 #[test]
 fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
-    use stunt_render::{Explosions, ModernEffects};
+    use stunt_render::{Explosions, ModernEffects, Sparks};
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     let finished = ModernEffects {
         grade: true,
@@ -388,7 +414,9 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         bloom: true,
         sun_shadows: false,
         clouds: false,
+        smoke: Smoke::Billboards,
         explosions: Explosions::TexturedFacets,
+        sparks: Sparks::DEFAULT,
     };
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
@@ -437,6 +465,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         ]),
         ModernEffects {
             antialias: true,
+            smoke: Smoke::Billboards,
             explosions: Explosions::TexturedFacets,
             ..ModernEffects::default()
         }
@@ -487,6 +516,21 @@ fn test_explosions_default_to_textured_facets_in_the_modern_look_and_cels_elsewh
 }
 
 #[test]
+fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
+    use stunt_render::Smoke;
+    let smoke = |args: &[&str]| parse(args).expect("parses").render_options().effects.smoke;
+    assert_eq!(smoke(&["--look", "modern", "x.FLM"]), Smoke::Billboards);
+    for (name, mode) in [
+        ("cels", Smoke::Cels),
+        ("particles", Smoke::Particles),
+        ("billboards", Smoke::Billboards),
+    ] {
+        assert_eq!(smoke(&["--look", "modern", "--smoke", name, "x.FLM"]), mode);
+    }
+    assert_eq!(smoke(&["x.FLM"]), Smoke::Cels);
+}
+
+#[test]
 fn test_the_finish_flags_are_refused_without_the_modern_look() {
     for flag in [
         "--no-grade",
@@ -495,6 +539,7 @@ fn test_the_finish_flags_are_refused_without_the_modern_look() {
         "--no-antialias",
         "--no-bloom",
         "--sun-shadows",
+        "--smoke=particles",
         "--explosions=spheres",
         "--scenery-detail=4",
     ] {
@@ -656,4 +701,23 @@ fn test_clouds_are_off_by_default_and_reach_the_render_options() {
         err.to_string().contains("--clouds needs the modern look"),
         "{err}"
     );
+}
+
+#[test]
+fn test_force_open_models_never_looks_up_the_films_archive() {
+    let fixture_flm =
+        crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.flm");
+    let flm = fixture_flm.to_str().expect("utf-8 path");
+    let cfg = parse(&[flm, "--force-open-models", "--headless"]).expect("parse succeeds");
+    assert!(cfg.force_open_models);
+    assert_eq!(cfg.all_path, None, "the companion .ALL is not looked up");
+    assert!(!cfg.clear_index_named);
+    for refused in [
+        vec![flm, "--force-open-models", "--all", "film.all"],
+        vec![flm, "film.all", "--force-open-models"],
+        vec![flm, "--force-open-models", "--game", "game"],
+        vec!["--force-open-models"],
+    ] {
+        parse(&refused).unwrap_err();
+    }
 }

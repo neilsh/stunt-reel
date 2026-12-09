@@ -10,8 +10,10 @@
 //! writes outputs (PNG, ffmpeg video, the `parity` subcommand). `sod-census` reports the corpus
 //! models that stop on an unimplemented `.SOD` opcode; `shape-views` draws orthographic
 //! views of an archive's shapes with a geometry-hash manifest; `shape-catalog` catalogs every
-//! stock shape of a game tree with what each film shows of it; `link` records a film's `.ALL` as a
-//! manifest and rebuilds it; `set` prints and edits a `.SET`. Every film-to-frame
+//! stock shape of a game tree with what each film shows of it; `map-contacts` surveys which
+//! island placements each film touches, passes near or frames and the ground runs under its
+//! actors; `link` records a film's `.ALL` as a manifest and rebuilds it; `set` prints and edits
+//! a `.SET`. Every film-to-frame
 //! decision goes through [`stunt_core::scene::FilmScene`] and
 //! [`stunt_render::Renderer`], the same path for headless and windowed playback.
 //!
@@ -24,13 +26,18 @@
 
 mod config;
 mod export;
+mod film_shapes;
 mod film_slots;
 mod headless;
+mod island_features;
 mod link;
+mod map_contacts;
 mod memory_report;
+mod open_model_cels;
 mod page_slot;
 mod parity;
 mod playback;
+mod prop_assets;
 mod scene;
 mod set_cmd;
 mod shape_catalog;
@@ -62,6 +69,13 @@ fn main() {
         }
         Some("sod-census") => {
             if let Err(e) = sod_census::run(subcommand_args) {
+                eprintln!("[stuntreel error] {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some("film-shapes") => {
+            if let Err(e) = film_shapes::run(subcommand_args) {
                 eprintln!("[stuntreel error] {e}");
                 std::process::exit(1);
             }
@@ -102,6 +116,13 @@ fn main() {
             }
             return;
         }
+        Some("map-contacts") => {
+            if let Err(e) = map_contacts::run(subcommand_args) {
+                eprintln!("[stuntreel error] {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
         Some("shape-catalog") => {
             if let Err(e) = shape_catalog::run(subcommand_args) {
                 eprintln!("[stuntreel error] {e}");
@@ -130,13 +151,61 @@ fn main() {
         return;
     }
 
+    // A film with no archive, game tree or model plays on the kit island with open models
+    // (issue #1928): `--player`'s, else the kit's found in the data root.
+    let kit_player = (config.flm_path.is_some()
+        && config.all_path.is_none()
+        && config.game_dir.is_none()
+        && config.sod_path.is_none())
+    .then(|| {
+        config
+            .player_path
+            .clone()
+            .or_else(island_features::find_kit_player)
+    })
+    .flatten();
+    if config.force_open_models && kit_player.is_none() {
+        eprintln!(
+            "[stuntreel error] --force-open-models needs the playone-dist kit; fetch it with \
+             `mise run public-assets -- fetch` or name its PLAYONE.EXE with --player"
+        );
+        std::process::exit(1);
+    }
+    let mut config = config;
+    if kit_player.is_none() && config.open_models.is_some() && config.player_path.is_some() {
+        eprintln!(
+            "[stuntreel warning] --player is not used: --open-models with an archive or game tree \
+             plays on the features.toml island"
+        );
+    }
+    if kit_player.is_some() && !config.clear_index_named {
+        config.clear_index = 233;
+    }
+    let open_models_dir = config
+        .open_models
+        .clone()
+        .or_else(|| kit_player.is_some().then(|| "data/open".into()));
+    let open_model = open_models_dir.as_deref().map(|dir| {
+        let dir = if dir == std::path::Path::new("data/open") {
+            island_features::default_dir()
+        } else {
+            dir.to_path_buf()
+        };
+        island_features::read_open_models(&dir).unwrap_or_else(|e| {
+            eprintln!("[stuntreel error] open models: {e}");
+            std::process::exit(1);
+        })
+    });
     let sources = SceneSources {
+        open_models: open_model.as_ref(),
         flm: config.flm_path.as_deref(),
         all: config.all_path.as_deref(),
         game: config.game_dir.as_deref(),
         sod: config.sod_path.as_deref(),
         sidata: config.sidata_dir.as_deref(),
         font: config.font_path.as_deref(),
+        player: kit_player.as_deref().or(config.player_path.as_deref()),
+        kit_layout: kit_player.is_some(),
         max_ticks: config.max_ticks,
         scenery_detail: config.scenery_detail,
         paint_actors: config.paint_actors,
@@ -153,6 +222,9 @@ fn main() {
     }
     if config.effects.explosions != Explosions::Cels {
         scene = scene.with_blasts();
+    }
+    if config.effects.smoke != stunt_render::Smoke::Cels {
+        scene = scene.with_smoke();
     }
 
     if config.headless {

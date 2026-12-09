@@ -133,6 +133,13 @@ pub struct SodVertex {
     /// (`research/playone-exe/sod-vm.md#vector-accumulator`). The renderer moves the vertex that
     /// many register units left, up and nearer in view space; 0 moves nothing.
     pub floor_bias: f32,
+    /// A true colour for the modern look, sRGB `[r, g, b, 255]`, interpolated across the
+    /// triangle in place of `palette_index`; all zero for none. Only open models set it, and
+    /// only `Look::Modern` reads it, so a scored look still draws the palette index (`[I3]`).
+    pub true_colour: [u8; 4],
+    /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
+    /// 8-bit `[x, y, z, 0]` over 127; all zero to light by the facet.
+    pub smooth_normal: [i8; 4],
 }
 
 // Manual bytemuck trait implementations to eliminate mandatory crate dependencies
@@ -245,6 +252,9 @@ pub enum VisibilityCondition {
         /// Visibility threshold on the dot product between `normal` and the view direction.
         max_dot: f32,
     },
+    /// Visible only under the renderer's modern look: an open-model dressing such as a cave
+    /// mouth on a tunnel portal (issue #1965), which the parity look never draws.
+    ModernLook,
 }
 
 /// Functional classification of an intermediate scene graph node.
@@ -272,7 +282,30 @@ pub enum NodeKind {
         joint_tag: String,
         /// Column-major 4x4 rest-pose transform applied before animation.
         rest_matrix: [f32; 16],
+        /// The angle-bank word that turns the joint's vertices, for an authored shape; `None`
+        /// for a joint nothing turns. A decoded shape's `ROT*` turn its parts as it decodes
+        /// instead.
+        #[cfg_attr(feature = "serde", serde(default))]
+        turn: Option<JointTurn>,
     },
+}
+
+/// How an authored shape's part turns with the angle bank, as a decoded shape's part turns
+/// under `OP_ROTX`, `OP_ROTY` or `OP_ROTZ` (`crate::sod::pose_joints`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct JointTurn {
+    /// The bank operand whose word is the angle, `0x10` to `0x1A` (`0x14` spins propellers).
+    pub operand: u16,
+    /// The point the part turns about, in model metres (`[I1]`).
+    pub pivot: [f32; 3],
+    /// Unit axis the part turns about, right-handed: a word of a quarter turn turns it a quarter
+    /// turn counter-clockwise looking down the axis toward the pivot.
+    pub axis: [f32; 3],
+    /// First vertex of the part in the model's vertex buffer.
+    pub vertex_offset: u32,
+    /// Number of vertices the part owns.
+    pub vertex_count: u32,
 }
 
 /// A single node in the flat arena-allocated scene hierarchy.
@@ -536,8 +569,8 @@ pub struct RankSphere {
     pub radius: f32,
 }
 
-/// One Gouraud polygon of a shape, as decoded: its corners, their shades and normals, and
-/// its fan.
+/// One Gouraud polygon of a shape, as decoded or as a stand-in builds it: its corners, their
+/// shades and normals, and its fan.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GouraudPolygon {
     /// The corners in stream order, as indices into [`SodModelIr::vertices`]; welded
@@ -545,8 +578,9 @@ pub struct GouraudPolygon {
     pub corners: Vec<u32>,
     /// Each corner's 8.8 shade, `(palette index << 8) | fraction`.
     pub values: Vec<u16>,
-    /// Each corner's authored normal, the `SHADES` normal its shade was lit by, in the model
-    /// frame and of unit length (zero where none was written); empty when not decoded.
+    /// Each corner's normal its shade was lit by, in the model frame and of unit length (zero
+    /// where none was written): a decoded shape's `SHADES` normal, a stand-in's smooth body
+    /// normal; empty when a decode wrote none.
     /// Only the modern look reads it, for its highlight (`[I3]` exempt).
     pub normals: Vec<[f32; 3]>,
     /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
@@ -591,6 +625,29 @@ impl SodModelIr {
     #[must_use]
     pub fn decode(&self) -> Option<&DecodeRecord> {
         self.decode.as_ref()
+    }
+
+    /// Each [`JointTurn`] of the shape's joints, in node order.
+    pub fn joint_turns(&self) -> impl Iterator<Item = &JointTurn> {
+        self.nodes.iter().filter_map(|node| match &node.kind {
+            NodeKind::ArticulatedJoint {
+                turn: Some(turn), ..
+            } => Some(turn),
+            _ => None,
+        })
+    }
+
+    /// The bank operands the shape's part turns read, ascending and once each: its decode's
+    /// `ROT*` operands, else its [`JointTurn`]s'.
+    #[must_use]
+    pub fn bank_operands(&self) -> Vec<u16> {
+        if let Some(decode) = &self.decode {
+            return decode.bank_operands.clone();
+        }
+        let mut operands: Vec<u16> = self.joint_turns().map(|t| t.operand).collect();
+        operands.sort_unstable();
+        operands.dedup();
+        operands
     }
 
     /// The collision lists of the decoded stream; `None` for an authored shape.

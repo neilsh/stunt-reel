@@ -180,9 +180,12 @@ fn film_scene(
         sod: None,
         sidata,
         font: None,
+        player: None,
         max_ticks: None,
         scenery_detail: 1,
         paint_actors: false,
+        open_models: None,
+        kit_layout: false,
     })
 }
 

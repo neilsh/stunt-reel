@@ -46,9 +46,9 @@ pub use pipeline::{
 pub use renderer::{
     ASPECT_CORRECTED_HEIGHT, AdapterIdentity, BLOOM_FIRST_DIVISOR, BLOOM_INTENSITY,
     BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW, DEFAULT_CLEAR_PALETTE_INDEX,
-    DEFAULT_PAGE_HEIGHT, DEFAULT_PAGE_WIDTH, Explosions, Look, MODE13H_HEIGHT, MODE13H_WIDTH,
-    ModernEffects, Offscreen, PageSink, PageSize, RenderError, RenderOptions, RenderedPage,
-    Renderer, SinkError, UploadTimes,
+    DEFAULT_PAGE_HEIGHT, DEFAULT_PAGE_WIDTH, Explosions, GpuContext, Look, MODE13H_HEIGHT,
+    MODE13H_WIDTH, ModernEffects, Offscreen, PageSink, PageSize, RenderError, RenderOptions,
+    RenderedPage, Renderer, SinkError, Smoke, SparkBlend, Sparks, UploadTimes,
 };
 pub use stream_buffers::StreamBytes;
 pub use video::{FfmpegVideoWriter, VideoExportError};

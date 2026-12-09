@@ -133,6 +133,8 @@ fn mesh_ir() -> SodModelIr {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         })
         .collect();
     ir.indices = vec![0, 1, 2];
@@ -205,6 +207,8 @@ fn extent_bounds_vertices_and_radius_is_a_vertex_distance() {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         },
         SodVertex {
             position: [2.0, 1.0, 0.0],
@@ -215,6 +219,8 @@ fn extent_bounds_vertices_and_radius_is_a_vertex_distance() {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         },
     ];
     let extent = ir.extent().expect("two vertices");
@@ -248,7 +254,7 @@ fn sprite_frame_sweeps_the_table_once_per_turn() {
 #[test]
 fn test_sod_vertex_layout_and_size() {
     // Invariant [I1]: Metric vertex struct alignment
-    assert_eq!(size_of::<SodVertex>(), 36);
+    assert_eq!(size_of::<SodVertex>(), 44);
     assert_eq!(align_of::<SodVertex>(), 4);
 }
 
@@ -264,9 +270,11 @@ fn test_sod_vertex_bytemuck() {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.25,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let bytes = bytemuck::bytes_of(&vertex);
-    assert_eq!(bytes.len(), 36);
+    assert_eq!(bytes.len(), 44);
     let recovered: SodVertex = *bytemuck::from_bytes(bytes);
     assert_eq!(recovered, vertex);
 }
@@ -353,7 +361,7 @@ fn sphere_corner_flag_is_a_pair_no_other_vertex_carries() {
     assert!(!is_sphere_corner(
         VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END
     ));
-    assert_eq!(size_of::<SodVertex>(), 36);
+    assert_eq!(size_of::<SodVertex>(), 44);
 }
 
 /// `synthetic_sphere.sod`'s one `OP_SPHERE` decodes to one polygon of four sphere corners about

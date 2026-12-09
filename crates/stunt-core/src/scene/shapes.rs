@@ -7,7 +7,7 @@ use crate::contracts::SodModelIr;
 use crate::link::{LinkError, shape_chunks};
 use crate::sod::{
     AngleBank, DecodeMode, ShadeLight, SodError, SodStopReason, decode_sod_lit, decode_sod_painted,
-    decode_sod_posed,
+    decode_sod_posed, pose_joints,
 };
 use crate::sprite::SpriteImage;
 use crate::vfs::{ResRegions, VfsError};
@@ -67,6 +67,8 @@ pub struct RelitShapes {
     light: ShadeLight,
     /// Whether each shape is decoded painted ([`decode_sod_painted`]).
     painted: bool,
+    /// Authored shapes whose [`crate::contracts::JointTurn`]s the bank poses, by shape id.
+    posable: HashMap<u16, SodModelIr>,
 }
 
 impl RelitShapes {
@@ -78,7 +80,24 @@ impl RelitShapes {
             streams,
             light,
             painted: false,
+            posable: HashMap::new(),
         }
+    }
+
+    /// These shapes, plus the authored `shapes` that have joint turns, which [`Self::decode`]
+    /// poses by the bank instead of decoding; a kept stream wins over an authored shape.
+    #[must_use]
+    pub fn with_posable<'a>(
+        mut self,
+        shapes: impl IntoIterator<Item = (u16, &'a SodModelIr)>,
+    ) -> Self {
+        self.posable.extend(
+            shapes
+                .into_iter()
+                .filter(|(_, s)| s.decode().is_none() && s.joint_turns().next().is_some())
+                .map(|(id, s)| (id, s.clone())),
+        );
+        self
     }
 
     /// These shapes, decoded painted ([`decode_sod_painted`]) when `painted` is set.
@@ -95,10 +114,14 @@ impl RelitShapes {
     }
 
     /// Shape `shape_id` decoded leniently under `light` with its parts posed by `bank`, or
-    /// `None` when no stream is kept for it or it fails to decode.
+    /// `None` when no stream is kept for it or it fails to decode. An authored shape kept by
+    /// [`Self::with_posable`] is posed by `bank` alone: its colours carry no light.
     #[must_use]
     pub fn decode(&self, shape_id: u16, light: ShadeLight, bank: AngleBank) -> Option<SodModelIr> {
-        let (name, data) = self.streams.get(&shape_id)?;
+        let Some((name, data)) = self.streams.get(&shape_id) else {
+            let shape = self.posable.get(&shape_id)?;
+            return pose_joints(shape, bank);
+        };
         let decode = if self.painted {
             decode_sod_painted
         } else {
@@ -267,4 +290,45 @@ fn model_shape_id(name: &str) -> Option<u16> {
 fn resource_id(name: &str) -> Option<u16> {
     let hex = name.strip_prefix("RES_")?.strip_suffix(".BIN")?;
     u16::from_str_radix(hex, 16).ok()
+}
+
+#[cfg(test)]
+mod posable_tests {
+    use super::*;
+    use crate::world::{PlaneKind, PropClass, PropOpenModel, open_model_shape};
+
+    /// An authored shape with joint turns is posed by the bank; one without, or a shape the
+    /// streams lack, has no decode.
+    #[test]
+    fn a_posable_open_model_decodes_posed_by_the_bank() {
+        let prop = |plane| PropOpenModel {
+            id: 1,
+            min: [-5.0, 0.0, -4.0],
+            max: [5.0, 2.0, 4.0],
+            class: PropClass::Plane,
+            solid: false,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: Some(PlaneKind::spec(plane)),
+            mesh: None,
+            colour: None,
+            dressing: None,
+        };
+        let spinning = open_model_shape(&prop(PlaneKind::Prop));
+        let jet = open_model_shape(&prop(PlaneKind::Jet));
+        let relit = RelitShapes::new(HashMap::new(), ShadeLight::WORLD_0X2D)
+            .with_posable([(1, &spinning), (2, &jet)]);
+        let bank = AngleBank::REST.with(0x14, 0x4000);
+        let posed = relit
+            .decode(1, ShadeLight::WORLD_0X2D, bank)
+            .expect("the prop plane poses");
+        assert_ne!(posed.vertices, spinning.vertices, "the propeller turned");
+        assert_eq!(
+            relit.decode(1, ShadeLight::WORLD_0X2D, AngleBank::REST),
+            Some(spinning)
+        );
+        assert_eq!(relit.decode(2, ShadeLight::WORLD_0X2D, bank), None);
+        assert_eq!(relit.decode(3, ShadeLight::WORLD_0X2D, bank), None);
+    }
 }

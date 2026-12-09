@@ -1,0 +1,347 @@
+# Ships and boats.
+# How rows are placed and what each key means: README.md beside this file.
+group = "vehicles-water"
+
+[[prop]]
+id = 0x032F
+solid = true
+class = "boat"
+generator = "ship:bow:0"
+
+[[prop]]
+id = 0x0330
+solid = true
+class = "boat"
+generator = "ship:stern:0:z"
+
+[[prop]]
+id = 0x0331
+solid = true
+class = "boat"
+generator = "ship:deck:narrow:z"
+
+[[prop]]
+id = 0x0332
+solid = true
+class = "boat"
+generator = "ship:island:0:z"
+
+[[prop]]
+id = 0x0333
+solid = true
+class = "boat"
+generator = "ship:island:0:z"
+
+[[prop]]
+id = 0x0334
+solid = true
+class = "boat"
+generator = "ship:deck:taper:z"
+
+[[prop]]
+id = 0x0335
+solid = true
+class = "boat"
+generator = "ship:bow:thin:z"
+
+[[prop]]
+id = 0x0336
+solid = true
+class = "boat"
+generator = "ship:island:0:z"
+
+[[prop]]
+id = 0x0337
+solid = true
+class = "boat"
+generator = "ship:stern:thin:z"
+
+[[prop]]
+id = 0x0338
+solid = true
+class = "boat"
+generator = "ship:hull:boat:z"
+
+[[prop]]
+id = 0x0339
+solid = true
+class = "boat"
+generator = "ship:hull:boat:z"
+
+[[prop]]
+id = 0x033A
+solid = true
+class = "boat"
+generator = "ship:bow:1"
+
+[[prop]]
+id = 0x033B
+solid = true
+class = "boat"
+generator = "ship:deck:flare"
+
+[[prop]]
+id = 0x033D
+solid = true
+class = "boat"
+generator = "ship:deck:flare"
+
+[[prop]]
+id = 0x033E
+solid = true
+class = "boat"
+generator = "ship:island:wedge:t"
+
+[[prop]]
+id = 0x033F
+solid = true
+class = "boat"
+generator = "ship:island:wedge:t"
+
+[[prop]]
+id = 0x0340
+solid = true
+class = "boat"
+generator = "ship:island:tall:t"
+
+[[prop]]
+id = 0x0341
+solid = true
+class = "boat"
+generator = "ship:island:tall:t"
+
+[[prop]]
+id = 0x0342
+solid = true
+class = "boat"
+generator = "ship:island:block:t"
+
+[[prop]]
+id = 0x0343
+solid = true
+class = "boat"
+generator = "ship:island:block:t"
+
+[[prop]]
+id = 0x0344
+solid = true
+class = "boat"
+generator = "ship:island:wedge:t"
+
+[[prop]]
+id = 0x0345
+solid = true
+class = "boat"
+generator = "ship:island:wedge:t"
+
+[[prop]]
+id = 0x0346
+solid = true
+class = "boat"
+generator = "ship:deck:narrow"
+
+[[prop]]
+id = 0x0347
+solid = true
+class = "boat"
+generator = "ship:deck:wide"
+
+[[prop]]
+id = 0x0348
+solid = true
+class = "boat"
+generator = "ship:deck:end:t"
+
+[[prop]]
+id = 0x0349
+solid = true
+class = "boat"
+generator = "ship:deck:end:t"
+
+[[prop]]
+id = 0x034A
+solid = true
+class = "boat"
+generator = "ship:deck:wide"
+
+[[prop]]
+id = 0x034B
+solid = true
+class = "boat"
+generator = "ship:deck:wide"
+
+[[prop]]
+id = 0x3E03
+class = "boat"
+generator = "vehicle:carrier:grey"
+
+[[prop]]
+id = 0x3E04
+class = "boat"
+generator = "vehicle:carrier:grey"
+
+[[prop]]
+id = 0x3E06
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E0E
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E10
+class = "boat"
+generator = "vehicle:submarine:olive"
+
+[[prop]]
+id = 0x3E19
+class = "boat"
+generator = "vehicle:submarine:olive"
+
+[[prop]]
+id = 0x3E25
+class = "boat"
+generator = "vehicle:submarine:olive"
+
+[[prop]]
+id = 0x3E26
+class = "boat"
+generator = "vehicle:submarine:olive"
+
+[[prop]]
+id = 0x3E3C
+class = "boat"
+generator = "vehicle:hovercraft:black"
+
+[[prop]]
+id = 0x3E42
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E43
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E44
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E45
+class = "boat"
+generator = "vehicle:landing_craft:grey"
+
+[[prop]]
+id = 0x3E48
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E4A
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E4C
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E50
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E53
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x3E54
+class = "boat"
+generator = "vehicle:warship:grey"
+
+[[prop]]
+id = 0x4114
+class = "boat"
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x4115
+min = [-7.81, -3.42, -15.62]
+max = [7.81, 21.0, 19.53]
+class = "boat"
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x4116
+class = "boat"
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x4117
+min = [-7.81, -3.42, -15.62]
+max = [7.81, 21.0, 19.53]
+class = "boat"
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x413B
+class = "boat"
+generator = "vehicle:liner:white"
+
+[[prop]]
+id = 0x413C
+class = "boat"
+generator = "vehicle:tanker_ship:black"
+
+[[prop]]
+id = 0x413E
+class = "boat"
+generator = "vehicle:riverboat:white"
+
+[[prop]]
+id = 0x4141
+class = "boat"
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x414C
+class = "boat"
+generator = "vehicle:rowboat:brown"
+
+[[prop]]
+id = 0x414D
+class = "boat"
+generator = "vehicle:sailboat:white"
+
+[[prop]]
+id = 0x414E
+class = "boat"
+generator = "vehicle:sailboat:white"
+
+[[prop]]
+id = 0x4153
+class = "boat"
+generator = "vehicle:sailboat:white"
+
+[[prop]]
+id = 0x4154
+class = "boat"
+generator = "boat"
+
+[[prop]]
+id = 0x415F
+min = [-1.2, 0.0, -3.0]
+max = [1.2, 2.1, 3.0]
+class = "boat"
+generator = "vehicle:tugboat:brown"
+
+[[prop]]
+id = 0x4162
+class = "boat"
+generator = "boat"

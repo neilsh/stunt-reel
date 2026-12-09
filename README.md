@@ -1,5 +1,9 @@
 # stunt-reel
 
+> [!NOTE]
+> **Independent fan project.** Not affiliated with or endorsed by the publisher or rights holders of *Stunt Island*, and not sold by us.
+> The game's files are not part of this repository, apart from a few small, credited exceptions, and our licences cover only our own work in it: see [`NOTICE.md`](NOTICE.md).
+
 [![CI](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/neilsh/stunt-reel/actions/workflows/ci.yml)
 
 Format analysis, documentation, and modern reconstruction for *Stunt Island* (1992, Walt Disney Computer Software / The Assembly Line): offline-tested Rust and Python parsers for its file formats, a native `wgpu` renderer (`stuntreel`) that plays the standalone film reels, and a dosbox-automation harness that captures frames from the original `PLAYONE.EXE` to check the renderer against.
@@ -10,12 +14,15 @@ Format analysis, documentation, and modern reconstruction for *Stunt Island* (19
 > Formats, APIs, command lines and documentation change without notice, and parts of the rendering are known to differ from the original.
 > It is developed in collaboration with AI coding agents; [`AGENTS.md`](AGENTS.md) is the contributor guide.
 
-No game assets or executables are distributed.
 You need your own lawfully obtained copy of the files you want to analyse or play — see [Legal & assets](#legal--assets).
 
-[![Four panels of the INTRO film at a fireball: the original player's capture, Classic (Mode 13h), Modern and Diagnostic renders](work/2026-12/1757_readme-showcase-refresh/images/intro-2735-readme-showcase-detail8.png)](work/2026-12/1766_readme-showcase-quality/images/intro-2650-readme-showcase-1280.mp4)
+https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 
-*Five clips from `INTRO.FLM`, `LOCATION.FLM`, `TRAINTNL.FLM` and `BOMB.FLM`, 28 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders ([play the clip](work/2026-12/1766_readme-showcase-quality/images/intro-2650-readme-showcase-1280.mp4)).*
+*Five clips from `INTRO.FLM`, `LOCATION.FLM`, `TRAINTNL.FLM` and `BOMB.FLM`, 28 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders ([play the clip](work/2026-12/1842_readme-showcase-script-run/images/intro-2650-readme-showcase-script.mp4)).*
+
+[![The plane toy: a blue and white biplane open model with sliders for every planes.toml field](work/2026-12/1891_plane-web-toy/images/plane-toy-7F37.png)](https://neilsh.github.io/stunt-reel/toys/plane/)
+
+*[Try the plane toy](https://neilsh.github.io/stunt-reel/toys/plane/): edit an open-model plane in your browser (the generator compiled to WebAssembly) and copy the row back into `planes.toml`.*
 
 ---
 
@@ -60,6 +67,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 | --- | --- |
 | [`docs/development.md`](docs/development.md) | Requirements, setup, project layout, the how-to index; the `mise` task map is in `docs/tasks.md` |
 | [`docs/quality-gate.md`](docs/quality-gate.md) | The gate's steps and scope, its pre-commit hook and CI, the test kinds, and the GPU and Windows `PermissionError` notes |
+| [`docs/modern-look.md`](docs/modern-look.md), [`modern-look-finishes.md`](docs/modern-look-finishes.md), [`modern-look-particles.md`](docs/modern-look-particles.md) | How `--look modern` draws a film: geometry, light, fog and sky; shadows, finishes and surface detail; explosions and smoke |
 | [`docs/toolchain.md`](docs/toolchain.md) | Running pinned tools, shared caches and target seeding, Python dependency policy and Renovate |
 | [`docs/SPEC.md`](docs/SPEC.md) | Goals, invariants `[I1]`–`[I8]`, evidentiary tiers, verification matrix |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`architecture-python.md`](docs/architecture-python.md) | Module routing to specification anchors and research notes (Rust, then Python) |
@@ -80,9 +88,9 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 *Stunt Island* and related marks are trademarks of The Walt Disney Company.
 This is an unofficial, non-commercial research and preservation project: it is not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line.
 
-No game assets, executables, or original data files are distributed.
+The game's executables and data files are not part of this repository.
 `corpus/` is gitignored and every test runs offline against synthetic fixtures; you must supply your own lawfully obtained copy of any retail files.
-Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — and they are credited and described in [`NOTICE.md`](NOTICE.md).
+Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — as are three small data files for a clean-room open-model island (`data/open/`); all are credited and described in [`NOTICE.md`](NOTICE.md).
 Quoted manual text and cited community research remain under their original terms.
 
 See [`NOTICE.md`](NOTICE.md) for provenance and third-party credits, and [License](#license) for the licence split.
@@ -103,4 +111,5 @@ Original code and schemas are dual-licensed under [MIT](LICENSE-MIT) OR [Apache-
 
 Original documentation and research notes are licensed [CC BY 4.0](LICENSE-CC-BY-4.0).
 
-Game-derived material (the raw palette and scale tables), quoted manual text, and cited community work are not relicensed by this project and remain under their own terms — see [`NOTICE.md`](NOTICE.md).
+These licences cover only what is in this repository.
+Game-derived material (the raw palette and scale tables), the game's name, quoted manual text, and cited community work are not relicensed by this project and remain under their own terms — see [`NOTICE.md`](NOTICE.md#what-the-licence-covers).

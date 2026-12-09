@@ -65,6 +65,8 @@ For the animate word (`0x3EF8..0x3F13`, while `SIF_ANIMATES` is set) it is `star
 **Corpus use.**
 `[Bounded Observation]`; a census of every operand set of the corpus's unique models (92: selector `0x10` 72, `0` 12, `0x16` 8) found no use of `0x12`, `0x14`, `0x18` or `0x1A`, and every set with selector `0` has one frame.
 The multi-frame tables use `0x16` (shapes `0x0105`–`0x010C` and `EXP1.BIN`–`EXP8.BIN`, 12 frames each) or `0x10` (`0x3A80`/`SMOKE.BIN`, 4 frames; `0x7E49`, 8 frames).
+`SMOKE.BIN` is eleven such sprites in a column up the shape's axis, each sweeping cels `0x1F11` to `0x1F14` from its own one of the four, sized 600 at the foot to 3,600 in the middle and 600 at the top (the macro's sizes; `[Established]`, static, from the shipped bytes and `SMOKE.SOD`).
+_Source: [Smoke column styles recorded](../../work/2026-12/1749_smoke-particles/journal.md#2026-12-05-smoke-column-styles-recorded)._
 The single-frame ones (`MINE`, `DAVEFIRE`, the Death Star, the `MAC` logos, the `0x7Cxx` and `0x7E22`/`0x7E26` shapes) use `0x10` or `0`; with one frame the word does not matter.
 `CTRY.FLM` keys its explosion slot (11, shape `0x0107`) at 0, 24576, 47104 and 4096 over ticks 851–885, and `CTRY.ALL` holds only frames `0x1F02`, `0x1F06` and `0x1F07` of the twelve: values the interpolated sweep passes through, not the keys themselves (`[Supported Inference]`, one film).
 
@@ -78,6 +80,12 @@ _Source: [PLAYONE's explosion square is its own view's](../../work/2026-12/1566_
 _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_intro-2740-explosion-cel/journal.md#2026-12-02-the-paired-render-draws-the-captures-cel-the-square-is-about-a-tick-later)._
 
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
+
+**The game explosion cels' colours.**
+In `BOMB.ALL`'s cels `0x1F01`-`0x1F09` (raw, 64×50), palette entries `216` (240,136,0), `217` (252,184,0), `218` (252,228,0) and `219` (252,244,236) are 60-69% of each cel's opaque pixels; the white `219` is 22-28% of the early cels and 4% of `0x1F09`.
+The rest are greys (14-29%, more on the early cels), a tan range (entries 74-91, up to 25% in the last two) and a pale blue (entries 236/237, up to 6%, in `0x1F01`).
+The open-model path tints its stand-in cels along `216`-`219`, dark to bright (`FIRE_RAMP` in `open_model_cels.rs`), so the fireball reads yellow-white; it adds no grey or tan (`[Bounded Observation]`: one film's archive, a visual match, not pixel parity).
+_Source: [per-cel counts and method on #2029](https://github.com/neilsh/stunt-reel/issues/2029#issuecomment-7524687122); no journal._
 
 **Where an explosion slot stands.**
 `[Bounded Observation]`, two films, from the `.FLM` slots alone.

@@ -7,7 +7,7 @@ summary: "`SCENERY.scn` ([FMT-MAP-SCENERY]) is `PLAYONE.EXE`'s scenery tree wide
 
 `SCENERY.scn` is the island's scenery tree: a BSP of partition, level-of-detail, position and leaf nodes that places every permanent prop and carries the ground polygons.
 It is one of the three tables in a `SIDATA\` directory, beside [`ANCHORPT.DAT`](anchorpt.md) and [`MAP.BIN`](map.md).
-The renderer walks it in `world/scenery/mod.rs` for prop placements.
+The renderer walks it in `world/scenery/mod.rs` for prop placements, in either form: this file, or the image's own 16-bit tree (`SceneryTree::Image`, which adds the 2 to each non-zero link as it reads it).
 
 - **Origin.**
   The game does not ship this file.
@@ -15,6 +15,7 @@ The renderer walks it in `world/scenery/mod.rs` for prop placements.
 - **Copy in `PLAYONE.EXE`** (`[Established]`, byte comparison of the unpacked load image, 2026-10-23).
   The tree is the start of the stack segment: MZ `SS = 0x2286`, image offset `0x22860`, running to the image's end (29,558 words).
   Patch #3 `PLAYONE.EXE` holds it too ([`world-scene.md`](../../playone-exe/world-scene.md) section 2), and both `STUNT.EXE` builds hold its ground polygons.
+  The unpacked images are 200,524 bytes (unpatched) and 192,028 (Patch #3); the Patch #3 copy runs from image `0x20730` to its end, and the two copies are byte-identical, 59,116 bytes each (`[Established]`, byte comparison of the two images, 2026-12-06).
   Alberto Marnetto's `si-free-flight-2` reads the tree from this segment (see [`corpus/README.md`](../../../corpus/README.md#external-references-not-in-the-corpus)).
 - **The file is that copy, widened** (`[Established]`, 2026-11-06).
   Start with the image from `0x22860` to its end, then:
@@ -110,6 +111,20 @@ A placed shape's height is its ancestors' `SP_POS` `y` terms plus the shape head
 In the image's tree, 140,174 of 140,922 distinct placements have no `SP_POS` `y` on their path, and nearly all of them stand at `y = 0` over sea-level Ground.
 For the shapes in `CTRY.ALL` and `INTRO.ALL`, with the lift applied, each such non-`OP_TAP` prop over a Ground polygon has its lowest vertex between 1.5 m below and 6.2 m above the polygon under it that is nearest in height.
 The exceptions are the `OP_TAP` hills (`0x0202`–`0x0208`, `0x0402`–`0x0408`), whose corners are anchor points and which sit lower at their origin, and shape `0x0401`: its 41.0 m lift stands a vertical face 300 m wide from sea level to 82 m at `(1685, 0, 2301)`, over polygons at both sea level and 41.0 m, and why is not explained.
+Each of the 14 hills is a vertical sheet of one to four triangles, whose faces are palette indices 192 to 198; twelve draw it from both faces, `0x0404` and `0x0408` from one (`[Bounded Observation]`, kit `CTRY.ALL` for `0x0402`–`0x0408` and the retail `RES` tree for `0x0202`–`0x0208`, each decoded at its one placement in the unpatched image).
+Its `OP_TAP` loads two anchors, one at sea level and one raised 58 to 293 m, and the stream adds a foot at sea level; `0x0204` loads three, at 115, 0 and 148 m, and its fourth corner is its origin at sea level.
+For `0x0402`–`0x0408` the foot stands under the raised anchor.
+For `0x0202`–`0x0208` the walk builds it from the first tapped anchor `A`, the point `F` under the second (its `VECTORS` drop is the anchor's height, at 1/64 m), and the placement origin `O` by `INTV` midpoints, `SHRV` and `CLRV`, so it is `O + a(A − O) + b(F − O)` (`[Bounded Observation]`, `stuntreel sod-trace` of the retail `RES` tree, #2022):
+
+| Shape | `a` | `b` |
+|---|---|---|
+| `0x0202` | 1/4 | 3/4 |
+| `0x0203`, `0x0205` | 3/8 | 5/8 |
+| `0x0207` | 5/16 | 11/16 |
+| `0x0206` | −1/4 | 0 |
+| `0x0204`, `0x0208` | 0 | 0 (the origin) |
+
+The no-`.ALL` open model (`world::OpenHill`, `data/open/hills.toml`) keeps the anchors, puts each foot at the table's plan position (`foot = [a, b]`) but at the sheet's lower anchor's height, and under the raised anchor for the rest, and draws both faces; for `0x0204` it also draws a sheet from the 115 m anchor up to the 148 m one, whose foot stands 115 m above the origin, which the game does not draw.
 Outside those exceptions, none of the props measured here (non-`OP_TAP`, no `SP_POS` `y`, over a Ground polygon) is buried by this rule; props outside that set were not measured.
 
 In our code the two halves live apart.

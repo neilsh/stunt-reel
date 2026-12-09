@@ -154,6 +154,18 @@ if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAV
         "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" libvulkan1 </dev/null
 fi
 
+# Cloud sessions only: Blender, for the .SET add-on and `mise run glb-check`. `mise use blender`
+# fails in a cloud session (it needs the GitHub API for blender/blender; download.blender.org is
+# blocked), so take Ubuntu's package, 4.0.x. Its Python needs numpy for the glTF importer. Run it
+# headless, or under `xvfb-run` with LIBGL_ALWAYS_SOFTWARE=1 for the GUI. A failure warns and
+# goes on: nothing else depends on it.
+if [ "$MODE" = --cloud ] && ! command -v blender >/dev/null 2>&1; then
+    { env DEBIAN_FRONTEND=noninteractive apt-get update </dev/null &&
+        env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            blender python3-numpy </dev/null; } ||
+        echo "[blender-setup] WARNING: could not install blender; the .SET add-on cannot be tried here" >&2
+fi
+
 if [ "$MODE" = --antigravity ]; then
     # Each Antigravity run_command starts a fresh non-interactive login bash shell that sources
     # ~/.profile -> ~/.bashrc: drop the interactive-only guard, put mise's shims ahead of the
@@ -181,7 +193,7 @@ fi
 # packages, a minute) left a project thread's setup output ended after apt with no [dsh-setup]
 # line and no dsh. DSH_FOREGROUND=1 (set by the cloud-session-start hook) runs it inline.
 install_dsh() {
-    local DSH_VERSION="${DSH_VERSION:-latest}"  # pin (e.g. 0.2.2-rc.5) for reproducible sessions
+    local DSH_VERSION="${DSH_VERSION:-0.2.2-rc.5}"  # pinned so an upstream release cannot change a thread unannounced; bump deliberately
     warn() { echo "[dsh-setup] WARNING: $*" >&2; }
     if [ -z "${HOME:-}" ]; then
         warn "HOME is unset; skipping dsh"
@@ -220,18 +232,6 @@ install_dsh() {
     # Verify with a minimal PATH, the way a fresh shell would see it.
     if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh --version >/dev/null 2>&1; then
         warn "dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
-    fi
-
-    # Pin the headless profile to deepseek-flash. This is dsh's user patch layer, applied on every
-    # `dsh headless` run, so no flag is needed. dsh creates the rest of the profile on first run.
-    if ! { mkdir -p "$HOME/.dsh/profiles/headless" && cat >"$HOME/.dsh/profiles/headless/cordis.patch.yml" <<'EOF'
-- id: agent-default-model
-  config:
-    provider: deepseek-official
-    model: deepseek-flash
-EOF
-    }; then
-        warn "could not write the headless profile patch under $HOME/.dsh"
     fi
 
     echo "[dsh-setup] dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)') ready"

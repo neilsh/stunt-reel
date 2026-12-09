@@ -19,7 +19,7 @@
 //! the raw-window-handle windowing traits, the recorded exception.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use stunt_core::font::PFont;
@@ -247,9 +247,62 @@ pub struct ModernEffects {
     pub sun_shadows: bool,
     /// Clouds: a drifting cumulus layer in the sky, and their shadows on lit facets.
     pub clouds: bool,
+    /// How `SMOKE.BIN`'s smoke columns are drawn. Their cels in `Default`; `stuntreel --look modern`
+    /// draws [`Smoke::Billboards`] unless told otherwise.
+    pub smoke: Smoke,
     /// How explosions are drawn. Their cels in `Default`; `stuntreel --look modern` draws
     /// [`Explosions::TexturedFacets`] unless told otherwise.
     pub explosions: Explosions,
+    /// How the particle explosions' sparks are blended and when they are drawn.
+    pub sparks: Sparks,
+}
+
+/// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sparks {
+    /// How each spark is blended with what is behind it.
+    pub blend: SparkBlend,
+    /// Draw the sparks before the sprites the scenery walk places, which then cover them as
+    /// they cover the fire, rather than last.
+    pub under_sprites: bool,
+    /// Each streak's width as a percentage of its default, 0.035 of the explosion's reach.
+    pub width_percent: u16,
+}
+
+impl Sparks {
+    /// The sparks as #1741 drew them: added, drawn last, at the base width.
+    pub const ADDED: Self = Self {
+        blend: SparkBlend::Added,
+        under_sprites: false,
+        width_percent: 100,
+    };
+
+    /// The default: hot, under the walk's sprites, 2.5 times the base width.
+    pub const DEFAULT: Self = Self {
+        blend: SparkBlend::Hot,
+        under_sprites: true,
+        width_percent: 250,
+    };
+}
+
+impl Default for Sparks {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// How a spark is blended with what is behind it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SparkBlend {
+    /// Yellow-white light added to the colour.
+    #[default]
+    Added,
+    /// Premultiplied over: a white-hot core and an orange rim that hide part of what is behind.
+    Over,
+    /// A wider dark halo blended over first, then the added light.
+    Halo,
+    /// White-hot light at twice the brightness, added, so `bloom` spreads it.
+    Hot,
 }
 
 /// How the modern look draws an explosion (`stunt_core::scene::BlastDraw`).
@@ -270,6 +323,24 @@ pub enum Explosions {
     Spheres,
     /// Spheres of 80 faces, each lit and textured by its face's normal.
     Faceted,
+}
+
+/// How the modern look draws a smoke column (`stunt_core::scene::SmokeDraw`).
+///
+/// Every mode but [`Self::Cels`] replaces the column's cels with a steady stream of smoke rising
+/// from its foot through its puffs, swelling and fading, kept out of the ground and the solids
+/// round it (`crate::particles`); the scene must be built [`FilmScene::with_smoke`], or no column
+/// is found.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Smoke {
+    /// The column's cels, as the modern look drew them before particles.
+    #[default]
+    Cels,
+    /// Opaque lit grey spheres in true depth, as an explosion's smoke.
+    Particles,
+    /// Soft lit grey discs facing the eye, blended over the scene from the farthest, after
+    /// everything opaque, depth-tested and writing no depth.
+    Billboards,
 }
 
 /// What every open renderer does identically for both destinations.
@@ -501,7 +572,7 @@ pub struct Renderer {
     adapter: AdapterIdentity,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    pipelines: RenderPipelines,
+    pipelines: Arc<RenderPipelines>,
     palette_lut: PaletteLut,
     camera_resources: CameraGpuResources,
     scene_pass: SceneRenderer,
@@ -529,6 +600,91 @@ impl fmt::Debug for Renderer {
     }
 }
 
+/// An offscreen device and the scene pipelines made on it, which several [`Renderer`]s can share.
+///
+/// Making the scene pipelines is most of opening an offscreen renderer on lavapipe (#1910);
+/// renderers opened with
+/// [`Renderer::offscreen_on`] on one context make each `(look, effects)` set once.
+pub struct GpuContext {
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pipelines: Mutex<Vec<(PipelineKey, Arc<RenderPipelines>)>>,
+}
+
+/// What a set of offscreen scene pipelines depends on beyond the device.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PipelineKey {
+    look: Look,
+    effects: ModernEffects,
+}
+
+impl fmt::Debug for GpuContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GpuContext")
+            .field("adapter", &self.adapter.get_info().name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl GpuContext {
+    /// Opens a device on the adapter [`Renderer::offscreen`] would choose for *options*.
+    ///
+    /// # Errors
+    /// - [`RenderError::NoGpuAdapter`] if no adapter can be acquired.
+    /// - [`RenderError::DeviceRequest`] if the adapter refuses to create a device.
+    pub fn offscreen(options: RenderOptions) -> Result<Self, RenderError> {
+        let adapter = offscreen_adapter(options)?;
+        let (device, queue) = open_device(&adapter)?;
+        Ok(Self {
+            adapter,
+            device,
+            queue,
+            pipelines: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// Number of `(look, effects)` pipeline sets made on this context so far.
+    pub fn pipeline_sets(&self) -> usize {
+        self.pipelines
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
+    }
+
+    /// The offscreen scene pipelines for *look* and *effects*, made on first use.
+    ///
+    /// The layouts only shape a new set: wgpu deduplicates equal bind group layouts on a
+    /// device, so a cached set binds the groups of a later renderer's equal layouts.
+    fn scene_pipelines(
+        &self,
+        camera_layout: &wgpu::BindGroupLayout,
+        palette_layout: &wgpu::BindGroupLayout,
+        look: Look,
+        effects: ModernEffects,
+    ) -> Arc<RenderPipelines> {
+        let key = PipelineKey { look, effects };
+        let mut cache = self
+            .pipelines
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, pipelines)) = cache.iter().find(|(cached, _)| *cached == key) {
+            return Arc::clone(pipelines);
+        }
+        let pipelines = Arc::new(RenderPipelines::new_with_plane(
+            &self.device,
+            COLOR_FORMAT,
+            DEPTH_FORMAT,
+            camera_layout,
+            palette_layout,
+            look,
+            effects,
+        ));
+        cache.push((key, Arc::clone(&pipelines)));
+        pipelines
+    }
+}
+
 impl Renderer {
     /// Opens an offscreen renderer that reads every page back into the sink.
     ///
@@ -545,30 +701,49 @@ impl Renderer {
         sink: Box<dyn PageSink>,
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
+        Ok(Self::offscreen_on(
+            &GpuContext::offscreen(options)?,
+            scene,
+            target,
+            sink,
+            options,
+        ))
+    }
+
+    /// [`Self::offscreen`] on *context*'s device, reusing its scene pipelines.
+    ///
+    /// *options*' adapter choice (`software_only`) is the context's, not this call's.
+    pub fn offscreen_on(
+        context: &GpuContext,
+        scene: &FilmScene,
+        target: Offscreen,
+        sink: Box<dyn PageSink>,
+        options: RenderOptions,
+    ) -> Self {
         // The viewer looks fill a page wider than 4:3 (Hor+); the parity look keeps `[I6]`'s frame.
         let target = Offscreen {
             widescreen: options.look != Look::Mode13h,
             ..target
         };
-        let adapter = offscreen_adapter(options)?;
-        let (device, queue) = open_device(&adapter)?;
+        let device = context.device.clone();
+        let queue = context.queue.clone();
         let camera_resources =
             CameraGpuResources::new(&device, options.look, options.effects, target.size.height);
-        let palette_lut = PaletteLut::new(&device, &queue);
-        let pipelines = RenderPipelines::new_with_plane(
-            &device,
-            COLOR_FORMAT,
-            DEPTH_FORMAT,
+        let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
+        let pipelines = context.scene_pipelines(
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
             options.look,
+            options.effects,
         );
         let mut scene_pass = SceneRenderer::new(
             &device,
             &queue,
             &pipelines,
             scene,
+            options.effects.smoke,
             options.effects.explosions,
+            options.effects.sparks,
         );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
@@ -593,8 +768,8 @@ impl Renderer {
         let post = PostChain::open(&device, COLOR_FORMAT, options);
         let destination =
             Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
-        Ok(Self {
-            adapter: AdapterIdentity::of(&adapter),
+        Self {
+            adapter: AdapterIdentity::of(&context.adapter),
             device,
             queue,
             pipelines,
@@ -607,7 +782,7 @@ impl Renderer {
             labels,
             shadow_mask: None,
             sun_depth,
-        })
+        }
     }
 
     /// Opens a renderer that presents every drawn frame to the window.
@@ -639,7 +814,7 @@ impl Renderer {
         // A window is resized at will, so its maps take the most texels.
         let camera_resources =
             CameraGpuResources::new(&device, options.look, options.effects, u32::MAX);
-        let palette_lut = PaletteLut::new(&device, &queue);
+        let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
         let surface_target = SurfaceTarget::new(
             surface,
@@ -648,20 +823,23 @@ impl Renderer {
             post,
             options.look != Look::Mode13h,
         )?;
-        let pipelines = RenderPipelines::new(
+        let pipelines = Arc::new(RenderPipelines::new(
             &device,
             surface_target.config.format,
             DEPTH_FORMAT,
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
             options.look,
-        );
+            options.effects,
+        ));
         let mut scene_pass = SceneRenderer::new(
             &device,
             &queue,
             &pipelines,
             scene,
+            options.effects.smoke,
             options.effects.explosions,
+            options.effects.sparks,
         );
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
@@ -859,7 +1037,7 @@ impl Renderer {
                 .map(|(font, lines)| -> Overlay {
                     let font = font.clone();
                     let lines = lines.clone();
-                    let palette = frame.palette.film_palette();
+                    let palette = palette_lut.palette();
                     Box::new(move |page| {
                         paint_credits(page, &font, &lines, frame_rect, viewport_rows, &palette);
                     })
@@ -1152,6 +1330,7 @@ fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
             // The modern look's lamp glow reads it (`lamps`).
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         })
         .create_view(&wgpu::TextureViewDescriptor::default())
 }

@@ -1,0 +1,283 @@
+# One-off scenery actor rows (#2121) split out of actors.toml, which outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-scenery"
+
+[[prop]]
+id = 0x0211
+solid = true
+generator = "scenery:wall:stepped"
+
+[[prop]]
+id = 0x0218
+solid = true
+generator = "scenery:strip:maroon"
+
+[[prop]]
+id = 0x0268
+solid = true
+generator = "scenery:wedge:slate"
+
+[[prop]]
+id = 0x0295
+solid = true
+generator = "scenery:tower:suspension"
+
+[[prop]]
+id = 0x0296
+solid = true
+generator = "scenery:tower:suspension"
+
+[[prop]]
+id = 0x02A2
+solid = true
+generator = "scenery:spikes:0"
+
+[[prop]]
+id = 0x02A3
+solid = true
+generator = "scenery:spikes:1"
+
+[[prop]]
+id = 0x02A4
+solid = true
+generator = "scenery:spikes:2"
+
+[[prop]]
+id = 0x02A8
+solid = true
+generator = "scenery:canopy:square"
+
+[[prop]]
+id = 0x02B8
+solid = true
+generator = "scenery:plaza:figures"
+
+[[prop]]
+id = 0x02FA
+solid = true
+generator = "scenery:park:pond"
+
+[[prop]]
+id = 0x0301
+solid = true
+generator = "scenery:plant:flat:0"
+
+[[prop]]
+id = 0x0302
+solid = true
+generator = "scenery:plant:flat:1"
+
+[[prop]]
+id = 0x0319
+solid = true
+generator = "scenery:lot:lights"
+
+[[prop]]
+id = 0x0355
+solid = true
+generator = "scenery:slab:slant"
+
+[[prop]]
+id = 0x036F
+solid = true
+generator = "scenery:blocks:scattered"
+
+[[prop]]
+id = 0x0371
+solid = true
+generator = "scenery:camo:sand"
+
+[[prop]]
+id = 0x0374
+solid = true
+generator = "scenery:camo:khaki"
+
+[[prop]]
+id = 0x03F8
+solid = true
+generator = "scenery:complex:0"
+
+[[prop]]
+id = 0x03FA
+solid = true
+generator = "scenery:complex:1"
+
+[[prop]]
+id = 0x03FC
+solid = true
+generator = "scenery:complex:2"
+
+[[prop]]
+id = 0x03FE
+solid = true
+generator = "scenery:complex:3"
+
+[[prop]]
+id = 0x0449
+solid = true
+generator = "scenery:hills:crossroads"
+
+[[prop]]
+id = 0x044A
+solid = true
+generator = "scenery:hills:crossroads:2"
+
+[[prop]]
+id = 0x0456
+solid = true
+generator = "scenery:roads:sparse"
+
+[[prop]]
+id = 0x045E
+solid = true
+generator = "scenery:roads:sparse:2"
+
+[[prop]]
+id = 0x0463
+solid = true
+generator = "scenery:slab:ell"
+
+[[prop]]
+id = 0x0478
+solid = true
+generator = "scenery:patches:scrub"
+
+[[prop]]
+id = 0x04B9
+solid = true
+generator = "scenery:yard:lines"
+
+[[prop]]
+id = 0x053E
+solid = true
+generator = "scenery:roundabout"
+
+[[prop]]
+id = 0x0541
+solid = true
+generator = "scenery:roundabout"
+
+[[prop]]
+id = 0x0542
+solid = true
+generator = "scenery:roundabout:wide"
+
+[[prop]]
+id = 0x0543
+solid = true
+generator = "scenery:roads:diamond"
+
+[[prop]]
+id = 0x054A
+solid = true
+generator = "scenery:roads:pair"
+
+[[prop]]
+id = 0x0557
+solid = true
+generator = "scenery:roads:bend"
+
+[[prop]]
+id = 0x0558
+solid = true
+generator = "scenery:roads:bend"
+
+[[prop]]
+id = 0x0559
+solid = true
+generator = "scenery:roads:bend:thin"
+
+[[prop]]
+id = 0x055E
+solid = true
+generator = "scenery:road:kink"
+
+[[prop]]
+id = 0x056B
+solid = true
+generator = "scenery:road:diagonal"
+
+[[prop]]
+id = 0x057C
+solid = true
+generator = "scenery:lawn:road"
+
+[[prop]]
+id = 0x0585
+solid = true
+generator = "scenery:lawn:triangle"
+
+[[prop]]
+id = 0x0586
+solid = true
+generator = "scenery:lawn:lake"
+
+[[prop]]
+id = 0x05A3
+solid = true
+generator = "scenery:block:brick"
+
+[[prop]]
+id = 0x05A6
+solid = true
+generator = "scenery:block:olive"
+
+[[prop]]
+id = 0x05D2
+solid = true
+generator = "scenery:line:water:1"
+
+[[prop]]
+id = 0x05D4
+solid = true
+generator = "scenery:line:water:2"
+
+[[prop]]
+id = 0x0608
+solid = true
+generator = "scenery:block:olive"
+
+[[prop]]
+id = 0x06C7
+solid = true
+generator = "scenery:lines:grid"
+
+[[prop]]
+id = 0x06C8
+solid = true
+generator = "scenery:lines:grid:2"
+
+[[prop]]
+id = 0x0738
+solid = true
+generator = "scenery:rail:bands"
+
+[[prop]]
+id = 0x0739
+solid = true
+generator = "scenery:rail:yard"
+
+[[prop]]
+id = 0x073D
+solid = true
+generator = "scenery:rail:yard"
+
+[[prop]]
+id = 0x0741
+solid = true
+generator = "scenery:rail:outline"
+
+[[prop]]
+id = 0x0788
+solid = true
+generator = "scenery:hedge:tree:0"
+
+[[prop]]
+id = 0x078C
+solid = true
+generator = "scenery:hedge:tree:1"
+
+[[prop]]
+id = 0x079F
+solid = true
+generator = "scenery:hedge:line"

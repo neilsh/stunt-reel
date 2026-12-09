@@ -43,14 +43,14 @@ fn strip_pitch_padding(padded: &[u8], row_bytes: usize, padded_row_bytes: usize)
 /// `bytes_per_texel` bytes out without the pitch padding, and unmaps it.
 ///
 /// The wait names `submission` rather than the latest one, so a later frame keeps rendering
-/// while this page is mapped.
+/// while this page is mapped; with no index, it waits for every submission.
 pub(super) fn read_back(
     device: &wgpu::Device,
     buffer: &wgpu::Buffer,
     width: u32,
     bytes_per_texel: u32,
     padded_row_bytes: u32,
-    submission: &wgpu::SubmissionIndex,
+    submission: Option<&wgpu::SubmissionIndex>,
 ) -> Result<Vec<u8>, RenderError> {
     let buffer_slice = buffer.slice(..);
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -61,7 +61,7 @@ pub(super) fn read_back(
 
     device
         .poll(wgpu::PollType::Wait {
-            submission_index: Some(submission.clone()),
+            submission_index: submission.cloned(),
             timeout: None,
         })
         .map_err(|error| RenderError::Readback(error.to_string()))?;

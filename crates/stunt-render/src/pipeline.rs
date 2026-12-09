@@ -8,7 +8,7 @@
 use crate::mesh::ApexVertex;
 use stunt_core::contracts::SodVertex;
 
-use crate::renderer::Look;
+use crate::renderer::{Explosions, Look, ModernEffects, Smoke, SparkBlend};
 
 pub use stunt_core::frame::{
     LAYER_FIRST_ACTOR, LAYER_NONE, LAYER_OCEAN, LAYER_OVERLAY, LAYER_PROP, LAYER_TERRAIN,
@@ -267,12 +267,12 @@ impl RenderPipelines {
     pub(crate) fn vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
         // Assert compile-time layout compatibility with Invariant [I2] / Seam 3
         const _: () = assert!(
-            size_of::<SodVertex>() == 36,
-            "SodVertex is a 36-byte vertex"
+            size_of::<SodVertex>() == 44,
+            "SodVertex is a 44-byte vertex"
         );
         const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
 
-        const ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
+        const ATTRIBUTES: [wgpu::VertexAttribute; 7] = [
             // Location 0: position [x, y, z] in metric meters (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
@@ -302,6 +302,18 @@ impl RenderPipelines {
                 format: wgpu::VertexFormat::Float32,
                 offset: 32,
                 shader_location: 6,
+            },
+            // Location 8: true_colour, the modern look's sRGB corner colour (4 bytes)
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Unorm8x4,
+                offset: 36,
+                shader_location: 8,
+            },
+            // Location 9: smooth_normal, the modern look's corner normal (4 bytes)
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Snorm8x4,
+                offset: 40,
+                shader_location: 9,
             },
         ];
 
@@ -379,6 +391,7 @@ impl RenderPipelines {
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
+        effects: ModernEffects,
     ) -> Self {
         Self::build(
             device,
@@ -388,6 +401,7 @@ impl RenderPipelines {
             camera_layout,
             palette_layout,
             look,
+            effects,
         )
     }
 
@@ -400,6 +414,7 @@ impl RenderPipelines {
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
+        effects: ModernEffects,
     ) -> Self {
         Self::build(
             device,
@@ -409,9 +424,14 @@ impl RenderPipelines {
             camera_layout,
             palette_layout,
             look,
+            effects,
         )
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the formats, layouts, look and effects each vary"
+    )]
     fn build(
         device: &wgpu::Device,
         color_format: wgpu::TextureFormat,
@@ -420,6 +440,7 @@ impl RenderPipelines {
         camera_layout: &wgpu::BindGroupLayout,
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
+        effects: ModernEffects,
     ) -> Self {
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
@@ -814,13 +835,21 @@ impl RenderPipelines {
             });
 
             let particles = scope.spawn(|| {
-                (look == Look::Modern).then(|| {
+                // Only what the effects draw: the sparks' blend for particle explosions, the
+                // discs for billboard smoke.
+                let sparks =
+                    (effects.explosions != Explosions::Cels).then_some(effects.sparks.blend);
+                let cards = effects.smoke == Smoke::Billboards;
+                let any = sparks.is_some() || effects.smoke != Smoke::Cels;
+                (look == Look::Modern && any).then(|| {
                     particle_pipelines(
                         device,
                         &shader_module,
                         [camera_layout, palette_layout],
                         &targets,
                         &base_depth_stencil,
+                        sparks,
+                        cards,
                     )
                 })
             });
@@ -1464,25 +1493,33 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) depth: wgpu::RenderPipeline,
 }
 
-/// The modern look's particle explosions (`crate::particles`): instanced lit spheres in true
-/// depth, then additive spark streaks. Their own pipeline layout binds only the camera and
-/// palette groups.
+/// The modern look's particle explosions and smoke (`crate::particles`): instanced lit spheres
+/// in true depth, then additive spark streaks, and a smoke column's blended discs. Their own
+/// pipeline layout binds only the camera and palette groups.
 #[derive(Debug)]
 pub(crate) struct ParticlePipelines {
     /// The spheres: opaque, depth-tested and depth-writing, back faces culled.
     pub(crate) spheres: wgpu::RenderPipeline,
-    /// The sparks: depth-tested, no depth write, added to the colour.
-    pub(crate) sparks: wgpu::RenderPipeline,
+    /// The sparks in `blend`, each pass in draw order (a halo's first): depth-tested, no depth
+    /// write.
+    pub(crate) sparks: Vec<wgpu::RenderPipeline>,
+    /// The smoke columns' discs: depth-tested, no depth write, blended premultiplied over the
+    /// colour, read from the spheres' instance layout.
+    /// `None` unless smoke draws as billboards.
+    pub(crate) smoke_cards: Option<wgpu::RenderPipeline>,
 }
 
 /// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
-/// colour target, then the plane when the pass has one), depth-tested from `base_depth`.
+/// colour target, then the plane when the pass has one), depth-tested from `base_depth`, with
+/// only `blend`'s spark pipelines built.
 fn particle_pipelines(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     groups: [&wgpu::BindGroupLayout; 2],
     targets: &[Option<wgpu::ColorTargetState>],
     base_depth: &wgpu::DepthStencilState,
+    sparks: Option<SparkBlend>,
+    smoke_cards: bool,
 ) -> ParticlePipelines {
     let [camera, palette] = groups;
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1496,16 +1533,34 @@ fn particle_pipelines(
         dst_factor: wgpu::BlendFactor::One,
         operation: wgpu::BlendOperation::Add,
     };
-    let mut added = targets.to_vec();
-    if let Some(Some(colour)) = added.first_mut() {
-        colour.blend = Some(wgpu::BlendState {
-            color: add,
-            alpha: add,
-        });
-    }
-    if let Some(Some(plane)) = added.get_mut(1) {
-        plane.write_mask = wgpu::ColorWrites::empty();
-    }
+    // The colour target blended by `blend`, the plane left alone.
+    let blended = |blend: wgpu::BlendState| {
+        let mut out = targets.to_vec();
+        if let Some(Some(colour)) = out.first_mut() {
+            colour.blend = Some(blend);
+        }
+        if let Some(Some(plane)) = out.get_mut(1) {
+            plane.write_mask = wgpu::ColorWrites::empty();
+        }
+        out
+    };
+    let added = blended(wgpu::BlendState {
+        color: add,
+        alpha: add,
+    });
+    // Premultiplied over; the target's alpha kept.
+    let over = blended(wgpu::BlendState {
+        color: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+            operation: wgpu::BlendOperation::Add,
+        },
+        alpha: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
+        },
+    });
     let sphere_buffers = [
         Some(wgpu::VertexBufferLayout {
             array_stride: size_of::<crate::particles::SphereVertex>() as u64,
@@ -1540,23 +1595,89 @@ fn particle_pipelines(
         },
         base_depth.clone(),
     );
-    let sparks = create_pipeline(
-        device,
-        "stunt_modern_particle_spark_pipeline",
-        Some(&layout),
-        vertex_state(shader, "vs_modern_spark", &spark_buffers),
-        fragment_state(
-            shader,
-            pick("fs_modern_spark", "fs_modern_spark_plane"),
+    let spark = |label: &str, vertex: &str, fragment: &str, colour: &[Option<_>]| {
+        let plane_entry = format!("{fragment}_plane");
+        create_pipeline(
+            device,
+            label,
+            Some(&layout),
+            vertex_state(shader, vertex, &spark_buffers),
+            fragment_state(shader, if plane { &plane_entry } else { fragment }, colour),
+            primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
+            wgpu::DepthStencilState {
+                depth_write_enabled: Some(false),
+                ..base_depth.clone()
+            },
+        )
+    };
+    let added_spark = || {
+        spark(
+            "stunt_modern_particle_spark_pipeline",
+            "vs_modern_spark",
+            "fs_modern_spark",
             &added,
-        ),
-        primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
-        wgpu::DepthStencilState {
-            depth_write_enabled: Some(false),
-            ..base_depth.clone()
-        },
-    );
-    ParticlePipelines { spheres, sparks }
+        )
+    };
+    let sparks = match sparks {
+        Some(SparkBlend::Added) => vec![added_spark()],
+        Some(SparkBlend::Over) => vec![spark(
+            "stunt_modern_particle_spark_over_pipeline",
+            "vs_modern_spark",
+            "fs_modern_spark_over",
+            &over,
+        )],
+        Some(SparkBlend::Halo) => vec![
+            spark(
+                "stunt_modern_particle_spark_halo_pipeline",
+                "vs_modern_spark_halo",
+                "fs_modern_spark_halo",
+                &over,
+            ),
+            added_spark(),
+        ],
+        Some(SparkBlend::Hot) => vec![spark(
+            "stunt_modern_particle_spark_hot_pipeline",
+            "vs_modern_spark",
+            "fs_modern_spark_hot",
+            &added,
+        )],
+        None => Vec::new(),
+    };
+    let mut card_over = targets.to_vec();
+    if let Some(Some(colour)) = card_over.first_mut() {
+        colour.blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+    }
+    if let Some(Some(plane)) = card_over.get_mut(1) {
+        plane.write_mask = wgpu::ColorWrites::empty();
+    }
+    let card_buffers = [Some(wgpu::VertexBufferLayout {
+        array_stride: size_of::<crate::particles::SphereInstance>() as u64,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &wgpu::vertex_attr_array![2 => Float32x4, 3 => Float32x4, 4 => Uint32x4],
+    })];
+    let smoke_cards = smoke_cards.then(|| {
+        create_pipeline(
+            device,
+            "stunt_modern_smoke_card_pipeline",
+            Some(&layout),
+            vertex_state(shader, "vs_modern_smoke_card", &card_buffers),
+            fragment_state(
+                shader,
+                pick("fs_modern_smoke_card", "fs_modern_smoke_card_plane"),
+                &card_over,
+            ),
+            primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
+            wgpu::DepthStencilState {
+                depth_write_enabled: Some(false),
+                ..base_depth.clone()
+            },
+        )
+    });
+    ParticlePipelines {
+        spheres,
+        sparks,
+        smoke_cards,
+    }
 }
 
 /// The result of a scoped thread's job, re-raising its panic on this thread.
@@ -1578,8 +1699,8 @@ mod tests {
     #[test]
     fn test_vertex_buffer_layout_stride_and_offsets() {
         let layout = RenderPipelines::vertex_buffer_layout();
-        assert_eq!(layout.array_stride, 36);
-        assert_eq!(layout.attributes.len(), 5);
+        assert_eq!(layout.array_stride, 44);
+        assert_eq!(layout.attributes.len(), 7);
         assert_eq!(layout.attributes[0].offset, 0);
         assert_eq!(layout.attributes[1].offset, 12);
         assert_eq!(layout.attributes[2].offset, 24);
@@ -1587,6 +1708,10 @@ mod tests {
         assert_eq!(layout.attributes[3].shader_location, 4);
         assert_eq!(layout.attributes[4].offset, 32);
         assert_eq!(layout.attributes[4].shader_location, 6);
+        assert_eq!(layout.attributes[5].offset, 36);
+        assert_eq!(layout.attributes[5].shader_location, 8);
+        assert_eq!(layout.attributes[6].offset, 40);
+        assert_eq!(layout.attributes[6].shader_location, 9);
         let apex = RenderPipelines::apex_buffer_layout();
         assert_eq!(apex.attributes.len(), 3);
         assert_eq!(apex.array_stride, 24);

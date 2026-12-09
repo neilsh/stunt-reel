@@ -73,7 +73,7 @@ def _verdict(failed: list[str], half: str) -> str:
 
 def test_a_passing_run_names_no_next_command() -> None:
     line = _verdict([], "all")
-    assert line.startswith("[gate] PASS 10/10 steps")
+    assert line.startswith("[gate] PASS 11/11 steps")
     assert "re-run" not in line
     assert "fix:" not in line
 
@@ -163,7 +163,7 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
         )
         and "fmt" not in str(tasks[step]["run"])
     }
-    assert {"lint-rust", "test-rust", "doc", "check-rust-matrix"} <= set(target_dirs)
+    assert {"lint-rust", "test-rust", "doc", "check-rust-matrix", "check-wasm"} <= set(target_dirs)
     for step, target in target_dirs.items():
         for other, other_target in target_dirs.items():
             same_lane = gate.STEP_LANES[step] == gate.STEP_LANES[other]
@@ -857,3 +857,12 @@ def test_changed_paths_ignores_a_common_dir_naming_another_checkout(
     monkeypatch.setenv("GIT_COMMON_DIR", str(other / ".git"))
 
     assert changed_paths(repo) == ["ours.rs"]
+
+
+def test_a_callers_pytest_addopts_follows_the_gates() -> None:
+    """CI's `--durations` reaches test-py without dropping the gate's xdist flags."""
+    gate_opts = gate.STEP_ENV["test-py"]["PYTEST_ADDOPTS"]
+    env = gate.step_env("test-py", {"PYTEST_ADDOPTS": "--durations=25"})
+    assert env["PYTEST_ADDOPTS"] == f"{gate_opts} --durations=25"
+    assert gate.step_env("test-py", {})["PYTEST_ADDOPTS"] == gate_opts
+    assert gate.step_env("lint-py", {"PYTEST_ADDOPTS": "-x"})["PYTEST_ADDOPTS"] == "-x"

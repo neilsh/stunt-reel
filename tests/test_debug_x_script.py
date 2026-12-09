@@ -116,3 +116,25 @@ def test_runs_in_the_same_second_get_their_own_files(tmp_path: Path) -> None:
     assert first.exists()
     assert second.exists()
     assert first.name == "smoke-unpatched-20261104T000000Z.jsonl"
+
+
+def test_stunt_set_on_patch3_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(dataroot, "require_corpus_or_report", lambda _p: Path())
+    monkeypatch.setattr(debug_x, "booted_stunt", _no_boot)
+    set_file = tmp_path / "SEEK1.SET"
+    set_file.write_bytes(b"")
+    argv = ["--plan", str(PLANS / "set-methods.toml"), "--stunt-set", str(set_file)]
+    assert debug_x.main([*argv, "--build", "patch3"]) == 2
+
+
+def test_stunt_set_unaddressable_site_exits_2(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(dataroot, "require_corpus_or_report", lambda _p: Path())
+    monkeypatch.setattr(debug_x, "load_image", lambda _p: dbx_stubs.image())
+    monkeypatch.setattr(debug_x, "booted_stunt", _no_boot)
+    plan = tmp_path / "far.toml"
+    plan.write_text('[[probe]]\nname = "far"\nkind = "break"\nat = 0x10000\n', encoding="utf-8")
+    set_file = tmp_path / "SEEK1.SET"
+    set_file.write_bytes(b"")
+    assert debug_x.main(["--plan", str(plan), "--stunt-set", str(set_file)]) == 2

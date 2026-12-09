@@ -229,6 +229,8 @@ pub(crate) fn vertex(
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 
@@ -510,13 +512,14 @@ fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
     let inputs = WorldInputs {
         anchors: &anchors,
         map: Some(&map),
-        scenery: Some(&scenery),
+        scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let shapes = HashMap::from([(TILE_SHAPE, tile(0.05 * d, lift))]);

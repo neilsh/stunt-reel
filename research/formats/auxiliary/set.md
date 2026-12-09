@@ -114,7 +114,7 @@ A field named *unknown* has no reading yet.
 | `+0x02` | 1 | `u8` | `behavior_flags` | Behavior and interaction bitfield (see § 3.2) | bit 0 set in 2,028; bits 1–2 set in 362, 40 of them in slots 8–39 | `[Supported Inference]` |
 | `+0x03` | 1 | `u8` | `placement_flags` | World placement and shadow bitfield (see § 3.3) | bit 0 set in 2,030 | `[Bounded Observation]` |
 | `+0x04` | 2 | `u16` | `object_model_id` | Catalog ID mapping `.SOD` geometry: `(res_index << 8) \| item_index` | varies | `[Established]` |
-| `+0x06` | 4 | `i32` | `coord_x_fixed` | East/West position in 16.16 fixed point: $X = (x_{\text{editor}} - 100000) / 10$; printed E/W | −10030.0 to 10000.0 | `[Established]` |
+| `+0x06` | 4 | `i32` | `coord_x_fixed` | East/West position in 16.16 fixed point, DOS axes like a film slot (§ 3.8): $x = (x_{\text{editor}} - 100000) / 10$, printed E/W, and $X_{\text{world}} = -x$ | −10030.0 to 10000.0 | `[Established]` scale, `[Supported Inference]` sign |
 | `+0x0A` | 4 | `i32` | `coord_y_fixed` | Altitude in 16.16 fixed point, negated: $y = -\text{altitude}_{\text{editor}} / 10$, so up is negative | −4107.3 to 0.0 | `[Supported Inference]` |
 | `+0x0E` | 4 | `i32` | `coord_z_fixed` | North/South position in 16.16 fixed point: $Z = (z_{\text{editor}} - 100000) / 10$; printed N/S | −10030.0 to 10000.0 | `[Established]` |
 | `+0x12` | 2 | `i16` | `roll_bam` | Roll orientation angle in 16-bit BAM ($0..65535 \equiv 0..2\pi$) | varies | `[Established]` |
@@ -139,14 +139,25 @@ A field named *unknown* has no reading yet.
 | `+0x35`–`+0x3D` | 9 | `u8[9]` | `unknown_35` | Unknown; loads into actor `0x51`–`0x59`, which no instruction found reads by offset and the film-replay code overwrites through a pointer; flipped, no printed change | nonzero in 607 | `[Bounded Observation]` |
 | `+0x3E`–`+0x3F` | 2 | `u8[2]` | `next_slot_flags` | Copy of the next slot's `+0x02`–`+0x03`: the next actor's first word, which the saver writes with this one | equal in 1,725 of 1,725 where that slot is present | `[Established]` |
 
-The dumps print every Anim value, Acceleration and Distance Anim as 0 in the 7 sets the corpus holds, so the fields above that name them come from `TYPESET` byte flips on four `BOMBING.SET` props (Face, Spot and two Free; no Seek, Follow or Attach prop).
+The dumps print every Anim value, Acceleration and Distance Anim as 0 in the 7 sets the corpus holds, so the fields above that name them come from `TYPESET` byte flips on four `BOMBING.SET` props (Face, Spot and two Free).
 Every flipped anim word prints within 1 of $\text{value} \times 360 / 65536 \times 50$, so `0x4000` prints 4500 and `0x0001` prints 0; the Yawing, Heading Yaw and Offset Yaw anims print negated, as the yaw angles do, and the roll and pitch anims do not.
 That scale is degrees per second for a word in BAM per tick at 50 Hz, and the heading anims would then be the rates of `+0x28` and `+0x2A`; both readings are `[Supported Inference]`, since no flip shows a prop move.
+A second sweep set prop #2's method to Seek, Follow and Attach in turn and flipped `+0x1A`–`+0x33`.
+Seek prints `+0x1E` as Speed and `+0x32` as Acceleration, and no line from `+0x22`–`+0x2F`; Follow and Attach print the same lines from the same bytes: `+0x1E` as Distance, `+0x28`/`+0x2A` as Offset Pitch and Yaw, `+0x2C`/`+0x2E` as their anims and `+0x32` as Distance Anim, and no line from `+0x22`–`+0x27`.
+Seek's dump hides its roll anim, which the mover steps for every method, and its pitch and yaw anims, which its tail steps while Watch is off, though the handler reading in [`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers) shows the mover runs them.
+_Source: [TYPESET byte flips on Seek, Follow and Attach props](../../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-typeset-byte-flips-on-seek-follow-and-attach-props)._
 Where a prop's dump had no line for a field, flipping its bytes showed no change: `+0x22`–`+0x27` on the Spot prop and on the Free prop in a recording slot, whose dumps print no Roll, Pitch or Yaw, and `+0x2C`–`+0x2F` and `+0x32` on the Face prop, whose dump prints no heading or Acceleration.
 On the Spot prop a `+0x31` of `0x01` prints an empty method name and `0x02` to `0x20` print `(null)`, with no other line changed, `0x40` changes nothing, and `0x80` and `0xFF` change which lines it prints; on the Face and Free props every nonzero value tried changes which lines print.
 `+0x18`–`+0x19` and `+0x35`–`+0x3D` (every single-bit flip and the fills `0x00` and `0xFF` of each byte), bit 0 of `+0x02` and bits 1, 3 and 4 of `+0x03` printed no change on any of the four props; `TYPESET` does not print them, which leaves open whether the game reads them.
 `[Bounded Observation]`: one set and one `TYPESET` build (MD5 `40a0c481…`).
 _Source: [TYPESET byte flips](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records)._
+
+**In flight**, `STUNT.EXE` steps the anims and acceleration for every method, moves Face, Free and Seek props by `+0x1E`, and places Spot, Follow and Attach props at distance `+0x1E` from the method object; which fields each method reads and writes, and in what order, is in [`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers). `[Established]`
+
+_Source: [the six prop method handlers in STUNT.EXE](../../../work/2026-12/1803_prop-method-handlers/journal.md#2026-12-05-the-six-prop-method-handlers-in-stuntexe)._
+
+In flight, a Follow prop placed with offset pitch `0x4000` reached Y +12.5, 16 below its object at −3.5 in this row's sense, and was clamped to 0, and with `0xC000` reached −19.5 and kept it ([`sets.md` § 7.1](../../stunt-exe/sets.md#71-the-prop-method-handlers)); a clamp of positive Y fits up being negative, but no flight shows which way is up. `[Bounded Observation]`
+_Source: [flying the method handlers in STUNT.EXE](../../../work/2026-12/1830_method-flight-tests/journal.md#2026-12-05-flying-the-method-handlers-in-stuntexe)._
 
 ### 3.2 Prop Behavior Flags (`behavior_flags`, `+0x02`)
 
@@ -214,9 +225,15 @@ _Source: [collision windows](../../../work/2026-12/1798_set-remaining-fields/jou
 
 ### 3.8 Editor-to-World Coordinate Conversion (`[I1]`)
 
-Set Designer editor coordinates run from 0 to 200,000 integer units, with the island centre at $(100000, 0, 100000)$; 10 editor units are 1 m, so the island spans 20 km.
-StuntReel maps them into the metric right-handed basis ($+X$ Right/East, $+Y$ Up, $+Z$ Backward/South, $-Z$ Forward/North) as $X = (X_{\text{editor}} - 100000) / 10$, $Y = Y_{\text{editor}} / 10$ and $Z = (Z_{\text{editor}} - 100000) / 10$ metres.
-A prop record stores each position as a 16.16 signed fixed-point `i32`, so metres are $\text{raw} / 65536$, and stores its altitude negated, $y = -\text{altitude}_{\text{editor}} / 10$ (§ 3.1), so $Y_{\text{world}} = -y$.
+Set Designer positions run from $0$ to $200{,}000$ editor units, the island center at $(100000, 0, 100000)$; a record stores $x = (x_{\text{editor}} - 100000)/10$ and $z = (z_{\text{editor}} - 100000)/10$ meters as 16.16 fixed point ($\text{raw}/65536$) `[Established]`, and $y = -\text{altitude}_{\text{editor}}/10$ (§ 3.1) `[Supported Inference]`.
+These are meters in DOS axes, the frame of a film slot: `STUNT.EXE`'s loader moves record `+0x02`–`+0x19` to actor `0x00`–`0x17` (§ 3.1), which puts the position at actor `+0x04`–`+0x0F`, the roll, pitch and yaw at `+0x10`–`+0x15` and `+0x18` at `+0x16`, the layout of `PLAYONE.EXE`'s film slot, whose position the view eye `DS:0x2A68` copies in axes with x and y negated against `[I1]` ([`memory-map.md`](../../playone-exe/memory-map.md)).
+So a prop maps to `[I1]` as a film slot does ([`coordinates-and-units.md` § 1.2](../concepts/coordinates-and-units.md#12-right-handed-metric-basis-i1)), its angles through the same turn:
+
+$$X_{\text{world}} = -x, \quad Y_{\text{world}} = -y, \quad Z_{\text{world}} = z$$
+
+`[Supported Inference]`: from the shared layout, not yet from a film recorded from a set.
+
+_Source: [a prop record is in DOS axes](../../../work/2026-12/1801_set-prop-axes/journal.md#2026-12-05-a-prop-record-is-in-dos-axes)._
 
 ---
 
@@ -257,11 +274,13 @@ _Source: [journal](../../../work/2026-12/distill-set/journal.md#2026-12-02-the-c
 - *`+0x18`–`+0x19` or `+0x35`–`+0x3D` as a printed setting*: no flip of them tried on four `BOMBING.SET` props changes any line `TYPESET` prints, while the printed anims, Acceleration, Distance Anim, Locked and Placed each sit elsewhere ([journal](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records)).
 - *The trailing word as the editor writing 62 bytes from a table of 60-byte entries*: the actors are 90 bytes apart, and the loader and saver move the record in two runs, the second ending on the next actor's first word ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
 - *Initial view at header `0x3E`*: `STUNT.EXE` reads and writes it at `0x30`, and `0x3E` is read by no instruction found and printed by no TYPESET flip ([journal](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)).
+- *A prop's x as `[I1]` X unchanged ($X_{\text{world}} = x$)*: the scale is right, but the record shares a film slot's DOS axes, so X is $-x$ ([journal](../../../work/2026-12/1801_set-prop-axes/journal.md#2026-12-05-a-prop-record-is-in-dos-axes)).
 - *A collision window's size in a prop field*: each size is its own `PRODTOOL.RES` shape ([journal](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-collision-window-size-is-the-shape)).
 - *Bits 1, 3 and 4 of `+0x03` as stored settings*: the loader rebuilds them from the visibility, motion and watch fields ([journal](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)).
 
 ## Open questions
 
+Whether a film recorded from a set starts its slot 0 at that set's prop 1 raw position words, which would confirm § 3.8's DOS axes.
 The open items are `[BK-SET-01]` and `[BK-SET-02]` in § 4.
 Ten slot references, in 9 records of 6 sets, name a slot the set does not store; whether the player ignores them is open.
 The event record's open questions are in [`set-events.md` § Open questions](set-events.md#open-questions).

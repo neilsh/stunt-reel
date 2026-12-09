@@ -1,0 +1,39 @@
+# Claude Projects
+
+How the repository is worked from a Claude Project: a coordinator session in the project chat, and one thread session per piece of work.
+Routing, review and the gate are the [harness policy](../harness.md#policy-any-agent); this page adds only what differs in a project.
+
+## Roles
+
+* **The coordinator** talks with the owner in the project chat, starts threads, and relays.
+  It has no GitHub API access, so it delegates issue picking to a thread ("pick the top ready-for-agent issue").
+  Before starting a thread for an issue or PR, it checks that the issue is still open and no merged PR already ships the work.
+* **A thread** works one issue, or one owner request, end to end.
+  Different areas go on separate threads, so each thread's context stays small.
+  A thread working an issue is titled `#<id> <goal>`, for example `#1608 Map the .SET event record fields`.
+
+## Concurrency
+
+Three or four Claude threads run at once when their `area:` labels are disjoint, plus more when the extra work runs on dsh or Haiku.
+dsh tasks may run in parallel with each other where their files do not overlap.
+
+## Models
+
+The [routing policy](../harness.md#policy-any-agent) applies, with these project defaults:
+
+* `light` work goes to dsh, or to a Haiku thread or subagent for lookups, sweeps, filing and mechanical edits.
+* `medium` work goes to dsh when its issue holds a [detailed plan](../../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh) (an `## Implementer brief (dsh-ready)` comment is one), otherwise to `Opus` at `medium`.
+* Plans are written by `Opus`, or by `Fable` when the owner names it.
+
+## Pull requests
+
+* The thread that opens a PR reviews it, fixes the findings, and merges it once CI is green and the review is clean, without waiting for the owner.
+* Auto-merge is armed only after the reviewer's clean verdict; a docs-only PR merges as soon as CI is green.
+* After its last merge a thread resolves itself, and sends the coordinator one message naming the next ready-for-agent issue in priority order (step 6 of [`pr-and-filing.md`](../../.agents/skills/running-unattended/pr-and-filing.md)).
+
+## Talking with the owner
+
+* Questions pending across threads go out as one digest from the coordinator, each with a recommended answer.
+* Render images are attached as PNGs in the thread, so the owner can annotate them, not only linked on GitHub.
+* A choice between visual options comes with a short animation of each option and of the original.
+* Facts a later thread needs go in the project's memory or, when they are repository facts, in the repository.
