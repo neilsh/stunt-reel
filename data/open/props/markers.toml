@@ -221,17 +221,17 @@ generator = "sign"
 [[prop]]
 id = 0x3D47
 solid = true
-generator = "marker:pylon:white-black"
+generator = "marker:race-flag:white-black"
 
 [[prop]]
 id = 0x3D48
 solid = true
-generator = "marker:pylon:red-black"
+generator = "marker:race-flag:red-black"
 
 [[prop]]
 id = 0x3D49
 solid = true
-generator = "marker:pylon:hex"
+generator = "marker:race-flag:hex"
 
 [[prop]]
 id = 0x3D4B

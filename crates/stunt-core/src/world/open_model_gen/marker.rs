@@ -1,5 +1,5 @@
 //! Generators for the marker family of issue #2091's follow-up: targets, hands, a totem, a plain
-//! panel and checkered pylons, each a clean-room mesh named by its form in a unit box on `y = 0`.
+//! panel and checkered air-race flags, each a clean-room mesh named by its form in a unit box on `y = 0`.
 
 #![expect(
     clippy::arithmetic_side_effects,
@@ -35,9 +35,9 @@ const NAMES: &[&str] = &[
     "marker:hand:thumb",
     "marker:totem",
     "marker:panel",
-    "marker:pylon:white-black",
-    "marker:pylon:red-black",
-    "marker:pylon:hex",
+    "marker:race-flag:white-black",
+    "marker:race-flag:red-black",
+    "marker:race-flag:hex",
     "marker:billboard:logo",
 ];
 
@@ -56,9 +56,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "marker:hand:thumb" => thumb_up(m),
         "marker:totem" => totem(m),
         "marker:panel" => cuboid(m, [0.0, 0.0, 0.45], [1.0, 1.0, 0.55], WALL_GREY),
-        "marker:pylon:white-black" => checker_pylon(m, WALL_WHITE),
-        "marker:pylon:red-black" => checker_pylon(m, STEEL_RED),
-        "marker:pylon:hex" => hex_pylon(m),
+        "marker:race-flag:white-black" => checker_pylon(m, WALL_WHITE),
+        "marker:race-flag:red-black" => checker_pylon(m, STEEL_RED),
+        "marker:race-flag:hex" => hex_pylon(m),
         "marker:billboard:logo" => logo_billboard(m),
         _ => return None,
     }
@@ -255,7 +255,7 @@ fn totem(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.47, 0.9, 0.56], [0.53, 0.94, 0.64], ROOF_DARK);
 }
 
-/// The checkered square pylon on `light` and dark cells, a pennant flying over it.
+/// The air-race turn flag planes fly by: a checkered square cone on `light` and dark cells, a pennant over it.
 fn checker_pylon(mesh: &mut OpenModelMesh, light: Paint) {
     let (base, top, height) = (0.48, 0.22, 0.72);
     let half = |y: f32| base + (top - base) * y / height;
@@ -308,7 +308,7 @@ fn pennant(mesh: &mut OpenModelMesh, x: f32, paint: Paint) {
     );
 }
 
-/// The hexagonal pylon: a red and white hex drum with an orange top, a narrower drum on it and a
+/// The hexagonal air-race flag: a red and white hex drum with an orange top, a narrower drum on it and a
 /// pennant over all.
 fn hex_pylon(mesh: &mut OpenModelMesh) {
     let drum = |mesh: &mut OpenModelMesh, radius: f32, (low, high): (f32, f32)| {
