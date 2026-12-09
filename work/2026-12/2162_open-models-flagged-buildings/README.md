@@ -2,7 +2,7 @@
 title: "Open models for 36 unplaced building ids flagged by #2113 review"
 started: 2026-12-09
 issue: 2162
-outcome: "All 37 flagged ids draw by footprint and mass: PR 2185 (22 plates, sparse blocks, lots) and the second PR (15 building masses); #2164 maps them to CC0 models later."
+outcome: "All 37 flagged ids draw by footprint and mass: PR 2185 (22 plates, sparse blocks, lots) and PR 2186 (15 building masses); #2164 maps them to CC0 models later."
 ---
 
 # Open models for 36 unplaced building ids flagged by #2113 review

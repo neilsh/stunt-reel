@@ -318,7 +318,15 @@ fn mass(name: &str) -> Option<OpenModelMesh> {
                 GREY_GREEN,
             );
             block(&mut mesh, [0.2, 0.2], [0.8, 0.8], 0.15, 0.7, WALL_BRICK);
-            block(&mut mesh, [0.48, 0.48], [0.52, 0.52], 0.7, 1.0, ROOF_DARK);
+            plan_top(
+                &mut mesh,
+                &[[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
+                0.7,
+                0.95,
+                0.05,
+                ROOF_DARK,
+            );
+            block(&mut mesh, [0.48, 0.48], [0.52, 0.52], 0.95, 1.0, ROOF_DARK);
         }
         "building:tower:wings:diamond" | "building:tower:wings:oval" => {
             block(&mut mesh, [0.0, 0.1], [0.45, 0.9], 0.0, 0.3, MAUVE);
