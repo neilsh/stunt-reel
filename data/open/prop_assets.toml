@@ -454,3 +454,12 @@ models = ["kenney/Blocky Characters/Models/GLB format/character-p.glb"]
 [[asset]]
 id = 0x403A
 models = ["kenney/Space Kit/Models/GLTF format/hangar_largeA.glb"]
+
+# Tanks (issue #2106): Quaternius Tank2 for the two tank ids it fits within the 1.5x guard (1.41 and 1.42); the other six keep their generator.
+[[asset]]
+id = 0x3E29
+models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
+
+[[asset]]
+id = 0x3E2A
+models = ["quaternius/Tank Pack/GLB/Tank2.glb"]

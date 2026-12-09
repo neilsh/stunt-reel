@@ -9,6 +9,8 @@ upstream = "https://opengameart.org/users/quaternius"
 "Ultimate Nature Pack" = { url = "https://opengameart.org/content/low-poly-nature-pack-1", zip = "ultimate_nature_pack_by_quaternius_1.zip" }
 "Posed Background Characters" = { url = "https://opengameart.org/content/lowpoly-posed-humans", zip = "Posed Background Characters by @Quaternius.zip" }
 "Street Pack" = { url = "https://opengameart.org/content/lowpoly-modular-street-pack", zip = "Street Pack by @Quaternius.zip" }
+# Tank Pack (June 2019) is from a local copy of Quaternius's download; its zip's License.txt is CC0 1.0. Only Tank2 is kept, decimated to half its triangles to fit the 500 KB file cap (#2106).
+"Tank Pack" = { url = "https://quaternius.com", zip = "Tank Pack - June 2019" }
 "Ships" = { url = "https://opengameart.org/content/lowpoly-ship-pack", zip = "Ships by @Quaternius.zip" }
 "Farm Animals" = { url = "https://opengameart.org/content/lowpoly-animated-farm-animal-pack", zip = "Farm Animals by @Quaternius.zip", rigged = true }
 # Farm Animals and Animated Human GLBs keep their armature and one animation each; Animated Human is the rig for posing (#2079).

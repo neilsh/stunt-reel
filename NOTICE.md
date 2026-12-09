@@ -120,7 +120,8 @@ Key credits:
   Car Pack, Public Transport, Buildings (less its 630 KB `Bank`, over the repository's file-size cap) and Animals Pack come from OpenGameArt uploads whose zips carry no licence file; each page states CC0 1.0, and `PACK.toml` records that.
   Each model is converted from the pack's FBX to GLB with Blender, its geometry and materials otherwise unchanged; the Farm Animals and Animated Human GLBs keep their armature and one animation each.
   `PACK.toml` names each pack's page and zip, and `HASHES.tsv` pins every file.
-  Only these CC0 copies are used: quaternius.com now offers its packs under its own licence (QAL), which bars redistributing them, so nothing here comes from it.
+  Tank Pack (June 2019) comes from a local copy of Quaternius's download, not OpenGameArt; its zip carries a `License.txt` dedicating it under CC0 1.0. Only `Tank2.glb` is kept, decimated to half its triangles (the geometry is otherwise unchanged) to fit the repository's file-size cap, and it draws the two tank ids whose boxes it fits within the 1.5x guard (#2106).
+  Only these CC0 copies are used: quaternius.com now offers its newer packs under its own licence (QAL), which bars redistributing them, so no pack is taken from it under that licence.
   Credit is not required by CC0 and is given here with thanks.
 
 Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
