@@ -1,0 +1,53 @@
+# actors-fence rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-fence"
+
+[[prop]]
+id = 0x023A
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x0412
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x0414
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x3F14
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F29
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F32
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F33
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x3F3D
+pass_through = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x3F53
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x4030
+solid = true
+generator = "fence:rail"

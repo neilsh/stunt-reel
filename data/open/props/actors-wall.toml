@@ -1,0 +1,62 @@
+# actors-wall rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-wall"
+
+[[prop]]
+id = 0x024C
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x02A9
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x03C4
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x06CE
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x07D2
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x07E0
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x3F2A
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x3F2B
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x4033
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x403B
+min = [-3.05, -2.54, -1.07]
+max = [3.05, 0.0, -0.97]
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x403C
+min = [-3.05, -2.54, 0.97]
+max = [3.05, 0.0, 1.07]
+solid = true
+generator = "wall:stone"

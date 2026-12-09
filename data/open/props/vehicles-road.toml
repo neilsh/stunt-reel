@@ -3,6 +3,26 @@
 group = "vehicles-road"
 
 [[prop]]
+id = 0x05FB
+class = "car"
+generator = "vehicle:apc:olive"
+
+[[prop]]
+id = 0x07B9
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x07BA
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
+id = 0x07BB
+class = "car"
+generator = "vehicle:tank:olive"
+
+[[prop]]
 id = 0x4104
 class = "car"
 generator = "vehicle:box_truck:tan"
