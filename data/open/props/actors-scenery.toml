@@ -213,11 +213,6 @@ solid = true
 generator = "scenery:block:olive"
 
 [[prop]]
-id = 0x05D0
-solid = true
-generator = "scenery:line:water:0"
-
-[[prop]]
 id = 0x05D2
 solid = true
 generator = "scenery:line:water:1"
