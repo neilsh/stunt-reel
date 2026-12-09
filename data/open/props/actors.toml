@@ -38,6 +38,46 @@ max = [0.6, 0.2, 0.5]
 generator = "fried_egg"
 
 [[prop]]
+id = 0x0228
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x0229
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022B
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022C
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022E
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022F
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x0231
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x0232
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
 id = 0x023C
 min = [-4.0, 7.5, -4.0]
 max = [4.0, 8.5, 4.0]
@@ -66,14 +106,54 @@ solid = true
 generator = "tower:bridge"
 
 [[prop]]
+id = 0x0248
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x0249
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024B
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
 id = 0x024D
 solid = true
 generator = "bridge:truss"
 
 [[prop]]
+id = 0x025A
+solid = true
+generator = "ramp:road"
+
+[[prop]]
+id = 0x025B
+solid = true
+generator = "ramp:road"
+
+[[prop]]
+id = 0x025D
+solid = true
+generator = "ramp:road"
+
+[[prop]]
+id = 0x025E
+solid = true
+generator = "ramp:road"
+
+[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
+
+[[prop]]
+id = 0x0263
+solid = true
+generator = "barn:open"
 
 [[prop]]
 id = 0x0282
@@ -112,6 +192,11 @@ solid = true
 generator = "wall:stone"
 
 [[prop]]
+id = 0x02C8
+solid = true
+generator = "town_block:1"
+
+[[prop]]
 id = 0x02CA
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 16.0, 21.0]
@@ -140,6 +225,11 @@ solid = true
 generator = "town_block:1"
 
 [[prop]]
+id = 0x02D2
+solid = true
+generator = "town_block:3"
+
+[[prop]]
 id = 0x02D4
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 32.0, 21.0]
@@ -163,6 +253,11 @@ yaw = 1
 id = 0x0358
 solid = true
 generator = "lot:house:2"
+
+[[prop]]
+id = 0x0415
+solid = true
+generator = "ramp"
 
 [[prop]]
 id = 0x0416
@@ -222,6 +317,21 @@ solid = true
 generator = "ramp"
 
 [[prop]]
+id = 0x044C
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x044E
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x044F
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
 id = 0x0466
 solid = true
 generator = "hill:peak:olive"
@@ -240,6 +350,11 @@ generator = "lot:house:2"
 id = 0x046C
 solid = true
 generator = "lot:house"
+
+[[prop]]
+id = 0x04F9
+solid = true
+generator = "tower:control"
 
 [[prop]]
 id = 0x058B
@@ -280,6 +395,11 @@ generator = "pylon"
 [[prop]]
 id = 0x05BB
 generator = "pylon"
+
+[[prop]]
+id = 0x05D9
+solid = true
+generator = "bridge:piers"
 
 [[prop]]
 id = 0x05F0
