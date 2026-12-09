@@ -22,7 +22,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - A box that departs from `shapes.csv` is listed, with its reason, in `BOX_EXCEPTIONS` in `tests/test_open_props.py`.
 - Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
 - Unplaced scenery far-LOD copies (issue #2104): each the generator of the covered id it reuses, with the same box.
-- Rocky craters with pools (issue #2117): boxes from `shapes.csv`; new `crater`, `crater:edge` and `crater:pool` generators, the piece and yaw picked from pictures of the shape; non-solid like the box-only hills, as these are unplaced scenery with no film contacts to check.
+- Rocky craters with pools (issue #2117): boxes from `shapes.csv`; a reservoir and its dam split into tiles: new `crater`, `crater:edge`, `crater:pool` and `crater:dam` generators, the piece and yaw picked from pictures of the shape; non-solid like the box-only hills, as these are unplaced scenery with no film contacts to check.
 - Rotated scenery variants (issue #2105): each the generator of the covered id it reuses, with its own shapes.csv box, turned a quarter where its extents are swapped.
 - Unplaced ground, road, hill and rock scenery (issue #2111): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
