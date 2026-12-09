@@ -40,7 +40,7 @@ generator = "post"
 [[prop]]
 id = 0x3D0D
 solid = true
-generator = "sign"
+generator = "marker:bullseye"
 
 [[prop]]
 id = 0x3D0E
@@ -70,7 +70,7 @@ generator = "billboard"
 [[prop]]
 id = 0x3D15
 solid = true
-generator = "billboard"
+generator = "marker:billboard:logo"
 
 [[prop]]
 id = 0x3D16
@@ -176,7 +176,7 @@ generator = "flag:bands-v:yellow-white-green"
 [[prop]]
 id = 0x3D33
 solid = true
-generator = "sign"
+generator = "marker:panel"
 
 [[prop]]
 id = 0x3D34
@@ -221,22 +221,22 @@ generator = "sign"
 [[prop]]
 id = 0x3D47
 solid = true
-generator = "pylon"
+generator = "marker:race-flag:white-black"
 
 [[prop]]
 id = 0x3D48
 solid = true
-generator = "pylon"
+generator = "marker:race-flag:red-black"
 
 [[prop]]
 id = 0x3D49
 solid = true
-generator = "pylon"
+generator = "marker:race-flag:hex"
 
 [[prop]]
 id = 0x3D4B
 solid = true
-generator = "sign"
+generator = "marker:hand:point"
 
 [[prop]]
 id = 0x3D4C
@@ -271,17 +271,17 @@ generator = "flag:cross:blue-yellow"
 [[prop]]
 id = 0x3D54
 solid = true
-generator = "sign"
+generator = "marker:target"
 
 [[prop]]
 id = 0x3D55
 solid = true
-generator = "sign"
+generator = "marker:hand:thumb"
 
 [[prop]]
 id = 0x3D56
 solid = true
-generator = "post"
+generator = "marker:totem"
 
 [[prop]]
 id = 0x3D5A
@@ -316,4 +316,4 @@ generator = "flag:bands-h:red-white-black"
 [[prop]]
 id = 0x3D61
 solid = true
-generator = "sign"
+generator = "marker:hand:point-left"
