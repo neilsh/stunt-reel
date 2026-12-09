@@ -228,7 +228,7 @@ SET_PROP_SLOTS = 40
 
 
 def _probe_set(root: Any, size: int) -> list[str]:
-    """Check the prop-record rules of `set.md` section 3.1 on one set."""
+    """Check the prop-record rules of `set-props.md` section 1 on one set."""
     problems = _probe_consumed(root, size)
     props = [bytes(prop) for prop in root.props]
     slots = [int.from_bytes(prop[:2], "little") for prop in props]

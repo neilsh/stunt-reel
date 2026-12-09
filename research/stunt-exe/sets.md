@@ -132,7 +132,7 @@ Copy `TYPESET.EXE` and the set under test into `build/utils` first.
 Verified: `TYPESET` on `BOMBING.SET` reproduces the same field list as `BOMBING.TXT`, so the oracle matches the shipped dumps.
 
 That makes a byte-to-field map mechanical: flip one byte, dump again, and diff the two outputs, ignoring the `File Name` and `Printed at` lines.
-`mise run typeset-flip` does this for a set's prop records, or with `--header` its header bytes, printing every variant in one DOSBox-X session; [`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40) and [§ 2.4](../formats/auxiliary/set.md#24-time-of-day-and-the-unread-header-bytes) hold what it named.
+`mise run typeset-flip` does this for a set's prop records, or with `--header` its header bytes, printing every variant in one DOSBox-X session; [`set-props.md` § 1](../formats/auxiliary/set-props.md#1-prop-record-table-exact-64-byte-stride-0x40) and [`set.md` § 2.4](../formats/auxiliary/set.md#24-time-of-day-and-the-unread-header-bytes) hold what it named.
 
 - **With `-silent` the launch returns once the guest has exited**, so its wall-clock time is the run's.
   On DOSBox-X 2026.10.01 one dump under `dosbox-utils.conf` took about 1 s, and one `mise run typeset-flip` session, under the script's own conf (`cycles = max`, `core = dynamic`, `memsize = 16`), printed 682 dumps in about 7 s, its host directory ending at 1,367 files; both times are whole seconds the journal records, not a kept log.
@@ -147,7 +147,7 @@ _Source: [TYPESET byte flips on four BOMBING.SET prop records](../../work/2026-1
 ## 7. The rule engine
 
 The rules fire in `STUNT.EXE` itself while flying, from the same events block the editor prints (handle DS `0xC830`, count DS `0xC7EF`), and a placed prop becomes one of 40 actors whose fields the `change` action writes.
-`[Established]`, read with `mise run re-tool -- disasm` on the `--mz` image; what each field means for a set is in [`set-events.md` § 1](../formats/auxiliary/set-events.md#1-file-layout-the-event-table-at-0x54) and [`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40).
+`[Established]`, read with `mise run re-tool -- disasm` on the `--mz` image; what each field means for a set is in [`set-events.md` § 1](../formats/auxiliary/set-events.md#1-file-layout-the-event-table-at-0x54) and [`set-props.md` § 1](../formats/auxiliary/set-props.md#1-prop-record-table-exact-64-byte-stride-0x40).
 
 | Image offset | What it does |
 |---|---|
@@ -196,7 +196,7 @@ So acceleration acts on `0x3A` for every method, and the heading anims animate t
   While its high word `h` satisfies `−0x80 < h < 0x80`, it moves each axis by `(dir·(S >> 8)) >> 8` along the angles it was given; otherwise it moves `dir·(S >> 16)` along pitch `0x12` and yaw `0x14` instead, so a fast Free or Seek prop travels along the tail's orientation of the previous tick.
 - **Placement (`0x589E`)**: object position plus `(dir·0x3A) >> 8` on each axis, with Y set to 0 when the result is not negative, so Y is clamped to ≤ 0.
   In flight a Follow prop at distance `0x2000` (16.0) with offset pitch `0x4000` reached Y = +12.5, 16 above its object's −3.5 in Y, and was stored at 0; with offset pitch `0xC000` it reached −19.5 and kept it.
-  So with the object level, offset pitch `0x4000` places the prop toward +Y and `0xC000` toward −Y, and the clamp holds a placed prop at Y ≤ 0 `[Bounded Observation]`; that fits [`set.md` § 3.1](../formats/auxiliary/set.md#31-prop-record-table-exact-64-byte-stride-0x40)'s up-is-negative `coord_y_fixed`, whose sign no flight shows, so that row keeps its tier.
+  So with the object level, offset pitch `0x4000` places the prop toward +Y and `0xC000` toward −Y, and the clamp holds a placed prop at Y ≤ 0 `[Bounded Observation]`; that fits [`set-props.md` § 1](../formats/auxiliary/set-props.md#1-prop-record-table-exact-64-byte-stride-0x40)'s up-is-negative `coord_y_fixed`, whose sign no flight shows, so that row keeps its tier.
 - **Attach and Follow with a turned object**: with offset pitch 0, offset yaw `0x4000` and distance 16.0, against an object at yaw `0x4000`, an Attach prop's target was 16.0 along Z from the object both with the object level and pitched `0x2000`, and (0, 11.31, 11.31) with the object rolled `0x2000`; a Follow prop's target with the object pitched `0x2000` was also (0, 11.31, 11.31) `[Bounded Observation]`.
   Each of the four copied the object's roll, pitch and yaw.
   The handlers account for all four: an offset at yaw `0x4000` lies on the object's pitch axis, so Attach's rotation by the object's matrix leaves it under pitch and turns it 45° under roll (16 × sin 45° = 11.31), while Follow adds the object's pitch to the offset pitch and turns it 45°; the handler reading is `[Established]` above, and its fit to these flights `[Bounded Observation]`.

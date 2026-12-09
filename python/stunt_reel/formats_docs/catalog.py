@@ -53,6 +53,7 @@ FORMAT_SPECS: list[str] = [
 REFERENCE_DOCS: dict[str, str] = {
     "research/formats/sod-opcodes.md": "sod.md",
     "research/formats/auxiliary/set-events.md": "set.md",
+    "research/formats/auxiliary/set-props.md": "set.md",
 }
 
 CONCEPT_DOCS: list[str] = [
