@@ -199,8 +199,9 @@ def _cyl(bm, r, length, at=(0, 0, 0), axis="Z", segs=10) -> None:
     bmesh.ops.translate(bm, vec=at, verts=g["verts"])
 
 
-def build_prop(kind: str, size: float, colours: dict) -> list[bpy.types.Object]:
-    """Prop parts, front along -Y, in the frame `place` puts them in."""
+def build_prop(kind: str, size: float, colours: dict, span: float = 0.0) -> list[bpy.types.Object]:
+    """Prop parts, front along -Y, in the frame `place` puts them in; `span` is the hook bar's
+    gap between the hands."""
     dark, light, metal = colours["dark"], colours["light"], colours["metal"]
     parts = []
     if kind == "camera":  # shoulder video camera, lens forward, sits on the shoulder
@@ -243,24 +244,27 @@ def build_prop(kind: str, size: float, colours: dict) -> list[bpy.types.Object]:
         bmesh.ops.translate(bm, vec=(0, 0, 0.04), verts=g["verts"])
         _cyl(bm, 0.075, 0.012, (0, -0.1, 0.0), segs=10)  # peak
         parts.append(_obj("cap", bm, colours["cap"]))
-    elif kind == "hook":  # crane hook on a cable, hanging above the hands
+    elif kind == "hook":  # pickup bar in both hands, a line up to the hook a plane snags
         bm = bmesh.new()
-        _cyl(bm, 0.008, size, (0, 0, 0.14 + size / 2), segs=6)
-        parts.append(_obj("hook_cable", bm, dark))
+        _cyl(bm, 0.015, span + 0.06, (0, 0, 0), "X", segs=8)  # the bar
+        parts.append(_obj("hook_bar", bm, metal))
         bm = bmesh.new()
-        _box(bm, (0.08, 0.04, 0.06), (0, 0, 0.12))  # block
-        _cyl(bm, 0.012, 0.1, (0, 0, 0.04), segs=6)  # shank
-        for i in range(5):  # the J: bars round a half circle below the shank
-            t0, t1 = R(180 + i * 36), R(180 + (i + 1) * 36)
-            a = Vector((0.035 * math.cos(t0), 0, 0.035 * math.sin(t0) - 0.01))
-            b = Vector((0.035 * math.cos(t1), 0, 0.035 * math.sin(t1) - 0.01))
+        _cyl(bm, 0.008, size, (0, 0, size / 2), segs=6)
+        parts.append(_obj("hook_line", bm, dark))
+        bm = bmesh.new()
+        r, top = 0.08, size
+        for i in range(6):  # the hook: a half circle over the top, open forward and down
+            t0, t1 = R(180 - i * 36), R(180 - (i + 1) * 36)
+            p0 = Vector((0, r + r * math.cos(t0), top + r * math.sin(t0)))
+            p1 = Vector((0, r + r * math.cos(t1), top + r * math.sin(t1)))
+            p0.y, p1.y = -p0.y, -p1.y  # forward is -Y
             g = bmesh.ops.create_cone(
-                bm, cap_ends=True, segments=6, radius1=0.01, radius2=0.01, depth=(b - a).length
+                bm, cap_ends=True, segments=6, radius1=0.016, radius2=0.016, depth=(p1 - p0).length
             )
-            q = Vector((0, 0, 1)).rotation_difference((b - a).normalized()).to_matrix()
+            q = Vector((0, 0, 1)).rotation_difference((p1 - p0).normalized()).to_matrix()
             bmesh.ops.rotate(bm, matrix=q, verts=g["verts"])
-            bmesh.ops.translate(bm, vec=(a + b) / 2 - Vector((0.035, 0, 0)), verts=g["verts"])
-        parts.append(_obj("hook", bm, metal))
+            bmesh.ops.translate(bm, vec=(p0 + p1) / 2, verts=g["verts"])
+        parts.append(_obj("hook", bm, colours["hook"]))
     elif kind:
         sys.exit(f"unknown prop kind {kind!r}")
     return parts
@@ -286,9 +290,12 @@ def place(arm: bpy.types.Object, kind: str, parts: list, p: dict) -> None:
     elif kind == "cap":
         at = head + Vector((0, 0, p.get("cap_z", 0.2)))
         bone = "Head"
-    else:  # hook: centred above both hands
-        wl, wr = mw @ bones["Wrist.L"].tail, mw @ bones["Wrist.R"].tail
-        at = Vector(((wl.x + wr.x) / 2, (wl.y + wr.y) / 2, max(wl.z, wr.z) + 0.02))
+    else:  # hook: the bar through both palms, a hand's length past the wrists
+        hand = [
+            mw @ bones[b].tail + (mw @ bones[b].tail - mw @ bones[b].head).normalized() * 0.12
+            for b in ("Wrist.L", "Wrist.R")
+        ]
+        at = (hand[0] + hand[1]) / 2
         bone = "Wrist.L"
     rot = Matrix.Identity(4)
     if kind == "boom":
@@ -370,7 +377,9 @@ def build(row: dict, colours: dict) -> bpy.types.Object:
     kind = row.get("prop", "")
     if kind:
         cols = dict(colours, cap=row.get("cap", colours["dark"]))
-        place(arm, kind, build_prop(kind, row.get("prop_size", 0.0), cols), row)
+        mw = arm.matrix_world
+        span = (mw @ arm.pose.bones["Wrist.L"].tail - mw @ arm.pose.bones["Wrist.R"].tail).length
+        place(arm, kind, build_prop(kind, row.get("prop_size", 0.0), cols, span), row)
     recolour(row)
     arm.rotation_euler.z = R(row.get("yaw", 0))
     update()

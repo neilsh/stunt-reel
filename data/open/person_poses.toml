@@ -6,7 +6,8 @@
 # `arm_l`, `arm_r` (upper arms), `fore_l`, `fore_r` (forearms, default straight on);
 # `stride` and `spread` (legs, degrees), `hang = true` for a figure hanging by its hands; or `run = <0-1>` for a
 # frame of the rig's own Run action. `prop` names a prop the script models (camera,
-# clapperboard, hand_mic, boom, cap, hook), `prop_size` its length in metres, `boom_dir` the
+# clapperboard, hand_mic, boom, cap, hook), `prop_size` its length in metres (for hook,
+# the line from the bar to the hook), `boom_dir` the
 # boom's [out, fwd]. Colours are data/open/palette.toml anchors: `skin`, `hair`, `shirt`,
 # `trousers`, `shoes`, `cap`. `fit` holds the grid `--fit` searched; the row values are its pick.
 
@@ -15,6 +16,7 @@
 dark = [81, 85, 102]
 light = [230, 235, 240]
 metal = [150, 160, 180]
+hook = [150, 60, 60]
 
 [[person]]
 id = 0x3B02
@@ -95,12 +97,12 @@ fit = {spread = [0, 4, 8]}
 [[person]]
 id = 0x3B0E
 rig = "men"
-arm_l = [165, 0]
-arm_r = [165, 0]
+arm_l = [162, 0]
+arm_r = [162, 0]
 spread = 4
 hang = true
 prop = "hook"
-prop_size = 0.25
+prop_size = 0.45
 skin = [130, 95, 70]
 hair = [81, 85, 102]
 shirt = [110, 118, 140]
@@ -111,12 +113,12 @@ fit = {spread = [0, 4, 8]}
 [[person]]
 id = 0x3B0F
 rig = "men"
-arm_l = [165, 0]
-arm_r = [165, 0]
+arm_l = [162, 0]
+arm_r = [162, 0]
 spread = 4
 hang = true
 prop = "hook"
-prop_size = 0.25
+prop_size = 0.45
 skin = [238, 200, 170]
 hair = [130, 95, 70]
 shirt = [110, 118, 140]
@@ -295,12 +297,12 @@ fit = {arm_l = [[35, 10], [50, 10], [65, 10], [80, 10]], stride = [0, 4, 8], spr
 [[person]]
 id = 0x3B23
 rig = "men"
-arm_l = [165, 0]
-arm_r = [165, 0]
+arm_l = [162, 0]
+arm_r = [162, 0]
 spread = 4
 hang = true
 prop = "hook"
-prop_size = 0.25
+prop_size = 0.45
 skin = [238, 200, 170]
 hair = [130, 95, 70]
 shirt = [150, 60, 60]
@@ -311,12 +313,12 @@ fit = {spread = [0, 4, 8]}
 [[person]]
 id = 0x3B24
 rig = "men"
-arm_l = [165, 0]
-arm_r = [165, 0]
+arm_l = [162, 0]
+arm_r = [162, 0]
 spread = 4
 hang = true
 prop = "hook"
-prop_size = 0.25
+prop_size = 0.45
 skin = [205, 150, 115]
 hair = [130, 95, 70]
 shirt = [150, 60, 60]
