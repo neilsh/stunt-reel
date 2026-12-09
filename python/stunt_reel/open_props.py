@@ -17,6 +17,7 @@ GROUPS: dict[str, str] = {
     "actors-building": "the actors' building rows, split out when actors outgrew 24 KiB",
     "actors-flat": "the actors' flat ground and fill rows, split out when actors outgrew 24 KiB",
     "actors-dock": "the actors' dock and pier rows, split out when actors outgrew 24 KiB",
+    "actors-scenery": "the actors' one-off scenery rows (#2121), split out when actors outgrew 24 KiB",
     "actors-letters": "the block letters and symbols, drawn by letter generators",
     "actors-ramp": "the actors' ramp rows, split out when actors outgrew 24 KiB",
     "actors-rock": "the actors' rock rows, split out when actors outgrew 24 KiB",
@@ -55,7 +56,7 @@ ROAD_GROUND = ("flat:road", "flat:highway", "flat:runways", "flat:fill:grey", "f
 WATER_GROUND = ("flat:coast", "flat:lake", "flat:fill:water")
 AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
-ACTOR_SPLIT_KINDS = frozenset({"building", "dock", "flat", "ramp", "rock"})
+ACTOR_SPLIT_KINDS = frozenset({"building", "dock", "flat", "ramp", "rock", "scenery"})
 
 
 def _kind(generator: str) -> str:
