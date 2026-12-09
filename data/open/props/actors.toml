@@ -55,6 +55,11 @@ solid = true
 generator = "arch"
 
 [[prop]]
+id = 0x02C7
+solid = true
+generator = "town_block:0"
+
+[[prop]]
 id = 0x02C8
 solid = true
 generator = "town_block:1"
@@ -100,6 +105,46 @@ solid = true
 generator = "town_block:5"
 
 [[prop]]
+id = 0x02D7
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02D9
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02DB
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02DD
+solid = true
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02DF
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02E1
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02E3
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02E5
+solid = true
+generator = "town_block:2"
+
+[[prop]]
 id = 0x032E
 solid = true
 generator = "arch:tan"
@@ -126,14 +171,99 @@ solid = true
 generator = "tree:lowpoly:round:olive:middark"
 
 [[prop]]
+id = 0x066F
+solid = true
+generator = "town_block:3"
+
+[[prop]]
 id = 0x0671
 solid = true
 generator = "church"
 
 [[prop]]
+id = 0x0677
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067A
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067C
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0680
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0686
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0688
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068A
+solid = true
+generator = "lot:house"
+
+[[prop]]
 id = 0x0692
 solid = true
 generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x0698
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x069A
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x069E
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A0
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A6
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AB
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AF
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B1
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B3
+solid = true
+generator = "lot:house"
 
 [[prop]]
 id = 0x06B5

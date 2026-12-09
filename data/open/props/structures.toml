@@ -410,6 +410,11 @@ solid = true
 generator = "scenery:slab:rhomb"
 
 [[prop]]
+id = 0x0357
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
 id = 0x035B
 solid = true
 generator = "scenery:statue:plinth"
@@ -429,6 +434,26 @@ generator = "stadium:bowl:brown:pitch"
 [[prop]]
 id = 0x0377
 generator = "stadium:bowl:brown:pitch"
+
+[[prop]]
+id = 0x0378
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x0379
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x037A
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x037B
+solid = true
+generator = "building:gable:brick"
 
 [[prop]]
 id = 0x037C
@@ -786,6 +811,11 @@ max = [4.0, 8.2, 4.0]
 generator = "pylon"
 
 [[prop]]
+id = 0x05AA
+solid = true
+generator = "church"
+
+[[prop]]
 id = 0x05B3
 generator = "pylon"
 
@@ -1031,6 +1061,11 @@ generator = "flag:bands-h:red-white-black"
 id = 0x0744
 solid = true
 generator = "tower:control"
+
+[[prop]]
+id = 0x075B
+solid = true
+generator = "building:gable:brick"
 
 [[prop]]
 id = 0x07B7
