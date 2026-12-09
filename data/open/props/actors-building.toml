@@ -3,6 +3,16 @@
 group = "actors-building"
 
 [[prop]]
+id = 0x0603
+solid = true
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x0605
+solid = true
+generator = "building:gable:grey"
+
+[[prop]]
 id = 0x0613
 solid = true
 generator = "building:tower:grey"
@@ -52,6 +62,11 @@ solid = true
 generator = "building:gable:grey"
 
 [[prop]]
+id = 0x0673
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
 id = 0x068C
 solid = true
 generator = "building:gable:grey"
@@ -62,12 +77,32 @@ solid = true
 generator = "building:gable:brick"
 
 [[prop]]
+id = 0x0694
+solid = true
+generator = "building:gable:grey"
+
+[[prop]]
 id = 0x069C
 solid = true
 generator = "building:gable:grey"
 
 [[prop]]
+id = 0x06A2
+solid = true
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06A7
+solid = true
+generator = "building:gable:grey"
+
+[[prop]]
 id = 0x06A9
+solid = true
+generator = "building:gable:grey"
+
+[[prop]]
+id = 0x06AD
 solid = true
 generator = "building:gable:grey"
 
