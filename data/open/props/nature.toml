@@ -132,6 +132,11 @@ max = [1.7, 6.9, 1.7]
 solid = true
 
 [[prop]]
+id = 0x050B
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
 id = 0x050E
 min = [-1.6, 0.0, -1.6]
 max = [1.6, 4.7, 1.6]
