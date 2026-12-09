@@ -354,19 +354,60 @@ pub(crate) fn nearest_index_from(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], f
     nearest_index_in(rgb, palette, first, palette.len())
 }
 
-/// The index of `palette` nearest `rgb` among the entries `first..end`.
+/// The index of `palette` nearest `rgb` among the entries `first..end`, memoised per thread
+/// with each palette entry's `OKLab`: converting every entry for every snapped triangle was nine
+/// tenths of the open-model load, and most triangles repeat a colour (issue #2135).
 fn nearest_index_in(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize, end: usize) -> u8 {
+    thread_local! {
+        static SNAP: std::cell::RefCell<Option<Snapper>> = const { std::cell::RefCell::new(None) };
+    }
+    SNAP.with_borrow_mut(|cached| {
+        let snapper = match cached {
+            Some(s) if s.palette == *palette => s,
+            _ => cached.insert(Snapper::new(palette)),
+        };
+        *snapper
+            .memo
+            .entry((rgb.map(f32::to_bits), first, end))
+            .or_insert_with(|| snapper_search(&snapper.lab, rgb, first, end))
+    })
+}
+
+/// A palette's entries in `OKLab` with their chroma, and the snaps already made against it.
+struct Snapper {
+    palette: [(u8, u8, u8); 256],
+    lab: Vec<[f32; 4]>,
+    memo: std::collections::HashMap<([u32; 3], usize, usize), u8>,
+}
+
+impl Snapper {
+    fn new(palette: &[(u8, u8, u8); 256]) -> Self {
+        let lab = palette
+            .iter()
+            .map(|&(r, g, b)| {
+                let [l, a, b] = oklab([f32::from(r), f32::from(g), f32::from(b)]);
+                [l, a, b, a.hypot(b)]
+            })
+            .collect();
+        Self {
+            palette: *palette,
+            lab,
+            memo: std::collections::HashMap::new(),
+        }
+    }
+}
+
+/// The index among `lab[first..end]` nearest `rgb`, counting chroma loss by
+/// [`CHROMA_LOSS_WEIGHT`].
+fn snapper_search(lab: &[[f32; 4]], rgb: [f32; 3], first: usize, end: usize) -> u8 {
     let [l, a, b] = oklab(rgb);
     let chroma = a.hypot(b);
-    let dist = |&(_, (r, g, bl)): &(usize, (u8, u8, u8))| {
-        let [l2, a2, b2] = oklab([f32::from(r), f32::from(g), f32::from(bl)]);
-        let loss = (chroma - a2.hypot(b2)).max(0.0);
+    let dist = |&(_, &[l2, a2, b2, chroma2]): &(usize, &[f32; 4])| {
+        let loss = (chroma - chroma2).max(0.0);
         let d = [l - l2, a - a2, b - b2];
         CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
     };
-    palette
-        .iter()
-        .copied()
+    lab.iter()
         .enumerate()
         .take(end)
         .skip(first)
