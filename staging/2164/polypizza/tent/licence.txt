@@ -1,0 +1,6 @@
+Item: Tent
+Page: https://poly.pizza/m/gQiLVDXMVg
+Author: Zsky
+Licence as shown on the page: Creative Commons Attribution (CC-BY 3.0)
+Source file: https://static.poly.pizza/7c34a53c-481f-43c3-9cec-8248f264178b.glb
+Retrieved: 2026-12-09

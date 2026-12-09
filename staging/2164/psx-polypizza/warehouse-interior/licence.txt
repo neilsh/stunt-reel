@@ -1,0 +1,6 @@
+Item: Warehouse + Interior
+Page: https://psx.poly.pizza/m/j4xuKnDepG
+Author: Elbolilloduro
+Licence as shown on the page: Public Domain (CC0 1.0)
+Source file: https://static.poly.pizza/cd1669be-8d52-44d4-99c9-6839f53174d1.glb
+Retrieved: 2026-12-09

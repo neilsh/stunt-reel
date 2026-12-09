@@ -1,0 +1,6 @@
+Item: Radio tower
+Page: https://poly.pizza/m/5c41ysnNFio
+Author: Poly by Google
+Licence as shown on the page: Creative Commons Attribution (CC-BY 3.0)
+Source file: https://static.poly.pizza/ec6f0d1b-cc98-475a-9189-85f00fc681f9.glb
+Retrieved: 2026-12-09

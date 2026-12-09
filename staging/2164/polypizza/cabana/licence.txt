@@ -1,0 +1,6 @@
+Item: Cabana
+Page: https://poly.pizza/m/5tEY6_rR2wL
+Author: Poly by Google
+Licence as shown on the page: Creative Commons Attribution (CC-BY 3.0)
+Source file: https://static.poly.pizza/5085afe8-df0e-481e-ac46-df83d02d549e.glb
+Retrieved: 2026-12-09

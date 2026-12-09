@@ -1,0 +1,6 @@
+Item: Cabin
+Page: https://poly.pizza/m/dTSrDa0oz0a
+Author: Poly by Google
+Licence as shown on the page: Creative Commons Attribution (CC-BY 3.0)
+Source file: https://static.poly.pizza/883545f1-da34-492d-9cba-ef5c97f3476d.glb
+Retrieved: 2026-12-09

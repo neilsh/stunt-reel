@@ -1,0 +1,6 @@
+Item: City Building
+Page: https://poly.pizza/m/lgaZCkOWuT
+Author: Google Data Arts Team
+Licence as shown on the page: Creative Commons Attribution (CC-BY 3.0)
+Source file: https://static.poly.pizza/8068bfeb-9798-4ff1-8e88-5aaf2c541b28.glb
+Retrieved: 2026-12-09
