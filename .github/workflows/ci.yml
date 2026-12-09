@@ -90,7 +90,7 @@ jobs:
           - { lane: rust-gpu1, half: rust, task: test-rust, gpu_part: "1/3", cache: rust-gpu }
           - { lane: rust-gpu2, half: rust, task: test-rust, gpu_part: "2/3", cache: rust-gpu }
           - { lane: rust-gpu3, half: rust, task: test-rust, gpu_part: "3/3", cache: rust-gpu }
-          - { lane: py, half: py, task: check-py, cache: py }
+          - { lane: py, half: py, task: check-py }
     # The full gate on main, on manual runs and on every pull request that is not docs-only;
     # a docs-only pull request runs the docs half instead (ADR 0047). The ubuntu job is the
     # one that runs the GPU tests, so it installs a software Vulkan driver; see ADR 0006.
@@ -284,7 +284,7 @@ jobs:
             target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the py lane's Cargo cache
-        if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || github.head_ref == 'claude/project-thread-83ilis') && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
