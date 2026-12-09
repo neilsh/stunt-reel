@@ -191,7 +191,7 @@ fn read_table(args: &Args) -> Result<(String, BTreeMap<u16, String>), String> {
     Ok((text, lines))
 }
 
-/// Fails when a measured row differs from the table's past [`TOLERANCE`] or by `res`.
+/// Fails when a measured row differs from the table's (see [`differs`]).
 fn check(args: &Args, rows: &BTreeMap<u16, BoxRow>) -> Result<(), String> {
     let (_, table) = read_table(args)?;
     let mut failures = Vec::new();
@@ -217,7 +217,7 @@ fn check(args: &Args, rows: &BTreeMap<u16, BoxRow>) -> Result<(), String> {
 }
 
 /// Why committed line `want` and measured line `got` disagree, if they do: `res`, a blank
-/// box on one side only, or a value past [`TOLERANCE`].
+/// box on one side only, a value past [`TOLERANCE`], or the family.
 pub(crate) fn differs(want: &str, got: &str) -> Option<String> {
     const COLUMNS: [&str; 7] = ["min_x", "min_y", "min_z", "max_x", "max_y", "max_z", "lift"];
     let want: Vec<&str> = want.split(',').collect();
@@ -237,7 +237,8 @@ pub(crate) fn differs(want: &str, got: &str) -> Option<String> {
             _ => return Some(format!("{column} {a:?} != {b:?}")),
         }
     }
-    None
+    let (a, b) = (want.get(9), got.get(9));
+    (a != b).then(|| format!("family {a:?} != {b:?}"))
 }
 
 /// Appends the rows of the ids the table lacks, sorted by id, after its last line.
@@ -307,6 +308,13 @@ mod tests {
             .is_some()
         );
         assert!(differs(want, "0x0102,GAME,,,,,,,,,,,,").is_some());
+        assert!(
+            differs(
+                want,
+                "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,sand,,,,"
+            )
+            .is_some()
+        );
         assert!(
             differs(
                 want,
