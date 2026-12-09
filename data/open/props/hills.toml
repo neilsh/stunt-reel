@@ -80,15 +80,15 @@ generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x05DB
-generator = "hill:spur:sand"
+generator = "hill:mesa:ramp"
 
 [[prop]]
 id = 0x05DC
-generator = "hill:spur:sand"
+generator = "hill:mesa:ramp2"
 
 [[prop]]
 id = 0x05DD
-generator = "hill:peak:sand"
+generator = "hill:mesa:step"
 
 [[prop]]
 id = 0x05DE
@@ -98,7 +98,7 @@ generator = "hill:shelf:sand"
 
 [[prop]]
 id = 0x05DF
-generator = "hill:peak:sand"
+generator = "hill:mesa:steep"
 
 [[prop]]
 id = 0x05E7
@@ -112,7 +112,7 @@ generator = "hill:pass:sand"
 
 [[prop]]
 id = 0x05E9
-generator = "hill:peak:sand"
+generator = "hill:mesa:sand"
 
 [[prop]]
 id = 0x05EE
