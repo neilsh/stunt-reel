@@ -284,8 +284,7 @@ pub(crate) fn apply_prop_assets(
             if p.mesh.is_none() {
                 return Err(format!(
                     "{}: prop {:#06X} has a scatter row but no mesh for it to stand on",
-                    mapping.display(),
-                    p.id
+                    mapping, p.id
                 ));
             }
             let mut models = Vec::new();
@@ -295,9 +294,10 @@ pub(crate) fn apply_prop_assets(
                     models.push(m.clone());
                     continue;
                 }
-                let texture = row.texture.as_ref().map(|t| packs.join(t));
+                let texture = row.texture.as_ref().map(|t| assets.pack_key(t));
                 let m = load_glb(
-                    &packs.join(model),
+                    assets,
+                    &assets.pack_key(model),
                     snap,
                     island,
                     row.tint,
