@@ -32,10 +32,10 @@ async function fetchKit(): Promise<Uint8Array> {
 
 /** The adapter must offer clip-distances, which the classic look's shaders enable. */
 async function webgpuProblem(): Promise<string | null> {
-  if (!("gpu" in navigator)) return "This browser has no WebGPU. Try desktop Chrome or Edge 131 or later.";
+  if (!("gpu" in navigator)) return "This browser has no WebGPU. Try desktop Chrome.";
   const adapter = await (navigator as any).gpu.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) return "WebGPU is present but offered no adapter: it may be turned off, or this GPU is not supported.";
-  if (!adapter.features.has("clip-distances")) return "This browser's WebGPU lacks the clip-distances feature the player needs. Try desktop Chrome or Edge 131 or later.";
+  if (!adapter.features.has("clip-distances")) return "This browser's WebGPU lacks the clip-distances feature the player needs. Try desktop Chrome.";
   return null;
 }
 
@@ -139,8 +139,8 @@ async function main() {
     player.set_paused(paused);
     playButton.textContent = paused ? "Play" : "Pause";
   });
-  seek.addEventListener("pointerdown", () => (seeking = true));
-  seek.addEventListener("change", () => (seeking = false));
+  for (const held of ["pointerdown", "keydown"]) seek.addEventListener(held, () => (seeking = true));
+  for (const done of ["pointerup", "pointercancel", "keyup", "change"]) seek.addEventListener(done, () => (seeking = false));
   seek.addEventListener("input", () => player.seek(Number(seek.value)));
   stage.addEventListener("dragover", (event) => {
     event.preventDefault();

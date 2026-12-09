@@ -35,6 +35,7 @@ pub struct Player {
     renderer: Option<Renderer>,
     scene: Option<FilmScene>,
     film: Option<(Vec<u8>, Vec<u8>)>,
+    look: PlayerLook,
     camera: CameraController,
     clock: FilmClock,
     paused: bool,
@@ -74,6 +75,7 @@ impl Player {
             renderer: None,
             scene: None,
             film: None,
+            look: PlayerLook::Classic,
             camera: CameraController::default(),
             clock: FilmClock::new(TickRange::new(None, 0)),
             paused: false,
@@ -97,11 +99,12 @@ impl Player {
     pub fn set_look(&mut self, look: &str) -> Result<(), JsValue> {
         let look = look_named(look)?;
         let tick = self.clock.tick();
-        if let Some(film) = self.film.take() {
-            self.load(film, look)?;
-            self.clock.seek(tick);
-        }
-        Ok(())
+        let Some(film) = self.film.take() else {
+            return Ok(());
+        };
+        let result = self.load(film, look);
+        self.clock.seek(tick);
+        result
     }
 
     /// The canvas's drawing size in pixels changed.
@@ -164,16 +167,48 @@ impl Player {
 }
 
 impl Player {
+    /// Plays `film` in `look` from its start. On failure the previous film keeps playing, and
+    /// `self.film` holds whichever film is on screen.
     fn load(&mut self, film: (Vec<u8>, Vec<u8>), look: PlayerLook) -> Result<(), JsValue> {
-        // Drop the old renderer first: its surface holds the canvas.
+        let scene = match self.kit.scene(&film.0, &film.1, look) {
+            Ok(scene) => scene,
+            Err(error) => {
+                self.film = self.film.take().or(Some(film));
+                return Err(js_error(error));
+            }
+        };
+        // The canvas takes one surface at a time: drop the old renderer before opening the new.
         self.renderer = None;
-        let scene = self.kit.scene(&film.0, &film.1, look).map_err(js_error)?;
+        match self.open_renderer(&scene, look) {
+            Ok(renderer) => {
+                let total = scene.timeline().total_ticks() as usize;
+                self.clock = FilmClock::new(TickRange::new(None, total));
+                self.scene = Some(scene);
+                self.renderer = Some(renderer);
+                self.film = Some(film);
+                self.look = look;
+                Ok(())
+            }
+            Err(error) => {
+                // Reopen the previous film's renderer so the canvas keeps playing it.
+                if let Some(old) = self.scene.as_ref() {
+                    self.renderer = self.open_renderer(old, self.look).ok();
+                }
+                if self.film.is_none() {
+                    self.film = Some(film);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    fn open_renderer(&self, scene: &FilmScene, look: PlayerLook) -> Result<Renderer, JsValue> {
         let surface = self
             .instance
             .create_surface(wgpu::SurfaceTarget::Canvas(self.canvas.clone()))
             .map_err(js_error)?;
         let mut renderer = Renderer::on_surface(
-            &scene,
+            scene,
             surface,
             &self.adapter,
             self.device.clone(),
@@ -183,12 +218,7 @@ impl Player {
         .map_err(js_error)?;
         // Configuring a surface sizes its canvas (1x1 at open), so pass the page's size on.
         renderer.resize(self.size.0, self.size.1);
-        let total = scene.timeline().total_ticks() as usize;
-        self.clock = FilmClock::new(TickRange::new(None, total));
-        self.scene = Some(scene);
-        self.renderer = Some(renderer);
-        self.film = Some(film);
-        Ok(())
+        Ok(renderer)
     }
 }
 

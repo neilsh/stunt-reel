@@ -8,7 +8,7 @@ To build it, we study how the original player behaves and check our frames again
 
 Stunt Reel is pre-alpha: it is still being built, and parts of its rendering are known to differ from the original.
 
-[Play a film in your browser](https://neilsh.github.io/stunt-reel/player/) with the free demo's films, or your own `.FLM` and `.ALL`; it needs WebGPU, as desktop Chrome and Edge 131 or later offer.
+[Play a film in your browser](https://neilsh.github.io/stunt-reel/player/) with the free demo's films, or your own `.FLM` and `.ALL`; it needs WebGPU, and is tested in desktop Chrome.
 
 ## Where to start
 
