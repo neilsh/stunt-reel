@@ -1,0 +1,375 @@
+//! Assembling a film's [`FilmScene`] from bytes already read.
+//!
+//! Nothing here touches the file system, a path, the clock or the console: files arrive as
+//! bytes with the names their messages quote, and what the CLI prints goes through
+//! [`AssemblyLog`]. That keeps this module ready to move into `stunt-scene`, where the web
+//! player shares it (issue #2135).
+
+use std::time::Duration;
+
+use glam::Mat4;
+use stunt_core::anchor::AnchorPoint;
+use stunt_core::contracts::palette::PaletteControls;
+use stunt_core::contracts::{
+    CameraTransform, NodeKind, SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
+};
+use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_TICK_SECONDS};
+use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
+use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
+use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
+use stunt_core::vfs::{ResRegions, res_regions};
+use stunt_core::world::SceneryTree;
+
+use crate::island_features::{OpenModels, Role};
+
+/// A file's bytes with the name its error messages quote (the CLI's path, as displayed).
+pub(crate) struct NamedBytes {
+    pub(crate) name: String,
+    pub(crate) bytes: Vec<u8>,
+}
+
+/// The island's tables as read: `SIDATA`'s files, or a `PLAYONE.EXE`'s image.
+#[derive(Default)]
+pub(crate) struct Island {
+    /// `ANCHORPT.DAT`, or the image's anchor records.
+    pub(crate) anchors: Option<Vec<u8>>,
+    /// `MAP.BIN`; never with `from_player`.
+    pub(crate) map: Option<Vec<u8>>,
+    /// `SCENERY.scn`, or the image's 16-bit tree when `from_player`.
+    pub(crate) scenery: Option<Vec<u8>>,
+    /// Whether the tables came from a `PLAYONE.EXE`.
+    pub(crate) from_player: bool,
+}
+
+/// A loose `.SOD` model drawn as the film's first actor.
+pub(crate) struct LooseModel {
+    /// The file, named as its messages quote it.
+    pub(crate) file: NamedBytes,
+    /// The model's name: the file's stem.
+    pub(crate) stem: String,
+    /// The anchor table found for it; empty when none was.
+    pub(crate) anchors: Vec<AnchorPoint>,
+}
+
+/// Where a scene's shapes come from, with their bytes.
+pub(crate) enum ShapeFiles {
+    /// The `--all` archive.
+    Archive(NamedBytes),
+    /// Every `*.RES` file of a `--game` tree's `RES` directory, sorted by name.
+    Res {
+        /// The `RES` directory, as messages name it.
+        dir: String,
+        files: Vec<NamedBytes>,
+    },
+    /// No shape files: every actor draws its open model (`--open-models`).
+    None,
+    /// No archive, tree or open models: one loose model (`--sod`), or the synthetic aircraft
+    /// when `None`, is bound to the film's first actor.
+    Single(Option<LooseModel>),
+}
+
+/// Everything a scene is assembled from.
+pub(crate) struct SceneFiles<'a> {
+    /// The film, parsed by [`parse_film`], or the synthetic orbit ([`synthetic_orbit`]).
+    pub(crate) timeline: FilmTimeline,
+    pub(crate) shapes: ShapeFiles,
+    /// The island's tables; empty for the `features.toml` open-model island.
+    pub(crate) island: Island,
+    /// The clean-room open models, as `SceneSources::open_models`.
+    pub(crate) open_models: Option<&'a OpenModels>,
+    /// Whether every shape draws as its open model on `island`, the kit's (issue #1928).
+    pub(crate) kit: bool,
+    pub(crate) scenery_detail: u8,
+    pub(crate) paint_actors: bool,
+}
+
+/// What assembly reports as it goes, in the order it happens.
+pub(crate) trait AssemblyLog {
+    /// The single-model scene was chosen, with this model's name, for this film.
+    fn single_model(&mut self, name: &str, timeline: &FilmTimeline);
+    /// `count` of a game tree's `RES` files, in `dir`, hold shapes.
+    fn res_shapes(&mut self, count: usize, dir: &str);
+    /// The scene loaded, before it is cut to the shapes it draws; `anchors` names where the
+    /// anchor table came from, when one was found.
+    fn loaded(&mut self, scene: &FilmScene, report: &SceneReport, anchors: Option<&str>);
+}
+
+/// An assembled scene, with the time its world took to build.
+pub(crate) struct Assembled {
+    pub(crate) scene: FilmScene,
+    pub(crate) world_build: Duration,
+}
+
+/// Parses the film `file`; a film with no slices is an error too.
+///
+/// # Errors
+///
+/// A film that does not parse or has no slices, naming the file.
+pub(crate) fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, String> {
+    let timeline =
+        FilmTimeline::from_bytes(&file.bytes).map_err(|e| format!("parse {}: {e}", file.name))?;
+    if timeline.slices().is_empty() {
+        return Err(format!("{}: film contains no slices", file.name));
+    }
+    Ok(timeline)
+}
+
+/// Builds the scene from `files`, without the credits font.
+///
+/// # Errors
+///
+/// A loose model, `RES` file or archive that does not decode, or a `RES` set with no shapes.
+pub(crate) fn assemble(
+    files: SceneFiles<'_>,
+    log: &mut dyn AssemblyLog,
+) -> Result<Assembled, String> {
+    let SceneFiles {
+        timeline,
+        shapes,
+        island,
+        open_models,
+        kit,
+        scenery_detail,
+        paint_actors,
+    } = files;
+    if let ShapeFiles::Single(loose) = &shapes {
+        let model = decode_loose_model(loose.as_ref(), paint_actors)?;
+        log.single_model(&model.name, &timeline);
+        return Ok(Assembled {
+            scene: FilmScene::with_single_model(timeline, model),
+            world_build: Duration::ZERO,
+        });
+    }
+    let kit = open_models.filter(|_| kit && matches!(shapes, ShapeFiles::None));
+    let (anchors, map) = (island.anchors.as_deref(), island.map.as_deref());
+    let scenery = match (&island.scenery, island.from_player) {
+        (Some(bytes), true) => Some(SceneryTree::Image(bytes)),
+        (Some(bytes), false) => Some(SceneryTree::Scn(bytes)),
+        (None, _) => None,
+    };
+    let regions = split(&shapes, log)?;
+    let (actor_models, scenery_models) = match (kit, open_models) {
+        (Some(open_model), _) => (open_model.actors(), open_model.all(Role::Scenery)),
+        (None, Some(open_model)) => (open_model.props.clone(), Vec::new()),
+        (None, None) => (Vec::new(), Vec::new()),
+    };
+    let inputs = SceneInputs {
+        film: &[],
+        shapes: match &shapes {
+            ShapeFiles::Archive(file) => Some(ShapeSource::Archive(&file.bytes)),
+            ShapeFiles::Res { .. } => Some(ShapeSource::Res(&regions)),
+            ShapeFiles::None | ShapeFiles::Single(_) => None,
+        },
+        anchors,
+        map,
+        scenery,
+        // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as their
+        // catch-all boxes: near shapes at every distance took about 6 times the frame time on CTRY
+        // (work/2026-12/1928_playone-island-models/README.md).
+        scenery_detail,
+        paint_actors,
+        open_models: open_models.filter(|_| kit.is_none()).map(|s| &s.features),
+        open_model_props: &actor_models,
+        open_model_scenery: &scenery_models,
+        open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
+    };
+
+    let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
+        .map_err(|e| describe(&shapes, &e, &regions))?;
+    // Without shape files no image chunk is read, so the open models' explosion and smoke
+    // shapes draw the pack's cels.
+    let scene = match (&shapes, open_models) {
+        (ShapeFiles::None, Some(open_model)) => scene.with_images(open_model.cels.clone()),
+        _ => scene,
+    };
+    // Whenever open models draw, the island draws in their palette, which their colours were
+    // snapped to (issue #1949); a film drawn from its shapes alone keeps the game's.
+    let scene = match open_models.and_then(|o| o.palette.clone()) {
+        Some(palette) => scene.with_island_palette(palette),
+        None => scene,
+    };
+    let world_build = scene.world_build();
+    let anchor_source = if island.from_player {
+        "PLAYONE.EXE"
+    } else {
+        "ANCHORPT.DAT"
+    };
+    log.loaded(&scene, &report, anchors.is_some().then_some(anchor_source));
+    // The renderer uploads every shape the scene holds, and a scene holds the shapes its world
+    // places, baked into the world mesh, too (research/makeone-exe/superset.md section 2).
+    let scene = scene.drawn_only();
+    // Only the game's `RES` files carry names; a `.ALL` archive's chunks do not, so its labels
+    // read `ARCHIVE #N` alone.
+    let scene = match &shapes {
+        ShapeFiles::Res { .. } => scene.with_shape_names(ShapeNames::from_regions(&regions)),
+        _ => scene,
+    };
+    Ok(Assembled { scene, world_build })
+}
+
+/// Splits each `RES` file (none otherwise), refusing a file that does not split and a set
+/// with no shape file, which would build a scene with nothing to draw.
+fn split<'a>(
+    shapes: &'a ShapeFiles,
+    log: &mut dyn AssemblyLog,
+) -> Result<Vec<ResRegions<'a>>, String> {
+    let ShapeFiles::Res { dir, files } = shapes else {
+        return Ok(Vec::new());
+    };
+    let regions = files
+        .iter()
+        .map(|file| res_regions(&file.bytes).map_err(|e| format!("parse {}: {e}", file.name)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let shape_files = regions
+        .iter()
+        .filter(|r| r.index < SHAPE_INDEX_LIMIT)
+        .count();
+    if shape_files == 0 {
+        return Err(format!(
+            "no .RES file in {dir} holds shapes (res_index below 0x{SHAPE_INDEX_LIMIT:02X})"
+        ));
+    }
+    log.res_shapes(shape_files, dir);
+    Ok(regions)
+}
+
+/// The message for a scene that would not load from `shapes`.
+fn describe(shapes: &ShapeFiles, error: &SceneError, regions: &[ResRegions<'_>]) -> String {
+    let ShapeFiles::Res { dir, files } = shapes else {
+        let archive = match shapes {
+            ShapeFiles::Archive(file) => file.name.as_str(),
+            _ => "",
+        };
+        return format!("parse {archive}: {error}");
+    };
+    if let SceneError::Res(LinkError::DuplicateIndex { index }) = error {
+        let names: Vec<&str> = files
+            .iter()
+            .zip(regions)
+            .filter(|(_, r)| r.index == *index)
+            .map(|(file, _)| file.name.as_str())
+            .collect();
+        return format!("{} share index 0x{index:02X}", names.join(" and "));
+    }
+    format!("{dir}: {error}")
+}
+
+/// Decodes the loose model, painted when `painted` is set (it is drawn as an actor), or
+/// returns the synthetic aircraft when there is none.
+fn decode_loose_model(model: Option<&LooseModel>, painted: bool) -> Result<SodModelIr, String> {
+    let Some(model) = model else {
+        return Ok(create_default_aircraft_ir());
+    };
+    let anchors = (!model.anchors.is_empty()).then_some(model.anchors.as_slice());
+    let bytes = &model.file.bytes;
+    let decoded = if painted {
+        decode_sod_painted(
+            bytes,
+            &model.stem,
+            anchors,
+            DecodeMode::Strict,
+            ShadeLight::default(),
+            AngleBank::REST,
+        )
+    } else {
+        decode_sod(bytes, &model.stem, anchors, DecodeMode::Strict)
+    };
+    decoded.map_err(|e| format!("parse {}: {e}", model.file.name))
+}
+
+/// A circular fly-by around the origin: one keyframe per 20 ms tick, 60 by default.
+pub(crate) fn synthetic_orbit(max_ticks: Option<usize>) -> FilmTimeline {
+    let count = max_ticks.unwrap_or(60).max(1);
+    let slices = (0u32..)
+        .take(count)
+        .map(|tick| {
+            let t = tick as f32 * TIMELINE_TICK_SECONDS;
+            SliceKeyframe {
+                record: TrajectoryRecord {
+                    tick,
+                    camera: CameraTransform {
+                        eye: [40.0 * t.cos(), 15.0, 40.0 * t.sin()],
+                        target: [0.0, 0.0, 0.0],
+                        fov_degrees: 45.0,
+                        roll_radians: 0.0,
+                        cut_from_previous: tick == 0,
+                        ..Default::default()
+                    },
+                    actors: Vec::new(),
+                    audio_cues: Vec::new(),
+                    palette: PaletteControls::default(),
+                    bank: stunt_core::contracts::BankVariables::default(),
+                },
+                tick,
+                tick_duration: u8::from(tick != 0),
+            }
+        })
+        .collect();
+    FilmTimeline::new(slices, Vec::new())
+}
+
+/// Synthesizes a synthetic aircraft model IR if no external .SOD file was specified.
+fn create_default_aircraft_ir() -> SodModelIr {
+    let mut ir = SodModelIr::new("FOKKER");
+
+    // Fuselage top: palette 40 (light grey); tail: palette 36; wing roundel decal:
+    // palette 232 (red), flag = 1 (coplanar decal, Invariant [I5]).
+    let vertex = |position: [f32; 3], palette_index: u8, flags: u8| SodVertex {
+        position,
+        normal: [0.0, 1.0, 0.0],
+        palette_index,
+        flags,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    ir.vertices = vec![
+        vertex([0.0, 0.5, 4.0], 40, 0),   // nose
+        vertex([-4.0, 0.5, 0.0], 40, 0),  // left wing tip
+        vertex([4.0, 0.5, 0.0], 40, 0),   // right wing tip
+        vertex([0.0, 0.5, -4.0], 36, 0),  // tail
+        vertex([-4.0, 0.5, 0.0], 36, 0),  // left wing tip, tail colour
+        vertex([4.0, 0.5, 0.0], 36, 0),   // right wing tip, tail colour
+        vertex([-2.0, 0.5, 0.2], 232, 1), // roundel
+        vertex([-2.5, 0.5, -0.2], 232, 1),
+        vertex([-1.5, 0.5, -0.2], 232, 1),
+    ];
+    ir.indices = vec![
+        0, 1, 2, // main wing triangle
+        // The tail triangle has its own vertices: the renderer interpolates the index
+        // across a polygon, so sharing the wing's corners would shade it 40 -> 36.
+        4, 3, 5, // fuselage tail triangle
+        6, 7, 8, // decal roundel triangle
+    ];
+
+    let root = ir.allocate_node(
+        "FUSELAGE",
+        None,
+        Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 6,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    ir.allocate_node(
+        "ROUNDEL_LEFT",
+        Some(root),
+        Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 6,
+            vertex_count: 3,
+            index_offset: 6,
+            index_count: 3,
+            is_decal: true,
+        },
+    );
+    ir
+}
