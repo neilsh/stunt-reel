@@ -2314,8 +2314,13 @@ name = "stunt-scene"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "glam",
+ "gltf",
+ "image",
+ "serde",
  "stunt-core",
  "thiserror 2.0.21",
+ "toml",
  "zip",
 ]
 

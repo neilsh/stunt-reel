@@ -14,7 +14,7 @@ the prop id, model path, family and where the model came from. ``--group`` and `
 only the props of those group files and ids.
 
 A class row never replaces a prop's own generator, and an id row wins over a class row, as
-``crates/stunt-cli/src/prop_assets.rs`` applies the file. The prop's ``class`` is the family
+``crates/stunt-scene/src/prop_assets.rs`` applies the file. The prop's ``class`` is the family
 this sheet labels it with.
 """
 
