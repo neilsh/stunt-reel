@@ -421,10 +421,6 @@ models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundE.glb"]
 id = 0x3B34
 models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallA.glb"]
 
-[[asset]]
-id = 0x3B35
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundF.glb"]
-
 # Standing crew (issue #2047): Blocky Characters figures, our pick per shape within the stretch guard.
 [[asset]]
 id = 0x3B02

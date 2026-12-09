@@ -603,19 +603,7 @@ fn crown(tris: &mut Tris, r: &Recipe, tips: &[V]) {
 /// A crown like the game's round trees: clumps on stacked rings of an upright ellipsoid
 /// centred on the trunk, so the tree stays symmetric and the crown hangs low.
 fn dome_crown(tris: &mut Tris, r: &Recipe) {
-    let (corners, faces) = rounded_icosahedron();
-    // The game's crowns mix light and dark clumps: three levels of the leaf ramp.
-    let shades = [
-        r.leaf,
-        Paint {
-            bright: r.leaf.bright.saturating_sub(3),
-            ..r.leaf
-        },
-        Paint {
-            dim: r.leaf.dim + 2,
-            ..r.leaf
-        },
-    ];
+    let shades = leaf_shades(r.leaf);
     let centre_y = r.height * 0.85;
     let half_h = r.height * 0.68;
     let half_w = r.height * 0.5;
@@ -640,39 +628,261 @@ fn dome_crown(tris: &mut Tris, r: &Recipe) {
                 angle.sin() * reach,
             ];
             let size = blob * (0.6 + 0.4 * across) * (0.85 + hash01(r.seed, index, 3.0) * 0.3);
-            let cluster_seed = r.seed + index * 101.0;
-            let placed: Vec<V> = corners
-                .iter()
-                .map(|v| {
-                    let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
-                    let d = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
-                    add(
-                        centre,
-                        [
-                            v[0] * size * d,
-                            v[1] * size * r.canopy_height_scale * d,
-                            v[2] * size * d,
-                        ],
-                    )
-                })
-                .collect();
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "0..3"
-            )]
-            let shade = shades[(hash01(r.seed, index, 13.0) * 3.0) as usize % 3];
-            for &[a, b, c] in &faces {
-                tris.push(([placed[a], placed[b], placed[c]], shade));
-            }
+            clump(
+                tris,
+                r,
+                index,
+                centre,
+                [size, size * r.canopy_height_scale],
+                &shades,
+            );
         }
     }
 }
 
+/// The game's crowns mix light and dark clumps: three levels of the `leaf` ramp.
+fn leaf_shades(leaf: Paint) -> [Paint; 3] {
+    [
+        leaf,
+        Paint {
+            bright: leaf.bright.saturating_sub(3),
+            ..leaf
+        },
+        Paint {
+            dim: leaf.dim + 2,
+            ..leaf
+        },
+    ]
+}
+
+/// Clump `index` of `r`: a jittered rounded icosahedron at `centre`, `[width, height]` in
+/// radius, in one of `shades`.
+fn clump(
+    tris: &mut Tris,
+    r: &Recipe,
+    index: f32,
+    centre: V,
+    [w, h]: [f32; 2],
+    shades: &[Paint; 3],
+) {
+    let (corners, faces) = rounded_icosahedron();
+    let cluster_seed = r.seed + index * 101.0;
+    let placed: Vec<V> = corners
+        .iter()
+        .map(|v| {
+            let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
+            let d = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
+            add(centre, [v[0] * w * d, v[1] * h * d, v[2] * w * d])
+        })
+        .collect();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "0..3"
+    )]
+    let shade = shades[(hash01(r.seed, index, 13.0) * 3.0) as usize % 3];
+    for &[a, b, c] in &faces {
+        tris.push(([placed[a], placed[b], placed[c]], shade));
+    }
+}
+
+/// The game's pine (0x3B35): a trunk under three stacked cones, sampled leaf 171-176 and
+/// bark 71.
+fn pine() -> Tris {
+    const NEEDLES: Paint = Paint {
+        base: 168,
+        dim: 3,
+        bright: 8,
+    };
+    const PINE_BARK: Paint = Paint {
+        base: 64,
+        dim: 5,
+        bright: 9,
+    };
+    let mut tris = Tris::new();
+    sweep_tube(
+        &mut tris,
+        &[[0.0, 0.0, 0.0], [0.0, 1.2, 0.0]],
+        &[0.12, 0.09],
+        6,
+        PINE_BARK,
+    );
+    // (bottom, top, radius) of each tier, after the original's side view.
+    for (k, (y0, y1, radius)) in [(1.0, 2.6, 1.0), (2.2, 3.7, 0.75), (3.4, 5.0, 0.5)]
+        .into_iter()
+        .enumerate()
+    {
+        let shade = if k % 2 == 0 {
+            NEEDLES
+        } else {
+            Paint {
+                dim: NEEDLES.dim + 1,
+                ..NEEDLES
+            }
+        };
+        sweep_tube(
+            &mut tris,
+            &[[0.0, y0, 0.0], [0.0, y1, 0.0]],
+            &[radius, 0.0],
+            8,
+            shade,
+        );
+    }
+    tris
+}
+
+/// `tree:lowpoly:poplar:<leaf>`: the sparse poplars (0x3B36-0x3B38), separate small clumps
+/// on short branches up a visible trunk, in the round tree's leaf bands.
+fn poplar(leaf: &str) -> Option<Tris> {
+    const POPLAR_BARK: Paint = Paint {
+        base: 64,
+        dim: 5,
+        bright: 10,
+    };
+    let base = round_variant(&format!("tree:lowpoly:round:olive:{leaf}"))?;
+    let r = Recipe {
+        seed: 29.0,
+        irregularity: 0.1,
+        ..base
+    };
+    let shades = leaf_shades(r.leaf);
+    let mut tris = Tris::new();
+    let height = 6.0;
+    sweep_tube(
+        &mut tris,
+        &[[0.0, 0.0, 0.0], [0.0, height, 0.0]],
+        &[0.09, 0.04],
+        6,
+        POPLAR_BARK,
+    );
+    // (height share, clumps, reach, clump radius) from the bottom tier up, a narrow spire.
+    let tiers: [(f32, usize, f32, f32); 6] = [
+        (0.42, 4, 0.75, 0.32),
+        (0.55, 3, 0.6, 0.34),
+        (0.66, 4, 0.5, 0.33),
+        (0.77, 3, 0.42, 0.3),
+        (0.87, 2, 0.3, 0.28),
+        (0.96, 1, 0.0, 0.25),
+    ];
+    let mut index = 0.0f32;
+    for (k, &(u, count, reach, radius)) in tiers.iter().enumerate() {
+        for j in 0..count {
+            index += 1.0;
+            #[expect(clippy::cast_precision_loss, reason = "a few clumps")]
+            let angle =
+                (j as f32 + 0.5 * k as f32 + hash01(r.seed, index, 7.0) * 0.3) * TAU / count as f32;
+            let y = height * u;
+            let centre = [angle.cos() * reach, y, angle.sin() * reach];
+            if reach > 0.0 {
+                let start = [0.0, y - 0.35, 0.0];
+                sweep_tube(&mut tris, &[start, centre], &[0.03, 0.015], 3, POPLAR_BARK);
+            }
+            clump(
+                &mut tris,
+                &r,
+                index,
+                centre,
+                [radius, radius * 1.25],
+                &shades,
+            );
+        }
+    }
+    Some(tris)
+}
+
+/// Grass crossed corner to corner by a sand strip, with four palms where 0x04F7 has them,
+/// sampled grass 192-194, sand 83, trunks 67-75. In unit coordinates.
+fn palm_strip() -> Tris {
+    const GRASS: Paint = Paint {
+        base: 192,
+        dim: 0,
+        bright: 0,
+    };
+    const STRIP: Paint = Paint {
+        base: 80,
+        dim: 3,
+        bright: 3,
+    };
+    const PALM_BARK: Paint = Paint {
+        base: 64,
+        dim: 3,
+        bright: 11,
+    };
+    const FRONDS: Paint = Paint {
+        base: 192,
+        dim: 1,
+        bright: 4,
+    };
+    let mut tris = Tris::new();
+    let up = |[x, z]: [f32; 2]| [1.0 - x, 0.0, z];
+    let ground = |tris: &mut Tris, a: [f32; 2], b: [f32; 2], c: [f32; 2], paint: Paint| {
+        tris.push(([up(a), up(b), up(c)], paint));
+    };
+    // The strip, 0.2 wide, from the (1, 0) corner to the (0, 1) corner; grass either side.
+    // Laid out from (0, 0) to (1, 1), then mirrored in x by `up`.
+    let w = 0.14;
+    let strip = [
+        [0.0, 0.0],
+        [w, 0.0],
+        [1.0, 1.0 - w],
+        [1.0, 1.0],
+        [1.0 - w, 1.0],
+        [0.0, w],
+    ];
+    ground(&mut tris, strip[0], strip[1], strip[2], STRIP);
+    ground(&mut tris, strip[0], strip[2], strip[3], STRIP);
+    ground(&mut tris, strip[0], strip[3], strip[4], STRIP);
+    ground(&mut tris, strip[0], strip[4], strip[5], STRIP);
+    ground(&mut tris, strip[1], [1.0, 0.0], strip[2], GRASS);
+    ground(&mut tris, strip[5], strip[4], [0.0, 1.0], GRASS);
+    // (x, z, height) of each palm, from the original's top and front views.
+    for (i, (x, z, h)) in [
+        (0.77, 0.77, 1.0),
+        (0.57, 0.77, 1.0),
+        (0.77, 0.57, 0.75),
+        (0.38, 0.38, 1.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        #[expect(clippy::cast_precision_loss, reason = "four palms")]
+        let lean = 0.4 + i as f32 * 1.7;
+        let top = [x + lean.cos() * 0.02, h - 0.04, z + lean.sin() * 0.02];
+        sweep_tube(
+            &mut tris,
+            &[[x, 0.0, z], [x, h * 0.5, z], top],
+            &[0.025, 0.018, 0.012],
+            5,
+            PALM_BARK,
+        );
+        for f in 0..6 {
+            #[expect(clippy::cast_precision_loss, reason = "six fronds")]
+            let a = lean + f as f32 * TAU / 6.0;
+            let (s, c) = a.sin_cos();
+            let tip = [top[0] + c * 0.11, top[1] - 0.09, top[2] + s * 0.11];
+            let mid = [top[0] + c * 0.06, top[1] + 0.03, top[2] + s * 0.06];
+            let side = [-s * 0.025, 0.0, c * 0.025];
+            let (l, r) = (add(mid, side), sub(mid, side));
+            // Both faces of each frond, so it shows from above and below.
+            for (p, q) in [(l, r), (r, l)] {
+                tris.push(([top, p, tip], FRONDS));
+                tris.push(([top, tip, q], FRONDS));
+            }
+        }
+    }
+    tris
+}
+
 /// The `name` tree in the unit box, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
-    let r = recipe(name)?;
-    let tris = build(&r);
+    let tris = match name {
+        "tree:lowpoly:pine" => pine(),
+        "strip:palms" => palm_strip(),
+        _ => match name.strip_prefix("tree:lowpoly:poplar:") {
+            Some(leaf) => poplar(leaf)?,
+            None => build(&recipe(name)?),
+        },
+    };
     let mut lo = [f32::MAX; 3];
     let mut hi = [f32::MIN; 3];
     for (corners, _) in &tris {
@@ -715,5 +925,46 @@ mod tests {
         }
         assert!(mesh("tree:lowpoly:round:pink:mid").is_none());
         assert!(mesh("tree:lowpoly:round:grey").is_none());
+    }
+
+    #[test]
+    fn pine_poplars_and_palm_strip_have_meshes() {
+        assert!(mesh("tree:lowpoly:pine").is_some());
+        for leaf in ["light", "mid", "middark", "dark"] {
+            assert!(
+                mesh(&format!("tree:lowpoly:poplar:{leaf}")).is_some(),
+                "{leaf}"
+            );
+        }
+        assert!(mesh("tree:lowpoly:poplar:pink").is_none());
+        assert!(mesh("tree:lowpoly:poplar").is_none());
+    }
+
+    #[test]
+    fn palm_strip_palms_are_closed() {
+        use std::collections::BTreeMap;
+        let strip = mesh("strip:palms").expect("a mesh");
+        let mut edges = BTreeMap::new();
+        #[expect(clippy::cast_possible_truncation, reason = "unit-box corners")]
+        let key = |p: [f32; 3]| p.map(|v| (v * 10_000.0).round() as i32);
+        // The ground is flat grass (192) and sand (83); everything else is a palm.
+        for (corners, paint) in &strip.triangles {
+            if matches!(paint, 192 | 83) {
+                continue;
+            }
+            let [a, b, c] = corners.map(key);
+            for (s, e) in [(a, b), (b, c), (c, a)] {
+                *edges
+                    .entry(if s < e { (s, e) } else { (e, s) })
+                    .or_insert(0u32) += 1;
+            }
+        }
+        assert!(!edges.is_empty());
+        for (edge, count) in edges {
+            assert!(
+                count % 2 == 0,
+                "palm edge {edge:?} borders {count} triangles"
+            );
+        }
     }
 }

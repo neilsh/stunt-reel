@@ -680,21 +680,22 @@ solid = true
 [[prop]]
 id = 0x3B35
 solid = true
+generator = "tree:lowpoly:pine"
 
 [[prop]]
 id = 0x3B36
 solid = true
-generator = "tree:lowpoly:round:olive:mid"
+generator = "tree:lowpoly:poplar:mid"
 
 [[prop]]
 id = 0x3B37
 solid = true
-generator = "tree:lowpoly:round:olive:middark"
+generator = "tree:lowpoly:poplar:middark"
 
 [[prop]]
 id = 0x3B38
 solid = true
-generator = "tree:lowpoly:round:olive:middark"
+generator = "tree:lowpoly:poplar:middark"
 
 [[prop]]
 id = 0x3B39
