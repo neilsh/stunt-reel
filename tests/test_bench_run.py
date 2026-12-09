@@ -116,6 +116,12 @@ class NudgedSource(LazySource):
         return RenderPlanes(rgb=rgb, idx=planes.idx, layer=planes.layer)
 
 
+# Each module fixture below costs seconds to build, and `--dist loadgroup` otherwise rebuilds it
+# on every worker; a group keeps its consumers on one worker so it builds once per run.
+DOCUMENT_GROUP = "bench-document"
+TERRAINLESS_GROUP = "bench-terrainless"
+
+
 @pytest.fixture(scope="module")
 def document() -> dict[str, Any]:
     source = LazySource()
@@ -219,6 +225,7 @@ def test_plant_tree_refuses_grey(tmp_path: Path, bench_fixture: Path) -> None:
     assert not (tmp_path / "out").exists()
 
 
+@pytest.mark.xdist_group(TERRAINLESS_GROUP)
 def test_a_fault_that_does_nothing_is_not_detected(terrainless: dict[str, Any]) -> None:
     entry = terrainless["results"]["ssim"]["flat_terrain"]
     assert entry["mean_change"] == 0.0
@@ -226,6 +233,7 @@ def test_a_fault_that_does_nothing_is_not_detected(terrainless: dict[str, Any]) 
     assert terrainless["passes"]["ssim"] is False
 
 
+@pytest.mark.xdist_group(DOCUMENT_GROUP)
 def test_a_large_shift_is_detected_by_ssim_structured(document: dict[str, Any]) -> None:
     entry = document["results"]["ssim_structured"]["shift_x:8"]
     assert entry["mean_change"] < 0
@@ -233,6 +241,7 @@ def test_a_large_shift_is_detected_by_ssim_structured(document: dict[str, Any]) 
     assert document["detectable"]["ssim_structured"]["shift_x"] is not None
 
 
+@pytest.mark.xdist_group(DOCUMENT_GROUP)
 def test_bench_json_has_every_metric_and_fault(document: dict[str, Any]) -> None:
     json.dumps(document)
     keys = {fault.key for fault in ALL_FAULTS}
@@ -253,12 +262,14 @@ def test_bench_json_has_every_metric_and_fault(document: dict[str, Any]) -> None
     assert document["build_floor"] is not None
 
 
+@pytest.mark.xdist_group(DOCUMENT_GROUP)
 def test_unscored_frames_are_left_out(document: dict[str, Any]) -> None:
     assert not set(UNSCORED) & set(document["film_ticks"])
     assert document["film_ticks"] == [t for t in CAPTURE_TICKS if t not in UNSCORED]
     assert document["results"]["ssim"]["shift_x:1"]["frames"] == len(document["film_ticks"])
 
 
+@pytest.mark.xdist_group(DOCUMENT_GROUP)
 def test_build_floor_counts_changed_pixels(document: dict[str, Any]) -> None:
     floor = document["build_floor"]
     assert floor["max_changed_pixels"] == NUDGED_PIXELS
@@ -407,6 +418,7 @@ def test_noise_without_deltas_is_none() -> None:
     }
 
 
+@pytest.mark.xdist_group(DOCUMENT_GROUP)
 def test_bench_json_records_the_ssim_noise(document: dict[str, Any]) -> None:
     noise = document["noise"]
     assert noise["paired"] == len([t for t in CAPTURE_TICKS if t not in UNSCORED])
