@@ -10,7 +10,9 @@ use stunt_render::{CameraController, Renderer};
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
-use crate::film::{Kit, PlayerLook};
+use stunt_core::credits::CreditLines;
+
+use crate::film::{Kit, PlayerLook, credits_rgba};
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
@@ -35,6 +37,9 @@ pub struct Player {
     renderer: Option<Renderer>,
     scene: Option<FilmScene>,
     film: Option<(Vec<u8>, Vec<u8>)>,
+    /// The credits the last frame showed, and whether the page has yet to redraw them.
+    credits: Option<CreditLines>,
+    credits_changed: bool,
     look: PlayerLook,
     camera: CameraController,
     clock: FilmClock,
@@ -75,6 +80,8 @@ impl Player {
             renderer: None,
             scene: None,
             film: None,
+            credits: None,
+            credits_changed: false,
             look: PlayerLook::Classic,
             camera: CameraController::default(),
             clock: FilmClock::new(TickRange::new(None, 0)),
@@ -124,10 +131,30 @@ impl Player {
             return;
         };
         let frame = scene.frame(self.clock.tick());
+        if frame.credits != self.credits {
+            self.credits.clone_from(&frame.credits);
+            self.credits_changed = true;
+        }
         self.camera.set_authored_transform(frame.view);
         if let Err(error) = renderer.draw(&frame, Some(&self.camera)) {
             web_sys::console::error_1(&js_error(format!("draw: {error}")));
         }
+    }
+
+    /// The on-screen text (the film's credits) as 320x200 RGBA rows to lay over the canvas's
+    /// 4:3 frame, transparent where there is none; `None` while it is unchanged since the
+    /// last call.
+    pub fn take_credits_image(&mut self) -> Option<Vec<u8>> {
+        if !std::mem::take(&mut self.credits_changed) {
+            return None;
+        }
+        let scene = self.scene.as_ref()?;
+        let font = scene.font()?;
+        let lines = self
+            .credits
+            .clone()
+            .unwrap_or_else(|| CreditLines::new(Vec::new(), Vec::new()));
+        Some(credits_rgba(font, scene.island_palette(), &lines))
     }
 
     /// Pauses or resumes playback.
@@ -187,6 +214,8 @@ impl Player {
                 self.renderer = Some(renderer);
                 self.film = Some(film);
                 self.look = look;
+                self.credits = None;
+                self.credits_changed = true;
                 Ok(())
             }
             Err(error) => {

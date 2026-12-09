@@ -170,7 +170,7 @@ A made-up font in the `PFONT.BIN` layout ([`pfont.bin.ksy`](../../research/forma
 - `'I'` (`0x49`): width 2, rows 0..6 `0x80`.
 - `'L'` (`0x4C`): width 4, rows 0..5 `0x80`, row 6 `0xE0`.
 - Row 7 is empty in every glyph. None of these glyphs is `PLAYONE`'s.
-- Used by `crates/stunt-core/tests/it/font_spec.rs` (parsing, advance, credits layout), the renderer's `credits_paint_index_layer_and_colour_in_mode13h_pixels` and the CLI's font lookup tests.
+- Used by `crates/stunt-core/tests/it/font_spec.rs` (parsing, advance, credits layout), the renderer's `credits_paint_index_layer_and_colour_in_mode13h_pixels`, the web player's `credits_draw_ink_over_a_shadow_on_a_transparent_page` and the CLI's font lookup tests.
 
 ### 17. `link_*` (`.ALL` linker set)
 A made-up film archive and the three source files it is linked from ([`linking.md`](../../research/makeone-exe/linking.md)). Each `.res` is `RS`, `res_index`, item count, then `ofs[0] = 4 * (count + 2)`, the rest of the offset table, and the regions; item `n` is region `n - 1`. No byte is the game's.

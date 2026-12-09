@@ -31,9 +31,12 @@ const kitSha256 = field("sha256");
       #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
       #controls label { display: inline-flex; gap: 6px; align-items: center; }
       #seek { width: min(420px, 60vw); }
-      #stage { position: relative; flex: 1; min-height: 240px; display: flex; align-items: center; justify-content: center; background: #000; }
-      /* The film's 4:3 page, as large as the stage allows. */
-      #view { display: block; aspect-ratio: 4 / 3; max-width: 100%; max-height: 100%; width: auto; height: 100%; }
+      #stage { position: relative; flex: 1; min-height: 240px; display: flex; align-items: center; justify-content: center; background: #000; container-type: size; }
+      /* The film's 4:3 page, as large as the stage allows; the credits canvas (the film's
+         on-screen text, its 320x200 page stretched to 4:3 as [I6]) lies over the picture. */
+      #frame { position: relative; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4 / 3; }
+      #view, #credits { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      #credits { image-rendering: pixelated; pointer-events: none; }
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
@@ -67,7 +70,7 @@ const kitSha256 = field("sha256");
       </div>
       <div id="status">Loading…</div>
     </header>
-    <div id="stage"><canvas id="view" width="960" height="720"></canvas></div>
+    <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas></div></div>
     <footer>
       <p>Drop a film's <code>.FLM</code> and its <code>.ALL</code> on the picture to play your own; it stays in your browser.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>

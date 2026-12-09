@@ -4,6 +4,7 @@ import init, { Player } from "../wasm/player/stunt_player_wasm.js";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
+const credits = $<HTMLCanvasElement>("credits").getContext("2d")!;
 const stage = $<HTMLDivElement>("stage");
 const status = $<HTMLDivElement>("status");
 const filmSelect = $<HTMLSelectElement>("film");
@@ -111,6 +112,8 @@ function tick(now: number) {
   fitCanvas();
   player.frame(Math.min(0.25, (now - last) / 1000));
   last = now;
+  const text = player.take_credits_image();
+  if (text) credits.putImageData(new ImageData(new Uint8ClampedArray(text), 320, 200), 0, 0);
   const t = player.tick();
   if (!seeking) seek.value = String(Math.round(t));
   time.textContent = `${(t / Player.ticks_per_second()).toFixed(1)} s`;
