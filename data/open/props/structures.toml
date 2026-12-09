@@ -1089,10 +1089,20 @@ generator = "tunnel:portal"
 yaw = 1
 
 [[prop]]
+id = 0x07CD
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
 id = 0x07CE
 solid = true
 generator = "tunnel:portal"
 yaw = 1
+
+[[prop]]
+id = 0x07CF
+solid = true
+generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07D1
@@ -1104,6 +1114,11 @@ id = 0x07D3
 solid = true
 generator = "tunnel:portal"
 yaw = 1
+
+[[prop]]
+id = 0x07D4
+solid = true
+generator = "stonehenge:row"
 
 [[prop]]
 id = 0x07D6
@@ -1122,6 +1137,11 @@ generator = "tunnel:portal"
 yaw = 1
 
 [[prop]]
+id = 0x07DB
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
 id = 0x07DD
 solid = true
 generator = "scenery:rocks:2"
@@ -1131,6 +1151,11 @@ id = 0x07DE
 solid = true
 generator = "tunnel:portal"
 yaw = 1
+
+[[prop]]
+id = 0x07DF
+solid = true
+generator = "stonehenge:trilithon"
 
 [[prop]]
 id = 0x07E2
