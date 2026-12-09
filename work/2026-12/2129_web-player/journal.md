@@ -21,7 +21,7 @@ Their cost was measured natively instead (below).
 
 ## Pictures
 
-All three looks draw in headless Chromium on a CPU WebGPU adapter, at 960x540.
+All three looks draw in one browser, headless Chromium on a CPU WebGPU adapter, at 960x540.
 
 ![CTRY classic look in the browser](images/spike-ctry-classic.png)
 ![CTRY modern look in the browser](images/spike-ctry-modern.png)
@@ -66,11 +66,13 @@ Load times below exclude network latency: the page was served from disk.
 
 ## Not done
 
-- Safari and Firefox, and frame rates on a real GPU: the owner's machines, with the bundle posted in the thread.
+- Safari and Firefox, and frame time per look on a real GPU: the owner's machines, with the bundle posted in the thread.
+- CTRY with open models forced in the browser: needs phase 1's loading library; measured natively only.
+- The open-asset size (not re-measured) and memory (not measured).
 - Whether the deployed site serves the kit and whether Pages gzips a `.zip`: not checked; the kit is not deployed yet (#1918).
 
 ## Verdict
 
-Go.
-The download and load budgets are met by a wide margin for an own-`.ALL` kit film, and every look draws in a browser.
+Go, conditional on the rows still unmeasured (frame rate, memory, open-model load).
+The wasm size, first-frame and own-`.ALL` world-build budgets are met by a wide margin, and every look draws in headless Chromium on a CPU adapter.
 Change for phase 1: treat open-model loading time as the main risk, and keep the clip-distances shader variant contingent on the owner's Safari and Firefox results.
