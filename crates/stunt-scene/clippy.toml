@@ -1,0 +1,18 @@
+# The workspace clippy.toml plus the file-free rule: this crate runs in a browser, where these
+# panic or fail at run time, which a wasm32 build check does not catch (#2135).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true
+disallowed-methods = [
+  { path = "std::time::Instant::now", reason = "no wall clock on wasm32: the caller passes elapsed time" },
+  { path = "std::time::SystemTime::now", reason = "no wall clock on wasm32" },
+  { path = "std::env::var", reason = "no environment on wasm32: the caller passes settings" },
+  { path = "std::env::var_os", reason = "no environment on wasm32" },
+  { path = "std::fs::read", reason = "read assets through an AssetSource" },
+  { path = "std::fs::read_to_string", reason = "read assets through an AssetSource" },
+  { path = "std::fs::read_dir", reason = "list assets through an AssetSource" },
+  { path = "std::fs::File::open", reason = "read assets through an AssetSource" },
+]

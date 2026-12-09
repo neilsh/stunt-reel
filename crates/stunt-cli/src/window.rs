@@ -7,7 +7,6 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::FilmScene;
 use stunt_render::{CameraController, CameraMode, RenderError, Renderer};
 use winit::application::ApplicationHandler;
@@ -18,6 +17,8 @@ use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
 use crate::config::CliConfig;
+use stunt_scene::clock::FilmClock;
+
 use crate::playback::Playback;
 
 /// Reports why opening the window renderer failed, in the same words as the old bootstrap.
@@ -45,12 +46,11 @@ pub(crate) struct WindowApp {
     config: CliConfig,
     /// The film scene, built once before the event loop and reused across resumes.
     scene: FilmScene,
-    playback: Playback,
     window: Option<Arc<Window>>,
     /// The renderer opened on the window's surface, or None before the first resume.
     renderer: Option<Renderer>,
     camera: CameraController,
-    current_tick: f32,
+    clock: FilmClock,
     paused: bool,
     last_frame_time: Instant,
     // Free-Cam input keys
@@ -64,16 +64,14 @@ pub(crate) struct WindowApp {
 
 impl WindowApp {
     pub(crate) fn new(config: CliConfig, scene: FilmScene) -> Self {
-        let playback = Playback::new(&config, &scene);
-        let current_tick = playback.range().start() as f32;
+        let clock = FilmClock::new(Playback::new(&config, &scene).range());
         Self {
             config,
             scene,
-            playback,
             window: None,
             renderer: None,
             camera: CameraController::default(),
-            current_tick,
+            clock,
             paused: false,
             last_frame_time: Instant::now(),
             key_w: false,
@@ -119,8 +117,7 @@ impl WindowApp {
         if self.paused {
             return;
         }
-        let progressed = self.current_tick + dt * TIMELINE_HZ;
-        self.current_tick = self.playback.range().wrap(progressed);
+        self.clock.advance(dt);
     }
 
     fn render(&mut self, dt: f32) {
@@ -130,7 +127,7 @@ impl WindowApp {
             return;
         };
 
-        let frame = self.scene.frame(self.current_tick);
+        let frame = self.scene.frame(self.clock.tick());
         if self.camera.mode == CameraMode::Authored {
             self.camera.set_authored_transform(frame.view);
         }

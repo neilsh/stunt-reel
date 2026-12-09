@@ -745,8 +745,8 @@ env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/
 
 [tasks.check-wasm]
 depends = ["ensure"]
-description = "[gate] Check the web plane toy crate (stunt-plane-wasm) builds for wasm32, in a target directory of its own"
-run = "cargo check --locked -p stunt-plane-wasm --target wasm32-unknown-unknown"
+description = "[gate] Check the web crates (stunt-plane-wasm, stunt-scene) build for wasm32, in a target directory of its own"
+run = "cargo check --locked -p stunt-plane-wasm -p stunt-scene --target wasm32-unknown-unknown"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/wasm", CARGO_INCREMENTAL = "0" }
 
 [tasks.cov-py]
