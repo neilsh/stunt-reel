@@ -1,10 +1,10 @@
 name = "quaternius"
 licence = "CC0-1.0"
-source = "Quaternius's CC0 uploads on OpenGameArt (CC0 1.0, from each zip's License.txt or, where it has none, its page), models converted from the pack's FBX to GLB with Blender 4.0"
+source = "Quaternius's CC0 uploads on OpenGameArt, or quaternius.com zips that ship a CC0 License.txt (CC0 1.0, from each zip's License.txt or, where it has none, its page); models converted from the pack's FBX to GLB with Blender 4.0, except the Modular rigs, trimmed from the pack's glTF"
 # A quaternius.com download is used only when its zip ships a CC0 License.txt (licence_from = "zip"); the QAL, which bars redistribution, still rules out the rest.
 upstream = "https://opengameart.org/users/quaternius"
 
-# Each pack keeps its License.txt (where its zip has one) and GLB/ (one .glb per FBX, at the FBX's path without its FBX/ folder).
+# Each pack keeps its License.txt (where its zip has one) and GLB/ (one .glb per FBX, at the FBX's path without its FBX/ folder; the Modular packs keep one trimmed .glb each).
 [packs]
 "Ultimate Nature Pack" = { url = "https://opengameart.org/content/low-poly-nature-pack-1", zip = "ultimate_nature_pack_by_quaternius_1.zip" }
 "Posed Background Characters" = { url = "https://opengameart.org/content/lowpoly-posed-humans", zip = "Posed Background Characters by @Quaternius.zip" }
@@ -13,7 +13,7 @@ upstream = "https://opengameart.org/users/quaternius"
 "Tank Pack" = { url = "https://quaternius.com", zip = "Tank Pack - June 2019" }
 "Ships" = { url = "https://opengameart.org/content/lowpoly-ship-pack", zip = "Ships by @Quaternius.zip" }
 "Farm Animals" = { url = "https://opengameart.org/content/lowpoly-animated-farm-animal-pack", zip = "Farm Animals by @Quaternius.zip", rigged = true }
-# Farm Animals and Animated Human GLBs keep their armature and one animation each; Animated Human is the rig for posing (#2079).
+# Farm Animals and Animated Human GLBs keep their armature and one animation each.
 "Animated Human" = { url = "https://opengameart.org/content/animated-human-low-poly", zip = "Animated Human by @Quaternius_0.zip", rigged = true }
 # These four zips carry no License.txt; each OpenGameArt page states CC0 1.0, which is the licence recorded here.
 "Car Pack" = { url = "https://opengameart.org/content/lowpoly-cars", zip = "Car Pack.zip", licence_from = "page" }
