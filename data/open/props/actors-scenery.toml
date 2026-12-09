@@ -219,10 +219,12 @@ generator = "scenery:line:water:0"
 
 [[prop]]
 id = 0x05D2
+solid = true
 generator = "scenery:line:water:1"
 
 [[prop]]
 id = 0x05D4
+solid = true
 generator = "scenery:line:water:2"
 
 [[prop]]

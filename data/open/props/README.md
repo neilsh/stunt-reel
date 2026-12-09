@@ -25,6 +25,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Rocky craters with pools (issue #2117): boxes from `shapes.csv`; new `crater`, `crater:edge` and `crater:pool` generators, the piece and yaw picked from pictures of the shape; non-solid like the box-only hills, as these are unplaced scenery with no film contacts to check.
 - Rotated scenery variants (issue #2105): each the generator of the covered id it reuses, with its own shapes.csv box, turned a quarter where its extents are swapped.
 - Unplaced ground, road, hill and rock scenery (issue #2111): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
+- One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original (`scenery.rs`, `scenery_ground.rs`), boxes from shapes.csv.
 
 ## Keys
 

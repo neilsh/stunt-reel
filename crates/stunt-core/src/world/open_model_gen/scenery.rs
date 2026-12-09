@@ -185,7 +185,7 @@ pub(super) fn line(
     half: f32,
     paint: Paint,
 ) {
-    let y = half.max(SLAB / 2.0);
+    let y = SLAB / 2.0;
     let pull = |v: f32| v.clamp(2.0 * half, 1.0 - 2.0 * half);
     let [ax, az, bx, bz] = [ax, az, bx, bz].map(pull);
     beam(mesh, [ax, y, az], [bx, y, bz], [0.0, 1.0, 0.0], half, paint);

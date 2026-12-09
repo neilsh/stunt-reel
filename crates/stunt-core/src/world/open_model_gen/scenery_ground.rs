@@ -713,7 +713,22 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             Line(points, half, paint) => {
                 for pair in points.windows(2) {
                     if let [a, b] = pair {
-                        line(&mut mesh, at(*a), at(*b), half, paint);
+                        let (a, b) = (at(*a), at(*b));
+                        if half > SLAB / 2.0 {
+                            // A wide road is a flat band, not a bar as tall as it is wide.
+                            let [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+                            let length = dx.hypot(dz).max(f32::EPSILON);
+                            let [sx, sz] = [-dz / length * half, dx / length * half];
+                            let band = [
+                                [a[0] + sx, a[1] + sz],
+                                [b[0] + sx, b[1] + sz],
+                                [b[0] - sx, b[1] - sz],
+                                [a[0] - sx, a[1] - sz],
+                            ];
+                            slab(&mut mesh, &band, (0.0, H), 1.0, paint);
+                        } else {
+                            line(&mut mesh, a, b, half, paint);
+                        }
                     }
                 }
             }
@@ -806,5 +821,15 @@ fn spike(
     let inside = [x, height / 4.0, z];
     for face in [[a, b, c], [a, b, apex], [b, c, apex], [c, a, apex]] {
         outward(mesh, face, inside, paint);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_long_z_name_is_in_the_table() {
+        for name in super::LONG_Z {
+            assert!(super::TABLE.iter().any(|(n, _)| n == name), "{name}");
+        }
     }
 }
