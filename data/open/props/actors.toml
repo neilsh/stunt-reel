@@ -38,6 +38,36 @@ max = [0.6, 0.2, 0.5]
 generator = "fried_egg"
 
 [[prop]]
+id = 0x021F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0220
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0222
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0223
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0225
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0226
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -53,6 +83,31 @@ min = [-4.0, 0.0, -4.0]
 max = [4.0, 12.8, 0.0]
 solid = true
 generator = "arch"
+
+[[prop]]
+id = 0x0299
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029B
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029C
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029E
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
 id = 0x02C7
@@ -156,6 +211,116 @@ solid = true
 generator = "lot:house:2"
 
 [[prop]]
+id = 0x035F
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0360
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0362
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0363
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0365
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0366
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x03A2
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03A6
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03AA
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03AE
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B2
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B5
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B6
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B7
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B8
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B9
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BA
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BB
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BC
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BD
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03F3
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x03F6
+solid = true
+generator = "hedge"
+
+[[prop]]
 id = 0x046A
 solid = true
 generator = "lot:house:2"
@@ -166,9 +331,124 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x04AF
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B0
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B2
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B3
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B5
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B6
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0502
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0503
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0505
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0506
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0509
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x050C
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x050D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x050F
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0510
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0512
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0513
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
 id = 0x0597
 solid = true
 generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x0598
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059B
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059E
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x05C9
+solid = true
+generator = "hedge"
 
 [[prop]]
 id = 0x066F
@@ -291,9 +571,69 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x0753
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
 id = 0x0754
 solid = true
 generator = "sphere"
+
+[[prop]]
+id = 0x0756
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0757
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0759
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x075A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0770
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0773
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0774
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0777
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077B
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077C
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077F
+solid = true
+generator = "tree:row"
 
 [[prop]]
 id = 0x0780
@@ -301,9 +641,109 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x0783
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
 id = 0x0784
 solid = true
 generator = "lot:house"
+
+[[prop]]
+id = 0x0787
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x078B
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x078F
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x079B
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x07A1
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A2
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A3
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A4
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A5
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A6
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x07A7
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x07A8
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A9
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AA
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AB
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AC
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AD
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AE
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AF
+solid = true
+generator = "tree:row"
 
 [[prop]]
 id = 0x3A26
