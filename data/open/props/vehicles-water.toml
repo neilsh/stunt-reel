@@ -23,6 +23,11 @@ class = "boat"
 generator = "vehicle:warship:grey"
 
 [[prop]]
+id = 0x3E10
+class = "boat"
+generator = "vehicle:submarine:olive"
+
+[[prop]]
 id = 0x3E19
 class = "boat"
 generator = "vehicle:submarine:olive"
@@ -98,7 +103,21 @@ class = "boat"
 generator = "vehicle:tall_ship:brown"
 
 [[prop]]
+id = 0x4115
+min = [-7.81, -3.42, -15.62]
+max = [7.81, 21.0, 19.53]
+class = "boat"
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
 id = 0x4116
+class = "boat"
+generator = "vehicle:tall_ship:brown"
+
+[[prop]]
+id = 0x4117
+min = [-7.81, -3.42, -15.62]
+max = [7.81, 21.0, 19.53]
 class = "boat"
 generator = "vehicle:tall_ship:brown"
 

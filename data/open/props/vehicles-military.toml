@@ -31,6 +31,14 @@ id = 0x3E0B
 generator = "vehicle:field_gun:olive"
 
 [[prop]]
+id = 0x3E0C
+generator = "post"
+
+[[prop]]
+id = 0x3E0D
+generator = "ramp"
+
+[[prop]]
 id = 0x3E0F
 generator = "vehicle:missile:grey"
 
@@ -233,6 +241,10 @@ generator = "vehicle:radar:olive"
 id = 0x3E47
 class = "car"
 generator = "vehicle:van:olive"
+
+[[prop]]
+id = 0x3E49
+generator = "vehicle:bomb:grey"
 
 [[prop]]
 id = 0x3E4B
