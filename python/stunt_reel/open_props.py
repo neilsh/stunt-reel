@@ -21,6 +21,7 @@ GROUPS: dict[str, str] = {
     "ground-roads": "flat roads, highways, runways and grey paving",
     "ground-water": "flat coasts, lakes and water",
     "hills": "hills and rock mounds",
+    "markers": "flags, signs, pylons, totems, fingers, targets and the other MARKERS catalog shapes",
     "nature": "trees and bushes",
     "planes": "fixed-wing planes, the rows planes.toml dresses",
     "structures": "bridges, ramps, fences, walls, tunnels, towers, masts, docks, signs and stands",
@@ -85,6 +86,8 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "vehicles-air"
     if res == "MILITARY":
         return "vehicles-military"
+    if res == "MARKERS":
+        return "markers"
     if cls == "train":
         return "vehicles-rail"
     if cls == "car" or generator.startswith("vehicle:"):
