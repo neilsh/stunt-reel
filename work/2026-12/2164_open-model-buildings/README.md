@@ -2,7 +2,7 @@
 title: "Draw generator-copied buildings with CC0 open models"
 started: 2026-12-09
 issue: 2164
-outcome: ""
+outcome: "33 standalone buildings (#2202), 5 form-specific (#2204) and 182 lots, towers and blocks as Kenney composites (#2206) draw open models; hangars, control towers and 4 other forms left for #2207"
 ---
 
 # Draw generator-copied buildings with CC0 open models
